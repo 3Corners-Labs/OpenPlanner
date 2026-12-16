@@ -333,6 +333,36 @@ for group 0, which the assigned user belongs to. Still one replica: a platform u
 the pod and the site is down for the minutes the volume needs to detach. Not yet run on a real
 cluster (ADR 0130 step 2).
 
+- **The certificate of the public name.** The Route names none, so the router serves its default
+  certificate, which covers only the platform's own wildcard domain. For a name outside it, let
+  the platform team add the certificate to the Route or to the router before go-live. Leave
+  `ingress.tlsSecretName` empty: the chart refuses it here rather than ignoring it.
+- **Network policy.** The router's namespace and the DNS pods differ from the defaults, and the
+  DNS pods listen on 5353 instead of 53. With port 53 no name resolves, so the login and the mail
+  fail:
+
+  ```yaml
+  networkPolicy:
+    enabled: true
+    ingressNamespaceLabels:
+      policy-group.network.openshift.io/ingress: ""
+    egress:
+      enabled: true
+      dns:
+        port: 5353
+        namespaceLabels:
+          kubernetes.io/metadata.name: openshift-dns
+        podLabels:
+          k8s-app: null                          # removes the chart's default label
+          dns.operator.openshift.io/daemonset-dns: default
+      to:
+        - {cidr: 198.51.100.7/32, ports: [587]}  # and the rest of Outbound traffic
+  ```
+
+  Check the labels on the cluster first: `oc get pods -n openshift-dns --show-labels`.
+- **Without a Route.** `ingress.enabled=false` renders neither an Ingress nor a Route, for a
+  platform that publishes the Service itself.
+
 ## Webhook source networks and the ingress
 
 An address for webhooks can carry a list of allowed source networks (the connection card, and the

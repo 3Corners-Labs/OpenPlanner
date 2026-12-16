@@ -29,18 +29,23 @@ ADR 0036), so one replica stays.
 2. **A `Route` replaces the `Ingress`** when `openshift.enabled` is true: edge termination with
    a redirect from http. With `webTls.enabled` the route re-encrypts and
    `openshift.route.destinationCACertificate` is required, so the render fails rather than
-   guesses.
+   guesses. `ingress.enabled: false` leaves the Route out as well. A set `ingress.tlsSecretName`
+   is refused: the Route cannot use it, and the router would serve its default certificate
+   without a word. The certificate of the public name is the platform's to arrange.
 3. **The image's writable paths are writable for group 0** (`chgrp 0`, `chmod g=u`), for every
    deployment shape. The owner stays uid 10001, so the host installation and Compose are
    unchanged.
-4. **Not changed:** one replica and `Recreate` (ADR 0114 point 1), the probes, the secrets as
+4. **The port of the cluster DNS is a value** (`networkPolicy.egress.dns.port`, default 53): the
+   DNS pods of OpenShift listen on 5353, and a policy that opens 53 stops all name resolution.
+5. **Not changed:** one replica and `Recreate` (ADR 0114 point 1), the probes, the secrets as
    files. The manifesto's replicas and PodDisruptionBudget need a database that allows more than
    one writer and are a separate ADR (ADR 0036).
 
 ## Settings
 
-None in the application. `openshift.enabled` (default false) and `openshift.route.destinationCACertificate`
-are chart values, class B (ADR 0042), listed in `deploy/helm/openplanner/values.yaml`.
+None in the application. `openshift.enabled` (default false),
+`openshift.route.destinationCACertificate` and `networkPolicy.egress.dns.port` (default 53) are
+chart values, class B (ADR 0042), listed in `deploy/helm/openplanner/values.yaml`.
 
 **Fixed on purpose:** the rest of the container hardening (it is what the constraint requires),
 and uid 10001 as the image's own user outside OpenShift.

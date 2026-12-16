@@ -245,6 +245,37 @@ def test_openshift_with_web_tls_re_encrypts_and_names_the_ca() -> None:
     assert route["spec"]["tls"]["destinationCACertificate"] == "-----BEGIN CERTIFICATE-----"
 
 
+def test_openshift_without_the_ingress_publishes_nothing() -> None:
+    docs = _docs(**{"ingress.enabled": "false"}, **OPENSHIFT)
+    assert "Route" not in docs
+    assert "Ingress" not in docs
+
+
+def test_openshift_refuses_a_certificate_the_route_would_ignore() -> None:
+    # Ignored in silence, the router would serve its default certificate under the public name.
+    result = _template(**{"ingress.tlsSecretName": "openplanner-tls"}, **OPENSHIFT)
+    assert result.returncode != 0
+    assert "ingress.tlsSecretName is not used by a Route" in result.stderr
+
+
+def test_the_values_documented_for_openshift_open_its_dns_port_and_labels() -> None:
+    # OpenShift's DNS pods listen on 5353: a policy that opens 53 stops all name resolution.
+    section = (CHART.parents[2] / "docs" / "kubernetes.md").read_text().split("## OpenShift (")[1]
+    values = yaml.safe_load(section.split("```yaml")[1].split("```")[0])
+    result = _docs({"networkPolicy": values["networkPolicy"]}, **OPENSHIFT)
+    spec = result["NetworkPolicy"]["spec"]
+    router = spec["ingress"][0]["from"][0]["namespaceSelector"]["matchLabels"]
+    assert router == {"policy-group.network.openshift.io/ingress": ""}
+    dns = spec["egress"][0]
+    assert dns["to"] == [
+        {
+            "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "openshift-dns"}},
+            "podSelector": {"matchLabels": {"dns.operator.openshift.io/daemonset-dns": "default"}},
+        }
+    ]
+    assert dns["ports"] == [{"port": 5353, "protocol": "UDP"}, {"port": 5353, "protocol": "TCP"}]
+
+
 def test_the_images_writable_paths_are_group_zero_writable() -> None:
     # A random uid has group 0 (restricted-v2), so the volume paths of the image must be
     # writable by that group (ADR 0130).

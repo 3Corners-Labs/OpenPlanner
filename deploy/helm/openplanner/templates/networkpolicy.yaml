@@ -25,6 +25,7 @@ spec:
   {{- if or (empty $egress.dns.namespaceLabels) (empty $egress.dns.podLabels) }}
   {{- fail "networkPolicy.egress.dns needs namespaceLabels and podLabels of the cluster DNS (an empty selector opens port 53 to every pod)" }}
   {{- end }}
+  {{- $dnsPort := required "networkPolicy.egress.dns.port is required (53, or 5353 on OpenShift)" $egress.dns.port }}
   {{- if empty $egress.to }}
   {{- fail "networkPolicy.egress.to is required with egress.enabled: every outbound destination of docs/dataflow.md as {cidr, ports}" }}
   {{- end }}
@@ -37,8 +38,8 @@ spec:
             matchLabels:
               {{- toYaml $egress.dns.podLabels | nindent 14 }}
       ports:
-        - {port: 53, protocol: UDP}
-        - {port: 53, protocol: TCP}
+        - {port: {{ $dnsPort }}, protocol: UDP}
+        - {port: {{ $dnsPort }}, protocol: TCP}
     {{- range $egress.to }}
     {{- if empty .ports }}
     {{- fail "every networkPolicy.egress.to entry needs ports (TCP), for example [443]" }}
