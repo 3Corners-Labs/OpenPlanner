@@ -10,6 +10,8 @@ import re
 
 import pytest
 
+from app.adapters.db.identity_providers import ProviderCredentialStore
+from app.adapters.integrations import secret_box
 from app.domain.audit import Outcome
 from app.domain.identity_provider_service import TEST_LOGIN_EVENT
 from app.domain.ports import LoginTestReport
@@ -98,6 +100,21 @@ async def test_a_client_secret_is_write_only(superuser: Site) -> None:
     )
     assert missing.status_code == 422
     assert 'id="client_secret-error"' in missing.text
+
+
+async def test_a_client_secret_is_stored_exactly_as_typed(superuser: Site) -> None:
+    # The secret goes to the provider in a form body or a Basic header after encoding, so
+    # spaces at its ends belong to it; trimming would store another secret.
+    await register(
+        superuser, key="org-s", client_auth="client_secret_basic", client_secret=" top secret "
+    )
+    state = superuser.app.state
+    store = ProviderCredentialStore(state.engine, secret_box(state.settings))
+
+    stored = await store.credentials("org-s")
+
+    assert stored is not None
+    assert stored.client_secret == " top secret "
 
 
 async def test_form_errors_are_linked_to_their_inputs(superuser: Site) -> None:

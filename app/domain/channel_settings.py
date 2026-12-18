@@ -23,6 +23,7 @@ from urllib.parse import urlsplit
 
 from app.domain.channels import ChannelKind
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.secret_shape import fits_a_header
 
 MAX_HOST_LENGTH = 253
 MAX_USERNAME_LENGTH = 254
@@ -282,12 +283,20 @@ def validate_test_recipient(address: str) -> None:
 
 
 def validate_secret(secret: str, channel: ChannelKind) -> None:
-    """Check a password or API key before it is stored.
+    """Check a password or API key before it is stored, as typed.
+
+    A password keeps the spaces at its ends; the SMS gateway's API key travels in a header,
+    which cannot carry them (``secret_shape``).
 
     Raises:
         DomainError: ``invalid_configuration`` with ``secret_field(channel)``.
     """
-    if not secret.strip() or len(secret) > MAX_SECRET_LENGTH or _CONTROL_CHARS.search(secret):
+    if (
+        not secret.strip()
+        or len(secret) > MAX_SECRET_LENGTH
+        or _CONTROL_CHARS.search(secret)
+        or (channel is ChannelKind.SMS and not fits_a_header(secret))
+    ):
         raise _invalid(secret_field(channel))
 
 

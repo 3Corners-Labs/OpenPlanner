@@ -142,6 +142,8 @@ def test_ready_needs_the_secret_only_where_it_is_required() -> None:
         ("   ", ChannelKind.EMAIL, "smtp_credential"),
         ("x" * 513, ChannelKind.SMS, "sms_api_key"),
         ("key\n", ChannelKind.SMS, "sms_api_key"),
+        ("key ", ChannelKind.SMS, "sms_api_key"),  # travels in a header, which cannot carry it
+        (" key", ChannelKind.SMS, "sms_api_key"),
     ],
 )
 def test_invalid_secrets(secret: str, channel: ChannelKind, field: str) -> None:
@@ -152,6 +154,7 @@ def test_invalid_secrets(secret: str, channel: ChannelKind, field: str) -> None:
 
 def test_valid_secret() -> None:
     validate_secret("s3cr3t key", ChannelKind.EMAIL)
+    validate_secret(" s3cr3t key ", ChannelKind.EMAIL)  # a password keeps its spaces
 
 
 @pytest.mark.parametrize(

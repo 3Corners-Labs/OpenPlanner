@@ -393,7 +393,7 @@ async def change_topic(
         spec = state.spec
         if spec.topic.value != topic or spec.key not in form.values or spec.key == SOURCE_KEY:
             continue
-        raw = form.text(spec.key)
+        raw = (form.secret(spec.key) or "") if spec.secret else form.text(spec.key)
         if (spec.secret and not raw) or (not spec.secret and raw == input_value(state)):
             continue
         hours = _hours(form.text("hours")) if spec.key == LOG_LEVEL else None
@@ -414,14 +414,16 @@ async def change_setting(
     """Change one setting within its portal bounds; the processes apply it within 10 s."""
     form = await read_form(request, locale)
     spec = BY_KEY.get(key)
-    if spec is not None and spec.secret and not form.text("value").strip():
+    secret = spec is not None and spec.secret
+    value = (form.secret("value") or "") if secret else form.text("value")
+    if secret and not value:
         return redirect_done(_home(key), "unchanged", anchor=_anchor(key))  # write-only: kept
     hours = _hours(form.text("hours"))
     try:
         if key == SOURCE_KEY:  # ADR 0070: `own` needs an upload, and the proxy is told at once
-            await (await _source(request)).choose(context.principal, form.text("value"))
+            await (await _source(request)).choose(context.principal, value)
         else:
-            await _service(request).change(context.principal, key, form.text("value"), hours=hours)
+            await _service(request).change(context.principal, key, value, hours=hours)
     except DomainError as error:
         raise_refusal(error)
         return await render_tab(request, locale, context, _tab(key), (key, error), 422)

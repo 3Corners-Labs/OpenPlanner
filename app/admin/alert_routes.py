@@ -150,8 +150,8 @@ async def _bot(
     form = await read_form(request, locale)
     if form.checked("remove"):
         token = None
-    elif form.text("token"):
-        token = form.text("token")
+    elif (typed := form.secret("token")) is not None:
+        token = typed  # as typed: the domain refuses a token of another shape
     else:  # an empty field changes nothing: removing takes the explicit box
         return redirect_done(_page(organisation), "unchanged", anchor="alerts")
     try:

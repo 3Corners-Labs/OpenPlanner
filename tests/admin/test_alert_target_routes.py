@@ -58,3 +58,17 @@ async def test_an_organisations_targets_live_on_its_channels_page(site: Site) ->
         headers=SAME_ORIGIN,
     )
     assert refused.status_code == 403
+
+
+async def test_a_bot_token_is_taken_as_typed_and_a_blank_one_changes_nothing(site: Site) -> None:
+    await site.login_as(SUPER)
+    bot = "/admin/organisations/demo/channels/alerts/bot"
+    token = "A" * 40
+
+    blank = await site.client.post(bot, data={"token": "   "}, headers=SAME_ORIGIN)
+    spaced = await site.client.post(bot, data={"token": f"{token} "}, headers=SAME_ORIGIN)
+    saved = await site.client.post(bot, data={"token": token}, headers=SAME_ORIGIN)
+
+    assert "done=unchanged" in blank.headers["location"]
+    assert "done=alert_refused" in spaced.headers["location"]  # never trimmed into another
+    assert "done=alert_bot_saved" in saved.headers["location"]

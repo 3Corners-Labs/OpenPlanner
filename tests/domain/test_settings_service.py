@@ -404,6 +404,18 @@ async def test_a_secret_is_sealed_and_audited_without_its_value(
     assert all("s3cret" not in e.detail for e in uow.state.audit)
 
 
+async def test_a_password_is_kept_as_typed_and_a_header_token_refuses_outer_spaces(
+    uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    service = _service(uow, clock)
+    await service.change(SUPER, "smtp_password", " s3cret ")
+    with pytest.raises(DomainError) as caught:
+        await service.change(SUPER, "update_check_token", "ghp_x ")
+
+    assert uow.state.platform_secrets == {"smtp_password": " s3cret "}
+    assert caught.value.field == "update_check_token"
+
+
 async def test_an_empty_secret_is_refused_reset_clears_it(
     uow: InMemoryUnitOfWork, clock: FixedClock
 ) -> None:

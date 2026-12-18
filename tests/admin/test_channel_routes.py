@@ -83,17 +83,27 @@ async def _stored_secret(site: Site, channel: ChannelKind) -> str | None:
         return await tx.get_channel_secret(organisation.id, channel)
 
 
-async def test_a_secret_is_stored_exactly_as_typed_spaces_included(site: Site) -> None:
+async def test_a_password_is_stored_exactly_as_typed_spaces_included(site: Site) -> None:
     # A provider password may start or end with a space; trimming it breaks the login later.
     await site.login_as(SUPER)
     password = " Geheim wachtwoord "  # gitleaks:allow (test value)
-    key = "service-key-abc "
 
     await _post(site, "email", {**SMTP, "smtp_credential": password})
-    await _post(site, "sms", {**SMS, "sms_api_key": key})
 
     assert await _stored_secret(site, ChannelKind.EMAIL) == password
-    assert await _stored_secret(site, ChannelKind.SMS) == key
+
+
+async def test_an_api_key_with_an_outer_space_is_refused_not_trimmed(site: Site) -> None:
+    # The key travels in an HTTP header, which cannot carry it: say so instead of storing
+    # another key or one that fails every message.
+    await site.login_as(SUPER)
+    await _post(site, "sms", SMS)
+
+    refused = await _post(site, "sms", {**SMS, "sms_api_key": "other-key "})
+
+    assert refused.status_code == 422
+    assert 'href="#sms_api_key"' in refused.text
+    assert await _stored_secret(site, ChannelKind.SMS) == SMS["sms_api_key"]
 
 
 async def test_a_blank_or_white_space_secret_keeps_the_stored_one(site: Site) -> None:
