@@ -184,7 +184,8 @@ kubectl -n openplanner get deploy openplanner -o jsonpath='{.metadata.annotation
 The log names every step and the outcome; the portal shows the same steps. A restore or downgrade
 Job (`openplanner-update-<id>-restore`, `-downgrade`) is kept for a day with its log, and so is
 `-report`: when a failed restore leaves no pod running, a Job records the outcome so that the
-portal shows `restore_failed` once the application runs again. Before a
+portal shows `restore_failed` once the application runs again (unless a backup from before that
+record is put back: then it ends as `updater_stalled`). Before a
 minor release, a volume snapshot (*Backup and restore*) stays yours: the updater's backup lives on
 the same volume.
 

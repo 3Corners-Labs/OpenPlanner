@@ -213,6 +213,38 @@ def test_with_no_pod_left_the_outcome_is_recorded_by_a_job(kube: FakeKube, run: 
     ]
 
 
+def test_no_report_job_runs_while_a_pod_still_holds_the_volume(kube: FakeKube, run: Any) -> None:
+    kube.claim = "7 update 1.4.0 1.3.0\n"
+    kube.unhealthy.add(reference_of("1.4.0"))
+    kube.lingering = True
+    run()
+    assert kube.replicas == 0
+    assert kube.jobs == [], "one writer on the volume: the outcome waits for the stall timer"
+
+
+def test_a_report_job_that_fails_too_leaves_the_stall_timer_to_end_the_request(
+    kube: FakeKube, run: Any
+) -> None:
+    kube.claim = "7 update 1.4.0 1.3.0\n"
+    kube.unhealthy.add(reference_of("1.4.0"))
+    kube.fail |= {"restore-job", "report-job"}
+    assert run() == 0
+    assert [job["metadata"]["name"] for job in kube.jobs][-1].endswith("-report")
+
+
+def test_a_fault_of_the_updater_itself_is_reported_and_fails_the_run(
+    kube: FakeKube, run: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: object) -> None:
+        raise KeyError("a bug")
+
+    monkeypatch.setattr(updater.Updater, "update", broken)
+    kube.claim = "7 update 1.4.0 1.3.0\n"
+    with pytest.raises(KeyError):
+        run()
+    assert kube.reports() == [["7", "failed", "updater_error"]]
+
+
 def test_a_failed_backup_changes_nothing_and_ends_maintenance(kube: FakeKube, run: Any) -> None:
     kube.claim = "7 update 1.4.0 1.3.0\n"
     kube.fail.add("backup-db")

@@ -93,6 +93,7 @@ class FakeKube:
             ``report-job``, ``exec``.
         unsigned: Digest references ``cosign verify`` refuses.
         unhealthy: Images whose rollout never becomes ready.
+        lingering: A pod that does not go away when the Deployment is scaled to 0.
         annotations: The Deployment's annotations.
         calls: Every call as ``(argv, image running then)``.
         jobs: Every Job manifest created.
@@ -103,6 +104,7 @@ class FakeKube:
     fail: set[str] = field(default_factory=set)
     unsigned: set[str] = field(default_factory=set)
     unhealthy: set[str] = field(default_factory=set)
+    lingering: bool = False
     image: str = RUNNING
     replicas: int = 1
     annotations: dict[str, str] = field(default_factory=dict)
@@ -129,7 +131,8 @@ class FakeKube:
             ready = self.replicas == 1 and self.image not in self.unhealthy
             return self._done(argv, 0 if ready else 1)
         if rest[:2] == ["get", "pods"]:
-            return self._done(argv, 0, "pod/openplanner-1\n" if self.replicas else "")
+            running = self.replicas or self.lingering
+            return self._done(argv, 0, "pod/openplanner-1\n" if running else "")
         if rest[:2] == ["delete", "job"]:
             return self._done(argv, 0)
         if rest[:2] == ["create", "-f"]:

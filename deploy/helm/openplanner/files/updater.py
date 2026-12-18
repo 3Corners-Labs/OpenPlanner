@@ -218,6 +218,8 @@ class Registry:
         answer = self._client.get(realm, params=params, auth=self._basic())
         answer.raise_for_status()
         body = answer.json()
+        if not isinstance(body, dict):
+            raise RegistryError("the token answer is no object")
         self._token = str(body.get("token") or body.get("access_token") or "")
 
     def _get(self, url: str, accept: str, method: str = "GET") -> httpx.Response:
@@ -353,11 +355,30 @@ class Cluster:
         return str(next(c["image"] for c in self.pod_spec()["containers"] if c["name"] == "web"))
 
     def scaled_down(self) -> bool:
-        """Whether the Deployment is scaled to 0 (no container to run a command in)."""
+        """Whether the Deployment is at 0 and no pod of it holds the volume any more."""
         try:
-            return self.deployment().get("spec", {}).get("replicas") == 0
+            if self.deployment().get("spec", {}).get("replicas") != 0:
+                return False
+            return self._no_pods(self._selector())
         except (UpdaterError, AttributeError):
             return False
+
+    def _selector(self) -> str:
+        """Return the label selector of the Deployment's pods.
+
+        Raises:
+            UpdaterError: when the Deployment has no selector.
+        """
+        try:
+            labels = self.deployment()["spec"]["selector"]["matchLabels"]
+            return ",".join(f"{key}={value}" for key, value in sorted(labels.items()))
+        except (KeyError, TypeError, AttributeError) as error:
+            raise UpdaterError("the Deployment has no selector") from error
+
+    def _no_pods(self, selector: str) -> bool:
+        """Whether no pod matches ``selector`` (an unanswered question counts as some)."""
+        done = self.kubectl("get", "pods", "-l", selector, "-o", "name")
+        return done.returncode == 0 and not done.stdout.strip()
 
     def annotations(self) -> dict[str, str]:
         """Return the updater's annotations on the Deployment, without the prefix."""
@@ -406,15 +427,10 @@ class Cluster:
     def stopped(self) -> bool:
         """Scale to 0 and wait until no pod of the release holds the volume any more."""
         self.patch(replicas=0)
-        try:
-            labels = self.deployment()["spec"]["selector"]["matchLabels"]
-            selector = ",".join(f"{key}={value}" for key, value in sorted(labels.items()))
-        except (KeyError, TypeError, AttributeError) as error:
-            raise UpdaterError("the Deployment has no selector") from error
+        selector = self._selector()
         deadline = self.clock() + self.config.health_timeout
         while True:
-            done = self.kubectl("get", "pods", "-l", selector, "-o", "name")
-            if done.returncode == 0 and not done.stdout.strip():
+            if self._no_pods(selector):
                 return True
             if self.clock() >= deadline:
                 return False
@@ -503,9 +519,10 @@ class Updater:
         recorded = self.cluster.app(*command).returncode == 0
         if not recorded and self.cluster.scaled_down():
             try:
-                recorded = self.cluster.job(
+                image = self.cluster.image()
+                recorded = self.ours(image) and self.cluster.job(
                     f"{self.config.deployment}-update-{request}-report",
-                    self.cluster.image(),
+                    image,
                     [["python", "-m", "app.cli", *command]],
                 )
             except UpdaterError:
