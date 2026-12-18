@@ -346,8 +346,9 @@ platform ──https:443──► TransIP HA-IP ──TCP + PROXY protocol──
   redirects to https, answers the ACME challenge, and refuses `/webhooks/*` and `/api/*` with 403
   (`manifests/plain-http.yaml`), as the bundled proxy does.
 - **Two hosts.** The portal's host (`ingress.host`) admits the testers' own networks only
-  (`portal-sources`). The webhook host (`webhookIngress.host`) serves `/webhooks/*` and nothing
-  else: the chart renders one Ingress per route, refuses a route outside `/webhooks`, and sets
+  (`portal-sources`). The webhook host (`webhookIngress.host`) serves `/webhooks/*` and, for the
+  worker's round trip to that address (ADR 0086), exactly `/api/v1/instance`; nothing else. The
+  chart renders one Ingress per route, refuses a route outside `/webhooks`, and sets
   `WEBHOOK_BASE_URL` to that host for `web` and the worker.
 - **The lists live at the edge.** The contact center's task events must come from the addresses
   Cisco publishes for the tenant's region (*Security Settings for Webex Contact Center*; for

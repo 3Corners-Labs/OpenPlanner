@@ -12,6 +12,7 @@ from pathlib import Path
 import yaml
 
 from app.domain.inbound_gate import MAX_BODY_BYTES
+from app.domain.public_address import INSTANCE_PATH
 from tests.deploy.helm_render import ROOT, documents, needs_helm, render
 
 EXAMPLE = ROOT / "deploy" / "kubernetes" / "transip-test"
@@ -42,7 +43,8 @@ def test_the_public_host_serves_webhooks_only() -> None:
         for p in rule["http"]["paths"]
     ]
     assert paths
-    assert all(p.startswith("/webhooks/") for p in paths)
+    # Beside the webhooks only the address check's one exact path (ADR 0086).
+    assert all(p.startswith("/webhooks/") or p == INSTANCE_PATH for p in paths)
 
 
 @needs_helm

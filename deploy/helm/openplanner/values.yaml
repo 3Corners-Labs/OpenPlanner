@@ -65,7 +65,8 @@ ingress:
   tlsSecretName: ""
 
 # A host of its own for the inbound webhooks (ADR 0124 point 11, step 5a): the video platform and
-# the contact center call this name, and it serves nothing but /webhooks/*, so the portal's host
+# the contact center call this name, and it serves nothing but /webhooks/* (and exactly
+# /api/v1/instance, for the worker's address check, ADR 0086), so the portal's host
 # can stay internal (an allow-list in ingress.annotations) while only this one faces the internet.
 # When enabled, the chart sets WEBHOOK_BASE_URL to https://<host>; do not set it in env as well.
 webhookIngress:

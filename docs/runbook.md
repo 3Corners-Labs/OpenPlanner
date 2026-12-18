@@ -1501,7 +1501,8 @@ Only `/webhooks/*` needs to be reachable through the tunnel; the admin portal is
 anyway, but a named tunnel with an ingress rule for that path alone is the tidier option.
 
 **On Kubernetes (ADR 0114, ADR 0124 step 5a).** The chart gives the webhooks a host of their own
-(`webhookIngress`): it serves `/webhooks/*` only, sets `WEBHOOK_BASE_URL` to `https://<that host>`,
+(`webhookIngress`): it serves `/webhooks/*` and the address check's exact `/api/v1/instance`
+only, sets `WEBHOOK_BASE_URL` to `https://<that host>`,
 and lets each route carry its own allow-list at the ingress, so the portal's host can stay
 internal. TLS ends at the cluster's own ingress, never at a third party's tunnel. Run
 `register-webhooks` with `kubectl -n openplanner exec deploy/openplanner -c web -- python -m

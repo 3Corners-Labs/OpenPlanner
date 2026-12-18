@@ -5,6 +5,7 @@ import subprocess
 
 import pytest
 
+from app.domain.public_address import INSTANCE_PATH
 from app.domain.webhook_sources import ChainFault, ProxyChain
 from tests.deploy.helm_render import documents, lint, needs_helm, render
 
@@ -225,6 +226,23 @@ def test_the_webhook_host_serves_webhooks_only_and_names_itself_to_the_platforms
     # Web registers the addresses and the worker renews them: both get the same base.
     for env in _env(docs).values():
         assert env["WEBHOOK_BASE_URL"] == "https://hooks.planner.example.nl"
+
+
+def test_the_webhook_host_answers_the_address_check_on_one_exact_path() -> None:
+    # The worker's round trip asks INSTANCE_PATH through the webhook address (ADR 0086); the
+    # host serves that one path exactly, with the host's annotations and nothing else.
+    docs = _all({"webhookIngress.annotations": {"edge/entry": "websecure"}}, **WEBHOOK_HOST)
+    (probe,) = [
+        d
+        for d in docs
+        if d["kind"] == "Ingress"
+        and d["metadata"]["labels"].get("app.kubernetes.io/component") == "webhooks-probe"
+    ]
+    assert probe["metadata"]["annotations"] == {"edge/entry": "websecure"}
+    (rule,) = probe["spec"]["rules"]
+    assert rule["host"] == "hooks.planner.example.nl"
+    assert rule["http"]["paths"][0]["path"] == INSTANCE_PATH
+    assert [p["pathType"] for p in rule["http"]["paths"]] == ["Exact"]
 
 
 def test_each_route_is_an_ingress_of_its_own_with_its_own_annotations() -> None:
