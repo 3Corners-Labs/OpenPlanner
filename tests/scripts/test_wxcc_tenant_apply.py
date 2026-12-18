@@ -6,19 +6,21 @@ from pathlib import Path
 
 import pytest
 
+from app.adapters.wxcc_config import PROJECT_ID
 from scripts import wxcc_tenant_apply
-from tests.fakes.wxcc_config_api import ORG, FakeTenant
+from tests.fakes.wxcc_config_api import ORG, TOKEN, FakeTenant
 
-LAB = str(Path(__file__).resolve().parents[2] / "docs" / "wxcc-tenant" / "lab.json")
+LAB = str(Path(__file__).resolve().parents[2] / "docs" / "wxcc-tenant" / "example.json")
 SECRET = "s" * 40
 ENV = {
-    "WXCC_TENANT_TOKEN": "test-token",
+    "WXCC_TENANT_TOKEN": TOKEN,
     "WXCC_TENANT_WEBHOOK_URL": "https://planner.voorbeeld.nl/webhooks/contact-center/x/demo",
     "WXCC_TENANT_WEBHOOK_SECRET": SECRET,
 }
 EXECUTE = ("--execute", "--org", ORG)
 LINE = re.compile(r"^\d\d (\S+) (.+?): ([a-z ]+?)(?: \| .*)?$", re.MULTILINE)
 FLOW = "LAB_openplanner_balie"
+KINDS_OF_A_TEAM = "multimedia_profiles,teams"
 
 
 class Run:
@@ -47,6 +49,7 @@ def tenant() -> FakeTenant:
     """A tenant that holds what the description only uses, and things that are not its own."""
     fake = FakeTenant()
     fake.add("site", name="LAB")
+    fake.add("site", name="Elsewhere")
     fake.add("desktop-layout", name="Global Layout")
     other = fake.add("team", name="LABEL_other")
     fake.add("contact-service-queue", name="Shared_queue", channelType="TELEPHONY")
@@ -81,7 +84,7 @@ def test_a_build_sends_nothing_until_it_is_told_to(run: Run, tenant: FakeTenant)
     assert outcomes[("users", "user 1")] == "would assign"
     assert outcomes[("flows", FLOW)] == "by hand"
     assert outcomes[("entry_points", "LAB_openplanner_workitem")] == "blocked"
-    assert '"skillType": "Boolean"' in run.out
+    assert '"skillType": "BOOLEAN"' in run.out
 
 
 def test_a_build_makes_every_object_in_order(run: Run, tenant: FakeTenant) -> None:
@@ -267,6 +270,11 @@ def test_a_snapshot_reads_and_says_what_is_there(run: Run, tenant: FakeTenant) -
     assert "skills LAB_left_over: extra" in run.out
     assert "users user 1: exists" in run.out
     assert "LABEL_other" not in run.out
+    assert "tenant holds: skills 2, " in run.out  # what was read, to see a listing that came empty
+    assert "users 2, " in run.out
+    assert "sites 2, " in run.out
+    assert "entry_points 0, flows 0" in run.out
+    assert "sites: Elsewhere, LAB\n" in run.out  # the names a team's site may take
     assert "agent1" not in run.out.lower()
 
 
@@ -293,6 +301,7 @@ def test_a_teardown_removes_only_what_the_prefix_marks(run: Run, tenant: FakeTen
         *["channel"] * 2,
         *["contact-service-queue"] * 3,
         "team",
+        "site",
         "multimedia-profile",
         *["skill-profile"] * 2,
         *["skill"] * 2,
@@ -300,7 +309,7 @@ def test_a_teardown_removes_only_what_the_prefix_marks(run: Run, tenant: FakeTen
     assert tenant.names("team") == ["LABEL_other"]
     assert tenant.names("contact-service-queue") == ["Shared_queue"]
     assert tenant.names("desktop-layout") == ["Global Layout"]
-    assert tenant.names("site") == ["LAB"]
+    assert tenant.names("site") == ["Elsewhere"]  # its own site is gone, another one stays
     first, second = tenant.objects["user"]
     assert (first["teamIds"], first["skillProfileId"]) == ([other], None)
     assert second["teamIds"] == []
@@ -378,3 +387,209 @@ def test_a_description_with_errors_is_not_applied(
     assert tenant.writes == []
     (tmp_path / "bad.json").write_text("{")
     assert run("build", str(tmp_path / "bad.json")) == 2
+    assert run("snapshot", str(tmp_path / "nowhere.json")) == 2
+    assert "nowhere.json cannot be read" in run.out
+
+
+def test_the_region_that_knows_the_organisation_is_found(run: Run, tenant: FakeTenant) -> None:
+    tenant.host = "api.wxcc-eu2.cisco.com"  # the description says eu1
+    tenant.add("skill", name="LAB_intake")
+    assert run("snapshot", LAB) == 0
+    assert "eu2" in run.out
+    assert "skills LAB_intake: exists" in run.out
+    tenant.host = "api.wxcc-nowhere.cisco.com"
+    assert run("snapshot", LAB) == 1
+    assert "no region" in run.out
+    assert run("snapshot", LAB, "--base-url", "https://api.wxcc-us1.cisco.com") == 1
+
+
+def test_a_listing_under_its_other_address_is_read_all_the_same(
+    run: Run, tenant: FakeTenant
+) -> None:
+    tenant.unlisted = {"/v2/user", "/skill"}
+    tenant.add("skill", name="LAB_intake")
+    assert run("snapshot", LAB) == 0
+    assert "users user 1: exists" in run.out
+    assert "skills LAB_intake: exists" in run.out
+    assert "unreadable" not in run.out
+
+
+def test_a_kind_that_cannot_be_read_is_named_and_nothing_is_planned(
+    run: Run, tenant: FakeTenant
+) -> None:
+    flows = f"/project/{PROJECT_ID}"
+    tenant.unlisted = {"/v2/user", "/user", f"{flows}/flows", f"{flows}/v2/flows"}
+    assert run("snapshot", LAB) == 1
+    assert f"unreadable users: GET /organization/{ORG}/v2/user answered 404" in run.out
+    assert "unreadable flows: GET" in run.out
+    assert "users user 1: unknown" in run.out
+    assert "skills LAB_intake: missing" in run.out
+    assert run("build", LAB, *EXECUTE) == 1
+    assert "refused" in run.out
+    assert tenant.writes == []
+
+
+def test_a_token_that_is_not_accepted_is_said_once(run: Run, tenant: FakeTenant) -> None:
+    run.env["WXCC_TENANT_TOKEN"] = "another-access-token-0123456789"
+    assert run("snapshot", LAB, "--org", ORG) == 1
+    assert run.out.count("401") == 1
+    assert run("snapshot", LAB) == 1  # without --org the first call already says so
+    assert "the token is not accepted" in run.out
+    assert "31 characters" in run.out  # its size, to compare with what was copied; never the token
+    assert "another-access" not in run.out
+    assert "--org" not in run.out
+
+
+def test_what_does_not_look_like_a_token_is_never_sent(run: Run, tenant: FakeTenant) -> None:
+    for pasted in (
+        "uv run python -m scripts.wxcc_tenant_apply snapshot lab.json",
+        "short",
+        "tök" * 9,
+    ):
+        run.env["WXCC_TENANT_TOKEN"] = pasted
+        assert run("snapshot", LAB) == 2
+        assert "does not look like an access token" in run.out
+        assert pasted not in run.out
+    assert tenant.calls == 0
+
+
+def test_a_token_copied_with_its_label_or_a_line_end_is_taken(run: Run, tenant: FakeTenant) -> None:
+    run.env["WXCC_TENANT_TOKEN"] = f"  Bearer {TOKEN}\n"
+    assert run("snapshot", LAB) == 0
+    run.env["WXCC_TENANT_TOKEN"] = f'"{TOKEN}"'
+    assert run("snapshot", LAB) == 0
+
+
+def test_the_shape_of_an_answer_shows_fields_and_fixed_words_only(
+    run: Run, tenant: FakeTenant
+) -> None:
+    tenant.add(
+        "contact-service-queue",
+        name="SALES",
+        description="for the people of the desk",
+        routingType="SKILLS_BASED",
+        timezone="Europe/Amsterdam",
+        businessHoursId="0f0e0d0c-1111-4000-8000-000000000002",
+        active=True,
+        maxTimeInQueue=600,
+        createdTime=1765960000000,
+        callDistributionGroups=[{"order": 1, "agentGroups": [{"teamId": "t"}]}],
+    )
+    tenant.objects["user"][0].update(firstName="JAN", userProfileType="ADMIN", active=True)
+    assert run("shape", LAB) == 0
+    assert tenant.writes == []
+    out = run.out
+    assert f"queues: GET /organization/{ORG}/v2/contact-service-queue answered an object" in out
+    assert "data (list of 2)" in out
+    assert "  routingType = SKILLS_BASED" in out
+    assert "  active = true" in out
+    assert "  maxTimeInQueue = 600" in out
+    assert "  callDistributionGroups = [{agentGroups, order}]" in out
+    assert "  createdTime = number" in out
+    assert "  description = text" in out
+    assert "  timezone = text" in out
+    assert "  businessHoursId = text" in out
+    assert "  name = text" in out
+    assert "SALES" not in out
+    assert "people of the desk" not in out
+    assert "assets: " in out
+    assert "  no objects" in out
+    users = out.split("users: GET", 1)[1].split("queues: GET", 1)[0]
+    assert "a list of 2" in users
+    assert "  email\n" in users
+    assert "  userProfileType\n" in users
+    assert "=" not in users  # of a user only the names of the fields
+    assert "JAN" not in out
+    assert "voorbeeld" not in out.lower()
+    assert run("shape", LAB, "--kinds", "skills") == 0
+    assert "queues:" not in run.out
+
+
+def test_the_shape_names_an_address_that_does_not_answer(run: Run, tenant: FakeTenant) -> None:
+    tenant.unlisted = {"/skill"}
+    assert run("shape", LAB, "--kinds", "skills") == 0
+    assert f"skills: GET /organization/{ORG}/skill answered 404" in run.out
+    assert f"skills: GET /organization/{ORG}/v2/skill answered a list of 0" in run.out
+
+
+def described(tmp_path: Path, secrets: str, mode: int = 0o600) -> str:
+    """Put the example and a file of secrets beside it in ``tmp_path``; return the description."""
+    description = tmp_path / "lab.json"
+    description.write_text(Path(LAB).read_text())
+    (tmp_path / "lab.env").write_text(secrets)
+    (tmp_path / "lab.env").chmod(mode)
+    return str(description)
+
+
+def test_the_secrets_beside_the_description_are_used(
+    run: Run, tenant: FakeTenant, tmp_path: Path
+) -> None:
+    file = described(tmp_path, f"WXCC_TENANT_TOKEN={TOKEN}\nWXCC_TENANT_WEBHOOK_SECRET={SECRET}\n")
+    del run.env["WXCC_TENANT_TOKEN"], run.env["WXCC_TENANT_WEBHOOK_SECRET"]
+    assert run("build", file) == 0
+    assert "note: WXCC_TENANT_TOKEN, WXCC_TENANT_WEBHOOK_SECRET read from" in run.out
+    assert run.outcomes()[("assets", "LAB_openplanner_chat")] == "would create"
+    assert TOKEN not in run.out
+    assert SECRET not in run.out
+
+
+def test_what_the_shell_sets_wins_over_the_file(
+    run: Run, tenant: FakeTenant, tmp_path: Path
+) -> None:
+    file = described(tmp_path, "WXCC_TENANT_TOKEN=a-token-of-another-day-0123456789\n")
+    assert run("snapshot", file) == 0
+    assert "read from" not in run.out
+
+
+def test_a_file_of_secrets_that_cannot_be_used_stops_the_run(
+    run: Run, tenant: FakeTenant, tmp_path: Path
+) -> None:
+    file = described(tmp_path, f"WXCC_TENANT_TOKEN={TOKEN}\n", mode=0o644)
+    assert run("snapshot", file) == 2
+    assert "refused: " in run.out
+    assert "chmod 600" in run.out
+    assert run("snapshot", LAB, "--env-file", str(tmp_path / "nowhere.env")) == 2
+    assert "cannot be read" in run.out
+    assert tenant.calls == 0
+
+
+def test_without_a_token_the_refusal_names_the_file_to_put_it_in(run: Run) -> None:
+    del run.env["WXCC_TENANT_TOKEN"]
+    assert run("snapshot", LAB) == 2
+    assert "example.env" in run.out
+
+
+def test_a_site_of_the_description_is_made_before_its_team(run: Run, tenant: FakeTenant) -> None:
+    tenant.objects["site"] = [s for s in tenant.objects["site"] if s["name"] != "LAB"]
+    assert run("build", LAB, *EXECUTE, "--kinds", "multimedia_profiles,sites,teams") == 0
+    assert run.outcomes()[("sites", "LAB")] == "created"
+    site = tenant.named("site", "LAB")
+    profile = tenant.named("multimedia-profile", "LAB_openplanner")
+    assert (site["active"], site["multimediaProfileId"]) == (True, profile["id"])
+    assert tenant.named("team", "LAB_balie")["siteId"] == site["id"]
+
+
+def test_a_team_may_name_a_site_the_tenant_already_has(
+    run: Run, tenant: FakeTenant, tmp_path: Path
+) -> None:
+    document = json.loads(Path(LAB).read_text())
+    document["sites"] = []
+    document["teams"][0]["site"] = "Elsewhere"
+    (tmp_path / "own.json").write_text(json.dumps(document))
+    assert run("build", str(tmp_path / "own.json"), *EXECUTE, "--kinds", KINDS_OF_A_TEAM) == 0
+    assert run.outcomes()[("teams", "LAB_balie")] == "created"
+    assert tenant.named("team", "LAB_balie")["siteId"] == tenant.named("site", "Elsewhere")["id"]
+    assert tenant.names("site") == ["LAB", "Elsewhere"]
+    assert not [write for write in tenant.writes if write[1].endswith("/site")]
+
+
+def test_the_shape_shows_what_the_tenant_as_a_whole_is_set_to(run: Run, tenant: FakeTenant) -> None:
+    tenant.add("tenant-configuration", name="", timeoutRonaWorkItemSeconds=30, privacyShield=True)
+    assert run("shape", LAB, "--kinds", "tenant_configuration") == 0
+    assert "tenant_configuration: GET " in run.out
+    assert "  timeoutRonaWorkItemSeconds = 30" in run.out
+    assert "  privacyShield = true" in run.out
+    assert tenant.writes == []
+    assert run("shape", LAB, "--kinds", "queues,nothing") == 2
+    assert "refused: --kinds takes: skills, " in run.out
+    assert "organization_setting" in run.out

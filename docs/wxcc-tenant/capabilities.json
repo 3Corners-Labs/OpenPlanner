@@ -18,6 +18,11 @@
       "api_remove": "DELETE /organization/{orgid}/multimedia-profile/{id}",
       "by_hand": "Control Hub > Contact Center > User management > Multimedia profiles"
     },
+    "sites": {
+      "api": "POST /organization/{orgid}/site",
+      "api_remove": "DELETE /organization/{orgid}/site/{id}",
+      "by_hand": "Control Hub, Contact Center: sites (screen to confirm in the tenant)"
+    },
     "desktop_layouts": {
       "api": "POST /organization/{orgid}/desktop-layout",
       "api_remove": "DELETE /organization/{orgid}/desktop-layout/{id}",

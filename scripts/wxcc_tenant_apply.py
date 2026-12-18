@@ -2,8 +2,11 @@
 
 The executor of ``scripts/wxcc_tenant.py`` (``docs/wxcc-tenant.md``): it reads the tenant, makes
 what the description names and the tenant lacks, and removes again what the description's
-prefix marks. Four commands:
+prefix marks. Five commands:
 
+- ``shape FILE``: read only; how the tenant answers each listing: the names of the fields and
+  their fixed words, never a name, a text or anything of a user. For correcting the bodies in
+  ``scripts/wxcc_tenant_payloads.py`` against a real tenant.
 - ``snapshot FILE``: read only; per object ``exists`` or ``missing``, and ``extra`` for an
   object that carries the prefix and is not in the description.
 - ``build FILE``: the build plan, object by object. A dry run unless ``--execute``.
@@ -32,6 +35,7 @@ them have been seen working on a tenant.
 import argparse
 import json
 import os
+import re
 import sys
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
@@ -39,9 +43,8 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from pydantic import ValidationError
 
-from app.adapters.wxcc_config import PROJECT_ID
+from app.adapters.wxcc_config import PROJECT_ID, REGIONS
 from scripts.wxcc_tenant import (
     HOME,
     KINDS,
@@ -51,12 +54,14 @@ from scripts.wxcc_tenant import (
     Tenant,
     User,
     check,
+    load,
     load_capabilities,
     marked,
     names_of,
-    parse,
     teardown,
 )
+from scripts.wxcc_tenant_env import Unusable, beside
+from scripts.wxcc_tenant_env import read as read_secrets
 from scripts.wxcc_tenant_payloads import (
     WEBHOOK_SECRET_ENV,
     WEBHOOK_URL_ENV,
@@ -67,6 +72,12 @@ from scripts.wxcc_tenant_payloads import (
 )
 
 TOKEN_ENV = "WXCC_TENANT_TOKEN"  # noqa: S105 - the variable's name
+SECRET_NAMES = (TOKEN_ENV, WEBHOOK_URL_ENV, WEBHOOK_SECRET_ENV)
+"""What the file of secrets beside a description may hold (``scripts/wxcc_tenant_env.py``)."""
+MIN_TOKEN_LENGTH = 20
+"""Shorter than any access token; a fixed rule of what is sent, not a setting."""
+REFUSAL_LENGTH = 700
+"""How much of a refusal is shown: enough for the list of words the API would have taken."""
 PAGE_SIZE = 100
 MAX_PAGES = 20
 TIMEOUT_SECONDS = 30.0
@@ -81,12 +92,22 @@ class Resource:
     delete: str | None = None
 
 
+SHAPE_SAMPLE = 20
+"""How many objects of a kind ``shape`` looks at."""
+SHAPE_WORDS = 6
+SHAPE_LARGEST_NUMBER = 100_000
+"""A larger number is a moment or an amount of something, not a setting worth showing."""
+FIXED_WORD = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")
+"""A value the API itself defines, such as ``SKILLS_BASED`` or ``Boolean``: one plain word. An id,
+an address, a sentence and anything else that may be someone's text does not fit."""
+
 RESOURCES = {
     "skills": Resource("/skill", "/skill", "/skill"),
     "skill_profiles": Resource("/skill-profile", "/skill-profile", "/skill-profile"),
     "multimedia_profiles": Resource(
         "/multimedia-profile", "/multimedia-profile", "/multimedia-profile"
     ),
+    "sites": Resource("/site", "/site", "/site"),
     # A layout's content is not in version 1 of the syntax: made by hand, removed here.
     "desktop_layouts": Resource("/v2/desktop-layout", None, "/desktop-layout"),
     "teams": Resource("/team", "/team", "/team"),
@@ -97,9 +118,16 @@ RESOURCES = {
     "channels": Resource("/v2/channel", "/channel", "/channel"),
     "assets": Resource("/v2/asset", "/asset", "/asset"),
     "entry_points": Resource("/v2/entry-point", "/entry-point", "/entry-point"),
-    "sites": Resource("/site"),
 }
 """Every kind the executor reads; ``flows`` live under the flow project instead."""
+READ = (*RESOURCES, "flows")
+"""The kinds that are read, in the order they are read."""
+SETTINGS = {
+    "tenant_configuration": "/tenant-configuration",
+    "organization_setting": "/organization-setting",
+}
+"""What the tenant as a whole is set to, such as the waiting times per channel type that show
+which digital features it has. ``shape`` can show them; nothing here reads or changes them."""
 
 
 class Refused(Exception):  # noqa: N818 - an answer of the API, like ExportRefused
@@ -136,7 +164,7 @@ class Api:
         """
         response = self.http.request(method, path, **how)
         if not response.is_success:
-            raise Refused(response.status_code, " ".join(response.text.split())[:300])
+            raise Refused(response.status_code, " ".join(response.text.split())[:REFUSAL_LENGTH])
         return response.json() if response.content else None
 
     def listing(self, path: str, size: str = "pageSize") -> list[dict[str, Any]]:
@@ -161,6 +189,8 @@ class State:
     def __init__(self) -> None:
         """Start empty; ``read_state`` fills it."""
         self.items: dict[str, dict[str, dict[str, Any]]] = {}
+        self.unreadable: dict[str, str] = {}
+        """Per kind whose listing was refused: the call and its answer."""
 
     def find(self, kind: str, name: str) -> dict[str, Any] | None:
         """Return the object of ``kind`` called ``name``, if the tenant has it."""
@@ -175,21 +205,125 @@ class State:
         self.items.get(kind, {}).pop(name, None)
 
 
-def read_state(api: Api) -> State:
-    """Read every kind of object from the tenant.
+def _other_version(path: str) -> str:
+    """Return a listing's address in the API's other version (``/x`` and ``/v2/x``)."""
+    return path.removeprefix("/v2") if path.startswith("/v2/") else f"/v2{path}"
+
+
+def _listed(api: Api, state: State, kind: str, paths: Sequence[str], size: str) -> None:
+    """Read one kind into ``state``, from the first of ``paths`` that exists.
+
+    The reference names some listings under ``/v2`` and some without; which one a tenant
+    answers is only known by asking, so a 404 tries the other. A kind that still cannot be
+    read is recorded in ``state.unreadable`` instead of stopping the run: one snapshot then
+    shows every address that needs a correction.
 
     Raises:
-        Refused: When a listing is refused.
+        Refused: When the token is not accepted (401): nothing else will be either.
     """
-    state = State()
-    for kind, resource in RESOURCES.items():
+    answer = 0
+    for path in paths:
+        try:
+            items = api.listing(path, size)
+        except Refused as refused:
+            if refused.status == 401:
+                raise Refused(
+                    401, "the token is not accepted: expired, or not a token"
+                ) from refused
+            answer = answer or refused.status
+            if refused.status == 404:
+                continue
+            break
         key = "email" if kind == "users" else "name"
-        for item in api.listing(api.config(resource.listing)):
+        for item in items:
             name = str(item.get(key) or "")
             state.put(kind, name.lower() if kind == "users" else name, item)
-    for item in api.listing(api.flows("/flows"), size="size"):
-        state.put("flows", str(item.get("name") or ""), item)
+        return
+    state.unreadable[kind] = f"GET {paths[0]} answered {answer}"
+
+
+def read_state(api: Api) -> State:
+    """Read every kind of object from the tenant; see ``State.unreadable`` for what was refused.
+
+    Raises:
+        Refused: When the token is not accepted.
+    """
+    state = State()
+    for kind in READ:
+        _listed(api, state, kind, *_addresses(api, kind))
     return state
+
+
+def _addresses(api: Api, kind: str) -> tuple[list[str], str]:
+    """Return the addresses a kind's listing may have, the reference's first, and its size key."""
+    if kind == "flows":
+        return [api.flows("/flows"), api.flows("/v2/flows")], "size"
+    listing = SETTINGS.get(kind) or RESOURCES[kind].listing
+    return [api.config(listing), api.config(_other_version(listing))], "pageSize"
+
+
+def shape(api: Api, kinds: Sequence[str]) -> Iterator[str]:
+    """Yield, per kind, how the tenant answers its listing: the fields, not what is in them.
+
+    A value is shown only when it is a fixed word of the API (``SKILLS_BASED``), a boolean or a
+    small number; a name, a description and any other text is ``text``. Of a user only the
+    names of the fields are shown. The call is the one ``read_state`` sends, so both count the
+    same objects; an answer that is one object (a setting of the tenant) is shown as that one.
+    """
+    for kind in kinds:
+        paths, size = _addresses(api, kind)
+        for path in paths:
+            try:
+                body = api.send("GET", path, params={"page": "0", size: str(PAGE_SIZE)})
+            except Refused as refused:
+                yield f"{kind}: GET {path} answered {refused.status}"
+                continue
+            paged = isinstance(body, dict) and isinstance(body.get("data"), list)
+            listed = body["data"] if paged else body if isinstance(body, list) else [body]
+            items = [item for item in listed if isinstance(item, dict)][:SHAPE_SAMPLE]
+            yield f"{kind}: GET {path} answered {_outline(body)}"
+            yield from (f"  {line}" for line in _fields(items, values=kind != "users"))
+            break
+
+
+def _outline(body: object) -> str:
+    """Describe the top of an answer: a list and its size, or an object and its parts."""
+    if isinstance(body, list):
+        return f"a list of {len(body)}"
+    if not isinstance(body, dict):
+        return type(body).__name__
+    parts = (
+        f"{key} ({f'list of {len(value)}' if isinstance(value, list) else type(value).__name__})"
+        for key, value in body.items()
+    )
+    return f"an object with {', '.join(parts)}"
+
+
+def _fields(items: Sequence[Mapping[str, Any]], *, values: bool) -> Iterator[str]:
+    """Yield one line per field the items have, with the fixed words seen in it when allowed."""
+    seen: dict[str, set[str]] = {}
+    for item in items:
+        for key, value in item.items():
+            seen.setdefault(key, set()).add(_word(key, value))
+    for key in sorted(seen):
+        yield f"{key} = {' | '.join(sorted(seen[key])[:SHAPE_WORDS])}" if values else key
+    if not seen:
+        yield "no objects"
+
+
+def _word(key: str, value: object) -> str:
+    """Return what may be shown of one value: its fixed word, or only what kind of thing it is."""
+    if value is None or isinstance(value, bool):
+        return json.dumps(value)
+    if isinstance(value, int):
+        return str(value) if abs(value) < SHAPE_LARGEST_NUMBER else "number"
+    if isinstance(value, dict):
+        return "{" + ", ".join(sorted(value)) + "}"
+    if isinstance(value, list):
+        inner = sorted({k for item in value if isinstance(item, dict) for k in item})
+        return "[{" + ", ".join(inner) + "}]" if inner else f"[{len(value)}]"
+    named = key == "name" or key.endswith(("Name", "description"))
+    return value if isinstance(value, str) and not named and FIXED_WORD.match(value) else "text"
 
 
 @dataclass(frozen=True)
@@ -464,7 +598,7 @@ class Runner:
         )
         ids = {
             str(item["id"]): [kind, described]
-            for kind in (*KINDS, "sites")
+            for kind in KINDS
             if kind not in ("users", "flows")
             for described in self._described(kind)
             if (item := self.state.find(kind, described)) is not None
@@ -474,21 +608,29 @@ class Runner:
         (self.flows_dir / f"{name}.json").write_text(json.dumps(saved, indent=2) + "\n")
 
     def _described(self, kind: str) -> list[str]:
-        """Return the names of a kind the description uses (a site: those of its teams)."""
+        """Return the names of a kind the description uses (a site: also those of its teams)."""
+        names = names_of(self.tenant, kind)
         if kind == "sites":
-            return sorted({team.site for team in self.tenant.teams if team.site})
-        return names_of(self.tenant, kind)
+            return sorted({*names, *(team.site for team in self.tenant.teams if team.site)})
+        return names
 
 
 def snapshot(tenant: Tenant, state: State) -> Iterator[str]:
-    """Yield, per described object, whether the tenant has it, and what else carries the prefix."""
+    """Yield, per described object, whether the tenant has it, and what else carries the prefix.
+
+    Two lines come first: how many objects of each kind were read, so a listing that came back
+    empty is seen, and the names of the sites, for a team that names one the tenant has.
+    """
+    counts = [f"{kind} {len(state.items.get(kind, {}))}" for kind in READ]
+    yield f"tenant holds: {', '.join(counts)}"
+    yield f"sites: {', '.join(sorted(state.items.get('sites', {}))) or 'none'}"
     prefix = tenant.variables.get(PREFIX, "")
     for kind in KINDS:
         described = names_of(tenant, kind)
         for position, name in enumerate(described, 1):
             shown = f"user {position}" if kind == "users" else name
             word = "exists" if state.find(kind, name) is not None else "missing"
-            yield f"{kind} {shown}: {word}"
+            yield f"{kind} {shown}: {'unknown' if kind in state.unreadable else word}"
         if kind == "users" or not prefix:
             continue
         for name in sorted(state.items.get(kind, {})):
@@ -499,14 +641,18 @@ def snapshot(tenant: Tenant, state: State) -> Iterator[str]:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("snapshot", "build", "teardown", "save-flows"):
+    for name in ("shape", "snapshot", "build", "teardown", "save-flows"):
         command = commands.add_parser(name)
         command.add_argument("file", type=Path)
         command.add_argument("--base-url", help="the API host, when not that of the region")
         command.add_argument("--org", help="the organisation id you mean; needed to change it")
         command.add_argument("--flows", type=Path, help="directory of saved flows")
+        command.add_argument(
+            "--env-file", type=Path, help="the file of secrets, when not beside the description"
+        )
         if name in ("build", "teardown"):
             command.add_argument("--execute", action="store_true", help="send the calls")
+        if name in ("shape", "build", "teardown"):
             command.add_argument("--kinds", help="only these kinds, separated by commas")
     commands.choices["teardown"].add_argument("--prefix", help="the prefix, typed out")
     commands.choices["teardown"].add_argument(
@@ -517,14 +663,8 @@ def _parser() -> argparse.ArgumentParser:
 
 def _description(path: Path, out: Any) -> tuple[Tenant | None, int]:
     """Read and check a description; ``None`` with the exit code when it cannot be applied."""
-    try:
-        tenant = parse(json.loads(path.read_text()))
-    except ValidationError as error:
-        for problem in error.errors(include_input=False, include_url=False):
-            out(f"syntax {'.'.join(str(p) for p in problem['loc'])}: {problem['msg']}\n")
-        return None, 2
-    except ValueError as error:  # not JSON, or a variable that is not defined
-        out(f"syntax: {error}\n")
+    tenant = load(path, out)
+    if tenant is None:
         return None, 2
     errors = [f for f in check(tenant) if f.level == "error"]
     for finding in errors:
@@ -536,8 +676,9 @@ def _refusal(args: argparse.Namespace, tenant: Tenant, org: str | None) -> str |
     """Return why this run may not start, if anything stands in its way."""
     execute = getattr(args, "execute", False)
     kinds = (getattr(args, "kinds", None) or "").split(",")
-    if getattr(args, "kinds", None) and not set(kinds) <= set(KINDS):
-        return f"--kinds takes: {', '.join(KINDS)}"
+    allowed = (*READ, *SETTINGS) if args.command == "shape" else KINDS
+    if getattr(args, "kinds", None) and not set(kinds) <= set(allowed):
+        return f"--kinds takes: {', '.join(allowed)}"
     if args.org and org and args.org != org:
         return f"--org {args.org} is not the organisation of the token"
     if not (args.org or org):
@@ -568,14 +709,29 @@ def main(
         env: Stands in for the process environment in tests.
     """
     args = _parser().parse_args(argv)
-    values = os.environ if env is None else env
+    values = dict(os.environ if env is None else env)
     out = sys.stdout.write
     tenant, code = _description(args.file, out)
     if tenant is None:
         return code
-    token = values.get(TOKEN_ENV)
+    try:
+        out(_secrets(args.env_file, beside(args.file), values))
+    except Unusable as unusable:
+        out(f"refused: {unusable}\n")
+        return 2
+    token = _token(values.get(TOKEN_ENV, ""))
     if not token:
-        out(f"refused: set {TOKEN_ENV} to a token of the test tenant\n")
+        out(
+            f"refused: {TOKEN_ENV} is not set: give it a token of the test tenant in "
+            f"{args.env_file or beside(args.file)} or in this shell (a variable set in another "
+            "terminal tab does not count; docs/wxcc-tenant.md, The executor)\n"
+        )
+        return 2
+    if not _looks_like_a_token(token):
+        out(
+            f"refused: {TOKEN_ENV} does not look like an access token ({_shape(token)}): "
+            "was something else copied? Nothing was sent\n"
+        )
         return 2
     base = args.base_url or f"https://api.wxcc-{tenant.region}.cisco.com"
     with httpx.Client(
@@ -587,17 +743,96 @@ def main(
         try:
             return _run(args, tenant, http, values, out)
         except Refused as refused:
-            out(f"failed: the tenant could not be read ({refused.status})\n")
+            size = f"; what was given has {_shape(token)}" if refused.status == 401 else ""
+            out(f"failed: {refused.detail} ({refused.status}){size}\n")
         except httpx.HTTPError:
             out(f"failed: {base} could not be reached\n")
         return 1
 
 
+def _secrets(named: Path | None, default: Path, values: dict[str, str]) -> str:
+    """Fill ``values`` from the file of secrets and return the line that says what was taken.
+
+    The file is the one ``--env-file`` names, else the one beside the description when it is
+    there. A value the environment already has wins: what was set for one command is meant.
+
+    Raises:
+        Unusable: When the file is named or there, and cannot be used.
+    """
+    path = named or default
+    if named is None and not path.exists():
+        return ""
+    taken = []
+    for name, value in read_secrets(path, SECRET_NAMES).items():
+        if not values.get(name):
+            values[name] = value
+            taken.append(name)
+    return f"note: {', '.join(taken)} read from {path}\n" if taken else ""
+
+
+def _token(given: str) -> str:
+    """Return the token as it was meant: without spaces around it, quotes or the word Bearer."""
+    token = given.strip().strip("\"'").strip()
+    return token[7:].strip() if token.lower().startswith("bearer ") else token
+
+
+def _looks_like_a_token(token: str) -> bool:
+    """Return whether ``token`` can be an access token: one word of plain characters.
+
+    What is in the variable may be anything that was on a clipboard; only something that can
+    be a token is sent to the platform.
+    """
+    return (
+        len(token) >= MIN_TOKEN_LENGTH
+        and token.isascii()
+        and not any(c.isspace() or not c.isprintable() for c in token)
+    )
+
+
+def _shape(token: str) -> str:
+    """Describe a token without showing it: its size, and whether it is one word."""
+    words = len(token.split())
+    return f"{len(token)} characters" + (f" in {words} words" if words > 1 else "")
+
+
 def _organisation(http: httpx.Client) -> str | None:
-    """Return the organisation the token belongs to, when the API tells."""
+    """Return the organisation the token belongs to, when the API tells.
+
+    Raises:
+        Refused: When the token is not accepted (401): naming the organisation would not help.
+    """
     response = http.get("/v2/subscriptions")
+    if response.status_code == 401:
+        raise Refused(401, "the token is not accepted: expired, or not a token at all")
     org = (response.json().get("meta") or {}).get("orgId") if response.is_success else None
     return org if isinstance(org, str) else None
+
+
+def _settle_region(http: httpx.Client, org: str, out: Any) -> None:
+    """Point ``http`` at the regional host that knows the organisation.
+
+    The subscriptions answer on any host, the configuration only in the organisation's own
+    region: there the wrong host answers 404, as ``wxcc-config-check`` found. The host of the
+    description is tried first and the others only after its 404.
+
+    Raises:
+        Refused: When no region knows the organisation.
+    """
+    probe = f"/organization/{org}/v2/entry-point"
+    described = str(http.base_url).rstrip("/")
+    if http.get(probe, params={"pageSize": "1"}).status_code != 404:
+        return
+    for region in REGIONS:
+        host = f"https://api.wxcc-{region}.cisco.com"
+        if host == described:
+            continue
+        if http.get(f"{host}{probe}", params={"pageSize": "1"}).status_code == 200:
+            out(f"note: the organisation lives in {region}, not on {described}: using {host}\n")
+            http.base_url = httpx.URL(host)
+            return
+    raise Refused(
+        404, "no region knows this organisation: is the token of a Contact Center tenant?"
+    )
 
 
 def _run(
@@ -610,14 +845,26 @@ def _run(
         out(f"refused: {refusal}\n")
         return 2
     execute = bool(getattr(args, "execute", False))
-    state = read_state(api := Api(http, args.org or org or ""))
+    api = Api(http, args.org or org or "")
+    if not args.base_url:
+        _settle_region(http, api.org, out)
+    if args.command == "shape":
+        chosen = args.kinds.split(",") if args.kinds else READ
+        out(f"organisation {api.org} | shape | read only\n")
+        out("".join(f"{line}\n" for line in shape(api, chosen)))
+        return 0
+    state = read_state(api)
     kinds = (getattr(args, "kinds", None) or ",".join(KINDS)).split(",")
     runner = Runner(api, tenant, state, execute=execute, kinds=kinds, flows_dir=args.flows, env=env)
     sending = "executing" if execute else "dry run: nothing is sent (--execute sends)"
     out(f"organisation {api.org} | {tenant.name} | {args.command} | {sending}\n")
+    out("".join(f"unreadable {kind}: {why}\n" for kind, why in state.unreadable.items()))
     if args.command == "snapshot":
         out("".join(f"{line}\n" for line in snapshot(tenant, state)))
-        return 0
+        return int(bool(state.unreadable))
+    if state.unreadable:
+        out("refused: nothing is planned on a tenant that is only partly read\n")
+        return 1
     if args.command == "save-flows":
         out("".join(f"flows {name}: {word}\n" for name, word in runner.save_flows()))
         return 0

@@ -14,6 +14,12 @@ import httpx
 
 ORG = "0f0e0d0c-0000-4000-8000-000000000001"
 """The organisation the fake token belongs to."""
+TOKEN = "fake-access-token-0123456789"
+"""The one access token the fake tenant accepts."""
+SKILL_TYPES = frozenset({"BOOLEAN", "PROFICIENCY", "TEXT", "ENUM"})
+"""The skill types a tenant takes: upper case, as the lab tenant answered on 2026-12-18."""
+DISPLAY_NAME = re.compile(r"[A-Za-z0-9_-]+( [A-Za-z0-9_-]+)*")
+"""What a tenant takes as a field's display name, as the lab tenant answered on 2026-12-18."""
 PAGED = frozenset({"channel", "asset", "entry-point", "contact-service-queue", "desktop-layout"})
 """Resources whose listing is the ``/v2`` shape: ``{"meta": ..., "data": [...]}``."""
 _OBJECT = re.compile(
@@ -28,9 +34,13 @@ class FakeTenant:
     """Stands in for one organisation's configuration and its flows.
 
     ``objects`` holds the configuration per resource (``skill``, ``team``, ...), ``flows`` the
-    flow documents by id, ``writes`` every call that was not a GET as ``(method, path, body)``.
+    flow documents by id, ``writes`` every call that was not a GET as ``(method, path, body)``,
+    ``calls`` how many calls arrived at all.
     ``refuse`` names writes that answer 400, as ``(method, resource)``; the answer repeats the
-    request, as an API may. ``page_size`` caps a page of a listing, whatever was asked.
+    request, as an API may. ``page_size`` caps a page of a listing, whatever was asked. ``host``,
+    when set, is the one regional host that knows the organisation: every other host answers
+    404 to anything but the subscriptions. ``unlisted`` names listings that do not exist, by the
+    part of their path after the organisation's id (``/v2/user``).
     """
 
     def __init__(self) -> None:
@@ -38,8 +48,11 @@ class FakeTenant:
         self.flows: dict[str, dict[str, Any]] = {}
         self.published: list[str] = []
         self.writes: list[tuple[str, str, Any]] = []
+        self.calls = 0
         self.refuse: set[tuple[str, str]] = set()
         self.page_size = 100
+        self.host: str | None = None
+        self.unlisted: set[str] = set()
 
     def add(self, resource: str, **fields: Any) -> dict[str, Any]:
         """Put an object in the tenant, as if it was made earlier; return it with its id."""
@@ -61,10 +74,15 @@ class FakeTenant:
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
-        if request.headers.get("Authorization") != "Bearer test-token":
+        self.calls += 1
+        if request.headers.get("Authorization") != f"Bearer {TOKEN}":
             return httpx.Response(401)
         if path == "/v2/subscriptions":
             return httpx.Response(200, json={"meta": {"orgId": ORG}, "data": []})
+        if self.host is not None and request.url.host != self.host:
+            return httpx.Response(404)
+        if request.method == "GET" and path.split(ORG, 1)[-1] in self.unlisted:
+            return httpx.Response(404)
         body = _body(request)
         if request.method != "GET":
             self.writes.append((request.method, path, body))
@@ -90,6 +108,25 @@ class FakeTenant:
                 return httpx.Response(200, json={"meta": {"totalPages": pages}, "data": page})
             return httpx.Response(200, json=page)
         if ident is None and request.method == "POST":
+            if resource == "skill" and body.get("skillType") not in SKILL_TYPES:
+                return httpx.Response(400, json={"error": {"reason": "Bad payload: skillType"}})
+            if resource == "contact-service-queue" and body.get("channelType") != "TELEPHONY":
+                extra = sorted({"checkAgentAvailability", "maxActiveContacts"} & set(body))
+                if extra:
+                    reason = ", ".join(f"{name}: unsupported property." for name in extra)
+                    return httpx.Response(400, json={"error": {"reason": f"[{reason}]"}})
+            if body.get("channelType") == "CUSTOM_MESSAGING" and resource.endswith("queue"):
+                if body.get("imiOrgType") not in ("MIXED_MODE", "IMI"):
+                    reason = "[imiOrgType: invalid value. Should have a valid value.]"
+                    return httpx.Response(400, json={"error": {"reason": reason}})
+            for field in body.get("dataSchema") or [] if resource == "asset" else []:
+                if not DISPLAY_NAME.fullmatch(field["displayName"]):
+                    reason = "dataSchema.displayName: should only contain alphanumeric characters"
+                    return httpx.Response(400, json={"error": {"reason": reason}})
+            if resource == "multimedia-profile" and "manuallyAssignable" not in body:
+                return httpx.Response(
+                    400, json={"error": {"reason": "Manually Assignable missing"}}
+                )
             item = {"id": str(uuid.uuid4()), **body}
             items.append(item)
             return httpx.Response(201, json=item)

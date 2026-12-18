@@ -459,6 +459,30 @@
       "title": "Service",
       "type": "object"
     },
+    "Site": {
+      "additionalProperties": false,
+      "description": "A site of the tenant, for an environment that brings its own.\n\nThe platform asks every site for a multimedia profile; a team or a user with a profile of\ntheir own overrides it.",
+      "properties": {
+        "multimedia_profile": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Multimedia Profile",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "multimedia_profile"
+      ],
+      "title": "Site",
+      "type": "object"
+    },
     "Skill": {
       "additionalProperties": false,
       "description": "A skill definition.\n\nAttributes:\n    name: The skill's name at the contact center.\n    code: The contact-center code OpenPlanner sends for it (*Skills and capacity*); empty\n        is the name. It lets the name carry the environment's prefix while the code stays.\n    type: The kind of value a profile holds of it.\n    values: The choices of an ``enum`` skill.",
@@ -770,6 +794,14 @@
         "$ref": "#/$defs/Service"
       },
       "title": "Services",
+      "type": "array"
+    },
+    "sites": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Site"
+      },
+      "title": "Sites",
       "type": "array"
     },
     "skill_profiles": {

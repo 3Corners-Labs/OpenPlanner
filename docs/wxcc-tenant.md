@@ -18,15 +18,20 @@ tenant is still judged by `python -m app.cli wxcc-config-check` and **Check inte
 | `scripts/wxcc_tenant_apply.py` | the executor: reads the tenant, builds what is missing, removes what the prefix marks |
 | `scripts/wxcc_tenant_payloads.py` | what the configuration API is sent for each kind of object |
 | `docs/wxcc-tenant/v1.json` | the JSON Schema of the syntax, generated; a test fails when it differs |
-| `docs/wxcc-tenant/lab.json` | an example: one team with two skills; a service whose bookings become work items on a skills-based queue, and one whose bookings become conversations |
+| `docs/wxcc-tenant/example.json` | an example: one team with two skills; a service whose bookings become work items on a skills-based queue, and one whose bookings become conversations |
 | `docs/wxcc-tenant/capabilities.json` | per kind of object: the call of the configuration API that makes it and the one that removes it, the MCP tools, and where a person does it |
 
 ```sh
-uv run python -m scripts.wxcc_tenant check docs/wxcc-tenant/lab.json   # 0 ok, 1 errors, 2 syntax
-uv run python -m scripts.wxcc_tenant plan docs/wxcc-tenant/lab.json    # refused while errors remain
-uv run python -m scripts.wxcc_tenant plan docs/wxcc-tenant/lab.json --teardown  # the way back
+uv run python -m scripts.wxcc_tenant check docs/wxcc-tenant/example.json   # 0 ok, 1 errors, 2 syntax
+uv run python -m scripts.wxcc_tenant plan docs/wxcc-tenant/example.json    # refused while errors remain
+uv run python -m scripts.wxcc_tenant plan docs/wxcc-tenant/example.json --teardown  # the way back
 uv run python -m scripts.wxcc_tenant schema > docs/wxcc-tenant/v1.json # after changing the syntax
 ```
+
+The example is not a tenant of yours: the tests read it, and it stays as it is. For a tenant,
+copy it to a folder outside the repository under the tenant's name (`lab.json` in the commands
+below) and change the copy: a real description names staff addresses, and its secrets stand
+beside it (*The secrets*).
 
 ## The syntax (version 1)
 
@@ -43,8 +48,9 @@ kinds above it, by name.
 | `skills` | `name`, `code` (empty: the name), `type` (`boolean`; `proficiency`, `text`, `enum`), `values` (for `enum`) | – |
 | `skill_profiles` | `name`, `skills`: list of `skill`, `value` (`true`) | skills |
 | `multimedia_profiles` | `name`, `work_item` (1), `custom_messaging`, `telephony`, `chat`, `email`, `social` (0) | – |
+| `sites` | `name`, `multimedia_profile` (the platform asks every site for one) | multimedia profiles |
 | `desktop_layouts` | `name`, `description` (the layout's content is not in version 1) | – |
-| `teams` | `name`, `site` (a name; the site itself is not a kind in version 1 and must exist), `skill_profile`, `multimedia_profile`, `desktop_layout` | the three profiles |
+| `teams` | `name`, `site` (a name: one of `sites`, or a site the tenant already has), `skill_profile`, `multimedia_profile`, `desktop_layout` | the three profiles |
 | `users` | `email`, `teams`, `skill_profile`, `multimedia_profile` | teams, profiles |
 | `queues` | `name`, `channel_type` (`work_item`; `custom_messaging`, …), `routing` (`skills_based`; `longest_available_agent`), `teams` | teams |
 | `channels` | `name`, `type` (`work_item`; `custom_messaging`) | – |
@@ -228,7 +234,7 @@ no address.
 command reads the tenant first; none sends a change without `--execute`.
 
 ```sh
-export WXCC_TENANT_TOKEN=…        # a token of the test tenant; never in a file or an argument
+uv run python -m scripts.wxcc_tenant_apply shape lab.json        # the fields the tenant answers with
 uv run python -m scripts.wxcc_tenant_apply snapshot lab.json     # exists, missing, extra
 uv run python -m scripts.wxcc_tenant_apply build lab.json        # dry run: the calls and bodies
 uv run python -m scripts.wxcc_tenant_apply build lab.json --execute --org ORG_ID
@@ -236,6 +242,32 @@ uv run python -m scripts.wxcc_tenant_apply teardown lab.json     # dry run
 uv run python -m scripts.wxcc_tenant_apply teardown lab.json --execute --org ORG_ID \
     --prefix LAB --flows ../flows
 ```
+
+**The secrets.** The token and a messaging asset's webhook stand in a file beside the
+description, with its name: `lab.env` for `lab.json` (`--env-file` names another). The executor
+reads it by itself:
+
+```sh
+# lab.env, beside lab.json, outside any repository; chmod 600
+# The access token, not the refresh token or a client secret.
+WXCC_TENANT_TOKEN=
+# Only a messaging asset needs these: the address and secret of Chat messages in the portal.
+WXCC_TENANT_WEBHOOK_URL=
+WXCC_TENANT_WEBHOOK_SECRET=
+```
+
+A file that other accounts can read, or that stands inside a git repository, is refused, and a
+line that is wrong is named by its number only. A comment is a line of its own that starts with
+`#`; a name left empty counts as not given. A run says in a `note` line which names it took
+from the file, never a value. The same names set in the shell win over the file, for one
+command with another token:
+
+```sh
+WXCC_TENANT_TOKEN="$(pbpaste)" uv run python -m scripts.wxcc_tenant_apply snapshot lab.json
+```
+
+What does not look like an access token (too short, more than one word) is refused before
+anything is sent; a token the platform does not accept is reported with its size, not its value.
 
 | Outcome | Meaning |
 |---|---|
@@ -246,8 +278,26 @@ uv run python -m scripts.wxcc_tenant_apply teardown lab.json --execute --org ORG
 | `by hand` | not made by the executor: a flow without a saved file, a desktop layout |
 | `failed` | the API refused; the run stops there. Run it again after the cause is gone: what exists is skipped |
 
-Exit code 0, 1 when an executed run has a `blocked` or `failed` step or the description has
-errors, 2 for a refusal before anything is read or sent.
+Exit code 0, 1 when an executed run has a `blocked` or `failed` step, the description has
+errors or the tenant cannot be read, 2 for a refusal before anything is read or sent.
+
+**The shape of the answers.** `shape` asks each listing for a few objects and prints the names
+of their fields, with a value only where it is a fixed word of the API (`SKILLS_BASED`), a
+boolean or a small number; a name, a description, an id and any other text is `text`, and of a
+user only the field names are shown. It is how the bodies in `scripts/wxcc_tenant_payloads.py`
+are compared with objects that someone made by hand in the tenant, before the first write.
+`--kinds tenant_configuration,organization_setting` shows what the tenant as a whole is set to
+(read only): a waiting time for work items or custom messaging there tells that the tenant has
+that digital feature.
+
+**Reading the tenant.** The configuration answers only on the host of the organisation's own
+region; another host answers 404. The executor tries the region of the description first and
+the others after its 404, and says so in a `note` line (`--base-url` names a host and switches
+this off). A listing is asked under the address the reference gives and, after a 404, under the
+API's other version (`/x` and `/v2/x`). A kind that still cannot be read is printed as
+`unreadable <kind>: GET <address> answered <status>`: a snapshot then shows its objects as
+`unknown` and goes on, so one run names every address to correct; a build or a teardown is
+refused, because a plan on a tenant that is only partly read would be wrong.
 
 **Safeguards.** The executor changes a tenant other people may use, so:
 
@@ -264,7 +314,8 @@ errors, 2 for a refusal before anything is read or sent.
 - The token (`WXCC_TENANT_TOKEN`; scope `cjp:config_write` to change, `cjp:config_read` to
   read) and a messaging asset's webhook (`WXCC_TENANT_WEBHOOK_URL`,
   `WXCC_TENANT_WEBHOOK_SECRET`: the address and secret of *Chat messages* in the portal) come
-  from the environment. They are not printed, also not when the API repeats a request in a
+  from the file of secrets or the environment, never from the description or an argument. They
+  are not printed, also not when the API repeats a request in a
   refusal; a user is "user 1" and what the API says about a refused user is left out.
 
 **Flows.** The executor does not write a flow's content: author it once with the MCP tools or
@@ -288,8 +339,17 @@ policy (5000 characters, no attachments). They are constants in
 
 ## Not yet seen
 
-- No write or removal has been sent to a tenant from this environment, through the API or the
-  MCP server: the calls, their bodies and the tools come from Cisco's pages, not from a run.
+- Seen on a test tenant on 2026-12-18: every listing is read (the region is found, the
+  addresses answer), and a skill, a skill profile, a multimedia profile, a site and a team are
+  made, and a queue of each kind (skills based and longest available on work items, custom
+  messaging). The tenant wanted `skillType` in upper case (`BOOLEAN`) where the reference shows
+  `Boolean` (of the other three types only the spelling is assumed), and a multimedia profile
+  with `manuallyAssignable`, which the reference calls optional; it refused
+  `checkAgentAvailability` and `maxActiveContacts` on a work item queue, which the reference
+  requires, and wanted `imiOrgType` on a custom messaging queue, which the reference names for
+  an entry point only (`MIXED_MODE` was accepted). No other kind has been written
+  and nothing has been removed yet: those calls and bodies come from Cisco's pages, not from a
+  run, and the MCP server has not been used at all.
   The executor is tested against a tenant in memory (`tests/fakes/wxcc_config_api.py`) that
   answers as the reference describes. Try a real tenant one kind at a time (`--kinds`), dry run
   first, and correct `scripts/wxcc_tenant_payloads.py` where the tenant answers otherwise.
@@ -311,8 +371,8 @@ policy (5000 characters, no attachments). They are constants in
   `customMessaging` next to chat, email and social, and the check holds each for its own kind of
   queue; on the lab tenant the test agent's desktop showed capacity 0 on every channel but
   voice (research, first run; not solved).
-- Sites. A team needs a site; the API can make and remove one, and version 1 of the syntax
-  only names it.
+- Removing a site: the reference says the platform refuses while the site still has teams or
+  users of others.
 - The meeting inside the agent desktop for a conversation: the Screen Pop on a flow variable
   `meetingLink` raised no error and showed nothing (research, eighth run).
 - The Control Hub screens of skills, skill profiles, teams, users and desktop layouts; the file

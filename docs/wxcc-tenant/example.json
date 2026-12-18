@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "name": "lab",
+  "name": "example",
   "region": "eu1",
   "variables": {"prefix": "LAB"},
   "services": [
@@ -34,6 +34,9 @@
   ],
   "multimedia_profiles": [
     {"name": "{prefix}_openplanner", "work_item": 1, "custom_messaging": 1}
+  ],
+  "sites": [
+    {"name": "{prefix}", "multimedia_profile": "{prefix}_openplanner"}
   ],
   "desktop_layouts": [
     {"name": "Global Layout", "description": "The tenant's default layout: not made here, so kept."}

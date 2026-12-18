@@ -16,7 +16,7 @@ HOME = Path(__file__).resolve().parents[2] / "docs" / "wxcc-tenant"
 
 
 def lab() -> dict[str, Any]:
-    document: dict[str, Any] = json.loads((HOME / "lab.json").read_text())
+    document: dict[str, Any] = json.loads((HOME / "example.json").read_text())
     return copy.deepcopy(document)
 
 
@@ -271,6 +271,7 @@ def test_the_prefix_marks_whole_name_parts_and_other_objects_are_left_alone() ->
 def test_there_is_no_teardown_without_a_prefix() -> None:
     document = lab()
     document["variables"]["prefix"] = ""
+    document["sites"] = []  # its name is the prefix itself
     with pytest.raises(ValueError, match="prefix"):
         teardown(parse(document), capabilities())
 
@@ -303,15 +304,15 @@ def test_the_plan_follows_the_dependencies_and_names_the_way_per_object() -> Non
 def test_the_command_checks_plans_and_prints_the_schema(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert wxcc_tenant.main(["check", str(HOME / "lab.json")]) == 0
+    assert wxcc_tenant.main(["check", str(HOME / "example.json")]) == 0
     assert "no findings" in capsys.readouterr().out
-    assert wxcc_tenant.main(["plan", str(HOME / "lab.json")]) == 0
+    assert wxcc_tenant.main(["plan", str(HOME / "example.json")]) == 0
     out = capsys.readouterr().out
     assert "wxcc-admin-config entry-point" in out
     assert "LAB_openplanner_workitem" in out
     assert "{prefix}" not in out
     assert "voorbeeld.nl" not in out.replace("afspraken@voorbeeld.nl", "")
-    assert wxcc_tenant.main(["plan", str(HOME / "lab.json"), "--teardown"]) == 0
+    assert wxcc_tenant.main(["plan", str(HOME / "example.json"), "--teardown"]) == 0
     out = capsys.readouterr().out
     assert "delete queues LAB_openplanner_balie | api: DELETE" in out
     assert "detach users user 1" in out
@@ -337,3 +338,25 @@ def test_the_command_checks_plans_and_prints_the_schema(
     assert "{tenant}" in capsys.readouterr().out
     path.write_text("{")
     assert wxcc_tenant.main(["plan", str(path)]) == 2
+
+
+def test_an_address_changed_on_the_service_only_names_the_asset_to_change() -> None:
+    document = lab()
+    document["services"][0]["business_address"] = "video@voorbeeld.nl"
+    (finding,) = check(parse(document))
+    assert finding.code == "service.asset"
+    assert "give LAB_openplanner the same address" in finding.message
+
+
+def test_a_description_that_is_not_there_is_said_plainly(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert wxcc_tenant.main(["check", str(tmp_path / "nowhere.json")]) == 2
+    assert "nowhere.json cannot be read" in capsys.readouterr().out
+    assert wxcc_tenant.main(["plan", str(tmp_path)]) == 2  # a directory is no description
+
+
+def test_a_site_needs_a_multimedia_profile_the_description_holds() -> None:
+    document = lab()
+    document["sites"][0]["multimedia_profile"] = "LAB_nowhere"
+    assert [(f.code, f.path) for f in check(parse(document))] == [("reference", "sites[LAB]")]

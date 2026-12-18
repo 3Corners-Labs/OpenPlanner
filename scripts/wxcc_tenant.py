@@ -22,7 +22,7 @@ import argparse
 import json
 import re
 import sys
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal
@@ -39,6 +39,7 @@ KINDS = (
     "skills",
     "skill_profiles",
     "multimedia_profiles",
+    "sites",
     "desktop_layouts",
     "teams",
     "users",
@@ -147,6 +148,17 @@ class MultimediaProfile(_Model):
     social: int = Field(default=0, ge=0)
 
 
+class Site(_Model):
+    """A site of the tenant, for an environment that brings its own.
+
+    The platform asks every site for a multimedia profile; a team or a user with a profile of
+    their own overrides it.
+    """
+
+    name: Name
+    multimedia_profile: Name
+
+
 class DesktopLayout(_Model):
     """A layout of the agent desktop, named and described; its content is not part of v1."""
 
@@ -159,6 +171,7 @@ class Team(_Model):
 
     name: Name
     site: str = ""
+    """The name of its site: one of ``sites``, or one the tenant already has."""
     skill_profile: Name | None = None
     multimedia_profile: Name | None = None
     desktop_layout: Name | None = None
@@ -277,6 +290,7 @@ class Tenant(_Model):
     skills: tuple[Skill, ...] = ()
     skill_profiles: tuple[SkillProfile, ...] = ()
     multimedia_profiles: tuple[MultimediaProfile, ...] = ()
+    sites: tuple[Site, ...] = ()
     desktop_layouts: tuple[DesktopLayout, ...] = ()
     teams: tuple[Team, ...] = ()
     users: tuple[User, ...] = ()
@@ -391,6 +405,8 @@ def _references(tenant: Tenant) -> Iterator[Finding]:
         uses.append(
             (f"skill_profiles[{profile.name}]", "skills", (v.skill for v in profile.skills))
         )
+    for site in tenant.sites:
+        uses.append((f"sites[{site.name}]", "multimedia_profiles", [site.multimedia_profile]))
     for team in tenant.teams:
         at = f"teams[{team.name}]"
         uses += [
@@ -546,7 +562,11 @@ def _service(tenant: Tenant, service: Service) -> Iterator[Finding]:
         None,
     )
     if asset is None:
-        yield _error("service.asset", at, f"no asset on {channel.name} has its business address")
+        there = [a.name for a in tenant.assets if a.channel == channel.name]
+        hint = f"give {' or '.join(there)} the same address" if there else "it has no asset"
+        yield _error(
+            "service.asset", at, f"no asset on {channel.name} has its business address: {hint}"
+        )
         return
     if service.task_kind == "form" and asset.data_schema is None:
         yield _error("service.schema", at, f"{asset.name} lacks the work item data schema")
@@ -761,6 +781,25 @@ def load_capabilities(path: Path) -> Capabilities:
     return capabilities
 
 
+def load(path: Path, out: Callable[[str], object]) -> Tenant | None:
+    """Read the description in ``path``; say through ``out`` why it cannot be read.
+
+    Returns:
+        The description, or ``None`` when the file is not there, is not JSON, names a variable
+        that is not defined or does not follow the syntax.
+    """
+    try:
+        return parse(json.loads(path.read_text()))
+    except OSError as error:
+        out(f"syntax: {path} cannot be read: {error.strerror}\n")
+    except ValidationError as error:
+        for problem in error.errors(include_input=False, include_url=False):
+            out(f"syntax {'.'.join(str(p) for p in problem['loc'])}: {problem['msg']}\n")
+    except ValueError as error:  # not JSON, or a variable that is not defined
+        out(f"syntax: {error}\n")
+    return None
+
+
 def _step_line(step: Step) -> str:
     """Return a step as one line of the plan: every way there is, the first one first."""
     parts = [
@@ -793,14 +832,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "schema":
         out(schema_text())
         return 0
-    try:
-        tenant = parse(json.loads(args.file.read_text()))
-    except ValidationError as error:
-        for problem in error.errors(include_input=False, include_url=False):
-            out(f"syntax {'.'.join(str(p) for p in problem['loc'])}: {problem['msg']}\n")
-        return 2
-    except ValueError as error:  # not JSON, or a variable that is not defined
-        out(f"syntax: {error}\n")
+    tenant = load(args.file, out)
+    if tenant is None:
         return 2
     findings = check(tenant)
     for finding in findings:

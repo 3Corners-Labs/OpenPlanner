@@ -20,6 +20,7 @@ from scripts.wxcc_tenant import (
     EntryPoint,
     MultimediaProfile,
     Queue,
+    Site,
     Skill,
     SkillProfile,
     Team,
@@ -40,17 +41,36 @@ CHANNEL_TYPES = {
     "social": "SOCIAL_CHANNEL",
 }
 """The API's word for each channel type of the syntax."""
-SKILL_TYPES = {"boolean": "Boolean", "proficiency": "Proficiency", "text": "Text", "enum": "enum"}
-"""The API's word for each skill type of the syntax."""
+SKILL_TYPES = {"boolean": "BOOLEAN", "proficiency": "PROFICIENCY", "text": "TEXT", "enum": "ENUM"}
+"""The API's word for each skill type of the syntax. Upper case: the reference lists ``Boolean``,
+the lab tenant refused it on 2026-12-18 and named its own words, which start with ``BO``."""
 DISPLAY_NAMES = {
     "bookingReference": "Afspraak",
     "firstName": "Voornaam",
     "startTime": "Starttijd",
     "groupName": "Team",
     "meetingLink": "Videogesprek",
-    "kind": "Soort (scheduled/direct/cancelled/probe)",
+    "kind": "Soort",
 }
-"""What the agent reads next to each field of a work item: the schema table of the runbook."""
+"""What the agent reads next to each field of a work item: the schema table of the runbook. The
+platform takes letters, digits, a space between words, ``_`` and ``-`` in a display name, and
+refused brackets and slashes on 2026-12-18."""
+MEDIA = ("telephony", "chat", "email", "social", "workItem", "customMessaging")
+"""The channel types a multimedia profile counts. The platform also wants, per type, how many
+contacts an agent may take by hand next to what is routed (``manuallyAssignable``): none here,
+every task of a test comes through its queue. The reference calls the object optional; the lab
+tenant refused a profile without it on 2026-12-18."""
+VOICE_ONLY_QUEUE_FIELDS = frozenset({"telephony"})
+"""The channel types whose queue takes ``checkAgentAvailability`` and ``maxActiveContacts``. The
+reference requires both for every queue; the lab tenant refused them as unsupported on a work
+item queue on 2026-12-18. Telephony is where Control Hub shows them; the other types are not
+tried."""
+DIGITAL_ORG_TYPE = "MIXED_MODE"
+"""What a custom messaging queue says about the organisation's digital channels: the platform's
+own next to those of its messaging service (the other value is ``IMI``: only the latter). The
+reference names ``imiOrgType`` for an entry point only; the lab tenant refused a custom
+messaging queue without it on 2026-12-18 and made the queue with this value. A tenant whose
+digital channels are all of the messaging service may want ``IMI``: not tried."""
 SERVICE_LEVEL_SECONDS = 60
 MAX_ACTIVE_CONTACTS = 50
 MAX_SECONDS_IN_QUEUE = 3600
@@ -122,12 +142,21 @@ def _multimedia_profile(item: MultimediaProfile, _: Context) -> dict[str, Any]:
         "social": item.social,
         "workItem": item.work_item,
         "customMessaging": item.custom_messaging,
+        "manuallyAssignable": dict.fromkeys(MEDIA, 0),
+    }
+
+
+def _site(item: Site, context: Context) -> dict[str, Any]:
+    return {
+        "name": item.name,
+        "active": True,
+        "multimediaProfileId": context.ids("multimedia_profiles", item.multimedia_profile),
     }
 
 
 def _team(item: Team, context: Context) -> dict[str, Any]:
     if not item.site:
-        raise Blocked("a team needs a site: name one that exists in the tenant")
+        raise Blocked("a team needs a site: describe one, or name one the tenant has")
     body: dict[str, Any] = {
         "name": item.name,
         "teamType": "AGENT",
@@ -153,9 +182,7 @@ def _queue(item: Queue, context: Context) -> dict[str, Any]:
         "queueType": "INBOUND",
         "channelType": CHANNEL_TYPES[item.channel_type],
         "active": True,
-        "checkAgentAvailability": False,
         "serviceLevelThreshold": SERVICE_LEVEL_SECONDS,
-        "maxActiveContacts": MAX_ACTIVE_CONTACTS,
         "maxTimeInQueue": MAX_SECONDS_IN_QUEUE,
         "routingType": "SKILLS_BASED" if skills_based else "LONGEST_AVAILABLE_AGENT",
         "queueRoutingType": "TEAM_BASED",
@@ -169,6 +196,10 @@ def _queue(item: Queue, context: Context) -> dict[str, Any]:
     }
     if skills_based:
         body["skillBasedRoutingType"] = "LONGEST_AVAILABLE_AGENT"
+    if item.channel_type == "custom_messaging":
+        body["imiOrgType"] = DIGITAL_ORG_TYPE
+    if item.channel_type in VOICE_ONLY_QUEUE_FIELDS:
+        body |= {"checkAgentAvailability": False, "maxActiveContacts": MAX_ACTIVE_CONTACTS}
     return body
 
 
@@ -238,6 +269,7 @@ _PAYLOADS: dict[str, Callable[[Any, Context], dict[str, Any]]] = {
     "skills": _skill,
     "skill_profiles": _skill_profile,
     "multimedia_profiles": _multimedia_profile,
+    "sites": _site,
     "teams": _team,
     "queues": _queue,
     "channels": _channel,
