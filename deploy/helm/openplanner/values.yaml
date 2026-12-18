@@ -30,8 +30,9 @@ allowAnyForwarder: false
 # (SMTP_HOST, SMTP_PORT, MAIL_FROM) and so on. ENVIRONMENT is prod.
 # WEBHOOK_SOURCE_NETWORKS_REQUIRED: "true" makes an inbound webhook address without allowed source
 # networks refuse every call (ADR 0124 point 3). A list of source networks is only evaluated when
-# forwardedAllowIps names the ingress pods as single hosts (an address, /32 or /128): with `*` or a
-# range the address of a caller cannot be trusted, and an address with a list refuses its calls.
+# forwardedAllowIps names the ingress pods as single hosts (comma separated addresses, /32 or
+# /128): with `*` or a range the address of a caller cannot be trusted, and an address with a list
+# refuses its calls.
 # The render therefore refuses the switch behind wider trust; keep the list at the edge instead
 # (webhookIngress.routes, docs/kubernetes.md).
 env:
@@ -76,7 +77,8 @@ webhookIngress:
   # Required with enabled: the platforms only call https on port 443 with a public certificate.
   tlsSecretName: ""
   # On every route of this host, for example the controller's body-size limit (64 KiB, ADR 0124
-  # point 6) and a read deadline.
+  # point 6) and a read deadline. A route's own annotation replaces the host's annotation of the
+  # same key, it does not add to it: a route that names its own middlewares names them all.
   annotations: {}
   # One Ingress per route, so a route can carry its own allow-list of source networks at the
   # edge (for example the contact center's published addresses on /webhooks/contact-center, and

@@ -1,0 +1,31 @@
+# Machine paths over plain http are refused with 403 and no Location, never redirected: a caller
+# configured with http:// must fail visibly, not send its body in clear and succeed on the retry
+# (ADR 0091 step 1, docs/threat-model.md). Traefik has no deny middleware, so an allow-list that
+# admits one documentation address only (192.0.2.255, never a caller) answers every call with 403.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: refuse
+  namespace: openplanner
+spec:
+  ipAllowList:
+    sourceRange:
+      - 192.0.2.255/32
+    rejectStatusCode: 403
+---
+# On port 80 only. The service is never reached: the middleware refuses first.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: plain-http-machine-paths
+  namespace: openplanner
+spec:
+  entryPoints: [web]
+  routes:
+    - kind: Rule
+      match: PathPrefix(`/webhooks`) || PathPrefix(`/api`)
+      middlewares:
+        - name: refuse
+      services:
+        - name: openplanner
+          port: 8000

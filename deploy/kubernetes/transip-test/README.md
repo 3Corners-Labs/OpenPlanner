@@ -13,5 +13,6 @@ replace every `example.nl` name and every documentation address (`192.0.2.0/24`)
 | `values/traefik.yaml` | Helm values for the Traefik chart: the TransIP load balancer with the PROXY protocol, no access log, port 80 only for the redirect and the ACME challenge |
 | `manifests/cluster-issuers.yaml` | cert-manager issuers for Let's Encrypt (staging first) |
 | `manifests/certificates.yaml` | The certificates of the portal host and the webhook host |
+| `manifests/plain-http.yaml` | `/webhooks/*` and `/api/*` over plain http refused with 403, never redirected |
 | `manifests/middlewares.yaml` | Traefik middlewares: the body-size limit for webhooks, the contact center's published source addresses, the portal's own networks |
 | `values/openplanner.yaml` | Helm values for `deploy/helm/openplanner` on this cluster |

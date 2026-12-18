@@ -24,7 +24,10 @@ accessLog:
 
 ports:
   web:
-    # Port 80 answers with a redirect to https, except the ACME challenge of cert-manager.
+    # Port 80 answers with a redirect to https. The redirect is a router of its own; priority 1
+    # puts it below every other router on this port, so the ACME challenge of cert-manager is
+    # answered here and /webhooks/* and /api/* get the 403 of manifests/plain-http.yaml
+    # (docs/runbook.md, Address and proxy: machine paths over http are refused, never redirected).
     allowACMEByPass: true
     http:
       redirections:
@@ -32,6 +35,7 @@ ports:
           to: websecure
           scheme: https
           permanent: true
+          priority: 1
     # The TransIP load balancer hands on the visitor with the PROXY protocol; trust it only from
     # the load balancer's own range (TransIP knowledge base 7207, read 2026-12-18). Check the
     # range on the cluster: a wrong one shows every visitor as one address, or refuses them.

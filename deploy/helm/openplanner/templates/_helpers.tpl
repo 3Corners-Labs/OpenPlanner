@@ -54,30 +54,40 @@ seccompProfile:
 
 
 {{/*
-Whether forwardedAllowIps names single hosts only (an address, or a /32 or /128 range). Wider
-trust means any pod in the range could say who the caller is, and the webhook gate then refuses
-every address that has a list of source networks (ADR 0124 point 4, source_unknown).
+Whether forwardedAllowIps names single hosts only, read as the application reads it
+(app/domain/webhook_sources.py, ProxyChain.standing_faults): comma separated, and each entry an
+IPv4 address with no suffix or /32, or an IPv6 address with no suffix or /128. `*`, a range and
+an entry that is no address (a name, a socket path) are not single hosts: any pod could then say
+who the caller is, or who is trusted is unknown, and the webhook gate refuses every address that
+has a list of source networks (ADR 0124 point 4, source_unknown). tests/deploy/test_helm_chart.py
+holds the two readings to one table.
 */}}
 {{- define "openplanner.trustIsSingleHosts" -}}
-{{- $single := and (ne .Values.forwardedAllowIps "") (not .Values.allowAnyForwarder) -}}
-{{- range regexSplit "[,\\s]+" (trim .Values.forwardedAllowIps) -1 -}}
-{{- if eq . "*" -}}
+{{- $single := and (ne (trim .Values.forwardedAllowIps) "") (not .Values.allowAnyForwarder) -}}
+{{- $octet := "(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])" -}}
+{{- $v4 := printf "^%s(\\.%s){3}(/32)?$" $octet $octet -}}
+{{- $v6 := "^[0-9A-Fa-f]{0,4}(:[0-9A-Fa-f]{0,4}){2,7}(/128)?$" -}}
+{{- range splitList "," .Values.forwardedAllowIps -}}
+{{- $entry := trim . -}}
+{{- if and $entry (not (or (regexMatch $v4 $entry) (regexMatch $v6 $entry))) -}}
 {{- $single = false -}}
-{{- else if contains "/" . -}}
-{{- $bits := last (splitList "/" .) -}}
-{{- if not (or (eq $bits "32") (eq $bits "128")) -}}
-{{- $single = false -}}
-{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- if $single -}}true{{- end -}}
 {{- end -}}
 
-{{/* Fail the render on a combination of values that cannot work (ADR 0124 step 5a). */}}
+{{/* The values pydantic reads as true for a boolean setting. */}}
+{{- define "openplanner.truthy" -}}
+{{- if has (lower (toString .)) (list "true" "1" "yes" "on" "t" "y") -}}true{{- end -}}
+{{- end -}}
+
+{{/* Fail the render on a combination of values that cannot work (ADR 0114, ADR 0124 step 5a). */}}
 {{- define "openplanner.checks" -}}
-{{- $required := lower (toString (default "" (index .Values.env "WEBHOOK_SOURCE_NETWORKS_REQUIRED"))) -}}
-{{- if and (has $required (list "true" "1" "yes" "on")) (not (include "openplanner.trustIsSingleHosts" .)) -}}
-{{- fail "env.WEBHOOK_SOURCE_NETWORKS_REQUIRED is on, but forwardedAllowIps is wider than single hosts: every webhook would be refused as source_unknown. Pin the ingress to single addresses, or leave the switch off and keep the list at the edge (docs/kubernetes.md, Public webhooks on a host of their own)" -}}
+{{- if and (eq (trim .Values.forwardedAllowIps) "") (not .Values.allowAnyForwarder) -}}
+{{- fail "forwardedAllowIps is required: the ingress controller's pod addresses (or set allowAnyForwarder: true knowingly)" -}}
+{{- end -}}
+{{- if and (include "openplanner.truthy" (default "" (index .Values.env "WEBHOOK_SOURCE_NETWORKS_REQUIRED"))) (not (include "openplanner.trustIsSingleHosts" .)) -}}
+{{- fail "env.WEBHOOK_SOURCE_NETWORKS_REQUIRED is on, but forwardedAllowIps is not single hosts: every webhook would be refused as source_unknown. Pin the ingress to single addresses, or leave the switch off and keep the list at the edge (docs/kubernetes.md, Webhook source networks and the ingress)" -}}
 {{- end -}}
 {{- with .Values.webhookIngress -}}
 {{- if .enabled -}}

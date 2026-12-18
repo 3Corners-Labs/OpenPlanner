@@ -342,7 +342,9 @@ platform ──https:443──► TransIP HA-IP ──TCP + PROXY protocol──
 - **The load balancer** is a `LoadBalancer` Service that TransIP turns into an HA-IP. It speaks the
   PROXY protocol to Traefik, which trusts it from the load balancer's range only
   (`89.41.168.0/26`, TransIP knowledge base 7207), so Traefik sees each caller's own address.
-  Traefik replaces any `X-Forwarded-For` a caller sends, and keeps no access log.
+  Traefik replaces any `X-Forwarded-For` a caller sends, and keeps no access log. Port 80
+  redirects to https, answers the ACME challenge, and refuses `/webhooks/*` and `/api/*` with 403
+  (`manifests/plain-http.yaml`), as the bundled proxy does.
 - **Two hosts.** The portal's host (`ingress.host`) admits the testers' own networks only
   (`portal-sources`). The webhook host (`webhookIngress.host`) serves `/webhooks/*` and nothing
   else: the chart renders one Ingress per route, refuses a route outside `/webhooks`, and sets
@@ -367,8 +369,9 @@ platform ──https:443──► TransIP HA-IP ──TCP + PROXY protocol──
 3. Traefik with `values/traefik.yaml` (the command is in the file). Note the HA-IP's address and
    point DNS for both names at it.
 4. `kubectl create namespace openplanner`, the Secret of *Install*, step 1, then
-   `kubectl apply -f manifests/` (issuers, certificates, middlewares). Wait until both
-   certificates are `Ready` from the staging issuer, then switch them to `letsencrypt`.
+   `kubectl apply -f manifests/` (issuers, certificates, middlewares, the refusal on port 80).
+   Wait until both certificates are `Ready` from the staging issuer, then switch them to
+   `letsencrypt`.
 5. OpenPlanner with `values/openplanner.yaml` (*Install*, step 3).
 6. In the portal: the integrations with their secrets (`docs/runbook.md`, *Webex meetings and
    Webex Contact Center*), then `register-webhooks` and `webhooks-health`.
@@ -376,8 +379,9 @@ platform ──https:443──► TransIP HA-IP ──TCP + PROXY protocol──
 ### Before relying on it
 
 - `webhooks-health` sends its signed test deliveries from the pod through the public name, so the
-  cluster's own outbound address is the caller: it is refused at `contact-center-sources` (403)
-  unless you add that address there for the test. A 403 there is the edge, not the application.
+  cluster itself is the caller: its outbound address, or a pod address when the cluster routes a
+  call to its own load balancer internally. It is refused at `contact-center-sources` (403); add
+  that address there for the test, or read the 403 as the edge's answer, not the application's.
 - Confirm that the contact center's subscription deliveries arrive from the listed addresses:
   Cisco names them for flow requests and external webhooks. A task event that never reaches the
   booking's timeline while the subscription reports failures means the list is too narrow; take
@@ -390,6 +394,7 @@ platform ──https:443──► TransIP HA-IP ──TCP + PROXY protocol──
 ```sh
 helm template t deploy/helm/openplanner -f deploy/kubernetes/transip-test/values/openplanner.yaml \
   | kubeconform -strict -summary -kubernetes-version 1.34.0
+helm repo add traefik https://traefik.github.io/charts
 helm template traefik traefik/traefik --version 43.3.1 -n traefik \
   -f deploy/kubernetes/transip-test/values/traefik.yaml \
   | kubeconform -strict -summary -kubernetes-version 1.34.0 -skip CustomResourceDefinition

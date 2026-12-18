@@ -1,16 +1,14 @@
 """The Helm chart of the Kubernetes trial (ADR 0114): what it renders, and what it refuses."""
 
 import json
-import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
-import yaml
 
-CHART = Path(__file__).parents[2] / "deploy" / "helm" / "openplanner"
-HELM = shutil.which("helm")
-pytestmark = pytest.mark.skipif(HELM is None, reason="helm is not installed")
+from app.domain.webhook_sources import ChainFault, ProxyChain
+from tests.deploy.helm_render import documents, helm, needs_helm
+
+pytestmark = needs_helm
 
 REQUIRED = {
     "image.tag": "0.4.0",
@@ -21,31 +19,29 @@ REQUIRED = {
 }
 
 
+def _set(values: dict[str, str]) -> list[str]:
+    return [arg for key, value in values.items() for arg in ("--set", f"{key}={value}")]
+
+
 def _template(
     json_values: dict[str, object] | None = None, **overrides: str
 ) -> subprocess.CompletedProcess[str]:
-    values = {**REQUIRED, **overrides}
-    args = [arg for key, value in values.items() for arg in ("--set", f"{key}={value}")]
+    args = _set({**REQUIRED, **overrides})
     for key, value in (json_values or {}).items():
         args += ["--set-json", f"{key}={json.dumps(value)}"]
-    assert HELM
-    return subprocess.run(  # noqa: S603
-        [HELM, "template", "t", str(CHART), *args], capture_output=True, text=True, check=False
-    )
+    return helm("template", *args)
+
+
+def _all(json_values: dict[str, object] | None = None, **overrides: str) -> list[dict]:  # type: ignore[type-arg]
+    return documents(_template(json_values, **overrides))
 
 
 def _docs(json_values: dict[str, object] | None = None, **overrides: str) -> dict[str, dict]:  # type: ignore[type-arg]
-    result = _template(json_values, **overrides)
-    assert result.returncode == 0, result.stderr
-    return {d["kind"]: d for d in yaml.safe_load_all(result.stdout) if d}
+    return {d["kind"]: d for d in _all(json_values, **overrides)}
 
 
 def test_the_chart_passes_helm_lint() -> None:
-    assert HELM
-    args = [arg for key, value in REQUIRED.items() for arg in ("--set", f"{key}={value}")]
-    lint = subprocess.run(  # noqa: S603
-        [HELM, "lint", str(CHART), *args], capture_output=True, text=True, check=False
-    )
+    lint = helm("lint", *_set(REQUIRED))
     assert lint.returncode == 0, lint.stdout
 
 
@@ -108,12 +104,7 @@ def test_web_tls_switches_the_probes_to_https() -> None:
     "missing", ["image.tag", "publicBaseUrl", "existingSecret", "ingress.host"]
 )
 def test_a_missing_required_value_fails_the_render(missing: str) -> None:
-    values = {k: v for k, v in REQUIRED.items() if k != missing}
-    args = [arg for key, value in values.items() for arg in ("--set", f"{key}={value}")]
-    assert HELM
-    result = subprocess.run(  # noqa: S603
-        [HELM, "template", "t", str(CHART), *args], capture_output=True, text=True, check=False
-    )
+    result = helm("template", *_set({k: v for k, v in REQUIRED.items() if k != missing}))
     assert result.returncode != 0
     assert "required" in result.stderr
 
@@ -197,12 +188,6 @@ WEBHOOK_HOST = {
     "webhookIngress.host": "hooks.planner.example.nl",
     "webhookIngress.tlsSecretName": "hooks-tls",
 }
-
-
-def _all(json_values: dict[str, object] | None = None, **overrides: str) -> list[dict]:  # type: ignore[type-arg]
-    result = _template(json_values, **overrides)
-    assert result.returncode == 0, result.stderr
-    return [d for d in yaml.safe_load_all(result.stdout) if d]
 
 
 def _webhook_ingresses(docs: list[dict]) -> list[dict]:  # type: ignore[type-arg]
@@ -289,23 +274,61 @@ def test_the_webhook_host_refuses_what_cannot_work(
 
 REQUIRE_LISTS = {"env.WEBHOOK_SOURCE_NETWORKS_REQUIRED": "true"}
 
+# What forwardedAllowIps may hold, read once by the application and once by the chart.
+TRUST_TABLE = [
+    "10.0.0.5",
+    "10.0.0.5/32",
+    "10.0.0.5, 10.0.0.6/32",
+    "fd00::1",
+    "fd00::1/128",
+    "fd00::1/128,10.0.0.7",
+    "10.244.0.0/16",
+    "10.0.0.5,10.244.0.0/24",
+    "fd00::/32",
+    "fd00::/64",
+    "*",
+    "traefik",
+    "10.0.0.5,traefik",
+    "300.1.2.3",
+    "fd00::1/128 10.0.0.7",
+]
+
 
 def _trust(value: str) -> dict[str, str]:
     """Return ``forwardedAllowIps`` as a ``--set`` override; helm splits ``--set`` on commas."""
     return {"forwardedAllowIps": value.replace(",", "\\,")}
 
 
-@pytest.mark.parametrize("trust", ["10.244.0.0/16", "*", "10.0.0.5,10.244.0.0/24"])
-def test_demanding_source_lists_behind_wide_trust_fails_the_render(trust: str) -> None:
-    # Every webhook would be refused as source_unknown (ADR 0124 point 4).
+@pytest.mark.parametrize("trust", TRUST_TABLE)
+def test_the_chart_reads_single_hosts_as_the_gate_does(trust: str) -> None:
+    # The gate refuses every listed address behind wide or unreadable trust (ADR 0124 point 4);
+    # the chart refuses to demand lists in exactly those cases, so the two readings must agree.
+    faults = ProxyChain.of(
+        forwarded_allow_ips=trust,
+        tls_proxy_bundled=False,
+        webhook_base_url="https://hooks.planner.example.nl",
+    ).standing_faults()
     result = _template(**_trust(trust), **REQUIRE_LISTS)
+    assert (result.returncode == 0) is (faults == ()), (faults, result.stderr)
+    if faults:
+        assert "not single hosts" in result.stderr
+    assert {ChainFault.WIDE_TRUST, ChainFault.UNREADABLE_TRUST} >= set(faults)
+
+
+@pytest.mark.parametrize("switch", ["true", "1", "yes", "on", "t", "y", "TRUE"])
+def test_every_value_the_application_reads_as_on_is_checked(switch: str) -> None:
+    result = _template(
+        **_trust("10.244.0.0/16"), **{"env.WEBHOOK_SOURCE_NETWORKS_REQUIRED": switch}
+    )
     assert result.returncode != 0
-    assert "wider than single hosts" in result.stderr
 
 
-@pytest.mark.parametrize("trust", ["10.0.0.5", "10.0.0.5, 10.0.0.6/32", "fd00::1/128 10.0.0.7"])
-def test_demanding_source_lists_behind_single_hosts_renders(trust: str) -> None:
-    assert _template(**_trust(trust), **REQUIRE_LISTS).returncode == 0
+@pytest.mark.parametrize("switch", ["false", "0", "no", "off"])
+def test_the_switch_off_renders_behind_wide_trust(switch: str) -> None:
+    result = _template(
+        **_trust("10.244.0.0/16"), **{"env.WEBHOOK_SOURCE_NETWORKS_REQUIRED": switch}
+    )
+    assert result.returncode == 0, result.stderr
 
 
 def test_the_policy_can_admit_the_controller_pods_alone() -> None:
