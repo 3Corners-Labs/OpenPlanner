@@ -334,6 +334,20 @@ def test_a_blank_secret_a_foreign_name_and_a_locked_secret_are_refused() -> None
         ("platform.secrets[smtp_password]", ErrorCode.SETTING_INVALID, "smtp_password")
     ]
     assert plan({"platform": {"secrets": {"webex_service_app": sealed}}}).ok
+    blank_app = with_secret(
+        parse({"platform": {"secrets": {"webex_service_app": sealed}}}),
+        "secrets",
+        "webex_service_app",
+        Secret("  "),
+    )
+    assert [r.code for r in plan({}, document=blank_app).refusals] == [ErrorCode.SETTING_INVALID]
+    spaced_token = with_secret(
+        parse({"platform": {"secrets": {"update_check_token": sealed}}}),
+        "secrets",
+        "update_check_token",
+        Secret("ghp_x "),  # a bearer header cannot carry it, as on the Settings screen
+    )
+    assert [r.field for r in plan({}, document=spaced_token).refusals] == ["update_check_token"]
     foreign = plan({"platform": {"secrets": {"session_secret": sealed}}})
     assert refusals(foreign) == [
         ("platform.secrets[session_secret]", ErrorCode.SETTING_NOT_EDITABLE, "session_secret")

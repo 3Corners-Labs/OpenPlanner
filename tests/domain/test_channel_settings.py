@@ -5,6 +5,8 @@ from datetime import UTC, datetime
 import pytest
 
 from app.domain.channel_settings import (
+    CONFIGURABLE_CHANNELS,
+    SECRETS,
     ChannelSettings,
     SmsProvider,
     SmsSettings,
@@ -150,6 +152,10 @@ def test_invalid_secrets(secret: str, channel: ChannelKind, field: str) -> None:
     with pytest.raises(DomainError) as error:
         validate_secret(secret, channel)
     assert field_of(error) == field
+
+
+def test_every_configurable_channel_has_its_secret_declared() -> None:
+    assert set(SECRETS) == set(CONFIGURABLE_CHANNELS)
 
 
 def test_valid_secret() -> None:

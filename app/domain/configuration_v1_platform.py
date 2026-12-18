@@ -119,13 +119,13 @@ def _check_secret(
     value = merged.get("secret")
     if not isinstance(value, Secret):
         return merged
-    spec = BY_KEY.get(name)
-    if spec is not None:
-        return {**merged, "secret": Secret(str(parse(spec, value.reveal())))}
-    plain = value.reveal().strip()
-    if not plain:
-        raise DomainError(ErrorCode.SETTING_INVALID, name)
-    return {**merged, "secret": Secret(plain)}
+    if name == WEBEX_SERVICE_APP:  # the adapter's tokens, never typed
+        plain = value.reveal().strip()
+        if not plain:
+            raise DomainError(ErrorCode.SETTING_INVALID, name)
+        return {**merged, "secret": Secret(plain)}
+    kept = parse(BY_KEY[name], value.reveal())  # a secret setting: the typed text itself
+    return {**merged, "secret": Secret(str(kept))}
 
 
 def _categories(text_value: str) -> frozenset[LogCategory]:
