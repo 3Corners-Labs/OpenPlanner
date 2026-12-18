@@ -107,7 +107,9 @@ def test_web_tls_switches_the_probes_to_https() -> None:
 def test_a_missing_required_value_fails_the_render(missing: str) -> None:
     result = render(*_set({k: v for k, v in REQUIRED.items() if k != missing}))
     assert result.returncode != 0
-    assert "required" in result.stderr
+    # The refusal names the value that is missing, not just any failure that says "required".
+    assert f"{missing} " in result.stderr
+    assert "is required" in result.stderr
 
 
 def test_trusting_every_forwarder_must_be_said_aloud() -> None:
