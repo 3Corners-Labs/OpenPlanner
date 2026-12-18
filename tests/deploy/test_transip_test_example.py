@@ -65,13 +65,27 @@ def test_every_middleware_the_ingresses_name_exists() -> None:
     assert used <= names
 
 
+def _admits_everyone(ranges: list[str]) -> bool:
+    """Return whether the ranges together cover a whole address family, not one by one."""
+    networks = [ipaddress.ip_network(r) for r in ranges]
+    for version in (4, 6):
+        family = [n for n in networks if n.version == version]
+        if any(n.prefixlen == 0 for n in ipaddress.collapse_addresses(family)):  # type: ignore[type-var]
+            return True
+    return False
+
+
+def test_two_halves_of_a_family_admit_everyone() -> None:
+    assert _admits_everyone(["0.0.0.0/1", "128.0.0.0/1"])
+    assert _admits_everyone(["::/1", "8000::/1", "192.0.2.0/24"])
+    assert not _admits_everyone(["0.0.0.0/1", "192.0.2.0/24"])
+
+
 def test_no_edge_list_admits_everyone() -> None:
     for middleware in _manifests("Middleware"):
         allow = middleware["spec"].get("ipAllowList")
-        if allow is None:
-            continue
-        for entry in allow["sourceRange"]:
-            assert ipaddress.ip_network(entry).prefixlen > 0, entry
+        if allow is not None:
+            assert not _admits_everyone(allow["sourceRange"]), middleware["metadata"]["name"]
 
 
 def test_the_webhook_body_limit_is_the_applications() -> None:
@@ -107,5 +121,5 @@ def test_the_controller_keeps_no_access_log_and_trusts_the_load_balancer_alone()
     for port in ("web", "websecure"):
         trusted = values["ports"][port]["proxyProtocol"]["trustedIPs"]
         assert trusted
-        assert all(ipaddress.ip_network(r).prefixlen > 0 for r in trusted)
+        assert not _admits_everyone(trusted)
     assert values["ports"]["websecure"]["forwardedHeaders"] == {"trustedIPs": [], "insecure": False}
