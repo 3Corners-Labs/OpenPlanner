@@ -354,7 +354,9 @@ def test_the_chart_reads_single_hosts_as_the_gate_does(trust: str) -> None:
 @pytest.mark.parametrize("trust", CHART_IS_STRICTER)
 def test_where_the_chart_is_stricter_it_refuses(trust: str) -> None:
     assert _gate_faults(trust) == ()
-    assert _template(**_trust(trust), **REQUIRE_LISTS).returncode != 0
+    result = _template(**_trust(trust), **REQUIRE_LISTS)
+    assert result.returncode != 0
+    assert "not single hosts" in result.stderr
 
 
 @pytest.mark.parametrize("switch", ["true", "1", "yes", "on", "t", "y", "TRUE"])
@@ -363,6 +365,7 @@ def test_every_value_the_application_reads_as_on_is_checked(switch: str) -> None
         **_trust("10.244.0.0/16"), **{"env.WEBHOOK_SOURCE_NETWORKS_REQUIRED": switch}
     )
     assert result.returncode != 0
+    assert "not single hosts" in result.stderr
 
 
 @pytest.mark.parametrize("switch", ["false", "0", "no", "off"])
