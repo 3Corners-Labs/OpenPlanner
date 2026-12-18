@@ -4694,7 +4694,7 @@ msgid "admin.integrations.checked_at"
 msgstr "Last check: {date}, compared with {base}."
 
 msgid "admin.integrations.not_checked"
-msgstr "Not checked yet. Use the button below; on the command line {command} does the same."
+msgstr "Not checked yet. On the command line {command} does the same."
 
 msgid "admin.integrations.none_found"
 msgstr "No registrations found."
@@ -4776,6 +4776,9 @@ msgstr "Test delivery"
 
 msgid "admin.integrations.delivery_unavailable"
 msgstr "Testing needs WEBEX_WEBHOOK_SECRET or WXCC_WEBHOOK_SECRET in the environment: without a secret the address is disabled."
+
+msgid "admin.integrations.not_https"
+msgstr "The webhook address {base} is not https. Webex and WxCC only call public https addresses, so they cannot deliver here, even when the test below passes."
 
 msgid "admin.integrations.no_secrets"
 msgstr "No webhook secret is configured; nothing was tested."

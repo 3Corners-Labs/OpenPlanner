@@ -4694,7 +4694,7 @@ msgid "admin.integrations.checked_at"
 msgstr "Laatste controle: {date}, vergeleken met {base}."
 
 msgid "admin.integrations.not_checked"
-msgstr "Nog niet gecontroleerd. Gebruik de knop hieronder; op de commandoregel doet {command} hetzelfde."
+msgstr "Nog niet gecontroleerd. Op de commandoregel doet {command} hetzelfde."
 
 msgid "admin.integrations.none_found"
 msgstr "Geen registraties gevonden."
@@ -4776,6 +4776,9 @@ msgstr "Aflevering testen"
 
 msgid "admin.integrations.delivery_unavailable"
 msgstr "Testen kan pas als WEBEX_WEBHOOK_SECRET of WXCC_WEBHOOK_SECRET in de omgeving staat: zonder geheim staat het adres uit."
+
+msgid "admin.integrations.not_https"
+msgstr "Het webhookadres {base} is geen https-adres. Webex en WxCC roepen alleen openbare https-adressen aan, dus ze kunnen hier niet afleveren, ook als de test hieronder slaagt."
 
 msgid "admin.integrations.no_secrets"
 msgstr "Er is geen webhookgeheim ingesteld; er is niets getest."

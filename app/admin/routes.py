@@ -29,7 +29,7 @@ from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from app.adapters.db.reports import HEALTH_REPORT, REGISTRATIONS_REPORT, ReportStore
 from app.adapters.integrations import Integrations
-from app.adapters.webhooks import WXCC_INBOUND
+from app.adapters.webhook_checks import can_list_registrations, webhook_targets
 from app.admin import (
     agenda_routes,
     alert_routes,
@@ -763,6 +763,8 @@ class IntegrationView:
     webex_secret: bool
     wxcc_webhook: str
     wxcc_secret: bool
+    can_list: bool = False
+    https: bool = True
 
 
 @router.get("/integrations", response_class=HTMLResponse)
@@ -783,17 +785,19 @@ async def integrations(
     def moment(value: datetime | None) -> str | None:
         return admin_moment(request, locale, value) if value else None
 
-    base = settings.webhook_base
+    targets = webhook_targets(settings)
     view = IntegrationView(
         service_app=wired.video is not None,
         access_expires=moment(health.access_expires_at) if health else None,
         refresh_expires=moment(health.refresh_expires_at) if health else None,
         refresh_expiring_soon=bool(health and health.refresh_expiring_soon),
         wxcc=ContactCenterKind.WEBEX_CC in wired.dispatchers,
-        webex_webhook=f"{base}/webhooks/webex",
-        webex_secret=settings.webex_webhook_secret is not None,
-        wxcc_webhook=f"{base}{WXCC_INBOUND.registered_path}",
-        wxcc_secret=settings.wxcc_webhook_secret is not None,
+        webex_webhook=targets.webex_target,
+        webex_secret=targets.webex_secret is not None,
+        wxcc_webhook=targets.wxcc_address,
+        wxcc_secret=targets.wxcc_secret is not None,
+        can_list=can_list_registrations(wired.tokens, targets),
+        https=targets.https,
     )
     groups = await admin_service(request).groups(context.principal)
     service = channel_routes.channel_service(request)

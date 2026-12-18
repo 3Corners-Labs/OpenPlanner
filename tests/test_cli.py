@@ -11,7 +11,7 @@ from sqlalchemy import update
 
 from app.adapters.db.engine import create_engine
 from app.adapters.db.models import GroupRow
-from app.adapters.db.reports import HEALTH_REPORT, REGISTRATIONS_REPORT, ReportStore, StoredReport
+from app.adapters.db.reports import HEALTH_REPORT, REGISTRATIONS_REPORT, StoredReport
 from app.adapters.db.uow import SqlUnitOfWork
 from app.adapters.wxcc_config import PROJECT_ID
 from app.cli import (
@@ -31,6 +31,7 @@ from app.config import Settings
 from app.domain.authorization import Scope
 from tests.fakes.tokens import ACCESS_TOKEN
 from tests.support.database import migrated_database
+from tests.support.reports import stored_report
 from tests.support.seed_rows import seed_group
 
 ORG = "11111111-2222-3333-4444-555555555555"
@@ -409,11 +410,7 @@ async def test_webhook_commands_without_a_service_app_do_nothing(settings: Setti
 
 
 async def _stored(settings: Settings, name: str) -> StoredReport | None:
-    engine = create_engine(settings.database_url)
-    try:
-        return await ReportStore(engine).get(name)
-    finally:
-        await engine.dispose()
+    return await stored_report(settings.database_url, name)
 
 
 def test_admin_map_prints_the_navigation_register(capsys: pytest.CaptureFixture[str]) -> None:

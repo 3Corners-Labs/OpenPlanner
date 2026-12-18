@@ -15,7 +15,8 @@ import pytest
 
 from app.adapters import group_check
 from app.adapters.diagnostics import CheckResult
-from app.adapters.group_check import CheckerConfig, PlatformChecker
+from app.adapters.group_check import PlatformChecker
+from app.adapters.webhook_checks import WebhookTargets
 from app.adapters.webhook_registration import WEBEX_EVENTS
 from app.adapters.wxcc_config import parse_flow
 from app.domain.call_client import call_page_rule
@@ -35,7 +36,7 @@ WXCC = "https://api.wxcc-eu2.cisco.com"
 HOST = "host@example.nl"
 WEBEX_SECRET = "webex-secret"
 WXCC_SECRET = "wxcc-secret"
-CONFIG = CheckerConfig(WEBEX, WXCC, BASE, WEBEX_SECRET, WXCC_SECRET)
+CONFIG = WebhookTargets(WEBEX, WXCC, BASE, WEBEX_SECRET, WXCC_SECRET)
 NOW = datetime(2026, 1, 1, 8, 0, tzinfo=UTC)
 
 GROUP = make_group(
@@ -162,7 +163,7 @@ class Platforms:
 
 
 def _checker(
-    platforms: Platforms, config: CheckerConfig = CONFIG, *, page: bool = False
+    platforms: Platforms, config: WebhookTargets = CONFIG, *, page: bool = False
 ) -> PlatformChecker:
     """The checker; ``page`` is the platform switch ``embedded_call_enabled`` the call-page rule
     reads (a group then uses the page when it chose ``embedded``)."""

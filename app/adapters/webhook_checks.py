@@ -12,58 +12,97 @@ meetings and Webex Contact Center* step 8).
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
+from typing import TypeGuard
 
 import httpx
 
 from app.adapters.db.reports import HEALTH_REPORT, REGISTRATIONS_REPORT, ReportStore
 from app.adapters.registrations import Expected, Listing, list_registrations, listing_to_report
-from app.adapters.webex_auth import AuthorizedClient
+from app.adapters.webex_auth import AuthorizedClient, WebexTokens
 from app.adapters.webhook_selftest import Delivery, deliveries_to_report, self_test
-from app.adapters.webhooks import WXCC_INBOUND
+from app.adapters.webhooks import WEBEX_PATH, WXCC_INBOUND
 from app.config import Settings
+from app.domain.scheduling import Group
 
 
 @dataclass(frozen=True)
 class WebhookTargets:
-    """Where the platforms deliver and with which secrets; secrets stay plain only in memory.
+    """Where the platforms are, where they deliver to us, and the webhook secrets.
+
+    The one home of these addresses: the group check, ``register-webhooks``, the two checks
+    here and *Koppelingen* all read them from this. Secrets stay plain only in memory.
 
     Attributes:
-        base: The public webhook base address (``WEBHOOK_BASE_URL``), without a trailing slash.
-        webex_api: The Webex API base address.
-        wxcc_api: The WxCC API base address, ``None`` without a contact center.
+        webex_base_url: The Webex API base address.
+        wxcc_base_url: The WxCC API base address, ``None`` without a contact center.
+        webhook_base: The public webhook base address (``WEBHOOK_BASE_URL``).
         webex_secret: The installation's Webex webhook secret, ``None`` when not set.
         wxcc_secret: The installation's WxCC webhook secret, ``None`` when not set.
     """
 
-    base: str
-    webex_api: str
-    wxcc_api: str | None
+    webex_base_url: str
+    wxcc_base_url: str | None
+    webhook_base: str
     webex_secret: str | None
     wxcc_secret: str | None
 
     @property
+    def base(self) -> str:
+        """The webhook base address without a trailing slash."""
+        return self.webhook_base.rstrip("/")
+
+    @property
+    def https(self) -> bool:
+        """Whether the platforms can deliver at all: they only call public https addresses."""
+        return self.base.startswith("https://")
+
+    @property
     def webex_target(self) -> str:
         """The address Webex webhooks must point at."""
-        return f"{self.base}/webhooks/webex"
+        return f"{self.base}{WEBEX_PATH}"
+
+    @property
+    def wxcc_address(self) -> str:
+        """The installation's WxCC webhook address, whether or not WxCC is wired."""
+        return f"{self.base}{WXCC_INBOUND.registered_path}"
 
     @property
     def wxcc_target(self) -> str | None:
         """The address the WxCC subscription must point at, ``None`` when WxCC is not wired."""
-        if self.wxcc_api and self.wxcc_secret is not None:
-            return f"{self.base}{WXCC_INBOUND.registered_path}"
-        return None
+        return self.wxcc_address if self.wxcc_base_url and self.wxcc_secret else None
 
 
-def webhook_targets(settings: Settings) -> WebhookTargets:
-    """Return the installation's webhook targets and secrets from ``settings``."""
+def webhook_targets(settings: Settings, *, contact_center: bool = True) -> WebhookTargets:
+    """Return the installation's webhook targets and secrets from ``settings``.
+
+    Args:
+        settings: The application settings.
+        contact_center: Whether WxCC counts: the group check leaves it out when no task is
+            dispatched there; the listing and the registration take it whenever it is set.
+    """
     webex, wxcc = settings.webex_webhook_secret, settings.wxcc_webhook_secret
     return WebhookTargets(
-        base=settings.webhook_base,
-        webex_api=settings.webex_api_base_url,
-        wxcc_api=settings.wxcc_api_base_url,
+        webex_base_url=settings.webex_api_base_url,
+        wxcc_base_url=settings.wxcc_api_base_url if contact_center else None,
+        webhook_base=settings.webhook_base,
         webex_secret=webex.get_secret_value() if webex else None,
         wxcc_secret=wxcc.get_secret_value() if wxcc else None,
     )
+
+
+def can_list_registrations(
+    tokens: WebexTokens | None, targets: WebhookTargets
+) -> TypeGuard[WebexTokens]:
+    """Whether the registrations can be listed: it takes the Service App and the Webex secret.
+
+    The one condition for the command line, the button and whether *Koppelingen* offers it.
+    """
+    return tokens is not None and targets.webex_secret is not None
+
+
+def video_hosts(groups: Iterable[Group]) -> list[str]:
+    """Return the groups' video host accounts (one Webex webhook set per account)."""
+    return [g.video_host_email for g in groups if g.video_host_email]
 
 
 async def check_registrations(
@@ -88,7 +127,9 @@ async def check_registrations(
     expected = Expected(
         webex_target=targets.webex_target, wxcc_target=targets.wxcc_target, hosts=tuple(hosts)
     )
-    listing = await list_registrations(client, targets.webex_api, targets.wxcc_api, expected)
+    listing = await list_registrations(
+        client, targets.webex_base_url, targets.wxcc_base_url, expected
+    )
     await reports.put(
         REGISTRATIONS_REPORT, listing_to_report(listing) | {"base": targets.base}, now
     )

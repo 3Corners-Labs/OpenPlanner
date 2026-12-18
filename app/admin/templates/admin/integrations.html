@@ -154,7 +154,7 @@
     <h2 id="registrations-heading">{{ _("admin.integrations.registrations") }}</h2>
     <p class="card__lead">{{ _("admin.integrations.registrations_lead") }}</p>
   </div>
-  {% if view.service_app and view.webex_secret %}
+  {% if view.can_list %}
   <form method="post" action="/admin/integrations/registrations-check">
     <button type="submit" class="button">{{ _("admin.integrations.registrations_button") }}</button>
   </form>
@@ -200,6 +200,9 @@
     <h2 id="delivery-heading">{{ _("admin.integrations.delivery") }}</h2>
     <p class="card__lead">{{ _("admin.integrations.delivery_lead") }}</p>
   </div>
+  {% if not view.https %}
+  <div class="alert alert--error" role="alert"><p>{{ _("admin.integrations.not_https", base=view.webex_webhook) }}</p></div>
+  {% endif %}
   {% if view.webex_secret or view.wxcc_secret %}
   <form method="post" action="/admin/integrations/delivery-test">
     <button type="submit" class="button">{{ _("admin.integrations.delivery_button") }}</button>

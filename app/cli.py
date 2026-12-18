@@ -169,7 +169,13 @@ from app.adapters.settings_report import (
 )
 from app.adapters.signing_keys import EcSigningKeys
 from app.adapters.webex_auth import AuthorizedClient, TokenHealth, WebexTokens
-from app.adapters.webhook_checks import check_registrations, run_delivery_test, webhook_targets
+from app.adapters.webhook_checks import (
+    can_list_registrations,
+    check_registrations,
+    run_delivery_test,
+    video_hosts,
+    webhook_targets,
+)
 from app.adapters.webhook_registration import (
     register_webex,
     register_wxcc,
@@ -178,7 +184,6 @@ from app.adapters.webhook_registration import (
     update_webex_secrets,
 )
 from app.adapters.webhook_selftest import delivery_checks
-from app.adapters.webhooks import WXCC_INBOUND
 from app.adapters.wxcc import DESCRIPTOR, channel_and_address, wxcc_mapping
 from app.adapters.wxcc_config import GroupRouting, check_groups, fetch_config, region_check
 from app.adapters.wxcc_sample_flow import Route, sample_flow
@@ -395,9 +400,14 @@ async def _groups(settings: Settings) -> list[Group]:
         await engine.dispose()
 
 
-def _hosts(groups: list[Group]) -> list[str]:
-    """Return the groups' video host accounts (one Webex webhook set per account)."""
-    return [g.video_host_email for g in groups if g.video_host_email]
+@asynccontextmanager
+async def _reports(settings: Settings) -> AsyncIterator[ReportStore]:
+    """Yield the store of check reports the admin portal shows."""
+    engine = create_engine(settings.database_url)
+    try:
+        yield ReportStore(engine)
+    finally:
+        await engine.dispose()
 
 
 NOT_CONFIGURED = (
@@ -418,10 +428,10 @@ async def _register_webhooks(
     the platform without a gap in the events (ADR 0124 point 8; the previous value verifies in the
     meantime).
     """
-    base = settings.webhook_base
-    if not settings.video_configured or settings.webex_webhook_secret is None:
+    targets = webhook_targets(settings)
+    if not settings.video_configured or targets.webex_secret is None:
         return NOT_CONFIGURED
-    if not base.startswith("https://"):
+    if not targets.https:
         return (
             "WEBHOOK_BASE_URL (or PUBLIC_BASE_URL) must be https: Webex and WxCC only call "
             "public https URLs.\n"
@@ -433,22 +443,23 @@ async def _register_webhooks(
         webex = update_webex_secrets if update_secret else register_webex
         lines = await webex(
             client,
-            settings.webex_api_base_url,
-            f"{base}/webhooks/webex",
-            settings.webex_webhook_secret.get_secret_value(),
-            hosts=_hosts(await _groups(settings)),
+            targets.webex_base_url,
+            targets.webex_target,
+            targets.webex_secret,
+            hosts=video_hosts(await _groups(settings)),
         )
-        if settings.wxcc_api_base_url and settings.wxcc_webhook_secret is not None:
-            target = f"{base}{WXCC_INBOUND.registered_path}"
-            wxcc_secret = settings.wxcc_webhook_secret.get_secret_value()
+        target, wxcc_base, wxcc_secret = (
+            targets.wxcc_target,
+            targets.wxcc_base_url,
+            targets.wxcc_secret,
+        )
+        if target and wxcc_base and wxcc_secret:
             if update_secret:
                 apply = secret_update(DESCRIPTOR.capabilities.webhook_secret_update)
-                outcome = await apply(client, settings.wxcc_api_base_url, target, wxcc_secret)
+                outcome = await apply(client, wxcc_base, target, wxcc_secret)
                 lines.append(renewal_line(outcome))
             else:
-                lines.append(
-                    await register_wxcc(client, settings.wxcc_api_base_url, target, wxcc_secret)
-                )
+                lines.append(await register_wxcc(client, wxcc_base, target, wxcc_secret))
     return "".join(f"{line}\n" for line in lines)
 
 
@@ -997,31 +1008,26 @@ def _restore(settings: Settings, name: str) -> str:
 
 async def _listing(settings: Settings, client: AuthorizedClient) -> Listing:
     """List and classify every registration and store the result for the admin portal."""
-    engine = create_engine(settings.database_url)
-    try:
+    async with _reports(settings) as reports:
         return await check_registrations(
             client,
             webhook_targets(settings),
-            _hosts(await _groups(settings)),
-            ReportStore(engine),
+            video_hosts(await _groups(settings)),
+            reports,
             SystemClock().now(),
         )
-    finally:
-        await engine.dispose()
 
 
 async def _webhooks_list(
     settings: Settings, transport: httpx.AsyncBaseTransport | None = None
 ) -> tuple[str, bool]:
     """List every registration; the verdict is whether all are current and none is missing."""
-    if not settings.video_configured or settings.webex_webhook_secret is None:
-        return NOT_CONFIGURED, False
     async with _service_app(settings, transport) as (http, tokens):
-        if tokens is None:  # pragma: no cover - video_configured implies tokens
+        if not can_list_registrations(tokens, webhook_targets(settings)):
             return NOT_CONFIGURED, False
         listing = await _listing(settings, AuthorizedClient(http, tokens))
     header = f"Compared with WEBHOOK_BASE_URL {settings.webhook_base}\n"
-    ok = listing.complete and not listing.stale and not listing.missing
+    ok = listing.in_order
     return header + format_listing(listing), ok
 
 
@@ -1037,10 +1043,8 @@ async def _webhooks_reset(
     Foreign and current registrations are never deleted. The verdict is whether nothing was
     refused or failed.
     """
-    if not settings.video_configured or settings.webex_webhook_secret is None:
-        return NOT_CONFIGURED, False
     async with _service_app(settings, transport) as (http, tokens):
-        if tokens is None:  # pragma: no cover - video_configured implies tokens
+        if not can_list_registrations(tokens, webhook_targets(settings)):
             return NOT_CONFIGURED, False
         client = AuthorizedClient(http, tokens)
         listing = await _listing(settings, client)
@@ -1072,9 +1076,10 @@ async def _webhooks_health(
     settings: Settings, transport: httpx.AsyncBaseTransport | None = None
 ) -> tuple[str, bool]:
     """Report token health and send signed test events through ``WEBHOOK_BASE_URL``."""
-    base = settings.webhook_base
+    targets = webhook_targets(settings)
+    base = targets.base
     results: list[CheckResult] = []
-    if not base.startswith("https://"):
+    if not targets.https:
         results.append(
             CheckResult("WEBHOOK_BASE_URL", None, False, "not https: Webex and WxCC cannot deliver")
         )
@@ -1083,13 +1088,8 @@ async def _webhooks_health(
         if tokens is not None:
             results += await run_checks(http, tokens, [], clock)
             results += _token_expiry(await tokens.health())
-        engine = create_engine(settings.database_url)
-        try:
-            deliveries = await run_delivery_test(
-                http, webhook_targets(settings), ReportStore(engine), clock.now()
-            )
-        finally:
-            await engine.dispose()
+        async with _reports(settings) as reports:
+            deliveries = await run_delivery_test(http, targets, reports, clock.now())
     results += delivery_checks(deliveries)
     if not deliveries:
         results.append(
