@@ -91,6 +91,8 @@ def key_pem(private: PrivateKey) -> str:
 
 def new_key_and_request(host: str) -> tuple[str, str]:
     """Make an ECDSA P-256 key and a signing request for ``host``; return both as PEM."""
+    # P-256 is the decided key type (ADR 0070 point 2): every browser and public CA accepts it.
+    # nosemgrep: python.cryptography.security.insufficient-ec-key-size.insufficient-ec-key-size
     private = ec.generate_private_key(ec.SECP256R1())
     request = (
         x509.CertificateSigningRequestBuilder()
