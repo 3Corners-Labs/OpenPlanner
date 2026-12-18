@@ -25,6 +25,7 @@ from typing import Any
 from app.domain.entitlements import IDP_KEY_PATTERN, PREFIX_PATTERN
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.mfa import MfaPolicy, parse_mfa_values
+from app.domain.secret_shape import acceptable
 
 DISCOVERY_SUFFIX = "/.well-known/openid-configuration"
 """Where OIDC Discovery 1.0 §4 publishes the provider metadata, under the issuer."""
@@ -43,7 +44,6 @@ MAX_URL_LENGTH = 500
 MAX_CLIENT_ID_LENGTH = 255
 MAX_SCOPES_LENGTH = 200
 MAX_CLAIM_LENGTH = 64
-MAX_SECRET_LENGTH = 512
 
 _KEY = re.compile(IDP_KEY_PATTERN)
 _PREFIX = re.compile(PREFIX_PATTERN)
@@ -121,7 +121,7 @@ def validate_secret(value: str) -> None:
 
     The secret itself is kept as typed: surrounding spaces may belong to it.
     """
-    if not value.strip() or len(value) > MAX_SECRET_LENGTH or _CONTROL_CHARS.search(value):
+    if not acceptable(value, header_value=False):  # Basic auth encodes it, a body escapes it
         raise _invalid("client_secret")
 
 

@@ -15,6 +15,7 @@ domain and never shown again: the domain only learns *whether* one is set.
 """
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from email.utils import formataddr
@@ -23,14 +24,13 @@ from urllib.parse import urlsplit
 
 from app.domain.channels import ChannelKind
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.secret_shape import fits_a_header
+from app.domain.secret_shape import acceptable
 
 MAX_HOST_LENGTH = 253
 MAX_USERNAME_LENGTH = 254
 MAX_SENDER_NAME_LENGTH = 100
 MAX_EMAIL_LENGTH = 254
 MAX_URL_LENGTH = 200
-MAX_SECRET_LENGTH = 512
 
 CONFIGURABLE_CHANNELS = (ChannelKind.EMAIL, ChannelKind.SMS)
 """Channels an organisation can configure; WhatsApp waits for the privacy officer (ADR 0009)."""
@@ -268,9 +268,22 @@ class ChannelSettings:
         return self.secret_set or not self.config.needs_secret
 
 
+_SECRETS: Mapping[ChannelKind, tuple[str, bool]] = {
+    ChannelKind.EMAIL: ("smtp_credential", False),
+    ChannelKind.SMS: ("sms_api_key", True),
+}
+"""Each channel's secret: its field and whether it travels as an HTTP header value. A password
+for SMTP login keeps outer spaces; a gateway's API key goes in a header (``secret_shape``)."""
+
+
+def _secret(channel: ChannelKind) -> tuple[str, bool]:
+    """Return the channel's secret field and header flag; a later channel takes an API key."""
+    return _SECRETS.get(channel, _SECRETS[ChannelKind.SMS])
+
+
 def secret_field(channel: ChannelKind) -> str:
     """Return the name of the channel's secret: ``smtp_credential`` or ``sms_api_key``."""
-    return "smtp_credential" if channel is ChannelKind.EMAIL else "sms_api_key"
+    return _secret(channel)[0]
 
 
 def validate_test_recipient(address: str) -> None:
@@ -283,21 +296,14 @@ def validate_test_recipient(address: str) -> None:
 
 
 def validate_secret(secret: str, channel: ChannelKind) -> None:
-    """Check a password or API key before it is stored, as typed.
-
-    A password keeps the spaces at its ends; the SMS gateway's API key travels in a header,
-    which cannot carry them (``secret_shape``).
+    """Check a password or API key before it is stored, as typed (``secret_shape``).
 
     Raises:
         DomainError: ``invalid_configuration`` with ``secret_field(channel)``.
     """
-    if (
-        not secret.strip()
-        or len(secret) > MAX_SECRET_LENGTH
-        or _CONTROL_CHARS.search(secret)
-        or (channel is ChannelKind.SMS and not fits_a_header(secret))
-    ):
-        raise _invalid(secret_field(channel))
+    field_name, header_value = _secret(channel)
+    if not acceptable(secret, header_value=header_value):
+        raise _invalid(field_name)
 
 
 def e164(phone: str, country_code: str) -> str:

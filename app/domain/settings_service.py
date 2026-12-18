@@ -30,7 +30,7 @@ from app.domain.organisations import organisation_by_slug
 from app.domain.platform_settings import usable
 from app.domain.ports import Clock, Transaction, UnitOfWork
 from app.domain.scheduling import Organisation
-from app.domain.secret_shape import fits_a_header
+from app.domain.secret_shape import acceptable
 from app.domain.settings_registry import (
     BY_KEY,
     LOG_LEVEL_MAX_EXPIRY_HOURS,
@@ -76,10 +76,6 @@ GENERATED_SECRETS = frozenset(
 """The installation's webhook secrets and their previous values (ADR 0124 point 8): never typed
 in the portal, set in the environment (ADR 0042 inventory)."""
 
-HEADER_SECRETS = frozenset({"update_check_token"})
-"""The secret settings that travel as an HTTP header value (a bearer token): white space at
-their ends is refused, never trimmed (``secret_shape``). Every other secret is kept as typed."""
-
 LOG_LEVEL = "log_level"
 LOGIN_SUFFIX = "bundled_idp_login_suffix"
 """The platform suffix of the bundled provider; it may not overlap a claimed login domain."""
@@ -106,11 +102,11 @@ def parse(spec: SettingSpec, raw: str) -> object:
     Raises:
         DomainError: ``setting_invalid`` with the key as field (never the text).
     """
-    text = raw.strip()
     if spec.secret:  # kept as typed: a password may start or end with a space
-        if not text or (spec.key in HEADER_SECRETS and not fits_a_header(raw)):
+        if not acceptable(raw, header_value=spec.header_value):
             raise DomainError(ErrorCode.SETTING_INVALID, spec.key)
         return raw
+    text = raw.strip()
     value: object
     try:
         if not text:

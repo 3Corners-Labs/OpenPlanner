@@ -399,7 +399,7 @@ def plan_destination(entry: Mapping[str, Any], secret: Value | None = None, **kw
 
 
 def test_a_log_destination_is_cleaned_like_the_logging_screen_does() -> None:
-    result = plan_destination(HEC, Secret(" token-1 "), context=RuleContext(production=True))
+    result = plan_destination(HEC, Secret("token-1"), context=RuleContext(production=True))
 
     (change,) = result.changes
     assert change.permissions == {Permission.LOGGING_MANAGE}
@@ -407,6 +407,14 @@ def test_a_log_destination_is_cleaned_like_the_logging_screen_does() -> None:
     assert change.values["categories"] == "audit,security,system"
     assert change.values["min_level"] == "info"
     assert change.values["enabled"] is False
+
+
+def test_a_log_destination_credential_with_an_outer_space_is_refused_as_on_the_screen() -> None:
+    result = plan_destination(HEC, Secret(" token-1 "), context=RuleContext(production=True))
+
+    assert [(r.code, r.field) for r in result.refusals] == [
+        (ErrorCode.LOG_DESTINATION_INVALID, "secret")
+    ]
 
 
 @pytest.mark.parametrize(

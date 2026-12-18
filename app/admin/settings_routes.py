@@ -70,7 +70,14 @@ from app.admin.address_view import address_view
 from app.admin.authz import AdminContext, RequirePermission, can_function
 from app.admin.backup_view import backup_view
 from app.admin.configuration_view import DOCUMENT_KEY, document_block
-from app.admin.forms import CODE_MESSAGES, done_message, raise_refusal, read_form, redirect_done
+from app.admin.forms import (
+    CODE_MESSAGES,
+    FormData,
+    done_message,
+    raise_refusal,
+    read_form,
+    redirect_done,
+)
 from app.admin.pages import Locale, SameOrigin, admin_moment
 from app.admin.pages import page as _page
 from app.admin.session import save_login_trial
@@ -102,6 +109,7 @@ from app.domain.settings_registry import (
     LOG_LEVEL_MAX_EXPIRY_HOURS,
     Kind,
     SettingClass,
+    SettingSpec,
     Topic,
 )
 from app.domain.settings_service import LOG_LEVEL, SettingsService, editable
@@ -380,6 +388,14 @@ async def try_login_mapping(
     return RedirectResponse(f"/admin/login?next={VALUES_URL}&fresh=1", status_code=303)
 
 
+def _submitted(form: FormData, name: str, spec: SettingSpec | None) -> str | None:
+    """Return the value typed for a setting; ``None`` keeps a secret whose input was left blank.
+
+    A secret is read as typed (``FormData.secret``); every other value trimmed.
+    """
+    return form.secret(name) if spec is not None and spec.secret else form.text(name)
+
+
 @router.post("/settings/topic/{topic}", response_class=HTMLResponse)
 async def change_topic(
     request: Request, topic: str, locale: Locale, _: SameOrigin, context: Change
@@ -393,8 +409,8 @@ async def change_topic(
         spec = state.spec
         if spec.topic.value != topic or spec.key not in form.values or spec.key == SOURCE_KEY:
             continue
-        raw = (form.secret(spec.key) or "") if spec.secret else form.text(spec.key)
-        if (spec.secret and not raw) or (not spec.secret and raw == input_value(state)):
+        raw = _submitted(form, spec.key, spec)
+        if raw is None or (not spec.secret and raw == input_value(state)):
             continue
         hours = _hours(form.text("hours")) if spec.key == LOG_LEVEL else None
         try:
@@ -413,10 +429,8 @@ async def change_setting(
 ) -> Response:
     """Change one setting within its portal bounds; the processes apply it within 10 s."""
     form = await read_form(request, locale)
-    spec = BY_KEY.get(key)
-    secret = spec is not None and spec.secret
-    value = (form.secret("value") or "") if secret else form.text("value")
-    if secret and not value:
+    value = _submitted(form, "value", BY_KEY.get(key))
+    if value is None:
         return redirect_done(_home(key), "unchanged", anchor=_anchor(key))  # write-only: kept
     hours = _hours(form.text("hours"))
     try:

@@ -301,6 +301,17 @@ async def test_a_secret_is_kept_as_typed_and_a_blank_one_keeps_it_on_both_forms(
     assert site.app.state.settings.smtp_password.get_secret_value() == password
 
 
+async def test_a_bearer_token_with_an_outer_space_is_refused_at_its_row(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    refused = await site.client.post(
+        "/admin/settings/update_check_token", data={"value": "ghp_x "}, headers=SAME_ORIGIN
+    )
+
+    assert refused.status_code == 422
+    assert site.app.state.settings.update_check_token is None
+
+
 @pytest.mark.usefixtures("lock_session_hours")
 async def test_a_locked_value_is_taken_over_and_names_the_variable_to_remove(
     site: Site,
