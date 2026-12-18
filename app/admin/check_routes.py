@@ -253,7 +253,7 @@ async def run_delivery_self_test(request: Request, _: SameOrigin, context: Manag
     last result stays as it is.
     """
     targets = webhook_targets(request.app.state.settings)
-    if targets.webex_secret is None and targets.wxcc_secret is None:
+    if not targets.can_test_delivery:
         return RedirectResponse("/admin/integrations#delivery", status_code=303)
     clock: Clock = request.app.state.clock
     deliveries = await run_delivery_test(

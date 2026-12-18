@@ -173,7 +173,7 @@ def build_integrations(
     checker = PlatformChecker(
         http,
         tokens,
-        webhook_targets(settings, contact_center=dispatcher is not None),
+        webhook_targets(settings),
         clock,
         request_log,
         dispatcher=dispatcher,

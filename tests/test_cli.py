@@ -11,7 +11,7 @@ from sqlalchemy import update
 
 from app.adapters.db.engine import create_engine
 from app.adapters.db.models import GroupRow
-from app.adapters.db.reports import HEALTH_REPORT, REGISTRATIONS_REPORT, StoredReport
+from app.adapters.db.reports import HEALTH_REPORT, REGISTRATIONS_REPORT
 from app.adapters.db.uow import SqlUnitOfWork
 from app.adapters.wxcc_config import PROJECT_ID
 from app.cli import (
@@ -323,7 +323,7 @@ async def test_webhooks_list_classifies_and_stores_the_result(tunnelled: Setting
     assert "points at another address" in report
     assert "MISSING  webex meetings/ended [host-demo@example.nl]" in report
     assert ACCESS_TOKEN not in report
-    stored = await _stored(tunnelled, REGISTRATIONS_REPORT)
+    stored = await stored_report(tunnelled.database_url, REGISTRATIONS_REPORT)
     assert stored is not None
     assert stored.body["base"] == TUNNEL
     assert len(stored.body["registrations"]) == 4
@@ -361,7 +361,7 @@ async def test_webhooks_reset_with_yes_deletes_stale_and_reports_refusals(
     assert "unfiltered: refused (rejected_403): Webex quirk" in report
     assert "deleted webex meetings/started old" in report
     assert "meetings/ended [host-demo@example.nl]: created" in report
-    assert await _stored(tunnelled, REGISTRATIONS_REPORT) is not None
+    assert await stored_report(tunnelled.database_url, REGISTRATIONS_REPORT) is not None
 
 
 async def test_webhooks_health_reports_tokens_and_deliveries(tunnelled: Settings) -> None:
@@ -379,7 +379,7 @@ async def test_webhooks_health_reports_tokens_and_deliveries(tunnelled: Settings
     assert "proxy or tunnel error" in report
     assert ACCESS_TOKEN not in report
     assert "webhook-secret" not in report
-    stored = await _stored(tunnelled, HEALTH_REPORT)
+    stored = await stored_report(tunnelled.database_url, HEALTH_REPORT)
     assert stored is not None
     assert {d["status"] for d in stored.body["deliveries"]} == {530}
 
@@ -407,10 +407,6 @@ async def test_webhook_commands_without_a_service_app_do_nothing(settings: Setti
     assert not reset_ok
     assert "WEBEX_CLIENT_ID" in listed
     assert "WEBEX_CLIENT_ID" in reset
-
-
-async def _stored(settings: Settings, name: str) -> StoredReport | None:
-    return await stored_report(settings.database_url, name)
 
 
 def test_admin_map_prints_the_navigation_register(capsys: pytest.CaptureFixture[str]) -> None:

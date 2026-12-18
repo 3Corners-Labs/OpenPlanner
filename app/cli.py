@@ -170,6 +170,7 @@ from app.adapters.settings_report import (
 from app.adapters.signing_keys import EcSigningKeys
 from app.adapters.webex_auth import AuthorizedClient, TokenHealth, WebexTokens
 from app.adapters.webhook_checks import (
+    WebhookTargets,
     can_list_registrations,
     check_registrations,
     run_delivery_test,
@@ -437,8 +438,8 @@ async def _register_webhooks(
             "public https URLs.\n"
         )
     async with _service_app(settings, transport) as (http, tokens):
-        if tokens is None:  # pragma: no cover - video_configured implies tokens
-            return "Webex is not configured; nothing to do.\n"
+        if not can_list_registrations(tokens, targets) or targets.webex_secret is None:
+            return NOT_CONFIGURED
         client = AuthorizedClient(http, tokens)
         webex = update_webex_secrets if update_secret else register_webex
         lines = await webex(
@@ -1006,12 +1007,14 @@ def _restore(settings: Settings, name: str) -> str:
     return f"restored {name}\n"
 
 
-async def _listing(settings: Settings, client: AuthorizedClient) -> Listing:
+async def _listing(
+    settings: Settings, client: AuthorizedClient, targets: WebhookTargets
+) -> Listing:
     """List and classify every registration and store the result for the admin portal."""
     async with _reports(settings) as reports:
         return await check_registrations(
             client,
-            webhook_targets(settings),
+            targets,
             video_hosts(await _groups(settings)),
             reports,
             SystemClock().now(),
@@ -1022,11 +1025,14 @@ async def _webhooks_list(
     settings: Settings, transport: httpx.AsyncBaseTransport | None = None
 ) -> tuple[str, bool]:
     """List every registration; the verdict is whether all are current and none is missing."""
+    targets = webhook_targets(settings)
+    if not settings.video_configured:
+        return NOT_CONFIGURED, False
     async with _service_app(settings, transport) as (http, tokens):
-        if not can_list_registrations(tokens, webhook_targets(settings)):
+        if not can_list_registrations(tokens, targets):
             return NOT_CONFIGURED, False
-        listing = await _listing(settings, AuthorizedClient(http, tokens))
-    header = f"Compared with WEBHOOK_BASE_URL {settings.webhook_base}\n"
+        listing = await _listing(settings, AuthorizedClient(http, tokens), targets)
+    header = f"Compared with WEBHOOK_BASE_URL {targets.base}\n"
     ok = listing.in_order
     return header + format_listing(listing), ok
 
@@ -1043,22 +1049,25 @@ async def _webhooks_reset(
     Foreign and current registrations are never deleted. The verdict is whether nothing was
     refused or failed.
     """
+    targets = webhook_targets(settings)
+    if not settings.video_configured:
+        return NOT_CONFIGURED, False
     async with _service_app(settings, transport) as (http, tokens):
-        if not can_list_registrations(tokens, webhook_targets(settings)):
+        if not can_list_registrations(tokens, targets):
             return NOT_CONFIGURED, False
         client = AuthorizedClient(http, tokens)
-        listing = await _listing(settings, client)
+        listing = await _listing(settings, client, targets)
         lines = [f"{len(listing.stale)} stale registration(s)."]
         lines += [f"{e.platform} listing: refused ({e.code})" for e in listing.errors]
         lines += await delete_stale(
             client,
-            settings.webex_api_base_url,
-            settings.wxcc_api_base_url,
+            targets.webex_base_url,
+            targets.wxcc_base_url,
             listing,
             confirmed=confirmed,
         )
         if confirmed:
-            await _listing(settings, client)
+            await _listing(settings, client, targets)
     ok = not any(": refused" in line or ": failed" in line for line in lines)
     if not confirmed:
         lines.append("Dry run: nothing deleted. Run again with --yes to delete.")

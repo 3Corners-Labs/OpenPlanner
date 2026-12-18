@@ -69,24 +69,27 @@ class WebhookTargets:
     @property
     def wxcc_target(self) -> str | None:
         """The address the WxCC subscription must point at, ``None`` when WxCC is not wired."""
-        return self.wxcc_address if self.wxcc_base_url and self.wxcc_secret else None
+        return self.wxcc_address if self.wxcc_base_url and self.wxcc_secret is not None else None
+
+    @property
+    def can_test_delivery(self) -> bool:
+        """Whether there is an address to test: one without a secret is disabled."""
+        return self.webex_secret is not None or self.wxcc_secret is not None
 
 
-def webhook_targets(settings: Settings, *, contact_center: bool = True) -> WebhookTargets:
+def webhook_targets(settings: Settings) -> WebhookTargets:
     """Return the installation's webhook targets and secrets from ``settings``.
 
-    Args:
-        settings: The application settings.
-        contact_center: Whether WxCC counts: the group check leaves it out when no task is
-            dispatched there; the listing and the registration take it whenever it is set.
+    An empty secret counts as not set, everywhere: the address is disabled, nothing is
+    registered with it and nothing is tested.
     """
     webex, wxcc = settings.webex_webhook_secret, settings.wxcc_webhook_secret
     return WebhookTargets(
         webex_base_url=settings.webex_api_base_url,
-        wxcc_base_url=settings.wxcc_api_base_url if contact_center else None,
+        wxcc_base_url=settings.wxcc_api_base_url,
         webhook_base=settings.webhook_base,
-        webex_secret=webex.get_secret_value() if webex else None,
-        wxcc_secret=wxcc.get_secret_value() if wxcc else None,
+        webex_secret=(webex.get_secret_value() or None) if webex else None,
+        wxcc_secret=(wxcc.get_secret_value() or None) if wxcc else None,
     )
 
 

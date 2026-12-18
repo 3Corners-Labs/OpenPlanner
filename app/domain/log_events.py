@@ -2011,7 +2011,7 @@ _AUDIT = (
         "",
         "The webhook registrations at Webex and Contact Center were checked: {outcome}.",
         "An admin listed every webhook and subscription that points at this installation.",
-        "On failure: *Koppelingen* names the stale or missing registrations (runbook, Webex step 8).",
+        "On failure: *Koppelingen* names what is stale or missing (runbook, Webex step 8).",
     ),
     _e(
         "integration.delivery_test",

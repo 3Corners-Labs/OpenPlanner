@@ -763,8 +763,9 @@ class IntegrationView:
     webex_secret: bool
     wxcc_webhook: str
     wxcc_secret: bool
-    can_list: bool = False
-    https: bool = True
+    can_list: bool
+    can_test: bool
+    https: bool
 
 
 @router.get("/integrations", response_class=HTMLResponse)
@@ -797,6 +798,7 @@ async def integrations(
         wxcc_webhook=targets.wxcc_address,
         wxcc_secret=targets.wxcc_secret is not None,
         can_list=can_list_registrations(wired.tokens, targets),
+        can_test=targets.can_test_delivery,
         https=targets.https,
     )
     groups = await admin_service(request).groups(context.principal)

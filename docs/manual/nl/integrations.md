@@ -111,6 +111,8 @@ adres dat OpenPlanner niet bereikt, een fout in tunnel of proxy, of een adres da
 bereikbaar is. De knop **Aflevering testen** stuurt de berichten opnieuw; op de opdrachtregel
 doet `python -m app.cli webhooks-health` hetzelfde. Zonder webhookgeheim staat het adres uit en
 is er niets te testen: de kaart **Webhooks** noemt dan de variabele die in de omgeving moet.
+Is het webhookadres geen https-adres, dan staat op deze kaart een waarschuwing: Webex en WxCC
+roepen alleen openbare https-adressen aan, dus ze leveren daar niet af, ook als de test slaagt.
 
 ## Groepen
 

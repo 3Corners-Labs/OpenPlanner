@@ -110,6 +110,8 @@ does not reach OpenPlanner, a tunnel or proxy error, or an address that cannot b
 The button **Test delivery** sends the events again; on the command line `python -m app.cli
 webhooks-health` does the same. Without a webhook secret the address is disabled and there is
 nothing to test: the **Webhooks** card then names the variable to set in the environment.
+When the webhook address is not https, this card shows a warning: Webex and WxCC only call
+public https addresses, so they do not deliver there, even when the test passes.
 
 ## Groups
 

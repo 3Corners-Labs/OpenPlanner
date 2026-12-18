@@ -203,7 +203,7 @@
   {% if not view.https %}
   <div class="alert alert--error" role="alert"><p>{{ _("admin.integrations.not_https", base=view.webex_webhook) }}</p></div>
   {% endif %}
-  {% if view.webex_secret or view.wxcc_secret %}
+  {% if view.can_test %}
   <form method="post" action="/admin/integrations/delivery-test">
     <button type="submit" class="button">{{ _("admin.integrations.delivery_button") }}</button>
   </form>
