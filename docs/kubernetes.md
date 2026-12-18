@@ -51,6 +51,13 @@ rendering the chart; the first real cluster run is step 3 of the ADR.
    Back these four values up apart from the database: without `SETTINGS_ENCRYPTION_KEY` the
    stored integration secrets cannot be read (runbook).
 
+   The chart mounts the Secret at `/run/secrets` with `defaultMode: 0400` and passes each key
+   as `X_FILE`. Because the pod sets `fsGroup`, the kubelet adds group-read and gives the files
+   to that group, so inside the pod they show as `-r--r----- root 10001`. The application
+   accepts that: group-read is allowed when the file's group is the process's own group, and
+   the chart runs the containers with `runAsGroup` equal to `fsGroup`. Any other group bit, or
+   any bit for others, still logs `settings.secret_file_readable` at start-up (ADR 0042 §9).
+
 2. Write a values file (`openplanner.values.yaml`):
 
    ```yaml
@@ -344,6 +351,7 @@ behind its own address: do not list on such an address either.
 | A pod is refused by the admission controller | the image is not signed by `main.yml`, the policy's identity is too narrow, or the verifier cannot read cosign 3's bundles (*Signed images only*) |
 | Pod `Pending` | the claim has no volume: `kubectl describe pvc`, the storage class |
 | `web` restarts, log says a secret file is unreadable | a key is missing in the Secret, or its name differs from `secretKeys` |
+| Log warns `settings.secret_file_readable` | a secret file is readable by others or by a group that is not the process's own: keep `fsGroup` equal to `runAsGroup`, and mount the Secret with `defaultMode: 0400` |
 | Everyone appears as the ingress address in the logs | `forwardedAllowIps` does not contain the ingress pods |
 | *database is locked* | a second pod on the volume: it must be one replica, and `Recreate` |
 | Login redirects fail | `publicBaseUrl` or the provider's redirect address differs from the real name |

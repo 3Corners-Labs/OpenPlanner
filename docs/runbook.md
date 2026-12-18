@@ -67,6 +67,8 @@ The file holds the value (a trailing newline is ignored). The service refuses to
 both `X` and `X_FILE` are set, or when the file is missing or empty; a file that others can
 read is accepted with the warning `settings.secret_file_readable` (variable name only).
 Kubernetes mounts secrets with mode 0644 unless the volume sets `defaultMode: 0400`; set it.
+With `fsGroup` the kubelet still adds group-read for that group; that is accepted when the
+process runs with the same group (`runAsGroup`), as the Helm chart does (`docs/kubernetes.md`).
 `settings list` shows such a secret with source `file`.
 
 ## Verifying the image signature

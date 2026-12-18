@@ -1,12 +1,15 @@
 """The Helm chart of the Kubernetes trial (ADR 0114): what it renders, and what it refuses."""
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 import yaml
+
+from app.config import loose_secret_files
 
 CHART = Path(__file__).parents[2] / "deploy" / "helm" / "openplanner"
 HELM = shutil.which("helm")
@@ -78,6 +81,32 @@ def test_secrets_are_files_never_values() -> None:
     secret = next(v for v in pod["volumes"] if v["name"] == "secrets")["secret"]
     assert secret["secretName"] == "openplanner-secrets"
     assert secret["defaultMode"] == 0o400
+
+
+# The kubelet's own rule for a Secret volume when the pod sets fsGroup: it adds group-read
+# and gives the files to that group (``SetVolumeOwnership``, read-only mask 0440).
+_KUBELET_FSGROUP_READ = 0o440
+
+
+def test_the_mounted_secrets_raise_no_warning_at_start_up(tmp_path: Path) -> None:
+    pod = _docs()["Deployment"]["spec"]["template"]["spec"]
+    context = pod["securityContext"]
+    # Group-read is accepted only for the process's own group, so fsGroup must be that group.
+    assert context["fsGroup"] == context["runAsGroup"]
+    mode = next(v for v in pod["volumes"] if v["name"] == "secrets")["secret"]["defaultMode"]
+    mounted = mode | _KUBELET_FSGROUP_READ
+    for container in pod["containers"]:
+        environ: dict[str, str] = {}
+        for variable in container["env"]:
+            if variable["name"].endswith("_FILE"):
+                path = tmp_path / container["name"] / Path(variable["value"]).name
+                path.parent.mkdir(exist_ok=True)
+                path.write_text("value")
+                path.chmod(mounted)
+                os.chown(path, -1, os.getegid())  # the process runs as runAsGroup == fsGroup
+                environ[variable["name"]] = str(path)
+        assert environ, container["name"]
+        assert loose_secret_files(environ) == [], container["name"]
 
 
 def test_only_web_migrates_and_only_web_listens() -> None:
