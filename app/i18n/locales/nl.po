@@ -3127,6 +3127,9 @@ msgstr "Vul een poort in tussen 1 en 65535."
 msgid "admin.form.error.smtp_credential"
 msgstr "Vul een wachtwoord in van hoogstens 512 tekens, zonder regeleinden."
 
+msgid "admin.form.error.smtp_credential_missing"
+msgstr "Vul het wachtwoord in. Het is nodig bij een gebruikersnaam, en opnieuw na een wijziging van de server."
+
 msgid "admin.form.error.sender_address"
 msgstr "Vul een geldig e-mailadres in, zonder naam of punthaken."
 
@@ -3141,6 +3144,9 @@ msgstr "Vul een https-adres in zonder gebruikersnaam, query of anker."
 
 msgid "admin.form.error.sms_api_key"
 msgstr "Vul de API-sleutel in van hoogstens 512 tekens."
+
+msgid "admin.form.error.sms_api_key_missing"
+msgstr "Vul de API-sleutel in. Die is altijd nodig, en opnieuw na een wijziging van het adres van de gateway."
 
 msgid "admin.form.error.sms_sender_id"
 msgstr "Gebruik hoogstens 11 letters, cijfers of spaties met minstens één letter, of een telefoonnummer."

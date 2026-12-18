@@ -272,6 +272,15 @@ def secret_field(channel: ChannelKind) -> str:
     return "smtp_credential" if channel is ChannelKind.EMAIL else "sms_api_key"
 
 
+def missing_secret_field(channel: ChannelKind) -> str:
+    """Return the refusal for a secret the channel needs but was not given.
+
+    Kept apart from ``secret_field`` so the form can say *missing* (a username without a
+    password, an SMS gateway without an API key, a new server) instead of *invalid*.
+    """
+    return f"{secret_field(channel)}_missing"
+
+
 def validate_test_recipient(address: str) -> None:
     """Check the address a test email goes to.
 

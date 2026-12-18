@@ -23,7 +23,7 @@ from app.domain.channel_settings import (
     ChannelSettings,
     SmtpSettings,
     check_smtp_transport,
-    secret_field,
+    missing_secret_field,
     validate_secret,
     validate_test_recipient,
 )
@@ -143,7 +143,8 @@ class ChannelSettingsService:
 
         Raises:
             DomainError: ``not_permitted``, ``organisation_not_found`` or
-                ``invalid_configuration`` (``smtp_credential`` / ``sms_api_key``).
+                ``invalid_configuration`` (``smtp_credential`` / ``sms_api_key`` for an invalid
+                secret, ``smtp_credential_missing`` / ``sms_api_key_missing`` for a missing one).
         """
         if secret is not None:
             validate_secret(secret, config.channel)
@@ -168,7 +169,9 @@ class ChannelSettingsService:
                 and current.config.secret_binding == config.secret_binding
             )
             if config.needs_secret and secret is None and not keeps_secret:
-                raise DomainError(ErrorCode.INVALID_CONFIGURATION, secret_field(config.channel))
+                raise DomainError(
+                    ErrorCode.INVALID_CONFIGURATION, missing_secret_field(config.channel)
+                )
             changed = [
                 f.name
                 for f in fields(config)

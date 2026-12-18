@@ -89,6 +89,19 @@ async def test_a_login_without_password_is_refused(site: Site) -> None:
 
     assert response.status_code == 422
     assert 'href="#smtp_credential"' in response.text
+    # A missing password says so; the length rule is for a password that was typed.
+    assert "nodig bij een gebruikersnaam" in response.text
+    assert "512" not in response.text
+
+
+async def test_a_password_that_is_too_long_names_the_limit(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    response = await _post(site, "email", {**SMTP, "smtp_credential": "x" * 513})
+
+    assert response.status_code == 422
+    assert 'href="#smtp_credential"' in response.text
+    assert "hoogstens 512 tekens" in response.text
 
 
 async def test_sms_service_is_saved_and_removed(site: Site) -> None:
