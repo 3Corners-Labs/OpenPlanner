@@ -53,6 +53,18 @@ persistence:
 service:
   port: 8000
 
+# OpenShift under SCC restricted-v2 (ADR 0130): the platform assigns the user and the fsGroup from
+# the namespace's range, so the pod names none, and a Route replaces the Ingress (with
+# ingress.enabled, ingress.host and ingress.annotations; not ingress.tlsSecretName, because a Route
+# takes no TLS Secret here). The image's writable paths are writable for group 0, which every
+# assigned user belongs to.
+openshift:
+  enabled: false
+  route:
+    # Required with webTls.enabled: the Route then re-encrypts to the pod and must trust the
+    # certificate of webTls.secretName (PEM of its issuing CA).
+    destinationCACertificate: ""
+
 ingress:
   enabled: true
   className: ""
@@ -80,8 +92,10 @@ networkPolicy:
     # how a cluster enforces the outbound list of docs/dataflow.md (Outbound connections and the
     # hop to web).
     enabled: false
-    # The cluster DNS that names are resolved through (port 53, UDP and TCP).
+    # The cluster DNS that names are resolved through (UDP and TCP). The port is the one the DNS
+    # pods listen on, not the Service's: OpenShift's listen on 5353 (docs/kubernetes.md).
     dns:
+      port: 53
       namespaceLabels:
         kubernetes.io/metadata.name: kube-system
       podLabels:
