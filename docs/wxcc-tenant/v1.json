@@ -1,0 +1,832 @@
+{
+  "$defs": {
+    "Asset": {
+      "additionalProperties": false,
+      "description": "A channel asset with its business address.\n\n``data_schema`` ``openplanner`` is the schema of the runbook, for a work item asset: the keys\nof ``app.adapters.wxcc.WORK_ITEM_FIELDS``, all viewable, only ``bookingReference`` required.\n``message_webhook`` ``openplanner`` is for a messaging asset: its webhook address and secret\nare the ones the portal shows under *Chat messages* (runbook), so the staff member's messages\nreach the participant. The secret itself is never part of a description.",
+      "properties": {
+        "business_address": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Business Address",
+          "type": "string"
+        },
+        "channel": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Channel",
+          "type": "string"
+        },
+        "data_schema": {
+          "anyOf": [
+            {
+              "const": "openplanner",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Data Schema"
+        },
+        "message_webhook": {
+          "anyOf": [
+            {
+              "const": "openplanner",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message Webhook"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "channel",
+        "business_address"
+      ],
+      "title": "Asset",
+      "type": "object"
+    },
+    "Channel": {
+      "additionalProperties": false,
+      "description": "A custom channel of the digital side; OpenPlanner needs one of type ``work_item``.",
+      "properties": {
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "default": "work_item",
+          "enum": [
+            "work_item",
+            "custom_messaging",
+            "telephony",
+            "chat",
+            "email",
+            "social"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "Channel",
+      "type": "object"
+    },
+    "DesktopLayout": {
+      "additionalProperties": false,
+      "description": "A layout of the agent desktop, named and described; its content is not part of v1.",
+      "properties": {
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "DesktopLayout",
+      "type": "object"
+    },
+    "EntryPoint": {
+      "additionalProperties": false,
+      "description": "An entry point: the asset whose contacts it takes and the flow it starts.",
+      "properties": {
+        "active": {
+          "default": true,
+          "title": "Active",
+          "type": "boolean"
+        },
+        "asset": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset"
+        },
+        "channel_type": {
+          "default": "work_item",
+          "enum": [
+            "work_item",
+            "custom_messaging",
+            "telephony",
+            "chat",
+            "email",
+            "social"
+          ],
+          "title": "Channel Type",
+          "type": "string"
+        },
+        "flow": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Flow",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "flow"
+      ],
+      "title": "EntryPoint",
+      "type": "object"
+    },
+    "Flow": {
+      "additionalProperties": false,
+      "description": "A flow by what it does, not by its activities.\n\nAttributes:\n    name: The flow's name.\n    variables: Flow variables of the organisation's own that routes test (the routing\n        variables of ADR 0081); OpenPlanner's own three need no declaration.\n    probe: Whether a work item of kind ``probe`` ends before any queue (ADR 0082).\n    screen_pop: Whether the agent gets a Screen Pop of ``meetingLink``.\n    messages_before_queue: Whether the flow sends or awaits a message before it queues (a\n        greeting, a wait for the first message, a repeating queue text). A conversation of\n        an appointment queues at once; the sample messaging flow does not.\n    routes: The branches, the most specific first.\n    fallback_queue: Where a contact goes that no route matches.",
+      "properties": {
+        "fallback_queue": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Fallback Queue",
+          "type": "string"
+        },
+        "messages_before_queue": {
+          "default": false,
+          "title": "Messages Before Queue",
+          "type": "boolean"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "probe": {
+          "default": true,
+          "title": "Probe",
+          "type": "boolean"
+        },
+        "routes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Route"
+          },
+          "title": "Routes",
+          "type": "array"
+        },
+        "screen_pop": {
+          "default": true,
+          "title": "Screen Pop",
+          "type": "boolean"
+        },
+        "variables": {
+          "default": [],
+          "items": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Variables",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "fallback_queue"
+      ],
+      "title": "Flow",
+      "type": "object"
+    },
+    "MultimediaProfile": {
+      "additionalProperties": false,
+      "description": "How many contacts of each channel type an agent handles at once.",
+      "properties": {
+        "chat": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Chat",
+          "type": "integer"
+        },
+        "custom_messaging": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Custom Messaging",
+          "type": "integer"
+        },
+        "email": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Email",
+          "type": "integer"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "social": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Social",
+          "type": "integer"
+        },
+        "telephony": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Telephony",
+          "type": "integer"
+        },
+        "work_item": {
+          "default": 1,
+          "minimum": 0,
+          "title": "Work Item",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "MultimediaProfile",
+      "type": "object"
+    },
+    "Queue": {
+      "additionalProperties": false,
+      "description": "A queue: its channel type, how it chooses an agent and the teams that serve it.",
+      "properties": {
+        "channel_type": {
+          "default": "work_item",
+          "enum": [
+            "work_item",
+            "custom_messaging",
+            "telephony",
+            "chat",
+            "email",
+            "social"
+          ],
+          "title": "Channel Type",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "routing": {
+          "default": "skills_based",
+          "enum": [
+            "longest_available_agent",
+            "skills_based"
+          ],
+          "title": "Routing",
+          "type": "string"
+        },
+        "teams": {
+          "default": [],
+          "items": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Teams",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "Queue",
+      "type": "object"
+    },
+    "Requirement": {
+      "additionalProperties": false,
+      "description": "A skill a contact requires of the agent: equal to ``value``, or at least it.",
+      "properties": {
+        "op": {
+          "default": "is",
+          "enum": [
+            "is",
+            "at_least"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "skill": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Skill",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": true,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "skill"
+      ],
+      "title": "Requirement",
+      "type": "object"
+    },
+    "Route": {
+      "additionalProperties": false,
+      "description": "One branch of a flow: when every variable in ``when`` has its value, queue the contact.\n\nThe first route that matches wins, so the most specific comes first. ``require`` is the\nskill requirement the flow sets on the contact for a skills-based queue.",
+      "properties": {
+        "queue": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Queue",
+          "type": "string"
+        },
+        "require": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Requirement"
+          },
+          "title": "Require",
+          "type": "array"
+        },
+        "when": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "propertyNames": {
+            "maxLength": 80,
+            "minLength": 1
+          },
+          "title": "When",
+          "type": "object"
+        }
+      },
+      "required": [
+        "queue"
+      ],
+      "title": "Route",
+      "type": "object"
+    },
+    "Service": {
+      "additionalProperties": false,
+      "description": "An OpenPlanner service (group) that sends its work items to this tenant.\n\nAttributes:\n    slug: The service's web address in OpenPlanner.\n    routing_value: What it sends as ``openplannerGroup``; empty is the slug.\n    task_kind: What its bookings become at the contact center: ``form`` (a work item, the\n        default) or ``conversation`` (a ``customMessaging`` task, ADR 0123).\n    channel: Its *WxCC work item-kanaal*.\n    business_address: Its *WxCC business address*.\n    requirements: Each set of contact-center skill codes one of its bookings can require\n        (its flow's skills plus those of a subject); sent sorted in ``openplannerSkills``.\n        By convention a code is the name of the skill at the contact center.",
+      "properties": {
+        "business_address": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Business Address",
+          "type": "string"
+        },
+        "channel": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Channel",
+          "type": "string"
+        },
+        "requirements": {
+          "default": [],
+          "items": {
+            "items": {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Requirements",
+          "type": "array"
+        },
+        "routing_value": {
+          "default": "",
+          "title": "Routing Value",
+          "type": "string"
+        },
+        "slug": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Slug",
+          "type": "string"
+        },
+        "task_kind": {
+          "default": "form",
+          "enum": [
+            "form",
+            "conversation"
+          ],
+          "title": "Task Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug",
+        "channel",
+        "business_address"
+      ],
+      "title": "Service",
+      "type": "object"
+    },
+    "Skill": {
+      "additionalProperties": false,
+      "description": "A skill definition.\n\nAttributes:\n    name: The skill's name at the contact center.\n    code: The contact-center code OpenPlanner sends for it (*Skills and capacity*); empty\n        is the name. It lets the name carry the environment's prefix while the code stays.\n    type: The kind of value a profile holds of it.\n    values: The choices of an ``enum`` skill.",
+      "properties": {
+        "code": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Code"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "default": "boolean",
+          "enum": [
+            "boolean",
+            "proficiency",
+            "text",
+            "enum"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "values": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Values",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "Skill",
+      "type": "object"
+    },
+    "SkillProfile": {
+      "additionalProperties": false,
+      "description": "A set of skill values, given to a user or to a team.",
+      "properties": {
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "skills": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SkillValue"
+          },
+          "title": "Skills",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "SkillProfile",
+      "type": "object"
+    },
+    "SkillValue": {
+      "additionalProperties": false,
+      "description": "What a skill profile holds of one skill.",
+      "properties": {
+        "skill": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Skill",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": true,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "skill"
+      ],
+      "title": "SkillValue",
+      "type": "object"
+    },
+    "Team": {
+      "additionalProperties": false,
+      "description": "A team of agents; its profiles hold for a member without profiles of their own.",
+      "properties": {
+        "desktop_layout": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Desktop Layout"
+        },
+        "multimedia_profile": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Multimedia Profile"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "site": {
+          "default": "",
+          "title": "Site",
+          "type": "string"
+        },
+        "skill_profile": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Skill Profile"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "Team",
+      "type": "object"
+    },
+    "User": {
+      "additionalProperties": false,
+      "description": "An agent: the teams they sign in to and the profiles of their own.",
+      "properties": {
+        "email": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Email",
+          "type": "string"
+        },
+        "multimedia_profile": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Multimedia Profile"
+        },
+        "skill_profile": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Skill Profile"
+        },
+        "teams": {
+          "default": [],
+          "items": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Teams",
+          "type": "array"
+        }
+      },
+      "required": [
+        "email"
+      ],
+      "title": "User",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A tenant as it should be: version 1 of the syntax.\n\n``variables`` holds values that a description names more than once, by convention ``prefix``\nfor the start of the names of this tenant's objects. ``{name}`` in any value below is\nreplaced by the variable's value before the description is read (``parse``).",
+  "properties": {
+    "assets": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Asset"
+      },
+      "title": "Assets",
+      "type": "array"
+    },
+    "channels": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Channel"
+      },
+      "title": "Channels",
+      "type": "array"
+    },
+    "desktop_layouts": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/DesktopLayout"
+      },
+      "title": "Desktop Layouts",
+      "type": "array"
+    },
+    "entry_points": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/EntryPoint"
+      },
+      "title": "Entry Points",
+      "type": "array"
+    },
+    "flows": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Flow"
+      },
+      "title": "Flows",
+      "type": "array"
+    },
+    "multimedia_profiles": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/MultimediaProfile"
+      },
+      "title": "Multimedia Profiles",
+      "type": "array"
+    },
+    "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "queues": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Queue"
+      },
+      "title": "Queues",
+      "type": "array"
+    },
+    "region": {
+      "enum": [
+        "eu1",
+        "eu2",
+        "us1",
+        "ca1",
+        "anz1",
+        "jp1",
+        "sg1"
+      ],
+      "title": "Region",
+      "type": "string"
+    },
+    "services": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Service"
+      },
+      "title": "Services",
+      "type": "array"
+    },
+    "skill_profiles": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/SkillProfile"
+      },
+      "title": "Skill Profiles",
+      "type": "array"
+    },
+    "skills": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Skill"
+      },
+      "title": "Skills",
+      "type": "array"
+    },
+    "teams": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Team"
+      },
+      "title": "Teams",
+      "type": "array"
+    },
+    "users": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/User"
+      },
+      "title": "Users",
+      "type": "array"
+    },
+    "variables": {
+      "patternProperties": {
+        "^[a-z][a-z0-9_]*$": {
+          "type": "string"
+        }
+      },
+      "propertyNames": {
+        "maxLength": 40
+      },
+      "title": "Variables",
+      "type": "object"
+    },
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version",
+    "name",
+    "region"
+  ],
+  "title": "Tenant",
+  "type": "object"
+}
