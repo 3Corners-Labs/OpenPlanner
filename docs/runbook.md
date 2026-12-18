@@ -69,6 +69,8 @@ read is accepted with the warning `settings.secret_file_readable` (variable name
 Kubernetes mounts secrets with mode 0644 unless the volume sets `defaultMode: 0400`; set it.
 With `fsGroup` the kubelet still adds group-read for that group; that is accepted when the
 process runs with the same group (`runAsGroup`), as the Helm chart does (`docs/kubernetes.md`).
+On a Compose host the same holds for a bind-mounted file of mode 0640 whose group is the
+container's gid 10001; give that gid to no other account on the host, or keep the file at 600.
 `settings list` shows such a secret with source `file`.
 
 ## Verifying the image signature

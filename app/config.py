@@ -76,7 +76,7 @@ MIN_PREVIOUS_KEY_BYTES = 32
 """The least a previous key may hold (ADR 0094), as for the current key."""
 
 _PRIVATE_MODE = 0o077
-"""Permission bits for group and others; a secret file with any of them set is reported."""
+"""Permission bits for group and others: the bits the check looks at (``_OWN_GROUP_READ`` aside)."""
 
 _OWN_GROUP_READ = 0o040
 """Group-read, accepted when the file's group is the process's own (a Kubernetes Secret volume).
