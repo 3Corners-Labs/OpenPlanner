@@ -21,6 +21,8 @@ env:
   # The organisation's own identity provider (ADR 0114 point 5).
   OIDC_DISCOVERY_URL: https://login.example.nl/.well-known/openid-configuration
   OIDC_CLIENT_ID: openplanner-admin
+  # The release check, so the portal offers the next candidate to the cluster updater below.
+  UPDATE_REPOSITORY: 3Corners-Labs/OpenPlanner
 
 ingress:
   className: traefik
@@ -64,3 +66,10 @@ networkPolicy:
     kubernetes.io/metadata.name: traefik
   ingressPodLabels:
     app.kubernetes.io/name: traefik
+
+# The portal's *Update now* carries out on the cluster (ADR 0114 point 12). A test cluster on the
+# rc channel accepts candidates, which are signed on main; production keeps candidates false.
+updater:
+  enabled: true
+  signer:
+    candidates: true

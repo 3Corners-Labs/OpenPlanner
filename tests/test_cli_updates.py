@@ -3,6 +3,7 @@ and restore."""
 
 from pathlib import Path
 
+import httpx
 import pytest
 
 from app.adapters.db.engine import create_engine
@@ -13,6 +14,15 @@ from app.domain.admin import AdminService
 from app.domain.update_service import UpdateService
 from app.domain.updates import Release, ReleaseCheck, UpdateStatus, UpdateStep, Version
 from tests.fakes.clock import FixedClock
+from tests.fakes.cluster_updater import (
+    DEPLOYMENT,
+    NAMESPACE,
+    REPOSITORY,
+    FakeKube,
+    FakeRegistry,
+    load_updater,
+    reference_of,
+)
 from tests.support.database import migrated_database
 from tests.support.domain import DEMO_SUPERUSER, NOW
 
@@ -126,3 +136,27 @@ def test_version_of_a_development_build(
     monkeypatch.delenv("APP_COMMIT", raising=False)
     assert main(["version"]) == 0
     assert capsys.readouterr().out == "version none (no release)\ncommit unknown\n"
+
+
+@pytest.mark.parametrize("unhealthy", [False, True])
+async def test_the_cluster_updater_reads_the_claim_and_its_reports_are_accepted(
+    configured: Settings, unhealthy: bool
+) -> None:
+    # ADR 0114 point 12: the claim line this CLI writes is the one the cluster updater parses,
+    # and every outcome it reports is one this CLI records.
+    request_id = await requested(configured)
+    updater = load_updater()
+    kube = FakeKube(claim=await _update_claim(configured))
+    if unhealthy:
+        kube.unhealthy.add(reference_of("1.4.0"))
+    config = updater.Config(NAMESPACE, DEPLOYMENT, REPOSITORY, "^x$")
+    cluster = updater.Cluster(config, kube, sleep=lambda _: None, clock=lambda: 0.0)
+    with httpx.Client(transport=FakeRegistry().transport()) as client:
+        assert updater.Updater(config, cluster, updater.Registry(config, client)).once() == 0
+    (report,) = kube.reports()
+    assert report[0] == str(request_id)
+    for step in kube.steps():
+        assert (await _update_progress(configured, request_id, step))[1] == 0
+    reporter = configured.model_copy(update={"app_version": "1.3.0" if unhealthy else "1.4.0"})
+    status, reason = report[1], report[2] if len(report) > 2 else ""
+    assert await _update_report(reporter, request_id, status, reason) == (f"{status}\n", 0)

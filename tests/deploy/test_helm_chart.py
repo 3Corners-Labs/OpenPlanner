@@ -1,13 +1,14 @@
 """The Helm chart of the Kubernetes trial (ADR 0114): what it renders, and what it refuses."""
 
 import json
+import re
 import subprocess
 
 import pytest
 
 from app.domain.public_address import INSTANCE_PATH
 from app.domain.webhook_sources import ChainFault, ProxyChain
-from tests.deploy.helm_render import documents, lint, needs_helm, render
+from tests.deploy.helm_render import CHART, documents, lint, needs_helm, render
 
 pytestmark = needs_helm
 
@@ -383,3 +384,201 @@ def test_the_policy_can_admit_the_controller_pods_alone() -> None:
     (peer,) = spec["ingress"][0]["from"]
     assert peer["namespaceSelector"]["matchLabels"] == {"kubernetes.io/metadata.name": "edge"}
     assert peer["podSelector"]["matchLabels"] == {"app.kubernetes.io/name": "traefik"}
+
+
+# The cluster updater (ADR 0114 point 12).
+
+UPDATER_ON = {"updater.enabled": "true"}
+PULL_SECRET = {"imagePullSecrets": [{"name": "ghcr-pull"}]}
+SCRIPT = CHART / "files" / "updater.py"
+TAG_SIGNER = (
+    "https://github.com/3Corners-Labs/OpenPlanner/.github/workflows/main.yml@refs/tags/v0.7.0"
+)
+MAIN_SIGNER = (
+    "https://github.com/3Corners-Labs/OpenPlanner/.github/workflows/main.yml@refs/heads/main"
+)
+
+
+def _updater(json_values: dict[str, object] | None = None, **overrides: str) -> dict[str, dict]:  # type: ignore[type-arg]
+    return _docs(json_values, **{**UPDATER_ON, **overrides})
+
+
+def _updater_pod(json_values: dict[str, object] | None = None, **overrides: str) -> dict:  # type: ignore[type-arg]
+    cron = _updater(json_values, **overrides)["CronJob"]
+    return cron["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+
+
+def _updater_env(json_values: dict[str, object] | None = None, **overrides: str) -> dict[str, str]:
+    container = _updater_pod(json_values, **overrides)["containers"][0]
+    return {e["name"]: e.get("value", "") for e in container["env"]}
+
+
+def test_without_the_updater_the_chart_has_no_account_and_no_cronjob() -> None:
+    kinds = {d["kind"] for d in _all()}
+    assert kinds.isdisjoint({"CronJob", "ServiceAccount", "Role", "RoleBinding", "ConfigMap"})
+
+
+def test_the_updater_keeps_the_release_one_pod_without_a_token() -> None:
+    docs = _updater()
+    deployment = docs["Deployment"]["spec"]
+    assert deployment["replicas"] == 1
+    assert deployment["strategy"] == {"type": "Recreate"}
+    assert deployment["template"]["spec"]["automountServiceAccountToken"] is False
+    assert docs["PersistentVolumeClaim"]["spec"]["accessModes"] == ["ReadWriteOnce"]
+
+
+def test_the_updater_runs_one_at_a_time_under_its_own_account() -> None:
+    cron = _updater()["CronJob"]["spec"]
+    assert cron["concurrencyPolicy"] == "Forbid"
+    assert cron["jobTemplate"]["spec"]["backoffLimit"] == 0
+    pod = cron["jobTemplate"]["spec"]["template"]["spec"]
+    assert pod["serviceAccountName"] == "t-updater"
+    assert pod["automountServiceAccountToken"] is True
+    assert _updater()["ServiceAccount"]["automountServiceAccountToken"] is False
+
+
+def test_a_run_ends_before_the_application_calls_it_stalled() -> None:
+    # UPDATE_STALLED_MINUTES defaults to 120: the longest run, at the highest bounds, stays below.
+    deadline = _updater(
+        **{"updater.healthTimeoutSeconds": "900", "updater.jobTimeoutSeconds": "1800"}
+    )["CronJob"]["spec"]["jobTemplate"]["spec"]["activeDeadlineSeconds"]
+    assert deadline < 120 * 60
+
+
+def test_the_updater_container_keeps_the_images_hardening() -> None:
+    pod = _updater_pod()
+    assert pod["securityContext"]["runAsUser"] == 10001
+    context = pod["containers"][0]["securityContext"]
+    assert context["readOnlyRootFilesystem"] is True
+    assert context["allowPrivilegeEscalation"] is False
+    assert context["capabilities"] == {"drop": ["ALL"]}
+
+
+def test_the_updaters_rights_are_namespaced_and_name_this_deployment() -> None:
+    docs = _updater()
+    assert "ClusterRole" not in {d["kind"] for d in _all(None, **UPDATER_ON)}
+    rules = docs["Role"]["rules"]
+    deployments = next(r for r in rules if r["resources"] == ["deployments"])
+    assert deployments["resourceNames"] == ["t"]
+    assert "delete" not in deployments["verbs"]
+    resources = {resource for rule in rules for resource in rule["resources"]}
+    assert resources == {"deployments", "pods", "pods/exec", "jobs"}, "never Secrets or roles"
+    assert all("*" not in rule["verbs"] for rule in rules)
+    binding = docs["RoleBinding"]
+    assert binding["roleRef"] == {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "Role",
+        "name": "t-updater",
+    }
+
+
+def test_the_updater_script_is_the_one_in_the_chart() -> None:
+    assert _updater()["ConfigMap"]["data"]["updater.py"] == SCRIPT.read_text().rstrip("\n")
+    assert _updater_pod()["containers"][0]["command"] == ["python", "/updater/updater.py"]
+
+
+def test_the_tools_are_pinned_by_digest_and_mounted_read_only() -> None:
+    pod = _updater_pod()
+    volumes = {v["name"]: v for v in pod["volumes"]}
+    for tool in ("kubectl", "cosign"):
+        reference = volumes[tool]["image"]["reference"]
+        assert re.fullmatch(r"[a-z0-9./-]+:v[0-9.]+@sha256:[0-9a-f]{64}", reference), reference
+    mounts = {m["name"]: m for m in pod["containers"][0]["volumeMounts"]}
+    assert mounts["kubectl"]["readOnly"]
+    assert mounts["cosign"]["readOnly"]
+
+
+@pytest.mark.parametrize(
+    ("candidates", "accepted", "refused"),
+    [
+        ("false", [TAG_SIGNER], [MAIN_SIGNER]),
+        ("true", [TAG_SIGNER, MAIN_SIGNER], []),
+    ],
+)
+def test_only_images_signed_by_the_main_workflow_are_accepted(
+    candidates: str, accepted: list[str], refused: list[str]
+) -> None:
+    identity = _updater_env(**{"updater.signer.candidates": candidates})["CERT_IDENTITY_REGEXP"]
+    pattern = re.compile(identity)
+    assert all(pattern.fullmatch(signer) for signer in accepted)
+    others = [
+        *refused,
+        TAG_SIGNER.replace("OpenPlanner", "OpenPlanner-fork"),
+        TAG_SIGNER.replace("main.yml", "release.yml"),
+        TAG_SIGNER.replace("github.com", "githubXcom"),
+        TAG_SIGNER + "-evil",
+    ]
+    assert not any(pattern.search(signer) for signer in others)
+
+
+def test_a_signer_that_is_no_repository_is_refused() -> None:
+    result = _template(**{**UPDATER_ON, "updater.signer.repository": ".*"})
+    assert result.returncode != 0
+    assert "updater.signer.repository" in result.stderr
+
+
+def test_the_updater_reads_the_registry_with_the_pull_secret() -> None:
+    env = _updater_env(PULL_SECRET)
+    assert env["DOCKER_CONFIG"] == "/registry"
+    assert env["UPDATE_IMAGE"] == "ghcr.io/3corners-labs/openplanner-public"
+    secret = next(v for v in _updater_pod(PULL_SECRET)["volumes"] if v["name"] == "registry")
+    assert secret["secret"]["secretName"] == "ghcr-pull"
+    assert secret["secret"]["items"] == [{"key": ".dockerconfigjson", "path": "config.json"}]
+    assert "DOCKER_CONFIG" not in _updater_env()
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("updater.healthTimeoutSeconds", "59"),
+        ("updater.healthTimeoutSeconds", "901"),
+        ("updater.jobTimeoutSeconds", "1801"),
+    ],
+)
+def test_the_updaters_timeouts_stay_within_their_bounds(key: str, value: str) -> None:
+    result = _template(**{**UPDATER_ON, key: value})
+    assert result.returncode != 0
+    assert key in result.stderr
+
+
+def test_with_a_network_policy_nothing_may_reach_the_updater() -> None:
+    policies = [
+        d
+        for d in _all(INGRESS_NAMESPACE, **{**UPDATER_ON, **POLICY_ON})
+        if d["kind"] == "NetworkPolicy" and d["metadata"]["name"] == "t-updater"
+    ]
+    (spec,) = [p["spec"] for p in policies]
+    assert spec["ingress"] == []
+    assert spec["policyTypes"] == ["Ingress"]
+    assert spec["podSelector"]["matchLabels"]["app.kubernetes.io/name"] == "openplanner-updater"
+
+
+def test_with_egress_the_updater_reaches_only_its_listed_destinations() -> None:
+    values = {
+        **INGRESS_NAMESPACE,
+        "networkPolicy.egress.enabled": True,
+        "networkPolicy.egress.to": [PROVIDER],
+    }
+    result = _template(values, **{**UPDATER_ON, **POLICY_ON})
+    assert result.returncode != 0
+    assert "updater.egressTo is required" in result.stderr
+    api = {"cidr": "10.96.0.1/32", "ports": [443]}
+    docs = _all({**values, "updater.egressTo": [api]}, **{**UPDATER_ON, **POLICY_ON})
+    spec = next(
+        d["spec"]
+        for d in docs
+        if d["kind"] == "NetworkPolicy" and d["metadata"]["name"] == "t-updater"
+    )
+    assert spec["egress"][-1] == {
+        "to": [{"ipBlock": {"cidr": "10.96.0.1/32"}}],
+        "ports": [{"port": 443, "protocol": "TCP"}],
+    }
+
+
+def test_without_a_cluster_the_render_takes_the_image_from_the_values() -> None:
+    # The live Deployment's updater annotations are read with `lookup`, which `helm template`
+    # does not have; the trial on a cluster checks that path (docs/kubernetes.md).
+    pod = _updater()["Deployment"]["spec"]["template"]["spec"]
+    assert {c["image"] for c in pod["containers"]} == {
+        "ghcr.io/3corners-labs/openplanner-public:0.4.0"
+    }
