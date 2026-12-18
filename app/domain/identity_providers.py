@@ -117,8 +117,11 @@ def validate_scopes(value: str) -> str:
 
 
 def validate_secret(value: str) -> None:
-    """Refuse an empty, too long or control-character client secret."""
-    if not value or len(value) > MAX_SECRET_LENGTH or _CONTROL_CHARS.search(value):
+    """Refuse an empty, white-space-only, too long or control-character client secret.
+
+    The secret itself is kept as typed: surrounding spaces may belong to it.
+    """
+    if not value.strip() or len(value) > MAX_SECRET_LENGTH or _CONTROL_CHARS.search(value):
         raise _invalid("client_secret")
 
 

@@ -137,3 +137,16 @@ def test_optional_integer_is_none_without_an_error_when_empty() -> None:
 
     assert form.optional_integer("duration_minutes") is None
     assert form.errors == []
+
+
+def test_a_secret_is_read_as_typed_and_never_trimmed() -> None:
+    form = _form({"secret": " pass word ", "name": " Acme "})
+
+    assert form.secret("secret") == " pass word "
+    assert form.text("name") == "Acme"  # every other input is trimmed
+
+
+@pytest.mark.parametrize("raw", ["", "   ", "\t"])
+def test_a_blank_secret_is_none_so_the_stored_one_is_kept(raw: str) -> None:
+    assert _form({"secret": raw}).secret("secret") is None
+    assert _form({}).secret("secret") is None

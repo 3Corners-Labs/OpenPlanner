@@ -90,7 +90,7 @@ def test_scopes_need_openid_and_a_secret_is_bounded() -> None:
     with pytest.raises(DomainError):
         validate_scopes("")
     validate_secret("s3cret")
-    for bad in ("", "x" * 513, "a\nb"):
+    for bad in ("", "   ", "x" * 513, "a\nb"):
         with pytest.raises(DomainError) as caught:
             validate_secret(bad)
         assert caught.value.field == "client_secret"

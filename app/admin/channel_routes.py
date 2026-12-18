@@ -442,7 +442,7 @@ async def save_email(
             )
         except DomainError as error:
             form.refusal(error)
-    secret = form.values.get("smtp_credential") or None
+    secret = form.secret("smtp_credential")
     return await _save(request, locale, context, org, ChannelKind.EMAIL, form, config, secret)
 
 
@@ -517,7 +517,7 @@ async def save_sms(
             )
         except DomainError as error:
             form.refusal(error)
-    secret = form.values.get("sms_api_key") or None
+    secret = form.secret("sms_api_key")
     return await _save(request, locale, context, org, ChannelKind.SMS, form, config, secret)
 
 
@@ -534,8 +534,8 @@ async def save_contact_center(
                 ContactCenterKind(kind),
                 form.text("cc_api_base_url"),
                 form.text("cc_client_id"),
-                client_secret=form.values.get("cc_client_secret") or None,
-                refresh_token=form.values.get("cc_refresh_token") or None,
+                client_secret=form.secret("cc_client_secret"),
+                refresh_token=form.secret("cc_refresh_token"),
                 allowed_networks_text=form.values.get("cc_allowed_networks"),
             )
             outcome = await connection_service(request).save(context.principal, org, change)
