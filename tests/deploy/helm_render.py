@@ -13,13 +13,21 @@ HELM = shutil.which("helm")
 needs_helm = pytest.mark.skipif(HELM is None, reason="helm is not installed")
 
 
-def helm(command: str, *args: str) -> subprocess.CompletedProcess[str]:
-    """Run ``helm template`` or ``helm lint`` on the chart with ``args``."""
+def _helm(*args: str) -> subprocess.CompletedProcess[str]:
     assert HELM
-    target = ["template", "t"] if command == "template" else [command]
     return subprocess.run(  # noqa: S603
-        [HELM, *target, str(CHART), *args], capture_output=True, text=True, check=False
+        [HELM, *args], capture_output=True, text=True, check=False
     )
+
+
+def render(*args: str) -> subprocess.CompletedProcess[str]:
+    """Run ``helm template`` on the chart with ``args``."""
+    return _helm("template", "t", str(CHART), *args)
+
+
+def lint(*args: str) -> subprocess.CompletedProcess[str]:
+    """Run ``helm lint`` on the chart with ``args``."""
+    return _helm("lint", str(CHART), *args)
 
 
 def documents(result: subprocess.CompletedProcess[str]) -> list[dict]:  # type: ignore[type-arg]

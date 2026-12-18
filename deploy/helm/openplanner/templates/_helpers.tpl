@@ -56,8 +56,9 @@ seccompProfile:
 {{/*
 Whether forwardedAllowIps names single hosts only, read as the application reads it
 (app/domain/webhook_sources.py, ProxyChain.standing_faults): comma separated, and each entry an
-IPv4 address with no suffix or /32, or an IPv6 address with no suffix or /128. `*`, a range and
-an entry that is no address (a name, a socket path) are not single hosts: any pod could then say
+IPv4 address with no suffix or /32, or an IPv6 address in hex groups with no suffix or /128. `*`,
+a range and an entry that is no address (a name, a socket path) are not single hosts: any pod
+could then say
 who the caller is, or who is trusted is unknown, and the webhook gate refuses every address that
 has a list of source networks (ADR 0124 point 4, source_unknown). tests/deploy/test_helm_chart.py
 holds the two readings to one table.
@@ -66,7 +67,18 @@ holds the two readings to one table.
 {{- $single := and (ne (trim .Values.forwardedAllowIps) "") (not .Values.allowAnyForwarder) -}}
 {{- $octet := "(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])" -}}
 {{- $v4 := printf "^%s(\\.%s){3}(/32)?$" $octet $octet -}}
-{{- $v6 := "^[0-9A-Fa-f]{0,4}(:[0-9A-Fa-f]{0,4}){2,7}(/128)?$" -}}
+{{- $g := "[0-9A-Fa-f]{1,4}" -}}
+{{- $v6forms := list
+  (printf "(%s:){7}%s" $g $g)
+  (printf "(%s:){1,7}:" $g)
+  (printf "(%s:){1,6}:%s" $g $g)
+  (printf "(%s:){1,5}(:%s){1,2}" $g $g)
+  (printf "(%s:){1,4}(:%s){1,3}" $g $g)
+  (printf "(%s:){1,3}(:%s){1,4}" $g $g)
+  (printf "(%s:){1,2}(:%s){1,5}" $g $g)
+  (printf "%s:(:%s){1,6}" $g $g)
+  (printf ":((:%s){1,7}|:)" $g) -}}
+{{- $v6 := printf "^(%s)(/128)?$" (join "|" $v6forms) -}}
 {{- range splitList "," .Values.forwardedAllowIps -}}
 {{- $entry := trim . -}}
 {{- if and $entry (not (or (regexMatch $v4 $entry) (regexMatch $v6 $entry))) -}}

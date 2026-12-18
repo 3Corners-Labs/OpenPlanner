@@ -7,27 +7,28 @@ range admits everyone.
 """
 
 import ipaddress
+from pathlib import Path
 
 import yaml
 
 from app.domain.inbound_gate import MAX_BODY_BYTES
-from tests.deploy.helm_render import ROOT, documents, helm, needs_helm
+from tests.deploy.helm_render import ROOT, documents, needs_helm, render
 
 EXAMPLE = ROOT / "deploy" / "kubernetes" / "transip-test"
 MIDDLEWARES = "traefik.ingress.kubernetes.io/router.middlewares"
 
 
-def _load(name: str) -> list[dict]:  # type: ignore[type-arg]
-    return [d for d in yaml.safe_load_all((EXAMPLE / name).read_text()) if d]
+def _load(path: Path) -> list[dict]:  # type: ignore[type-arg]
+    return [d for d in yaml.safe_load_all(path.read_text()) if d]
 
 
 def _manifests(kind: str) -> list[dict]:  # type: ignore[type-arg]
-    found = [d for path in sorted((EXAMPLE / "manifests").glob("*.yaml")) for d in _load(str(path))]
+    found = [d for path in sorted((EXAMPLE / "manifests").glob("*.yaml")) for d in _load(path)]
     return [d for d in found if d["kind"] == kind]
 
 
 def _ingresses() -> list[dict]:  # type: ignore[type-arg]
-    rendered = documents(helm("template", "-f", str(EXAMPLE / "values" / "openplanner.yaml")))
+    rendered = documents(render("-f", str(EXAMPLE / "values" / "openplanner.yaml")))
     return [d for d in rendered if d["kind"] == "Ingress"]
 
 
@@ -42,6 +43,13 @@ def test_the_public_host_serves_webhooks_only() -> None:
     ]
     assert paths
     assert all(p.startswith("/webhooks/") for p in paths)
+
+
+@needs_helm
+def test_every_ingress_is_served_on_https_only() -> None:
+    for ingress in _ingresses():
+        annotations = ingress["metadata"].get("annotations", {})
+        assert annotations.get("traefik.ingress.kubernetes.io/router.entrypoints") == "websecure"
 
 
 @needs_helm
@@ -80,6 +88,8 @@ def test_machine_paths_over_plain_http_are_refused_not_redirected() -> None:
     assert "PathPrefix(`/api`)" in rule["match"]
     (refuse,) = [m for m in _manifests("Middleware") if m["metadata"]["name"] == "refuse"]
     assert [m["name"] for m in rule["middlewares"]] == ["refuse"]
+    # An Ingress router's priority is the length of its rule, far below this one.
+    assert rule["priority"] >= 10_000
     allow = refuse["spec"]["ipAllowList"]
     assert allow["rejectStatusCode"] == 403
     assert all(
@@ -87,12 +97,12 @@ def test_machine_paths_over_plain_http_are_refused_not_redirected() -> None:
         for r in allow["sourceRange"]
     )
     # The redirect is the lowest router on port 80, so this route and the ACME challenge win.
-    (values,) = _load("values/traefik.yaml")
+    (values,) = _load(EXAMPLE / "values" / "traefik.yaml")
     assert values["ports"]["web"]["http"]["redirections"]["entryPoint"]["priority"] == 1
 
 
 def test_the_controller_keeps_no_access_log_and_trusts_the_load_balancer_alone() -> None:
-    (values,) = _load("values/traefik.yaml")
+    (values,) = _load(EXAMPLE / "values" / "traefik.yaml")
     assert values["accessLog"]["enabled"] is False
     for port in ("web", "websecure"):
         trusted = values["ports"][port]["proxyProtocol"]["trustedIPs"]

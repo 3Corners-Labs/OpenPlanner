@@ -25,6 +25,9 @@ spec:
   routes:
     - kind: Rule
       match: PathPrefix(`/webhooks`) || PathPrefix(`/api`)
+      # Above every Ingress, so an Ingress that is not pinned to websecure still cannot serve a
+      # machine path over http; below the redirect's default, which values/traefik.yaml lowers.
+      priority: 100000
       middlewares:
         - name: refuse
       services:
