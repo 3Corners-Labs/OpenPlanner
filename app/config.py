@@ -83,7 +83,8 @@ _OWN_GROUP_READ = 0o040
 
 With ``fsGroup`` the kubelet adds group-read to every file of a Secret volume and gives it
 to that group, whatever ``defaultMode`` asks; the chart sets ``runAsGroup`` to the same
-group, so nobody but the application can read the file (ADR 0114).
+group, which in the pod is the application's alone (ADR 0114). Whether a host gives that
+group to other accounts cannot be seen from inside a container; the runbook says it must not.
 """
 
 
@@ -114,7 +115,8 @@ def _readable_by_others(path: Path) -> bool:
         OSError: The file cannot be inspected.
     """
     info = path.stat()
-    allowed = _OWN_GROUP_READ if info.st_gid == os.getegid() else 0
+    own_group = os.getegid() if hasattr(os, "getegid") else None  # absent on Windows
+    allowed = _OWN_GROUP_READ if info.st_gid == own_group else 0
     return bool(info.st_mode & _PRIVATE_MODE & ~allowed)
 
 

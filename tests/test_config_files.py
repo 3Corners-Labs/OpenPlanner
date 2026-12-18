@@ -126,6 +126,15 @@ def test_group_read_for_another_group_is_reported(
     assert loose_secret_files({"SESSION_SECRET_FILE": str(mounted)}) == ["SESSION_SECRET_FILE"]
 
 
+def test_a_platform_without_group_ids_reports_group_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mounted = _secret_file(tmp_path, KEY, mode=0o440, group=os.getegid())
+    monkeypatch.delattr("app.config.os.getegid")
+
+    assert loose_secret_files({"SESSION_SECRET_FILE": str(mounted)}) == ["SESSION_SECRET_FILE"]
+
+
 @pytest.mark.parametrize("mode", [0o460, 0o444, 0o404])
 def test_more_than_group_read_is_reported_even_for_the_own_group(tmp_path: Path, mode: int) -> None:
     mounted = _secret_file(tmp_path, KEY, mode=mode, group=os.getegid())

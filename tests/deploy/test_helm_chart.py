@@ -88,11 +88,15 @@ def test_secrets_are_files_never_values() -> None:
 _KUBELET_FSGROUP_READ = 0o440
 
 
-def test_the_mounted_secrets_raise_no_warning_at_start_up(tmp_path: Path) -> None:
+def test_the_mounted_secrets_raise_no_warning_at_start_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     pod = _docs()["Deployment"]["spec"]["template"]["spec"]
     context = pod["securityContext"]
-    # Group-read is accepted only for the process's own group, so fsGroup must be that group.
-    assert context["fsGroup"] == context["runAsGroup"]
+    # The chart's fsGroup owns the mounted files; this runner's own group stands in for it,
+    # and the process's group is whatever the chart's runAsGroup maps to (none if it differs).
+    local = {context["fsGroup"]: os.getegid()}
+    monkeypatch.setattr("app.config.os.getegid", lambda: local.get(context["runAsGroup"], -1))
     mode = next(v for v in pod["volumes"] if v["name"] == "secrets")["secret"]["defaultMode"]
     mounted = mode | _KUBELET_FSGROUP_READ
     for container in pod["containers"]:
@@ -103,7 +107,7 @@ def test_the_mounted_secrets_raise_no_warning_at_start_up(tmp_path: Path) -> Non
                 path.parent.mkdir(exist_ok=True)
                 path.write_text("value")
                 path.chmod(mounted)
-                os.chown(path, -1, os.getegid())  # the process runs as runAsGroup == fsGroup
+                os.chown(path, -1, local[context["fsGroup"]])
                 environ[variable["name"]] = str(path)
         assert environ, container["name"]
         assert loose_secret_files(environ) == [], container["name"]
