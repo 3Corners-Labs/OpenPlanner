@@ -306,6 +306,14 @@ def _trust(value: str) -> dict[str, str]:
     return {"forwardedAllowIps": value.replace(",", "\\,")}
 
 
+def test_a_trust_list_with_commas_reaches_the_pod_whole() -> None:
+    # One backslash per comma: helm reads it as a literal comma, so the parity table below
+    # judges the value the operator wrote, not a value cut at its first comma.
+    trust = "10.0.0.5, 10.0.0.6/32"
+    env = _env(_all(**_trust(trust)))
+    assert env["web"]["FORWARDED_ALLOW_IPS"] == trust
+
+
 def _gate_faults(trust: str) -> tuple[ChainFault, ...]:
     return ProxyChain.of(
         forwarded_allow_ips=trust,
