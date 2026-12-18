@@ -13,7 +13,8 @@ spec:
       - 192.0.2.255/32
     rejectStatusCode: 403
 ---
-# On port 80 only. The service is never reached: the middleware refuses first.
+# On port 80 only. The middleware refuses first; the service is Traefik's own no-op, so the route
+# does not depend on the application's release being installed or named.
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
@@ -27,5 +28,5 @@ spec:
       middlewares:
         - name: refuse
       services:
-        - name: openplanner
-          port: 8000
+        - name: noop@internal
+          kind: TraefikService
