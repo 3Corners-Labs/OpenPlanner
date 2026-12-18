@@ -291,7 +291,7 @@ def test_the_secret_names_come_from_the_registry_and_the_service_app() -> None:
     }
 
 
-def test_a_secret_is_checked_and_trimmed_once_opened() -> None:
+def test_a_secret_is_checked_and_kept_as_typed_once_opened() -> None:
     document = with_secret(
         parse({"platform": {"secrets": {"smtp_password": {"sealed": "YQ=="}}}}),
         "secrets",
@@ -303,7 +303,7 @@ def test_a_secret_is_checked_and_trimmed_once_opened() -> None:
 
     (change,) = result.changes
     assert (change.kind, change.fields) == ("platform_secret", ("secret",))
-    assert change.values["secret"] == Secret("hunter22")
+    assert change.values["secret"] == Secret("  hunter22  ")  # as on the Settings screen
     assert "hunter22" not in repr(result)
 
 

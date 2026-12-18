@@ -560,6 +560,10 @@ class FormData:
         raw = self._raw.get(name, "")
         return raw if raw.strip() else None
 
+    def value(self, name: str, *, secret: bool) -> str | None:
+        """Return ``secret(name)`` for a write-only input, else ``text(name)``."""
+        return self.secret(name) if secret else self.text(name)
+
     def optional_text(self, name: str) -> str | None:
         """Return the submitted text, or ``None`` when empty."""
         return self.text(name) or None

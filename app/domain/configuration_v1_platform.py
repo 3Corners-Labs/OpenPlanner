@@ -66,7 +66,7 @@ from app.domain.login_domains import overlaps
 from app.domain.roles import RoleDraft
 from app.domain.scheduling import check_name, check_name_and_slug
 from app.domain.settings_registry import BY_KEY, REGISTRY, SettingClass, SettingSpec
-from app.domain.settings_service import LOGIN_SUFFIX, editable
+from app.domain.settings_service import LOGIN_SUFFIX, editable, parse
 
 PLATFORM_MANAGE = Permission.SETTINGS_PLATFORM_MANAGE
 WEBEX_SERVICE_APP = "webex_service_app"
@@ -108,17 +108,24 @@ _check_setting = setting_entry_check(editable_setting)
 def _check_secret(
     merged: Mapping[str, Value], current: Mapping[str, Value] | None, context: RuleContext
 ) -> Mapping[str, Value]:
-    """Check a platform secret: a name the portal writes, and a value that is not blank."""
+    """Check a platform secret: a name the portal writes, and a value the portal would take.
+
+    A setting's secret goes through the portal's own rule (``settings_service.parse``), so it is
+    kept as typed; the Service App's tokens, written by the adapter, only may not be blank.
+    """
     name = text_of(merged, "name")
     if name not in SECRET_NAMES:
         raise DomainError(ErrorCode.SETTING_NOT_EDITABLE, name)
     value = merged.get("secret")
-    if isinstance(value, Secret):
-        plain = value.reveal().strip()
-        if not plain:
-            raise DomainError(ErrorCode.SETTING_INVALID, name)
-        return {**merged, "secret": Secret(plain)}
-    return merged
+    if not isinstance(value, Secret):
+        return merged
+    spec = BY_KEY.get(name)
+    if spec is not None:
+        return {**merged, "secret": Secret(str(parse(spec, value.reveal())))}
+    plain = value.reveal().strip()
+    if not plain:
+        raise DomainError(ErrorCode.SETTING_INVALID, name)
+    return {**merged, "secret": Secret(plain)}
 
 
 def _categories(text_value: str) -> frozenset[LogCategory]:

@@ -354,7 +354,7 @@ def _checked_secret(draft: DestinationDraft, secret: str | None, *, stored: bool
         DomainError: ``log_destination_invalid`` (``secret``) for a credential the kind does
             not take or does not accept, or a missing one the kind needs.
     """
-    if secret is not None and secret.strip():  # blank keeps the stored one
+    if secret is not None:  # None keeps the stored one; the form turns a blank input into None
         return validate_secret(draft.kind, secret)
     if draft.kind.needs_credential and not stored:
         raise DomainError(ErrorCode.LOG_DESTINATION_INVALID, "secret")

@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from email.utils import formataddr
 from enum import StrEnum
+from typing import NamedTuple
 from urllib.parse import urlsplit
 
 from app.domain.channels import ChannelKind
@@ -268,22 +269,24 @@ class ChannelSettings:
         return self.secret_set or not self.config.needs_secret
 
 
-_SECRETS: Mapping[ChannelKind, tuple[str, bool]] = {
-    ChannelKind.EMAIL: ("smtp_credential", False),
-    ChannelKind.SMS: ("sms_api_key", True),
+class SecretInput(NamedTuple):
+    """A configurable channel's secret: its form field and whether it is an HTTP header value."""
+
+    field: str
+    header_value: bool
+
+
+SECRETS: Mapping[ChannelKind, SecretInput] = {
+    ChannelKind.EMAIL: SecretInput("smtp_credential", header_value=False),
+    ChannelKind.SMS: SecretInput("sms_api_key", header_value=True),
 }
-"""Each channel's secret: its field and whether it travels as an HTTP header value. A password
-for SMTP login keeps outer spaces; a gateway's API key goes in a header (``secret_shape``)."""
-
-
-def _secret(channel: ChannelKind) -> tuple[str, bool]:
-    """Return the channel's secret field and header flag; a later channel takes an API key."""
-    return _SECRETS.get(channel, _SECRETS[ChannelKind.SMS])
+"""The secret of every channel in ``CONFIGURABLE_CHANNELS``: an SMTP password keeps outer
+spaces; a gateway's API key goes in a header (``secret_shape``). Another channel has none."""
 
 
 def secret_field(channel: ChannelKind) -> str:
     """Return the name of the channel's secret: ``smtp_credential`` or ``sms_api_key``."""
-    return _secret(channel)[0]
+    return SECRETS[channel].field
 
 
 def validate_test_recipient(address: str) -> None:
@@ -301,9 +304,9 @@ def validate_secret(secret: str, channel: ChannelKind) -> None:
     Raises:
         DomainError: ``invalid_configuration`` with ``secret_field(channel)``.
     """
-    field_name, header_value = _secret(channel)
-    if not acceptable(secret, header_value=header_value):
-        raise _invalid(field_name)
+    expected = SECRETS[channel]
+    if not acceptable(secret, header_value=expected.header_value):
+        raise _invalid(expected.field)
 
 
 def e164(phone: str, country_code: str) -> str:
