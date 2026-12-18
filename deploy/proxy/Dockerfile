@@ -15,7 +15,7 @@
 # up to 3 times (waits of 10 s and 30 s); the module cache is a BuildKit cache mount, so a retry
 # only fetches what is still missing. Checksum verification stays on: never set GOSUMDB=off,
 # GONOSUMDB, GONOSUMCHECK or GOFLAGS=-insecure here.
-FROM caddy:2.11.7-builder-alpine AS build
+FROM caddy:2.11.9-builder-alpine@sha256:9b3b78b3c3217d80a9c3b1ed0bef225f88a08b13b6ab49d2acb9c25236ce2d8b AS build
 # Go 1.27.5 fixes the stdlib CVEs trivy reports for 1.27.3 (CVE-2026-97044, -97047, -97048,
 # -97049, -97053).
 ENV GOTOOLCHAIN=go1.27.5
@@ -32,7 +32,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
       sleep "$delay"; attempt=$((attempt + 1)); \
     done
 
-FROM caddy:2.11.7-alpine
+FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 # Alpine's security updates the base tag does not carry yet, pinned like the Debian lines of
 # the app image: BusyBox (CVE-2026-140044) and OpenSSL (CVE-2026-107494, CVE-2026-124709).
 # A later update removes the pinned version from the mirror; then raise or drop the line.
