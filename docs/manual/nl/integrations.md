@@ -4,9 +4,11 @@ Dit scherm toont de staat van de koppelingen met Webex (videomeetings) en Webex 
 (WxCC) voor de hele installatie. U opent het met **Koppelingen** in het menu. Alleen de
 superuser ziet het. Geheimen staan versleuteld opgeslagen en worden nooit getoond.
 
-Het grootste deel van het scherm is een rapport. De enige knop is **Service App controleren**.
-De andere controles werkt u bij op de opdrachtregel van de webcontainer; het scherm toont dan
-hun laatste uitslag.
+Bovenaan staat **Zo test u de koppelingen**: de controles in de volgorde waarin u ze doet,
+elk met een link naar de kaart. Drie ervan zijn knoppen op dit scherm: **Service App
+controleren**, **Registraties controleren** en **Aflevering testen**. Geen van de drie verandert
+een afspraak. Alleen het registreren en het opruimen van webhooks blijven op de opdrachtregel
+van de webcontainer (runbook, *Webex meetings and Webex Contact Center*, stap 4 en 8).
 
 ## Webex Service App
 
@@ -92,9 +94,12 @@ met hun staat bij de laatste controle:
   gebruikt, een gebeurtenis die OpenPlanner niet gebruikt, inactief, of een dubbele.
 - **Niet van OpenPlanner**: hoort bij een andere toepassing en blijft met rust.
 
-Onder **Ontbreekt** staan registraties die er zouden moeten zijn maar er niet zijn. Dit scherm
-werkt de lijst niet zelf bij: voer `python -m app.cli webhooks-list` uit. Verouderde
-registraties ruimt u op met `python -m app.cli webhooks-reset` (runbook, hoofdstuk 6).
+Onder **Ontbreekt** staan registraties die er zouden moeten zijn maar er niet zijn. De knop
+**Registraties controleren** vraagt de lijst opnieuw op bij Webex en WxCC en verandert daar
+niets; op de opdrachtregel doet `python -m app.cli webhooks-list` hetzelfde. De knop staat er
+pas als de Service App en `WEBEX_WEBHOOK_SECRET` zijn ingesteld. Verouderde registraties ruimt
+u op met `python -m app.cli webhooks-reset` (runbook, *Webex meetings and Webex Contact
+Center*, stap 8).
 
 ## Afleveringstest
 
@@ -103,7 +108,9 @@ er geen afspraak verandert. Per adres en test zegt het resultaat of het bericht 
 en gecontroleerd, geweigerd zoals het hoort (een verkeerde handtekening), of wat er misgaat:
 een handtekening die afwijkt van het geheim van de webcontainer, controle die uitstaat, een
 adres dat OpenPlanner niet bereikt, een fout in tunnel of proxy, of een adres dat niet
-bereikbaar is. Bijwerken kan met `python -m app.cli webhooks-health`.
+bereikbaar is. De knop **Aflevering testen** stuurt de berichten opnieuw; op de opdrachtregel
+doet `python -m app.cli webhooks-health` hetzelfde. Zonder webhookgeheim staat het adres uit en
+is er niets te testen: de kaart **Webhooks** noemt dan de variabele die in de omgeving moet.
 
 ## Groepen
 

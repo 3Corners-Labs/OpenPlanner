@@ -47,6 +47,12 @@ CHECK_EVENT = "integration.check"
 SERVICE_APP_REPORT = "service_app_check"
 """The name of the stored report of the service-app check, the one home of the name."""
 SERVICE_APP_CHECK_EVENT = "integration.service_app_check"
+REGISTRATIONS_CHECK_EVENT = "integration.registrations_check"
+"""Audit action of *Registraties controleren* on *Koppelingen*; the reason is ``current`` when
+every registration is current and none is missing, else ``attention``."""
+DELIVERY_TEST_EVENT = "integration.delivery_test"
+"""Audit action of *Aflevering testen* on *Koppelingen*; the reason is ``passed`` or
+``failed``."""
 PROBE_REASON_PREFIX = "wxcc.probe."
 """A check failure whose reason starts with this failed on the probe work item (ADR 0082
 point 2; the finding codes of ``app.adapters.group_check``); the health counts it as down."""

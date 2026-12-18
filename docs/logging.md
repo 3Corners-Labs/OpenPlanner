@@ -175,6 +175,8 @@ failure `error`. The fields in braces fill the message; `actor`, `organisation`,
 | `idp.test_login` | outcome | – | A test login through an identity provider: {outcome}. | An admin tried the provider before switching it on. | Nothing. |
 | `idp.updated` | outcome | – | An identity provider was changed. | Its settings changed; `detail` names the fields. | Nothing. |
 | `idp_mapping.exported` | outcome | – | The login mapping was exported. | An admin downloaded the claim mapping for the identity provider team. | Nothing. |
+| `integration.delivery_test` | outcome | – | The webhook delivery self-test ran: {outcome}. | An admin sent signed test events through the public webhook address. | On failure: *Koppelingen* names the endpoint and what came back. |
+| `integration.registrations_check` | outcome | – | The webhook registrations at Webex and Contact Center were checked: {outcome}. | An admin listed every webhook and subscription that points at this installation. | On failure: *Koppelingen* names the stale or missing registrations (runbook, section 6). |
 | `integration.service_app_check` | outcome | – | The Webex service app was checked: {outcome}. | An admin checked the platform's Webex service app. | Nothing. |
 | `logging.destination` | outcome | `change`, `kind`, `destination`, `what` | Log destination {destination} ({kind}) {change}: {outcome}. | A log destination was created, changed, tested or deleted (audit), or started or stopped failing (system, ADR 0085). | On failure: open *Log destinations*; it shows the last error. |
 | `organisation.closure` | outcome | – | An organisation-wide closure changed. | An emergency closure for the whole organisation was set or ended (ADR 0024). | Nothing; the audit log shows who did it. |

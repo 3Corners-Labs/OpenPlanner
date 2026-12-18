@@ -773,8 +773,8 @@ async def integrations(
 ) -> HTMLResponse:
     """Show whether Webex and WxCC are connected, token expiry, the webhook URLs and checks.
 
-    The last ``webhooks-list`` and ``webhooks-health`` results are shown read-only; cleaning
-    up registrations stays on the command line.
+    The last ``webhooks-list`` and ``webhooks-health`` results are shown, from the command line
+    or from the buttons of ``check_routes``; cleaning up registrations stays on the command line.
     """
     settings = request.app.state.settings
     wired: Integrations = request.app.state.integrations

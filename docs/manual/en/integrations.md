@@ -4,9 +4,11 @@ This screen shows the state of the connections with Webex (video meetings) and W
 Center (WxCC) for the whole installation. Open it with **Integrations** in the menu. Only the
 superuser sees it. Secrets are stored encrypted and are never shown.
 
-Most of the screen is a report. The only button on it is **Check the Service App**. The other
-checks are refreshed on the command line of the web container; the screen then shows their
-last result.
+At the top, **How to test the integrations** lists the checks in the order you do them, each
+with a link to its card. Three of them are buttons on this screen: **Check the Service App**,
+**Check registrations** and **Test delivery**. None of the three changes a booking. Only
+registering and cleaning up webhooks stay on the command line of the web container (runbook,
+*Webex meetings and Webex Contact Center*, steps 4 and 8).
 
 ## Webex Service App
 
@@ -92,9 +94,11 @@ state at the last check:
   OpenPlanner does not use, inactive, or a duplicate.
 - **Not OpenPlanner's**: belongs to another application and is left alone.
 
-Under **Missing** are registrations that should exist but do not. The list is not refreshed by
-this screen: run `python -m app.cli webhooks-list`. Clean up stale registrations with
-`python -m app.cli webhooks-reset` (runbook, section 6).
+Under **Missing** are registrations that should exist but do not. The button **Check
+registrations** asks Webex and WxCC for the list again and changes nothing there; on the command
+line `python -m app.cli webhooks-list` does the same. The button shows once the Service App and
+`WEBEX_WEBHOOK_SECRET` are set. Clean up stale registrations with `python -m app.cli
+webhooks-reset` (runbook, *Webex meetings and Webex Contact Center*, step 8).
 
 ## Delivery self-test
 
@@ -103,7 +107,9 @@ no appointment changes. Per address and test the result says whether it was deli
 verified, refused as it should be (a wrong signature), or what went wrong: a signature that
 differs from the web container's secret, verification that is switched off, an address that
 does not reach OpenPlanner, a tunnel or proxy error, or an address that cannot be reached.
-Refresh it with `python -m app.cli webhooks-health`.
+The button **Test delivery** sends the events again; on the command line `python -m app.cli
+webhooks-health` does the same. Without a webhook secret the address is disabled and there is
+nothing to test: the **Webhooks** card then names the variable to set in the environment.
 
 ## Groups
 

@@ -1,9 +1,10 @@
-"""What the integrations page shows of the last webhook checks (read-only).
+"""What the integrations page shows of the last webhook checks.
 
-``webhooks-list``, ``webhooks-reset`` and ``webhooks-health`` store their results
-(``ReportStore``); this module turns them into rows with translated labels. The catalogue keys
-are written out literally so the catalogue test can check them. Cleaning up stays on the
-command line (runbook, section 6): the page offers no destructive action. The health card
+``webhooks-list``, ``webhooks-reset`` and ``webhooks-health`` and the buttons of *Koppelingen*
+(``app.admin.check_routes``) store their results (``ReportStore``); this module turns them into
+rows with translated labels. The catalogue keys are written out literally so the catalogue test
+can check them. Cleaning up stays on the command line (runbook, *Webex meetings and Webex
+Contact Center* step 8): the page offers no destructive action. The health card
 shows the connection health and each platform's last verified webhook (ADR 0082).
 """
 

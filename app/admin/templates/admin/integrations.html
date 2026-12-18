@@ -7,6 +7,19 @@
     <p class="page-header__lead">{{ _("admin.integrations.lead") }}</p>
   </div>
 </div>
+<section class="card" aria-labelledby="steps-heading">
+  <div class="card__header">
+    <h2 id="steps-heading">{{ _("admin.integrations.steps_title") }}</h2>
+    <p class="card__lead">{{ _("admin.integrations.steps_lead") }}</p>
+  </div>
+  <ol>
+    <li><a href="#service-app">{{ _("admin.integrations.step.service_app") }}</a></li>
+    <li><a href="#registrations">{{ _("admin.integrations.step.registrations") }}</a></li>
+    <li><a href="#delivery">{{ _("admin.integrations.step.delivery") }}</a></li>
+    <li><a href="#groups">{{ _("admin.integrations.step.group") }}</a></li>
+    <li><a href="#channels">{{ _("admin.integrations.step.organisation") }}</a></li>
+  </ol>
+</section>
 {% if view.refresh_expiring_soon %}
 <div class="alert alert--error" role="alert"><p>{{ _("admin.integrations.refresh_warning", date=view.refresh_expires) }}</p></div>
 {% endif %}
@@ -19,7 +32,7 @@
     <div><dt>{{ _("admin.integrations.wxcc") }}</dt><dd>{% if view.wxcc %}<span class="chip chip--success">{{ _("admin.group.connected") }}</span>{% else %}<span class="chip">{{ _("admin.group.not_connected") }}</span>{% endif %}</dd></div>
   </dl>
 </section>
-<section class="card" aria-labelledby="channels-heading">
+<section class="card" id="channels" aria-labelledby="channels-heading">
   <div class="card__header">
     <h2 id="channels-heading">{{ _("admin.channels.title") }}</h2>
     <p class="card__lead">{{ _("admin.integrations.channels_lead") }}</p>
@@ -132,15 +145,22 @@
     <p class="card__lead">{{ _("admin.integrations.webhooks_lead") }}</p>
   </div>
   <dl class="facts">
-    <div><dt>Webex</dt><dd><code>{{ view.webex_webhook }}</code><br>{% if view.webex_secret %}{{ _("admin.integrations.secret_set") }}{% else %}{{ _("admin.integrations.secret_missing") }}{% endif %}</dd></div>
-    <div><dt>WxCC</dt><dd><code>{{ view.wxcc_webhook }}</code><br>{% if view.wxcc_secret %}{{ _("admin.integrations.secret_set") }}{% else %}{{ _("admin.integrations.secret_missing") }}{% endif %}</dd></div>
+    <div><dt>Webex</dt><dd><code>{{ view.webex_webhook }}</code><br>{% if view.webex_secret %}{{ _("admin.integrations.secret_set") }}{% else %}{{ _("admin.integrations.secret_missing") }}<br><span class="hint">{{ _("admin.integrations.secret_missing_hint", variable="WEBEX_WEBHOOK_SECRET") }}</span>{% endif %}</dd></div>
+    <div><dt>WxCC</dt><dd><code>{{ view.wxcc_webhook }}</code><br>{% if view.wxcc_secret %}{{ _("admin.integrations.secret_set") }}{% else %}{{ _("admin.integrations.secret_missing") }}<br><span class="hint">{{ _("admin.integrations.secret_missing_hint", variable="WXCC_WEBHOOK_SECRET") }}</span>{% endif %}</dd></div>
   </dl>
 </section>
-<section class="card" aria-labelledby="registrations-heading">
+<section class="card" id="registrations" aria-labelledby="registrations-heading">
   <div class="card__header">
     <h2 id="registrations-heading">{{ _("admin.integrations.registrations") }}</h2>
     <p class="card__lead">{{ _("admin.integrations.registrations_lead") }}</p>
   </div>
+  {% if view.service_app and view.webex_secret %}
+  <form method="post" action="/admin/integrations/registrations-check">
+    <button type="submit" class="button">{{ _("admin.integrations.registrations_button") }}</button>
+  </form>
+  {% else %}
+  <p>{{ _("admin.integrations.registrations_unavailable") }}</p>
+  {% endif %}
   {% if checks.listed_at %}
   <p>{{ _("admin.integrations.checked_at", date=checks.listed_at, base=checks.listed_base) }}</p>
   {% for line in checks.failed %}<div class="alert alert--error"><p>{{ line }}</p></div>{% endfor %}
@@ -175,11 +195,18 @@
   <p>{{ _("admin.integrations.not_checked", command="python -m app.cli webhooks-list") }}</p>
   {% endif %}
 </section>
-<section class="card" aria-labelledby="delivery-heading">
+<section class="card" id="delivery" aria-labelledby="delivery-heading">
   <div class="card__header">
     <h2 id="delivery-heading">{{ _("admin.integrations.delivery") }}</h2>
     <p class="card__lead">{{ _("admin.integrations.delivery_lead") }}</p>
   </div>
+  {% if view.webex_secret or view.wxcc_secret %}
+  <form method="post" action="/admin/integrations/delivery-test">
+    <button type="submit" class="button">{{ _("admin.integrations.delivery_button") }}</button>
+  </form>
+  {% else %}
+  <p>{{ _("admin.integrations.delivery_unavailable") }}</p>
+  {% endif %}
   {% if checks.tested_at %}
   <p>{{ _("admin.integrations.checked_at", date=checks.tested_at, base=checks.tested_base) }}</p>
   {% if checks.deliveries %}
@@ -206,7 +233,7 @@
   <p>{{ _("admin.integrations.not_checked", command="python -m app.cli webhooks-health") }}</p>
   {% endif %}
 </section>
-<section class="card" aria-labelledby="groups-heading">
+<section class="card" id="groups" aria-labelledby="groups-heading">
   <h2 id="groups-heading">{{ _("admin.integrations.groups") }}</h2>
   <div class="table-scroll">
   <table class="data-table">
@@ -215,7 +242,7 @@
     <tbody>
       {% for summary in groups %}
       <tr>
-        <th scope="row"><a href="/admin/groups/{{ summary.group.slug }}/settings">{{ summary.group.name }}</a></th>
+        <th scope="row"><a href="/admin/groups/{{ summary.group.slug }}/settings#check">{{ summary.group.name }}</a></th>
         <td>{% if summary.group.video_enabled %}{{ _("admin.yes") }}{% else %}{{ _("admin.no") }}{% endif %}</td>
         <td>{% if summary.group.dispatch_enabled %}{{ _("admin.yes") }} · {{ summary.group.routing_value }}{% else %}{{ _("admin.no") }}{% endif %}</td>
       </tr>

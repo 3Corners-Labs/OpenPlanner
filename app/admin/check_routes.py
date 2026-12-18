@@ -3,14 +3,21 @@
     POST /admin/groups/{slug}/check   group.edit (fresh)   run the check, then back to settings
     POST /admin/integrations/service-app-check   integrations.manage (fresh)
                                       the probes of ``wxcc-check``, then back to Koppelingen
+    POST /admin/integrations/registrations-check integrations.manage (fresh)
+                                      what ``webhooks-list`` lists, then back to Koppelingen
+    POST /admin/integrations/delivery-test       integrations.manage (fresh)
+                                      what ``webhooks-health`` sends, then back to Koppelingen
 
 The group check reads Webex and WxCC, creates a probe meeting and a probe work item (ADR
 0065, 0082) and sends signed test events to our own webhook endpoints; the latest result is
 shown on the group's settings page (``check_view``). The Service App check (ADR 0082 point
 3) makes every kind of call OpenPlanner makes, harmlessly, and stores its verdicts for the
-integrations page. Platforms can be slow, so both buttons are limited per address.
+integrations page. The registration check and the delivery test run the code of
+``webhooks-list`` and ``webhooks-health`` (``app.adapters.webhook_checks``), so nobody has to
+open a shell in the web container to see whether the platforms can reach this installation.
+Platforms can be slow, so every button is limited per address.
 
-Both write nothing but their own report, so they are ``maintenance_safe``: during
+All write nothing but their own report, so they are ``maintenance_safe``: during
 maintenance the superuser can still check a repaired integration (ADR 0038).
 """
 
@@ -23,6 +30,8 @@ from starlette.responses import Response
 from app.adapters.db.reports import ReportStore
 from app.adapters.integrations import Integrations
 from app.adapters.service_app_check import service_app_check, store_service_app_check
+from app.adapters.webex_auth import AuthorizedClient
+from app.adapters.webhook_checks import check_registrations, run_delivery_test, webhook_targets
 from app.adapters.webhook_selftest import Outcome
 from app.admin.authz import AdminContext, RequirePermission, admin_service
 from app.admin.forms import raise_refusal, redirect_done
@@ -32,7 +41,12 @@ from app.domain.audit import Outcome as AuditOutcome
 from app.domain.authorization import Permission
 from app.domain.checks import Finding, GroupCheck
 from app.domain.errors import DomainError
-from app.domain.integration_check import SERVICE_APP_CHECK_EVENT, IntegrationCheckService
+from app.domain.integration_check import (
+    DELIVERY_TEST_EVENT,
+    REGISTRATIONS_CHECK_EVENT,
+    SERVICE_APP_CHECK_EVENT,
+    IntegrationCheckService,
+)
 from app.domain.ports import Clock
 from app.i18n import BoundGettext
 from app.web.check_labels import (
@@ -185,3 +199,56 @@ async def run_service_app_check(request: Request, _: SameOrigin, context: Manage
         "passed" if ok else "failed",
     )
     return redirect_done("/admin/integrations", "checked", anchor="service-app")
+
+
+@router.post("/integrations/registrations-check")
+@limiter.limit(check_limit)
+async def run_registrations_check(request: Request, _: SameOrigin, context: Manage) -> Response:
+    """List every webhook and subscription at Webex and WxCC and keep the classification.
+
+    Without the Service App or the Webex webhook secret there is nothing to list; the page
+    says so instead of offering the button, and a post then only returns to the page.
+    """
+    settings = request.app.state.settings
+    wired: Integrations = request.app.state.integrations
+    if wired.tokens is None or settings.webex_webhook_secret is None:
+        return redirect_done("/admin/integrations", "checked", anchor="registrations")
+    clock: Clock = request.app.state.clock
+    groups = await admin_service(request).groups(context.principal)
+    listing = await check_registrations(
+        AuthorizedClient(request.app.state.http, wired.tokens),
+        webhook_targets(settings),
+        [s.group.video_host_email for s in groups if s.group.video_host_email],
+        ReportStore(request.app.state.engine),
+        clock.now(),
+    )
+    ok = listing.complete and not listing.stale and not listing.missing
+    await admin_service(request).record(
+        context.principal.subject,
+        REGISTRATIONS_CHECK_EVENT,
+        AuditOutcome.SUCCESS if ok else AuditOutcome.FAILURE,
+        "current" if ok else "attention",
+    )
+    return redirect_done("/admin/integrations", "checked", anchor="registrations")
+
+
+@router.post("/integrations/delivery-test")
+@limiter.limit(check_limit)
+async def run_delivery_self_test(request: Request, _: SameOrigin, context: Manage) -> Response:
+    """Send signed and unsigned test events through the public webhook address and keep them."""
+    settings = request.app.state.settings
+    clock: Clock = request.app.state.clock
+    deliveries = await run_delivery_test(
+        request.app.state.http,
+        webhook_targets(settings),
+        ReportStore(request.app.state.engine),
+        clock.now(),
+    )
+    ok = bool(deliveries) and all(d.ok for d in deliveries)
+    await admin_service(request).record(
+        context.principal.subject,
+        DELIVERY_TEST_EVENT,
+        AuditOutcome.SUCCESS if ok else AuditOutcome.FAILURE,
+        "passed" if ok else "failed",
+    )
+    return redirect_done("/admin/integrations", "checked", anchor="delivery")

@@ -116,7 +116,7 @@ from app.adapters.db.demonstration_stack import IMMEDIATE_FORM, seed_demonstrati
 from app.adapters.db.engine import create_engine
 from app.adapters.db.gated_records import write_gated_records
 from app.adapters.db.maintenance import checkpoint_wal
-from app.adapters.db.reports import HEALTH_REPORT, REGISTRATIONS_REPORT, ReportStore
+from app.adapters.db.reports import ReportStore
 from app.adapters.db.rotation import rotation_status
 from app.adapters.db.sealed import rekey_database
 from app.adapters.db.seed import DEMO_SLUG, seed_closure_examples, seed_demo, seed_flow_examples
@@ -153,12 +153,9 @@ from app.adapters.outbound import (
     system_resolver,
 )
 from app.adapters.registrations import (
-    Expected,
     Listing,
     delete_stale,
     format_listing,
-    list_registrations,
-    listing_to_report,
 )
 from app.adapters.releases import update_service
 from app.adapters.service_app_check import service_app_check
@@ -172,6 +169,7 @@ from app.adapters.settings_report import (
 )
 from app.adapters.signing_keys import EcSigningKeys
 from app.adapters.webex_auth import AuthorizedClient, TokenHealth, WebexTokens
+from app.adapters.webhook_checks import check_registrations, run_delivery_test, webhook_targets
 from app.adapters.webhook_registration import (
     register_webex,
     register_wxcc,
@@ -179,7 +177,7 @@ from app.adapters.webhook_registration import (
     secret_update,
     update_webex_secrets,
 )
-from app.adapters.webhook_selftest import deliveries_to_report, delivery_checks, self_test
+from app.adapters.webhook_selftest import delivery_checks
 from app.adapters.webhooks import WXCC_INBOUND
 from app.adapters.wxcc import DESCRIPTOR, channel_and_address, wxcc_mapping
 from app.adapters.wxcc_config import GroupRouting, check_groups, fetch_config, region_check
@@ -400,15 +398,6 @@ async def _groups(settings: Settings) -> list[Group]:
 def _hosts(groups: list[Group]) -> list[str]:
     """Return the groups' video host accounts (one Webex webhook set per account)."""
     return [g.video_host_email for g in groups if g.video_host_email]
-
-
-async def _store(settings: Settings, name: str, body: dict[str, object]) -> None:
-    """Store a check report for the admin portal."""
-    engine = create_engine(settings.database_url)
-    try:
-        await ReportStore(engine).put(name, body, SystemClock().now())
-    finally:
-        await engine.dispose()
 
 
 NOT_CONFIGURED = (
@@ -1008,18 +997,17 @@ def _restore(settings: Settings, name: str) -> str:
 
 async def _listing(settings: Settings, client: AuthorizedClient) -> Listing:
     """List and classify every registration and store the result for the admin portal."""
-    base = settings.webhook_base
-    wxcc_wired = settings.wxcc_api_base_url and settings.wxcc_webhook_secret is not None
-    expected = Expected(
-        webex_target=f"{base}/webhooks/webex",
-        wxcc_target=f"{base}{WXCC_INBOUND.registered_path}" if wxcc_wired else None,
-        hosts=tuple(_hosts(await _groups(settings))),
-    )
-    listing = await list_registrations(
-        client, settings.webex_api_base_url, settings.wxcc_api_base_url, expected
-    )
-    await _store(settings, REGISTRATIONS_REPORT, listing_to_report(listing) | {"base": base})
-    return listing
+    engine = create_engine(settings.database_url)
+    try:
+        return await check_registrations(
+            client,
+            webhook_targets(settings),
+            _hosts(await _groups(settings)),
+            ReportStore(engine),
+            SystemClock().now(),
+        )
+    finally:
+        await engine.dispose()
 
 
 async def _webhooks_list(
@@ -1095,15 +1083,13 @@ async def _webhooks_health(
         if tokens is not None:
             results += await run_checks(http, tokens, [], clock)
             results += _token_expiry(await tokens.health())
-        webex, wxcc = settings.webex_webhook_secret, settings.wxcc_webhook_secret
-        deliveries = await self_test(
-            http,
-            base,
-            webex_secret=webex.get_secret_value() if webex else None,
-            wxcc_secret=wxcc.get_secret_value() if wxcc else None,
-            now=clock.now(),
-        )
-    await _store(settings, HEALTH_REPORT, deliveries_to_report(deliveries) | {"base": base})
+        engine = create_engine(settings.database_url)
+        try:
+            deliveries = await run_delivery_test(
+                http, webhook_targets(settings), ReportStore(engine), clock.now()
+            )
+        finally:
+            await engine.dispose()
     results += delivery_checks(deliveries)
     if not deliveries:
         results.append(

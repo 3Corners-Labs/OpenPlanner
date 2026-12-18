@@ -2278,6 +2278,27 @@ msgstr "Integrations"
 msgid "admin.integrations.lead"
 msgstr "Webex meetings and Webex Contact Center for the whole installation. Secrets are stored encrypted and never shown."
 
+msgid "admin.integrations.steps_title"
+msgstr "How to test the integrations"
+
+msgid "admin.integrations.steps_lead"
+msgstr "Work from top to bottom: each step assumes the one before passes. None of the checks changes a booking."
+
+msgid "admin.integrations.step.service_app"
+msgstr "Check the Service App: can OpenPlanner call Webex and WxCC?"
+
+msgid "admin.integrations.step.registrations"
+msgstr "Check registrations: do Webex and WxCC know where to send their events?"
+
+msgid "admin.integrations.step.delivery"
+msgstr "Test delivery: do signed events reach OpenPlanner through the public address?"
+
+msgid "admin.integrations.step.group"
+msgstr "Per group: Check integration on the group's settings, with a probe meeting and a probe task from start to end."
+
+msgid "admin.integrations.step.organisation"
+msgstr "Per organisation: email, SMS and an own contact-center connection are on the organisation's Channels tab."
+
 msgid "admin.integrations.refresh_warning"
 msgstr "The Webex Service App's refresh token expires on {date}. Generate a new one in time (runbook)."
 
@@ -2303,13 +2324,16 @@ msgid "admin.integrations.webhooks"
 msgstr "Webhooks"
 
 msgid "admin.integrations.webhooks_lead"
-msgstr "These addresses receive the events from Webex and WxCC. Register them with python -m app.cli register-webhooks."
+msgstr "These addresses receive the events from Webex and WxCC. They are registered with Webex and WxCC once, on the command line: python -m app.cli register-webhooks (runbook, Webex meetings and Webex Contact Center, step 4)."
 
 msgid "admin.integrations.secret_set"
 msgstr "Secret set"
 
 msgid "admin.integrations.secret_missing"
 msgstr "No secret set: the address is disabled"
+
+msgid "admin.integrations.secret_missing_hint"
+msgstr "Set {variable} in the environment of web and worker and restart them (runbook, Webex meetings and Webex Contact Center, step 4)."
 
 msgid "admin.integrations.groups"
 msgstr "Services"
@@ -4658,13 +4682,19 @@ msgid "admin.integrations.registrations"
 msgstr "Registrations at Webex and WxCC"
 
 msgid "admin.integrations.registrations_lead"
-msgstr "Every webhook and subscription that points at OpenPlanner, with its state at the last check. Refresh with python -m app.cli webhooks-list; clean up stale registrations with python -m app.cli webhooks-reset (runbook, section 6)."
+msgstr "Every webhook and subscription that points at OpenPlanner, with its state at the last check. The check changes nothing at Webex or WxCC. Cleaning up stale registrations stays on the command line: python -m app.cli webhooks-reset (runbook, Webex meetings and Webex Contact Center, step 8)."
+
+msgid "admin.integrations.registrations_button"
+msgstr "Check registrations"
+
+msgid "admin.integrations.registrations_unavailable"
+msgstr "Checking needs the Service App and WEBEX_WEBHOOK_SECRET in the environment."
 
 msgid "admin.integrations.checked_at"
 msgstr "Last check: {date}, compared with {base}."
 
 msgid "admin.integrations.not_checked"
-msgstr "Not checked yet. Run {command} in the web container."
+msgstr "Not checked yet. Use the button below; on the command line {command} does the same."
 
 msgid "admin.integrations.none_found"
 msgstr "No registrations found."
@@ -4739,7 +4769,13 @@ msgid "admin.integrations.delivery"
 msgstr "Delivery self-test"
 
 msgid "admin.integrations.delivery_lead"
-msgstr "Signed test events through the webhook address to OpenPlanner itself, with unknown ids so no booking changes. Refresh with python -m app.cli webhooks-health."
+msgstr "Signed test events through the webhook address to OpenPlanner itself, with unknown ids so no booking changes."
+
+msgid "admin.integrations.delivery_button"
+msgstr "Test delivery"
+
+msgid "admin.integrations.delivery_unavailable"
+msgstr "Testing needs WEBEX_WEBHOOK_SECRET or WXCC_WEBHOOK_SECRET in the environment: without a secret the address is disabled."
 
 msgid "admin.integrations.no_secrets"
 msgstr "No webhook secret is configured; nothing was tested."
@@ -7333,6 +7369,12 @@ msgstr "{count} jobs of this service have waited longer than {minutes} minutes f
 
 msgid "audit.event.integration_service_app_check"
 msgstr "Service App checked"
+
+msgid "audit.event.integration_registrations_check"
+msgstr "Webhook registrations checked"
+
+msgid "audit.event.integration_delivery_test"
+msgstr "Webhook delivery tested"
 
 msgid "audit.event.integration_request"
 msgstr "Request to Webex or Webex Contact Center"
