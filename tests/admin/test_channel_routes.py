@@ -91,7 +91,7 @@ async def test_a_login_without_password_is_refused(site: Site) -> None:
     assert 'href="#smtp_credential"' in response.text
     # A missing password says so; the length rule is for a password that was typed.
     assert "nodig bij een gebruikersnaam" in response.text
-    assert "512" not in response.text
+    assert "hoogstens 512 tekens" not in response.text
 
 
 async def test_a_password_that_is_too_long_names_the_limit(site: Site) -> None:
@@ -102,6 +102,17 @@ async def test_a_password_that_is_too_long_names_the_limit(site: Site) -> None:
     assert response.status_code == 422
     assert 'href="#smtp_credential"' in response.text
     assert "hoogstens 512 tekens" in response.text
+
+
+async def test_an_sms_gateway_without_api_key_says_it_is_missing(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    response = await _post(site, "sms", {**SMS, "sms_api_key": ""})
+
+    assert response.status_code == 422
+    assert 'href="#sms_api_key"' in response.text
+    assert "Die is altijd nodig" in response.text
+    assert "hoogstens 512 tekens" not in response.text
 
 
 async def test_sms_service_is_saved_and_removed(site: Site) -> None:

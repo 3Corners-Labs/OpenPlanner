@@ -23,7 +23,7 @@ from app.domain.channel_settings import (
     ChannelSettings,
     SmtpSettings,
     check_smtp_transport,
-    missing_secret_field,
+    require_secret,
     validate_secret,
     validate_test_recipient,
 )
@@ -168,10 +168,7 @@ class ChannelSettingsService:
                 and current.secret_set
                 and current.config.secret_binding == config.secret_binding
             )
-            if config.needs_secret and secret is None and not keeps_secret:
-                raise DomainError(
-                    ErrorCode.INVALID_CONFIGURATION, missing_secret_field(config.channel)
-                )
+            require_secret(config, given=secret is not None, kept=keeps_secret)
             changed = [
                 f.name
                 for f in fields(config)
