@@ -30,8 +30,10 @@ allowAnyForwarder: false
 # (SMTP_HOST, SMTP_PORT, MAIL_FROM) and so on. ENVIRONMENT is prod.
 # WEBHOOK_SOURCE_NETWORKS_REQUIRED: "true" makes an inbound webhook address without allowed source
 # networks refuse every call (ADR 0124 point 3). A list of source networks is only evaluated when
-# forwardedAllowIps names the ingress pods as single hosts or narrow ranges: with `*` or a wide
+# forwardedAllowIps names the ingress pods as single hosts (an address, /32 or /128): with `*` or a
 # range the address of a caller cannot be trusted, and an address with a list refuses its calls.
+# The render therefore refuses the switch behind wider trust; keep the list at the edge instead
+# (webhookIngress.routes, docs/kubernetes.md).
 env:
   ENVIRONMENT: prod
 
@@ -61,6 +63,29 @@ ingress:
   # The TLS Secret of the ingress (cert-manager fills it); empty serves plain HTTP at the edge.
   tlsSecretName: ""
 
+# A host of its own for the inbound webhooks (ADR 0124 point 11, step 5a): the video platform and
+# the contact center call this name, and it serves nothing but /webhooks/*, so the portal's host
+# can stay internal (an allow-list in ingress.annotations) while only this one faces the internet.
+# When enabled, the chart sets WEBHOOK_BASE_URL to https://<host>; do not set it in env as well.
+webhookIngress:
+  enabled: false
+  # Empty: ingress.className.
+  className: ""
+  # Required with enabled, and not the same as ingress.host.
+  host: ""
+  # Required with enabled: the platforms only call https on port 443 with a public certificate.
+  tlsSecretName: ""
+  # On every route of this host, for example the controller's body-size limit (64 KiB, ADR 0124
+  # point 6) and a read deadline.
+  annotations: {}
+  # One Ingress per route, so a route can carry its own allow-list of source networks at the
+  # edge (for example the contact center's published addresses on /webhooks/contact-center, and
+  # none on /webhooks/webex, whose platform publishes no fixed addresses). Every path lies under
+  # /webhooks; the render refuses anything else.
+  routes:
+    - path: /webhooks
+      annotations: {}
+
 # HTTPS between the ingress and the pod (ADR 0091 point 3): a kubernetes.io/tls Secret with
 # tls.crt and tls.key, mounted for uvicorn. The ingress must then speak HTTPS to the backend.
 webTls:
@@ -75,6 +100,11 @@ networkPolicy:
   # kubernetes.io/metadata.name: traefik. No default on purpose: an empty selector admits every
   # namespace, and a guessed controller that is not there blocks every visitor.
   ingressNamespaceLabels: {}
+  # Optional: the labels of the controller's own pods inside that namespace, for example
+  # app.kubernetes.io/name: traefik. Then only those pods may connect, and only they can hand the
+  # application an X-Forwarded-For that forwardedAllowIps trusts. Empty: every pod of the
+  # namespace.
+  ingressPodLabels: {}
   egress:
     # Off: the pod may reach any address. On: the cluster DNS and the list below only, which is
     # how a cluster enforces the outbound list of docs/dataflow.md (Outbound connections and the

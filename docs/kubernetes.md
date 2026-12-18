@@ -321,6 +321,86 @@ confirms or corrects them.
 
   Note the answers here after the trial.
 
+## A test cluster on TransIP with public webhooks
+
+The video platform and the contact center call OpenPlanner back on `https://<name>:443` with a
+public certificate (`docs/webhooks.md`). A test cluster on TransIP can take those calls while the
+portal stays closed to the internet: the kick-start in `deploy/kubernetes/transip-test/` (ADR 0114
+step 3a, ADR 0124 step 5a) sets that up. Nothing in it has run on a cluster yet; the trial
+(ADR 0114 step 3b) confirms it and writes its findings here.
+
+```text
+platform ──https:443──► TransIP HA-IP ──TCP + PROXY protocol──► Traefik (TLS, edge lists)
+                                                                  │
+                    hooks.<name>: /webhooks/* only ◄──────────────┤──► pod: web + worker
+                    <name>: portal and pages, testers' networks ◄─┘        (one SQLite volume)
+```
+
+- **TLS ends at our own ingress**, Traefik in the cluster, with certificates from cert-manager;
+  never at a tunnel or a content delivery network of a third party. Webhook bodies carry personal
+  data (a first name, chat messages), and a third party in front would also hide the caller.
+- **The load balancer** is a `LoadBalancer` Service that TransIP turns into an HA-IP. It speaks the
+  PROXY protocol to Traefik, which trusts it from the load balancer's range only
+  (`89.41.168.0/26`, TransIP knowledge base 7207), so Traefik sees each caller's own address.
+  Traefik replaces any `X-Forwarded-For` a caller sends, and keeps no access log.
+- **Two hosts.** The portal's host (`ingress.host`) admits the testers' own networks only
+  (`portal-sources`). The webhook host (`webhookIngress.host`) serves `/webhooks/*` and nothing
+  else: the chart renders one Ingress per route, refuses a route outside `/webhooks`, and sets
+  `WEBHOOK_BASE_URL` to that host for `web` and the worker.
+- **The lists live at the edge.** The contact center's task events must come from the addresses
+  Cisco publishes for the tenant's region (*Security Settings for Webex Contact Center*; for
+  region EU2 the section *Germany*), in `contact-center-sources`. The video platform publishes no
+  fixed addresses for its webhooks, and none are published for the chat deliveries of ADR 0123:
+  those routes have the body limit only, and the signature decides. In the application, the
+  addresses keep no list and `WEBHOOK_SOURCE_NETWORKS_REQUIRED` stays off, because
+  `forwardedAllowIps` names the pod network and a list cannot be evaluated behind it (next
+  section); the chart refuses to render the switch on with wide trust.
+- **One replica, one volume** (`transip-fast-storage`, `ReadWriteOnce`), as in every installation
+  on Kubernetes (ADR 0114).
+
+### Order
+
+1. Create the cluster in the TransIP control panel (one node is enough for a test) and fetch its
+   kubeconfig.
+2. cert-manager (`helm install cert-manager oci://quay.io/jetstack/charts/cert-manager
+   --version v1.22.0 -n cert-manager --create-namespace --set crds.enabled=true`).
+3. Traefik with `values/traefik.yaml` (the command is in the file). Note the HA-IP's address and
+   point DNS for both names at it.
+4. `kubectl create namespace openplanner`, the Secret of *Install*, step 1, then
+   `kubectl apply -f manifests/` (issuers, certificates, middlewares). Wait until both
+   certificates are `Ready` from the staging issuer, then switch them to `letsencrypt`.
+5. OpenPlanner with `values/openplanner.yaml` (*Install*, step 3).
+6. In the portal: the integrations with their secrets (`docs/runbook.md`, *Webex meetings and
+   Webex Contact Center*), then `register-webhooks` and `webhooks-health`.
+
+### Before relying on it
+
+- `webhooks-health` sends its signed test deliveries from the pod through the public name, so the
+  cluster's own outbound address is the caller: it is refused at `contact-center-sources` (403)
+  unless you add that address there for the test. A 403 there is the edge, not the application.
+- Confirm that the contact center's subscription deliveries arrive from the listed addresses:
+  Cisco names them for flow requests and external webhooks. A task event that never reaches the
+  booking's timeline while the subscription reports failures means the list is too narrow; take
+  the route's middleware off, observe, and put it back.
+- Replace `192.0.2.0/24` in `portal-sources`, the `example.nl` names, and check
+  `forwardedAllowIps` against the cluster's pod network.
+
+### Checking the files without a cluster
+
+```sh
+helm template t deploy/helm/openplanner -f deploy/kubernetes/transip-test/values/openplanner.yaml \
+  | kubeconform -strict -summary -kubernetes-version 1.34.0
+helm template traefik traefik/traefik --version 43.3.1 -n traefik \
+  -f deploy/kubernetes/transip-test/values/traefik.yaml \
+  | kubeconform -strict -summary -kubernetes-version 1.34.0 -skip CustomResourceDefinition
+kubeconform -strict -summary -kubernetes-version 1.34.0 -schema-location default \
+  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+  deploy/kubernetes/transip-test/manifests/
+```
+
+`helm template` of the Traefik chart also checks the values against the chart's own schema.
+`tests/deploy/test_transip_test_example.py` keeps the example in step with the chart.
+
 ## Webhook source networks and the ingress
 
 An address for webhooks can carry a list of allowed source networks (the connection card, and the
@@ -330,8 +410,12 @@ the ingress as **single addresses**. The example above names the whole pod netwo
 fallback is `*`: with either, an address that has a list refuses every call (`source_unknown`)
 and System status says why. An address without a list is not affected. The ingress pods change, so
 a list is only usable here when the controller keeps fixed addresses (a Service with a fixed
-address, or a controller on host networking); otherwise leave the webhook addresses without a list
-and rely on the signature. A content delivery network in front of the ingress hides the caller
+address, or a controller on host networking); otherwise leave the webhook addresses without a list,
+put the list at the edge (*A test cluster on TransIP with public webhooks*), and rely on the
+signature. The chart refuses `env.WEBHOOK_SOURCE_NETWORKS_REQUIRED` while `forwardedAllowIps` is
+wider than single hosts, because every webhook would then be refused. `networkPolicy.ingressPodLabels`
+narrows who may reach the pod to the controller's own pods, so only they can hand it an
+`X-Forwarded-For` it trusts. A content delivery network in front of the ingress hides the caller
 behind its own address: do not list on such an address either.
 
 ## Troubleshooting
@@ -342,6 +426,9 @@ behind its own address: do not list on such an address either.
 | Every visitor appears as one address that is not an ingress pod; bookings hit the rate limit early | the load balancer hides the visitor: switch on the PROXY protocol (*TransIP notes*) |
 | With `networkPolicy.egress` on, the login, mail or a *System status* check times out | a destination is missing from `networkPolicy.egress.to` (*Outbound traffic*) |
 | A pod is refused by the admission controller | the image is not signed by `main.yml`, the policy's identity is too narrow, or the verifier cannot read cosign 3's bundles (*Signed images only*) |
+| `helm install` stops with *webhookIngress…* or *not under /webhooks* | the webhook host needs `host`, `tlsSecretName` and routes under `/webhooks` only, and sets `WEBHOOK_BASE_URL` itself (remove it from `env`) |
+| `helm install` stops with *WEBHOOK_SOURCE_NETWORKS_REQUIRED is on* | `forwardedAllowIps` is wider than single hosts: keep the list at the edge and the switch off (*A test cluster on TransIP with public webhooks*) |
+| A platform's deliveries get 403 and the application logs no `webhook.rejected` | the edge refused them: the caller is not in the route's allow-list middleware (*Before relying on it*) |
 | Pod `Pending` | the claim has no volume: `kubectl describe pvc`, the storage class |
 | `web` restarts, log says a secret file is unreadable | a key is missing in the Secret, or its name differs from `secretKeys` |
 | Everyone appears as the ingress address in the logs | `forwardedAllowIps` does not contain the ingress pods |

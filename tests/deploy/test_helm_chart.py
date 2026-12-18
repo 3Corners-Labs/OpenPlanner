@@ -190,3 +190,126 @@ def test_egress_refuses_to_guess_where_the_pod_may_go(
     )
     assert result.returncode != 0
     assert message in result.stderr
+
+
+WEBHOOK_HOST = {
+    "webhookIngress.enabled": "true",
+    "webhookIngress.host": "hooks.planner.example.nl",
+    "webhookIngress.tlsSecretName": "hooks-tls",
+}
+
+
+def _all(json_values: dict[str, object] | None = None, **overrides: str) -> list[dict]:  # type: ignore[type-arg]
+    result = _template(json_values, **overrides)
+    assert result.returncode == 0, result.stderr
+    return [d for d in yaml.safe_load_all(result.stdout) if d]
+
+
+def _webhook_ingresses(docs: list[dict]) -> list[dict]:  # type: ignore[type-arg]
+    return [
+        d
+        for d in docs
+        if d["kind"] == "Ingress"
+        and d["metadata"]["labels"].get("app.kubernetes.io/component") == "webhooks"
+    ]
+
+
+def _env(docs: list[dict]) -> dict[str, dict[str, str | None]]:  # type: ignore[type-arg]
+    deployment = next(d for d in docs if d["kind"] == "Deployment")
+    return {
+        c["name"]: {e["name"]: e.get("value") for e in c["env"]}
+        for c in deployment["spec"]["template"]["spec"]["containers"]
+    }
+
+
+def test_without_a_webhook_host_the_chart_adds_nothing() -> None:
+    docs = _all()
+    assert _webhook_ingresses(docs) == []
+    assert all("WEBHOOK_BASE_URL" not in env for env in _env(docs).values())
+
+
+def test_the_webhook_host_serves_webhooks_only_and_names_itself_to_the_platforms() -> None:
+    docs = _all(**WEBHOOK_HOST)
+    (ingress,) = _webhook_ingresses(docs)
+    assert ingress["spec"]["tls"] == [
+        {"hosts": ["hooks.planner.example.nl"], "secretName": "hooks-tls"}
+    ]
+    (rule,) = ingress["spec"]["rules"]
+    assert rule["host"] == "hooks.planner.example.nl"
+    assert [p["path"] for p in rule["http"]["paths"]] == ["/webhooks"]
+    # Web registers the addresses and the worker renews them: both get the same base.
+    for env in _env(docs).values():
+        assert env["WEBHOOK_BASE_URL"] == "https://hooks.planner.example.nl"
+
+
+def test_each_route_is_an_ingress_of_its_own_with_its_own_annotations() -> None:
+    routes = [
+        {"path": "/webhooks/contact-center", "annotations": {"edge/list": "contact-center"}},
+        {"path": "/webhooks/webex", "annotations": {"edge/limit": "route"}},
+    ]
+    docs = _all(
+        {"webhookIngress.routes": routes, "webhookIngress.annotations": {"edge/limit": "host"}},
+        **WEBHOOK_HOST,
+    )
+    first, second = _webhook_ingresses(docs)
+    assert first["metadata"]["annotations"] == {
+        "edge/list": "contact-center",
+        "edge/limit": "host",
+    }
+    # A route's own value wins over the host's.
+    assert second["metadata"]["annotations"] == {"edge/limit": "route"}
+    paths = [i["spec"]["rules"][0]["http"]["paths"][0]["path"] for i in (first, second)]
+    assert paths == ["/webhooks/contact-center", "/webhooks/webex"]
+
+
+@pytest.mark.parametrize("path", ["/", "/admin", "/webhooksx", "/webhooks/../admin", ""])
+def test_the_webhook_host_refuses_a_route_outside_webhooks(path: str) -> None:
+    result = _template({"webhookIngress.routes": [{"path": path}]}, **WEBHOOK_HOST)
+    assert result.returncode != 0
+    assert "is not under /webhooks" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("values", "json_values", "message"),
+    [
+        ({"webhookIngress.host": ""}, {}, "webhookIngress.host is required"),
+        ({"webhookIngress.host": "planner.example.nl"}, {}, "must differ from ingress.host"),
+        ({"webhookIngress.tlsSecretName": ""}, {}, "webhookIngress.tlsSecretName is required"),
+        ({"env.WEBHOOK_BASE_URL": "https://other.example.nl"}, {}, "remove it from env"),
+        ({}, {"webhookIngress.routes": []}, "needs at least one route"),
+    ],
+)
+def test_the_webhook_host_refuses_what_cannot_work(
+    values: dict[str, str], json_values: dict[str, object], message: str
+) -> None:
+    result = _template(json_values, **{**WEBHOOK_HOST, **values})
+    assert result.returncode != 0
+    assert message in result.stderr
+
+
+REQUIRE_LISTS = {"env.WEBHOOK_SOURCE_NETWORKS_REQUIRED": "true"}
+
+
+def _trust(value: str) -> dict[str, str]:
+    """Return ``forwardedAllowIps`` as a ``--set`` override; helm splits ``--set`` on commas."""
+    return {"forwardedAllowIps": value.replace(",", "\\,")}
+
+
+@pytest.mark.parametrize("trust", ["10.244.0.0/16", "*", "10.0.0.5,10.244.0.0/24"])
+def test_demanding_source_lists_behind_wide_trust_fails_the_render(trust: str) -> None:
+    # Every webhook would be refused as source_unknown (ADR 0124 point 4).
+    result = _template(**_trust(trust), **REQUIRE_LISTS)
+    assert result.returncode != 0
+    assert "wider than single hosts" in result.stderr
+
+
+@pytest.mark.parametrize("trust", ["10.0.0.5", "10.0.0.5, 10.0.0.6/32", "fd00::1/128 10.0.0.7"])
+def test_demanding_source_lists_behind_single_hosts_renders(trust: str) -> None:
+    assert _template(**_trust(trust), **REQUIRE_LISTS).returncode == 0
+
+
+def test_the_policy_can_admit_the_controller_pods_alone() -> None:
+    spec = _policy(**{"networkPolicy.ingressPodLabels": {"app.kubernetes.io/name": "traefik"}})
+    (peer,) = spec["ingress"][0]["from"]
+    assert peer["namespaceSelector"]["matchLabels"] == {"kubernetes.io/metadata.name": "edge"}
+    assert peer["podSelector"]["matchLabels"] == {"app.kubernetes.io/name": "traefik"}

@@ -1,0 +1,40 @@
+{{- /*
+The webhook host of ADR 0124 point 11 (step 5a): one Ingress per route, every path under
+/webhooks, so the host never serves the portal or the participant pages.
+*/ -}}
+{{- if .Values.webhookIngress.enabled }}
+{{- $w := .Values.webhookIngress }}
+{{- range $index, $route := $w.routes }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ printf "%s-webhooks-%d" $.Release.Name $index }}
+  labels:
+    {{- include "openplanner.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: webhooks
+  {{- $annotations := merge (deepCopy (default dict $route.annotations)) (deepCopy (default dict $w.annotations)) }}
+  {{- with $annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with (default $.Values.ingress.className $w.className) }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  tls:
+    - hosts: [{{ $w.host | quote }}]
+      secretName: {{ $w.tlsSecretName }}
+  rules:
+    - host: {{ $w.host | quote }}
+      http:
+        paths:
+          - path: {{ $route.path }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $.Release.Name }}
+                port:
+                  name: http
+{{- end }}
+{{- end }}

@@ -1,8 +1,8 @@
 # 0114. A Kubernetes trial: one replica, a Helm chart, updates by the cluster's own tooling
 
 Status: accepted (2026-11-03), requested by the product owner for the 0.5.0 release
-candidates. Partly built: steps 1 to 3 in this PR; the trial on a cluster and the update
-signal are open. Extends ADR 0036 (scaling envelope: still one writer on one SQLite file) and
+candidates. Partly built: steps 0 to 2a, and 3a (the kick-start for a test cluster on TransIP); the trial
+on a cluster (3b), the update signal (4) and the published chart (5) are open. Extends ADR 0036 (scaling envelope: still one writer on one SQLite file) and
 ADR 0108 (public images); sits beside ADR 0050 (the host installer) as a second way to run the
 same signed images.
 Note (2026-11-05): ADR 0116 point 9 withdraws the channel level `minor` of point 11 in favour of
@@ -106,7 +106,8 @@ uid 10001 and the read-only root filesystem (the image's own contract); the prob
 | 1 | `deploy/helm/openplanner/` chart, rendering tests | #495 | merged |
 | 2 | `docs/kubernetes.md`: install, upgrade, backup, TransIP notes; `docs/install.md` pointer | #495 | merged |
 | 2a | Outbound rules in the NetworkPolicy (`networkPolicy.egress`), no ingress-nginx default (retired in March 2026); `docs/kubernetes.md`: *Signed images only* (the admission policy of ADR 0116 step 9), *Outbound traffic*, backups on the volume and snapshots instead of a copy to a laptop, TransIP notes from its published facts (PROXY protocol, snapshot class, no dual-stack, open questions) | #536 | merged |
-| 3 | Trial on TransIP: ingress and certificates, volume snapshot, a real upgrade and a restore; findings written into `docs/kubernetes.md` (a person with a cluster) | | planned |
+| 3a | The kick-start for the trial: Traefik values with the TransIP load balancer's PROXY protocol and no access log, cert-manager issuers and certificates, the edge's middlewares, the chart's values for a test cluster with public webhooks (`deploy/kubernetes/transip-test/`); validated by rendering and `kubeconform`; *A test cluster on TransIP with public webhooks* in `docs/kubernetes.md` | | merged |
+| 3b | Trial on TransIP: ingress and certificates, volume snapshot, a real upgrade and a restore; findings written into `docs/kubernetes.md` (a person with a cluster) | | planned |
 | 4 | A deployment-shape setting (class B) that replaces *Update now* by what the channel offers and the `helm upgrade` command; the third channel level `minor` (class C, domain, portal, manual) | | planned |
 | 5 | The chart published as an OCI artifact for every candidate and release, signed, package set to Public once (`helm install oci://ghcr.io/...`); the chart's `appVersion` and default tag follow the release | | planned |
 
