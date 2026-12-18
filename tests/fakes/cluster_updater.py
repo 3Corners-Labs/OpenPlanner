@@ -247,6 +247,7 @@ class FakeRegistry:
         stop: ``MIN_UPGRADE_FROM`` in every image's configuration; empty: none.
         private: Whether a token, fetched with the pull secret's credentials, is required.
         lying: Serve a configuration whose bytes do not match the digest asked for.
+        realm: The token service a ``401`` names.
         token_requests: The ``Authorization`` header of every token request.
     """
 
@@ -254,6 +255,7 @@ class FakeRegistry:
     stop: str = ""
     private: bool = False
     lying: bool = False
+    realm: str = "https://ghcr.io/token"
     token_requests: list[str] = field(default_factory=list)
 
     def transport(self) -> httpx.MockTransport:
@@ -269,11 +271,11 @@ class FakeRegistry:
         return found
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
-        if request.url.host == "auth.example.nl":
+        if request.url.path == "/token":
             self.token_requests.append(request.headers.get("authorization", ""))
             return httpx.Response(200, json={"token": "t0ken"})
         if self.private and request.headers.get("authorization") != "Bearer t0ken":
-            challenge = 'Bearer realm="https://auth.example.nl/token",service="ghcr.io"'
+            challenge = f'Bearer realm="{self.realm}",service="ghcr.io"'
             return httpx.Response(401, headers={"www-authenticate": challenge})
         path = request.url.path
         prefix = "/v2/acme/openplanner/"

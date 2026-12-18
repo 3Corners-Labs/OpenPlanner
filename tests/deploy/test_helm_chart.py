@@ -569,10 +569,12 @@ def test_with_egress_the_updater_reaches_only_its_listed_destinations() -> None:
         for d in docs
         if d["kind"] == "NetworkPolicy" and d["metadata"]["name"] == "t-updater"
     )
-    assert spec["egress"][-1] == {
-        "to": [{"ipBlock": {"cidr": "10.96.0.1/32"}}],
-        "ports": [{"port": 443, "protocol": "TCP"}],
-    }
+    dns, *rest = spec["egress"]
+    assert {port["port"] for port in dns["ports"]} == {53}
+    assert "ipBlock" not in dns["to"][0]
+    assert rest == [
+        {"to": [{"ipBlock": {"cidr": "10.96.0.1/32"}}], "ports": [{"port": 443, "protocol": "TCP"}]}
+    ]
 
 
 def test_the_updaters_jobs_are_closed_to_the_network() -> None:

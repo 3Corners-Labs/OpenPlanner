@@ -86,7 +86,10 @@ def runnable(path: str, scratch: str) -> str:
     The tools come from image volumes, which a cluster may mount ``noexec``: such a program is
     copied once per run into ``scratch`` (the pod's own volume) and started from there.
     """
-    if not scratch or os.access(path, os.X_OK):
+    if not scratch:
+        return path
+    path = shutil.which(path) or path
+    if os.access(path, os.X_OK):
         return path
     os.makedirs(scratch, mode=0o700, exist_ok=True)
     copy = os.path.join(scratch, os.path.basename(path))
@@ -215,7 +218,10 @@ class Registry:
         if not realm.startswith("https://"):
             raise RegistryError("registry token realm is not https")
         params = {"service": fields.get("service", ""), "scope": f"repository:{self._path}:pull"}
-        answer = self._client.get(realm, params=params, auth=self._basic())
+        # The pull secret is for this registry: a realm on another host gets no credentials
+        # (an anonymous token, which is enough for a public package).
+        same_host = httpx.URL(realm).host == httpx.URL(f"https://{self._host}").host
+        answer = self._client.get(realm, params=params, auth=self._basic() if same_host else None)
         answer.raise_for_status()
         body = answer.json()
         if not isinstance(body, dict):
@@ -424,6 +430,15 @@ class Cluster:
         )  # fmt: skip
         return done.returncode == 0
 
+    def serving(self) -> bool:
+        """Whether the Deployment runs a pod and it is rolled out and ready."""
+        try:
+            if (self.deployment().get("spec", {}).get("replicas") or 0) < 1:
+                return False
+        except (UpdaterError, AttributeError):
+            return False
+        return self.ready()
+
     def stopped(self) -> bool:
         """Scale to 0 and wait until no pod of the release holds the volume any more."""
         self.patch(replicas=0)
@@ -504,6 +519,7 @@ class Updater:
         self.config = config
         self.cluster = cluster
         self.registry = registry
+        self.maintenance_reason: str | None = None
 
     # The application, through the running web container. None of these fail the run: an
     # older version may lack a command, and a rollback must still go on.
@@ -538,7 +554,18 @@ class Updater:
     def maintenance(self, state: str, reason: str = "update") -> None:
         """Switch maintenance mode (ADR 0038) on or off."""
         done = self.cluster.app("maintenance", state, "--reason", reason, "--by", ACTOR)
+        self.maintenance_reason = reason if state == "on" else None
         log(f"maintenance {state}" + ("" if done.returncode == 0 else ": could not be switched"))
+
+    def recover(self) -> None:
+        """After an error: end this run's maintenance if a version serves, else leave it on.
+
+        A version that is rolled out and ready serves its own schema (a migration runs in one
+        transaction), so visitors need not wait for an operator; with no pod ready, maintenance
+        stays on as after ``restore_failed``.
+        """
+        if self.maintenance_reason and self.cluster.serving():
+            self.maintenance("off", self.maintenance_reason)
 
     def ours(self, image: str) -> bool:
         """Whether ``image`` is a release of the configured repository (by digest or tag)."""
@@ -693,10 +720,14 @@ class Updater:
             [["alembic", "downgrade", revision]],
         )
         if not down:
+            # The downgrade runs in one transaction: the database is still the newer version's.
             self.switch(newer, running)
-            if not self.cluster.ready():
-                log(f"request {request}: the newer version did not become ready again")
+            ready = self.cluster.ready()
             self.report(request, "failed", "migration_failed")
+            if ready:
+                self.maintenance("off", "restore")
+            else:
+                log(f"request {request}: the newer version did not become ready again")
             return
         log(f"request {request}: back to {target} ({previous})")
         self.switch(previous, target)
@@ -742,10 +773,12 @@ class Updater:
         except (UpdaterError, subprocess.SubprocessError) as error:
             log(f"request {request}: the updater stopped on an error ({error})")
             self.report(request, "failed", "updater_error")
+            self.recover()
             return 1
         except Exception:
             # A fault of this script: the portal hears of it now, the pod log has the trace.
             self.report(request, "failed", "updater_error")
+            self.recover()
             raise
         return 0
 

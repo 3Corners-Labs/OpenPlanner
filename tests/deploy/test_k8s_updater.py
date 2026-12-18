@@ -384,6 +384,16 @@ def test_a_failed_downgrade_returns_to_the_newer_version(kube: FakeKube, run: An
     assert kube.image == reference_of("1.4.0")
     assert kube.replicas == 1
     assert kube.reports() == [["8", "failed", "migration_failed"]]
+    # The downgrade is one transaction: the newer version serves its own schema again.
+    assert kube.app_calls()[-1] == [
+        "maintenance",
+        "off",
+        "--reason",
+        "restore",
+        "--by",
+        "host-updater",
+    ]
+    assert "openplanner.nl/previous-image" in kube.annotations, "a restore may be tried again"
     rolled_out = [i for i, (argv, _) in enumerate(kube.calls) if argv[3:5] == ["rollout", "status"]]
     reported = next(i for i, (argv, _) in enumerate(kube.calls) if "update-report" in argv)
     assert rolled_out
@@ -439,6 +449,27 @@ def test_an_error_of_the_cluster_ends_the_request_instead_of_leaving_it_running(
     kube.fail.add("patch")
     assert run() == 1
     assert kube.reports()[-1] == ["7", "failed", "updater_error"]
+    # The previous version still serves: visitors are not left in maintenance.
+    assert kube.app_calls()[-1] == [
+        "maintenance",
+        "off",
+        "--reason",
+        "update",
+        "--by",
+        "host-updater",
+    ]
+
+
+def test_after_an_error_with_no_version_serving_maintenance_stays_on(
+    kube: FakeKube, run: Any
+) -> None:
+    kube.claim = "7 update 1.4.0 1.3.0\n"
+    kube.unhealthy.add(RUNNING)
+    kube.fail.add("patch")
+    run()
+    assert ["maintenance", "off", "--reason", "update", "--by", "host-updater"] not in (
+        kube.app_calls()
+    )
 
 
 def test_a_private_registry_is_read_with_the_pull_secret(
@@ -458,6 +489,21 @@ def test_a_private_registry_is_read_with_the_pull_secret(
         found = updater.Registry(config, client).digest("1.4.0")
     assert found == digest_of("1.4.0")
     assert registry.token_requests == ["Basic " + secret]
+
+
+def test_the_pull_secret_never_goes_to_a_token_service_on_another_host(
+    registry: FakeRegistry, tmp_path: Path
+) -> None:
+    registry.private = True
+    registry.realm = "https://tokens.example.nl/token"
+    secret = base64.b64encode(b"reader:pat").decode()
+    (tmp_path / "config.json").write_text(json.dumps({"auths": {"ghcr.io": {"auth": secret}}}))
+    config = updater.Config(
+        NAMESPACE, DEPLOYMENT, REPOSITORY, IDENTITY, docker_config=str(tmp_path)
+    )
+    with httpx.Client(transport=registry.transport()) as client:
+        updater.Registry(config, client).digest("1.4.0")
+    assert registry.token_requests == [""]
 
 
 def test_a_token_realm_that_is_not_https_is_refused(kube: FakeKube) -> None:
@@ -485,6 +531,16 @@ def test_a_tool_on_a_noexec_volume_is_copied_and_run_from_the_scratch_volume(
     assert os.stat(found).st_mode & stat.S_IXUSR
     tool.chmod(0o755)
     assert updater.runnable(str(tool), str(tmp_path / "other")) == str(tool)
+
+
+def test_a_tool_named_without_a_path_is_found_on_the_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tool = tmp_path / "kubectl"
+    tool.write_bytes(b"#!/bin/sh\n")
+    tool.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert updater.runnable("kubectl", str(tmp_path / "bin")) == str(tool)
 
 
 @pytest.mark.parametrize(
