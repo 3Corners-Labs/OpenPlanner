@@ -3,7 +3,6 @@ and restore."""
 
 from pathlib import Path
 
-import httpx
 import pytest
 
 from app.adapters.db.engine import create_engine
@@ -15,13 +14,11 @@ from app.domain.update_service import UpdateService
 from app.domain.updates import Release, ReleaseCheck, UpdateStatus, UpdateStep, Version
 from tests.fakes.clock import FixedClock
 from tests.fakes.cluster_updater import (
-    DEPLOYMENT,
-    NAMESPACE,
-    REPOSITORY,
     FakeKube,
     FakeRegistry,
     load_updater,
     reference_of,
+    updater_for,
 )
 from tests.support.database import migrated_database
 from tests.support.domain import DEMO_SUPERUSER, NOW
@@ -149,10 +146,8 @@ async def test_the_cluster_updater_reads_the_claim_and_its_reports_are_accepted(
     kube = FakeKube(claim=await _update_claim(configured))
     if unhealthy:
         kube.unhealthy.add(reference_of("1.4.0"))
-    config = updater.Config(NAMESPACE, DEPLOYMENT, REPOSITORY, "^x$")
-    cluster = updater.Cluster(config, kube, sleep=lambda _: None, clock=lambda: 0.0)
-    with httpx.Client(transport=FakeRegistry().transport()) as client:
-        assert updater.Updater(config, cluster, updater.Registry(config, client)).once() == 0
+    with updater_for(updater, kube, FakeRegistry()) as cluster_updater:
+        assert cluster_updater.once() == 0
     (report,) = kube.reports()
     assert report[0] == str(request_id)
     for step in kube.steps():

@@ -120,7 +120,12 @@ and `/readyz`. What does not carry over: the host installer and the host updater
     - **No volume snapshot** by the updater: the application's backup on the volume, as on a host;
       a snapshot before a minor release stays the operator's (point 7).
     - **No value switches the signature check off.** An admission policy (*Signed images only*)
-      stays the second check at the door.
+      stays the second check at the door. What the registry serves by digest (manifests, the
+      configuration with the upgrade stop) is checked against that digest, and a restore runs
+      only images of `image.repository` (the newer one by digest).
+    - **The updater's Jobs** (restore, downgrade, and recording an outcome while no pod runs) are
+      the `web` container without ports or probes; with `networkPolicy.enabled` nothing reaches
+      them and, with egress on, they reach nothing.
     Off by default: without it, point 6 stands as written.
 
 ## Settings
@@ -131,7 +136,7 @@ to where the installation runs): `image.*`, `publicBaseUrl`, `forwardedAllowIps`
 Step 4, as point 12 amends it, adds no application setting (the channel level `minor` was
 withdrawn by ADR 0116 point 9, and *Update now* works, so no deployment shape hides it); it adds
 the chart values `updater.*`, class B: `enabled` (default off), `schedule` (every minute),
-`healthTimeoutSeconds` (300, bounds 60–900), `jobTimeoutSeconds` (600, bounds 60–1800),
+`healthTimeoutSeconds` (300, bounds 60–900), `jobTimeoutSeconds` (600, bounds 60–900),
 `signer.repository` (`3Corners-Labs/OpenPlanner`) and `signer.candidates` (off: release tags
 only), `registrySecret` (default the first pull secret), `kubectl` and `cosign` (images pinned by
 digest), `resources` and `egressTo`. Defaults are in `deploy/helm/openplanner/values.yaml`; the three that must be set (`image.tag`
@@ -141,7 +146,11 @@ missing, so nothing runs on a guess.
 **Fixed on purpose:** one replica and the `Recreate` strategy (a second writer corrupts SQLite);
 uid 10001 and the read-only root filesystem (the image's own contract); the probe paths. For the
 updater: the signature check itself and the OIDC issuer of the signer (no value skips them); the
-Role's rules; the run's deadline, derived from the two timeouts.
+Role's rules; the run's deadline, derived from the two timeouts (four waits for the pods and
+three Jobs plus ten minutes, below the default `update_stalled_minutes` at the highest bounds);
+the plumbing of the CronJob and its Jobs: a missed start is skipped after 120 s, the last run and
+three failed runs are kept, a run for an hour and a restore Job for a day, the updater looks every
+5 s, a command may take an hour and a registry answer 30 s.
 
 ## Build status
 

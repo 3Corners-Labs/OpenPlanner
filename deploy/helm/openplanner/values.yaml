@@ -136,7 +136,7 @@ updater:
   schedule: "* * * * *"
   # Seconds a new version may take to be rolled out and ready before it is rolled back (60-900).
   healthTimeoutSeconds: 300
-  # Seconds the Job that restores a backup or takes the schema down may take (60-1800).
+  # Seconds the Job that restores a backup or takes the schema down may take (60-900).
   jobTimeoutSeconds: 600
   # Whose signature an image must carry before it runs (ADR 0006): the main workflow of this
   # repository. candidates false: release tags only, for production. candidates true: also

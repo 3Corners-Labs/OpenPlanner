@@ -440,7 +440,7 @@ def test_the_updater_runs_one_at_a_time_under_its_own_account() -> None:
 def test_a_run_ends_before_the_application_calls_it_stalled() -> None:
     # UPDATE_STALLED_MINUTES defaults to 120: the longest run, at the highest bounds, stays below.
     deadline = _updater(
-        **{"updater.healthTimeoutSeconds": "900", "updater.jobTimeoutSeconds": "1800"}
+        **{"updater.healthTimeoutSeconds": "900", "updater.jobTimeoutSeconds": "900"}
     )["CronJob"]["spec"]["jobTemplate"]["spec"]["activeDeadlineSeconds"]
     assert deadline < 120 * 60
 
@@ -532,7 +532,7 @@ def test_the_updater_reads_the_registry_with_the_pull_secret() -> None:
     [
         ("updater.healthTimeoutSeconds", "59"),
         ("updater.healthTimeoutSeconds", "901"),
-        ("updater.jobTimeoutSeconds", "1801"),
+        ("updater.jobTimeoutSeconds", "901"),
     ],
 )
 def test_the_updaters_timeouts_stay_within_their_bounds(key: str, value: str) -> None:
@@ -573,6 +573,31 @@ def test_with_egress_the_updater_reaches_only_its_listed_destinations() -> None:
         "to": [{"ipBlock": {"cidr": "10.96.0.1/32"}}],
         "ports": [{"port": 443, "protocol": "TCP"}],
     }
+
+
+def test_the_updaters_jobs_are_closed_to_the_network() -> None:
+    # They carry the application's Secrets and volume and work on the local database only.
+    values = {
+        **INGRESS_NAMESPACE,
+        "networkPolicy.egress.enabled": True,
+        "networkPolicy.egress.to": [PROVIDER],
+        "updater.egressTo": [{"cidr": "10.96.0.1/32", "ports": [443]}],
+    }
+    spec = next(
+        d["spec"]
+        for d in _all(values, **{**UPDATER_ON, **POLICY_ON})
+        if d["kind"] == "NetworkPolicy" and d["metadata"]["name"] == "t-updater-jobs"
+    )
+    assert spec["policyTypes"] == ["Ingress", "Egress"]
+    assert spec["ingress"] == []
+    assert spec["egress"] == []
+    labels = spec["podSelector"]["matchLabels"]
+    assert labels == {
+        "app.kubernetes.io/name": "openplanner-update-job",
+        "app.kubernetes.io/instance": "t",
+    }
+    script = (CHART / "files" / "updater.py").read_text()
+    assert '"app.kubernetes.io/name": "openplanner-update-job"' in script, "the Jobs carry it"
 
 
 def test_without_a_cluster_the_render_takes_the_image_from_the_values() -> None:

@@ -11,16 +11,18 @@ in a namespace of its own (docs/kubernetes.md, The cluster updater).
 {{- if or (lt (int $u.healthTimeoutSeconds) 60) (gt (int $u.healthTimeoutSeconds) 900) }}
 {{- fail "updater.healthTimeoutSeconds must be between 60 and 900" }}
 {{- end }}
-{{- if or (lt (int $u.jobTimeoutSeconds) 60) (gt (int $u.jobTimeoutSeconds) 1800) }}
-{{- fail "updater.jobTimeoutSeconds must be between 60 and 1800" }}
+{{- if or (lt (int $u.jobTimeoutSeconds) 60) (gt (int $u.jobTimeoutSeconds) 900) }}
+{{- fail "updater.jobTimeoutSeconds must be between 60 and 900" }}
 {{- end }}
 {{- $registrySecret := $u.registrySecret }}
 {{- if and (not $registrySecret) .Values.imagePullSecrets }}
 {{- $registrySecret = (first .Values.imagePullSecrets).name }}
 {{- end }}
-{{- /* The worst case of one run: start, roll back, restore, start again; within the
+{{- /* The worst case of one run, a restore that fails and is put back: four waits for the
+pods (stop, start, stop, start) and three Jobs (downgrade, restore, the report of a failure),
+plus ten minutes for the commands between them. At the highest bounds this stays within the
 application's UPDATE_STALLED_MINUTES (default 120), so a run that dies is noticed, not raced. */ -}}
-{{- $deadline := add (mul 3 (int $u.healthTimeoutSeconds)) (int $u.jobTimeoutSeconds) 600 }}
+{{- $deadline := add (mul 4 (int $u.healthTimeoutSeconds)) (mul 3 (add (int $u.jobTimeoutSeconds) 60)) 600 }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -233,6 +235,26 @@ spec:
         - {port: {{ . }}, protocol: TCP}
         {{- end }}
     {{- end }}
+  {{- end }}
+---
+# The updater's Jobs (restore a backup, take the schema down, record an outcome) run with the
+# application's Secrets and volume and work on the local database only: nothing may connect to
+# them and, with egress on, they reach nothing.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-jobs
+  labels:
+    {{- include "openplanner.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: openplanner-update-job
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: [Ingress{{ if $egress.enabled }}, Egress{{ end }}]
+  ingress: []
+  {{- if $egress.enabled }}
+  egress: []
   {{- end }}
 {{- end }}
 {{- end }}

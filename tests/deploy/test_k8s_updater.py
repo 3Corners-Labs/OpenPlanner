@@ -28,6 +28,7 @@ from tests.fakes.cluster_updater import (
     job_images,
     load_updater,
     reference_of,
+    updater_for,
 )
 
 IDENTITY = r"^https://github\.com/acme/openplanner/\.github/workflows/main\.yml@refs/tags/v[0-9]+$"
@@ -49,19 +50,8 @@ def registry() -> FakeRegistry:
 @pytest.fixture
 def run(kube: FakeKube, registry: FakeRegistry) -> Iterator[Any]:
     """Run the updater once on the fake cluster; return its exit code."""
-    config = updater.Config(
-        namespace=NAMESPACE,
-        deployment=DEPLOYMENT,
-        image=REPOSITORY,
-        identity=IDENTITY,
-        kubectl="kubectl",
-        cosign="cosign",
-        health_timeout=60,
-    )
-    ticks = iter(range(0, 100000, 5))
-    cluster = updater.Cluster(config, kube, sleep=lambda _: None, clock=lambda: next(ticks))
-    with httpx.Client(transport=registry.transport()) as client:
-        yield lambda: updater.Updater(config, cluster, updater.Registry(config, client)).once()
+    with updater_for(updater, kube, registry, identity=IDENTITY, health_timeout=60) as found:
+        yield found.once
 
 
 def test_no_request_changes_nothing(kube: FakeKube, run: Any) -> None:
@@ -208,6 +198,21 @@ def test_a_restore_that_fails_too_leaves_maintenance_on(kube: FakeKube, run: Any
     )
 
 
+def test_with_no_pod_left_the_outcome_is_recorded_by_a_job(kube: FakeKube, run: Any) -> None:
+    # The Deployment stays at 0 after a failed restore: no container to exec into, so the
+    # portal would see a stall two hours later instead of restore_failed.
+    kube.claim = "7 update 1.4.0 1.3.0\n"
+    kube.unhealthy.add(reference_of("1.4.0"))
+    kube.fail.add("restore-job")
+    run()
+    assert kube.replicas == 0
+    report = kube.jobs[-1]
+    assert report["metadata"]["name"] == f"{DEPLOYMENT}-update-7-report"
+    assert job_commands(report) == [
+        ["python", "-m", "app.cli", "update-report", "7", "failed", "restore_failed"]
+    ]
+
+
 def test_a_failed_backup_changes_nothing_and_ends_maintenance(kube: FakeKube, run: Any) -> None:
     kube.claim = "7 update 1.4.0 1.3.0\n"
     kube.fail.add("backup-db")
@@ -278,6 +283,28 @@ def test_a_stop_at_or_above_the_target_is_never_asked_about(
     assert kube.reports() == [["7", "succeeded"]]
 
 
+def test_a_registry_whose_content_does_not_match_its_digest_is_refused(
+    kube: FakeKube, registry: FakeRegistry, run: Any
+) -> None:
+    # The stop of ADR 0116 is read from the image's configuration: a registry or CDN that
+    # serves other bytes than the digest names could hide it.
+    kube.claim = "7 update 1.4.0 1.3.0\n"
+    registry.lying = True
+    run()
+    assert kube.reports() == [["7", "failed", "upgrade_path_required"]]
+    assert kube.patches() == []
+
+
+def test_a_running_image_of_another_repository_is_never_recorded_to_return_to(
+    kube: FakeKube, run: Any
+) -> None:
+    kube.claim = "7 update 1.4.0 1.3.0\n"
+    kube.image = "registry.example.nl/other/openplanner:1.3.0"
+    run()
+    assert kube.reports() == [["7", "failed", "backup_failed"]]
+    assert kube.patches() == []
+
+
 def test_a_stop_that_is_no_version_is_refused(
     kube: FakeKube, registry: FakeRegistry, run: Any
 ) -> None:
@@ -325,6 +352,10 @@ def test_a_failed_downgrade_returns_to_the_newer_version(kube: FakeKube, run: An
     assert kube.image == reference_of("1.4.0")
     assert kube.replicas == 1
     assert kube.reports() == [["8", "failed", "migration_failed"]]
+    rolled_out = [i for i, (argv, _) in enumerate(kube.calls) if argv[3:5] == ["rollout", "status"]]
+    reported = next(i for i, (argv, _) in enumerate(kube.calls) if "update-report" in argv)
+    assert rolled_out
+    assert rolled_out[-1] < reported, "reported from the newer version's running pod"
 
 
 def test_an_unhealthy_restore_returns_to_the_newer_version_and_its_backup(
@@ -350,6 +381,8 @@ def test_an_unhealthy_restore_returns_to_the_newer_version_and_its_backup(
     ("key", "value"),
     [
         ("openplanner.nl/previous-image", "evil;id"),
+        ("openplanner.nl/previous-image", "registry.example.nl/other/openplanner:1.3.0"),
+        ("openplanner.nl/newer-image", f"{REPOSITORY}:1.4.0"),
         ("openplanner.nl/previous-revision", "0120 && id"),
         ("openplanner.nl/previous-version", "1.2.0"),
         ("openplanner.nl/newer-image", ""),
@@ -403,7 +436,7 @@ def test_a_token_realm_that_is_not_https_is_refused(kube: FakeKube) -> None:
     config = updater.Config(NAMESPACE, DEPLOYMENT, REPOSITORY, IDENTITY)
     with (
         httpx.Client(transport=httpx.MockTransport(handle)) as client,
-        pytest.raises(httpx.HTTPError),
+        pytest.raises(updater.RegistryError, match="not https"),
     ):
         updater.Registry(config, client).digest("1.4.0")
 
@@ -429,6 +462,7 @@ def test_a_tool_on_a_noexec_volume_is_copied_and_run_from_the_scratch_volume(
         ({"CERT_IDENTITY_REGEXP": ".*"}, "invalid"),
         ({"UPDATER_DEPLOYMENT": None}, "incomplete"),
         ({"HEALTH_TIMEOUT": "soon"}, "incomplete"),
+        ({"JOB_TIMEOUT": None}, "incomplete"),
     ],
 )
 def test_the_configuration_refuses_to_guess(change: dict[str, str | None], message: str) -> None:
@@ -437,6 +471,8 @@ def test_the_configuration_refuses_to_guess(change: dict[str, str | None], messa
         "UPDATER_DEPLOYMENT": DEPLOYMENT,
         "UPDATE_IMAGE": REPOSITORY,
         "CERT_IDENTITY_REGEXP": IDENTITY,
+        "HEALTH_TIMEOUT": "300",
+        "JOB_TIMEOUT": "600",
     }
     env.update({k: v for k, v in change.items() if v is not None})
     for key in [k for k, v in change.items() if v is None]:

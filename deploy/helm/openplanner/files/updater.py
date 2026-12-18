@@ -34,6 +34,7 @@ against the patterns below before use and passed as list arguments, never throug
 """
 
 import base64
+import hashlib
 import json
 import os
 import platform
@@ -43,7 +44,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import cache
 from typing import Any
 
@@ -146,8 +147,8 @@ class Config:
                 deployment=env["UPDATER_DEPLOYMENT"],
                 image=env["UPDATE_IMAGE"],
                 identity=env["CERT_IDENTITY_REGEXP"],
-                health_timeout=int(env.get("HEALTH_TIMEOUT", "300")),
-                job_timeout=int(env.get("JOB_TIMEOUT", "600")),
+                health_timeout=int(env["HEALTH_TIMEOUT"]),
+                job_timeout=int(env["JOB_TIMEOUT"]),
                 kubectl=env.get("KUBECTL", "kubectl"),
                 cosign=env.get("COSIGN", "cosign"),
                 docker_config=env.get("DOCKER_CONFIG", ""),
@@ -170,12 +171,17 @@ def run(args: Sequence[str], stdin: str | None = None) -> subprocess.CompletedPr
     )
 
 
+class RegistryError(Exception):
+    """The registry gave no usable answer: no such tag, no access, or content that lies."""
+
+
 class Registry:
     """The release image's registry: a tag's digest and an image's configuration.
 
     Reads only: a ``HEAD`` or ``GET`` of a manifest and a ``GET`` of the configuration blob,
-    with the pull secret's credentials when the repository is private. What it returns is
-    checked before use; the signature check is cosign's, never this class's.
+    with the pull secret's credentials when the repository is private. Everything fetched by
+    digest is checked against that digest, as ``docker pull`` does; the signature check is
+    cosign's, never this class's. Every failure is a ``RegistryError``.
     """
 
     def __init__(self, config: Config, client: httpx.Client) -> None:
@@ -207,7 +213,7 @@ class Registry:
         fields = dict(re.findall(r'(\w+)="([^"]*)"', challenge))
         realm = fields.get("realm", "")
         if not realm.startswith("https://"):
-            raise httpx.HTTPError("registry token realm is not https")
+            raise RegistryError("registry token realm is not https")
         params = {"service": fields.get("service", ""), "scope": f"repository:{self._path}:pull"}
         answer = self._client.get(realm, params=params, auth=self._basic())
         answer.raise_for_status()
@@ -216,24 +222,40 @@ class Registry:
 
     def _get(self, url: str, accept: str, method: str = "GET") -> httpx.Response:
         """Request ``url`` once, then once more with a token after a ``401``."""
-        for _ in range(2):
-            headers = {"Accept": accept}
-            if self._token:
-                headers["Authorization"] = f"Bearer {self._token}"
-            answer = self._client.request(method, url, headers=headers, follow_redirects=True)
-            if answer.status_code != 401:
-                answer.raise_for_status()
-                return answer
-            self._authorize(answer.headers.get("www-authenticate", ""))
-        answer.raise_for_status()
+        try:
+            for _ in range(2):
+                headers = {"Accept": accept}
+                if self._token:
+                    headers["Authorization"] = f"Bearer {self._token}"
+                answer = self._client.request(method, url, headers=headers, follow_redirects=True)
+                if answer.status_code != 401:
+                    answer.raise_for_status()
+                    return answer
+                self._authorize(answer.headers.get("www-authenticate", ""))
+            answer.raise_for_status()
+        except (httpx.HTTPError, ValueError) as error:
+            raise RegistryError(type(error).__name__) from error
         return answer
+
+    def _fetch(self, kind: str, digest: str) -> Any:
+        """Return the JSON of a manifest or blob, after checking its bytes against ``digest``."""
+        if not DIGEST_RE.fullmatch(digest):
+            raise RegistryError("no digest")
+        accept = MANIFESTS if kind == "manifests" else "*/*"
+        content = self._get(f"https://{self._host}/v2/{self._path}/{kind}/{digest}", accept).content
+        if f"sha256:{hashlib.sha256(content).hexdigest()}" != digest:
+            raise RegistryError(f"{kind} content does not match its digest")
+        try:
+            return json.loads(content)
+        except ValueError as error:
+            raise RegistryError(f"{kind} is no JSON") from error
 
     def digest(self, tag: str) -> str:
         """Return the digest the tag points to now (the image's index or manifest)."""
         url = f"https://{self._host}/v2/{self._path}/manifests/{tag}"
         found = self._get(url, MANIFESTS, "HEAD").headers.get("docker-content-digest", "")
         if not DIGEST_RE.fullmatch(found):
-            raise httpx.HTTPError("no digest")
+            raise RegistryError("no digest")
         return found
 
     def environment(self, digest: str) -> dict[str, str]:
@@ -241,19 +263,21 @@ class Registry:
 
         An index is followed to the manifest of this node's architecture (linux).
         """
-        base = f"https://{self._host}/v2/{self._path}"
-        manifest = self._get(f"{base}/manifests/{digest}", MANIFESTS).json()
-        if "manifests" in manifest:
-            arch = {"x86_64": "amd64", "aarch64": "arm64"}.get(platform.machine(), "amd64")
-            chosen = next(
-                item["digest"]
-                for item in manifest["manifests"]
-                if item.get("platform", {}).get("os") == "linux"
-                and item.get("platform", {}).get("architecture") == arch
-            )
-            manifest = self._get(f"{base}/manifests/{chosen}", MANIFESTS).json()
-        blob = self._get(f"{base}/blobs/{manifest['config']['digest']}", "*/*").json()
-        pairs = (line.partition("=") for line in blob.get("config", {}).get("Env") or [])
+        try:
+            manifest = self._fetch("manifests", digest)
+            if "manifests" in manifest:
+                arch = {"x86_64": "amd64", "aarch64": "arm64"}.get(platform.machine(), "amd64")
+                chosen = next(
+                    item["digest"]
+                    for item in manifest["manifests"]
+                    if item.get("platform", {}).get("os") == "linux"
+                    and item.get("platform", {}).get("architecture") == arch
+                )
+                manifest = self._fetch("manifests", str(chosen))
+            blob = self._fetch("blobs", str(manifest["config"]["digest"]))
+            pairs = [str(line).partition("=") for line in blob.get("config", {}).get("Env") or []]
+        except (KeyError, TypeError, AttributeError, StopIteration) as error:
+            raise RegistryError("the image's manifest is not as expected") from error
         return {name: value for name, _, value in pairs}
 
 
@@ -276,7 +300,6 @@ class Cluster:
     runner: Runner = run
     sleep: Callable[[float], None] = time.sleep
     clock: Callable[[], float] = time.monotonic
-    _selector: str = field(default="", init=False)
 
     def kubectl(self, *args: str, stdin: str | None = None) -> subprocess.CompletedProcess[str]:
         """Run ``kubectl`` in the release's namespace."""
@@ -304,15 +327,37 @@ class Cluster:
         done = self.kubectl("get", "deployment", self.config.deployment, "-o", "json")
         if done.returncode != 0:
             raise UpdaterError("the Deployment cannot be read")
-        found: dict[str, Any] = json.loads(done.stdout)
-        labels = found["spec"]["selector"]["matchLabels"]
-        self._selector = ",".join(f"{key}={value}" for key, value in sorted(labels.items()))
+        try:
+            found = json.loads(done.stdout)
+        except ValueError as error:
+            raise UpdaterError("the Deployment is no JSON") from error
+        if not isinstance(found, dict):
+            raise UpdaterError("the Deployment is no object")
         return found
+
+    def pod_spec(self) -> dict[str, Any]:
+        """Return a copy of the Deployment's pod template spec.
+
+        Raises:
+            UpdaterError: when the Deployment has no ``web`` container.
+        """
+        try:
+            spec: dict[str, Any] = self.deployment()["spec"]["template"]["spec"]
+            next(c for c in spec["containers"] if c["name"] == "web")
+        except (KeyError, TypeError, StopIteration) as error:
+            raise UpdaterError("the Deployment has no web container") from error
+        return spec
 
     def image(self) -> str:
         """Return the image the ``web`` container runs now."""
-        containers = self.deployment()["spec"]["template"]["spec"]["containers"]
-        return str(next(c["image"] for c in containers if c["name"] == "web"))
+        return str(next(c["image"] for c in self.pod_spec()["containers"] if c["name"] == "web"))
+
+    def scaled_down(self) -> bool:
+        """Whether the Deployment is scaled to 0 (no container to run a command in)."""
+        try:
+            return self.deployment().get("spec", {}).get("replicas") == 0
+        except (UpdaterError, AttributeError):
+            return False
 
     def annotations(self) -> dict[str, str]:
         """Return the updater's annotations on the Deployment, without the prefix."""
@@ -361,10 +406,14 @@ class Cluster:
     def stopped(self) -> bool:
         """Scale to 0 and wait until no pod of the release holds the volume any more."""
         self.patch(replicas=0)
-        self.deployment()
+        try:
+            labels = self.deployment()["spec"]["selector"]["matchLabels"]
+            selector = ",".join(f"{key}={value}" for key, value in sorted(labels.items()))
+        except (KeyError, TypeError, AttributeError) as error:
+            raise UpdaterError("the Deployment has no selector") from error
         deadline = self.clock() + self.config.health_timeout
         while True:
-            done = self.kubectl("get", "pods", "-l", self._selector, "-o", "name")
+            done = self.kubectl("get", "pods", "-l", selector, "-o", "name")
             if done.returncode == 0 and not done.stdout.strip():
                 return True
             if self.clock() >= deadline:
@@ -379,7 +428,7 @@ class Cluster:
         carries no label the Service or the Deployment selects. Only while the Deployment is
         scaled to 0: the volume has one writer.
         """
-        template = self.deployment()["spec"]["template"]["spec"]
+        template = self.pod_spec()
         web = next(c for c in template["containers"] if c["name"] == "web")
         for key in ("ports", "startupProbe", "readinessProbe", "livenessProbe", "lifecycle"):
             web.pop(key, None)
@@ -416,7 +465,10 @@ class Cluster:
         while True:
             done = self.kubectl("get", "job", name, "-o", "json")
             if done.returncode == 0:
-                status = json.loads(done.stdout).get("status", {})
+                try:
+                    status = json.loads(done.stdout).get("status") or {}
+                except (ValueError, AttributeError):
+                    status = {}
                 if status.get("succeeded"):
                     return True
                 if status.get("failed"):
@@ -441,9 +493,24 @@ class Updater:
     # older version may lack a command, and a rollback must still go on.
 
     def report(self, request: str, status: str, reason: str = "") -> None:
-        """Record the outcome in the portal."""
-        done = self.cluster.app("update-report", request, status, *([reason] if reason else []))
-        note = "" if done.returncode == 0 else " (could not be recorded in the portal)"
+        """Record the outcome in the portal.
+
+        When a failed restore leaves the Deployment at 0 there is no container to run the
+        command in: the outcome is then recorded by a Job on the volume, so the portal shows
+        ``restore_failed`` once the application is started again, not a stall.
+        """
+        command = ["update-report", request, status, *([reason] if reason else [])]
+        recorded = self.cluster.app(*command).returncode == 0
+        if not recorded and self.cluster.scaled_down():
+            try:
+                recorded = self.cluster.job(
+                    f"{self.config.deployment}-update-{request}-report",
+                    self.cluster.image(),
+                    [["python", "-m", "app.cli", *command]],
+                )
+            except UpdaterError:
+                recorded = False
+        note = "" if recorded else " (could not be recorded in the portal)"
         log(f"request {request}: {status} {reason}{note}")
 
     def step(self, request: str, step: str) -> None:
@@ -455,6 +522,13 @@ class Updater:
         """Switch maintenance mode (ADR 0038) on or off."""
         done = self.cluster.app("maintenance", state, "--reason", reason, "--by", ACTOR)
         log(f"maintenance {state}" + ("" if done.returncode == 0 else ": could not be switched"))
+
+    def ours(self, image: str) -> bool:
+        """Whether ``image`` is a release of the configured repository (by digest or tag)."""
+        return bool(IMAGE_RE.fullmatch(image)) and (
+            image.startswith(f"{self.config.image}@sha256:")
+            or image.startswith(f"{self.config.image}:")
+        )
 
     # The two actions.
 
@@ -512,8 +586,8 @@ class Updater:
         self.step(request, "pulling")
         try:
             digest = self.registry.digest(target)
-        except (httpx.HTTPError, ValueError) as error:
-            log(f"request {request}: {target} not found ({type(error).__name__})")
+        except RegistryError as error:
+            log(f"request {request}: {target} not found ({error})")
             self.report(request, "failed", "image_not_found")
             return
         reference = f"{self.config.image}@{digest}"
@@ -531,14 +605,15 @@ class Updater:
             return
         try:
             refused = self.upgrade_path_refused(target, digest)
-        except (httpx.HTTPError, ValueError, KeyError, StopIteration):
+        except RegistryError as error:
+            log(f"request {request}: the upgrade stop cannot be read ({error})")
             refused = True
         if refused:
             self.report(request, "failed", "upgrade_path_required")
             return
         self.step(request, "backing_up")
         revision = self.cluster.web("alembic", "current").stdout.split(" ", 1)[0].strip()
-        if not REVISION_RE.fullmatch(revision) or not IMAGE_RE.fullmatch(previous):
+        if not REVISION_RE.fullmatch(revision) or not self.ours(previous):
             self.report(request, "failed", "backup_failed")
             return
         self.maintenance("on")
@@ -579,8 +654,9 @@ class Updater:
         running = state.get("running-version", "")
         if (
             version != target
-            or not IMAGE_RE.fullmatch(previous)
-            or not IMAGE_RE.fullmatch(newer)
+            or not self.ours(previous)
+            or not newer.startswith(f"{self.config.image}@sha256:")
+            or not self.ours(newer)
             or not REVISION_RE.fullmatch(revision)
             or not VERSION_RE.fullmatch(running)
         ):
@@ -601,6 +677,8 @@ class Updater:
         )
         if not down:
             self.switch(newer, running)
+            if not self.cluster.ready():
+                log(f"request {request}: the newer version did not become ready again")
             self.report(request, "failed", "migration_failed")
             return
         log(f"request {request}: back to {target} ({previous})")
@@ -644,10 +722,14 @@ class Updater:
                 self.restore(request, target)
             else:
                 self.report(request, "failed", "updater_error")
-        except (UpdaterError, ValueError, KeyError, StopIteration, subprocess.SubprocessError):
-            log(f"request {request}: the updater stopped on an error")
+        except (UpdaterError, subprocess.SubprocessError) as error:
+            log(f"request {request}: the updater stopped on an error ({error})")
             self.report(request, "failed", "updater_error")
             return 1
+        except Exception:
+            # A fault of this script: the portal hears of it now, the pod log has the trace.
+            self.report(request, "failed", "updater_error")
+            raise
         return 0
 
 

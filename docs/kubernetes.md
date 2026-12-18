@@ -119,7 +119,10 @@ chart and the image tag instead; that is yours to set up, not shipped.
 With the cluster updater on, the updater chose the running version: a `helm upgrade` that changes
 another value keeps the digest it runs (the chart reads it from the Deployment's annotations), and
 only an `image.tag` that names a newer release moves the version by hand. To go back to the values'
-version on purpose, use *Restore* in the portal within 24 hours, or switch the updater off first.
+version on purpose, use *Restore* in the portal within 24 hours: it takes the schema down first.
+Switching the updater off does not: the values' older image would then start on a database the
+newer version migrated, and `web` refuses to start on a revision it does not know. Past those 24
+hours, going back means a backup of before the update (*Backup and restore*).
 
 ## The cluster updater
 
@@ -161,9 +164,14 @@ and set `UPDATE_REPOSITORY` in `env` so there is something to update to. What it
 - **A namespace of OpenPlanner's own.** The updater's Role names this Deployment for its patches,
   but `pods/exec` and Jobs reach every pod and Secret of the namespace. Another application in the
   same namespace (an identity provider, for example) is then within its reach.
-- **Outbound**: the API server, the registry and Sigstore's trust root
+- **Outbound**: the API server, the registry with the address it sends blob downloads to (for
+  GHCR `pkg-containers.githubusercontent.com`; without it the upgrade stop cannot be read and the
+  update is refused as `upgrade_path_required`) and Sigstore's trust root
   (`tuf-repo-cdn.sigstore.dev`), on 443. With `networkPolicy.egress.enabled`, list them in
-  `updater.egressTo`; nothing may connect to the updater.
+  `updater.egressTo`; nothing may connect to the updater, and its Jobs reach nothing at all.
+- **`update_stalled_minutes` above the run's deadline** (the CronJob's `activeDeadlineSeconds`,
+  63 minutes at the default timeouts). Set lower, the portal may call a run stalled that is
+  still working.
 
 Follow a run:
 
@@ -174,7 +182,9 @@ kubectl -n openplanner get deploy openplanner -o jsonpath='{.metadata.annotation
 ```
 
 The log names every step and the outcome; the portal shows the same steps. A restore or downgrade
-Job (`openplanner-update-<id>-restore`, `-downgrade`) is kept for a day with its log. Before a
+Job (`openplanner-update-<id>-restore`, `-downgrade`) is kept for a day with its log, and so is
+`-report`: when a failed restore leaves no pod running, a Job records the outcome so that the
+portal shows `restore_failed` once the application runs again. Before a
 minor release, a volume snapshot (*Backup and restore*) stays yours: the updater's backup lives on
 the same volume.
 
@@ -508,4 +518,5 @@ behind its own address: do not list on such an address either.
 | The update ends `failed` with *signature is not valid* | the image is not signed by the signer of `updater.signer` (a candidate needs `signer.candidates: true`), or the updater cannot reach Sigstore (`updater.egressTo`); the log of the run says which |
 | The update ends `failed` with *image not found* | the version is not in `image.repository`, or the registry refused the pull secret (`updater.registrySecret`) |
 | The update ends `rolled_back` | the new pod was not ready within `updater.healthTimeoutSeconds`: `kubectl logs` of the restore Job and of the pod before it; the previous version runs on the backup |
-| A `helm upgrade` did not change the version | the cluster updater chose it; give a newer `image.tag`, or switch the updater off (*Upgrade*) |
+| A `helm upgrade` did not change the version | the cluster updater chose it; give a newer `image.tag`, or use *Restore* within 24 hours (*Upgrade*); switching the updater off runs an older image on a newer schema |
+| The update ends `failed` with *upgrade path required* though the version is close | the new image's configuration could not be read: with egress on, the registry's blob address is missing from `updater.egressTo`; the log of the run says so |

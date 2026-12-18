@@ -2471,7 +2471,8 @@ A request that stays at "Waiting for the updater" is not picked up: check
 
 A Job keeps its pod and log for a day: `kubectl -n <namespace> logs job/<name> --all-containers`.
 When a run ends `failed` with `restore_failed`, the Deployment may be left at 0 replicas with
-maintenance on: read the Job's log, put the backup back by hand as below with a Job of the same
+maintenance on; the outcome is then recorded by a Job (`<release>-update-<id>-report`), so the
+portal shows it once the application runs again. Read the restore Job's log, put the backup back by hand as below with a Job of the same
 shape (or `kubectl scale deploy/<release> --replicas=1` once the database is right), and switch
 maintenance off (`kubectl exec deploy/<release> -c web -- python -m app.cli maintenance off`).
 
