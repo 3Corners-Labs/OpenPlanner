@@ -65,8 +65,10 @@ def _checked_secret(
     value = merged.get("secret")
     if isinstance(value, Secret):
         validate_secret(value.reveal(), config.channel)
-    kept = current is not None and value is not None and value == current.get("secret")
-    require_secret(config, given=value is not None and not kept, kept=kept and not binding_changed)
+    stored = current is not None and value is not None and value == current.get("secret")
+    new_secret = value is not None and not stored
+    still_bound = stored and not binding_changed
+    require_secret(config, given=new_secret, kept=still_bound)
 
 
 def _smtp(values: Mapping[str, Value]) -> SmtpSettings:
