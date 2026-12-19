@@ -16,8 +16,8 @@ from app.domain.webex_connection import WEBEX_FIELD
 _SHARED: Mapping[str, str] = {
     "api_base_url": "admin.form.error.cc_api_base_url",
     "client_id": "admin.form.error.cc_client_id",
-    "client_secret": "admin.form.error.cc_secret",
-    "refresh_token": "admin.form.error.cc_secret",
+    "client_secret": "admin.form.error.cc_secret",  # nosec B105 - an i18n key
+    "refresh_token": "admin.form.error.cc_secret",  # nosec B105 - an i18n key
 }
 """A Service App's input → the message shown when its shape is refused."""
 
