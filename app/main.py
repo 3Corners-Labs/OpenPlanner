@@ -155,6 +155,7 @@ from app.domain.security_log import SecurityLog
 from app.domain.settings_service import SettingsService
 from app.domain.simulation import SimulationService
 from app.domain.skill_service import SkillService
+from app.domain.staff_directory import ProviderKind, provider_kind
 from app.domain.staff_directory_service import DirectorySettings, StaffDirectoryService
 from app.domain.staff_lifecycle import StaffLifecycleService
 from app.domain.staff_usage import StaffUsage
@@ -171,7 +172,6 @@ from app.domain.video_choice import VideoChoice
 from app.domain.wallboard_link import parse_networks
 from app.domain.wallboard_link_service import WallboardLinkService
 from app.domain.wallboard_service import WallboardService
-from app.domain.web_transport import BUNDLED_REALM_PATH
 from app.domain.webex_connection_service import WebexConnectionService
 from app.i18n import Translator, load_catalogues
 from app.i18n.dates import configure_clock
@@ -267,7 +267,10 @@ def _directory_missing(settings: Settings) -> tuple[str, ...]:
         "KEYCLOAK_ADMIN_URL": bool(settings.keycloak_admin_url),
         "KEYCLOAK_DIRECTORY_CLIENT_SECRET": settings.keycloak_directory_client_secret is not None,
     }
-    bundled = BUNDLED_REALM_PATH in (settings.oidc_discovery_url or "") or any(present.values())
+    bundled = (
+        provider_kind(settings.oidc_discovery_url, directory_configured=any(present.values()))
+        is ProviderKind.BUNDLED
+    )
     return tuple(name for name, ok in present.items() if bundled and not ok)
 
 

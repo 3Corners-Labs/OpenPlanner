@@ -69,10 +69,10 @@
     <p class="card__lead">{{ _("admin.updates.open_lead", version=progress.request.target) }}</p>
     {% if waits_until %}<p class="hint">{{ _("admin.updates.waits_until", at=waits_until) }}</p>{% endif %}
   </div>
-  <div data-update-progress data-heading="open-heading">
+  <div data-live data-heading="open-heading">
+    <p class="visually-hidden" aria-live="polite" data-live-announce>{{ progress.status }}</p>
     {% include "admin/_update_progress.html" %}
   </div>
-  <p class="visually-hidden" aria-live="polite" data-update-announce></p>
 </section>
 {% endif %}
 {% if overview.available %}
@@ -152,4 +152,4 @@
   {% endif %}
 </section>
 {% endblock %}
-{% block scripts %}{% if progress %}<script src="{{ static_url('update-progress.js') }}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if progress %}<script src="{{ static_url('live-region.js') }}" defer></script>{% endif %}{% endblock %}

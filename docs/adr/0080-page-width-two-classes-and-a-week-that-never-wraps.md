@@ -1,6 +1,6 @@
 # 0080. Page width: two classes, declared in the register, and a week that never wraps
 
-Status: accepted (2026-10-31), requested by the product owner ("leg vast en bouw", after a screenshot of the group overview in which the weekly schedule wrapped into six days and one). Builds on ADR 0047 (the navigation register decides where a screen lives; it now also decides how wide it is). Partly built: step 1; step 2 (further list screens wide) follows when a table on the test host needs the room; see *Build status*.
+Status: accepted (2026-10-31), requested by the product owner ("leg vast en bouw", after a screenshot of the group overview in which the weekly schedule wrapped into six days and one). Builds on ADR 0047 (the navigation register decides where a screen lives; it now also decides how wide it is). Built (step 1; checked against the code on 2026-12-19). Step 2 was never a build step: a further list screen goes wide with one line in the register when a table needs the room, and several did through later work; `docs/admin-map.md` lists the width of every screen today (14 wide on 2026-12-19, more than §3 names).
 
 ## Context
 
@@ -34,7 +34,7 @@ None. The two widths and the 66 rem threshold are design-system values like the 
 |---|---|---|---|
 | 0 | ADR accepted | #215 | merged |
 | 1 | `Width` in the register and `Home`, `data-width` on `<main>`, tokens and rules in `admin.css`, the week frame, `docs/admin-map.md`, the guarding tests | #215 | merged |
-| 2 | Move further list screens to wide when the test host shows a table that needs the room | | follow-up |
+| 2 | Move further list screens to wide when a table needs the room. Not a build step: one register line per screen, done with the screen that needs it (for example #656, #760, #781, #938). No work is left under this ADR | | superseded |
 
 ## Consequences
 
