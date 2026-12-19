@@ -15,7 +15,6 @@ from urllib.parse import urlsplit
 from fastapi import Request
 
 from app.admin.staff_directory_routes import directory_service
-from app.config import Settings
 from app.domain.staff_directory import DirectoryState, ProviderKind, provider_kind
 from app.web.locale import RequestLocale
 
@@ -61,14 +60,20 @@ class IdentityView:
 
 
 async def identity_view(
-    request: Request, locale: RequestLocale, settings: Settings, *, superuser: bool
+    request: Request,
+    locale: RequestLocale,
+    *,
+    discovery_url: str | None,
+    issuer: str | None,
+    superuser: bool,
 ) -> IdentityView:
     """Return the platform provider and the staff directory for System status.
 
     Args:
         request: The request, for the staff directory service.
         locale: The reader's locale.
-        settings: The deployment's settings (only the discovery URL and the issuer host are read).
+        discovery_url: ``OIDC_DISCOVERY_URL``; without it nobody can log in, whatever else is set.
+        issuer: ``OIDC_ISSUER``, of which only the host of an own provider is shown.
         superuser: Whether the reader may manage platform settings; only then is the console
             hint shown.
 
@@ -80,13 +85,14 @@ async def identity_view(
     directory = DirectoryStatus(
         state, locale.gettext(_DIRECTORY_TEXTS[state], names=", ".join(service.missing))
     )
-    # A directory in any state but ABSENT exists only for the bundled provider (main.py).
+    # A directory in any state but ABSENT exists only for the bundled provider (main.py); but
+    # without a discovery address there is no login at all, so no provider to name.
     kind = (
-        ProviderKind.BUNDLED
-        if state is not DirectoryState.ABSENT
-        else provider_kind(settings.oidc_discovery_url)
+        provider_kind(discovery_url, directory_configured=state is not DirectoryState.ABSENT)
+        if discovery_url
+        else ProviderKind.NONE
     )
-    host = _host_of(settings) if kind is ProviderKind.OWN else ""
+    host = _host_of(issuer or discovery_url) if kind is ProviderKind.OWN else ""
     hint = (
         locale.gettext("admin.settings.provider.console")
         if superuser and kind is ProviderKind.BUNDLED
@@ -96,13 +102,13 @@ async def identity_view(
     return IdentityView(directory, PlatformProviderStatus(text, hint))
 
 
-def _host_of(settings: Settings) -> str:
-    """Return the host of an own provider's issuer, or ``""`` when the address does not parse.
+def _host_of(address: str | None) -> str:
+    """Return the host of an address, or ``""`` when it does not parse.
 
     System status is where an operator diagnoses the login, so a malformed address must not turn
     the page into an error.
     """
     try:
-        return urlsplit(settings.oidc_issuer or settings.oidc_discovery_url or "").hostname or ""
+        return urlsplit(address or "").hostname or ""
     except ValueError:
         return ""

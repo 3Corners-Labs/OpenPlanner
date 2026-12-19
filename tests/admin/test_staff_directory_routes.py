@@ -418,3 +418,20 @@ async def test_a_malformed_issuer_does_not_break_system_status(
 
     assert response.status_code == 200
     assert "Een eigen identiteitsprovider" in response.text
+
+
+async def test_a_directory_without_a_login_provider_is_not_called_the_bundled_one(
+    settings: Settings, admin_db: str
+) -> None:
+    """Without OIDC_DISCOVERY_URL nobody can log in: status names no provider, shows no hint."""
+    update = {
+        "keycloak_admin_url": BUNDLED_ADMIN_URL,
+        "oidc_issuer": "https://login.example.test/realms/x",
+    }
+    async with running_site(settings.model_copy(update=update), admin_db) as running:
+        await running.login_as(SUPER)
+
+        text = (await running.client.get("/admin/settings")).text
+
+    assert "Geen identiteitsprovider ingesteld" in text
+    assert "beheerconsole" not in text
