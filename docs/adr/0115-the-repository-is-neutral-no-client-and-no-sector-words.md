@@ -1,8 +1,9 @@
 # 0115. The repository is neutral: no client names and no sector words
 
-Status: accepted (2026-11-04), decided by the product owner. Partly built: the rule, the guard test and
-the rewritten history (steps 2 and 3, texts on GitHub and the support request, are open); the PR question and the CLAUDE.md rule are in the same change. Amends
-the rule "ADRs are never rewritten" once (point 4); extends ADR 0077 (terminology).
+Status: accepted (2026-11-04), decided by the product owner. Built: the rule, the guard test, the
+CLAUDE.md rule, review question 8 and the rewritten history (step 1), the texts on GitHub (step 2)
+and the removal of GitHub's cached old commits (step 3, confirmed by GitHub support on 2026-12-19).
+Amends the rule "ADRs are never rewritten" once (point 4); extends ADR 0077 (terminology).
 
 ## Context
 
@@ -51,13 +52,13 @@ None.
 | Step | What | PR | State |
 |---|---|---|---|
 | 1 | Rule, guard test, CLAUDE.md rule, review question 8, ADR | rewrite | built (2026-11-04, with the history rewrite) |
-| 2 | Texts on GitHub that hold the old words (issues, PR bodies, release notes) | | follow-up |
-| 3 | GitHub support asked to drop cached old commits and `refs/pull/*` | | follow-up |
+| 2 | Texts on GitHub that hold the old words (issues, PR bodies, release notes) | – (done on GitHub) | built (2026-12-19: all releases, issues, pull requests, comments, branches and tags scanned with the guard's word list; two closed pull request bodies, #50 and #84, rewritten) |
+| 3 | GitHub support asked to drop cached old commits and `refs/pull/*` | – (request to GitHub) | built (2026-12-19: GitHub support confirmed the removal in writing; the API still answered for the old heads of #50 and #84 shortly before, so a later check by SHA is advisable) |
 
 ## Consequences
 
 - A fresh clone, the public source archive and the public images are neutral from 0.4.0.
 - Anyone with an older clone, and the lab host, starts again from a new one.
-- Texts outside git (issue and PR bodies, release notes) and GitHub's own caches keep the old
-  words until steps 2 and 3.
+- Texts outside git (issue and PR bodies, release notes) and GitHub's own caches kept the old
+  words until steps 2 and 3, both done on 2026-12-19.
 - The guard has one more thing to maintain: the allowed names. It is short on purpose.
