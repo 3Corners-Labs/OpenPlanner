@@ -4,10 +4,24 @@
  * deploy/keycloak/realm.template.json, not the development realm the other specs use. Run with
  * `npm run bundled-idp` (see the spec for the variables).
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { defineConfig, devices } from '@playwright/test';
 
-// The address the stack's Keycloak is reached on (../keycloak.ts reads it); the stack script's default.
-process.env.KEYCLOAK_URL ??= 'http://127.0.0.1:18081';
+/**
+ * The addresses of the stack, from the file its realm was rendered with, so that the script's ports
+ * are the only place they are chosen: Keycloak's public address (KC_HOSTNAME; ../keycloak.ts reads
+ * it as KEYCLOAK_URL) and the portal's (KC_OPENPLANNER_BASE_URL).
+ */
+function stackAddress(key: string): string | undefined {
+  const dir = process.env.BUNDLED_IDP_E2E_DIR;
+  if (!dir) return undefined;
+  const file = readFileSync(join(dir, 'secrets', 'keycloak.env'), 'utf8');
+  return file.split('\n').find((line) => line.startsWith(`${key}=`))?.slice(key.length + 1);
+}
+
+process.env.KEYCLOAK_URL = stackAddress('KC_HOSTNAME') ?? process.env.KEYCLOAK_URL;
 
 export default defineConfig({
   testDir: '.',
@@ -18,11 +32,10 @@ export default defineConfig({
   workers: 1,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
-    baseURL: process.env.BASE_URL ?? 'http://127.0.0.1:18000',
-    // No trace: it records what is typed, and CI uploads test-results/ on a failure, which would
-    // carry the first password, the new one and the authenticator's secret of this stack.
+    baseURL: stackAddress('KC_OPENPLANNER_BASE_URL'),
+    // No trace and no screenshot: the first would record what is typed and the second may show
+    // the authenticator's secret, and CI uploads test-results/ on a failure.
     trace: 'off',
-    screenshot: 'only-on-failure',
     locale: 'nl-NL',
   },
   projects: [

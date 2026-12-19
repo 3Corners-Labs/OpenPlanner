@@ -7,10 +7,12 @@
 # template that breaks the first login (the required password change, the authenticator, the
 # claims the portal reads, the redirect addresses) fails here and nowhere else.
 #
-#   scripts/run-bundled-idp-stack.sh up APP_IMAGE   start Keycloak and the app; prints the work
-#                                                   directory, which holds secrets/keycloak.env
-#                                                   (the first password of `super`; the spec reads
-#                                                   it, nothing prints it)
+#   scripts/run-bundled-idp-stack.sh prepare        render the realm into the work directory (no
+#                                                   Docker) and print the directory, which holds
+#                                                   secrets/keycloak.env (the first password of
+#                                                   `super`; the spec reads it, nothing prints it)
+#   scripts/run-bundled-idp-stack.sh up APP_IMAGE   prepare, then start Keycloak and the app
+#   scripts/run-bundled-idp-stack.sh image          print the Keycloak image of docker-compose.yml
 #   scripts/run-bundled-idp-stack.sh down           remove both containers and the network
 #
 # Addresses (the realm's redirect addresses and Keycloak's public address follow them):
@@ -22,8 +24,10 @@
 # The containers have names of their own (bundled-idp-e2e, bundled-idp-e2e-app), so the stack of
 # .github/actions/e2e-stack can run beside it. The app runs as run-app-container.sh starts it,
 # with the second factor required as the installer sets it for the bundled provider
-# (ADMIN_MFA_REQUIRED, ADR 0100) and the login read from the file the render script writes for
-# web and worker (secrets/keycloak-app.env).
+# (ADMIN_MFA_REQUIRED, ADR 0100) and the file the render script writes for web and worker
+# (secrets/keycloak-app.env) as its environment, as an installation reads it, with the one address
+# that differs: web reaches Keycloak by the container's name on this network, not at the fixed
+# address of a compose installation (ADR 0125). Both ports are published on the loopback only.
 set -euo pipefail
 
 DIR=$(cd "$(dirname "$0")/.." && pwd)
@@ -45,25 +49,33 @@ keycloak_image() {
   awk '/^  idp:/ {in_idp=1} in_idp && /image:/ {print $2; exit}' "$DIR/docker-compose.yml"
 }
 
-# The value of KEY in an env file written by the render script (KEY=value lines).
-read_var() { grep -m1 "^$2=" "$1" | cut -d= -f2-; }
-
-up() {
-  local image=${1:?usage: run-bundled-idp-stack.sh up APP_IMAGE} work keycloak
-  keycloak=$(keycloak_image)
-  [[ -n $keycloak ]] || { log "the image of service idp is not in docker-compose.yml"; exit 1; }
+# Render the realm as an installation does and print the work directory.
+prepare() {
+  local work
   work=${BUNDLED_IDP_E2E_DIR:-$(mktemp -d)}
   mkdir -p "$work/deploy/keycloak" "$work/secrets"
   chmod 700 "$work/secrets"
   cp "$DIR/deploy/keycloak/realm.template.json" "$work/deploy/keycloak/"
   # The two addresses the realm needs before it is rendered; the script keeps what is there.
-  umask 077
-  printf 'KC_OPENPLANNER_BASE_URL=http://127.0.0.1:%s\nKC_HOSTNAME=http://127.0.0.1:%s\n' \
-    "$APP_PORT" "$IDP_PORT" >"$work/secrets/keycloak.env"
+  (
+    umask 077
+    printf 'KC_OPENPLANNER_BASE_URL=http://127.0.0.1:%s\nKC_HOSTNAME=http://127.0.0.1:%s\n' \
+      "$APP_PORT" "$IDP_PORT" >"$work/secrets/keycloak.env"
+  )
   bash "$DIR/scripts/render-keycloak-realm.sh" --dir "$work" >&2
+  echo "$work"
+}
+
+up() {
+  local image=${1:?usage: run-bundled-idp-stack.sh up APP_IMAGE} work keycloak
+  keycloak=$(keycloak_image)
+  [[ -n $keycloak ]] || { log "the image of service idp is not in docker-compose.yml"; exit 1; }
+  work=$(prepare)
 
   down
   docker network create "$NETWORK" >/dev/null
+  # The run parameters of docker-compose.yml's service idp (tests/scripts/test_run_bundled_idp_stack.py
+  # compares them), on this network instead of the fixed address of edge.
   docker run -d --name "$IDP_CONTAINER" --network "$NETWORK" \
     --env-file "$work/secrets/keycloak.env" \
     -e KC_BOOTSTRAP_ADMIN_USERNAME=admin \
@@ -83,24 +95,22 @@ up() {
     exit 1
   }
 
-  # The login half of the render script's file, with the one address that differs: web reaches
-  # Keycloak by the container's name on this network, not at the fixed address of a compose
-  # installation (ADR 0125). The issuer stays the public address the realm announces (ADR 0097).
-  local app_env=$work/secrets/keycloak-app.env
-  APP_HOST_PORT=$APP_PORT APP_CONTAINER=$APP_CONTAINER "$DIR/scripts/run-app-container.sh" "$image" \
+  # A later -e wins over the file: the discovery address follows this network.
+  APP_HOST_PORT=$APP_PORT APP_BIND=127.0.0.1: APP_CONTAINER=$APP_CONTAINER \
+    "$DIR/scripts/run-app-container.sh" "$image" \
     --network "$NETWORK" \
+    --env-file "$work/secrets/keycloak-app.env" \
     -e ADMIN_MFA_REQUIRED=true \
     -e "OIDC_DISCOVERY_URL=http://$IDP_CONTAINER:8080/realms/openplanner/.well-known/openid-configuration" \
-    -e "OIDC_ISSUER=$(read_var "$app_env" OIDC_ISSUER)" \
-    -e "OIDC_CLIENT_ID=$(read_var "$app_env" OIDC_CLIENT_ID)" \
-    -e "OIDC_CLIENT_SECRET=$(read_var "$app_env" OIDC_CLIENT_SECRET)" \
     -e "PUBLIC_BASE_URL=http://127.0.0.1:$APP_PORT" >&2
   docker exec "$APP_CONTAINER" alembic upgrade head >&2
   echo "$work"
 }
 
 case ${1:-} in
+  prepare) prepare ;;
   up) shift; up "$@" ;;
+  image) keycloak_image ;;
   down) down ;;
-  *) echo "usage: run-bundled-idp-stack.sh up APP_IMAGE | down" >&2; exit 2 ;;
+  *) echo "usage: run-bundled-idp-stack.sh prepare | up APP_IMAGE | image | down" >&2; exit 2 ;;
 esac

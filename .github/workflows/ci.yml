@@ -363,7 +363,7 @@ jobs:
         run: |
           work="$(scripts/run-bundled-idp-stack.sh up openplanner:e2e)"
           docker run --rm --network host --ipc host -e CI=true -e BUNDLED_IDP_E2E_DIR="$work" \
-            -v "$PWD/e2e:/e2e" -v "$work:$work:ro" -w /e2e "$PLAYWRIGHT_IMAGE" npm run bundled-idp
+            -v "$PWD/e2e:/e2e" -v "$work/secrets/keycloak.env:$work/secrets/keycloak.env:ro" -w /e2e "$PLAYWRIGHT_IMAGE" npm run bundled-idp
       - name: bundled identity provider logs
         if: failure() && matrix.browser == 'chromium'
         run: |

@@ -3,7 +3,8 @@
 # container "app", then wait until /readyz answers. Used by every CI job that needs a
 # running app. Usage: scripts/run-app-container.sh <image> [extra docker run options...]
 # APP_HOST_PORT (default 8000) is the port it is published on and APP_CONTAINER (default "app") the
-# container's name, for a second stack next to the first (scripts/run-bundled-idp-stack.sh).
+# container's name, for a second stack next to the first (scripts/run-bundled-idp-stack.sh), which
+# also sets APP_BIND (default none: every interface) to "127.0.0.1:" to publish on the loopback only.
 set -eu
 
 port="${APP_HOST_PORT:-8000}"
@@ -16,7 +17,7 @@ docker run -d --name "$name" --read-only --tmpfs /tmp \
   --cap-drop ALL --security-opt no-new-privileges \
   -e ENVIRONMENT=dev \
   "$@" \
-  -p "$port:8000" "$image" >/dev/null
+  -p "${APP_BIND:-}$port:8000" "$image" >/dev/null
 
 if [ "$(docker exec "$name" id -u)" = "0" ]; then
   echo "container runs as root" >&2

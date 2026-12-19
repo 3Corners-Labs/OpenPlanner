@@ -7,10 +7,9 @@
  * factor the portal requires (ADR 0100), logs out, and logs in again with the new password and a
  * one-time code.
  *
- * Variables: BUNDLED_IDP_E2E_DIR (the work directory the script printed), and, when the stack
- * does not use the script's default ports, KEYCLOAK_URL (the address browsers reach Keycloak on,
- * default http://127.0.0.1:18081, set in the config) and BASE_URL (the portal, default
- * http://127.0.0.1:18000). Nothing here prints a password or a secret.
+ * Variable: BUNDLED_IDP_E2E_DIR, the work directory the script printed; the config reads the
+ * stack's two addresses from the file the realm was rendered with. A failed fill may still print
+ * a value in Playwright's log: the stack is a throwaway one. Nothing here prints one itself.
  */
 import { createHmac, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
