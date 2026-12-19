@@ -5,10 +5,12 @@
 // clipboard (an insecure address, a denied permission) the field is selected instead and that is said.
 class CopyLink extends HTMLElement {
   connectedCallback() {
+    if (this.ready) return; // moved in the page: the one handler stays the only one
     const field = this.querySelector('[data-copy-source]');
     const button = this.querySelector('[data-copy-button]');
     const status = this.querySelector('[data-copy-status]');
     if (!field || !button || !status) return;
+    this.ready = true;
     button.hidden = false;
     button.addEventListener('click', async () => {
       field.select();

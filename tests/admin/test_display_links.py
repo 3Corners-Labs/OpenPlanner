@@ -90,8 +90,8 @@ async def test_only_the_organisation_admin_makes_links(site: Site) -> None:
     ).status_code == 200
 
 
-async def test_the_new_link_has_a_copy_button_that_the_script_reveals(site: Site) -> None:
-    """The button is hidden markup under the page's own script; the field is the fallback."""
+async def test_the_new_link_has_a_hidden_copy_button_under_the_pages_own_script(site: Site) -> None:
+    """The markup: a hidden button, the script and its CSP; the reveal itself runs in the e2e spec."""
     await site.login_as(ORG_ADMIN)
     await _switch_on(site)
 

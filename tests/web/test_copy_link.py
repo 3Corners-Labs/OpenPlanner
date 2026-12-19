@@ -22,3 +22,10 @@ def test_the_island_has_no_words_of_its_own() -> None:
     assert "dataset.selected" in script
     assert "'Copied" not in script
     assert "Gekopieerd" not in script
+
+
+def test_a_second_insertion_does_not_add_a_second_handler() -> None:
+    script = (STATIC / "copy-link.js").read_text(encoding="utf-8")
+
+    assert "if (this.ready) return;" in script
+    assert script.count("addEventListener") == 1
