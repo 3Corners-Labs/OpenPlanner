@@ -1,4 +1,4 @@
-"""Webex Contact Center's side of provisioning (ADR 0131 step 1): what groups need, what is there.
+"""Webex Contact Center's side of provisioning (ADR 0132 step 1): what groups need, what is there.
 
 ``wanted`` turns an organisation's contact-center groups and skill codes into the objects they
 need in its tenant, named with the organisation's prefix as the test environment proved them on a
@@ -13,7 +13,7 @@ tenant (``docs/wxcc-tenant.md``):
     entry point per asset   {P}_openplanner_workitem, {P}_openplanner_chat
 
 An asset is matched on its channel and business address, and an entry point on the asset it
-serves, so a chain an administrator made by hand counts as there (ADR 0131 point 5). A group
+serves, so a chain an administrator made by hand counts as there (ADR 0132 point 5). A group
 without a business address needs no asset yet: the address is the group's to choose.
 
 ``read_inventory`` lists the tenant's configuration (``cjp:config_read``) in the organisation's

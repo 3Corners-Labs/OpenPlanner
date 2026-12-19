@@ -1,4 +1,4 @@
-"""Plans an organisation's contact center from its own data (ADR 0131 step 1: *Plan*).
+"""Plans an organisation's contact center from its own data (ADR 0132 step 1: *Plan*).
 
 The service behind the page *Inrichting* of the organisation's contact-center connection: it
 authorises ``integrations.manage``, gathers the organisation's contact-center groups and skill
@@ -33,7 +33,7 @@ PERMISSION = Permission.INTEGRATIONS_MANAGE
 
 
 class ContactCenterProvisioningService:
-    """Plans an organisation's contact center (ADR 0131 step 1); it never writes there.
+    """Plans an organisation's contact center (ADR 0132 step 1); it never writes there.
 
     Args:
         uow: Opens read transactions (groups and skills).

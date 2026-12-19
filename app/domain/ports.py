@@ -553,7 +553,7 @@ class ConnectionRegistrar(Protocol):
 
 
 class ContactCenterProvisioning(Protocol):
-    """What a platform needs for an organisation's groups, and what its tenant holds (ADR 0131).
+    """What a platform needs for an organisation's groups, and what its tenant holds (ADR 0132).
 
     Step 1 (*Plan*) only reads: ``inventory`` lists the tenant's configuration with the
     organisation's own connection; nothing is created, changed or deleted.

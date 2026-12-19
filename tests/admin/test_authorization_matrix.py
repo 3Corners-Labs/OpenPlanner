@@ -74,7 +74,7 @@ WRITABLE_IN_MAINTENANCE = frozenset(
         "POST /admin/organisations/{org}/channels/contact-center/message-secret",
         "POST /admin/organisations/{org}/channels/contact-center/inbound",
         "POST /admin/organisations/{org}/channels/contact-center/delete",
-        # ADR 0131 step 1: comparing with the tenant reads only, under integrations.manage.
+        # ADR 0132 step 1: comparing with the tenant reads only, under integrations.manage.
         "POST /admin/organisations/{org}/channels/contact-center/provisioning",
     }
 )

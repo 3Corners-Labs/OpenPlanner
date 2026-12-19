@@ -1,4 +1,4 @@
-"""The page *Inrichting* of an organisation's contact-center connection (ADR 0131 step 1)."""
+"""The page *Inrichting* of an organisation's contact-center connection (ADR 0132 step 1)."""
 
 from dataclasses import replace
 

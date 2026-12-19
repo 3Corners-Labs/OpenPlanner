@@ -1,4 +1,4 @@
-"""Webex Contact Center's side of provisioning (ADR 0131 step 1): wanted objects and the tenant.
+"""Webex Contact Center's side of provisioning (ADR 0132 step 1): wanted objects and the tenant.
 
 The tenant is ``FakeTenant``, the one model of what a test tenant answered on 2026-12-18
 (``docs/wxcc-tenant.md``): its regional host, both API versions, paged and plain-list listings.

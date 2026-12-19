@@ -1,4 +1,4 @@
-"""Planning an organisation's contact center (ADR 0131 step 1): the model and the service."""
+"""Planning an organisation's contact center (ADR 0132 step 1): the model and the service."""
 
 from app.domain.contact_center import (
     ContactCenterCapabilities,

@@ -1,4 +1,4 @@
-"""Planning an organisation's contact center (ADR 0131 step 1): the service."""
+"""Planning an organisation's contact center (ADR 0132 step 1): the service."""
 
 import pytest
 

@@ -2,7 +2,7 @@
 
 The card's form, its view (the webhook address and when the secret was made) and the two
 actions without a form: rotating the webhook secret and removing the connection. The page
-*Inrichting* (ADR 0131 step 1) shows what the organisation's contact center needs and holds; it
+*Inrichting* (ADR 0132 step 1) shows what the organisation's contact center needs and holds; it
 only reads. Saving the form
 re-renders the whole page with its errors, so that route lives with the page in
 ``channel_routes``. Every route depends on ``integrations.manage`` for the organisation, which
@@ -335,7 +335,7 @@ async def remove_contact_center(
     "/organisations/{org}/channels/contact-center/provisioning", response_class=HTMLResponse
 )
 async def provisioning(request: Request, locale: Locale, org: str, context: Manage) -> Response:
-    """Show what the organisation's contact center needs (ADR 0131 step 1), without asking it.
+    """Show what the organisation's contact center needs (ADR 0132 step 1), without asking it.
 
     Opening the page writes nothing (ASVS V3.5.3): asking the tenant may refresh the Service
     App's token, so that is the page's button, a POST.
@@ -349,7 +349,7 @@ async def provisioning(request: Request, locale: Locale, org: str, context: Mana
 async def compare_provisioning(
     request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
 ) -> Response:
-    """Show what the organisation's contact center needs and holds (ADR 0131 step 1).
+    """Show what the organisation's contact center needs and holds (ADR 0132 step 1).
 
     Reads the tenant with the organisation's own Service App; nothing is written there, and the
     plan is shown in the answer, not stored. A refused or unreachable tenant is said on the

@@ -577,7 +577,7 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
         "/admin/organisations/andere/channels": statuses(200, 403, 403, 403, 403, 403, 403),
         "/admin/organisations/nope/channels": statuses(404, 403, 403, 403, 403, 403, 403),
     },
-    # ADR 0131 step 1: the contact-center card's page *Inrichting*, read only, integrations.manage.
+    # ADR 0132 step 1: the contact-center card's page *Inrichting*, read only, integrations.manage.
     "GET /admin/organisations/{org}/channels/contact-center/provisioning": {
         "/admin/organisations/demo/channels/contact-center/provisioning": statuses(
             200, 403, 403, 403, 403, 403, 403
@@ -586,7 +586,7 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
             404, 403, 403, 403, 403, 403, 403
         ),
     },
-    # ADR 0131 step 1: the comparison asks the tenant, so it is a POST; read only, no redirect.
+    # ADR 0132 step 1: the comparison asks the tenant, so it is a POST; read only, no redirect.
     "POST /admin/organisations/{org}/channels/contact-center/provisioning": {
         "/admin/organisations/demo/channels/contact-center/provisioning": statuses(
             200, 403, 403, 403, 403, 403, 403

@@ -49,7 +49,7 @@ class Integrations:
     ``dispatchers`` holds the installation's dispatcher per contact-center platform (ADR 0032
     point 5); ``organisations`` builds each organisation's own (point 9), ``None`` without a
     settings key. ``provisioning`` reads each organisation's tenant for the page *Inrichting*
-    (ADR 0131); the same adapter as ``organisations``.
+    (ADR 0132); the same adapter as ``organisations``.
     """
 
     tokens: WebexTokens | None = None

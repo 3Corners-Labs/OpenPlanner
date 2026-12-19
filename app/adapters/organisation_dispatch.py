@@ -9,7 +9,7 @@ A connection of another kind, or one without both OAuth secrets, gives no dispat
 organisation's tasks then wait for it and never go to the installation's tenant
 (``DispatcherChoice``).
 
-The same signed-in tokens read the tenant's configuration for provisioning (ADR 0131 step 1,
+The same signed-in tokens read the tenant's configuration for provisioning (ADR 0132 step 1,
 ``ContactCenterProvisioning``); nothing is written there.
 """
 

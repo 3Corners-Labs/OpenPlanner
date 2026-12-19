@@ -430,7 +430,7 @@ class FakeOrganisationDispatchers:
 
 
 class FakeProvisioning:
-    """``ContactCenterProvisioning`` in memory (ADR 0131): one object per group, a set inventory.
+    """``ContactCenterProvisioning`` in memory (ADR 0132): one object per group, a set inventory.
 
     ``wanted`` asks one team per group (``{prefix}_{slug}``) and one skill per code; the tenant
     holds ``held``. ``failure`` makes ``inventory`` raise it; ``signed_in`` off answers ``None``;

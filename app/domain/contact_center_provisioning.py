@@ -1,4 +1,4 @@
-"""What an organisation's contact center needs, and what it holds (ADR 0131, step 1: *Plan*).
+"""What an organisation's contact center needs, and what it holds (ADR 0132, step 1: *Plan*).
 
 The model and the comparison; ``contact_center_provisioning_service`` runs them:
 
@@ -14,7 +14,7 @@ objects, as each describes its own routing attributes, ADR 0032 point 4).
 
 An object is matched on what makes it work, not on its name alone (``Wanted.match``): an asset on
 the group's channel with the group's business address is the group's asset, whoever made it and
-whatever it is called (ADR 0131 point 5). A name that is taken by an object that does not match is
+whatever it is called (ADR 0132 point 5). A name that is taken by an object that does not match is
 *in the way*. A kind whose listing could not be read is *unknown*, never *missing*.
 """
 
@@ -25,9 +25,9 @@ from enum import StrEnum
 from app.domain.contact_center import ContactCenterRouting, TaskKind
 
 PREFIX_MAX = 20
-"""The longest prefix (ADR 0131, *Settings*)."""
+"""The longest prefix (ADR 0132, *Settings*)."""
 PREFIX_JOINS = ("_", "-", " ")
-"""What may follow the prefix in a name that carries it (a safety rule, ADR 0131 *Settings*)."""
+"""What may follow the prefix in a name that carries it (a safety rule, ADR 0132 *Settings*)."""
 
 
 class ObjectKind(StrEnum):
@@ -97,7 +97,7 @@ class Wanted:
     Attributes:
         kind: Its kind.
         name: The name it has, or gets when it is made: the prefix and more, unless a group's
-            own field names it (ADR 0131 point 5).
+            own field names it (ADR 0132 point 5).
         match: What an object of the tenant must have to be this one (the adapter's key, in
             lower case: a name, or a channel and an address).
         detail: What it must also have, such as a channel type; ``""`` asks nothing.
@@ -152,7 +152,7 @@ class PlanLine:
         found_name: The name of the object that matches it or is in its way; ``None`` when none.
         groups: The groups that need it.
         carries_prefix: Whether its wanted name carries the organisation's prefix, so that
-            OpenPlanner may make it under that name (ADR 0131 point 2).
+            OpenPlanner may make it under that name (ADR 0132 point 2).
     """
 
     kind: ObjectKind
