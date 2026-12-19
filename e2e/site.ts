@@ -6,8 +6,8 @@
  */
 import { existsSync } from 'node:fs';
 
-/** Where host/serve-site.mjs serves the build. */
-export const SITE_URL = process.env.SITE_URL ?? 'http://localhost:8002';
+/** Where host/serve-site.mjs serves the build: its port (SITE_HOST_PORT, default 8002) unless SITE_URL says otherwise. */
+export const SITE_URL = process.env.SITE_URL ?? `http://localhost:${process.env.SITE_HOST_PORT ?? 8002}`;
 
 export interface SitePage {
   /** The page's language, which is also its `lang` attribute. */
