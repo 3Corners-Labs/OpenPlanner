@@ -1,16 +1,15 @@
 """The Helm chart of the Kubernetes trial (ADR 0114): what it renders, and what it refuses."""
 
 import json
-import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
-import yaml
 
-CHART = Path(__file__).parents[2] / "deploy" / "helm" / "openplanner"
-HELM = shutil.which("helm")
-pytestmark = pytest.mark.skipif(HELM is None, reason="helm is not installed")
+from app.domain.public_address import INSTANCE_PATH
+from app.domain.webhook_sources import ChainFault, ProxyChain
+from tests.deploy.helm_render import documents, lint, needs_helm, render
+
+pytestmark = needs_helm
 
 REQUIRED = {
     "image.tag": "0.4.0",
@@ -21,32 +20,30 @@ REQUIRED = {
 }
 
 
+def _set(values: dict[str, str]) -> list[str]:
+    return [arg for key, value in values.items() for arg in ("--set", f"{key}={value}")]
+
+
 def _template(
     json_values: dict[str, object] | None = None, **overrides: str
 ) -> subprocess.CompletedProcess[str]:
-    values = {**REQUIRED, **overrides}
-    args = [arg for key, value in values.items() for arg in ("--set", f"{key}={value}")]
+    args = _set({**REQUIRED, **overrides})
     for key, value in (json_values or {}).items():
         args += ["--set-json", f"{key}={json.dumps(value)}"]
-    assert HELM
-    return subprocess.run(  # noqa: S603
-        [HELM, "template", "t", str(CHART), *args], capture_output=True, text=True, check=False
-    )
+    return render(*args)
+
+
+def _all(json_values: dict[str, object] | None = None, **overrides: str) -> list[dict]:  # type: ignore[type-arg]
+    return documents(_template(json_values, **overrides))
 
 
 def _docs(json_values: dict[str, object] | None = None, **overrides: str) -> dict[str, dict]:  # type: ignore[type-arg]
-    result = _template(json_values, **overrides)
-    assert result.returncode == 0, result.stderr
-    return {d["kind"]: d for d in yaml.safe_load_all(result.stdout) if d}
+    return {d["kind"]: d for d in _all(json_values, **overrides)}
 
 
 def test_the_chart_passes_helm_lint() -> None:
-    assert HELM
-    args = [arg for key, value in REQUIRED.items() for arg in ("--set", f"{key}={value}")]
-    lint = subprocess.run(  # noqa: S603
-        [HELM, "lint", str(CHART), *args], capture_output=True, text=True, check=False
-    )
-    assert lint.returncode == 0, lint.stdout
+    result = lint(*_set(REQUIRED))
+    assert result.returncode == 0, result.stdout
 
 
 def test_it_is_one_pod_that_replaces_itself() -> None:
@@ -108,14 +105,11 @@ def test_web_tls_switches_the_probes_to_https() -> None:
     "missing", ["image.tag", "publicBaseUrl", "existingSecret", "ingress.host"]
 )
 def test_a_missing_required_value_fails_the_render(missing: str) -> None:
-    values = {k: v for k, v in REQUIRED.items() if k != missing}
-    args = [arg for key, value in values.items() for arg in ("--set", f"{key}={value}")]
-    assert HELM
-    result = subprocess.run(  # noqa: S603
-        [HELM, "template", "t", str(CHART), *args], capture_output=True, text=True, check=False
-    )
+    result = render(*_set({k: v for k, v in REQUIRED.items() if k != missing}))
     assert result.returncode != 0
-    assert "required" in result.stderr
+    # The refusal names the value that is missing, not just any failure that says "required".
+    assert f"{missing} " in result.stderr
+    assert "is required" in result.stderr
 
 
 def test_trusting_every_forwarder_must_be_said_aloud() -> None:
@@ -190,3 +184,202 @@ def test_egress_refuses_to_guess_where_the_pod_may_go(
     )
     assert result.returncode != 0
     assert message in result.stderr
+
+
+WEBHOOK_HOST = {
+    "webhookIngress.enabled": "true",
+    "webhookIngress.host": "hooks.planner.example.nl",
+    "webhookIngress.tlsSecretName": "hooks-tls",
+}
+
+
+def _webhook_ingresses(docs: list[dict]) -> list[dict]:  # type: ignore[type-arg]
+    return [
+        d
+        for d in docs
+        if d["kind"] == "Ingress"
+        and d["metadata"]["labels"].get("app.kubernetes.io/component") == "webhooks"
+    ]
+
+
+def _env(docs: list[dict]) -> dict[str, dict[str, str | None]]:  # type: ignore[type-arg]
+    deployment = next(d for d in docs if d["kind"] == "Deployment")
+    return {
+        c["name"]: {e["name"]: e.get("value") for e in c["env"]}
+        for c in deployment["spec"]["template"]["spec"]["containers"]
+    }
+
+
+def test_without_a_webhook_host_the_chart_adds_nothing() -> None:
+    docs = _all()
+    assert _webhook_ingresses(docs) == []
+    assert all("WEBHOOK_BASE_URL" not in env for env in _env(docs).values())
+
+
+def test_the_webhook_host_serves_webhooks_only_and_names_itself_to_the_platforms() -> None:
+    docs = _all(**WEBHOOK_HOST)
+    (ingress,) = _webhook_ingresses(docs)
+    assert ingress["spec"]["tls"] == [
+        {"hosts": ["hooks.planner.example.nl"], "secretName": "hooks-tls"}
+    ]
+    (rule,) = ingress["spec"]["rules"]
+    assert rule["host"] == "hooks.planner.example.nl"
+    assert [p["path"] for p in rule["http"]["paths"]] == ["/webhooks"]
+    # Web registers the addresses and the worker renews them: both get the same base.
+    for env in _env(docs).values():
+        assert env["WEBHOOK_BASE_URL"] == "https://hooks.planner.example.nl"
+
+
+def test_the_webhook_host_answers_the_address_check_on_one_exact_path() -> None:
+    # The worker's round trip asks INSTANCE_PATH through the webhook address (ADR 0086); the
+    # host serves that one path exactly, with the host's annotations and nothing else.
+    docs = _all({"webhookIngress.annotations": {"edge/entry": "websecure"}}, **WEBHOOK_HOST)
+    (probe,) = [
+        d
+        for d in docs
+        if d["kind"] == "Ingress"
+        and d["metadata"]["labels"].get("app.kubernetes.io/component") == "webhooks-probe"
+    ]
+    assert probe["metadata"]["annotations"] == {"edge/entry": "websecure"}
+    (rule,) = probe["spec"]["rules"]
+    assert rule["host"] == "hooks.planner.example.nl"
+    assert rule["http"]["paths"][0]["path"] == INSTANCE_PATH
+    assert [p["pathType"] for p in rule["http"]["paths"]] == ["Exact"]
+
+
+def test_each_route_is_an_ingress_of_its_own_with_its_own_annotations() -> None:
+    routes = [
+        {"path": "/webhooks/contact-center", "annotations": {"edge/list": "contact-center"}},
+        {"path": "/webhooks/webex", "annotations": {"edge/limit": "route"}},
+    ]
+    docs = _all(
+        {"webhookIngress.routes": routes, "webhookIngress.annotations": {"edge/limit": "host"}},
+        **WEBHOOK_HOST,
+    )
+    first, second = _webhook_ingresses(docs)
+    assert first["metadata"]["annotations"] == {
+        "edge/list": "contact-center",
+        "edge/limit": "host",
+    }
+    # A route's own value wins over the host's.
+    assert second["metadata"]["annotations"] == {"edge/limit": "route"}
+    paths = [i["spec"]["rules"][0]["http"]["paths"][0]["path"] for i in (first, second)]
+    assert paths == ["/webhooks/contact-center", "/webhooks/webex"]
+
+
+@pytest.mark.parametrize("path", ["/", "/admin", "/webhooksx", "/webhooks/../admin", ""])
+def test_the_webhook_host_refuses_a_route_outside_webhooks(path: str) -> None:
+    result = _template({"webhookIngress.routes": [{"path": path}]}, **WEBHOOK_HOST)
+    assert result.returncode != 0
+    assert "is not under /webhooks" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("values", "json_values", "message"),
+    [
+        ({"webhookIngress.host": ""}, {}, "webhookIngress.host is required"),
+        ({"webhookIngress.host": "planner.example.nl"}, {}, "must differ from ingress.host"),
+        ({"webhookIngress.tlsSecretName": ""}, {}, "webhookIngress.tlsSecretName is required"),
+        ({"env.WEBHOOK_BASE_URL": "https://other.example.nl"}, {}, "remove it from env"),
+        ({}, {"webhookIngress.routes": []}, "needs at least one route"),
+    ],
+)
+def test_the_webhook_host_refuses_what_cannot_work(
+    values: dict[str, str], json_values: dict[str, object], message: str
+) -> None:
+    result = _template(json_values, **{**WEBHOOK_HOST, **values})
+    assert result.returncode != 0
+    assert message in result.stderr
+
+
+REQUIRE_LISTS = {"env.WEBHOOK_SOURCE_NETWORKS_REQUIRED": "true"}
+
+# What forwardedAllowIps may hold, read once by the application and once by the chart.
+TRUST_TABLE = [
+    "10.0.0.5",
+    "10.0.0.5/32",
+    "10.0.0.5, 10.0.0.6/32",
+    "fd00::1",
+    "fd00::1/128",
+    "::1",
+    "2001:db8:0:0:0:0:0:1",
+    "fd00::1/128,10.0.0.7",
+    "10.244.0.0/16",
+    "10.0.0.5,10.244.0.0/24",
+    "fd00::/32",
+    "fd00::/64",
+    "*",
+    "traefik",
+    "10.0.0.5,traefik",
+    "300.1.2.3",
+    "1:2:3",
+    "1::2::3",
+    "fd00::1/128 10.0.0.7",
+]
+# Single hosts to the application that the chart does not recognise: it then refuses to demand
+# lists, which is the safe side (the operator writes the address in its plain form).
+CHART_IS_STRICTER = ["::ffff:10.0.0.5", "10.0.0.5/255.255.255.255"]
+
+
+def _trust(value: str) -> dict[str, str]:
+    """Return ``forwardedAllowIps`` as a ``--set`` override; helm splits ``--set`` on commas."""
+    return {"forwardedAllowIps": value.replace(",", "\\,")}
+
+
+def test_a_trust_list_with_commas_reaches_the_pod_whole() -> None:
+    # One backslash per comma: helm reads it as a literal comma, so the parity table below
+    # judges the value the operator wrote, not a value cut at its first comma.
+    trust = "10.0.0.5, 10.0.0.6/32"
+    env = _env(_all(**_trust(trust)))
+    assert env["web"]["FORWARDED_ALLOW_IPS"] == trust
+
+
+def _gate_faults(trust: str) -> tuple[ChainFault, ...]:
+    return ProxyChain.of(
+        forwarded_allow_ips=trust,
+        tls_proxy_bundled=False,
+        webhook_base_url="https://hooks.planner.example.nl",
+    ).standing_faults()
+
+
+@pytest.mark.parametrize("trust", TRUST_TABLE)
+def test_the_chart_reads_single_hosts_as_the_gate_does(trust: str) -> None:
+    # The gate refuses every listed address behind wide or unreadable trust (ADR 0124 point 4);
+    # the chart refuses to demand lists in exactly those cases, so the two readings must agree.
+    faults = _gate_faults(trust)
+    result = _template(**_trust(trust), **REQUIRE_LISTS)
+    assert (result.returncode == 0) is (faults == ()), (faults, result.stderr)
+    if faults:
+        assert "not single hosts" in result.stderr
+
+
+@pytest.mark.parametrize("trust", CHART_IS_STRICTER)
+def test_where_the_chart_is_stricter_it_refuses(trust: str) -> None:
+    assert _gate_faults(trust) == ()
+    result = _template(**_trust(trust), **REQUIRE_LISTS)
+    assert result.returncode != 0
+    assert "not single hosts" in result.stderr
+
+
+@pytest.mark.parametrize("switch", ["true", "1", "yes", "on", "t", "y", "TRUE"])
+def test_every_value_the_application_reads_as_on_is_checked(switch: str) -> None:
+    result = _template(
+        **_trust("10.244.0.0/16"), **{"env.WEBHOOK_SOURCE_NETWORKS_REQUIRED": switch}
+    )
+    assert result.returncode != 0
+    assert "not single hosts" in result.stderr
+
+
+@pytest.mark.parametrize("switch", ["false", "0", "no", "off"])
+def test_the_switch_off_renders_behind_wide_trust(switch: str) -> None:
+    result = _template(
+        **_trust("10.244.0.0/16"), **{"env.WEBHOOK_SOURCE_NETWORKS_REQUIRED": switch}
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_the_policy_can_admit_the_controller_pods_alone() -> None:
+    spec = _policy(**{"networkPolicy.ingressPodLabels": {"app.kubernetes.io/name": "traefik"}})
+    (peer,) = spec["ingress"][0]["from"]
+    assert peer["namespaceSelector"]["matchLabels"] == {"kubernetes.io/metadata.name": "edge"}
+    assert peer["podSelector"]["matchLabels"] == {"app.kubernetes.io/name": "traefik"}

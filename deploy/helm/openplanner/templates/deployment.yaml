@@ -1,7 +1,5 @@
 {{- $_ := required "existingSecret is required (docs/kubernetes.md)" .Values.existingSecret -}}
-{{- if and (eq .Values.forwardedAllowIps "") (not .Values.allowAnyForwarder) -}}
-{{- fail "forwardedAllowIps is required: the ingress controller's pod addresses (or set allowAnyForwarder: true knowingly)" -}}
-{{- end -}}
+{{- include "openplanner.checks" . -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:

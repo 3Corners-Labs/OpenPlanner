@@ -1500,6 +1500,16 @@ its target stops answering, or Cisco developer support can remove it by id.
 Only `/webhooks/*` needs to be reachable through the tunnel; the admin portal is behind OIDC
 anyway, but a named tunnel with an ingress rule for that path alone is the tidier option.
 
+**On Kubernetes (ADR 0114, ADR 0124 step 5a).** The chart gives the webhooks a host of their own
+(`webhookIngress`): it serves `/webhooks/*` and the address check's exact `/api/v1/instance`
+only, sets `WEBHOOK_BASE_URL` to `https://<that host>`,
+and lets each route carry its own allow-list at the ingress, so the portal's host can stay
+internal. TLS ends at the cluster's own ingress, never at a third party's tunnel. Run
+`register-webhooks` with `kubectl -n openplanner exec deploy/openplanner -c web -- python -m
+app.cli register-webhooks`. The set-up for a TransIP test cluster, with the contact center's
+published addresses at the edge, is `docs/kubernetes.md`, *A test cluster on TransIP with public
+webhooks*.
+
 **A tunnel and a list of source networks do not mix by default.** A delivery through a tunnel
 arrives from the tunnel's hop (a loopback or private address, or the tunnel client itself), not
 from the supplier's network. Once a list applies to the address, that delivery is refused, as
