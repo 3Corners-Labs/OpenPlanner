@@ -5,7 +5,8 @@ checked against the code and the test host on 2026-12-19 (closed; see `docs/adr-
 Amends ADR 0112 point 4 (the `/idp` route passed every path, every cookie and every answer) and
 restores what ADR 0090 point 3 and ADR 0106 point 4 promised: the provider's admin console on the
 host only. Steps 0 and 1 merged (#845, with #880 correcting the installer's message about the
-console's address); step 2 done on docker01 on 2026-12-19.
+console's address); step 2 done on docker01 on 2026-12-19. The product owner accepted the
+restrictions that remain with one origin (*Consequences*, point 5) on 2026-12-20.
 
 ## Context
 
