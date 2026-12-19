@@ -59,6 +59,6 @@ None.
 
 - A fresh clone, the public source archive and the public images are neutral from 0.4.0.
 - Anyone with an older clone, and the lab host, starts again from a new one.
-- Texts outside git (issue and PR bodies, release notes) and GitHub's own caches kept the old
-  words until steps 2 and 3, both done on 2026-12-19.
+- Texts outside git (issue and PR bodies, release notes) and GitHub's own caches keep the old
+  words until steps 2 and 3.
 - The guard has one more thing to maintain: the allowed names. It is short on purpose.
