@@ -62,6 +62,11 @@ videogesprek of contactcentertaak niet goed gaat:
   versie van OpenPlanner die haar schreef. Op een testomgeving die vaak bijwerkt, ziet u zo of
   een fout van een oudere versie komt. *Versie onbekend* betekent: geschreven voordat
   OpenPlanner de versie bewaarde.
+- **Proefgesprek, niemand binnen**: een waarschuwing boven het verloop. Die verschijnt als de
+  deelnemer de link van het proefgesprek volgde en Webex na de ingestelde wachttijd (zie de
+  instellingen van de organisatie) niemand in het gesprek meldde, meestal een gast in de lobby
+  of bij de vraag over de app. Een medewerker in het proefgesprek telt niet als de deelnemer. De
+  waarschuwing verdwijnt zodra de deelnemer binnenkomt.
 - **Achtergrondtaken**: elke taak van de afspraak (videomeeting, contactcentertaak, berichten,
   persoonsgegevens verwijderen) met het geplande tijdstip, de stand, het aantal pogingen en de
   foutcode. Is de videomeeting of de contactcentertaak mislukt, dan staat er **Opnieuw

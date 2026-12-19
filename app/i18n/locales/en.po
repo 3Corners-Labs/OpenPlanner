@@ -2377,6 +2377,9 @@ msgstr "Task marked as cancelled"
 msgid "call.event.waiting_left"
 msgstr "The participant stopped waiting"
 
+msgid "admin.booking.trial_nobody_entered"
+msgstr "Trial call link followed, nobody entered. The participant is probably waiting in the lobby or looking at the question about the app. See the timeline below."
+
 msgid "admin.booking.end_not_possible"
 msgstr "The booking was cancelled and the task was marked as cancelled through the v2 API (Kind: cancelled; see the timeline), but WxCC did not let OpenPlanner end the task. End the task in Agent Desktop if it is still open."
 
@@ -9954,6 +9957,9 @@ msgstr "Overview refreshes itself"
 
 msgid "settings.field.overview_poll_seconds.label"
 msgstr "Overview refresh (seconds)"
+
+msgid "settings.field.trial_entry_wait_minutes.label"
+msgstr "Wait before flagging that nobody entered the trial call (minutes)"
 
 msgid "settings.field.queue_wait_warning_minutes.label"
 msgstr "Alert when the wait exceeds (minutes)"

@@ -17,6 +17,7 @@ host joined, and times. Pure Python, no I/O; ``app.domain.integration`` records 
 """
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -362,6 +363,38 @@ def not_picked_up(status: CallStatus, start: datetime, now: datetime, limit: tim
         status.task in (TaskState.QUEUED, TaskState.CONNECTED)
         and not status.host_joined
         and now - start > limit
+    )
+
+
+TRIAL_HOST_DETAIL = "host"
+"""The detail of ``trial_entered`` when the one who joined is a host or cohost."""
+
+TRIAL_ENTRY_SLACK = timedelta(seconds=60)
+"""How long before the recorded click an entry still answers it. Webex's event and our own
+redirect are written by different processes, so the entry can carry an earlier time than the
+click. Fixed on purpose (ADR 0076 step 2): it covers clock and delivery skew, not a policy."""
+
+
+def trial_nobody_entered(events: Sequence[BookingEvent], now: datetime, limit: timedelta) -> bool:
+    """Return whether the trial link was followed ``limit`` ago and nobody entered since.
+
+    The signal of ADR 0076 step 2: the participant pressed the link of the trial call
+    (``trial_joined``, the latest click decides) and Webex has not reported them in the meeting
+    ``limit`` later, the first hint of a guest in the lobby or on an app question. A host in the
+    trial call (``trial_entered`` with detail ``host``) is not the participant and answers
+    nothing. Once the trial meeting is deleted after the click (``trial_deleted``) the signal
+    is over: nobody can be waiting in it, and the timeline keeps the facts. Derived from the
+    timeline at render, never stored.
+    """
+    clicks = [e.at for e in events if e.kind is EventKind.TRIAL_JOINED]
+    if not clicks or now - max(clicks) < limit:
+        return False
+    click = max(clicks)
+    since = click - TRIAL_ENTRY_SLACK
+    return not any(
+        (e.kind is EventKind.TRIAL_ENTERED and e.detail != TRIAL_HOST_DETAIL and e.at >= since)
+        or (e.kind is EventKind.TRIAL_DELETED and e.at >= click)
+        for e in events
     )
 
 
