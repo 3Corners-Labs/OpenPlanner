@@ -91,7 +91,7 @@ async def test_only_the_organisation_admin_makes_links(site: Site) -> None:
 
 
 async def test_the_new_link_has_a_hidden_copy_button_under_the_pages_own_script(site: Site) -> None:
-    """The markup: a hidden button, the script and its CSP; the reveal itself runs in the e2e spec."""
+    """The markup: a hidden button, the script and its CSP; the reveal runs in the e2e spec."""
     await site.login_as(ORG_ADMIN)
     await _switch_on(site)
 
