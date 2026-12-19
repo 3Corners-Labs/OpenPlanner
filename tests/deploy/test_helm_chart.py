@@ -1,11 +1,14 @@
 """The Helm chart of the Kubernetes trial (ADR 0114): what it renders, and what it refuses."""
 
 import json
+import os
 import re
 import subprocess
+from pathlib import Path
 
 import pytest
 
+from app.config import loose_secret_files
 from app.domain.public_address import INSTANCE_PATH
 from app.domain.webhook_sources import ChainFault, ProxyChain
 from tests.deploy.helm_render import CHART, documents, lint, needs_helm, render
@@ -76,6 +79,36 @@ def test_secrets_are_files_never_values() -> None:
     secret = next(v for v in pod["volumes"] if v["name"] == "secrets")["secret"]
     assert secret["secretName"] == "openplanner-secrets"
     assert secret["defaultMode"] == 0o400
+
+
+# The kubelet's own rule for a Secret volume when the pod sets fsGroup: it adds group-read
+# and gives the files to that group (``SetVolumeOwnership``, read-only mask 0440).
+_KUBELET_FSGROUP_READ = 0o440
+
+
+def test_the_mounted_secrets_raise_no_warning_at_start_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pod = _docs()["Deployment"]["spec"]["template"]["spec"]
+    context = pod["securityContext"]
+    # The chart's fsGroup owns the mounted files; this runner's own group stands in for it,
+    # and the process's group is whatever the chart's runAsGroup maps to (none if it differs).
+    local = {context["fsGroup"]: os.getegid()}
+    monkeypatch.setattr("app.config.os.getegid", lambda: local.get(context["runAsGroup"], -1))
+    mode = next(v for v in pod["volumes"] if v["name"] == "secrets")["secret"]["defaultMode"]
+    mounted = mode | _KUBELET_FSGROUP_READ
+    for container in pod["containers"]:
+        environ: dict[str, str] = {}
+        for variable in container["env"]:
+            if variable["name"].endswith("_FILE"):
+                path = tmp_path / container["name"] / Path(variable["value"]).name
+                path.parent.mkdir(exist_ok=True)
+                path.write_text("value")
+                path.chmod(mounted)
+                os.chown(path, -1, local[context["fsGroup"]])
+                environ[variable["name"]] = str(path)
+        assert environ, container["name"]
+        assert loose_secret_files(environ) == [], container["name"]
 
 
 def test_only_web_migrates_and_only_web_listens() -> None:
