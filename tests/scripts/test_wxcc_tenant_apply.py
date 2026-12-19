@@ -597,9 +597,14 @@ def test_the_shape_shows_what_the_tenant_as_a_whole_is_set_to(run: Run, tenant: 
     assert "organization_setting" in run.out
 
 
-def test_a_refusal_never_prints_an_address_the_platform_repeats() -> None:
+@pytest.mark.parametrize(
+    "said",
+    ["a.de.vries@voorbeeld.nl", "a.de.vries%40voorbeeld.nl", "a.de.vries\\u0040voorbeeld.nl"],
+)
+def test_a_refusal_never_prints_an_address_the_platform_repeats(said: str) -> None:
     def refuse(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(400, json={"error": {"reason": "agent a.de.vries@voorbeeld.nl busy"}})
+        text = '{"error": {"reason": "agent ' + said + ' busy"}}'
+        return httpx.Response(400, text=text)
 
     api = wxcc_tenant_apply.Api(
         httpx.Client(base_url="https://api.example", transport=httpx.MockTransport(refuse)), ORG

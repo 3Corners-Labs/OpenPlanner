@@ -78,7 +78,7 @@ MIN_TOKEN_LENGTH = 20
 """Shorter than any access token; a fixed rule of what is sent, not a setting."""
 REFUSAL_LENGTH = 700
 """How much of a refusal is shown: enough for the list of words the API would have taken."""
-ADDRESS = re.compile(r"[^\s\"'<>@,;:]+@[^\s\"'<>@,;:]+")
+ADDRESS = re.compile(r"[^\s\"'<>@,;:%\\]+(?:@|%40|\\u0040)[^\s\"'<>@,;:%\\]+", re.IGNORECASE)
 """An email address in a refusal: masked, so a refused team or queue never prints an agent's."""
 PAGE_SIZE = 100
 MAX_PAGES = 20

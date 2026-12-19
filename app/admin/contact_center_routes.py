@@ -347,7 +347,7 @@ async def provisioning(request: Request, locale: Locale, org: str, context: Mana
     "/organisations/{org}/channels/contact-center/provisioning", response_class=HTMLResponse
 )
 async def compare_provisioning(
-    request: Request, locale: Locale, org: str, context: Manage
+    request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
 ) -> Response:
     """Show what the organisation's contact center needs and holds (ADR 0131 step 1).
 

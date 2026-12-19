@@ -9,6 +9,7 @@ from collections.abc import Callable
 from typing import Any
 
 import httpx
+import pytest
 
 from app.adapters.diagnostics import CheckResult, format_report, passed
 from app.adapters.wxcc_config import (
@@ -23,6 +24,7 @@ from app.adapters.wxcc_config import (
     find_region,
     names_match,
     parse_flow,
+    read_listing,
 )
 from tests.support.wxcc_config import FLOW_DOC, OPENPLANNER_SCHEMA, recorded_config
 
@@ -313,3 +315,26 @@ def test_a_screen_pop_in_an_event_flow_and_a_queue_by_name_are_found() -> None:
 
     assert results["screen pop"].ok
     assert results["flow queues"].ok
+
+
+@pytest.mark.parametrize(
+    ("body", "items"),
+    [
+        ({"data": [{"id": "a"}]}, [{"id": "a"}]),  # no meta: one page, as before
+        ({"meta": {"totalPages": 1}}, []),  # no data: an empty listing
+        ({"data": None, "meta": {"totalPages": 3}}, []),
+    ],
+)
+async def test_a_v2_answer_without_meta_or_data_is_read_as_one_page(
+    body: dict[str, Any], items: list[dict[str, Any]]
+) -> None:
+    asked: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        return httpx.Response(200, json=body)
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+
+    assert await read_listing(http, "token", "https://api.example/x") == (items, True)
+    assert len(asked) == 1

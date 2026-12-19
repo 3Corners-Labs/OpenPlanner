@@ -554,9 +554,9 @@ async def read_listing(
     """Return a configuration listing's items and whether they are all of them.
 
     The one reader of the configuration API's listings. A listing answers in the ``/v2`` shape
-    (``{"meta": {"totalPages": n}, "data": [...]}``) or as a plain list; a plain list says
-    nothing about its size and the API may cap a page below what was asked, so only an empty
-    page (or the last page ``meta`` names) ends it. ``MAX_PAGES`` pages at most: more leaves
+    (``{"meta": {"totalPages": n}, "data": [...]}``: no ``data`` is empty, no ``meta`` one page)
+    or as a plain list; a plain list says nothing about its size and the API may cap a page
+    below what was asked, so only an empty page ends it. ``MAX_PAGES`` pages at most: more leaves
     ``complete`` false.
 
     Returns:
@@ -585,7 +585,7 @@ async def read_listing(
 
 
 def _page(response: httpx.Response) -> tuple[list[dict[str, Any]], int | None]:
-    """Return one page's items and the number of pages its ``meta`` names (``None``: unsaid).
+    """Return one page's items and the number of pages (``None``: a plain list, which never says).
 
     Raises:
         IntegrationError: ``unexpected_response`` when the answer is not a listing.
@@ -594,14 +594,18 @@ def _page(response: httpx.Response) -> tuple[list[dict[str, Any]], int | None]:
         body = response.json()
     except ValueError as error:
         raise IntegrationError("unexpected_response", retryable=False) from error
-    paged = isinstance(body, dict)
-    data = body.get("data") if paged else body
+    if isinstance(body, list):
+        return [item for item in body if isinstance(item, dict)], None
+    if not isinstance(body, dict):
+        raise IntegrationError("unexpected_response", retryable=False)
+    data = body.get("data") or []
     if not isinstance(data, list):
         raise IntegrationError("unexpected_response", retryable=False)
-    meta = body.get("meta") if paged else None
-    pages = meta.get("totalPages") if isinstance(meta, dict) else None
+    # The /v2 shape: no data is an empty listing, no meta one page (as the API has answered).
+    meta = body.get("meta")
+    pages = meta.get("totalPages") if isinstance(meta, dict) else 1
     return [item for item in data if isinstance(item, dict)], (
-        pages if isinstance(pages, int) and pages > 0 else None
+        pages if isinstance(pages, int) and not isinstance(pages, bool) and pages > 0 else 1
     )
 
 

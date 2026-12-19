@@ -118,3 +118,13 @@ async def test_the_page_answers_in_english(site: Site) -> None:
 
     assert "Setup" in page
     assert "Present" in page
+
+
+async def test_a_comparison_from_another_site_is_refused_and_asks_nothing(site: Site) -> None:
+    await _connect(site)
+    adapter = _provisioning(site, FakeProvisioning(HELD, (TEAM,)))
+
+    refused = await site.client.post(PROVISIONING, headers={"sec-fetch-site": "same-site"})
+
+    assert refused.status_code == 403
+    assert adapter.read == []
