@@ -253,7 +253,11 @@ async def test_the_meetings_connection_is_stored_and_kept_by_the_purge(engine: A
 async def test_a_booking_with_only_its_trial_call_counts_as_a_meeting_elsewhere(
     engine: AsyncEngine,
 ) -> None:
-    """The trial call's connection is the booking's too: the card counts it before the meeting."""
+    """A trial call made through the organisation's own connection, before the booking's meeting.
+
+    The card counts it as made elsewhere once the installation is the connection in use, and not
+    while the organisation's own connection is.
+    """
     booking_id = await _booking_id(engine)
     uow = SqlUnitOfWork(engine)
     async with uow.read() as tx:
@@ -263,9 +267,14 @@ async def test_a_booking_with_only_its_trial_call_counts_as_a_meeting_elsewhere(
     assert group is not None
     trial = TrialCall(MeetingRef("t-1", "https://x/t"), NOW + timedelta(minutes=30))
 
+    org = group.organisation_id
     async with uow.locked() as tx:
-        await tx.save_trial_call(booking_id, trial, connection=None)
+        await tx.save_trial_call(booking_id, trial, connection=org)
     async with uow.read() as tx:
-        elsewhere = await tx.count_meetings_elsewhere(group.organisation_id, 1, NOW)
+        stored = await tx.get_booking(booking_id)
+        elsewhere = await tx.count_meetings_elsewhere(org, None, NOW)
+        here = await tx.count_meetings_elsewhere(org, org, NOW)
 
-    assert elsewhere == 1
+    assert stored is not None
+    assert (stored.meeting, stored.video_connection) == (None, org)  # the trial's is the booking's
+    assert (elsewhere, here) == (1, 0)
