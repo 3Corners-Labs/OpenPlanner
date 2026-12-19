@@ -2,7 +2,7 @@
 
 Status: accepted (2026-12-19), requested by the product owner in the conversation of
 2026-12-19, who also decided open point O1 as recommended (point 4). Partly built: steps 0 and 1
-in the pull request that adds this ADR (ADR 0119), step 2 (the Webex connection) in #PRNUM;
+in the pull request that adds this ADR (ADR 0119), step 2 (the Webex connection) in #944;
 steps 3 to 6 are planned; see *Build status*.
 
 This ADR extends:
@@ -218,7 +218,7 @@ That causes four problems:
 |---|---|---|---|
 | 0 | ADR accepted, O1 decided | #936 | merged |
 | 1 | Organisation → *Overview* → *Koppelingen*: *Kanalen* moves from *Participants* and is renamed; its old address redirects (308); the order of testing at the top of the page, one macro `admin/_test_steps.html` shared with platform *Koppelingen*; the manual topic `organisation-integrations`. In the same PR as this ADR | #936 | merged |
-| 2 | The Webex connection: record, form, Service App check with the organisation's tokens; `webex_cc` reads its OAuth fields from it (expand, point 3). The card's *what uses it* names the contact center; the groups follow with Meetings in step 3 | #PRNUM | merged |
+| 2 | The Webex connection: record, form, Service App check with the organisation's tokens; `webex_cc` reads its OAuth fields from it (expand, point 3). The card's *what uses it* names the contact center; the groups follow with Meetings in step 3 | #944 | merged |
 | 3 | Meetings per organisation: the video provider per organisation, the booking's connection column (migration), the group check per organisation | | planned |
 | 4 | Webhooks per organisation: `/webhooks/webex/{organisation}` through the gate, its secret and rotation, *Webhooks registreren* per organisation, the registration check and the delivery test per organisation with the gate's rules for a test (point 11), `webhooks-reset --organisation` | | planned |
 | 5 | Platform *Koppelingen*: the overview row per organisation; runbook | | planned |
