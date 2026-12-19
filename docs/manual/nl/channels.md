@@ -3,7 +3,10 @@
 Op dit scherm legt de superuser per organisatie vast hoe berichten aan deelnemers de deur uit
 gaan: de mailserver (SMTP) voor e-mail en de sms-gateway voor sms. U opent het via
 **Organisaties → organisatie → Deelnemers → Kanalen**. Wachtwoorden en API-sleutels zijn alleen te schrijven:
-het veld is altijd leeg, en een leeg veld laat het opgeslagen geheim staan (ADR 0022).
+het veld is altijd leeg, en een leeg veld laat het opgeslagen geheim staan (ADR 0022). Een
+wachtwoord wordt opgeslagen precies zoals u het typt, met spaties aan het begin of eind. Een
+API-sleutel gaat in een HTTP-header mee en mag daar geen spatie aan het begin of eind hebben;
+het scherm weigert zo'n sleutel met een melding bij het veld.
 
 ## E-mail
 
