@@ -90,3 +90,25 @@ def test_the_latest_click_decides() -> None:
 
     assert trial_nobody_entered(events, FOLLOWED + timedelta(minutes=34), LIMIT)
     assert not trial_nobody_entered(events, FOLLOWED + timedelta(minutes=32), LIMIT)
+
+
+def test_an_entry_of_an_earlier_visit_does_not_answer_a_new_click() -> None:
+    events = [
+        _event(EventKind.TRIAL_JOINED, detail="browser"),
+        _event(EventKind.TRIAL_ENTERED, timedelta(seconds=5)),
+        _event(EventKind.TRIAL_LEFT, timedelta(seconds=20)),
+        _event(EventKind.TRIAL_JOINED, timedelta(seconds=30), detail="browser"),
+    ]
+
+    assert trial_nobody_entered(events, NOW + timedelta(seconds=30) + LIMIT, LIMIT)
+
+
+def test_an_entry_after_the_second_click_answers_it() -> None:
+    events = [
+        _event(EventKind.TRIAL_JOINED, detail="browser"),
+        _event(EventKind.TRIAL_ENTERED, timedelta(seconds=5)),
+        _event(EventKind.TRIAL_JOINED, timedelta(seconds=30), detail="browser"),
+        _event(EventKind.TRIAL_ENTERED, timedelta(seconds=40)),
+    ]
+
+    assert not trial_nobody_entered(events, NOW + timedelta(hours=1), LIMIT)

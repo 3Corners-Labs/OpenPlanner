@@ -390,12 +390,21 @@ def trial_nobody_entered(events: Sequence[BookingEvent], now: datetime, limit: t
     if not clicks or now - max(clicks) < limit:
         return False
     click = max(clicks)
+    earlier = [at for at in clicks if at < click]
     since = click - TRIAL_ENTRY_SLACK
-    return not any(
-        (e.kind is EventKind.TRIAL_ENTERED and e.detail != TRIAL_HOST_DETAIL and e.at >= since)
-        or (e.kind is EventKind.TRIAL_DELETED and e.at >= click)
-        for e in events
-    )
+
+    def answers(event: BookingEvent) -> bool:
+        if event.kind is EventKind.TRIAL_DELETED:
+            return event.at >= click
+        if event.kind is not EventKind.TRIAL_ENTERED or event.detail == TRIAL_HOST_DETAIL:
+            return False
+        # An entry a moment before the click may still be the answer to it (clock skew), but
+        # one that follows an earlier click belongs to that earlier visit.
+        return event.at >= click or (
+            event.at >= since and not any(at <= event.at for at in earlier)
+        )
+
+    return not any(answers(e) for e in events)
 
 
 @dataclass(frozen=True)
