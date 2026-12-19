@@ -260,3 +260,18 @@ async def test_only_a_stored_false_pauses(stored: object) -> None:
 
     assert shown is not None
     assert shown.inbound_enabled
+
+
+async def test_taking_another_client_from_the_webex_connection_drops_the_own_secrets() -> None:
+    """ADR 0131: the record never keeps secrets of a Service App its client id no longer names."""
+    secrets = FakeSecrets()
+    connections = SealedConnections(secrets)
+    await connections.save(1, CHANGE, NOW)
+
+    taken = ConnectionChange(WXCC, CHANGE.api_base_url, "webex-client", drop_own_secrets=True)
+    await connections.save(1, taken, NOW)
+
+    record = secrets.values["contact-center:1"]
+    assert record["client_id"] == "webex-client"
+    assert "client_secret" not in record
+    assert "refresh_token" not in record

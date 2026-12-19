@@ -93,6 +93,35 @@ class ProbeRow:
 
 
 @dataclass(frozen=True)
+class ServiceAppReport:
+    """The last Service App check as a card shows it: when, whether it passed, and each probe.
+
+    Attributes:
+        checked_at: When it ran, written for the reader; ``None``: not run yet.
+        passed: Whether every required probe succeeded.
+        probes: One row per probe.
+    """
+
+    checked_at: str | None = None
+    passed: bool = False
+    probes: list[ProbeRow] = field(default_factory=list)
+
+
+def service_app_report(
+    report: StoredReport | None, _: Callable[..., str], moment: Callable[[datetime], str]
+) -> ServiceAppReport:
+    """Return the card's view of a stored Service App check.
+
+    The installation's, on platform *Koppelingen*, or an organisation's own (ADR 0131).
+    """
+    if report is None:
+        return ServiceAppReport()
+    return ServiceAppReport(
+        moment(report.checked_at), bool(report.body.get("passed")), probe_rows(report, _)
+    )
+
+
+@dataclass(frozen=True)
 class CheckView:
     """The last listing, delivery test and Service App check; ``None`` times mean no run yet."""
 
@@ -104,12 +133,10 @@ class CheckView:
     tested_at: str | None
     tested_base: str
     deliveries: list[DeliveryRow]
-    service_app_at: str | None = None
-    service_app_passed: bool = False
-    probes: list[ProbeRow] = field(default_factory=list)
+    service_app: ServiceAppReport = field(default_factory=ServiceAppReport)
 
 
-def _probe_rows(report: StoredReport | None, _: Callable[..., str]) -> list[ProbeRow]:
+def probe_rows(report: StoredReport | None, _: Callable[..., str]) -> list[ProbeRow]:
     """Turn the stored Service App check into rows; a secondary probe that fails warns."""
     rows = []
     for result in results_from_report(report.body) if report else []:
@@ -172,9 +199,7 @@ def check_view(
             )
             for d in deliveries
         ],
-        service_app_at=moment(service_app.checked_at) if service_app else None,
-        service_app_passed=bool(service_app and service_app.body.get("passed")),
-        probes=_probe_rows(service_app, _),
+        service_app=service_app_report(service_app, _, moment),
     )
 
 

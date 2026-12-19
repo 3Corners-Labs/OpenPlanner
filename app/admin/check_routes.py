@@ -29,7 +29,7 @@ from starlette.responses import RedirectResponse, Response
 
 from app.adapters.db.reports import ReportStore
 from app.adapters.integrations import Integrations
-from app.adapters.service_app_check import service_app_check, store_service_app_check
+from app.adapters.service_app_check import run_and_store_service_app_check
 from app.adapters.webex_auth import AuthorizedClient
 from app.adapters.webhook_checks import (
     can_list_registrations,
@@ -40,10 +40,10 @@ from app.adapters.webhook_checks import (
 )
 from app.adapters.webhook_selftest import Outcome, deliveries_passed
 from app.admin.authz import AdminContext, RequirePermission, admin_service
+from app.admin.check_audit import TESTED, record_check
 from app.admin.forms import raise_refusal, redirect_done
 from app.admin.integration_views import OUTCOME_LABELS
 from app.admin.pages import SameOrigin, admin_moment
-from app.domain.audit import Outcome as AuditOutcome
 from app.domain.authorization import Permission
 from app.domain.checks import Finding, GroupCheck
 from app.domain.errors import DomainError
@@ -68,8 +68,6 @@ from app.web.protection import check_limit, limiter
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
 
-TESTED = ("passed", "failed")
-"""Audit reasons of the Service App check and the delivery test: passed, or not."""
 LISTED = ("current", "attention")
 """Audit reasons of the registration check: all current, or something stale or missing."""
 
@@ -190,33 +188,17 @@ async def run_service_app_check(request: Request, _: SameOrigin, context: Manage
     settings = request.app.state.settings
     wired: Integrations = request.app.state.integrations
     clock: Clock = request.app.state.clock
-    wxcc = settings.wxcc_api_base_url if wired.dispatchers else None
-    results = await service_app_check(
+    ok = await run_and_store_service_app_check(
         request.app.state.http,
         wired.tokens,
         settings.webex_api_base_url,
-        wxcc,
+        settings.wxcc_api_base_url if wired.dispatchers else None,
         clock,
+        ReportStore(request.app.state.engine),
         embedded_call_enabled=settings.embedded_call_enabled,
     )
-    await store_service_app_check(
-        ReportStore(request.app.state.engine), results, wxcc is not None, clock.now()
-    )
-    ok = all(r.ok or not r.required for r in results)
-    await _recorded(request, context, SERVICE_APP_CHECK_EVENT, ok, TESTED)
+    await record_check(request, context, SERVICE_APP_CHECK_EVENT, ok, TESTED)
     return redirect_done("/admin/integrations", "checked", anchor="service-app")
-
-
-async def _recorded(
-    request: Request, context: AdminContext, event: str, ok: bool, reasons: tuple[str, str]
-) -> None:
-    """Audit a check of *Koppelingen*: ``reasons`` is the reason when it passed, and when not."""
-    await admin_service(request).record(
-        context.principal.subject,
-        event,
-        AuditOutcome.SUCCESS if ok else AuditOutcome.FAILURE,
-        reasons[0] if ok else reasons[1],
-    )
 
 
 @router.post("/integrations/registrations-check")
@@ -240,7 +222,7 @@ async def run_registrations_check(request: Request, _: SameOrigin, context: Mana
         ReportStore(request.app.state.engine),
         clock.now(),
     )
-    await _recorded(request, context, REGISTRATIONS_CHECK_EVENT, listing.in_order, LISTED)
+    await record_check(request, context, REGISTRATIONS_CHECK_EVENT, listing.in_order, LISTED)
     return redirect_done("/admin/integrations", "checked", anchor="registrations")
 
 
@@ -259,5 +241,5 @@ async def run_delivery_self_test(request: Request, _: SameOrigin, context: Manag
     deliveries = await run_delivery_test(
         request.app.state.http, targets, ReportStore(request.app.state.engine), clock.now()
     )
-    await _recorded(request, context, DELIVERY_TEST_EVENT, deliveries_passed(deliveries), TESTED)
+    await record_check(request, context, DELIVERY_TEST_EVENT, deliveries_passed(deliveries), TESTED)
     return redirect_done("/admin/integrations", "checked", anchor="delivery")

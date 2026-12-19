@@ -15030,3 +15030,96 @@ msgstr "The chat is no longer available. Your session may have ended: open your 
 
 msgid "callpage.chat.keys_touch"
 msgstr "Choose Send to send the message. Enter starts a new line."
+
+msgid "admin.org_integrations.step.webex"
+msgstr "Webex: save the organisation's Service App and choose Check connection."
+
+msgid "admin.webex.title"
+msgstr "Webex"
+
+msgid "admin.webex.lead"
+msgstr "The Service App this organisation authorised in its own Webex organisation. The contact center (Webex Contact Center) signs in with it. The client secret and the refresh token are stored encrypted and never shown."
+
+msgid "admin.webex.state.own"
+msgstr "Own connection"
+
+msgid "admin.webex.state.incomplete"
+msgstr "Incomplete"
+
+msgid "admin.webex.state.installation"
+msgstr "Through the installation (for now)"
+
+msgid "admin.webex.state.unused"
+msgstr "Not used"
+
+msgid "admin.webex.used_by"
+msgstr "What uses this connection"
+
+msgid "admin.webex.used_by.contact_center"
+msgstr "This organisation's contact center"
+
+msgid "admin.webex.used_by.meetings_installation"
+msgstr "In this version, meetings still go through the installation's Service App."
+
+msgid "admin.webex.client_id"
+msgstr "Client ID"
+
+msgid "admin.webex.client_id_hint"
+msgstr "The Service App's client ID, as Webex Control Hub shows it."
+
+msgid "admin.webex.client_secret"
+msgstr "Client secret"
+
+msgid "admin.webex.client_secret_hint"
+msgstr "Needed for a new connection and for another client ID or host. Otherwise an empty field keeps the stored value."
+
+msgid "admin.webex.refresh_token"
+msgstr "Refresh token"
+
+msgid "admin.webex.refresh_token_hint"
+msgstr "The refresh token the Webex organisation's administrator received on authorising the Service App."
+
+msgid "admin.webex.api_base_url"
+msgstr "Webex API host (optional)"
+
+msgid "admin.webex.api_base_url_hint"
+msgstr "An https address with a host name only, such as https://webexapis.com. Empty: the installation's host."
+
+msgid "admin.webex.check_title"
+msgstr "Check connection"
+
+msgid "admin.webex.check_lead"
+msgstr "Runs the checks of wxcc-check with this organisation's tokens: getting a token, and every kind of call OpenPlanner makes, without changing anything. When the contact center signs in with this connection, the calls to Webex Contact Center are checked too."
+
+msgid "admin.webex.check_incomplete"
+msgstr "Save the client secret and the refresh token first; without both, OpenPlanner gets no token."
+
+msgid "admin.webex.remove_lead"
+msgstr "Removes the connection, its tokens and the last check. A contact center that signed in with it then uses its own client ID and secrets, if it has them; meetings go through the installation's Service App."
+
+msgid "admin.webex.remove"
+msgstr "Remove Webex connection"
+
+msgid "admin.channels.cc_signed_in"
+msgstr "The contact center signs in with this organisation's Webex connection; the client ID and secrets are there:"
+
+msgid "admin.done.webex_not_ready"
+msgstr "The check did not run: the Webex connection lacks the client secret or the refresh token."
+
+msgid "admin.done.webex_refused"
+msgstr "The Webex connection was not changed."
+
+msgid "audit.event.integration_moved"
+msgstr "Integration moved to the Webex connection"
+
+msgid "admin.webex.check_button"
+msgstr "Check connection"
+
+msgid "admin.form.error.wx_secret_needed"
+msgstr "Enter this: without the client secret and the refresh token OpenPlanner gets no token."
+
+msgid "admin.form.error.wx_secrets_again"
+msgstr "Another client ID or host is another Service App: enter the client secret and the refresh token again."
+
+msgid "admin.webex.used_by.nothing"
+msgstr "Nothing yet."

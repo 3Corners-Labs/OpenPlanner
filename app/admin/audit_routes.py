@@ -130,6 +130,7 @@ from app.domain.storage import (
     FREE_SPACE_LOW,
     STORAGE_EVENT,
 )
+from app.domain.webex_connection_service import MOVED_EVENT
 from app.i18n import BoundGettext
 from app.web.authz_labels import (
     API_SCOPE_LABELS,
@@ -206,6 +207,8 @@ EVENT_LABELS: dict[str, str] = {
     CHECK_EVENT: "audit.event.integration_check",
     # ADR 0082: the Service App check from Koppelingen (global).
     SERVICE_APP_CHECK_EVENT: "audit.event.integration_service_app_check",
+    # ADR 0131 point 3: a contact center's Service App became the Webex connection (organisation).
+    MOVED_EVENT: "audit.event.integration_moved",
     # The registration check and delivery self-test from Koppelingen (global).
     REGISTRATIONS_CHECK_EVENT: "audit.event.integration_registrations_check",
     DELIVERY_TEST_EVENT: "audit.event.integration_delivery_test",

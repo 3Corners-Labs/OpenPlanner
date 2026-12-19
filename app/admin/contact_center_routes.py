@@ -1,4 +1,4 @@
-"""The organisation's own contact-center connection on its *Kanalen* page (ADR 0032 points 9–10).
+"""The organisation's own contact-center connection on its *Koppelingen* (ADR 0032 points 9–10).
 
 The card's form, its view (the webhook address and when the secret was made) and the two
 actions without a form: rotating the webhook secret and removing the connection. Saving the form
@@ -65,7 +65,7 @@ ROTATED_DONE = {
 
 
 def _back(org: str, done: str) -> Response:
-    """Return to the card on the organisation's *Kanalen* page with confirmation ``done``."""
+    """Return to the card on the organisation's *Koppelingen* page with confirmation ``done``."""
     return forms.redirect_done(integrations_url(org), done, anchor=CONNECTION_ANCHOR)
 
 
@@ -76,11 +76,15 @@ def connection_service(request: Request) -> ContactCenterConnectionService:
 
 
 def _connection_fields(
-    form: FormData, stored: OrganisationConnection | None, _: BoundGettext
+    form: FormData, stored: OrganisationConnection | None, _: BoundGettext, signed_in: bool
 ) -> list[Field]:
-    """Return the contact-center connection inputs; the secrets are write-only."""
+    """Return the contact-center connection inputs; the secrets are write-only.
+
+    With ``signed_in`` the contact center signs in with the organisation's Webex connection
+    (ADR 0131 point 2), and the OAuth inputs are not asked.
+    """
     secret_hint = _("admin.channels.secret_hint_set")
-    return [
+    fields = [
         Field(
             "cc_kind",
             _("admin.channels.cc_kind"),
@@ -101,14 +105,6 @@ def _connection_fields(
             attributes={"autocapitalize": "none", "spellcheck": "false"},
         ),
         Field(
-            "cc_client_id",
-            _("admin.channels.cc_client_id"),
-            value=value_of(form, "cc_client_id", stored.client_id if stored else None),
-            hint=_("admin.channels.cc_client_id_hint"),
-            error=form.error_for("cc_client_id"),
-            attributes={"autocapitalize": "none", "spellcheck": "false"},
-        ),
-        Field(
             "cc_allowed_networks",
             _("admin.channels.cc_allowed_networks"),
             "textarea",
@@ -121,6 +117,18 @@ def _connection_fields(
             error=form.error_for("cc_allowed_networks"),
             required=False,
             attributes={"rows": "4", "autocapitalize": "none", "spellcheck": "false"},
+        ),
+    ]
+    if signed_in:
+        return fields
+    oauth = [
+        Field(
+            "cc_client_id",
+            _("admin.channels.cc_client_id"),
+            value=value_of(form, "cc_client_id", stored.client_id if stored else None),
+            hint=_("admin.channels.cc_client_id_hint"),
+            error=form.error_for("cc_client_id"),
+            attributes={"autocapitalize": "none", "spellcheck": "false"},
         ),
         secret_field(
             "cc_client_secret",
@@ -141,6 +149,7 @@ def _connection_fields(
             required=False,
         ),
     ]
+    return [*fields[:2], *oauth[:1], *fields[2:], *oauth[1:]]
 
 
 async def connection_view(
@@ -161,6 +170,7 @@ async def connection_view(
     service = connection_service(request)
     _ = locale.gettext
     stored = await service.view(context.principal, org)
+    signed_in = await service.signed_in_by_webex(context.principal, org)
     settings = request.app.state.settings
     base = settings.webhook_base
     made = stored.webhook_secret_at if stored else None
@@ -184,7 +194,8 @@ async def connection_view(
     return {
         "available": service.available,
         "stored": stored is not None,
-        "fields": _connection_fields(form, stored, _),
+        "fields": _connection_fields(form, stored, _, signed_in),
+        "signed_in": signed_in,
         "webhook": INBOUND[stored.kind].organisation_url(base, org) if stored else "",
         "secret_made": moment_label(made, tz, locale.code) if made else "",
         "messages_webhook": (

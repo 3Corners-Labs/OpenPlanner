@@ -7,6 +7,7 @@ home, free of imports from the unit of work so every adapter can use it.
 """
 
 from app.domain.channels import ChannelKind
+from app.domain.integration_check import organisation_service_app_report
 
 
 def bot_credential_name(organisation_id: int | None) -> str:
@@ -24,6 +25,16 @@ def organisation_tokens_name(organisation_id: int) -> str:
     return f"contact-center-tokens:{organisation_id}"
 
 
+def webex_credential_name(organisation_id: int) -> str:
+    """Return the credential name of an organisation's own Webex connection (ADR 0131 point 1)."""
+    return f"webex:{organisation_id}"
+
+
+def webex_tokens_name(organisation_id: int) -> str:
+    """Return the credential name of the access tokens of an organisation's Webex connection."""
+    return f"webex-tokens:{organisation_id}"
+
+
 def organisation_records(organisation_id: int) -> tuple[str, ...]:
     """Return every sealed record of an organisation that has no foreign key to it.
 
@@ -34,7 +45,18 @@ def organisation_records(organisation_id: int) -> tuple[str, ...]:
         bot_credential_name(organisation_id),
         contact_center_credential_name(organisation_id),
         organisation_tokens_name(organisation_id),
+        webex_credential_name(organisation_id),
+        webex_tokens_name(organisation_id),
     )
+
+
+def organisation_reports(organisation_id: int) -> tuple[str, ...]:
+    """Return the names of the stored reports that belong to an organisation.
+
+    Its own Service App check (ADR 0131). Both ways an organisation is erased (the portal's
+    delete and a configuration package) delete them, so a reused id never shows another's.
+    """
+    return (organisation_service_app_report(organisation_id),)
 
 
 def channel_secret_name(organisation_id: int, channel: ChannelKind) -> str:

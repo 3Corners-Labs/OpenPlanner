@@ -1254,6 +1254,34 @@ on the server (secrets, tokens, CLI commands) and the detail behind the checks.
    and only generating new tokens (step 3) repairs it.
 5. Check everything with section 6 (`wxcc-check`).
 
+### 1a. An organisation's own Service App (ADR 0131)
+
+An organisation on a Webex organisation of its own authorises a Service App there, with the
+scopes of step 1, and the superuser enters it on organisation → *Overview* → *Koppelingen*,
+card **Webex**: the client id, the client secret, the refresh token and, only for another host
+than the public one, the API host (https, no path, never an internal address). It is a sealed
+record `webex:{organisation id}` with its tokens under `webex-tokens:{organisation id}`; nothing
+goes into the secret store and no restart is needed. **Verbinding controleren** on that card runs
+the probes of section 6 with the organisation's tokens (6 runs per minute, audited as
+`integration.service_app_check` with the organisation), and adds the WxCC probes when the
+organisation's contact center is `webex_cc`.
+
+- A `webex_cc` contact center signs in with this connection; its own card then asks for no
+  OAuth fields. In this version meetings still use the installation's Service App (step 3 of
+  ADR 0131 moves them).
+- At start-up the `web` process copies the OAuth fields of every `webex_cc` contact-center
+  record without a Webex connection into one, with the tokens already issued, once, audited as
+  `integration.moved`. A failure logs `webex.move_failed` and is tried again at the next start;
+  the contact center keeps signing in with its own copy meanwhile. The next minor stops
+  reading that copy.
+- A contact center signs in with the connection only once it is complete (both secrets); until
+  then it keeps its own OAuth fields.
+- A new client id or API host is another Service App: the card asks for both secrets again and
+  drops the tokens and the last check of the previous one. A renewed refresh token for the same
+  client is taken up on save. Removing the connection deletes both records and the last check;
+  a contact center that still has its own OAuth fields uses them again. The move marks the
+  contact-center record (`moved_to_webex`), so a removed connection is not made again.
+
 ### 2. Webex site settings (Control Hub)
 
 | Setting | Value |
