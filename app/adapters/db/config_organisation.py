@@ -25,6 +25,7 @@ from app.adapters.db.models import (
     GroupRow,
     HolidayCalendarRow,
     IntegrationCredentialRow,
+    IntegrationReportRow,
     OrganisationContactsRow,
     OrganisationFontRow,
     OrganisationHolidayCalendarRow,
@@ -35,7 +36,7 @@ from app.adapters.db.models import (
     OrganisationTextRow,
     SlotRow,
 )
-from app.adapters.db.record_names import organisation_records
+from app.adapters.db.record_names import organisation_records, organisation_reports
 from app.domain.branding import FontFile, FontRole, Logo
 from app.domain.configuration_changes import Change, ChangeAction
 from app.domain.configuration_tree import Entity
@@ -337,8 +338,8 @@ async def _delete_organisation(session: AsyncSession, organisation_id: int) -> N
     The planner refused an organisation something still refers to. What is left and restricts
     the row is removed here in the same transaction: its API clients (with their tokens and
     group links, by cascade) and its groups with their slots. The sealed records without a foreign
-    key (bot token, contact-center connection) go too, so a later organisation never inherits
-    them by a reused id.
+    key (bot token, contact-center and Webex connection) and its reports (its last Service App
+    check) go too, so a later organisation never inherits them by a reused id.
     """
     group_ids = list(
         await session.scalars(
@@ -354,6 +355,11 @@ async def _delete_organisation(session: AsyncSession, organisation_id: int) -> N
     await session.execute(
         delete(IntegrationCredentialRow).where(
             IntegrationCredentialRow.name.in_(organisation_records(organisation_id))
+        )
+    )
+    await session.execute(
+        delete(IntegrationReportRow).where(
+            IntegrationReportRow.name.in_(organisation_reports(organisation_id))
         )
     )
     await session.execute(delete(OrganisationRow).where(OrganisationRow.id == organisation_id))

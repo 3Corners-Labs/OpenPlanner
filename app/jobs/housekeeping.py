@@ -324,13 +324,20 @@ class Housekeeping:
         except Exception as exc:  # never stop the loop; the next round tries again
             log.warning("requests.watch_failed", error=type(exc).__name__)
             return
-        if result.changed or result.expired_unclaimed or result.deleted or result.failed:
+        if (
+            result.changed
+            or result.expired_unclaimed
+            or result.deleted
+            or result.failed
+            or result.tasks_ended
+        ):
             log.info(
                 "requests.watched",
                 changed=result.changed,
                 expired_unclaimed=result.expired_unclaimed,
                 deleted=result.deleted,
                 failed=result.failed,
+                tasks_ended=result.tasks_ended,
                 errors=",".join(result.errors),
             )
 
@@ -397,6 +404,9 @@ class Housekeeping:
             )
         if result.backlog or result.failed:
             log.error("retention.backlog", bookings=result.backlog, failed=result.failed)
+        if result.held_twice:
+            # ADR 0123 point 8: a contact moment offered twice. A count, never a booking.
+            log.error("contact_center.held_twice", bookings=result.held_twice)
 
     async def _checkpoint(self) -> None:
         """Empty the WAL after a sweep that purged, so no older copy of the data stays (WP-A3)."""

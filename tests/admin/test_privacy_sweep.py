@@ -161,7 +161,10 @@ PATHS: dict[str, str] = {
     "/admin/organisations/{org}/texts": "/admin/organisations/demo/texts",
     "/admin/organisations/{org}/branding": "/admin/organisations/demo/branding",
     "/admin/organisations/{org}/branding/theme.css": "/admin/organisations/demo/branding/theme.css",
-    "/admin/organisations/{org}/channels": "/admin/organisations/demo/channels",
+    "/admin/organisations/{org}/integrations": "/admin/organisations/demo/integrations",
+    "/admin/organisations/{org}/integrations/contact-center/provisioning": (
+        "/admin/organisations/demo/integrations/contact-center/provisioning"
+    ),
     "/admin/organisations/{org}/holidays": "/admin/organisations/demo/holidays",
     "/admin/organisations/{org}/closure": "/admin/organisations/demo/closure",
     "/admin/organisations/{org}/contacts": "/admin/organisations/demo/contacts",
@@ -188,6 +191,7 @@ PATHS: dict[str, str] = {
     "/admin/groups/{slug}/flows/{code}/archive": "/admin/groups/demo/flows/sweep/archive",
     "/admin/groups/{slug}/flows/{code}/delete": "/admin/groups/demo/flows/sweep/delete",
     "/admin/organisations/{org}/capacity": "/admin/organisations/demo/capacity",
+    "/admin/organisations/{org}/channels": "/admin/organisations/demo/channels",
     "/admin/organisations/{org}/capacity/{pool_id}": "/admin/organisations/demo/capacity/{pool}",
     "/admin/organisations/{org}/capacity/{pool_id}/archive": (
         "/admin/organisations/demo/capacity/{pool}/archive"

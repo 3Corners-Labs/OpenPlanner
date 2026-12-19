@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 from app.adapters.vendored_files import STATIC_VENDOR, FileTrust, VendoredFile
+from tests.support.vendored import write_vendored
 
 
 def _folder(
@@ -18,16 +19,18 @@ def _folder(
     manifest: bool = True,
 ) -> Path:
     """Write a manifest and, with ``data``, its file."""
-    fields: dict[str, object] = {"name": "x", "version": "1", "source": "s", "file": "f.js"}
-    if data is not None:
-        (root / "f.js").write_bytes(data)
-    if checksum_version is not None:
-        fields["checksum"] = {
-            "version": checksum_version,
-            "sha256": sha256 or hashlib.sha256(data or b"").hexdigest(),
-        }
-    if manifest:
-        (root / "manifest.json").write_text(json.dumps(fields))
+    if not manifest:
+        if data is not None:
+            (root / "f.js").write_bytes(data)
+        return root
+    checksum = checksum_version is not None
+    write_vendored(
+        root,
+        content=data,
+        checksum_of=(data or b"") if checksum else None,
+        sha256=sha256 if checksum else None,
+        checksum_version=checksum_version,
+    )
     return root
 
 

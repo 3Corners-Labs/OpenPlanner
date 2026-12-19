@@ -143,6 +143,8 @@ class SettingSpec:
         choices: Allowed values of an enum.
         optional: Whether the setting may be left empty in the portal.
         https_only: Whether a URL must use ``https``.
+        header_value: Whether a secret travels as an HTTP header value (a bearer token): outer
+            white space is refused, never trimmed (``secret_shape``).
         aliases: Other environment variables accepted for the same field.
         in_config: ``False`` for variables read by another container (the proxy).
     """
@@ -158,6 +160,7 @@ class SettingSpec:
     choices: tuple[str, ...] = ()
     optional: bool = False
     https_only: bool = False
+    header_value: bool = False
     aliases: tuple[str, ...] = ()
     in_config: bool = True
 
@@ -1953,6 +1956,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         T.UPDATES,
         "Read token for a private repository; write-only.",
         optional=True,
+        header_value=True,
     ),
     S(
         "update_channel",
@@ -2453,11 +2457,32 @@ REGISTRY: tuple[SettingSpec, ...] = (
         3,
         _C,
         T.WEBEX,
-        "Seconds between two looks of the call page at who is in the call, and from the chat's "
-        "step on at its new messages: the one poll of the page while it waits or is in the "
-        "call (ADR 0123).",
+        "Seconds between two looks of the call page at who is in the call and at the new "
+        "messages of the chat beside it: the one poll of the page, in the lobby and the call "
+        "for the name and in every state after the start for the chat (ADR 0123).",
         minimum=2,
         maximum=10,
+    ),
+    S(
+        "embedded_call_chat_per_minute",
+        K.INT,
+        20,
+        _C,
+        T.WEBEX,
+        "Chat messages one participant may send in a minute on the call page (ADR 0123 step 7b).",
+        minimum=5,
+        maximum=60,
+    ),
+    S(
+        "embedded_call_chat_max_chars",
+        K.INT,
+        1000,
+        _D,
+        T.DISPLAY,
+        "Longest chat message a participant may send on the call page, in characters "
+        "(ADR 0123 step 7b).",
+        minimum=200,
+        maximum=4000,
     ),
     S(
         "embedded_call_display_name",
@@ -2491,6 +2516,19 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "(never, only when the page cannot give the call, or always). It holds for every service "
         "that has not chosen its own; a service may (Group > Settings > Video, ADR 0123 step 6a).",
         choices=tuple(m.value for m in OtherWayOffer),
+    ),
+    S(
+        "privacy_statement_url",
+        K.URL,
+        None,
+        _D,
+        T.DISPLAY,
+        "The address of the organisation's privacy statement: an https address with a host name "
+        "(not an IP address or localhost) of at most 2,048 characters, linked from the call page's "
+        "line about the external video service (ADR 0123 point 5). Empty: the page shows the "
+        "line without a link.",
+        optional=True,
+        https_only=True,
     ),
 )
 """Every setting of the service, in the order of ``docs/settings.md``."""

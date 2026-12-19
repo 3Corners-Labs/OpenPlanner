@@ -102,6 +102,7 @@ def test_matrix_follows_handover_section_6() -> None:
         Permission.IDP_MAPPING_VIEW,  # ADR 0049
         Permission.IDP_MAPPING_MANAGE,  # ADR 0049
         Permission.IDENTITY_PROVIDERS_VIEW,  # ADR 0083
+        Permission.SOFTWARE_VIEW,  # PO 2026-12-19: the components, administrators only
     }
     assert MATRIX[Role.GROUP_ADMIN] == {
         Permission.DASHBOARD_VIEW,
@@ -119,6 +120,7 @@ def test_matrix_follows_handover_section_6() -> None:
         Permission.REPORTS_EXPORT,  # ADR 0117 point 12
         Permission.REPORTS_WALLBOARD_VIEW,  # ADR 0117 point 20
         Permission.QUEUE_WORK,  # ADR 0043
+        Permission.SOFTWARE_VIEW,  # PO 2026-12-19: the components, administrators only
     }
     # ADR 0043: the agent works the own queue of its groups and reads its own rights.
     assert MATRIX[Role.AGENT] == {

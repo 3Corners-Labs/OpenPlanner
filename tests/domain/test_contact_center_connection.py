@@ -9,8 +9,13 @@ from app.domain.contact_center import ConnectionChange, ContactCenterKind, Regis
 from app.domain.contact_center_connection import ContactCenterConnectionService
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.networks import NetworkList
+from app.domain.webex_connection import WebexConnection
 from tests.fakes.clock import FixedClock
-from tests.fakes.integrations import FakeContactCenterConnections, FakeOrganisationDispatchers
+from tests.fakes.integrations import (
+    FakeContactCenterConnections,
+    FakeOrganisationDispatchers,
+    FakeWebexConnections,
+)
 from tests.fakes.persistence import InMemoryUnitOfWork
 from tests.support.admin import GROUP_ADMIN, ORG_ADMIN, OUTSIDER, SUPER, two_organisations
 from tests.support.domain import NOW
@@ -566,3 +571,48 @@ async def test_without_a_settings_key_no_organisation_is_paused(
     )
 
     assert await service.paused_connections(SUPER) == {}
+
+
+def _with_webex(
+    uow: InMemoryUnitOfWork,
+    clock: FixedClock,
+    connections: FakeContactCenterConnections,
+    webex: FakeWebexConnections,
+) -> ContactCenterConnectionService:
+    return ContactCenterConnectionService(
+        uow, clock, AdminService(uow, clock), connections, lambda: None, webex
+    )
+
+
+async def test_without_a_complete_webex_connection_a_client_id_is_needed(
+    uow: InMemoryUnitOfWork, clock: FixedClock, connections: FakeContactCenterConnections
+) -> None:
+    """ADR 0131 point 2: an incomplete Webex connection does not take over the sign-in."""
+    webex = FakeWebexConnections()
+    webex.connections[1] = WebexConnection("webex-client", None, True, False)
+    service = _with_webex(uow, clock, connections, webex)
+
+    with pytest.raises(DomainError) as refused:
+        await service.save(SUPER, "demo", change(client_id=None))
+
+    assert refused.value.field == "contact_center_connection.client_id"
+    assert not await service.signed_in_by_webex(SUPER, "demo")
+
+
+async def test_a_complete_webex_connection_gives_its_client_and_another_drops_own_secrets(
+    uow: InMemoryUnitOfWork, clock: FixedClock, connections: FakeContactCenterConnections
+) -> None:
+    webex = FakeWebexConnections()
+    service = _with_webex(uow, clock, connections, webex)
+    await service.save(SUPER, "demo", change())
+    webex.connections[1] = WebexConnection("webex-client", None, True, True)
+
+    await service.save(
+        SUPER, "demo", change(client_id=None, client_secret=None, refresh_token=None)
+    )
+
+    stored = connections.connections[1]
+    assert stored.client_id == "webex-client"
+    assert not stored.has_client_secret
+    assert not stored.has_refresh_token
+    assert await service.signed_in_by_webex(SUPER, "demo")

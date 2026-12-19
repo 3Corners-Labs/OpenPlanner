@@ -1,0 +1,61 @@
+# Traefik for the OpenPlanner test cluster on TransIP (ADR 0114 step 3a). Written for the chart
+# traefik/traefik 43.3.1 (Traefik v3.8.2), checked against its values.schema.json:
+#   helm install traefik traefik/traefik --version 43.3.1 -n traefik --create-namespace \
+#     -f deploy/kubernetes/transip-test/values/traefik.yaml
+# ingress-nginx is not used: the Kubernetes project retired it in March 2026.
+
+ingressClass:
+  enabled: true
+  isDefaultClass: true
+  name: traefik
+
+providers:
+  # The middlewares of manifests/middlewares.yaml live in the application's namespace and are
+  # referenced from its own Ingresses, so no cross-namespace references are needed.
+  kubernetesCRD:
+    enabled: true
+    allowCrossNamespace: false
+  kubernetesIngress:
+    enabled: true
+
+# Paths carry management tokens: no access log (docs/runbook.md, Address and proxy).
+accessLog:
+  enabled: false
+
+ports:
+  web:
+    # Port 80 answers with a redirect to https. The redirect is a router of its own; priority 1
+    # puts it below every other router on this port, so the ACME challenge of cert-manager is
+    # answered here and /webhooks/* and /api/* get the 403 of manifests/plain-http.yaml
+    # (docs/runbook.md, Address and proxy: machine paths over http are refused, never redirected).
+    allowACMEByPass: true
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
+          priority: 1
+    # The TransIP load balancer hands on the visitor with the PROXY protocol; trust it only from
+    # the load balancer's own range (TransIP knowledge base 7207, read 2026-12-18). Check the
+    # range on the cluster: a wrong one shows every visitor as one address, or refuses them.
+    proxyProtocol:
+      trustedIPs: [89.41.168.0/26]
+  websecure:
+    proxyProtocol:
+      trustedIPs: [89.41.168.0/26]
+    # No upstream is trusted to send X-Forwarded-*: Traefik replaces them with the address the
+    # PROXY protocol gave, so a caller cannot choose its own (ADR 0124 point 4).
+    forwardedHeaders:
+      trustedIPs: []
+      insecure: false
+
+service:
+  annotations:
+    # The load balancer becomes a TransIP HA-IP (billed separately) that speaks the PROXY
+    # protocol to the nodes.
+    service.beta.kubernetes.io/transip-loadbalancer-protocol: "proxy"
+  spec:
+    type: LoadBalancer
+    # Keep the load balancer's own address as the peer, so that trustedIPs above holds.
+    externalTrafficPolicy: Local

@@ -44,8 +44,8 @@ from app.domain.service_flows import (
     COMBINATIONS,
     FlowRevision,
     IntakeMode,
-    InteractionKind,
     ReadinessPolicy,
+    has_video,
 )
 
 
@@ -113,9 +113,12 @@ IN_DOUBT: frozenset[WorkItemState] = frozenset(
 )
 """Contact-center attempts whose task may or may not exist at the platform."""
 
-ORPHANED: frozenset[WorkItemState] = frozenset({WorkItemState.FENCED, WorkItemState.CANCELLED})
+ORPHANED: frozenset[WorkItemState] = frozenset(
+    {WorkItemState.FENCED, WorkItemState.CANCELLED, WorkItemState.EXPIRED}
+)
 """Ended contact-center attempts whose task, if the platform made one after all, is nobody's:
-fenced, or cancelled with its booking while the create's outcome was unknown."""
+fenced, cancelled with its booking, or expired by the watchdog (ADR 0121 step 27) while the
+create's outcome was unknown."""
 
 
 class WorkChannel(StrEnum):
@@ -200,6 +203,14 @@ class WorkItem:
     def active(self) -> bool:
         """Whether it is the request's active work item."""
         return self.state in ACTIVE_ITEM
+
+    @property
+    def held_by_contact_center(self) -> bool:
+        """Whether the contact center holds the request through it: an active attempt.
+
+        Sent, in doubt or connected; the own queue shows such work as held (ADR 0121 step 28).
+        """
+        return self.active and self.channel is WorkChannel.CONTACT_CENTER
 
     @property
     def started(self) -> bool:
@@ -633,16 +644,23 @@ def booking_phase(status: BookingStatus | None) -> BookingPhase:
 
 
 def is_request_work(revision: FlowRevision | None) -> bool:
-    """Return whether bookings of ``revision`` are request work: not legacy and without video.
+    """Return whether bookings of ``revision`` are request work: a flow that is not legacy.
 
     The one rule of the queue (``RequestWork.handles``) and of the watchdog's unclaimed
-    bookings, so a video flow never gets a request (or a false ``expired`` one).
+    bookings. A video flow is request work since ADR 0121 row 36: claimed, started and completed
+    like any other, with the booking's meeting beside it (``without_video`` tells them apart).
+    A legacy flow keeps the queue it always had.
     """
-    return (
-        revision is not None
-        and not revision.legacy
-        and revision.interaction_kind is not InteractionKind.VIDEO
-    )
+    return revision is not None and not revision.legacy
+
+
+def without_video(revision: FlowRevision | None) -> bool:
+    """Return whether bookings of ``revision`` are request work without a video call (A19).
+
+    Such work has no meeting, no join link and no video state in the queue; request work of a
+    video flow shows them as a legacy booking does.
+    """
+    return is_request_work(revision) and revision is not None and not has_video(revision, True)
 
 
 def needs_check_in(revision: FlowRevision | None) -> bool:

@@ -7,7 +7,8 @@ skipped with a reason, ADR 0068) and logging. Failures are classified by the run
 
     create_video_room  ─► CallService.ensure_meeting
     dispatch_wxcc_task ─► CallService.ensure_task   (waits for the meeting; member
-                          DISPATCH_CONTACT_CENTER_TASK, ADR 0032)
+                          DISPATCH_CONTACT_CENTER_TASK, ADR 0032; an unknown outcome is
+                          never retried, ADR 0123 point 8)
     delete_video_room  ─► CallService.delete_meeting
     delete_trial_call  ─► CallService.delete_trial_call   (ADR 0071)
     rename_guest       ─► CallService.rename_guest        (ADR 0123 point 7; added by the purge)
@@ -21,8 +22,9 @@ center, and an attempt in doubt is never retried.
 import structlog
 
 from app.adapters.db.jobs import ClaimedJob
+from app.domain import contact_center_attempts as attempts
 from app.domain.booking import Booking
-from app.domain.call_service import CallService
+from app.domain.call_service import NO_CONNECTION, CallService
 from app.domain.calls import EventKind
 from app.domain.fallback import FALLBACK
 from app.domain.job_plan import JobType, is_stale
@@ -41,12 +43,15 @@ ALREADY_DONE = "already_done"
 """Skip reason: the meeting or work item exists already (a retry after a partial run)."""
 NO_VIDEO = "no_video"
 """Skip reason: the group has no Webex host, so no meeting is made (ADR 0068)."""
+FLOW_WITHOUT_VIDEO = "flow_without_video"
+"""Skip reason: the booking's flow has no video call, so no meeting is made (ADR 0121 row 36,
+A19)."""
 OWN_QUEUE = "own_queue"
 """Skip reason: the group's agents pick bookings up in OpenPlanner (ADR 0043): no work item."""
 NO_DISPATCH = "no_dispatch"
 """Skip reason: the group's contact-center routing is missing or incomplete: no task."""
-NO_GUEST_KEY = "no_guest_key"
-"""Skip reason: this worker has no video provider or no key to work out the guest's subject."""
+OUTCOME_UNKNOWN = attempts.OUTCOME_UNKNOWN
+"""Skip reason: a create's outcome is unknown, so no second task is tried (ADR 0123 point 8)."""
 
 FAILURE_EVENTS = {
     JobType.CREATE_VIDEO_ROOM: EventKind.MEETING_FAILED,
@@ -126,7 +131,8 @@ class CallJobs:
             log.info("job.skipped", job_id=job.id, reason=NO_BOOKING)
             return NO_BOOKING
         if job.type is JobType.DELETE_VIDEO_ROOM:
-            await self._calls.delete_meeting(booking, group)
+            if (reason := await self._calls.delete_meeting(booking, group)) is not None:
+                return _skipped(job, reason)
         elif job.type is JobType.DELETE_TRIAL_CALL:
             if job.pinned_start is not None and (
                 booking.trial is None or booking.trial.expires_at != job.pinned_start
@@ -134,15 +140,15 @@ class CallJobs:
                 # Bound to an older trial that was replaced: the newer one has its own cleanup.
                 log.info("job.skipped", job_id=job.id, reason=STALE)
                 return STALE
-            await self._calls.delete_trial_call(booking, group)
+            if (reason := await self._calls.delete_trial_call(booking, group)) is not None:
+                return _skipped(job, reason)
         elif job.type is JobType.END_WXCC_TASK:
             await self._calls.end_task(booking, group)
         elif job.type is JobType.RENAME_GUEST:
             # ADR 0123 point 7: after the purge, so the booking has no contact and nothing to
             # compare; the subject comes from its id and the keys.
-            if not await self._calls.rename_guest(booking):
-                log.info("job.skipped", job_id=job.id, reason=NO_GUEST_KEY)
-                return NO_GUEST_KEY
+            if (reason := await self._calls.rename_guest(booking)) is not None:
+                return _skipped(job, reason)
         elif is_stale(job.pinned_start, booking):
             log.info("job.skipped", job_id=job.id, reason=STALE)
             return STALE
@@ -157,13 +163,29 @@ class CallJobs:
             # ADR 0082 point 11: the contact center is down; the booking went to the own queue.
             log.info("job.skipped", job_id=job.id, reason=FALLBACK)
             return FALLBACK
-        elif (reason := nothing_to_do(job.type, booking, group)) is not None:
+        elif (
+            reason := nothing_to_do(
+                job.type,
+                booking,
+                group,
+                video=job.type is not JobType.CREATE_VIDEO_ROOM
+                or await self._calls.flow_has_video(booking),
+            )
+        ) is not None:
             log.info("job.skipped", job_id=job.id, reason=reason)
             return reason
         elif job.type is JobType.CREATE_VIDEO_ROOM:
-            await self._calls.ensure_meeting(booking, group)
+            # ``nothing_to_do`` let only a booking that gets a meeting through: one that still
+            # has none after this found no connection to make it with.
+            if (await self._calls.ensure_meeting(booking, group)).meeting is None:
+                return _skipped(job, NO_CONNECTION)
         else:
-            await self._calls.ensure_task(booking, group)
+            done = await self._calls.ensure_task(booking, group)
+            if done.contact_center_task is None and done.attempted_task_kind is not None:
+                # ADR 0123 point 8: the create's outcome is unknown; never a second task. The
+                # task that shows up later is adopted by its origin.
+                log.info("job.skipped", job_id=job.id, reason=OUTCOME_UNKNOWN)
+                return OUTCOME_UNKNOWN
         return None
 
     async def record_failure(self, job: ClaimedJob, code: str, message: str = "") -> None:
@@ -174,16 +196,28 @@ class CallJobs:
             await self._calls.dispatch_failed(job.booking_id)
 
 
-def nothing_to_do(job_type: JobType, booking: Booking, group: Group) -> str | None:
+def _skipped(job: ClaimedJob, reason: str) -> str:
+    """Log that ``job`` is skipped for ``reason`` and return the reason."""
+    log.info("job.skipped", job_id=job.id, reason=reason)
+    return reason
+
+
+def nothing_to_do(
+    job_type: JobType, booking: Booking, group: Group, *, video: bool = True
+) -> str | None:
     """Return why a meeting or work item job has nothing to do, or ``None`` when it has.
 
     A job that does nothing is recorded as skipped with this reason (ADR 0068), so the audit
-    log never says "succeeded" about a work item that was never created.
+    log never says "succeeded" about a work item that was never created. ``video`` says whether
+    the booking is a video call by its flow (``app.domain.booking_video``); a meeting job of a
+    flow without video has nothing to do (ADR 0121 row 36).
     """
     if job_type is JobType.CREATE_VIDEO_ROOM:
         if booking.meeting is not None:
             return ALREADY_DONE
-        return None if group.video_enabled else NO_VIDEO
+        if not group.video_enabled:
+            return NO_VIDEO
+        return None if video else FLOW_WITHOUT_VIDEO
     if booking.contact_center_task:
         return ALREADY_DONE
     if group.dispatch_enabled:

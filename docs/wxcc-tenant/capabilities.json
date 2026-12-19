@@ -1,0 +1,76 @@
+{
+  "as_of": "2026-12-17",
+  "source": "https://developer.webex.com/webex-contact-center/docs/api/v1/contact-service-queues and https://developer.webex.com/docs/contact-center-mcp-server",
+  "kinds": {
+    "skills": {
+      "api": "POST /organization/{orgid}/skill",
+      "api_remove": "DELETE /organization/{orgid}/skill/{id}",
+      "by_hand": "Control Hub, Contact Center: skill definitions (screen to confirm in the tenant)"
+    },
+    "skill_profiles": {
+      "api": "POST /organization/{orgid}/skill-profile",
+      "api_remove": "DELETE /organization/{orgid}/skill-profile/{id}",
+      "read": "wxcc-view-config skill-profile",
+      "by_hand": "Control Hub, Contact Center: skill profiles (screen to confirm in the tenant)"
+    },
+    "multimedia_profiles": {
+      "api": "POST /organization/{orgid}/multimedia-profile",
+      "api_remove": "DELETE /organization/{orgid}/multimedia-profile/{id}",
+      "by_hand": "Control Hub > Contact Center > User management > Multimedia profiles"
+    },
+    "sites": {
+      "api": "POST /organization/{orgid}/site",
+      "api_remove": "DELETE /organization/{orgid}/site/{id}",
+      "by_hand": "Control Hub, Contact Center: sites (screen to confirm in the tenant)"
+    },
+    "desktop_layouts": {
+      "api": "POST /organization/{orgid}/desktop-layout",
+      "api_remove": "DELETE /organization/{orgid}/desktop-layout/{id}",
+      "by_hand": "Control Hub, Contact Center: desktop layouts (screen to confirm in the tenant)"
+    },
+    "teams": {
+      "api": "POST /organization/{orgid}/team",
+      "api_remove": "DELETE /organization/{orgid}/team/{id}",
+      "read": "wxcc-view-config team",
+      "by_hand": "Control Hub, Contact Center: teams (screen to confirm in the tenant)"
+    },
+    "users": {
+      "api": "PATCH /organization/{orgid}/user/{id} (teams and profiles only; a user is made in Control Hub)",
+      "api_remove": "PATCH /organization/{orgid}/user/{id} (out of this environment's teams and profiles)",
+      "read": "wxcc-view-config user",
+      "by_hand": "Control Hub, Contact Center: users (screen to confirm in the tenant)"
+    },
+    "queues": {
+      "api": "POST /organization/{orgid}/v2/contact-service-queue",
+      "api_remove": "DELETE /organization/{orgid}/contact-service-queue/{id}",
+      "read": "wxcc-view-config contact-service-queue",
+      "by_hand": "Control Hub > Contact Center > Customer experience > Queues"
+    },
+    "channels": {
+      "api": "POST /organization/{orgid}/channel",
+      "api_remove": "DELETE /organization/{orgid}/channel/{id}",
+      "by_hand": "Control Hub > Contact Center > Digital settings > Custom Channels"
+    },
+    "assets": {
+      "api": "POST /organization/{orgid}/asset",
+      "api_remove": "DELETE /organization/{orgid}/asset/{id}",
+      "by_hand": "Control Hub > Contact Center > Digital settings > Assets"
+    },
+    "flows": {
+      "api": "POST /{orgId}/project/{projectId}/v2/flows:import, then POST /{orgId}/project/{projectId}/flows/{flowId}:publish",
+      "api_remove": "DELETE /{orgId}/project/{projectId}/flows/{flowId}",
+      "read": "wxcc-get-flow",
+      "write": "wxcc-get-flow-template, wxcc-describe-activity, wxcc-get-choices, wxcc-validate-flow, wxcc-create-flow",
+      "by_hand": "Control Hub > Contact Center > Customer experience > Flows (Flow Designer)",
+      "after": "the MCP tools do not publish a flow: publish it through the API or in Flow Designer"
+    },
+    "entry_points": {
+      "api": "POST /organization/{orgid}/entry-point",
+      "api_remove": "DELETE /organization/{orgid}/entry-point/{id}",
+      "read": "wxcc-view-config entry-point",
+      "write": "wxcc-admin-config entry-point",
+      "remove": "wxcc-admin-config entry-point",
+      "by_hand": "Control Hub > Contact Center > Customer experience > Channels"
+    }
+  }
+}

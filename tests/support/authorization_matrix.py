@@ -366,11 +366,26 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
         "/admin/help/group-settings": statuses(200, 200, 200, 200, 200, 200, 403),
         "/admin/help/nope": statuses(404, 404, 404, 404, 404, 404, 403),
     },
+    # The release notes and the open-source components: every admin, for transparency.
+    "GET /admin/help/release-notes": {
+        "/admin/help/release-notes": statuses(200, 200, 200, 200, 200, 200, 403)
+    },
+    "GET /admin/help/components": {
+        # Administrators only (PO, 2026-12-19): not the auditor, not the agent.
+        "/admin/help/components": statuses(200, 200, 200, 200, 403, 403, 403)
+    },
     # Integrations and secrets: superuser only.
     "GET /admin/integrations": {"/admin/integrations": statuses(200, 403, 403, 403, 403, 403, 403)},
     # ADR 0082: the Service App check from Koppelingen; whoever manages integrations.
     "POST /admin/integrations/service-app-check": {
         "/admin/integrations/service-app-check": statuses(303, 403, 403, 403, 403, 403, 403)
+    },
+    # The registration check and delivery test of webhooks-list and webhooks-health.
+    "POST /admin/integrations/registrations-check": {
+        "/admin/integrations/registrations-check": statuses(303, 403, 403, 403, 403, 403, 403)
+    },
+    "POST /admin/integrations/delivery-test": {
+        "/admin/integrations/delivery-test": statuses(303, 403, 403, 403, 403, 403, 403)
     },
     # Organisations: create and edit, superuser only (HANDOVER §6).
     # ADR 0047 step 3: organisation.view opens the organisations in reach; an admin of exactly
@@ -550,6 +565,9 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
     "POST /admin/updates/update": {
         "/admin/updates/update": statuses(409, 403, 403, 403, 403, 403, 403)
     },
+    "POST /admin/updates/channel": {
+        "/admin/updates/channel": statuses(303, 403, 403, 403, 403, 403, 403),
+    },
     "POST /admin/updates/restore": {
         "/admin/updates/restore": statuses(409, 403, 403, 403, 403, 403, 403),
     },
@@ -569,55 +587,104 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
         "/admin/maintenance/off": statuses(303, 403, 403, 403, 403, 403, 403),
     },
     # Message channels (SMTP, SMS gateway) per organisation: secrets, so superuser only.
+    "GET /admin/organisations/{org}/integrations": {
+        "/admin/organisations/demo/integrations": statuses(200, 403, 403, 403, 403, 403, 403),
+        "/admin/organisations/andere/integrations": statuses(200, 403, 403, 403, 403, 403, 403),
+        "/admin/organisations/nope/integrations": statuses(404, 403, 403, 403, 403, 403, 403),
+    },
+    # ADR 0131 point 9: the old address of *Kanalen*, under the same permission as the page.
     "GET /admin/organisations/{org}/channels": {
-        "/admin/organisations/demo/channels": statuses(200, 403, 403, 403, 403, 403, 403),
-        "/admin/organisations/andere/channels": statuses(200, 403, 403, 403, 403, 403, 403),
-        "/admin/organisations/nope/channels": statuses(404, 403, 403, 403, 403, 403, 403),
+        "/admin/organisations/demo/channels": statuses(308, 403, 403, 403, 403, 403, 403),
+        "/admin/organisations/andere/channels": statuses(308, 403, 403, 403, 403, 403, 403),
+        # The redirect looks nothing up: an unknown organisation is answered at the new address.
+        "/admin/organisations/nope/channels": statuses(308, 403, 403, 403, 403, 403, 403),
     },
-    "POST /admin/organisations/{org}/channels/email": {
-        "/admin/organisations/demo/channels/email": statuses(422, 403, 403, 403, 403, 403, 403),
+    # ADR 0131 point 9: a form posted from a page opened before the move, sent on with a 308.
+    "POST /admin/organisations/{org}/channels/{rest:path}": {
+        "/admin/organisations/demo/channels/email": statuses(308, 403, 403, 403, 403, 403, 403),
+        "/admin/organisations/andere/channels/sms": statuses(308, 403, 403, 403, 403, 403, 403),
     },
-    "POST /admin/organisations/{org}/channels/email/test": {
-        "/admin/organisations/demo/channels/email/test": statuses(
+    # ADR 0132 step 1: the contact-center card's page *Inrichting*, read only, integrations.manage.
+    "GET /admin/organisations/{org}/integrations/contact-center/provisioning": {
+        "/admin/organisations/demo/integrations/contact-center/provisioning": statuses(
+            200, 403, 403, 403, 403, 403, 403
+        ),
+        "/admin/organisations/nope/integrations/contact-center/provisioning": statuses(
+            404, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    # ADR 0132 step 1: the comparison asks the tenant, so it is a POST; read only, no redirect.
+    "POST /admin/organisations/{org}/integrations/contact-center/provisioning": {
+        "/admin/organisations/demo/integrations/contact-center/provisioning": statuses(
+            200, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/integrations/email": {
+        "/admin/organisations/demo/integrations/email": statuses(422, 403, 403, 403, 403, 403, 403),
+    },
+    "POST /admin/organisations/{org}/integrations/email/test": {
+        "/admin/organisations/demo/integrations/email/test": statuses(
             422, 403, 403, 403, 403, 403, 403
         ),
     },
     # ADR 0073: the sender domain check; without a sender there is nothing to check (422).
-    "POST /admin/organisations/{org}/channels/email/domain": {
-        "/admin/organisations/demo/channels/email/domain": statuses(
+    "POST /admin/organisations/{org}/integrations/email/domain": {
+        "/admin/organisations/demo/integrations/email/domain": statuses(
             422, 403, 403, 403, 403, 403, 403
         ),
     },
-    "POST /admin/organisations/{org}/channels/sms": {
-        "/admin/organisations/demo/channels/sms": statuses(422, 403, 403, 403, 403, 403, 403),
+    "POST /admin/organisations/{org}/integrations/sms": {
+        "/admin/organisations/demo/integrations/sms": statuses(422, 403, 403, 403, 403, 403, 403),
+    },
+    # ADR 0131 point 1: the organisation's own Webex connection (integrations.manage); the check
+    # without the secrets and the removal without a connection send the superuser back.
+    "POST /admin/organisations/{org}/integrations/webex": {
+        "/admin/organisations/demo/integrations/webex": statuses(422, 403, 403, 403, 403, 403, 403),
+    },
+    "POST /admin/organisations/{org}/integrations/webex/check": {
+        "/admin/organisations/demo/integrations/webex/check": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/integrations/webex/delete": {
+        "/admin/organisations/demo/integrations/webex/delete": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
     },
     # ADR 0032 point 9: the organisation's own contact-center connection (integrations.manage).
-    "POST /admin/organisations/{org}/channels/contact-center": {
-        "/admin/organisations/demo/channels/contact-center": statuses(
+    "POST /admin/organisations/{org}/integrations/contact-center": {
+        "/admin/organisations/demo/integrations/contact-center": statuses(
             422, 403, 403, 403, 403, 403, 403
         ),
     },
-    "POST /admin/organisations/{org}/channels/contact-center/webhook-secret": {
-        "/admin/organisations/demo/channels/contact-center/webhook-secret": statuses(
+    "POST /admin/organisations/{org}/integrations/contact-center/webhook-secret": {
+        "/admin/organisations/demo/integrations/contact-center/webhook-secret": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    # ADR 0124 point 15: the secret of the address for message deliveries, shown once; without a
+    # connection the superuser is sent back to the card with a refusal.
+    "POST /admin/organisations/{org}/integrations/contact-center/message-secret": {
+        "/admin/organisations/demo/integrations/contact-center/message-secret": statuses(
             303, 403, 403, 403, 403, 403, 403
         ),
     },
     # ADR 0124 point 9: the pause; without the state wanted the superuser gets a 422.
-    "POST /admin/organisations/{org}/channels/contact-center/inbound": {
-        "/admin/organisations/demo/channels/contact-center/inbound": statuses(
+    "POST /admin/organisations/{org}/integrations/contact-center/inbound": {
+        "/admin/organisations/demo/integrations/contact-center/inbound": statuses(
             422, 403, 403, 403, 403, 403, 403
         ),
     },
-    "POST /admin/organisations/{org}/channels/contact-center/delete": {
-        "/admin/organisations/demo/channels/contact-center/delete": statuses(
+    "POST /admin/organisations/{org}/integrations/contact-center/delete": {
+        "/admin/organisations/demo/integrations/contact-center/delete": statuses(
             303, 403, 403, 403, 403, 403, 403
         ),
     },
-    "POST /admin/organisations/{org}/channels/{channel}/remove": {
-        "/admin/organisations/demo/channels/sms/remove": statuses(
+    "POST /admin/organisations/{org}/integrations/{channel}/remove": {
+        "/admin/organisations/demo/integrations/sms/remove": statuses(
             409, 403, 403, 403, 403, 403, 403
         ),
-        "/admin/organisations/demo/channels/fax/remove": statuses(
+        "/admin/organisations/demo/integrations/fax/remove": statuses(
             404, 403, 403, 403, 403, 403, 403
         ),
     },
@@ -730,23 +797,23 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
     "POST /admin/integrations/alerts/bot": {
         "/admin/integrations/alerts/bot": statuses(303, 403, 403, 403, 403, 403, 403),
     },
-    "POST /admin/organisations/{org}/channels/alerts/targets": {
-        "/admin/organisations/demo/channels/alerts/targets": statuses(
+    "POST /admin/organisations/{org}/integrations/alerts/targets": {
+        "/admin/organisations/demo/integrations/alerts/targets": statuses(
             303, 403, 403, 403, 403, 403, 403
         ),
     },
-    "POST /admin/organisations/{org}/channels/alerts/targets/{target_id}/remove": {
-        "/admin/organisations/demo/channels/alerts/targets/999/remove": statuses(
+    "POST /admin/organisations/{org}/integrations/alerts/targets/{target_id}/remove": {
+        "/admin/organisations/demo/integrations/alerts/targets/999/remove": statuses(
             303, 403, 403, 403, 403, 403, 403
         ),
     },
-    "POST /admin/organisations/{org}/channels/alerts/targets/{target_id}/test": {
-        "/admin/organisations/demo/channels/alerts/targets/999/test": statuses(
+    "POST /admin/organisations/{org}/integrations/alerts/targets/{target_id}/test": {
+        "/admin/organisations/demo/integrations/alerts/targets/999/test": statuses(
             303, 403, 403, 403, 403, 403, 403
         ),
     },
-    "POST /admin/organisations/{org}/channels/alerts/bot": {
-        "/admin/organisations/demo/channels/alerts/bot": statuses(
+    "POST /admin/organisations/{org}/integrations/alerts/bot": {
+        "/admin/organisations/demo/integrations/alerts/bot": statuses(
             303, 403, 403, 403, 403, 403, 403
         ),
     },

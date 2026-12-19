@@ -41,6 +41,7 @@ ALL_SLOTS = {
     "db/uow.py:list_suspended_bookings": "closures keep pool places: all suspended bookings",
     "db/uow.py:latest_suspended_end": "when the last suspended booking ends, pool ones included",
     "db/uow.py:count_future_bookings": "a group's future bookings gate its removal, any slot",
+    "db/uow.py:count_meetings_elsewhere": "meetings of every booking, a pool booking's too",
     "db/uow.py:upcoming_starts_for_email": "the limit per email is about the person",
     "db/uow.py:get_direct_calls": "direct-call slots are never pool slots (kind direct)",
     "db/uow.py:count_active_bookings": "places taken in one slot by id",
@@ -54,6 +55,7 @@ ALL_SLOTS = {
     "db/rollup.py:find_rollable": "rolls up purged bookings, any slot",
     "db/usage_rollup.py:find_unbackfilled": "facts of every booking, a pool booking among them",
     "db/usage_slots.py:ended_slots": "closes every ended slot; a pool slot by the pool rule",
+    "db/usage_pools.py:_held_intervals": "the pool report reads one counted pool's slots by id",
     "db/usage_slots.py:_bookings_of": "bookings of the slots ended_slots chose",
     # Erasing and seeding.
     "db/config_group.py:write_group": "a configuration import replaces the group's slots",

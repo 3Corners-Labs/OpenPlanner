@@ -18,22 +18,32 @@ from app.domain.integration import EventOutcome
 from app.domain.job_plan import JobType
 from app.domain.ports import IntegrationError
 from app.domain.request_dispatch import IN_DOUBT_SKIP, OWN_QUEUE
-from app.domain.service_flows import FlowRevision, InteractionKind
+from app.domain.scheduling import JoinClient
+from app.domain.service_flows import InteractionKind
 from app.domain.service_requests import (
     HandlingState,
-    ServiceRequest,
     WorkChannel,
-    WorkItem,
     WorkItemState,
 )
+from app.domain.slot_close import CLOSE_DELAY
+from app.domain.usage import FactKind, UsageFact, UsageOutcome
 from app.domain.webhook_replay import INSTALLATION_SCOPE
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import InMemoryUnitOfWork
-from tests.support.contact_center_requests import CC_FLOW, WINDOW, Desk, cc_world, desk
+from tests.support.contact_center_requests import (
+    CC_FLOW,
+    SOURCE,
+    WINDOW,
+    Desk,
+    cc_world,
+    desk,
+    dispatch,
+    event,
+    items_of,
+    request_of,
+)
 from tests.support.domain import webex_routing
 from tests.support.request_work import AGENT, FLOW, at, book
-
-SOURCE = "webex_cc"
 
 
 @pytest.fixture
@@ -44,41 +54,6 @@ def uow() -> InMemoryUnitOfWork:
 @pytest.fixture
 def the_desk(uow: InMemoryUnitOfWork, clock: FixedClock) -> Desk:
     return desk(uow, clock)
-
-
-def request_of(uow: InMemoryUnitOfWork, booking_id: int) -> ServiceRequest:
-    """Return the one request of ``booking_id``."""
-    return next(r for r in uow.state.requests.values() if r.booking_id == booking_id)
-
-
-def items_of(uow: InMemoryUnitOfWork, booking_id: int) -> list[WorkItem]:
-    """Return the work items of the request of ``booking_id``, oldest first."""
-    request = request_of(uow, booking_id)
-    found = [i for i in uow.state.work_items.values() if i.request_id == request.id]
-    return sorted(found, key=lambda i: i.id or 0)
-
-
-async def dispatch(the_desk: Desk, booking_id: int) -> str | None:
-    """Run the dispatch of ``booking_id`` as the dispatch job does."""
-    booking = the_desk.uow.state.bookings[booking_id]
-    group = the_desk.uow.state.groups[booking.group_id]
-    revision = await the_desk.dispatch.handles(booking)
-    assert isinstance(revision, FlowRevision)
-    return await the_desk.dispatch.dispatch(booking, group, revision)
-
-
-async def event(the_desk: Desk, task_id: str, kind: EventKind, origin: str = "") -> EventOutcome:
-    """Deliver one platform event of ``task_id``."""
-    return await the_desk.integration.record_task_event(
-        task_id,
-        kind,
-        the_desk.clock.now(),
-        origin=origin,
-        provider=ContactCenterKind.WEBEX_CC,
-        source=SOURCE,
-        scope=INSTALLATION_SCOPE,
-        body_identity="",
-    )
 
 
 async def test_a_task_without_a_meeting_reaches_the_contact_center_once(
@@ -123,7 +98,7 @@ async def test_the_own_queue_and_the_contact_center_never_hold_one_request(
     assert await dispatch(the_desk, second) is None
     with pytest.raises(DomainError) as excinfo:
         await the_desk.queue.claim(AGENT, "demo", second)
-    assert excinfo.value.code is ErrorCode.ALREADY_CLAIMED
+    assert excinfo.value.code is ErrorCode.HELD_BY_CONTACT_CENTER
     assert len(the_desk.dispatcher.items) == 1
     for booking_id in (first, second):
         assert len([i for i in items_of(uow, booking_id) if i.active]) == 1
@@ -166,7 +141,7 @@ async def test_an_unknown_outcome_is_never_retried_and_blocks_the_own_queue(
     at(clock)
     with pytest.raises(DomainError) as excinfo:
         await the_desk.queue.claim(AGENT, "demo", booking_id)
-    assert excinfo.value.code is ErrorCode.ALREADY_CLAIMED
+    assert excinfo.value.code is ErrorCode.HELD_BY_CONTACT_CENTER
 
 
 async def test_a_late_task_of_an_attempt_in_doubt_is_adopted(
@@ -197,9 +172,11 @@ async def test_an_adopted_task_keeps_the_kind_its_create_was_tried_as(
     given the kind the create was tried as, never one read from the routing afterwards."""
     state = uow.state
     state.groups[1] = replace(
-        state.groups[1], contact_center=webex_routing(task_kind=TaskKind.CONVERSATION)
+        state.groups[1],
+        contact_center=webex_routing(task_kind=TaskKind.CONVERSATION),
+        join_client=JoinClient.EMBEDDED,
     )
-    conversation_desk = desk(uow, clock, conversation_enabled=True)
+    conversation_desk = desk(uow, clock, uses_call_page=True)
     booking_id = await book(uow, clock, CC_FLOW)
     conversation_desk.dispatcher.error = IntegrationError(
         "unreachable", retryable=True, ambiguous=True
@@ -224,9 +201,11 @@ async def test_a_failed_attempt_leaves_no_kind_and_the_next_attempt_is_labelled_
     so it reads the latest attempt."""
     state = uow.state
     state.groups[1] = replace(
-        state.groups[1], contact_center=webex_routing(task_kind=TaskKind.CONVERSATION)
+        state.groups[1],
+        contact_center=webex_routing(task_kind=TaskKind.CONVERSATION),
+        join_client=JoinClient.EMBEDDED,
     )
-    the_desk = desk(uow, clock, conversation_enabled=True)
+    the_desk = desk(uow, clock, uses_call_page=True)
     booking_id = await book(uow, clock, CC_FLOW)
     the_desk.dispatcher.error = IntegrationError("rejected_409", retryable=False)
 
@@ -235,9 +214,9 @@ async def test_a_failed_attempt_leaves_no_kind_and_the_next_attempt_is_labelled_
 
     booking = uow.state.bookings[booking_id]
     assert booking.contact_center_task is None
-    assert booking.attempted_task_kind is TaskKind.FORM  # cleared by the final failure
+    assert booking.attempted_task_kind is None  # cleared by the final failure
     uow.state.groups[1] = replace(uow.state.groups[1], contact_center=webex_routing())  # a form now
-    the_desk = desk(uow, clock, conversation_enabled=True)
+    the_desk = desk(uow, clock, uses_call_page=True)
     the_desk.dispatcher.error = IntegrationError("unreachable", retryable=True, ambiguous=True)
     at(clock)
     assert await dispatch(the_desk, booking_id) == IN_DOUBT_SKIP
@@ -255,9 +234,11 @@ async def test_an_attempt_keeps_its_kind_while_it_is_in_doubt_and_loses_it_with_
 ) -> None:
     state = uow.state
     state.groups[1] = replace(
-        state.groups[1], contact_center=webex_routing(task_kind=TaskKind.CONVERSATION)
+        state.groups[1],
+        contact_center=webex_routing(task_kind=TaskKind.CONVERSATION),
+        join_client=JoinClient.EMBEDDED,
     )
-    the_desk = desk(uow, clock, conversation_enabled=True)
+    the_desk = desk(uow, clock, uses_call_page=True)
     booking_id = await book(uow, clock, CC_FLOW)
     the_desk.dispatcher.error = IntegrationError("unreachable", retryable=True, ambiguous=True)
 
@@ -267,7 +248,7 @@ async def test_an_attempt_keeps_its_kind_while_it_is_in_doubt_and_loses_it_with_
     await event(the_desk, "late-5", EventKind.TASK_CONNECTED, reference)
 
     booking = uow.state.bookings[booking_id]
-    assert booking.attempted_task_kind is TaskKind.FORM  # stored task: nothing left to adopt
+    assert booking.attempted_task_kind is None  # stored task: nothing left to adopt
     assert booking.contact_center_task is not None
     assert booking.contact_center_task.task_kind is TaskKind.CONVERSATION
 
@@ -278,9 +259,11 @@ async def test_a_conversation_is_not_created_while_the_switch_is_off(
     """The switch also holds at dispatch: the routing holds a conversation, a form is made."""
     state = uow.state
     state.groups[1] = replace(
-        state.groups[1], contact_center=webex_routing(task_kind=TaskKind.CONVERSATION)
+        state.groups[1],
+        contact_center=webex_routing(task_kind=TaskKind.CONVERSATION),
+        join_client=JoinClient.EMBEDDED,
     )
-    off = desk(uow, clock, conversation_enabled=False)
+    off = desk(uow, clock, uses_call_page=False)
     booking_id = await book(uow, clock, CC_FLOW)
 
     assert await dispatch(off, booking_id) is None
@@ -369,6 +352,50 @@ async def test_a_failed_task_goes_back_to_the_own_queue(
     [item] = items_of(uow, booking_id)
     assert item.state is WorkItemState.FAILED
     assert request_of(uow, booking_id).handling is HandlingState.QUEUED
+
+
+async def test_the_own_queue_shows_work_the_contact_center_holds_as_held(
+    the_desk: Desk, uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    """Step 28 (E10): held, not open; no claim offered, not next, never "not picked up".
+
+    Once the platform gives the work back (``task:failed``) the row is open again.
+    """
+    booking_id = await book(uow, clock, CC_FLOW)
+    await dispatch(the_desk, booking_id)
+    at(clock, 20)  # well past ``not_picked_up_minutes``
+
+    view = await the_desk.queue.view(AGENT, "demo")
+
+    [row] = [r for r in view.rows if r.booking_id == booking_id]
+    assert (row.held, row.claimed, row.overdue) == (True, False, False)
+    assert view.next_booking_id is None
+    with pytest.raises(DomainError) as excinfo:
+        await the_desk.queue.claim_next(AGENT, "demo")
+    assert excinfo.value.code is ErrorCode.QUEUE_EMPTY
+
+    task = uow.state.bookings[booking_id].contact_center_task
+    assert task is not None
+    await event(the_desk, task.id, EventKind.TASK_FAILED)
+    back = await the_desk.queue.view(AGENT, "demo")
+
+    [row] = [r for r in back.rows if r.booking_id == booking_id]
+    assert not row.held
+    assert back.next_booking_id == booking_id
+
+
+async def test_an_attempt_in_doubt_is_held_too(
+    the_desk: Desk, uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    """Outcome unknown: the contact center may hold it, so the own queue does not offer it."""
+    booking_id = await book(uow, clock, CC_FLOW)
+    the_desk.dispatcher.error = IntegrationError("unreachable", retryable=True, ambiguous=True)
+    await dispatch(the_desk, booking_id)
+    at(clock)
+
+    view = await the_desk.queue.view(AGENT, "demo")
+
+    assert [r.held for r in view.rows if r.booking_id == booking_id] == [True]
 
 
 async def test_an_event_during_the_create_never_ends_the_task_it_creates(
@@ -549,3 +576,28 @@ async def test_a_failed_task_tells_the_team_and_an_early_end_completes(
     [item] = items_of(uow, ending)
     assert (item.state, item.started_at, item.pool_id) == (WorkItemState.COMPLETED, None, None)
     assert request_of(uow, ending).handling is HandlingState.COMPLETED
+
+
+async def test_a_task_that_ends_after_the_slot_was_closed_writes_the_outcome_then(
+    the_desk: Desk, uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    """G41: the closing found the booking still confirmed; the end of the task counts it."""
+    booking_id = await book(uow, clock, CC_FLOW)
+    await dispatch(the_desk, booking_id)
+    task = uow.state.bookings[booking_id].contact_center_task
+    assert task is not None
+    at(clock)
+    await event(the_desk, task.id, EventKind.TASK_CONNECTED)
+    slot = uow.state.slots[uow.state.bookings[booking_id].slot_id]
+    uow.state.slots_closed_until = slot.end + CLOSE_DELAY
+    clock.advance(timedelta(hours=3))
+
+    await event(the_desk, task.id, EventKind.TASK_ENDED)
+
+    [fact] = [
+        f
+        for f in uow.state.usage_facts
+        if isinstance(f, UsageFact) and f.kind is FactKind.BOOKING_OUTCOME
+    ]
+    assert fact.outcome is UsageOutcome.COMPLETED
+    assert fact.bucket_hour == slot.start

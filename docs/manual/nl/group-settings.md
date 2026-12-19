@@ -133,7 +133,7 @@ eindigt, staat in [Contactcenter inrichten](contact-center-setup.md), stap 10.
 ### Webex-ruimte van het team (terugval)
 
 Optioneel. Het id van de Webex-ruimte van het team. Bij terugval plaatst de bot van de organisatie
-(zie *Meldingen aan beheerders* op Kanalen) daar een bericht, en per afspraak die in de wachtrij
+(zie *Meldingen aan beheerders* op Koppelingen van de organisatie) daar een bericht, en per afspraak die in de wachtrij
 komt de begintijd, de voornaam en een link naar de wachtrij. Nooit de link naar het gesprek: die
 krijgt alleen wie de afspraak oppakt. Die berichten blijven in Webex staan nadat OpenPlanner de
 gegevens van de afspraak heeft verwijderd; zie [Contactcenter inrichten](contact-center-setup.md),
@@ -435,10 +435,35 @@ aangezet (de platforminstelling *embedded_call_enabled*), en pas nadat de contro
 App op **Koppelingen** een gast bij het videoplatform heeft kunnen aanmaken (de gastrechten van de
 Service App). Dat is nodig voor het hele team: zonder die rechten kan geen deelnemer meedoen. Staat
 de platforminstelling later uit, dan blijft uw keuze staan, maar de deelnemers van dit team worden
-dan voorlopig doorgestuurd naar Webex, direct in de browser. Het proefgesprek opent voorlopig nog in
-Webex. De teksten in de bevestiging, op de pagina voor het gesprek en op de proefgesprekpagina
+dan voorlopig doorgestuurd naar Webex, direct in de browser. De teksten in de bevestiging, op de pagina voor het gesprek en op de proefgesprekpagina
 volgen deze keuze. Webex kan het gedrag van de directe browserlink zelf wijzigen; ziet de deelnemer
 toch de keuze tussen app en browser, zet het dan op **Webex laat de deelnemer kiezen**.
+
+Een dienst die de gesprekspagina gebruikt krijgt vergaderingen zonder de eigen chat van het
+videoplatform (ook het proefgesprek), omdat de chat naast de pagina van onszelf is. Het
+proefgesprek van zo'n dienst opent op de gesprekspagina. De koppelingscontrole meldt voor zo'n
+dienst ook of de ondertitelingsoptie (closed captions) van de site aanstaat (een waarschuwing
+als dat niet zo is). Dat zegt niet of live ondertiteling in de gesprekspagina werkt: dat
+probeert u in een echt gesprek. *Gesprek* als soort
+taak kan alleen worden gekozen voor een dienst die de gesprekspagina gebruikt; zolang de dienst
+die niet gebruikt, worden er werkitems gemaakt.
+
+**De chat naast het gesprek.** Is de taak een *gesprek*, dan heeft de gesprekspagina een zijbalk met
+de chat van die afspraak, in elke stap na het begin, ook als het beeld niet kan worden klaargezet
+of de browser de camera of microfoon weigert: de deelnemer kan u altijd bereiken. De deelnemer
+schrijft in het veld (Enter verstuurt, Shift en Enter maken een nieuwe regel) en ziet bij elk
+bericht *Verzonden*, *Aangekomen* of *Niet aangekomen*; u antwoordt in het gesprek in Agent
+Desktop. Uw berichten staan onder de naam van de medewerker die de taak heeft aangenomen, ingesteld
+met de organisatie-instelling voor de naam van de medewerker in het gesprek (standaard de schermnaam, nooit de accountnaam
+tenzij de organisatie dat koos), en onder het woord van de organisatie voor medewerkers als er geen
+is. De zijbalk vraagt de deelnemer geen identiteitsnummers te schrijven; wat iemand schrijft wordt
+niet gefilterd. De chat sluit als de afspraak voorbij is, als u het gesprek beëindigt of als het
+platform een bericht weigert (na het einde): het veld maakt dan plaats voor een zin die zegt
+waarom, en de berichten blijven leesbaar tot de gegevens van de boeking worden verwijderd. Het
+contactcenter bewaart een eigen verslag, dat de verwijdering van OpenPlanner niet bereikt. Hoe
+vaak de pagina naar nieuwe berichten kijkt en hoeveel berichten een deelnemer per minuut mag sturen
+bepaalt de platformbeheerder (platform); het langste bericht de organisatie
+(*Organisatie-instellingen*).
 
 <!-- field: embedded_call_webex_option -->
 ### Weg naar Webex naast onze pagina

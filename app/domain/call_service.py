@@ -18,6 +18,8 @@ from datetime import datetime
 
 from app.domain.authorization import Scope
 from app.domain.booking import Booking
+from app.domain.booking_video import flow_has_video
+from app.domain.call_client import UsesCallPage
 from app.domain.calls import (
     ContactCenterTask,
     EventKind,
@@ -27,6 +29,7 @@ from app.domain.calls import (
     meeting_request,
 )
 from app.domain.contact_center import TaskKind
+from app.domain.contact_center_attempts import OUTCOME_UNKNOWN, refuse_second_task
 from app.domain.contact_center_dispatch import DispatcherChoice
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.fallback import FallbackService
@@ -39,12 +42,14 @@ from app.domain.ports import (
     ContactCenterDispatchers,
     IntegrationError,
     OrganisationDispatchers,
+    OrganisationVideo,
     UnitOfWork,
     VideoProvider,
 )
 from app.domain.scheduling import Group
 from app.domain.service_flows import interaction_of, requirement_of
 from app.domain.skills import mapped_skill_codes
+from app.domain.video_choice import VideoChoice, joins
 
 StartLabel = Callable[[Booking, Group], str]
 OpeningText = Callable[[str | None, ContactCenterTask], str]
@@ -52,8 +57,21 @@ OpeningText = Callable[[str | None, ContactCenterTask], str]
 (``None`` when it cannot be read: the edge applies the installation's default) and the task
 (ADR 0123 step 7a); the catalogue and the translator are the edge's, so the domain is handed
 the function."""
-ConversationEnabled = Callable[[], bool]
-"""Whether the platform switch ``embedded_call_enabled`` is on now; read at the edge, class C."""
+CHAT_OPTIONS_REFUSED = "rejected_400"
+"""The ``IntegrationError`` code of a request the platform did not accept (HTTP 400)."""
+CHAT_KEPT = "chat_options_refused"
+"""The timeline warning's detail: the meeting for the call page was created with the platform's
+chat because the platform refused the options that turn it off (a warning, not a failure)."""
+CONNECTION_CHANGED = "video_connection_changed"
+"""Why a new meeting was deleted again: a trial call of the booking came through the other
+connection meanwhile (ADR 0131 point 5). Retried, the meeting then follows the trial call's. A
+meeting that lost to a deleted booking or to another run's meeting is deleted without it."""
+NO_CONNECTION = "no_video_connection"
+"""Why a video job did nothing: no Webex connection reaches the meeting (ADR 0131 point 5). The
+one that made it was removed, or the organisation has none and the installation no Service App;
+a meeting or a guest left at the platform this way is the runbook's to clean up."""
+NO_GUEST_KEY = "no_guest_key"
+"""Why the guest's rename did nothing: there is no key to work out the guest's subject."""
 OPENING_MESSAGE = "opening_message"
 """What a refusal names when a conversation task cannot be given its first message."""
 
@@ -64,15 +82,21 @@ class CallService:
     Args:
         uow: Stores meeting and task ids.
         integration: Records events on the booking's timeline.
-        video: Video provider, or ``None`` when Webex is not configured.
+        video: The installation's video provider, or ``None`` without its Service App.
         dispatchers: The dispatcher per contact-center platform; empty when none is configured.
         start_label: Formats the start time for agents.
         opening: Composes the first message of a conversation task (ADR 0123 step 7a); without
             it a conversation task cannot be built and is refused as not ready.
-        conversation_enabled: Whether the platform switch is on; a routing's conversation is in
-            force only while it is (``task_kind_in_force``). Without it, never.
+        uses_page: Whether a service's participant gets the call page now
+            (``app.domain.call_client.call_page_rule``, the platform switch included). A
+            booking's meeting is created without the platform's own chat, and a routing's
+            conversation is in force, only for such a service (ADR 0123 step 6b). Without it,
+            never.
         guest_keys: The keys a guest's subject may have been derived under, the current one
             first (ADR 0123 point 7); only the worker's rename of a guest needs them.
+        organisation_video: Each organisation's own meetings (ADR 0131): a new meeting goes
+            through the organisation's complete Webex connection, the installation's otherwise,
+            and every later step through the connection the booking records (``VideoChoice``).
     """
 
     def __init__(
@@ -85,8 +109,9 @@ class CallService:
         fallback: FallbackService | None = None,
         organisations: OrganisationDispatchers | None = None,
         opening: OpeningText | None = None,
-        conversation_enabled: ConversationEnabled | None = None,
+        uses_page: UsesCallPage | None = None,
         guest_keys: GuestKeys | None = None,
+        organisation_video: OrganisationVideo | None = None,
     ) -> None:
         """Store the collaborators; ``fallback`` diverts dispatches to the own queue (ADR 0082).
 
@@ -95,34 +120,73 @@ class CallService:
         """
         self._uow = uow
         self._integration = integration
-        self._video = video
+        self._video = VideoChoice(video, organisation_video)
         self._dispatchers = DispatcherChoice(dispatchers, organisations)
         self._start_label = start_label
         self._fallback = fallback
         self._opening = opening
-        self._conversation_enabled = conversation_enabled or (lambda: False)
+        self._uses_page = uses_page or (lambda group: False)
         self._guest_keys = guest_keys
 
     @property
     def video_available(self) -> bool:
-        """Whether meetings can be created."""
-        return self._video is not None
+        """Whether meetings can be created, by the installation or an organisation."""
+        return self._video.configured
 
     @property
     def dispatch_available(self) -> bool:
         """Whether tasks can be created (needs video for the meeting link)."""
-        return self._video is not None and self._dispatchers.configured
+        return self._video.configured and self._dispatchers.configured
+
+    async def flow_has_video(self, booking: Booking) -> bool:
+        """Return whether ``booking`` is a video call by its flow (ADR 0121 row 36)."""
+        async with self._uow.read() as tx:
+            return await flow_has_video(tx, booking)
 
     async def ensure_meeting(self, booking: Booking, group: Group) -> Booking:
-        """Create the booking's meeting if the group has video and it has none yet."""
-        if self._video is None or not group.video_enabled or booking.meeting is not None:
+        """Create the booking's meeting if it gets one and has none yet.
+
+        It gets one when the group has video and the booking's flow is a video flow (no flow, a
+        legacy flow or a new video flow: ``app.domain.booking_video``, ADR 0121 row 36).
+        """
+        if not group.video_enabled or booking.meeting is not None:
             return booking
-        meeting = await self._video.create_meeting(meeting_request(booking, group))
+        if not await self.flow_has_video(booking):
+            return booking
+        chosen = await self._video.for_booking(booking, group.organisation_id)
+        if chosen is None:
+            return booking
+        request = meeting_request(booking, group, call_page=self._uses_page(group))
         booking_id = _id(booking)
+        try:
+            meeting = await chosen.provider.create_meeting(request)
+        except IntegrationError as error:
+            if request.chat_enabled or error.code != CHAT_OPTIONS_REFUSED:
+                raise
+            # The platform refused the meeting without its own chat (ADR 0123 step 6b). The
+            # adapter's error does not name the options, so any ``400`` of such a request is read
+            # as this refusal: one retry with the chat on, so the participant has a link, and a
+            # warning on the timeline (a code, no provider text, no personal data).
+            await self._integration.record(
+                booking_id, EventKind.INTEGRATION_ERROR, detail=CHAT_KEPT
+            )
+            meeting = await chosen.provider.create_meeting(replace(request, chat_enabled=True))
         async with self._uow.locked() as tx:
-            await tx.save_meeting(booking_id, meeting)
+            current = await tx.get_booking(booking_id)
+            stored = (
+                current is not None
+                and current.meeting is None
+                and joins(current, chosen.connection)
+            )
+            if stored:
+                await tx.save_meeting(booking_id, meeting, connection=chosen.connection)
+        if not stored:  # the meeting lost a race: it is never kept where nothing points at it
+            await chosen.delete_quietly(meeting.id, group.video_host_email)
+            if current is None or current.meeting is not None:
+                return current or booking  # the booking went, or another run made its meeting
+            raise IntegrationError(CONNECTION_CHANGED, retryable=True)
         await self._integration.record(booking_id, EventKind.MEETING_CREATED)
-        return _with(booking, meeting=meeting)
+        return _with(booking, meeting=meeting, video_connection=chosen.connection)
 
     async def ensure_task(self, booking: Booking, group: Group) -> Booking:
         """Create the booking's task if the group dispatches and the booking has none yet.
@@ -133,9 +197,17 @@ class CallService:
         The interaction kind is read before the meeting is waited for: only a video task waits
         for one (ADR 0121 step 6b).
 
+        One task, of one kind, per booking (ADR 0123 point 8): the kind the create is tried as
+        is stored first, under the lock and only while the booking has no task and no create
+        pending (``refuse_second_task``). A create whose outcome is unknown (the platform may
+        have made the task) is never tried again: the booking keeps that kind, the job ends
+        (``app.jobs.calls``) and the task that shows up later is adopted by its origin
+        (``AttemptEvents.adopt``). A create that failed for good forgets the kind.
+
         Raises:
             IntegrationError: ``meeting_missing`` (retryable) while a video task's meeting is
-                not there.
+                not there; the platform's refusal or unreachability, unless the outcome is
+                unknown.
         """
         routing = group.contact_center
         if routing is None or not group.dispatch_enabled or booking.contact_center_task:
@@ -146,12 +218,34 @@ class CallService:
         if await self.diverts(booking, group):
             return booking
         built = await self.task_for(booking, group)
-        task_id = await dispatcher.create_task(built)
-        booking_id, task = _id(booking), built.ref(task_id)
+        booking_id = _id(booking)
+        async with self._uow.locked() as tx:
+            current = await tx.get_booking(booking_id)
+            try:
+                refuse_second_task(
+                    holds_task=current is None or current.contact_center_task is not None,
+                    pending=current is not None and current.attempted_task_kind is not None,
+                )
+            except DomainError:
+                return current or booking
+            await tx.save_task_attempt(booking_id, built.task_kind)
+        try:
+            task_id = await dispatcher.create_task(built)
+        except Exception as error:
+            if isinstance(error, IntegrationError) and error.ambiguous:
+                await self._integration.record(
+                    booking_id, EventKind.INTEGRATION_ERROR, detail=OUTCOME_UNKNOWN
+                )
+                return _with(booking, attempted_task_kind=built.task_kind)
+            # Any other failure made no task: forget the mark before it propagates.
+            async with self._uow.locked() as tx:
+                await tx.save_task_attempt(booking_id, None)
+            raise
+        task = built.ref(task_id)
         async with self._uow.locked() as tx:
             await tx.save_task(booking_id, task)
         await self._integration.record(booking_id, EventKind.TASK_CREATED)
-        return _with(booking, contact_center_task=task)
+        return _with(booking, contact_center_task=task, attempted_task_kind=None)
 
     async def task_for(self, booking: Booking, group: Group) -> ContactCenterTask:
         """Return the neutral task of ``booking``: its flow's interaction kind and skill codes.
@@ -171,7 +265,7 @@ class CallService:
             start_label=self._start_label(booking, group),
             skills=skills,
             interaction=interaction,
-            conversation_enabled=self._conversation_enabled(),
+            uses_call_page=self._uses_page(group),
         )
         if task.task_kind is not TaskKind.CONVERSATION:
             return task
@@ -288,6 +382,9 @@ class CallService:
     async def end_task(self, booking: Booking, group: Group) -> None:
         """Mark a cancelled booking's task cancelled, then try to end it.
 
+        Also the end of a contact-center attempt the request watchdog expired or cancelled
+        (ADR 0121 step 27): the work is over, so no agent may keep the task.
+
         Nothing happens without a task, without a dispatcher for the platform that holds it, or
         once the platform reported it ended or failed. A retry after a successful mark does not
         mark again. A conversation task (ADR 0123 step 7a) is never marked: the mark is the work
@@ -329,27 +426,42 @@ class CallService:
             return
         await self._integration.record(booking_id, EventKind.TASK_END_REQUESTED)
 
-    async def delete_meeting(self, booking: Booking, group: Group) -> None:
-        """Delete the booking's meeting, if it has one."""
-        if self._video is None or booking.meeting is None or group.video_host_email is None:
-            return
-        await self._video.delete_meeting(booking.meeting.id, group.video_host_email)
-        await self._integration.record(_id(booking), EventKind.MEETING_DELETED)
+    async def delete_meeting(self, booking: Booking, group: Group) -> str | None:
+        """Delete the booking's meeting, if it has one, through the connection that made it.
 
-    async def delete_trial_call(self, booking: Booking, group: Group) -> None:
+        Returns:
+            ``NO_CONNECTION`` when that connection is gone, else ``None``.
+        """
+        if booking.meeting is None or group.video_host_email is None:
+            return None
+        chosen = await self._video.for_connection(booking.video_connection)
+        if chosen is None:
+            return NO_CONNECTION
+        await chosen.provider.delete_meeting(booking.meeting.id, group.video_host_email)
+        await self._integration.record(_id(booking), EventKind.MEETING_DELETED)
+        return None
+
+    async def delete_trial_call(self, booking: Booking, group: Group) -> str | None:
         """Delete the booking's trial meeting, if it has one, and forget it (ADR 0071).
 
         Runs after the trial call closed, and at once when the booking is cancelled or moved.
+
+        Returns:
+            ``NO_CONNECTION`` when the connection that made it is gone, else ``None``.
         """
-        if self._video is None or booking.trial is None or group.video_host_email is None:
-            return
+        if booking.trial is None or group.video_host_email is None:
+            return None
+        chosen = await self._video.for_connection(booking.video_connection)
+        if chosen is None:
+            return NO_CONNECTION
         booking_id = _id(booking)
-        await self._video.delete_meeting(booking.trial.meeting.id, group.video_host_email)
+        await chosen.provider.delete_meeting(booking.trial.meeting.id, group.video_host_email)
         async with self._uow.locked() as tx:
             await tx.clear_trial_call(booking_id)
         await self._integration.record(booking_id, EventKind.TRIAL_DELETED)
+        return None
 
-    async def rename_guest(self, booking: Booking) -> bool:
+    async def rename_guest(self, booking: Booking) -> str | None:
         """Mint the booking's guest again under the neutral term, so its name is no first name.
 
         The subject is worked out again from the booking and each key in force (the current one
@@ -358,7 +470,9 @@ class CallService:
         sent but the subject and the neutral word (ADR 0123 point 7).
 
         Returns:
-            Whether anything was done: ``False`` without a video provider or without keys.
+            Why nothing was done: ``NO_GUEST_KEY`` without keys, ``NO_CONNECTION`` when the
+            connection that made the booking's meetings is gone (``VideoChoice.for_connection``);
+            ``None`` once the guest is renamed.
 
         Raises:
             IntegrationError: The provider refuses or cannot be reached; the job is retried when
@@ -366,11 +480,14 @@ class CallService:
                 the same guest and changes nothing.
         """
         keys = self._guest_keys() if self._guest_keys is not None else ()
-        if self._video is None or not keys:
-            return False
+        if not keys:
+            return NO_GUEST_KEY
+        chosen = await self._video.for_connection(booking.video_connection)
+        if chosen is None:
+            return NO_CONNECTION
         for key in dict.fromkeys(keys):
-            await self._video.guest_access(guest_subject(_id(booking), key), NEUTRAL_TERM)
-        return True
+            await chosen.provider.guest_access(guest_subject(_id(booking), key), NEUTRAL_TERM)
+        return None
 
     async def record_failure(
         self, booking_id: int, code: str, kind: EventKind, message: str = ""

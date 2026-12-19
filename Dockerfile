@@ -30,10 +30,31 @@ ARG APP_COMMIT=""
 # ADR 0116 point 6: a database last run by an older version upgrades through this release
 # first; the release PR raises it. Images before it know no stop.
 ARG MIN_UPGRADE_FROM="1.0.0"
-# CVE-2026-84782 (OpenSSL, HIGH): the base tag still ships libssl3 3.0.22-1~deb12u1.
-# Remove this layer once the python:3.12-slim-bookworm image carries deb12u2 or later.
+# Debian's security updates that the base tag (last built 2026-11-24) does not carry yet, all HIGH:
+# OpenSSL CVE-2026-84782, glibc CVE-2026-136270, util-linux CVE-2026-53613, PAM CVE-2025-6020,
+# shadow CVE-2026-150246, zstd CVE-2026-124851, zlib CVE-2026-85091.
+# Remove a line once the python:3.12-slim-bookworm image carries that version or a later one.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libssl3=3.0.22-1~deb12u2 \
+ && apt-get install -y --no-install-recommends \
+      bsdutils=1:2.38.1-5+deb12u4 \
+      libblkid1=2.38.1-5+deb12u4 \
+      libc-bin=2.36-9+deb12u15 \
+      libc6=2.36-9+deb12u15 \
+      libmount1=2.38.1-5+deb12u4 \
+      libpam-modules=1.5.2-6+deb12u3 \
+      libpam-modules-bin=1.5.2-6+deb12u3 \
+      libpam-runtime=1.5.2-6+deb12u3 \
+      libpam0g=1.5.2-6+deb12u3 \
+      libsmartcols1=2.38.1-5+deb12u4 \
+      libssl3=3.0.22-1~deb12u2 \
+      libuuid1=2.38.1-5+deb12u4 \
+      libzstd1=1.5.4+dfsg2-5+deb12u1 \
+      login=1:4.13.1+dfsg1-0+deb12u1 \
+      mount=2.38.1-5+deb12u4 \
+      passwd=1:4.13.1+dfsg1-0+deb12u1 \
+      util-linux=2.38.1-5+deb12u4 \
+      util-linux-extra=2.38.1-5+deb12u4 \
+      zlib1g=1:1.2.13.dfsg-1+deb12u1 \
  && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
@@ -45,6 +66,8 @@ COPY app ./app
 COPY --from=widget /widget/dist/openplanner-booking.js ./widget/dist/openplanner-booking.js
 # The manual is rendered in the portal (ADR 0033).
 COPY docs/manual ./docs/manual
+# The release notes of the help (app.web.release_notes), at the same place as in the repository.
+COPY CHANGELOG.md ./CHANGELOG.md
 # The data volume (SQLite database, worker heartbeat) and the portal-certs volume (the own
 # certificate handed to the proxy, ADR 0070) are the only writable paths.
 RUN mkdir /srv/data /srv/portal-certs && chown app:app /srv/data /srv/portal-certs

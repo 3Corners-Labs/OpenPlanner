@@ -20,8 +20,9 @@ from app.domain.errors import DomainError
 from app.domain.integration import IntegrationService
 from app.domain.meeting_status_service import MAX_POLLS_PER_VIEW, MeetingStatusService
 from app.domain.ports import IntegrationError
+from app.domain.video_choice import VideoChoice
 from tests.fakes.clock import FixedClock
-from tests.fakes.integrations import FakeVideo
+from tests.fakes.integrations import FakeOrganisationDispatchers, FakeVideo
 from tests.fakes.persistence import InMemoryUnitOfWork, State
 from tests.support.admin import GROUP_ADMIN, OUTSIDER
 from tests.support.domain import ADA_CONTACT, SLOT_0900
@@ -76,7 +77,9 @@ def video() -> FakeVideo:
 @pytest.fixture
 def service(uow: InMemoryUnitOfWork, clock: FixedClock, video: FakeVideo) -> MeetingStatusService:
     integration = IntegrationService(uow, clock, AdminService(uow, clock), "1.2.3")
-    return MeetingStatusService(uow, clock, integration, lambda: video, lambda: WINDOW, "1.2.3")
+    return MeetingStatusService(
+        uow, clock, integration, lambda: VideoChoice(video), lambda: WINDOW, "1.2.3"
+    )
 
 
 # --- the status a poll produces ----------------------------------------------------------
@@ -207,12 +210,14 @@ async def test_without_a_provider_or_host_the_overview_is_returned_as_it_is(
     uow: InMemoryUnitOfWork, clock: FixedClock
 ) -> None:
     integration = IntegrationService(uow, clock, AdminService(uow, clock))
-    none = MeetingStatusService(uow, clock, integration, lambda: None, lambda: WINDOW)
+    none = MeetingStatusService(uow, clock, integration, lambda: VideoChoice(None), lambda: WINDOW)
     assert len(await none.day_overview(GROUP_ADMIN, "demo", DAY)) == 1
 
     video = FakeVideo()
     uow.state.groups[1] = replace(GROUP, video_host_email=None)
-    hostless = MeetingStatusService(uow, clock, integration, lambda: video, lambda: WINDOW)
+    hostless = MeetingStatusService(
+        uow, clock, integration, lambda: VideoChoice(video), lambda: WINDOW
+    )
     assert len(await hostless.day_overview(GROUP_ADMIN, "demo", DAY)) == 1
     assert video.polled == []
 
@@ -316,3 +321,26 @@ def test_a_poll_sets_and_clears_the_lobby_wait() -> None:
     assert apply_polled(status, alone, later).lobby_since == SLOT_0900
     empty = MeetingStatus(CallState.IN_PROGRESS, participants=0)
     assert apply_polled(status, empty, later).lobby_since is None
+
+
+async def test_the_status_is_asked_through_the_connection_that_made_the_meeting(
+    uow: InMemoryUnitOfWork, clock: FixedClock, video: FakeVideo
+) -> None:
+    """ADR 0131 step 3: an organisation's meeting is polled with its own tokens, or not at all."""
+    mine, own = FakeVideo(), FakeOrganisationDispatchers()
+    own.videos[1] = mine
+    mine.statuses["meeting-1"] = HOST_IN
+    uow.state.bookings[1] = replace(uow.state.bookings[1], video_connection=1)
+    integration = IntegrationService(uow, clock, AdminService(uow, clock), "1.2.3")
+    service = MeetingStatusService(
+        uow, clock, integration, lambda: VideoChoice(video, own), lambda: WINDOW
+    )
+
+    (item,) = await service.day_overview(GROUP_ADMIN, "demo", DAY)
+    del own.videos[1]
+    clock.advance(WINDOW * 2)
+    await service.day_overview(GROUP_ADMIN, "demo", DAY)
+
+    assert mine.polled == [("meeting-1", "host-demo@example.nl")]
+    assert video.polled == []  # never the installation in its place
+    assert item.status.call is CallState.IN_PROGRESS

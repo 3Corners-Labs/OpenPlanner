@@ -121,6 +121,11 @@ toestaan. Geef de wachtrij een naam waar de routeringswaarde van de groep in sta
 (bijvoorbeeld `ACME_video_klantenservice` bij routeringswaarde `klantenservice`): dan toont de
 controle per groep welke wachtrij hij gebruikt.
 
+Routeert het contactcenter op skills, kies dan bij *Queue Routing Type* **Skills Based**; Control
+Hub biedt dat ook aan bij *Channel type* Work item. Een groep houdt dan één wachtrij en één team:
+de flow bepaalt per work item welke skills nodig zijn, en medewerkers met meerdere skills staan
+in dat ene team. Een wachtrij of een groep per skill is dan niet nodig.
+
 ## Stap 7. De velden van de groep in OpenPlanner
 
 Scherm: **Groepen → groep → Instellingen**, onderdeel **Koppelingen: video en contactcenter**.
@@ -228,7 +233,7 @@ zetten.
 ## Stap 11. De bot voor meldingen
 
 Scherm: **developer.webex.com → My Webex Apps → Create a New App → Bot**, daarna in OpenPlanner
-**Organisaties → organisatie → Deelnemers → Kanalen**, kaart **Meldingen aan beheerders**
+**Organisaties → organisatie → Overzicht → Koppelingen**, kaart **Meldingen aan beheerders**
 (alleen de superuser).
 
 Meldingen over de koppeling (verstoord of onbereikbaar, taken die niet terugkwamen, een
@@ -250,4 +255,4 @@ een Webex-ruimte. Voor een Webex-ruimte:
 
 Een melding bevat alleen codes, de organisatie, de groep, het tijdstip en een link naar het
 portaal, nooit gegevens van deelnemers. Meer over herhalen en tellen staat in
-[Kanalen](channels.md).
+[Koppelingen van de organisatie](organisation-integrations.md).

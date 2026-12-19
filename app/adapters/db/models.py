@@ -636,6 +636,9 @@ class BookingRow(Base):
     guest_join_url: Mapped[str | None] = mapped_column(String(2048))
     host_join_url: Mapped[str | None] = mapped_column(String(2048))
     video_room_id: Mapped[str | None] = mapped_column(String(255))
+    # ADR 0131 point 5: whose Webex connection made the booking's meetings, the organisation's id;
+    # NULL is the installation's Service App. Names a connection, not a person: not purged.
+    video_connection: Mapped[int | None] = mapped_column(Integer)
     # ADR 0032: the task at the contact center and the platform that holds it; a provider
     # link, purged with the contact (privacy.DERIVED_FIELDS).
     contact_center_task_id: Mapped[str | None] = mapped_column(String(255))
@@ -697,6 +700,13 @@ class BookingRow(Base):
             "status IN ('confirmed', 'cancelled', 'completed', 'no_show', 'suspended', "
             "'awaiting_rebook', 'pending_confirmation', 'refused')",
             name="status",
+        ),
+        # ADR 0123 point 8, migration 0122: a stored task always carries its kind. One way only:
+        # the purge deletes the id and keeps the kind (``privacy.PURGED_FIELDS``).
+        CheckConstraint(
+            "(contact_center_task_id IS NULL AND wxcc_task_id IS NULL) "
+            "OR contact_center_task_kind IS NOT NULL",
+            name="task_kind",
         ),
         CheckConstraint(
             "change_reason IS NULL OR change_reason IN ('staffing', 'technical', 'unforeseen')",
@@ -1570,6 +1580,32 @@ class WebhookSecretSightingRow(Base):
     platform: Mapped[str] = mapped_column(String(16), primary_key=True)
     fingerprint: Mapped[str] = mapped_column(String(64))
     first_seen: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class CallMessageRow(Base):
+    """One message of the chat beside a booking's call (ADR 0123 point 8, step 7b).
+
+    ``message_text`` is the one personal column (``privacy.CHAT_FIELDS``); the booking's purge
+    deletes the rows. ``author`` is a kind, never a name; ``provider_message_id`` is unique per
+    booking, so a delivery that comes twice is one row.
+    """
+
+    __tablename__ = "call_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    booking_id: Mapped[int] = mapped_column(ForeignKey("bookings.id", ondelete="CASCADE"))
+    author: Mapped[str] = mapped_column(String(16))
+    message_text: Mapped[str] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(UTCDateTime())
+    state: Mapped[str] = mapped_column(String(16))
+    provider_message_id: Mapped[str] = mapped_column(String(128))
+
+    __table_args__ = (
+        CheckConstraint("author IN ('participant', 'staff')", name="author"),
+        CheckConstraint("state IN ('sent', 'delivered', 'refused')", name="state"),
+        UniqueConstraint("booking_id", "provider_message_id"),
+        Index("ix_call_messages_booking_id_at", "booking_id", "at"),
+    )
 
 
 class PlatformSettingRow(Base):

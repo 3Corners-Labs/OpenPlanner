@@ -40,8 +40,10 @@ from app.domain.service_requests import (
     needs_check_in,
     release,
     start,
+    without_video,
 )
 from app.domain.tunable import value_for
+from app.domain.usage_recording import record_late_completion
 
 
 @dataclass(frozen=True)
@@ -79,10 +81,11 @@ class RequestWork:
         return slot if slot is not None and slot.capacity_pool_id is not None else None
 
     async def handles(self, tx: Transaction, booking: Booking) -> bool:
-        """Return whether ``booking`` is request work: a flow without video on a counted pool.
+        """Return whether ``booking`` is request work: a new flow on a counted pool.
 
-        Every other booking (no flow, a legacy flow, a service's own slot, a video flow) is the
-        queue's work as before: no request, a meeting link, no start or complete.
+        Every other booking (no flow, a legacy flow, a service's own slot) is the queue's work as
+        before: no request, a meeting link, no start or complete. Request work of a video flow
+        has its meeting link as well (ADR 0121 row 36).
         """
         return await WorkJudge(tx).handles(booking)
 
@@ -213,7 +216,19 @@ class RequestWork:
         await self._write(tx, work, request, item)
         if booking.status is BookingStatus.CONFIRMED:
             await tx.save_booking(replace(booking, status=BookingStatus.COMPLETED))
+            await self.completed(tx, booking)
         return Work(request, item)
+
+    async def completed(self, tx: Transaction, booking: Booking) -> None:
+        """Write the outcome of ``booking`` just completed, if its slot was closed already.
+
+        Work completed after the closing (the lease, a long treatment, work in recovery) was
+        closed without an outcome; this is where it is counted (``slot_close.late_completion``).
+        """
+        slot = await self.pool_slot(tx, booking)
+        group = await tx.get_group_by_id(booking.group_id)
+        if slot is not None and group is not None:
+            await record_late_completion(tx, booking, group, slot)
 
     async def released(self, tx: Transaction, booking: Booking, now: datetime) -> None:
         """End the unstarted work item of ``booking``'s request; nothing for other bookings.
@@ -283,6 +298,12 @@ class WorkJudge:
         if not self._pooled[booking.slot_id]:
             return False
         return is_request_work(await self._revision(booking.flow))
+
+    async def without_video(self, booking: Booking) -> bool:
+        """Return whether ``booking`` is request work without a video call (``without_video``)."""
+        return await self.handles(booking) and without_video(
+            await self._revision(cast(FlowRef, booking.flow))
+        )
 
     async def needs_check_in(self, booking: Booking) -> bool:
         """Return whether ``booking`` is claimed only after a check-in (``needs_check_in``)."""

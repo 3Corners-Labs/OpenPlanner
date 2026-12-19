@@ -9,7 +9,7 @@ from app.domain.calls import CallState, EventKind, TaskState
 from app.domain.contact_center import ContactCenterKind, ContactCenterTaskRef, TaskKind
 from app.domain.job_plan import JobType
 from app.domain.ports import IntegrationError
-from app.domain.scheduling import DispatchKind
+from app.domain.scheduling import DispatchKind, JoinClient
 from app.i18n import Translator, load_catalogues
 from app.jobs.messages import MessageComposer
 from app.jobs.runner import JobRunner
@@ -107,6 +107,21 @@ async def test_transient_failures_are_retried(setup: Setup) -> None:
 
     assert queue.retried[0][1] == NOW + timedelta(minutes=1)
     assert queue.failed == []
+
+
+async def test_an_unknown_outcome_of_a_create_is_skipped_never_retried(setup: Setup) -> None:
+    """ADR 0123 point 8: the platform may have made the task; a retry would offer it twice."""
+    bid = await setup.booking()
+    await setup.runner(FakeQueue([job(bid, JobType.CREATE_VIDEO_ROOM)])).run_due()
+    setup.dispatcher.error = IntegrationError("server_error", retryable=True, ambiguous=True)
+    queue = FakeQueue([job(bid, JobType.DISPATCH_CONTACT_CENTER_TASK)])
+
+    await setup.runner(queue).run_due()
+    setup.dispatcher.error = None
+    await setup.runner(FakeQueue([job(bid, JobType.DISPATCH_CONTACT_CENTER_TASK)])).run_due()
+
+    assert (queue.retried, queue.failed, setup.dispatcher.items) == ([], [], [])
+    assert _skips(setup) == [("job.dispatch_wxcc_task", "outcome_unknown")] * 2
 
 
 async def test_final_failure_is_recorded(setup: Setup) -> None:
@@ -312,7 +327,9 @@ async def test_the_trial_meeting_is_deleted_and_forgotten(setup: Setup) -> None:
 
     bid = await setup.booking()
     async with setup.uow.locked() as tx:
-        await tx.save_trial_call(bid, TrialCall(MeetingRef("trial-1", "https://x/1"), NOW))
+        await tx.save_trial_call(
+            bid, TrialCall(MeetingRef("trial-1", "https://x/1"), NOW), connection=None
+        )
 
     await setup.runner(FakeQueue([job(bid, JobType.DELETE_TRIAL_CALL, pinned=None)])).run_due()
 
@@ -339,7 +356,9 @@ async def test_a_cleanup_bound_to_an_older_trial_leaves_the_newer_one(setup: Set
     bid = await setup.booking()
     async with setup.uow.locked() as tx:
         await tx.save_trial_call(
-            bid, TrialCall(MeetingRef("trial-2", "https://x/2"), NOW + timedelta(minutes=40))
+            bid,
+            TrialCall(MeetingRef("trial-2", "https://x/2"), NOW + timedelta(minutes=40)),
+            connection=None,
         )
 
     older = NOW + timedelta(minutes=30)
@@ -363,13 +382,14 @@ async def test_a_bad_opening_text_fails_the_dispatch_once_with_its_code() -> Non
         group_uow(
             video_host_email="host@example.nl",
             contact_center=webex_routing(task_kind=TaskKind.CONVERSATION),
+            join_client=JoinClient.EMBEDDED,
         )
     )
     bid = await setup.booking()
     await setup.runner(FakeQueue([job(bid, JobType.CREATE_VIDEO_ROOM)])).run_due()
     queue = FakeQueue([job(bid, JobType.DISPATCH_CONTACT_CENTER_TASK)])
 
-    await setup.runner(queue, translator=broken, conversation_enabled=lambda: True).run_due()
+    await setup.runner(queue, translator=broken, uses_page=lambda group: True).run_due()
 
     assert queue.failed == [(1, "integration_not_ready")]
     assert queue.retried == []

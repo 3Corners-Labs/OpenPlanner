@@ -32,6 +32,7 @@ from app.domain.booking import (
 )
 from app.domain.booking_rollup import DayCount, RollableBooking
 from app.domain.branding import Branding, FontFile, FontRole, Logo
+from app.domain.call_chat import CallMessage, ChatState
 from app.domain.calls import (
     BookingEvent,
     BookingOverview,
@@ -67,6 +68,7 @@ from app.domain.contact_center import (
     Registration,
     TaskKind,
 )
+from app.domain.contact_center_provisioning import GroupNeeds, Inventory, Wanted
 from app.domain.contacts import ContactBlock
 from app.domain.diagnostic_mode import DiagnosticMode
 from app.domain.direct_queue import DirectCall
@@ -129,9 +131,11 @@ from app.domain.updates import (
 from app.domain.usage import StaffFact, UsageCell, UsageFact
 from app.domain.usage_backfill import BackfillBooking
 from app.domain.usage_report import DayStatusCount, ReportGroup
+from app.domain.usage_report_pools import PoolInputs
 from app.domain.usage_rollup import UsageBatch, UsagePruned, UsageState
 from app.domain.usage_staff import StaffCell
 from app.domain.wallboard_link import WallboardLink
+from app.domain.webex_connection import MovePlan, WebexConnection, WebexConnectionChange
 from app.domain.webhook_secrets import Sighting, WebhookSecrets
 from app.domain.worker_check import WorkerHeartbeat
 
@@ -435,10 +439,13 @@ class VideoProvider(Protocol):
 class IntegrationChecker(Protocol):
     """Checks a group's integration chain at the platforms (read-only; verify button)."""
 
-    async def check_group(self, group: Group, peers: Sequence[Group]) -> list[Finding]:
+    async def check_group(self, group: Group, peers: Sequence[Group]) -> list[Finding] | None:
         """Return the findings for ``group``; ``peers`` are its organisation's groups.
 
-        Never raises for a platform problem: an unreachable or refusing platform is a finding.
+        ``None`` when no connection reaches the group's organisation: neither the installation's
+        Service App nor the organisation's own Webex or contact-center connection (ADR 0131
+        step 3). Never raises for a platform problem: an unreachable or refusing platform is a
+        finding.
         """
         ...
 
@@ -549,11 +556,46 @@ class ConnectionRegistrar(Protocol):
         ...
 
 
-class OrganisationConnections(Protocol):
-    """Dispatch and registration through each organisation's own connection (ADR 0032).
+class ContactCenterProvisioning(Protocol):
+    """What a platform needs for an organisation's groups, and what its tenant holds (ADR 0132).
 
-    One adapter does both (``OrganisationWxcc``); ``DispatcherChoice`` sees it as
-    ``OrganisationDispatchers`` and the connection service as ``ConnectionRegistrar``.
+    Step 1 (*Plan*) only reads: ``inventory`` lists the tenant's configuration with the
+    organisation's own connection; nothing is created, changed or deleted.
+    """
+
+    def supports(self, kind: ContactCenterKind) -> bool:
+        """Whether this adapter provisions connections of platform ``kind``."""
+        ...
+
+    def wanted(
+        self, prefix: str, groups: Sequence[GroupNeeds], skill_codes: Sequence[str]
+    ) -> tuple[Wanted, ...]:
+        """Return the objects ``groups`` need on the platform, named with ``prefix``."""
+        ...
+
+    async def inventory(self, organisation_id: int) -> Inventory | None:
+        """Return what the organisation's tenant holds; ``None`` when no token can be had.
+
+        Raises:
+            IntegrationError: When the tenant cannot be reached or refuses the token.
+        """
+        ...
+
+
+class OrganisationVideo(Protocol):
+    """Each organisation's own meetings, through its Webex connection (ADR 0131 point 2)."""
+
+    async def video(self, organisation_id: int) -> VideoProvider | None:
+        """Return the organisation's own meetings; ``None`` without a complete connection."""
+        ...
+
+
+class OrganisationConnections(Protocol):
+    """Dispatch, registration and meetings through each organisation's own connection.
+
+    One adapter does all three (``OrganisationWxcc``); ``DispatcherChoice`` sees it as
+    ``OrganisationDispatchers``, the connection service as ``ConnectionRegistrar`` and
+    ``VideoChoice`` as ``OrganisationVideo`` (ADR 0032, ADR 0131).
     """
 
     async def own(self, organisation_id: int, kind: ContactCenterKind) -> OwnConnection | None:
@@ -562,6 +604,44 @@ class OrganisationConnections(Protocol):
 
     async def register(self, organisation_id: int, organisation: str) -> Registration:
         """Register the organisation's webhook address at its platform (``ConnectionRegistrar``)."""
+        ...
+
+    async def video(self, organisation_id: int) -> VideoProvider | None:
+        """Return the organisation's own meetings (``OrganisationVideo``)."""
+        ...
+
+
+class WebexConnections(Protocol):
+    """The organisations' own Webex connections, sealed and write-only (ADR 0131 point 1).
+
+    The domain sees only ``WebexConnection``: never a secret. The secrets and the access tokens
+    are read by the adapters that sign in with them.
+    """
+
+    async def get(self, organisation_id: int) -> WebexConnection | None:
+        """Return the organisation's connection without its secrets, or ``None``."""
+        ...
+
+    async def save(
+        self, organisation_id: int, change: WebexConnectionChange, now: datetime
+    ) -> None:
+        """Store the connection; a ``None`` secret keeps the stored one."""
+        ...
+
+    async def delete(self, organisation_id: int) -> None:
+        """Remove the organisation's connection, its secrets and its access tokens."""
+        ...
+
+    async def move_plan(self, organisation_id: int) -> MovePlan:
+        """Return what the start-up move does for the organisation (ADR 0131 point 3)."""
+        ...
+
+    async def move(self, organisation_id: int, plan: MovePlan, now: datetime) -> None:
+        """Carry out ``plan``: for ``MAKE`` copy the tokens and the OAuth fields, then mark.
+
+        Every step writes only what is missing, so a run that stops half-way is finished by the
+        next; the contact-center record keeps its copy for one minor.
+        """
         ...
 
 
@@ -631,6 +711,23 @@ class ContactCenterConnections(Protocol):
         """Return the current and previous webhook secret with the time of the rotation.
 
         As ``webhook_secret``, for the webhook gate (ADR 0124 point 8); never shown.
+        """
+        ...
+
+    async def make_message_secret(self, organisation_id: int, now: datetime) -> str | None:
+        """Make the secret of the message address and return it, the one time it is shown.
+
+        ``None`` without a connection. The secret that was current becomes the previous one for
+        the overlap (ADR 0124 points 8 and 15).
+        """
+        ...
+
+    async def message_secrets(
+        self, organisation_id: int, kind: ContactCenterKind
+    ) -> WebhookSecrets | None:
+        """Return the current and previous secret of the message address; ``None`` without one.
+
+        For the webhook gate (ADR 0124 point 15); never shown again.
         """
         ...
 
@@ -1324,6 +1421,16 @@ class Transaction(Protocol):
         """Return how many confirmed bookings of the group start after ``now``."""
         ...
 
+    async def count_meetings_elsewhere(
+        self, organisation_id: int, connection: int | None, now: datetime
+    ) -> int:
+        """Return how many of the organisation's upcoming meetings another connection made.
+
+        Bookings that hold a place, start after ``now`` and have a meeting whose
+        ``video_connection`` is not ``connection`` (ADR 0131 point 6).
+        """
+        ...
+
     async def get_schedule_items(
         self, group_id: int, from_day: date | None = None
     ) -> tuple[list[ScheduleRule], list[ScheduleOverride]]:
@@ -1416,12 +1523,19 @@ class Transaction(Protocol):
         """Replace the group's holiday choice."""
         ...
 
-    async def save_meeting(self, booking_id: int, meeting: MeetingRef) -> None:
-        """Store the booking's meeting id and join link."""
+    async def save_meeting(
+        self, booking_id: int, meeting: MeetingRef, *, connection: int | None
+    ) -> None:
+        """Store the booking's meeting id, join link and the connection that made it.
+
+        ``connection`` is the organisation's id, or ``None`` for the installation's (ADR 0131).
+        """
         ...
 
-    async def save_trial_call(self, booking_id: int, trial: TrialCall) -> None:
-        """Store a new trial call (ADR 0071) and add one to the booking's count."""
+    async def save_trial_call(
+        self, booking_id: int, trial: TrialCall, *, connection: int | None
+    ) -> None:
+        """Store a new trial call (ADR 0071), its connection, and add one to the booking's count."""
         ...
 
     async def clear_trial_call(self, booking_id: int) -> None:
@@ -1430,6 +1544,14 @@ class Transaction(Protocol):
 
     async def save_task(self, booking_id: int, task: ContactCenterTaskRef) -> None:
         """Store the booking's contact-center task: its id and the platform that holds it."""
+        ...
+
+    async def attach_task(self, booking_id: int, task: ContactCenterTaskRef) -> bool:
+        """Store ``task`` on the booking only while it holds none; whether it was stored.
+
+        The conditional write of a late task (ADR 0123 point 8), as a claim is conditional:
+        a stale read never replaces a task the booking holds.
+        """
         ...
 
     async def save_task_attempt(self, booking_id: int, task_kind: TaskKind | None) -> None:
@@ -1962,6 +2084,14 @@ class Transaction(Protocol):
 
     async def get_active_work_item(self, request_id: int) -> WorkItem | None:
         """Return the request's one active work item, or ``None``."""
+        ...
+
+    async def count_contact_moments_held_twice(self) -> int:
+        """Count the bookings held twice (``contact_center_attempts.held_twice``).
+
+        A booking that holds a task the platform has not reported over, while an active work
+        item of its request is in the own queue (ADR 0123 point 8). A count only.
+        """
         ...
 
     async def work_items_of(self, request_id: int) -> list[WorkItem]:
@@ -2606,6 +2736,68 @@ class Transaction(Protocol):
         """Replace the latest round trip of ``check.kind``."""
         ...
 
+    async def add_call_message(self, message: CallMessage) -> bool:
+        """Store a message of a booking's chat; ``False`` when its provider id is stored already.
+
+        Locked transactions only (ADR 0123 step 7b); the text is personal data.
+        """
+        ...
+
+    async def messages_of_call(
+        self, booking_id: int, since: int = 0, limit: int | None = None
+    ) -> list[CallMessage]:
+        """Return a booking's chat in arrival order (by id), only what is newer than ``since``.
+
+        The caller checks the participant's session; ``limit`` cuts the answer (``None``: all).
+        """
+        ...
+
+    async def call_message_by_provider_id(
+        self, booking_id: int, provider_message_id: str
+    ) -> CallMessage | None:
+        """Return the booking's message with that provider id, or ``None``."""
+        ...
+
+    async def participant_message_times(self, booking_id: int, after: datetime) -> list[datetime]:
+        """Return the times of the participant's messages later than ``after`` (the rate window)."""
+        ...
+
+    async def call_message_states(self, booking_id: int, ids: list[int]) -> dict[int, ChatState]:
+        """Return the state of the participant's messages among ``ids``."""
+        ...
+
+    async def has_refused_call_message(self, booking_id: int) -> bool:
+        """Return whether the platform refused a message of the booking's chat."""
+        ...
+
+    async def confirm_call_message(self, booking_id: int, provider_message_id: str) -> bool:
+        """Mark the booking's ``sent`` message ``delivered``; ``False`` when there is none."""
+        ...
+
+    async def refuse_sent_call_messages(self, booking_id: int) -> int:
+        """Mark every ``sent`` message of the booking ``refused``; return how many."""
+        ...
+
+    async def count_call_messages(self, booking_id: int) -> int:
+        """Return how many messages a booking's chat holds (the bound of the chat, step 7b)."""
+        ...
+
+    async def sent_call_message_ids(self, booking_id: int) -> list[str]:
+        """Return the provider ids of the booking's messages that wait for their confirmation."""
+        ...
+
+    async def withdraw_call_message(self, booking_id: int, provider_message_id: str) -> bool:
+        """Delete one ``sent`` message that never reached the platform; ``False`` if none.
+
+        The call page's sending (ADR 0123 step 7c) stores a message before it hands it to the
+        platform and takes it back when the platform could not be reached.
+        """
+        ...
+
+    async def delete_call_messages(self, booking_id: int) -> None:
+        """Delete a booking's chat (its purge, ADR 0123 step 7b)."""
+        ...
+
     async def get_secret_sighting(self, platform: str) -> Sighting | None:
         """Return when the installation's webhook secret of ``platform`` was first seen.
 
@@ -2773,6 +2965,18 @@ class UsageStore(Protocol):
         self, scope: Scope, group_ids: Sequence[int], first_day: date, last_day: date
     ) -> list[DayStatusCount]:
         """Return the day counts from before reporting of ``group_ids`` in ``scope``."""
+        ...
+
+    async def read_pool_report_inputs(
+        self, scope: Scope, organisation_slug: str, first_day: date, last_day: date
+    ) -> PoolInputs | None:
+        """Return the counted pools of the organisation inside ``scope`` for the range.
+
+        Each pool with its staffing, its closed days and the intervals of the appointments that
+        hold a unit (confirmed, completed, no show) over its own local days ``first_day`` to
+        ``last_day``; ``None`` for an organisation that is missing or outside ``scope``. Times
+        only (ADR 0122 step 5).
+        """
         ...
 
     async def read_usage_events(self, after_id: int, limit: int) -> UsageBatch:

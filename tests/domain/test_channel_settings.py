@@ -5,6 +5,8 @@ from datetime import UTC, datetime
 import pytest
 
 from app.domain.channel_settings import (
+    CONFIGURABLE_CHANNELS,
+    SECRETS,
     ChannelSettings,
     SmsProvider,
     SmsSettings,
@@ -12,6 +14,7 @@ from app.domain.channel_settings import (
     SmtpSettings,
     check_smtp_transport,
     e164,
+    require_secret,
     validate_secret,
 )
 from app.domain.channels import ChannelKind
@@ -142,6 +145,8 @@ def test_ready_needs_the_secret_only_where_it_is_required() -> None:
         ("   ", ChannelKind.EMAIL, "smtp_credential"),
         ("x" * 513, ChannelKind.SMS, "sms_api_key"),
         ("key\n", ChannelKind.SMS, "sms_api_key"),
+        ("key ", ChannelKind.SMS, "sms_api_key"),  # travels in a header, which cannot carry it
+        (" key", ChannelKind.SMS, "sms_api_key"),
     ],
 )
 def test_invalid_secrets(secret: str, channel: ChannelKind, field: str) -> None:
@@ -150,8 +155,37 @@ def test_invalid_secrets(secret: str, channel: ChannelKind, field: str) -> None:
     assert field_of(error) == field
 
 
+def test_every_configurable_channel_has_its_secret_declared() -> None:
+    assert set(SECRETS) == set(CONFIGURABLE_CHANNELS)
+
+
 def test_valid_secret() -> None:
     validate_secret("s3cr3t key", ChannelKind.EMAIL)
+    validate_secret(" s3cr3t key ", ChannelKind.EMAIL)  # a password keeps its spaces
+
+
+@pytest.mark.parametrize(
+    ("config", "given", "kept", "refused"),
+    [
+        (smtp(username=None), False, False, None),  # a relay without login needs none
+        (smtp(), False, False, "smtp_credential_missing"),
+        (smtp(), True, False, None),
+        (smtp(), False, True, None),
+        (sms(), False, False, "sms_api_key_missing"),  # an SMS gateway always needs one
+        (sms(), True, False, None),
+        (sms(), False, True, None),
+    ],
+)
+def test_a_needed_secret_is_given_or_kept(
+    config: SmtpSettings | SmsSettings, given: bool, kept: bool, refused: str | None
+) -> None:
+    if refused is None:
+        require_secret(config, given=given, kept=kept)
+        return
+    with pytest.raises(DomainError) as error:
+        require_secret(config, given=given, kept=kept)
+    assert error.value.code is ErrorCode.INVALID_CONFIGURATION
+    assert field_of(error) == refused
 
 
 @pytest.mark.parametrize(

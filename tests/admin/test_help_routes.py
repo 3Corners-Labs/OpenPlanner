@@ -1,5 +1,6 @@
 """The manual in the portal (ADR 0033): help pages, the page link and the (i) disclosures."""
 
+import importlib.metadata
 import re
 
 from fastapi import FastAPI
@@ -9,7 +10,16 @@ from app.admin.routes import PUBLIC_ADMIN_PATHS
 from app.config import Settings
 from app.main import create_app
 from app.web.help import topic_for_path
-from tests.support.admin_site import GROUP_ADMIN, ORG_ADMIN, OUTSIDER, SUPER, Site
+from tests.support.admin_site import (
+    AGENT,
+    AUDITOR,
+    GROUP_ADMIN,
+    ORG_ADMIN,
+    OUTSIDER,
+    SUPER,
+    Site,
+    set_settings,
+)
 from tests.support.group_settings import SETTINGS
 from tests.support.routes import all_routes
 
@@ -104,3 +114,73 @@ async def test_topic_list_shows_only_screens_the_admin_can_open(site: Site) -> N
     assert 'href="/admin/help/group-settings"' not in group_admin
     assert 'href="/admin/help/group-settings"' in org_admin
     assert 'href="/admin/help"' in org_admin  # in the navigation
+
+
+async def test_the_help_says_which_version_runs_and_links_the_transparency_pages(
+    site: Site,
+) -> None:
+    set_settings(site, app_version="0.6.0")
+    await site.login_as(GROUP_ADMIN)
+
+    page = (await site.client.get("/admin/help")).text
+
+    assert "<dd><code>0.6.0</code></dd>" in page
+    assert 'href="/admin/help/release-notes"' in page
+    assert 'href="/admin/help/components"' in page
+
+
+async def test_release_notes_mark_the_running_release(site: Site) -> None:
+    set_settings(site, app_version="0.6.0")
+    await site.login_as(GROUP_ADMIN)
+
+    response = await site.client.get("/admin/help/release-notes")
+
+    assert response.status_code == 200
+    page = response.text
+    assert '<h2 id="release-0-6-0">0.6.0 <span class="chip">Draait hier</span></h2>' in page
+    assert 'href="#release-0-6-0"' in page
+    assert '<div lang="en">' in page
+    assert 'href="/admin/help"' in page  # the help stays the active entry
+
+
+async def test_a_development_build_marks_no_release(site: Site) -> None:
+    set_settings(site, app_version="")
+    await site.login_as(GROUP_ADMIN)
+
+    page = (await site.client.get("/admin/help/release-notes?lang=en")).text
+
+    assert "development build" in page
+    assert "Runs here" not in page
+
+
+async def test_components_list_the_installed_packages_with_version_and_licence(site: Site) -> None:
+    await site.login_as(GROUP_ADMIN)
+
+    response = await site.client.get("/admin/help/components")
+
+    assert response.status_code == 200
+    version = importlib.metadata.version("fastapi")
+    assert re.search(
+        rf">fastapi</a></th>\s*<td><code>{re.escape(version)}</code></td>", response.text
+    )
+    assert "EUPL-1.2" in response.text
+    assert 'data-width="wide"' in response.text  # a list (ADR 0080)
+
+
+async def test_only_an_administrator_sees_the_components(site: Site) -> None:
+    for role in (AGENT, AUDITOR):
+        await site.login_as(role)
+
+        listing = (await site.client.get("/admin/help")).text
+        response = await site.client.get("/admin/help/components")
+
+        assert 'href="/admin/help/release-notes"' in listing
+        assert 'href="/admin/help/components"' not in listing
+        assert response.status_code == 403
+
+
+async def test_the_transparency_pages_need_a_portal_login(site: Site) -> None:
+    for path in ("/admin/help/release-notes", "/admin/help/components"):
+        response = await site.client.get(path)
+
+        assert response.status_code in {302, 303, 401}

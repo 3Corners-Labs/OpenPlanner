@@ -1,0 +1,14 @@
+{#- The order in which to test a page's integrations (platform and organisation *Koppelingen*, ADR 0131 point 11): a card with one link per step, to the card that runs it. `steps` is a list of (href, label) pairs, already translated. -#}
+{% macro test_steps(steps) %}
+<section class="card" aria-labelledby="steps-heading">
+  <div class="card__header">
+    <h2 id="steps-heading">{{ _("admin.integrations.steps_title") }}</h2>
+    <p class="card__lead">{{ _("admin.integrations.steps_lead") }}</p>
+  </div>
+  <ol>
+    {% for href, label in steps %}
+    <li><a href="{{ href }}">{{ label }}</a></li>
+    {% endfor %}
+  </ol>
+</section>
+{% endmacro %}

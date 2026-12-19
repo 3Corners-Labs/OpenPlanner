@@ -15,16 +15,20 @@ import pytest
 
 from app.adapters import group_check
 from app.adapters.diagnostics import CheckResult
-from app.adapters.group_check import CheckerConfig, PlatformChecker
+from app.adapters.group_check import PlatformChecker
+from app.adapters.webex_auth import AuthorizedClient, ServiceAppConfig, WebexTokens
+from app.adapters.webex_meetings import WebexMeetings
+from app.adapters.webhook_checks import WebhookTargets
 from app.adapters.webhook_registration import WEBEX_EVENTS
 from app.adapters.wxcc_config import parse_flow
+from app.domain.call_client import call_page_rule
 from app.domain.calls import EventKind
 from app.domain.checks import CheckArea, CheckStatus, Finding
 from app.domain.ports import IntegrationError
 from app.domain.scheduling import JoinClient
 from tests.fakes.clock import FixedClock
-from tests.fakes.integrations import FakeDispatcher, FakeProbes
-from tests.fakes.tokens import webex_client
+from tests.fakes.integrations import FakeCheckSides, FakeDispatcher, FakeProbes
+from tests.fakes.tokens import MemoryTokenStore, webex_client
 from tests.support.domain import make_group, webex_routing
 from tests.support.wxcc_config import FLOW_DOC, recorded_config
 
@@ -34,7 +38,7 @@ WXCC = "https://api.wxcc-eu2.cisco.com"
 HOST = "host@example.nl"
 WEBEX_SECRET = "webex-secret"
 WXCC_SECRET = "wxcc-secret"
-CONFIG = CheckerConfig(WEBEX, WXCC, BASE, WEBEX_SECRET, WXCC_SECRET)
+CONFIG = WebhookTargets(WEBEX, WXCC, BASE, WEBEX_SECRET, WXCC_SECRET)
 NOW = datetime(2026, 1, 1, 8, 0, tzinfo=UTC)
 
 GROUP = make_group(
@@ -99,6 +103,9 @@ class Platforms:
         self.trial_stored: dict[str, Any] = {}
         """Options Webex's answer to the trial probe carries (an empty answer says nothing)."""
         self.guest_status = 200
+        self.captions_status = 200
+        self.captions_stored: bool | None = True
+        """What the answer to the captions probe says about closed captions (``None``: nothing)."""
         self.web_link = "https://w.example/j"
         self.browser_status = 302
         self.browser_keeps_parameter = True
@@ -119,7 +126,19 @@ class Platforms:
                 return httpx.Response(self.guest_status, json={"message": "Refused."})
             return httpx.Response(200, json={"accessToken": "guest-token", "expiresIn": 3600})
         if url == f"{WEBEX}/meetings" and request.method == "POST":
-            trial = json.loads(request.content).get("enabledJoinBeforeHost") is True
+            sent = json.loads(request.content)
+            if sent.get("meetingOptions", {}).get("enabledClosedCaptions") is True:
+                if self.captions_status != 200:
+                    return httpx.Response(self.captions_status, json={"message": "Refused."})
+                options = (
+                    {}
+                    if self.captions_stored is None
+                    else {"enabledClosedCaptions": self.captions_stored}
+                )
+                return httpx.Response(
+                    200, json={"id": "probe-1", "webLink": self.web_link, "meetingOptions": options}
+                )
+            trial = sent.get("enabledJoinBeforeHost") is True
             status = self.trial_status if trial else self.host_status
             if status != 200:
                 refusal = {"message": "Refused.", "errors": [{"description": self.reason}]}
@@ -145,10 +164,15 @@ class Platforms:
         return httpx.Response(404)
 
 
-def _checker(platforms: Platforms, config: CheckerConfig = CONFIG) -> PlatformChecker:
+def _checker(
+    platforms: Platforms, config: WebhookTargets = CONFIG, *, page: bool = False
+) -> PlatformChecker:
+    """The checker; ``page`` is the platform switch ``embedded_call_enabled`` the call-page rule
+    reads (a group then uses the page when it chose ``embedded``)."""
     clock = FixedClock(NOW)
     tokens, http = webex_client(platforms, clock)
-    return PlatformChecker(http, tokens, config, clock)
+    rule = call_page_rule(lambda: page)
+    return PlatformChecker(http, tokens, config, clock, uses_page=rule)
 
 
 @pytest.fixture
@@ -739,7 +763,6 @@ async def test_a_probe_without_a_probe_meeting_carries_a_placeholder_link() -> N
 # --- the guest finding for a group that uses the call page (ADR 0123 point 17) ------------------
 
 EMBEDDED = replace(GROUP, join_client=JoinClient.EMBEDDED)
-ON = replace(CONFIG, call_page_enabled=True)
 
 
 def _guest_requests(platforms: Platforms) -> list[httpx.Request]:
@@ -750,7 +773,7 @@ def _guest_requests(platforms: Platforms) -> list[httpx.Request]:
 async def test_a_group_that_uses_the_call_page_mints_the_one_fixed_guest() -> None:
     platforms = Platforms()
 
-    findings = await _checker(platforms, ON).check_group(EMBEDDED, [EMBEDDED])
+    findings = await _checker(platforms, page=True).check_group(EMBEDDED, [EMBEDDED])
 
     assert _codes(findings)["webex.guest_ok"] is CheckStatus.OK
     (request,) = _guest_requests(platforms)
@@ -765,7 +788,7 @@ async def test_a_held_embedded_group_acts_as_browser_while_the_switch_is_off() -
     """Its participants get the redirect then, so the browser link is checked like a browser's."""
     platforms = Platforms()
 
-    findings = await _checker(platforms, CONFIG).check_group(EMBEDDED, [EMBEDDED])
+    findings = await _checker(platforms).check_group(EMBEDDED, [EMBEDDED])
 
     (get,) = _gets(platforms)
     assert str(get.url) == "https://w.example/j?launchApp=true"
@@ -778,7 +801,7 @@ async def test_a_refusal_fails_with_the_code_and_no_token_is_in_a_finding() -> N
     platforms = Platforms()
     platforms.guest_status = 403
 
-    findings = await _checker(platforms, ON).check_group(EMBEDDED, [EMBEDDED])
+    findings = await _checker(platforms, page=True).check_group(EMBEDDED, [EMBEDDED])
 
     refused = next(f for f in findings if f.code == "webex.guest_refused")
     assert refused.status is CheckStatus.FAIL
@@ -787,20 +810,238 @@ async def test_a_refusal_fails_with_the_code_and_no_token_is_in_a_finding() -> N
 
 
 @pytest.mark.parametrize(
-    ("group", "config"),
+    ("group", "page"),
     [
-        (EMBEDDED, CONFIG),  # the switch is off: no guest is made at the supplier
-        (GROUP, ON),  # the switch is on, but this service did not choose the page
-        (replace(GROUP, join_client=JoinClient.CHOICE), ON),
+        (EMBEDDED, False),  # the switch is off: no guest is made at the supplier
+        (GROUP, True),  # the switch is on, but this service did not choose the page
+        (replace(GROUP, join_client=JoinClient.CHOICE), True),
     ],
 )
 @pytest.mark.usefixtures("wxcc_ok")
-async def test_any_other_group_creates_no_guest_and_sees_no_finding(
-    group: Any, config: CheckerConfig
-) -> None:
+async def test_any_other_group_creates_no_guest_and_sees_no_finding(group: Any, page: bool) -> None:
     platforms = Platforms()
 
-    findings = await _checker(platforms, config).check_group(group, [group])
+    findings = await _checker(platforms, page=page).check_group(group, [group])
 
     assert _guest_requests(platforms) == []
     assert not [f for f in findings if f.code.startswith("webex.guest")]
+
+
+# --- chat off for a group that uses the call page, and the captions report (ADR 0123 6b) -----
+
+
+def _meeting_bodies(platforms: Platforms) -> list[dict[str, Any]]:
+    return [
+        json.loads(r.content)
+        for r in platforms.requests
+        if r.method == "POST" and r.url.path == "/v1/meetings"
+    ]
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_the_probe_meetings_of_a_group_that_uses_the_call_page_have_no_chat() -> None:
+    """Exactly what a booking of that service sends (step 6b): chat off in the booking probe and
+    the trial probe; a service that did not choose the page keeps the chat as before."""
+    on, off = Platforms(), Platforms()
+
+    await _checker(on, page=True).check_group(EMBEDDED, [EMBEDDED])
+    await _checker(off, page=True).check_group(GROUP, [GROUP])
+
+    bodies = _meeting_bodies(on)
+    assert len(bodies) == 3  # the booking's probe, the trial's, the captions'
+    assert [b["meetingOptions"]["enabledChat"] for b in bodies] == [False, False, False]
+    assert all(b["attendeePrivileges"]["enabledChatHost"] is False for b in bodies)
+    assert [b["meetingOptions"]["enabledChat"] for b in _meeting_bodies(off)] == [True, True]
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_a_site_that_keeps_closed_captions_is_ok() -> None:
+    platforms = Platforms()
+
+    findings = await _checker(platforms, page=True).check_group(EMBEDDED, [EMBEDDED])
+
+    assert _codes(findings)["webex.captions_ok"] is CheckStatus.OK
+    asked = [
+        b for b in _meeting_bodies(platforms) if "enabledClosedCaptions" in b["meetingOptions"]
+    ]
+    assert len(asked) == 1
+    deleted = [r for r in platforms.requests if r.method == "DELETE"]
+    assert len(deleted) == 3  # every probe meeting is deleted again, the captions' too
+
+
+@pytest.mark.parametrize(
+    ("stored", "code"),
+    [(False, "webex.captions_off"), (None, "webex.captions_unknown")],
+)
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_a_site_without_closed_captions_is_a_warning(stored: bool | None, code: str) -> None:
+    platforms = Platforms()
+    platforms.captions_stored = stored
+
+    findings = await _checker(platforms, page=True).check_group(EMBEDDED, [EMBEDDED])
+
+    assert _codes(findings)[code] is CheckStatus.WARN
+    assert "webex.captions_ok" not in _codes(findings)
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_a_refused_captions_probe_is_a_warning_and_never_a_failure() -> None:
+    platforms = Platforms()
+    platforms.captions_status = 400
+
+    findings = await _checker(platforms, page=True).check_group(EMBEDDED, [EMBEDDED])
+
+    refused = next(f for f in findings if f.code == "webex.captions_refused")
+    assert refused.status is CheckStatus.WARN
+    assert ("error", "rejected_400") in refused.params
+    assert _codes(findings)["webex.guest_ok"] is CheckStatus.OK  # the rest of the check goes on
+
+
+@pytest.mark.parametrize(
+    ("group", "page"),
+    [(EMBEDDED, False), (GROUP, True), (replace(GROUP, join_client=JoinClient.CHOICE), True)],
+)
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_any_other_group_sends_no_captions_probe_and_sees_no_finding(
+    group: Any, page: bool
+) -> None:
+    platforms = Platforms()
+
+    findings = await _checker(platforms, page=page).check_group(group, [group])
+
+    assert not [f for f in findings if f.code.startswith("webex.captions")]
+    assert not [
+        b for b in _meeting_bodies(platforms) if "enabledClosedCaptions" in b["meetingOptions"]
+    ]
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_a_captions_probe_that_cannot_be_deleted_is_a_warning_naming_it() -> None:
+    platforms = Platforms()
+    platforms.delete_status = 500
+
+    findings = await _checker(platforms, page=True).check_group(EMBEDDED, [EMBEDDED])
+
+    left = next(f for f in findings if f.code == "webex.captions_left")
+    assert left.status is CheckStatus.WARN
+    assert ("meeting", "probe-1") in left.params
+
+
+@pytest.mark.parametrize("status", [400, 403, 404])
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_a_refused_base_probe_sends_no_captions_probe_and_gives_no_captions_finding(
+    status: int,
+) -> None:
+    """The captions probe is a second create call: when the first was refused it would only
+    repeat the cause (and one more request), so it is left out."""
+    platforms = Platforms()
+    platforms.host_status = status
+
+    findings = await _checker(platforms, page=True).check_group(EMBEDDED, [EMBEDDED])
+
+    assert not [f for f in findings if f.code.startswith("webex.captions")]
+    assert len(_meeting_bodies(platforms)) == 1  # the base probe only: no second create call
+    assert any(f.status is CheckStatus.FAIL for f in findings if f.code.startswith("webex."))
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_a_group_without_a_host_sends_no_captions_probe() -> None:
+    platforms = Platforms()
+    bare = replace(EMBEDDED, video_host_email=None)
+
+    findings = await _checker(platforms, page=True).check_group(bare, [bare])
+
+    assert _codes(findings)["webex.no_host"] is CheckStatus.WARN
+    assert _meeting_bodies(platforms) == []
+
+
+# --- a group of an organisation with its own connection (ADR 0131 step 3) -----------------------
+
+
+def _own_token(request: httpx.Request) -> httpx.Response:
+    """The organisation's Service App hands out its own access token."""
+    return httpx.Response(200, json={"access_token": "org-token", "expires_in": 3600})
+
+
+def _own_checker(
+    platforms: Platforms, *, installation: bool = True
+) -> tuple[PlatformChecker, FakeCheckSides]:
+    """The checker with the installation's tokens (or none) and the organisation's own."""
+    clock = FixedClock(NOW)
+    tokens, http = webex_client(platforms, clock)
+    own_http = httpx.AsyncClient(transport=httpx.MockTransport(_own_token))
+    own_tokens = WebexTokens(
+        ServiceAppConfig("org-client", "s", "r"), own_http, MemoryTokenStore(), clock
+    )
+    own_client = AuthorizedClient(http, own_tokens)
+    sides = FakeCheckSides({GROUP.organisation_id: WebexMeetings(own_client, WEBEX, clock)})
+    checker = PlatformChecker(
+        http,
+        tokens if installation else None,
+        CONFIG,
+        clock,
+        uses_page=call_page_rule(lambda: False),
+        organisations=sides,
+    )
+    return checker, sides
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_the_probe_meetings_go_through_the_organisations_own_connection() -> None:
+    platforms = Platforms()
+    checker, sides = _own_checker(platforms)
+
+    codes = _codes(await checker.check_group(GROUP, [GROUP]))
+
+    meetings = [r for r in platforms.requests if str(r.url).startswith(f"{WEBEX}/meetings")]
+    assert meetings
+    assert {r.headers["authorization"] for r in meetings} == {"Bearer org-token"}
+    assert sides.asked == [GROUP.organisation_id]
+    assert codes["webex.host_ok"] is CheckStatus.OK
+    # Its own webhook addresses are step 4: told, never checked against the installation's.
+    assert codes["webhooks.organisation_later"] is CheckStatus.WARN
+    assert "webhooks.webex_ok" not in codes
+    assert not [r for r in platforms.requests if str(r.url).startswith(BASE)]
+
+
+async def test_without_the_installation_a_group_on_its_own_connection_is_still_checked() -> None:
+    platforms = Platforms()
+    checker, _ = _own_checker(platforms, installation=False)
+
+    codes = _codes(await checker.check_group(GROUP, [GROUP]))
+
+    assert codes["webex.host_ok"] is CheckStatus.OK
+    assert codes["wxcc.not_configured"] is CheckStatus.SKIPPED
+
+
+async def test_with_no_connection_at_all_nothing_is_checked() -> None:
+    clock = FixedClock(NOW)
+    _, http = webex_client(Platforms(), clock)
+    checker = PlatformChecker(http, None, CONFIG, clock, organisations=FakeCheckSides({}))
+
+    findings = await checker.check_group(GROUP, [GROUP])
+
+    assert findings is None  # the admin's run shows ``platform.not_configured`` for it
+    own_only, _ = _own_checker(Platforms(), installation=False)
+    assert await own_only.check_group(replace(GROUP, organisation_id=2), [GROUP]) is None
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_with_only_its_contact_center_its_own_the_installations_webex_side_is_checked() -> (
+    None
+):
+    """Meetings through the installation, tasks through the organisation's own contact center."""
+    platforms = Platforms()
+    clock = FixedClock(NOW)
+    tokens, http = webex_client(platforms, clock)
+    own = {GROUP.organisation_id: group_check.WxccSide(tokens, WXCC, None)}
+    checker = PlatformChecker(http, tokens, CONFIG, clock, organisations=FakeCheckSides({}, own))
+
+    codes = _codes(await checker.check_group(GROUP, [GROUP]) or [])
+
+    assert codes["webhooks.webex_ok"] is CheckStatus.OK  # the installation's Webex side
+    assert codes["webhooks.organisation_later"] is CheckStatus.WARN  # its own contact center
+    assert "webhooks.wxcc_ok" not in codes
+    assert not [r for r in platforms.requests if str(r.url) == f"{BASE}/webhooks/wxcc"]
+    # Its contact center cannot sign in yet: no dispatcher, so no probe, and the check says so.
+    assert codes["wxcc.probe.no_dispatcher"] is CheckStatus.SKIPPED

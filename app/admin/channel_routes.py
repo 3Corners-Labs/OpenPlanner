@@ -1,4 +1,9 @@
-"""Admin routes for an organisation's message channels: SMTP and SMS gateway (ADR 0022).
+"""Admin routes for an organisation's *Koppelingen*: SMTP and SMS gateway (ADR 0022, ADR 0131).
+
+The page lives under the organisation's *Overview* (ADR 0131 point 9) and also shows the
+Webex connection (``webex_routes``), the contact-center connection (``contact_center_routes``)
+and the alert targets (``alert_routes``), after a list of the steps to test them in. Its old
+address, ``/channels``, redirects here.
 
 Every route depends on exactly one ``RequirePermission(integrations.manage)`` (superuser
 only, HANDOVER §6); forms and changes are ``fresh``. Changes are POST forms with the Fetch
@@ -14,24 +19,28 @@ The sender domain check (ADR 0073) looks up SPF, DKIM and DMARC of the sender in
 shows one verdict per record, explained in the admin's words; the records themselves are not
 shown. It is rate-limited like the test email, since it makes the server send DNS queries.
 
-    GET  /admin/organisations/{org}/channels                   integrations.manage  forms
-    POST /admin/organisations/{org}/channels/email             integrations.manage  SMTP
-    POST /admin/organisations/{org}/channels/email/test        integrations.manage  test email
-    POST /admin/organisations/{org}/channels/email/domain      integrations.manage  domain check
-    POST /admin/organisations/{org}/channels/sms               integrations.manage  SMS
-    POST /admin/organisations/{org}/channels/{channel}/remove  integrations.manage  remove
+    GET  /admin/organisations/{org}/integrations                   integrations.manage  forms
+    GET  /admin/organisations/{org}/channels                       integrations.manage  308 here
+    POST /admin/organisations/{org}/channels/{rest}                integrations.manage  308 there
+    POST /admin/organisations/{org}/integrations/email             integrations.manage  SMTP
+    POST /admin/organisations/{org}/integrations/email/test        integrations.manage  test email
+    POST /admin/organisations/{org}/integrations/email/domain      integrations.manage  domain check
+    POST /admin/organisations/{org}/integrations/sms               integrations.manage  SMS
+    POST /admin/organisations/{org}/integrations/webex             integrations.manage  Webex
+    POST /admin/organisations/{org}/integrations/{channel}/remove  integrations.manage  remove
 """
 
+import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Request
-from starlette.responses import HTMLResponse, Response
+from fastapi import APIRouter, HTTPException, Request
+from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from app.admin import forms
 from app.admin.alert_routes import alert_view
 from app.admin.authz import AdminContext
-from app.admin.channel_fields import Manage, channels_url, secret_field, value_of
+from app.admin.channel_fields import Manage, integrations_url, secret_field, value_of
 from app.admin.contact_center_routes import (
     CONNECTION_ANCHOR,
     SAVED_DONE,
@@ -41,6 +50,7 @@ from app.admin.contact_center_routes import (
 from app.admin.forms import Field, FormData, moment_label
 from app.admin.pages import Locale, SameOrigin, organisation_header
 from app.admin.pages import page as _page
+from app.admin.webex_routes import WEBEX_ANCHOR, webex_service, webex_view
 from app.domain.channel_service import ChannelOverview, ChannelSettingsService
 from app.domain.channel_settings import (
     ChannelConfig,
@@ -54,6 +64,7 @@ from app.domain.channels import ChannelKind
 from app.domain.contact_center import ConnectionChange, ContactCenterKind
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.mail_domain import DomainReport, Record, Verdict
+from app.domain.webex_connection import WebexConnectionChange
 from app.i18n import BoundGettext
 from app.web.errors import FormError
 from app.web.locale import RequestLocale
@@ -326,6 +337,7 @@ async def _form_page(
     domain: FormData | None = None,
     report: DomainReport | None = None,
     connection: FormData | None = None,
+    webex: FormData | None = None,
 ) -> HTMLResponse:
     """Render both channel forms, the test email form and the domain check (with its report)."""
     overview: ChannelOverview = await channel_service(request).overview(context.principal, org)
@@ -336,15 +348,17 @@ async def _form_page(
     test = test or FormData({}, _)
     domain = domain or FormData({}, _)
     connection = connection or FormData({}, _)
+    webex = webex or FormData({}, _)
     stored_email = overview.channels[ChannelKind.EMAIL]
     stored_sms = overview.channels[ChannelKind.SMS]
     response = _page(
         request,
         locale,
-        "admin/channels.html",
+        "admin/organisation_integrations.html",
         context.principal,
         {
             "organisation": overview.organisation,
+            "base": integrations_url(org),
             "org_header": organisation_header(
                 request,
                 locale,
@@ -362,9 +376,17 @@ async def _form_page(
             "test_fields": _test_fields(test, _),
             "domain_error": domain.error_for(DOMAIN_FIELD),
             "domain_report": _domain_view(report, _) if report else None,
-            "errors": email.errors + sms.errors + test.errors + domain.errors + connection.errors,
+            "errors": (
+                email.errors
+                + sms.errors
+                + test.errors
+                + domain.errors
+                + webex.errors
+                + connection.errors
+            ),
             "done": forms.done_message(request, _),
             "alerts": await alert_view(request, _, context.principal, org),
+            "webex": await webex_view(request, locale, context, org, webex, tz),
             "contact_center": await connection_view(request, locale, context, org, connection, tz),
         },
     )
@@ -391,10 +413,36 @@ def _domain_view(report: DomainReport, _: BoundGettext) -> dict[str, object]:
     }
 
 
-@router.get("/organisations/{org}/channels", response_class=HTMLResponse)
-async def channels(request: Request, locale: Locale, org: str, context: Manage) -> Response:
-    """Show the SMTP and SMS forms of one organisation."""
+@router.get("/organisations/{org}/integrations", response_class=HTMLResponse)
+async def integrations(request: Request, locale: Locale, org: str, context: Manage) -> Response:
+    """Show the organisation's *Koppelingen*: the steps, mail, SMS, contact center and alerts."""
     return await _form_page(request, locale, context, org, {})
+
+
+@router.get("/organisations/{org}/channels")
+async def old_channels(org: str, _: Manage) -> RedirectResponse:
+    """Send the old address of *Kanalen* to *Koppelingen* (ADR 0131 point 9)."""
+    return RedirectResponse(integrations_url(org), status_code=308)
+
+
+OLD_FORM_PATH = re.compile(r"[a-z0-9-]+(/[a-z0-9-]+)*")
+"""What may follow ``/channels/`` in a form posted from a page opened before the move: plain
+segments only (``email/test``, ``alerts/targets/7/remove``), never ``.`` or ``..``."""
+
+
+@router.post("/organisations/{org}/channels/{rest:path}")
+async def old_channel_forms(
+    org: str, rest: str, _: SameOrigin, context: Manage
+) -> RedirectResponse:
+    """Send a form posted from a *Kanalen* page opened before the move to *Koppelingen*.
+
+    A ``308`` keeps the method and the body, so the browser posts the same form again to the
+    new address, where that route's own checks run (ADR 0131 point 9). It changes nothing
+    itself; a path that is not plain segments answers ``404``.
+    """
+    if not OLD_FORM_PATH.fullmatch(rest):
+        raise HTTPException(status_code=404)
+    return RedirectResponse(f"{integrations_url(org)}/{rest}", status_code=308)
 
 
 async def _save(
@@ -415,11 +463,11 @@ async def _save(
             forms.raise_refusal(error)
             form.refusal(error)
         else:
-            return forms.redirect_done(channels_url(org), "saved" if changed else "unchanged")
+            return forms.redirect_done(integrations_url(org), "saved" if changed else "unchanged")
     return await _form_page(request, locale, context, org, {channel: form}, 422)
 
 
-@router.post("/organisations/{org}/channels/email", response_class=HTMLResponse)
+@router.post("/organisations/{org}/integrations/email", response_class=HTMLResponse)
 async def save_email(
     request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
 ) -> Response:
@@ -442,11 +490,11 @@ async def save_email(
             )
         except DomainError as error:
             form.refusal(error)
-    secret = form.values.get("smtp_credential") or None
+    secret = form.secret("smtp_credential")
     return await _save(request, locale, context, org, ChannelKind.EMAIL, form, config, secret)
 
 
-@router.post("/organisations/{org}/channels/email/domain", response_class=HTMLResponse)
+@router.post("/organisations/{org}/integrations/email/domain", response_class=HTMLResponse)
 @limiter.limit(booking_limit)
 async def check_sender_domain(
     request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
@@ -468,7 +516,7 @@ async def check_sender_domain(
     return await _form_page(request, locale, context, org, {}, report=report)
 
 
-@router.post("/organisations/{org}/channels/email/test", response_class=HTMLResponse)
+@router.post("/organisations/{org}/integrations/email/test", response_class=HTMLResponse)
 @limiter.limit(booking_limit)
 async def send_test_email(
     request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
@@ -494,12 +542,12 @@ async def send_test_email(
             form.refusal(error)
     else:
         if failure is None:
-            return forms.redirect_done(channels_url(org), "test_sent")
+            return forms.redirect_done(integrations_url(org), "test_sent")
         form.errors.append(FormError(TEST_FIELD, _test_failure(failure, gettext)))
     return await _form_page(request, locale, context, org, {}, 422, form)
 
 
-@router.post("/organisations/{org}/channels/sms", response_class=HTMLResponse)
+@router.post("/organisations/{org}/integrations/sms", response_class=HTMLResponse)
 async def save_sms(
     request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
 ) -> Response:
@@ -517,11 +565,11 @@ async def save_sms(
             )
         except DomainError as error:
             form.refusal(error)
-    secret = form.values.get("sms_api_key") or None
+    secret = form.secret("sms_api_key")
     return await _save(request, locale, context, org, ChannelKind.SMS, form, config, secret)
 
 
-@router.post("/organisations/{org}/channels/contact-center", response_class=HTMLResponse)
+@router.post("/organisations/{org}/integrations/contact-center", response_class=HTMLResponse)
 async def save_contact_center(
     request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
 ) -> Response:
@@ -533,9 +581,9 @@ async def save_contact_center(
             change = ConnectionChange(
                 ContactCenterKind(kind),
                 form.text("cc_api_base_url"),
-                form.text("cc_client_id"),
-                client_secret=form.values.get("cc_client_secret") or None,
-                refresh_token=form.values.get("cc_refresh_token") or None,
+                form.text("cc_client_id") or None,
+                client_secret=form.secret("cc_client_secret"),
+                refresh_token=form.secret("cc_refresh_token"),
                 allowed_networks_text=form.values.get("cc_allowed_networks"),
             )
             outcome = await connection_service(request).save(context.principal, org, change)
@@ -544,12 +592,34 @@ async def save_contact_center(
             form.refusal(error)
         else:
             return forms.redirect_done(
-                channels_url(org), SAVED_DONE[outcome], anchor=CONNECTION_ANCHOR
+                integrations_url(org), SAVED_DONE[outcome], anchor=CONNECTION_ANCHOR
             )
     return await _form_page(request, locale, context, org, {}, 422, connection=form)
 
 
-@router.post("/organisations/{org}/channels/{channel}/remove", response_class=HTMLResponse)
+@router.post("/organisations/{org}/integrations/webex", response_class=HTMLResponse)
+async def save_webex(
+    request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
+) -> Response:
+    """Save the organisation's own Webex connection; blank secrets keep the stored ones."""
+    form = await forms.read_form(request, locale)
+    try:
+        change = WebexConnectionChange(
+            form.text("wx_client_id"),
+            form.text("wx_api_base_url") or None,
+            client_secret=form.secret("wx_client_secret"),
+            refresh_token=form.secret("wx_refresh_token"),
+        )
+        await webex_service(request).save(context.principal, org, change)
+    except DomainError as error:
+        forms.raise_refusal(error)
+        form.refusal(error)
+    else:
+        return forms.redirect_done(integrations_url(org), "saved", anchor=WEBEX_ANCHOR)
+    return await _form_page(request, locale, context, org, {}, 422, webex=form)
+
+
+@router.post("/organisations/{org}/integrations/{channel}/remove", response_class=HTMLResponse)
 async def remove_channel(
     request: Request, org: str, channel: str, _: SameOrigin, context: Manage
 ) -> Response:
@@ -562,4 +632,4 @@ async def remove_channel(
     except DomainError as error:
         forms.raise_refusal(error)
         raise
-    return forms.redirect_done(channels_url(org), "removed")
+    return forms.redirect_done(integrations_url(org), "removed")

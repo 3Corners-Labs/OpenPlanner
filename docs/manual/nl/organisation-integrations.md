@@ -1,9 +1,34 @@
-# Kanalen
+# Koppelingen van de organisatie
 
-Op dit scherm legt de superuser per organisatie vast hoe berichten aan deelnemers de deur uit
-gaan: de mailserver (SMTP) voor e-mail en de sms-gateway voor sms. U opent het via
-**Organisaties → organisatie → Deelnemers → Kanalen**. Wachtwoorden en API-sleutels zijn alleen te schrijven:
-het veld is altijd leeg, en een leeg veld laat het opgeslagen geheim staan (ADR 0022).
+Op dit scherm legt de superuser elke koppeling van een organisatie met een ander platform vast: de
+mailserver (SMTP) voor e-mail, de sms-gateway voor sms, de eigen Webex-verbinding, het eigen
+contactcenter en de meldingen aan het team. U opent het via **Organisaties → organisatie → Overzicht → Koppelingen**; het oude adres
+van het scherm **Kanalen** leidt hierheen. Wachtwoorden en API-sleutels zijn alleen te schrijven:
+het veld is altijd leeg, en een leeg veld laat het opgeslagen geheim staan (ADR 0022). Een
+wachtwoord wordt opgeslagen precies zoals u het typt, met spaties aan het begin of eind. Een
+API-sleutel gaat in een HTTP-header mee: alleen de letters A–Z, cijfers en leestekens, zonder spatie
+aan het begin of eind; het scherm weigert een andere sleutel met een melding bij het veld. De
+koppelingen van de installatie zelf (de Service App van Webex) staan op **Platform → Koppelingen**
+([uitleg](integrations.md)).
+
+## Zo test u de koppelingen
+
+Bovenaan het scherm staat de volgorde waarin u test; elke stap linkt naar de kaart die hem doet.
+Werk van boven naar beneden:
+
+1. **E-mail**: sla de mailserver op, verstuur een testmail en controleer het afzenderdomein.
+2. **Sms**: sla de gegevens van de sms-dienst op.
+3. **Webex**: sla de Service App van de organisatie op en kies **Verbinding controleren**.
+4. **Contactcenter**: sla de verbinding op. OpenPlanner meldt het webhookadres zelf aan bij het
+   contactcenter; lukt dat niet, dan staat dat op de kaart.
+5. **Meldingen aan het team**: voeg een e-mailadres of Webex-ruimte toe en verstuur een
+   testmelding.
+6. **Per groep**: open de groep vanaf het overzicht van de organisatie en kies **Koppeling
+   controleren** op de instellingen van de groep. Die controle maakt een proefvergadering en een
+   proeftaak van begin tot eind, via de verbindingen die de afspraken van de groep gebruiken: die
+   van de organisatie als die er is, anders die van de installatie. Gebruikt de groep de eigen
+   verbinding van de organisatie, dan zegt de controle dat de eigen webhookadressen van de
+   organisatie hier nog niet worden gecontroleerd.
 
 ## E-mail
 
@@ -74,6 +99,63 @@ onderwerpregels, en bij problemen de DMARC-rapporten laten uitlezen door de mail
 Kies de provider, vul de API-host en de API-sleutel in, en de afzender die deelnemers zien: een
 naam van ten hoogste elf tekens of een geregistreerd nummer. De landcode geldt voor nummers die
 zonder landcode zijn ingevuld.
+
+## Webex
+
+Alleen de superuser stelt dit in. Een organisatie met een eigen Webex-organisatie keurt daar een
+Service App goed; deze kaart bewaart die (ADR 0131). Vul de **Client ID** van de Service App in,
+de **Client secret** en het **Refresh token** dat de beheerder van de Webex-organisatie kreeg toen
+die de Service App goedkeurde. De **Webex API-host** is alleen nodig voor een andere host dan de
+openbare: alleen `https://` met een hostnaam, zonder pad; een host op deze server of in een intern
+netwerk weigert het portaal. Een nieuwe verbinding vraagt beide geheimen. De geheimen worden
+versleuteld bewaard en nooit meer getoond; een leeg veld laat het opgeslagen geheim staan. Wijzigt
+u de client ID of de host, dan is dat een andere Service App: vul dan beide geheimen opnieuw in.
+Het portaal stuurt de bewaarde geheimen nooit naar een andere Service App of host.
+
+De kaart zegt met een woord welke verbinding de organisatie gebruikt:
+
+- **Eigen verbinding**: de Service App is compleet opgeslagen.
+- **Onvolledig**: de client secret of het refresh token ontbreekt; de controle draait dan niet, en
+  het contactcenter meldt zich nog met zijn eigen gegevens aan.
+- **Via de installatie (tijdelijk)**: geen eigen verbinding; de organisatie gebruikt de Service
+  App van de installatie. Dat kan nog één versie; daarna vervalt deze terugval.
+- **Niet gebruikt**: geen eigen verbinding en geen Service App van de installatie.
+
+Onder **Wat deze verbinding gebruikt** staat wat er nu mee werkt. Het contactcenter van de soort
+Webex Contact Center meldt zich met deze verbinding aan zodra die compleet is: de kaart van het
+contactcenter vraagt dan geen eigen client ID en geheimen meer. Ook de vergaderingen van de
+groepen van de organisatie gaan via deze verbinding zodra die compleet is: de proefvergadering,
+de vergadering van een afspraak en het ingebedde gesprek. De kaart noemt dan elke groep met een
+Webex-host, met een link naar haar instellingen. Tot de verbinding compleet is, gaan de
+vergaderingen via de Service App van de installatie.
+
+Een vergadering blijft bij de verbinding die haar maakte. Verplaatsen, annuleren, de status van
+het gesprek en de gast van het ingebedde gesprek gaan via die verbinding, ook als de organisatie
+daarna een eigen verbinding opslaat of verwijdert. Alleen nieuwe vergaderingen gaan via de
+verbinding van nu. Staan er nog komende vergaderingen die de andere verbinding maakte, dan
+noemt de kaart hoeveel. Een nieuwe client ID of host in een andere Webex-organisatie kan de
+vergaderingen van de vorige Service App niet bereiken; wissel daarom alleen als er geen komende
+vergaderingen meer zijn.
+
+**Verbinding controleren** doet de controles van `wxcc-check` met de tokens van deze
+organisatie: een token ophalen, en elke soort aanroep die OpenPlanner doet, zonder iets te
+veranderen. Meldt het contactcenter zich met deze verbinding aan, dan worden ook de aanroepen
+naar Webex Contact Center gecontroleerd. De uitkomst blijft op de kaart staan met per aanroep
+een oordeel en een hint, zoals op **Platform → Koppelingen**.
+
+**Webex-verbinding verwijderen** wist de verbinding, haar tokens en de laatste controle. Een
+contactcenter dat zich ermee aanmeldde, gebruikt daarna weer zijn eigen client ID en geheimen,
+als die er nog zijn. Nieuwe vergaderingen gaan via de Service App van de installatie; een
+vergadering die deze verbinding maakte, en de gast van het ingebedde gesprek, kan OpenPlanner
+daarna niet meer verwijderen of bijwerken. Verwijder de verbinding dus pas als er geen komende vergaderingen meer van zijn, of
+ruim die vergaderingen zelf op in Webex. Een andere client ID of host wist ook de tokens en de
+laatste controle.
+
+Had een organisatie al een eigen Webex Contact Center met een Service App, dan zet OpenPlanner
+die bij het starten van deze versie eenmalig over naar deze kaart, met de tokens die al waren
+uitgegeven. Het auditlog noemt dat *Koppeling overgezet naar de Webex-verbinding*. Het
+contactcenter houdt in deze versie zijn eigen kopie. Dat gebeurt één keer: een verbinding die u
+daarna verwijdert, komt bij een herstart niet terug.
 
 ## Contactcenter
 
@@ -192,6 +274,65 @@ geaccepteerd, wat betekent dat uw lijst verouderd kan zijn. Een vreemde die het 
 de *list*-melding ook veroorzaken terwijl echte bezorgingen binnenkomen: het kost één
 gebeurtenis per venster en verbergt niets. Andere mislukte aanroepen van vreemden staan op de
 kaart en geven geen melding.
+
+### Chatberichten
+
+Voor een dienst waarvan de deelnemer een chat naast het gesprek krijgt, bezorgt het contactcenter de
+berichten van het gesprek op een tweede adres op de kaart, **Chatberichten**, dat eindigt op
+`/messages`. Dat adres heeft een eigen geheim, los van het webhookgeheim.
+
+1. Kies **Geheim voor dit adres maken**. De volgende pagina toont het adres en het geheim
+   **één keer**; OpenPlanner bewaart het geheim versleuteld en kan het niet opnieuw tonen.
+2. Zet in de console van het contactcenter het adres als webhookadres van het berichtenkanaal en het
+   geheim als geheim ervan.
+3. Kwijt? Maak een nieuw geheim. Het geheim dat tot dan werkte, blijft nog werken tijdens de overlap
+   die de platformbeheerder instelde (standaard 60 minuten), zodat er geen bericht verloren gaat terwijl u het
+   nieuwe plakt; de kaart zegt tot wanneer.
+
+Zolang er geen geheim is gemaakt bestaat het adres niet en wordt elke aanroep beantwoord als een
+onbekend adres. De pauze en de toegestane bronnetwerken van de kaart gelden ook voor dit adres. Is het
+adres niet bereikbaar, dan mislukt de flow van het contactcenter bij de eerste berichtstap en eindigt de
+taak voordat een medewerker hem ziet.
+
+De berichten van de medewerker worden bij de afspraak bewaard en samen met die afspraak verwijderd, 24
+uur na de afspraak, net als de gegevens van de deelnemer. Het contactcenter bewaart een eigen
+gespreksverslag; de verwijdering door OpenPlanner bereikt dat niet. De chat van de vergadering zelf staat
+voor deze diensten uit, dus medewerkers antwoorden alleen in het bureaublad van het contactcenter.
+
+### Inrichting
+
+Met een eigen koppeling toont de kaart de link **Inrichting bekijken**. Die pagina zet naast elkaar
+wat de groepen van deze organisatie in het contactcenter nodig hebben en wat er al staat: skills,
+multimediaprofiel, site, teams, wachtrijen, kanalen, assets en entry points. Bij openen toont de
+pagina alleen wat nodig is. **Vergelijken met het contactcenter** leest het contactcenter, met de
+eigen Service App van de organisatie, en toont per object of het er staat. De pagina maakt,
+wijzigt en verwijdert niets.
+
+Wat OpenPlanner nodig vindt, volgt uit de eigen gegevens:
+
+- een skill per skill van de organisatie die een contactcentercode heeft;
+- een team en een wachtrij per groep die afspraken naar het contactcenter doorzet (een work
+  item-wachtrij, of voor een gesprek een wachtrij voor custom messaging);
+- een kanaal per soort taak: het kanaal dat de groep noemt, anders een kanaal met de prefix;
+- een asset en een entry point per kanaal en business address.
+
+Elke naam begint met de **prefix**, voorlopig de korte naam van de organisatie in hoofdletters.
+Een kanaal dat een groep zelf noemt, houdt die naam; de pagina markeert het als *Naam uit de groep,
+zonder prefix*.
+
+Per object staat er een van vier woorden:
+
+- **Aanwezig**: het contactcenter heeft een object dat ermee overeenkomt. Een asset telt als
+  aanwezig als er een asset is op het kanaal van de groep met het business address van de groep,
+  hoe die ook heet; een entry point als er een entry point is voor die asset. Wat u met de hand
+  inrichtte, telt dus mee.
+- **Ontbreekt**: er is niets dat ermee overeenkomt en de naam is vrij.
+- **In de weg**: de naam is bezet door iets anders, of het object heeft het verkeerde type
+  (bijvoorbeeld een kanaal dat geen work item-kanaal is).
+- **Onbekend**: het contactcenter gaf dit deel niet vrij. Nodig zijn `cjp:config_read` en de
+  beheerrol voor Contact Center.
+
+Een groep zonder business address heeft nog geen asset nodig: het adres kiest u zelf, op de groep.
 
 ## Wat wordt vastgelegd
 

@@ -35,6 +35,7 @@ from app.adapters.crypto import SecretBox
 from app.adapters.db.admin_sessions import AdminSessionQueries
 from app.adapters.db.alert_targets import AlertTargetQueries
 from app.adapters.db.api_clients import ApiClientQueries
+from app.adapters.db.call_messages import CallMessageQueries
 from app.adapters.db.call_status_rows import call_status_of
 from app.adapters.db.capacity_pools import CapacityPoolQueries
 from app.adapters.db.certificate import CertificateQueries
@@ -109,6 +110,7 @@ from app.adapters.db.public_address import PublicAddressQueries
 from app.adapters.db.record_names import (
     channel_secret_name,
     organisation_records,
+    organisation_reports,
 )
 from app.adapters.db.report_digest import ReportDigestQueries
 from app.adapters.db.retention import RetentionQueries
@@ -132,6 +134,7 @@ from app.adapters.db.skills import SkillQueries
 from app.adapters.db.staff import StaffQueries
 from app.adapters.db.updates import UpdateQueries
 from app.adapters.db.usage import UsageQueries
+from app.adapters.db.usage_pools import UsagePoolQueries
 from app.adapters.db.usage_reports import UsageReportQueries
 from app.adapters.db.usage_rollup import UsageRollupQueries
 from app.adapters.db.usage_slots import UsageSlotQueries
@@ -446,8 +449,11 @@ def _booking(row: BookingRow, slot: SlotRow) -> Booking:
         if row.trial_room_id and row.trial_expires_at
         else None,
         trial_count=row.trial_count,
+        video_connection=row.video_connection,
         contact_center_task=task_of(row),
-        attempted_task_kind=TaskKind(row.contact_center_attempt_kind or TaskKind.FORM),
+        attempted_task_kind=(
+            TaskKind(row.contact_center_attempt_kind) if row.contact_center_attempt_kind else None
+        ),
         kind=BookingKind(slot.kind),
         closure_id=row.closure_id,
         change_reason=ChangeReason(row.change_reason) if row.change_reason else None,
@@ -501,6 +507,7 @@ class SqlTransaction(
     ProposalQueries,
     ChangeRequestQueries,
     SkillQueries,
+    UsagePoolQueries,
     PoolStaffingQueries,
     CapacityPoolQueries,
     ServiceFlowQueries,
@@ -533,6 +540,7 @@ class SqlTransaction(
     CertificateQueries,
     PublicAddressQueries,
     SecretSightingQueries,
+    CallMessageQueries,
     OwnCertificateQueries,
 ):
     """``Transaction`` on an ``AsyncSession`` whose transaction is already open.
@@ -915,13 +923,19 @@ class SqlTransaction(
     async def delete_organisation(self, organisation_id: int) -> None:
         """Erase the organisation's row; the schema's cascades take the rest.
 
-        The sealed Webex bot token (ADR 0082 point 9) and contact-center connection (ADR 0032
-        point 9) have no foreign key, so they are deleted here in the same transaction: a later
-        organisation with a reused id never inherits them.
+        The sealed Webex bot token (ADR 0082 point 9), contact-center connection (ADR 0032
+        point 9) and Webex connection (ADR 0131) have no foreign key, nor has the report of the
+        organisation's Service App check, so they are deleted here in the same transaction: a
+        later organisation with a reused id never inherits them.
         """
         await self._session.execute(
             delete(IntegrationCredentialRow).where(
                 IntegrationCredentialRow.name.in_(organisation_records(organisation_id))
+            )
+        )
+        await self._session.execute(
+            delete(IntegrationReportRow).where(
+                IntegrationReportRow.name.in_(organisation_reports(organisation_id))
             )
         )
         await self._session.execute(
@@ -1174,6 +1188,24 @@ class SqlTransaction(
         )
         return int(count or 0)
 
+    async def count_meetings_elsewhere(
+        self, organisation_id: int, connection: int | None, now: datetime
+    ) -> int:
+        """Return how many of the organisation's upcoming meetings another connection made."""
+        count = await self._session.scalar(
+            select(func.count(BookingRow.id))
+            .join(SlotRow, SlotRow.id == BookingRow.slot_id)
+            .join(GroupRow, GroupRow.id == BookingRow.group_id)
+            .where(
+                GroupRow.organisation_id == organisation_id,
+                BookingRow.status.in_(_HOLDS_PLACE),
+                BookingRow.video_room_id.is_not(None) | BookingRow.trial_room_id.is_not(None),
+                BookingRow.video_connection.is_distinct_from(connection),
+                SlotRow.start > now,
+            )
+        )
+        return int(count or 0)
+
     async def get_schedule_items(
         self, group_id: int, from_day: date | None = None
     ) -> tuple[list[ScheduleRule], list[ScheduleOverride]]:
@@ -1386,8 +1418,13 @@ class SqlTransaction(
         )
         await self._session.flush()
 
-    async def save_meeting(self, booking_id: int, meeting: MeetingRef) -> None:
-        """Store the booking's meeting id and join link (one link; roles follow the account)."""
+    async def save_meeting(
+        self, booking_id: int, meeting: MeetingRef, *, connection: int | None
+    ) -> None:
+        """Store the booking's meeting id, join link and the connection that made it.
+
+        One link; roles follow the account. The connection is the booking's (ADR 0131 point 5).
+        """
         await self._session.execute(
             update(BookingRow)
             .where(BookingRow.id == booking_id)
@@ -1395,6 +1432,7 @@ class SqlTransaction(
                 video_room_id=meeting.id,
                 guest_join_url=meeting.link,
                 host_join_url=meeting.link,
+                video_connection=connection,
             )
         )
 
@@ -1406,14 +1444,20 @@ class SqlTransaction(
             .values(guest_minted_at=at)
         )
 
-    async def save_trial_call(self, booking_id: int, trial: TrialCall) -> None:
-        """Store a new trial call and count it; a previous one is replaced."""
+    async def save_trial_call(
+        self, booking_id: int, trial: TrialCall, *, connection: int | None
+    ) -> None:
+        """Store a new trial call and count it; a previous one is replaced.
+
+        The trial's connection is the booking's (ADR 0131 point 5), so it is stored there too.
+        """
         await self._session.execute(
             update(BookingRow)
             .where(BookingRow.id == booking_id)
             .values(
                 trial_room_id=trial.meeting.id,
                 trial_join_url=trial.meeting.link,
+                video_connection=connection,
                 trial_expires_at=trial.expires_at,
                 trial_count=BookingRow.trial_count + 1,
             )
@@ -1432,6 +1476,15 @@ class SqlTransaction(
         await self._session.execute(
             update(BookingRow).where(BookingRow.id == booking_id).values(**task_columns(task))
         )
+
+    async def attach_task(self, booking_id: int, task: ContactCenterTaskRef) -> bool:
+        """Store ``task`` only on a booking without one (``without_task``); whether it was."""
+        result = await self._session.execute(
+            update(BookingRow)
+            .where(BookingRow.id == booking_id, without_task())
+            .values(**task_columns(task))
+        )
+        return bool(getattr(result, "rowcount", 0) == 1)
 
     async def save_task_attempt(self, booking_id: int, task_kind: TaskKind | None) -> None:
         """Store the kind a create is tried as, before the answer; ``None`` clears it.
@@ -1957,7 +2010,8 @@ class SqlTransaction(
         """Delete the personal fields and provider links of a booking (ADR 0102 point 11).
 
         Sets every column of ``privacy.PURGED_FIELDS`` to NULL, empties the message of the
-        booking's timeline events, replaces the management token hash by a random value (the
+        booking's timeline events, deletes the booking's chat messages (``privacy.CHAT_FIELDS``),
+        replaces the management token hash by a random value (the
         column is unique and not null; the old hash can no longer find the booking) and records
         ``pii_purged_at``. The salt stays: without the token it identifies nothing.
 
@@ -1990,6 +2044,8 @@ class SqlTransaction(
             )
             .values({name: None for name in REQUEST_DERIVED_FIELDS})
         )
+        # ADR 0123 step 7b: the text of the booking's chat is personal data (``CHAT_FIELDS``).
+        await self.delete_call_messages(booking_id)
         # ADR 0093 point 5: a purged booking leaves every participant link session.
         await self._session.execute(
             delete(ParticipantLinkBookingRow).where(

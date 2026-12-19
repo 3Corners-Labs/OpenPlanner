@@ -114,7 +114,8 @@ actor, the group and the booking id, never the data (ADR 0044 §2, the product o
 | Email | `bookings.email` | booking form; shown, never changed, on the correction page (ADR 0056 point 10) | as above | mail provider (WP4). Shown to staff with `bookings.view` on the booking page on request, audited; its `mailto:` link hands it to the staff member's own mail program, to contact the participant (ADR 0044 §2) |
 | Phone (optional per group) | `bookings.phone` (E.164 since ADR 0055) | booking form; correction page (ADR 0056 point 10) | as above | the organisation's SMS provider, for SMS reminders (ADR 0022, 0028). Shown to staff with `bookings.view` on the booking page on request, audited; its `tel:` link hands it to the staff member's own phone, to call the participant (ADR 0044 §2) |
 | Answers to the group's custom fields | `bookings.form_answers` (JSON) | booking form, the group's own questions (ADR 0055); correction page, which shows the participant their own answers, all of them (`Purpose.PARTICIPANT_SELF`, ADR 0056 point 10) | as above: purged as a whole, whatever each field's tag | no. Shown on the booking page of the agenda (`bookings.view`); the queue, logs, audit and messages get only answers tagged *not personal data* |
-| An organisation's own contact-center connection (ADR 0032 point 9) | one sealed record `contact-center:{organisation id}` in `integration_credentials`: kind, API host, client id; client secret, refresh token, the generated webhook secret and, after a rotation, the secret before it (`previous_webhook_secret`, ADR 0124 point 8, removed when its overlap has ended) and what the last registration at the platform left (`registration`: a code, shown on the card until one succeeds; neither goes into a configuration package, which also empties `webhook_secret_sightings`) | the superuser on organisation → *Kanalen*; the webhook secret is made by the server | until removed, or the organisation is deleted (deleted in the same transaction) | no personal data; the secrets are write-only and never shown. Dispatch through it follows in CC-4b |
+| An organisation's own Webex connection (ADR 0131 point 1) | one sealed record `webex:{organisation id}` in `integration_credentials`: client id, optional API host, client secret and refresh token; its access tokens under `webex-tokens:{organisation id}` | the superuser on organisation → *Overview* → *Koppelingen*, card *Webex*; once at start-up from a `webex_cc` contact-center record (ADR 0131 point 3) | until removed, or the organisation is deleted (deleted in the same transaction) | no personal data; the secrets are write-only and never shown; the tokens go only to the connection's own Webex host. A `webex_cc` contact center signs in with it, and the organisation's meetings are made through it once it is complete (step 3) |
+| An organisation's own contact-center connection (ADR 0032 point 9) | one sealed record `contact-center:{organisation id}` in `integration_credentials`: kind, API host, client id; client secret, refresh token, the generated webhook secret and, after a rotation, the secret before it (`previous_webhook_secret`, ADR 0124 point 8, removed when its overlap has ended) and what the last registration at the platform left (`registration`: a code, shown on the card until one succeeds; neither goes into a configuration package, which also empties `webhook_secret_sightings`) | the superuser on organisation → *Overview* → *Koppelingen*; the webhook secret is made by the server | until removed, or the organisation is deleted (deleted in the same transaction) | no personal data; the secrets are write-only and never shown. Dispatch through it follows in CC-4b |
 | A group's contact-center routing (ADR 0032) | `group_contact_center` (`kind`, `routing_value`, `attributes`: codes from the platform's descriptor); for WxCC also, and still read, `groups.wxcc_routing_value`, `wxcc_business_address`, `wxcc_channel` | the group's settings | as long as the group | no personal data; the values go to the contact center in each task |
 | Subject and routing attributes (ADR 0081) | `bookings.subject_code`, `bookings.routing_answers` (codes); the group's list and mapping in `groups.routing`; the codes a block offers in `schedule_rules.subjects`, `schedule_overrides.subjects` | booking form: the subject question and the switched-on routing questions, answered with one of a closed list of codes | not personal data, purged with the booking all the same (`privacy.ROUTING_FIELDS` in `PURGED_FIELDS`, ADR 0081); reporting by subject (ADR 0117) must copy the code into its fact before the purge | no. Shown in the agenda, on the booking page and in the own queue; the mapped codes leave the system only as routing variables in the contact-center task (`flowSettings`), next to the first name and the host join URL |
 | Channel consents | `bookings.consents` | booking form (WhatsApp, roadmap) | as above | no |
@@ -263,11 +264,14 @@ it is shown.
 
 ```
 worker/web ──HTTPS (Service App token)──> Webex Meetings API: title "Videogesprek <group>", start, end, time zone, host account
+                (the organisation's own Service App and host once its Webex connection is complete, else the installation's; ADR 0131 step 3)
 Webex ──meeting id, join link──> OpenPlanner (bookings.video_room_id, guest_join_url)
 worker/web ──HTTPS──> WxCC Create Task v2: booking reference, first name, start (text), group name, meeting link, kind
 WxCC ──task id──> OpenPlanner (bookings.contact_center_task_id, also wxcc_task_id until dropped)
-worker ──HTTPS──> WxCC Task Messages v2: booking reference, kind=cancelled; then End Task v1 (task id only)
+WxCC ──task event (task id, origin = booking reference, channelType)──> OpenPlanner: when the create's answer was lost, the one task of that booking and kind (never retried, never a second; ADR 0123 point 8); a late task of a booking that is over is stored only to be ended
+worker ──HTTPS──> WxCC Task Messages v2: booking reference, kind=cancelled; then End Task v1 (task id only); also for a contact-center attempt the request watchdog expired or cancelled (ADR 0121 step 27)
 operator CLI <──HTTPS── WxCC configuration (wxcc-config-check): channel, asset, entry point, queue names and ids, schema keys, flow export; nothing stored, no personal data
+web <──HTTPS── WxCC configuration (ADR 0132 page Inrichting, the organisation's own Service App): names, channel types, business addresses and ids of skills, profiles, sites, teams, queues, channels, assets, entry points; no users, nothing stored, no personal data
 operator CLI <──HTTPS── Webex webhooks (ownedBy=org), WxCC subscriptions (webhooks-list/-reset): ids, events, hostEmail filters, status, secret set or not, target without query → integration_reports
 operator CLI ──DELETE──> Webex webhooks, WxCC subscriptions (webhooks-reset --yes): ids of stale registrations only
 web ──HTTPS──> an organisation's own WxCC (ADR 0032 CC-4d, on saving its connection or a new secret): list subscriptions, delete those at its own address, create one with its address and secret; no personal data
@@ -288,11 +292,12 @@ web ──HTTPS GET /meetings/{id}, /meetingParticipants?meetingId=──> Webex
 | Trial call link | `bookings.trial_join_url` (with `trial_room_id`, `trial_expires_at`, `trial_count`) | Webex, when the participant opens a trial call (ADR 0071) | link: purged with the contact (PII field); the meeting is deleted at Webex minutes after it closes | to the participant only (via OpenPlanner's redirect); no WxCC task |
 | First name | `bookings.first_name` | booking form | as the contact | to WxCC (`firstName`, `origin.name`) |
 | Meeting and task ids | `bookings.video_room_id`, `contact_center_task_id`, `wxcc_task_id` | Webex, WxCC | deleted by the purge with the contact (provider links, ADR 0102 point 11) | no |
+| Which connection made the meetings | `bookings.video_connection`: an organisation's id, or empty for the installation (ADR 0131 point 5) | OpenPlanner, when it creates the meeting | kept after the purge: it names a connection, not a person, and the guest's rename after the purge goes through it | no |
 | Timeline, call status | `booking_events`, `call_status` | Webex, WxCC | kept for statistics (no personal data; event messages emptied by the purge) | no |
 | Participant names/emails in webhook payloads | processed in memory only; webhooks filtered on the groups' host accounts, so other meetings of the organisation are not delivered | Webex | not stored, not logged | no |
 | Replay keys of inbound events (ADR 0124 point 7): one SHA-256 of the platform, the address's scope (an organisation's id or the installation) and the event's identity (Webex: resource, event, event id, join/leave time; WxCC: type, task id and CloudEvent id, ADR 0082; without an id of its own: the verified body). A digest only: no body, id or name is kept | `webhook_events` | OpenPlanner | 30 days, removed on a later event | no |
 | Fallback per group (ADR 0082 points 11 and 12): the choice, the team's Webex room id and since when the group is in fallback; per booking the flag `fallback` | `groups.dispatch_fallback`, `groups.fallback_space_room_id`, `groups.fallback_active_since`, `call_status.fallback` | the group's settings; the worker from the health state | the settings until changed; the state until the fallback ends; the flag with the call status | **the first name** of a booking that lands in the queue during a fallback, with its start time and a link to the queue, leaves to the Webex Messaging API, only for a group that chose the fallback and set its own space (the organisation chooses this by switching it on); never the host join link. **Retention:** those messages stay in the Webex space after OpenPlanner purges the booking (`slot.end + 24h`): OpenPlanner cannot delete Webex messages, so they fall under the organisation's own Webex retention. The manual topic *Contactcenter inrichten* (step 10) tells the administrator so |
-| Alert targets and deliveries (ADR 0082 point 9): an administrator's email address or a Webex room id, a minimum level; per target and alert the streak sent, when, counts and retry state; the bot token sealed in `integration_credentials` (`webex-bot:<organisation>`) | `alert_targets`, `alert_deliveries`, `integration_credentials` | the superuser on *Koppelingen* and an organisation's *Kanalen* | until the target is removed (its deliveries go with it); the token until replaced or removed | no participant data; an administrator's address is staff data. The alert message (codes, slugs, times, a count, the version, a portal link) leaves to the organisation's mail server or the Webex Messaging API |
+| Alert targets and deliveries (ADR 0082 point 9): an administrator's email address or a Webex room id, a minimum level; per target and alert the streak sent, when, counts and retry state; the bot token sealed in `integration_credentials` (`webex-bot:<organisation>`) | `alert_targets`, `alert_deliveries`, `integration_credentials` | the superuser on *Koppelingen* of the platform and of an organisation | until the target is removed (its deliveries go with it); the token until replaced or removed | no participant data; an administrator's address is staff data. The alert message (codes, slugs, times, a count, the version, a portal link) leaves to the organisation's mail server or the Webex Messaging API |
 | Last inbound event per platform and connection health (ADR 0082): time, event type, outcome code; per organisation and platform the state, since when and the request counts | `integration_reports` (`inbound-webex`, `inbound-wxcc`, `integration-health`) | the webhooks; the worker from the `integration.request` events | replaced by the next event or evaluation | no; shown on **Koppelingen** and *System status* |
 | When the application first saw each installation webhook secret (ADR 0124 point 8): a keyed fingerprint (HMAC-SHA256 under a purpose key of `MANAGEMENT_TOKEN_KEY`, not reversible) and a time, one row per platform | `webhook_secret_sightings` (platform, fingerprint, first seen; migration 0119) | the web process, when it first sees a secret from the environment | replaced when the secret changes; emptied by a configuration package; dropped by the downgrade | no secret and no previous secret; read only by the gate and System status |
 | Service App tokens | `integration_credentials` (AES-256-GCM) | Webex | rotated automatically | sent only to Webex |
@@ -305,7 +310,7 @@ A group whose routing has the task kind `conversation` (default `form`, the work
 ```
 worker/web ──HTTPS──> WxCC Create Task v2 (channelType customMessaging): booking reference (the participant's identifier, one conversation per appointment), first name, the same flow variables as a work item (route, routing variables, skill codes, interaction kind), and as the first text message: the booking reference, first name, start (text), group name and, for a video task, the meeting link, composed from a fixed catalogue text in the organisation's language
 WxCC ──task id──> OpenPlanner (bookings.contact_center_task_id, with the kind the task was made with in bookings.contact_center_task_kind)
-worker/web ──HTTPS──> WxCC Task Messages v2 (mediaType customMessaging), when a later step has a participant message to append: the message identifier (aliasId) and the text the participant wrote
+web ──HTTPS──> WxCC Task Messages v2 (mediaType customMessaging), for each message the participant sends in the call page's side bar: the message identifier (aliasId) and the text the participant wrote
 ```
 
 | Data item | Where | Source | Retention | Leaves the system |
@@ -313,8 +318,29 @@ worker/web ──HTTPS──> WxCC Task Messages v2 (mediaType customMessaging),
 | The routing's task kind | `group_contact_center.task_kind` | the group's settings | until changed; no personal data | no |
 | The kind a task was created with | `bookings.contact_center_task_kind` | the dispatch | with the booking row; a kind is no personal data and is not purged | no |
 | The first message | not stored: composed at dispatch from the catalogue and the allowed fields | the booking | not kept by OpenPlanner | to WxCC, as the conversation's first text (no other field of the booking: no surname, address, phone number, form answer or note) |
-| A participant's later message (from step 7b) | stored only from step 7b; nothing sends one in 7a | the participant | step 7b states it and puts it on the list of `app/domain/privacy.py` | to WxCC as the text of an appended message |
+| A participant's later message (step 7c) | `call_messages.message_text`, stored when the page sends it (`POST /b/m/{ref}/call/chat`), before it is handed to WxCC | the participant | with the booking's purge (see the chat below) | to WxCC as the text of an appended message |
 | The conversation's transcript | **at the contact center**: it keeps the transcript and the thread per participant identifier and business address, and masks card numbers | the contact center | the contact center's own; **OpenPlanner's purge does not reach it** (the follow-up ADR of step 7b states the retention; a question to the supplier, `docs/research/call-page-on-the-meetings-sdk.md`) | no |
+
+### The chat beside the call: what comes in and where it is kept (ADR 0123 point 8, step 7b)
+
+The contact center delivers the messages of a conversation task, and the platform's events about them, to two addresses of the organisation's own connection. Both pass the one gate of ADR 0124; neither is read by anything but the chat.
+
+```
+WxCC ──HTTPS POST, signed──> /webhooks/contact-center/webex_cc/{org}/messages   every message the flow or the staff member sends (a secret of its own, shown once in the portal)
+WxCC ──HTTPS POST, signed──> /webhooks/contact-center/webex_cc/{org}            task-message:appended (confirms what we appended), task-message:append-failed (it was refused after the end)
+web  ──verified, matched to the booking by the task id──> call_messages (message_text, author kind, time, state, the platform's message id)
+```
+
+| Data item | Where | Source | Retention | Leaves the system |
+|---|---|---|---|---|
+| A staff member's message | `call_messages.message_text` (author `staff`, state `delivered`, the platform's message id, the time) | the contact center's delivery | **deleted with the booking's purge** (`purge_personal_data`, 24 hours after the end of the appointment, or the booking's held moments); a row cannot outlive its booking | no |
+| A participant's message and its state | `call_messages` (author `participant`, state `sent`, `delivered` or `refused`) | the participant, from the call page's side bar (step 7c); the platform's confirmation or refusal only changes the state | as above | to WxCC as the text of an appended message (step 7c) |
+| The flow's own messages (the queue text) | not stored | the contact center | not kept by OpenPlanner | no |
+| Who wrote a staff message | not stored: the delivery's staff identifier and the participant's name are never read; the name a participant sees is worked out when the thread is read (`embedded_call_staff_name`, step 7c) | | | no |
+| The secret of the message address | the connection's sealed record (`message_secret`, the one before it for the overlap) | made on the server, shown once | until replaced or the connection is removed; never in a log, an event or a job | no |
+| The words in a log, an event, a job or an address | never | | | no |
+
+`message_text` is the one personal column of a third entity (`privacy.CHAT_FIELDS`, `CallMessage`) and is masked by the log processor wherever it is a key. The contact center keeps its own transcript of the same words, which our purge does not reach: the DPIA takes it (ADR 0123 point 18), and chat is not switched on for an organisation before the retention at the contact center is known.
 
 ### The guest of the call page (ADR 0123 points 6 and 7, step 4a)
 
@@ -446,6 +472,52 @@ screen name and the account name, and the endpoint answers `{}` for it. The acco
 only where the organisation chose `name`; with the default a staff member without a screen name is shown
 by the organisation's word for staff alone.
 
+### The chat beside the call: what the page sends and asks (ADR 0123 point 8, step 7c)
+
+A booking whose task is a conversation (`has_chat`) has a side bar on its call page. Nothing of it
+exists in the markup of any other booking, and the video platform is never involved: the chat runs
+through our own server and the contact center's task.
+
+```
+participant's browser ──POST /b/m/{ref}/call/chat {id, text}──> web ──store (sent)──> call_messages
+                                                                   └─HTTPS──> WxCC Task Messages v2 (aliasId = our id, text)
+participant's browser ──GET /b/m/{ref}/call/chat?since=&waiting=──> web ──> new messages, states, the staff member's name, closed
+```
+
+| What happens | What leaves the browser | What comes in | Stored by us |
+|---|---|---|---|
+| The participant sends a message | one `POST` to our own address with the participant's session cookie: a random identifier made in the browser and the text | the stored message (identifier, author kind, text as kept, state, time worded in the group's zone) | `call_messages.message_text` and its state, until the booking's purge |
+| The page asks what is new, in the turns of its one poll (`embedded_call_chat_poll_seconds`), in every state after the start until the chat is closed and read | one `GET` to our own address: the newest message id it holds and the ids of its own messages it still shows as waiting | only messages newer than that (at most 100 at a time, the page asks again at once), the new state of those waiting, the staff member's name for the participant (never an account name unless the organisation chose that) and whether the chat is closed | nothing new |
+| The server hands a message to the contact center | the text and our identifier, to WxCC Task Messages v2 | 202; the confirmation comes later as an event (step 7b) | a message the platform definitely did not take is taken back: nothing stays that never left; one whose answer was lost after the request may have arrived stays `sent` until the confirmation or a refusal settles it |
+
+The thread lives in the page only while it is open; nothing is written to the browser's storage.
+The staff member's name for the participant is the one of the staff-name flow above (the screen name
+by default). The contact center keeps its own transcript of the same words and our purge does not
+reach it (DPIA, ADR 0123 point 18). The participant is asked, above the first message, not to
+write identity numbers; there is no filter.
+
+### Meetings without chat, the trial call on the page, the privacy link (ADR 0123 points 5, 8, 9 and 17, step 6b)
+
+A meeting for a booking of a service that uses the call page is created with the platform's own
+chat off (`enabledChat` and the two chat privileges); the request still carries only the group's
+name and times. The trial call of such a service opens on the call page: the trial meeting (made
+as before, also without chat) is entered through `GET /b/m/{ref}/test/call`, and the guest token
+for it comes from `POST /b/m/{ref}/test/call/token`, the same guest per booking and the same
+budget as the appointment's (point 7). Nothing new about the participant leaves: the subject and
+the first name or the organisation's word, as for the appointment. The group check adds one probe
+meeting for such a group (title of the probe, no participant) that asks the site for closed
+captions and reads back whether it kept them; it is deleted at once. The organisation's privacy
+statement address (`privacy_statement_url`, class D) is an address the organisation chose; it is
+rendered as a link on the call page only when it is an https address, and nothing is sent to it
+by us (the participant's browser follows it in a new tab, without referrer).
+
+| Data item | Where | Source | Retention | Leaves the system |
+|---|---|---|---|---|
+| The trial meeting's guest link | `bookings.trial_join_url` (as before) | the video platform, when the trial call is opened | purged with the contact; the meeting is deleted minutes after it closes | to the participant's browser as the token endpoint's `link`; never in a log, event or job |
+| That the page was opened on a trial call | `booking_events` (`trial_joined`, detail `embedded`) | the page | with the timeline; no personal data | no |
+| The captions probe | nothing stored; the finding says ok, off, unknown or refused | the site's answer | replaced by the next check | probe meeting to the platform: the probe's title, the host, times |
+| The privacy statement address | organisation setting `privacy_statement_url` | the organisation admin | until changed; no personal data | to the participant's browser as a link |
+
 
 ## Own queue (ADR 0043)
 
@@ -470,8 +542,8 @@ web ──> audit_events: queue.claimed / queue.released (actor subject, group, 
 A request of a flow on a counted pool (`service_requests`) and the attempts of staff to handle it
 (`work_items`). The personal data of a request with an appointment stays on its booking; a
 request without one keeps it in `request_personal_data` (decision D1), written by step 7
-(on-demand intake) on. Nothing in production makes a request while the rollback gate
-`ROLLBACK_SAFE` is shut. A rollback never drops this data outside its retention: the
+(on-demand intake) on. Since #826 the rollback gate
+`ROLLBACK_SAFE` is open: a request is made only once an administrator activates an on-demand flow on the own queue of a service with an own queue (no flow activates by itself; contact-center flows stay refused). A rollback never drops this data outside its retention: the
 previous image leaves the tables alone, and a downgrade past migration 0113 refuses while a
 request-level record holds personal data (`docs/service-flows-compatibility.md`, section 2).
 
@@ -483,6 +555,7 @@ request-level record holds personal data (`docs/service-flows-compatibility.md`,
 | Who holds the work, and a contact-center attempt (ADR 0121 step 6b) | `work_items.channel` and the attempt states; the task id on the booking (`wxcc_task_id`, as for every task) | the dispatch job and the platform's task events | as the work item; the task id is purged with the booking | the task (the outbound fields of the contact-center payload, plus `openplannerInteraction` for work without a meeting); an event's `origin` id (the booking reference) is read back, its name never |
 | A request without an appointment and its access (ADR 0121 step 7) | `service_requests` (`pool_id`, `subject`, `arrived_at`, `public_ref`, `access_hash`, `intake_key_hash`; hashes only, no personal data) and `request_personal_data` | the participant's immediate form (`/g/{slug}/direct` of a pool flow); the browser keeps `op_req` (a random reference and value) | the record and the hashes go at `min(resolved_at, watchdog_at) + 24 h`; the page closes then | no |
 | An appointment's arrival (ADR 0121 step 7) | `service_requests.arrived_at` | staff of the own queue (*Check in*) | as the request | no |
+| The meeting of an appointment of a video flow (ADR 0121 row 36) | the booking's `video_room_id`, `guest_join_url` and `host_join_url`, as for every booking | the job `create_video_room`, only when the booking's flow is a video call and its service has a video host (`app/domain/booking_video.py`); a booking of a flow without video gets no meeting and no join link | purged with the booking (`PURGED_FIELDS`); the meeting is deleted on cancellation or a move | to Webex Meetings: the same meeting request as any booking (service name, start, end, time zone, host), no participant data |
 
 ## Branding and the calendar script (WP3b)
 
@@ -556,6 +629,9 @@ superuser's browser ──GET /admin/updates/progress (every 5 s while open; ADR
 host updater ──docker exec python -m app.cli (claim, progress, report)──> web ──SQL──>
              update_requests (status, step), audit_events
              ──backup-db──> data/backups/request-<id>.db (copy of the whole database: PII)
+cluster updater (Kubernetes, ADR 0114 point 12) ──kubectl exec python -m app.cli (the same
+             commands)──> web; ──Kubernetes API──> the Deployment (image digest, replicas,
+             annotations without data); a restore Job on the same volume puts the backup back
 ```
 
 Nothing about participants leaves the system: the release lookup sends no data. The database
@@ -626,14 +702,14 @@ and must be https (or the named secure transport) in production.
 | Mail | worker → the organisation's SMTP server; else the `SMTP_HOST` fallback | SMTP, port 587 (STARTTLS) or 465 (implicit TLS) | Required: saving a server without TLS is refused (ADR 0091 point 4); exception `SMTP_PLAINTEXT_RELAY_ALLOWED` (B) for a relay on a trusted network | The superuser per organisation (`integrations.manage`); fallback B | no | Participant name, email address, dates, join and management links |
 | SMS | worker → the provider's API (today Webex Connect) | HTTPS | Required: https only, no credentials in the address | The superuser per organisation (`integrations.manage`; address, API key sealed, ADR 0008) | no | Phone number, first name, date, time, team, management link |
 | Webex Meetings | web, worker → `webexapis.com/v1` (OAuth token from the same host) | HTTPS | Required | B (`WEBEX_API_BASE_URL`, default Webex; changed only for test doubles); credentials A/B or sealed | no | Group name and times; host, never participants. For the call page's guest (ADR 0123): a pseudonymous subject and the first name or the organisation's word, nothing else |
-| Webex Messaging API | worker → `webexapis.com/v1/messages` with the bot token of the platform or the organisation (ADR 0082 points 9 and 12) | HTTPS | Required | The superuser on *Koppelingen* and per organisation on *Kanalen* (token sealed, write-only); the room id per alert target or per group (`fallback_space_room_id`, `group.edit`) | no | Alerts: codes, slugs, times, a count, the version, a portal link (no participant data). During a fallback: a booking's start time and first name and a link to the queue, never the host join link; kept in Webex after the purge |
+| Webex Messaging API | worker → `webexapis.com/v1/messages` with the bot token of the platform or the organisation (ADR 0082 points 9 and 12) | HTTPS | Required | The superuser on *Koppelingen* and per organisation on its *Koppelingen* (token sealed, write-only); the room id per alert target or per group (`fallback_space_room_id`, `group.edit`) | no | Alerts: codes, slugs, times, a count, the version, a portal link (no participant data). During a fallback: a booking's start time and first name and a link to the queue, never the host join link; kept in Webex after the purge |
 | Webex Contact Center | web, worker → the WxCC API of the region: the organisation's own host and Service App when it has a connection (ADR 0032 point 9), else the installation's | HTTPS | Required: https only; internal hosts refused for an organisation's connection | C (`WXCC_API_BASE_URL`, superuser) or the organisation's sealed connection (superuser); service app sealed | no | First name, host join URL, routing variables (ADR 0081), contact-center codes of the required skills (ADR 0121 step 4b; catalogue codes, no personal data) |
 | Identity provider, platform | web → `OIDC_DISCOVERY_URL`, token and key endpoints | HTTPS | Required: production refuses an http discovery URL, except the bundled provider's internal address with an https `OIDC_ISSUER` (row *Bundled identity provider, internal*, ADR 0125) | A (environment) | no | OIDC protocol: authorisation code, PKCE, client secret; no participant data |
 | Identity providers, organisation | web → discovery, token and key endpoints of an organisation's IdP (ADR 0083) | HTTPS | Required | The superuser per organisation (`identity_providers.manage`; confined to its own domains) | yes | OIDC protocol only |
 | Log destinations | web, worker → syslog, Splunk, Elastic or an HTTP collector (ADR 0085) | `syslog+tls` or `https`; `syslog+tcp`, `syslog+udp` and `http` only outside production | Required: production refuses clear-text transports when saving | C (superuser, portal; credentials sealed) | no | Masked log lines and audit, system and security events: no PII fields (ADR 0034, 0040) |
 | ACME | proxy → the ACME CA (Let's Encrypt) and CA → proxy challenge on 80/443 | HTTPS (ACME); HTTP-01 on 80 | Required towards the CA | B (`ACME_CA`, `ACME_EMAIL` in `proxy.env`) | no | Domain name, operator email address, public key |
 | Public website (hosted at TransIP, ADR 0113) release list | visitor's browser → `api.github.com` (`openplanner.nl`, ADR 0110) | HTTPS | Not required (a copy is built into the page) | Fixed in `site/static/site.js` and the page's CSP | no | The visitor's IP address reaches GitHub; nothing about participants, no cookie |
-| Release channel | worker → `api.github.com` (release list, and `support.json` through the contents API, ADR 0116); host updater → GHCR and GitHub (images, signatures; cosign verifies keyless against Sigstore) | HTTPS | Required | Repository: C (`UPDATE_REPOSITORY`); the hosts are fixed in the code and the updater | no | Nothing about participants; optional read-only token |
+| Release channel | worker → `api.github.com` (release list, and `support.json` through the contents API, ADR 0116); host updater, or the cluster updater on Kubernetes (ADR 0114 point 12) → GHCR and GitHub (images, signatures; cosign verifies keyless against Sigstore) | HTTPS | Required | Repository: C (`UPDATE_REPOSITORY`); the hosts are fixed in the code and the updater | no | Nothing about participants; optional read-only token |
 | Certificate probe | worker → the public address, port 443 | TLS handshake, no request | Is the TLS check itself | B (`PUBLIC_BASE_URL`) | no | Nothing; reads the public certificate (ADR 0064) |
 | Public address round trip | worker, and `address-check` → `PUBLIC_BASE_URL` and, when set, `WEBHOOK_BASE_URL`: `GET /api/v1/instance?probe={nonce}` | HTTPS | Required: the address must be https in production; the certificate is verified against the host's CA bundle | B (`PUBLIC_BASE_URL`, `WEBHOOK_BASE_URL`); kill switch `PUBLIC_ADDRESS_CHECK_ENABLED` (B) | no | Nothing about participants: a random nonce out, the instance id (a random UUID), the scheme seen and whether the forwarded headers were honoured back; no address in the answer (ADR 0086) |
 | DNS checks | worker → the host's resolver (`/etc/resolv.conf`): TXT lookups of the sender domain (SPF, DKIM, DMARC; ADR 0073) and, from ADR 0083 step 3, the organisation's domain claims | DNS (UDP/TCP 53) | Not encrypted by the application; the answers only fill a status, they gate nothing | Names: the superuser (sender domain, domain claims); resolver: the host | no | Domain names only, never personal data |

@@ -242,8 +242,16 @@ TOPICS = (
         Permission.BOOKINGS_VIEW,
     ),
     HelpTopic("maintenance", ("/admin/maintenance",), Permission.SYSTEM_MAINTENANCE),
-    # ADR 0073: the channels of an organisation, with the sender domain check.
-    HelpTopic("channels", ("/admin/organisations/{org}/channels",), Permission.INTEGRATIONS_MANAGE),
+    # ADR 0073, ADR 0131: the organisation's integrations, with the sender domain check.
+    # ADR 0132 step 1: the contact center's setup, a sub-page of the integrations.
+    HelpTopic(
+        "organisation-integrations",
+        (
+            "/admin/organisations/{org}/integrations",
+            "/admin/organisations/{org}/integrations/contact-center/provisioning",
+        ),
+        Permission.INTEGRATIONS_MANAGE,
+    ),
     # ADR 0085: the log destinations of the platform.
     HelpTopic(
         "logging",
@@ -416,6 +424,15 @@ def _trusted(html: str) -> Markup:
     escaped, and the only markup added here is a heading whose id matches ``_MARKER``.
     """
     return Markup(html)  # noqa: S704  # nosec B704 - see docstring; tested in test_help.py
+
+
+def render_markdown(text: str) -> Markup:
+    """Render Markdown that ships with the application the way the manual is rendered.
+
+    For text from the repository only (the release notes): raw HTML is off, so anything in
+    angle brackets arrives escaped.
+    """
+    return _trusted(_MD.render(text))
 
 
 @dataclass

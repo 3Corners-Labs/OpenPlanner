@@ -130,7 +130,7 @@ ends is in [Setting up the contact center](contact-center-setup.md), step 10.
 ### The team's Webex space (fallback)
 
 Optional. The id of the team's Webex space. During a fallback the organisation's bot (see *Alerts
-to administrators* on Channels) posts a message there, and for each appointment that lands in the
+to administrators* on the organisation's Integrations) posts a message there, and for each appointment that lands in the
 queue the start time, the first name and a link to the queue. Never the link to the call: only
 whoever picks the appointment up gets that. Those messages stay in Webex after OpenPlanner has
 deleted the appointment's data; see [Setting up the contact center](contact-center-setup.md),
@@ -424,10 +424,32 @@ page (the platform setting *embedded_call_enabled*), and only after the Service 
 **Integrations** has been able to create a guest at the video platform (the Service App's guest
 scopes). That is needed for the whole team: without those scopes no participant can join. If the
 platform setting is switched off later, your choice stays, but the participants of this team are
-sent to Webex in the meantime, straight into the browser. The trial call still opens in Webex for
-now. The texts in the confirmation, on the call page and on the trial call page follow this choice.
+sent to Webex in the meantime, straight into the browser. The texts in the confirmation, on the call page and on the trial call page follow this choice.
 Webex can change the behaviour of the direct browser link itself; if the participant does see the
 choice between app and browser anyway, set it to **Webex lets the participant choose**.
+
+A service that uses the call page gets meetings without the video platform's own chat (the trial
+call too), because the chat beside the page is our own. The trial call of such a service opens on
+the call page. The integration check also reports for such a service whether the site's closed-captions
+option is on (a warning when it is not). That does not say that live captions work in the call
+page: try that in a real call. *Conversation* as the kind of task can be chosen only for a
+service that uses the call page; as long as the service does not use it, it makes work items.
+
+**The chat beside the call.** When the task is a *conversation*, the call page has a side bar with
+the chat of that appointment, in every state after the start, also when the picture cannot be set
+up or the browser refuses the camera or microphone: the participant can always reach you. The
+participant writes in the field (Enter sends, Shift and Enter start a new line) and sees each message
+as *Sent*, *Delivered* or *Not delivered*; you answer in the conversation in Agent Desktop. Your
+messages are shown under the name of the staff member who accepted the task, set by the organisation setting for the
+staff member's name in the call (the screen name by default, never the account name unless the organisation chose
+that), and under the organisation's word for staff when there is none. The side bar asks the
+participant not to write identity numbers; there is no filter on what they write. The chat closes
+when the appointment is over, when you end the conversation or when the platform refuses a message
+(after the end): the field then makes way for a sentence that says why, and the messages stay
+readable until the booking's data is deleted. The contact center keeps its own transcript, which
+OpenPlanner's deletion does not reach. How often the page looks for new messages (platform) and how
+many messages a participant may send a minute (platform) are set by the platform administrator; the
+longest message by the organisation (*Organisation settings*).
 
 <!-- field: embedded_call_webex_option -->
 ### Way into Webex next to our page

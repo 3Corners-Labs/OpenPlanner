@@ -43,6 +43,7 @@ from app.domain.updates import Release, ReleaseCheck, Version
 from tests.fakes.identity import FakeIdentityProvider
 from tests.fakes.staff_directory import FakeStaffDirectory
 from tests.support.admin_site import GROUP_ADMIN, SUPER, Site, post_form, site_uow
+from tests.support.contact_center_site import _connect as connect_contact_center
 from tests.support.domain import FRIDAY_0900, NOW, TEST_TOKEN_KEY, book_confirmed
 from tests.support.organisation_providers import NEW_PROVIDER, organisation_claims
 from tests.support.pool_flows import add_pool_flow
@@ -308,9 +309,13 @@ async def mark(site: Site, monkeypatch: pytest.MonkeyPatch) -> Fixture:
     one_agent = ScheduleOverride(NEXT_WEEK_0900.date(), TimeWindow(time(9), time(10), 1))
     found.override_id = await planning.add_override(SUPER, "demo", one_agent)
     async with uow.locked() as tx:
-        await tx.save_meeting(found.queued_id, MeetingRef("m-zq", MARKERS["guest_join_url"]))
+        await tx.save_meeting(
+            found.queued_id, MeetingRef("m-zq", MARKERS["guest_join_url"]), connection=None
+        )
         trial = TrialCall(MeetingRef("t-zq", MARKERS["trial_join_url"]), site.clock.now())
-        await tx.save_trial_call(found.queued_id, trial)  # ADR 0071: no admin page shows it
+        await tx.save_trial_call(
+            found.queued_id, trial, connection=None
+        )  # ADR 0071: no admin page shows it
         waiting = await tx.get_booking(waiting_id)
         assert waiting is not None
         await tx.save_booking(waiting.request_rebook(ChangeReason.STAFFING, site.clock.now()))
@@ -395,6 +400,13 @@ async def mark(site: Site, monkeypatch: pytest.MonkeyPatch) -> Fixture:
     client_id = re.search(r"opc_[A-Za-z0-9_-]+", secret_page.text)
     assert client_id is not None
     found.client_id = client_id.group(0)
+    # ADR 0124 point 15: the secret of the message address, shown once on its own page.
+    await connect_contact_center(site)
+    made = await post_form(
+        site, "/admin/organisations/demo/integrations/contact-center/message-secret", {}
+    )  # renders message_secret.html
+    assert made.status_code == 200, made.text
+    assert not marker_leaks(made.text, set()), "message secret page"
     # ADR 0083 step 2: a registered provider, and its guided test login (the interstitial
     # and the result page are reached through a POST and the callback only).
     registered = await post_form(site, "/admin/organisations/demo/login", NEW_PROVIDER)

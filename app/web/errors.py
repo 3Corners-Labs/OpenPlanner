@@ -37,6 +37,7 @@ ERROR_KEYS: dict[ErrorCode, str] = {
     ErrorCode.NOT_PERMITTED: "admin.forbidden.text",
     ErrorCode.SLUG_TAKEN: "admin.form.error.slug_taken",
     ErrorCode.GROUP_HAS_FUTURE_BOOKINGS: "admin.form.error.future_bookings",
+    ErrorCode.OWN_QUEUE_IN_USE: "admin.form.error.own_queue_in_use",
     ErrorCode.GROUP_ARCHIVED: "admin.form.error.group_archived",
     ErrorCode.CONFIRMATION_MISMATCH: "admin.form.error.confirmation_mismatch",
     ErrorCode.API_CLIENT_ENABLED: "admin.form.error.api_client_enabled",
@@ -104,6 +105,8 @@ ERROR_KEYS: dict[ErrorCode, str] = {
     ErrorCode.STAFF_VIEW_OFF: "error.not_found.text",
     ErrorCode.QUEUE_EMPTY: "error.queue_empty",
     ErrorCode.ALREADY_CLAIMED: "error.already_claimed",
+    ErrorCode.HELD_BY_CONTACT_CENTER: "error.held_by_contact_center",
+    ErrorCode.CONTACT_CENTER_TASK_HELD: "error.held_by_contact_center",  # a job's, never shown
     ErrorCode.FREE_PICK_NOT_ALLOWED: "error.free_pick_not_allowed",
     ErrorCode.NOT_CLAIMED: "error.not_claimed",
     ErrorCode.NOT_ELIGIBLE: "error.not_eligible",

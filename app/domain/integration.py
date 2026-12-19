@@ -31,7 +31,7 @@ from app.domain.calls import (
     apply_event,
     new_status,
 )
-from app.domain.contact_center import ContactCenterKind
+from app.domain.contact_center import ContactCenterKind, TaskKind
 from app.domain.job_plan import JobSummary
 from app.domain.lookups import group_booking
 from app.domain.ports import REASON_LIMIT, Clock, ProbeRegistry, Transaction, UnitOfWork
@@ -59,6 +59,8 @@ class TaskWork(Protocol):
         provider: ContactCenterKind,
         at: datetime,
         organisation_id: int | None = None,
+        *,
+        task_kind: TaskKind | None = None,
     ) -> Booking | None:
         """Match an unknown task to an attempt by its origin; ``None`` when it is not ours."""
         ...
@@ -202,7 +204,7 @@ class IntegrationService:
                     return EventOutcome.IGNORED
                 detail = "host" if kind is EventKind.HOST_JOINED else detail
                 kind = TRIAL_MEETING_EVENTS[kind]
-            if not await _claim(tx, WEBEX_SOURCE, event_key, scope, body_identity, at):
+            if not await claim_event(tx, WEBEX_SOURCE, event_key, scope, body_identity, at):
                 return EventOutcome.DUPLICATE
             await self._record(tx, booking.id, kind, at, detail)
         return EventOutcome.RECORDED
@@ -218,6 +220,7 @@ class IntegrationService:
         scope: str,
         body_identity: str,
         origin: str = "",
+        task_kind: TaskKind | None = None,
         provider: ContactCenterKind,
         source: str,
         organisation_id: int | None = None,
@@ -237,14 +240,17 @@ class IntegrationService:
 
         With request work (ADR 0121 step 6b) the event also moves the booking's contact-center
         attempt, and an unknown task whose ``origin`` names an attempt in doubt or a fenced one
-        is matched to it (adopted, or ended at the platform).
+        is matched to it (adopted, or ended at the platform); ``task_kind`` is the task's kind as
+        the event names it, and a task of the other kind is never adopted (ADR 0123 point 8).
         """
         recorded: int | None = None
         requeued = False
         async with self._uow.locked() as tx:
             booking = await tx.get_booking_by_task(task_id, provider)
             if booking is None and self._work is not None and origin:
-                booking = await self._work.adopt(tx, origin, task_id, provider, at, organisation_id)
+                booking = await self._work.adopt(
+                    tx, origin, task_id, provider, at, organisation_id, task_kind=task_kind
+                )
             if booking is not None and organisation_id is not None:
                 group = await tx.get_group_by_id(booking.group_id)
                 if group is None or group.organisation_id != organisation_id:
@@ -252,7 +258,7 @@ class IntegrationService:
             if booking is not None and booking.id is not None:
                 if kind is EventKind.TASK_CREATED:
                     return EventOutcome.IGNORED
-                if not await _claim(tx, source, event_key, scope, body_identity, at):
+                if not await claim_event(tx, source, event_key, scope, body_identity, at):
                     return EventOutcome.DUPLICATE
                 await self._record(tx, booking.id, kind, at, detail)
                 recorded = booking.id
@@ -334,7 +340,7 @@ class IntegrationService:
         await tx.save_call_status(after)
 
 
-async def _claim(
+async def claim_event(
     tx: Transaction, source: str, event_key: str, scope: str, body_identity: str, at: datetime
 ) -> bool:
     """Remember the event of ``source``; ``False`` when it was seen before (a replay).

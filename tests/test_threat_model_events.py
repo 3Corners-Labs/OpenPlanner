@@ -220,6 +220,9 @@ FLOWS: dict[str, Flow] = {
         "server, and there is nothing to attribute"
     ),
     "## Flow: the call page chosen by a service (ADR 0123 step 6a)": Flow((PUBLIC, DENIED, CHANGE)),
+    "## Flow: the rest of the call page's step 6 (ADR 0123 step 6b)": Flow(
+        (PUBLIC, DENIED, CHANGE)
+    ),
     "## Flow: the staff member's name on the participant's call page (ADR 0123 step 5c)": Flow(
         (PUBLIC, DENIED, CHANGE)
     ),
@@ -234,6 +237,10 @@ FLOWS: dict[str, Flow] = {
         (PUBLIC, WEBHOOK, JOB, DENIED, CHANGE)
     ),
     "## Flow: the conversation task at the contact center (ADR 0123 point 8, step 7a)": Flow(ADMIN),
+    "## Flow: the chat's inbound deliveries and their storage (ADR 0123 point 8, step 7b)": Flow(
+        (WEBHOOK, CHANGE, DENIED)
+    ),
+    "## Flow: the participant's side of the chat (ADR 0123 point 8, step 7c)": Flow((PUBLIC,)),
     "## Flow: own queue (ADR 0043)": Flow(ADMIN),
     "## Flow: requests and work items (ADR 0121 step 5)": Flow(ADMIN),
     "## Flow: immediate intake and check-in (ADR 0121 step 7)": Flow((PUBLIC, DENIED, CHANGE)),
@@ -241,6 +248,10 @@ FLOWS: dict[str, Flow] = {
     "## Flow: verify button and simulator (admin)": Flow(ADMIN),
     "## Flow: troubleshooting per booking (ADR 0068)": Flow(ADMIN),
     "## Flow: machine API for contact-center bots (ADR 0023)": Flow((PUBLIC, CHANGE)),
+    # Read only: a refused administrator leaves the denial; nothing is changed to audit.
+    "## Flow: the contact center's setup, read for its organisation (ADR 0132 step 1)": Flow(
+        (DENIED,)
+    ),
     "## Flow: updates from the admin portal (ADR 0029)": Flow((CHANGE,)),
     "## Flow: maintenance mode (ADR 0038)": Flow((CHANGE,)),
     "## Flow: build supply chain and dependency updates (ADR 0051)": Flow(

@@ -92,6 +92,13 @@ class ReadinessReason(StrEnum):
     CONTACT_CENTER_NOT_READY = "contact_center_not_ready"
     """The flow dispatches to the contact center, which waits for the go-live items G13 to G15
     (``CONTACT_CENTER_FLOWS_READY``, product owner 2026-11-14)."""
+    VIDEO_HOST_MISSING = "video_host_missing"
+    """A new video flow, but its service has no video host (``Group.video_enabled``): no meeting
+    could be made for its bookings and the participant could never become ready by joining
+    (media presence, ADR 0121 row 36)."""
+    OWN_QUEUE_MISSING = "own_queue_missing"
+    """The flow dispatches to the own queue, but its service has none (``Group.has_own_queue``):
+    nobody could claim its work and the watchdog would expire it (product owner, 2026-11-15)."""
 
 
 FOLLOWING: frozenset[ReadinessReason] = frozenset(
@@ -216,12 +223,13 @@ def _carrier_reason(
 
 
 def _dispatch_reason(
-    revision: FlowRevision, carrier: ContactCenterCapabilities | None
+    revision: FlowRevision, carrier: ContactCenterCapabilities | None, video_host: bool
 ) -> ReadinessReason | None:
     """Return why the dispatch check fails, if it does.
 
     What the administrator can fix comes before what follows in a later version: a contact
-    center that cannot take the work is named before ``not_built_yet``.
+    center that cannot take the work, or a video flow on a service without a video host
+    (``video_host``, ADR 0121 row 36), is named before ``not_built_yet``.
     """
     kind = revision.interaction_kind
     if kind is None:
@@ -233,6 +241,8 @@ def _dispatch_reason(
         return ReadinessReason.ACTION_NOT_ALLOWED
     if (reason := _carrier_reason(revision, kind, carrier)) is not None:
         return reason
+    if not revision.legacy and kind is InteractionKind.VIDEO and not video_host:
+        return ReadinessReason.VIDEO_HOST_MISSING
     if not revision.legacy and (
         kind not in flows.BUILT_KINDS
         or revision.dispatch not in flows.BUILT_DISPATCH
@@ -285,15 +295,17 @@ def _retention_reason(revision: FlowRevision) -> ReadinessReason | None:
     return ReadinessReason.NOT_BUILT_YET
 
 
-def _rollback_reason(revision: FlowRevision) -> ReadinessReason | None:
+def _rollback_reason(revision: FlowRevision, own_queue: bool) -> ReadinessReason | None:
     """Return why the rollback check fails, if it does.
 
     Whether the previous supported version could still account for the flow's records after a
     rollback (``ROLLBACK_SAFE``, ADR 0121 point 9, ADR 0122 decision 12), and, once it can,
-    whether a flow that dispatches to the contact center may go live
-    (``CONTACT_CENTER_FLOWS_READY``, checklist G13 to G15); both read when called. This is the
-    one place the contact-center rule is applied, so the portal and the configuration import
-    both meet it. A legacy revision is never refused.
+    whether the flow may go live where its work is dispatched: a flow that dispatches to the
+    contact center waits for ``CONTACT_CENTER_FLOWS_READY`` (checklist G13 to G15), and a flow
+    on the own queue needs a service with an own queue (``own_queue``, product owner
+    2026-11-15); the constant read when called. This is the one place both rules are applied,
+    so the portal and the configuration import both meet them, and a shut gate still names
+    only ``rollback_not_safe``. A legacy revision is never refused.
     """
     if revision.legacy:
         return None
@@ -301,6 +313,8 @@ def _rollback_reason(revision: FlowRevision) -> ReadinessReason | None:
         return ReadinessReason.ROLLBACK_NOT_SAFE
     if revision.dispatch is DispatchKind.CONTACT_CENTER and not flows.CONTACT_CENTER_FLOWS_READY:
         return ReadinessReason.CONTACT_CENTER_NOT_READY
+    if revision.dispatch is DispatchKind.OWN_QUEUE and not own_queue:
+        return ReadinessReason.OWN_QUEUE_MISSING
     return None
 
 
@@ -311,6 +325,8 @@ def readiness(
     offered_subjects: Collection[str],
     coded_skills: Collection[int] = (),
     carrier: ContactCenterCapabilities | None = None,
+    own_queue: bool,
+    video_host: bool,
 ) -> tuple[ReadinessItem, ...]:
     """Return the seven checklist items, in order, for activating ``revision``.
 
@@ -318,8 +334,12 @@ def readiness(
     subjects, ``coded_skills`` the ids of the organisation's skills that have a contact-center
     code (only a contact-center revision with skills reads it), ``carrier`` what the platform of
     the service's complete contact-center routing carries (``capabilities_of``; ``None``
-    without one; only a non-legacy contact-center revision reads it, ADR 0121 step 6). Values
-    outside the ``BUILT_*`` constants fail for a non-legacy revision.
+    without one; only a non-legacy contact-center revision reads it, ADR 0121 step 6),
+    ``own_queue`` whether the service has an own queue (``Group.has_own_queue``; only a
+    non-legacy own-queue revision reads it, once the rollback gate is open), ``video_host``
+    whether the service has a video host (``Group.video_enabled``; only a non-legacy video
+    revision reads it, ADR 0121 row 36). Neither has a default, so no caller can forget them.
+    Values outside the ``BUILT_*`` constants fail for a non-legacy revision.
     """
     return (
         _item(ReadinessCheck.DATA, _data_reason(revision)),
@@ -328,10 +348,10 @@ def readiness(
             ReadinessCheck.SKILLS,
             _skills_reason(revision, pool, offered_subjects, coded_skills, carrier),
         ),
-        _item(ReadinessCheck.DISPATCH, _dispatch_reason(revision, carrier)),
+        _item(ReadinessCheck.DISPATCH, _dispatch_reason(revision, carrier, video_host)),
         _item(ReadinessCheck.COMPLETION, _completion_reason(revision)),
         _item(ReadinessCheck.RETENTION, _retention_reason(revision)),
-        _item(ReadinessCheck.ROLLBACK, _rollback_reason(revision)),
+        _item(ReadinessCheck.ROLLBACK, _rollback_reason(revision, own_queue)),
     )
 
 

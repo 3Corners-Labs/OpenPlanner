@@ -1,0 +1,24 @@
+{#- The last Service App check (ADR 0082 point 3): the installation's on platform *Koppelingen*, an organisation's own on its *Koppelingen* (ADR 0131). `check_report` takes a `ServiceAppReport`: when it ran, whether it passed, and one line per probe. Each verdict is a written label; the chip's colour only repeats it. -#}
+{% macro probe_table(probes, caption) %}
+<div class="table-scroll">
+<table class="data-table">
+  <caption class="visually-hidden">{{ caption }}</caption>
+  <thead><tr><th scope="col">{{ _("admin.integrations.col.probe") }}</th><th scope="col">{{ _("admin.integrations.col.http") }}</th><th scope="col">{{ _("admin.integrations.col.verdict") }}</th><th scope="col">{{ _("admin.integrations.col.hint") }}</th></tr></thead>
+  <tbody>
+    {% for row in probes %}
+    <tr>
+      <th scope="row"><code>{{ row.name }}</code></th>
+      <td>{{ row.status }}</td>
+      <td><span class="chip{% if row.tone %} chip--{{ row.tone }}{% endif %}">{{ row.verdict }}</span></td>
+      <td>{{ row.hint }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}
+{% macro check_report(report, caption) %}
+<p>{{ _("admin.integrations.service_app_checked_at", date=report.checked_at) }}
+{% if report.passed %}<span class="chip chip--success">{{ _("admin.integrations.service_app_passed") }}</span>{% else %}<span class="chip chip--danger">{{ _("admin.integrations.service_app_failed") }}</span>{% endif %}</p>
+{{ probe_table(report.probes, caption) }}
+{% endmacro %}

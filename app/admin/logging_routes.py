@@ -337,7 +337,7 @@ def _draft(form: FormData) -> DestinationDraft:
 
 def _secret(form: FormData) -> str | None:
     """Return the submitted credential, or ``None`` when the field was left blank."""
-    return form.text("secret") or None
+    return form.secret("secret")
 
 
 def _refuse(form: FormData, error: DomainError) -> None:

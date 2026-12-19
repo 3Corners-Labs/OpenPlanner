@@ -377,6 +377,9 @@ msgstr "Er is geen afspraak meer om op te pakken."
 msgid "error.already_claimed"
 msgstr "Al opgepakt door een collega. Pak de volgende op."
 
+msgid "error.held_by_contact_center"
+msgstr "Dit werk ligt bij het contactcenter. Pak een ander op."
+
 msgid "error.free_pick_not_allowed"
 msgstr "In deze dienst pakt u altijd de volgende afspraak op."
 
@@ -481,6 +484,33 @@ msgstr "Het proefgesprek opent in uw browser; op een computer hoeft u niets te i
 
 msgid "trial.browser_choice"
 msgstr "Op een computer hoeft u niets te installeren: vraagt Webex om de app te openen, kies dan 'Deelnemen via deze browser'. Op een telefoon of tablet vraagt Webex om de Webex-app."
+
+msgid "trial.page.intro"
+msgstr "Een proefgesprek laat u vooraf zien of het videogesprek voor u werkt. Het is een echt gesprek, met dezelfde pagina en dezelfde verbinding als uw afspraak. U kunt controleren:"
+
+msgid "trial.page.alone"
+msgstr "U bent er alleen in. Niemand van het team komt erbij en niemand wacht op u. De pagina vraagt toestemming voor uw camera en microfoon, net als bij uw afspraak."
+
+msgid "trial.page.browser"
+msgstr "Het proefgesprek opent in deze browser; er is niets te installeren."
+
+msgid "trial.page.until"
+msgstr "Open tot"
+
+msgid "trial.page.back"
+msgstr "Terug naar de proefgesprekpagina"
+
+msgid "trial.page.not_open"
+msgstr "Het proefgesprek is niet meer geopend. Ga terug naar de proefgesprekpagina om een nieuw proefgesprek te openen."
+
+msgid "trial.page.left_body"
+msgstr "U kunt dit venster sluiten of teruggaan naar de proefgesprekpagina."
+
+msgid "trial.page.ended_body"
+msgstr "Bedankt voor het proefgesprek. U kunt dit venster sluiten of teruggaan naar de proefgesprekpagina."
+
+msgid "trial.page.ended_deleted"
+msgstr "De gegevens van dit proefgesprek worden samen met de rest van uw afspraak verwijderd, 24 uur na het einde ervan."
 
 msgid "trial.open_hint"
 msgstr "Het proefgesprek blijft {minutes} minuten open."
@@ -1202,7 +1232,7 @@ msgid "admin.field.join_client"
 msgstr "Hoe de deelnemer in het gesprek komt"
 
 msgid "admin.field.join_client_hint"
-msgstr "Hoe de deelnemer in het gesprek komt. 'Direct in de browser': de deelnemer gaat naar Webex en het gesprek opent in de webversie. 'Webex laat de deelnemer kiezen': de deelnemer gaat naar Webex en kiest daar zelf tussen de app en de browser. 'In de eigen pagina van de organisatie': het gesprek loopt in onze eigen pagina. Het proefgesprek opent altijd in Webex."
+msgstr "Hoe de deelnemer in het gesprek komt. 'Direct in de browser': de deelnemer gaat naar Webex en het gesprek opent in de webversie. 'Webex laat de deelnemer kiezen': de deelnemer gaat naar Webex en kiest daar zelf tussen de app en de browser. 'In de eigen pagina van de organisatie': het gesprek loopt in onze eigen pagina. Het proefgesprek opent in de eigen pagina als die gekozen is, anders in Webex."
 
 msgid "admin.group.join_client_browser"
 msgstr "Direct in de browser"
@@ -1386,6 +1416,9 @@ msgstr "Vul een aantal minuten in van 0 tot 120."
 
 msgid "admin.form.error.phone_mode"
 msgstr "Kies of het telefoonnummer verborgen, optioneel of verplicht is."
+
+msgid "admin.form.error.own_queue_in_use"
+msgstr "Deze dienst houdt zijn eigen wachtrij zolang een actieve flow daarheen verdeelt. Archiveer die flow eerst, of laat hem naar het contactcenter verdelen."
 
 msgid "admin.form.error.future_bookings"
 msgstr "Dit kan niet zolang er afspraken in de toekomst staan. Wijzig het nadat die zijn geweest of geannuleerd."
@@ -1601,10 +1634,10 @@ msgid "admin.field.contact_center_task_kind"
 msgstr "Soort taak in het contactcenter"
 
 msgid "admin.field.contact_center_task_kind_hint"
-msgstr "Werkitem: de medewerker ziet de velden en de link in het agent desktop (standaard). Gesprek: een berichtentaak die de medewerker in het agent desktop beantwoordt. Het gesprek kan alleen gekozen worden op een installatie waar de gesprekspagina aanstaat, en vraagt het berichtenkanaal van het contactcenter."
+msgstr "Werkitem: de medewerker ziet de velden en de link in het agent desktop (standaard). Gesprek: een berichtentaak die de medewerker in het agent desktop beantwoordt. Het gesprek kan alleen gekozen worden voor een dienst die de gesprekspagina gebruikt (Groep, Instellingen, Video), en vraagt het berichtenkanaal van het contactcenter."
 
 msgid "admin.field.contact_center_task_kind_off"
-msgstr "Deze dienst staat op Gesprek, maar zolang de gesprekspagina op deze installatie niet aanstaat maakt hij werkitems."
+msgstr "Deze dienst staat op Gesprek, maar zolang hij de gesprekspagina niet gebruikt (of de gesprekspagina op deze installatie niet aanstaat) maakt hij werkitems."
 
 msgid "admin.contact_center.task_kind.form"
 msgstr "Werkitem"
@@ -1888,6 +1921,9 @@ msgstr "Het contactcenter heeft voor deze afspraak al een open gesprek. Sluit he
 msgid "call.hint.integration.other"
 msgstr "Webex weigerde een aanroep. Het antwoord van Webex staat erbij als Webex er een gaf; het worker-log heeft bij integration.refused ook een trackingId."
 
+msgid "call.hint.integration.chat_options_refused"
+msgstr "Waarschuwing, geen storing: het videoplatform weigerde de meeting zonder eigen chat. De meeting is daarna met chat gemaakt en de deelnemer heeft zijn link. Staf kan in het chatpaneel van het videoplatform schrijven terwijl de deelnemer dat niet ziet. Controleer de chatinstellingen van de site."
+
 msgid "call.hint.unauthorized"
 msgstr "Webex accepteerde het token van de Service App niet. Bekijk de status onder Koppelingen en zet zo nodig een nieuw refresh-token in WEBEX_REFRESH_TOKEN."
 
@@ -1965,6 +2001,9 @@ msgstr "Door u opgepakt"
 
 msgid "admin.queue.state.claimed"
 msgstr "Opgepakt door een collega"
+
+msgid "admin.queue.state.held_by_contact_center"
+msgstr "Bij het contactcenter"
 
 msgid "admin.queue.state.in_lobby"
 msgstr "Deelnemer wacht"
@@ -2239,6 +2278,46 @@ msgstr "Koppelingen"
 msgid "admin.integrations.lead"
 msgstr "Webex-meetings en Webex Contact Center voor de hele installatie. Geheimen staan versleuteld opgeslagen en worden nooit getoond."
 
+msgid "admin.integrations.steps_title"
+msgstr "Zo test u de koppelingen"
+
+msgid "admin.integrations.steps_lead"
+msgstr "Werk van boven naar beneden: elke stap gaat ervan uit dat de vorige slaagt. Geen van de controles verandert een afspraak."
+
+msgid "admin.integrations.step.service_app"
+msgstr "Service App controleren: kan OpenPlanner Webex en WxCC aanroepen?"
+
+msgid "admin.integrations.step.registrations"
+msgstr "Registraties controleren: weten Webex en WxCC naar welk adres ze meldingen sturen?"
+
+msgid "admin.integrations.step.delivery"
+msgstr "Aflevering testen: komen ondertekende meldingen via het publieke adres binnen?"
+
+msgid "admin.integrations.step.group"
+msgstr "Per groep: Koppeling controleren op de instellingen van de groep, met een proefvergadering en een proeftaak van begin tot eind."
+
+msgid "admin.integrations.step.organisation"
+msgstr "Per organisatie: e-mail, sms, het contactcenter en de meldingen aan het team staan op het tabblad Koppelingen van de organisatie, met hun eigen stappen."
+
+msgid "admin.org_integrations.title"
+msgstr "Koppelingen"
+
+msgid "admin.org_integrations.lead"
+msgstr "Elke koppeling van deze organisatie met een ander platform: de mailserver, de sms-dienst, het contactcenter en de meldingen aan het team. Geheimen worden versleuteld bewaard en nooit getoond."
+
+msgid "admin.org_integrations.step.email"
+msgstr "E-mail: sla de mailserver op, verstuur een testmail en controleer het afzenderdomein."
+
+msgid "admin.org_integrations.step.sms"
+msgstr "Sms: sla de gegevens van de sms-dienst op."
+
+msgid "admin.org_integrations.step.contact_center"
+msgstr "Contactcenter: sla de verbinding op. OpenPlanner registreert het webhookadres zelf; lukt dat niet, dan staat dat op de kaart."
+
+msgid "admin.org_integrations.step.alerts"
+msgstr "Meldingen aan het team: voeg een e-mailadres of Webex-ruimte toe en verstuur een testmelding."
+
+
 msgid "admin.integrations.refresh_warning"
 msgstr "Het verversingstoken van de Webex Service App verloopt op {date}. Genereer tijdig een nieuw token (runbook)."
 
@@ -2264,13 +2343,16 @@ msgid "admin.integrations.webhooks"
 msgstr "Webhooks"
 
 msgid "admin.integrations.webhooks_lead"
-msgstr "Deze adressen ontvangen de meldingen van Webex en WxCC. Registreer ze met python -m app.cli register-webhooks."
+msgstr "Deze adressen ontvangen de meldingen van Webex en WxCC. Ze worden eenmalig bij Webex en WxCC geregistreerd op de commandoregel: python -m app.cli register-webhooks (runbook, Webex meetings and Webex Contact Center, stap 4)."
 
 msgid "admin.integrations.secret_set"
 msgstr "Geheim ingesteld"
 
 msgid "admin.integrations.secret_missing"
 msgstr "Geen geheim ingesteld: het adres is uitgeschakeld"
+
+msgid "admin.integrations.secret_missing_hint"
+msgstr "Zet {variable} in de omgeving van web en worker en start ze opnieuw (runbook, Webex meetings and Webex Contact Center, stap 4)."
 
 msgid "admin.integrations.groups"
 msgstr "Diensten"
@@ -2950,9 +3032,6 @@ msgstr "De teksten zijn opgeslagen. Nieuwe berichten gebruiken ze meteen."
 msgid "admin.channels.title"
 msgstr "Berichtkanalen"
 
-msgid "admin.channels.lead"
-msgstr "Via welke mailserver en welke sms-dienst deelnemers berichten van deze organisatie krijgen."
-
 msgid "admin.integrations.channels_lead"
 msgstr "Mailserver en sms-dienst per organisatie. Kies een organisatie om ze in te stellen."
 
@@ -3088,6 +3167,9 @@ msgstr "Vul een poort in tussen 1 en 65535."
 msgid "admin.form.error.smtp_credential"
 msgstr "Vul een wachtwoord in van hoogstens 512 tekens, zonder regeleinden."
 
+msgid "admin.form.error.smtp_credential_missing"
+msgstr "Vul het wachtwoord in. Het is nodig bij een gebruikersnaam, en opnieuw na een wijziging van de server."
+
 msgid "admin.form.error.sender_address"
 msgstr "Vul een geldig e-mailadres in, zonder naam of punthaken."
 
@@ -3101,7 +3183,10 @@ msgid "admin.form.error.sms_api_base_url"
 msgstr "Vul een https-adres in zonder gebruikersnaam, query of anker."
 
 msgid "admin.form.error.sms_api_key"
-msgstr "Vul de API-sleutel in van hoogstens 512 tekens."
+msgstr "Vul de API-sleutel in van hoogstens 512 tekens: alleen de letters A–Z, cijfers en leestekens, zonder spatie aan het begin of eind."
+
+msgid "admin.form.error.sms_api_key_missing"
+msgstr "Vul de API-sleutel in. Die is altijd nodig, en opnieuw na een wijziging van het adres van de gateway."
 
 msgid "admin.form.error.sms_sender_id"
 msgstr "Gebruik hoogstens 11 letters, cijfers of spaties met minstens één letter, of een telefoonnummer."
@@ -4561,6 +4646,87 @@ msgstr "Uitleg bij dit scherm en bij elk veld."
 msgid "help.other_language"
 msgstr "Deze uitleg is nog niet vertaald en staat hieronder in het Nederlands."
 
+msgid "help.about.title"
+msgstr "Over deze installatie"
+
+msgid "help.transparency"
+msgstr "Releases en componenten"
+
+msgid "help.about.development"
+msgstr "Deze installatie draait een ontwikkelbuild: geen release, zonder versienummer."
+
+msgid "help.about.version"
+msgstr "Versie"
+
+msgid "help.about.licence"
+msgstr "Licentie"
+
+msgid "help.about.licence.value"
+msgstr "EUPL-1.2 (open source)"
+
+msgid "help.releases.title"
+msgstr "Release notes"
+
+msgid "help.releases.lead"
+msgstr "Wat er in elke versie van OpenPlanner is veranderd, tot en met de versie die hier draait."
+
+msgid "help.releases.english"
+msgstr "De release notes worden in het Engels geschreven en staan hieronder in het Engels."
+
+msgid "help.releases.versions"
+msgstr "Versies"
+
+msgid "help.releases.unreleased"
+msgstr "Nog niet uitgebracht"
+
+msgid "help.releases.running"
+msgstr "Draait hier"
+
+msgid "help.releases.released"
+msgstr "Uitgebracht op {date}"
+
+msgid "help.releases.candidate"
+msgstr "Dit is een releasekandidaat. Wat er sinds de laatste release is veranderd, staat hier zodra de release is geschreven."
+
+msgid "help.releases.none"
+msgstr "Bij deze versie zijn geen notities geschreven."
+
+msgid "help.releases.missing"
+msgstr "Deze installatie bevat geen release notes."
+
+msgid "help.components.title"
+msgstr "Open-sourcecomponenten"
+
+msgid "help.components.lead"
+msgstr "De open-sourcesoftware waarop deze installatie draait, met versie en licentie."
+
+msgid "help.components.source"
+msgstr "Deze lijst komt uit de software die hier is geïnstalleerd, niet uit een lijst die met de hand wordt bijgehouden. De licentie is wat het pakket zelf opgeeft."
+
+msgid "help.components.python"
+msgstr "Python-pakketten"
+
+msgid "help.components.frontend"
+msgstr "Front-endbestanden"
+
+msgid "help.components.count"
+msgstr "Aantal: {count}"
+
+msgid "help.components.name"
+msgstr "Naam"
+
+msgid "help.components.version"
+msgstr "Versie"
+
+msgid "help.components.licence"
+msgstr "Licentie"
+
+msgid "help.components.licence.unknown"
+msgstr "Niet opgegeven"
+
+msgid "help.components.more"
+msgstr "Bij elke release hoort ook een softwarestuklijst (SBOM, CycloneDX), ondertekend bij het image. Die noemt ook de systeempakketten van het image. De HTTPS-proxy en de identity provider zijn eigen images, elk met een eigen stuklijst."
+
 msgid "help.page_link"
 msgstr "Help bij deze pagina"
 
@@ -4619,13 +4785,19 @@ msgid "admin.integrations.registrations"
 msgstr "Registraties bij Webex en WxCC"
 
 msgid "admin.integrations.registrations_lead"
-msgstr "Alle webhooks en abonnementen die naar OpenPlanner verwijzen, met hun staat bij de laatste controle. Bijwerken met python -m app.cli webhooks-list; verouderde registraties opruimen met python -m app.cli webhooks-reset (runbook, hoofdstuk 6)."
+msgstr "Alle webhooks en abonnementen die naar OpenPlanner verwijzen, met hun staat bij de laatste controle. De controle verandert niets bij Webex of WxCC. Verouderde registraties opruimen blijft op de commandoregel: python -m app.cli webhooks-reset (runbook, Webex meetings and Webex Contact Center, stap 8)."
+
+msgid "admin.integrations.registrations_button"
+msgstr "Registraties controleren"
+
+msgid "admin.integrations.registrations_unavailable"
+msgstr "Controleren kan pas als de Service App is ingesteld en WEBEX_WEBHOOK_SECRET in de omgeving staat."
 
 msgid "admin.integrations.checked_at"
 msgstr "Laatste controle: {date}, vergeleken met {base}."
 
 msgid "admin.integrations.not_checked"
-msgstr "Nog niet gecontroleerd. Voer {command} uit in de web-container."
+msgstr "Nog niet gecontroleerd. Op de commandoregel doet {command} hetzelfde."
 
 msgid "admin.integrations.none_found"
 msgstr "Geen registraties gevonden."
@@ -4700,7 +4872,16 @@ msgid "admin.integrations.delivery"
 msgstr "Afleveringstest"
 
 msgid "admin.integrations.delivery_lead"
-msgstr "Ondertekende testberichten via het webhookadres naar OpenPlanner zelf, met onbekende ids zodat geen afspraak verandert. Bijwerken met python -m app.cli webhooks-health."
+msgstr "Ondertekende testberichten via het webhookadres naar OpenPlanner zelf, met onbekende ids zodat geen afspraak verandert."
+
+msgid "admin.integrations.delivery_button"
+msgstr "Aflevering testen"
+
+msgid "admin.integrations.delivery_unavailable"
+msgstr "Testen kan pas als WEBEX_WEBHOOK_SECRET of WXCC_WEBHOOK_SECRET in de omgeving staat: zonder geheim staat het adres uit."
+
+msgid "admin.integrations.not_https"
+msgstr "Het webhookadres {base} is geen https-adres. Webex en WxCC roepen alleen openbare https-adressen aan, dus ze kunnen hier niet afleveren, ook als de test hieronder slaagt."
 
 msgid "admin.integrations.no_secrets"
 msgstr "Er is geen webhookgeheim ingesteld; er is niets getest."
@@ -4815,6 +4996,9 @@ msgstr "Onbekende uitkomst ({code})."
 msgid "admin.check.platform.not_configured"
 msgstr "Er is geen Webex Service App ingesteld; er valt niets te controleren."
 
+msgid "admin.check.webex.no_connection"
+msgstr "Geen Webex-verbinding: de organisatie heeft geen eigen verbinding en de installatie geen Service App. Deze dienst krijgt geen videogesprekken."
+
 msgid "admin.check.webex.no_host"
 msgstr "Geen Webex-host ingevuld: deze dienst krijgt geen videogesprekken."
 
@@ -4859,6 +5043,21 @@ msgstr "De gesprekspagina kan een gast aanmaken bij het videoplatform (de Servic
 
 msgid "admin.check.webex.guest_refused"
 msgstr "Het videoplatform weigerde een gast aan te maken ({error}): de Service App heeft de gastrechten nodig, dus deelnemers kunnen niet in onze pagina meedoen."
+
+msgid "admin.check.webex.captions_ok"
+msgstr "De site van het videoplatform heeft de ondertitelingsoptie (closed captions) aan voor meetings. Dit zegt niet dat live ondertiteling in de gesprekspagina werkt: probeer dat in een echt gesprek."
+
+msgid "admin.check.webex.captions_off"
+msgstr "De site van het videoplatform heeft de ondertitelingsoptie (closed captions) niet aan voor deze meeting. Zet haar aan in de instellingen van de site (Control Hub). Dit zegt niets over live ondertiteling in de gesprekspagina."
+
+msgid "admin.check.webex.captions_unknown"
+msgstr "Het videoplatform zegt niet of de ondertitelingsoptie (closed captions) op de site aanstaat. Of live ondertiteling in de gesprekspagina werkt, is hiermee niet vast te stellen: probeer het in een echt gesprek."
+
+msgid "admin.check.webex.captions_refused"
+msgstr "Het videoplatform weigerde de proefmeeting voor de ondertitelingsoptie ({error}) voor host {host}. De ondertitelingsoptie van de site is daarom niet vast te stellen."
+
+msgid "admin.check.webex.captions_left"
+msgstr "De proefmeeting {meeting} voor de ondertitelingsoptie van host {host} is gepland maar kon niet worden verwijderd ({error}). Verwijder haar in Webex."
 
 msgid "admin.check.webex.trial_left"
 msgstr "De proefgesprek-meeting {meeting} voor host {host} is gepland maar kon niet worden verwijderd ({error}); verwijder hem in Webex."
@@ -4962,6 +5161,9 @@ msgstr "De flow toont een Screen Pop aan de agent."
 msgid "admin.check.wxcc.screenpop.missing"
 msgstr "Geen Screen Pop: voeg er een toe met meetingLink, zodat de agent de link direct ziet."
 
+msgid "admin.check.wxcc.probe.no_dispatcher"
+msgstr "Er is geen proef-work item verstuurd: het contactcenter van de organisatie kan zich nog niet aanmelden (een client secret of refresh token ontbreekt)."
+
 msgid "admin.check.wxcc.probe.ok"
 msgstr "Proef-work item {task} is door de flow aangemaakt en beëindigd ({seconds} s): token, scopes, asset, flow, abonnement en webhook werken."
 
@@ -4985,6 +5187,9 @@ msgstr "Proef-work item {task} kwam binnen (task:new); omdat de flow geen tak vo
 
 msgid "admin.check.wxcc.probe.left"
 msgstr "Proef-work item {task} kon niet worden beëindigd ({error}): beëindig het in Agent Desktop, of voeg de scope cjp:user toe."
+
+msgid "admin.check.webhooks.organisation_later"
+msgstr "Deze dienst gebruikt de eigen verbinding van de organisatie. De registraties en de bezorging op de eigen adressen van de organisatie worden hier nog niet gecontroleerd."
 
 msgid "admin.check.webhooks.not_https"
 msgstr "Het webhook-adres {base} is geen https-adres: Webex en Webex Contact Center kunnen niets afleveren."
@@ -5416,6 +5621,9 @@ msgstr "Niet te kiezen voor deze rol"
 msgid "admin.roles.unavailable_lead"
 msgstr "Deze rechten liggen vast in de code. Ze veranderen alleen met een nieuwe versie van OpenPlanner."
 
+msgid "admin.roles.reason_admin_only"
+msgstr "alleen voor beheerders; deze rol leest alleen mee"
+
 msgid "admin.roles.reason_write"
 msgstr "wijzigt iets; deze rol leest alleen"
 
@@ -5439,6 +5647,9 @@ msgstr "{permission} valt buiten het bereik van deze rol."
 
 msgid "admin.roles.error.pii"
 msgstr "{permission} toont persoonsgegevens; een kopie van Compliance en privacy mag dat niet."
+
+msgid "admin.roles.error.admin_only"
+msgstr "{permission} is alleen voor beheerders; een kopie van Compliance en privacy mag dat niet."
 
 msgid "admin.roles.error.write"
 msgstr "{permission} wijzigt iets; een kopie van Compliance en privacy leest alleen."
@@ -7293,6 +7504,12 @@ msgstr "{count} taken van deze dienst wachten langer dan {minutes} minuten op de
 msgid "audit.event.integration_service_app_check"
 msgstr "Service App gecontroleerd"
 
+msgid "audit.event.integration_registrations_check"
+msgstr "Webhookregistraties gecontroleerd"
+
+msgid "audit.event.integration_delivery_test"
+msgstr "Aflevering van webhooks getest"
+
 msgid "audit.event.integration_request"
 msgstr "Verzoek aan Webex of Webex Contact Center"
 
@@ -7301,6 +7518,9 @@ msgstr "Al gedaan: de meeting of taak bestaat al."
 
 msgid "admin.audit.reason.no_video"
 msgstr "Niet nodig: deze dienst heeft geen Webex-host."
+
+msgid "admin.audit.reason.flow_without_video"
+msgstr "Niet nodig: de flow van deze afspraak heeft geen videogesprek."
 
 msgid "admin.audit.reason.own_queue"
 msgstr "Niet nodig: deze dienst gebruikt de eigen wachtrij van OpenPlanner, er komt geen contactcentertaak."
@@ -8213,8 +8433,8 @@ msgstr "Huisstijl"
 msgid "admin.tab.participants"
 msgstr "Deelnemers"
 
-msgid "admin.tab.channels"
-msgstr "Kanalen"
+msgid "admin.tab.organisation_integrations"
+msgstr "Koppelingen"
 
 msgid "admin.tab.contact"
 msgstr "Contact"
@@ -8500,6 +8720,9 @@ msgstr "Identity providers van de organisatie bekijken"
 
 msgid "authz.permission.identity_providers_manage"
 msgstr "Identity providers registreren en wijzigen"
+
+msgid "authz.permission.software_view"
+msgstr "De geïnstalleerde open-sourcecomponenten en hun versies bekijken"
 
 msgid "authz.permission.logging_view"
 msgstr "De logbestemmingen en hun status bekijken"
@@ -9796,6 +10019,12 @@ msgstr "Een logbestemming neemt geen regels meer aan."
 msgid "admin.alerts.text.retention"
 msgstr "Persoonsgegevens over hun bewaartermijn konden niet allemaal worden verwijderd."
 
+msgid "admin.alerts.source.held_twice"
+msgstr "Contactcenter: dubbel in behandeling"
+
+msgid "admin.alerts.text.held_twice"
+msgstr "Een taak bij het contactcenter loopt nog voor werk dat ook in de eigen wachtrij zit. Eén kant moet het houden."
+
 msgid "admin.alerts.text.other"
 msgstr "Er is een probleem gemeld ({code})."
 
@@ -11089,6 +11318,48 @@ msgstr "Het vorige geheim werkt nog tot {at}."
 msgid "admin.channels.cc_rotate"
 msgstr "Nieuw webhookgeheim maken"
 
+msgid "admin.channels.cc_messages_title"
+msgstr "Chatberichten"
+
+msgid "admin.channels.cc_messages_lead"
+msgstr "Het contactcenter bezorgt de berichten van een gesprek op dit adres. Zet het als webhookadres van het berichtenkanaal in de console, met het geheim hieronder."
+
+msgid "admin.channels.cc_messages_none"
+msgstr "Er is nog geen geheim gemaakt, dus dit adres bestaat nog niet."
+
+msgid "admin.channels.cc_messages_made"
+msgstr "Het geheim is gemaakt op {at}."
+
+msgid "admin.channels.cc_messages_previous"
+msgstr "Het vorige geheim werkt nog tot {at}."
+
+msgid "admin.channels.cc_messages_make"
+msgstr "Geheim voor dit adres maken"
+
+msgid "admin.channels.cc_messages_make_lead"
+msgstr "U ziet het geheim één keer, op de volgende pagina. Een geheim dat al werkte blijft nog {minutes} minuten werken."
+
+msgid "admin.channels.cc_messages_make_lead_now"
+msgstr "U ziet het geheim één keer, op de volgende pagina. Een geheim dat al werkte werkt direct niet meer."
+
+msgid "admin.channels.cc_messages_secret_title"
+msgstr "Geheim voor het berichtenadres"
+
+msgid "admin.channels.cc_messages_secret_once"
+msgstr "U ziet dit geheim alleen nu. Plak het in de console van het contactcenter als geheim van het berichtenkanaal. Kwijt? Maak een nieuw geheim."
+
+msgid "admin.channels.cc_messages_address"
+msgstr "Adres"
+
+msgid "admin.channels.cc_messages_secret"
+msgstr "Geheim"
+
+msgid "admin.channels.cc_messages_done"
+msgstr "Ik heb het geheim geplakt"
+
+msgid "admin.channels.cc_messages_store"
+msgstr "OpenPlanner toont dit geheim niet opnieuw. Zet het nooit in een e-mail, chat of ticket."
+
 msgid "admin.channels.cc_remove_lead"
 msgstr "Verwijdert de eigen koppeling en haar geheimen. Deze organisatie gebruikt daarna weer de koppeling van de installatie."
 
@@ -11735,6 +12006,36 @@ msgstr "Blokken met te weinig bezetting"
 
 msgid "reports.capacity.shortfall.state"
 msgstr "Stand"
+
+msgid "reports.capacity.pools.title"
+msgstr "Capaciteitspools"
+
+msgid "reports.capacity.pools.intro"
+msgstr "Bezetting per pool, in eenheiduren: één persoon gedurende één uur. De pool wordt gedeeld door diensten, dus de cijfers hangen aan de pool en niet aan een dienst."
+
+msgid "reports.capacity.pools.pool"
+msgstr "Pool"
+
+msgid "reports.capacity.pools.staffed"
+msgstr "Bemand voor afspraken (eenheiduren)"
+
+msgid "reports.capacity.pools.appointments"
+msgstr "Afspraken"
+
+msgid "reports.capacity.pools.utilisation"
+msgstr "Bezettingsgraad"
+
+msgid "reports.capacity.pools.idle"
+msgstr "Niet geboekt (eenheiduren)"
+
+msgid "reports.capacity.pools.archived"
+msgstr "(gearchiveerd)"
+
+msgid "reports.capacity.pools.reach"
+msgstr "De cijfers van de pools beginnen op {day}: oudere afspraken zijn al samengevoegd tot dagtotalen."
+
+msgid "reports.capacity.pools.rule"
+msgstr "Alleen uren die voorbij zijn tellen mee, en alleen uren waarin de pool voor afspraken is bemand. De bemanning is die van nu; afspraken zijn de afspraken die nog bewaard worden. Een pool met minder dan {n} afspraken toont alleen de bemanning. De kolommen rechts tellen uren per vulling."
 
 msgid "reports.channels.messages.title"
 msgstr "Berichten verstuurd en mislukt"
@@ -13380,6 +13681,12 @@ msgstr "Activeren wacht tot ook de vorige versie van OpenPlanner afspraken op ee
 msgid "admin.flows.reason.contact_center_not_ready"
 msgstr "Activeren van een flow die naar het contactcenter stuurt wacht tot het contactcenter is vrijgegeven voor livegang. Dat volgt in een latere versie."
 
+msgid "admin.flows.reason.own_queue_missing"
+msgstr "Deze flow verdeelt naar de eigen wachtrij, maar deze dienst heeft geen eigen wachtrij. Zonder die wachtrij kan niemand het werk oppakken. Kies in de instellingen van de dienst de eigen wachtrij van OpenPlanner."
+
+msgid "admin.flows.reason.video_host_missing"
+msgstr "Deze flow is een videogesprek, maar deze dienst heeft geen Webex-host, dus voor de afspraken kan geen meeting worden gemaakt. Vul de Webex-host in bij de instellingen van de dienst."
+
 msgid "admin.flows.summary.none"
 msgstr "Niet ingesteld"
 
@@ -13858,7 +14165,19 @@ msgid "settings.field.embedded_call_display_name.label"
 msgstr "Naam van de deelnemer voor de medewerker in het gesprek (voornaam of eigen woord)"
 
 msgid "settings.field.embedded_call_chat_poll_seconds.label"
-msgstr "Seconden tussen twee keer kijken van de gesprekspagina wie er in het gesprek zit (en later naar nieuwe berichten)"
+msgstr "Seconden tussen twee keer kijken van de gesprekspagina naar wie er in het gesprek zit en naar nieuwe chatberichten"
+
+msgid "settings.field.embedded_call_chat_per_minute.label"
+msgstr "Berichten die een deelnemer per minuut in de chat van de gesprekspagina mag sturen"
+
+msgid "settings.field.embedded_call_chat_max_chars.label"
+msgstr "Langste chatbericht dat een deelnemer op de gesprekspagina mag sturen, in tekens"
+
+msgid "settings.field.embedded_call_chat_per_minute.label"
+msgstr "Berichten die een deelnemer per minuut in de chat van de gesprekspagina mag sturen"
+
+msgid "settings.field.embedded_call_chat_max_chars.label"
+msgstr "Langste chatbericht dat een deelnemer op de gesprekspagina mag sturen, in tekens"
 
 msgid "settings.field.embedded_call_staff_name.label"
 msgstr "Naam van de medewerker voor de deelnemer in het gesprek (schermnaam van de medewerker, accountnaam of alleen het eigen woord)"
@@ -14118,7 +14437,13 @@ msgstr "De bezorgingen zijn hervat."
 #. The participant's call page before the click that joins (ADR 0123 step 4b). No text names the video platform.
 
 msgid "settings.field.embedded_call_webex_option.label"
-msgstr "Weg naar de eigen app van het videoplatform naast het gesprek (nooit, alleen als de pagina het gesprek niet kan geven, of altijd). Geldt voor elk team dat er zelf geen koos; een team kiest het onder Groep, Instellingen, Video"
+msgstr "Weg naar de eigen app van het videoplatform naast het gesprek (nooit, alleen als de pagina het gesprek niet kan geven, of altijd). Geldt voor elk team dat zelf niets koos; een team kiest het onder Groep, Instellingen, Video"
+
+msgid "settings.field.privacy_statement_url.label"
+msgstr "Adres van de privacyverklaring van de organisatie (https)"
+
+msgid "callpage.privacy.link"
+msgstr "Privacyverklaring van de organisatie (opent in een nieuw tabblad)"
 
 msgid "callpage.start.body"
 msgstr "U voert het gesprek hier, in deze pagina. U hoeft niets te installeren."
@@ -14625,3 +14950,315 @@ msgstr "U kunt een schermnaam instellen zodra uw login is vastgelegd. Log uit en
 
 msgid "admin.profile.screen_name.erased"
 msgstr "Uw gegevens zijn gewist. Een schermnaam kunt u weer instellen na uw volgende login."
+
+msgid "admin.done.channel_saved"
+msgstr "Het updatekanaal is opgeslagen. De installatie past het binnen tien seconden toe."
+
+msgid "admin.updates.channel_card.heading"
+msgstr "Updatekanaal"
+
+msgid "admin.updates.channel_card.lead"
+msgstr "Kies welke versies deze installatie aangeboden krijgt en of zij zelf een nieuwere versie aanvraagt. Dit zijn dezelfde instellingen als in Geavanceerde instellingen, onderwerp Updates."
+
+
+
+
+msgid "admin.updates.channel_card.save"
+msgstr "Kanaal opslaan"
+
+msgid "admin.updates.channel_card.read_only"
+msgstr "Alleen een superuser kan het kanaal wijzigen."
+
+msgid "admin.updates.channel_card.settings_link"
+msgstr "Wijzig de lijn en het updatevenster in Geavanceerde instellingen"
+
+msgid "callpage.chat.heading"
+msgstr "Chat met uw {agent}"
+
+msgid "callpage.chat.warning"
+msgstr "Deel geen identiteitsnummers in de chat, zoals uw paspoort- of identiteitskaartnummer."
+
+msgid "callpage.chat.log"
+msgstr "Berichten van de chat"
+
+msgid "callpage.chat.label"
+msgstr "Uw bericht"
+
+msgid "callpage.chat.keys"
+msgstr "Enter verstuurt het bericht. Shift en Enter samen maken een nieuwe regel."
+
+msgid "callpage.chat.left"
+msgstr "Nog {n} tekens"
+
+msgid "callpage.chat.over"
+msgstr "{n} tekens te veel"
+
+msgid "callpage.chat.send"
+msgstr "Verzenden"
+
+msgid "callpage.chat.you"
+msgstr "U"
+
+msgid "callpage.chat.state.sent"
+msgstr "Verzonden"
+
+msgid "callpage.chat.state.delivered"
+msgstr "Aangekomen"
+
+msgid "callpage.chat.state.refused"
+msgstr "Niet aangekomen"
+
+msgid "callpage.chat.problem.empty"
+msgstr "Schrijf eerst een bericht."
+
+msgid "callpage.chat.problem.too_long"
+msgstr "Uw bericht is te lang. Maak het korter."
+
+msgid "callpage.chat.problem.failed"
+msgstr "Het bericht is niet verzonden. Uw tekst staat nog in het veld. Kies Verzenden om het opnieuw te proberen."
+
+msgid "callpage.chat.problem.rate"
+msgstr "U verstuurt te snel. Wacht even en probeer het dan opnieuw."
+
+msgid "callpage.chat.problem.full"
+msgstr "Deze chat zit vol. U kunt geen berichten meer sturen."
+
+msgid "callpage.chat.closed.heading"
+msgstr "Chat gesloten"
+
+msgid "callpage.chat.closed.staff"
+msgstr "Uw {agent} heeft de chat gesloten. U kunt de berichten nog lezen."
+
+msgid "callpage.chat.closed.goes_on"
+msgstr "Het gesprek gaat door."
+
+msgid "callpage.chat.closed.ended"
+msgstr "De chat is gesloten omdat het gesprek is beëindigd. U kunt de berichten nog lezen."
+
+msgid "callpage.chat.closed.left"
+msgstr "De chat is gesloten omdat u het gesprek hebt verlaten. U kunt de berichten nog lezen."
+
+msgid "callpage.say.chat_closed"
+msgstr "De chat is gesloten."
+
+msgid "callpage.say.chat_refused"
+msgstr "Een bericht is niet aangekomen."
+
+msgid "callpage.denied.chat"
+msgstr "De chat blijft beschikbaar."
+
+msgid "callpage.failed.chat"
+msgstr "U kunt ons ook bereiken via de chat naast deze pagina."
+
+msgid "callpage.ended.deleted_chat"
+msgstr "Onze kopie van de persoonsgegevens van dit gesprek, de chat inbegrepen, wordt 24 uur na het einde van uw afspraak verwijderd. Het contactcenter bewaart een eigen verslag van de chat."
+
+msgid "callpage.chat.closed.lost"
+msgstr "De chat is niet meer beschikbaar, omdat het gesprek niet is doorgegaan. U kunt de berichten nog lezen."
+
+msgid "callpage.chat.closed.gone"
+msgstr "De chat is niet meer beschikbaar. Uw sessie is mogelijk verlopen: open uw afspraak opnieuw met de koppeling in uw e-mail."
+
+msgid "callpage.chat.keys_touch"
+msgstr "Kies Verzenden om het bericht te sturen. Enter maakt een nieuwe regel."
+
+msgid "admin.org_integrations.step.webex"
+msgstr "Webex: sla de Service App van de organisatie op en kies Verbinding controleren."
+
+msgid "admin.webex.title"
+msgstr "Webex"
+
+msgid "admin.webex.lead"
+msgstr "De Service App die deze organisatie in haar eigen Webex-organisatie heeft goedgekeurd. De vergaderingen van haar diensten en het contactcenter (Webex Contact Center) melden zich ermee aan. De client secret en het refresh token worden versleuteld bewaard en nooit getoond."
+
+msgid "admin.webex.state.own"
+msgstr "Eigen verbinding"
+
+msgid "admin.webex.state.incomplete"
+msgstr "Onvolledig"
+
+msgid "admin.webex.state.installation"
+msgstr "Via de installatie (tijdelijk)"
+
+msgid "admin.webex.state.unused"
+msgstr "Niet gebruikt"
+
+msgid "admin.webex.used_by"
+msgstr "Wat deze verbinding gebruikt"
+
+msgid "admin.webex.used_by.contact_center"
+msgstr "Het contactcenter van deze organisatie"
+
+msgid "admin.webex.used_by.group"
+msgstr "Vergaderingen van {name}"
+
+msgid "admin.webex.elsewhere"
+msgstr "Komende vergaderingen die via de andere verbinding zijn gemaakt: {count}. Die blijven daar; alleen nieuwe vergaderingen gaan via de verbinding van nu."
+
+msgid "admin.webex.used_by.meetings_installation"
+msgstr "Tot de verbinding compleet is, gaan de vergaderingen via de Service App van de installatie."
+
+msgid "admin.webex.client_id"
+msgstr "Client ID"
+
+msgid "admin.webex.client_id_hint"
+msgstr "De Client ID van de Service App, zoals Webex Control Hub hem toont."
+
+msgid "admin.webex.client_secret"
+msgstr "Client secret"
+
+msgid "admin.webex.client_secret_hint"
+msgstr "Nodig bij een nieuwe verbinding en bij een andere client ID of host. Een leeg veld laat anders de bewaarde waarde staan."
+
+msgid "admin.webex.refresh_token"
+msgstr "Refresh token"
+
+msgid "admin.webex.refresh_token_hint"
+msgstr "Het refresh token dat de beheerder van de Webex-organisatie kreeg toen die de Service App goedkeurde."
+
+msgid "admin.webex.api_base_url"
+msgstr "Webex API-host (optioneel)"
+
+msgid "admin.webex.api_base_url_hint"
+msgstr "Alleen een https-adres met een hostnaam, bijvoorbeeld https://webexapis.com. Leeg: de host van de installatie."
+
+msgid "admin.webex.check_title"
+msgstr "Verbinding controleren"
+
+msgid "admin.webex.check_lead"
+msgstr "Doet de controles van wxcc-check met de tokens van deze organisatie: een token ophalen, en elke soort aanroep die OpenPlanner doet, zonder iets te veranderen. Meldt het contactcenter zich met deze verbinding aan, dan worden ook de aanroepen naar Webex Contact Center gecontroleerd."
+
+msgid "admin.webex.check_incomplete"
+msgstr "Sla eerst de client secret en het refresh token op; zonder die twee krijgt OpenPlanner geen token."
+
+msgid "admin.webex.remove_lead"
+msgstr "Verwijdert de verbinding, haar tokens en de laatste controle. Een contactcenter dat zich ermee aanmeldde, gebruikt daarna zijn eigen client ID en geheimen, als het die heeft. Nieuwe vergaderingen gaan via de Service App van de installatie; vergaderingen die deze verbinding maakte, en hun gasten, kan OpenPlanner daarna niet meer verwijderen of bijwerken."
+
+msgid "admin.webex.remove"
+msgstr "Webex-verbinding verwijderen"
+
+msgid "admin.channels.cc_signed_in"
+msgstr "Het contactcenter meldt zich aan met de Webex-verbinding van deze organisatie; client ID en geheimen staan daar:"
+
+msgid "admin.done.webex_not_ready"
+msgstr "De controle is niet gedaan: de Webex-verbinding mist de client secret of het refresh token."
+
+msgid "admin.done.webex_refused"
+msgstr "De Webex-verbinding is niet gewijzigd."
+
+msgid "audit.event.integration_moved"
+msgstr "Koppeling overgezet naar de Webex-verbinding"
+
+msgid "admin.webex.check_button"
+msgstr "Verbinding controleren"
+
+msgid "admin.form.error.wx_secret_needed"
+msgstr "Vul dit in: zonder de client secret en het refresh token krijgt OpenPlanner geen token."
+
+msgid "admin.form.error.wx_secrets_again"
+msgstr "Een andere client ID of host is een andere Service App: vul de client secret en het refresh token opnieuw in."
+
+msgid "admin.webex.used_by.nothing"
+msgstr "Nog niets."
+
+msgid "admin.provisioning.title"
+msgstr "Inrichting"
+
+msgid "admin.provisioning.lead"
+msgstr "Wat de groepen van deze organisatie in het contactcenter nodig hebben, en wat er al staat. Met de knop Vergelijken leest de pagina het contactcenter, met de eigen Service App van de organisatie. Ze maakt, wijzigt en verwijdert niets."
+
+msgid "admin.provisioning.card_lead"
+msgstr "Bekijk wat de groepen van deze organisatie in het contactcenter nodig hebben, en wat er al staat."
+
+msgid "admin.provisioning.open"
+msgstr "Inrichting bekijken"
+
+msgid "admin.provisioning.facts"
+msgstr "Uitgangspunten"
+
+msgid "admin.provisioning.prefix"
+msgstr "Prefix"
+
+msgid "admin.provisioning.prefix_hint"
+msgstr "Elk object dat OpenPlanner in het contactcenter maakt, begint met deze prefix. Voorlopig is dat de korte naam van de organisatie in hoofdletters."
+
+msgid "admin.provisioning.not_compared"
+msgstr "Hieronder staat wat de groepen nodig hebben. Of het er al staat, is nog niet gevraagd: vergelijk het met het contactcenter."
+
+msgid "admin.provisioning.compare"
+msgstr "Vergelijken met het contactcenter"
+
+msgid "admin.provisioning.groups"
+msgstr "Groepen"
+
+msgid "admin.provisioning.no_groups"
+msgstr "Geen groep van deze organisatie zet afspraken door naar dit contactcenter."
+
+msgid "admin.provisioning.summary_label"
+msgstr "Stand"
+
+msgid "admin.provisioning.summary"
+msgstr "{exists} aanwezig, {missing} ontbreekt, {in_the_way} in de weg, {unknown} onbekend"
+
+msgid "admin.provisioning.kind.skill"
+msgstr "Skills"
+
+msgid "admin.provisioning.kind.multimedia_profile"
+msgstr "Multimediaprofiel"
+
+msgid "admin.provisioning.kind.site"
+msgstr "Site"
+
+msgid "admin.provisioning.kind.team"
+msgstr "Teams"
+
+msgid "admin.provisioning.kind.queue"
+msgstr "Wachtrijen"
+
+msgid "admin.provisioning.kind.channel"
+msgstr "Kanalen"
+
+msgid "admin.provisioning.kind.asset"
+msgstr "Assets"
+
+msgid "admin.provisioning.kind.entry_point"
+msgstr "Entry points"
+
+msgid "admin.provisioning.state.exists"
+msgstr "Aanwezig"
+
+msgid "admin.provisioning.state.missing"
+msgstr "Ontbreekt"
+
+msgid "admin.provisioning.state.in_the_way"
+msgstr "In de weg"
+
+msgid "admin.provisioning.state.unknown"
+msgstr "Onbekend"
+
+msgid "admin.provisioning.column.name"
+msgstr "Naam"
+
+msgid "admin.provisioning.column.state"
+msgstr "Stand"
+
+msgid "admin.provisioning.column.found"
+msgstr "In het contactcenter"
+
+msgid "admin.provisioning.column.groups"
+msgstr "Groepen"
+
+msgid "admin.provisioning.hand_named"
+msgstr "Naam uit de groep, zonder prefix"
+
+msgid "admin.provisioning.problem.no_connection"
+msgstr "Deze organisatie heeft geen eigen contactcenterkoppeling. Leg die eerst vast op de kaart Contactcenter."
+
+msgid "admin.provisioning.problem.unsupported"
+msgstr "Voor dit contactcenterplatform kan OpenPlanner de inrichting niet lezen."
+
+msgid "admin.provisioning.problem.not_signed_in"
+msgstr "De koppeling mist het client secret of de refresh token, dus OpenPlanner kan niet inloggen bij het contactcenter."
+
+msgid "admin.provisioning.problem.unreadable"
+msgstr "Het contactcenter kon niet gelezen worden ({error}). Nodig zijn cjp:config_read en de beheerrol voor Contact Center."

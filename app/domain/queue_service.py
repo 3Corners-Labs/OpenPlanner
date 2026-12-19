@@ -103,9 +103,12 @@ class QueueRow:
         eligible: The viewer holds every skill the booking requires (ADR 0121 point 5).
         missing: The skills the booking requires that the viewer does not hold, to name them
             (choice S3); empty when the viewer may take it.
-        without_video: Request work of a flow without video (ADR 0121 step 5).
+        without_video: Request work of a flow without video (ADR 0121 step 5); request work
+            of a video flow has its video state like any booking (row 36).
         awaiting_check_in: Request work of a flow with an explicit check-in that is not checked
             in yet: it cannot be claimed until it is (ADR 0121 step 7, choice I2).
+        held: The contact center holds the work (an active contact-center attempt, ADR 0121
+            step 28): shown as held, never offered for a claim, never "not picked up".
     """
 
     booking_id: int
@@ -124,6 +127,7 @@ class QueueRow:
     missing: tuple[Skill, ...] = ()
     without_video: bool = False
     awaiting_check_in: bool = False
+    held: bool = False
 
 
 @dataclass(frozen=True)
@@ -179,6 +183,10 @@ class ClaimedBooking:
     """Where the participant is: not yet joined, in the lobby, in the call, or gone."""
     work: Work | None = None
     """The request and its work item for request work (ADR 0121 step 5), else ``None``."""
+    video_call: bool = True
+    """Whether the booking is a video call: false only for request work of a flow without
+    video (A19); request work of a video flow shows its meeting beside Start and Complete
+    (ADR 0121 row 36)."""
 
 
 class QueueService:
@@ -231,10 +239,10 @@ class QueueService:
             lacking = await _lacking(judge, entries)
             named = {i: await judge.skills(ids) for i, ids in lacking.items() if ids}
             judge_work = WorkJudge(tx)
-            requests = {
+            no_video = {
                 _id(e.booking)
                 for e in entries
-                if self._work is not None and await judge_work.handles(e.booking)
+                if self._work is not None and await judge_work.without_video(e.booking)
             }
             unready = {
                 _id(e.booking) for e in entries if not await _ready(judge_work, self._work, e)
@@ -251,7 +259,7 @@ class QueueService:
                 _row(e, me, e.not_picked_up(now, limit)),
                 eligible=not lacking[_id(e.booking)],
                 missing=named.get(_id(e.booking), ()),
-                without_video=_id(e.booking) in requests,
+                without_video=_id(e.booking) in no_video,
                 awaiting_check_in=_id(e.booking) in unready,
             )
             for e in entries
@@ -337,7 +345,8 @@ class QueueService:
 
         Raises:
             DomainError: ``free_pick_not_allowed``, ``booking_not_found``,
-                ``already_claimed``, ``booking_not_active``, ``not_eligible`` (a skill the
+                ``already_claimed``, ``held_by_contact_center`` (ADR 0121 step 28),
+                ``booking_not_active``, ``not_eligible`` (a skill the
                 booking requires is missing, judged inside the lock), or as ``view``.
         """
         summary = await self._group(principal, slug)
@@ -352,6 +361,8 @@ class QueueService:
                 raise DomainError(ErrorCode.BOOKING_NOT_FOUND)
             if booking.claim is not None:
                 raise DomainError(ErrorCode.ALREADY_CLAIMED)
+            if await _held(tx, booking):
+                raise DomainError(ErrorCode.HELD_BY_CONTACT_CENTER)
             await WorkEligibility(tx, principal, summary.organisation_slug).check(booking)
             return await self._claim(tx, principal, summary, booking, self._clock.now())
 
@@ -379,7 +390,8 @@ class QueueService:
             form = await tx.get_form(summary.group.id)
             status = await tx.get_call_status(booking_id)
             work = await self._work.of(tx, booking) if self._work else None
-        return replace(_claimed(booking, form, locale, status), work=work)
+            video = not (self._work is not None and await WorkJudge(tx).without_video(booking))
+        return replace(_claimed(booking, form, locale, status), work=work, video_call=video)
 
     async def release(self, principal: Principal, slug: str, booking_id: int) -> None:
         """Put a claimed booking back at the top of the queue.
@@ -411,13 +423,16 @@ class QueueService:
 
         Raises:
             DomainError: ``booking_not_found``, ``booking_not_active`` (not request work, or
-                not confirmed), ``outside_booking_window``, or as ``view``.
+                not confirmed), ``held_by_contact_center`` (ADR 0121 step 28),
+                ``outside_booking_window``, or as ``view``.
         """
         summary = await self._group(principal, slug)
         async with self._uow.locked() as tx:
             booking = await _booking_of(tx, slug, booking_id)
             if self._work is None:
                 raise DomainError(ErrorCode.BOOKING_NOT_ACTIVE)
+            if await _held(tx, booking):
+                raise DomainError(ErrorCode.HELD_BY_CONTACT_CENTER)
             before = await tx.get_request_of_booking(booking_id)
             arrived = await self._work.check_in(tx, summary.group, booking, self._clock.now())
             if before is None or before.arrived_at != arrived.arrived_at:
@@ -443,7 +458,8 @@ class QueueService:
             work = await self._work.start(tx, summary.group, booking, self._clock.now())
             detail = STARTED_IN_CONFLICT if work.item and work.item.start_conflict else STARTED
             await self._audit(tx, principal, summary, booking_id, detail)
-        return replace(_claimed(booking), work=work)
+            video = not await WorkJudge(tx).without_video(booking)
+        return replace(_claimed(booking), work=work, video_call=video)
 
     async def complete(self, principal: Principal, slug: str, booking_id: int) -> None:
         """Complete request work: its pool unit is released once and the booking completed.
@@ -531,7 +547,9 @@ async def load_entries(
 ) -> list[QueueEntry]:
     """Load the group's queue entries at ``now`` inside ``scope`` (also the worker's wait watch).
 
-    A booking ends one slot length after its start, so earlier ones have ended.
+    A booking ends one slot length after its start, so earlier ones have ended. An entry whose
+    request the contact center holds is marked ``held`` (ADR 0121 step 28), so every reader of
+    the queue (the page, pick up next, the overview, the wait watch) treats it as taken.
     """
     lower = now - timedelta(minutes=group.slot_minutes)
     upper = now + timedelta(minutes=group.queue_visible_from_minutes, seconds=1)
@@ -539,7 +557,21 @@ async def load_entries(
     entries = (QueueEntry(o.booking, o.status) for o in overviews)
     if not group.has_own_queue:  # a fallback queue (ADR 0082): only the bookings that fell back
         entries = (e for e in entries if e.status.fallback)
-    return visible(entries, group, now)
+    return [replace(e, held=await _held(tx, e.booking)) for e in visible(entries, group, now)]
+
+
+async def _held(tx: Transaction, booking: Booking) -> bool:
+    """Return whether the contact center holds the request of ``booking``.
+
+    Only a booking of a flow can have a request; a legacy booking is never read further.
+    """
+    if booking.flow is None:
+        return False
+    request = await tx.get_request_of_booking(_id(booking))
+    if request is None:
+        return False
+    item = await tx.get_active_work_item(request.id or 0)
+    return item is not None and item.held_by_contact_center
 
 
 def _signed_in_for(
@@ -610,6 +642,7 @@ def _row(entry: QueueEntry, me: tuple[str, ...], overdue: bool) -> QueueRow:
         mine=claim is not None and claim.claimed_by in me,
         direct=entry.is_direct,
         overdue=overdue,
+        held=entry.held,
         video=entry.video,
         routing=booking.routing,
         fallback=entry.status.fallback,

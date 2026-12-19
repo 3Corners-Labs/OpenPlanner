@@ -32,7 +32,10 @@ from app.domain.guest_access import (
     guest_subject,
 )
 from app.domain.integration import IntegrationService
-from app.domain.ports import Clock, IntegrationError, UnitOfWork, VideoProvider
+from app.domain.ports import Clock, IntegrationError, OrganisationVideo, UnitOfWork, VideoProvider
+from app.domain.scheduling import Group
+from app.domain.trial_call import TrialState, trial_state
+from app.domain.video_choice import VideoChoice
 
 
 class TokenRefusal(StrEnum):
@@ -74,11 +77,13 @@ class CallTokenService:
 
     Args:
         uow: Remembers that a guest was minted for the booking.
-        video: The video provider, or ``None`` when none is configured.
+        video: The installation's video provider, or ``None`` without its Service App.
         integration: Records a failed minting on the booking's timeline.
         clock: The current time.
         keys: The keys of the guest subjects (``app.keys.guest_pseudonym_keys``); a guest is
             minted under the first.
+        organisation_video: Each organisation's own meetings (ADR 0131): the guest is minted
+            by the Service App of the connection that made the booking's meetings.
     """
 
     def __init__(
@@ -88,10 +93,11 @@ class CallTokenService:
         integration: IntegrationService,
         clock: Clock,
         keys: GuestKeys,
+        organisation_video: OrganisationVideo | None = None,
     ) -> None:
         """Store the collaborators."""
         self._uow = uow
-        self._video = video
+        self._video = VideoChoice(video, organisation_video)
         self._integration = integration
         self._clock = clock
         self._keys = keys
@@ -116,22 +122,65 @@ class CallTokenService:
         Returns:
             The token and the guest link, or the refusal.
         """
-        if booking.id is None:  # pragma: no cover - stored bookings always have an id
-            raise ValueError("booking has no id")
         # The one rule of the join page (``join_state``). The link is not shaped by the group's
         # join client as ``/join/go`` does (``launchApp`` sends the browser to the Webex app):
         # the SDK takes the stored guest link as it is, so the unaltered form is asked for here.
         link = join_link(booking.meeting.link if booking.meeting else None, RedirectClient.CHOICE)
-        if join_state(booking, self._clock.now()) is not JoinState.OPEN or link is None:
+        is_open = join_state(booking, self._clock.now()) is JoinState.OPEN
+        return await self._mint(booking, link if is_open else None, display, term, admit)
+
+    async def issue_trial(
+        self,
+        booking: Booking,
+        group: Group,
+        display: DisplayNameMode,
+        term: str,
+        admit: Callable[[], bool],
+    ) -> CallToken | TokenRefusal:
+        """Mint a guest token for the open trial call of ``booking`` (ADR 0123 point 9).
+
+        The same guest as the appointment's (one per booking, point 7), the same budget and the
+        same rules about the token; only the meeting differs: the booking's trial meeting, while
+        its trial call is open (``trial_state``). Without an open trial call the answer is
+        ``NOT_OPEN``.
+
+        Args:
+            booking: The booking, read by the caller after it checked the participant's session.
+            group: The booking's group (the trial call's rules are the group's).
+            display: As for ``issue``.
+            term: As for ``issue``.
+            admit: As for ``issue``.
+        """
+        trial = booking.trial
+        link = join_link(trial.meeting.link if trial else None, RedirectClient.CHOICE)
+        active = trial_state(booking, group, self._clock.now()) is TrialState.ACTIVE
+        return await self._mint(booking, link if active else None, display, term, admit)
+
+    async def _mint(
+        self,
+        booking: Booking,
+        link: str | None,
+        display: DisplayNameMode,
+        term: str,
+        admit: Callable[[], bool],
+    ) -> CallToken | TokenRefusal:
+        """Mint for ``booking`` when ``link`` (the meeting's, or ``None`` when not open) allows.
+
+        Only an attempt that is open now counts against the booking's budget.
+        """
+        if booking.id is None:  # pragma: no cover - stored bookings always have an id
+            raise ValueError("booking has no id")
+        if link is None:
             return TokenRefusal.NOT_OPEN
-        if self._video is None:
+        chosen = await self._video.for_connection(booking.video_connection)
+        if chosen is None:
             return TokenRefusal.UNAVAILABLE
         if not admit():
             return TokenRefusal.RATE_LIMITED
         async with self._uow.locked() as tx:
             await tx.mark_guest_minted(booking.id, self._clock.now())
         try:
-            access = await self._video.guest_access(
+            access = await chosen.provider.guest_access(
                 guest_subject(booking.id, self._keys()[0]), _name(booking, display, term)
             )
         except IntegrationError as error:

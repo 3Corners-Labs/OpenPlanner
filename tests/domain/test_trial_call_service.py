@@ -7,6 +7,7 @@ import pytest
 
 from app.domain.admin import AdminService
 from app.domain.booking import BookingStatus, MeetingRef
+from app.domain.call_client import call_page_rule
 from app.domain.calls import EventKind
 from app.domain.errors import DomainError
 from app.domain.integration import IntegrationService
@@ -17,7 +18,7 @@ from app.domain.services import BookingService
 from app.domain.trial_call import TrialState
 from app.domain.trial_call_service import TrialCallService
 from tests.fakes.clock import FixedClock
-from tests.fakes.integrations import FakeVideo
+from tests.fakes.integrations import FakeOrganisationDispatchers, FakeVideo
 from tests.fakes.persistence import InMemoryUnitOfWork, State
 from tests.support.domain import NOW, SLOT_0900, TEST_TOKEN_KEY, book, make_group, window
 
@@ -35,6 +36,7 @@ class Setup:
         self.clock = FixedClock(NOW)
         self.video = FakeVideo()
         integration = IntegrationService(self.uow, self.clock, AdminService(self.uow, self.clock))
+        self.integration = integration
         self.service = TrialCallService(self.uow, self.video, integration, self.clock)
         self.token = ""
         self.booking_id = 0
@@ -269,3 +271,124 @@ async def test_a_second_trial_removes_the_expired_one_and_binds_its_own_cleanup(
         j for j in setup.uow.state.jobs[setup.booking_id] if j.type is JobType.DELETE_TRIAL_CALL
     ]
     assert [j.pinned_start for j in cleanup] == [first.expires_at, second.expires_at]
+
+
+# --- the trial call on the call page (ADR 0123 point 9, step 6b) -------------------------------
+
+
+def _with_page(setup: Setup, *, enabled: bool = True) -> Setup:
+    """Return ``setup`` with a trial service that knows the platform switch."""
+    integration = IntegrationService(setup.uow, setup.clock, AdminService(setup.uow, setup.clock))
+    setup.service = TrialCallService(
+        setup.uow, setup.video, integration, setup.clock, call_page_rule(lambda: enabled)
+    )
+    return setup
+
+
+async def test_a_trial_meeting_of_a_service_that_uses_the_page_has_no_chat() -> None:
+    setup = _with_page(await Setup(join_client=JoinClient.EMBEDDED).booked())
+
+    view = await setup.service.open(setup.token)
+
+    assert view.call_page is True
+    assert [r.chat_enabled for r in setup.video.created] == [False]
+    assert setup.video.created[0].join_before_host is True  # the rest of the trial is unchanged
+
+
+@pytest.mark.parametrize(
+    ("client", "enabled"),
+    [
+        (JoinClient.BROWSER, True),
+        (JoinClient.CHOICE, True),
+        (JoinClient.EMBEDDED, False),  # held, while the platform switch is off
+    ],
+)
+async def test_any_other_trial_meeting_keeps_the_chat_and_the_old_ways(
+    client: JoinClient, enabled: bool
+) -> None:
+    setup = _with_page(await Setup(join_client=client).booked(), enabled=enabled)
+
+    view = await setup.service.open(setup.token)
+
+    assert view.call_page is False
+    assert [r.chat_enabled for r in setup.video.created] == [True]
+    assert await setup.service.enter_page(setup.token) is None
+    assert EventKind.TRIAL_JOINED not in setup.events()
+
+
+async def test_entering_the_page_is_recorded_only_while_the_trial_call_is_open() -> None:
+    setup = _with_page(await Setup(join_client=JoinClient.EMBEDDED).booked())
+    assert await setup.service.enter_page(setup.token) is None  # nothing opened yet
+    await setup.service.open(setup.token)
+
+    view = await setup.service.enter_page(setup.token)
+    setup.clock.advance(timedelta(minutes=31))
+    after = await setup.service.enter_page(setup.token)
+
+    assert view is not None
+    assert view.state is TrialState.ACTIVE
+    assert after is None
+    joined = [
+        e
+        for e in setup.uow.state.booking_events[setup.booking_id]
+        if e.kind is EventKind.TRIAL_JOINED
+    ]
+    assert [e.detail for e in joined] == ["embedded"]
+
+
+# --- through the organisation's own Webex connection (ADR 0131 step 3) --------------------------
+
+
+async def test_the_trial_call_goes_through_the_organisations_connection_and_stays_there() -> None:
+    setup = await Setup().booked()
+    mine, own = FakeVideo(), FakeOrganisationDispatchers()
+    own.videos[1] = mine
+    service = TrialCallService(setup.uow, setup.video, setup.integration, setup.clock, None, own)
+
+    await service.open(setup.token)
+    stored = setup.uow.state.bookings[setup.booking_id]
+    del own.videos[1]  # disconnected: the trial is not made again elsewhere
+    view = await service.view(setup.token)
+
+    assert len(mine.created) == 1
+    assert setup.video.created == []
+    assert stored.video_connection == 1
+    assert view.state is TrialState.ACTIVE  # the one already made is still shown
+
+
+async def test_without_any_connection_the_trial_call_is_off() -> None:
+    setup = await Setup().booked()
+    service = TrialCallService(
+        setup.uow,
+        None,
+        setup.integration,
+        setup.clock,
+        None,
+        FakeOrganisationDispatchers(),
+    )
+
+    view = await service.view(setup.token)
+
+    assert view.state is TrialState.OFF
+
+
+async def test_a_trial_call_that_raced_a_meeting_of_the_other_connection_is_not_kept() -> None:
+    setup = await Setup().booked()
+    mine, own = FakeVideo(), FakeOrganisationDispatchers()
+    own.videos[1] = mine
+    service = TrialCallService(setup.uow, setup.video, setup.integration, setup.clock, None, own)
+
+    async def meanwhile() -> None:
+        """The meeting is stored through the installation while Webex makes the trial call."""
+        async with setup.uow.locked() as tx:
+            await tx.save_meeting(
+                setup.booking_id, MeetingRef("m-inst", "https://x/i"), connection=None
+            )
+
+    mine.before_create = meanwhile
+    await service.open(setup.token)
+
+    stored = setup.uow.state.bookings[setup.booking_id]
+    assert stored.trial is None
+    assert stored.video_connection is None
+    assert mine.deleted == [("meeting-1", HOST)]

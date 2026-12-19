@@ -109,7 +109,7 @@ async def running(
         async with app.state.engine.connect() as conn:
             booking_id = int((await conn.execute(select(BookingRow.id))).scalars().all()[-1])
         async with SqlUnitOfWork(app.state.engine).locked() as tx:
-            await tx.save_meeting(booking_id, MeetingRef("meeting-1", LINK))
+            await tx.save_meeting(booking_id, MeetingRef("meeting-1", LINK), connection=None)
         other = ""
         if neighbour:  # a second participant's booking, made while there is still notice
             assert (await book(http, FRIDAY_0930)).status_code == 303

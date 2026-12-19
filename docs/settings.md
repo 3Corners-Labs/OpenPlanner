@@ -224,7 +224,8 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `EMBEDDED_CALL_CONNECT_SECONDS` | int | `30` | 10–90 | `settings.platform.manage` | Seconds the call page waits for one attempt at registering or joining before it tries again (ADR 0123). |
 | `EMBEDDED_CALL_CONNECT_ATTEMPTS` | int | `3` | 1–5 | `settings.platform.manage` | Attempts the call page makes before it says it cannot connect (ADR 0123). |
 | `EMBEDDED_CALL_TOKEN_PER_BOOKING_PER_HOUR` | int | `10` | 5–30 | `settings.platform.manage` | Guest tokens one booking may ask for in an hour on the call page; per address the common read limit applies (ADR 0123 point 6). |
-| `EMBEDDED_CALL_CHAT_POLL_SECONDS` | int | `3` | 2–10 | `settings.platform.manage` | Seconds between two looks of the call page at who is in the call, and from the chat's step on at its new messages: the one poll of the page while it waits or is in the call (ADR 0123). |
+| `EMBEDDED_CALL_CHAT_POLL_SECONDS` | int | `3` | 2–10 | `settings.platform.manage` | Seconds between two looks of the call page at who is in the call and at the new messages of the chat beside it: the one poll of the page, in the lobby and the call for the name and in every state after the start for the chat (ADR 0123). |
+| `EMBEDDED_CALL_CHAT_PER_MINUTE` | int | `20` | 5–60 | `settings.platform.manage` | Chat messages one participant may send in a minute on the call page (ADR 0123 step 7b). |
 
 ## D. Organisation (portal, organisation settings; lockable by env)
 
@@ -264,6 +265,8 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `BOOKING_CONFIRM_WINDOW_HOURS` | int | `24` | 1–72 | `settings.organisation.manage` | Hours after booking within which the participant confirms by email link (ADR 0056). |
 | `BOOKING_CONFIRM_CUTOFF_HOURS` | int | `2` | 0–24 | `settings.organisation.manage` | Hours before the start by which the participant confirms at the latest (ADR 0056). |
 | `BOOKING_CONFIRM_REMINDERS` | int | `1` | 0–3 | `settings.organisation.manage` | Reminders to confirm, spread evenly over the time to confirm (ADR 0056). |
+| `EMBEDDED_CALL_CHAT_MAX_CHARS` | int | `1000` | 200–4000 | `settings.organisation.manage` | Longest chat message a participant may send on the call page, in characters (ADR 0123 step 7b). |
 | `EMBEDDED_CALL_DISPLAY_NAME` | enum | `first_name` | first_name, term | `settings.organisation.manage` | What staff see as the participant's name in the call page's meeting: the first name, or the organisation's word for a participant (ADR 0123). |
 | `EMBEDDED_CALL_STAFF_NAME` | enum | `screen_name` | screen_name, name, term | `settings.organisation.manage` | How the call page names the staff member to the participant: the screen name kept with their staff record (the organisation's word for staff alone when they have none), the name of their account, or the organisation's word for staff alone (ADR 0123). |
 | `EMBEDDED_CALL_WEBEX_OPTION` | enum | `hidden` | hidden, on_failure, always | `settings.organisation.manage` | Whether the call page shows the participant a way into the video platform's own app (never, only when the page cannot give the call, or always). It holds for every service that has not chosen its own; a service may (Group > Settings > Video, ADR 0123 step 6a). |
+| `PRIVACY_STATEMENT_URL` | url | — | https only | `settings.organisation.manage` | The address of the organisation's privacy statement: an https address with a host name (not an IP address or localhost) of at most 2,048 characters, linked from the call page's line about the external video service (ADR 0123 point 5). Empty: the page shows the line without a link. |

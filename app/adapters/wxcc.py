@@ -54,10 +54,7 @@ from urllib.parse import quote
 import httpx
 
 from app.adapters.webex_auth import (
-    CREDENTIAL_NAME,
     AuthorizedClient,
-    ServiceAppConfig,
-    TokenStore,
     WebexTokens,
 )
 from app.domain import calls
@@ -83,11 +80,26 @@ from app.domain.contact_center import (
 )
 from app.domain.interaction import InteractionKind
 from app.domain.ports import Clock, IntegrationError, RequestLog
-from app.domain.security_log import SecurityLog
 
 CONVERSATION_CHANNEL_TYPE = "customMessaging"
 """WxCC's name of a conversation task: the ``channelType`` of Create Task v2 and the
 ``mediaType`` of Task Messages v2."""
+WORK_ITEM_CHANNEL_TYPE = "workItem"
+"""WxCC's name of a work item: the ``channelType`` of Create Task v2."""
+
+
+def task_kind_of(channel_type: object) -> TaskKind | None:
+    """Return the task kind a WxCC event names by its ``channelType``; ``None`` for another.
+
+    ADR 0123 point 8: a late task is attached only when it is of the kind its create was tried
+    as, so the event's own word is read where it is given. Anything else (absent, unknown) is
+    ``None``, and the kind stored with the attempt decides.
+    """
+    return {
+        WORK_ITEM_CHANNEL_TYPE: TaskKind.FORM,
+        CONVERSATION_CHANNEL_TYPE: TaskKind.CONVERSATION,
+    }.get(channel_type if isinstance(channel_type, str) else "")
+
 
 ROUTING_KEY = "openplannerGroup"
 SKILLS_KEY = "openplannerSkills"
@@ -239,7 +251,7 @@ def task_body(item: ContactCenterTask, alias_id: str, timestamp_ms: int) -> dict
     return {
         "origin": {"id": item.reference, "name": item.first_name},
         "destination": {"id": address, "type": "businessAddress"},
-        "channelType": "workItem",
+        "channelType": WORK_ITEM_CHANNEL_TYPE,
         "channel": channel,
         "flowSettings": _flow_settings(item),
         "channelParams": {
@@ -446,20 +458,15 @@ def task_snapshot(payload: object) -> TaskSnapshot:
 
 
 def wxcc_tasks(
-    config: ServiceAppConfig,
+    tokens: WebexTokens,
     http: httpx.AsyncClient,
-    store: TokenStore,
     clock: Clock,
     base_url: str,
-    *,
-    security: SecurityLog | None = None,
     request_log: RequestLog | None = None,
-    name: str = CREDENTIAL_NAME,
-) -> tuple[WebexTokens, WxccTasks]:
-    """Return a Service App's tokens and the WxCC dispatcher signed in with them.
+) -> WxccTasks:
+    """Return the WxCC dispatcher signed in with ``tokens``.
 
-    The one wiring of ``ServiceAppConfig`` → ``WebexTokens`` → ``AuthorizedClient`` →
-    ``WxccTasks``, for the installation's connection and an organisation's own (``name``).
+    The one wiring of ``WebexTokens`` → ``AuthorizedClient`` → ``WxccTasks``: the installation's
+    connection and each organisation's own (``organisation_dispatch``) build on it.
     """
-    tokens = WebexTokens(config, http, store, clock, security, name=name)
-    return tokens, WxccTasks(AuthorizedClient(http, tokens, request_log), base_url, clock)
+    return WxccTasks(AuthorizedClient(http, tokens, request_log), base_url, clock)

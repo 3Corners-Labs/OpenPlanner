@@ -67,6 +67,10 @@ The file holds the value (a trailing newline is ignored). The service refuses to
 both `X` and `X_FILE` are set, or when the file is missing or empty; a file that others can
 read is accepted with the warning `settings.secret_file_readable` (variable name only).
 Kubernetes mounts secrets with mode 0644 unless the volume sets `defaultMode: 0400`; set it.
+With `fsGroup` the kubelet still adds group-read for that group; that is accepted when the
+process runs with the same group (`runAsGroup`), as the Helm chart does (`docs/kubernetes.md`).
+On a Compose host the same holds for a bind-mounted file of mode 0640 whose group is the
+container's gid 10001; give that gid to no other account on the host, or keep the file at 600.
 `settings list` shows such a secret with source `file`.
 
 ## Verifying the image signature
@@ -1254,6 +1258,52 @@ on the server (secrets, tokens, CLI commands) and the detail behind the checks.
    and only generating new tokens (step 3) repairs it.
 5. Check everything with section 6 (`wxcc-check`).
 
+### 1a. An organisation's own Service App (ADR 0131)
+
+An organisation on a Webex organisation of its own authorises a Service App there, with the
+scopes of step 1, and the superuser enters it on organisation → *Overview* → *Koppelingen*,
+card **Webex**: the client id, the client secret, the refresh token and, only for another host
+than the public one, the API host (https, no path, never an internal address). It is a sealed
+record `webex:{organisation id}` with its tokens under `webex-tokens:{organisation id}`; nothing
+goes into the secret store and no restart is needed. **Verbinding controleren** on that card runs
+the probes of section 6 with the organisation's tokens (6 runs per minute, audited as
+`integration.service_app_check` with the organisation), and adds the WxCC probes when the
+organisation's contact center is `webex_cc`.
+
+- A `webex_cc` contact center signs in with this connection; its own card then asks for no
+  OAuth fields.
+- The organisation's meetings (appointment, trial call, embedded call) are made through this
+  connection once it is complete, else through the installation's Service App. Each booking
+  records which one made its meetings (`bookings.video_connection`: the organisation's id, or
+  empty for the installation); deleting, polling and renaming the guest follow that column, so
+  connecting or disconnecting moves no meeting. A meeting whose connection was removed is no
+  longer reached: OpenPlanner skips its deletion, its status and its guest's rename (job outcome
+  `skipped`, reason `no_video_connection` in the audit log), and the card's count tells how many
+  upcoming meetings another connection made. Clean those meetings and guests up in Webex by hand
+  when the organisation leaves a Service App behind.
+- The column names the organisation, not the Service App. A new client id or API host in
+  another Webex organisation therefore takes over the meetings the previous one made: their
+  deletes and polls are refused there and show as failures on the booking's timeline, and the
+  card does not count them as made elsewhere. Change to a Service App in another Webex
+  organisation only when the organisation has no upcoming meetings, or clean up the old ones by
+  hand.
+- The group check of a group in such an organisation runs its probe meetings with the
+  organisation's tokens and its probe task through the organisation's contact center (else the
+  installation's). It does not check that organisation's webhook addresses yet (ADR 0131 step
+  4); it says so with a warning.
+- At start-up the `web` process copies the OAuth fields of every `webex_cc` contact-center
+  record without a Webex connection into one, with the tokens already issued, once, audited as
+  `integration.moved`. A failure logs `webex.move_failed` and is tried again at the next start;
+  the contact center keeps signing in with its own copy meanwhile. The next minor stops
+  reading that copy.
+- A contact center signs in with the connection only once it is complete (both secrets); until
+  then it keeps its own OAuth fields.
+- A new client id or API host is another Service App: the card asks for both secrets again and
+  drops the tokens and the last check of the previous one. A renewed refresh token for the same
+  client is taken up on save. Removing the connection deletes both records and the last check;
+  a contact center that still has its own OAuth fields uses them again. The move marks the
+  contact-center record (`moved_to_webex`), so a removed connection is not made again.
+
 ### 2. Webex site settings (Control Hub)
 
 | Setting | Value |
@@ -1306,7 +1356,10 @@ the host team needs to know about them:
    | `startTime` | Starttijd | no | yes |
    | `groupName` | Team | no | yes |
    | `meetingLink` | Videogesprek | no | yes |
-   | `kind` | Soort (scheduled/direct/cancelled/probe) | no | yes |
+   | `kind` | Soort | no | yes |
+
+   `kind` holds `scheduled`, `direct`, `cancelled` or `probe`. A display name takes letters,
+   digits, a space between words, `_` and `-`; the platform refuses anything else.
 
 3. **Entry point and flow** for the asset: `openplannerGroup` Case to **Queue Contact**,
    **Screen Pop** of `meetingLink`, and a **Case** on `kind = probe` that ends the contact
@@ -1338,7 +1391,70 @@ sends (ADR 0121 follow-up 29). Until it is seen on the test tenant, a task that 
 made after an unanswered create cannot be recognised: the attempt is still fenced after
 `contact_center_reconcile_minutes` and the own queue takes the request, but the late task stays
 with an agent at the platform until someone closes it there. Watch the timeline of such
-bookings (*outcome_unknown*, *fenced*) and close a stray work item by hand.
+bookings (*outcome_unknown*, *fenced*) and close a stray work item by hand. The check that
+settles it is *Checklist G15* below.
+
+**An attempt the watchdog ends** (ADR 0121 step 27). Work the contact center holds that no
+agent connected by `request_unresolved_hours` after its appointment's end is expired by the
+worker's watchdog round, and work whose booking ended otherwise (a no-show, say) is cancelled.
+The round then plans the same end-task job as a cancellation (ADR 0021): the task is marked
+cancelled and ended at the platform, and the booking's timeline says *task_end_requested*, or
+*end_not_possible* with the platform's code. The `requests.watched` log line counts them in
+`tasks_ended`. A cancelled booking's task is ended by its cancellation, not a second time.
+
+#### Checklist G15: does a task event carry the origin? (ADR 0121 step 29)
+
+The last item before `CONTACT_CENTER_FLOWS_READY` may flip
+(`docs/service-flows-gate-checklist.md`). A person does it on the test host (docker01) with a
+real Webex Contact Center tenant; it takes about fifteen minutes. OpenPlanner sends the booking
+reference as the task's `origin.id` in every Create Task; the question is whether the platform
+sends it back in its task events, which is what lets a late task be matched to its attempt.
+Since step 27 every task event's log line says so, without the value: `webhook.contact_center`
+has `origin=reference` (the event carried a booking reference) or `origin=none`.
+
+Before you start (5 minutes):
+
+1. docker01 runs an image with step 27 (`/admin/updates` shows a candidate at or after the
+   merge of the PR that closed G13); otherwise **Update now**.
+2. A service on docker01 is routed to that tenant (its *Contact center* tab complete) and offers
+   a direct call ("start now", ADR 0072), or has an appointment you can book within the
+   dispatch lead time. `wxcc-check` is all `OK` and `webhooks-list` shows the subscription at
+   docker01's address as active (sections 6 and 8).
+3. An agent of the tenant is signed in to Agent Desktop, available in the service's queue.
+
+The check (10 minutes):
+
+1. Note the time. As a participant, start a direct call on the service's page (or book an
+   appointment starting a few minutes from now). The booking's timeline in the portal shows
+   *task_created* within a minute.
+2. In Agent Desktop, accept the work item (the platform sends `task:connected`), then end it
+   (`task:ended`). Wait a minute for the events.
+3. On docker01, from the installation directory:
+
+   ```
+   docker compose logs web --since 15m | grep '"webhook.contact_center"'
+   ```
+
+   Find the lines of this task (`kind` `task_created`, `task_connected`, `task_ended`, in that
+   order, at the times you noted). Read `origin` on each; `outcome` does not matter for this
+   check (a booking's own `task_created` is already known and may say `ignored`).
+4. Optional, if the tenant's flow handles it: cancel a second direct call while it waits and
+   check that its `task_ended` line says `origin=reference` too.
+
+What to record, in the row G15 of `docs/service-flows-gate-checklist.md` (a docs PR):
+
+- the date, the image version from `/admin/updates`, the tenant's region (`WXCC_API_BASE_URL`
+  host, not the organisation id);
+- per event kind seen, the `origin` value (`reference` or `none`);
+- the verdict: **carries the origin** when `task_created` (the event a late task produces) says
+  `reference`; then set the row to `done` with the date and that PR, and say in the PR that the
+  constant may flip. **Does not carry it** when `task_created` says `none`: leave the row open,
+  say so in the PR and tell the product owner. A late task then cannot be matched, the fence
+  still keeps one owner, and a stray task needs closing by hand (above); matching it by another
+  field is a new decision.
+
+Never paste a log line with a task id, a name or a reference into the PR or an issue: the
+three values above are all the check needs.
 
 The client's flow reads
 `openplannerInteraction` (`none`: work without a meeting, an empty `meetingLink`) to route that
@@ -1437,6 +1553,16 @@ its target stops answering, or Cisco developer support can remove it by id.
 Only `/webhooks/*` needs to be reachable through the tunnel; the admin portal is behind OIDC
 anyway, but a named tunnel with an ingress rule for that path alone is the tidier option.
 
+**On Kubernetes (ADR 0114, ADR 0124 step 5a).** The chart gives the webhooks a host of their own
+(`webhookIngress`): it serves `/webhooks/*` and the address check's exact `/api/v1/instance`
+only, sets `WEBHOOK_BASE_URL` to `https://<that host>`,
+and lets each route carry its own allow-list at the ingress, so the portal's host can stay
+internal. TLS ends at the cluster's own ingress, never at a third party's tunnel. Run
+`register-webhooks` with `kubectl -n openplanner exec deploy/openplanner -c web -- python -m
+app.cli register-webhooks`. The set-up for a TransIP test cluster, with the contact center's
+published addresses at the edge, is `docs/kubernetes.md`, *A test cluster on TransIP with public
+webhooks*.
+
 **A tunnel and a list of source networks do not mix by default.** A delivery through a tunnel
 arrives from the tunnel's hop (a loopback or private address, or the tunnel client itself), not
 from the supplier's network. Once a list applies to the address, that delivery is refused, as
@@ -1465,6 +1591,37 @@ a quick tunnel that does not do that cannot be used with a list. Do not set
 | `conversation_open` on a task | the contact center holds an open conversation for this appointment already | end it in Agent Desktop, then dispatch again |
 | `end_not_possible` `rejected_403` | End Task v1 refused: no `cjp:user` | the task was marked cancelled through v2; end it in Agent Desktop, or add `cjp:user` (section 1) |
 | `end_not_possible` other code | WxCC refused End Task (e.g. the task already ended) | check the task in Agent Desktop |
+
+#### Chat messages of a conversation task (ADR 0123 step 7b)
+
+A service with a conversation task needs the contact center to deliver the staff member's
+messages to OpenPlanner. In the portal, on the organisation's *Koppelingen* page, card *Contact
+center*, section *Chat messages*: **Make a secret for this address**; the next page shows the
+address (`{WEBHOOK_BASE_URL}/webhooks/contact-center/webex_cc/{org}/messages`) and the secret
+once. Set both as the webhook address and secret of the messaging asset in Control Hub. The task
+events (including `task-message:appended` and `task-message:append-failed`) keep arriving through
+the subscription of this section. If messages do not show: the address does not exist until a
+secret is made (the platform gets a 404); a refused call is a `webhook.rejected` event with its
+reason (`invalid_signature` after a secret was changed in only one of the two places, `stale`
+when a clock is off by more than 300 seconds); a paused connection answers 204 and drops the
+message; and an unreachable address ends the task in the flow before a staff member sees it.
+Rotating the message secret keeps the old one valid for `webhook_secret_overlap_minutes`. Backups
+hold the chat text of appointments that are not yet purged; restoring a database that predates
+the migration `0121` loses nothing it knew, and a downgrade to before it drops the table.
+
+*The participant's side (step 7c).* The side bar of the call page sends through
+`POST /b/m/{ref}/call/chat` and reads through `GET /b/m/{ref}/call/chat`; both are open during
+maintenance like the call itself. A participant who says a message did not arrive: the message is
+stored first and taken back when the contact center cannot be reached, and the page then says "not
+sent" and keeps the text (a `503` with `unavailable`): look at the connection's card on the organisation's *Koppelingen*
+and the contact center's status; a `403` on the append is `messaging_not_configured` (the feature or
+channel is not set up) and never turns into a work item. A message that stays *Verzonden* (sent)
+was accepted, or its answer was lost after the request may have arrived (it is then not taken back), and not confirmed: the subscription must include `task-message:appended`. A chat that
+closes by itself means the task ended or the platform refused a message after the end; the thread
+stays readable. `embedded_call_chat_per_minute` (platform) limits what one participant may send in
+a minute, `embedded_call_chat_max_chars` (organisation) the longest message; the most one
+appointment's chat holds is fixed at 500. The words of a message are in no log; to find a booking's
+chat, use its timeline (codes only).
 
 ### 6. Checking the Service App (`wxcc-check`)
 
@@ -1543,8 +1700,11 @@ Once the routing is right, register the webhooks (section 4) and verify them (se
 
 Three commands for registrations at Webex and WxCC. Run them in the `web` container, like the
 others: they share its database (one token store, section 1 step 4) and its secrets. Each one
-stores its result, which **Koppelingen** in the admin portal shows read-only (time, states,
-delivery outcomes). Cleaning up happens only here, on the command line.
+stores its result, which **Koppelingen** in the admin portal shows (time, states, delivery
+outcomes). The superuser can run `webhooks-list` and `webhooks-health` from there too, with the
+buttons **Registraties controleren** and **Aflevering testen** (same code, audited as
+`integration.registrations_check` and `integration.delivery_test`). Cleaning up happens only
+here, on the command line.
 
 ```sh
 docker compose exec web python -m app.cli webhooks-list
@@ -1597,7 +1757,7 @@ prove that Webex or WxCC send events. For that, check `webhooks-list` (all `CURR
 #### Webhooks refused for their network (ADR 0124)
 
 A webhook address can carry a list of allowed source networks: an organisation's own list on its
-connection card (*Kanalen*, contact center), and the installation's defaults under *Advanced
+connection card (the organisation's *Koppelingen*, contact center), and the installation's defaults under *Advanced
 settings* (`WEBHOOK_SOURCE_NETWORKS_VIDEO`, `WEBHOOK_SOURCE_NETWORKS_CONTACT_CENTER`, class C). A
 list is defence in depth: the supplier's ranges are shared by all its customers, so the signature is
 what stops a stranger, and a list that has gone stale refuses the supplier itself. Calls refused for
@@ -1786,8 +1946,8 @@ marked `failed` in the `jobs` table (`last_error` holds the exception type). Wit
 
 ## Mail and SMS (ADR 0022)
 
-Each organisation's mail server and SMS service are set by a superuser under **Koppelingen →
-Berichtkanalen** (`/admin/organisations/{org}/channels`). Passwords and SMS API keys are
+Each organisation's mail server and SMS service are set by a superuser under the organisation's **Overview →
+Koppelingen** (`/admin/organisations/{org}/integrations`). Passwords and SMS API keys are
 stored encrypted with `SETTINGS_ENCRYPTION_KEY`; without that key they cannot be saved
 (the form says so). Changes apply to the next message, no restart needed.
 
@@ -1945,9 +2105,11 @@ current and, while it is set, the previous key. Keep `MANAGEMENT_TOKEN_KEY_PREVI
 for at least the longest span from a booking to its purge (the booking's time, plus the 24 hours
 of retention, plus any closure hold up to `closure_max_retention_days`); a guest minted under a
 key that is no longer configured keeps the participant's first name at the video platform. A
-worker that cannot rename (it has no video provider configured) skips the job and writes one system
-event `job.rename_guest` with the outcome `skipped` and the reason `no_guest_key`, with no name
-and no token; the audit log shows it.
+worker that cannot rename (it has no key) skips the job and writes one system event
+`job.rename_guest` with the outcome `skipped` and the reason `no_guest_key`, with no name and no
+token; the audit log shows it. When the Webex connection that made the booking's meetings is gone
+(the organisation removed its own, ADR 0131), the reason is `no_video_connection`: the guest keeps
+the first name at that Webex organisation until its administrator removes it there.
 
 ## Releasing a version (ADR 0052, ADR 0079)
 
@@ -2174,6 +2336,19 @@ merge is already a candidate*. `git tag --list 'v*-rc.*' --contains <sha>` shows
 Without that check `v0.4.0-rc.179` (#480) was tagged after `v0.4.0-rc.176` (#481, its
 descendant) on 2026-11-03, and docker01 went back past the fix.
 
+**No candidate while the last release tag is not published.** A release tag `vX.Y.Z` is tagged
+first and published later: `main.yml` builds, signs and attaches everything on the tag, and
+the GitHub release exists only when that run is done (on 2026-11-15 the run of `v0.6.0` waited
+about three hours for the mutation test, and was tagged a second time after a first failure).
+Merges in between used to become `v0.7.0-rc.N` and `v0.6.1-rc.N` while `v0.6.0` was not out.
+Now `release_plan --candidate` asks GitHub (`gh release view`, `GH_TOKEN` is the job's token)
+and, as long as the last release tag has no published release, prints nothing: the log says
+*no release candidate: ... the last release tag is not published yet*, and the next merge after
+the release is the first candidate. Nothing is lost: a candidate is cumulative. If GitHub
+cannot answer (an HTTP error), the step fails with the error rather than guess; re-run it. If
+a release tag is abandoned for good (its run will not be finished), retag it or delete the tag
+(release app, ADR 0107) before candidates can resume.
+
 Installations on the `rc` channel are offered candidates and releases alike, and move to the
 release when it comes. The superuser chooses the channel in the portal (`update_channel`, class
 C, settings page or `/admin/updates`; not usable in production, ADR 0067), and with
@@ -2270,6 +2445,12 @@ version (`APP_VERSION`, baked into release images). "Update now" and "Restore pr
 version" on `/admin/updates` only store a request; the **host updater** carries it out. Without
 the updater, requests stay "requested" and the page says so after 10 minutes: install it with
 `scripts/install.sh` (above), which also carries out the waiting request within a minute.
+On Kubernetes the **cluster updater** takes the host updater's place (ADR 0114 point 12): a
+CronJob of the chart with the same steps, reasons and portal reports, switched on with
+`updater.enabled` (`docs/kubernetes.md`, *The cluster updater*). Where this section names the
+journal, `updater.env` or `.env.update`, read there the run's log
+(`kubectl -n <namespace> logs job/<newest <release>-updater-…>`), the chart's `updater.*` values
+and the Deployment's `openplanner.nl/*` annotations.
 
 ### Installing the host updater
 
@@ -2339,6 +2520,22 @@ ended` and the rollback goes on; run the command by hand afterwards.
 A request that stays at "Waiting for the updater" is not picked up: check
 `systemctl list-timers openplanner-updater.timer` and the journal.
 
+### The cluster updater (Kubernetes)
+
+| Request | What differs from the host |
+|---|---|
+| Update | The tag is resolved to its digest in the registry (with the pull secret), `cosign verify` checks that digest against `updater.signer`, and the Deployment's `web` and `worker` are patched to it; readiness is `kubectl rollout status` within `updater.healthTimeoutSeconds`. The previous image, revision and version are annotations on the Deployment, not a state file. Rolling back scales the Deployment to 0 and runs `restore-db` and `sessions end-all --reason restore` in a Job (`<release>-update-<id>-restore`) of the previous image before it runs again. No images are removed: the nodes' kubelet collects unused images |
+| Restore previous version | `alembic downgrade` runs in a Job (`<release>-update-<id>-downgrade`) of the newer image while the Deployment is at 0 |
+
+A Job keeps its pod and log for a day: `kubectl -n <namespace> logs job/<name> --all-containers`.
+When a run ends `failed` with `restore_failed`, the Deployment may be left at 0 replicas with
+maintenance on; the outcome is then recorded by a Job (`<release>-update-<id>-report`), so the
+portal shows it once the application runs again. Putting back `request-<id>` as below takes the
+database to before that record: the request is then running again, and the portal ends it as
+`updater_stalled` after `update_stalled_minutes`. Read the restore Job's log, put the backup back by hand as below with a Job of the same
+shape (or `kubectl scale deploy/<release> --replicas=1` once the database is right), and switch
+maintenance off (`kubectl exec deploy/<release> -c web -- python -m app.cli maintenance off`).
+
 ### When the portal shows `failed` with `restore_failed`
 
 Neither version came up. Stop the timer (`systemctl stop openplanner-updater.timer`), look at
@@ -2382,7 +2579,9 @@ Prefer "Restore previous version" in the portal (above) within 24 hours of an up
 `./scripts/install.sh --version <previous>` pins both images (application and proxy) at that
 version, verified. If the release contained a migration, first run
 `docker compose run --rm web alembic downgrade <previous-revision>` with the *new* image, then
-deploy the old images. Every migration is reversible (enforced in CI).
+deploy the old images. Every migration is reversible (enforced in CI). The downgrade past
+migration `0121` (ADR 0123 step 7b) drops `call_messages`: the text of the appointments' chats is
+personal data and is deleted, not kept; the contact center's own transcript stays.
 
 **Services created while an older image ran (ADR 0121 step 2e).** A service (group) that an
 image from before the flows was used to create has no legacy capacity pool and no default flows.
@@ -2407,12 +2606,37 @@ but only when the schema is downgraded with `alembic downgrade 0119`; starting t
 on the current schema does not. The service's own option is lost by that downgrade; the
 organisation's value is never touched.
 
+**Call page, step 6b (ADR 0123).** A service that uses the call page has its meetings made
+without the video platform's chat, also its trial call; a meeting made before this step keeps its
+chat. If the platform refuses the options that turn the chat off (a `400`), the booking's meeting
+is created once more with the chat on and the timeline carries the warning *Integration failed*
+with the code `chat_options_refused` (check the site's chat settings; no participant is left
+without a link). The group check ("Koppeling controleren") shows a captions finding for such a
+service: it reports the site's *closed-captions option* (captions entered by a captioner), not
+whether live captions work in the call page (that is tried in a real call, step 8). *Off* or
+*unknown* means the site does not keep the option for the meeting (switch it on in the site's
+settings at the video platform); it never blocks the call. The captions probe is one more
+(deleted) meeting at the platform per group check of a call-page group, and none when the base
+probe was refused. A group is checked by the worker every `integration_check_interval_hours`
+(24 by default, at least 1), once after its host address changes, and by hand by whoever holds
+`group.edit` for it, limited per address (`check_limit`); so the cost is at most one extra
+meeting per check, bounded by those limits. The conversation task is
+made only for a service that uses the page: a service that holds *Conversation* but not the page
+makes work items again (the form says so); to stop conversations everywhere switch
+`embedded_call_enabled` off. The organisation's privacy statement address is set on the
+organisation's Settings tab (`privacy_statement_url`); empty means no link.
+
 **Services, flows and requests (ADR 0121, ADR 0122; proof in `docs/service-flows-compatibility.md`).**
 Migrations 0109 to 0115 (minor 0.6) only add: tables, nullable or defaulted columns on
 `bookings` and `slots`, and a backfill of one legacy pool and the default flows per service.
-While the rollback gate `ROLLBACK_SAFE` is shut (it is, in every image so far) nothing in
-production writes a pool slot, a request-level record, a contact-center attempt or an immediate
-request, so:
+Up to 0.6.0 the rollback gate `ROLLBACK_SAFE` was shut, so nothing in production wrote a pool
+slot, a request-level record, a contact-center attempt or an immediate request. Since #826 it
+is open (checklist G10): such records are written once an administrator activates a non-legacy
+flow on the own queue of a service with an own queue; an update activates nothing, and
+contact-center flows stay refused. Before activating an on-demand flow, set its pool's waiting
+limit (*Skills and capacity*, the pool's staffing page): a new pool has none. Going back to 0.6.0 on a database holding them is proven by
+the upgrade matrix (`scripts/upgrade-matrix.sh rollback-release`: 0.6.0 books and claims next to
+them, checklist G07 and G43). So:
 
 1. *Going forward* is `alembic upgrade head` as for any release; every booking, slot, job and
    setting keeps its values, every old booking reads as its service's default flow.
@@ -2721,7 +2945,7 @@ installation opens its secrets under either key.
 `webhook_secret_overlap_minutes` (class C, default 60, 0 to 1440, *Advanced settings*), so no event
 is refused while the platform takes up the new one.
 
-*An organisation's secret*: on the organisation's *Kanalen* page press *Make a new webhook secret*.
+*An organisation's secret*: on the organisation's *Koppelingen* page press *Make a new webhook secret*.
 The server makes the secret and tells the platform (the card says what came of it). The card then
 says until when the previous secret still works. A rotation inside that time stops the previous
 secret at once, together with the one before it. In *Deliveries seen* the count *Verified with the
@@ -3082,8 +3306,8 @@ staff list marks who has none); it is no loss while the call page is dark behind
 `embedded_call_chat_poll_seconds` (class C, platform: an organisation cannot change it). The route's
 limits follow it and are no setting of their own: a bound per booking of three times the poll rate
 (18 a minute at 10 seconds, 60 at the default 3, 90 at 2) and a bound per address of fifty times that
-(900, 3000, 4500: fifty calls at three times their normal rate behind one address). From step 7c the chat is asked for in the same poll and counts against the same
-per-booking bound.
+(900, 3000, 4500: fifty calls at three times their normal rate behind one address). The chat (step 7c) is asked for in the same poll, in its own bucket of the same size, so a
+booking's chat read and name read each have the bound above.
 
 ## The call page's SDK does not work (ADR 0123 step 4c)
 
@@ -3157,7 +3381,7 @@ number. A booking id links to that booking's timeline.
 | Skipped, `stale` | The appointment moved or was cancelled after the job was planned | nothing; the new time has its own jobs |
 | Skipped, `no_recipient` | No contact details (already purged, or no phone number for an SMS) | nothing, unless it happens for new bookings |
 | Will be retried, `<code>` | Failed, tried again after 1, 5, 15 minutes | watch for the next attempt; see the code below |
-| Failed, `channel_not_configured` | The organisation has no sender on that channel | set up mail/SMS under Channels (superuser) |
+| Failed, `channel_not_configured` | The organisation has no sender on that channel | set up mail/SMS under the organisation's Koppelingen (superuser) |
 | Failed, other `<code>` | Gave up after the last attempt, or a refusal | look up the code under the integration's section of this runbook |
 
 Every category has its own retention (ADR 0040): admin actions `AUDIT_RETENTION_DAYS`

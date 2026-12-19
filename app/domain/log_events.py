@@ -301,6 +301,16 @@ _OPERATIONS = (
         "Housekeeping deleted change requests past `agent_change_request_retention_days`.",
     ),
     _e(
+        "components.vendor_manifest_unreadable",
+        _OPS,
+        "warning",
+        "error",
+        "A vendored manifest could not be read for the components page: {error}.",
+        "A `manifest.json` under `app/web/static/vendor/` is not valid, so *Handleiding* → "
+        "*Open-sourcecomponenten* lists no front-end files.",
+        "A bug in the image: report it; `tests/web/test_vendor.py` should have caught it.",
+    ),
+    _e(
         "reschedule.auto_sent",
         _OPS,
         "info",
@@ -350,12 +360,15 @@ _OPERATIONS = (
         "requests.watched",
         _OPS,
         "info",
-        "changed expired_unclaimed deleted failed errors",
+        "changed expired_unclaimed deleted failed tasks_ended errors",
         "The watchdog round of requests changed {changed}, expired {expired_unclaimed} "
-        "unclaimed, deleted {deleted} records; {failed} failed ({errors}).",
+        "unclaimed, deleted {deleted} records, ended {tasks_ended} contact-center tasks; "
+        "{failed} failed ({errors}).",
         "The worker's round of ADR 0121 step 5 (lease expiry, cancellation, expiry, recovery, "
         "deletion of request-level records); counts only, and the type names of what failed "
-        "(never a message). A failed request is tried again in the next round.",
+        "(never a message). A failed request is tried again in the next round. "
+        "`tasks_ended` counts the end-task jobs planned for contact-center attempts the round "
+        "expired or cancelled (step 27); each job's outcome is on the booking's timeline.",
     ),
     _e(
         "requests.watch_failed",
@@ -1240,6 +1253,17 @@ _OPERATIONS = (
         _CHECK_HOST,
     ),
     _e(
+        "webex.move_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The contact centers' Service Apps could not be moved to the Webex connections: {error}.",
+        "At start-up the web process could not copy a `webex_cc` contact center's OAuth fields "
+        "into the organisation's Webex connection (ADR 0131 point 3). The contact center keeps "
+        "signing in with its own copy; the move is tried again at the next start.",
+        _CHECK_HOST,
+    ),
+    _e(
         "webex.refresh_token_expiring",
         _OPS,
         "warning",
@@ -1288,9 +1312,21 @@ _OPERATIONS = (
         "webhook.contact_center",
         _OPS,
         "info",
+        "platform kind outcome origin",
+        "Contact center {platform} reported {kind}: {outcome} (origin: {origin}).",
+        "A verified webhook of a contact-center platform was processed (ADR 0032). `origin` "
+        "says whether the event carried a booking reference as the task's origin "
+        "(`reference`) or not (`none`), never the value: the operator check of ADR 0121 "
+        "step 29 (checklist G15) reads it.",
+    ),
+    _e(
+        "webhook.chat",
+        _OPS,
+        "info",
         "platform kind outcome",
-        "Contact center {platform} reported {kind}: {outcome}.",
-        "A verified webhook of a contact-center platform was processed (ADR 0032).",
+        "Contact center {platform} reported a chat event ({kind}): {outcome}.",
+        "A verified message event of a conversation task was processed (ADR 0123 step 7b); "
+        "codes only, never the text of a message.",
     ),
     _e(
         "webhook.alert_failed",
@@ -1563,8 +1599,9 @@ _SECURITY = (
         "warning",
         "variable",
         "The secret file of {variable} can be read by others.",
-        "A bootstrap secret file (`X_FILE`, ADR 0042 §9) has loose permissions.",
-        "Run `chmod 600` on the file.",
+        "A bootstrap secret file (`X_FILE`, ADR 0042 §9) is readable beyond the process's own"
+        " user and group.",
+        "Run `chmod 600` on the file; on Kubernetes keep `fsGroup` equal to `runAsGroup`.",
     ),
     _e(
         "widget.origin_refused",
@@ -1987,7 +2024,38 @@ _AUDIT = (
         "outcome",
         "",
         "The Webex service app was checked: {outcome}.",
-        "An admin checked the platform's Webex service app.",
+        "An admin checked the platform's Webex service app, or an organisation's own (ADR 0131; "
+        "the event then names the organisation).",
+    ),
+    _e(
+        "integration.moved",
+        _SYS,
+        "outcome",
+        "",
+        "A contact center's Service App became the organisation's Webex connection.",
+        "At start-up the OAuth fields of the organisation's `webex_cc` contact center were "
+        "copied into its own Webex connection, with the tokens they were given (ADR 0131 "
+        "point 3). The contact center signs in with that connection from now on; its own copy "
+        "stays until the next minor.",
+        "Nothing; check the organisation's *Koppelingen* if the contact center stops working.",
+    ),
+    _e(
+        "integration.registrations_check",
+        _AUD,
+        "outcome",
+        "",
+        "The webhook registrations at Webex and Contact Center were checked: {outcome}.",
+        "An admin listed every webhook and subscription that points at this installation.",
+        "On failure: *Koppelingen* names what is stale or missing (runbook, Webex step 8).",
+    ),
+    _e(
+        "integration.delivery_test",
+        _AUD,
+        "outcome",
+        "",
+        "The webhook delivery self-test ran: {outcome}.",
+        "An admin sent signed test events through the public webhook address.",
+        "On failure: *Koppelingen* names the endpoint and what came back.",
     ),
     _e(
         "logging.destination",
@@ -2089,6 +2157,29 @@ _AUDIT = (
         "A request was rejected before it reached the application: {reason}.",
         "A honeypot field, a cross-site POST or a foreign `Origin` (ADR 0053).",
         "Repeated `origin_mismatch` from your own site: check the proxy's `Host` header.",
+    ),
+    _e(
+        "chat.limit_reached",
+        _SYS,
+        "outcome",
+        "",
+        "A booking's chat reached its fixed ceiling of messages.",
+        "The contact center delivered as many messages for one appointment as a chat may hold "
+        "(`MAX_MESSAGES_PER_BOOKING`, ADR 0123 step 7b); later deliveries are ignored and "
+        "answered as usual. Written once per booking, with no text.",
+        "Check that the messaging asset's flow does not loop; a real conversation never gets here.",
+    ),
+    _e(
+        "contact_center.held_twice",
+        _SYS,
+        "error outcome",
+        "bookings",
+        "{bookings} bookings held by a contact-center task and the own queue at once.",
+        "The nightly sweep found appointments whose task at the contact center is still live "
+        "while the own queue holds the same work (ADR 0123 point 8: one task, of one kind, per "
+        "appointment). Counts only.",
+        "Look at the bookings with a task on the queue: end the task at the contact center or "
+        "the claim in the own queue, so one side keeps the work.",
     ),
     _e(
         "retention.sweep",

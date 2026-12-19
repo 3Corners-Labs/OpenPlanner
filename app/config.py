@@ -29,6 +29,7 @@ from pydantic_settings import (
 from app.domain.connection_health import HealthPolicy
 from app.domain.event_schema import Envelope
 from app.domain.login_mapping import LOGIN_KEYS
+from app.domain.privacy_statement import valid_privacy_url
 from app.domain.settings_registry import PHONE_REGIONS, REGISTRY, SettingClass
 from app.domain.source_networks import MAX_WEBHOOK_NETWORKS, valid_source_networks
 from app.domain.staff_directory import ADMIN_URL_PATTERN
@@ -75,7 +76,16 @@ MIN_PREVIOUS_KEY_BYTES = 32
 """The least a previous key may hold (ADR 0094), as for the current key."""
 
 _PRIVATE_MODE = 0o077
-"""Permission bits for group and others; a secret file with any of them set is reported."""
+"""Permission bits for group and others: the bits the check looks at (``_OWN_GROUP_READ`` aside)."""
+
+_OWN_GROUP_READ = 0o040
+"""Group-read, accepted when the file's group is the process's own (a Kubernetes Secret volume).
+
+With ``fsGroup`` the kubelet adds group-read to every file of a Secret volume and gives it
+to that group, whatever ``defaultMode`` asks; the chart sets ``runAsGroup`` to the same
+group, which in the pod is the application's alone (ADR 0114). Whether a host gives that
+group to other accounts cannot be seen from inside a container; the runbook says it must not.
+"""
 
 
 def _lower(environ: dict[str, str]) -> dict[str, str]:
@@ -98,6 +108,18 @@ def _read_secret_file(name: str, path: Path) -> str:
     return value
 
 
+def _readable_by_others(path: Path) -> bool:
+    """Return whether a user other than the process's own user or group may read ``path``.
+
+    Raises:
+        OSError: The file cannot be inspected.
+    """
+    info = path.stat()
+    own_group = os.getegid() if hasattr(os, "getegid") else None  # absent on Windows
+    allowed = _OWN_GROUP_READ if info.st_gid == own_group else 0
+    return bool(info.st_mode & _PRIVATE_MODE & ~allowed)
+
+
 def loose_secret_files(environ: dict[str, str]) -> list[str]:
     """Return the ``X_FILE`` variables whose file others may read, for a warning at start-up."""
     env = _lower(environ)
@@ -105,7 +127,7 @@ def loose_secret_files(environ: dict[str, str]) -> list[str]:
     for name in FILE_SECRETS:
         path = env.get(f"{name}_file")
         try:
-            if path is not None and Path(path).stat().st_mode & _PRIVATE_MODE:
+            if path is not None and _readable_by_others(Path(path)):
                 loose.append(f"{name.upper()}_FILE")
         except OSError:
             continue
@@ -327,6 +349,10 @@ class Settings(BaseSettings):
     # service may set its own (``groups.embedded_call_webex_option``); this value is the default
     # of every service that has not (empty there means "as the organisation").
     embedded_call_webex_option: Literal["hidden", "on_failure", "always"] = "hidden"
+    # ADR 0123 point 5 and step 6b: the address of the organisation's privacy statement, linked
+    # from the call page. An https address of at most 2,048 characters (``app.domain.
+    # privacy_statement``); empty means no link. Class D organisation.
+    privacy_statement_url: str | None = None
     # ADR 0121 step 5: the watchdog: hours after the appointment's end before unstarted work
     # expires and started work is marked for recovery. Class D organisation.
     request_unresolved_hours: int = Field(default=24, ge=1, le=168)
@@ -453,6 +479,10 @@ class Settings(BaseSettings):
     # ADR 0123 step 5c: how often the call page asks who is in the call (and, from step 7c, for the
     # chat's new messages), in seconds. One poll for the page. Class C.
     embedded_call_chat_poll_seconds: int = Field(default=3, ge=2, le=10)
+    # ADR 0123 step 7b: how many chat messages one participant may send in a minute (class C,
+    # platform) and the longest one (class D, organisation).
+    embedded_call_chat_per_minute: int = Field(default=20, ge=5, le=60)
+    embedded_call_chat_max_chars: int = Field(default=1000, ge=200, le=4000)
     # ADR 0046, staff directory. An admin's "last seen" is written at most once per this many
     # seconds (class C, platform; ADR 0042 registry).
     staff_last_seen_interval_seconds: int = Field(default=300, ge=60, le=3600)
@@ -760,6 +790,22 @@ class Settings(BaseSettings):
         """Refuse an ``UPDATE_LINE`` that is neither empty nor ``X.Y`` (ADR 0116)."""
         if not valid_line(value):
             raise ValueError("UPDATE_LINE must be empty or a minor such as 1.4")
+        return value
+
+    @field_validator("privacy_statement_url")
+    @classmethod
+    def _valid_privacy_url(cls, value: str | None) -> str | None:
+        """Refuse a ``PRIVACY_STATEMENT_URL`` that is no https address (ADR 0123 step 6b).
+
+        Empty means no link and is kept as ``None``; the rule is ``app.domain.privacy_statement``.
+        """
+        if not value:
+            return None
+        if not valid_privacy_url(value):
+            raise ValueError(
+                "PRIVACY_STATEMENT_URL must be empty or an https address of a host name, at "
+                "most 2,048 characters"
+            )
         return value
 
     @field_validator("min_upgrade_from")
