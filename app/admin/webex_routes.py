@@ -168,7 +168,7 @@ async def check_webex(request: Request, org: str, _: SameOrigin, context: Manage
         return _back(org, "webex_not_ready")
     clock: Clock = request.app.state.clock
     ok = await run_and_store_service_app_check(
-        request.app.state.http,
+        request.app.state.provider_http,
         target.tokens,
         target.webex_api_base,
         target.wxcc_api_base,

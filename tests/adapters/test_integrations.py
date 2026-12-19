@@ -14,7 +14,7 @@ async def test_nothing_is_built_without_a_service_app(tmp_path: Path) -> None:
     settings = Settings(environment="dev")
     engine = create_engine(f"sqlite+aiosqlite:///{tmp_path}/i.db")
     async with httpx.AsyncClient() as http:
-        built = build_integrations(settings, engine, http, FixedClock())
+        built = build_integrations(settings, engine, http, FixedClock(), provider_http=http)
     await engine.dispose()
 
     assert (built.tokens, built.video, built.dispatchers) == (None, None, {})
@@ -30,12 +30,19 @@ async def test_wxcc_needs_its_api_host(tmp_path: Path) -> None:
     }
     engine = create_engine(f"sqlite+aiosqlite:///{tmp_path}/i.db")
     async with httpx.AsyncClient() as http:
-        video_only = build_integrations(Settings(**base), engine, http, FixedClock())  # type: ignore[arg-type]
+        video_only = build_integrations(
+            Settings(**base),
+            engine,
+            http,
+            FixedClock(),
+            provider_http=http,  # type: ignore[arg-type]
+        )
         both = build_integrations(
             Settings(**base, wxcc_api_base_url="https://api.wxcc-eu1.cisco.com"),  # type: ignore[arg-type]
             engine,
             http,
             FixedClock(),
+            provider_http=http,
         )
     await engine.dispose()
 

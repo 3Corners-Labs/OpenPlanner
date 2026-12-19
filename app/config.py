@@ -958,6 +958,15 @@ class Settings(BaseSettings):
         return (self.webhook_base_url or self.public_base_url).rstrip("/")
 
     @property
+    def lab(self) -> bool:
+        """Whether this is a development or test installation, anything but production.
+
+        The one rule for where a stand-in on an internal host is allowed instead of a public
+        one (the outbound guard, ADR 0083 point 8 and ADR 0124 point 12). Production never.
+        """
+        return self.environment != "prod"
+
+    @property
     def video_configured(self) -> bool:
         """Whether the Webex Service App is configured (meetings can be created)."""
         return bool(self.webex_client_id and self.webex_client_secret and self.webex_refresh_token)

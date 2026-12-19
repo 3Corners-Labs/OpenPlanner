@@ -18,10 +18,10 @@ import httpx
 import structlog
 
 from app.adapters.sms import SmsGatewayConfig, fits_gsm_7bit
-from app.adapters.webex_auth import http_failure
+from app.adapters.webex_auth import http_failure, unreachable
 from app.domain.channel_settings import e164
 from app.domain.channels import ChannelKind
-from app.domain.ports import IntegrationError, OutboundMessage
+from app.domain.ports import OutboundMessage
 
 log = structlog.get_logger()
 
@@ -79,7 +79,7 @@ class WebexConnectSmsSender:
             )
         except httpx.HTTPError as exc:
             log.warning("integration.unreachable", error=type(exc).__name__)
-            raise IntegrationError("unreachable", retryable=True) from exc
+            raise unreachable(exc) from exc
         if response.status_code not in (200, 201, 202):
             raise http_failure(response)
         log.info("sms.accepted", correlation_id=correlation_id)

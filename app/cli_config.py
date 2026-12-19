@@ -101,7 +101,7 @@ def _service(
         clock,
         AdminService(uow, clock),
         settings=lambda: settings,
-        discovery=GuardedDiscoveryFetcher(http, allow_private=settings.environment != "prod"),
+        discovery=GuardedDiscoveryFetcher(http, allow_private=settings.lab),
     )
     return service, engine
 

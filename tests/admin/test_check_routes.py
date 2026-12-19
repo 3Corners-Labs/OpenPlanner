@@ -264,6 +264,7 @@ async def _wired(
             configured, admin_db, Integrations(tokens=tokens, video=FakeVideo())
         ) as site:
             site.app.state.http = http
+            site.app.state.provider_http = http
             yield site
     finally:
         await http.aclose()

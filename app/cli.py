@@ -385,7 +385,9 @@ async def _service_app(
     engine = create_engine(settings.database_url)
     try:
         async with httpx.AsyncClient(timeout=15.0, transport=transport) as http:
-            integrations = build_integrations(settings, engine, http, SystemClock())
+            integrations = build_integrations(
+                settings, engine, http, SystemClock(), provider_http=http
+            )
             yield http, integrations.tokens
     finally:
         await engine.dispose()
@@ -1227,7 +1229,7 @@ async def _idp_check(
         await engine.dispose()
     if provider is None:
         return f"no identity provider with key {key!r}\n", False
-    lab = settings.environment != "prod"
+    lab = settings.lab
     async with httpx.AsyncClient(timeout=15.0, transport=transport) as http:
         try:
             await guarded_request(

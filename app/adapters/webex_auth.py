@@ -22,6 +22,7 @@ from typing import Any, Protocol
 import httpx
 import structlog
 
+from app.adapters.outbound import OutboundBlockedError
 from app.domain.audit import Outcome
 from app.domain.connection_health import Platform
 from app.domain.ports import REASON_LIMIT, Clock, IntegrationError, RequestLog, RequestRecord
@@ -177,9 +178,10 @@ class WebexTokens:
                 },
             )
         except httpx.HTTPError as exc:
+            failure = unreachable(exc)
             log.warning("webex.token_refresh_failed", error=type(exc).__name__)
-            await self._report("unreachable", type(exc).__name__)
-            raise IntegrationError("unreachable", retryable=True) from exc
+            await self._report("unreachable", failure.reason or type(exc).__name__)
+            raise failure from exc
         if response.status_code in (400, 401):
             log.error("webex.token_refresh_refused", status=response.status_code)
             await self._report("unauthorized", f"status:{response.status_code}")
@@ -263,9 +265,7 @@ class AuthorizedClient:
                 await self._report(
                     RequestRecord(method, path, 0, "unreachable", "", _ms(started), platform)
                 )
-                raise IntegrationError(
-                    "unreachable", retryable=True, ambiguous=not isinstance(exc, NOT_SENT)
-                ) from exc
+                raise unreachable(exc) from exc
             if response.status_code == 401 and attempt == 0:
                 await self._report(
                     _record(method, path, response, "unauthorized", started, platform)
@@ -307,6 +307,18 @@ def _record(
     return RequestRecord(
         method, path, response.status_code, error, tracking_id, _ms(started), platform
     )
+
+
+def unreachable(exc: httpx.HTTPError) -> IntegrationError:
+    """Return the ``IntegrationError`` of a request that got no answer: the one mapping.
+
+    ``ambiguous`` unless the request certainly never left (``NOT_SENT``). A host the outbound
+    guard refused (ADR 0124 point 12) is a failure to connect that sent nothing; it names the
+    guard's reason, and is retried only when the name did not resolve.
+    """
+    if isinstance(exc, OutboundBlockedError):
+        return IntegrationError("unreachable", retryable=exc.retryable, reason=exc.explanation)
+    return IntegrationError("unreachable", retryable=True, ambiguous=not isinstance(exc, NOT_SENT))
 
 
 def platform_of_host(host: str) -> Platform:

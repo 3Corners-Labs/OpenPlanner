@@ -1,7 +1,7 @@
 # 0124. One gate for inbound webhooks, also behind a reverse proxy
 
-Status: accepted, partly built (2026-11-13), requested by the product owner. Steps 0 to 4 and
-5a are built (see *Build status*); 5b to 7 are planned, 8 and 9 are follow-ups. Extends ADR 0032 (a contact-center
+Status: accepted, partly built (2026-11-13), requested by the product owner. Steps 0 to 4, 5a
+and 7 are built (see *Build status*); 5b and 6 are planned, 8 and 9 are follow-ups. Extends ADR 0032 (a contact-center
 connection per organisation), ADR 0034 and ADR 0053 (security events), ADR 0064 and ADR 0086
 (the proxy and the public address). ADR 0123 (chat through the contact center) depends on it.
 
@@ -275,7 +275,7 @@ counts per minute.
 | 5a | The chart's webhook host and network policy: `webhookIngress` (a host of its own serving `/webhooks/*` only, one Ingress per route so each can carry an allow-list at the edge, `WEBHOOK_BASE_URL` set from it), `networkPolicy.ingressPodLabels` (only the controller's pods reach the pod), the render refusing `WEBHOOK_SOURCE_NETWORKS_REQUIRED` while `forwardedAllowIps` is wider than single hosts; the example for a TransIP test cluster with the contact center's published addresses at the edge (`deploy/kubernetes/transip-test/`, `docs/kubernetes.md`); `tests/deploy/test_helm_chart.py`, `tests/deploy/test_transip_test_example.py` | #925 | merged |
 | 5b | The bundled proxy: the webhook rule, the host of its own, `WEBHOOK_PROXY_NETWORKS`, `check-proxy.sh`; a way to pin a cluster's ingress as single addresses (shape 1 of point 4) | | planned |
 | 6 | The contract for an organisation's own proxy in the runbook and the Kubernetes guide; the signed test delivery that reports the source address it saw; the contract says why a content delivery network (shape 2) and a supplier calling a public name from a private address (shape 3) cannot use a list; the threat model's abuse cases, each with its test | | planned |
-| 7 | The outbound guard for an API host typed in the portal, at use | | planned |
+| 7 | The outbound guard for an API host typed in the portal, at use (`GuardedTransport` and `provider_client` in `app/adapters/outbound.py`: every request of the client that reaches a host an organisation types, resolves the name, needs every address public, connects to the address it checked with the name kept for Host and TLS, follows no redirect; `OutboundBlockedError` is a `ConnectError`, so nothing was sent; `unreachable()` in `app/adapters/webex_auth.py` is the one mapping to `IntegrationError`, with the reason `outbound:<reason>`, retried only when the name did not resolve; the one client `provider_http` is built in `app/main.py` and `app/jobs/worker.py` with `Settings.lab` and is required by `build_integrations` and `PlatformChecker`; it carries the token refresh, the Webex and WxCC calls, the group check's platform calls and its join-link visit, the Service App check routes and the SMS gateway of `ConfiguredSenders`; the host CLI passes the plain client; the log action `outbound.refused`) | #964 | merged |
 | 8 | An address per organisation for the video platform's webhooks | | follow-up |
 | 9 | Dropping the installation-wide contact-center addresses (ADR 0032 point 11) | | follow-up |
 

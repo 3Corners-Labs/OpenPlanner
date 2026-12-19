@@ -189,7 +189,7 @@ async def run_service_app_check(request: Request, _: SameOrigin, context: Manage
     wired: Integrations = request.app.state.integrations
     clock: Clock = request.app.state.clock
     ok = await run_and_store_service_app_check(
-        request.app.state.http,
+        request.app.state.provider_http,
         wired.tokens,
         settings.webex_api_base_url,
         settings.wxcc_api_base_url if wired.dispatchers else None,
@@ -216,7 +216,7 @@ async def run_registrations_check(request: Request, _: SameOrigin, context: Mana
     clock: Clock = request.app.state.clock
     groups = await admin_service(request).groups(context.principal, Permission.INTEGRATIONS_MANAGE)
     listing = await check_registrations(
-        AuthorizedClient(request.app.state.http, wired.tokens),
+        AuthorizedClient(request.app.state.provider_http, wired.tokens),
         targets,
         video_hosts(summary.group for summary in groups),
         ReportStore(request.app.state.engine),

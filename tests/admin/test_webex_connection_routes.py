@@ -129,6 +129,7 @@ async def test_the_check_runs_with_the_organisations_own_tokens(site: Site) -> N
     state = site.app.state
     state.integrations = replace(state.integrations, organisation_check=own)
     state.http = http
+    state.provider_http = http
     await site.login_as(SUPER)
     await _save(site)
 

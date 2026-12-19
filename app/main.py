@@ -51,6 +51,7 @@ from app.adapters.log_senders import build_sender
 from app.adapters.log_shipping import LogShipper, LogTester, SenderFactory, ship_settings
 from app.adapters.mail_dns import DnsTxtResolver
 from app.adapters.oidc import Guard, OidcConfig, OidcIdentityProvider, claim_mapping
+from app.adapters.outbound import provider_client
 from app.adapters.releases import update_service
 from app.adapters.senders import ConfiguredSenders, fallback_mail, fallback_sender
 from app.adapters.signing_keys import EcSigningKeys
@@ -316,6 +317,9 @@ def create_app(
     clock = clock or SystemClock()
     token_key = management_token_key(settings)
     http = httpx.AsyncClient(timeout=10.0, transport=traced_transport(None))
+    # ADR 0124 point 12: the platform APIs, whose host an organisation types in the portal, are
+    # reached through the outbound guard at every use; the rest keeps the plain client.
+    provider_http = provider_client(10.0, lab=settings.lab)
     configure_clock(settings.time_format)
     configure_rate_limits(RateLimits.from_settings(settings), enabled=settings.rate_limit_enabled)
     # Machine API (ADR 0023): only mounted when the deployment switches it on.
@@ -327,7 +331,8 @@ def create_app(
         configure_logging(settings.log_level, envelope=settings.event_envelope)
         warn_loose_secret_files(loose_secret_files(environment()))
         app.state.engine = create_engine(settings.database_url)
-        app.state.http = http  # ADR 0082: the Service App check runs the probes from here
+        app.state.http = http  # the plain client: the delivery test through our own address
+        app.state.provider_http = provider_http  # ADR 0082: the Service App check's probes
         # ADR 0034: committed audit events also go to stdout for the log platform.
         uow = SqlUnitOfWork(
             app.state.engine,
@@ -372,6 +377,7 @@ def create_app(
                 request_log,
                 probe_timeout=lambda: timedelta(seconds=live().integration_probe_timeout_seconds),
                 uses_page=uses_page,
+                provider_http=provider_http,
             )
             app.state.integrations = wired
             app.state.call_service = CallService(
@@ -552,7 +558,7 @@ def create_app(
             organisation_idps=lambda: settings.organisation_idps_enabled,
         )
         # ADR 0083 step 2: organisation identity providers, their adapters and registration.
-        lab = settings.environment != "prod"
+        lab = settings.lab
         providers = organisation_providers or OrganisationProviders(
             ProviderCredentialStore(app.state.engine, secret_box(settings)),
             http,
@@ -761,7 +767,7 @@ def create_app(
             clock,
             app.state.admin_service,
             max_origins=lambda: live().embedding_max_origins,
-            allow_local=settings.environment != "prod",
+            allow_local=settings.lab,
         )
         app.state.holiday_service = HolidayService(uow, clock, app.state.admin_service)
         app.state.skill_service = SkillService(
@@ -802,7 +808,7 @@ def create_app(
             lambda: timedelta(hours=live().diagnostic_mode_hours),
         )
         # Test emails go through exactly the senders the worker uses (ADR 0022).
-        senders = ConfiguredSenders(uow, http, lambda: fallback_mail(live()))
+        senders = ConfiguredSenders(uow, provider_http, lambda: fallback_mail(live()))
         # The sender domain check looks up the fallback sender's domain when an organisation
         # has no SMTP settings of its own (ADR 0073).
         app.state.channel_service = ChannelSettingsService(
@@ -976,7 +982,7 @@ def create_app(
             clock,
             app.state.admin_service,
             app.state.integration_service,
-            enabled=settings.simulator_enabled and settings.environment != "prod",
+            enabled=settings.simulator_enabled and settings.lab,
         )
         try:
             yield
@@ -988,6 +994,7 @@ def create_app(
             with suppress(asyncio.CancelledError):
                 await reloader
             await http.aclose()
+            await provider_http.aclose()
             await app.state.engine.dispose()
 
     # Swagger UI and ReDoc load scripts from a CDN; only the JSON spec is served.

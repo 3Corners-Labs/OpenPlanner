@@ -149,6 +149,8 @@ def build_integrations(
     request_log: RequestLog | None = None,
     probe_timeout: Callable[[], timedelta] | None = None,
     uses_page: UsesCallPage | None = None,
+    *,
+    provider_http: httpx.AsyncClient,
 ) -> Integrations:
     """Return the adapters the settings allow.
 
@@ -156,14 +158,20 @@ def build_integrations(
     adapters make (ADR 0068); ``probe_timeout`` is how long the group check waits for its
     probe work item's events (ADR 0082; the settings' value when not given); ``uses_page`` is the
     call-page rule of ADR 0123, built once by the caller (``call_page_rule``; for a command-line
-    run, the settings' switch as it is now).
+    run, the settings' switch as it is now). ``provider_http`` is the client of every call to a
+    platform API, whose host an organisation may type in the portal: it applies the outbound
+    guard at each use (ADR 0124 point 12, ``outbound.provider_client``). The command line, whose
+    hosts come from the environment, passes the plain ``http``; ``http`` stays the client of
+    our own public addresses.
     """
     client_id, secret, refresh = (
         settings.webex_client_id,
         settings.webex_client_secret,
         settings.webex_refresh_token,
     )
-    organisations = _organisation_dispatchers(settings, engine, http, clock, security, request_log)
+    organisations = _organisation_dispatchers(
+        settings, engine, provider_http, clock, security, request_log
+    )
     check = organisations.service_app_target if organisations else None
 
     def checker_of(tokens: WebexTokens | None, dispatcher: WxccTasks | None) -> PlatformChecker:
@@ -180,6 +188,7 @@ def build_integrations(
             or (lambda: timedelta(seconds=settings.integration_probe_timeout_seconds)),
             uses_page=uses_page or call_page_rule(lambda: settings.embedded_call_enabled),
             organisations=organisations,
+            provider_http=provider_http,
         )
 
     if not client_id or secret is None or refresh is None:
@@ -196,9 +205,9 @@ def build_integrations(
         oauth_url=webex_oauth_url(settings),
     )
     store = CredentialStore(engine, installation_box(settings))
-    tokens = WebexTokens(config, http, store, clock, security)
-    tasks = wxcc_tasks(tokens, http, clock, settings.wxcc_api_base_url or "", request_log)
-    client = AuthorizedClient(http, tokens, request_log)
+    tokens = WebexTokens(config, provider_http, store, clock, security)
+    tasks = wxcc_tasks(tokens, provider_http, clock, settings.wxcc_api_base_url or "", request_log)
+    client = AuthorizedClient(provider_http, tokens, request_log)
     video = WebexMeetings(client, settings.webex_api_base_url, clock)
     dispatcher = tasks if settings.dispatch_configured and settings.wxcc_api_base_url else None
     checker = checker_of(tokens, dispatcher)
