@@ -3140,7 +3140,7 @@ msgid "admin.form.error.sms_api_base_url"
 msgstr "Enter an https address without a username, query or fragment."
 
 msgid "admin.form.error.sms_api_key"
-msgstr "Enter the API key, at most 512 characters, without a space at the start or end."
+msgstr "Enter the API key, at most 512 characters, without accented letters and without a space at the start or end."
 
 msgid "admin.form.error.sms_sender_id"
 msgstr "Use at most 11 letters, digits or spaces with at least one letter, or a phone number."

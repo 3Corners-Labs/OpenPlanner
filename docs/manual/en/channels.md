@@ -5,8 +5,8 @@ building: the mail server (SMTP) for email and the SMS gateway for text messages
 through **Organisations → organisation → Participants → Channels**. Passwords and API keys are write-only: the
 field is always empty, and an empty field keeps the stored secret (ADR 0022). A password is
 stored exactly as you type it, spaces at the start or end included. An API key travels in an
-HTTP header, which cannot carry a space at its start or end; the screen refuses such a key with
-a message at the field.
+HTTP header, which cannot carry a space at its start or end or an accented letter; the screen
+refuses such a key with a message at the field.
 
 ## Email
 
