@@ -368,6 +368,9 @@ class SkillService:
         sections = []
         async with self._uow.read() as tx:
             held = await tx.list_staff_skills(seen, member_id)
+            services = sorted(
+                await tx.list_groups(seen), key=lambda s: (s.group.name, s.group.slug)
+            )
             for slug in sorted(member.organisations):
                 organisation = await tx.get_organisation(slug)
                 if organisation is None:
@@ -375,9 +378,7 @@ class SkillService:
                 catalogue = {s.id: s for s in await all_skills(tx, seen, organisation.id) if s.id}
                 held_here = held & catalogue.keys()
                 lines: list[PickUpLine] = []
-                for summary in sorted(
-                    await tx.list_groups(seen), key=lambda s: (s.group.name, s.group.slug)
-                ):
+                for summary in services:
                     if summary.organisation_slug != slug:
                         continue
                     for flow in await tx.list_service_flows(seen, summary.group.id):

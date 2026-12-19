@@ -68,11 +68,11 @@ def pick_up_lines(
     if flow.state is not FlowState.ACTIVE or revision is None:
         return ()
     base = requirement_of(revision, None)
-    rows = [(None, base)] + [
-        (subject, requirement_of(revision, subject))
-        for subject in sorted(revision.subject_skill_ids)
-        if requirement_of(revision, subject) != base
-    ]
+    rows: list[tuple[str | None, frozenset[int]]] = [(None, base)]
+    for subject in sorted(revision.subject_skill_ids):
+        required = requirement_of(revision, subject)
+        if required != base:
+            rows.append((subject, required))
     return tuple(
         PickUpLine(
             service,
