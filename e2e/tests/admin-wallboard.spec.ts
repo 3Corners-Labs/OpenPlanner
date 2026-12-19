@@ -99,3 +99,56 @@ test('pausing stops the asking and says so, resuming asks again', async ({ page 
   await expect(pause).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(() => asked).toBeGreaterThan(before);
 });
+
+test.describe('a display link and its screen (ADR 0117 point 20)', () => {
+  const ORG = '/admin/organisations/demo';
+
+  /** Switch the organisation's display links on and make one through the form; returns the page that shows its address. */
+  async function makeLink(page: Page): Promise<string> {
+    await loginAs(page, 'super', GROUP);
+    const origin = new URL(page.url()).origin;
+    const switched = await page.request.post(`${ORG}/settings/reporting_wallboard_display_links_enabled`, {
+      form: { value: 'true' },
+      headers: { origin },
+      maxRedirects: 0,
+    });
+    expect(switched.status()).toBe(303);
+    await page.goto(`${ORG}/usage?view=wallboard`);
+    await page.locator('#link-name').fill('e2e screen');
+    await page.getByRole('button', { name: /Maak|Create/ }).click();
+    return page.locator('#display-link').inputValue();
+  }
+
+  test('the copy button appears with the script, says what happened, and the address stays a field', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+    const page = await context.newPage();
+    const address = await makeLink(page);
+    expect(address).toContain('/display/start/');
+
+    const button = page.locator('[data-copy-button]');
+    await expect(button).toBeVisible();
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-copy-status]')).toHaveText(/gekopieerd|copied/i);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
+    await expectNoAxeViolations(page);
+    await context.close();
+  });
+
+  test('the screen of a display link has no axe violations and no menu', async ({ browser }) => {
+    const admin = await browser.newContext();
+    const address = await makeLink(await admin.newPage());
+
+    const screen = await browser.newContext();
+    const page = await screen.newPage();
+    await page.goto(address);
+    await expect(page).toHaveURL(/\/display$/);
+    await expect(page.locator('.admin-nav')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screen.close();
+    await admin.close();
+  });
+});

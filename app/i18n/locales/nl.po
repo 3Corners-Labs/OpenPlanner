@@ -11614,6 +11614,15 @@ msgstr "Geldig tot {date}."
 msgid "reports.display.created.back"
 msgstr "Terug naar het wallboard"
 
+msgid "reports.display.created.copy"
+msgstr "Kopieer adres"
+
+msgid "reports.display.created.copied"
+msgstr "Adres gekopieerd. Het wordt niet opnieuw getoond."
+
+msgid "reports.display.created.selected"
+msgstr "Adres geselecteerd. Druk op Ctrl+C of Cmd+C om het te kopiëren."
+
 msgid "reports.display.title"
 msgstr "Displaylinks"
 

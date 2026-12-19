@@ -11601,6 +11601,15 @@ msgstr "Valid until {date}."
 msgid "reports.display.created.back"
 msgstr "Back to the wallboard"
 
+msgid "reports.display.created.copy"
+msgstr "Copy address"
+
+msgid "reports.display.created.copied"
+msgstr "Address copied. It is not shown again."
+
+msgid "reports.display.created.selected"
+msgstr "Address selected. Press Ctrl+C or Cmd+C to copy it."
+
 msgid "reports.display.title"
 msgstr "Display links"
 
