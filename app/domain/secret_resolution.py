@@ -51,12 +51,11 @@ async def read_references(
     for field, reference in references.items():
         if reference.connection != connection.name:
             raise DomainError(ErrorCode.INVALID_CONFIGURATION, "connection")
-        connection.path_for(scope, reference.object_name)
-        groups[(reference.object_name, reference.version)].append(field)
+        path = connection.path_for(scope, reference.object_name)
+        groups[(path, reference.version)].append(field)
     answer: dict[SecretField, Secret | SecretStoreReason] = {}
-    for (object_name, version), fields in groups.items():
+    for (path, version), fields in groups.items():
         wanted = {references[field].attribute for field in fields}
-        path = connection.path_for(scope, object_name)
         try:
             obtained = await store.read_object(connection, path, version, wanted)
         except SecretStoreError as refused:

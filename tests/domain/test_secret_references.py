@@ -97,6 +97,8 @@ def test_a_scope_must_be_a_slug_or_the_installation(scope: str) -> None:
         "https://user:pw@vault.example.nl",
         "https://vault.example.nl?x=1",
         "https://vault.example.nl#frag",
+        "https://vault.example.nl?",
+        "https://vault.example.nl#",
         "https://vault.example.nl/v1/secret",
         "https://",
         "vault.example.nl",
