@@ -15,21 +15,23 @@ domain and never shown again: the domain only learns *whether* one is set.
 """
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from email.utils import formataddr
 from enum import StrEnum
+from typing import NamedTuple
 from urllib.parse import urlsplit
 
 from app.domain.channels import ChannelKind
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.secret_shape import acceptable
 
 MAX_HOST_LENGTH = 253
 MAX_USERNAME_LENGTH = 254
 MAX_SENDER_NAME_LENGTH = 100
 MAX_EMAIL_LENGTH = 254
 MAX_URL_LENGTH = 200
-MAX_SECRET_LENGTH = 512
 
 CONFIGURABLE_CHANNELS = (ChannelKind.EMAIL, ChannelKind.SMS)
 """Channels an organisation can configure; WhatsApp waits for the privacy officer (ADR 0009)."""
@@ -267,9 +269,24 @@ class ChannelSettings:
         return self.secret_set or not self.config.needs_secret
 
 
+class SecretInput(NamedTuple):
+    """A configurable channel's secret: its form field and whether it is an HTTP header value."""
+
+    field: str
+    header_value: bool
+
+
+SECRETS: Mapping[ChannelKind, SecretInput] = {
+    ChannelKind.EMAIL: SecretInput("smtp_credential", header_value=False),
+    ChannelKind.SMS: SecretInput("sms_api_key", header_value=True),
+}
+"""The secret of every channel in ``CONFIGURABLE_CHANNELS``: an SMTP password keeps outer
+spaces; a gateway's API key goes in a header (``secret_shape``). Another channel has none."""
+
+
 def secret_field(channel: ChannelKind) -> str:
     """Return the name of the channel's secret: ``smtp_credential`` or ``sms_api_key``."""
-    return "smtp_credential" if channel is ChannelKind.EMAIL else "sms_api_key"
+    return SECRETS[channel].field
 
 
 def require_secret(config: ChannelConfig, *, given: bool, kept: bool) -> None:
@@ -302,13 +319,14 @@ def validate_test_recipient(address: str) -> None:
 
 
 def validate_secret(secret: str, channel: ChannelKind) -> None:
-    """Check a password or API key before it is stored.
+    """Check a password or API key before it is stored, as typed (``secret_shape``).
 
     Raises:
         DomainError: ``invalid_configuration`` with ``secret_field(channel)``.
     """
-    if not secret.strip() or len(secret) > MAX_SECRET_LENGTH or _CONTROL_CHARS.search(secret):
-        raise _invalid(secret_field(channel))
+    expected = SECRETS[channel]
+    if not acceptable(secret, header_value=expected.header_value):
+        raise _invalid(expected.field)
 
 
 def e164(phone: str, country_code: str) -> str:

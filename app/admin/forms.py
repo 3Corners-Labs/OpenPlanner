@@ -534,20 +534,39 @@ class Field:
 class FormData:
     """Submitted form values with parse errors collected per field.
 
+    Every value is trimmed of surrounding white space, except through ``secret``: a password
+    or key belongs to another system and is kept exactly as typed (ADR 0008).
+
     Args:
-        values: The submitted strings (already stripped of surrounding white space here).
+        values: The submitted strings, as the browser sent them.
         gettext: Translates error messages.
     """
 
     def __init__(self, values: Mapping[str, str], gettext: BoundGettext) -> None:
-        """Keep the trimmed values; no error yet."""
+        """Keep the trimmed values and, for ``secret``, the untouched ones; no error yet."""
         self.values = {key: value.strip() for key, value in values.items()}
+        self._raw = dict(values)
         self.errors: list[FormError] = []
         self._ = gettext
 
     def text(self, name: str) -> str:
         """Return the submitted text of ``name`` ('' when absent)."""
         return self.values.get(name, "")
+
+    def secret(self, name: str) -> str | None:
+        """Return the write-only secret ``name`` exactly as typed, spaces included.
+
+        A provider may issue a password that starts or ends with a space; trimming it would
+        store another password and break the login later. ``None`` when the input is absent,
+        empty or only white space: the admin typed no new secret and the stored one is kept.
+        The domain decides whether the secret's shape is acceptable.
+        """
+        raw = self._raw.get(name, "")
+        return raw if raw.strip() else None
+
+    def value(self, name: str, *, secret: bool) -> str | None:
+        """Return ``secret(name)`` for a write-only input, else ``text(name)``."""
+        return self.secret(name) if secret else self.text(name)
 
     def optional_text(self, name: str) -> str | None:
         """Return the submitted text, or ``None`` when empty."""

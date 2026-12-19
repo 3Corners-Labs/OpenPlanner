@@ -30,6 +30,7 @@ from app.domain.organisations import organisation_by_slug
 from app.domain.platform_settings import usable
 from app.domain.ports import Clock, Transaction, UnitOfWork
 from app.domain.scheduling import Organisation
+from app.domain.secret_shape import acceptable
 from app.domain.settings_registry import (
     BY_KEY,
     LOG_LEVEL_MAX_EXPIRY_HOURS,
@@ -101,11 +102,11 @@ def parse(spec: SettingSpec, raw: str) -> object:
     Raises:
         DomainError: ``setting_invalid`` with the key as field (never the text).
     """
-    text = raw.strip()
-    if spec.secret:
-        if not text:
+    if spec.secret:  # kept as typed: a password may start or end with a space
+        if not acceptable(raw, header_value=spec.header_value):
             raise DomainError(ErrorCode.SETTING_INVALID, spec.key)
-        return text
+        return raw
+    text = raw.strip()
     value: object
     try:
         if not text:

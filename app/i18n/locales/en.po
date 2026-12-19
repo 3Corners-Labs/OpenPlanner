@@ -3143,7 +3143,7 @@ msgid "admin.form.error.sms_api_base_url"
 msgstr "Enter an https address without a username, query or fragment."
 
 msgid "admin.form.error.sms_api_key"
-msgstr "Enter the API key, at most 512 characters."
+msgstr "Enter the API key, at most 512 characters: only the letters A–Z, digits and punctuation, without a space at the start or end."
 
 msgid "admin.form.error.sms_api_key_missing"
 msgstr "Enter the API key. It is always needed, and again after the gateway address changes."
