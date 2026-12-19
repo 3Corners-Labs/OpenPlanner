@@ -1199,7 +1199,7 @@ class SqlTransaction(
             .where(
                 GroupRow.organisation_id == organisation_id,
                 BookingRow.status.in_(_HOLDS_PLACE),
-                BookingRow.video_room_id.is_not(None),
+                BookingRow.video_room_id.is_not(None) | BookingRow.trial_room_id.is_not(None),
                 BookingRow.video_connection.is_distinct_from(connection),
                 SlotRow.start > now,
             )

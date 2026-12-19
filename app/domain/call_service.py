@@ -64,7 +64,8 @@ CHAT_KEPT = "chat_options_refused"
 chat because the platform refused the options that turn it off (a warning, not a failure)."""
 CONNECTION_CHANGED = "video_connection_changed"
 """Why a new meeting was deleted again: a trial call of the booking came through the other
-connection meanwhile (ADR 0131 point 5). Retried, the meeting then follows the trial call's."""
+connection meanwhile (ADR 0131 point 5). Retried, the meeting then follows the trial call's. A
+meeting that lost to a deleted booking or to another run's meeting is deleted without it."""
 NO_CONNECTION = "no_video_connection"
 """Why a video job did nothing: no Webex connection reaches the meeting (ADR 0131 point 5). The
 one that made it was removed, or the organisation has none and the installation no Service App;
@@ -172,11 +173,17 @@ class CallService:
             meeting = await chosen.provider.create_meeting(replace(request, chat_enabled=True))
         async with self._uow.locked() as tx:
             current = await tx.get_booking(booking_id)
-            stored = current is None or joins(current, chosen.connection)
+            stored = (
+                current is not None
+                and current.meeting is None
+                and joins(current, chosen.connection)
+            )
             if stored:
                 await tx.save_meeting(booking_id, meeting, connection=chosen.connection)
-        if not stored:  # a trial call came through the other connection meanwhile
+        if not stored:  # the meeting lost a race: it is never kept where nothing points at it
             await chosen.delete_quietly(meeting.id, group.video_host_email)
+            if current is None or current.meeting is not None:
+                return current or booking  # the booking went, or another run made its meeting
             raise IntegrationError(CONNECTION_CHANGED, retryable=True)
         await self._integration.record(booking_id, EventKind.MEETING_CREATED)
         return _with(booking, meeting=meeting, video_connection=chosen.connection)

@@ -131,8 +131,10 @@ class _Sides:
 
     meetings: WebexMeetings | None
     wxcc: WxccSide | None
-    own: bool
-    """Whether either side is the organisation's own connection."""
+    own_meetings: bool
+    """Whether the meetings side is the organisation's own Webex connection."""
+    own_wxcc: bool
+    """Whether the contact-center side is the organisation's own connection."""
 
 
 def _status(result: CheckResult) -> CheckStatus:
@@ -217,7 +219,7 @@ class PlatformChecker:
             *webex,
             *await self._guest(group, sides.meetings),
             *await self._captions(group, link, sides.meetings),
-            *await self._wxcc(group, peers, link, sides.wxcc),
+            *await self._wxcc(group, peers, link, sides.wxcc, own=sides.own_wxcc),
             *await self._webhooks(group, sides),
         ]
 
@@ -227,12 +229,12 @@ class PlatformChecker:
         if self._organisations is not None:
             meetings = await self._organisations.video(organisation_id)
             wxcc = await self._organisations.wxcc_side(organisation_id)
-        own = meetings is not None or wxcc is not None
+        own_meetings, own_wxcc = meetings is not None, wxcc is not None
         if meetings is None and self._client is not None:
             meetings = WebexMeetings(self._client, self._config.webex_base_url, self._clock)
         if wxcc is None and self._tokens is not None and self._config.wxcc_base_url:
             wxcc = WxccSide(self._tokens, self._config.wxcc_base_url, self._dispatcher)
-        return _Sides(meetings, wxcc, own)
+        return _Sides(meetings, wxcc, own_meetings, own_wxcc)
 
     async def _webex(
         self, group: Group, meetings: WebexMeetings | None
@@ -421,9 +423,19 @@ class PlatformChecker:
         return []
 
     async def _wxcc(
-        self, group: Group, peers: Sequence[Group], link: str | None, side: WxccSide | None
+        self,
+        group: Group,
+        peers: Sequence[Group],
+        link: str | None,
+        side: WxccSide | None,
+        *,
+        own: bool,
     ) -> list[Finding]:
-        """Walk the WxCC routing chain of the group's work items, then send a probe through it."""
+        """Walk the WxCC routing chain of the group's work items, then send a probe through it.
+
+        An organisation's own contact center without a dispatcher (its sign-in is incomplete)
+        says that the probe was not sent; the installation's sends none when dispatching is off.
+        """
         if side is None:
             return [Finding(CheckArea.WXCC, "wxcc.not_configured", CheckStatus.SKIPPED)]
         base = side.wxcc_base_url
@@ -456,6 +468,11 @@ class PlatformChecker:
                 )
             ]
         branch = any(f.code == "wxcc.probe.ok" for f in findings)
+        if own and side.dispatcher is None:
+            return [
+                *findings,
+                Finding(CheckArea.WXCC, "wxcc.probe.no_dispatcher", CheckStatus.SKIPPED),
+            ]
         return findings + await self._probe_task(group, link, branch, side.dispatcher)
 
     async def _probe_task(
@@ -522,11 +539,16 @@ class PlatformChecker:
         """Check this group's registrations and that signed events reach OpenPlanner.
 
         The installation's addresses only: a group on an organisation's own connection is told
-        that its own addresses are not checked here (ADR 0131 step 4 adds that check).
+        that its own addresses are not checked here (ADR 0131 step 4 adds that check). With only
+        its contact center its own, the installation's Webex side is still checked, without the
+        installation's contact-center registration and test event.
         """
-        if sides.own or self._client is None:
-            return [Finding(CheckArea.WEBHOOKS, "webhooks.organisation_later", CheckStatus.WARN)]
+        later = Finding(CheckArea.WEBHOOKS, "webhooks.organisation_later", CheckStatus.WARN)
+        if sides.own_meetings or self._client is None:
+            return [later]
         client, config = self._client, self._config
+        if sides.own_wxcc:
+            config = replace(config, wxcc_base_url=None, wxcc_secret=None)  # not its contact center
         base = config.base
         if not config.https:
             return [
@@ -562,7 +584,7 @@ class PlatformChecker:
         ]
         if deliveries and not failed:
             findings.append(Finding(CheckArea.WEBHOOKS, "webhooks.delivery_ok", CheckStatus.OK))
-        return findings
+        return [*findings, later] if sides.own_wxcc else findings
 
 
 def _registration_findings(listing: Listing, host: str, wxcc_expected: bool) -> list[Finding]:

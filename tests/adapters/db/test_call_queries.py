@@ -6,7 +6,7 @@ from datetime import timedelta
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.adapters.db.uow import SqlUnitOfWork
-from app.domain.booking import MeetingRef
+from app.domain.booking import MeetingRef, TrialCall
 from app.domain.calls import BookingEvent, CallState, EventKind, TaskState, apply_event, new_status
 from app.domain.contact_center import ContactCenterKind, ContactCenterTaskRef
 from app.domain.job_plan import JobType
@@ -248,3 +248,24 @@ async def test_the_meetings_connection_is_stored_and_kept_by_the_purge(engine: A
     assert purged is not None
     assert purged.meeting is None
     assert purged.video_connection == org
+
+
+async def test_a_booking_with_only_its_trial_call_counts_as_a_meeting_elsewhere(
+    engine: AsyncEngine,
+) -> None:
+    """The trial call's connection is the booking's too: the card counts it before the meeting."""
+    booking_id = await _booking_id(engine)
+    uow = SqlUnitOfWork(engine)
+    async with uow.read() as tx:
+        booking = await tx.get_booking(booking_id)
+        assert booking is not None
+        group = await tx.get_group_by_id(booking.group_id)
+    assert group is not None
+    trial = TrialCall(MeetingRef("t-1", "https://x/t"), NOW + timedelta(minutes=30))
+
+    async with uow.locked() as tx:
+        await tx.save_trial_call(booking_id, trial, connection=None)
+    async with uow.read() as tx:
+        elsewhere = await tx.count_meetings_elsewhere(group.organisation_id, 1, NOW)
+
+    assert elsewhere == 1

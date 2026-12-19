@@ -506,10 +506,13 @@ class FakeReports:
 
 
 class FakeCheckSides:
-    """``CheckSides`` in memory: some organisations' own meetings, no own contact center."""
+    """``CheckSides`` in memory: some organisations' own meetings and own contact centers."""
 
-    def __init__(self, meetings: dict[int, WebexMeetings]) -> None:
+    def __init__(
+        self, meetings: dict[int, WebexMeetings], wxcc: dict[int, WxccSide] | None = None
+    ) -> None:
         self.meetings = meetings
+        self.wxcc = wxcc or {}
         self.asked: list[int] = []
 
     async def video(self, organisation_id: int) -> WebexMeetings | None:
@@ -517,4 +520,4 @@ class FakeCheckSides:
         return self.meetings.get(organisation_id)
 
     async def wxcc_side(self, organisation_id: int) -> WxccSide | None:
-        return None
+        return self.wxcc.get(organisation_id)

@@ -5161,6 +5161,9 @@ msgstr "The flow shows a Screen Pop to the agent."
 msgid "admin.check.wxcc.screenpop.missing"
 msgstr "No Screen Pop: add one with meetingLink so the agent sees the link at once."
 
+msgid "admin.check.wxcc.probe.no_dispatcher"
+msgstr "No probe work item was sent: the organisation's contact center cannot sign in yet (a client secret or refresh token is missing)."
+
 msgid "admin.check.wxcc.probe.ok"
 msgstr "Probe work item {task} was created and ended by the flow ({seconds} s): token, scopes, asset, flow, subscription and webhook work."
 

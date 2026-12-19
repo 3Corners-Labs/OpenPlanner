@@ -1024,3 +1024,24 @@ async def test_with_no_connection_at_all_nothing_is_checked() -> None:
     assert findings is None  # the admin's run shows ``platform.not_configured`` for it
     own_only, _ = _own_checker(Platforms(), installation=False)
     assert await own_only.check_group(replace(GROUP, organisation_id=2), [GROUP]) is None
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_with_only_its_contact_center_its_own_the_installations_webex_side_is_checked() -> (
+    None
+):
+    """Meetings through the installation, tasks through the organisation's own contact center."""
+    platforms = Platforms()
+    clock = FixedClock(NOW)
+    tokens, http = webex_client(platforms, clock)
+    own = {GROUP.organisation_id: group_check.WxccSide(tokens, WXCC, None)}
+    checker = PlatformChecker(http, tokens, CONFIG, clock, organisations=FakeCheckSides({}, own))
+
+    codes = _codes(await checker.check_group(GROUP, [GROUP]) or [])
+
+    assert codes["webhooks.webex_ok"] is CheckStatus.OK  # the installation's Webex side
+    assert codes["webhooks.organisation_later"] is CheckStatus.WARN  # its own contact center
+    assert "webhooks.wxcc_ok" not in codes
+    assert not [r for r in platforms.requests if str(r.url) == f"{BASE}/webhooks/wxcc"]
+    # Its contact center cannot sign in yet: no dispatcher, so no probe, and the check says so.
+    assert codes["wxcc.probe.no_dispatcher"] is CheckStatus.SKIPPED

@@ -719,7 +719,7 @@ class InMemoryTransaction(ServiceRequestStore):
             if b.group_id in groups
             and b.holds_place
             and b.start > now
-            and b.meeting is not None
+            and (b.meeting is not None or b.trial is not None)
             and b.video_connection != connection
         )
 

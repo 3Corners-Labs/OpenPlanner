@@ -215,3 +215,38 @@ async def test_a_meeting_that_raced_a_trial_call_elsewhere_is_deleted_and_retrie
     assert stored.video_connection is None  # the trial call's
     assert mine.deleted == [("meeting-1", HOST)]
     assert [error for _, _, error in jobs.retried] == [CONNECTION_CHANGED]
+
+
+async def test_a_meeting_that_lost_to_another_runs_meeting_is_deleted_and_the_other_kept() -> None:
+    """Two runs made a meeting at once: the second never replaces the first, it removes its own."""
+    uow, installation, mine = hosted(), FakeVideo(), FakeVideo()
+    own = FakeOrganisationDispatchers()
+    own.videos[ORG] = mine
+    booking_id = await book(uow, FixedClock(NOW), VIDEO_FLOW)
+    first = MeetingRef("m-first", "https://x/f")
+
+    async def meanwhile() -> None:
+        async with uow.locked() as tx:
+            await tx.save_meeting(booking_id, first, connection=ORG)
+
+    mine.before_create = meanwhile
+    await run(uow, installation, own, FakeQueue([job(booking_id, JobType.CREATE_VIDEO_ROOM)]))
+
+    assert uow.state.bookings[booking_id].meeting == first
+    assert [m for m, _ in mine.deleted] == ["meeting-1"]
+    assert _skipped(uow) == []
+
+
+async def test_a_meeting_whose_booking_went_meanwhile_is_deleted() -> None:
+    uow, installation, mine = hosted(), FakeVideo(), FakeVideo()
+    own = FakeOrganisationDispatchers()
+    own.videos[ORG] = mine
+    booking_id = await book(uow, FixedClock(NOW), VIDEO_FLOW)
+
+    async def meanwhile() -> None:
+        uow.state.bookings.pop(booking_id)
+
+    mine.before_create = meanwhile
+    await run(uow, installation, own, FakeQueue([job(booking_id, JobType.CREATE_VIDEO_ROOM)]))
+
+    assert [m for m, _ in mine.deleted] == ["meeting-1"]  # never left at Webex unpointed
