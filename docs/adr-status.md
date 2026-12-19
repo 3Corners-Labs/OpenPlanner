@@ -93,7 +93,7 @@ from the rows below.
 | 0071 | Trial call on Webex | BUILT | #154; migration 0063 | – |
 | 0072 | Direct calls per block, live status | BUILT | step 1 #155 (migration 0064), step 2 #964 (updates page on `live-region.js`, `update-progress.js` removed) | – |
 | 0073 | Email deliverability: sender domain check, system mail headers | PARTIAL | step 1 #166; no migration | Step 2 (a periodic check in the worker) is decided after step 1 is in use (ADR decision 6) |
-| 0074 | Organisation text overrides | PARTIAL | #168; migration 0074; `domain/text_overrides.py`, `adapters/db/text_overrides.py`, `admin/organisation_text_routes.py` | Step 2: the global (superuser) layer, `.po` export and import, revision counter (follow-up, listed in the ADR) |
+| 0074 | Organisation text overrides | BUILT | #168; migration 0074; `domain/text_overrides.py`, `adapters/db/text_overrides.py`, `admin/organisation_text_routes.py` | – (the global layer and `.po` export are the open step 4 of ADR 0004) |
 | 0075 | Browser-direct join link per group | PARTIAL | Steps 1 and 2 (#171); migration 0075 | Step 3: confirmation with the Webex app installed, on docker01 |
 | 0076 | Participant journey: trial call events, the page sent to | PARTIAL | Step 1 (#171); no migration | Step 2: the signal *followed, nobody entered*; step 3: the merged journey view |
 | 0077 | Terminology: participant, and organisation names for staff functions | BUILT | steps 1a to 4b (#172, #173, #175, #181, #182, #206, #212, #244, #247, #256, #257, #259); step 2f, `docs/diagrams` regenerated (#547); migration 0077 | – |
