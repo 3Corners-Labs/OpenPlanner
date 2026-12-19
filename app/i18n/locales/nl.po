@@ -4616,7 +4616,7 @@ msgid "help.about.licence"
 msgstr "Licentie"
 
 msgid "help.about.licence.value"
-msgstr "OpenPlanner is open source onder de European Union Public Licence (EUPL-1.2)."
+msgstr "EUPL-1.2 (open source)"
 
 msgid "help.releases.title"
 msgstr "Release notes"
