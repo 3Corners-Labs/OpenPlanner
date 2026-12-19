@@ -353,3 +353,13 @@ def test_steps_only_while_running(status: UpdateStatus) -> None:
 
 def test_finished_request_has_no_progress() -> None:
     assert progress(request(status=UpdateStatus.SUCCEEDED, finished_at=NOW)) == []
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [("1.4.0", Version(1, 4, 0)), ("v1.4.0", None), ("1.4.0-rc.2", None), ("main", None)],
+)
+def test_a_release_is_written_without_prefix_or_candidate(
+    raw: str, expected: Version | None
+) -> None:
+    assert Version.parse_release(raw) == expected

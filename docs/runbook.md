@@ -1504,6 +1504,16 @@ its target stops answering, or Cisco developer support can remove it by id.
 Only `/webhooks/*` needs to be reachable through the tunnel; the admin portal is behind OIDC
 anyway, but a named tunnel with an ingress rule for that path alone is the tidier option.
 
+**On Kubernetes (ADR 0114, ADR 0124 step 5a).** The chart gives the webhooks a host of their own
+(`webhookIngress`): it serves `/webhooks/*` and the address check's exact `/api/v1/instance`
+only, sets `WEBHOOK_BASE_URL` to `https://<that host>`,
+and lets each route carry its own allow-list at the ingress, so the portal's host can stay
+internal. TLS ends at the cluster's own ingress, never at a third party's tunnel. Run
+`register-webhooks` with `kubectl -n openplanner exec deploy/openplanner -c web -- python -m
+app.cli register-webhooks`. The set-up for a TransIP test cluster, with the contact center's
+published addresses at the edge, is `docs/kubernetes.md`, *A test cluster on TransIP with public
+webhooks*.
+
 **A tunnel and a list of source networks do not mix by default.** A delivery through a tunnel
 arrives from the tunnel's hop (a loopback or private address, or the tunnel client itself), not
 from the supplier's network. Once a list applies to the address, that delivery is refused, as
@@ -1641,8 +1651,11 @@ Once the routing is right, register the webhooks (section 4) and verify them (se
 
 Three commands for registrations at Webex and WxCC. Run them in the `web` container, like the
 others: they share its database (one token store, section 1 step 4) and its secrets. Each one
-stores its result, which **Koppelingen** in the admin portal shows read-only (time, states,
-delivery outcomes). Cleaning up happens only here, on the command line.
+stores its result, which **Koppelingen** in the admin portal shows (time, states, delivery
+outcomes). The superuser can run `webhooks-list` and `webhooks-health` from there too, with the
+buttons **Registraties controleren** and **Aflevering testen** (same code, audited as
+`integration.registrations_check` and `integration.delivery_test`). Cleaning up happens only
+here, on the command line.
 
 ```sh
 docker compose exec web python -m app.cli webhooks-list
@@ -2381,6 +2394,12 @@ version (`APP_VERSION`, baked into release images). "Update now" and "Restore pr
 version" on `/admin/updates` only store a request; the **host updater** carries it out. Without
 the updater, requests stay "requested" and the page says so after 10 minutes: install it with
 `scripts/install.sh` (above), which also carries out the waiting request within a minute.
+On Kubernetes the **cluster updater** takes the host updater's place (ADR 0114 point 12): a
+CronJob of the chart with the same steps, reasons and portal reports, switched on with
+`updater.enabled` (`docs/kubernetes.md`, *The cluster updater*). Where this section names the
+journal, `updater.env` or `.env.update`, read there the run's log
+(`kubectl -n <namespace> logs job/<newest <release>-updater-…>`), the chart's `updater.*` values
+and the Deployment's `openplanner.nl/*` annotations.
 
 ### Installing the host updater
 
@@ -2449,6 +2468,22 @@ ended` and the rollback goes on; run the command by hand afterwards.
 
 A request that stays at "Waiting for the updater" is not picked up: check
 `systemctl list-timers openplanner-updater.timer` and the journal.
+
+### The cluster updater (Kubernetes)
+
+| Request | What differs from the host |
+|---|---|
+| Update | The tag is resolved to its digest in the registry (with the pull secret), `cosign verify` checks that digest against `updater.signer`, and the Deployment's `web` and `worker` are patched to it; readiness is `kubectl rollout status` within `updater.healthTimeoutSeconds`. The previous image, revision and version are annotations on the Deployment, not a state file. Rolling back scales the Deployment to 0 and runs `restore-db` and `sessions end-all --reason restore` in a Job (`<release>-update-<id>-restore`) of the previous image before it runs again. No images are removed: the nodes' kubelet collects unused images |
+| Restore previous version | `alembic downgrade` runs in a Job (`<release>-update-<id>-downgrade`) of the newer image while the Deployment is at 0 |
+
+A Job keeps its pod and log for a day: `kubectl -n <namespace> logs job/<name> --all-containers`.
+When a run ends `failed` with `restore_failed`, the Deployment may be left at 0 replicas with
+maintenance on; the outcome is then recorded by a Job (`<release>-update-<id>-report`), so the
+portal shows it once the application runs again. Putting back `request-<id>` as below takes the
+database to before that record: the request is then running again, and the portal ends it as
+`updater_stalled` after `update_stalled_minutes`. Read the restore Job's log, put the backup back by hand as below with a Job of the same
+shape (or `kubectl scale deploy/<release> --replicas=1` once the database is right), and switch
+maintenance off (`kubectl exec deploy/<release> -c web -- python -m app.cli maintenance off`).
 
 ### When the portal shows `failed` with `restore_failed`
 

@@ -42,7 +42,7 @@ import asyncio
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from datetime import datetime, timedelta
 from urllib.parse import parse_qsl, urlsplit
 
@@ -52,8 +52,8 @@ from app.adapters.diagnostics import CheckResult
 from app.adapters.registrations import Expected, Listing, list_registrations
 from app.adapters.webex_auth import AuthorizedClient, WebexTokens
 from app.adapters.webex_meetings import WebexMeetings
+from app.adapters.webhook_checks import WebhookTargets
 from app.adapters.webhook_selftest import self_test
-from app.adapters.webhooks import WXCC_INBOUND
 from app.adapters.wxcc import channel_and_address
 from app.adapters.wxcc_config import GroupRouting, check_group, fetch_config, region_check
 from app.domain.call_client import UsesCallPage, chosen_client
@@ -94,17 +94,6 @@ PROBE_TIMEOUT = timedelta(seconds=60)
 """Default wait for the probe's events (``integration_probe_timeout_seconds``)."""
 
 Sleep = Callable[[float], Awaitable[None]]
-
-
-@dataclass(frozen=True)
-class CheckerConfig:
-    """Where the platforms and our webhook endpoints are, and the webhook secrets."""
-
-    webex_base_url: str
-    wxcc_base_url: str | None
-    webhook_base: str
-    webex_secret: str | None
-    wxcc_secret: str | None
 
 
 def _status(result: CheckResult) -> CheckStatus:
@@ -152,7 +141,7 @@ class PlatformChecker:
         self,
         http: httpx.AsyncClient,
         tokens: WebexTokens,
-        config: CheckerConfig,
+        config: WebhookTargets,
         clock: Clock,
         request_log: RequestLog | None = None,
         *,
@@ -462,20 +451,16 @@ class PlatformChecker:
     async def _webhooks(self, group: Group) -> list[Finding]:
         """Check this group's registrations and that signed events reach OpenPlanner."""
         config = self._config
-        base = config.webhook_base.rstrip("/")
-        if not base.startswith("https://"):
+        base = config.base
+        if not config.https:
             return [
                 Finding(
                     CheckArea.WEBHOOKS, "webhooks.not_https", CheckStatus.FAIL, (("base", base),)
                 )
             ]
         host = (group.video_host_email or "").strip().lower()
-        wxcc_target = (
-            f"{base}{WXCC_INBOUND.registered_path}"
-            if config.wxcc_base_url and config.wxcc_secret
-            else None
-        )
-        expected = Expected(f"{base}/webhooks/webex", wxcc_target, (host,) if host else ())
+        wxcc_target = config.wxcc_target
+        expected = Expected(config.webex_target, wxcc_target, (host,) if host else ())
         listing = await list_registrations(
             self._client, config.webex_base_url, config.wxcc_base_url, expected
         )

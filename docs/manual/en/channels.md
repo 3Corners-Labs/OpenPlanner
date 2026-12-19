@@ -3,7 +3,10 @@
 On this screen the superuser records, per organisation, how messages to participants leave the
 building: the mail server (SMTP) for email and the SMS gateway for text messages. You open it
 through **Organisations → organisation → Participants → Channels**. Passwords and API keys are write-only: the
-field is always empty, and an empty field keeps the stored secret (ADR 0022).
+field is always empty, and an empty field keeps the stored secret (ADR 0022). A password is
+stored exactly as you type it, spaces at the start or end included. An API key travels in an
+HTTP header: only the letters A–Z, digits and punctuation, without a space at its start or end;
+the screen refuses another key with a message at the field.
 
 ## Email
 

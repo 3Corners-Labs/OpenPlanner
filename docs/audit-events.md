@@ -105,7 +105,11 @@ and work item jobs with nothing to do are `skipped` with reason `already_done`, 
 
 ADR 0082 adds `integration.service_app_check` (category `admin`, global): the Service App check
 from *Koppelingen*, outcome `success` or `failure`, reason `passed` or `failed`; the verdicts
-are in `integration_reports`, not in the event. The probe work item of a group check is
+are in `integration_reports`, not in the event. The buttons *Registraties controleren* and
+*Aflevering testen* next to it add `integration.registrations_check` (reason `current` or
+`attention`) and `integration.delivery_test` (reason `passed` or `failed`), category `admin`,
+global; their results are the `integration_reports` of `webhooks-list` and `webhooks-health`.
+The probe work item of a group check is
 recorded as `integration.request` events at the group's level, like the probe meeting.
 
 ADR 0082 steps 2 to 4 add these system events (category `system`; each failure is an alert of

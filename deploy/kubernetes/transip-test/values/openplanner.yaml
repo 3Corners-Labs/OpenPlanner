@@ -1,0 +1,75 @@
+# deploy/helm/openplanner on the TransIP test cluster (ADR 0114 step 3a, ADR 0124 step 5a).
+#   helm install openplanner deploy/helm/openplanner -n openplanner \
+#     -f deploy/kubernetes/transip-test/values/openplanner.yaml
+# Replace every example.nl name; the Secret openplanner-secrets is made by hand first
+# (docs/kubernetes.md, Install, step 1).
+
+image:
+  # Deploy by digest once the release is chosen (docs/kubernetes.md, Signed images only).
+  tag: "0.6.0"
+publicBaseUrl: https://planner.example.nl
+existingSecret: openplanner-secrets
+
+# The Traefik pods' addresses: the cluster's pod network
+# (kubectl get nodes -o jsonpath='{.items[*].spec.podCIDR}'). Wider than single hosts, so a
+# list of source networks in the application cannot be evaluated here: the lists live at the
+# edge (manifests/middlewares.yaml) and WEBHOOK_SOURCE_NETWORKS_REQUIRED stays off.
+forwardedAllowIps: 10.244.0.0/16
+
+env:
+  ENVIRONMENT: test
+  # The organisation's own identity provider (ADR 0114 point 5).
+  OIDC_DISCOVERY_URL: https://login.example.nl/.well-known/openid-configuration
+  OIDC_CLIENT_ID: openplanner-admin
+  # The release check, so the portal offers the next candidate to the cluster updater below.
+  UPDATE_REPOSITORY: 3Corners-Labs/OpenPlanner
+
+ingress:
+  className: traefik
+  host: planner.example.nl
+  tlsSecretName: planner-tls
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    # The portal and the participant pages only from the testers' networks.
+    traefik.ingress.kubernetes.io/router.middlewares: openplanner-portal-sources@kubernetescrd
+
+# Only /webhooks/* faces the internet, on a host of its own; the chart sets WEBHOOK_BASE_URL.
+webhookIngress:
+  enabled: true
+  host: hooks.planner.example.nl
+  tlsSecretName: hooks-tls
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+  routes:
+    # Task events of the contact center: its published addresses (middlewares.yaml).
+    - path: /webhooks/contact-center
+      annotations:
+        traefik.ingress.kubernetes.io/router.middlewares: openplanner-contact-center-sources@kubernetescrd,openplanner-webhook-limits@kubernetescrd
+    # The chat deliveries of one organisation (ADR 0123 step 7b) come from the messaging side of
+    # the platform, for which Cisco publishes no addresses: no list, the signature decides. One
+    # route per organisation slug (here: demo); the longer path wins over the one above.
+    - path: /webhooks/contact-center/webex_cc/demo/messages
+      annotations:
+        traefik.ingress.kubernetes.io/router.middlewares: openplanner-webhook-limits@kubernetescrd
+    # The video platform publishes no fixed addresses for its webhooks: no list here either.
+    - path: /webhooks/webex
+      annotations:
+        traefik.ingress.kubernetes.io/router.middlewares: openplanner-webhook-limits@kubernetescrd
+
+persistence:
+  size: 5Gi
+  storageClass: transip-fast-storage
+
+networkPolicy:
+  enabled: true
+  ingressNamespaceLabels:
+    kubernetes.io/metadata.name: traefik
+  ingressPodLabels:
+    app.kubernetes.io/name: traefik
+
+# The portal's *Update now* carries out on the cluster (ADR 0114 point 12). A test cluster on the
+# rc channel accepts candidates, which are signed on main; production keeps candidates false.
+updater:
+  enabled: true
+  signer:
+    candidates: true

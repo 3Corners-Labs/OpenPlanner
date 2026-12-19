@@ -470,7 +470,10 @@ the list:
 
 1. *A proxy trusted by a network instead of a single address*, such as a Kubernetes ingress whose
    pods change: `FORWARDED_ALLOW_IPS` is then wider than a single host. (The Helm chart's
-   `forwardedAllowIps` takes the ingress pods; pin them as single addresses to use a list.)
+   `forwardedAllowIps` takes the ingress pods; pin them as single addresses to use a list, or
+   keep the list at the ingress, on the chart's webhook host: `docs/kubernetes.md`, *A test
+   cluster on TransIP with public webhooks*. The chart refuses
+   `WEBHOOK_SOURCE_NETWORKS_REQUIRED` behind wider trust.)
 2. *A content delivery network in front of the proxy*: the caller the proxy sees is the network's
    address, and listing it would admit all of the network's customers. Do not put a list on such
    an address; the signature is the protection.

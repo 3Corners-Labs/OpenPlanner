@@ -279,6 +279,39 @@ async def test_an_empty_secret_keeps_the_current_one(site: Site) -> None:
     assert app.state.settings.smtp_password.get_secret_value() == SECRET
 
 
+async def test_a_secret_is_kept_as_typed_and_a_blank_one_keeps_it_on_both_forms(
+    site: Site,
+) -> None:
+    await site.login_as(SUPER)
+    password = f" {SECRET} "
+    await site.client.post(
+        "/admin/settings/smtp_password", data={"value": password}, headers=SAME_ORIGIN
+    )
+
+    single = await site.client.post(
+        "/admin/settings/smtp_password", data={"value": "   "}, headers=SAME_ORIGIN
+    )
+    topic = await site.client.post(
+        "/admin/settings/topic/mail", data={"smtp_password": "  "}, headers=SAME_ORIGIN
+    )
+    await site.client.get("/admin/settings")
+
+    assert "done=unchanged" in single.headers["location"]
+    assert "done=unchanged" in topic.headers["location"]
+    assert site.app.state.settings.smtp_password.get_secret_value() == password
+
+
+async def test_a_bearer_token_with_an_outer_space_is_refused_at_its_row(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    refused = await site.client.post(
+        "/admin/settings/update_check_token", data={"value": "ghp_x "}, headers=SAME_ORIGIN
+    )
+
+    assert refused.status_code == 422
+    assert site.app.state.settings.update_check_token is None
+
+
 @pytest.mark.usefixtures("lock_session_hours")
 async def test_a_locked_value_is_taken_over_and_names_the_variable_to_remove(
     site: Site,

@@ -149,6 +149,11 @@ def _outcome(status: int, signed: bool) -> Outcome:
     return Outcome.UNEXPECTED
 
 
+def deliveries_passed(results: list[Delivery]) -> bool:
+    """Whether there was something to test and every endpoint behaved as it should."""
+    return bool(results) and all(result.ok for result in results)
+
+
 def delivery_checks(results: list[Delivery]) -> list[CheckResult]:
     """Return the deliveries as ``wxcc-check``-style result lines."""
     checks = []

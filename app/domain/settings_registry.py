@@ -143,6 +143,8 @@ class SettingSpec:
         choices: Allowed values of an enum.
         optional: Whether the setting may be left empty in the portal.
         https_only: Whether a URL must use ``https``.
+        header_value: Whether a secret travels as an HTTP header value (a bearer token): outer
+            white space is refused, never trimmed (``secret_shape``).
         aliases: Other environment variables accepted for the same field.
         in_config: ``False`` for variables read by another container (the proxy).
     """
@@ -158,6 +160,7 @@ class SettingSpec:
     choices: tuple[str, ...] = ()
     optional: bool = False
     https_only: bool = False
+    header_value: bool = False
     aliases: tuple[str, ...] = ()
     in_config: bool = True
 
@@ -1953,6 +1956,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         T.UPDATES,
         "Read token for a private repository; write-only.",
         optional=True,
+        header_value=True,
     ),
     S(
         "update_channel",

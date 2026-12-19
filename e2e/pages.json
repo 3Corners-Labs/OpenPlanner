@@ -217,6 +217,24 @@
       ]
     },
     {
+      "name": "help release notes",
+      "path": "/admin/help/release-notes",
+      "user": "super",
+      "locales": [
+        "nl",
+        "en"
+      ]
+    },
+    {
+      "name": "help components",
+      "path": "/admin/help/components",
+      "user": "super",
+      "locales": [
+        "nl",
+        "en"
+      ]
+    },
+    {
       "name": "audit log",
       "path": "/admin/audit",
       "user": "super",

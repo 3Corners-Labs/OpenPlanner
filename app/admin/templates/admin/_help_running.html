@@ -1,0 +1,8 @@
+{# The running version, at the top of the help's transparency pages. #}
+<section class="card" aria-labelledby="running-heading">
+  <h2 id="running-heading">{{ _("help.about.title") }}</h2>
+  <dl class="facts">
+    <div><dt>{{ _("help.about.version") }}</dt><dd>{% if running_version %}<code>{{ running_version }}</code>{% else %}{{ _("help.about.development") }}{% endif %}</dd></div>
+    <div><dt>{{ _("help.about.licence") }}</dt><dd>{{ _("help.about.licence.value") }}</dd></div>
+  </dl>
+</section>
