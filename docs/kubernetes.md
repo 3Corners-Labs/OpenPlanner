@@ -112,13 +112,88 @@ signed (*Signed images only*).
 
 To know when to upgrade: the release page on GitHub, or `UPDATE_REPOSITORY` in `env`
 (`3Corners-Labs/OpenPlanner`) so the portal shows that a newer version exists. Its *Update now*
-button does nothing on Kubernetes yet (no updater runs; ADR 0114 step 4). A GitOps tool
-(Argo CD, Flux) can follow the chart and the image tag; that is yours to set up, not shipped.
+button applies the update only with the cluster updater on (below); without it the request waits
+for nobody and the portal says so after ten minutes. A GitOps tool (Argo CD, Flux) can follow the
+chart and the image tag instead; that is yours to set up, not shipped.
+
+With the cluster updater on, the updater chose the running version: a `helm upgrade` that changes
+another value keeps the digest it runs (the chart reads it from the Deployment's annotations), and
+only an `image.tag` that names a newer release moves the version by hand. To go back to the values'
+version on purpose, use *Restore* in the portal within 24 hours: it takes the schema down first.
+Switching the updater off does not: the values' older image would then start on a database the
+newer version migrated, and `web` refuses to start on a revision it does not know. Past those 24
+hours, going back means a backup of before the update (*Backup and restore*).
+
+## The cluster updater
+
+The portal's *Update now*, and the updates the worker files itself (`UPDATE_AUTO_APPLY`,
+`UPDATE_WINDOW`), are carried out on a cluster by a CronJob of the chart (ADR 0114 point 12), as
+the host updater does on a Docker host:
+
+1. it claims the request (`python -m app.cli update-claim` in the `web` container);
+2. *pulling*: it resolves `<image.repository>:<version>` to its digest in the registry;
+3. *verifying*: `cosign verify` of that digest against this repository's `main` workflow, and the
+   new image's upgrade stop (ADR 0116 point 6); an image that fails is never run;
+4. *backing up*: maintenance on, `backup-db request-<id>` on the volume;
+5. *starting*: the Deployment's `web` and `worker` run `<image.repository>@sha256:…`, and the
+   updater waits until the new pod is rolled out and ready (`updater.healthTimeoutSeconds`);
+6. not ready in time: *rolling back*, the Deployment is scaled to 0, a Job puts the backup back
+   and ends every admin session, and the previous image runs again; the portal shows
+   `rolled_back`.
+
+*Restore* in the portal (24 hours after an update) takes the schema down in a Job of the newer
+image and runs the previous one, the same way.
+
+Switch it on in the values:
+
+```yaml
+updater:
+  enabled: true
+  signer:
+    candidates: false   # true on a test cluster that follows release candidates (rc channel)
+imagePullSecrets:
+  - name: ghcr-pull     # the private package (candidates, patches); also read by the updater
+```
+
+and set `UPDATE_REPOSITORY` in `env` so there is something to update to. What it needs:
+
+- **Kubernetes 1.35 or later**, with image volumes: `kubectl` and `cosign` are mounted read-only
+  from their official images, pinned by digest in `values.yaml`; the updater itself runs in the
+  application image. A runtime that mounts those volumes `noexec` is handled: the updater copies
+  the tool to its own scratch volume first.
+- **A namespace of OpenPlanner's own.** The updater's Role names this Deployment for its patches,
+  but `pods/exec` and Jobs reach every pod and Secret of the namespace. Another application in the
+  same namespace (an identity provider, for example) is then within its reach.
+- **Outbound**: the API server, the registry with the address it sends blob downloads to (for
+  GHCR `pkg-containers.githubusercontent.com`; without it the upgrade stop cannot be read and the
+  update is refused as `upgrade_path_required`) and Sigstore's trust root
+  (`tuf-repo-cdn.sigstore.dev`), on 443. With `networkPolicy.egress.enabled`, list them in
+  `updater.egressTo`; nothing may connect to the updater, and its Jobs reach nothing at all.
+- **`update_stalled_minutes` above the run's deadline** (the CronJob's `activeDeadlineSeconds`,
+  63 minutes at the default timeouts). Set lower, the portal may call a run stalled that is
+  still working.
+
+Follow a run:
+
+```sh
+kubectl -n openplanner get cronjob,jobs -l app.kubernetes.io/instance=openplanner
+kubectl -n openplanner logs job/<the newest openplanner-updater-…>
+kubectl -n openplanner get deploy openplanner -o jsonpath='{.metadata.annotations}'
+```
+
+The log names every step and the outcome; the portal shows the same steps. A restore or downgrade
+Job (`openplanner-update-<id>-restore`, `-downgrade`) is kept for a day with its log, and so is
+`-report`: when a failed restore leaves no pod running, a Job records the outcome so that the
+portal shows `restore_failed` once the application runs again (unless a backup from before that
+record is put back: then it ends as `updater_stalled`). Before a
+minor release, a volume snapshot (*Backup and restore*) stays yours: the updater's backup lives on
+the same volume.
 
 ## Signed images only
 
-On a host, the updater verifies every image before it runs (ADR 0006). A cluster has no updater,
-so let it check at the door: an admission policy that refuses a pod whose image is not signed by
+On a host, the updater verifies every image before it runs (ADR 0006), and so does the cluster
+updater (*The cluster updater*). An image deployed by hand or by another tool passes no updater,
+so let the cluster check at the door as well: an admission policy that refuses a pod whose image is not signed by
 the `main` workflow of this repository. The identity is the installer's for its `production`
 mode (`scripts/install.sh`, `identity_regexp`): release tags only. A test cluster that follows
 release candidates also accepts `refs/heads/main`, as test and lab hosts do (ADR 0067).
@@ -321,6 +396,92 @@ confirms or corrects them.
 
   Note the answers here after the trial.
 
+## A test cluster on TransIP with public webhooks
+
+The video platform and the contact center call OpenPlanner back on `https://<name>:443` with a
+public certificate (`docs/webhooks.md`). A test cluster on TransIP can take those calls while the
+portal stays closed to the internet: the kick-start in `deploy/kubernetes/transip-test/` (ADR 0114
+step 3a, ADR 0124 step 5a) sets that up. Nothing in it has run on a cluster yet; the trial
+(ADR 0114 step 3b) confirms it and writes its findings here.
+
+```text
+platform ──https:443──► TransIP HA-IP ──TCP + PROXY protocol──► Traefik (TLS, edge lists)
+                                                                  │
+                    hooks.<name>: /webhooks/* only ◄──────────────┤──► pod: web + worker
+                    <name>: portal and pages, testers' networks ◄─┘        (one SQLite volume)
+```
+
+- **TLS ends at our own ingress**, Traefik in the cluster, with certificates from cert-manager;
+  never at a tunnel or a content delivery network of a third party. Webhook bodies carry personal
+  data (a first name, chat messages), and a third party in front would also hide the caller.
+- **The load balancer** is a `LoadBalancer` Service that TransIP turns into an HA-IP. It speaks the
+  PROXY protocol to Traefik, which trusts it from the load balancer's range only
+  (`89.41.168.0/26`, TransIP knowledge base 7207), so Traefik sees each caller's own address.
+  Traefik replaces any `X-Forwarded-For` a caller sends, and keeps no access log. Port 80
+  redirects to https, answers the ACME challenge, and refuses `/webhooks/*` and `/api/*` with 403
+  (`manifests/plain-http.yaml`), as the bundled proxy does.
+- **Two hosts.** The portal's host (`ingress.host`) admits the testers' own networks only
+  (`portal-sources`). The webhook host (`webhookIngress.host`) serves `/webhooks/*` and, for the
+  worker's round trip to that address (ADR 0086), exactly `/api/v1/instance`; nothing else. The
+  chart renders one Ingress per route, refuses a route outside `/webhooks`, and sets
+  `WEBHOOK_BASE_URL` to that host for `web` and the worker.
+- **The lists live at the edge.** The contact center's task events must come from the addresses
+  Cisco publishes for the tenant's region (*Security Settings for Webex Contact Center*; for
+  region EU2 the section *Germany*), in `contact-center-sources`. The video platform publishes no
+  fixed addresses for its webhooks, and none are published for the chat deliveries of ADR 0123:
+  those routes have the body limit only, and the signature decides. In the application, the
+  addresses keep no list and `WEBHOOK_SOURCE_NETWORKS_REQUIRED` stays off, because
+  `forwardedAllowIps` names the pod network and a list cannot be evaluated behind it (next
+  section); the chart refuses to render the switch on with wide trust.
+- **One replica, one volume** (`transip-fast-storage`, `ReadWriteOnce`), as in every installation
+  on Kubernetes (ADR 0114).
+
+### Order
+
+1. Create the cluster in the TransIP control panel (one node is enough for a test) and fetch its
+   kubeconfig.
+2. cert-manager (`helm install cert-manager oci://quay.io/jetstack/charts/cert-manager
+   --version v1.22.0 -n cert-manager --create-namespace --set crds.enabled=true`).
+3. Traefik with `values/traefik.yaml` (the command is in the file). Note the HA-IP's address and
+   point DNS for both names at it.
+4. `kubectl create namespace openplanner`, the Secret of *Install*, step 1, then
+   `kubectl apply -f manifests/` (issuers, certificates, middlewares, the refusal on port 80).
+   Wait until both certificates are `Ready` from the staging issuer, then switch them to
+   `letsencrypt`.
+5. OpenPlanner with `values/openplanner.yaml` (*Install*, step 3).
+6. In the portal: the integrations with their secrets (`docs/runbook.md`, *Webex meetings and
+   Webex Contact Center*), then `register-webhooks` and `webhooks-health`.
+
+### Before relying on it
+
+- `webhooks-health` sends its signed test deliveries from the pod through the public name, so the
+  cluster itself is the caller: its outbound address, or a pod address when the cluster routes a
+  call to its own load balancer internally. It is refused at `contact-center-sources` (403); add
+  that address there for the test, or read the 403 as the edge's answer, not the application's.
+- Confirm that the contact center's subscription deliveries arrive from the listed addresses:
+  Cisco names them for flow requests and external webhooks. A task event that never reaches the
+  booking's timeline while the subscription reports failures means the list is too narrow; take
+  the route's middleware off, observe, and put it back.
+- Replace `192.0.2.0/24` in `portal-sources`, the `example.nl` names, and check
+  `forwardedAllowIps` against the cluster's pod network.
+
+### Checking the files without a cluster
+
+```sh
+helm template t deploy/helm/openplanner -f deploy/kubernetes/transip-test/values/openplanner.yaml \
+  | kubeconform -strict -summary -kubernetes-version 1.34.0
+helm repo add traefik https://traefik.github.io/charts
+helm template traefik traefik/traefik --version 43.3.1 -n traefik \
+  -f deploy/kubernetes/transip-test/values/traefik.yaml \
+  | kubeconform -strict -summary -kubernetes-version 1.34.0 -skip CustomResourceDefinition
+kubeconform -strict -summary -kubernetes-version 1.34.0 -schema-location default \
+  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+  deploy/kubernetes/transip-test/manifests/
+```
+
+`helm template` of the Traefik chart also checks the values against the chart's own schema.
+`tests/deploy/test_transip_test_example.py` keeps the example in step with the chart.
+
 ## Webhook source networks and the ingress
 
 An address for webhooks can carry a list of allowed source networks (the connection card, and the
@@ -330,8 +491,12 @@ the ingress as **single addresses**. The example above names the whole pod netwo
 fallback is `*`: with either, an address that has a list refuses every call (`source_unknown`)
 and System status says why. An address without a list is not affected. The ingress pods change, so
 a list is only usable here when the controller keeps fixed addresses (a Service with a fixed
-address, or a controller on host networking); otherwise leave the webhook addresses without a list
-and rely on the signature. A content delivery network in front of the ingress hides the caller
+address, or a controller on host networking); otherwise leave the webhook addresses without a list,
+put the list at the edge (*A test cluster on TransIP with public webhooks*), and rely on the
+signature. The chart refuses `env.WEBHOOK_SOURCE_NETWORKS_REQUIRED` while `forwardedAllowIps` is
+wider than single hosts, because every webhook would then be refused. `networkPolicy.ingressPodLabels`
+narrows who may reach the pod to the controller's own pods, so only they can hand it an
+`X-Forwarded-For` it trusts. A content delivery network in front of the ingress hides the caller
 behind its own address: do not list on such an address either.
 
 ## Troubleshooting
@@ -342,8 +507,17 @@ behind its own address: do not list on such an address either.
 | Every visitor appears as one address that is not an ingress pod; bookings hit the rate limit early | the load balancer hides the visitor: switch on the PROXY protocol (*TransIP notes*) |
 | With `networkPolicy.egress` on, the login, mail or a *System status* check times out | a destination is missing from `networkPolicy.egress.to` (*Outbound traffic*) |
 | A pod is refused by the admission controller | the image is not signed by `main.yml`, the policy's identity is too narrow, or the verifier cannot read cosign 3's bundles (*Signed images only*) |
+| `helm install` stops with *webhookIngress…* or *not under /webhooks* | the webhook host needs `host`, `tlsSecretName` and routes under `/webhooks` only, and sets `WEBHOOK_BASE_URL` itself (remove it from `env`) |
+| `helm install` stops with *WEBHOOK_SOURCE_NETWORKS_REQUIRED is on* | `forwardedAllowIps` is wider than single hosts: keep the list at the edge and the switch off (*A test cluster on TransIP with public webhooks*) |
+| A platform's deliveries get 403 and the application logs no `webhook.rejected` | the edge refused them: the caller is not in the route's allow-list middleware (*Before relying on it*) |
 | Pod `Pending` | the claim has no volume: `kubectl describe pvc`, the storage class |
 | `web` restarts, log says a secret file is unreadable | a key is missing in the Secret, or its name differs from `secretKeys` |
 | Everyone appears as the ingress address in the logs | `forwardedAllowIps` does not contain the ingress pods |
 | *database is locked* | a second pod on the volume: it must be one replica, and `Recreate` |
 | Login redirects fail | `publicBaseUrl` or the provider's redirect address differs from the real name |
+| The portal says no updater picked up the request | `updater.enabled` is off, or the CronJob's pods do not start: `kubectl get jobs`, `kubectl describe pod` (an image volume needs Kubernetes 1.35 or later) |
+| The update ends `failed` with *signature is not valid* | the image is not signed by the signer of `updater.signer` (a candidate needs `signer.candidates: true`), or the updater cannot reach Sigstore (`updater.egressTo`); the log of the run says which |
+| The update ends `failed` with *image not found* | the version is not in `image.repository`, or the registry refused the pull secret (`updater.registrySecret`) |
+| The update ends `rolled_back` | the new pod was not ready within `updater.healthTimeoutSeconds`: `kubectl logs` of the restore Job and of the pod before it; the previous version runs on the backup |
+| A `helm upgrade` did not change the version | the cluster updater chose it; give a newer `image.tag`, or use *Restore* within 24 hours (*Upgrade*); switching the updater off runs an older image on a newer schema |
+| The update ends `failed` with *upgrade path required* though the version is close | the new image's configuration could not be read: with egress on, the registry's blob address is missing from `updater.egressTo`; the log of the run says so |

@@ -68,6 +68,24 @@ async def test_a_refused_field_is_shown_on_the_form(site: Site) -> None:
     assert "Vul een https-adres in met alleen een hostnaam" in refused.text
 
 
+async def test_a_secret_with_a_space_is_refused_at_its_input_never_stored_trimmed(
+    site: Site,
+) -> None:
+    # The form hands the secret over as typed; this kind's secrets hold no space, so the
+    # domain refuses it instead of the form quietly storing another one.
+    _registrar(site)
+    await site.login_as(SUPER)
+    refused = await site.client.post(
+        f"{PAGE}/contact-center",
+        data=FORM | {"cc_client_secret": "client-secret-value "},
+        headers=SAME_ORIGIN,
+    )
+
+    assert refused.status_code == 422
+    assert 'aria-describedby="cc_client_secret' in refused.text
+    assert await _connections(site).webhook_secret(1, ContactCenterKind.WEBEX_CC) is None
+
+
 async def test_rotating_and_removing_the_connection(site: Site) -> None:
     await _connect(site)
     before = await _connections(site).webhook_secret(1, ContactCenterKind.WEBEX_CC)

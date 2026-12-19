@@ -15,4 +15,12 @@
   <p>{{ _("help.no_topics") }}</p>
   {% endif %}
 </section>
+{% include "admin/_help_running.html" %}
+<nav class="card" aria-labelledby="help-transparency">
+  <h2 id="help-transparency">{{ _("help.transparency") }}</h2>
+  <ul class="help-topics">
+    <li><a href="/admin/help/release-notes">{{ _("help.releases.title") }}</a></li>
+    <li><a href="/admin/help/components">{{ _("help.components.title") }}</a></li>
+  </ul>
+</nav>
 {% endblock %}

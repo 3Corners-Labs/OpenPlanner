@@ -3167,6 +3167,9 @@ msgstr "Enter a port between 1 and 65535."
 msgid "admin.form.error.smtp_credential"
 msgstr "Enter a password of at most 512 characters, without line breaks."
 
+msgid "admin.form.error.smtp_credential_missing"
+msgstr "Enter the password. It is needed with a username, and again after the server changes."
+
 msgid "admin.form.error.sender_address"
 msgstr "Enter a valid email address, without a name or angle brackets."
 
@@ -3180,7 +3183,10 @@ msgid "admin.form.error.sms_api_base_url"
 msgstr "Enter an https address without a username, query or fragment."
 
 msgid "admin.form.error.sms_api_key"
-msgstr "Enter the API key, at most 512 characters."
+msgstr "Enter the API key, at most 512 characters: only the letters A–Z, digits and punctuation, without a space at the start or end."
+
+msgid "admin.form.error.sms_api_key_missing"
+msgstr "Enter the API key. It is always needed, and again after the gateway address changes."
 
 msgid "admin.form.error.sms_sender_id"
 msgstr "Use at most 11 letters, digits or spaces with at least one letter, or a phone number."
@@ -4639,6 +4645,87 @@ msgstr "An explanation of this screen and each of its fields."
 
 msgid "help.other_language"
 msgstr "This explanation has not been translated yet and is shown below in Dutch."
+
+msgid "help.about.title"
+msgstr "About this installation"
+
+msgid "help.transparency"
+msgstr "Releases and components"
+
+msgid "help.about.development"
+msgstr "This installation runs a development build: not a release, without a version number."
+
+msgid "help.about.version"
+msgstr "Version"
+
+msgid "help.about.licence"
+msgstr "Licence"
+
+msgid "help.about.licence.value"
+msgstr "EUPL-1.2 (open source)"
+
+msgid "help.releases.title"
+msgstr "Release notes"
+
+msgid "help.releases.lead"
+msgstr "What changed in each version of OpenPlanner, up to the version that runs here."
+
+msgid "help.releases.english"
+msgstr "The release notes are written in English."
+
+msgid "help.releases.versions"
+msgstr "Versions"
+
+msgid "help.releases.unreleased"
+msgstr "Not yet released"
+
+msgid "help.releases.running"
+msgstr "Runs here"
+
+msgid "help.releases.released"
+msgstr "Released on {date}"
+
+msgid "help.releases.candidate"
+msgstr "This is a release candidate. What changed since the last release is listed here once the release is written."
+
+msgid "help.releases.none"
+msgstr "No notes were written for this version."
+
+msgid "help.releases.missing"
+msgstr "This installation contains no release notes."
+
+msgid "help.components.title"
+msgstr "Open-source components"
+
+msgid "help.components.lead"
+msgstr "The open-source software this installation runs on, with version and licence."
+
+msgid "help.components.source"
+msgstr "This list comes from the software installed here, not from a list kept by hand. The licence is what the package itself declares."
+
+msgid "help.components.python"
+msgstr "Python packages"
+
+msgid "help.components.frontend"
+msgstr "Front-end files"
+
+msgid "help.components.count"
+msgstr "Count: {count}"
+
+msgid "help.components.name"
+msgstr "Name"
+
+msgid "help.components.version"
+msgstr "Version"
+
+msgid "help.components.licence"
+msgstr "Licence"
+
+msgid "help.components.licence.unknown"
+msgstr "Not declared"
+
+msgid "help.components.more"
+msgstr "Every release also has a software bill of materials (SBOM, CycloneDX), signed with the image. It also names the image's system packages. The HTTPS proxy and the identity provider are images of their own, each with its own bill of materials."
 
 msgid "help.page_link"
 msgstr "Help with this page"

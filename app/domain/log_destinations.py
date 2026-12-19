@@ -33,6 +33,7 @@ from urllib.parse import urlsplit
 
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.log_events import LogCategory
+from app.domain.secret_shape import acceptable
 
 LEVELS = ("trace", "debug", "info", "warning", "error", "critical")
 """The ``log.level`` values in order, lowest first (ADR 0040 part 2 and ADR 0085 point 8)."""
@@ -327,15 +328,21 @@ def validate_draft(draft: DestinationDraft, *, production: bool) -> DestinationD
 
 
 def validate_secret(kind: DestinationKind, secret: str) -> str:
-    """Return the credential trimmed, or refuse it.
+    """Return the credential as typed, or refuse it.
+
+    It travels as an HTTP header value (``Authorization``), so it is one token: white space
+    anywhere, the ends included, is refused, never trimmed (``secret_shape``).
 
     Raises:
         DomainError: ``log_destination_invalid`` with field ``secret``.
     """
-    text = secret.strip()
-    if not kind.has_credential or not text or len(text) > 512 or any(c.isspace() for c in text):
+    if (
+        not kind.has_credential
+        or not acceptable(secret, header_value=True)
+        or any(c.isspace() for c in secret)
+    ):
         raise DomainError(ErrorCode.LOG_DESTINATION_INVALID, "secret")
-    return text
+    return secret
 
 
 def level_rank(level: object) -> int:

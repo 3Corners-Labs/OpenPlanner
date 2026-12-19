@@ -411,7 +411,11 @@ TOP_BAR = (
         "/admin/help",
         Permission.DASHBOARD_VIEW,
         "help",
-        ("/admin/help/{topic}",),
+        # The release notes and the open-source components (transparency) are pages of the
+        # help itself, next to its topics.
+        ("/admin/help/release-notes", "/admin/help/components", "/admin/help/{topic}"),
+        # The components are a list of every installed package (ADR 0080).
+        wide_subpages=("/admin/help/components",),
     ),
 )
 """Links in the top bar before the profile: three shortcuts, then the manual."""

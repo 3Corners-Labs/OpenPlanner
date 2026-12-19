@@ -372,7 +372,7 @@ def _draft(request: Request, form: FormData, key: str | None = None) -> Provider
 
 def _secret(form: FormData) -> str | None:
     """Return the submitted secret, or ``None`` when the field was left blank."""
-    return form.text("client_secret") or None
+    return form.secret("client_secret")
 
 
 def _defaults(request: Request) -> tuple[str, str]:

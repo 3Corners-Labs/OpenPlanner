@@ -218,9 +218,9 @@ def test_a_certificate_authority_may_be_added() -> None:
     assert validate_draft(draft(ca_pem=f"\n{pem}\n"), production=True).ca_pem == pem
 
 
-def test_secrets_are_trimmed_and_kept_plain() -> None:
-    assert validate_secret(DestinationKind.SPLUNK_HEC, " 1234-abcd ") == "1234-abcd"
-    for bad in ("", "with space", "x" * 513):
+def test_a_secret_is_one_header_token_kept_as_typed_never_trimmed() -> None:
+    assert validate_secret(DestinationKind.SPLUNK_HEC, "1234-abcd") == "1234-abcd"
+    for bad in ("", "   ", " 1234-abcd", "1234-abcd ", "with space", "x" * 513):
         with pytest.raises(DomainError):
             validate_secret(DestinationKind.SPLUNK_HEC, bad)
     with pytest.raises(DomainError):  # syslog has no credential

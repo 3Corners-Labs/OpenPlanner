@@ -1,12 +1,14 @@
 # Organisation integrations
 
-On this screen the superuser records every connection of an organisation to another platform:
-the mail server (SMTP) for email, the SMS gateway for text messages, the organisation's own
-contact center and the alerts to the team. You open it through **Organisations → organisation →
-Overview → Integrations**; the old address of the **Channels** screen leads here. Passwords and
-API keys are write-only: the field is always empty, and an empty field keeps the stored secret
-(ADR 0022). The installation's own integrations (the Webex Service App) are on **Platform →
-Integrations** ([more](integrations.md)).
+On this screen the superuser records every connection of an organisation to another platform: the
+mail server (SMTP) for email, the SMS gateway for text messages, the organisation's own contact
+center and the alerts to the team. You open it through **Organisations → organisation → Overview →
+Integrations**; the old address of the **Channels** screen leads here. Passwords and API keys are
+write-only: the field is always empty, and an empty field keeps the stored secret (ADR 0022). A
+password is stored exactly as you type it, spaces at the start or end included. An API key travels
+in an HTTP header: only the letters A–Z, digits and punctuation, without a space at its start or
+end; the screen refuses another key with a message at the field. The installation's own integrations
+(the Webex Service App) are on **Platform → Integrations** ([more](integrations.md)).
 
 ## How to test the integrations
 

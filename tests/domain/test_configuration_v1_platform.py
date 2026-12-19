@@ -291,7 +291,7 @@ def test_the_secret_names_come_from_the_registry_and_the_service_app() -> None:
     }
 
 
-def test_a_secret_is_checked_and_trimmed_once_opened() -> None:
+def test_a_secret_is_checked_and_kept_as_typed_once_opened() -> None:
     document = with_secret(
         parse({"platform": {"secrets": {"smtp_password": {"sealed": "YQ=="}}}}),
         "secrets",
@@ -303,7 +303,7 @@ def test_a_secret_is_checked_and_trimmed_once_opened() -> None:
 
     (change,) = result.changes
     assert (change.kind, change.fields) == ("platform_secret", ("secret",))
-    assert change.values["secret"] == Secret("hunter22")
+    assert change.values["secret"] == Secret("  hunter22  ")  # as on the Settings screen
     assert "hunter22" not in repr(result)
 
 
@@ -334,6 +334,20 @@ def test_a_blank_secret_a_foreign_name_and_a_locked_secret_are_refused() -> None
         ("platform.secrets[smtp_password]", ErrorCode.SETTING_INVALID, "smtp_password")
     ]
     assert plan({"platform": {"secrets": {"webex_service_app": sealed}}}).ok
+    blank_app = with_secret(
+        parse({"platform": {"secrets": {"webex_service_app": sealed}}}),
+        "secrets",
+        "webex_service_app",
+        Secret("  "),
+    )
+    assert [r.code for r in plan({}, document=blank_app).refusals] == [ErrorCode.SETTING_INVALID]
+    spaced_token = with_secret(
+        parse({"platform": {"secrets": {"update_check_token": sealed}}}),
+        "secrets",
+        "update_check_token",
+        Secret("ghp_x "),  # a bearer header cannot carry it, as on the Settings screen
+    )
+    assert [r.field for r in plan({}, document=spaced_token).refusals] == ["update_check_token"]
     foreign = plan({"platform": {"secrets": {"session_secret": sealed}}})
     assert refusals(foreign) == [
         ("platform.secrets[session_secret]", ErrorCode.SETTING_NOT_EDITABLE, "session_secret")
@@ -399,7 +413,7 @@ def plan_destination(entry: Mapping[str, Any], secret: Value | None = None, **kw
 
 
 def test_a_log_destination_is_cleaned_like_the_logging_screen_does() -> None:
-    result = plan_destination(HEC, Secret(" token-1 "), context=RuleContext(production=True))
+    result = plan_destination(HEC, Secret("token-1"), context=RuleContext(production=True))
 
     (change,) = result.changes
     assert change.permissions == {Permission.LOGGING_MANAGE}
@@ -407,6 +421,14 @@ def test_a_log_destination_is_cleaned_like_the_logging_screen_does() -> None:
     assert change.values["categories"] == "audit,security,system"
     assert change.values["min_level"] == "info"
     assert change.values["enabled"] is False
+
+
+def test_a_log_destination_credential_with_an_outer_space_is_refused_as_on_the_screen() -> None:
+    result = plan_destination(HEC, Secret(" token-1 "), context=RuleContext(production=True))
+
+    assert [(r.code, r.field) for r in result.refusals] == [
+        (ErrorCode.LOG_DESTINATION_INVALID, "secret")
+    ]
 
 
 @pytest.mark.parametrize(

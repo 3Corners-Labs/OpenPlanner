@@ -95,7 +95,7 @@ async def test_a_login_needs_a_password(service: ChannelSettingsService) -> None
         await service.save(SUPER, "demo", SMTP, None)
     assert (error.value.code, error.value.field) == (
         ErrorCode.INVALID_CONFIGURATION,
-        "smtp_credential",
+        "smtp_credential_missing",
     )
 
 
@@ -111,7 +111,7 @@ async def test_smtp_without_login_needs_no_password(service: ChannelSettingsServ
 async def test_sms_needs_an_api_key(service: ChannelSettingsService) -> None:
     with pytest.raises(DomainError) as error:
         await service.save(SUPER, "demo", SMS, None)
-    assert error.value.field == "sms_api_key"
+    assert error.value.field == "sms_api_key_missing"
 
     await service.save(SUPER, "demo", SMS, "service-key")
     stored = (await service.overview(SUPER, "demo")).channels[ChannelKind.SMS]
@@ -126,13 +126,13 @@ async def test_sms_needs_an_api_key(service: ChannelSettingsService) -> None:
             SMS,
             replace(SMS, sender_id="Ander"),
             replace(SMS, api_base_url="https://sms.elsewhere.example"),
-            "sms_api_key",
+            "sms_api_key_missing",
         ),
         (
             SMTP,
             replace(SMTP, sender_name="Ander"),
             replace(SMTP, host="smtp.elsewhere.example"),
-            "smtp_credential",
+            "smtp_credential_missing",
         ),
     ],
 )
