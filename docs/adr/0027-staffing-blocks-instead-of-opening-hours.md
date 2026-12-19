@@ -2,7 +2,9 @@
 
 Status: accepted (2026-10-26) by the product owner, who chose labels per block, the terms
 *bezetting / tijdblok / aantal medewerkers* and the full rename (phase C). Builds on HANDOVER
-B5 ("capacity is a counter") and ADR 0025; related to ADR 0026 (direct-call cap). Partly built; see `docs/adr-status.md` for what is built.
+B5 ("capacity is a counter") and ADR 0025; related to ADR 0026 (direct-call cap). Built: phases A and B
+run on `main`; phase C (the rename of code and tables) was dropped by the product owner on
+2026-12-19, see *Closing note*. `docs/adr-status.md` has the evidence.
 Note (2026-11-01 review): the UI term for staff is configurable per organisation and group
 (ADR 0077 point 8, `{agent}`).
 
@@ -82,6 +84,15 @@ The current model works against that view:
      the tables and columns (`schedule_rules` → `staffing_rules`, `capacity` → `agents`). No
      behaviour change, so it can be reviewed as a pure rename.
 
+## Build status
+
+| Step | What | PR | State |
+|---|---|---|---|
+| 0 | This ADR | | merged |
+| A | Semantics: agents 0-1000, label column, run-based slot grid, `is_open` follows agents > 0 | #27 | merged |
+| B | Admin UI and texts: staffing screens, week view with labels and 0-blocks, split action, `/hours` redirects to `/staffing` | #32 | merged |
+| C | Rename of code and tables (`ScheduleRule` to `StaffingRule`, `capacity` to `agents`) | | superseded (dropped by the product owner, 2026-12-19; see *Closing note*) |
+
 ## Consequences
 
 - Planners configure what they actually plan: agents per block. Lunch and closed periods are
@@ -110,3 +121,23 @@ The proposal listed three open points; the product owner decided on 2026-10-26:
 2. **Terms: *bezetting / tijdblok / aantal medewerkers*** (en: *staffing / block / number of
    agents*), as in the table of decision 1, not the alternative "agentslots".
 3. **Rename code and tables: yes** (phase C), as in the table of decision 1.
+
+## Closing note (2026-12-19)
+
+The product owner closed this ADR with phase C **dropped**. What phases A and B delivered is
+what planners see and use: the terms *bezetting / tijdblok / aantal medewerkers*, zero-agent
+blocks, labels, the split action and the continuous slot grid. Phase C would only have
+renamed internals, at the price of about 120 files, 800 occurrences and, because
+`ScheduleRule`, `TimeWindow` and the table and column names travel in the configuration
+package, an expand/contract migration over two minors (ADR 0116) instead of the one
+reversible migration this ADR assumed. Nobody sees the difference, and ADR 0122 already
+names its own pool staffing with the new words (`PoolStaffingRuleRow`) without touching the old classes.
+
+Consequences of dropping it:
+
+- `ScheduleRule`, `ScheduleOverride`, `TimeWindow`, the tables `schedule_rules` and
+  `schedule_overrides` and the column `capacity` keep their names. Docstrings say that a
+  `TimeWindow` is a staffing block and `capacity` its agent count; the UI terms stay as decision 1
+  states them. The `Code now -> new` column of its table is no longer a plan.
+- `Slot.capacity_snapshot` is unchanged, as decision 1 already said.
+- A later wish to rename is a new ADR with its own expand/contract plan, not a revival of this step.
