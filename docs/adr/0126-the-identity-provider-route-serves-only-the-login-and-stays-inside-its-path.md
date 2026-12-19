@@ -1,9 +1,11 @@
 # 0126. The identity provider's route serves only the login and stays inside its path
 
-Status: proposed (2026-11-14), found by the security review of PR #834 (ADR 0125). Amends ADR
-0112 point 4 (the `/idp` route passed every path, every cookie and every answer) and restores
-what ADR 0090 point 3 and ADR 0106 point 4 promised: the provider's admin console on the host
-only. Partly built: steps 0 and 1 merged (#845); step 2 open.
+Status: accepted (2026-11-14), found by the security review of PR #834 (ADR 0125); built,
+checked against the code and the test host on 2026-12-19 (closed; see `docs/adr-status.md`).
+Amends ADR 0112 point 4 (the `/idp` route passed every path, every cookie and every answer) and
+restores what ADR 0090 point 3 and ADR 0106 point 4 promised: the provider's admin console on the
+host only. Steps 0 and 1 merged (#845, with #880 correcting the installer's message about the
+console's address); step 2 done on docker01 on 2026-12-19.
 
 ## Context
 
@@ -136,7 +138,7 @@ None, after checking. Every value below is a fixed security rule or follows from
 |---|---|---|---|
 | 0 | ADR | #845 | merged |
 | 1 | `deploy/proxy/idp.caddy` (public paths, cookies, answers, service worker) imported by the entrypoint; `deploy/keycloak/kcadm-as-admin.sh` mounted into the container; the installer sets realm `master`'s frontend URL to the loopback (`idp_console`); `scripts/check-proxy.sh` pass 3 (probe) and pass 5 (Keycloak, at the address of pass 4's stand-in, ADR 0125); runbook, threat model and data flow corrected; ADR 0112's Status line | #845 | merged |
-| 2 | docker01 takes the release with step 1: realm `master`'s frontend URL set with the runbook's command, `idp` published on the loopback only (no port 8780); checked from outside (`/idp/admin/` 404, the login works) and through the tunnel (the console) | | planned |
+| 2 | docker01 takes the release with step 1: realm `master`'s frontend URL set with the runbook's command, `idp` published on the loopback only (no port 8780); checked from outside (`/idp/admin/` 404, the login works) and on the loopback (the console's login page names only the loopback) | – (an operational step on the test host, 2026-12-19, release v0.7.0-rc.6) | merged |
 
 ## Consequences
 
