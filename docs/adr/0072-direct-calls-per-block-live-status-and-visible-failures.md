@@ -119,7 +119,7 @@ echo the request).
 | Step | What | PR | State |
 |---|---|---|---|
 | 1 | Everything above in one PR: offer per block with migration, `wait_state`, video state in the queue, three fragments and `live-region.js`, Webex fix, `QUEUE_REFRESH_SECONDS` | #155 | merged |
-| 2 | Updates page on `live-region.js` instead of `update-progress.js` (the script is deleted; the interval stays 5 s, fixed as `PROGRESS_POLL_SECONDS`) | #PRNUM | merged |
+| 2 | Updates page on `live-region.js` instead of `update-progress.js` (the script is deleted; the interval stays 5 s, fixed as `PROGRESS_POLL_SECONDS`) | #964 | merged |
 
 ## Consequences
 
