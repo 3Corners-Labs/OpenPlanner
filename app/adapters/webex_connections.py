@@ -134,10 +134,13 @@ class SealedWebexConnections:
 
         A changed client id or API host is another Service App: the access tokens the previous
         one was given and its last check are deleted first, so none of them is ever used on its
-        behalf, and a save that stops before the write leaves nothing of the previous one.
+        behalf, and a save that stops before the write leaves nothing of the previous one. The
+        tokens are deleted again after the write: a start-up move that copied the previous app's
+        tokens in between (``move``) leaves none behind.
         """
         stored = await self.get(organisation_id)
-        if stored is not None and change.moves(stored):
+        moves = stored is not None and change.moves(stored)
+        if moves:
             await self._forget(organisation_id)
 
         def apply(stored: dict[str, object] | None) -> dict[str, object]:
@@ -154,6 +157,8 @@ class SealedWebexConnections:
             return record
 
         await self._store.update(webex_credential_name(organisation_id), apply, now)
+        if moves:
+            await self._store.delete(webex_tokens_name(organisation_id))
 
     async def delete(self, organisation_id: int) -> None:
         """Remove the connection, its secrets, the access tokens it was given and its last check."""
@@ -178,8 +183,11 @@ class SealedWebexConnections:
         For ``MAKE`` the OAuth fields become the connection, never over one. Then, for both
         plans, the tokens the record was given come along, so the Service App is not signed in
         a second time, but only beside a connection of that same Service App: one saved in the
-        portal meanwhile with another client or host never gets them. The mark comes last. Each
-        step writes only what is missing, so a run that stops half-way is finished by the next.
+        portal meanwhile with another client or host never gets them: the connection is read
+        again after the copy, and the copy deleted when a save changed it in between (``save``
+        deletes them after its own write too, so either order leaves none). The mark comes
+        last. Each step writes only what is missing, so a run that stops half-way is finished by
+        the next.
         The record keeps its copy (minor N).
         """
         name = contact_center_credential_name(organisation_id)
@@ -191,18 +199,23 @@ class SealedWebexConnections:
                 field: _text(source, field) for field in OAUTH_FIELDS if _text(source, field)
             }
             await self._store.update(webex_credential_name(organisation_id), _only_new(copied), now)
-        connection = await self.get(organisation_id)
         tokens = await self._store.get(organisation_tokens_name(organisation_id))
-        same_app = (
-            connection is not None
-            and connection.api_base_url is None
-            and connection.client_id == _text(source, "client_id")
-        )
-        if tokens is not None and same_app:
+        if tokens is not None and _same_app(await self.get(organisation_id), source):
             await self._store.update(
                 webex_tokens_name(organisation_id), _only_new(dict(tokens)), now
             )
+            if not _same_app(await self.get(organisation_id), source):
+                await self._store.delete(webex_tokens_name(organisation_id))
         await self._store.update(name, _marked, now)
+
+
+def _same_app(connection: WebexConnection | None, source: dict[str, object]) -> bool:
+    """Whether ``connection`` is the contact-center record's Service App, at the default host."""
+    return (
+        connection is not None
+        and connection.api_base_url is None
+        and connection.client_id == _text(source, "client_id")
+    )
 
 
 def _movable(source: dict[str, object] | None) -> bool:
