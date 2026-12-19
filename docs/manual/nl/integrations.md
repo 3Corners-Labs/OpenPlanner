@@ -23,8 +23,8 @@ geen meetings en werkitems meer worden aangemaakt.
 ## Kanalen
 
 Een tabel met één rij per organisatie toont of e-mail en sms **Ingesteld**, **Geheim ontbreekt** of
-**Niet ingesteld** zijn. De naam van de organisatie leidt naar het scherm **Kanalen**, waar u ze
-wijzigt (zie [Kanalen](channels.md)).
+**Niet ingesteld** zijn. De naam van de organisatie leidt naar haar scherm **Koppelingen**, waar u ze
+wijzigt (zie [Koppelingen van de organisatie](organisation-integrations.md)).
 
 ## Service App controleren
 
@@ -74,7 +74,7 @@ volgt de melding *Meldingen van het contactcenter*: kijk dan bij de registraties
 
 De adressen en de Webex-bot voor meldingen van het hele platform (updates, certificaten, het
 achtergrondproces, verzoeken zonder organisatie). Ze werken zoals bij een organisatie: zie
-[Kanalen](channels.md). Het aanmaken van de bot is stap 11 van
+[Koppelingen van de organisatie](organisation-integrations.md). Het aanmaken van de bot is stap 11 van
 [Contactcenter inrichten](contact-center-setup.md).
 
 ## Webhooks

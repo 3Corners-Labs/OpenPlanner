@@ -89,9 +89,9 @@ CREATABLES: dict[str, Creatable] = {
         change=ALERT_TARGET_REPLACED,
         delete="/admin/integrations/alerts/targets/{target_id}/remove",
     ),
-    "/admin/organisations/{org}/channels/alerts/targets": Creatable(
+    "/admin/organisations/{org}/integrations/alerts/targets": Creatable(
         change=ALERT_TARGET_REPLACED,
-        delete="/admin/organisations/{org}/channels/alerts/targets/{target_id}/remove",
+        delete="/admin/organisations/{org}/integrations/alerts/targets/{target_id}/remove",
     ),
     "/admin/groups/{slug}/reminders": Creatable(
         change="/admin/groups/{slug}/reminders/{channel}/{minutes}",

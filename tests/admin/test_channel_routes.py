@@ -1,4 +1,4 @@
-"""Channel screens (ADR 0022): SMTP and SMS per organisation, write-only secrets, audit."""
+"""*Koppelingen* of an organisation (ADR 0022, ADR 0131): SMTP and SMS, secrets, audit, steps."""
 
 import smtplib
 
@@ -17,7 +17,7 @@ from app.domain.mail_domain import REASONS, Record, Verdict
 from tests.fakes.smtp import FakeSmtpServer
 from tests.support.admin_site import SAME_ORIGIN, SUPER, Site, audit_events, post_form
 
-PAGE = "/admin/organisations/demo/channels"
+PAGE = "/admin/organisations/demo/integrations"
 SMTP = {
     "smtp_host": "smtp.demo.nl",
     "smtp_port": "587",
@@ -45,8 +45,32 @@ async def test_integrations_page_links_every_organisation(site: Site) -> None:
     page = (await site.client.get("/admin/integrations")).text
 
     assert f'href="{PAGE}"' in page
-    assert 'href="/admin/organisations/andere/channels"' in page
+    assert 'href="/admin/organisations/andere/integrations"' in page
     assert "Niet ingesteld" in page
+
+
+async def test_the_page_is_koppelingen_and_starts_with_the_order_of_testing(site: Site) -> None:
+    """ADR 0131 points 9 and 11: one page, and each step links to the card that runs it."""
+    await site.login_as(SUPER)
+    page = (await site.client.get(PAGE)).text
+
+    assert "<title>Koppelingen · " in page
+    assert "Zo test u de koppelingen" in page
+    for anchor in ("email", "sms", "contact-center", "alerts"):
+        assert f'href="#{anchor}"' in page
+        assert f'id="{anchor}"' in page
+    assert 'href="/admin/organisations/demo"' in page  # per group: from the groups list
+
+
+@pytest.mark.parametrize("query", ["", "?done=saved"])
+async def test_the_old_address_redirects_to_koppelingen(site: Site, query: str) -> None:
+    """ADR 0131 point 9: a bookmark or help link to *Kanalen* still finds the page."""
+    await site.login_as(SUPER)
+
+    response = await site.client.get(f"/admin/organisations/demo/channels{query}")
+
+    assert response.status_code == 308
+    assert response.headers["location"] == PAGE
 
 
 async def test_smtp_is_saved_and_the_password_never_shown(site: Site) -> None:
@@ -136,7 +160,7 @@ async def test_a_test_email_is_sent_with_the_stored_settings(
     await site.login_as(SUPER)
     await _post(site, "email", SMTP)
     page = (await site.client.get(PAGE)).text
-    assert 'action="/admin/organisations/demo/channels/email/test"' in page
+    assert 'action="/admin/organisations/demo/integrations/email/test"' in page
 
     response = await _post(site, "email/test", TEST_MAIL)
 

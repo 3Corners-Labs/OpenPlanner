@@ -211,7 +211,7 @@ async def connection_view(
     }
 
 
-@router.post("/organisations/{org}/channels/contact-center/webhook-secret")
+@router.post("/organisations/{org}/integrations/contact-center/webhook-secret")
 async def rotate_contact_center_secret(
     request: Request, org: str, _: SameOrigin, context: Manage
 ) -> Response:
@@ -225,7 +225,7 @@ async def rotate_contact_center_secret(
 
 
 @router.post(
-    "/organisations/{org}/channels/contact-center/message-secret", response_class=HTMLResponse
+    "/organisations/{org}/integrations/contact-center/message-secret", response_class=HTMLResponse
 )
 async def make_message_secret(
     request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
@@ -254,7 +254,7 @@ async def make_message_secret(
     )
 
 
-@router.post("/organisations/{org}/channels/contact-center/inbound")
+@router.post("/organisations/{org}/integrations/contact-center/inbound")
 async def set_contact_center_inbound(
     request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
 ) -> Response:
@@ -275,7 +275,7 @@ async def set_contact_center_inbound(
     return _back(org, "contact_center_resumed" if enabled else "contact_center_paused")
 
 
-@router.post("/organisations/{org}/channels/contact-center/delete")
+@router.post("/organisations/{org}/integrations/contact-center/delete")
 async def remove_contact_center(
     request: Request, org: str, _: SameOrigin, context: Manage
 ) -> Response:

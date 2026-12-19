@@ -1,4 +1,8 @@
-"""Admin routes for an organisation's message channels: SMTP and SMS gateway (ADR 0022).
+"""Admin routes for an organisation's *Koppelingen*: SMTP and SMS gateway (ADR 0022, ADR 0131).
+
+The page lives under the organisation's *Overview* (ADR 0131 point 9) and also shows the
+contact-center connection (``contact_center_routes``) and the alert targets (``alert_routes``),
+after a list of the steps to test them in. Its old address, ``/channels``, redirects here.
 
 Every route depends on exactly one ``RequirePermission(integrations.manage)`` (superuser
 only, HANDOVER §6); forms and changes are ``fresh``. Changes are POST forms with the Fetch
@@ -14,19 +18,20 @@ The sender domain check (ADR 0073) looks up SPF, DKIM and DMARC of the sender in
 shows one verdict per record, explained in the admin's words; the records themselves are not
 shown. It is rate-limited like the test email, since it makes the server send DNS queries.
 
-    GET  /admin/organisations/{org}/channels                   integrations.manage  forms
-    POST /admin/organisations/{org}/channels/email             integrations.manage  SMTP
-    POST /admin/organisations/{org}/channels/email/test        integrations.manage  test email
-    POST /admin/organisations/{org}/channels/email/domain      integrations.manage  domain check
-    POST /admin/organisations/{org}/channels/sms               integrations.manage  SMS
-    POST /admin/organisations/{org}/channels/{channel}/remove  integrations.manage  remove
+    GET  /admin/organisations/{org}/integrations                   integrations.manage  forms
+    GET  /admin/organisations/{org}/channels                       integrations.manage  308 here
+    POST /admin/organisations/{org}/integrations/email             integrations.manage  SMTP
+    POST /admin/organisations/{org}/integrations/email/test        integrations.manage  test email
+    POST /admin/organisations/{org}/integrations/email/domain      integrations.manage  domain check
+    POST /admin/organisations/{org}/integrations/sms               integrations.manage  SMS
+    POST /admin/organisations/{org}/integrations/{channel}/remove  integrations.manage  remove
 """
 
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Request
-from starlette.responses import HTMLResponse, Response
+from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from app.admin import forms
 from app.admin.alert_routes import alert_view
@@ -341,7 +346,7 @@ async def _form_page(
     response = _page(
         request,
         locale,
-        "admin/channels.html",
+        "admin/organisation_integrations.html",
         context.principal,
         {
             "organisation": overview.organisation,
@@ -391,10 +396,16 @@ def _domain_view(report: DomainReport, _: BoundGettext) -> dict[str, object]:
     }
 
 
-@router.get("/organisations/{org}/channels", response_class=HTMLResponse)
+@router.get("/organisations/{org}/integrations", response_class=HTMLResponse)
 async def channels(request: Request, locale: Locale, org: str, context: Manage) -> Response:
     """Show the SMTP and SMS forms of one organisation."""
     return await _form_page(request, locale, context, org, {})
+
+
+@router.get("/organisations/{org}/channels")
+async def old_channels(org: str, _: Manage) -> RedirectResponse:
+    """Send the old address of *Kanalen* to *Koppelingen* (ADR 0131 point 9)."""
+    return RedirectResponse(channels_url(org), status_code=308)
 
 
 async def _save(
@@ -419,7 +430,7 @@ async def _save(
     return await _form_page(request, locale, context, org, {channel: form}, 422)
 
 
-@router.post("/organisations/{org}/channels/email", response_class=HTMLResponse)
+@router.post("/organisations/{org}/integrations/email", response_class=HTMLResponse)
 async def save_email(
     request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
 ) -> Response:
@@ -446,7 +457,7 @@ async def save_email(
     return await _save(request, locale, context, org, ChannelKind.EMAIL, form, config, secret)
 
 
-@router.post("/organisations/{org}/channels/email/domain", response_class=HTMLResponse)
+@router.post("/organisations/{org}/integrations/email/domain", response_class=HTMLResponse)
 @limiter.limit(booking_limit)
 async def check_sender_domain(
     request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
@@ -468,7 +479,7 @@ async def check_sender_domain(
     return await _form_page(request, locale, context, org, {}, report=report)
 
 
-@router.post("/organisations/{org}/channels/email/test", response_class=HTMLResponse)
+@router.post("/organisations/{org}/integrations/email/test", response_class=HTMLResponse)
 @limiter.limit(booking_limit)
 async def send_test_email(
     request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
@@ -499,7 +510,7 @@ async def send_test_email(
     return await _form_page(request, locale, context, org, {}, 422, form)
 
 
-@router.post("/organisations/{org}/channels/sms", response_class=HTMLResponse)
+@router.post("/organisations/{org}/integrations/sms", response_class=HTMLResponse)
 async def save_sms(
     request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
 ) -> Response:
@@ -521,7 +532,7 @@ async def save_sms(
     return await _save(request, locale, context, org, ChannelKind.SMS, form, config, secret)
 
 
-@router.post("/organisations/{org}/channels/contact-center", response_class=HTMLResponse)
+@router.post("/organisations/{org}/integrations/contact-center", response_class=HTMLResponse)
 async def save_contact_center(
     request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
 ) -> Response:
@@ -549,7 +560,7 @@ async def save_contact_center(
     return await _form_page(request, locale, context, org, {}, 422, connection=form)
 
 
-@router.post("/organisations/{org}/channels/{channel}/remove", response_class=HTMLResponse)
+@router.post("/organisations/{org}/integrations/{channel}/remove", response_class=HTMLResponse)
 async def remove_channel(
     request: Request, org: str, channel: str, _: SameOrigin, context: Manage
 ) -> Response:

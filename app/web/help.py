@@ -242,8 +242,12 @@ TOPICS = (
         Permission.BOOKINGS_VIEW,
     ),
     HelpTopic("maintenance", ("/admin/maintenance",), Permission.SYSTEM_MAINTENANCE),
-    # ADR 0073: the channels of an organisation, with the sender domain check.
-    HelpTopic("channels", ("/admin/organisations/{org}/channels",), Permission.INTEGRATIONS_MANAGE),
+    # ADR 0073, ADR 0131: the organisation's integrations, with the sender domain check.
+    HelpTopic(
+        "organisation-integrations",
+        ("/admin/organisations/{org}/integrations",),
+        Permission.INTEGRATIONS_MANAGE,
+    ),
     # ADR 0085: the log destinations of the platform.
     HelpTopic(
         "logging",

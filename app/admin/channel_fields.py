@@ -1,7 +1,8 @@
-"""What the *Kanalen* page's cards share: the permission, the page address and the inputs.
+"""What the *Koppelingen* page's cards share: the permission, the page address and the inputs.
 
 The mail, SMS and contact-center cards of an organisation (ADR 0022, ADR 0032 point 9) live on
-one page under one permission; their write-only secret inputs render the same way.
+one page under one permission (ADR 0131 point 9); their write-only secret inputs render the
+same way.
 """
 
 from typing import Annotated
@@ -22,8 +23,8 @@ Manage = Annotated[
 
 
 def channels_url(org: str) -> str:
-    """Return the channels page of organisation ``org``."""
-    return f"/admin/organisations/{org}/channels"
+    """Return the *Koppelingen* page of organisation ``org``."""
+    return f"/admin/organisations/{org}/integrations"
 
 
 def value_of(form: FormData, name: str, stored: object) -> str:

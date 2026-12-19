@@ -511,6 +511,16 @@ OBJECTS = (
                         "analytics",
                         width=Width.WIDE,
                     ),
+                    # ADR 0131 point 9: every connection of the organisation to an outside
+                    # platform (mail, SMS, the alert bot, the contact center) on one page, with
+                    # the order of testing; it was *Kanalen* under *Participants* (ADR 0105).
+                    Screen(
+                        "organisation.integrations",
+                        "admin.tab.organisation_integrations",
+                        f"{_ORGANISATION}/integrations",
+                        Permission.INTEGRATIONS_MANAGE,
+                        "settings",
+                    ),
                 ),
             ),
             # ADR 0105: what participants see and receive. The tab's own page is the branding;
@@ -522,13 +532,6 @@ OBJECTS = (
                 Permission.BRANDING_MANAGE,
                 "palette",
                 subtabs=(
-                    Screen(
-                        "organisation.channels",
-                        "admin.tab.channels",
-                        f"{_ORGANISATION}/channels",
-                        Permission.INTEGRATIONS_MANAGE,
-                        "mail",
-                    ),
                     Screen(
                         "organisation.texts",
                         "admin.tab.texts",

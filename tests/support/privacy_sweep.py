@@ -399,7 +399,7 @@ async def mark(site: Site, monkeypatch: pytest.MonkeyPatch) -> Fixture:
     # ADR 0124 point 15: the secret of the message address, shown once on its own page.
     await connect_contact_center(site)
     made = await post_form(
-        site, "/admin/organisations/demo/channels/contact-center/message-secret", {}
+        site, "/admin/organisations/demo/integrations/contact-center/message-secret", {}
     )  # renders message_secret.html
     assert made.status_code == 200, made.text
     assert not marker_leaks(made.text, set()), "message secret page"

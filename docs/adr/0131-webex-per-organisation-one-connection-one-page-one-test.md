@@ -1,8 +1,8 @@
 # 0131. Webex per organisation: one connection, one page, one test
 
-Status: proposed (2026-12-19), requested by the product owner in the conversation of
-2026-12-19. Not built. Step 1 is to be built in the pull request that adds this ADR (ADR 0119);
-see *Build status*.
+Status: accepted (2026-12-19), requested by the product owner in the conversation of
+2026-12-19, who also decided open point O1 as recommended (point 4). Partly built: steps 0 and 1
+in the pull request that adds this ADR (ADR 0119); steps 2 to 6 are planned; see *Build status*.
 
 This ADR extends:
 - ADR 0032, the organisation's contact-center connection (points 9 to 13);
@@ -42,9 +42,9 @@ That causes four problems:
    *Kanalen* under *Deelnemers*, and each group's settings. *Kanalen* sits under *Deelnemers*
    because email and SMS reach participants, but the contact-center connection there does not.
 4. **Testing is uneven.** The checks on *Koppelingen* (ADR 0082 point 3, and the registration
-   check and delivery test of PR #929) test the installation's addresses only. An
-   organisation's own contact-center address and its subscription are only reached by a
-   group's check, which also creates a probe meeting and a probe task.
+   check and delivery test of PR #929) test the installation's addresses only. Nothing tests an
+   organisation's own contact-center address: the group check sends its test events to the
+   installation's addresses too.
 
 ## Decision
 
@@ -80,8 +80,8 @@ That causes four problems:
    without a Webex connection keeps meeting through the installation's Service App and its
    address `/webhooks/webex`, as ADR 0032 point 11 decided for the contact center. The minor
    after that drops the fallback. An installation with one organisation then enters the
-   Service App once, on that organisation's page. Open point O1 asks the product owner to
-   confirm this.
+   Service App once, on that organisation's page. The product owner decided this on 2026-12-19
+   (O1).
 5. **A meeting is changed through the connection that created it.** The booking records which
    connection made its meeting: `installation`, or the organisation's id. Moving, cancelling
    and the trial call use that connection, so a meeting created before an organisation
@@ -145,6 +145,21 @@ That causes four problems:
     Steps 1 to 3 run the code of `app/adapters/webhook_checks.py` with the organisation's
     `WebhookTargets`, as the installation's checks do. They are limited by the same `checks`
     rate limit and audited with the organisation.
+
+    The delivery test reaches an organisation's address through the gate of ADR 0124, unlike
+    the installation's. Two rules keep it honest there:
+    - **A test does not raise the alarm.** A test event carries an id with the self-test prefix
+      and is signed with the address's own secret. Only after the signature verifies does the
+      gate recognise it, answer `204` and record it in the ledger as a test. It is never counted
+      as unknown work for the alert of ADR 0124 points 10 and 12. An unsigned event with that
+      prefix is an ordinary refusal.
+    - **A list of networks is reported, not bypassed.** The source check runs first and stays
+      as it is. When the connection has a list, this server's own address is not on it, so the
+      test reports the refusal for the network. The page explains that the list holds the
+      platform's ranges.
+
+    Until step 4 the page lists only the steps that exist: the forms, the test email, the
+    sender-domain check, the test alert and each group's check.
 12. **Platform *Koppelingen* is the installation and an overview.** It keeps the installation's
     Service App, its checks and the fallback. Per organisation it shows a list row: the state
     of each service and a link to that organisation's *Koppelingen*. It never shows an edit
@@ -166,13 +181,12 @@ That causes four problems:
     column of point 5 names a connection, not a person, and is not purged. Every change to a
     connection is audited without a value.
 
-### Open for the product owner
+### Decided and open for the product owner
 
-- **O1. Does the installation's Service App stay?** The recommendation is to drop it after one
-  minor (point 4). That gives one rule for Meetings and Contact Center, and nothing stays
-  configured in two places. The alternative is to keep it as a lasting default for an
-  installation with one organisation.
-- **O2. May an organisation's admin read *Koppelingen*?** Seeing the state, without forms or
+- **O1. Does the installation's Service App stay?** Decided on 2026-12-19, as recommended: it
+  is dropped after one minor (point 4). That gives one rule for Meetings and Contact Center, and
+  nothing stays configured in two places.
+- **O2 (open). May an organisation's admin read *Koppelingen*?** Seeing the state, without forms or
   tests, would let them answer "is our Webex connected?" themselves. It needs a matrix change
   (`integrations.view` at the organisation level) and is a decision pull request of its own.
 
@@ -200,11 +214,11 @@ That causes four problems:
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR proposed | | planned |
-| 1 | Organisation → *Koppelingen*: *Kanalen* moves and is renamed, the old address redirects; the step list; the delivery test of the organisation's contact-center addresses with its `WebhookTargets`; the manual. In the same PR as this ADR | | planned |
+| 0 | ADR accepted, O1 decided | #PRNUM | merged |
+| 1 | Organisation → *Overview* → *Koppelingen*: *Kanalen* moves from *Participants* and is renamed; its old address redirects (308); the order of testing at the top of the page, one macro `admin/_test_steps.html` shared with platform *Koppelingen*; the manual topic `organisation-integrations`. In the same PR as this ADR | #PRNUM | merged |
 | 2 | The Webex connection: record, form, Service App check with the organisation's tokens; `webex_cc` reads its OAuth fields from it (expand, point 3) | | planned |
 | 3 | Meetings per organisation: the video provider per organisation, the booking's connection column (migration), the group check per organisation | | planned |
-| 4 | Webhooks per organisation: `/webhooks/webex/{organisation}` through the gate, its secret and rotation, *Webhooks registreren* per organisation, the registration check per organisation, `webhooks-reset --organisation` | | planned |
+| 4 | Webhooks per organisation: `/webhooks/webex/{organisation}` through the gate, its secret and rotation, *Webhooks registreren* per organisation, the registration check and the delivery test per organisation with the gate's rules for a test (point 11), `webhooks-reset --organisation` | | planned |
 | 5 | Platform *Koppelingen*: the overview row per organisation; runbook | | planned |
 | 6 | Contract in minor N+1: the contact-center record stops carrying OAuth fields; the installation's fallback ends (if O1 confirms point 4) | | planned |
 

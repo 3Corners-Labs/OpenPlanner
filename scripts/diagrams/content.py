@@ -593,7 +593,7 @@ LANES = (
         "DNS",
         "afzenderdomein van het kanaal",
         "TXT-vragen voor SPF, DKIM-selector en DMARC van het afzenderdomein",
-        "TXT-records, of geen antwoord; uitkomst op Kanalen",
+        "TXT-records, of geen antwoord; uitkomst op Koppelingen",
     ),
     Lane(
         ("VideoProvider",),

@@ -23,8 +23,8 @@ no longer be created.
 ## Channels
 
 A table with one row per organisation shows whether email and SMS are **Configured**, **Secret
-missing** or **Not configured**. The organisation's name leads to its **Channels** screen,
-where you change them (see [Channels](channels.md)).
+missing** or **Not configured**. The organisation's name leads to its **Integrations** screen,
+where you change them (see [the organisation's Integrations](organisation-integrations.md)).
 
 ## Check the Service App
 
@@ -74,7 +74,7 @@ by the alert *Events from the contact center*: then look at the registrations be
 
 The addresses and the Webex bot for alerts of the whole platform (updates, certificates, the
 background process, requests of no organisation). They work as for an organisation: see
-[Channels](channels.md). Creating the bot is step 11 of
+[the organisation's Integrations](organisation-integrations.md). Creating the bot is step 11 of
 [Setting up the contact center](contact-center-setup.md).
 
 ## Webhooks

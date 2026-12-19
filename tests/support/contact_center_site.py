@@ -16,7 +16,7 @@ from app.domain.contact_center import ContactCenterKind, Registration
 from tests.fakes.integrations import FakeOrganisationDispatchers
 from tests.support.admin_site import SAME_ORIGIN, SUPER, Site
 
-PAGE = "/admin/organisations/demo/channels"
+PAGE = "/admin/organisations/demo/integrations"
 
 
 FORM = {
@@ -97,7 +97,7 @@ async def _call_from(site: Site, address: str, secret: str | None = None) -> htt
 async def _pause(site: Site, state: str, org: str = "demo") -> httpx.Response:
     """Press the card's button: ``off`` pauses the deliveries, ``on`` resumes them."""
     return await site.client.post(
-        f"/admin/organisations/{org}/channels/contact-center/inbound",
+        f"/admin/organisations/{org}/integrations/contact-center/inbound",
         data={"inbound": state},
         headers=SAME_ORIGIN,
     )
