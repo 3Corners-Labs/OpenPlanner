@@ -3140,7 +3140,7 @@ msgid "admin.form.error.sms_api_base_url"
 msgstr "Vul een https-adres in zonder gebruikersnaam, query of anker."
 
 msgid "admin.form.error.sms_api_key"
-msgstr "Vul de API-sleutel in van hoogstens 512 tekens, zonder accenten en zonder spatie aan het begin of eind."
+msgstr "Vul de API-sleutel in van hoogstens 512 tekens: alleen de letters A–Z, cijfers en leestekens, zonder spatie aan het begin of eind."
 
 msgid "admin.form.error.sms_sender_id"
 msgstr "Gebruik hoogstens 11 letters, cijfers of spaties met minstens één letter, of een telefoonnummer."

@@ -93,16 +93,20 @@ async def test_a_password_is_stored_exactly_as_typed_spaces_included(site: Site)
     assert await _stored_secret(site, ChannelKind.EMAIL) == password
 
 
-async def test_an_api_key_with_an_outer_space_is_refused_not_trimmed(site: Site) -> None:
-    # The key travels in an HTTP header, which cannot carry it: say so instead of storing
-    # another key or one that fails every message.
+@pytest.mark.parametrize("key", ["other-key ", "other-\u4e2d-key"])
+async def test_an_api_key_a_header_cannot_carry_is_refused_and_the_rule_named(
+    site: Site, key: str
+) -> None:
+    # The key travels in an HTTP header as ASCII, without outer spaces: say so instead of
+    # storing another key or one that fails every message.
     await site.login_as(SUPER)
     await _post(site, "sms", SMS)
 
-    refused = await _post(site, "sms", {**SMS, "sms_api_key": "other-key "})
+    refused = await _post(site, "sms", {**SMS, "sms_api_key": key})
 
     assert refused.status_code == 422
     assert 'href="#sms_api_key"' in refused.text
+    assert "alleen de letters A–Z, cijfers en leestekens" in refused.text
     assert await _stored_secret(site, ChannelKind.SMS) == SMS["sms_api_key"]
 
 
