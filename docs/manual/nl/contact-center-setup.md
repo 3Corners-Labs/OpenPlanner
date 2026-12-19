@@ -121,6 +121,11 @@ toestaan. Geef de wachtrij een naam waar de routeringswaarde van de groep in sta
 (bijvoorbeeld `ACME_video_klantenservice` bij routeringswaarde `klantenservice`): dan toont de
 controle per groep welke wachtrij hij gebruikt.
 
+Routeert het contactcenter op skills, kies dan bij *Queue Routing Type* **Skills Based**; Control
+Hub biedt dat ook aan bij *Channel type* Work item. Een groep houdt dan één wachtrij en één team:
+de flow bepaalt per work item welke skills nodig zijn, en medewerkers met meerdere skills staan
+in dat ene team. Een wachtrij of een groep per skill is dan niet nodig.
+
 ## Stap 7. De velden van de groep in OpenPlanner
 
 Scherm: **Groepen → groep → Instellingen**, onderdeel **Koppelingen: video en contactcenter**.

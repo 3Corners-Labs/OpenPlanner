@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "name": "example",
+  "region": "eu1",
+  "variables": {"prefix": "LAB"},
+  "services": [
+    {
+      "slug": "balie",
+      "routing_value": "balie",
+      "channel": "{prefix}-openplanner-video",
+      "business_address": "afspraken@voorbeeld.nl",
+      "requirements": [["intake"], ["advies", "intake"]]
+    },
+    {
+      "slug": "inloop",
+      "task_kind": "conversation",
+      "channel": "{prefix}-openplanner-chat",
+      "business_address": "afspraken@voorbeeld.nl"
+    }
+  ],
+  "skills": [
+    {"name": "{prefix}_intake", "code": "intake", "type": "boolean"},
+    {"name": "{prefix}_advies", "code": "advies", "type": "boolean"}
+  ],
+  "skill_profiles": [
+    {"name": "{prefix}_balie_intake", "skills": [{"skill": "{prefix}_intake", "value": true}]},
+    {
+      "name": "{prefix}_balie_alles",
+      "skills": [
+        {"skill": "{prefix}_intake", "value": true},
+        {"skill": "{prefix}_advies", "value": true}
+      ]
+    }
+  ],
+  "multimedia_profiles": [
+    {"name": "{prefix}_openplanner", "work_item": 1, "custom_messaging": 1}
+  ],
+  "sites": [
+    {"name": "{prefix}", "multimedia_profile": "{prefix}_openplanner"}
+  ],
+  "desktop_layouts": [
+    {"name": "Global Layout", "description": "The tenant's default layout: not made here, so kept."}
+  ],
+  "teams": [
+    {
+      "name": "{prefix}_balie",
+      "site": "{prefix}",
+      "multimedia_profile": "{prefix}_openplanner",
+      "desktop_layout": "Global Layout"
+    }
+  ],
+  "users": [
+    {
+      "email": "agent1@voorbeeld.nl",
+      "teams": ["{prefix}_balie"],
+      "skill_profile": "{prefix}_balie_intake"
+    },
+    {
+      "email": "agent2@voorbeeld.nl",
+      "teams": ["{prefix}_balie"],
+      "skill_profile": "{prefix}_balie_alles"
+    }
+  ],
+  "queues": [
+    {
+      "name": "{prefix}_openplanner_balie",
+      "channel_type": "work_item",
+      "routing": "skills_based",
+      "teams": ["{prefix}_balie"]
+    },
+    {
+      "name": "{prefix}_openplanner_overig",
+      "channel_type": "work_item",
+      "routing": "longest_available_agent",
+      "teams": ["{prefix}_balie"]
+    },
+    {
+      "name": "{prefix}_openplanner_inloop",
+      "channel_type": "custom_messaging",
+      "routing": "longest_available_agent",
+      "teams": ["{prefix}_balie"]
+    }
+  ],
+  "channels": [
+    {"name": "{prefix}-openplanner-video", "type": "work_item"},
+    {"name": "{prefix}-openplanner-chat", "type": "custom_messaging"}
+  ],
+  "assets": [
+    {
+      "name": "{prefix}_openplanner",
+      "channel": "{prefix}-openplanner-video",
+      "business_address": "afspraken@voorbeeld.nl",
+      "data_schema": "openplanner"
+    },
+    {
+      "name": "{prefix}_openplanner_chat",
+      "channel": "{prefix}-openplanner-chat",
+      "business_address": "afspraken@voorbeeld.nl",
+      "message_webhook": "openplanner"
+    }
+  ],
+  "flows": [
+    {
+      "name": "{prefix}_openplanner_balie",
+      "probe": true,
+      "screen_pop": true,
+      "routes": [
+        {
+          "when": {"openplannerGroup": "balie", "openplannerSkills": "advies,intake"},
+          "require": [
+            {"skill": "{prefix}_advies", "value": true},
+            {"skill": "{prefix}_intake", "value": true}
+          ],
+          "queue": "{prefix}_openplanner_balie"
+        },
+        {
+          "when": {"openplannerGroup": "balie", "openplannerSkills": "intake"},
+          "require": [{"skill": "{prefix}_intake", "value": true}],
+          "queue": "{prefix}_openplanner_balie"
+        },
+        {"when": {"openplannerGroup": "balie"}, "queue": "{prefix}_openplanner_balie"}
+      ],
+      "fallback_queue": "{prefix}_openplanner_overig"
+    },
+    {
+      "name": "{prefix}_openplanner_inloop",
+      "routes": [{"when": {"openplannerGroup": "inloop"}, "queue": "{prefix}_openplanner_inloop"}],
+      "fallback_queue": "{prefix}_openplanner_inloop"
+    }
+  ],
+  "entry_points": [
+    {
+      "name": "{prefix}_openplanner_workitem",
+      "channel_type": "work_item",
+      "asset": "{prefix}_openplanner",
+      "flow": "{prefix}_openplanner_balie"
+    },
+    {
+      "name": "{prefix}_openplanner_chat",
+      "channel_type": "custom_messaging",
+      "asset": "{prefix}_openplanner_chat",
+      "flow": "{prefix}_openplanner_inloop"
+    }
+  ]
+}

@@ -116,6 +116,11 @@ RONA timeout. The agents' *multimedia profile* must allow work items. Name the q
 contains the group's routing value (for example `ACME_video_support` for routing value
 `support`): the check then shows per group which queue it uses.
 
+When the contact centre routes on skills, choose **Skills Based** as *Queue Routing Type*;
+Control Hub offers it for *Channel type* Work item too. A group then keeps one queue and one
+team: the flow decides per work item which skills are needed, and agents with several skills are
+in that one team. A queue or a group per skill is not needed.
+
 ## Step 7. The group's fields in OpenPlanner
 
 Screen: **Groups → group → Settings**, part **Integrations: video and contact centre**.

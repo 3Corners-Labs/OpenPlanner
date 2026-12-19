@@ -522,12 +522,15 @@ OBJECTS = (
                 Permission.BRANDING_MANAGE,
                 "palette",
                 subtabs=(
+                    # ADR 0131 step 1: the contact-center card's page *Inrichting* (read only).
                     Screen(
                         "organisation.channels",
                         "admin.tab.channels",
                         f"{_ORGANISATION}/channels",
                         Permission.INTEGRATIONS_MANAGE,
                         "mail",
+                        (f"{_ORGANISATION}/channels/contact-center/provisioning",),
+                        wide_subpages=(f"{_ORGANISATION}/channels/contact-center/provisioning",),
                     ),
                     Screen(
                         "organisation.texts",

@@ -102,6 +102,7 @@ from app.domain.closure_service import ClosureService
 from app.domain.configuration_service import ConfigurationPackageService
 from app.domain.contact_center_connection import ContactCenterConnectionService
 from app.domain.contact_center_dispatch import DispatcherChoice
+from app.domain.contact_center_provisioning_service import ContactCenterProvisioningService
 from app.domain.contact_service import ContactService
 from app.domain.csv_export import ExportLimits
 from app.domain.diagnostics import DiagnosticsService
@@ -818,6 +819,13 @@ def create_app(
             app.state.admin_service,
             app.state.contact_center_connections,
             lambda: app.state.integrations.organisations,
+        )
+        # ADR 0131 step 1: what the organisation's contact center needs and holds, read only.
+        app.state.contact_center_provisioning_service = ContactCenterProvisioningService(
+            uow,
+            app.state.admin_service,
+            app.state.contact_center_connections,
+            lambda: app.state.integrations.provisioning,
         )
         app.state.alert_target_service = AlertTargetService(
             uow,

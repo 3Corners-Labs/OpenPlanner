@@ -30,6 +30,7 @@ from app.domain.contact_center import ContactCenterKind
 from app.domain.ports import (
     Clock,
     ContactCenterDispatchers,
+    ContactCenterProvisioning,
     IntegrationChecker,
     OrganisationConnections,
     RequestLog,
@@ -47,7 +48,8 @@ class Integrations:
 
     ``dispatchers`` holds the installation's dispatcher per contact-center platform (ADR 0032
     point 5); ``organisations`` builds each organisation's own (point 9), ``None`` without a
-    settings key.
+    settings key. ``provisioning`` reads each organisation's tenant for the page *Inrichting*
+    (ADR 0131); the same adapter as ``organisations``.
     """
 
     tokens: WebexTokens | None = None
@@ -55,6 +57,7 @@ class Integrations:
     dispatchers: ContactCenterDispatchers = field(default_factory=dict)
     checker: IntegrationChecker | None = None
     organisations: OrganisationConnections | None = None
+    provisioning: ContactCenterProvisioning | None = None
 
     @property
     def dispatch_configured(self) -> bool:
@@ -149,7 +152,7 @@ def build_integrations(
     )
     organisations = _organisation_dispatchers(settings, engine, http, clock, security, request_log)
     if not client_id or secret is None or refresh is None:
-        return Integrations(organisations=organisations)
+        return Integrations(organisations=organisations, provisioning=organisations)
     config = ServiceAppConfig(
         client_id=client_id,
         client_secret=secret.get_secret_value(),
@@ -191,7 +194,7 @@ def build_integrations(
     dispatchers: ContactCenterDispatchers = (
         {ContactCenterKind.WEBEX_CC: dispatcher} if dispatcher else {}
     )
-    return Integrations(tokens, video, dispatchers, checker, organisations)
+    return Integrations(tokens, video, dispatchers, checker, organisations, organisations)
 
 
 def _organisation_dispatchers(

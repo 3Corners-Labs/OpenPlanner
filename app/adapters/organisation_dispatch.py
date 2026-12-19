@@ -8,9 +8,13 @@ connection changes (a digest of its fields, never a second copy of the secrets).
 A connection of another kind, or one without both OAuth secrets, gives no dispatcher: the
 organisation's tasks then wait for it and never go to the installation's tenant
 (``DispatcherChoice``).
+
+The same signed-in tokens read the tenant's configuration for provisioning (ADR 0131 step 1,
+``ContactCenterProvisioning``); nothing is written there.
 """
 
 import hashlib
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import httpx
@@ -22,7 +26,10 @@ from app.adapters.webex_auth import AuthorizedClient, ServiceAppConfig, WebexTok
 from app.adapters.webhook_registration import secret_update
 from app.adapters.webhooks import WXCC_INBOUND
 from app.adapters.wxcc import DESCRIPTOR, WxccTasks, wxcc_tasks
+from app.adapters.wxcc_provisioning import read_inventory
+from app.adapters.wxcc_provisioning import wanted as wxcc_wanted
 from app.domain.contact_center import ContactCenterKind, Registration
+from app.domain.contact_center_provisioning import GroupNeeds, Inventory, Wanted
 from app.domain.ports import (
     Clock,
     IntegrationError,
@@ -123,6 +130,31 @@ class OrganisationWxcc:
             return await update(client, credentials.api_base_url, target, secret)
         except IntegrationError as error:
             return Registration.FAILED if error.retryable else Registration.REFUSED
+
+    def supports(self, kind: ContactCenterKind) -> bool:
+        """Whether connections of ``kind`` are provisioned here: Webex Contact Center only."""
+        return kind is ContactCenterKind.WEBEX_CC
+
+    def wanted(
+        self, prefix: str, groups: Sequence[GroupNeeds], skill_codes: Sequence[str]
+    ) -> tuple[Wanted, ...]:
+        """Return the objects ``groups`` need in a WxCC tenant (``wxcc_provisioning.wanted``)."""
+        return wxcc_wanted(prefix, groups, skill_codes)
+
+    async def inventory(self, organisation_id: int) -> Inventory | None:
+        """Read the organisation's tenant with its own Service App; ``None`` without tokens.
+
+        Raises:
+            IntegrationError: When the token is refused or the tenant cannot be read.
+        """
+        credentials = await self._connections.credentials(organisation_id)
+        if credentials is None:
+            return None
+        built = self._build(organisation_id, credentials, ContactCenterKind.WEBEX_CC)
+        if built is None:
+            return None
+        token = await built.tokens.access_token()
+        return await read_inventory(self._http, token, credentials.api_base_url)
 
     def _build(
         self, organisation_id: int, credentials: ConnectionCredentials, kind: ContactCenterKind

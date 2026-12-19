@@ -162,6 +162,9 @@ PATHS: dict[str, str] = {
     "/admin/organisations/{org}/branding": "/admin/organisations/demo/branding",
     "/admin/organisations/{org}/branding/theme.css": "/admin/organisations/demo/branding/theme.css",
     "/admin/organisations/{org}/channels": "/admin/organisations/demo/channels",
+    "/admin/organisations/{org}/channels/contact-center/provisioning": (
+        "/admin/organisations/demo/channels/contact-center/provisioning"
+    ),
     "/admin/organisations/{org}/holidays": "/admin/organisations/demo/holidays",
     "/admin/organisations/{org}/closure": "/admin/organisations/demo/closure",
     "/admin/organisations/{org}/contacts": "/admin/organisations/demo/contacts",
