@@ -1,18 +1,18 @@
 """The shape of ``CHANGELOG.md``: one ``##`` section per release, newest first.
 
 This module is the one reader and writer of that shape. The release PR (``scripts/release_pr.py``)
-writes a release's heading and merges the sections of a maintenance line; the portal's release
-notes (``app.web.release_notes``) show the sections. A release is ``## 0.6.0 (2026-11-14)``
-(the date may be missing in old entries), and what merged after the last release is
-``## Unreleased``. Any other ``##`` heading, and a ``##`` line inside a fenced code block, is part
-of the section above it, so splitting never drops text.
+releases the unreleased section and merges the sections of a maintenance line; the portal's release
+notes (``app.web.release_notes``) show the sections. A release is ``## 0.6.0 (2026-11-14)`` (the
+date may be missing in old entries), and what merged after the last release is ``## Unreleased``.
+Any other ``##`` heading, and a ``##`` line inside a fenced code block, is part of the section above
+it, so splitting never drops text.
 """
 
 import re
 from dataclasses import dataclass, replace
 from datetime import date
 
-from app.domain.updates import Version, valid_release
+from app.domain.updates import Version
 
 UNRELEASED = "## Unreleased"
 """The heading of what merged after the last release."""
@@ -51,13 +51,14 @@ def _opens(line: str) -> tuple[Version | None, date | None] | None:
     if line.rstrip() == UNRELEASED:
         return None, None
     match = _HEADING.match(line)
-    if match is None or not valid_release(match.group(1)):
+    version = Version.parse_release(match.group(1)) if match else None
+    if match is None or version is None:
         return None
     try:
         released = date.fromisoformat(match.group(2)) if match.group(2) else None
     except ValueError:
         released = None
-    return Version.parse(match.group(1)), released
+    return version, released
 
 
 def split(text: str) -> tuple[str, tuple[Section, ...]]:
@@ -83,6 +84,25 @@ def split(text: str) -> tuple[str, tuple[Section, ...]]:
         else:
             head.append(line)
     return "".join(head), tuple(Section(v, d, "".join(body)) for v, d, body in sections)
+
+
+def release(text: str, version: str, released: str) -> str:
+    """Return ``text`` with its unreleased section released as ``version`` on ``released``.
+
+    The section's heading becomes ``heading(version, released)`` and a fresh, empty
+    ``## Unreleased`` goes above it.
+
+    Raises:
+        ValueError: The changelog has no unreleased section.
+    """
+    head, sections = split(text)
+    for index, section in enumerate(sections):
+        if section.version is None:
+            body = section.text.partition("\n")[2]
+            done = f"{UNRELEASED}\n\n{heading(version, released)}\n{body}"
+            rest = "".join(s.text for s in sections[index + 1 :])
+            return head + "".join(s.text for s in sections[:index]) + done + rest
+    raise ValueError("CHANGELOG.md has no `## Unreleased` heading")
 
 
 def section_of(sections: tuple[Section, ...], running: Version | None) -> Section | None:

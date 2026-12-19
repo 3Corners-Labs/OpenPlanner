@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from app.domain.changelog import UNRELEASED, Section, heading, section_of, split
+from app.domain.changelog import UNRELEASED, Section, heading, release, section_of, split
 from app.domain.updates import Version
 
 TEXT = """# Changelog
@@ -115,3 +115,22 @@ def test_a_candidate_has_no_section_while_the_unreleased_one_is_empty() -> None:
     sections = split(f"{UNRELEASED}\n\n## 0.6.0 (2026-11-14)\n")[1]
 
     assert section_of(sections, Version(0, 7, 0, 1)) is None
+
+
+def test_release_turns_the_unreleased_section_into_the_release() -> None:
+    text = (
+        "# Changelog\n\n## Unreleased \n\n- New.\n\n"
+        "```\n## Unreleased\n```\n\n## 0.6.0 (2026-11-14)\n"
+    )
+
+    released = release(text, "0.7.0", "2026-12-19")
+
+    assert released.startswith("# Changelog\n\n## Unreleased\n\n## 0.7.0 (2026-12-19)\n\n- New.")
+    assert released.count("## Unreleased") == 2  # the fresh one, and the line in the code block
+    assert released.endswith("## 0.6.0 (2026-11-14)\n")
+    assert section_of(split(released)[1], Version(0, 7, 0)) is not None
+
+
+def test_release_needs_an_unreleased_section() -> None:
+    with pytest.raises(ValueError, match="no `## Unreleased`"):
+        release("# Changelog\n\n## 0.6.0 (2026-11-14)\n", "0.7.0", "2026-12-19")

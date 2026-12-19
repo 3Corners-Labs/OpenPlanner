@@ -1,16 +1,16 @@
 """The open-source components the running application is made of, read from what is installed.
 
-The portal lists them for transparency (*Handleiding* → *Componenten*). Nothing is kept in a list
-by hand: the Python packages are the distributions installed next to the application (in the
-image exactly the locked runtime set, ``uv sync --no-dev``; in a development checkout the
+The portal lists them for transparency (*Handleiding* → *Open-sourcecomponenten*). Nothing is kept
+in a list by hand: the Python packages are the distributions installed next to the application (in
+the image exactly the locked runtime set, ``uv sync --no-dev``; in a development checkout the
 development tools as well), each with the version, licence and project address its own package
 metadata states. A vendored front-end file (ADR 0118, 0123) is listed only while it ships: placed
 and matching the checksum of its manifest (``app.adapters.vendored_files``).
 
-The licence is what the package declares, not a legal review: the review of every dependency is
-in ``docs/dependencies.md`` and CI checks the licences against the allowed list. A project
-address is offered only as an ``https://`` URL, so package metadata can never put another kind of
-link in the page.
+The licence is what the package declares, not a legal review: the review of every dependency is in
+``docs/dependencies.md`` and CI checks the licences against the allowed list. A project address is
+offered only as an ``https://`` URL, so package metadata can never put another kind of link in the
+page.
 """
 
 import re
@@ -22,7 +22,7 @@ from typing import Protocol
 
 import structlog
 
-from app.adapters.vendored_files import STATIC_VENDOR, file_matches, manifests
+from app.adapters.vendored_files import STATIC_VENDOR, ManifestError, file_matches, manifests
 
 log = structlog.get_logger()
 
@@ -140,7 +140,7 @@ def frontend_components(vendor: Path) -> list[Component]:
     """
     try:
         found = manifests(vendor)
-    except (KeyError, ValueError) as error:
+    except ManifestError as error:
         log.warning("components.vendor_manifest_unreadable", error=type(error).__name__)
         return []
     return [Component(m.name, m.version, None, None) for m in found if file_matches(m)]

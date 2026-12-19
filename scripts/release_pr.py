@@ -47,7 +47,6 @@ from scripts.release_plan import (
 
 _PYPROJECT_VERSION = re.compile(r'^(version = ")[^"]+(")$', re.M)
 _LOCK_VERSION = re.compile(r'(\[\[package\]\]\nname = "openplanner"\nversion = ")[^"]+(")')
-_UNRELEASED = re.compile(rf"^{changelog.UNRELEASED}\n", re.M)
 _PUBLICCODE_VERSION = re.compile(r'^(softwareVersion: ")[^"]+(")$', re.M)
 _PUBLICCODE_DATE = re.compile(r'^(releaseDate: ")[^"]+(")$', re.M)
 
@@ -135,13 +134,9 @@ def release_changelog(text: str, version: str, date: str) -> str:
     """Return ``CHANGELOG.md`` with *Unreleased* released as ``version`` on ``date``.
 
     The heading ``## Unreleased`` becomes ``## X.Y.Z (date)`` and a fresh, empty
-    ``## Unreleased`` goes above it, as the runbook describes.
+    ``## Unreleased`` goes above it, as the runbook describes (``app.domain.changelog``).
     """
-    released = f"{changelog.UNRELEASED}\n\n{changelog.heading(version, date)}\n"
-    text, count = _UNRELEASED.subn(released, text, count=1)
-    if count != 1:
-        raise ValueError("CHANGELOG.md has no `## Unreleased` heading")
-    return text
+    return changelog.release(text, version, date)
 
 
 def merge_changelogs(text: str, others: Sequence[str]) -> str:

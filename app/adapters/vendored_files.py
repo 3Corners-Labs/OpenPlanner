@@ -27,6 +27,7 @@ import json
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+from typing import Any
 
 MANIFEST = "manifest.json"
 STATIC_VENDOR = Path(__file__).resolve().parent.parent / "web" / "static" / "vendor"
@@ -85,18 +86,34 @@ def file_matches(manifest: Manifest) -> bool:
     )
 
 
+class ManifestError(ValueError):
+    """A manifest that cannot be used, the one error ``load`` raises.
+
+    It is unreadable, not JSON, lacks a field or has one of the wrong shape, or names a
+    ``file`` that is not a bare file name (empty or holding a path separator, so the manifest
+    could point out of its folder).
+    """
+
+
 def load(path: Path) -> Manifest:
     """Read the manifest at ``path``.
 
     Raises:
-        KeyError: A required field is missing.
-        ValueError: ``file`` is not a bare file name (it is empty or holds a path separator, so
-            the manifest could point out of its folder).
+        ManifestError: The manifest cannot be read or used (see the class).
     """
-    data = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        return _parse(path, json.loads(path.read_text(encoding="utf-8")))
+    except ManifestError:
+        raise
+    except (OSError, KeyError, ValueError, TypeError, AttributeError) as error:
+        raise ManifestError(f"{path.parent.name}: {type(error).__name__}") from error
+
+
+def _parse(path: Path, data: dict[str, Any]) -> Manifest:
+    """Return the manifest of ``data`` read from ``path``."""
     name = str(data["file"])
     if not name or Path(name).name != name or name in {".", ".."}:
-        raise ValueError("the manifest's file must be a bare file name")
+        raise ManifestError("the manifest's file must be a bare file name")
     checksum = data.get("checksum") or {}
     return Manifest(
         path=path,
@@ -113,8 +130,7 @@ def manifests(folder: Path = STATIC_VENDOR) -> list[Manifest]:
     """Return every manifest one level under ``folder``, in path order.
 
     Raises:
-        KeyError: A manifest lacks a required field.
-        ValueError: A manifest is not JSON or names a path (``load``).
+        ManifestError: A manifest cannot be read or used.
     """
     return [load(path) for path in sorted(folder.glob(f"*/{MANIFEST}"))]
 
@@ -173,7 +189,7 @@ class VendoredFile:
         if self._manifest is None or self._manifest[0] != stamp:
             try:
                 manifest: Manifest | None = load(self._folder / MANIFEST)
-            except (OSError, KeyError, ValueError, TypeError, AttributeError):
+            except ManifestError:
                 manifest = None
             self._manifest = (stamp, manifest)
         return self._manifest[1]

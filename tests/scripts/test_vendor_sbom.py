@@ -17,7 +17,7 @@ def _root(
     tmp_path: Path,
     *,
     placed: bytes | None,
-    checksum_of: str | None = "3.13.0",
+    checksum_version: str | None = "3.13.0",
     sha256: str | None = None,
 ) -> Path:
     """A repository with the manifest, its file when ``placed``, and the checksum of ``DATA``."""
@@ -25,9 +25,9 @@ def _root(
         tmp_path / VENDOR_DIRECTORY / "webex",
         file="meetings.min.js",
         content=placed,
-        checksum_of=DATA if checksum_of is not None else None,
-        sha256=sha256 if checksum_of is not None else None,
-        checksum_version=checksum_of,
+        checksum_of=DATA if checksum_version is not None else None,
+        sha256=sha256 if checksum_version is not None else None,
+        checksum_version=checksum_version,
         name="webex",
         version="3.13.0",
         source="npm package webex",
@@ -57,7 +57,7 @@ def test_a_placed_file_that_matches_its_checksum_is_listed(tmp_path: Path) -> No
 def test_an_absent_file_adds_nothing_and_the_command_succeeds(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    root = _root(tmp_path, placed=None, checksum_of=None)
+    root = _root(tmp_path, placed=None, checksum_version=None)
     path = _sbom(tmp_path)
 
     assert main(["vendor_sbom", str(path)], root) == 0
@@ -78,8 +78,8 @@ def test_the_command_lists_a_matching_file(tmp_path: Path) -> None:
     "root_args",
     [
         {"placed": b"another file"},  # other bytes than the checksum names
-        {"placed": DATA, "checksum_of": "3.12.0"},  # a checksum of an older version
-        {"placed": DATA, "checksum_of": None},  # no checksum at all
+        {"placed": DATA, "checksum_version": "3.12.0"},  # a checksum of an older version
+        {"placed": DATA, "checksum_version": None},  # no checksum at all
     ],
     ids=["other-bytes", "other-version", "no-checksum"],
 )
