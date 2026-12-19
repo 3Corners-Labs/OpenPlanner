@@ -1,5 +1,9 @@
 # 0071. A trial call on Webex ahead of the appointment
 
+Amended by ADR 0133 (2026-12-19): for a service that uses the call page of our own the trial call
+is a test call in that page and makes no Webex meeting; this ADR stands for a service whose
+participants join through the platform's own page.
+
 Status: accepted (2026-10-30), requested by the product owner. Extends ADR 0017 (video through
 the Webex Meetings API). Settings per ADR 0042. Touches open point O8 (accessibility of the
 video call). Note (2026-11-01 review): the test site ignores `TRIAL_OPTIONS` (ADR 0075 finding

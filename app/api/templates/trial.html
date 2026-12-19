@@ -11,7 +11,7 @@
 <div class="notice notice--warning" role="alert"><p>{{ _("trial.failed") }}</p></div>
 {% endif %}
 {% if state == "available" or state == "active" %}
-{#- For a service that uses the call page (ADR 0123 point 9) the trial call opens on it, in words that never name the video platform. -#}
+{#- For a service that uses the call page (ADR 0133) the test call runs on it, with no meeting, in words that never name the video platform. -#}
 <p>{{ _("trial.page.intro" if call_page else "trial.intro") }}</p>
 <ul>
   <li>{{ _("trial.check.camera") }}</li>
@@ -22,7 +22,9 @@
 <p>{{ _("trial.page.alone" if call_page else "trial.alone") }}</p>
 <p>{{ _("trial.page.browser" if call_page else "trial.browser_choice" if redirect == "choice" else "trial.browser") }}</p>
 {% endif %}
-{% if state == "available" %}
+{% if state == "available" and call_page %}
+<p><a class="button button--large" href="/b/m/{{ ref }}/test/call">{{ _("trial.page.open") }}</a></p>
+{% elif state == "available" %}
 <form method="post" action="/b/m/{{ ref }}/test">
   <p>{{ _("trial.open_hint", minutes=minutes) }}</p>
   <p><button type="submit" class="button button--large">{{ _("trial.open") }}</button></p>

@@ -97,7 +97,6 @@ from app.domain.privacy_statement import privacy_link
 from app.domain.scheduling import Group
 from app.domain.services import BookingDetails, BookingService
 from app.domain.trial_call_service import TrialCallService, TrialView
-from app.i18n.dates import format_clock
 from app.web.contact_labels import contact_service, contact_view
 from app.web.error_pages import refuse_rate_limited
 from app.web.locale import RequestLocale, resolve_locale
@@ -120,6 +119,10 @@ NO_STORE = {"cache-control": "no-store"}
 """A token, or the answer that there is none, is never kept by a browser or a proxy."""
 
 
+# The address the test call gives for every route of a real call: it joins nothing (ADR 0133).
+NOTHING_TO_JOIN = ""
+
+
 async def _page_context(
     request: Request,
     locale: RequestLocale,
@@ -134,19 +137,18 @@ async def _page_context(
     other_way_href: str,
     back_href: str,
     back_text: str = "join.back",
-    trial_until: str | None = None,
+    test_call: bool = False,
 ) -> dict[str, object]:
-    """Return what ``call.html`` needs for the appointment's page or the trial call's page.
+    """Return what ``call.html`` needs for the appointment's page or the test call's page.
 
-    The two pages are the same page (ADR 0123 point 9); only the addresses differ: the token and
-    the staff address (none for a trial call: nobody is waiting in it), where "join another way"
-    and "back" lead (``back_text`` is the catalogue key of the back link's words, which must
-    say where it leads), and ``trial_until`` (when the trial call closes), which turns the start
-    state's line about the time into the trial's. Everything the browser may see is decided here.
+    The two pages are one template (ADR 0133). The test call has no meeting: no token, no staff
+    address, no SDK file and no way into the platform, and it shows the echo test in the place of
+    the button that joins. ``back_text`` is the catalogue key of the back link's words, which
+    must say where it leads. Everything the browser may see is decided here.
     """
     offer = other_way_offer(group, current.embedded_call_webex_option)
     sdk: VendoredFile = request.app.state.call_sdk
-    sdk_file = sdk.offer()
+    sdk_file = None if test_call else sdk.offer()
     sdk_src = ""
     if sdk_file is not None:
         try:
@@ -157,7 +159,8 @@ async def _page_context(
         "group": group,
         "ref": public_ref,
         "slot_label": slot,
-        "trial_until": trial_until,
+        "test_call": test_call,
+        "echo_seconds": current.test_call_echo_seconds,
         # The address a participant sees in their address bar is the installation's public one
         # (ADR 0086 point 4: never an address read from the request).
         "host": urlsplit(current.public_base_url).hostname or "",
@@ -166,8 +169,8 @@ async def _page_context(
         "other_way_href": other_way_href,
         "back_href": back_href,
         "back_text": back_text,
-        "other_way_before": shows_other_way(offer, failed=False),
-        "other_way_failed": shows_other_way(offer, failed=True),
+        "other_way_before": not test_call and shows_other_way(offer, failed=False),
+        "other_way_failed": not test_call and shows_other_way(offer, failed=True),
         # The organisation's privacy statement, linked from the line about the external service
         # (point 5): only an https address (``privacy_link`` checks it again where it is shown).
         "privacy_url": privacy_link(current.privacy_statement_url) or "",
@@ -295,7 +298,7 @@ async def call_staff(request: Request, public_ref: str) -> Response:
 
 
 async def _trial_view(request: Request, public_ref: str) -> tuple[TrialView, PublicRef]:
-    """Return the view of the participant's trial call for a service that uses the page.
+    """Return the view of the participant's test call for a service that uses the page.
 
     The same order of refusals as the appointment's routes: the switch, then the participant's
     session, then the service's choice.
@@ -316,62 +319,39 @@ async def _trial_view(request: Request, public_ref: str) -> tuple[TrialView, Pub
 @router.get("/b/m/{public_ref}/test/call", response_class=HTMLResponse)
 @limiter.limit(read_limit)
 async def trial_call_page(request: Request, public_ref: str) -> Response:
-    """Show the call page on the participant's open trial call (ADR 0123 point 9).
+    """Show the test call of the participant's booking, in the call page (ADR 0133).
+
+    The page makes no meeting and asks for no token: it is the call page's start state and device
+    check with the echo test in the place of the button that joins.
 
     Raises:
         HTTPException: ``404`` while ``embedded_call_enabled`` is off and for a booking of a
-            service that did not choose the page. A trial call that is not open sends the
-            participant back to the trial page (``303``).
+            service that did not choose the page. A test call that is not on offer (no video,
+            the switch off, not confirmed, started) sends the participant back to the trial
+            page (``303``).
     """
     _, ref = await _trial_view(request, public_ref)
     trials: TrialCallService = request.app.state.trial_call_service
-    view = await trials.enter_page(ref)
+    view = await trials.enter_test_call(ref)
     if view is None:
         return RedirectResponse(f"/b/m/{public_ref}/test", status_code=303)
     locale = resolve_locale(request)
     current = follow(request, view.group.organisation_id)
-    group = view.group
-    until = format_clock(view.expires_at, group.tz, locale.code) if view.expires_at else ""
     context = await _page_context(
         request,
         locale,
         current,
-        group,
+        view.group,
         public_ref,
-        slot=until,
-        token_url=f"/b/m/{public_ref}/test/call/token",
-        staff_url="",  # nobody waits in a trial call, so there is nobody to name
-        other_way_href=f"/b/m/{public_ref}/test/go",
+        slot="",
+        token_url=NOTHING_TO_JOIN,
+        staff_url=NOTHING_TO_JOIN,
+        other_way_href=NOTHING_TO_JOIN,
         back_href=f"/b/m/{public_ref}/test",
         back_text="trial.page.back",
-        trial_until=until,
+        test_call=True,
     )
-    return await participant_call_page(request, locale, "call.html", group, context)
-
-
-@router.post("/b/m/{public_ref}/test/call/token")
-@limiter.limit(read_limit)
-async def trial_call_token(request: Request, public_ref: str, _: SameOrigin) -> Response:
-    """Hand the call page a guest token for the open trial call (ADR 0123 point 9).
-
-    As ``call_token``: the participant's session, the form protection, the same budget per
-    booking and the same guest; only the meeting is the trial call's, and only while it is open.
-
-    Raises:
-        HTTPException: ``404`` while ``embedded_call_enabled`` is off and for a booking of a
-            service that did not choose the page.
-    """
-    view, _ref = await _trial_view(request, public_ref)
-    current = follow(request, view.group.organisation_id)
-    service: CallTokenService = request.app.state.call_token_service
-    outcome = await service.issue_trial(
-        view.booking,
-        view.group,
-        DisplayNameMode(current.embedded_call_display_name),
-        _guest_term(request, view.group),
-        lambda: within_call_token_limit(public_ref),
-    )
-    return await _token_response(request, outcome)
+    return await participant_call_page(request, locale, "call.html", view.group, context)
 
 
 def _answer(token: CallToken) -> JSONResponse:

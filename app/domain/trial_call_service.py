@@ -4,8 +4,8 @@
     open   ─► AVAILABLE: schedule the meeting at Webex ─► locked tx: store, count, plan the
               delete job ─► record ``trial_created``; ACTIVE: reuse; anything else: unchanged
     join   ─► the link of an ACTIVE trial call, recorded as ``trial_joined``
-    enter  ─► for a service that uses the call page (ADR 0123 point 9): the open trial call is
-              entered in our page, recorded as ``trial_joined`` too
+    enter  ─► for a service that uses the call page (ADR 0133): the test call has no meeting;
+              opening it in our page is recorded once as ``trial_joined`` (detail ``own_page``)
 
 The meeting is scheduled outside the write lock (a slow Webex must not hold the database). If
 two requests race, the second finds the first one stored and deletes its own meeting again. A
@@ -34,8 +34,17 @@ from app.domain.ports import (
 )
 from app.domain.scheduling import Group
 from app.domain.tokens import hash_token, token_matches
-from app.domain.trial_call import CLEANUP_DELAY, TrialState, trial_request, trial_state
+from app.domain.trial_call import (
+    CLEANUP_DELAY,
+    TrialState,
+    page_test_state,
+    trial_request,
+    trial_state,
+)
 from app.domain.video_choice import VideoChoice, joins
+
+OWN_PAGE = "own_page"
+"""The detail of the ``trial_joined`` event of a test call in the call page (ADR 0133)."""
 
 
 @dataclass(frozen=True)
@@ -44,8 +53,9 @@ class TrialView:
 
     ``failed`` is set when this very request tried to open one and Webex refused or could not
     be reached. ``calls_left`` counts the trial calls the booking may still open. ``call_page``
-    says that the booking's service uses the call page of our own (ADR 0123 point 9): the page
-    then speaks of a call in this browser and its button leads to the call page.
+    says that the booking's service uses the call page of our own (ADR 0133): its test call
+    runs in this browser and has no meeting, so ``expires_at`` and ``calls_left`` do not apply
+    and its button leads to the call page.
     """
 
     group: Group
@@ -101,19 +111,21 @@ class TrialCallService:
     async def open(self, management_token: str | PublicRef) -> TrialView:
         """Open a trial call when the booking may have one, else return its state unchanged.
 
+        A service that uses the call page makes no meeting (ADR 0133): there is nothing to open.
+
         Raises:
             DomainError: ``booking_not_found``.
         """
         async with self._uow.read() as tx:
             booking, group = await self._load(tx, management_token)
         view = self._view(booking, group)
-        if view.state is not TrialState.AVAILABLE:
+        if view.state is not TrialState.AVAILABLE or view.call_page:
             return view
         chosen = await self._video.for_booking(booking, group.organisation_id)
         if chosen is None:  # no connection can make it
             return self._view(booking, group, can_open=False)
         now = self._clock.now()
-        request = trial_request(group, now, call_page=self._uses_page(group))
+        request = trial_request(group, now)
         try:
             meeting = await chosen.provider.create_meeting(request)
         except IntegrationError as error:
@@ -181,13 +193,13 @@ class TrialCallService:
         await self._integration.record(_id(booking), EventKind.TRIAL_JOINED, detail=shape.value)
         return link
 
-    async def enter_page(self, management_token: str | PublicRef) -> TrialView | None:
-        """Record, once per trial call, that the participant opened the call page on it.
+    async def enter_test_call(self, management_token: str | PublicRef) -> TrialView | None:
+        """Record, once per booking, that the participant opened the test call in the page.
 
-        For a service that uses the call page only (ADR 0123 point 9). The event is written the
-        first time the page is opened on this trial call, so a reload adds no row. ``None`` when
-        there is no open trial call or the service does not use the page: the caller sends the
-        participant back to the trial page.
+        For a service that uses the call page only (ADR 0133). The event is written the first
+        time and carries no content, so a reload adds no row. ``None`` when the test call is not
+        on offer or the service does not use the page: the caller sends the participant back to
+        the trial page.
 
         Raises:
             DomainError: ``booking_not_found``.
@@ -195,32 +207,33 @@ class TrialCallService:
         async with self._uow.read() as tx:
             booking, group = await self._load(tx, management_token)
             events = await tx.get_booking_events(_id(booking))
-        state = trial_state(booking, group, self._clock.now())
-        if not self._uses_page(group) or state is not TrialState.ACTIVE:
+        view = self._view(booking, group)
+        if not view.call_page or view.state is not TrialState.AVAILABLE:
             return None
-        opened = max((e.at for e in events if e.kind is EventKind.TRIAL_CREATED), default=None)
-        seen = any(
-            e.kind is EventKind.TRIAL_JOINED and (opened is None or e.at >= opened) for e in events
-        )
-        if not seen:
-            await self._integration.record(_id(booking), EventKind.TRIAL_JOINED, detail="embedded")
-        return self._view(booking, group)
+        if not any(e.kind is EventKind.TRIAL_JOINED and e.detail == OWN_PAGE for e in events):
+            await self._integration.record(_id(booking), EventKind.TRIAL_JOINED, detail=OWN_PAGE)
+        return view
 
     async def _can_open(self, booking: Booking, group: Group) -> bool:
         """Whether a connection could make the trial call; asked only when one may be opened."""
-        if trial_state(booking, group, self._clock.now()) is not TrialState.AVAILABLE:
+        if self._uses_page(group) or (
+            trial_state(booking, group, self._clock.now()) is not TrialState.AVAILABLE
+        ):
             return True
         return await self._video.for_booking(booking, group.organisation_id) is not None
 
     def _view(self, booking: Booking, group: Group, *, can_open: bool = True) -> TrialView:
         """Return the page's view of ``booking`` now; ``can_open`` from ``_can_open``."""
+        if self._uses_page(group):  # the test call of ADR 0133: no meeting, no count
+            state = page_test_state(booking, group, self._clock.now())
+            return TrialView(group, booking, state, call_page=True)
         state = trial_state(booking, group, self._clock.now())
         # Only opening a new trial call needs Webex; one that is already open keeps its way in.
         if state is TrialState.AVAILABLE and not can_open:
             state = TrialState.OFF
         expires = booking.trial.expires_at if booking.trial and state is TrialState.ACTIVE else None
         left = max(0, group.trial_calls_per_booking - booking.trial_count)
-        return TrialView(group, booking, state, expires, left, call_page=self._uses_page(group))
+        return TrialView(group, booking, state, expires, left)
 
     async def _load(
         self, tx: Transaction, management_token: str | PublicRef

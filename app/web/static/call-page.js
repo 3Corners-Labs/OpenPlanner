@@ -14,7 +14,8 @@
  * lobby, leaving), call-media.js the participant's camera, microphone and screen in the call,
  * call-captions.js the captions, call-remote.js the other side's picture, sound and screen,
  * call-render.js how the call's parts look, call-events.js what the meeting tells the page,
- * call-chat.js the chat beside the call (step 7c), call-poll.js the one poll of our own server for who the
+ * call-chat.js the chat beside the call (step 7c), call-echo.js the echo test of the test call
+ * (ADR 0133, loaded only there), call-poll.js the one poll of our own server for who the
  * participant talks to and for what is new in the chat. They only define;
  * this file, loaded last, starts them.
  *
@@ -277,6 +278,7 @@
     view.bar(state);
     app.chat.sync(state);
     app.poll.sync(state);
+    app.echo.sync(state);
   }
   // ---- what the participant does -----------------------------------------------------------------
   function join() {
@@ -339,12 +341,22 @@
     };
   }
 
+  // Only the test call has the echo test (ADR 0133): any other page has a block that wants nothing.
+  if (!app.echo) {
+    app.echo = {
+      init: function () {},
+      sync: function () {},
+      reset: function () {},
+    };
+  }
+
   app.sound.init();
   app.devices.init();
   app.connection.init();
   app.remote.init();
   app.chat.init();
   app.poll.init();
+  app.echo.init();
 
   $$("[data-call-browser]").forEach(function (step) {
     step.hidden = step.dataset.callBrowser !== (safari ? "safari" : "other");

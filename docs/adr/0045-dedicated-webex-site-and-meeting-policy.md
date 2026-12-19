@@ -7,6 +7,14 @@ Note (2026-11-01 review): the fixed meeting rules (no join before the host, lobb
 with the trial meeting of ADR 0071 (`TRIAL_OPTIONS`); ADR 0075 finding 5 shows a site with
 such rules keeps the trial participant in the lobby. The settings registry of ADR 0042 now
 exists (`app/domain/settings_registry.py`). To be resolved before acceptance.
+Note (2026-12-19 inventory, decided by the product owner): the trial is a separate Webex meeting
+and is **outside** this meeting policy (`TRIAL_OPTIONS` stays an exception of ADR 0071, not of
+`MeetingPolicy`); for a service that uses the call page the trial is replaced by a test call in
+our own page that makes no meeting (ADR 0133), so the floor's fixed lobby no longer clashes with
+it. An organisation has **one** Webex Meetings site (point 1 stands), so `webex_site_url` is a
+setting of the organisation's Webex connection (ADR 0131), not of a group; only
+`video_template_id` stays per group. The conflict above is resolved; the rest of this ADR is
+still proposed and nothing of it is built.
 
 ## Context
 
@@ -208,6 +216,21 @@ new ADR):
 | `enabledBreakoutSessions`, `enabledLiveStream`, `enabledWebcastView` | false | one-to-one service conversation |
 | `requireAttendeeLogin` | false | participants never log in |
 | `siteUrl` | `webex_site_url` | the floor lives on that site |
+
+## Build status
+
+Four steps, each a PR that merges with its tests, its manual topic and its row here. None is
+built (checked against `main` on 2026-12-19: no `meeting_policy.py`, no `siteUrl`, no
+`policy_state`, no `meeting_policy_check` job; `MEETING_OPTIONS` in `app/adapters/webex_meetings.py`
+is still the only meeting policy). Steps 2 and 3 need a Webex site to try them on; the scope names
+of §Consequences are confirmed on that tenant first.
+
+| Step | What | PR | State |
+|---|---|---|---|
+| 1 | The policy: `app/domain/meeting_policy.py`, every field sent explicitly on create (`MEETING_OPTIONS` goes away), `webex_site_url` on the organisation's Webex connection with the site check of §7, the class D choices of §Settings, the trial outside the policy | | planned |
+| 2 | Verify after create and reconcile: `get_meeting` / `patch_meeting` on `VideoProvider`, `MeetingPolicyCheck`, `policy_state` and `policy_checked_at` (migration), the `video.policy_drift` event, the job `meeting_policy_check` | | planned |
+| 3 | Check on start and the join gate: the `meetings` / `started` webhook enqueues a check, `GET /meetings/controls` and `video.recording_detected`, the gate of §6 with `video_join_recheck_seconds` | | planned |
+| 4 | Diagnostics and the floor review: the Webex checks of `wxcc-check`, the date of the last floor review in *Koppelingen* with the warning after `webex_floor_review_days`, the runbook checklist | | planned |
 
 ## Consequences
 
