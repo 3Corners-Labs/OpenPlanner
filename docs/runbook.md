@@ -3447,7 +3447,7 @@ Every line on stdout is one JSON object in the field names of `openplanner.event
 | `message` | a readable sentence, e.g. `Disk space is low: 6% free, database 1 MB (free_space_low).` |
 | `labels.<name>` | the action's own fields, e.g. `labels.free_percent` |
 | `service.name`, `service.version` | `web` or `worker`, and `APP_VERSION` |
-| `installation` | `INSTALLATION_NAME`, when set |
+| `installation` | `INSTALLATION_NAME` (the installer writes the host's short name; *System status* warns while it is empty and a log destination exists) |
 | `trace.id` | one id per HTTP request or worker job; the audit events it writes carry the same id |
 | `organisation`, `group` | slugs of the tenant the request or job is about, once known |
 

@@ -11,6 +11,11 @@ web and the worker within about 15 seconds. Lines are delivered in the backgroun
 a slow or failing platform never slows a booking page or a job. When a platform stays away,
 the newest lines are kept up to a limit and the oldest are dropped; the screen counts them.
 
+Every line carries the name of the installation (`INSTALLATION_NAME`), so a platform that
+receives lines from several installations can tell them apart. The installer writes the host's
+short name; *System status* shows a warning while the name is empty and a destination exists.
+The name is set on the host, in `.env`, not in the portal.
+
 ## Adding a destination
 
 Choose the kind, fill in the address and, when the kind takes one, the token or key. The

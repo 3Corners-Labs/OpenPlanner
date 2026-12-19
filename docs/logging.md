@@ -409,6 +409,6 @@ Three kinds of action are generated, not listed:
 | `LOG_LEVEL` | C | `INFO` | `TRACE`–`CRITICAL`, expires |
 | `TRACE_LEVEL_MAX_HOURS` | C | 4 | 1–24 |
 | `SQL_SLOW_MS` | C | 200 | 10–10 000 |
-| `INSTALLATION_NAME` | B | empty | `[A-Za-z0-9_.-]{0,64}` |
+| `INSTALLATION_NAME` | B | empty (installer: host name) | `[A-Za-z0-9_.-]{0,64}` |
 
 The full list with every class is in `docs/settings.md`.

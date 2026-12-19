@@ -12,6 +12,11 @@ afgeleverd: een trage of falende bestemming vertraagt nooit een boekingspagina o
 Blijft een platform weg, dan blijven de nieuwste regels bewaard tot een grens en vallen de oudste
 weg; het scherm telt ze.
 
+Elke regel draagt de naam van de installatie (`INSTALLATION_NAME`), zodat een platform dat regels
+van meer installaties ontvangt ze uit elkaar kan houden. De installer schrijft de korte naam van
+de host; *Systeemstatus* toont een waarschuwing zolang de naam leeg is en er een bestemming is.
+De naam stel je in op de host, in `.env`, niet in het portaal.
+
 ## Een bestemming toevoegen
 
 Kies de soort, vul het adres in en, als de soort er een heeft, het token of de sleutel. De

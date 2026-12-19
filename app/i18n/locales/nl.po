@@ -9303,6 +9303,12 @@ msgstr "{count} mislukt"
 msgid "admin.settings.logging.open"
 msgstr "Logbestemmingen openen"
 
+msgid "admin.settings.logging.unnamed_chip"
+msgstr "Installatienaam ontbreekt"
+
+msgid "admin.settings.logging.unnamed"
+msgstr "Naam van deze installatie is leeg: een logplatform dat regels van meer installaties ontvangt, kan ze niet uit elkaar houden. Zet INSTALLATION_NAME in het .env-bestand op de host (de installer schrijft de hostnaam erin)."
+
 msgid "admin.settings.keys.title"
 msgstr "Sleutelrotatie"
 

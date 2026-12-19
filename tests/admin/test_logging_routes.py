@@ -270,6 +270,24 @@ async def test_system_status_summarises_the_destinations_for_those_who_may_see_t
     assert "1 ingesteld, 1 aan." in (await site.client.get("/admin/settings")).text
 
 
+async def test_system_status_warns_while_destinations_receive_lines_without_an_installation_name(
+    site: Site,
+) -> None:
+    # ADR 0103 point 11: with no INSTALLATION_NAME a platform that receives several
+    # installations cannot tell them apart, and nothing said so.
+    await site.login_as(SUPER)
+    assert "Naam van deze installatie" not in (await site.client.get("/admin/settings")).text
+
+    await create(site)
+    unnamed = await site.client.get("/admin/settings")
+    assert "INSTALLATION_NAME" in unnamed.text
+    assert "Naam van deze installatie" in unnamed.text
+
+    named = site.app.state.settings.model_copy(update={"installation_name": "docker01"})
+    site.app.state.settings = named
+    assert "Naam van deze installatie" not in (await site.client.get("/admin/settings")).text
+
+
 # ADR 0085 point 7: the host's kill switch.
 
 
