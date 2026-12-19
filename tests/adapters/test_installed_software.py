@@ -44,6 +44,7 @@ def _metadata(**fields: str | list[str]) -> Message:
             {"License": "x" * 65, "Classifier": ["License :: OSI Approved :: BSD License"]},
             "BSD License",
         ),
+        ({"Classifier": ["License :: Public Domain"]}, "Public Domain"),
         ({"License": "UNKNOWN"}, None),
         ({"Classifier": ["License :: OSI Approved"]}, None),
         ({}, None),
@@ -69,6 +70,10 @@ def test_the_licence_is_the_one_the_package_declares(
             "https://example.org/",
         ),
         ({"Project_URL": ["source, https://example.org/src"]}, "https://example.org/src"),
+        (
+            {"Project_URL": ["Homepage, http://example.org/", "Homepage, https://example.org/"]},
+            "https://example.org/",
+        ),
         ({"Home_page": "https://example.org/home"}, "https://example.org/home"),
         ({"Project_URL": ["Homepage, javascript:alert(1)"]}, None),
         ({"Project_URL": ["Homepage, http://example.org/"]}, None),

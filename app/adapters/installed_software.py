@@ -32,6 +32,9 @@ PROJECT = "openplanner"
 LICENCE_TEXT_CHARS = 64
 """A ``License`` field longer than this, or over several lines, is the licence's full text."""
 
+_LICENCE_GROUPS = frozenset({"OSI Approved", "DFSG approved"})
+"""Classifier parts that name a group of licences, not a licence; never shown alone."""
+
 _HOMEPAGE_LABELS = ("homepage", "source", "source code", "repository", "github")
 """``Project-URL`` labels that name the project's home, in order of preference."""
 
@@ -73,10 +76,10 @@ class InstalledSoftware:
 class Metadata(Protocol):
     """The part of a distribution's core metadata read here (``importlib.metadata``)."""
 
-    def get(self, name: str, failobj: None = None) -> str | None:
+    def get(self, name: str) -> str | None:
         """Return the first value of field ``name``."""
 
-    def get_all(self, name: str, failobj: None = None) -> list[str] | None:
+    def get_all(self, name: str) -> list[str] | None:
         """Return every value of field ``name``."""
 
 
@@ -93,22 +96,23 @@ def licence_of(metadata: Metadata) -> str | None:
     if text and "\n" not in text and len(text) <= LICENCE_TEXT_CHARS and text.upper() != "UNKNOWN":
         return text
     classifiers = [
-        c.rsplit("::", 1)[-1].strip()
+        name
         for c in metadata.get_all("Classifier") or []
-        if c.startswith("License ::") and c.count("::") >= 2
+        if c.startswith("License ::")
+        and (name := c.rsplit("::", 1)[-1].strip()) not in _LICENCE_GROUPS
     ]
     return ", ".join(classifiers) or None
 
 
 def homepage_of(metadata: Metadata) -> str | None:
     """Return the project's ``https://`` address from ``Project-URL`` or ``Home-page``."""
-    urls: dict[str, str] = {}
+    urls: dict[str, list[str]] = {}
     for entry in metadata.get_all("Project-URL") or []:
         label, _, url = entry.partition(",")
-        urls.setdefault(label.strip().lower(), url.strip())
-    candidates = [urls.get(label) for label in _HOMEPAGE_LABELS]
+        urls.setdefault(label.strip().lower(), []).append(url.strip())
+    candidates = [url for label in _HOMEPAGE_LABELS for url in urls.get(label, [])]
     candidates.append((metadata.get("Home-page") or "").strip())
-    return next((url for url in candidates if url and _HTTPS.fullmatch(url)), None)
+    return next((url for url in candidates if _HTTPS.fullmatch(url)), None)
 
 
 def _key(name: str) -> str:

@@ -134,3 +134,26 @@ def test_release_turns_the_unreleased_section_into_the_release() -> None:
 def test_release_needs_an_unreleased_section() -> None:
     with pytest.raises(ValueError, match="no `## Unreleased`"):
         release("# Changelog\n\n## 0.6.0 (2026-11-14)\n", "0.7.0", "2026-12-19")
+
+
+@pytest.mark.parametrize(
+    "fence",
+    [
+        "```\n```python\n## 9.9.9 (2026-01-01)\n```\n",  # an info string does not close
+        "````\n```\n## 9.9.9 (2026-01-01)\n````\n",  # nor does a shorter fence
+    ],
+)
+def test_a_block_closes_only_on_its_own_fence(fence: str) -> None:
+    sections = split(f"## 0.6.0 (2026-11-14)\n\n{fence}\n## 0.5.1 (2026-11-07)\n")[1]
+
+    assert _versions(sections) == ["0.6.0", "0.5.1"]
+    assert "## 9.9.9" in sections[0].body
+
+
+def test_a_changelog_with_crlf_line_ends_is_split_the_same() -> None:
+    text = "## Unreleased\r\n\r\n## 0.6.0 (2026-11-14)\r\n\r\n- Reporting.\r\n"
+
+    sections = split(text)[1]
+
+    assert _versions(sections) == [None, "0.6.0"]
+    assert sections[1].released == date(2026, 11, 14)

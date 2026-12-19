@@ -82,7 +82,7 @@ async def topics(request: Request, locale: Locale, context: Reader) -> HTMLRespo
 
 @router.get("/help/release-notes", response_class=HTMLResponse)
 async def release_notes(request: Request, locale: Locale, context: Reader) -> HTMLResponse:
-    """Show the release notes of every release up to the running one."""
+    """Show the release notes shipped in this installation's CHANGELOG.md, newest first."""
     version = running_version(request.app.state.settings)
     releases = shipped_release_notes()
     running = section_of(tuple(r.section for r in releases), version)

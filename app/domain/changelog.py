@@ -48,6 +48,7 @@ class Section:
 
 def _opens(line: str) -> tuple[Version | None, date | None] | None:
     """Return the version and date of a section heading; ``None`` if ``line`` opens none."""
+    line = line.rstrip("\r\n")
     if line.rstrip() == UNRELEASED:
         return None, None
     match = _HEADING.match(line)
@@ -59,6 +60,16 @@ def _opens(line: str) -> tuple[Version | None, date | None] | None:
     except ValueError:
         released = None
     return version, released
+
+
+def _closes(line: str, fence: str) -> bool:
+    """Whether ``line`` closes a block opened by ``fence`` (CommonMark).
+
+    Only the same character, at least as many of them, and nothing after but spaces: a line
+    with an info string (```` ```python ````) or a shorter fence leaves the block open.
+    """
+    marker = line.strip()
+    return marker[:1] == fence[0] and set(marker) == {fence[0]} and len(marker) >= len(fence)
 
 
 def split(text: str) -> tuple[str, tuple[Section, ...]]:
@@ -73,8 +84,8 @@ def split(text: str) -> tuple[str, tuple[Section, ...]]:
     for line in lines:
         marker = _FENCE.match(line)
         if marker and fence is None:
-            fence = marker.group(1)[0] * 3
-        elif marker and fence is not None and marker.group(1).startswith(fence):
+            fence = marker.group(1)
+        elif marker and fence is not None and _closes(line, fence):
             fence = None
         opened = None if fence is not None or marker else _opens(line)
         if opened is not None:
