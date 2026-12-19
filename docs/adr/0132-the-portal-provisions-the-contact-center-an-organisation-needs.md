@@ -72,10 +72,11 @@ What constrains the answer:
    this code (ADR 0005).
 
    Decided by the product owner (2026-12-19): one custom channel per task kind per
-   organisation, and one asset per business address. Groups that name the same business
-   address share its asset; the flow routes each task to its group's queue through
-   `openplannerGroup`. Groups that name different addresses get an asset each, on the
-   organisation's one channel for their task kind.
+   organisation, and one asset per business address (on that channel, so per business
+   address and channel, as the table says). Groups that name the same business address share
+   its asset; the flow routes each task to its group's queue through `openplannerGroup`.
+   Groups that name different addresses get an asset each, on the organisation's one channel
+   for their task kind. Step 1's adapter already derives them so.
 2. **Everything OpenPlanner makes carries the organisation's prefix and is recorded.** The
    prefix starts every name. It is part of the organisation's connection (ADR 0032 point 9:
    integration data, edited on its card under `integrations.manage`), built with *Apply* in
@@ -84,9 +85,12 @@ What constrains the answer:
    Decided by the product owner (2026-12-19): the prefix's default is the organisation's
    slug in upper case (`demo` gives `DEMO`). The administrator may edit it on the
    contact-center card until *Apply* has created an object; from then on it is fixed, since
-   the recorded objects carry it. A prefix holds only letters, digits and `_`, never `-`, so
-   that one organisation's prefix never carries another's names. A slug's `-` is left out of
-   the default (`acme-demo` gives `ACMEDEMO`).
+   the recorded objects carry it. A prefix holds only upper-case letters `A-Z`, digits and
+   `_`, never `-`, so that one organisation's prefix never carries another's names. A slug's
+   `-` is left out of the default (`acme-demo` gives `ACMEDEMO`). When that default equals or
+   overlaps another organisation's prefix (`acme-demo` next to `acmedemo`), step 2 refuses it
+   and the administrator chooses another on the card before *Apply*. Until step 2 the *Plan*
+   page shows the default of step 1.
 
    Each object OpenPlanner creates is recorded with its
    kind, name and the platform's id, per organisation. Only a recorded object is ever removed,
@@ -173,7 +177,7 @@ rule, not a preference.
 |---|---|---|---|
 | 0 | ADR proposed | #933 | merged |
 | 1 | *Plan*: the model and comparison of point 1 (`app/domain/contact_center_provisioning.py`, `contact_center_provisioning_service.py`), the WxCC adapter that derives the wanted objects and reads the tenant (`app/adapters/wxcc_provisioning.py`, through `OrganisationWxcc`), the page of point 8 read only with its link on the card, the manual (*Koppelingen*, `organisation-integrations.md`, nl and en), the threat model and data flow | #933 | merged |
-| 2 | *Apply* without flows: the record of point 2, the write adapter with the corrections found on the test tenant, the switch, the audit events, filling a group's empty fields; the prefix of point 2 as decided on 2026-12-19 (on the card, fixed after the first created object, `A-Z`, `0-9` and `_` only; `default_prefix` and the prefix check in `app/domain/contact_center_provisioning.py` follow that rule, and a prefix that equals another organisation's, or that another organisation's prefix continues with `_`, is refused); one channel per task kind per organisation and one asset per business address (point 1); a token refresh after a 401 from the platform | | planned |
+| 2 | *Apply* without flows: the record of point 2, the write adapter with the corrections found on the test tenant, the switch, the audit events, filling a group's empty fields; the prefix of point 2 as decided on 2026-12-19 (on the card, fixed after the first created object, `A-Z`, `0-9` and `_` only; `default_prefix` and the prefix check in `app/domain/contact_center_provisioning.py` follow that rule, and a prefix that equals another organisation's, continues it with `_`, or is continued by it with `_`, is refused, with a test for each direction); one channel per task kind per organisation and one asset per business address (point 1); a token refresh after a 401 from the platform | | planned |
 | 3 | Flows: OpenPlanner's flow per task kind, import and publish, entry points; *own flow* per group, *OpenPlanner's flow* the default of a new group (point 6, decided 2026-12-19) | | planned |
 | 4 | *Remove*: recorded objects in reverse order, typed prefix, flow export | | planned |
 | 5 | Agents (point 7): its own decision first | | follow-up: moved to a later ADR of its own with the DPIA and `docs/dataflow.md` (product owner, 2026-12-19); assigning stays in Control Hub |
@@ -205,9 +209,9 @@ rule, not a preference.
   drops `-` from the joins).
   Settled by the product owner (2026-12-19): a prefix never contains `-` (point 2). `_` stays
   allowed in a prefix and is also a join, so `DEMO` would still carry the names of `DEMO_X`;
-  step 2 therefore keeps the refusal for that case (a prefix that equals another
-  organisation's, or that another organisation's prefix continues with `_`), and from then on
-  the prefix rule guards a removal.
+  step 2 therefore keeps the refusal for that case, in both directions (a prefix that equals
+  another organisation's, continues it with `_`, or is continued by it with `_`), and only
+  with that refusal does the prefix rule guard a removal.
 - **Open for the product owner:** the prefix's default (the slug in upper case for now); whether *OpenPlanner's flow* or *own
   flow* is a group's default (point 6); whether a channel and asset are made per organisation
   or per group when groups name different business addresses (point 1); and step 5.
