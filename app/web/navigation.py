@@ -412,7 +412,8 @@ TOP_BAR = (
         Permission.DASHBOARD_VIEW,
         "help",
         # The release notes and the open-source components (transparency) are pages of the
-        # help itself, next to its topics.
+        # help itself, next to its topics. The register grants nothing: the components route
+        # needs ``software.view`` (administrators only), the release notes the entry's own.
         ("/admin/help/release-notes", "/admin/help/components", "/admin/help/{topic}"),
         # The components are a list of every installed package (ADR 0080).
         wide_subpages=("/admin/help/components",),

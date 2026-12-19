@@ -5612,6 +5612,9 @@ msgstr "Not available for this role"
 msgid "admin.roles.unavailable_lead"
 msgstr "These permissions are fixed in the code. They change only with a new version of OpenPlanner."
 
+msgid "admin.roles.reason_admin_only"
+msgstr "for administrators only; this role only reads"
+
 msgid "admin.roles.reason_write"
 msgstr "changes something; this role only reads"
 
@@ -5635,6 +5638,9 @@ msgstr "{permission} is outside this role's reach."
 
 msgid "admin.roles.error.pii"
 msgstr "{permission} shows personal data; a copy of Compliance and privacy may not."
+
+msgid "admin.roles.error.admin_only"
+msgstr "{permission} is for administrators only; a copy of Compliance and privacy may not."
 
 msgid "admin.roles.error.write"
 msgstr "{permission} changes something; a copy of Compliance and privacy only reads."
@@ -8692,6 +8698,9 @@ msgstr "See the organisation's identity providers"
 
 msgid "authz.permission.identity_providers_manage"
 msgstr "Register and change identity providers"
+
+msgid "authz.permission.software_view"
+msgstr "See the installed open-source components and their versions"
 
 msgid "authz.permission.logging_view"
 msgstr "See the log destinations and their status"

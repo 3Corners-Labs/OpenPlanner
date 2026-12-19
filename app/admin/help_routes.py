@@ -6,13 +6,14 @@ screens the admin can open, from the matrix.
 
 The help also says what runs, for transparency: the release notes of every release up to the
 running one (``app.web.release_notes``) and the open-source components with their versions and
-licences (``app.adapters.installed_software``). Every admin may read both: the changelog is
-public with the code, and the components are what the software bill of materials of every
-release lists.
+licences (``app.adapters.installed_software``). Every admin may read the release notes, which
+are public with the code; the components only an administrator (``software.view``, PO
+2026-12-19), because an exact version list of an installation helps an attacker who has a
+session.
 
     GET /admin/help                 dashboard.view   topics, the running version, the links
     GET /admin/help/release-notes   dashboard.view   the release notes, the running one marked
-    GET /admin/help/components      dashboard.view   the components with version and licence
+    GET /admin/help/components      software.view    the components with version and licence
     GET /admin/help/{topic}         dashboard.view   one topic in the admin's language
 """
 
@@ -36,6 +37,7 @@ from app.web.release_notes import ReleaseNotes, shipped_release_notes
 router = APIRouter(prefix="/admin", include_in_schema=False)
 
 Reader = Annotated[AdminContext, Depends(RequirePermission(Permission.DASHBOARD_VIEW))]
+SoftwareReader = Annotated[AdminContext, Depends(RequirePermission(Permission.SOFTWARE_VIEW))]
 
 
 @dataclass(frozen=True)
@@ -110,7 +112,7 @@ async def release_notes(request: Request, locale: Locale, context: Reader) -> HT
 
 
 @router.get("/help/components", response_class=HTMLResponse)
-async def components(request: Request, locale: Locale, context: Reader) -> HTMLResponse:
+async def components(request: Request, locale: Locale, context: SoftwareReader) -> HTMLResponse:
     """Show the open-source components of the running application."""
     return page(
         request,

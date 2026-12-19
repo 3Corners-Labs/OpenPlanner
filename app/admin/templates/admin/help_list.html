@@ -20,7 +20,7 @@
   <h2 id="help-transparency">{{ _("help.transparency") }}</h2>
   <ul class="help-topics">
     <li><a href="/admin/help/release-notes">{{ _("help.releases.title") }}</a></li>
-    <li><a href="/admin/help/components">{{ _("help.components.title") }}</a></li>
+    {% if can("software.view") %}<li><a href="/admin/help/components">{{ _("help.components.title") }}</a></li>{% endif %}
   </ul>
 </nav>
 {% endblock %}

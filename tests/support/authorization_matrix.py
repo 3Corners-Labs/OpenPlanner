@@ -371,7 +371,8 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
         "/admin/help/release-notes": statuses(200, 200, 200, 200, 200, 200, 403)
     },
     "GET /admin/help/components": {
-        "/admin/help/components": statuses(200, 200, 200, 200, 200, 200, 403)
+        # Administrators only (PO, 2026-12-19): not the auditor, not the agent.
+        "/admin/help/components": statuses(200, 200, 200, 200, 403, 403, 403)
     },
     # Integrations and secrets: superuser only.
     "GET /admin/integrations": {"/admin/integrations": statuses(200, 403, 403, 403, 403, 403, 403)},
