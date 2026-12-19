@@ -46,7 +46,7 @@ from the rows below.
 | 0024 | Emergency closure | BUILT | #21, #73; migration 0015; CLI `closure` | – |
 | 0025 | Holiday calendars | BUILT | #20; migration 0016 | Holiday names on the participant calendar ("later" in the ADR) |
 | 0026 | Direct-call cap, queue feedback | BUILT | #24; migration 0017 | WxCC live statistics (deferred by the ADR) |
-| 0027 | Staffing blocks | PARTIAL | phase A #27, phase B #32 | Phase C rename: `ScheduleRule`, `TimeWindow`, `schedule_rules` keep the old names |
+| 0027 | Staffing blocks | BUILT | phase A #27 (`domain/scheduling.py` `TimeWindow.capacity` 0-1000 and `label`, `availability.staffed_runs`), phase B #32 (`admin/group_routes.py` staffing, split, `/hours` 301) | – (phase C, the rename of code and tables, dropped by the product owner on 2026-12-19; `ScheduleRule`, `TimeWindow`, `schedule_rules` keep their names on purpose) |
 | 0028 | Provider-neutral SMS gateway | BUILT | #29; migration 0019; `adapters/sms.py` | – |
 | 0029 | Updates from the portal | BUILT | #33, #36; migration 0020; `scripts/updater/` | Quiet-hours scheduling ("not yet" in the ADR) |
 | 0030 | HTTPS via ACME (Caddy) | BUILT | #35; `deploy/proxy/`; reworked by ADR 0064 | – |
