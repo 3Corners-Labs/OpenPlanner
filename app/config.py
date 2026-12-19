@@ -948,6 +948,15 @@ class Settings(BaseSettings):
         return bool(self.smtp_host) and not (self.smtp_starttls or self.smtp_implicit_tls)
 
     @property
+    def smtp_plaintext_allowed(self) -> bool:
+        """Whether mail without TLS may go out: outside production, or by the host's decision.
+
+        The one home of the rule of ADR 0091 point 4: in production only the host setting
+        ``SMTP_PLAINTEXT_RELAY_ALLOWED`` allows a relay without TLS.
+        """
+        return self.environment != "prod" or self.smtp_plaintext_relay_allowed
+
+    @property
     def smtp_implicit_tls(self) -> bool:
         """Whether the mail fallback opens a TLS connection: ``SMTP_TLS`` or port 465."""
         return self.smtp_tls or self.smtp_port == SMTPS_PORT

@@ -2,9 +2,10 @@
 
 Status: accepted (2026-11-01), requested by the product owner after the ASVS 5.0.0 L2 audit of
 1 November 2026 (V4.1.2, V12.3.1, V12.3.3, V1.3.6, V13.1.1). Amends ADR 0030 and ADR 0064
-(the bundled proxy), ADR 0022 (SMTP channel) and ADR 0086 (own reverse proxy). Partly built
-(step 2: SMTP without TLS refused when saving in production; steps 3 and 4: TLS from an own proxy to
-web and the list of outbound connections); see *Build status*. Point 2 amended by ADR 0125 (more
+(the bundled proxy), ADR 0022 (SMTP channel) and ADR 0086 (own reverse proxy). Fully built
+(steps 1–4, 2026-12-19: machine paths refused on port 80, SMTP without TLS refused when saving and
+when sending in production, TLS from an own proxy to web, the list of outbound connections); see
+*Build status*. Point 2 amended by ADR 0125 (more
 recorded exceptions: the hops to the bundled identity provider on one host).
 
 ## Context
@@ -82,7 +83,7 @@ they follow from the routes and are not a tuning value.
 |---|---|---|---|
 | 0 | ADR accepted | #309 | merged |
 | 1 | Port 80 refuses machine paths; edge checks in `check-proxy.sh` (also XFF spoofing, TRACE, `/static/` listing, `no-store`); runbook for an own proxy | #311 | built: `deploy/proxy/Caddyfile` answers `/api/*` and `/webhooks/*` on port 80 with 403 and no `Location`; `scripts/check-proxy.sh` checks the 403, TRACE (405), `/static/` (404) and `no-store`; runbook section for an own proxy. The X-Forwarded-For spoof check on the real edge was added afterwards (#426): every pass of `check-proxy.sh` sends a forged `X-Forwarded-For`, `-Proto` and `-Host` through the proxy and reads the wire between proxy and web, which must carry one address that is not the forged one (`docs/asvs.md`, V4.1.3 and V15.3.4, closed) |
-| 2 | SMTP without TLS refused in production; `SMTP_PLAINTEXT_RELAY_ALLOWED`; System status error | #383 | built: saving refused, System status error; sending refuses from the next minor release |
+| 2 | SMTP without TLS refused in production; `SMTP_PLAINTEXT_RELAY_ALLOWED`; System status error | #383 | built: saving refused, System status error (#383); sending refuses a plain configuration too (the second half of point 4, this PR): `SmtpConfig.plaintext_allowed` and `SmtpMailSender.send` in `app/adapters/smtp.py` raise `plaintext_refused` before a connection is opened, `mail_plaintext_allowed` and `ConfiguredSenders` in `app/adapters/senders.py` set it for the stored settings and the `SMTP_*` fallback from `ENVIRONMENT` and `SMTP_PLAINTEXT_RELAY_ALLOWED`; the test email explains the code |
 | 3 | TLS from an own proxy to web (`WEB_TLS_*`), System status warning; the exception of point 2 in threat model and data flow | #386 | built: `docker-compose.yml` passes `--ssl-certfile`/`--ssl-keyfile`, the image healthcheck follows (`app/healthcheck.py`), *Proxy* row on System status, runbook section; the warning is a warning, not an error as point 3 says, because a proxy on the same host over the gateway is legitimate |
 | 4 | The list of outbound connections in `docs/dataflow.md` | #386 | built: table *Outbound connections and the hop to web*, Mermaid diagrams in `docs/architecture.md` |
 
