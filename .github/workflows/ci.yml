@@ -326,6 +326,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/e2e-stack
+      # ADR 0087 step 2: the public website's build, which tests/site.spec.ts and Lighthouse read
+      # from site/dist (mounted below, served by e2e/host/serve-site.mjs). Jinja2 is all it needs. The
+      # releases are the fixed list of e2e/site-releases.json, so the live list has one to replace.
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: build the public website
+        run: |
+          uv sync --locked --no-dev
+          uv run --no-dev python -m scripts.build_site --out site/dist \
+            --releases e2e/site-releases.json --commit "$GITHUB_SHA"
       - name: install e2e tooling
         timeout-minutes: 10
         run: |
@@ -338,15 +350,15 @@ jobs:
           BROWSER: ${{ matrix.browser }}
         run: >-
           docker run --rm --network host --ipc host -e CI=true
-          -v "$PWD/e2e:/e2e" -w /e2e "$PLAYWRIGHT_IMAGE" npm test -- "--project=$BROWSER"
+          -v "$PWD/e2e:/e2e" -v "$PWD/site/dist:/site/dist:ro" -w /e2e "$PLAYWRIGHT_IMAGE" npm test -- "--project=$BROWSER"
       # Lighthouse and the maintenance page run once, in the Chromium job, after its tests. Lighthouse
       # reads e2e/requests.json, which the global set-up of that job's own test run wrote.
       - name: Lighthouse accessibility >= 95
         if: matrix.browser == 'chromium'
         run: >-
           docker run --rm --network host -e CI=true
-          -v "$PWD/e2e:/e2e" -w /e2e "$PLAYWRIGHT_IMAGE"
-          sh -c "node host/serve.mjs & npm run lighthouse"
+          -v "$PWD/e2e:/e2e" -v "$PWD/site/dist:/site/dist:ro" -w /e2e "$PLAYWRIGHT_IMAGE"
+          sh -c "node host/serve.mjs & node host/serve-site.mjs & npm run lighthouse"
       # ADR 0038: maintenance closes every participant page, so its page is checked last, alone.
       - name: maintenance page + axe (switches maintenance on and off again)
         if: matrix.browser == 'chromium'

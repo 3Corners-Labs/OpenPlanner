@@ -1,5 +1,6 @@
 /**
- * Lighthouse accessibility audit of every page variant in pages.json.
+ * Lighthouse accessibility audit of every page variant in pages.json and, with the same bar, of the
+ * public website's two pages (site.ts, ADR 0087 step 2: served from site/dist by host/serve-site.mjs).
  * Fails (exit 1) when any variant scores below MIN_SCORE. Uses Playwright's Chromium, or the
  * browser at CHROME_PATH when set.
  */
@@ -8,15 +9,22 @@ import * as chromeLauncher from 'chrome-launcher';
 import lighthouse from 'lighthouse';
 
 import { pageVariants } from '../pages.ts';
+import { SITE_PAGES, SITE_URL, siteBuilt } from '../site.ts';
 
 const MIN_SCORE = 95;
 const baseUrl = process.env.BASE_URL ?? 'http://127.0.0.1:8000';
-const variants = pageVariants();
-
-if (variants.length === 0) {
-  console.log('No pages listed in pages.json; nothing to audit.');
-  process.exit(0);
+// The website is on its own origin; its pages carry their language in the path, not in ?lang=.
+// Without a build it is left out on a developer's machine and is a failure in CI (see siteBuilt).
+if (!siteBuilt() && process.env.CI) {
+  console.error('FAIL site/dist is missing: build the site first');
+  process.exit(1);
 }
+const sitePages = siteBuilt() ? SITE_PAGES : [];
+if (sitePages.length === 0) console.log('No site build in site/dist; the website is left out.');
+const variants = [
+  ...pageVariants(),
+  ...sitePages.map((page) => ({ title: page.title, path: new URL(page.path, SITE_URL).href, cookie: undefined })),
+];
 
 const chrome = await chromeLauncher.launch({
   chromePath: process.env.CHROME_PATH ?? chromium.executablePath(),

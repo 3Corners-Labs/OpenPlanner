@@ -84,6 +84,8 @@ ul, ol { padding: 0; margin: 0; }
 .btn--primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--on-accent); }
 .btn--ghost { border-color: transparent; background: transparent; }
 .btn--small { min-height: 2.25rem; padding: .3rem .8rem; font-size: .95rem; }
+/* `.btn` sets display, which would show a button the script hid (the tour's play button under reduced motion). */
+.btn[hidden] { display: none; }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.5rem 0 0; }
 
 /* Header */
