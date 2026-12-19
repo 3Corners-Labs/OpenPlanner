@@ -840,7 +840,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         return int(failed)
     if failed:
         return 1
-    capabilities = load_capabilities(args.capabilities)
+    try:
+        capabilities = load_capabilities(args.capabilities)
+    except (OSError, ValueError) as error:  # a pydantic ValidationError is a ValueError
+        out(f"syntax: {args.capabilities.name}: {error}\n")
+        return 2
     kept: list[str] = []
     if not args.teardown:
         steps = plan(tenant, capabilities)

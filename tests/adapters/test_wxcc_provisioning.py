@@ -62,7 +62,7 @@ def test_groups_need_a_skill_per_code_a_team_and_queue_each_and_one_site_and_pro
         (ObjectKind.QUEUE, "DEMO_openplanner_balie", "WORK_ITEM"),
         (ObjectKind.CHANNEL, "DEMO-openplanner-video", "WORK_ITEM"),
         (ObjectKind.ASSET, "DEMO_openplanner", ""),
-        (ObjectKind.ENTRY_POINT, "DEMO_openplanner_workitem", ""),
+        (ObjectKind.ENTRY_POINT, "DEMO_openplanner_workitem", "active"),
     ]
 
 
@@ -282,3 +282,27 @@ async def test_the_organisation_reads_its_tenant_with_its_own_service_app() -> N
     assert not any("/user" in request.url.path for request in seen)
     assert organisations.supports(DESCRIPTOR.kind)
     assert [i.name for i in organisations.wanted("DEMO", [], ["intake"])] == ["DEMO_intake"]
+
+
+def test_asset_names_do_not_depend_on_the_order_of_the_groups() -> None:
+    needs = [group("zuid", address="zuid@voorbeeld.nl"), group("noord", address=ADDRESS)]
+
+    forward = wanted("DEMO", needs, [])
+    backward = wanted("DEMO", list(reversed(needs)), [])
+
+    assert forward == backward
+    assets = {w.name: w.groups for w in forward if w.kind is ObjectKind.ASSET}
+    assert assets == {"DEMO_openplanner": ("noord",), "DEMO_openplanner_2": ("zuid",)}
+
+
+async def test_an_entry_point_that_is_switched_off_is_in_the_way() -> None:
+    tenant = lab()
+    tenant.objects["entry-point"][0]["active"] = False
+    needs = [group("balie", channel="Handwerk", address=ADDRESS)]
+
+    inventory = await read_inventory(client(tenant), TOKEN, EU1)
+    lines = compare(wanted("DEMO", needs, []), inventory, "DEMO")
+
+    entry = next(line for line in lines if line.kind is ObjectKind.ENTRY_POINT)
+    assert entry.state is ObjectState.IN_THE_WAY
+    assert entry.found_name == "Ingang"

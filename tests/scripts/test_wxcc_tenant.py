@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from app.adapters.wxcc_config import REGIONS
 from scripts import wxcc_tenant
+from scripts import wxcc_tenant_payloads as payloads
 from scripts.wxcc_tenant import KINDS, Region, check, parse, plan, teardown
 
 HOME = Path(__file__).resolve().parents[2] / "docs" / "wxcc-tenant"
@@ -360,3 +361,41 @@ def test_a_site_needs_a_multimedia_profile_the_description_holds() -> None:
     document = lab()
     document["sites"][0]["multimedia_profile"] = "LAB_nowhere"
     assert [(f.code, f.path) for f in check(parse(document))] == [("reference", "sites[LAB]")]
+
+
+@pytest.mark.parametrize(
+    ("kind", "field", "value"),
+    [
+        ("skill_profiles", None, None),
+        ("assets", "channel", "{prefix}-elders"),
+        ("entry_points", "asset", "{prefix}_elders"),
+    ],
+)
+def test_a_payload_that_names_an_undescribed_object_waits(
+    kind: str, field: str | None, value: str | None
+) -> None:
+    document = lab()
+    item = document[kind][0]
+    if field is None:
+        item["skills"][0]["skill"] = "{prefix}_elders"
+    else:
+        item[field] = value
+    tenant = parse(document)
+    context = payloads.Context(tenant, lambda kind, name: "id", {})
+
+    with pytest.raises(payloads.Blocked, match="is not in the description"):
+        payloads.payload(kind, getattr(tenant, kind)[0], context)
+
+
+@pytest.mark.parametrize("content", [None, "not json", '{"kinds": ["skills"]}'])
+def test_a_missing_or_broken_capabilities_file_is_a_syntax_error(
+    tmp_path: Path, content: str | None, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "capabilities.json"
+    if content is not None:
+        path.write_text(content)
+
+    argv = ["plan", str(HOME / "example.json"), "--capabilities", str(path)]
+
+    assert wxcc_tenant.main(argv) == 2
+    assert "syntax: capabilities.json" in capsys.readouterr().out

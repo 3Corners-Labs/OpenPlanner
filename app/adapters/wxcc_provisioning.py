@@ -59,6 +59,8 @@ LISTINGS = {
 """The listing of each kind, as Cisco's reference names it."""
 UNREADABLE = frozenset({403, 404})
 """Answers that leave one kind unread rather than stopping the plan."""
+ACTIVE, INACTIVE = "active", "inactive"
+"""An entry point's detail: one that is switched off takes no contacts, so it is in the way."""
 MATCHED_THROUGH = {ObjectKind.ASSET: ObjectKind.CHANNEL, ObjectKind.ENTRY_POINT: ObjectKind.ASSET}
 """A kind whose key is read through another kind: unreadable when that one is (in this order)."""
 
@@ -66,7 +68,12 @@ MATCHED_THROUGH = {ObjectKind.ASSET: ObjectKind.CHANNEL, ObjectKind.ENTRY_POINT:
 def wanted(
     prefix: str, groups: Sequence[GroupNeeds], skill_codes: Sequence[str]
 ) -> tuple[Wanted, ...]:
-    """Return the objects ``groups`` and ``skill_codes`` need, named with ``prefix``."""
+    """Return the objects ``groups`` and ``skill_codes`` need, named with ``prefix``.
+
+    Groups are taken in the order of their slugs, so a second asset is ``_2`` whatever order
+    they come in.
+    """
+    groups = sorted(groups, key=lambda group: group.slug)
     out = [_named(ObjectKind.SKILL, f"{prefix}_{code}") for code in skill_codes]
     if groups:
         slugs = tuple(sorted(group.slug for group in groups))
@@ -118,7 +125,9 @@ def _chains(prefix: str, groups: Sequence[GroupNeeds]) -> list[Wanted]:
         members = tuple(sorted(slugs))
         out += [
             Wanted(ObjectKind.ASSET, name, key, "", members),
-            Wanted(ObjectKind.ENTRY_POINT, f"{name}{ENTRY_POINT_SUFFIX[kind]}", key, "", members),
+            Wanted(
+                ObjectKind.ENTRY_POINT, f"{name}{ENTRY_POINT_SUFFIX[kind]}", key, ACTIVE, members
+            ),
         ]
     return out
 
@@ -181,10 +190,7 @@ def _found(listed: dict[ObjectKind, list[dict[str, Any]]]) -> list[Found]:
                 match = asset_keys.get(str(item.get("channelAssetId")), f"#{name.casefold()}")
             else:
                 match = name.casefold()
-            detail = (
-                _text(item, "channelType") if kind in (ObjectKind.QUEUE, ObjectKind.CHANNEL) else ""
-            )
-            out.append(Found(kind, name, match, detail))
+            out.append(Found(kind, name, match, _detail(kind, item)))
     return out
 
 
@@ -192,3 +198,12 @@ def _text(item: dict[str, Any], key: str) -> str:
     """Return a field as text; ``""`` when it is missing."""
     value = item.get(key)
     return value if isinstance(value, str) else ""
+
+
+def _detail(kind: ObjectKind, item: dict[str, Any]) -> str:
+    """Return what a found object must also be to work: a channel type, an entry point on."""
+    if kind in (ObjectKind.QUEUE, ObjectKind.CHANNEL):
+        return _text(item, "channelType")
+    if kind is ObjectKind.ENTRY_POINT:
+        return INACTIVE if item.get("active") is False else ACTIVE
+    return ""

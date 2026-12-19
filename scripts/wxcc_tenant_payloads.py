@@ -116,7 +116,9 @@ def _skill_profile(item: SkillProfile, context: Context) -> dict[str, Any]:
     types = {skill.name: skill.type for skill in context.tenant.skills}
     active: list[dict[str, Any]] = []
     for held in item.skills:
-        kind = types[held.skill]
+        kind = types.get(held.skill)
+        if kind is None:
+            raise Blocked(f"skill {held.skill!r} is not in the description")
         if kind == "enum":
             raise Blocked("the value of an enum skill is set by hand in version 1")
         entry: dict[str, Any] = {"skillId": context.ids("skills", held.skill)}
@@ -219,7 +221,9 @@ def _channel(item: Channel, _: Context) -> dict[str, Any]:
 
 
 def _asset(item: Asset, context: Context) -> dict[str, Any]:
-    channel = next(c for c in context.tenant.channels if c.name == item.channel)
+    channel = next((c for c in context.tenant.channels if c.name == item.channel), None)
+    if channel is None:
+        raise Blocked(f"channel {item.channel!r} is not in the description")
     body: dict[str, Any] = {
         "name": item.name,
         "channelType": CHANNEL_TYPES[channel.type],
@@ -256,8 +260,10 @@ def _entry_point(item: EntryPoint, context: Context) -> dict[str, Any]:
         "serviceLevelThreshold": SERVICE_LEVEL_SECONDS,
         "maximumActiveContacts": MAX_ACTIVE_CONTACTS,
     }
-    asset = next((a for a in context.tenant.assets if a.name == item.asset), None)
-    if asset is not None:
+    if item.asset is not None:
+        asset = next((a for a in context.tenant.assets if a.name == item.asset), None)
+        if asset is None:
+            raise Blocked(f"asset {item.asset!r} is not in the description")
         body["channelId"] = context.ids("channels", asset.channel)
         body["channelAssetId"] = context.ids("assets", asset.name)
     if item.flow:
