@@ -599,7 +599,12 @@ def test_the_shape_shows_what_the_tenant_as_a_whole_is_set_to(run: Run, tenant: 
 
 @pytest.mark.parametrize(
     "said",
-    ["a.de.vries@voorbeeld.nl", "a.de.vries%40voorbeeld.nl", "a.de.vries\\u0040voorbeeld.nl"],
+    [
+        "a.de.vries@voorbeeld.nl",
+        "a.de.vries%40voorbeeld.nl",
+        "a.de.vries\\u0040voorbeeld.nl",
+        "a.de%vries@voorbeeld.nl",
+    ],
 )
 def test_a_refusal_never_prints_an_address_the_platform_repeats(said: str) -> None:
     def refuse(request: httpx.Request) -> httpx.Response:
@@ -614,4 +619,5 @@ def test_a_refusal_never_prints_an_address_the_platform_repeats(said: str) -> No
         api.send("POST", api.config("/team"), json={})
 
     assert "voorbeeld.nl" not in refused.value.detail
+    assert "vries" not in refused.value.detail
     assert "<address>" in refused.value.detail
