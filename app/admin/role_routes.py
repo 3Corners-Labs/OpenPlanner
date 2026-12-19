@@ -58,6 +58,7 @@ RULE_MESSAGES: dict[RoleRule, str] = {
     RoleRule.ABOVE_REACH: "admin.roles.error.above_reach",
     RoleRule.PII: "admin.roles.error.pii",
     RoleRule.WRITE: "admin.roles.error.write",
+    RoleRule.ADMIN_ONLY: "admin.roles.error.admin_only",
     RoleRule.REQUIREMENT: "admin.roles.error.requirement",
     RoleRule.BASICS: "admin.roles.error.basics",
 }

@@ -5620,6 +5620,9 @@ msgstr "{permission} valt buiten het bereik van deze rol."
 msgid "admin.roles.error.pii"
 msgstr "{permission} toont persoonsgegevens; een kopie van Compliance en privacy mag dat niet."
 
+msgid "admin.roles.error.admin_only"
+msgstr "{permission} is alleen voor beheerders; een kopie van Compliance en privacy mag dat niet."
+
 msgid "admin.roles.error.write"
 msgstr "{permission} wijzigt iets; een kopie van Compliance en privacy leest alleen."
 

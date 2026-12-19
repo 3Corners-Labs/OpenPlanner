@@ -274,6 +274,10 @@ PII_PERMISSIONS = frozenset(
 """ADR 0039: permissions that show personal data (participants', and with ADR 0117 point 9 the
 load of a named team member); never held by the auditor or a read-only copy of a role."""
 
+ADMIN_ONLY_PERMISSIONS = frozenset({Permission.SOFTWARE_VIEW})
+"""Reading permissions for administrators only (PO, 2026-12-19: the component versions); never
+held by the auditor nor by a copy of a read-only template, though they show no personal data."""
+
 MAINTENANCE_WRITABLE = frozenset(
     {Permission.INTEGRATIONS_MANAGE, Permission.SYSTEM_UPDATE, Permission.SYSTEM_MAINTENANCE}
 )
@@ -493,7 +497,8 @@ def delegable(template: Role) -> frozenset[Permission]:
     """Return the permissions a custom role copied from ``template`` may hold.
 
     Not locked or held back, within the template's reach and, for a read-only template, only reading
-    permissions without personal data. Empty for a role that is not a template.
+    permissions without personal data and not for administrators only. Empty for a role that is
+    not a template.
     """
     if template not in TEMPLATES:
         return frozenset()
@@ -502,7 +507,7 @@ def delegable(template: Role) -> frozenset[Permission]:
         p for p in Permission if p not in LOCKED_PERMISSIONS | HELD_BACK and _within_reach(reach, p)
     }
     if template in READ_ONLY_TEMPLATES:
-        allowed &= READ_PERMISSIONS - PII_PERMISSIONS
+        allowed &= READ_PERMISSIONS - PII_PERMISSIONS - ADMIN_ONLY_PERMISSIONS
     return frozenset(allowed)
 
 
@@ -514,6 +519,7 @@ class RoleRule(StrEnum):
     ABOVE_REACH = "above_reach"
     PII = "pii"
     WRITE = "write"
+    ADMIN_ONLY = "admin_only"
     REQUIREMENT = "requirement"
     BASICS = "basics"
 
@@ -545,6 +551,8 @@ def validate_role(template: Role, permissions: Iterable[Permission]) -> list[Vio
             found.append(Violation(RoleRule.PII, permission))
         elif template in READ_ONLY_TEMPLATES and permission not in READ_PERMISSIONS:
             found.append(Violation(RoleRule.WRITE, permission))
+        elif template in READ_ONLY_TEMPLATES and permission in ADMIN_ONLY_PERMISSIONS:
+            found.append(Violation(RoleRule.ADMIN_ONLY, permission))
     found += [
         Violation(RoleRule.REQUIREMENT, permission)
         for permission in sorted(held)

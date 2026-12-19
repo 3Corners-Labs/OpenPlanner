@@ -5620,6 +5620,9 @@ msgstr "{permission} is outside this role's reach."
 msgid "admin.roles.error.pii"
 msgstr "{permission} shows personal data; a copy of Compliance and privacy may not."
 
+msgid "admin.roles.error.admin_only"
+msgstr "{permission} is for administrators only; a copy of Compliance and privacy may not."
+
 msgid "admin.roles.error.write"
 msgstr "{permission} changes something; a copy of Compliance and privacy only reads."
 
