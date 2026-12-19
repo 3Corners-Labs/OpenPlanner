@@ -4,11 +4,12 @@ Status: accepted (2026-10-28), decided by the product owner with the amendments 
 *Acceptance* below; built without ADR 0032. Extended by ADR 0072 (`queue_refresh_seconds`, the
 live queue, the video link's state, and the claim on the participant's waiting page). Extends ADR 0032 (provider-neutral
 contact center) and ADR 0039 (adjustable roles). Builds on ADR 0010 and 0017 (meeting status
-from Webex webhooks), ADR 0019 and 0026 (direct calls), and ADR 0042 (settings). Partly built; see `docs/adr-status.md` for what is built.
+from Webex webhooks), ADR 0019 and 0026 (direct calls), and ADR 0042 (settings). Built; see `docs/adr-status.md`.
 The change deadline is superseded by ADR 0069. Point 2 (`BookingDispatcher` port), point 3
-(moving jobs on a change of kind) and the adapter files named in the Consequences were not
-built; the *Acceptance* section replaced them. A `contact_center` group without WxCC fields
-dispatches nothing (`Group.dispatch_enabled`, `app/domain/scheduling.py`).
+(moving jobs on a change of kind) and the adapter files named in the Consequences were replaced
+by the *Acceptance* section and are not part of this ADR. A `contact_center` group without WxCC
+fields dispatches nothing (`Group.dispatch_enabled`, `app/domain/scheduling.py`). Point 1's check
+is built as step 5 says.
 
 ## Context
 
@@ -223,7 +224,7 @@ Built in step 3 (the calendar invite, point 9) with these choices:
 | 3 | The calendar invite (point 9) | #90 | merged |
 | – | Automatic refresh of the queue (`queue_refresh_seconds`, through ADR 0072) | #155 | merged |
 | 4 | The follow-ups of step 2: the lobby join time (`call_status.lobby_since`, migration 0101), so "pick up next" takes who waited longest (point 6); the system event `queue.not_picked_up` once per booking and the count on the overview's queue widget (point 8) | #628 | merged |
-| – | Point 1's check that `contact_center` needs an organisation connection (waits for ADR 0032 CC-4) | – | planned |
+| 5 | Point 1's check, decided with the product owner on 2026-12-19: switching a group to `contact_center` is refused (`contact_center_unavailable`) when its organisation has neither its own connection (ADR 0032 CC-4a) nor the installation's dispatcher as fallback; the check runs only on the switch, because every group starts on `contact_center` and an own-queue-only organisation would otherwise be locked out of every save; an own connection that cannot dispatch yet counts as enough (`DispatcherChoice.available`, `PlanningService.update_settings`) | #957 | merged |
 
 ## Consequences
 
