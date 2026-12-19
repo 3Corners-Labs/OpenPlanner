@@ -168,8 +168,8 @@ variable is refused (point 5).
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR proposed | #PR | merged |
-| 1 | Layer 1 described for the chart as it is (nothing in the chart changes): `docs/kubernetes.md` *Secrets from a secret manager* (External Secrets Operator into `existingSecret`, the points that go wrong, the restart), the runbook *Rotating secrets* (rotation with a secret manager), `docs/cryptography.md` (where each bootstrap secret may come from). In the same PR as this ADR | #PR | merged |
+| 0 | ADR proposed | #971 | merged |
+| 1 | Layer 1 described for the chart as it is (nothing in the chart changes): `docs/kubernetes.md` *Secrets from a secret manager* (External Secrets Operator into `existingSecret`, the points that go wrong, the restart), the runbook *Rotating secrets* (rotation with a secret manager), `docs/cryptography.md` (where each bootstrap secret may come from). In the same PR as this ADR | #971 | merged |
 | 2 | Chart options for a pod mounted directly: extra volumes, pod annotations, `existingSecret` optional (Secrets Store CSI driver, Vault Agent injector); compose example for Vault Agent and SOPS | | planned |
 | 2b | The test store of ADR 0134 step 2b (OpenBao with the Transit engine enabled and a seeded key) is what step 3 and step 4 are tested against | | planned |
 | 3 | The key port and the Transit adapter: `SETTINGS_KEY_PROVIDER=transit`, the settings and their registry entries, start-up wait and failure, a fake key service in `tests/fakes/` | | planned |
