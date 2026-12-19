@@ -32,6 +32,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
+from app.domain import changelog
 from scripts.adr_tables import overview_rows
 from scripts.release_plan import (
     MAIN,
@@ -46,10 +47,9 @@ from scripts.release_plan import (
 
 _PYPROJECT_VERSION = re.compile(r'^(version = ")[^"]+(")$', re.M)
 _LOCK_VERSION = re.compile(r'(\[\[package\]\]\nname = "openplanner"\nversion = ")[^"]+(")')
-_UNRELEASED = re.compile(r"^## Unreleased\n", re.M)
+_UNRELEASED = re.compile(rf"^{changelog.UNRELEASED}\n", re.M)
 _PUBLICCODE_VERSION = re.compile(r'^(softwareVersion: ")[^"]+(")$', re.M)
 _PUBLICCODE_DATE = re.compile(r'^(releaseDate: ")[^"]+(")$', re.M)
-_SECTION = re.compile(r"^## (\d+\.\d+\.\d+) \([^)]*\)\n", re.M)
 
 
 def plan(
@@ -137,7 +137,8 @@ def release_changelog(text: str, version: str, date: str) -> str:
     The heading ``## Unreleased`` becomes ``## X.Y.Z (date)`` and a fresh, empty
     ``## Unreleased`` goes above it, as the runbook describes.
     """
-    text, count = _UNRELEASED.subn(f"## Unreleased\n\n## {version} ({date})\n", text, count=1)
+    released = f"{changelog.UNRELEASED}\n\n{changelog.heading(version, date)}\n"
+    text, count = _UNRELEASED.subn(released, text, count=1)
     if count != 1:
         raise ValueError("CHANGELOG.md has no `## Unreleased` heading")
     return text
@@ -150,25 +151,16 @@ def merge_changelogs(text: str, others: Sequence[str]) -> str:
     release PR on ``main`` takes them over (ADR 0116 point 3). Sections are ordered by version,
     newest first, under ``## Unreleased``; a section ``main`` already has is left as it is.
     """
-    head, sections = _changelog_sections(text)
+    head, own = changelog.split(text)
+    released = {s.version: s for s in own if s.version is not None}
     for other in others:
-        for version, body in _changelog_sections(other)[1].items():
-            sections.setdefault(version, body)
-    ordered = sorted(sections, key=parse_version, reverse=True)
-    return (head + "".join(sections[version] for version in ordered)).rstrip("\n") + "\n"
-
-
-def _changelog_sections(text: str) -> tuple[str, dict[str, str]]:
-    """Return the text before the first released section, and the sections by version."""
-    matches = list(_SECTION.finditer(text))
-    if not matches:
-        return text, {}
-    bounds = [m.start() for m in matches] + [len(text)]
-    sections = {
-        match[1]: text[bounds[i] : bounds[i + 1]].rstrip("\n") + "\n\n"
-        for i, match in enumerate(matches)
-    }
-    return text[: matches[0].start()], sections
+        for section in changelog.split(other)[1]:
+            if section.version is not None:
+                released.setdefault(section.version, section)
+    unreleased = [s for s in own if s.version is None]
+    ordered = [released[version] for version in sorted(released, reverse=True)]
+    body = "".join(s.text.rstrip("\n") + "\n\n" for s in [*unreleased, *ordered])
+    return (head + body).rstrip("\n") + "\n"
 
 
 def adr_progress(before: str, after: str, previous: str) -> str:

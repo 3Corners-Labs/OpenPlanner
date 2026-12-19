@@ -19,7 +19,8 @@ manifests of the repository, for the scripts that read them.
 
 from pathlib import Path
 
-from app.adapters.vendored_files import MANIFEST, Manifest, load
+from app.adapters import vendored_files
+from app.adapters.vendored_files import Manifest
 
 ROOT = Path(__file__).resolve().parent.parent
 VENDOR_DIRECTORY = "app/web/static/vendor"
@@ -27,4 +28,4 @@ VENDOR_DIRECTORY = "app/web/static/vendor"
 
 def manifests(root: Path = ROOT) -> list[Manifest]:
     """Return every vendored manifest under ``root``, in path order."""
-    return [load(path) for path in sorted((root / VENDOR_DIRECTORY).glob(f"*/{MANIFEST}"))]
+    return vendored_files.manifests(root / VENDOR_DIRECTORY)

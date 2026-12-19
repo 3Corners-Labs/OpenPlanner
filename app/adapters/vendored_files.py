@@ -109,6 +109,16 @@ def load(path: Path) -> Manifest:
     )
 
 
+def manifests(folder: Path = STATIC_VENDOR) -> list[Manifest]:
+    """Return every manifest one level under ``folder``, in path order.
+
+    Raises:
+        KeyError: A manifest lacks a required field.
+        ValueError: A manifest is not JSON or names a path (``load``).
+    """
+    return [load(path) for path in sorted(folder.glob(f"*/{MANIFEST}"))]
+
+
 class FileTrust(StrEnum):
     """Whether a vendored file may be used; the value is a stable code for reports."""
 

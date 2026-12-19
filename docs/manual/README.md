@@ -8,6 +8,16 @@ Wat het beheerportaal kan, per scherm. Dezelfde tekst staat in het portaal onder
 **Handleiding** en achter de (i) bij elk invoerveld (ADR 0033). Deelnemers hebben deze
 handleiding niet nodig: hun pagina's leggen zichzelf uit.
 
+Next to the topics, the manual's page in the portal says which version runs and links two pages
+that are not manual files: the **release notes** (`CHANGELOG.md`, shipped in the image) and the
+**open-source components** with version and licence, read from what is installed
+(`app/web/release_notes.py`, `app/adapters/installed_software.py`).
+
+Naast de onderwerpen toont de pagina van de handleiding in het portaal welke versie draait, met
+twee pagina's die geen handleidingbestand zijn: de **release notes** (`CHANGELOG.md`, in het
+image meegeleverd) en de **open-sourcecomponenten** met versie en licentie, gelezen uit wat er
+is geïnstalleerd.
+
 | Screen / scherm | Nederlands | English |
 |---|---|---|
 | Overview / overzicht | [Overzicht](nl/overview.md) | [Overview](en/overview.md) |

@@ -4,9 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from app.adapters.vendored_files import MANIFEST, load
+from app.adapters.vendored_files import load
 from scripts.vendor import VENDOR_DIRECTORY, manifests
 from scripts.vendor_sbom import add_vendored, main
+from tests.support.vendored import write_vendored
 
 DATA = b"console.log(1);"
 Sbom = dict[str, list[dict[str, object]]]
@@ -20,22 +21,17 @@ def _root(
     sha256: str | None = None,
 ) -> Path:
     """A repository with the manifest, its file when ``placed``, and the checksum of ``DATA``."""
-    folder = tmp_path / VENDOR_DIRECTORY / "webex"
-    folder.mkdir(parents=True)
-    fields: dict[str, object] = {
-        "name": "webex",
-        "version": "3.13.0",
-        "source": "npm package webex",
-        "file": "meetings.min.js",
-    }
-    if checksum_of is not None:
-        fields["checksum"] = {
-            "version": checksum_of,
-            "sha256": sha256 or hashlib.sha256(DATA).hexdigest(),
-        }
-    (folder / MANIFEST).write_text(json.dumps(fields))
-    if placed is not None:
-        (folder / "meetings.min.js").write_bytes(placed)
+    write_vendored(
+        tmp_path / VENDOR_DIRECTORY / "webex",
+        file="meetings.min.js",
+        content=placed,
+        checksum_of=DATA if checksum_of is not None else None,
+        sha256=sha256 if checksum_of is not None else None,
+        checksum_version=checksum_of,
+        name="webex",
+        version="3.13.0",
+        source="npm package webex",
+    )
     return tmp_path
 
 

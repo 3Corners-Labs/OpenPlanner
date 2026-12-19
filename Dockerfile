@@ -66,6 +66,8 @@ COPY app ./app
 COPY --from=widget /widget/dist/openplanner-booking.js ./widget/dist/openplanner-booking.js
 # The manual is rendered in the portal (ADR 0033).
 COPY docs/manual ./docs/manual
+# The release notes of the help (app.web.release_notes), at the same place as in the repository.
+COPY CHANGELOG.md ./CHANGELOG.md
 # The data volume (SQLite database, worker heartbeat) and the portal-certs volume (the own
 # certificate handed to the proxy, ADR 0070) are the only writable paths.
 RUN mkdir /srv/data /srv/portal-certs && chown app:app /srv/data /srv/portal-certs

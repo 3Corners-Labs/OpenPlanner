@@ -4600,6 +4600,87 @@ msgstr "Uitleg bij dit scherm en bij elk veld."
 msgid "help.other_language"
 msgstr "Deze uitleg is nog niet vertaald en staat hieronder in het Nederlands."
 
+msgid "help.about.title"
+msgstr "Over deze installatie"
+
+msgid "help.transparency"
+msgstr "Releases en componenten"
+
+msgid "help.about.development"
+msgstr "Deze installatie draait een ontwikkelbuild: geen release, zonder versienummer."
+
+msgid "help.about.version"
+msgstr "Versie"
+
+msgid "help.about.licence"
+msgstr "Licentie"
+
+msgid "help.about.licence.value"
+msgstr "OpenPlanner is open source onder de European Union Public Licence (EUPL-1.2)."
+
+msgid "help.releases.title"
+msgstr "Release notes"
+
+msgid "help.releases.lead"
+msgstr "Wat er in elke versie van OpenPlanner is veranderd, tot en met de versie die hier draait."
+
+msgid "help.releases.english"
+msgstr "De release notes worden in het Engels geschreven en staan hieronder in het Engels."
+
+msgid "help.releases.versions"
+msgstr "Versies"
+
+msgid "help.releases.unreleased"
+msgstr "Nog niet uitgebracht"
+
+msgid "help.releases.running"
+msgstr "Draait hier"
+
+msgid "help.releases.released"
+msgstr "Uitgebracht op {date}"
+
+msgid "help.releases.candidate"
+msgstr "Dit is een releasekandidaat. Wat er sinds de laatste release is veranderd, staat hier zodra de release is geschreven."
+
+msgid "help.releases.none"
+msgstr "Bij deze versie zijn geen notities geschreven."
+
+msgid "help.releases.missing"
+msgstr "Deze installatie bevat geen release notes."
+
+msgid "help.components.title"
+msgstr "Open-sourcecomponenten"
+
+msgid "help.components.lead"
+msgstr "De open-sourcesoftware waarop deze installatie draait, met versie en licentie."
+
+msgid "help.components.source"
+msgstr "Deze lijst komt uit de software die hier is geïnstalleerd, niet uit een lijst die met de hand wordt bijgehouden. De licentie is wat het pakket zelf opgeeft."
+
+msgid "help.components.python"
+msgstr "Python-pakketten"
+
+msgid "help.components.frontend"
+msgstr "Front-endbestanden"
+
+msgid "help.components.count"
+msgstr "Aantal: {count}"
+
+msgid "help.components.name"
+msgstr "Naam"
+
+msgid "help.components.version"
+msgstr "Versie"
+
+msgid "help.components.licence"
+msgstr "Licentie"
+
+msgid "help.components.licence.unknown"
+msgstr "Niet opgegeven"
+
+msgid "help.components.more"
+msgstr "Bij elke release hoort ook een softwarestuklijst (SBOM, CycloneDX), ondertekend bij het image. Die noemt ook de systeempakketten van het image. De HTTPS-proxy en de identity provider zijn eigen images, elk met een eigen stuklijst."
+
 msgid "help.page_link"
 msgstr "Help bij deze pagina"
 

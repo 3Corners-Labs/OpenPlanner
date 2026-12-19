@@ -711,6 +711,9 @@ Admins only. `GET /admin/help` (topics of the screens the admin can open) and
 page" link are part of the documented screens. The text is the Markdown in `docs/manual/`,
 reviewed in PRs and shipped in the image. Inputs from outside: the `{topic}` path segment and
 the language (`?lang=`, cookie, header; already resolved to a known locale). No personal data.
+Next to the topics, `GET /admin/help/release-notes` (the shipped `CHANGELOG.md`) and
+`GET /admin/help/components` (the installed packages and shipped vendored files, read from
+their own metadata), also `dashboard.view`, take no input beyond the language.
 
 | STRIDE | Threat | Mitigation | Test |
 |---|---|---|---|
@@ -718,6 +721,8 @@ the language (`?lang=`, cookie, header; already resolved to a known locale). No 
 | Tampering (stored XSS) | Markup in the manual runs in the portal | Raw HTML is off in the renderer; the only markup added is a heading id from the marker pattern; the CSP has no scripts or inline styles | `tests/web/test_help.py::test_raw_html_in_the_manual_is_escaped`, `test_the_manual_needs_no_inline_styles` |
 | Elevation | The help page is used to reach a screen or data beyond the admin's rights | Help pages only show static text; the topic list follows the matrix; every screen still checks its own permission | `tests/admin/test_authorization_matrix.py` (`/admin/help` rows), `tests/admin/test_help_routes.py::test_topic_list_shows_only_screens_the_admin_can_open` |
 | Information disclosure | Participants are sent to GitHub or the admin manual | Participant pages explain themselves through `_()`; a test forbids links to GitHub, `/admin/help` or `docs/manual` in participant templates | `tests/web/test_help.py::test_the_manual_never_links_participants_away` |
+| Information disclosure | The release notes and the open-source components page (`/admin/help/release-notes`, `/admin/help/components`) tell every admin, the `agent` role included, the exact version of the application and of every installed package, so a stolen session learns which published vulnerabilities apply; before, only `system.update` saw the running version | Chosen for transparency, at the product owner's request (2026-12-19): the repository, the `uv.lock` of every tag and the SBOM of every public release disclose the same, and Renovate brings security updates at once. The pages need a portal login (`dashboard.view`, 403 for a user without a role) and are GET only | `tests/support/authorization_matrix.py` (both routes), `tests/admin/test_help_routes.py::test_the_transparency_pages_need_a_portal_login` |
+| Tampering (stored XSS) | Markup in `CHANGELOG.md` or in an installed package's metadata (name, licence, project address) runs in the portal | The changelog goes through the manual's renderer with raw HTML off; package fields are escaped by the template, and a project address is linked only when it is a whole `https://` URL without quotes, angle brackets or spaces (`rel="noopener noreferrer"`); a vendored file is listed only when its checksum matches | `tests/web/test_release_notes.py::test_raw_html_is_escaped_and_an_empty_unreleased_section_is_left_out`, `tests/adapters/test_installed_software.py::test_only_an_https_address_is_a_homepage`, `test_a_vendored_file_is_a_component_only_while_it_ships` |
 
 ## Flow: holiday calendars (ADR 0025)
 
