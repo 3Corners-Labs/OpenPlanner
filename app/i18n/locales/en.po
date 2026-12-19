@@ -3127,6 +3127,9 @@ msgstr "Enter a port between 1 and 65535."
 msgid "admin.form.error.smtp_credential"
 msgstr "Enter a password of at most 512 characters, without line breaks."
 
+msgid "admin.form.error.smtp_credential_missing"
+msgstr "Enter the password. It is needed with a username, and again after the server changes."
+
 msgid "admin.form.error.sender_address"
 msgstr "Enter a valid email address, without a name or angle brackets."
 
@@ -3141,6 +3144,9 @@ msgstr "Enter an https address without a username, query or fragment."
 
 msgid "admin.form.error.sms_api_key"
 msgstr "Enter the API key, at most 512 characters."
+
+msgid "admin.form.error.sms_api_key_missing"
+msgstr "Enter the API key. It is always needed, and again after the gateway address changes."
 
 msgid "admin.form.error.sms_sender_id"
 msgstr "Use at most 11 letters, digits or spaces with at least one letter, or a phone number."

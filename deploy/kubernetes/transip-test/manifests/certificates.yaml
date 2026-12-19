@@ -1,0 +1,34 @@
+# The two certificates, made explicitly rather than from an Ingress annotation: the webhook host
+# has one Ingress per route, and an annotation on each would make them compete for one
+# certificate. Switch issuerRef to letsencrypt once the staging certificates are issued.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: planner-tls
+  namespace: openplanner
+spec:
+  secretName: planner-tls
+  dnsNames: [planner.example.nl]
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt-staging
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: hooks-tls
+  namespace: openplanner
+spec:
+  secretName: hooks-tls
+  dnsNames: [hooks.planner.example.nl]
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt-staging

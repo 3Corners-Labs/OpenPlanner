@@ -294,6 +294,7 @@ FIELD_MESSAGES: dict[str, str] = {
     "smtp_security": "admin.form.error.smtp_security",
     "smtp_username": "admin.form.error.integration_text",
     "smtp_credential": "admin.form.error.smtp_credential",
+    "smtp_credential_missing": "admin.form.error.smtp_credential_missing",
     "sender_address": "admin.form.error.sender_address",
     "sender_name": "admin.form.error.sender_name",
     "reply_to_address": "admin.form.error.reply_to_address",
@@ -301,6 +302,7 @@ FIELD_MESSAGES: dict[str, str] = {
     "sms_provider": "admin.form.error.sms_provider",
     "sms_api_base_url": "admin.form.error.sms_api_base_url",
     "sms_api_key": "admin.form.error.sms_api_key",
+    "sms_api_key_missing": "admin.form.error.sms_api_key_missing",
     "sms_sender_id": "admin.form.error.sms_sender_id",
     "sms_country_code": "admin.form.error.sms_country_code",
     "test_recipient": "admin.form.error.test_recipient",
@@ -353,6 +355,8 @@ FIELD_TARGET: dict[str, str] = {
     "subject_skill_ids": "subjects",
     **ROUTING_TARGETS,
     **CONNECTION_TARGETS,
+    "smtp_credential_missing": "smtp_credential",
+    "sms_api_key_missing": "sms_api_key",
 }
 """Schedule-level refusals are linked to the input the admin most likely needs to change."""
 

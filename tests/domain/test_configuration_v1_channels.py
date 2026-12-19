@@ -158,7 +158,9 @@ def test_a_login_needs_a_password_and_a_relay_without_login_needs_none() -> None
     refused = plan_opened(doc(email=without_secret), current(), FMT)
     relay = plan_opened(doc(email={**without_secret, "username": None}), current(), FMT)
 
-    assert refusals(refused) == [(EMAIL_PATH, ErrorCode.INVALID_CONFIGURATION, "smtp_credential")]
+    assert refusals(refused) == [
+        (EMAIL_PATH, ErrorCode.INVALID_CONFIGURATION, "smtp_credential_missing")
+    ]
     assert relay.ok
 
 
@@ -182,7 +184,9 @@ def test_the_stored_password_is_kept_only_for_the_same_server() -> None:
 
     assert kept.ok
     assert kept.changes[0].fields == ("sender_name",)
-    assert refusals(refused) == [(EMAIL_PATH, ErrorCode.INVALID_CONFIGURATION, "smtp_credential")]
+    assert refusals(refused) == [
+        (EMAIL_PATH, ErrorCode.INVALID_CONFIGURATION, "smtp_credential_missing")
+    ]
     assert given.ok
 
 
@@ -225,7 +229,7 @@ def test_an_sms_gateway_always_needs_its_api_key() -> None:
 
     result = plan_opened(doc(sms=without), current(), FMT)
 
-    assert refusals(result) == [(SMS_PATH, ErrorCode.INVALID_CONFIGURATION, "sms_api_key")]
+    assert refusals(result) == [(SMS_PATH, ErrorCode.INVALID_CONFIGURATION, "sms_api_key_missing")]
 
 
 def test_the_api_key_is_kept_only_for_the_same_provider_and_host() -> None:
@@ -236,7 +240,7 @@ def test_the_api_key_is_kept_only_for_the_same_provider_and_host() -> None:
 
     assert kept.ok
     assert kept.changes[0].fields == ("sender_id",)
-    assert refusals(moved) == [(SMS_PATH, ErrorCode.INVALID_CONFIGURATION, "sms_api_key")]
+    assert refusals(moved) == [(SMS_PATH, ErrorCode.INVALID_CONFIGURATION, "sms_api_key_missing")]
 
 
 def test_a_kept_key_survives_a_stored_configuration_that_no_longer_passes() -> None:
@@ -244,7 +248,7 @@ def test_a_kept_key_survives_a_stored_configuration_that_no_longer_passes() -> N
 
     result = plan_opened(doc(sms={"api_base_url": "https://api.us.webexconnect.io"}), tree, FMT)
 
-    assert refusals(result) == [(SMS_PATH, ErrorCode.INVALID_CONFIGURATION, "sms_api_key")]
+    assert refusals(result) == [(SMS_PATH, ErrorCode.INVALID_CONFIGURATION, "sms_api_key_missing")]
 
 
 def test_both_channels_read_and_write_the_same_document() -> None:

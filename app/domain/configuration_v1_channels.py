@@ -14,15 +14,15 @@ from collections.abc import Mapping
 from app.domain import configuration_v1_names as names
 from app.domain.authorization import Permission
 from app.domain.channel_settings import (
+    ChannelConfig,
     SmsProvider,
     SmsSettings,
     SmtpSecurity,
     SmtpSettings,
     check_smtp_transport,
-    secret_field,
+    require_secret,
     validate_secret,
 )
-from app.domain.channels import ChannelKind
 from app.domain.configuration_changes import IntegrityRule, RuleContext
 from app.domain.configuration_checks import text_of
 from app.domain.configuration_schema import Collection, Kind, Shape, integer, secret, text
@@ -47,28 +47,28 @@ def _blank_to_none(values: Mapping[str, Value], name: str) -> str | None:
 def _checked_secret(
     merged: Mapping[str, Value],
     current: Mapping[str, Value] | None,
-    channel: ChannelKind,
+    config: ChannelConfig,
     *,
-    needed: bool,
     binding_changed: bool,
 ) -> None:
     """Apply the secret rules of a channel.
 
     A secret given in the document is validated (when it is opened). A channel that needs one
     cannot be saved without; one that is only kept from the stored value must still belong to
-    the same server.
+    the same server (``require_secret``).
 
     Raises:
-        DomainError: ``invalid_configuration`` with ``smtp_credential`` or ``sms_api_key``.
+        DomainError: ``invalid_configuration`` with ``smtp_credential`` or ``sms_api_key`` for
+            an invalid secret, ``smtp_credential_missing`` or ``sms_api_key_missing`` for a
+            missing one.
     """
     value = merged.get("secret")
     if isinstance(value, Secret):
-        validate_secret(value.reveal(), channel)
-    if not needed:
-        return
-    kept = current is not None and value is not None and value == current.get("secret")
-    if value is None or (kept and binding_changed):
-        raise DomainError(ErrorCode.INVALID_CONFIGURATION, secret_field(channel))
+        validate_secret(value.reveal(), config.channel)
+    stored = current is not None and value is not None and value == current.get("secret")
+    new_secret = value is not None and not stored
+    still_bound = stored and not binding_changed
+    require_secret(config, given=new_secret, kept=still_bound)
 
 
 def _smtp(values: Mapping[str, Value]) -> SmtpSettings:
@@ -108,8 +108,7 @@ def _email_check(
     _checked_secret(
         merged,
         current,
-        ChannelKind.EMAIL,
-        needed=config.needs_secret,
+        config,
         binding_changed=old is None or old.secret_binding != config.secret_binding,
     )
     return {
@@ -177,8 +176,7 @@ def _sms_check(
     _checked_secret(
         merged,
         current,
-        ChannelKind.SMS,
-        needed=True,
+        config,
         binding_changed=old is None or old.secret_binding != config.secret_binding,
     )
     return {

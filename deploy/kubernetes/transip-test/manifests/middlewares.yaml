@@ -1,0 +1,42 @@
+# Traefik middlewares for the test cluster (ADR 0124 points 6 and 11). They are the edge's
+# share of the webhook contract; the application's gate still checks every call.
+#
+# The webhook body limit: 64 KiB, the same as the application's (ADR 0124 point 6).
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: webhook-limits
+  namespace: openplanner
+spec:
+  buffering:
+    maxRequestBodyBytes: 65536
+    memRequestBodyBytes: 65536
+---
+# The contact center's published outbound addresses for the region of the test tenant.
+# Source: Cisco's help article "Security Settings for Webex Contact Center", section Germany
+# (the data centre of region EU2), read 2026-12-18. The article names them for flow HTTP
+# requests and external webhooks; that event subscriptions use them too is to be confirmed on
+# the cluster (docs/kubernetes.md). Re-read the article before a go-live: the list changes.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: contact-center-sources
+  namespace: openplanner
+spec:
+  ipAllowList:
+    sourceRange:
+      - 3.67.159.214/32
+      - 3.65.95.10/32
+      - 3.69.237.238/32
+---
+# The networks that may open the portal and the participant pages of the test cluster: the
+# testers' office or VPN egress. The documentation range below admits nobody; replace it.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: portal-sources
+  namespace: openplanner
+spec:
+  ipAllowList:
+    sourceRange:
+      - 192.0.2.0/24
