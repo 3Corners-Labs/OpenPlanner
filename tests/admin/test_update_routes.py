@@ -286,13 +286,17 @@ async def test_page_shows_the_steps_and_loads_the_poller_while_a_request_is_open
 ) -> None:
     await site.login_as(SUPER)
     before = await site.client.get("/admin/updates")
-    assert "update-progress.js" not in before.text
+    assert "live-region.js" not in before.text
     assert "script-src" not in before.headers["content-security-policy"]
     await site.client.post("/admin/updates/update", headers=SAME_ORIGIN)
     page = await site.client.get("/admin/updates")
-    assert f'<script src="{ASSETS.url("update-progress.js")}" defer></script>' in page.text
+    assert f'<script src="{ASSETS.url("live-region.js")}" defer></script>' in page.text
+    assert "update-progress.js" not in page.text
     assert "script-src 'self'" in page.headers["content-security-policy"]
-    assert "data-update-progress" in page.text
+    assert 'data-live data-heading="open-heading"' in page.text
+    assert "data-live-fragment" in page.text
+    assert 'data-poll-seconds="5"' in page.text
+    assert "data-live-announce" in page.text
     assert 'aria-current="step"' in page.text
     assert "Wachten tot de updater het verzoek oppakt" in page.text
     assert BANNER not in page.text  # the page itself shows the request
@@ -308,6 +312,8 @@ async def test_progress_fragment_answers_only_when_something_changed(site: Site)
     url = poll_url(first.text)
     assert url is not None
     assert url.startswith(PROGRESS + "?seen=")
+    assert "data-live-fragment" in first.text
+    assert "data-live-status" in first.text  # what live-region.js announces after a swap
     assert (await site.client.get(url)).status_code == 204
     await updates(site).report_step(request_id, UpdateStep.BACKING_UP)
     moved = await site.client.get(url)

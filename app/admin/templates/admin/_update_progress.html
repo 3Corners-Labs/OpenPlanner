@@ -1,9 +1,12 @@
 {#- Progress of the open update request (ADR 0048): the host updater's steps, or how it ended.
-    Rendered inside the updates page and on its own for static/update-progress.js, which swaps
-    it in while ``data-poll`` is present. Works without the script: "Refresh status" reloads. -#}
-<div class="update-progress" data-update-fragment{% if progress and progress.polling %} data-poll="{{ "/admin/updates/progress?seen=" ~ (progress.key | urlencode) }}"{% endif %}>
+    Rendered inside the updates page and on its own for static/live-region.js (ADR 0072 step 2), which
+    swaps it in every ``data-poll-seconds`` while ``data-poll`` is present. Works without the script: "Refresh status" reloads. -#}
+<div class="update-progress" data-live-fragment{% if progress and progress.polling %} data-poll="{{ "/admin/updates/progress?seen=" ~ (progress.key | urlencode) }}" data-poll-seconds="{{ progress.poll_seconds }}"{% endif %}>
+{% if progress %}
+  <span data-live-status hidden>{{ progress.status }}</span>
+{% endif %}
 {% if progress and progress.steps %}
-  <p class="update-progress__status" data-status>{{ progress.status }}</p>
+  <p class="update-progress__status">{{ progress.status }}</p>
   <ol class="update-steps" aria-label="{{ _("admin.updates.steps") }}">
     {% for step in progress.steps %}
     <li class="update-steps__item update-steps__item--{{ step.state }}"{% if step.state == "current" %} aria-current="step"{% endif %}>
@@ -26,7 +29,7 @@
     <a class="button button--ghost" href="/admin/updates">{{ _("admin.updates.progress.refresh") }}</a>
   </div>
 {% elif progress %}
-  <p class="update-progress__status" data-status>{{ progress.status }}</p>
+  <p class="update-progress__status">{{ progress.status }}</p>
   {% if progress.reason %}<p>{{ progress.reason }}</p>{% endif %}
   <p><a href="/admin/updates">{{ _("admin.updates.progress.reload") }}</a></p>
 {% else %}

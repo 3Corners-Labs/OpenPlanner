@@ -32,6 +32,7 @@ from app.domain.authorization import (
     decide,
 )
 from app.domain.entitlements import Directory, entitlement_value, parse_entitlements
+from app.domain.web_transport import BUNDLED_REALM_PATH
 
 CREATED_EVENT = "staff.directory.created"
 """Audit event: a person was created at the identity provider."""
@@ -73,6 +74,32 @@ class DirectoryState(StrEnum):
     SWITCHED_OFF = "switched_off"
     INCOMPLETE = "incomplete"
     ABSENT = "absent"
+
+
+class ProviderKind(StrEnum):
+    """Whose identity provider is the platform's, for System status (ADR 0095 point 6)."""
+
+    BUNDLED = "bundled"
+    OWN = "own"
+    NONE = "none"
+
+
+def provider_kind(discovery_url: str | None, *, directory_configured: bool = False) -> ProviderKind:
+    """Return which provider the platform logs in with.
+
+    The bundled provider is recognised by its realm in the discovery URL, or by one of the
+    directory settings being set (ADR 0106 point 3); any other address is an own provider.
+
+    Args:
+        discovery_url: ``OIDC_DISCOVERY_URL``; ``None`` or empty when no provider is set.
+        directory_configured: Whether a ``KEYCLOAK_*`` directory setting is present.
+
+    Returns:
+        The kind of the platform's provider.
+    """
+    if BUNDLED_REALM_PATH in (discovery_url or "") or directory_configured:
+        return ProviderKind.BUNDLED
+    return ProviderKind.OWN if discovery_url else ProviderKind.NONE
 
 
 class DirectoryRefusal(StrEnum):
