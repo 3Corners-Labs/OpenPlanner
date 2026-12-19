@@ -4996,6 +4996,9 @@ msgstr "Onbekende uitkomst ({code})."
 msgid "admin.check.platform.not_configured"
 msgstr "Er is geen Webex Service App ingesteld; er valt niets te controleren."
 
+msgid "admin.check.webex.no_connection"
+msgstr "Geen Webex-verbinding: de organisatie heeft geen eigen verbinding en de installatie geen Service App. Deze dienst krijgt geen videogesprekken."
+
 msgid "admin.check.webex.no_host"
 msgstr "Geen Webex-host ingevuld: deze dienst krijgt geen videogesprekken."
 
@@ -5158,6 +5161,9 @@ msgstr "De flow toont een Screen Pop aan de agent."
 msgid "admin.check.wxcc.screenpop.missing"
 msgstr "Geen Screen Pop: voeg er een toe met meetingLink, zodat de agent de link direct ziet."
 
+msgid "admin.check.wxcc.probe.no_dispatcher"
+msgstr "Er is geen proef-work item verstuurd: het contactcenter van de organisatie kan zich nog niet aanmelden (een client secret of refresh token ontbreekt)."
+
 msgid "admin.check.wxcc.probe.ok"
 msgstr "Proef-work item {task} is door de flow aangemaakt en beëindigd ({seconds} s): token, scopes, asset, flow, abonnement en webhook werken."
 
@@ -5181,6 +5187,9 @@ msgstr "Proef-work item {task} kwam binnen (task:new); omdat de flow geen tak vo
 
 msgid "admin.check.wxcc.probe.left"
 msgstr "Proef-work item {task} kon niet worden beëindigd ({error}): beëindig het in Agent Desktop, of voeg de scope cjp:user toe."
+
+msgid "admin.check.webhooks.organisation_later"
+msgstr "Deze dienst gebruikt de eigen verbinding van de organisatie. De registraties en de bezorging op de eigen adressen van de organisatie worden hier nog niet gecontroleerd."
 
 msgid "admin.check.webhooks.not_https"
 msgstr "Het webhook-adres {base} is geen https-adres: Webex en Webex Contact Center kunnen niets afleveren."
@@ -15060,7 +15069,7 @@ msgid "admin.webex.title"
 msgstr "Webex"
 
 msgid "admin.webex.lead"
-msgstr "De Service App die deze organisatie in haar eigen Webex-organisatie heeft goedgekeurd. Het contactcenter (Webex Contact Center) meldt zich ermee aan. De client secret en het refresh token worden versleuteld bewaard en nooit getoond."
+msgstr "De Service App die deze organisatie in haar eigen Webex-organisatie heeft goedgekeurd. De vergaderingen van haar diensten en het contactcenter (Webex Contact Center) melden zich ermee aan. De client secret en het refresh token worden versleuteld bewaard en nooit getoond."
 
 msgid "admin.webex.state.own"
 msgstr "Eigen verbinding"
@@ -15080,8 +15089,14 @@ msgstr "Wat deze verbinding gebruikt"
 msgid "admin.webex.used_by.contact_center"
 msgstr "Het contactcenter van deze organisatie"
 
+msgid "admin.webex.used_by.group"
+msgstr "Vergaderingen van {name}"
+
+msgid "admin.webex.elsewhere"
+msgstr "Komende vergaderingen die via de andere verbinding zijn gemaakt: {count}. Die blijven daar; alleen nieuwe vergaderingen gaan via de verbinding van nu."
+
 msgid "admin.webex.used_by.meetings_installation"
-msgstr "Vergaderingen gaan in deze versie nog via de Service App van de installatie."
+msgstr "Tot de verbinding compleet is, gaan de vergaderingen via de Service App van de installatie."
 
 msgid "admin.webex.client_id"
 msgstr "Client ID"
@@ -15117,7 +15132,7 @@ msgid "admin.webex.check_incomplete"
 msgstr "Sla eerst de client secret en het refresh token op; zonder die twee krijgt OpenPlanner geen token."
 
 msgid "admin.webex.remove_lead"
-msgstr "Verwijdert de verbinding, haar tokens en de laatste controle. Een contactcenter dat zich ermee aanmeldde, gebruikt daarna zijn eigen client ID en geheimen, als het die heeft; vergaderingen gaan via de Service App van de installatie."
+msgstr "Verwijdert de verbinding, haar tokens en de laatste controle. Een contactcenter dat zich ermee aanmeldde, gebruikt daarna zijn eigen client ID en geheimen, als het die heeft. Nieuwe vergaderingen gaan via de Service App van de installatie; vergaderingen die deze verbinding maakte, en hun gasten, kan OpenPlanner daarna niet meer verwijderen of bijwerken."
 
 msgid "admin.webex.remove"
 msgstr "Webex-verbinding verwijderen"

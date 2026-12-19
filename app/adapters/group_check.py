@@ -32,6 +32,13 @@ For one group it walks the chain a call depends on and turns every link into a `
               exist and are current (``registrations``); a signed test event is delivered and a
               wrongly signed one refused (``webhook_selftest``)
 
+Each part goes through the connection the group's bookings use (ADR 0131 point 13): the
+probe meetings, the guest and the captions through the organisation's own Webex connection once
+it is complete, else the installation's Service App; the WxCC chain and the probe work item
+through the organisation's own contact-center connection, else the installation's
+(``CheckSides``). The webhooks part checks the installation's addresses; a group that uses an
+organisation's own connection is told that its own addresses are not checked here yet.
+
 Besides the probe meetings and the probe work item nothing is created or deleted at the
 platforms, and the self-test events belong to no booking. A platform that refuses or cannot
 be reached becomes a finding; the checker never raises for it. Findings carry names, ids,
@@ -42,8 +49,9 @@ import asyncio
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
+from typing import Protocol
 from urllib.parse import parse_qsl, urlsplit
 
 import httpx
@@ -96,6 +104,39 @@ PROBE_TIMEOUT = timedelta(seconds=60)
 Sleep = Callable[[float], Awaitable[None]]
 
 
+@dataclass(frozen=True)
+class WxccSide:
+    """Where a group's tasks go: the tokens, the WxCC API base and the dispatcher."""
+
+    tokens: WebexTokens
+    wxcc_base_url: str
+    dispatcher: ContactCenterDispatcher | None
+
+
+class CheckSides(Protocol):
+    """An organisation's own sides for the group check (ADR 0131 point 13)."""
+
+    async def video(self, organisation_id: int) -> WebexMeetings | None:
+        """Return the organisation's own meetings; ``None`` without a complete connection."""
+        ...
+
+    async def wxcc_side(self, organisation_id: int) -> WxccSide | None:
+        """Return the organisation's own contact-center side; ``None`` without one."""
+        ...
+
+
+@dataclass(frozen=True)
+class _Sides:
+    """The two sides one check of one group goes through."""
+
+    meetings: WebexMeetings | None
+    wxcc: WxccSide | None
+    own_meetings: bool
+    """Whether the meetings side is the organisation's own Webex connection."""
+    own_wxcc: bool
+    """Whether the contact-center side is the organisation's own connection."""
+
+
 def _status(result: CheckResult) -> CheckStatus:
     """Map a check line to a status: a failed optional check is a warning."""
     if result.ok:
@@ -120,11 +161,11 @@ def _finding(area: CheckArea, result: CheckResult) -> Finding:
 
 
 class PlatformChecker:
-    """Checks a group against Webex and WxCC with the Service App's tokens.
+    """Checks a group against Webex and WxCC through the connections its bookings use.
 
     Args:
         http: Shared HTTP client.
-        tokens: The Service App's tokens.
+        tokens: The installation's Service App tokens; ``None`` without its Service App.
         config: Platform addresses, webhook base and secrets.
         clock: Current time, for the signed test events.
         request_log: Where the probe meeting's requests are reported (ADR 0068).
@@ -135,12 +176,14 @@ class PlatformChecker:
         uses_page: Whether a group's participant gets the call page now
             (``app.domain.call_client.call_page_rule``, ADR 0123 point 17); without it, never.
         sleep: Waits between looks at the registry (tests pass one that does not wait).
+        organisations: Each organisation's own sides (ADR 0131 point 13); ``None`` checks every
+            group through the installation's.
     """
 
     def __init__(
         self,
         http: httpx.AsyncClient,
-        tokens: WebexTokens,
+        tokens: WebexTokens | None,
         config: WebhookTargets,
         clock: Clock,
         request_log: RequestLog | None = None,
@@ -150,11 +193,13 @@ class PlatformChecker:
         probe_timeout: Callable[[], timedelta] = lambda: PROBE_TIMEOUT,
         sleep: Sleep = asyncio.sleep,
         uses_page: UsesCallPage | None = None,
+        organisations: CheckSides | None = None,
     ) -> None:
         """Store the collaborators."""
         self._http = http
         self._tokens = tokens
-        self._client = AuthorizedClient(http, tokens, request_log)
+        self._client = AuthorizedClient(http, tokens, request_log) if tokens else None
+        self._organisations = organisations
         self._config = config
         self._clock = clock
         self._request_log = request_log
@@ -164,26 +209,45 @@ class PlatformChecker:
         self._sleep = sleep
         self._uses_page = uses_page or (lambda group: False)
 
-    async def check_group(self, group: Group, peers: Sequence[Group]) -> list[Finding]:
-        """Return the findings for ``group``, in the order of the chain."""
-        webex, link = await self._webex(group)
+    async def check_group(self, group: Group, peers: Sequence[Group]) -> list[Finding] | None:
+        """Return the findings for ``group``, in the order of the chain; ``None`` unreached."""
+        sides = await self._sides(group.organisation_id)
+        if sides.meetings is None and sides.wxcc is None:
+            return None
+        webex, link = await self._webex(group, sides.meetings)
         return [
             *webex,
-            *await self._guest(group),
-            *await self._captions(group, link),
-            *await self._wxcc(group, peers, link),
-            *await self._webhooks(group),
+            *await self._guest(group, sides.meetings),
+            *await self._captions(group, link, sides.meetings),
+            *await self._wxcc(group, peers, link, sides.wxcc, own=sides.own_wxcc),
+            *await self._webhooks(group, sides),
         ]
 
-    async def _webex(self, group: Group) -> tuple[list[Finding], str | None]:
+    async def _sides(self, organisation_id: int) -> _Sides:
+        """Return the sides the organisation's bookings use: its own, else the installation's."""
+        meetings = wxcc = None
+        if self._organisations is not None:
+            meetings = await self._organisations.video(organisation_id)
+            wxcc = await self._organisations.wxcc_side(organisation_id)
+        own_meetings, own_wxcc = meetings is not None, wxcc is not None
+        if meetings is None and self._client is not None:
+            meetings = WebexMeetings(self._client, self._config.webex_base_url, self._clock)
+        if wxcc is None and self._tokens is not None and self._config.wxcc_base_url:
+            wxcc = WxccSide(self._tokens, self._config.wxcc_base_url, self._dispatcher)
+        return _Sides(meetings, wxcc, own_meetings, own_wxcc)
+
+    async def _webex(
+        self, group: Group, meetings: WebexMeetings | None
+    ) -> tuple[list[Finding], str | None]:
         """Schedule a probe meeting for the group's host as a booking would, then delete it.
 
         Returns the findings and the probe meeting's link, which the probe work item carries.
         """
+        if meetings is None:
+            return [Finding(CheckArea.WEBEX, "webex.no_connection", CheckStatus.SKIPPED)], None
         host = group.video_host_email
         if not host:
             return [Finding(CheckArea.WEBEX, "webex.no_host", CheckStatus.WARN)], None
-        meetings = WebexMeetings(self._client, self._config.webex_base_url, self._clock)
         start = self._clock.now().replace(second=0, microsecond=0) + PROBE_AHEAD
         request = MeetingRequest(
             PROBE_TITLE,
@@ -213,16 +277,15 @@ class PlatformChecker:
             findings += await self._trial_probe(meetings, group, host, start)
         return findings, probe.link
 
-    async def _guest(self, group: Group) -> list[Finding]:
+    async def _guest(self, group: Group, meetings: WebexMeetings | None) -> list[Finding]:
         """Mint the one fixed guest of the checks for a group that uses the call page (point 17).
 
         A guest at the video platform is made only for such a group and only while the platform
         switch is on; the subject is fixed, so repeating the check makes no further guest. No
         participant data is sent, and no token is kept or shown.
         """
-        if not self._uses_page(group):
+        if not self._uses_page(group) or meetings is None:
             return []
-        meetings = WebexMeetings(self._client, self._config.webex_base_url, self._clock)
         try:
             await meetings.guest_access(CHECK_SUBJECT, NEUTRAL_TERM)
         except IntegrationError as error:
@@ -236,7 +299,9 @@ class PlatformChecker:
             ]
         return [Finding(CheckArea.WEBEX, "webex.guest_ok", CheckStatus.OK)]
 
-    async def _captions(self, group: Group, probe_link: str | None) -> list[Finding]:
+    async def _captions(
+        self, group: Group, probe_link: str | None, meetings: WebexMeetings | None
+    ) -> list[Finding]:
         """Report whether the site keeps closed captions, for a group that uses the call page.
 
         The call page shows captions only when the meeting offers them, which is the
@@ -246,9 +311,8 @@ class PlatformChecker:
         is deleted at once; nothing of a participant is sent.
         """
         host = group.video_host_email
-        if not host or probe_link is None or not self._uses_page(group):
+        if not host or probe_link is None or meetings is None or not self._uses_page(group):
             return []  # no host or no probe meeting: the finding of the base probe says why
-        meetings = WebexMeetings(self._client, self._config.webex_base_url, self._clock)
         start = self._clock.now().replace(second=0, microsecond=0) + PROBE_AHEAD
         request = MeetingRequest(
             PROBE_TITLE,
@@ -358,11 +422,23 @@ class PlatformChecker:
             return [Finding(CheckArea.WEBEX, code, CheckStatus.WARN, params)]
         return []
 
-    async def _wxcc(self, group: Group, peers: Sequence[Group], link: str | None) -> list[Finding]:
-        """Walk the WxCC routing chain of the group's work items, then send a probe through it."""
-        base = self._config.wxcc_base_url
-        if not base:
+    async def _wxcc(
+        self,
+        group: Group,
+        peers: Sequence[Group],
+        link: str | None,
+        side: WxccSide | None,
+        *,
+        own: bool,
+    ) -> list[Finding]:
+        """Walk the WxCC routing chain of the group's work items, then send a probe through it.
+
+        An organisation's own contact center without a dispatcher (its sign-in is incomplete)
+        says that the probe was not sent; the installation's sends none when dispatching is off.
+        """
+        if side is None:
             return [Finding(CheckArea.WXCC, "wxcc.not_configured", CheckStatus.SKIPPED)]
+        base = side.wxcc_base_url
         mapping = channel_and_address(group.contact_center)
         if mapping is None:
             return [Finding(CheckArea.WXCC, "wxcc.no_mapping", CheckStatus.WARN)]
@@ -374,7 +450,7 @@ class PlatformChecker:
             if (peer := channel_and_address(p.contact_center)) and peer[1] == address
         )
         try:
-            token = await self._tokens.access_token()
+            token = await side.tokens.access_token()
             region, host, org = await region_check(self._http, token, base)
             findings = [_finding(CheckArea.WXCC, region)]
             if host and org:
@@ -392,16 +468,27 @@ class PlatformChecker:
                 )
             ]
         branch = any(f.code == "wxcc.probe.ok" for f in findings)
-        return findings + await self._probe_task(group, link, branch)
+        if own and side.dispatcher is None:
+            return [
+                *findings,
+                Finding(CheckArea.WXCC, "wxcc.probe.no_dispatcher", CheckStatus.SKIPPED),
+            ]
+        return findings + await self._probe_task(group, link, branch, side.dispatcher)
 
-    async def _probe_task(self, group: Group, link: str | None, branch: bool) -> list[Finding]:
+    async def _probe_task(
+        self,
+        group: Group,
+        link: str | None,
+        branch: bool,
+        dispatcher: ContactCenterDispatcher | None,
+    ) -> list[Finding]:
         """Create a probe work item as a booking's would be and wait for its events (ADR 0082).
 
         ``branch`` says whether the flow has the Case on ``probe`` that ends it. The probe
         carries no participant data: a fixed first name, a reference that is no booking's,
         and the probe meeting's link (already deleted) or a placeholder.
         """
-        if self._dispatcher is None or self._probes is None:
+        if dispatcher is None or self._probes is None:
             return []
         now = self._clock.now()
         item = probe_task(
@@ -413,7 +500,7 @@ class PlatformChecker:
         )
         area = CheckArea.WXCC
         try:
-            task_id = await self._dispatcher.create_task(item)
+            task_id = await dispatcher.create_task(item)
         except IntegrationError as error:
             params = (("error", error.code), ("reason", error.reason or "-"))
             return [Finding(area, "wxcc.probe.refused", CheckStatus.FAIL, params)]
@@ -442,15 +529,26 @@ class PlatformChecker:
         else:
             findings.append(Finding(area, "wxcc.probe.ended_here", CheckStatus.WARN, task))
         try:
-            await self._dispatcher.end_task(task_id)
+            await dispatcher.end_task(task_id)
         except IntegrationError as error:
             params = (("task", task_id), ("error", error.code))
             findings.append(Finding(area, "wxcc.probe.left", CheckStatus.WARN, params))
         return findings
 
-    async def _webhooks(self, group: Group) -> list[Finding]:
-        """Check this group's registrations and that signed events reach OpenPlanner."""
-        config = self._config
+    async def _webhooks(self, group: Group, sides: _Sides) -> list[Finding]:
+        """Check this group's registrations and that signed events reach OpenPlanner.
+
+        The installation's addresses only: a group on an organisation's own connection is told
+        that its own addresses are not checked here (ADR 0131 step 4 adds that check). With only
+        its contact center its own, the installation's Webex side is still checked, without the
+        installation's contact-center registration and test event.
+        """
+        later = Finding(CheckArea.WEBHOOKS, "webhooks.organisation_later", CheckStatus.WARN)
+        if sides.own_meetings or self._client is None:
+            return [later]
+        client, config = self._client, self._config
+        if sides.own_wxcc:
+            config = replace(config, wxcc_base_url=None, wxcc_secret=None)  # not its contact center
         base = config.base
         if not config.https:
             return [
@@ -462,7 +560,7 @@ class PlatformChecker:
         wxcc_target = config.wxcc_target
         expected = Expected(config.webex_target, wxcc_target, (host,) if host else ())
         listing = await list_registrations(
-            self._client, config.webex_base_url, config.wxcc_base_url, expected
+            client, config.webex_base_url, config.wxcc_base_url, expected
         )
         findings = _registration_findings(listing, host, wxcc_target is not None)
         deliveries = await self_test(
@@ -486,7 +584,7 @@ class PlatformChecker:
         ]
         if deliveries and not failed:
             findings.append(Finding(CheckArea.WEBHOOKS, "webhooks.delivery_ok", CheckStatus.OK))
-        return findings
+        return [*findings, later] if sides.own_wxcc else findings
 
 
 def _registration_findings(listing: Listing, host: str, wxcc_expected: bool) -> list[Finding]:

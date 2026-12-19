@@ -25,7 +25,10 @@ Werk van boven naar beneden:
    testmelding.
 6. **Per groep**: open de groep vanaf het overzicht van de organisatie en kies **Koppeling
    controleren** op de instellingen van de groep. Die controle maakt een proefvergadering en een
-   proeftaak van begin tot eind.
+   proeftaak van begin tot eind, via de verbindingen die de afspraken van de groep gebruiken: die
+   van de organisatie als die er is, anders die van de installatie. Gebruikt de groep de eigen
+   verbinding van de organisatie, dan zegt de controle dat de eigen webhookadressen van de
+   organisatie hier nog niet worden gecontroleerd.
 
 ## E-mail
 
@@ -120,8 +123,19 @@ De kaart zegt met een woord welke verbinding de organisatie gebruikt:
 
 Onder **Wat deze verbinding gebruikt** staat wat er nu mee werkt. Het contactcenter van de soort
 Webex Contact Center meldt zich met deze verbinding aan zodra die compleet is: de kaart van het
-contactcenter vraagt dan geen eigen client ID en geheimen meer. Vergaderingen gaan in deze versie nog via de Service
-App van de installatie; dat verandert in een volgende stap.
+contactcenter vraagt dan geen eigen client ID en geheimen meer. Ook de vergaderingen van de
+groepen van de organisatie gaan via deze verbinding zodra die compleet is: de proefvergadering,
+de vergadering van een afspraak en het ingebedde gesprek. De kaart noemt dan elke groep met een
+Webex-host, met een link naar haar instellingen. Tot de verbinding compleet is, gaan de
+vergaderingen via de Service App van de installatie.
+
+Een vergadering blijft bij de verbinding die haar maakte. Verplaatsen, annuleren, de status van
+het gesprek en de gast van het ingebedde gesprek gaan via die verbinding, ook als de organisatie
+daarna een eigen verbinding opslaat of verwijdert. Alleen nieuwe vergaderingen gaan via de
+verbinding van nu. Staan er nog komende vergaderingen die de andere verbinding maakte, dan
+noemt de kaart hoeveel. Een nieuwe client ID of host in een andere Webex-organisatie kan de
+vergaderingen van de vorige Service App niet bereiken; wissel daarom alleen als er geen komende
+vergaderingen meer zijn.
 
 **Verbinding controleren** doet de controles van `wxcc-check` met de tokens van deze
 organisatie: een token ophalen, en elke soort aanroep die OpenPlanner doet, zonder iets te
@@ -131,8 +145,11 @@ een oordeel en een hint, zoals op **Platform → Koppelingen**.
 
 **Webex-verbinding verwijderen** wist de verbinding, haar tokens en de laatste controle. Een
 contactcenter dat zich ermee aanmeldde, gebruikt daarna weer zijn eigen client ID en geheimen,
-als die er nog zijn; vergaderingen gaan via de Service App van de installatie. Een andere client
-ID of host wist ook de tokens en de laatste controle.
+als die er nog zijn. Nieuwe vergaderingen gaan via de Service App van de installatie; een
+vergadering die deze verbinding maakte, en de gast van het ingebedde gesprek, kan OpenPlanner
+daarna niet meer verwijderen of bijwerken. Verwijder de verbinding dus pas als er geen komende vergaderingen meer van zijn, of
+ruim die vergaderingen zelf op in Webex. Een andere client ID of host wist ook de tokens en de
+laatste controle.
 
 Had een organisatie al een eigen Webex Contact Center met een Service App, dan zet OpenPlanner
 die bij het starten van deze versie eenmalig over naar deze kaart, met de tokens die al waren

@@ -60,6 +60,48 @@ class ConnectionState(StrEnum):
     """No connection of its own and no Service App of the installation either."""
 
 
+class MeetingsVia(StrEnum):
+    """Which connection makes the organisation's new meetings (``VideoChoice.for_new``)."""
+
+    OWN = "own"
+    """Its own Webex connection, which is complete."""
+    INSTALLATION = "installation"
+    """The installation's Service App: the fallback of point 4."""
+    NONE = "none"
+    """Neither: its groups get no meetings."""
+
+
+@dataclass(frozen=True)
+class GroupLink:
+    """A group the card links to: its slug and its name."""
+
+    slug: str
+    name: str
+
+
+@dataclass(frozen=True)
+class WebexUsage:
+    """What uses an organisation's Webex connection, for its card (ADR 0131 points 6, 10).
+
+    Attributes:
+        via: Which connection makes the organisation's new meetings.
+        groups: The organisation's groups with video, whose new meetings go through ``via``.
+        elsewhere: How many of the organisation's upcoming meetings another connection made:
+            they stay there (point 6), so the card names them.
+    """
+
+    via: MeetingsVia
+    groups: tuple[GroupLink, ...]
+    elsewhere: int
+
+    @property
+    def names_meetings(self) -> bool:
+        """Whether the card's list says something about meetings."""
+        return self.via is MeetingsVia.INSTALLATION or (
+            self.via is MeetingsVia.OWN and bool(self.groups)
+        )
+
+
 class MovePlan(StrEnum):
     """What the start-up move does for one organisation's contact center (ADR 0131 point 3)."""
 
@@ -93,6 +135,17 @@ def state_of(connection: WebexConnection | None, installation_configured: bool) 
     if connection is not None:
         return ConnectionState.OWN if connection.complete else ConnectionState.INCOMPLETE
     return ConnectionState.INSTALLATION if installation_configured else ConnectionState.UNUSED
+
+
+def meetings_via(connection: WebexConnection | None, installation_configured: bool) -> MeetingsVia:
+    """Return which connection makes the organisation's new meetings (``VideoChoice.for_new``).
+
+    Its own once it is complete; until then the installation's Service App, when there is one
+    (point 4).
+    """
+    if connection is not None and connection.complete:
+        return MeetingsVia.OWN
+    return MeetingsVia.INSTALLATION if installation_configured else MeetingsVia.NONE
 
 
 @dataclass(frozen=True)

@@ -142,6 +142,7 @@ async def webex_view(
         "contact_center": contact_center is not None
         and signs_in_with_webex(contact_center.kind, stored),
         "installation": installation,
+        "usage": await service.usage(context.principal, org, installation=installation),
         "fields": webex_fields(form, stored, _),
         "report": service_app_report(report, _, lambda at: moment_label(at, tz, locale.code)),
     }

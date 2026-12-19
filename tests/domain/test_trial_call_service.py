@@ -18,7 +18,7 @@ from app.domain.services import BookingService
 from app.domain.trial_call import TrialState
 from app.domain.trial_call_service import TrialCallService
 from tests.fakes.clock import FixedClock
-from tests.fakes.integrations import FakeVideo
+from tests.fakes.integrations import FakeOrganisationDispatchers, FakeVideo
 from tests.fakes.persistence import InMemoryUnitOfWork, State
 from tests.support.domain import NOW, SLOT_0900, TEST_TOKEN_KEY, book, make_group, window
 
@@ -36,6 +36,7 @@ class Setup:
         self.clock = FixedClock(NOW)
         self.video = FakeVideo()
         integration = IntegrationService(self.uow, self.clock, AdminService(self.uow, self.clock))
+        self.integration = integration
         self.service = TrialCallService(self.uow, self.video, integration, self.clock)
         self.token = ""
         self.booking_id = 0
@@ -333,3 +334,61 @@ async def test_entering_the_page_is_recorded_only_while_the_trial_call_is_open()
         if e.kind is EventKind.TRIAL_JOINED
     ]
     assert [e.detail for e in joined] == ["embedded"]
+
+
+# --- through the organisation's own Webex connection (ADR 0131 step 3) --------------------------
+
+
+async def test_the_trial_call_goes_through_the_organisations_connection_and_stays_there() -> None:
+    setup = await Setup().booked()
+    mine, own = FakeVideo(), FakeOrganisationDispatchers()
+    own.videos[1] = mine
+    service = TrialCallService(setup.uow, setup.video, setup.integration, setup.clock, None, own)
+
+    await service.open(setup.token)
+    stored = setup.uow.state.bookings[setup.booking_id]
+    del own.videos[1]  # disconnected: the trial is not made again elsewhere
+    view = await service.view(setup.token)
+
+    assert len(mine.created) == 1
+    assert setup.video.created == []
+    assert stored.video_connection == 1
+    assert view.state is TrialState.ACTIVE  # the one already made is still shown
+
+
+async def test_without_any_connection_the_trial_call_is_off() -> None:
+    setup = await Setup().booked()
+    service = TrialCallService(
+        setup.uow,
+        None,
+        setup.integration,
+        setup.clock,
+        None,
+        FakeOrganisationDispatchers(),
+    )
+
+    view = await service.view(setup.token)
+
+    assert view.state is TrialState.OFF
+
+
+async def test_a_trial_call_that_raced_a_meeting_of_the_other_connection_is_not_kept() -> None:
+    setup = await Setup().booked()
+    mine, own = FakeVideo(), FakeOrganisationDispatchers()
+    own.videos[1] = mine
+    service = TrialCallService(setup.uow, setup.video, setup.integration, setup.clock, None, own)
+
+    async def meanwhile() -> None:
+        """The meeting is stored through the installation while Webex makes the trial call."""
+        async with setup.uow.locked() as tx:
+            await tx.save_meeting(
+                setup.booking_id, MeetingRef("m-inst", "https://x/i"), connection=None
+            )
+
+    mine.before_create = meanwhile
+    await service.open(setup.token)
+
+    stored = setup.uow.state.bookings[setup.booking_id]
+    assert stored.trial is None
+    assert stored.video_connection is None
+    assert mine.deleted == [("meeting-1", HOST)]

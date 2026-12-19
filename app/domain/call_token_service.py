@@ -32,9 +32,10 @@ from app.domain.guest_access import (
     guest_subject,
 )
 from app.domain.integration import IntegrationService
-from app.domain.ports import Clock, IntegrationError, UnitOfWork, VideoProvider
+from app.domain.ports import Clock, IntegrationError, OrganisationVideo, UnitOfWork, VideoProvider
 from app.domain.scheduling import Group
 from app.domain.trial_call import TrialState, trial_state
+from app.domain.video_choice import VideoChoice
 
 
 class TokenRefusal(StrEnum):
@@ -76,11 +77,13 @@ class CallTokenService:
 
     Args:
         uow: Remembers that a guest was minted for the booking.
-        video: The video provider, or ``None`` when none is configured.
+        video: The installation's video provider, or ``None`` without its Service App.
         integration: Records a failed minting on the booking's timeline.
         clock: The current time.
         keys: The keys of the guest subjects (``app.keys.guest_pseudonym_keys``); a guest is
             minted under the first.
+        organisation_video: Each organisation's own meetings (ADR 0131): the guest is minted
+            by the Service App of the connection that made the booking's meetings.
     """
 
     def __init__(
@@ -90,10 +93,11 @@ class CallTokenService:
         integration: IntegrationService,
         clock: Clock,
         keys: GuestKeys,
+        organisation_video: OrganisationVideo | None = None,
     ) -> None:
         """Store the collaborators."""
         self._uow = uow
-        self._video = video
+        self._video = VideoChoice(video, organisation_video)
         self._integration = integration
         self._clock = clock
         self._keys = keys
@@ -168,14 +172,15 @@ class CallTokenService:
             raise ValueError("booking has no id")
         if link is None:
             return TokenRefusal.NOT_OPEN
-        if self._video is None:
+        chosen = await self._video.for_connection(booking.video_connection)
+        if chosen is None:
             return TokenRefusal.UNAVAILABLE
         if not admit():
             return TokenRefusal.RATE_LIMITED
         async with self._uow.locked() as tx:
             await tx.mark_guest_minted(booking.id, self._clock.now())
         try:
-            access = await self._video.guest_access(
+            access = await chosen.provider.guest_access(
                 guest_subject(booking.id, self._keys()[0]), _name(booking, display, term)
             )
         except IntegrationError as error:

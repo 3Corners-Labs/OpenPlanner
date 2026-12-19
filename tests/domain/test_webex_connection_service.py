@@ -1,11 +1,15 @@
 """Changing an organisation's own Webex connection, and the move of point 3 (ADR 0131)."""
 
+from dataclasses import replace
+from datetime import timedelta
+
 import pytest
 
 from app.domain.admin import AdminService
 from app.domain.audit import Source
+from app.domain.booking import Booking, BookingStatus, MeetingRef
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.webex_connection import WebexConnectionChange
+from app.domain.webex_connection import GroupLink, MeetingsVia, WebexConnectionChange
 from app.domain.webex_connection_service import MOVED_EVENT, WebexConnectionService
 from tests.fakes.clock import FixedClock
 from tests.fakes.integrations import FakeWebexConnections
@@ -159,3 +163,40 @@ async def test_a_connection_made_in_the_portal_first_is_kept_and_no_move_is_audi
     assert connections.connections[1].client_id == "client"
     assert connections.unmoved == set()  # marked, so a removal later sticks
     assert not [e for e in uow.state.audit if e.action == MOVED_EVENT]
+
+
+async def test_the_card_names_the_groups_with_video_and_the_meetings_made_elsewhere(
+    service: WebexConnectionService, uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    """ADR 0131 point 6: new meetings move, the ones made before stay and are counted."""
+    state = uow.state
+    state.groups[1] = replace(state.groups[1], video_host_email="host@voorbeeld.nl")
+    state.groups[2] = replace(state.groups[2], video_host_email="host@voorbeeld.nl")
+    start = clock.now() + timedelta(days=1)
+    state.bookings[9] = Booking(
+        id=9,
+        group_id=1,
+        slot_id=9,
+        start=start,
+        end=start + timedelta(minutes=30),
+        status=BookingStatus.CONFIRMED,
+        contact=None,
+        locale="nl",
+        token_hash="h",
+        created_at=clock.now(),
+        meeting=MeetingRef("m-1", "https://x/1"),  # made by the installation
+    )
+
+    before = await service.usage(SUPER, "demo", installation=True)
+    await service.save(SUPER, "demo", CHANGE)
+    after = await service.usage(SUPER, "demo", installation=True)
+
+    assert before.via is MeetingsVia.INSTALLATION
+    assert before.groups == (GroupLink("demo", "Demo"),)  # not demo-twee: it has no video host
+    assert before.elsewhere == 0  # the installation is the connection in use
+    assert after.via is MeetingsVia.OWN
+    assert after.elsewhere == 1  # made by the installation, stays there
+    unused = await service.usage(SUPER, "andere", installation=False)
+    assert (unused.via, unused.names_meetings) == (MeetingsVia.NONE, False)
+    with pytest.raises(DomainError):
+        await service.usage(ORG_ADMIN, "andere", installation=True)

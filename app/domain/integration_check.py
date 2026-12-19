@@ -173,7 +173,8 @@ class IntegrationCheckService:
         """
         summary = await self._admin.authorize_group(principal, _PERMISSION, slug)
         organisation = summary.organisation_slug
-        check, _ = await self._check(summary.group, organisation)
+        found, _ = await self._findings(summary.group, organisation)
+        check = await self._store(summary.group, found if found is not None else [NOT_CONFIGURED])
         outcome = Outcome.FAILURE if check.overall is CheckStatus.FAIL else Outcome.SUCCESS
         await self._admin.record(
             principal.subject, CHECK_EVENT, outcome, check.overall.value, organisation, slug
@@ -193,8 +194,9 @@ class IntegrationCheckService:
     async def check_as_system(self, slug: str) -> GroupCheck | None:
         """Check the group on the platform's own initiative; record a system event when due.
 
-        Nothing is checked, and ``None`` returned, without a Service App, for an unknown group
-        or for a group with neither a Webex host nor a contact-center mapping: there is no
+        Nothing is stored, and ``None`` returned, without a connection to check through (the
+        installation's Service App or the organisation's own, ADR 0131 step 3), for an unknown
+        group or for a group with neither a Webex host nor a contact-center mapping: there is no
         chain to prove then, and a skipped result would hide the admin's own latest check.
         """
         if self._checker is None:
@@ -204,7 +206,10 @@ class IntegrationCheckService:
         if summary is None or not has_chain(summary.group):
             return None
         bind_level(summary.organisation_slug, slug)
-        check, previous = await self._check(summary.group, summary.organisation_slug)
+        found, previous = await self._findings(summary.group, summary.organisation_slug)
+        if found is None:
+            return None
+        check = await self._store(summary.group, found)
         report = report_for(previous, check)
         if report is not None:
             await self._system_log.record(
@@ -242,22 +247,28 @@ class IntegrationCheckService:
                     checked.append(slug)
         return checked
 
-    async def _check(self, group: Group, organisation: str) -> tuple[GroupCheck, GroupCheck | None]:
-        """Run the checker for ``group`` and store the result; return it with the previous one."""
+    async def _findings(
+        self, group: Group, organisation: str
+    ) -> tuple[list[Finding] | None, GroupCheck | None]:
+        """Return the checker's findings for ``group`` and its previous check.
+
+        The findings are ``None`` when no connection reaches the group's organisation.
+        """
         async with self._uow.read() as tx:
             previous = await tx.get_group_check(group.id)
             peers = [
                 summary.group
                 for summary in await tx.list_groups(Scope(organisations=frozenset({organisation})))
             ]
-        findings = (
-            await self._checker.check_group(group, peers) if self._checker else [NOT_CONFIGURED]
-        )
-        findings += await self._worker(group)
-        check = GroupCheck(group.id, self._clock.now(), tuple(findings))
+        found = await self._checker.check_group(group, peers) if self._checker else None
+        return found, previous
+
+    async def _store(self, group: Group, findings: list[Finding]) -> GroupCheck:
+        """Add the worker's findings to ``findings`` and keep the result as the group's check."""
+        check = GroupCheck(group.id, self._clock.now(), (*findings, *await self._worker(group)))
         async with self._uow.locked() as tx:
             await tx.save_group_check(check)
-        return check, previous
+        return check
 
     async def _worker(self, group: Group) -> list[Finding]:
         """Return the worker and queue findings of ``group`` (ADR 0068)."""

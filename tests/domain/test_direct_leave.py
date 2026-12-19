@@ -155,7 +155,9 @@ async def test_the_meeting_is_still_followed_after_the_waiting_left() -> None:
     """The agent stays in the meeting: Webex events keep reaching the timeline (ADR 0010)."""
     service, uow, token, booking_id = await _started()
     async with uow.locked() as tx:
-        await tx.save_meeting(booking_id, MeetingRef("meeting-1", "https://site.webex.com/m/1"))
+        await tx.save_meeting(
+            booking_id, MeetingRef("meeting-1", "https://site.webex.com/m/1"), connection=None
+        )
     uow.state.call_status[booking_id] = CallStatus(booking_id, host_joined=True)
     await service.leave_direct(token)
     integration = IntegrationService(

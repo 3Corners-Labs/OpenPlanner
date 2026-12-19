@@ -4996,6 +4996,9 @@ msgstr "Unknown outcome ({code})."
 msgid "admin.check.platform.not_configured"
 msgstr "No Webex Service App is configured; there is nothing to check."
 
+msgid "admin.check.webex.no_connection"
+msgstr "No Webex connection: the organisation has no connection of its own and the installation no Service App. This service gets no video calls."
+
 msgid "admin.check.webex.no_host"
 msgstr "No Webex host entered: this service gets no video calls."
 
@@ -5158,6 +5161,9 @@ msgstr "The flow shows a Screen Pop to the agent."
 msgid "admin.check.wxcc.screenpop.missing"
 msgstr "No Screen Pop: add one with meetingLink so the agent sees the link at once."
 
+msgid "admin.check.wxcc.probe.no_dispatcher"
+msgstr "No probe work item was sent: the organisation's contact center cannot sign in yet (a client secret or refresh token is missing)."
+
 msgid "admin.check.wxcc.probe.ok"
 msgstr "Probe work item {task} was created and ended by the flow ({seconds} s): token, scopes, asset, flow, subscription and webhook work."
 
@@ -5181,6 +5187,9 @@ msgstr "Probe work item {task} arrived (task:new); as the flow has no branch for
 
 msgid "admin.check.wxcc.probe.left"
 msgstr "Probe work item {task} could not be ended ({error}): end it in Agent Desktop, or add the scope cjp:user."
+
+msgid "admin.check.webhooks.organisation_later"
+msgstr "This service uses the organisation's own connection. The registrations and delivery at the organisation's own addresses are not checked here yet."
 
 msgid "admin.check.webhooks.not_https"
 msgstr "The webhook address {base} is not https: Webex and Webex Contact Center cannot deliver."
@@ -15047,7 +15056,7 @@ msgid "admin.webex.title"
 msgstr "Webex"
 
 msgid "admin.webex.lead"
-msgstr "The Service App this organisation authorised in its own Webex organisation. The contact center (Webex Contact Center) signs in with it. The client secret and the refresh token are stored encrypted and never shown."
+msgstr "The Service App this organisation approved in its own Webex organisation. The meetings of its services and the contact center (Webex Contact Center) sign in with it. The client secret and the refresh token are stored encrypted and never shown."
 
 msgid "admin.webex.state.own"
 msgstr "Own connection"
@@ -15067,8 +15076,14 @@ msgstr "What uses this connection"
 msgid "admin.webex.used_by.contact_center"
 msgstr "This organisation's contact center"
 
+msgid "admin.webex.used_by.group"
+msgstr "Meetings of {name}"
+
+msgid "admin.webex.elsewhere"
+msgstr "Upcoming meetings made through the other connection: {count}. They stay there; only new meetings go through the connection in use now."
+
 msgid "admin.webex.used_by.meetings_installation"
-msgstr "In this version, meetings still go through the installation's Service App."
+msgstr "Until the connection is complete, meetings go through the installation's Service App."
 
 msgid "admin.webex.client_id"
 msgstr "Client ID"
@@ -15104,7 +15119,7 @@ msgid "admin.webex.check_incomplete"
 msgstr "Save the client secret and the refresh token first; without both, OpenPlanner gets no token."
 
 msgid "admin.webex.remove_lead"
-msgstr "Removes the connection, its tokens and the last check. A contact center that signed in with it then uses its own client ID and secrets, if it has them; meetings go through the installation's Service App."
+msgstr "Removes the connection, its tokens and the last check. A contact center that signed in with it then uses its own client ID and secrets, if it has them. New meetings go through the installation's Service App; meetings this connection made, and their guests, can then no longer be deleted or updated by OpenPlanner."
 
 msgid "admin.webex.remove"
 msgstr "Remove Webex connection"

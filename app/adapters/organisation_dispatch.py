@@ -1,4 +1,6 @@
-"""Each organisation's own WxCC dispatcher, from its sealed connection (ADR 0032 point 9).
+"""Each organisation's own WxCC dispatcher and meetings, from its sealed connections.
+
+ADR 0032 point 9 and ADR 0131 point 2.
 
 An organisation with a connection of its own gets a ``WxccTasks`` on its own API host, signed
 in with its own Service App. Who signs in is resolved once per call, as a ``ServiceAppSignIn``:
@@ -9,10 +11,13 @@ in with its own Service App. Who signs in is resolved once per call, as a ``Serv
 - otherwise the contact-center record's own OAuth fields, with its access tokens under
   ``organisation_tokens_name``, at the installation's Webex host.
 
-One ``WebexTokens`` per organisation and sign-in serves its dispatcher and its Service App check
-(``service_app_target``), so the Service App is never refreshed by two holders. Dispatchers and
-token holders are built on first use and rebuilt when what they were built from changes (a
-digest, never a second copy of the secrets).
+An organisation with a complete Webex connection also gets its own meetings (``video``): the
+Webex Meetings API at the connection's host, through the same sign-in.
+
+One ``WebexTokens`` per token record serves the dispatcher, the meetings and the Service App
+check (``service_app_target``), so the Service App is never refreshed by two holders.
+Dispatchers and token holders are built on first use and rebuilt when what they were built from
+changes (a digest, never a second copy of the secrets).
 
 A connection of another kind, or one without both OAuth secrets, gives no dispatcher: the
 organisation's tasks then wait for it and never go to the installation's tenant
@@ -31,6 +36,7 @@ import httpx
 from app.adapters.contact_center_connections import ConnectionCredentials, SealedConnections
 from app.adapters.db.credentials import Secrets
 from app.adapters.db.record_names import organisation_tokens_name, webex_tokens_name
+from app.adapters.group_check import WxccSide
 from app.adapters.webex_auth import AuthorizedClient, ServiceAppConfig, WebexTokens
 from app.adapters.webex_connections import (
     SealedWebexConnections,
@@ -38,6 +44,7 @@ from app.adapters.webex_connections import (
     api_base_of,
     oauth_url_of,
 )
+from app.adapters.webex_meetings import WebexMeetings
 from app.adapters.webhook_registration import secret_update
 from app.adapters.webhooks import WXCC_INBOUND
 from app.adapters.wxcc import DESCRIPTOR, WxccTasks, wxcc_tasks
@@ -206,8 +213,8 @@ class OrganisationWxcc:
         ``None`` without a complete Webex connection. The tokens are the holder its dispatcher
         uses when the contact center signs in with the connection; the WxCC probes run only then.
         """
-        webex = await self._webex.credentials(organisation_id) if self._webex else None
-        if webex is None or not webex.view.complete:
+        webex = await self._complete_webex(organisation_id)
+        if webex is None:
             return None
         sign_in = self._webex_sign_in(organisation_id, webex)
         credentials = await self._connections.credentials(organisation_id)
@@ -217,6 +224,45 @@ class OrganisationWxcc:
             sign_in.webex_api_base,
             credentials.api_base_url if signs_in and credentials is not None else None,
         )
+
+    async def video(self, organisation_id: int) -> WebexMeetings | None:
+        """Return the organisation's own meetings; ``None`` without a complete Webex connection.
+
+        The Webex Meetings API at the connection's host, signed in with the one token holder the
+        organisation's dispatcher and check use (ADR 0131 point 2). Its bookings' meetings and
+        the group check's probe meetings both come from here (``OrganisationVideo``,
+        ``CheckSides``).
+        """
+        webex = await self._complete_webex(organisation_id)
+        if webex is None:
+            return None
+        sign_in = self._webex_sign_in(organisation_id, webex)
+        client = AuthorizedClient(
+            self._http, self._tokens(organisation_id, sign_in), self._request_log
+        )
+        return WebexMeetings(client, sign_in.webex_api_base, self._clock)
+
+    async def wxcc_side(self, organisation_id: int) -> WxccSide | None:
+        """Return the group check's contact-center side of the organisation (``CheckSides``).
+
+        A ``webex_cc`` connection that cannot dispatch yet is still its side, without a
+        dispatcher: the check then reports why it cannot sign in, and never checks the
+        installation's tenant in its place (as ``DispatcherChoice`` never dispatches there).
+        """
+        credentials = await self._connections.credentials(organisation_id)
+        if credentials is None or credentials.kind is not ContactCenterKind.WEBEX_CC:
+            return None
+        base = credentials.api_base_url
+        built = await self._build(organisation_id, credentials, ContactCenterKind.WEBEX_CC)
+        if built is not None:
+            return WxccSide(built.tokens, base, built.dispatcher)
+        sign_in = await self._sign_in(organisation_id, credentials)
+        return WxccSide(self._tokens(organisation_id, sign_in), base, None)
+
+    async def _complete_webex(self, organisation_id: int) -> WebexCredentials | None:
+        """Return the organisation's Webex connection when it is complete, else ``None``."""
+        webex = await self._webex.credentials(organisation_id) if self._webex else None
+        return webex if webex is not None and webex.view.complete else None
 
     async def _sign_in(
         self, organisation_id: int, credentials: ConnectionCredentials

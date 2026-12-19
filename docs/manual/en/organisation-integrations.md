@@ -23,7 +23,10 @@ it. Work from top to bottom:
 5. **Alerts to the team**: add an email address or Webex space and send a test alert.
 6. **Per group**: open the group from the organisation's overview and choose **Check
    integration** on the group's settings. That check runs a probe meeting and a probe task from
-   start to end.
+   start to end, through the connections the group's appointments use: the organisation's when
+   it has one, the installation's otherwise. When the group uses the organisation's own
+   connection, the check says that the organisation's own webhook addresses are not checked
+   here yet.
 
 ## Email
 
@@ -117,8 +120,17 @@ The card says in a word which connection the organisation uses:
 
 **What uses this connection** lists what works with it now. A contact center of the kind Webex
 Contact Center signs in with this connection once it is complete: its card then asks for no client
-ID and secrets of its own. In this version, meetings still go through the installation's Service App; that changes
-in a later step.
+ID and secrets of its own. The meetings of the organisation's groups go through this connection
+too once it is complete: the trial call, the meeting of an appointment and the embedded call. The
+card then names every group with a Webex host, with a link to its settings. Until the connection
+is complete, meetings go through the installation's Service App.
+
+A meeting stays with the connection that made it. Moving, cancelling, the call's status and the
+guest of the embedded call go through that connection, also when the organisation saves or
+removes a connection of its own afterwards. Only new meetings go through the connection in use
+now. When upcoming meetings made by the other connection remain, the card says how many. A new
+client ID or host in another Webex organisation cannot reach the meetings of the previous Service
+App; so switch only when no upcoming meetings remain.
 
 **Check connection** runs the checks of `wxcc-check` with this organisation's tokens: getting a
 token, and every kind of call OpenPlanner makes, without changing anything. When the contact
@@ -127,8 +139,10 @@ result stays on the card with a verdict and a hint per call, as on **Platform â†
 
 **Remove Webex connection** erases the connection, its tokens and the last check. A contact
 center that signed in with it then uses its own client ID and secrets again, if it still has
-them; meetings go through the installation's Service App. Another client ID or host erases the
-tokens and the last check too.
+them. New meetings go through the installation's Service App; a meeting this connection made, and
+the guest of its embedded call, can then no longer be deleted or updated by OpenPlanner. So remove the connection only when none of
+its meetings are upcoming, or clean those meetings up in Webex yourself. Another client ID or
+host erases the tokens and the last check too.
 
 If an organisation already had its own Webex Contact Center with a Service App, OpenPlanner
 moves that Service App to this card once, when this version starts, with the tokens already

@@ -309,9 +309,13 @@ async def mark(site: Site, monkeypatch: pytest.MonkeyPatch) -> Fixture:
     one_agent = ScheduleOverride(NEXT_WEEK_0900.date(), TimeWindow(time(9), time(10), 1))
     found.override_id = await planning.add_override(SUPER, "demo", one_agent)
     async with uow.locked() as tx:
-        await tx.save_meeting(found.queued_id, MeetingRef("m-zq", MARKERS["guest_join_url"]))
+        await tx.save_meeting(
+            found.queued_id, MeetingRef("m-zq", MARKERS["guest_join_url"]), connection=None
+        )
         trial = TrialCall(MeetingRef("t-zq", MARKERS["trial_join_url"]), site.clock.now())
-        await tx.save_trial_call(found.queued_id, trial)  # ADR 0071: no admin page shows it
+        await tx.save_trial_call(
+            found.queued_id, trial, connection=None
+        )  # ADR 0071: no admin page shows it
         waiting = await tx.get_booking(waiting_id)
         assert waiting is not None
         await tx.save_booking(waiting.request_rebook(ChangeReason.STAFFING, site.clock.now()))

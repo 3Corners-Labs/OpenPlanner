@@ -167,6 +167,7 @@ from app.domain.usage_api_service import UsageApiLimits, UsageApiService
 from app.domain.usage_export_service import UsageExportService
 from app.domain.usage_report_pool_service import PoolUsageService
 from app.domain.usage_report_service import UsageReportService
+from app.domain.video_choice import VideoChoice
 from app.domain.wallboard_link import parse_networks
 from app.domain.wallboard_link_service import WallboardLinkService
 from app.domain.wallboard_service import WallboardService
@@ -383,6 +384,7 @@ def create_app(
                 wired.organisations,
                 partial(conversation_opening, app.state.translator),
                 uses_page,
+                organisation_video=wired.organisations,
             )
             app.state.trial_call_service = TrialCallService(
                 uow,
@@ -390,6 +392,7 @@ def create_app(
                 app.state.integration_service,
                 clock,
                 uses_page,
+                wired.organisations,
             )
             # ADR 0123 point 6: the call page's guest token; rebuilt with the video provider.
             app.state.call_token_service = CallTokenService(
@@ -398,6 +401,7 @@ def create_app(
                 app.state.integration_service,
                 clock,
                 lambda: guest_pseudonym_keys(settings),
+                wired.organisations,
             )
             app.state.integration_check_service = IntegrationCheckService(
                 uow,
@@ -736,7 +740,7 @@ def create_app(
             uow,
             clock,
             app.state.integration_service,
-            lambda: app.state.integrations.video,
+            lambda: VideoChoice(app.state.integrations.video, app.state.integrations.organisations),
             lambda: timedelta(seconds=live().meeting_status_refresh_seconds),
             settings.app_version,
         )

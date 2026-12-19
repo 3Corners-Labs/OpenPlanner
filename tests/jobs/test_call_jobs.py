@@ -327,7 +327,9 @@ async def test_the_trial_meeting_is_deleted_and_forgotten(setup: Setup) -> None:
 
     bid = await setup.booking()
     async with setup.uow.locked() as tx:
-        await tx.save_trial_call(bid, TrialCall(MeetingRef("trial-1", "https://x/1"), NOW))
+        await tx.save_trial_call(
+            bid, TrialCall(MeetingRef("trial-1", "https://x/1"), NOW), connection=None
+        )
 
     await setup.runner(FakeQueue([job(bid, JobType.DELETE_TRIAL_CALL, pinned=None)])).run_due()
 
@@ -354,7 +356,9 @@ async def test_a_cleanup_bound_to_an_older_trial_leaves_the_newer_one(setup: Set
     bid = await setup.booking()
     async with setup.uow.locked() as tx:
         await tx.save_trial_call(
-            bid, TrialCall(MeetingRef("trial-2", "https://x/2"), NOW + timedelta(minutes=40))
+            bid,
+            TrialCall(MeetingRef("trial-2", "https://x/2"), NOW + timedelta(minutes=40)),
+            connection=None,
         )
 
     older = NOW + timedelta(minutes=30)

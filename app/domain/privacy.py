@@ -113,7 +113,11 @@ the booking at the video platform. It is a timestamp that says nothing about the
 finds nothing at the platform (the guest's subject is worked out from the booking's id and a key,
 never stored), and the purge needs it afterwards: a booking that has it gets one ``rename_guest``
 job, which mints the guest again under the neutral term so the platform no longer holds the first
-name. A test pins that it is on no list of this module."""
+name. A test pins that it is on no list of this module.
+
+Nor is ``video_connection`` (ADR 0131 point 5): the id of the organisation whose Webex connection
+made the booking's meetings, NULL for the installation's. It names a connection, not a person,
+and finds nothing at the platform without the meeting ids, which are purged."""
 
 USAGE_FIELDS: tuple[str, ...] = (
     "kind",

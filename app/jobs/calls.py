@@ -24,7 +24,7 @@ import structlog
 from app.adapters.db.jobs import ClaimedJob
 from app.domain import contact_center_attempts as attempts
 from app.domain.booking import Booking
-from app.domain.call_service import CallService
+from app.domain.call_service import NO_CONNECTION, CallService
 from app.domain.calls import EventKind
 from app.domain.fallback import FALLBACK
 from app.domain.job_plan import JobType, is_stale
@@ -52,8 +52,6 @@ NO_DISPATCH = "no_dispatch"
 """Skip reason: the group's contact-center routing is missing or incomplete: no task."""
 OUTCOME_UNKNOWN = attempts.OUTCOME_UNKNOWN
 """Skip reason: a create's outcome is unknown, so no second task is tried (ADR 0123 point 8)."""
-NO_GUEST_KEY = "no_guest_key"
-"""Skip reason: this worker has no video provider or no key to work out the guest's subject."""
 
 FAILURE_EVENTS = {
     JobType.CREATE_VIDEO_ROOM: EventKind.MEETING_FAILED,
@@ -133,7 +131,8 @@ class CallJobs:
             log.info("job.skipped", job_id=job.id, reason=NO_BOOKING)
             return NO_BOOKING
         if job.type is JobType.DELETE_VIDEO_ROOM:
-            await self._calls.delete_meeting(booking, group)
+            if (reason := await self._calls.delete_meeting(booking, group)) is not None:
+                return _skipped(job, reason)
         elif job.type is JobType.DELETE_TRIAL_CALL:
             if job.pinned_start is not None and (
                 booking.trial is None or booking.trial.expires_at != job.pinned_start
@@ -141,15 +140,15 @@ class CallJobs:
                 # Bound to an older trial that was replaced: the newer one has its own cleanup.
                 log.info("job.skipped", job_id=job.id, reason=STALE)
                 return STALE
-            await self._calls.delete_trial_call(booking, group)
+            if (reason := await self._calls.delete_trial_call(booking, group)) is not None:
+                return _skipped(job, reason)
         elif job.type is JobType.END_WXCC_TASK:
             await self._calls.end_task(booking, group)
         elif job.type is JobType.RENAME_GUEST:
             # ADR 0123 point 7: after the purge, so the booking has no contact and nothing to
             # compare; the subject comes from its id and the keys.
-            if not await self._calls.rename_guest(booking):
-                log.info("job.skipped", job_id=job.id, reason=NO_GUEST_KEY)
-                return NO_GUEST_KEY
+            if (reason := await self._calls.rename_guest(booking)) is not None:
+                return _skipped(job, reason)
         elif is_stale(job.pinned_start, booking):
             log.info("job.skipped", job_id=job.id, reason=STALE)
             return STALE
@@ -176,7 +175,10 @@ class CallJobs:
             log.info("job.skipped", job_id=job.id, reason=reason)
             return reason
         elif job.type is JobType.CREATE_VIDEO_ROOM:
-            await self._calls.ensure_meeting(booking, group)
+            # ``nothing_to_do`` let only a booking that gets a meeting through: one that still
+            # has none after this found no connection to make it with.
+            if (await self._calls.ensure_meeting(booking, group)).meeting is None:
+                return _skipped(job, NO_CONNECTION)
         else:
             done = await self._calls.ensure_task(booking, group)
             if done.contact_center_task is None and done.attempted_task_kind is not None:
@@ -192,6 +194,12 @@ class CallJobs:
         await self._calls.record_failure(job.booking_id, code, kind, message)
         if job.type is JobType.DISPATCH_CONTACT_CENTER_TASK:
             await self._calls.dispatch_failed(job.booking_id)
+
+
+def _skipped(job: ClaimedJob, reason: str) -> str:
+    """Log that ``job`` is skipped for ``reason`` and return the reason."""
+    log.info("job.skipped", job_id=job.id, reason=reason)
+    return reason
 
 
 def nothing_to_do(

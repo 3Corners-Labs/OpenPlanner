@@ -35,7 +35,9 @@ async def _booking_with_everything(engine: AsyncEngine, service: BookingService)
     booking_id = receipt.booking.id or 0
     uow = SqlUnitOfWork(engine)
     async with uow.locked() as tx:
-        await tx.save_meeting(booking_id, MeetingRef("room-1", "https://example.test/join"))
+        await tx.save_meeting(
+            booking_id, MeetingRef("room-1", "https://example.test/join"), connection=None
+        )
         await tx.save_task(booking_id, ContactCenterTaskRef("task-1", ContactCenterKind.WEBEX_CC))
         await tx.add_booking_event(
             BookingEvent(booking_id, NOW, EventKind.MEETING_FAILED, "rejected_400", "ada@x.test")

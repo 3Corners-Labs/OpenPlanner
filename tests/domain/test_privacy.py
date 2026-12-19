@@ -109,11 +109,15 @@ def test_the_kind_of_a_task_is_deliberately_not_purged() -> None:
     assert {"contact_center_task_id", "wxcc_task_id"} <= set(PURGED_FIELDS)
 
 
-def test_the_moment_a_guest_was_minted_is_on_no_list_and_the_module_says_why() -> None:
-    """ADR 0123 point 7: a timestamp that finds nothing; the purge reads it, so it must stay."""
+@pytest.mark.parametrize(
+    "name",
+    [
+        "guest_minted_at",  # ADR 0123 point 7: a timestamp that finds nothing; the purge reads it
+        "video_connection",  # ADR 0131 point 5: names a connection, not a person
+    ],
+)
+def test_a_column_kept_on_purpose_is_on_no_list_and_the_module_says_why(name: str) -> None:
     from app.domain import privacy
-
-    name = "guest_minted_at"
 
     assert name not in PURGED_FIELDS
     assert name not in PII_FIELDS

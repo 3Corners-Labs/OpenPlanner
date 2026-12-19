@@ -276,6 +276,7 @@ async def run_worker(
                 video=wired.video,
                 dispatchers=wired.dispatchers,
                 organisations=wired.organisations,
+                organisation_video=wired.organisations,
                 request_work=work,
                 reconcile_minutes=lambda: live.settings.contact_center_reconcile_minutes,
                 uses_page=uses_page,

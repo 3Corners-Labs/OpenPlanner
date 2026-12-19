@@ -1271,8 +1271,26 @@ the probes of section 6 with the organisation's tokens (6 runs per minute, audit
 organisation's contact center is `webex_cc`.
 
 - A `webex_cc` contact center signs in with this connection; its own card then asks for no
-  OAuth fields. In this version meetings still use the installation's Service App (step 3 of
-  ADR 0131 moves them).
+  OAuth fields.
+- The organisation's meetings (appointment, trial call, embedded call) are made through this
+  connection once it is complete, else through the installation's Service App. Each booking
+  records which one made its meetings (`bookings.video_connection`: the organisation's id, or
+  empty for the installation); deleting, polling and renaming the guest follow that column, so
+  connecting or disconnecting moves no meeting. A meeting whose connection was removed is no
+  longer reached: OpenPlanner skips its deletion, its status and its guest's rename (job outcome
+  `skipped`, reason `no_video_connection` in the audit log), and the card's count tells how many
+  upcoming meetings another connection made. Clean those meetings and guests up in Webex by hand
+  when the organisation leaves a Service App behind.
+- The column names the organisation, not the Service App. A new client id or API host in
+  another Webex organisation therefore takes over the meetings the previous one made: their
+  deletes and polls are refused there and show as failures on the booking's timeline, and the
+  card does not count them as made elsewhere. Change to a Service App in another Webex
+  organisation only when the organisation has no upcoming meetings, or clean up the old ones by
+  hand.
+- The group check of a group in such an organisation runs its probe meetings with the
+  organisation's tokens and its probe task through the organisation's contact center (else the
+  installation's). It does not check that organisation's webhook addresses yet (ADR 0131 step
+  4); it says so with a warning.
 - At start-up the `web` process copies the OAuth fields of every `webex_cc` contact-center
   record without a Webex connection into one, with the tokens already issued, once, audited as
   `integration.moved`. A failure logs `webex.move_failed` and is tried again at the next start;
@@ -2087,9 +2105,11 @@ current and, while it is set, the previous key. Keep `MANAGEMENT_TOKEN_KEY_PREVI
 for at least the longest span from a booking to its purge (the booking's time, plus the 24 hours
 of retention, plus any closure hold up to `closure_max_retention_days`); a guest minted under a
 key that is no longer configured keeps the participant's first name at the video platform. A
-worker that cannot rename (it has no video provider configured) skips the job and writes one system
-event `job.rename_guest` with the outcome `skipped` and the reason `no_guest_key`, with no name
-and no token; the audit log shows it.
+worker that cannot rename (it has no key) skips the job and writes one system event
+`job.rename_guest` with the outcome `skipped` and the reason `no_guest_key`, with no name and no
+token; the audit log shows it. When the Webex connection that made the booking's meetings is gone
+(the organisation removed its own, ADR 0131), the reason is `no_video_connection`: the guest keeps
+the first name at that Webex organisation until its administrator removes it there.
 
 ## Releasing a version (ADR 0052, ADR 0079)
 
