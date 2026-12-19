@@ -6,6 +6,7 @@ import pytest
 
 from app.config import Settings
 from app.domain.staff_directory import DirectoryUser
+from app.domain.web_transport import BUNDLED_IDP_DISCOVERY_URL
 from tests.fakes.staff_directory import FakeStaffDirectory
 from tests.support.admin_site import (
     AUDITOR,
@@ -330,3 +331,90 @@ async def test_the_user_name_is_shown_next_to_the_address(managed: Site) -> None
 
     assert "<code>nnieuw@demo.openplanner.internal</code>" in text
     assert "nina@example.test" in text
+
+
+@pytest.fixture
+async def bundled_login(settings: Settings, admin_db: str) -> AsyncIterator[Site]:
+    """The platform's login is the bundled provider's realm (ADR 0095 point 6)."""
+    update = {"oidc_discovery_url": BUNDLED_IDP_DISCOVERY_URL}
+    async with running_site(settings.model_copy(update=update), admin_db) as running:
+        yield running
+
+
+@pytest.fixture
+async def own_login(settings: Settings, admin_db: str) -> AsyncIterator[Site]:
+    """The platform's login is an organisation-style provider at its own host."""
+    update = {
+        "oidc_discovery_url": "https://login.example.test/realms/x/.well-known/openid-configuration",
+        "oidc_issuer": "https://login.example.test/realms/x",
+    }
+    async with running_site(settings.model_copy(update=update), admin_db) as running:
+        yield running
+
+
+async def test_system_status_says_the_platform_provider_is_the_bundled_one(
+    bundled_login: Site,
+) -> None:
+    await bundled_login.login_as(SUPER)
+
+    text = (await bundled_login.client.get("/admin/settings")).text
+
+    assert "Identiteitsprovider van het platform" in text
+    assert "meegeleverde identiteitsprovider" in text
+
+
+async def test_system_status_names_an_own_provider_by_its_host_and_hides_the_console_hint(
+    own_login: Site,
+) -> None:
+    await own_login.login_as(SUPER)
+
+    text = (await own_login.client.get("/admin/settings")).text
+
+    assert "login.example.test" in text
+    assert "beheerconsole" not in text
+
+
+async def test_the_superuser_is_told_where_the_bundled_console_is_opened(
+    bundled_login: Site,
+) -> None:
+    """ADR 0126 closed the public console: the portal points to the runbook, not to a link."""
+    await bundled_login.login_as(SUPER)
+
+    text = (await bundled_login.client.get("/admin/settings")).text
+
+    assert "beheerconsole" in text
+    assert "/idp/admin" not in text
+
+
+async def test_without_a_discovery_address_system_status_says_no_provider(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    text = (await site.client.get("/admin/settings")).text
+
+    assert "Geen identiteitsprovider ingesteld" in text
+
+
+async def test_the_console_hint_is_the_superusers_alone(bundled_login: Site) -> None:
+    """An admin who can read System status but not manage it sees the provider, not the hint."""
+    await bundled_login.login_as(AUDITOR)
+
+    text = (await bundled_login.client.get("/admin/settings")).text
+
+    assert "meegeleverde identiteitsprovider" in text
+    assert "beheerconsole" not in text
+
+
+async def test_a_malformed_issuer_does_not_break_system_status(
+    settings: Settings, admin_db: str
+) -> None:
+    update = {
+        "oidc_discovery_url": "https://login.example.test/realms/x/.well-known/openid-configuration",
+        "oidc_issuer": "https://[login.example.test/realms/x",
+    }
+    async with running_site(settings.model_copy(update=update), admin_db) as running:
+        await running.login_as(SUPER)
+
+        response = await running.client.get("/admin/settings")
+
+    assert response.status_code == 200
+    assert "Een eigen identiteitsprovider" in response.text

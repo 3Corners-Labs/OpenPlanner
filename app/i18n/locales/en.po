@@ -9922,6 +9922,21 @@ msgstr "Not connected: the bundled identity provider runs, but the server lacks 
 msgid "admin.settings.directory.absent"
 msgstr "Not applicable: staff are managed at the organisation's identity provider and only shown here."
 
+msgid "admin.settings.provider.title"
+msgstr "Identity provider of the platform"
+
+msgid "admin.settings.provider.bundled"
+msgstr "The bundled identity provider (Keycloak) signs staff in."
+
+msgid "admin.settings.provider.own"
+msgstr "An own identity provider at {host} signs staff in."
+
+msgid "admin.settings.provider.none"
+msgstr "No identity provider is set: staff cannot sign in."
+
+msgid "admin.settings.provider.console"
+msgstr "The provider's admin console is not published. Open it on the server or through an SSH tunnel: see the runbook, Opening the admin console."
+
 msgid "settings.field.bundled_idp_login_suffix.label"
 msgstr "User name suffix (bundled identity provider)"
 
