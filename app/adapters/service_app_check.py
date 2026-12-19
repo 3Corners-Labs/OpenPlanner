@@ -139,7 +139,47 @@ def results_from_report(body: dict[str, Any]) -> list[CheckResult]:
 
 
 async def store_service_app_check(
-    reports: ReportStore, results: list[CheckResult], wxcc_checked: bool, now: datetime
+    reports: ReportStore,
+    results: list[CheckResult],
+    wxcc_checked: bool,
+    now: datetime,
+    *,
+    name: str = SERVICE_APP_REPORT,
 ) -> None:
-    """Keep the check's outcome for the integrations page."""
-    await reports.put(SERVICE_APP_REPORT, report_body(results, wxcc_checked), now)
+    """Keep the check's outcome for the integrations page.
+
+    ``name`` is the installation's report by default; an organisation's own check keeps its
+    own (``organisation_service_app_report``, ADR 0131).
+    """
+    await reports.put(name, report_body(results, wxcc_checked), now)
+
+
+async def run_and_store_service_app_check(
+    http: httpx.AsyncClient,
+    tokens: WebexTokens | None,
+    webex_base_url: str,
+    wxcc_base_url: str | None,
+    clock: Clock,
+    reports: ReportStore,
+    *,
+    embedded_call_enabled: bool,
+    name: str = SERVICE_APP_REPORT,
+) -> bool:
+    """Run the Service App check, keep its outcome under ``name`` and return whether it passed.
+
+    The one run of platform *Koppelingen* (the installation's Service App, ADR 0082) and of an
+    organisation's Webex card (its own, ADR 0131 point 10): the same probes, the guest token
+    among them when the embedded call is on.
+    """
+    results = await service_app_check(
+        http,
+        tokens,
+        webex_base_url,
+        wxcc_base_url,
+        clock,
+        embedded_call_enabled=embedded_call_enabled,
+    )
+    await store_service_app_check(
+        reports, results, wxcc_base_url is not None, clock.now(), name=name
+    )
+    return passed(results)

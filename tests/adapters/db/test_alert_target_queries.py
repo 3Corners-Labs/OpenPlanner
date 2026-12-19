@@ -37,15 +37,23 @@ async def test_targets_and_deliveries_round_trip_and_go_together(engine: AsyncEn
 
 async def test_deleting_an_organisation_deletes_its_sealed_records(engine: AsyncEngine) -> None:
     """A later organisation with a reused id never inherits the bot (ADR 0084 point 4) nor the
-    contact-center connection and its secrets (ADR 0032 point 9)."""
+    contact-center connection and its secrets (ADR 0032 point 9), nor the Webex connection, its
+    tokens and its last check (ADR 0131)."""
     from sqlalchemy import select
 
-    from app.adapters.db.models import IntegrationCredentialRow, OrganisationRow
+    from app.adapters.db.models import (
+        IntegrationCredentialRow,
+        IntegrationReportRow,
+        OrganisationRow,
+    )
     from app.adapters.db.record_names import (
         bot_credential_name,
         contact_center_credential_name,
         organisation_tokens_name,
+        webex_credential_name,
+        webex_tokens_name,
     )
+    from app.domain.integration_check import organisation_service_app_report
     from app.domain.scheduling import Organisation
 
     uow = SqlUnitOfWork(engine)
@@ -56,6 +64,12 @@ async def test_deleting_an_organisation_deletes_its_sealed_records(engine: Async
             bot_credential_name(stored.id),
             contact_center_credential_name(stored.id),
             organisation_tokens_name(stored.id),
+            webex_credential_name(stored.id),
+            webex_tokens_name(stored.id),
+        )
+        report = organisation_service_app_report(stored.id)
+        tx._session.add(  # type: ignore[attr-defined]  # noqa: SLF001
+            IntegrationReportRow(name=report, body="{}", checked_at=NOW)
         )
         for name in names:
             tx._session.add(  # type: ignore[attr-defined]  # noqa: SLF001
@@ -68,4 +82,5 @@ async def test_deleting_an_organisation_deletes_its_sealed_records(engine: Async
         assert await session.get(IntegrationCredentialRow, bot_credential_name(stored.id)) is None
         for name in names:
             assert await session.get(IntegrationCredentialRow, name) is None
+        assert await session.get(IntegrationReportRow, report) is None
         assert (await session.scalars(select(OrganisationRow.id))).all() == []

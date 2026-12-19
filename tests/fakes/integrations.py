@@ -39,6 +39,7 @@ from app.domain.ports import (
     RequestRecord,
 )
 from app.domain.scheduling import Group
+from app.domain.webex_connection import MovePlan, WebexConnection, WebexConnectionChange
 from app.domain.webhook_secrets import OVERLAP_MAX, WebhookSecrets, rotated, settled
 
 GUEST_EXPIRES = datetime(2026, 1, 1, 18, tzinfo=UTC)
@@ -310,8 +311,10 @@ class FakeContactCenterConnections:
             change.kind,
             change.api_base_url,
             change.client_id,
-            has_client_secret=bool(change.client_secret) or bool(old and old.has_client_secret),
-            has_refresh_token=bool(change.refresh_token) or bool(old and old.has_refresh_token),
+            has_client_secret=bool(change.client_secret)
+            or (not change.drop_own_secrets and bool(old and old.has_client_secret)),
+            has_refresh_token=bool(change.refresh_token)
+            or (not change.drop_own_secrets and bool(old and old.has_refresh_token)),
             webhook_secret_at=old.webhook_secret_at if old else now,
             allowed_networks=(
                 NetworkList(change.allowed_networks)
@@ -427,6 +430,66 @@ class FakeOrganisationDispatchers:
         if organisation_id not in self.connections:
             return None
         return OwnConnection(self.connections[organisation_id])
+
+
+class FakeWebexConnections:
+    """``WebexConnections`` in memory (ADR 0131): the views, and which organisations adopt.
+
+    ``unmoved`` holds the organisations whose ``webex_cc`` contact-center record has OAuth
+    fields not moved yet; ``move`` makes a connection for them once and marks them moved.
+    """
+
+    def __init__(self) -> None:
+        """Start without connections."""
+        self.connections: dict[int, WebexConnection] = {}
+        self.unmoved: set[int] = set()
+        self.deleted: list[int] = []
+
+    async def get(self, organisation_id: int) -> WebexConnection | None:
+        """Return the stored view."""
+        return self.connections.get(organisation_id)
+
+    async def save(
+        self, organisation_id: int, change: WebexConnectionChange, now: datetime
+    ) -> None:
+        """Keep what the sealed record would say about the change."""
+        stored = self.connections.get(organisation_id)
+        self.connections[organisation_id] = WebexConnection(
+            change.client_id,
+            change.api_base_url,
+            bool(change.client_secret) or bool(stored and stored.has_client_secret),
+            bool(change.refresh_token) or bool(stored and stored.has_refresh_token),
+        )
+
+    async def delete(self, organisation_id: int) -> None:
+        """Forget the connection."""
+        self.connections.pop(organisation_id, None)
+        self.deleted.append(organisation_id)
+
+    async def move_plan(self, organisation_id: int) -> MovePlan:
+        """Make for an unmoved organisation without a connection, mark for one with."""
+        if organisation_id not in self.unmoved:
+            return MovePlan.NOTHING
+        return MovePlan.MARK if organisation_id in self.connections else MovePlan.MAKE
+
+    async def move(self, organisation_id: int, plan: MovePlan, now: datetime) -> None:
+        """Carry out the plan: a connection for ``MAKE``, the mark for both."""
+        if plan is MovePlan.MAKE:
+            self.connections[organisation_id] = WebexConnection("adopted", None, True, True)
+        if plan is not MovePlan.NOTHING:
+            self.unmoved.discard(organisation_id)
+
+
+class FakeReports:
+    """The report store's ``delete`` (``CheckReports``), remembered."""
+
+    def __init__(self) -> None:
+        """Start without deletions."""
+        self.deleted: list[str] = []
+
+    async def delete(self, name: str) -> None:
+        """Remember the name."""
+        self.deleted.append(name)
 
 
 class FakeProvisioning:

@@ -636,6 +636,21 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
     "POST /admin/organisations/{org}/integrations/sms": {
         "/admin/organisations/demo/integrations/sms": statuses(422, 403, 403, 403, 403, 403, 403),
     },
+    # ADR 0131 point 1: the organisation's own Webex connection (integrations.manage); the check
+    # without the secrets and the removal without a connection send the superuser back.
+    "POST /admin/organisations/{org}/integrations/webex": {
+        "/admin/organisations/demo/integrations/webex": statuses(422, 403, 403, 403, 403, 403, 403),
+    },
+    "POST /admin/organisations/{org}/integrations/webex/check": {
+        "/admin/organisations/demo/integrations/webex/check": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/integrations/webex/delete": {
+        "/admin/organisations/demo/integrations/webex/delete": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
     # ADR 0032 point 9: the organisation's own contact-center connection (integrations.manage).
     "POST /admin/organisations/{org}/integrations/contact-center": {
         "/admin/organisations/demo/integrations/contact-center": statuses(

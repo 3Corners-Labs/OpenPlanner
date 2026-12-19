@@ -70,6 +70,10 @@ WRITABLE_IN_MAINTENANCE = frozenset(
         "POST /admin/organisations/{org}/integrations/alerts/targets/{target_id}/remove",
         "POST /admin/organisations/{org}/integrations/alerts/targets/{target_id}/test",
         "POST /admin/organisations/{org}/integrations/alerts/bot",
+        # ADR 0131 point 1: the organisation's Webex connection and its check, the same right.
+        "POST /admin/organisations/{org}/integrations/webex",
+        "POST /admin/organisations/{org}/integrations/webex/check",
+        "POST /admin/organisations/{org}/integrations/webex/delete",
         # ADR 0032 point 9: the organisation's contact-center connection, integrations.manage.
         "POST /admin/organisations/{org}/integrations/contact-center",
         "POST /admin/organisations/{org}/integrations/contact-center/webhook-secret",

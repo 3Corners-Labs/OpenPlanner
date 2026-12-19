@@ -135,6 +135,7 @@ from app.domain.usage_report_pools import PoolInputs
 from app.domain.usage_rollup import UsageBatch, UsagePruned, UsageState
 from app.domain.usage_staff import StaffCell
 from app.domain.wallboard_link import WallboardLink
+from app.domain.webex_connection import MovePlan, WebexConnection, WebexConnectionChange
 from app.domain.webhook_secrets import Sighting, WebhookSecrets
 from app.domain.worker_check import WorkerHeartbeat
 
@@ -591,6 +592,40 @@ class OrganisationConnections(Protocol):
 
     async def register(self, organisation_id: int, organisation: str) -> Registration:
         """Register the organisation's webhook address at its platform (``ConnectionRegistrar``)."""
+        ...
+
+
+class WebexConnections(Protocol):
+    """The organisations' own Webex connections, sealed and write-only (ADR 0131 point 1).
+
+    The domain sees only ``WebexConnection``: never a secret. The secrets and the access tokens
+    are read by the adapters that sign in with them.
+    """
+
+    async def get(self, organisation_id: int) -> WebexConnection | None:
+        """Return the organisation's connection without its secrets, or ``None``."""
+        ...
+
+    async def save(
+        self, organisation_id: int, change: WebexConnectionChange, now: datetime
+    ) -> None:
+        """Store the connection; a ``None`` secret keeps the stored one."""
+        ...
+
+    async def delete(self, organisation_id: int) -> None:
+        """Remove the organisation's connection, its secrets and its access tokens."""
+        ...
+
+    async def move_plan(self, organisation_id: int) -> MovePlan:
+        """Return what the start-up move does for the organisation (ADR 0131 point 3)."""
+        ...
+
+    async def move(self, organisation_id: int, plan: MovePlan, now: datetime) -> None:
+        """Carry out ``plan``: for ``MAKE`` copy the tokens and the OAuth fields, then mark.
+
+        Every step writes only what is missing, so a run that stops half-way is finished by the
+        next; the contact-center record keeps its copy for one minor.
+        """
         ...
 
 

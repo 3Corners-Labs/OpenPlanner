@@ -137,11 +137,6 @@ class ConnectionCredentials:
     client_secret: str = field(repr=False)
     refresh_token: str = field(repr=False)
 
-    @property
-    def complete(self) -> bool:
-        """Whether tokens can be had: both OAuth secrets are stored."""
-        return bool(self.client_secret and self.refresh_token)
-
 
 class SealedConnections:
     """``ContactCenterConnections`` on the encrypted credential store.
@@ -242,6 +237,9 @@ class SealedConnections:
                 record["client_secret"] = change.client_secret
             if change.refresh_token is not None:
                 record["refresh_token"] = change.refresh_token
+            if change.drop_own_secrets:
+                record.pop("client_secret", None)
+                record.pop("refresh_token", None)
             if moved:
                 record.pop("registration", None)
             if moved or not record.get("webhook_secret"):

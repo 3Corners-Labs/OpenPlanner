@@ -265,7 +265,8 @@ async def test_the_organisation_reads_its_tenant_with_its_own_service_app() -> N
     secrets = FakeSecrets()
     connections = SealedConnections(secrets)
     http = httpx.AsyncClient(transport=httpx.MockTransport(answer))
-    organisations = OrganisationWxcc(connections, secrets, http, FixedClock(NOW), OAUTH)
+    webex_api = OAUTH.removesuffix("/access_token")  # the token address is derived from it
+    organisations = OrganisationWxcc(connections, secrets, http, FixedClock(NOW), webex_api)
 
     assert await organisations.inventory(1) is None
     await connections.save(1, ConnectionChange(DESCRIPTOR.kind, EU1, "client", "secret"), NOW)

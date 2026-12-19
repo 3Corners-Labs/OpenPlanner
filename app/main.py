@@ -42,6 +42,7 @@ from app.adapters.integrations import (
     build_integrations,
     sealed_connections,
     secret_box,
+    webex_connections,
     webex_fingerprint,
 )
 from app.adapters.keycloak_directory import DirectoryAddresses, directory_from_settings
@@ -170,6 +171,7 @@ from app.domain.wallboard_link import parse_networks
 from app.domain.wallboard_link_service import WallboardLinkService
 from app.domain.wallboard_service import WallboardService
 from app.domain.web_transport import BUNDLED_REALM_PATH
+from app.domain.webex_connection_service import WebexConnectionService
 from app.i18n import Translator, load_catalogues
 from app.i18n.dates import configure_clock
 from app.keys import (
@@ -813,12 +815,19 @@ def create_app(
         app.state.bot_tokens = alert_bots(app.state.engine, settings)
         # ADR 0032 point 9: each organisation's own contact-center connection, sealed.
         app.state.contact_center_connections = sealed_connections(app.state.engine, settings)
+        # ADR 0131: each organisation's own Webex connection, which a webex_cc contact center
+        # signs in with.
+        app.state.webex_connections = webex_connections(app.state.engine, settings)
+        app.state.webex_connection_service = WebexConnectionService(
+            uow, clock, app.state.admin_service, app.state.webex_connections
+        )
         app.state.contact_center_connection_service = ContactCenterConnectionService(
             uow,
             clock,
             app.state.admin_service,
             app.state.contact_center_connections,
             lambda: app.state.integrations.organisations,
+            app.state.webex_connections,
         )
         # ADR 0132 step 1: what the organisation's contact center needs and holds, read only.
         app.state.contact_center_provisioning_service = ContactCenterProvisioningService(
@@ -932,6 +941,12 @@ def create_app(
             await app.state.update_service.note_running(settings.app_version, settings.app_commit)
         except Exception as exc:  # an old schema without the table must not stop the start
             structlog.get_logger().warning("updates.version_note_failed", error=type(exc).__name__)
+        # ADR 0131 point 3 (expand): a webex_cc contact center's Service App becomes the
+        # organisation's Webex connection, once. Until it has, the record's own copy is used.
+        try:
+            await app.state.webex_connection_service.move_contact_center_fields()
+        except Exception as exc:  # the contact center keeps signing in with its own copy
+            structlog.get_logger().warning("webex.move_failed", error=type(exc).__name__)
         if agent_api is not None:
             for name in (
                 "api_access",

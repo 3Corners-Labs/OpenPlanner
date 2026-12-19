@@ -2,6 +2,7 @@
 {% from "_error_message.html" import error_message %}
 {% from "admin/_fields.html" import field, form_body with context %}
 {% from "admin/_test_steps.html" import test_steps with context %}
+{% from "admin/_probe_table.html" import check_report with context %}
 {% block title %}{{ _("admin.org_integrations.title") }} · {{ organisation.name }} – {{ _("admin.title") }}{% endblock %}
 {% block content %}
 {% include "admin/_organisation_header.html" %}
@@ -12,6 +13,7 @@
 {{ test_steps([
   ("#email", _("admin.org_integrations.step.email")),
   ("#sms", _("admin.org_integrations.step.sms")),
+  ("#webex", _("admin.org_integrations.step.webex")),
   ("#contact-center", _("admin.org_integrations.step.contact_center")),
   ("#alerts", _("admin.org_integrations.step.alerts")),
   ("/admin/organisations/" ~ organisation.slug, _("admin.integrations.step.group")),
@@ -77,6 +79,7 @@
   <button type="submit" class="button button--secondary">{{ _("admin.channels.remove_sms") }}</button>
 </form>
 {% endif %}
+{% include "admin/_webex_connection.html" %}
 {% include "admin/_contact_center_connection.html" %}
 {% include "admin/_alert_targets.html" %}
 {% endblock %}

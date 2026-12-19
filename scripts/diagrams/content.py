@@ -455,7 +455,7 @@ LAYERS = (
                 "MessageSender · SenderDirectory",
                 "AlertSender · AlertSenders · BotTokenStore",
                 "MailDomainResolver",
-                "VideoProvider",
+                "VideoProvider · WebexConnections",
                 "ContactCenterDispatcher",
                 "ContactCenterConnections · OrganisationDispatchers",
                 "ConnectionRegistrar · OrganisationConnections",

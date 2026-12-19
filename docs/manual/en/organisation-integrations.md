@@ -1,8 +1,8 @@
 # Organisation integrations
 
 On this screen the superuser records every connection of an organisation to another platform: the
-mail server (SMTP) for email, the SMS gateway for text messages, the organisation's own contact
-center and the alerts to the team. You open it through **Organisations → organisation → Overview →
+mail server (SMTP) for email, the SMS gateway for text messages, the organisation's own Webex
+connection, its own contact center and the alerts to the team. You open it through **Organisations → organisation → Overview →
 Integrations**; the old address of the **Channels** screen leads here. Passwords and API keys are
 write-only: the field is always empty, and an empty field keeps the stored secret (ADR 0022). A
 password is stored exactly as you type it, spaces at the start or end included. An API key travels
@@ -17,10 +17,11 @@ it. Work from top to bottom:
 
 1. **Email**: save the mail server, send a test email and check the sender domain.
 2. **SMS**: save the SMS service's details.
-3. **Contact center**: save the connection. OpenPlanner registers the webhook address with the
+3. **Webex**: save the organisation's Service App and choose **Check connection**.
+4. **Contact center**: save the connection. OpenPlanner registers the webhook address with the
    contact center itself; when that fails, the card says so.
-4. **Alerts to the team**: add an email address or Webex space and send a test alert.
-5. **Per group**: open the group from the organisation's overview and choose **Check
+5. **Alerts to the team**: add an email address or Webex space and send a test alert.
+6. **Per group**: open the group from the organisation's overview and choose **Check
    integration** on the group's settings. That check runs a probe meeting and a probe task from
    start to end.
 
@@ -92,6 +93,48 @@ reports.
 Choose the provider, enter the API host and the API key, and the sender participants see: a name of
 at most eleven characters or a registered number. The country code applies to numbers entered
 without one.
+
+## Webex
+
+Only the superuser sets this. An organisation with its own Webex organisation authorises a
+Service App there; this card keeps it (ADR 0131). Enter the Service App's **Client ID**, the
+**Client secret** and the **Refresh token** that the Webex organisation's administrator received
+on authorising it. The **Webex API host** is needed only for a host other than the public one:
+`https://` with a host name only, no path; a host on this server or in an internal network is
+refused. A new connection asks for both secrets. The secrets are stored encrypted and never shown
+again; an empty field keeps the stored secret. Changing the client ID or the host is another
+Service App: enter both secrets again then. The portal never sends the stored secrets to another
+Service App or host.
+
+The card says in a word which connection the organisation uses:
+
+- **Own connection**: the Service App is stored in full.
+- **Incomplete**: the client secret or the refresh token is missing; the check does not run, and
+  the contact center still signs in with its own details.
+- **Through the installation (for now)**: no own connection; the organisation uses the
+  installation's Service App. That works for one more version; after that this fallback ends.
+- **Not used**: no own connection and no Service App of the installation.
+
+**What uses this connection** lists what works with it now. A contact center of the kind Webex
+Contact Center signs in with this connection once it is complete: its card then asks for no client
+ID and secrets of its own. In this version, meetings still go through the installation's Service App; that changes
+in a later step.
+
+**Check connection** runs the checks of `wxcc-check` with this organisation's tokens: getting a
+token, and every kind of call OpenPlanner makes, without changing anything. When the contact
+center signs in with this connection, the calls to Webex Contact Center are checked too. The
+result stays on the card with a verdict and a hint per call, as on **Platform → Integrations**.
+
+**Remove Webex connection** erases the connection, its tokens and the last check. A contact
+center that signed in with it then uses its own client ID and secrets again, if it still has
+them; meetings go through the installation's Service App. Another client ID or host erases the
+tokens and the last check too.
+
+If an organisation already had its own Webex Contact Center with a Service App, OpenPlanner
+moves that Service App to this card once, when this version starts, with the tokens already
+issued. The audit log calls that *Integration moved to the Webex connection*. In this version the
+contact center keeps its own copy. It happens once: a connection you remove afterwards does not
+come back at a restart.
 
 ## Contact center
 

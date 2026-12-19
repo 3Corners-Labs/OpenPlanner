@@ -1253,6 +1253,17 @@ _OPERATIONS = (
         _CHECK_HOST,
     ),
     _e(
+        "webex.move_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The contact centers' Service Apps could not be moved to the Webex connections: {error}.",
+        "At start-up the web process could not copy a `webex_cc` contact center's OAuth fields "
+        "into the organisation's Webex connection (ADR 0131 point 3). The contact center keeps "
+        "signing in with its own copy; the move is tried again at the next start.",
+        _CHECK_HOST,
+    ),
+    _e(
         "webex.refresh_token_expiring",
         _OPS,
         "warning",
@@ -2013,7 +2024,20 @@ _AUDIT = (
         "outcome",
         "",
         "The Webex service app was checked: {outcome}.",
-        "An admin checked the platform's Webex service app.",
+        "An admin checked the platform's Webex service app, or an organisation's own (ADR 0131; "
+        "the event then names the organisation).",
+    ),
+    _e(
+        "integration.moved",
+        _SYS,
+        "outcome",
+        "",
+        "A contact center's Service App became the organisation's Webex connection.",
+        "At start-up the OAuth fields of the organisation's `webex_cc` contact center were "
+        "copied into its own Webex connection, with the tokens they were given (ADR 0131 "
+        "point 3). The contact center signs in with that connection from now on; its own copy "
+        "stays until the next minor.",
+        "Nothing; check the organisation's *Koppelingen* if the contact center stops working.",
     ),
     _e(
         "integration.registrations_check",

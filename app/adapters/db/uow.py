@@ -110,6 +110,7 @@ from app.adapters.db.public_address import PublicAddressQueries
 from app.adapters.db.record_names import (
     channel_secret_name,
     organisation_records,
+    organisation_reports,
 )
 from app.adapters.db.report_digest import ReportDigestQueries
 from app.adapters.db.retention import RetentionQueries
@@ -921,13 +922,19 @@ class SqlTransaction(
     async def delete_organisation(self, organisation_id: int) -> None:
         """Erase the organisation's row; the schema's cascades take the rest.
 
-        The sealed Webex bot token (ADR 0082 point 9) and contact-center connection (ADR 0032
-        point 9) have no foreign key, so they are deleted here in the same transaction: a later
-        organisation with a reused id never inherits them.
+        The sealed Webex bot token (ADR 0082 point 9), contact-center connection (ADR 0032
+        point 9) and Webex connection (ADR 0131) have no foreign key, nor has the report of the
+        organisation's Service App check, so they are deleted here in the same transaction: a
+        later organisation with a reused id never inherits them.
         """
         await self._session.execute(
             delete(IntegrationCredentialRow).where(
                 IntegrationCredentialRow.name.in_(organisation_records(organisation_id))
+            )
+        )
+        await self._session.execute(
+            delete(IntegrationReportRow).where(
+                IntegrationReportRow.name.in_(organisation_reports(organisation_id))
             )
         )
         await self._session.execute(

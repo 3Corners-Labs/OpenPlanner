@@ -15053,6 +15053,99 @@ msgstr "De chat is niet meer beschikbaar. Uw sessie is mogelijk verlopen: open u
 msgid "callpage.chat.keys_touch"
 msgstr "Kies Verzenden om het bericht te sturen. Enter maakt een nieuwe regel."
 
+msgid "admin.org_integrations.step.webex"
+msgstr "Webex: sla de Service App van de organisatie op en kies Verbinding controleren."
+
+msgid "admin.webex.title"
+msgstr "Webex"
+
+msgid "admin.webex.lead"
+msgstr "De Service App die deze organisatie in haar eigen Webex-organisatie heeft goedgekeurd. Het contactcenter (Webex Contact Center) meldt zich ermee aan. De client secret en het refresh token worden versleuteld bewaard en nooit getoond."
+
+msgid "admin.webex.state.own"
+msgstr "Eigen verbinding"
+
+msgid "admin.webex.state.incomplete"
+msgstr "Onvolledig"
+
+msgid "admin.webex.state.installation"
+msgstr "Via de installatie (tijdelijk)"
+
+msgid "admin.webex.state.unused"
+msgstr "Niet gebruikt"
+
+msgid "admin.webex.used_by"
+msgstr "Wat deze verbinding gebruikt"
+
+msgid "admin.webex.used_by.contact_center"
+msgstr "Het contactcenter van deze organisatie"
+
+msgid "admin.webex.used_by.meetings_installation"
+msgstr "Vergaderingen gaan in deze versie nog via de Service App van de installatie."
+
+msgid "admin.webex.client_id"
+msgstr "Client ID"
+
+msgid "admin.webex.client_id_hint"
+msgstr "De Client ID van de Service App, zoals Webex Control Hub hem toont."
+
+msgid "admin.webex.client_secret"
+msgstr "Client secret"
+
+msgid "admin.webex.client_secret_hint"
+msgstr "Nodig bij een nieuwe verbinding en bij een andere client ID of host. Een leeg veld laat anders de bewaarde waarde staan."
+
+msgid "admin.webex.refresh_token"
+msgstr "Refresh token"
+
+msgid "admin.webex.refresh_token_hint"
+msgstr "Het refresh token dat de beheerder van de Webex-organisatie kreeg toen die de Service App goedkeurde."
+
+msgid "admin.webex.api_base_url"
+msgstr "Webex API-host (optioneel)"
+
+msgid "admin.webex.api_base_url_hint"
+msgstr "Alleen een https-adres met een hostnaam, bijvoorbeeld https://webexapis.com. Leeg: de host van de installatie."
+
+msgid "admin.webex.check_title"
+msgstr "Verbinding controleren"
+
+msgid "admin.webex.check_lead"
+msgstr "Doet de controles van wxcc-check met de tokens van deze organisatie: een token ophalen, en elke soort aanroep die OpenPlanner doet, zonder iets te veranderen. Meldt het contactcenter zich met deze verbinding aan, dan worden ook de aanroepen naar Webex Contact Center gecontroleerd."
+
+msgid "admin.webex.check_incomplete"
+msgstr "Sla eerst de client secret en het refresh token op; zonder die twee krijgt OpenPlanner geen token."
+
+msgid "admin.webex.remove_lead"
+msgstr "Verwijdert de verbinding, haar tokens en de laatste controle. Een contactcenter dat zich ermee aanmeldde, gebruikt daarna zijn eigen client ID en geheimen, als het die heeft; vergaderingen gaan via de Service App van de installatie."
+
+msgid "admin.webex.remove"
+msgstr "Webex-verbinding verwijderen"
+
+msgid "admin.channels.cc_signed_in"
+msgstr "Het contactcenter meldt zich aan met de Webex-verbinding van deze organisatie; client ID en geheimen staan daar:"
+
+msgid "admin.done.webex_not_ready"
+msgstr "De controle is niet gedaan: de Webex-verbinding mist de client secret of het refresh token."
+
+msgid "admin.done.webex_refused"
+msgstr "De Webex-verbinding is niet gewijzigd."
+
+msgid "audit.event.integration_moved"
+msgstr "Koppeling overgezet naar de Webex-verbinding"
+
+msgid "admin.webex.check_button"
+msgstr "Verbinding controleren"
+
+msgid "admin.form.error.wx_secret_needed"
+msgstr "Vul dit in: zonder de client secret en het refresh token krijgt OpenPlanner geen token."
+
+msgid "admin.form.error.wx_secrets_again"
+msgstr "Een andere client ID of host is een andere Service App: vul de client secret en het refresh token opnieuw in."
+
+msgid "admin.webex.used_by.nothing"
+msgstr "Nog niets."
+
 msgid "admin.provisioning.title"
 msgstr "Inrichting"
 

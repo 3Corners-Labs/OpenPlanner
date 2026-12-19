@@ -24,7 +24,7 @@ the change.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.domain.admin import AdminService, record_change
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
@@ -38,8 +38,15 @@ from app.domain.contact_center import (
 )
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.networks import NetworkList
-from app.domain.ports import Clock, ConnectionRegistrar, ContactCenterConnections, UnitOfWork
+from app.domain.ports import (
+    Clock,
+    ConnectionRegistrar,
+    ContactCenterConnections,
+    UnitOfWork,
+    WebexConnections,
+)
 from app.domain.scheduling import is_slug
+from app.domain.webex_connection import WebexConnection, signs_in_with_webex
 from app.domain.webhook_secrets import WebhookSecrets
 
 PERMISSION = Permission.INTEGRATIONS_MANAGE
@@ -118,6 +125,8 @@ class ContactCenterConnectionService:
             be sealed.
         registrar: Returns what registers the address at the platform (the integrations are
             rebuilt when the settings change); returning ``None``: not registered.
+        webex: The organisations' own Webex connections (ADR 0131): a ``webex_cc`` connection
+            of an organisation that has one signs in with it and needs no secret of its own.
     """
 
     def __init__(
@@ -127,8 +136,10 @@ class ContactCenterConnectionService:
         admin: AdminService,
         connections: ContactCenterConnections | None,
         registrar: Callable[[], ConnectionRegistrar | None],
+        webex: WebexConnections | None = None,
     ) -> None:
         """Store the collaborators."""
+        self._webex = webex
         self._registrar = registrar
         self._uow = uow
         self._clock = clock
@@ -150,6 +161,27 @@ class ContactCenterConnectionService:
         if self._connections is None:
             return None
         return await self._connections.get(organisation_id)
+
+    async def signed_in_by_webex(self, principal: Principal, organisation: str) -> bool:
+        """Return whether a ``webex_cc`` connection signs in with the organisation's Webex one.
+
+        ADR 0131 point 2: the contact center then takes its tokens from that connection, and its
+        card asks for no OAuth fields of its own.
+
+        Raises:
+            DomainError: ``not_permitted`` or ``organisation_not_found``.
+        """
+        organisation_id = await self._authorize(principal, organisation)
+        return await self._webex_of(organisation_id, ContactCenterKind.WEBEX_CC) is not None
+
+    async def _webex_of(
+        self, organisation_id: int, kind: ContactCenterKind
+    ) -> WebexConnection | None:
+        """Return the Webex connection a connection of ``kind`` signs in with, or ``None``."""
+        if self._webex is None:
+            return None
+        webex = await self._webex.get(organisation_id)
+        return webex if signs_in_with_webex(kind, webex) else None
 
     async def paused_connections(self, principal: Principal) -> dict[str, ContactCenterKind]:
         """Return the organisations whose webhook address is paused, with their platform.
@@ -256,13 +288,28 @@ class ContactCenterConnectionService:
 
         Raises:
             DomainError: ``not_permitted``, ``organisation_not_found``, ``integration_not_ready``
-                (no settings key), ``invalid_configuration`` naming ``client_secret`` when a
-                new connection comes without one.
+                (no settings key); ``invalid_configuration`` naming ``client_id`` when none is
+                given, or ``client_secret`` when a new connection comes without one, unless the
+                connection signs in with the organisation's Webex connection (ADR 0131 point 2).
+                It then takes that one's client id and no secret from the form, so a new
+                Service App there is a changed client here too: a new webhook secret, and the
+                record's own secrets of the previous client go.
         """
         organisation_id = await self._authorize(principal, organisation)
         connections = self._ready()
         stored = await connections.get(organisation_id)
-        if change.client_secret is None and stored is None:
+        webex = await self._webex_of(organisation_id, change.kind)
+        if webex is not None:
+            change = replace(
+                change,
+                client_id=webex.client_id,
+                client_secret=None,
+                refresh_token=None,
+                drop_own_secrets=stored is not None and stored.client_id != webex.client_id,
+            )
+        elif change.client_id is None:
+            raise DomainError(ErrorCode.INVALID_CONFIGURATION, f"{CONNECTION_FIELD}client_id")
+        elif change.client_secret is None and stored is None:
             raise DomainError(ErrorCode.INVALID_CONFIGURATION, f"{CONNECTION_FIELD}client_secret")
         networks_changed = change.allowed_networks is not None and NetworkList(
             change.allowed_networks

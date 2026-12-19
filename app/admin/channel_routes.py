@@ -1,8 +1,9 @@
 """Admin routes for an organisation's *Koppelingen*: SMTP and SMS gateway (ADR 0022, ADR 0131).
 
 The page lives under the organisation's *Overview* (ADR 0131 point 9) and also shows the
-contact-center connection (``contact_center_routes``) and the alert targets (``alert_routes``),
-after a list of the steps to test them in. Its old address, ``/channels``, redirects here.
+Webex connection (``webex_routes``), the contact-center connection (``contact_center_routes``)
+and the alert targets (``alert_routes``), after a list of the steps to test them in. Its old
+address, ``/channels``, redirects here.
 
 Every route depends on exactly one ``RequirePermission(integrations.manage)`` (superuser
 only, HANDOVER §6); forms and changes are ``fresh``. Changes are POST forms with the Fetch
@@ -25,6 +26,7 @@ shown. It is rate-limited like the test email, since it makes the server send DN
     POST /admin/organisations/{org}/integrations/email/test        integrations.manage  test email
     POST /admin/organisations/{org}/integrations/email/domain      integrations.manage  domain check
     POST /admin/organisations/{org}/integrations/sms               integrations.manage  SMS
+    POST /admin/organisations/{org}/integrations/webex             integrations.manage  Webex
     POST /admin/organisations/{org}/integrations/{channel}/remove  integrations.manage  remove
 """
 
@@ -48,6 +50,7 @@ from app.admin.contact_center_routes import (
 from app.admin.forms import Field, FormData, moment_label
 from app.admin.pages import Locale, SameOrigin, organisation_header
 from app.admin.pages import page as _page
+from app.admin.webex_routes import WEBEX_ANCHOR, webex_service, webex_view
 from app.domain.channel_service import ChannelOverview, ChannelSettingsService
 from app.domain.channel_settings import (
     ChannelConfig,
@@ -61,6 +64,7 @@ from app.domain.channels import ChannelKind
 from app.domain.contact_center import ConnectionChange, ContactCenterKind
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.mail_domain import DomainReport, Record, Verdict
+from app.domain.webex_connection import WebexConnectionChange
 from app.i18n import BoundGettext
 from app.web.errors import FormError
 from app.web.locale import RequestLocale
@@ -333,6 +337,7 @@ async def _form_page(
     domain: FormData | None = None,
     report: DomainReport | None = None,
     connection: FormData | None = None,
+    webex: FormData | None = None,
 ) -> HTMLResponse:
     """Render both channel forms, the test email form and the domain check (with its report)."""
     overview: ChannelOverview = await channel_service(request).overview(context.principal, org)
@@ -343,6 +348,7 @@ async def _form_page(
     test = test or FormData({}, _)
     domain = domain or FormData({}, _)
     connection = connection or FormData({}, _)
+    webex = webex or FormData({}, _)
     stored_email = overview.channels[ChannelKind.EMAIL]
     stored_sms = overview.channels[ChannelKind.SMS]
     response = _page(
@@ -370,9 +376,17 @@ async def _form_page(
             "test_fields": _test_fields(test, _),
             "domain_error": domain.error_for(DOMAIN_FIELD),
             "domain_report": _domain_view(report, _) if report else None,
-            "errors": email.errors + sms.errors + test.errors + domain.errors + connection.errors,
+            "errors": (
+                email.errors
+                + sms.errors
+                + test.errors
+                + domain.errors
+                + webex.errors
+                + connection.errors
+            ),
             "done": forms.done_message(request, _),
             "alerts": await alert_view(request, _, context.principal, org),
+            "webex": await webex_view(request, locale, context, org, webex, tz),
             "contact_center": await connection_view(request, locale, context, org, connection, tz),
         },
     )
@@ -567,7 +581,7 @@ async def save_contact_center(
             change = ConnectionChange(
                 ContactCenterKind(kind),
                 form.text("cc_api_base_url"),
-                form.text("cc_client_id"),
+                form.text("cc_client_id") or None,
                 client_secret=form.secret("cc_client_secret"),
                 refresh_token=form.secret("cc_refresh_token"),
                 allowed_networks_text=form.values.get("cc_allowed_networks"),
@@ -581,6 +595,28 @@ async def save_contact_center(
                 integrations_url(org), SAVED_DONE[outcome], anchor=CONNECTION_ANCHOR
             )
     return await _form_page(request, locale, context, org, {}, 422, connection=form)
+
+
+@router.post("/organisations/{org}/integrations/webex", response_class=HTMLResponse)
+async def save_webex(
+    request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
+) -> Response:
+    """Save the organisation's own Webex connection; blank secrets keep the stored ones."""
+    form = await forms.read_form(request, locale)
+    try:
+        change = WebexConnectionChange(
+            form.text("wx_client_id"),
+            form.text("wx_api_base_url") or None,
+            client_secret=form.secret("wx_client_secret"),
+            refresh_token=form.secret("wx_refresh_token"),
+        )
+        await webex_service(request).save(context.principal, org, change)
+    except DomainError as error:
+        forms.raise_refusal(error)
+        form.refusal(error)
+    else:
+        return forms.redirect_done(integrations_url(org), "saved", anchor=WEBEX_ANCHOR)
+    return await _form_page(request, locale, context, org, {}, 422, webex=form)
 
 
 @router.post("/organisations/{org}/integrations/{channel}/remove", response_class=HTMLResponse)
