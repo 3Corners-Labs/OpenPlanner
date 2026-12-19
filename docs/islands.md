@@ -178,7 +178,9 @@ subresource integrity (entry below).
   selection as the fallback; all Baseline widely available).
 - **Without the script:** the field and the sentence that the address is shown once; the button stays hidden.
 - **Used by:** the page that answers the form of a new display link (`wallboard_link_created.html`, script
-  CSP on that page only).
+  CSP on that page only). That page is the answer to a POST and cannot be listed in `e2e/pages.json`, so the
+  island gates of `islands.spec.ts` do not reach it; `e2e/tests/admin-wallboard.spec.ts` makes a link and runs
+  the keyboard path and axe on it.
 - **Size:** under 1 KB gzipped.
 
 ### `call-page.js`

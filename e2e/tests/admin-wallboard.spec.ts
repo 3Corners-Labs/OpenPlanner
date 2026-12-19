@@ -115,7 +115,7 @@ test.describe('a display link and its screen (ADR 0117 point 20)', () => {
     expect(switched.status()).toBe(303);
     await page.goto(`${ORG}/usage?view=wallboard`);
     await page.locator('#link-name').fill('e2e screen');
-    await page.getByRole('button', { name: /Maak|Create/ }).click();
+    await page.getByRole('button', { name: /Link maken|Make link/ }).click();
     return page.locator('#display-link').inputValue();
   }
 
@@ -137,13 +137,25 @@ test.describe('a display link and its screen (ADR 0117 point 20)', () => {
     await context.close();
   });
 
+  test('with scripts off the address is a field and the copy button stays hidden', async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    const address = await makeLink(page);
+    expect(address).toContain('/display/start/');
+
+    await expect(page.locator('#display-link')).toBeVisible();
+    await expect(page.locator('[data-copy-button]')).toBeHidden();
+    await context.close();
+  });
+
   test('the screen of a display link has no axe violations and no menu', async ({ browser }) => {
     const admin = await browser.newContext();
     const address = await makeLink(await admin.newPage());
 
     const screen = await browser.newContext();
     const page = await screen.newPage();
-    await page.goto(address);
+    // The address is built on the public address of the installation; the stack under test is the one at hand.
+    await page.goto(new URL(address).pathname);
     await expect(page).toHaveURL(/\/display$/);
     await expect(page.locator('.admin-nav')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
