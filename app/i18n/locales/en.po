@@ -14882,3 +14882,105 @@ msgstr "The chat is no longer available. Your session may have ended: open your 
 
 msgid "callpage.chat.keys_touch"
 msgstr "Choose Send to send the message. Enter starts a new line."
+
+msgid "admin.provisioning.title"
+msgstr "Setup"
+
+msgid "admin.provisioning.lead"
+msgstr "What this organisation's groups need in the contact center, and what is already there. The Compare button reads the contact center, with the organisation's own Service App. The page creates, changes and deletes nothing."
+
+msgid "admin.provisioning.card_lead"
+msgstr "See what this organisation's groups need in the contact center, and what is already there."
+
+msgid "admin.provisioning.open"
+msgstr "View the setup"
+
+msgid "admin.provisioning.facts"
+msgstr "Basis"
+
+msgid "admin.provisioning.prefix"
+msgstr "Prefix"
+
+msgid "admin.provisioning.prefix_hint"
+msgstr "Every object OpenPlanner makes in the contact center starts with this prefix. For now it is the organisation's short name in upper case."
+
+msgid "admin.provisioning.not_compared"
+msgstr "Below is what the groups need. Whether it is already there has not been asked yet: compare it with the contact center."
+
+msgid "admin.provisioning.compare"
+msgstr "Compare with the contact center"
+
+msgid "admin.provisioning.groups"
+msgstr "Groups"
+
+msgid "admin.provisioning.no_groups"
+msgstr "No group of this organisation passes appointments to this contact center."
+
+msgid "admin.provisioning.summary_label"
+msgstr "State"
+
+msgid "admin.provisioning.summary"
+msgstr "{exists} present, {missing} missing, {in_the_way} in the way, {unknown} unknown"
+
+msgid "admin.provisioning.kind.skill"
+msgstr "Skills"
+
+msgid "admin.provisioning.kind.multimedia_profile"
+msgstr "Multimedia profile"
+
+msgid "admin.provisioning.kind.site"
+msgstr "Site"
+
+msgid "admin.provisioning.kind.team"
+msgstr "Teams"
+
+msgid "admin.provisioning.kind.queue"
+msgstr "Queues"
+
+msgid "admin.provisioning.kind.channel"
+msgstr "Channels"
+
+msgid "admin.provisioning.kind.asset"
+msgstr "Assets"
+
+msgid "admin.provisioning.kind.entry_point"
+msgstr "Entry points"
+
+msgid "admin.provisioning.state.exists"
+msgstr "Present"
+
+msgid "admin.provisioning.state.missing"
+msgstr "Missing"
+
+msgid "admin.provisioning.state.in_the_way"
+msgstr "In the way"
+
+msgid "admin.provisioning.state.unknown"
+msgstr "Unknown"
+
+msgid "admin.provisioning.column.name"
+msgstr "Name"
+
+msgid "admin.provisioning.column.state"
+msgstr "State"
+
+msgid "admin.provisioning.column.found"
+msgstr "In the contact center"
+
+msgid "admin.provisioning.column.groups"
+msgstr "Groups"
+
+msgid "admin.provisioning.hand_named"
+msgstr "Name from the group, without the prefix"
+
+msgid "admin.provisioning.problem.no_connection"
+msgstr "This organisation has no contact-center connection of its own. Set one up on the Contact center card first."
+
+msgid "admin.provisioning.problem.unsupported"
+msgstr "OpenPlanner cannot read the setup of this contact-center platform."
+
+msgid "admin.provisioning.problem.not_signed_in"
+msgstr "The connection lacks the client secret or the refresh token, so OpenPlanner cannot sign in to the contact center."
+
+msgid "admin.provisioning.problem.unreadable"
+msgstr "The contact center could not be read ({error}). It needs cjp:config_read and the Contact Center admin role."

@@ -384,6 +384,15 @@
       ]
     },
     {
+      "name": "organisation: contact-center setup",
+      "path": "/admin/organisations/demo/channels/contact-center/provisioning",
+      "user": "super",
+      "locales": [
+        "nl",
+        "en"
+      ]
+    },
+    {
       "name": "advanced settings: configuration package",
       "path": "/admin/settings/package",
       "user": "super",

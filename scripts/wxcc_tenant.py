@@ -31,6 +31,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.adapters.wxcc import ROUTING_KEY, SKILLS_KEY
 from app.adapters.wxcc_config import names_match
+from app.domain.contact_center_provisioning import carries_prefix
 
 HOME = Path(__file__).resolve().parent.parent / "docs" / "wxcc-tenant"
 """Where the schema, the example and the capabilities live."""
@@ -686,11 +687,6 @@ def plan(tenant: Tenant, capabilities: Capabilities) -> list[Step]:
     return steps
 
 
-def marked(name: str, prefix: str) -> bool:
-    """Return whether ``name`` carries the prefix as its first name part (``LAB`` or ``LAB_x``)."""
-    return name == prefix or (name.startswith(prefix) and name[len(prefix)] in "_- ")
-
-
 def teardown(tenant: Tenant, capabilities: Capabilities) -> tuple[list[Step], list[str]]:
     """Return the steps that take an environment down, and the objects that are kept.
 
@@ -712,11 +708,11 @@ def teardown(tenant: Tenant, capabilities: Capabilities) -> tuple[list[Step], li
         if kind == "users":
             for position, user in enumerate(tenant.users, 1):
                 theirs = [*user.teams, user.skill_profile or "", user.multimedia_profile or ""]
-                if any(marked(name, prefix) for name in theirs):
+                if any(carries_prefix(name, prefix) for name in theirs):
                     steps.append(_step(len(steps) + 1, kind, f"user {position}", way, "delete"))
             continue
         for name in names_of(tenant, kind):
-            if marked(name, prefix):
+            if carries_prefix(name, prefix):
                 steps.append(_step(len(steps) + 1, kind, name, way, "delete"))
             else:
                 kept.append(f"{kind} {name}")

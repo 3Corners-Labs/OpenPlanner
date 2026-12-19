@@ -534,22 +534,91 @@ async def _flow(
 async def _list(
     http: httpx.AsyncClient, token: str, url: str, attributes: str | None
 ) -> list[dict[str, Any]]:
-    """Return every item of a paged configuration listing."""
+    """Return every item of a paged configuration listing (at most ``MAX_PAGES`` pages).
+
+    Raises:
+        IntegrationError: ``rejected_<status>`` when the listing is refused.
+    """
+    items, _ = await read_listing(http, token, url, attributes)
+    return items or []
+
+
+async def read_listing(
+    http: httpx.AsyncClient,
+    token: str,
+    url: str,
+    attributes: str | None = None,
+    *,
+    absent: frozenset[int] = frozenset(),
+) -> tuple[list[dict[str, Any]] | None, bool]:
+    """Return a configuration listing's items and whether they are all of them.
+
+    The one reader of the configuration API's listings. A listing answers in the ``/v2`` shape
+    (``{"meta": {"totalPages": n}, "data": [...]}``) or as a plain list; a plain list says
+    nothing about its size and the API may cap a page below what was asked, so only an empty
+    page (or the last page ``meta`` names) ends it. ``MAX_PAGES`` pages at most: more leaves
+    ``complete`` false.
+
+    Returns:
+        The items, ``None`` when the listing answers a status in ``absent``; and whether they
+        are the whole listing.
+
+    Raises:
+        IntegrationError: ``rejected_<status>`` for any other status than 200,
+            ``unexpected_response`` for an answer that is not a listing, ``unreachable``.
+    """
     items: list[dict[str, Any]] = []
     for page in range(MAX_PAGES):
         params = {"page": str(page), "pageSize": str(PAGE_SIZE)}
         if attributes:
             params["attributes"] = attributes
         response = await _get(http, token, url, params)
+        if response.status_code in absent:
+            return None, False
         if response.status_code != 200:
             raise IntegrationError(f"rejected_{response.status_code}", retryable=False)
-        body = response.json()
-        data = [item for item in body.get("data") or [] if isinstance(item, dict)]
+        data, pages = _page(response)
         items.extend(data)
-        pages = int((body.get("meta") or {}).get("totalPages") or 1)
-        if not data or page + 1 >= pages:
-            break
-    return items
+        if not data or (pages is not None and page + 1 >= pages):
+            return items, True
+    return items, False
+
+
+def _page(response: httpx.Response) -> tuple[list[dict[str, Any]], int | None]:
+    """Return one page's items and the number of pages its ``meta`` names (``None``: unsaid).
+
+    Raises:
+        IntegrationError: ``unexpected_response`` when the answer is not a listing.
+    """
+    try:
+        body = response.json()
+    except ValueError as error:
+        raise IntegrationError("unexpected_response", retryable=False) from error
+    paged = isinstance(body, dict)
+    data = body.get("data") if paged else body
+    if not isinstance(data, list):
+        raise IntegrationError("unexpected_response", retryable=False)
+    meta = body.get("meta") if paged else None
+    pages = meta.get("totalPages") if isinstance(meta, dict) else None
+    return [item for item in data if isinstance(item, dict)], (
+        pages if isinstance(pages, int) and pages > 0 else None
+    )
+
+
+async def read_either_version(
+    http: httpx.AsyncClient, token: str, base: str, path: str, absent: frozenset[int]
+) -> tuple[list[dict[str, Any]] | None, bool]:
+    """Read listing ``path`` under ``base``, trying the API's other version after an absence.
+
+    Cisco's reference names some listings under ``/v2`` and some without; which one a tenant
+    answers is only known by asking (``docs/wxcc-tenant.md``).
+    """
+    other = path.removeprefix("/v2") if path.startswith("/v2/") else f"/v2{path}"
+    for candidate in (path, other):
+        items, complete = await read_listing(http, token, f"{base}{candidate}", absent=absent)
+        if items is not None:
+            return items, complete
+    return None, False
 
 
 async def _get(
@@ -567,7 +636,12 @@ async def organisation_id(http: httpx.AsyncClient, token: str, base_url: str) ->
     response = await _get(http, token, f"{base_url.rstrip('/')}/v2/subscriptions", {})
     if response.status_code != 200:
         return None
-    org = (response.json().get("meta") or {}).get("orgId")
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    meta = body.get("meta") if isinstance(body, dict) else None
+    org = meta.get("orgId") if isinstance(meta, dict) else None
     return org if isinstance(org, str) else None
 
 

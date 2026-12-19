@@ -40,7 +40,9 @@ class FakeTenant:
     request, as an API may. ``page_size`` caps a page of a listing, whatever was asked. ``host``,
     when set, is the one regional host that knows the organisation: every other host answers
     404 to anything but the subscriptions. ``unlisted`` names listings that do not exist, by the
-    part of their path after the organisation's id (``/v2/user``).
+    part of their path after the organisation's id (``/v2/user``); ``forbidden`` listings that
+    answer 403 under either version, by resource (``team``); ``garbled`` listings that answer
+    200 with something that is not a listing.
     """
 
     def __init__(self) -> None:
@@ -53,6 +55,8 @@ class FakeTenant:
         self.page_size = 100
         self.host: str | None = None
         self.unlisted: set[str] = set()
+        self.forbidden: set[str] = set()
+        self.garbled: set[str] = set()
 
     def add(self, resource: str, **fields: Any) -> dict[str, Any]:
         """Put an object in the tenant, as if it was made earlier; return it with its id."""
@@ -92,6 +96,11 @@ class FakeTenant:
             return httpx.Response(403)
         if flow is not None:
             return self._flow(request, flow["id"], flow["verb"], body)
+        if request.method == "GET" and found["id"] is None:
+            if found["resource"] in self.forbidden:
+                return httpx.Response(403)
+            if found["resource"] in self.garbled:
+                return httpx.Response(200, text="<html>maintenance</html>")
         return self._object(request, found["resource"], found["id"], body)
 
     def _object(

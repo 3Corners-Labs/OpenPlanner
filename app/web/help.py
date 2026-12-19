@@ -243,7 +243,15 @@ TOPICS = (
     ),
     HelpTopic("maintenance", ("/admin/maintenance",), Permission.SYSTEM_MAINTENANCE),
     # ADR 0073: the channels of an organisation, with the sender domain check.
-    HelpTopic("channels", ("/admin/organisations/{org}/channels",), Permission.INTEGRATIONS_MANAGE),
+    # ADR 0131 step 1: the contact center's setup, a sub-page of the channels.
+    HelpTopic(
+        "channels",
+        (
+            "/admin/organisations/{org}/channels",
+            "/admin/organisations/{org}/channels/contact-center/provisioning",
+        ),
+        Permission.INTEGRATIONS_MANAGE,
+    ),
     # ADR 0085: the log destinations of the platform.
     HelpTopic(
         "logging",

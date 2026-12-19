@@ -1,6 +1,7 @@
 # 0131. The portal provisions the contact center an organisation needs
 
-Status: proposed (2026-12-18), requested by the product owner. Nothing is built. Extends ADR
+Status: accepted, partly built (2026-12-19), requested by the product owner. Step 0 and step 1
+(*Plan*, read only) are built; the rest is planned (see *Build status*). Extends ADR
 0032 (a contact-center connection per organisation), ADR 0018 (dispatch as work items), ADR
 0121 (services and skills) and ADR 0123 (conversation tasks); ADR 0124 (the webhook gate) is
 unchanged.
@@ -52,18 +53,25 @@ What constrains the answer:
 
    | In OpenPlanner | In the contact center |
    |---|---|
-   | a skill of the organisation's catalogue with a contact-center code (ADR 0121 step 4b) | a boolean skill named by its code |
-   | a group that dispatches to the contact center | one team; one queue per task kind its services use (ADR 0123 point 8), skills based when a service of the group requires skills, else longest available |
-   | the task kinds the organisation's groups use | one custom channel per task kind |
+   | a skill of the organisation's catalogue with a contact-center code (ADR 0121 step 4b) | a boolean skill named by the prefix and its code |
+   | a group that dispatches to the contact center | one team; one queue for the group's task kind (ADR 0123 point 8): work item, or custom messaging for a conversation; skills based when a service of the group requires skills, else longest available (decided when *Apply* makes it) |
+   | the task kinds the organisation's groups use | one custom channel per task kind; a group that names its channel keeps that channel |
    | a business address a group names | one asset per business address and channel, with the work item schema of ADR 0018 or, for a conversation, the webhook of ADR 0123 |
    | the organisation | one site and one multimedia profile for its teams |
    | an asset | one entry point, with the flow of point 6 |
 
-   The computation is pure domain code (`app/domain/`), tested without a platform. The
-   syntax and the plan of `scripts/wxcc_tenant.py` move there, so the script and the portal
-   share one home (ADR 0005).
+   The model and the comparison are domain code (`app/domain/contact_center_provisioning.py`),
+   tested without a platform. Which objects a platform needs for those groups, and how they are
+   named, is its adapter's (`app/adapters/wxcc_provisioning.py`), pure and tested without a
+   platform too: each platform has its own objects, as each describes its own routing
+   attributes (ADR 0032 point 4). An object is matched on what makes it work: an asset on the
+   group's channel with the group's business address, an entry point for that asset, other
+   objects by name (case ignored). The script keeps its own syntax until step 6 puts it over
+   this code (ADR 0005).
 2. **Everything OpenPlanner makes carries the organisation's prefix and is recorded.** The
-   prefix (*Settings*) starts every name. Each object OpenPlanner creates is recorded with its
+   prefix starts every name. It is part of the organisation's connection (ADR 0032 point 9:
+   integration data, edited on its card under `integrations.manage`), built with *Apply* in
+   step 2; until then it is the organisation's slug in upper case. Each object OpenPlanner creates is recorded with its
    kind, name and the platform's id, per organisation. Only a recorded object is ever removed,
    and only when its name still carries the prefix. An object OpenPlanner did not make is read,
    compared and never changed, also when its name happens to carry the prefix.
@@ -99,8 +107,9 @@ What constrains the answer:
    organisation → *Deelnemers* → *Kanalen*, card *Contactcenter*
    (`/admin/organisations/{org}/channels/contact-center/provisioning`), registered in
    `app/web/navigation.py` as a page of that screen, not as a tab. It declares
-   `integrations.manage`, the permission of the connection itself (ADR 0032 point 9); no
-   permission is added. Width `wide` (an overview of objects).
+   `integrations.manage`, the permission of the connection itself (ADR 0032 point 9), which ADR
+   0039 keeps for the superuser; no permission is added. Width `wide` (an overview of objects).
+   The card links to it once the organisation has a connection of its own.
 9. **Every write is audited and nothing personal leaves.** Each created or deleted object is an
    audit event with its kind, name, id and the outcome. A refusal shows the platform's reason
    with the asset's webhook values removed. Bodies carry names, codes, counts and ids, never
@@ -116,11 +125,15 @@ What constrains the answer:
 | Key | Class | Default | Bounds | Permission | Note |
 |---|---|---|---|---|---|
 | `CONTACT_CENTER_PROVISIONING_WRITE` | B deployment | `false` | – | – | Whether this installation may create and delete objects in an organisation's contact center at all. B: a host decides whether its OpenPlanner writes into other systems; off is the safe side, and the portal can only plan. |
-| `contact_center_object_prefix` | D organisation | the organisation's slug in upper case | 2–20 characters of `A-Z`, `0-9`, `-` | `integrations.manage` | Starts the name of every object OpenPlanner makes. Changing it leaves made objects recorded under their old names. |
-| `contact_center_queue_service_level_seconds` | D organisation | 60 | 1–3,600 | `integrations.manage` | The queue's service level threshold. |
-| `contact_center_queue_max_wait_seconds` | D organisation | 3,600 | 60–86,400 | `integrations.manage` | The queue's maximum time in queue. |
-| `contact_center_agent_capacity_form` | D organisation | 1 | 1–5 | `integrations.manage` | How many work items an agent handles at once (multimedia profile). |
-| `contact_center_agent_capacity_conversation` | D organisation | 1 | 1–5 | `integrations.manage` | How many conversations an agent handles at once. |
+| `contact_center_queue_service_level_seconds` | D organisation | 60 | 1–3,600 | `settings.organisation.manage` | The queue's service level threshold (step 2). |
+| `contact_center_queue_max_wait_seconds` | D organisation | 3,600 | 60–86,400 | `settings.organisation.manage` | The queue's maximum time in queue (step 2). |
+| `contact_center_agent_capacity_form` | D organisation | 1 | 1–5 | `settings.organisation.manage` | How many work items an agent handles at once (multimedia profile, step 2). |
+| `contact_center_agent_capacity_conversation` | D organisation | 1 | 1–5 | `settings.organisation.manage` | How many conversations an agent handles at once (step 2). |
+
+Step 1 adds no setting: it only reads, and each press of *Compare* (a POST; opening the page asks nothing, ASVS V3.5.3) reads the tenant again. The settings above
+come with *Apply* (step 2). The **prefix** is no setting either: it is integration data of the
+connection (point 2), 2 to 20 characters of `A-Z`, `0-9` and `-`, edited on the card under
+`integrations.manage` from step 2; until then it is the organisation's slug in upper case.
 
 **Fixed on purpose:** what the platform itself fixes, found on a test tenant: the object kinds and
 their order, the upper-case skill type, `manuallyAssignable` at zero (every task comes through
@@ -132,8 +145,8 @@ rule, not a preference.
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR proposed | | planned |
-| 1 | *Plan*: the derivation of point 1 in `app/domain/`, the read adapter (from `app/adapters/wxcc_config.py` and the script's reader), the page of point 8 read only, the manual topic in nl and en | | planned |
+| 0 | ADR proposed | #PRNUM | merged |
+| 1 | *Plan*: the model and comparison of point 1 (`app/domain/contact_center_provisioning.py`, `contact_center_provisioning_service.py`), the WxCC adapter that derives the wanted objects and reads the tenant (`app/adapters/wxcc_provisioning.py`, through `OrganisationWxcc`), the page of point 8 read only with its link on the card, the manual (*Kanalen*, nl and en), the threat model and data flow | #PRNUM | merged |
 | 2 | *Apply* without flows: the record of point 2, the write adapter with the corrections found on the test tenant, the switch, the audit events, filling a group's empty fields | | planned |
 | 3 | Flows: OpenPlanner's flow per task kind, import and publish, entry points; *own flow* per group | | planned |
 | 4 | *Remove*: recorded objects in reverse order, typed prefix, flow export | | planned |
@@ -156,7 +169,14 @@ rule, not a preference.
   `register-webhooks` already asks for. *Service App controleren* says whether it is there.
 - **The test tenant's lessons carry over.** The five differences from Cisco's reference are kept
   in `docs/wxcc-tenant.md`. The adapter of step 2 is tested against the fake of
-  `tests/fakes/wxcc_config_api.py`, which already refuses what the tenant refused.
-- **Open for the product owner:** the prefix's default; whether *OpenPlanner's flow* or *own
+  `tests/fakes/wxcc_config_api.py`, which already refuses what the tenant refused. The plan of
+  step 1 reads every listing through `wxcc_config.read_either_version`, the one reader of the
+  configuration API's listings; a listing it cannot read whole makes its kind (and a kind
+  matched through it) unknown, so *Apply* never takes an unread object for a missing one.
+- **To settle before step 2:** a prefix may contain `-`, which also joins a prefix to the rest of
+  a name, so `DEMO` "carries" the names of `DEMO-X`. Step 1 uses the rule only for a hint; before
+  it guards a removal, step 2 refuses a prefix that another organisation's prefix extends (or
+  drops `-` from the joins).
+- **Open for the product owner:** the prefix's default (the slug in upper case for now); whether *OpenPlanner's flow* or *own
   flow* is a group's default (point 6); whether a channel and asset are made per organisation
   or per group when groups name different business addresses (point 1); and step 5.

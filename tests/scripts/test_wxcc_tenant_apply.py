@@ -4,6 +4,7 @@ import json
 import re
 from pathlib import Path
 
+import httpx
 import pytest
 
 from app.adapters.wxcc_config import PROJECT_ID
@@ -218,7 +219,8 @@ def test_a_refusal_that_repeats_the_request_does_not_show_the_webhook(
     tenant.refuse.add(("POST", "asset"))
     assert run("build", LAB, *EXECUTE, "--kinds", "channels,assets") == 1
     assert run.of("assets") == {"failed"}
-    assert "afspraken@voorbeeld.nl" in run.out  # the answer is shown, to find the fault
+    assert "displayName" in run.out  # the answer is shown, to find the fault
+    assert "afspraken@voorbeeld.nl" not in run.out  # but no address it repeats
     tenant.refuse.clear()
     tenant.objects["asset"] = [tenant.add("asset", name="LAB_openplanner")]
     tenant.refuse.add(("POST", "asset"))
@@ -593,3 +595,18 @@ def test_the_shape_shows_what_the_tenant_as_a_whole_is_set_to(run: Run, tenant: 
     assert run("shape", LAB, "--kinds", "queues,nothing") == 2
     assert "refused: --kinds takes: skills, " in run.out
     assert "organization_setting" in run.out
+
+
+def test_a_refusal_never_prints_an_address_the_platform_repeats() -> None:
+    def refuse(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, json={"error": {"reason": "agent a.de.vries@voorbeeld.nl busy"}})
+
+    api = wxcc_tenant_apply.Api(
+        httpx.Client(base_url="https://api.example", transport=httpx.MockTransport(refuse)), ORG
+    )
+
+    with pytest.raises(wxcc_tenant_apply.Refused) as refused:
+        api.send("POST", api.config("/team"), json={})
+
+    assert "voorbeeld.nl" not in refused.value.detail
+    assert "<address>" in refused.value.detail

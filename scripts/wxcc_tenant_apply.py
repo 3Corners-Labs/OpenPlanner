@@ -45,6 +45,7 @@ from typing import Any
 import httpx
 
 from app.adapters.wxcc_config import PROJECT_ID, REGIONS
+from app.domain.contact_center_provisioning import carries_prefix
 from scripts.wxcc_tenant import (
     HOME,
     KINDS,
@@ -56,7 +57,6 @@ from scripts.wxcc_tenant import (
     check,
     load,
     load_capabilities,
-    marked,
     names_of,
     teardown,
 )
@@ -78,6 +78,8 @@ MIN_TOKEN_LENGTH = 20
 """Shorter than any access token; a fixed rule of what is sent, not a setting."""
 REFUSAL_LENGTH = 700
 """How much of a refusal is shown: enough for the list of words the API would have taken."""
+ADDRESS = re.compile(r"[^\s\"'<>@,;:]+@[^\s\"'<>@,;:]+")
+"""An email address in a refusal: masked, so a refused team or queue never prints an agent's."""
 PAGE_SIZE = 100
 MAX_PAGES = 20
 TIMEOUT_SECONDS = 30.0
@@ -164,7 +166,8 @@ class Api:
         """
         response = self.http.request(method, path, **how)
         if not response.is_success:
-            raise Refused(response.status_code, " ".join(response.text.split())[:REFUSAL_LENGTH])
+            said = ADDRESS.sub("<address>", " ".join(response.text.split()))
+            raise Refused(response.status_code, said[:REFUSAL_LENGTH])
         return response.json() if response.content else None
 
     def listing(self, path: str, size: str = "pageSize") -> list[dict[str, Any]]:
@@ -493,7 +496,7 @@ class Runner:
             kind: {
                 str(found["id"])
                 for name in names_of(self.tenant, kind)
-                if marked(name, self.tenant.variables[PREFIX])
+                if carries_prefix(name, self.tenant.variables[PREFIX])
                 and (found := self.state.find(kind, name)) is not None
             }
             for kind in ("teams", "skill_profiles", "multimedia_profiles")
@@ -634,7 +637,7 @@ def snapshot(tenant: Tenant, state: State) -> Iterator[str]:
         if kind == "users" or not prefix:
             continue
         for name in sorted(state.items.get(kind, {})):
-            if marked(name, prefix) and name not in described:
+            if carries_prefix(name, prefix) and name not in described:
                 yield f"{kind} {name}: extra (carries the prefix, not in the description)"
 
 
