@@ -2387,6 +2387,12 @@ version (`APP_VERSION`, baked into release images). "Update now" and "Restore pr
 version" on `/admin/updates` only store a request; the **host updater** carries it out. Without
 the updater, requests stay "requested" and the page says so after 10 minutes: install it with
 `scripts/install.sh` (above), which also carries out the waiting request within a minute.
+On Kubernetes the **cluster updater** takes the host updater's place (ADR 0114 point 12): a
+CronJob of the chart with the same steps, reasons and portal reports, switched on with
+`updater.enabled` (`docs/kubernetes.md`, *The cluster updater*). Where this section names the
+journal, `updater.env` or `.env.update`, read there the run's log
+(`kubectl -n <namespace> logs job/<newest <release>-updater-…>`), the chart's `updater.*` values
+and the Deployment's `openplanner.nl/*` annotations.
 
 ### Installing the host updater
 
@@ -2455,6 +2461,22 @@ ended` and the rollback goes on; run the command by hand afterwards.
 
 A request that stays at "Waiting for the updater" is not picked up: check
 `systemctl list-timers openplanner-updater.timer` and the journal.
+
+### The cluster updater (Kubernetes)
+
+| Request | What differs from the host |
+|---|---|
+| Update | The tag is resolved to its digest in the registry (with the pull secret), `cosign verify` checks that digest against `updater.signer`, and the Deployment's `web` and `worker` are patched to it; readiness is `kubectl rollout status` within `updater.healthTimeoutSeconds`. The previous image, revision and version are annotations on the Deployment, not a state file. Rolling back scales the Deployment to 0 and runs `restore-db` and `sessions end-all --reason restore` in a Job (`<release>-update-<id>-restore`) of the previous image before it runs again. No images are removed: the nodes' kubelet collects unused images |
+| Restore previous version | `alembic downgrade` runs in a Job (`<release>-update-<id>-downgrade`) of the newer image while the Deployment is at 0 |
+
+A Job keeps its pod and log for a day: `kubectl -n <namespace> logs job/<name> --all-containers`.
+When a run ends `failed` with `restore_failed`, the Deployment may be left at 0 replicas with
+maintenance on; the outcome is then recorded by a Job (`<release>-update-<id>-report`), so the
+portal shows it once the application runs again. Putting back `request-<id>` as below takes the
+database to before that record: the request is then running again, and the portal ends it as
+`updater_stalled` after `update_stalled_minutes`. Read the restore Job's log, put the backup back by hand as below with a Job of the same
+shape (or `kubectl scale deploy/<release> --replicas=1` once the database is right), and switch
+maintenance off (`kubectl exec deploy/<release> -c web -- python -m app.cli maintenance off`).
 
 ### When the portal shows `failed` with `restore_failed`
 

@@ -1,10 +1,47 @@
-{{/* The image reference: a digest wins over a tag; one of them is required. */}}
-{{- define "openplanner.image" -}}
+{{/* The image reference in the values: a digest wins over a tag; one of them is required. */}}
+{{- define "openplanner.valuesImage" -}}
 {{- if .Values.image.digest -}}
 {{ .Values.image.repository }}@{{ .Values.image.digest }}
 {{- else -}}
 {{ .Values.image.repository }}:{{ required "image.tag (for example 0.4.0) or image.digest is required" .Values.image.tag }}
 {{- end -}}
+{{- end -}}
+
+{{/*
+The image that runs. With the cluster updater on (ADR 0114 point 12) the updater, not the values,
+chose the running version: its annotations on the live Deployment name the digest it switched
+to, and a later `helm upgrade` keeps that digest, so changing another value never takes the
+database back to an older version. A newer release in image.tag still wins (moving by hand);
+`helm template` has no cluster and renders the values.
+*/}}
+{{- define "openplanner.image" -}}
+{{- $image := include "openplanner.valuesImage" . -}}
+{{- if .Values.updater.enabled -}}
+{{- $live := lookup "apps/v1" "Deployment" .Release.Namespace .Release.Name -}}
+{{- $notes := dig "metadata" "annotations" (dict) $live -}}
+{{- $running := toString (default "" (index $notes "openplanner.nl/running-image")) -}}
+{{- $version := toString (default "" (index $notes "openplanner.nl/running-version")) -}}
+{{- $versionRe := "^[0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6}(-rc\\.[0-9]{1,4})?$" -}}
+{{- if and (hasPrefix (printf "%s@sha256:" .Values.image.repository) $running) (regexMatch $versionRe $version) -}}
+{{- $tag := toString .Values.image.tag -}}
+{{- if not (and (regexMatch $versionRe $tag) (semverCompare (printf "> %s" $version) $tag)) -}}
+{{- $image = $running -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{ $image }}
+{{- end -}}
+
+{{/* The signer the cluster updater accepts (ADR 0006, ADR 0067): this repository's main
+workflow, at a release tag, and with signer.candidates also on main, where candidates are signed. */}}
+{{- define "openplanner.updaterIdentity" -}}
+{{- $repository := .Values.updater.signer.repository -}}
+{{- if not (regexMatch "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" $repository) -}}
+{{- fail "updater.signer.repository must be owner/repository, for example 3Corners-Labs/OpenPlanner" -}}
+{{- end -}}
+{{- $escaped := replace "." "\\." $repository -}}
+{{- $refs := ternary "(heads/main|tags/v[0-9]+\\.[0-9]+\\.[0-9]+)" "tags/v[0-9]+\\.[0-9]+\\.[0-9]+" (eq (toString .Values.updater.signer.candidates) "true") -}}
+^https://github\.com/{{ $escaped }}/\.github/workflows/main\.yml@refs/{{ $refs }}$
 {{- end -}}
 
 {{- define "openplanner.labels" -}}

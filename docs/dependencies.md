@@ -107,6 +107,8 @@ The widget itself has no runtime dependencies: vanilla JavaScript, no framework.
 
 | Image | Purpose | License | Maintenance | Note |
 |---|---|---|---|---|
+| registry.k8s.io/kubectl (official image) | The cluster updater's `kubectl` (ADR 0114 point 12), mounted read-only as an image volume; the binary only, nothing of it runs in the application | Apache-2.0 | very active (Kubernetes SIG Release, a patch release every month) | Pinned by tag and digest in `deploy/helm/openplanner/values.yaml` (`updater.kubectl`), kept at the cluster's minor; Renovate's helm-values manager tracks it. Checked 2026-12-18 |
+| ghcr.io/sigstore/cosign/cosign (official image) | The cluster updater's signature check (ADR 0006, ADR 0114 point 12), mounted read-only as an image volume | Apache-2.0 | very active (OpenSSF) | Same as the host package below, here as the project's own image; pinned by tag and digest (`updater.cosign`), tracked by Renovate's helm-values manager. Checked 2026-12-18 |
 | caddy, caddy builder (official images) | TLS proxy with automatic ACME certificates and renewal (`--profile tls`) | Apache-2.0 | very active (release every few months, Go stdlib TLS) | ADR 0030; checked 2026-10-26. Own image in `deploy/proxy/` (Caddy rebuilt with current Go, see the Dockerfile), built, scanned, signed and attested in CI as `ghcr.io/<owner>/<repo>-proxy` (ADR 0064 step 2); hosts pull it, never build it |
 
 ## Host packages (installed by `scripts/install.sh`)

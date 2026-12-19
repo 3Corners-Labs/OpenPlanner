@@ -125,6 +125,46 @@ networkPolicy:
     # port 443: the worker checks the certificate and the round trip through it.
     to: []
 
+# The cluster updater (ADR 0114 point 12): a CronJob that carries out the portal's *Update now*
+# and the requests the worker files itself (UPDATE_AUTO_APPLY, UPDATE_WINDOW), as the host updater
+# does on a Docker host: it verifies the release's signature, backs up, switches the Deployment to
+# the verified digest and rolls back to the backup when the new version does not become ready.
+# Off: the portal's requests wait for nobody, and you upgrade with `helm upgrade` (docs/kubernetes.md).
+updater:
+  enabled: false
+  # How often it asks the application for a request (cron syntax, UTC). Every minute, as on a host.
+  schedule: "* * * * *"
+  # Seconds a new version may take to be rolled out and ready before it is rolled back (60-900).
+  healthTimeoutSeconds: 300
+  # Seconds the Job that restores a backup or takes the schema down may take (60-900).
+  jobTimeoutSeconds: 600
+  # Whose signature an image must carry before it runs (ADR 0006): the main workflow of this
+  # repository. candidates false: release tags only, for production. candidates true: also
+  # refs/heads/main, where release candidates are signed, for a cluster on the rc channel
+  # (ADR 0067). There is no value that skips the check.
+  signer:
+    repository: 3Corners-Labs/OpenPlanner
+    candidates: false
+  # A kubernetes.io/dockerconfigjson Secret the updater reads the registry with (tag to digest,
+  # the image's upgrade stop, cosign). Empty: the first of imagePullSecrets, or none for the
+  # public package.
+  registrySecret: ""
+  # The two tools, mounted read-only from their own images (image volumes, Kubernetes 1.35 or
+  # later); the updater itself runs in the application image. Pinned by digest; Renovate moves them.
+  kubectl:
+    repository: registry.k8s.io/kubectl
+    tag: v1.37.4@sha256:ffa73f706fa1bd37dee6b5300670334b0275a8754ac263f7623b1ff51e219c21
+  cosign:
+    repository: ghcr.io/sigstore/cosign/cosign
+    tag: v3.1.1@sha256:6bbe0d281d955c79f85b325f0f7e651c1bcab5a4fa4ad4903d74955178a3b2eb
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 512Mi}
+  # With networkPolicy.egress.enabled: where the updater may connect, as {cidr, ports}: the
+  # cluster's API server, the registry and Sigstore's trust root (tuf-repo-cdn.sigstore.dev), all
+  # on 443 (the API server on its own port). Required then; the updater has no inbound traffic.
+  egressTo: []
+
 resources:
   web:
     requests: {cpu: 100m, memory: 256Mi}
