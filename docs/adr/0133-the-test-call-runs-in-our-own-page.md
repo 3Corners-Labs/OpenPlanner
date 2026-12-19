@@ -94,8 +94,8 @@ video is never autoplayed, never external and always has captions (WCAG 2.2 AA, 
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR accepted; ADR 0071, 0123 and 0045 point at it | #974 | merged |
-| 1 | The test call without a meeting: `/b/m/{ref}/test/call` in test mode, the echo test (`call-echo.js`, `test_call_echo_seconds`), the test page for a call-page service without meeting, counter or host, the trial token route and `issue_trial` and `enter_page` deleted | #974 | merged |
+| 0 | ADR accepted; ADR 0071, 0123 and 0045 point at it | #978 | merged |
+| 1 | The test call without a meeting: `/b/m/{ref}/test/call` in test mode, the echo test (`call-echo.js`, `test_call_echo_seconds`), the test page for a call-page service without meeting, counter or host, the trial token route and `issue_trial` and `enter_page` deleted | #978 | merged |
 | 2 | The instruction video: upload, captions and transcript per organisation and locale, shown in the test call; text instruction without one | | planned |
 
 ## Consequences
