@@ -14,6 +14,7 @@ pages that edit one skill, are ``skills.manage``.
     relabel        skills.manage       the labels of a skill; says whether they changed
     archive        skills.manage       no new requirement or grant; what has it keeps it
     staff_skills   staff.view          the skills a person holds, per organisation they belong to
+    staff_pick_up  staff.view          which flows in effect the person may take by skill, or not
     grant          skills.manage       replace the skills a person holds in one organisation
 """
 
@@ -25,6 +26,7 @@ from app.domain.admin import AdminService
 from app.domain.authorization import Permission, Principal, Scope, scope_for
 from app.domain.errors import DomainError, ErrorCode, missing_object
 from app.domain.organisations import organisation_by_slug, own_object
+from app.domain.pick_up import PickUpLine, pick_up_lines
 from app.domain.ports import Clock, Transaction, UnitOfWork
 from app.domain.scheduling import Organisation
 from app.domain.service_flows import ServiceFlow, check_code_kept
@@ -102,6 +104,20 @@ class PersonSkills:
     choices: tuple[Skill, ...]
     held: frozenset[int]
     editable: bool
+
+
+@dataclass(frozen=True)
+class PersonPickUp:
+    """What a person may take by skill in one organisation they belong to (ADR 0121 step 4c).
+
+    Attributes:
+        organisation: The organisation.
+        lines: One row per flow in effect of the services the viewer may see, and per subject
+            that adds skills; by service, flow and subject.
+    """
+
+    organisation: Organisation
+    lines: tuple[PickUpLine, ...]
 
 
 def labels_of(label_nl: str, label_en: str) -> Mapping[str, str]:
@@ -333,6 +349,40 @@ class SkillService:
                         can_manage(principal, slug),
                     )
                 )
+        return sections
+
+    async def staff_pick_up(self, principal: Principal, member_id: int) -> list[PersonPickUp]:
+        """Return, per organisation of a person, which flows they may take by skill and why not.
+
+        Rights are not judged here: the table says what the skills allow, and the matrix decides
+        who may open a queue at all. The services listed are those inside the viewer's
+        ``staff.view`` reach; the skills are the person's in that organisation only.
+
+        Raises:
+            DomainError: ``staff_not_found`` for a person the viewer may not see.
+        """
+        member = await self._admin.staff_member(principal, member_id)
+        if member is None:
+            raise DomainError(ErrorCode.STAFF_NOT_FOUND)
+        seen = scope_for(principal, Permission.STAFF_VIEW)
+        sections = []
+        async with self._uow.read() as tx:
+            held = await tx.list_staff_skills(seen, member_id)
+            for slug in sorted(member.organisations):
+                organisation = await tx.get_organisation(slug)
+                if organisation is None:
+                    continue
+                catalogue = {s.id: s for s in await all_skills(tx, seen, organisation.id) if s.id}
+                held_here = held & catalogue.keys()
+                lines: list[PickUpLine] = []
+                for summary in sorted(
+                    await tx.list_groups(seen), key=lambda s: (s.group.name, s.group.slug)
+                ):
+                    if summary.organisation_slug != slug:
+                        continue
+                    for flow in await tx.list_service_flows(seen, summary.group.id):
+                        lines += pick_up_lines(flow, summary.group.name, catalogue, held_here)
+                sections.append(PersonPickUp(organisation, tuple(lines)))
         return sections
 
     async def grant(

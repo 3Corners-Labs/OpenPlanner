@@ -13117,6 +13117,39 @@ msgstr "Vaardigheden opslaan"
 msgid "admin.staff.skills.none"
 msgstr "Geen vaardigheden."
 
+msgid "admin.staff.pick_up.heading"
+msgstr "Wat deze persoon mag oppakken"
+
+msgid "admin.staff.pick_up.intro"
+msgstr "Per flow die nu actief is: of {name} het werk mag oppakken, en zo niet, welke vaardigheid ontbreekt. Dit gaat alleen over vaardigheden. Of {name} de wachtrij van een dienst mag openen, volgt uit de rechten."
+
+msgid "admin.staff.pick_up.service"
+msgstr "Dienst"
+
+msgid "admin.staff.pick_up.flow"
+msgstr "Flow"
+
+msgid "admin.staff.pick_up.needs"
+msgstr "Vraagt om"
+
+msgid "admin.staff.pick_up.verdict"
+msgstr "Mag oppakken"
+
+msgid "admin.staff.pick_up.subject"
+msgstr "onderwerp {subject}"
+
+msgid "admin.staff.pick_up.no_skills"
+msgstr "Geen vaardigheden"
+
+msgid "admin.staff.pick_up.may"
+msgstr "Ja"
+
+msgid "admin.staff.pick_up.may_not"
+msgstr "Nee: mist {skills}"
+
+msgid "admin.staff.pick_up.none"
+msgstr "Er is geen actieve flow in deze organisatie."
+
 msgid "admin.done.skill_created"
 msgstr "De vaardigheid is toegevoegd."
 

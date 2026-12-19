@@ -13104,6 +13104,39 @@ msgstr "Save skills"
 msgid "admin.staff.skills.none"
 msgstr "No skills."
 
+msgid "admin.staff.pick_up.heading"
+msgstr "What this person may pick up"
+
+msgid "admin.staff.pick_up.intro"
+msgstr "For each flow that is active now: whether {name} may pick up its work and, if not, which skill is missing. This is about skills only. Whether {name} may open the queue of a service follows from their rights."
+
+msgid "admin.staff.pick_up.service"
+msgstr "Service"
+
+msgid "admin.staff.pick_up.flow"
+msgstr "Flow"
+
+msgid "admin.staff.pick_up.needs"
+msgstr "Needs"
+
+msgid "admin.staff.pick_up.verdict"
+msgstr "May pick up"
+
+msgid "admin.staff.pick_up.subject"
+msgstr "subject {subject}"
+
+msgid "admin.staff.pick_up.no_skills"
+msgstr "No skills"
+
+msgid "admin.staff.pick_up.may"
+msgstr "Yes"
+
+msgid "admin.staff.pick_up.may_not"
+msgstr "No: lacks {skills}"
+
+msgid "admin.staff.pick_up.none"
+msgstr "There is no active flow in this organisation."
+
 msgid "admin.done.skill_created"
 msgstr "The skill has been added."
 
