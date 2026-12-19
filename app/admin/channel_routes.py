@@ -20,6 +20,7 @@ shown. It is rate-limited like the test email, since it makes the server send DN
 
     GET  /admin/organisations/{org}/integrations                   integrations.manage  forms
     GET  /admin/organisations/{org}/channels                       integrations.manage  308 here
+    POST /admin/organisations/{org}/channels/{rest}                integrations.manage  308 there
     POST /admin/organisations/{org}/integrations/email             integrations.manage  SMTP
     POST /admin/organisations/{org}/integrations/email/test        integrations.manage  test email
     POST /admin/organisations/{org}/integrations/email/domain      integrations.manage  domain check
@@ -27,10 +28,11 @@ shown. It is rate-limited like the test email, since it makes the server send DN
     POST /admin/organisations/{org}/integrations/{channel}/remove  integrations.manage  remove
 """
 
+import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from app.admin import forms
@@ -407,6 +409,26 @@ async def integrations(request: Request, locale: Locale, org: str, context: Mana
 async def old_channels(org: str, _: Manage) -> RedirectResponse:
     """Send the old address of *Kanalen* to *Koppelingen* (ADR 0131 point 9)."""
     return RedirectResponse(integrations_url(org), status_code=308)
+
+
+OLD_FORM_PATH = re.compile(r"[a-z0-9-]+(/[a-z0-9-]+)*")
+"""What may follow ``/channels/`` in a form posted from a page opened before the move: plain
+segments only (``email/test``, ``alerts/targets/7/remove``), never ``.`` or ``..``."""
+
+
+@router.post("/organisations/{org}/channels/{rest:path}")
+async def old_channel_forms(
+    org: str, rest: str, _: SameOrigin, context: Manage
+) -> RedirectResponse:
+    """Send a form posted from a *Kanalen* page opened before the move to *Koppelingen*.
+
+    A ``308`` keeps the method and the body, so the browser posts the same form again to the
+    new address, where that route's own checks run (ADR 0131 point 9). It changes nothing
+    itself; a path that is not plain segments answers ``404``.
+    """
+    if not OLD_FORM_PATH.fullmatch(rest):
+        raise HTTPException(status_code=404)
+    return RedirectResponse(f"{integrations_url(org)}/{rest}", status_code=308)
 
 
 async def _save(

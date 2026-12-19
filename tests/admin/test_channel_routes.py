@@ -75,6 +75,36 @@ async def test_the_old_address_redirects_to_koppelingen(site: Site, query: str) 
     assert response.headers["location"] == PAGE
 
 
+@pytest.mark.parametrize(
+    "rest", ["email", "email/test", "contact-center/webhook-secret", "alerts/targets/7/remove"]
+)
+async def test_a_form_from_a_page_opened_before_the_move_is_posted_again(
+    site: Site, rest: str
+) -> None:
+    """ADR 0131 point 9: a 308 keeps the method and the form, so nothing is lost or done twice."""
+    await site.login_as(SUPER)
+
+    response = await site.client.post(
+        f"/admin/organisations/demo/channels/{rest}", data={}, headers=SAME_ORIGIN
+    )
+
+    assert response.status_code == 308
+    assert response.headers["location"] == f"{PAGE}/{rest}"
+
+
+@pytest.mark.parametrize("rest", ["email/%2e%2e", "%2e%2e/groups", "email/", "Email"])
+async def test_an_old_form_path_that_is_not_plain_segments_is_not_found(
+    site: Site, rest: str
+) -> None:
+    await site.login_as(SUPER)
+
+    response = await site.client.post(
+        f"/admin/organisations/demo/channels/{rest}", data={}, headers=SAME_ORIGIN
+    )
+
+    assert response.status_code == 404
+
+
 async def test_smtp_is_saved_and_the_password_never_shown(site: Site) -> None:
     await site.login_as(SUPER)
 

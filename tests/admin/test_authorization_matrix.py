@@ -76,6 +76,8 @@ WRITABLE_IN_MAINTENANCE = frozenset(
         "POST /admin/organisations/{org}/integrations/contact-center/message-secret",
         "POST /admin/organisations/{org}/integrations/contact-center/inbound",
         "POST /admin/organisations/{org}/integrations/contact-center/delete",
+        # ADR 0131 point 9: only sends a form from the old address on to the routes above.
+        "POST /admin/organisations/{org}/channels/{rest:path}",
     }
 )
 

@@ -591,6 +591,11 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
         # The redirect looks nothing up: an unknown organisation is answered at the new address.
         "/admin/organisations/nope/channels": statuses(308, 403, 403, 403, 403, 403, 403),
     },
+    # ADR 0131 point 9: a form posted from a page opened before the move, sent on with a 308.
+    "POST /admin/organisations/{org}/channels/{rest:path}": {
+        "/admin/organisations/demo/channels/email": statuses(308, 403, 403, 403, 403, 403, 403),
+        "/admin/organisations/andere/channels/sms": statuses(308, 403, 403, 403, 403, 403, 403),
+    },
     "POST /admin/organisations/{org}/integrations/email": {
         "/admin/organisations/demo/integrations/email": statuses(422, 403, 403, 403, 403, 403, 403),
     },
