@@ -1,9 +1,13 @@
 # 0002. Runtime layout of the skeleton
 
-Status: accepted (2026-10-23) Partly built, checked on 2026-10-30; see `docs/adr-status.md` for what is built.
+Status: accepted (2026-10-23); built, checked against the code on 2026-12-19 (closed; see `docs/adr-status.md`).
 Note (2026-11-01 review): §6: the Referrer-Policy is `same-origin`, not `no-referrer` (reason in
 `app/api/security_headers.py`; ADR 0093). §7 (actions pinned by tag) superseded by ADR 0051
 (`<sha> # vX.Y.Z`).
+Note (2026-12-19 closing): §5 per-request logging with route templates is the `http.request` trace
+point of ADR 0085 point 9 (`app/api/trace.py`); the access log stays off. §6 keeps `same-origin`
+(ADR 0093) as the decided deviation. This ADR is a set of layout decisions with no build steps of
+its own, so it has no *Build status* table; every point runs on `main`.
 
 ## Context
 

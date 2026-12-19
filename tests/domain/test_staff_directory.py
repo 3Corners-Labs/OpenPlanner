@@ -2,7 +2,14 @@
 
 from app.domain.authorization import REACH, Grant, Principal, Scope
 from app.domain.entitlements import Directory, GroupRef, OrganisationRef
-from app.domain.staff_directory import DirectoryRefusal, plan_entitlements, refusal_of
+from app.domain.staff_directory import (
+    DirectoryRefusal,
+    ProviderKind,
+    plan_entitlements,
+    provider_kind,
+    refusal_of,
+)
+from app.domain.web_transport import BUNDLED_IDP_DISCOVERY_URL
 
 DIRECTORY = Directory(
     {role.value: reach for role, reach in REACH.items()},
@@ -93,3 +100,25 @@ def test_the_superuser_scope_replaces_every_value_it_can_read() -> None:
     plan = plan_entitlements(existing, {Grant("org_admin", "demo")}, EVERYTHING, PREFIX, DIRECTORY)
 
     assert plan == [f"{PREFIX}:org_admin:demo-idp"]
+
+
+def test_the_bundled_provider_is_recognised_by_its_realm() -> None:
+    """ADR 0095 point 6: System status says whose provider is the platform's."""
+    assert provider_kind(BUNDLED_IDP_DISCOVERY_URL) is ProviderKind.BUNDLED
+
+
+def test_a_directory_setting_marks_a_provider_as_the_bundled_one() -> None:
+    url = "https://idp.example.test/realms/other/.well-known/openid-configuration"
+
+    assert provider_kind(url, directory_configured=True) is ProviderKind.BUNDLED
+
+
+def test_any_other_discovery_address_is_an_own_provider() -> None:
+    url = "https://idp.example.test/realms/other/.well-known/openid-configuration"
+
+    assert provider_kind(url) is ProviderKind.OWN
+
+
+def test_without_a_discovery_address_there_is_no_provider() -> None:
+    assert provider_kind(None) is ProviderKind.NONE
+    assert provider_kind("") is ProviderKind.NONE
