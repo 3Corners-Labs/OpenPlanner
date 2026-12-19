@@ -1599,8 +1599,9 @@ _SECURITY = (
         "warning",
         "variable",
         "The secret file of {variable} can be read by others.",
-        "A bootstrap secret file (`X_FILE`, ADR 0042 §9) has loose permissions.",
-        "Run `chmod 600` on the file.",
+        "A bootstrap secret file (`X_FILE`, ADR 0042 §9) is readable beyond the process's own"
+        " user and group.",
+        "Run `chmod 600` on the file; on Kubernetes keep `fsGroup` equal to `runAsGroup`.",
     ),
     _e(
         "widget.origin_refused",

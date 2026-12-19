@@ -1,7 +1,9 @@
 """The organisation's own contact-center connection on its *Koppelingen* (ADR 0032 points 9–10).
 
 The card's form, its view (the webhook address and when the secret was made) and the two
-actions without a form: rotating the webhook secret and removing the connection. Saving the form
+actions without a form: rotating the webhook secret and removing the connection. The page
+*Inrichting* (ADR 0132 step 1) shows what the organisation's contact center needs and holds; it
+only reads. Saving the form
 re-renders the whole page with its errors, so that route lives with the page in
 ``channel_routes``. Every route depends on ``integrations.manage`` for the organisation, which
 ADR 0039 keeps for the superuser; the secrets are write-only and never rendered.
@@ -24,6 +26,15 @@ from app.admin.pages import page as _page
 from app.admin.source_findings import card_finding
 from app.domain.contact_center import ContactCenterKind, OrganisationConnection, Registration
 from app.domain.contact_center_connection import ContactCenterConnectionService
+from app.domain.contact_center_provisioning import (
+    ObjectKind,
+    ObjectState,
+    PlanLine,
+    PlanProblem,
+    ProvisioningPlan,
+    plan_kinds,
+)
+from app.domain.contact_center_provisioning_service import ContactCenterProvisioningService
 from app.domain.errors import DomainError
 from app.domain.networks import NetworkList
 from app.domain.source_networks import MAX_WEBHOOK_NETWORKS
@@ -62,6 +73,38 @@ ROTATED_DONE = {
     Registration.FAILED: "contact_center_not_registered",
 }
 """The confirmation after a new secret, by what registering it came to."""
+STATE_TONES = {
+    ObjectState.EXISTS: "success",
+    ObjectState.MISSING: "warning",
+    ObjectState.IN_THE_WAY: "danger",
+    ObjectState.UNKNOWN: "",
+}
+"""The chip of each state on the page *Inrichting*; the state's word is always beside it."""
+STATE_KEYS = {
+    ObjectState.EXISTS: "admin.provisioning.state.exists",
+    ObjectState.MISSING: "admin.provisioning.state.missing",
+    ObjectState.IN_THE_WAY: "admin.provisioning.state.in_the_way",
+    ObjectState.UNKNOWN: "admin.provisioning.state.unknown",
+}
+"""The word of each state on the page *Inrichting*."""
+KIND_KEYS = {
+    ObjectKind.SKILL: "admin.provisioning.kind.skill",
+    ObjectKind.MULTIMEDIA_PROFILE: "admin.provisioning.kind.multimedia_profile",
+    ObjectKind.SITE: "admin.provisioning.kind.site",
+    ObjectKind.TEAM: "admin.provisioning.kind.team",
+    ObjectKind.QUEUE: "admin.provisioning.kind.queue",
+    ObjectKind.CHANNEL: "admin.provisioning.kind.channel",
+    ObjectKind.ASSET: "admin.provisioning.kind.asset",
+    ObjectKind.ENTRY_POINT: "admin.provisioning.kind.entry_point",
+}
+"""The heading of each kind's table on the page *Inrichting*."""
+PROBLEM_KEYS = {
+    PlanProblem.NO_CONNECTION: "admin.provisioning.problem.no_connection",
+    PlanProblem.UNSUPPORTED: "admin.provisioning.problem.unsupported",
+    PlanProblem.NOT_SIGNED_IN: "admin.provisioning.problem.not_signed_in",
+    PlanProblem.UNREADABLE: "admin.provisioning.problem.unreadable",
+}
+"""Why a plan could not be made, on the page *Inrichting*."""
 
 
 def _back(org: str, done: str) -> Response:
@@ -297,3 +340,96 @@ async def remove_contact_center(
         forms.raise_refusal(error)
         return _back(org, "contact_center_refused")
     return _back(org, "removed")
+
+
+@router.get(
+    "/organisations/{org}/integrations/contact-center/provisioning", response_class=HTMLResponse
+)
+async def provisioning(request: Request, locale: Locale, org: str, context: Manage) -> Response:
+    """Show what the organisation's contact center needs (ADR 0132 step 1), without asking it.
+
+    Opening the page writes nothing (ASVS V3.5.3): asking the tenant may refresh the Service
+    App's token, so that is the page's button, a POST.
+    """
+    return await _provisioning_page(request, locale, org, context, compare_tenant=False)
+
+
+@router.post(
+    "/organisations/{org}/integrations/contact-center/provisioning", response_class=HTMLResponse
+)
+async def compare_provisioning(
+    request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
+) -> Response:
+    """Show what the organisation's contact center needs and holds (ADR 0132 step 1).
+
+    Reads the tenant with the organisation's own Service App; nothing is written there, and the
+    plan is shown in the answer, not stored. A refused or unreachable tenant is said on the
+    page, never raised.
+    """
+    return await _provisioning_page(request, locale, org, context, compare_tenant=True)
+
+
+async def _provisioning_page(
+    request: Request, locale: Locale, org: str, context: Manage, *, compare_tenant: bool
+) -> Response:
+    """Plan the organisation's contact center and render the page *Inrichting*."""
+    service: ContactCenterProvisioningService = (
+        request.app.state.contact_center_provisioning_service
+    )
+    try:
+        plan = await service.plan(context.principal, org, compare_tenant=compare_tenant)
+    except DomainError as error:
+        forms.raise_refusal(error)
+        raise
+    return _page(
+        request,
+        locale,
+        "admin/contact_center_provisioning.html",
+        context.principal,
+        {
+            **_plan_view(plan, locale.gettext),
+            "back_url": integrations_url(org),
+            "compare_url": f"{integrations_url(org)}/contact-center/provisioning",
+        },
+    )
+
+
+def _plan_view(plan: ProvisioningPlan, _: BoundGettext) -> dict[str, object]:
+    """Return the plan as the page shows it: labels, words and tones only."""
+    counts = {state: plan.count(state) for state in ObjectState}
+    return {
+        "prefix": plan.prefix,
+        "groups": plan.groups,
+        "compared": plan.compared,
+        "can_compare": plan.problem not in (PlanProblem.NO_CONNECTION, PlanProblem.UNSUPPORTED),
+        "summary": _(
+            "admin.provisioning.summary",
+            exists=counts[ObjectState.EXISTS],
+            missing=counts[ObjectState.MISSING],
+            in_the_way=counts[ObjectState.IN_THE_WAY],
+            unknown=counts[ObjectState.UNKNOWN],
+        )
+        if plan.lines and plan.compared
+        else "",
+        "problem": _(PROBLEM_KEYS[plan.problem], error=plan.error or "-") if plan.problem else "",
+        "kinds": [
+            {
+                "key": kind.value,
+                "label": _(KIND_KEYS[kind]),
+                "lines": [_line_view(line, _) for line in lines],
+            }
+            for kind, lines in plan_kinds(plan.lines)
+        ],
+    }
+
+
+def _line_view(line: PlanLine, _: BoundGettext) -> dict[str, object]:
+    """Return one plan line: its name, its state in words and as a tone, what was found."""
+    return {
+        "name": line.name,
+        "state": _(STATE_KEYS[line.state]),
+        "tone": STATE_TONES[line.state],
+        "found": line.found_name,
+        "groups": line.groups,
+        "carries_prefix": line.carries_prefix,
+    }

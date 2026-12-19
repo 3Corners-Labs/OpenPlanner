@@ -299,6 +299,41 @@ uur na de afspraak, net als de gegevens van de deelnemer. Het contactcenter bewa
 gespreksverslag; de verwijdering door OpenPlanner bereikt dat niet. De chat van de vergadering zelf staat
 voor deze diensten uit, dus medewerkers antwoorden alleen in het bureaublad van het contactcenter.
 
+### Inrichting
+
+Met een eigen koppeling toont de kaart de link **Inrichting bekijken**. Die pagina zet naast elkaar
+wat de groepen van deze organisatie in het contactcenter nodig hebben en wat er al staat: skills,
+multimediaprofiel, site, teams, wachtrijen, kanalen, assets en entry points. Bij openen toont de
+pagina alleen wat nodig is. **Vergelijken met het contactcenter** leest het contactcenter, met de
+eigen Service App van de organisatie, en toont per object of het er staat. De pagina maakt,
+wijzigt en verwijdert niets.
+
+Wat OpenPlanner nodig vindt, volgt uit de eigen gegevens:
+
+- een skill per skill van de organisatie die een contactcentercode heeft;
+- een team en een wachtrij per groep die afspraken naar het contactcenter doorzet (een work
+  item-wachtrij, of voor een gesprek een wachtrij voor custom messaging);
+- een kanaal per soort taak: het kanaal dat de groep noemt, anders een kanaal met de prefix;
+- een asset en een entry point per kanaal en business address.
+
+Elke naam begint met de **prefix**, voorlopig de korte naam van de organisatie in hoofdletters.
+Een kanaal dat een groep zelf noemt, houdt die naam; de pagina markeert het als *Naam uit de groep,
+zonder prefix*.
+
+Per object staat er een van vier woorden:
+
+- **Aanwezig**: het contactcenter heeft een object dat ermee overeenkomt. Een asset telt als
+  aanwezig als er een asset is op het kanaal van de groep met het business address van de groep,
+  hoe die ook heet; een entry point als er een entry point is voor die asset. Wat u met de hand
+  inrichtte, telt dus mee.
+- **Ontbreekt**: er is niets dat ermee overeenkomt en de naam is vrij.
+- **In de weg**: de naam is bezet door iets anders, of het object heeft het verkeerde type
+  (bijvoorbeeld een kanaal dat geen work item-kanaal is).
+- **Onbekend**: het contactcenter gaf dit deel niet vrij. Nodig zijn `cjp:config_read` en de
+  beheerrol voor Contact Center.
+
+Een groep zonder business address heeft nog geen asset nodig: het adres kiest u zelf, op de groep.
+
 ## Wat wordt vastgelegd
 
 Elke wijziging komt in het auditlog met de namen van de gewijzigde velden, nooit de waarden.

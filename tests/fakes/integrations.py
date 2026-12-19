@@ -31,6 +31,7 @@ from app.domain.contact_center import (
     Registration,
     TaskKind,
 )
+from app.domain.contact_center_provisioning import GroupNeeds, Inventory, ObjectKind, Wanted
 from app.domain.guest_access import GuestAccess
 from app.domain.networks import NetworkList
 from app.domain.ports import (
@@ -521,3 +522,49 @@ class FakeCheckSides:
 
     async def wxcc_side(self, organisation_id: int) -> WxccSide | None:
         return self.wxcc.get(organisation_id)
+
+
+class FakeProvisioning:
+    """``ContactCenterProvisioning`` in memory (ADR 0132): one object per group, a set inventory.
+
+    ``wanted`` asks one team per group (``{prefix}_{slug}``) and one skill per code; the tenant
+    holds ``held``. ``failure`` makes ``inventory`` raise it; ``signed_in`` off answers ``None``;
+    ``extra`` is wanted on top, whatever the groups.
+    """
+
+    def __init__(self, held: Inventory | None = None, extra: tuple[Wanted, ...] = ()) -> None:
+        self.held = held or Inventory()
+        self.extra = extra
+        self.failure: IntegrationError | None = None
+        self.signed_in = True
+        self.read: list[int] = []
+        self.asked: list[tuple[str, tuple[str, ...], tuple[str, ...]]] = []
+
+    def supports(self, kind: ContactCenterKind) -> bool:
+        return kind is ContactCenterKind.WEBEX_CC
+
+    def wanted(
+        self, prefix: str, groups: Sequence[GroupNeeds], skill_codes: Sequence[str]
+    ) -> tuple[Wanted, ...]:
+        self.asked.append((prefix, tuple(g.slug for g in groups), tuple(skill_codes)))
+        skills = [
+            Wanted(ObjectKind.SKILL, f"{prefix}_{code}", f"{prefix}_{code}".casefold())
+            for code in skill_codes
+        ]
+        teams = [
+            Wanted(
+                ObjectKind.TEAM,
+                f"{prefix}_{g.slug}",
+                f"{prefix}_{g.slug}".casefold(),
+                "",
+                (g.slug,),
+            )
+            for g in groups
+        ]
+        return (*teams, *skills, *self.extra)
+
+    async def inventory(self, organisation_id: int) -> Inventory | None:
+        self.read.append(organisation_id)
+        if self.failure is not None:
+            raise self.failure
+        return self.held if self.signed_in else None

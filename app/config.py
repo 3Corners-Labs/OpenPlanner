@@ -76,7 +76,16 @@ MIN_PREVIOUS_KEY_BYTES = 32
 """The least a previous key may hold (ADR 0094), as for the current key."""
 
 _PRIVATE_MODE = 0o077
-"""Permission bits for group and others; a secret file with any of them set is reported."""
+"""Permission bits for group and others: the bits the check looks at (``_OWN_GROUP_READ`` aside)."""
+
+_OWN_GROUP_READ = 0o040
+"""Group-read, accepted when the file's group is the process's own (a Kubernetes Secret volume).
+
+With ``fsGroup`` the kubelet adds group-read to every file of a Secret volume and gives it
+to that group, whatever ``defaultMode`` asks; the chart sets ``runAsGroup`` to the same
+group, which in the pod is the application's alone (ADR 0114). Whether a host gives that
+group to other accounts cannot be seen from inside a container; the runbook says it must not.
+"""
 
 
 def _lower(environ: dict[str, str]) -> dict[str, str]:
@@ -99,6 +108,18 @@ def _read_secret_file(name: str, path: Path) -> str:
     return value
 
 
+def _readable_by_others(path: Path) -> bool:
+    """Return whether a user other than the process's own user or group may read ``path``.
+
+    Raises:
+        OSError: The file cannot be inspected.
+    """
+    info = path.stat()
+    own_group = os.getegid() if hasattr(os, "getegid") else None  # absent on Windows
+    allowed = _OWN_GROUP_READ if info.st_gid == own_group else 0
+    return bool(info.st_mode & _PRIVATE_MODE & ~allowed)
+
+
 def loose_secret_files(environ: dict[str, str]) -> list[str]:
     """Return the ``X_FILE`` variables whose file others may read, for a warning at start-up."""
     env = _lower(environ)
@@ -106,7 +127,7 @@ def loose_secret_files(environ: dict[str, str]) -> list[str]:
     for name in FILE_SECRETS:
         path = env.get(f"{name}_file")
         try:
-            if path is not None and Path(path).stat().st_mode & _PRIVATE_MODE:
+            if path is not None and _readable_by_others(Path(path)):
                 loose.append(f"{name.upper()}_FILE")
         except OSError:
             continue
