@@ -1,0 +1,39 @@
+{#- The organisation's own Webex connection (ADR 0131 points 1, 10): its state as a written label, what uses it, the Service App's client and write-only secrets, and its test, the Service App check with the organisation's tokens. Without one the organisation uses the installation's Service App, for one minor (point 4). -#}
+{% set wx = webex %}
+<section class="card" id="webex" aria-labelledby="webex-heading">
+  <div class="card__header">
+    <h2 id="webex-heading">{{ _("admin.webex.title") }} <span class="chip{% if wx.tone %} chip--{{ wx.tone }}{% endif %}">{{ wx.state }}</span></h2>
+    <p class="card__lead">{{ _("admin.webex.lead") }}</p>
+  </div>
+  {% if not wx.available %}
+  <p>{{ _("admin.channels.cc_no_key") }}</p>
+  {% else %}
+  <h3 id="webex-used-heading">{{ _("admin.webex.used_by") }}</h3>
+  <ul aria-labelledby="webex-used-heading">
+    {% if wx.contact_center %}<li><a href="#contact-center">{{ _("admin.webex.used_by.contact_center") }}</a></li>{% endif %}
+    {% if wx.installation %}<li>{{ _("admin.webex.used_by.meetings_installation") }}</li>{% endif %}
+    {% if not wx.contact_center and not wx.installation %}<li>{{ _("admin.webex.used_by.nothing") }}</li>{% endif %}
+  </ul>
+  <form method="post" action="{{ base }}/webex" novalidate aria-labelledby="webex-heading">
+    {{ form_body(wx.fields, _("admin.save")) }}
+  </form>
+  {% if wx.stored %}
+  <h3 id="webex-check-heading">{{ _("admin.webex.check_title") }}</h3>
+  <p>{{ _("admin.webex.check_lead") }}</p>
+  {% if wx.complete %}
+  <form method="post" action="{{ base }}/webex/check" aria-labelledby="webex-check-heading">
+    <button type="submit" class="button button--secondary">{{ _("admin.webex.check_button") }}</button>
+  </form>
+  {% else %}
+  <p class="hint">{{ _("admin.webex.check_incomplete") }}</p>
+  {% endif %}
+  {% if wx.report.checked_at %}
+  {{ check_report(wx.report, _("admin.webex.check_title")) }}
+  {% endif %}
+  <form method="post" action="{{ base }}/webex/delete">
+    <p>{{ _("admin.webex.remove_lead") }}</p>
+    <button type="submit" class="button button--secondary">{{ _("admin.webex.remove") }}</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</section>

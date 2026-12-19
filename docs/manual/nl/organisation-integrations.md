@@ -1,8 +1,8 @@
 # Koppelingen van de organisatie
 
 Op dit scherm legt de superuser elke koppeling van een organisatie met een ander platform vast: de
-mailserver (SMTP) voor e-mail, de sms-gateway voor sms, het eigen contactcenter en de meldingen aan
-het team. U opent het via **Organisaties → organisatie → Overzicht → Koppelingen**; het oude adres
+mailserver (SMTP) voor e-mail, de sms-gateway voor sms, de eigen Webex-verbinding, het eigen
+contactcenter en de meldingen aan het team. U opent het via **Organisaties → organisatie → Overzicht → Koppelingen**; het oude adres
 van het scherm **Kanalen** leidt hierheen. Wachtwoorden en API-sleutels zijn alleen te schrijven:
 het veld is altijd leeg, en een leeg veld laat het opgeslagen geheim staan (ADR 0022). Een
 wachtwoord wordt opgeslagen precies zoals u het typt, met spaties aan het begin of eind. Een
@@ -18,11 +18,12 @@ Werk van boven naar beneden:
 
 1. **E-mail**: sla de mailserver op, verstuur een testmail en controleer het afzenderdomein.
 2. **Sms**: sla de gegevens van de sms-dienst op.
-3. **Contactcenter**: sla de verbinding op. OpenPlanner meldt het webhookadres zelf aan bij het
+3. **Webex**: sla de Service App van de organisatie op en kies **Verbinding controleren**.
+4. **Contactcenter**: sla de verbinding op. OpenPlanner meldt het webhookadres zelf aan bij het
    contactcenter; lukt dat niet, dan staat dat op de kaart.
-4. **Meldingen aan het team**: voeg een e-mailadres of Webex-ruimte toe en verstuur een
+5. **Meldingen aan het team**: voeg een e-mailadres of Webex-ruimte toe en verstuur een
    testmelding.
-5. **Per groep**: open de groep vanaf het overzicht van de organisatie en kies **Koppeling
+6. **Per groep**: open de groep vanaf het overzicht van de organisatie en kies **Koppeling
    controleren** op de instellingen van de groep. Die controle maakt een proefvergadering en een
    proeftaak van begin tot eind.
 
@@ -95,6 +96,49 @@ onderwerpregels, en bij problemen de DMARC-rapporten laten uitlezen door de mail
 Kies de provider, vul de API-host en de API-sleutel in, en de afzender die deelnemers zien: een
 naam van ten hoogste elf tekens of een geregistreerd nummer. De landcode geldt voor nummers die
 zonder landcode zijn ingevuld.
+
+## Webex
+
+Alleen de superuser stelt dit in. Een organisatie met een eigen Webex-organisatie keurt daar een
+Service App goed; deze kaart bewaart die (ADR 0131). Vul de **Client ID** van de Service App in,
+de **Client secret** en het **Refresh token** dat de beheerder van de Webex-organisatie kreeg toen
+die de Service App goedkeurde. De **Webex API-host** is alleen nodig voor een andere host dan de
+openbare: alleen `https://` met een hostnaam, zonder pad; een host op deze server of in een intern
+netwerk weigert het portaal. Een nieuwe verbinding vraagt beide geheimen. De geheimen worden
+versleuteld bewaard en nooit meer getoond; een leeg veld laat het opgeslagen geheim staan. Wijzigt
+u de client ID of de host, dan is dat een andere Service App: vul dan beide geheimen opnieuw in.
+Het portaal stuurt de bewaarde geheimen nooit naar een andere Service App of host.
+
+De kaart zegt met een woord welke verbinding de organisatie gebruikt:
+
+- **Eigen verbinding**: de Service App is compleet opgeslagen.
+- **Onvolledig**: de client secret of het refresh token ontbreekt; de controle draait dan niet, en
+  het contactcenter meldt zich nog met zijn eigen gegevens aan.
+- **Via de installatie (tijdelijk)**: geen eigen verbinding; de organisatie gebruikt de Service
+  App van de installatie. Dat kan nog één versie; daarna vervalt deze terugval.
+- **Niet gebruikt**: geen eigen verbinding en geen Service App van de installatie.
+
+Onder **Wat deze verbinding gebruikt** staat wat er nu mee werkt. Het contactcenter van de soort
+Webex Contact Center meldt zich met deze verbinding aan zodra die compleet is: de kaart van het
+contactcenter vraagt dan geen eigen client ID en geheimen meer. Vergaderingen gaan in deze versie nog via de Service
+App van de installatie; dat verandert in een volgende stap.
+
+**Verbinding controleren** doet de controles van `wxcc-check` met de tokens van deze
+organisatie: een token ophalen, en elke soort aanroep die OpenPlanner doet, zonder iets te
+veranderen. Meldt het contactcenter zich met deze verbinding aan, dan worden ook de aanroepen
+naar Webex Contact Center gecontroleerd. De uitkomst blijft op de kaart staan met per aanroep
+een oordeel en een hint, zoals op **Platform → Koppelingen**.
+
+**Webex-verbinding verwijderen** wist de verbinding, haar tokens en de laatste controle. Een
+contactcenter dat zich ermee aanmeldde, gebruikt daarna weer zijn eigen client ID en geheimen,
+als die er nog zijn; vergaderingen gaan via de Service App van de installatie. Een andere client
+ID of host wist ook de tokens en de laatste controle.
+
+Had een organisatie al een eigen Webex Contact Center met een Service App, dan zet OpenPlanner
+die bij het starten van deze versie eenmalig over naar deze kaart, met de tokens die al waren
+uitgegeven. Het auditlog noemt dat *Koppeling overgezet naar de Webex-verbinding*. Het
+contactcenter houdt in deze versie zijn eigen kopie. Dat gebeurt één keer: een verbinding die u
+daarna verwijdert, komt bij een herstart niet terug.
 
 ## Contactcenter
 

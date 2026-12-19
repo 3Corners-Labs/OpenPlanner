@@ -120,6 +120,8 @@ DONE_MESSAGES: dict[str, str] = {
     "scenario_created": "admin.done.scenario_created",
     "scenario_deleted": "admin.done.scenario_deleted",
     "checked": "admin.done.checked",
+    "webex_not_ready": "admin.done.webex_not_ready",
+    "webex_refused": "admin.done.webex_refused",
     # ADR 0082 point 9: alert targets, the test alert and the bot token.
     "alert_target_added": "admin.done.alert_target_added",
     "alert_target_removed": "admin.done.alert_target_removed",

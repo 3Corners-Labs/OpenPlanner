@@ -46,6 +46,13 @@ CHECK_EVENT = "integration.check"
 """Audit action of a check; the reason is the overall status (by hand) or the failing code."""
 SERVICE_APP_REPORT = "service_app_check"
 """The name of the stored report of the service-app check, the one home of the name."""
+
+
+def organisation_service_app_report(organisation_id: int) -> str:
+    """Return the name of the report of an organisation's own Service App check (ADR 0131)."""
+    return f"{SERVICE_APP_REPORT}:{organisation_id}"
+
+
 SERVICE_APP_CHECK_EVENT = "integration.service_app_check"
 """Audit action of the Service App check from *Koppelingen* (ADR 0082 point 3); the reason is
 ``passed`` or ``failed``."""
