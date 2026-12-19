@@ -96,6 +96,16 @@ gewist en verdwijnt als de persoon wordt gewist.
 Klik op een naam. U ziet de toegang, de tijden en de recente activiteit uit de auditlog:
 logins, afmeldingen en wijzigingen, binnen uw eigen organisaties of groepen.
 
+## Wat een persoon mag oppakken
+
+De sectie **Wat deze persoon mag oppakken** op de pagina van een medewerker laat per organisatie
+zien bij welke actieve flows van de diensten die u mag zien de persoon werk kan oppakken, en zo
+niet, welke vaardigheden ontbreken. Achter een *Nee* staan altijd de ontbrekende vaardigheden;
+een onderwerp dat vaardigheden aan een flow toevoegt, heeft een eigen rij. De tabel gaat alleen
+over vaardigheden: of de persoon de wachtrij van een dienst mag openen, volgt uit de rechten.
+Vaardigheden geeft u op dezelfde pagina onder **Vaardigheden**; de volledige uitleg staat bij
+[Vaardigheden en capaciteit](organisation-skills-capacity.md).
+
 ## Tijden
 
 - **Laatst ingelogd**: de laatste keer dat de persoon via de identiteitsprovider inlogde.

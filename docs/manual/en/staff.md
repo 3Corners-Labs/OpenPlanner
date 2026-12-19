@@ -92,6 +92,15 @@ sees the state on **System status**, under *Staff management*.
 Click a name. You see their access, the times and their recent activity from the audit log:
 logins, logouts and changes, within your own organisations or groups.
 
+## What a person may pick up
+
+The section **What this person may pick up** on a person's page answers, per organisation, which
+active flows of the services you may see the person can take work from, and, when not, which
+skills are missing. A *No* is always followed by the missing skills; a subject that adds skills
+to a flow has a row of its own. The table is about skills only: whether the person may open a
+service's queue at all follows from their rights. Skills are given on the same page, under
+**Skills**; the full explanation is in [Skills and capacity](organisation-skills-capacity.md).
+
 ## Times
 
 - **Last login**: the last time the person logged in through the identity provider.
