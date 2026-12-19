@@ -2317,8 +2317,6 @@ msgstr "Contact center: save the connection. OpenPlanner registers the webhook a
 msgid "admin.org_integrations.step.alerts"
 msgstr "Alerts to the team: add an email address or Webex space and send a test alert."
 
-msgid "admin.org_integrations.step.group"
-msgstr "Per group: Check integration on the group's settings, with a probe meeting and a probe task from start to end."
 
 msgid "admin.integrations.refresh_warning"
 msgstr "The Webex Service App's refresh token expires on {date}. Generate a new one in time (runbook)."

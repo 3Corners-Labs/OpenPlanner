@@ -2317,8 +2317,6 @@ msgstr "Contactcenter: sla de verbinding op. OpenPlanner registreert het webhook
 msgid "admin.org_integrations.step.alerts"
 msgstr "Meldingen aan het team: voeg een e-mailadres of Webex-ruimte toe en verstuur een testmelding."
 
-msgid "admin.org_integrations.step.group"
-msgstr "Per groep: Koppeling controleren op de instellingen van de groep, met een proefvergadering en een proeftaak van begin tot eind."
 
 msgid "admin.integrations.refresh_warning"
 msgstr "Het verversingstoken van de Webex Service App verloopt op {date}. Genereer tijdig een nieuw token (runbook)."

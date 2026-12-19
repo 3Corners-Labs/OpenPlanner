@@ -16,7 +16,7 @@ from starlette.responses import HTMLResponse, Response
 from app.adapters.contact_centers import DESCRIPTORS, INBOUND
 from app.admin import forms
 from app.admin.authz import AdminContext
-from app.admin.channel_fields import Manage, channels_url, secret_field, value_of
+from app.admin.channel_fields import Manage, integrations_url, secret_field, value_of
 from app.admin.delivery_status import delivery_view
 from app.admin.forms import Field, FormData, moment_label
 from app.admin.pages import Locale, SameOrigin
@@ -66,7 +66,7 @@ ROTATED_DONE = {
 
 def _back(org: str, done: str) -> Response:
     """Return to the card on the organisation's *Kanalen* page with confirmation ``done``."""
-    return forms.redirect_done(channels_url(org), done, anchor=CONNECTION_ANCHOR)
+    return forms.redirect_done(integrations_url(org), done, anchor=CONNECTION_ANCHOR)
 
 
 def connection_service(request: Request) -> ContactCenterConnectionService:
@@ -250,7 +250,7 @@ async def make_message_secret(
         locale,
         "admin/message_secret.html",
         context.principal,
-        {"secret": secret, "address": address, "back_url": channels_url(org)},
+        {"secret": secret, "address": address, "back_url": integrations_url(org)},
     )
 
 

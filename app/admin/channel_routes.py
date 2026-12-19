@@ -36,7 +36,7 @@ from starlette.responses import HTMLResponse, RedirectResponse, Response
 from app.admin import forms
 from app.admin.alert_routes import alert_view
 from app.admin.authz import AdminContext
-from app.admin.channel_fields import Manage, channels_url, secret_field, value_of
+from app.admin.channel_fields import Manage, integrations_url, secret_field, value_of
 from app.admin.contact_center_routes import (
     CONNECTION_ANCHOR,
     SAVED_DONE,
@@ -350,6 +350,7 @@ async def _form_page(
         context.principal,
         {
             "organisation": overview.organisation,
+            "base": integrations_url(org),
             "org_header": organisation_header(
                 request,
                 locale,
@@ -397,15 +398,15 @@ def _domain_view(report: DomainReport, _: BoundGettext) -> dict[str, object]:
 
 
 @router.get("/organisations/{org}/integrations", response_class=HTMLResponse)
-async def channels(request: Request, locale: Locale, org: str, context: Manage) -> Response:
-    """Show the SMTP and SMS forms of one organisation."""
+async def integrations(request: Request, locale: Locale, org: str, context: Manage) -> Response:
+    """Show the organisation's *Koppelingen*: the steps, mail, SMS, contact center and alerts."""
     return await _form_page(request, locale, context, org, {})
 
 
 @router.get("/organisations/{org}/channels")
 async def old_channels(org: str, _: Manage) -> RedirectResponse:
     """Send the old address of *Kanalen* to *Koppelingen* (ADR 0131 point 9)."""
-    return RedirectResponse(channels_url(org), status_code=308)
+    return RedirectResponse(integrations_url(org), status_code=308)
 
 
 async def _save(
@@ -426,7 +427,7 @@ async def _save(
             forms.raise_refusal(error)
             form.refusal(error)
         else:
-            return forms.redirect_done(channels_url(org), "saved" if changed else "unchanged")
+            return forms.redirect_done(integrations_url(org), "saved" if changed else "unchanged")
     return await _form_page(request, locale, context, org, {channel: form}, 422)
 
 
@@ -505,7 +506,7 @@ async def send_test_email(
             form.refusal(error)
     else:
         if failure is None:
-            return forms.redirect_done(channels_url(org), "test_sent")
+            return forms.redirect_done(integrations_url(org), "test_sent")
         form.errors.append(FormError(TEST_FIELD, _test_failure(failure, gettext)))
     return await _form_page(request, locale, context, org, {}, 422, form)
 
@@ -555,7 +556,7 @@ async def save_contact_center(
             form.refusal(error)
         else:
             return forms.redirect_done(
-                channels_url(org), SAVED_DONE[outcome], anchor=CONNECTION_ANCHOR
+                integrations_url(org), SAVED_DONE[outcome], anchor=CONNECTION_ANCHOR
             )
     return await _form_page(request, locale, context, org, {}, 422, connection=form)
 
@@ -573,4 +574,4 @@ async def remove_channel(
     except DomainError as error:
         forms.raise_refusal(error)
         raise
-    return forms.redirect_done(channels_url(org), "removed")
+    return forms.redirect_done(integrations_url(org), "removed")

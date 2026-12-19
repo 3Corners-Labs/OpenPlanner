@@ -19,10 +19,10 @@ Manage = Annotated[
         RequirePermission(Permission.INTEGRATIONS_MANAGE, organisation_param="org", fresh=True)
     ),
 ]
-"""The permission of every channel page of one organisation."""
+"""The permission of the organisation's *Koppelingen* page and of every form on it."""
 
 
-def channels_url(org: str) -> str:
+def integrations_url(org: str) -> str:
     """Return the *Koppelingen* page of organisation ``org``."""
     return f"/admin/organisations/{org}/integrations"
 

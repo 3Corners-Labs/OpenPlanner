@@ -124,7 +124,8 @@ That causes four problems:
    - the Webex connection, with its Meetings and its Contact Center.
 
    The tab *Kanalen* moves from *Deelnemers* to the organisation's *Overzicht* and is renamed
-   *Koppelingen*. Its old address redirects there, through the navigation register. This adds
+   *Koppelingen*. Its old address redirects there with a `308`, under the same permission, as
+   the other moved screens do (`docs/threat-model.md`, *Moved screens*). This adds
    a seventh sub-tab to *Overzicht*; ADR 0047 asks for an ADR for that, and this is it.
    *Deelnemers* keeps the participant-facing tabs (branding, texts). The participant texts of
    email and SMS stay under *Teksten*.
@@ -240,8 +241,9 @@ That causes four problems:
   - *Data flow:* the video platform per organisation.
   - *Runbook:* setting up an organisation's Service App, and `webhooks-reset --organisation`.
   - `docs/webhooks.md`: the new address.
-  - The manual moves its topic from *Kanalen* to *Koppelingen*, and a redirect keeps the old
-    address and its help links working.
+  - The manual moves its topic from *Kanalen* to *Koppelingen* (`organisation-integrations`). The
+    redirect keeps the old page address working, and the help links on the page follow the
+    page's path. A bookmark of the old help topic (`/admin/help/channels`) answers `404`.
 - **Migration:** one nullable column on `bookings` (step 3), expand only. Nothing is dropped
   before minor N+1.
 - **Relation to ADR 0129 step 5** (a public base URL per organisation): the addresses here are

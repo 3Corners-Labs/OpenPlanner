@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 
 from app.admin.authz import AdminContext, RequirePermission
+from app.admin.channel_fields import integrations_url
 from app.admin.forms import raise_refusal, read_form, redirect_done
 from app.admin.pages import Locale, SameOrigin
 from app.domain.alert_delivery import AlertTargetService
@@ -60,18 +61,12 @@ def alert_service(request: Request) -> AlertTargetService:
 
 def _page(organisation: str | None) -> str:
     """Return the page that shows the card of the scope."""
-    return (
-        f"/admin/organisations/{organisation}/integrations"
-        if organisation
-        else "/admin/integrations"
-    )
+    return integrations_url(organisation) if organisation else "/admin/integrations"
 
 
 def _action(organisation: str | None) -> str:
     """Return the base path the card's forms post to."""
-    if organisation:
-        return f"/admin/organisations/{organisation}/integrations/alerts"
-    return "/admin/integrations/alerts"
+    return f"{_page(organisation)}/alerts"
 
 
 async def alert_view(

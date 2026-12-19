@@ -59,7 +59,9 @@ async def test_the_page_is_koppelingen_and_starts_with_the_order_of_testing(site
     for anchor in ("email", "sms", "contact-center", "alerts"):
         assert f'href="#{anchor}"' in page
         assert f'id="{anchor}"' in page
-    assert 'href="/admin/organisations/demo"' in page  # per group: from the groups list
+    steps = page[page.index('aria-labelledby="steps-heading"') :]
+    steps = steps[: steps.index("</section>")]
+    assert 'href="/admin/organisations/demo"' in steps  # per group: from the groups list
 
 
 @pytest.mark.parametrize("query", ["", "?done=saved"])
