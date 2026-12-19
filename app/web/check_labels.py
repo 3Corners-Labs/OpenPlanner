@@ -9,6 +9,7 @@ from app.domain.checks import CheckArea, CheckStatus
 
 FINDING_LABELS: dict[str, str] = {
     "platform.not_configured": "admin.check.platform.not_configured",
+    "webex.no_connection": "admin.check.webex.no_connection",
     "webex.no_host": "admin.check.webex.no_host",
     "webex.host_ok": "admin.check.webex.host_ok",
     "webex.host_unknown": "admin.check.webex.host_unknown",
@@ -73,6 +74,7 @@ FINDING_LABELS: dict[str, str] = {
     "wxcc.probe.ended_here": "admin.check.wxcc.probe.ended_here",
     "wxcc.probe.left": "admin.check.wxcc.probe.left",
     "webhooks.not_https": "admin.check.webhooks.not_https",
+    "webhooks.organisation_later": "admin.check.webhooks.organisation_later",
     "webhooks.listing_refused": "admin.check.webhooks.listing_refused",
     "webhooks.webex_ok": "admin.check.webhooks.webex_ok",
     "webhooks.webex_missing": "admin.check.webhooks.webex_missing",

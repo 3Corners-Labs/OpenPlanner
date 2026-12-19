@@ -111,7 +111,12 @@ class SimulationService:
             meeting_id = booking.meeting.id if booking.meeting else None
             if meeting_id is None:
                 meeting_id = f"simulated-meeting-{booking_id}"
-                await tx.save_meeting(booking_id, MeetingRef(meeting_id, SIMULATED_LINK))
+                # A simulated meeting is at no platform: the booking keeps the connection it has.
+                await tx.save_meeting(
+                    booking_id,
+                    MeetingRef(meeting_id, SIMULATED_LINK),
+                    connection=booking.video_connection,
+                )
                 created.append(EventKind.MEETING_CREATED)
             task_id = booking.contact_center_task.id if booking.contact_center_task else None
             if task_id is None:
@@ -124,7 +129,7 @@ class SimulationService:
                 trial_id = f"simulated-trial-{booking_id}"
                 expires_at = now + timedelta(minutes=group.trial_call_minutes)
                 trial = TrialCall(MeetingRef(trial_id, SIMULATED_LINK), expires_at)
-                await tx.save_trial_call(booking_id, trial)
+                await tx.save_trial_call(booking_id, trial, connection=booking.video_connection)
                 created.append(EventKind.TRIAL_CREATED)
         for kind in created:  # so status and timeline read as after a real dispatch
             await self._integration.record(booking_id, kind, detail=SIMULATED_DETAIL)

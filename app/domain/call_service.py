@@ -42,12 +42,14 @@ from app.domain.ports import (
     ContactCenterDispatchers,
     IntegrationError,
     OrganisationDispatchers,
+    OrganisationVideo,
     UnitOfWork,
     VideoProvider,
 )
 from app.domain.scheduling import Group
 from app.domain.service_flows import interaction_of, requirement_of
 from app.domain.skills import mapped_skill_codes
+from app.domain.video_choice import VideoChoice, joins
 
 StartLabel = Callable[[Booking, Group], str]
 OpeningText = Callable[[str | None, ContactCenterTask], str]
@@ -60,6 +62,15 @@ CHAT_OPTIONS_REFUSED = "rejected_400"
 CHAT_KEPT = "chat_options_refused"
 """The timeline warning's detail: the meeting for the call page was created with the platform's
 chat because the platform refused the options that turn it off (a warning, not a failure)."""
+CONNECTION_CHANGED = "video_connection_changed"
+"""Why a new meeting was deleted again: a trial call of the booking came through the other
+connection meanwhile (ADR 0131 point 5). Retried, the meeting then follows the trial call's."""
+NO_CONNECTION = "no_video_connection"
+"""Why a video job did nothing: no Webex connection reaches the meeting (ADR 0131 point 5). The
+one that made it was removed, or the organisation has none and the installation no Service App;
+a meeting or a guest left at the platform this way is the runbook's to clean up."""
+NO_GUEST_KEY = "no_guest_key"
+"""Why the guest's rename did nothing: there is no key to work out the guest's subject."""
 OPENING_MESSAGE = "opening_message"
 """What a refusal names when a conversation task cannot be given its first message."""
 
@@ -70,7 +81,7 @@ class CallService:
     Args:
         uow: Stores meeting and task ids.
         integration: Records events on the booking's timeline.
-        video: Video provider, or ``None`` when Webex is not configured.
+        video: The installation's video provider, or ``None`` without its Service App.
         dispatchers: The dispatcher per contact-center platform; empty when none is configured.
         start_label: Formats the start time for agents.
         opening: Composes the first message of a conversation task (ADR 0123 step 7a); without
@@ -82,6 +93,9 @@ class CallService:
             never.
         guest_keys: The keys a guest's subject may have been derived under, the current one
             first (ADR 0123 point 7); only the worker's rename of a guest needs them.
+        organisation_video: Each organisation's own meetings (ADR 0131): a new meeting goes
+            through the organisation's complete Webex connection, the installation's otherwise,
+            and every later step through the connection the booking records (``VideoChoice``).
     """
 
     def __init__(
@@ -96,6 +110,7 @@ class CallService:
         opening: OpeningText | None = None,
         uses_page: UsesCallPage | None = None,
         guest_keys: GuestKeys | None = None,
+        organisation_video: OrganisationVideo | None = None,
     ) -> None:
         """Store the collaborators; ``fallback`` diverts dispatches to the own queue (ADR 0082).
 
@@ -104,7 +119,7 @@ class CallService:
         """
         self._uow = uow
         self._integration = integration
-        self._video = video
+        self._video = VideoChoice(video, organisation_video)
         self._dispatchers = DispatcherChoice(dispatchers, organisations)
         self._start_label = start_label
         self._fallback = fallback
@@ -114,13 +129,13 @@ class CallService:
 
     @property
     def video_available(self) -> bool:
-        """Whether meetings can be created."""
-        return self._video is not None
+        """Whether meetings can be created, by the installation or an organisation."""
+        return self._video.configured
 
     @property
     def dispatch_available(self) -> bool:
         """Whether tasks can be created (needs video for the meeting link)."""
-        return self._video is not None and self._dispatchers.configured
+        return self._video.configured and self._dispatchers.configured
 
     async def flow_has_video(self, booking: Booking) -> bool:
         """Return whether ``booking`` is a video call by its flow (ADR 0121 row 36)."""
@@ -133,14 +148,17 @@ class CallService:
         It gets one when the group has video and the booking's flow is a video flow (no flow, a
         legacy flow or a new video flow: ``app.domain.booking_video``, ADR 0121 row 36).
         """
-        if self._video is None or not group.video_enabled or booking.meeting is not None:
+        if not group.video_enabled or booking.meeting is not None:
             return booking
         if not await self.flow_has_video(booking):
+            return booking
+        chosen = await self._video.for_booking(booking, group.organisation_id)
+        if chosen is None:
             return booking
         request = meeting_request(booking, group, call_page=self._uses_page(group))
         booking_id = _id(booking)
         try:
-            meeting = await self._video.create_meeting(request)
+            meeting = await chosen.provider.create_meeting(request)
         except IntegrationError as error:
             if request.chat_enabled or error.code != CHAT_OPTIONS_REFUSED:
                 raise
@@ -151,11 +169,17 @@ class CallService:
             await self._integration.record(
                 booking_id, EventKind.INTEGRATION_ERROR, detail=CHAT_KEPT
             )
-            meeting = await self._video.create_meeting(replace(request, chat_enabled=True))
+            meeting = await chosen.provider.create_meeting(replace(request, chat_enabled=True))
         async with self._uow.locked() as tx:
-            await tx.save_meeting(booking_id, meeting)
+            current = await tx.get_booking(booking_id)
+            stored = current is None or joins(current, chosen.connection)
+            if stored:
+                await tx.save_meeting(booking_id, meeting, connection=chosen.connection)
+        if not stored:  # a trial call came through the other connection meanwhile
+            await chosen.delete_quietly(meeting.id, group.video_host_email)
+            raise IntegrationError(CONNECTION_CHANGED, retryable=True)
         await self._integration.record(booking_id, EventKind.MEETING_CREATED)
-        return _with(booking, meeting=meeting)
+        return _with(booking, meeting=meeting, video_connection=chosen.connection)
 
     async def ensure_task(self, booking: Booking, group: Group) -> Booking:
         """Create the booking's task if the group dispatches and the booking has none yet.
@@ -395,27 +419,42 @@ class CallService:
             return
         await self._integration.record(booking_id, EventKind.TASK_END_REQUESTED)
 
-    async def delete_meeting(self, booking: Booking, group: Group) -> None:
-        """Delete the booking's meeting, if it has one."""
-        if self._video is None or booking.meeting is None or group.video_host_email is None:
-            return
-        await self._video.delete_meeting(booking.meeting.id, group.video_host_email)
-        await self._integration.record(_id(booking), EventKind.MEETING_DELETED)
+    async def delete_meeting(self, booking: Booking, group: Group) -> str | None:
+        """Delete the booking's meeting, if it has one, through the connection that made it.
 
-    async def delete_trial_call(self, booking: Booking, group: Group) -> None:
+        Returns:
+            ``NO_CONNECTION`` when that connection is gone, else ``None``.
+        """
+        if booking.meeting is None or group.video_host_email is None:
+            return None
+        chosen = await self._video.for_connection(booking.video_connection)
+        if chosen is None:
+            return NO_CONNECTION
+        await chosen.provider.delete_meeting(booking.meeting.id, group.video_host_email)
+        await self._integration.record(_id(booking), EventKind.MEETING_DELETED)
+        return None
+
+    async def delete_trial_call(self, booking: Booking, group: Group) -> str | None:
         """Delete the booking's trial meeting, if it has one, and forget it (ADR 0071).
 
         Runs after the trial call closed, and at once when the booking is cancelled or moved.
+
+        Returns:
+            ``NO_CONNECTION`` when the connection that made it is gone, else ``None``.
         """
-        if self._video is None or booking.trial is None or group.video_host_email is None:
-            return
+        if booking.trial is None or group.video_host_email is None:
+            return None
+        chosen = await self._video.for_connection(booking.video_connection)
+        if chosen is None:
+            return NO_CONNECTION
         booking_id = _id(booking)
-        await self._video.delete_meeting(booking.trial.meeting.id, group.video_host_email)
+        await chosen.provider.delete_meeting(booking.trial.meeting.id, group.video_host_email)
         async with self._uow.locked() as tx:
             await tx.clear_trial_call(booking_id)
         await self._integration.record(booking_id, EventKind.TRIAL_DELETED)
+        return None
 
-    async def rename_guest(self, booking: Booking) -> bool:
+    async def rename_guest(self, booking: Booking) -> str | None:
         """Mint the booking's guest again under the neutral term, so its name is no first name.
 
         The subject is worked out again from the booking and each key in force (the current one
@@ -424,7 +463,9 @@ class CallService:
         sent but the subject and the neutral word (ADR 0123 point 7).
 
         Returns:
-            Whether anything was done: ``False`` without a video provider or without keys.
+            Why nothing was done: ``NO_GUEST_KEY`` without keys, ``NO_CONNECTION`` when the
+            connection that made the booking's meetings is gone (``VideoChoice.for_connection``);
+            ``None`` once the guest is renamed.
 
         Raises:
             IntegrationError: The provider refuses or cannot be reached; the job is retried when
@@ -432,11 +473,14 @@ class CallService:
                 the same guest and changes nothing.
         """
         keys = self._guest_keys() if self._guest_keys is not None else ()
-        if self._video is None or not keys:
-            return False
+        if not keys:
+            return NO_GUEST_KEY
+        chosen = await self._video.for_connection(booking.video_connection)
+        if chosen is None:
+            return NO_CONNECTION
         for key in dict.fromkeys(keys):
-            await self._video.guest_access(guest_subject(_id(booking), key), NEUTRAL_TERM)
-        return True
+            await chosen.provider.guest_access(guest_subject(_id(booking), key), NEUTRAL_TERM)
+        return None
 
     async def record_failure(
         self, booking_id: int, code: str, kind: EventKind, message: str = ""

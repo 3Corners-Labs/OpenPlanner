@@ -401,7 +401,9 @@ async def test_ending_a_fallback_by_hand_counts_toward_the_planners_alert(
 async def _with_meeting(site: Site, booking_id: int, meeting_id: str) -> None:
     """Give the booking the Webex meeting ``meeting_id``, as the worker would."""
     async with site_uow(site).locked() as tx:
-        await tx.save_meeting(booking_id, MeetingRef(meeting_id, "https://site.webex.com/m/1"))
+        await tx.save_meeting(
+            booking_id, MeetingRef(meeting_id, "https://site.webex.com/m/1"), connection=None
+        )
 
 
 async def test_the_meeting_id_is_on_the_agenda_and_the_booking_page(site: Site) -> None:

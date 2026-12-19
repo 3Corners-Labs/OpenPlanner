@@ -4,10 +4,12 @@ The Webex and WxCC adapters (video, dispatch, probes, checks) and the request lo
 adapters report every call to (ADR 0068).
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
+from app.adapters.group_check import WxccSide
+from app.adapters.webex_meetings import WebexMeetings
 from app.domain.alert_model import AlertChannelKind, AlertTarget, RenderedAlert
 from app.domain.booking import MeetingRef
 from app.domain.calls import (
@@ -36,6 +38,7 @@ from app.domain.ports import (
     IntegrationError,
     OwnConnection,
     RequestRecord,
+    VideoProvider,
 )
 from app.domain.scheduling import Group
 from app.domain.webex_connection import MovePlan, WebexConnection, WebexConnectionChange
@@ -55,10 +58,15 @@ class FakeVideo:
         self.status_error: IntegrationError | None = None
         self.guests: list[tuple[str, str]] = []
         self.guest_error: IntegrationError | None = None
+        self.before_create: Callable[[], Awaitable[None]] | None = None
+        """Run once, as the next meeting is made: what happens elsewhere meanwhile (a race)."""
 
     async def create_meeting(self, request: MeetingRequest) -> MeetingRef:
         if self.error:
             raise self.error
+        if self.before_create is not None:
+            step, self.before_create = self.before_create, None
+            await step()
         self.created.append(request)
         return MeetingRef(
             f"meeting-{len(self.created)}", f"https://site.webex.com/m/{len(self.created)}"
@@ -173,12 +181,13 @@ class FakeChecker:
         self.findings = list(findings)
         self.error = error
         self.calls: list[tuple[str, list[str]]] = []
+        self.reached = True
 
-    async def check_group(self, group: Group, peers: Sequence[Group]) -> list[Finding]:
+    async def check_group(self, group: Group, peers: Sequence[Group]) -> list[Finding] | None:
         self.calls.append((group.slug, sorted(p.slug for p in peers)))
         if self.error is not None:
             raise self.error
-        return self.findings
+        return self.findings if self.reached else None
 
 
 class FakeRequestLog:
@@ -420,6 +429,7 @@ class FakeOrganisationDispatchers:
         self.connections = own or {}
         self.outcome = outcome
         self.registered: list[tuple[int, str]] = []
+        self.videos: dict[int, VideoProvider] = {}
 
     async def register(self, organisation_id: int, organisation: str) -> Registration:
         self.registered.append((organisation_id, organisation))
@@ -429,6 +439,10 @@ class FakeOrganisationDispatchers:
         if organisation_id not in self.connections:
             return None
         return OwnConnection(self.connections[organisation_id])
+
+    async def video(self, organisation_id: int) -> VideoProvider | None:
+        """Return the organisation's own meetings from ``videos``, or ``None``."""
+        return self.videos.get(organisation_id)
 
 
 class FakeWebexConnections:
@@ -489,3 +503,18 @@ class FakeReports:
     async def delete(self, name: str) -> None:
         """Remember the name."""
         self.deleted.append(name)
+
+
+class FakeCheckSides:
+    """``CheckSides`` in memory: some organisations' own meetings, no own contact center."""
+
+    def __init__(self, meetings: dict[int, WebexMeetings]) -> None:
+        self.meetings = meetings
+        self.asked: list[int] = []
+
+    async def video(self, organisation_id: int) -> WebexMeetings | None:
+        self.asked.append(organisation_id)
+        return self.meetings.get(organisation_id)
+
+    async def wxcc_side(self, organisation_id: int) -> WxccSide | None:
+        return None

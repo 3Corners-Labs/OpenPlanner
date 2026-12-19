@@ -365,7 +365,7 @@ async def test_a_trial_call_is_stored_counted_cleared_and_its_link_purged(
     trial = TrialCall(MeetingRef("trial-1", "https://x.webex.com/t/1"), NOW)
 
     async with uow.locked() as tx:
-        await tx.save_trial_call(booking_id, trial)
+        await tx.save_trial_call(booking_id, trial, connection=None)
     async with uow.read() as tx:
         stored = await tx.get_booking(booking_id)
     assert stored is not None
@@ -375,7 +375,7 @@ async def test_a_trial_call_is_stored_counted_cleared_and_its_link_purged(
 
     async with uow.locked() as tx:
         await tx.clear_trial_call(booking_id)
-        await tx.save_trial_call(booking_id, trial)
+        await tx.save_trial_call(booking_id, trial, connection=None)
         await tx.purge_personal_data(booking_id, NOW)
     async with uow.read() as tx:
         purged = await tx.get_booking(booking_id)

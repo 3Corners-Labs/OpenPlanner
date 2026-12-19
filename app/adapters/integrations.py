@@ -25,7 +25,7 @@ from app.adapters.webex_auth import AuthorizedClient, ServiceAppConfig, WebexTok
 from app.adapters.webex_connections import SealedWebexConnections, oauth_url_of
 from app.adapters.webex_meetings import WebexMeetings
 from app.adapters.webhook_checks import webhook_targets
-from app.adapters.wxcc import wxcc_tasks
+from app.adapters.wxcc import WxccTasks, wxcc_tasks
 from app.config import Settings
 from app.domain.call_client import UsesCallPage, call_page_rule
 from app.domain.contact_center import ContactCenterKind
@@ -161,8 +161,29 @@ def build_integrations(
     )
     organisations = _organisation_dispatchers(settings, engine, http, clock, security, request_log)
     check = organisations.service_app_target if organisations else None
+
+    def checker_of(tokens: WebexTokens | None, dispatcher: WxccTasks | None) -> PlatformChecker:
+        """Return the group check: the installation's sides, and each organisation's own."""
+        return PlatformChecker(
+            http,
+            tokens,
+            webhook_targets(settings),
+            clock,
+            request_log,
+            dispatcher=dispatcher,
+            probes=ProbeReports(ReportStore(engine)) if dispatcher or organisations else None,
+            probe_timeout=probe_timeout
+            or (lambda: timedelta(seconds=settings.integration_probe_timeout_seconds)),
+            uses_page=uses_page or call_page_rule(lambda: settings.embedded_call_enabled),
+            organisations=organisations,
+        )
+
     if not client_id or secret is None or refresh is None:
-        return Integrations(organisations=organisations, organisation_check=check)
+        return Integrations(
+            organisations=organisations,
+            organisation_check=check,
+            checker=checker_of(None, None) if organisations else None,
+        )
     config = ServiceAppConfig(
         client_id=client_id,
         client_secret=secret.get_secret_value(),
@@ -175,18 +196,7 @@ def build_integrations(
     client = AuthorizedClient(http, tokens, request_log)
     video = WebexMeetings(client, settings.webex_api_base_url, clock)
     dispatcher = tasks if settings.dispatch_configured and settings.wxcc_api_base_url else None
-    checker = PlatformChecker(
-        http,
-        tokens,
-        webhook_targets(settings),
-        clock,
-        request_log,
-        dispatcher=dispatcher,
-        probes=ProbeReports(ReportStore(engine)) if dispatcher else None,
-        probe_timeout=probe_timeout
-        or (lambda: timedelta(seconds=settings.integration_probe_timeout_seconds)),
-        uses_page=uses_page or call_page_rule(lambda: settings.embedded_call_enabled),
-    )
+    checker = checker_of(tokens, dispatcher)
     dispatchers: ContactCenterDispatchers = (
         {ContactCenterKind.WEBEX_CC: dispatcher} if dispatcher else {}
     )

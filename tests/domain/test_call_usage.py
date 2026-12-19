@@ -12,6 +12,7 @@ from app.domain.integration import EventOutcome, IntegrationService
 from app.domain.meeting_status_service import MeetingStatusService
 from app.domain.services import BookingService
 from app.domain.usage import FactKind, UsageFact
+from app.domain.video_choice import VideoChoice
 from app.domain.webhook_replay import INSTALLATION_SCOPE
 from tests.fakes.clock import FixedClock
 from tests.fakes.integrations import FakeVideo
@@ -201,7 +202,7 @@ async def test_a_poll_writes_the_fact_of_each_transition_once(
     video = FakeVideo()
     integration = IntegrationService(uow, clock, AdminService(uow, clock))
     service = MeetingStatusService(
-        uow, clock, integration, lambda: video, lambda: timedelta(seconds=30)
+        uow, clock, integration, lambda: VideoChoice(video), lambda: timedelta(seconds=30)
     )
     clock.advance(SLOT_0900 - clock.now() + timedelta(minutes=1))
     video.statuses["meeting-1"] = MeetingStatus(
@@ -232,7 +233,7 @@ async def test_a_poll_that_sees_both_at_once_cannot_tell_who_came_first(
     video = FakeVideo()
     integration = IntegrationService(uow, clock, AdminService(uow, clock))
     service = MeetingStatusService(
-        uow, clock, integration, lambda: video, lambda: timedelta(seconds=30)
+        uow, clock, integration, lambda: VideoChoice(video), lambda: timedelta(seconds=30)
     )
     clock.advance(SLOT_0900 - clock.now() + timedelta(minutes=2))
     video.statuses["meeting-1"] = MeetingStatus(
@@ -253,7 +254,7 @@ async def test_the_end_of_a_polled_meeting_carries_the_peak_not_the_empty_room(
     video = FakeVideo()
     integration = IntegrationService(uow, clock, AdminService(uow, clock))
     service = MeetingStatusService(
-        uow, clock, integration, lambda: video, lambda: timedelta(seconds=30)
+        uow, clock, integration, lambda: VideoChoice(video), lambda: timedelta(seconds=30)
     )
     clock.advance(SLOT_0900 - clock.now() + timedelta(minutes=2))
     video.statuses["meeting-1"] = MeetingStatus(

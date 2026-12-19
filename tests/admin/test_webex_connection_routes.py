@@ -3,7 +3,9 @@
 from dataclasses import replace
 
 import httpx
+from sqlalchemy import select, update
 
+from app.adapters.db.models import GroupRow, OrganisationRow
 from app.adapters.organisation_dispatch import ServiceAppTarget
 from app.domain.contact_center import ContactCenterKind
 from tests.fakes.clock import FixedClock
@@ -168,3 +170,29 @@ async def test_an_organisation_admin_may_not_touch_it(site: Site) -> None:
     for path in ("/webex", "/webex/check", "/webex/delete"):
         response = await site.client.post(f"{PAGE}{path}", data=WEBEX, headers=SAME_ORIGIN)
         assert response.status_code == 403
+
+
+async def test_the_card_lists_the_groups_whose_meetings_use_the_connection(site: Site) -> None:
+    """ADR 0131 step 3: once complete, the organisation's groups with video are named."""
+    engine = site.app.state.engine
+    async with engine.begin() as conn:
+        await conn.execute(update(GroupRow).values(video_host_email="host@voorbeeld.nl"))
+        slugs = (
+            await conn.execute(
+                select(GroupRow.slug)
+                .join(OrganisationRow, OrganisationRow.id == GroupRow.organisation_id)
+                .where(OrganisationRow.slug == "demo", GroupRow.archived_at.is_(None))
+            )
+        ).scalars()
+        expected = sorted(slugs)
+    await site.login_as(SUPER)
+    before = (await site.client.get(PAGE)).text
+
+    await _save(site)
+    after = (await site.client.get(PAGE)).text
+
+    assert expected
+    assert '/settings">Vergaderingen van' not in before  # not complete: the installation's
+    for slug in expected:
+        assert f'href="/admin/groups/{slug}/settings">Vergaderingen van' in after
+    assert 'id="webex-elsewhere"' not in after  # no upcoming meeting made elsewhere

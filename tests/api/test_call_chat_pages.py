@@ -185,7 +185,9 @@ async def _site(
             )
         uow = SqlUnitOfWork(app.state.engine)
         async with uow.locked() as tx:
-            await tx.save_meeting(booking_id, MeetingRef("meeting-1", "https://m.example/guest"))
+            await tx.save_meeting(
+                booking_id, MeetingRef("meeting-1", "https://m.example/guest"), connection=None
+            )
             await tx.save_task(
                 booking_id, ContactCenterTaskRef("task-1", ContactCenterKind.WEBEX_CC, task_kind)
             )

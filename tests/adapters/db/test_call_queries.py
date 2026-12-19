@@ -32,7 +32,9 @@ async def test_meeting_and_task_are_stored_and_found(engine: AsyncEngine) -> Non
     uow = SqlUnitOfWork(engine)
 
     async with uow.locked() as tx:
-        await tx.save_meeting(booking_id, MeetingRef("meeting-1", "https://site.webex.com/m/1"))
+        await tx.save_meeting(
+            booking_id, MeetingRef("meeting-1", "https://site.webex.com/m/1"), connection=None
+        )
         await tx.save_task(booking_id, ContactCenterTaskRef("task-1", ContactCenterKind.WEBEX_CC))
     async with uow.read() as tx:
         by_meeting = await tx.get_booking_by_meeting("meeting-1")
@@ -52,7 +54,9 @@ async def test_purge_removes_the_join_link_and_the_meeting_id(engine: AsyncEngin
     booking_id = await _booking_id(engine)
     uow = SqlUnitOfWork(engine)
     async with uow.locked() as tx:
-        await tx.save_meeting(booking_id, MeetingRef("meeting-1", "https://site.webex.com/m/1"))
+        await tx.save_meeting(
+            booking_id, MeetingRef("meeting-1", "https://site.webex.com/m/1"), connection=None
+        )
         await tx.purge_personal_data(booking_id, NOW + timedelta(days=2))
     async with uow.read() as tx:
         booking = await tx.get_booking(booking_id)
@@ -215,3 +219,32 @@ async def test_a_booking_job_is_claimed_once_and_settled(engine: AsyncEngine) ->
         after = await tx.claim_booking_job(booking_id, job_type, NOW)
 
     assert (first, second, again, after) == (True, False, True, False)
+
+
+async def test_the_meetings_connection_is_stored_and_kept_by_the_purge(engine: AsyncEngine) -> None:
+    """ADR 0131 point 5: the guest is renamed after the purge through the same connection."""
+    booking_id = await _booking_id(engine)
+    uow = SqlUnitOfWork(engine)
+    async with uow.read() as tx:
+        booking = await tx.get_booking(booking_id)
+        assert booking is not None
+        group = await tx.get_group_by_id(booking.group_id)
+    assert group is not None
+    org = group.organisation_id
+
+    async with uow.locked() as tx:
+        await tx.save_meeting(booking_id, MeetingRef("m-1", "https://x/1"), connection=org)
+    async with uow.read() as tx:
+        elsewhere = await tx.count_meetings_elsewhere(org, None, NOW)
+        here = await tx.count_meetings_elsewhere(org, org, NOW)
+        other_org = await tx.count_meetings_elsewhere(org + 1, None, NOW)
+        later = await tx.count_meetings_elsewhere(org, None, SLOT_0900 + timedelta(hours=1))
+    async with uow.locked() as tx:
+        await tx.purge_personal_data(booking_id, NOW + timedelta(days=2))
+    async with uow.read() as tx:
+        purged = await tx.get_booking(booking_id)
+
+    assert (elsewhere, here, other_org, later) == (1, 0, 0, 0)
+    assert purged is not None
+    assert purged.meeting is None
+    assert purged.video_connection == org

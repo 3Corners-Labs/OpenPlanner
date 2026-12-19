@@ -709,6 +709,20 @@ class InMemoryTransaction(ServiceRequestStore):
             if b.group_id == group_id and b.holds_place and b.start > now
         )
 
+    async def count_meetings_elsewhere(
+        self, organisation_id: int, connection: int | None, now: datetime
+    ) -> int:
+        groups = {g.id for g in self.state.groups.values() if g.organisation_id == organisation_id}
+        return sum(
+            1
+            for b in self.state.bookings.values()
+            if b.group_id in groups
+            and b.holds_place
+            and b.start > now
+            and b.meeting is not None
+            and b.video_connection != connection
+        )
+
     async def get_schedule_items(
         self, group_id: int, from_day: date | None = None
     ) -> tuple[list[ScheduleRule], list[ScheduleOverride]]:
@@ -827,13 +841,19 @@ class InMemoryTransaction(ServiceRequestStore):
     ) -> None:
         self.state.group_holidays[group_id] = holidays
 
-    async def save_meeting(self, booking_id: int, meeting: MeetingRef) -> None:
-        self.state.bookings[booking_id] = replace(self.state.bookings[booking_id], meeting=meeting)
+    async def save_meeting(
+        self, booking_id: int, meeting: MeetingRef, *, connection: int | None
+    ) -> None:
+        self.state.bookings[booking_id] = replace(
+            self.state.bookings[booking_id], meeting=meeting, video_connection=connection
+        )
 
-    async def save_trial_call(self, booking_id: int, trial: TrialCall) -> None:
+    async def save_trial_call(
+        self, booking_id: int, trial: TrialCall, *, connection: int | None
+    ) -> None:
         booking = self.state.bookings[booking_id]
         self.state.bookings[booking_id] = replace(
-            booking, trial=trial, trial_count=booking.trial_count + 1
+            booking, trial=trial, trial_count=booking.trial_count + 1, video_connection=connection
         )
 
     async def clear_trial_call(self, booking_id: int) -> None:

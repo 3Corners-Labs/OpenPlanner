@@ -12,6 +12,7 @@ from app.domain.checks import CheckArea, CheckStatus, Finding, GroupCheck
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.integration_check import (
     LOOK_EVERY,
+    NOT_CONFIGURED,
     CheckReport,
     IntegrationCheckService,
     IntegrationWatch,
@@ -315,3 +316,20 @@ async def test_every_check_asks_the_worker_about_dispatch_jobs_when_the_group_di
     check = await _service(uow, FakeChecker([OK])).run(ORG_ADMIN, "demo")
 
     assert "worker.no_dispatch_jobs" in {f.code for f in check.findings}
+
+
+async def test_the_system_check_skips_an_organisation_no_connection_reaches(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    """ADR 0131 step 3: without the installation's or an own connection, nothing is run."""
+    _with_host(uow, 1)
+    checker = FakeChecker([OK])
+    checker.reached = False
+
+    service = _service(uow, checker)
+
+    assert await service.check_as_system("demo") is None
+    assert await service.last(ORG_ADMIN, "demo") is None  # nothing stored
+    assert _system_events(uow) == []
+    shown = await service.run(ORG_ADMIN, "demo")  # the admin's own run says why
+    assert _platform(shown) == (NOT_CONFIGURED,)

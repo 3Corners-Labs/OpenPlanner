@@ -438,10 +438,13 @@ class VideoProvider(Protocol):
 class IntegrationChecker(Protocol):
     """Checks a group's integration chain at the platforms (read-only; verify button)."""
 
-    async def check_group(self, group: Group, peers: Sequence[Group]) -> list[Finding]:
+    async def check_group(self, group: Group, peers: Sequence[Group]) -> list[Finding] | None:
         """Return the findings for ``group``; ``peers`` are its organisation's groups.
 
-        Never raises for a platform problem: an unreachable or refusing platform is a finding.
+        ``None`` when no connection reaches the group's organisation: neither the installation's
+        Service App nor the organisation's own Webex or contact-center connection (ADR 0131
+        step 3). Never raises for a platform problem: an unreachable or refusing platform is a
+        finding.
         """
         ...
 
@@ -552,11 +555,20 @@ class ConnectionRegistrar(Protocol):
         ...
 
 
-class OrganisationConnections(Protocol):
-    """Dispatch and registration through each organisation's own connection (ADR 0032).
+class OrganisationVideo(Protocol):
+    """Each organisation's own meetings, through its Webex connection (ADR 0131 point 2)."""
 
-    One adapter does both (``OrganisationWxcc``); ``DispatcherChoice`` sees it as
-    ``OrganisationDispatchers`` and the connection service as ``ConnectionRegistrar``.
+    async def video(self, organisation_id: int) -> VideoProvider | None:
+        """Return the organisation's own meetings; ``None`` without a complete connection."""
+        ...
+
+
+class OrganisationConnections(Protocol):
+    """Dispatch, registration and meetings through each organisation's own connection.
+
+    One adapter does all three (``OrganisationWxcc``); ``DispatcherChoice`` sees it as
+    ``OrganisationDispatchers``, the connection service as ``ConnectionRegistrar`` and
+    ``VideoChoice`` as ``OrganisationVideo`` (ADR 0032, ADR 0131).
     """
 
     async def own(self, organisation_id: int, kind: ContactCenterKind) -> OwnConnection | None:
@@ -565,6 +577,10 @@ class OrganisationConnections(Protocol):
 
     async def register(self, organisation_id: int, organisation: str) -> Registration:
         """Register the organisation's webhook address at its platform (``ConnectionRegistrar``)."""
+        ...
+
+    async def video(self, organisation_id: int) -> VideoProvider | None:
+        """Return the organisation's own meetings (``OrganisationVideo``)."""
         ...
 
 
@@ -1378,6 +1394,16 @@ class Transaction(Protocol):
         """Return how many confirmed bookings of the group start after ``now``."""
         ...
 
+    async def count_meetings_elsewhere(
+        self, organisation_id: int, connection: int | None, now: datetime
+    ) -> int:
+        """Return how many of the organisation's upcoming meetings another connection made.
+
+        Bookings that hold a place, start after ``now`` and have a meeting whose
+        ``video_connection`` is not ``connection`` (ADR 0131 point 6).
+        """
+        ...
+
     async def get_schedule_items(
         self, group_id: int, from_day: date | None = None
     ) -> tuple[list[ScheduleRule], list[ScheduleOverride]]:
@@ -1470,12 +1496,19 @@ class Transaction(Protocol):
         """Replace the group's holiday choice."""
         ...
 
-    async def save_meeting(self, booking_id: int, meeting: MeetingRef) -> None:
-        """Store the booking's meeting id and join link."""
+    async def save_meeting(
+        self, booking_id: int, meeting: MeetingRef, *, connection: int | None
+    ) -> None:
+        """Store the booking's meeting id, join link and the connection that made it.
+
+        ``connection`` is the organisation's id, or ``None`` for the installation's (ADR 0131).
+        """
         ...
 
-    async def save_trial_call(self, booking_id: int, trial: TrialCall) -> None:
-        """Store a new trial call (ADR 0071) and add one to the booking's count."""
+    async def save_trial_call(
+        self, booking_id: int, trial: TrialCall, *, connection: int | None
+    ) -> None:
+        """Store a new trial call (ADR 0071), its connection, and add one to the booking's count."""
         ...
 
     async def clear_trial_call(self, booking_id: int) -> None:

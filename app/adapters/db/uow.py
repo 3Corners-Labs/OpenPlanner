@@ -449,6 +449,7 @@ def _booking(row: BookingRow, slot: SlotRow) -> Booking:
         if row.trial_room_id and row.trial_expires_at
         else None,
         trial_count=row.trial_count,
+        video_connection=row.video_connection,
         contact_center_task=task_of(row),
         attempted_task_kind=(
             TaskKind(row.contact_center_attempt_kind) if row.contact_center_attempt_kind else None
@@ -1187,6 +1188,24 @@ class SqlTransaction(
         )
         return int(count or 0)
 
+    async def count_meetings_elsewhere(
+        self, organisation_id: int, connection: int | None, now: datetime
+    ) -> int:
+        """Return how many of the organisation's upcoming meetings another connection made."""
+        count = await self._session.scalar(
+            select(func.count(BookingRow.id))
+            .join(SlotRow, SlotRow.id == BookingRow.slot_id)
+            .join(GroupRow, GroupRow.id == BookingRow.group_id)
+            .where(
+                GroupRow.organisation_id == organisation_id,
+                BookingRow.status.in_(_HOLDS_PLACE),
+                BookingRow.video_room_id.is_not(None),
+                BookingRow.video_connection.is_distinct_from(connection),
+                SlotRow.start > now,
+            )
+        )
+        return int(count or 0)
+
     async def get_schedule_items(
         self, group_id: int, from_day: date | None = None
     ) -> tuple[list[ScheduleRule], list[ScheduleOverride]]:
@@ -1399,8 +1418,13 @@ class SqlTransaction(
         )
         await self._session.flush()
 
-    async def save_meeting(self, booking_id: int, meeting: MeetingRef) -> None:
-        """Store the booking's meeting id and join link (one link; roles follow the account)."""
+    async def save_meeting(
+        self, booking_id: int, meeting: MeetingRef, *, connection: int | None
+    ) -> None:
+        """Store the booking's meeting id, join link and the connection that made it.
+
+        One link; roles follow the account. The connection is the booking's (ADR 0131 point 5).
+        """
         await self._session.execute(
             update(BookingRow)
             .where(BookingRow.id == booking_id)
@@ -1408,6 +1432,7 @@ class SqlTransaction(
                 video_room_id=meeting.id,
                 guest_join_url=meeting.link,
                 host_join_url=meeting.link,
+                video_connection=connection,
             )
         )
 
@@ -1419,14 +1444,20 @@ class SqlTransaction(
             .values(guest_minted_at=at)
         )
 
-    async def save_trial_call(self, booking_id: int, trial: TrialCall) -> None:
-        """Store a new trial call and count it; a previous one is replaced."""
+    async def save_trial_call(
+        self, booking_id: int, trial: TrialCall, *, connection: int | None
+    ) -> None:
+        """Store a new trial call and count it; a previous one is replaced.
+
+        The trial's connection is the booking's (ADR 0131 point 5), so it is stored there too.
+        """
         await self._session.execute(
             update(BookingRow)
             .where(BookingRow.id == booking_id)
             .values(
                 trial_room_id=trial.meeting.id,
                 trial_join_url=trial.meeting.link,
+                video_connection=connection,
                 trial_expires_at=trial.expires_at,
                 trial_count=BookingRow.trial_count + 1,
             )

@@ -46,7 +46,9 @@ async def own_queue(site: Site, *, meeting: bool = True, **changes: object) -> i
     booking_id = receipt.booking.id or 0
     if meeting:
         async with uow.locked() as tx:
-            await tx.save_meeting(booking_id, MeetingRef("m-1", "https://webex.example/j/1"))
+            await tx.save_meeting(
+                booking_id, MeetingRef("m-1", "https://webex.example/j/1"), connection=None
+            )
     site.clock.advance(FRIDAY_0900 - site.clock.now() - timedelta(minutes=5))
     return booking_id
 

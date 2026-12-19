@@ -16,18 +16,26 @@ participant as "not possible now"; it does not count as a trial call.
 from dataclasses import dataclass
 from datetime import datetime
 
-from app.domain.booking import Booking, MeetingRef, TrialCall
+from app.domain.booking import Booking, TrialCall
 from app.domain.call_client import UsesCallPage, redirect_client
-from app.domain.calls import EventKind, MeetingRequest
+from app.domain.calls import EventKind
 from app.domain.calls import join_link as client_link
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.integration import IntegrationService
 from app.domain.job_plan import JobType, PlannedJob
 from app.domain.participant_links import PublicRef
-from app.domain.ports import Clock, IntegrationError, Transaction, UnitOfWork, VideoProvider
+from app.domain.ports import (
+    Clock,
+    IntegrationError,
+    OrganisationVideo,
+    Transaction,
+    UnitOfWork,
+    VideoProvider,
+)
 from app.domain.scheduling import Group
 from app.domain.tokens import hash_token, token_matches
 from app.domain.trial_call import CLEANUP_DELAY, TrialState, trial_request, trial_state
+from app.domain.video_choice import VideoChoice, joins
 
 
 @dataclass(frozen=True)
@@ -54,11 +62,14 @@ class TrialCallService:
 
     Args:
         uow: Reads and writes bookings and jobs.
-        video: Video provider, or ``None`` when Webex is not configured.
+        video: The installation's video provider, or ``None`` without its Service App.
         integration: Records events on the booking's timeline.
         clock: Source of the current time.
         uses_page: Whether a service's participant gets the call page now
             (``app.domain.call_client.call_page_rule``, ADR 0123 step 6b). Without it, never.
+        organisation_video: Each organisation's own meetings (ADR 0131): the trial call goes
+            through the booking's connection while it has a meeting, else the choice for a new
+            one (``VideoChoice.for_booking``).
     """
 
     def __init__(
@@ -68,11 +79,12 @@ class TrialCallService:
         integration: IntegrationService,
         clock: Clock,
         uses_page: UsesCallPage | None = None,
+        organisation_video: OrganisationVideo | None = None,
     ) -> None:
         """Store the collaborators."""
         self._uses_page = uses_page or (lambda group: False)
         self._uow = uow
-        self._video = video
+        self._video = VideoChoice(video, organisation_video)
         self._integration = integration
         self._clock = clock
 
@@ -84,7 +96,7 @@ class TrialCallService:
         """
         async with self._uow.read() as tx:
             booking, group = await self._load(tx, management_token)
-        return self._view(booking, group)
+        return self._view(booking, group, can_open=await self._can_open(booking, group))
 
     async def open(self, management_token: str | PublicRef) -> TrialView:
         """Open a trial call when the booking may have one, else return its state unchanged.
@@ -97,10 +109,13 @@ class TrialCallService:
         view = self._view(booking, group)
         if view.state is not TrialState.AVAILABLE:
             return view
+        chosen = await self._video.for_booking(booking, group.organisation_id)
+        if chosen is None:  # no connection can make it
+            return self._view(booking, group, can_open=False)
         now = self._clock.now()
         request = trial_request(group, now, call_page=self._uses_page(group))
         try:
-            meeting = await self._schedule(request)
+            meeting = await chosen.provider.create_meeting(request)
         except IntegrationError as error:
             await self._integration.record(
                 _id(booking), EventKind.TRIAL_FAILED, detail=error.code, message=error.reason
@@ -117,11 +132,13 @@ class TrialCallService:
         replaced: TrialCall | None = None
         async with self._uow.locked() as tx:
             current, _ = await self._load(tx, management_token)
-            if trial_state(current, group, now) is not TrialState.AVAILABLE:
+            if trial_state(current, group, now) is not TrialState.AVAILABLE or not joins(
+                current, chosen.connection
+            ):
                 stored = False
             else:
                 replaced = current.trial
-                await tx.save_trial_call(_id(current), trial)
+                await tx.save_trial_call(_id(current), trial, connection=chosen.connection)
                 # Pinned to this trial: a cleanup that finds another trial leaves it alone.
                 await tx.add_jobs(
                     _id(current),
@@ -135,10 +152,11 @@ class TrialCallService:
                 )
                 stored = True
         if not stored:
-            await self._video_delete(meeting.id, group)
+            await chosen.delete_quietly(meeting.id, group.video_host_email)
         else:
             if replaced is not None:  # its cleanup job no longer finds it: remove it here
-                await self._video_delete(replaced.meeting.id, group)
+                # The booking had a meeting, so ``chosen`` is the connection that made it.
+                await chosen.delete_quietly(replaced.meeting.id, group.video_host_email)
             await self._integration.record(_id(booking), EventKind.TRIAL_CREATED)
         async with self._uow.read() as tx:
             booking, group = await self._load(tx, management_token)
@@ -188,34 +206,21 @@ class TrialCallService:
             await self._integration.record(_id(booking), EventKind.TRIAL_JOINED, detail="embedded")
         return self._view(booking, group)
 
-    def _view(self, booking: Booking, group: Group) -> TrialView:
-        """Return the page's view of ``booking`` now."""
+    async def _can_open(self, booking: Booking, group: Group) -> bool:
+        """Whether a connection could make the trial call; asked only when one may be opened."""
+        if trial_state(booking, group, self._clock.now()) is not TrialState.AVAILABLE:
+            return True
+        return await self._video.for_booking(booking, group.organisation_id) is not None
+
+    def _view(self, booking: Booking, group: Group, *, can_open: bool = True) -> TrialView:
+        """Return the page's view of ``booking`` now; ``can_open`` from ``_can_open``."""
         state = trial_state(booking, group, self._clock.now())
         # Only opening a new trial call needs Webex; one that is already open keeps its way in.
-        if self._video is None and state is TrialState.AVAILABLE:
+        if state is TrialState.AVAILABLE and not can_open:
             state = TrialState.OFF
         expires = booking.trial.expires_at if booking.trial and state is TrialState.ACTIVE else None
         left = max(0, group.trial_calls_per_booking - booking.trial_count)
         return TrialView(group, booking, state, expires, left, call_page=self._uses_page(group))
-
-    async def _schedule(self, request: MeetingRequest) -> MeetingRef:
-        """Schedule the trial meeting at Webex.
-
-        Raises:
-            DomainError: ``integration_not_ready`` without a video provider.
-            IntegrationError: Webex refused or could not be reached.
-        """
-        if self._video is None:
-            raise DomainError(ErrorCode.INTEGRATION_NOT_READY, "video")
-        return await self._video.create_meeting(request)
-
-    async def _video_delete(self, meeting_id: str, group: Group) -> None:
-        """Delete a meeting that lost a race; a failure leaves an empty room that closes itself."""
-        if self._video is not None and group.video_host_email is not None:
-            try:
-                await self._video.delete_meeting(meeting_id, group.video_host_email)
-            except IntegrationError:
-                return
 
     async def _load(
         self, tx: Transaction, management_token: str | PublicRef

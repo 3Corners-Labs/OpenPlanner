@@ -16,6 +16,8 @@ import pytest
 from app.adapters import group_check
 from app.adapters.diagnostics import CheckResult
 from app.adapters.group_check import PlatformChecker
+from app.adapters.webex_auth import AuthorizedClient, ServiceAppConfig, WebexTokens
+from app.adapters.webex_meetings import WebexMeetings
 from app.adapters.webhook_checks import WebhookTargets
 from app.adapters.webhook_registration import WEBEX_EVENTS
 from app.adapters.wxcc_config import parse_flow
@@ -25,8 +27,8 @@ from app.domain.checks import CheckArea, CheckStatus, Finding
 from app.domain.ports import IntegrationError
 from app.domain.scheduling import JoinClient
 from tests.fakes.clock import FixedClock
-from tests.fakes.integrations import FakeDispatcher, FakeProbes
-from tests.fakes.tokens import webex_client
+from tests.fakes.integrations import FakeCheckSides, FakeDispatcher, FakeProbes
+from tests.fakes.tokens import MemoryTokenStore, webex_client
 from tests.support.domain import make_group, webex_routing
 from tests.support.wxcc_config import FLOW_DOC, recorded_config
 
@@ -951,3 +953,74 @@ async def test_a_group_without_a_host_sends_no_captions_probe() -> None:
 
     assert _codes(findings)["webex.no_host"] is CheckStatus.WARN
     assert _meeting_bodies(platforms) == []
+
+
+# --- a group of an organisation with its own connection (ADR 0131 step 3) -----------------------
+
+
+def _own_token(request: httpx.Request) -> httpx.Response:
+    """The organisation's Service App hands out its own access token."""
+    return httpx.Response(200, json={"access_token": "org-token", "expires_in": 3600})
+
+
+def _own_checker(
+    platforms: Platforms, *, installation: bool = True
+) -> tuple[PlatformChecker, FakeCheckSides]:
+    """The checker with the installation's tokens (or none) and the organisation's own."""
+    clock = FixedClock(NOW)
+    tokens, http = webex_client(platforms, clock)
+    own_http = httpx.AsyncClient(transport=httpx.MockTransport(_own_token))
+    own_tokens = WebexTokens(
+        ServiceAppConfig("org-client", "s", "r"), own_http, MemoryTokenStore(), clock
+    )
+    own_client = AuthorizedClient(http, own_tokens)
+    sides = FakeCheckSides({GROUP.organisation_id: WebexMeetings(own_client, WEBEX, clock)})
+    checker = PlatformChecker(
+        http,
+        tokens if installation else None,
+        CONFIG,
+        clock,
+        uses_page=call_page_rule(lambda: False),
+        organisations=sides,
+    )
+    return checker, sides
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_the_probe_meetings_go_through_the_organisations_own_connection() -> None:
+    platforms = Platforms()
+    checker, sides = _own_checker(platforms)
+
+    codes = _codes(await checker.check_group(GROUP, [GROUP]))
+
+    meetings = [r for r in platforms.requests if str(r.url).startswith(f"{WEBEX}/meetings")]
+    assert meetings
+    assert {r.headers["authorization"] for r in meetings} == {"Bearer org-token"}
+    assert sides.asked == [GROUP.organisation_id]
+    assert codes["webex.host_ok"] is CheckStatus.OK
+    # Its own webhook addresses are step 4: told, never checked against the installation's.
+    assert codes["webhooks.organisation_later"] is CheckStatus.WARN
+    assert "webhooks.webex_ok" not in codes
+    assert not [r for r in platforms.requests if str(r.url).startswith(BASE)]
+
+
+async def test_without_the_installation_a_group_on_its_own_connection_is_still_checked() -> None:
+    platforms = Platforms()
+    checker, _ = _own_checker(platforms, installation=False)
+
+    codes = _codes(await checker.check_group(GROUP, [GROUP]))
+
+    assert codes["webex.host_ok"] is CheckStatus.OK
+    assert codes["wxcc.not_configured"] is CheckStatus.SKIPPED
+
+
+async def test_with_no_connection_at_all_nothing_is_checked() -> None:
+    clock = FixedClock(NOW)
+    _, http = webex_client(Platforms(), clock)
+    checker = PlatformChecker(http, None, CONFIG, clock, organisations=FakeCheckSides({}))
+
+    findings = await checker.check_group(GROUP, [GROUP])
+
+    assert findings is None  # the admin's run shows ``platform.not_configured`` for it
+    own_only, _ = _own_checker(Platforms(), installation=False)
+    assert await own_only.check_group(replace(GROUP, organisation_id=2), [GROUP]) is None

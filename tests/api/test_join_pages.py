@@ -31,7 +31,7 @@ async def _wire(database_url: str, token_booking: int | None = None, link: str =
         assert group is not None
         await tx.save_group(replace(group, video_host_email="host@example.nl"))
         if token_booking is not None:
-            await tx.save_meeting(token_booking, MeetingRef("meeting-1", link))
+            await tx.save_meeting(token_booking, MeetingRef("meeting-1", link), connection=None)
     await engine.dispose()
 
 

@@ -18,9 +18,13 @@ from app.domain.errors import DomainError, ErrorCode
 from app.domain.ports import Clock, UnitOfWork, WebexConnections
 from app.domain.webex_connection import (
     WEBEX_FIELD,
+    GroupLink,
+    MeetingsVia,
     MovePlan,
     WebexConnection,
     WebexConnectionChange,
+    WebexUsage,
+    meetings_via,
 )
 
 PERMISSION = Permission.INTEGRATIONS_MANAGE
@@ -69,6 +73,33 @@ class WebexConnectionService:
         if self._connections is None:
             return None
         return await self._connections.get(organisation_id)
+
+    async def usage(
+        self, principal: Principal, organisation: str, *, installation: bool
+    ) -> WebexUsage:
+        """Return which connection makes new meetings, for which groups, and those made elsewhere.
+
+        New meetings go through the organisation's connection once it is complete, else through
+        the installation's Service App when it has one (``installation``; the rule of
+        ``VideoChoice.for_new``); ``elsewhere`` counts the upcoming meetings the other one made
+        (point 6).
+
+        Raises:
+            DomainError: ``not_permitted`` or ``organisation_not_found``.
+        """
+        organisation_id = await self._authorize(principal, organisation)
+        stored = await self._connections.get(organisation_id) if self._connections else None
+        via = meetings_via(stored, installation)
+        current = organisation_id if via is MeetingsVia.OWN else None
+        async with self._uow.read() as tx:
+            groups = await tx.list_groups(Scope(organisations=frozenset({organisation})))
+            elsewhere = await tx.count_meetings_elsewhere(
+                organisation_id, current, self._clock.now()
+            )
+        linked = tuple(
+            GroupLink(s.group.slug, s.group.name) for s in groups if s.group.video_enabled
+        )
+        return WebexUsage(via, linked, elsewhere)
 
     async def save(
         self, principal: Principal, organisation: str, change: WebexConnectionChange

@@ -41,7 +41,9 @@ async def booking_id(database_url: str) -> int:
     receipt = await book(BookingService(uow, FixedClock(NOW), TEST_TOKEN_KEY, treatment_buffer=0))
     booking_id = receipt.booking.id or 0
     async with uow.locked() as tx:
-        await tx.save_meeting(booking_id, MeetingRef("meeting-1", "https://site.webex.com/m/1"))
+        await tx.save_meeting(
+            booking_id, MeetingRef("meeting-1", "https://site.webex.com/m/1"), connection=None
+        )
         await tx.save_task(booking_id, ContactCenterTaskRef("task-1", ContactCenterKind.WEBEX_CC))
     await engine.dispose()
     return booking_id
