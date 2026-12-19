@@ -656,6 +656,7 @@ async def test_a_pool_outside_the_scope_is_missing_to_every_method(world: World)
             await tx.save_capacity_pool(BETA, replace(pool, name="Taken over"))
     async with world.uow.read() as tx:
         assert await tx.flows_on_pool(ACME, pool.id) == PoolFlows((flow.id,))
+        assert (await tx.flows_on_pool(ACME, pool.id)).groups == (flow.group_id,)
         (unchanged,) = await tx.list_capacity_pools(EVERYTHING, world.acme)
     assert (unchanged.name, unchanged.archived_at) == ("Mine", None)
 

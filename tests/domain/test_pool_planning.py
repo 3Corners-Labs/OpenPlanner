@@ -12,13 +12,23 @@ from app.domain.capacity import CapacityPool, PoolMode
 from app.domain.capacity_service import CapacityService
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.holidays import Holiday, HolidayCalendar
+from app.domain.pool_overlap import ServiceOverlap, ServiceShare
 from app.domain.pool_planning import PoolPlanningService
 from app.domain.scheduling import Offer, ScheduleOverride, ScheduleRule, TimeWindow
 from tests.fakes import clock as fake_clock
 from tests.fakes.persistence import InMemoryUnitOfWork
-from tests.support.admin import AUDITOR, GROUP_ADMIN, ORG_ADMIN, OUTSIDER, SUPER, two_organisations
+from tests.support.admin import (
+    AUDITOR,
+    GROUP_ADMIN,
+    ORG_ADMIN,
+    OUTSIDER,
+    SUPER,
+    three_groups,
+    two_organisations,
+)
 from tests.support.closures import confirmed_booking
 from tests.support.domain import NOW, SLOT_0900
+from tests.support.pool_flows import add_pool_flow
 
 EVERYTHING = Scope(everything=True)
 AMSTERDAM = "Europe/Amsterdam"
@@ -301,23 +311,25 @@ async def test_another_organisations_archived_and_legacy_pools_are_not_there(
 
 
 async def commit(
-    uow: InMemoryUnitOfWork, pid: int, count: int, start: datetime = SLOT_0900
+    uow: InMemoryUnitOfWork, pid: int, count: int, start: datetime = SLOT_0900, group: int = 1
 ) -> None:
-    """Hold ``count`` places in a 30-minute slot of pool ``pid`` starting at ``start``."""
+    """Hold ``count`` places of service ``group`` in a 30-minute slot of pool ``pid`` at ``start``."""
     end = start + timedelta(minutes=30)
     async with uow.locked() as tx:
         slot = await tx.add_slot(
-            Slot(None, 1, start, end, 2, BookingKind.SCHEDULED, pid, end + timedelta(minutes=5))
+            Slot(None, group, start, end, 2, BookingKind.SCHEDULED, pid, end + timedelta(minutes=5))
         )
         for number in range(count):
+            tag = number + start.hour * 10 + (group - 1) * 1000
             await tx.add_booking(
                 confirmed_booking(
                     id=None,
                     slot_id=slot.id,
+                    group_id=group,
                     start=start,
                     end=end,
-                    token_hash=f"{number + start.hour * 10:064d}",
-                    public_ref=f"ref{number + start.hour * 10:020d}",
+                    token_hash=f"{tag:064d}",
+                    public_ref=f"ref{tag:020d}",
                 )
             )
 
@@ -335,6 +347,52 @@ async def test_a_shortfall_is_listed_where_commitments_exceed_the_staffed_units(
         (SLOT_0900, SLOT_0900 + timedelta(minutes=35), 1, 2)
     ]
     assert page.horizon_days == 14
+
+
+async def test_a_shortfall_says_which_services_hold_its_places(uow: InMemoryUnitOfWork) -> None:
+    uow = three_groups()
+    service, _ = build(uow)
+    pid = await pool(uow)
+    await service.add_rule(ORG_ADMIN, "demo", pid, monday(9, 12, units=1))
+    await commit(uow, pid, 2, group=3)
+    await commit(uow, pid, 1, group=1)
+
+    page = await service.staffing(ORG_ADMIN, "demo", pid)
+
+    assert [(s.units, s.load) for s in page.shortfalls] == [(1, 3)]
+    assert page.shares == ((ServiceShare(3, 2), ServiceShare(1, 1)),)
+    assert page.services == {1: "Demo", 3: "Demo twee"}
+
+
+async def test_a_service_with_a_flow_on_the_pool_and_staffing_of_its_own_is_an_overlap() -> None:
+    uow = three_groups()
+    service, _ = build(uow)
+    async with uow.locked() as tx:
+        for group_id in (1, 2, 3):
+            await tx.ensure_default_flows(group_id)
+    pid = await pool(uow)
+    await service.add_rule(ORG_ADMIN, "demo", pid, monday(9, 12, units=1))
+    await add_pool_flow(uow, 3, pid)
+    uow.state.rules[3] = [
+        monday(11, 15, units=1),
+        ScheduleRule(2, TimeWindow(time(9), time(12), 1)),
+    ]
+    uow.state.rules[1] = [monday(9, 12, units=1)]  # overlaps too, but has no flow on the pool
+
+    page = await service.staffing(ORG_ADMIN, "demo", pid)
+
+    assert page.overlaps == (ServiceOverlap(0, time(11), time(12), 3),)
+    assert page.services == {3: "Demo twee"}
+
+
+async def test_without_a_flow_of_any_service_there_is_nothing_to_overlap(
+    service: PoolPlanningService, uow: InMemoryUnitOfWork
+) -> None:
+    pid = await pool(uow)
+    await service.add_rule(ORG_ADMIN, "demo", pid, monday(9, 12, units=1))
+    uow.state.rules[1] = [monday(9, 12, units=1)]
+
+    assert (await service.staffing(ORG_ADMIN, "demo", pid)).overlaps == ()
 
 
 async def test_dropping_the_staffing_shows_the_shortage_and_touches_no_booking(

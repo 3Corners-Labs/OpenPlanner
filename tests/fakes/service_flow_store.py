@@ -361,8 +361,11 @@ class ServiceFlowStore:
         if await self.get_capacity_pool(scope, pool_id) is None:
             return PoolFlows()
         drawing = self._drawing_on(pool_id)
-        seen = tuple(f.id or 0 for f in drawing if self._scoped_flow(scope, f.id or 0))
-        return PoolFlows(seen, len(drawing) - len(seen))
+        visible = [f for f in drawing if self._scoped_flow(scope, f.id or 0)]
+        seen = tuple(f.id or 0 for f in visible)
+        return PoolFlows(
+            seen, len(drawing) - len(seen), tuple(sorted({f.group_id for f in visible}))
+        )
 
     async def archive_capacity_pool(self, scope: Scope, pool_id: int, at: datetime) -> None:
         pool = await self.get_capacity_pool(scope, pool_id)

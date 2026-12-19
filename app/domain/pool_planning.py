@@ -21,7 +21,7 @@ pool's staffing is not read by any booking path yet (``ROLLBACK_SAFE`` is false 
 
 import hashlib
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
 from app.domain.admin import AdminService
@@ -32,6 +32,13 @@ from app.domain.errors import DomainError, ErrorCode, missing_object
 from app.domain.holidays import closures
 from app.domain.organisations import organisation_by_slug
 from app.domain.pool_accounting import Shortfall, shortfall_page
+from app.domain.pool_overlap import (
+    OwnStaffing,
+    ServiceOverlap,
+    ServiceShare,
+    overlaps,
+    shares_at,
+)
 from app.domain.pool_staffing import (
     PoolStaffing,
     check_pool_staffing,
@@ -85,6 +92,14 @@ class PoolStaffingPage:
         horizon_days: How far ahead the shortfalls were looked for (``shortfall_horizon_days``).
         max_waiting: How many people without an appointment may wait for the pool at once;
             ``None`` is no limit (ADR 0121 step 7).
+        shares: For each of ``shortfalls``, in the same order, who holds its places: counts
+            per service, most first (ADR 0122 point 3).
+        overlaps: Where a service with a flow on the pool has staffing of its own at the same
+            time as the pool, by weekday (decision P5); a warning, never a block.
+        services: The names of the services in ``shares`` and ``overlaps``, by service id. The
+            page needs ``capacity.manage`` on the organisation, which sees every service of
+            it, so none is counted without being named; a service that is archived since has
+            no name here.
     """
 
     organisation: Organisation
@@ -96,6 +111,9 @@ class PoolStaffingPage:
     shortfall_total: int
     horizon_days: int
     max_waiting: int | None = None
+    shares: tuple[tuple[ServiceShare, ...], ...] = ()
+    overlaps: tuple[ServiceOverlap, ...] = ()
+    services: dict[int, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -208,7 +226,16 @@ class PoolPlanningService:
                 return PoolStaffingPage(organisation, pool, None, (), (), (), 0, horizon, waiting)
             today = now.astimezone(found.timezone).date()
             upcoming = tuple(o for o in found.overrides if o.day >= today)
-            short, total = await _shortfalls(tx, organisation, pool_id, found, now, horizon)
+            short, total, shares = await _shortfalls(tx, organisation, pool_id, found, now, horizon)
+            overlapping, names = await _own_staffing_overlaps(
+                tx,
+                scope,
+                organisation,
+                pool_id,
+                found,
+                today,
+                {s.group_id for r in shares for s in r},
+            )
         return PoolStaffingPage(
             organisation,
             pool,
@@ -219,6 +246,9 @@ class PoolPlanningService:
             total,
             horizon,
             waiting,
+            shares,
+            overlapping,
+            names,
         )
 
     async def rule(self, principal: Principal, slug: str, pool_id: int, rule_id: int) -> PoolRule:
@@ -564,10 +594,11 @@ async def _shortfalls(
     staffing: PoolStaffing,
     now: datetime,
     horizon_days: int,
-) -> tuple[list[Shortfall], int]:
+) -> tuple[list[Shortfall], int, tuple[tuple[ServiceShare, ...], ...]]:
     """Return the first stretches in the next ``horizon_days`` with more commitments than units.
 
-    Only ``MAX_SHORTFALLS_LISTED`` are built; the second value counts all of them.
+    Only ``MAX_SHORTFALLS_LISTED`` are built; the second value counts all of them and the third
+    says, for each listed one, which services hold its places.
 
     The supply is the pool's staffing with the organisation's holidays closed (an own exception
     wins); the load is every place held in the pool, derived from the bookings. A booking is
@@ -578,7 +609,39 @@ async def _shortfalls(
     last = upper.astimezone(staffing.timezone).date()
     supply = supply_between(staffing, await _closed_days(tx, organisation, first, last), now, upper)
     commitments = await tx.get_pool_commitments(pool_id, now, upper)
-    return shortfall_page(supply, commitments, now, upper, MAX_SHORTFALLS_LISTED)
+    short, total = shortfall_page(supply, commitments, now, upper, MAX_SHORTFALLS_LISTED)
+    return short, total, tuple(shares_at(item, commitments) for item in short)
+
+
+async def _own_staffing_overlaps(
+    tx: Transaction,
+    scope: Scope,
+    organisation: Organisation,
+    pool_id: int,
+    staffing: PoolStaffing,
+    today: date,
+    holders: set[int | None],
+) -> tuple[tuple[ServiceOverlap, ...], dict[int, str]]:
+    """Return where services with a flow on the pool staff themselves at the same time.
+
+    Only services with a not archived flow on the pool are compared (the pool is not what they
+    are counting twice otherwise). The second value names those services and the ones that hold
+    places in a listed shortfall, so the page can say who they are.
+    """
+    drawing = set((await tx.flows_on_pool(scope, pool_id)).groups)
+    named = {
+        s.group.id: s.group
+        for s in await tx.list_groups(scope)
+        if s.group.organisation_id == organisation.id
+        and s.group.id is not None
+        and s.group.id in drawing | {h for h in holders if h is not None}
+    }
+    own: list[OwnStaffing] = []
+    for group_id in sorted(drawing & named.keys()):
+        rules, _ = await tx.get_schedule(group_id, today, today)
+        current = tuple(r for r in rules if r.applies_from(today))
+        own.append(OwnStaffing(group_id, named[group_id].tz, current))
+    return overlaps(staffing, own, today), {i: g.name for i, g in named.items()}
 
 
 async def _closed_days(

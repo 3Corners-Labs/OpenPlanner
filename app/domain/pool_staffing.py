@@ -32,6 +32,7 @@ from app.domain.scheduling import (
     Offer,
     ScheduleOverride,
     ScheduleRule,
+    TimeWindow,
     validate_schedule,
     windows_on,
 )
@@ -228,6 +229,15 @@ def _utc(day: date, local: time, zone: ZoneInfo, *, ends: bool = False) -> datet
     while (instant - step).astimezone(zone).utcoffset() == after:
         instant -= step
     return instant
+
+
+def window_span(day: date, window: TimeWindow, zone: ZoneInfo) -> tuple[datetime, datetime]:
+    """Return the UTC start and end of ``window`` on local ``day`` in ``zone``.
+
+    The same reading of a block as ``supply_between`` (see the module notes on DST), for a
+    caller that holds a block of another schedule, such as a service's own staffing.
+    """
+    return _utc(day, window.opens, zone), _utc(day, window.closes, zone, ends=True)
 
 
 def supply_between(
