@@ -8690,6 +8690,9 @@ msgstr "Identity providers van de organisatie bekijken"
 msgid "authz.permission.identity_providers_manage"
 msgstr "Identity providers registreren en wijzigen"
 
+msgid "authz.permission.software_view"
+msgstr "De geïnstalleerde open-sourcecomponenten en hun versies bekijken"
+
 msgid "authz.permission.logging_view"
 msgstr "De logbestemmingen en hun status bekijken"
 

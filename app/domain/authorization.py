@@ -154,6 +154,9 @@ class Permission(StrEnum):
     """ADR 0085: the log destinations and their status, without a credential."""
     LOGGING_MANAGE = "logging.manage"
     """ADR 0085: create, change, test and delete log destinations; superuser only."""
+    SOFTWARE_VIEW = "software.view"
+    """The installed open-source components with their versions (Manual → Open-source
+    components); administrators only (PO, 2026-12-19): a version list helps an attacker."""
 
 
 LEVELS: dict[Permission, Level] = {
@@ -236,6 +239,8 @@ LEVELS: dict[Permission, Level] = {
     # ADR 0085: where copies of the log go; one setting for the whole installation.
     Permission.LOGGING_VIEW: Level.GLOBAL,
     Permission.LOGGING_MANAGE: Level.GLOBAL,
+    # The components of the whole installation; administrators only (PO, 2026-12-19).
+    Permission.SOFTWARE_VIEW: Level.GLOBAL,
 }
 
 LOCKED_PERMISSIONS = frozenset(
@@ -295,6 +300,7 @@ READ_PERMISSIONS = frozenset(
         Permission.IDP_MAPPING_VIEW,
         Permission.IDENTITY_PROVIDERS_VIEW,
         Permission.LOGGING_VIEW,
+        Permission.SOFTWARE_VIEW,
     }
 )
 """ADR 0039: permissions that only show; everything else changes something."""
@@ -332,10 +338,14 @@ REQUIRES: dict[Permission, frozenset[Permission]] = {
 EVERY_ADMIN = frozenset({Permission.DASHBOARD_VIEW, Permission.RIGHTS_VIEW, Permission.MATRIX_VIEW})
 """ADR 0039: what every admin holds, so every role (custom ones too) must hold it."""
 
-GLOBAL_FOR_ANY_REACH = EVERY_ADMIN | {Permission.SETTINGS_PLATFORM_VIEW, Permission.LOGGING_VIEW}
-"""Global permissions a role without the superuser's reach may hold: the basics, and the
-read-only System status and Advanced settings (ADR 0042 §5, no secret values shown) and
-the log destinations (ADR 0085, no credential shown)."""
+GLOBAL_FOR_ANY_REACH = EVERY_ADMIN | {
+    Permission.SETTINGS_PLATFORM_VIEW,
+    Permission.LOGGING_VIEW,
+    Permission.SOFTWARE_VIEW,
+}
+"""Global permissions a role without the superuser's reach may hold: the basics, the
+read-only System status and Advanced settings (ADR 0042 §5, no secret values shown), the
+log destinations (ADR 0085, no credential shown) and the installed components."""
 
 MATRIX: dict[Role, frozenset[Permission]] = {
     # HANDOVER §6: everything, including organisations, IdP, SMTP and WxCC credentials.
@@ -396,6 +406,8 @@ MATRIX: dict[Role, frozenset[Permission]] = {
         Permission.IDP_MAPPING_MANAGE,
         # ADR 0083 point 4: the status of the own organisation's identity providers.
         Permission.IDENTITY_PROVIDERS_VIEW,
+        # The installed components and their versions (PO, 2026-12-19: administrators only).
+        Permission.SOFTWARE_VIEW,
     },
     # HANDOVER §6: own groups: rules, overrides, mail texts, view bookings.
     Role.GROUP_ADMIN: EVERY_ADMIN
@@ -418,6 +430,8 @@ MATRIX: dict[Role, frozenset[Permission]] = {
         Permission.REPORTS_WALLBOARD_VIEW,
         # ADR 0043: can step in as an agent in the own queue.
         Permission.QUEUE_WORK,
+        # The installed components and their versions (PO, 2026-12-19: administrators only).
+        Permission.SOFTWARE_VIEW,
     },
     # ADR 0039: compliance and privacy (FG, CISO, auditors): reading only, no personal data.
     Role.AUDITOR: EVERY_ADMIN

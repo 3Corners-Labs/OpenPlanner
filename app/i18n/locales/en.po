@@ -8677,6 +8677,9 @@ msgstr "See the organisation's identity providers"
 msgid "authz.permission.identity_providers_manage"
 msgstr "Register and change identity providers"
 
+msgid "authz.permission.software_view"
+msgstr "See the installed open-source components and their versions"
+
 msgid "authz.permission.logging_view"
 msgstr "See the log destinations and their status"
 
