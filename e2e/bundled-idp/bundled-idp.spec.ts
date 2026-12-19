@@ -77,21 +77,38 @@ async function signIn(page: Page, password: string): Promise<void> {
 const chosenPassword = `Op-${randomBytes(12).toString('hex')}`;
 let authenticatorSecret: Buffer;
 
+/**
+ * Complete the two required actions of `super`, a new password and an authenticator, in whichever
+ * order Keycloak asks for them, and keep the authenticator's secret for the second login.
+ */
+async function completeRequiredActions(page: Page): Promise<void> {
+  const newPassword = page.locator('#password-new');
+  const code = page.locator('#totp');
+  for (let step = 0; step < 2; step += 1) {
+    await expect(newPassword.or(code)).toBeVisible();
+    if (await newPassword.isVisible()) {
+      await newPassword.fill(chosenPassword);
+      await page.locator('#password-confirm').fill(chosenPassword);
+      await page.locator('#password-confirm').press('Enter');
+      await expect(newPassword).toBeHidden();
+    } else {
+      await page.locator('#mode-manual').click();
+      const shown = await page.locator('#kc-totp-secret-key').innerText();
+      authenticatorSecret = base32Decode(shown);
+      expect(authenticatorSecret.length).toBeGreaterThanOrEqual(16);
+      await code.fill(oneTimeCode(authenticatorSecret));
+      await page.locator('#saveTOTPBtn').click();
+      await expect(code).toBeHidden();
+    }
+  }
+}
+
 test('super changes the first password and registers an authenticator at the first login', async ({ page }) => {
   await signIn(page, firstPassword());
 
-  // The required actions of the realm, in order: a new password, then the authenticator.
-  await page.locator('#password-new').fill(chosenPassword);
-  await page.locator('#password-confirm').fill(chosenPassword);
-  await page.locator('#password-confirm').press('Enter');
-
-  await expect(page.locator('#totp')).toBeVisible();
-  await page.locator('#mode-manual').click();
-  const shown = await page.locator('#kc-totp-secret-key').innerText();
-  authenticatorSecret = base32Decode(shown);
-  expect(authenticatorSecret.length).toBeGreaterThanOrEqual(16);
-  await page.locator('#totp').fill(oneTimeCode(authenticatorSecret));
-  await page.locator('#saveTOTPBtn').click();
+  // The two required actions of the realm, in the order Keycloak shows them (it orders them by
+  // its own priority, the authenticator before the password): each page is recognised by its form.
+  await completeRequiredActions(page);
 
   // The portal accepts the login: its token carries the second factor (ADMIN_MFA_REQUIRED) and
   // the superuser's role, so the menu and the page of the person's own rights are there.

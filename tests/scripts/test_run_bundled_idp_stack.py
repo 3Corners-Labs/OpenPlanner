@@ -19,8 +19,8 @@ from typing import Any
 
 import pytest
 
-from tests.scripts.test_render_keycloak_realm import read_env
 from tests.support.compose import compose_file
+from tests.support.env_files import read_env
 
 REPO = Path(__file__).parents[2]
 SCRIPT = REPO / "scripts/run-bundled-idp-stack.sh"
