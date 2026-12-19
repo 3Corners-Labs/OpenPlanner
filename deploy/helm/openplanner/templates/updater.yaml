@@ -117,10 +117,13 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           securityContext:
+            {{- /* restricted-v2 assigns the ids and refuses a pod that names its own (ADR 0130). */}}
+            {{- if not .Values.openshift.enabled }}
             runAsUser: 10001
             runAsGroup: 10001
             # Makes the registry Secret's file readable for the updater's group, as in the app pod.
             fsGroup: 10001
+            {{- end }}
             runAsNonRoot: true
             seccompProfile:
               type: RuntimeDefault
