@@ -26,6 +26,7 @@ from app.admin.forms import FormData, done_message, raise_refusal, read_form, re
 from app.admin.pages import Locale, SameOrigin
 from app.admin.pages import page as _page
 from app.domain.authorization import (
+    ADMIN_ONLY_PERMISSIONS,
     HELD_BACK,
     LOCKED_PERMISSIONS,
     MATRIX,
@@ -76,6 +77,7 @@ class PermissionChoice:
     checked: bool
     locked: bool
     pii: bool
+    admin_only: bool
     requires: str
 
 
@@ -110,6 +112,7 @@ def _choices(
             else row.permission in held,
             locked=row.permission in LOCKED_PERMISSIONS | HELD_BACK,
             pii=row.permission in PII_PERMISSIONS,
+            admin_only=row.permission in ADMIN_ONLY_PERMISSIONS,
             requires=", ".join(
                 _(PERMISSION_LABELS[p]) for p in sorted(REQUIRES.get(row.permission, ()))
             ),

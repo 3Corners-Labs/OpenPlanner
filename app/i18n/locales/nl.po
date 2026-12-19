@@ -5596,6 +5596,9 @@ msgstr "Niet te kiezen voor deze rol"
 msgid "admin.roles.unavailable_lead"
 msgstr "Deze rechten liggen vast in de code. Ze veranderen alleen met een nieuwe versie van OpenPlanner."
 
+msgid "admin.roles.reason_admin_only"
+msgstr "alleen voor beheerders; deze rol leest alleen mee"
+
 msgid "admin.roles.reason_write"
 msgstr "wijzigt iets; deze rol leest alleen"
 

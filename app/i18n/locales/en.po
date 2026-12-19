@@ -5596,6 +5596,9 @@ msgstr "Not available for this role"
 msgid "admin.roles.unavailable_lead"
 msgstr "These permissions are fixed in the code. They change only with a new version of OpenPlanner."
 
+msgid "admin.roles.reason_admin_only"
+msgstr "for administrators only; this role only reads"
+
 msgid "admin.roles.reason_write"
 msgstr "changes something; this role only reads"
 
