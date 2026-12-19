@@ -7,7 +7,6 @@ from app.domain.authorization import Permission
 from app.web.navigation import Home, home_of, object_page
 
 BRANDING = "/admin/organisations/demo/branding"
-CHANNELS = "/admin/organisations/demo/channels"
 TEXTS = "/admin/organisations/demo/texts"
 LOCALE = SimpleNamespace(gettext=lambda key: key)
 
@@ -35,16 +34,24 @@ def test_the_participants_tab_leads_with_the_branding_page() -> None:
     tabs, row = _tabs(ALL, home_of("/admin/organisations/{org}/branding"))
 
     assert tabs["admin.tab.participants"] == BRANDING
-    assert row == ["admin.tab.branding", "admin.tab.channels", "admin.tab.texts"]
+    assert row == ["admin.tab.branding", "admin.tab.texts"]
 
 
 def test_without_branding_the_tab_opens_at_the_first_page_the_admin_may_see() -> None:
     granted = ALL - {Permission.BRANDING_MANAGE}
 
-    tabs, row = _tabs(granted, home_of("/admin/organisations/{org}/channels"))
+    tabs, row = _tabs(granted, home_of("/admin/organisations/{org}/texts"))
 
-    assert tabs["admin.tab.participants"] == CHANNELS  # nobody loses the way to Channels
-    assert row == ["admin.tab.channels", "admin.tab.texts"]
+    assert tabs["admin.tab.participants"] == TEXTS
+    assert row == []
+
+
+def test_the_integrations_are_a_sub_tab_of_the_overview() -> None:
+    """ADR 0131 point 9: every connection to an outside platform has one home, under Overview."""
+    _, row = _tabs(ALL, home_of("/admin/organisations/{org}/integrations"))
+
+    assert "admin.tab.organisation_integrations" in row
+    assert "admin.tab.texts" not in row
 
 
 def test_a_single_visible_page_has_a_tab_but_no_second_row() -> None:

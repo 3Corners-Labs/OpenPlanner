@@ -2297,7 +2297,26 @@ msgid "admin.integrations.step.group"
 msgstr "Per group: Check integration on the group's settings, with a probe meeting and a probe task from start to end."
 
 msgid "admin.integrations.step.organisation"
-msgstr "Per organisation: email, SMS and an own contact-center connection are on the organisation's Channels tab."
+msgstr "Per organisation: email, SMS, the contact center and the alerts to the team are on the organisation's Integrations tab, with steps of their own."
+
+msgid "admin.org_integrations.title"
+msgstr "Integrations"
+
+msgid "admin.org_integrations.lead"
+msgstr "Every connection of this organisation to another platform: the mail server, the SMS service, the contact center and the alerts to the team. Secrets are stored encrypted and never shown."
+
+msgid "admin.org_integrations.step.email"
+msgstr "Email: save the mail server, send a test email and check the sender domain."
+
+msgid "admin.org_integrations.step.sms"
+msgstr "SMS: save the SMS service's details."
+
+msgid "admin.org_integrations.step.contact_center"
+msgstr "Contact center: save the connection. OpenPlanner registers the webhook address itself; when that fails, the card says so."
+
+msgid "admin.org_integrations.step.alerts"
+msgstr "Alerts to the team: add an email address or Webex space and send a test alert."
+
 
 msgid "admin.integrations.refresh_warning"
 msgstr "The Webex Service App's refresh token expires on {date}. Generate a new one in time (runbook)."
@@ -3012,9 +3031,6 @@ msgstr "The texts have been saved. New messages use them straight away."
 
 msgid "admin.channels.title"
 msgstr "Message channels"
-
-msgid "admin.channels.lead"
-msgstr "The mail server and SMS service through which participants receive messages from this organisation."
 
 msgid "admin.integrations.channels_lead"
 msgstr "Mail server and SMS service per organisation. Choose an organisation to configure them."
@@ -8389,8 +8405,8 @@ msgstr "Branding"
 msgid "admin.tab.participants"
 msgstr "Participants"
 
-msgid "admin.tab.channels"
-msgstr "Channels"
+msgid "admin.tab.organisation_integrations"
+msgstr "Integrations"
 
 msgid "admin.tab.contact"
 msgstr "Contact"

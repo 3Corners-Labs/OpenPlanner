@@ -228,7 +228,7 @@ zetten.
 ## Stap 11. De bot voor meldingen
 
 Scherm: **developer.webex.com → My Webex Apps → Create a New App → Bot**, daarna in OpenPlanner
-**Organisaties → organisatie → Deelnemers → Kanalen**, kaart **Meldingen aan beheerders**
+**Organisaties → organisatie → Overzicht → Koppelingen**, kaart **Meldingen aan beheerders**
 (alleen de superuser).
 
 Meldingen over de koppeling (verstoord of onbereikbaar, taken die niet terugkwamen, een
@@ -250,4 +250,4 @@ een Webex-ruimte. Voor een Webex-ruimte:
 
 Een melding bevat alleen codes, de organisatie, de groep, het tijdstip en een link naar het
 portaal, nooit gegevens van deelnemers. Meer over herhalen en tellen staat in
-[Kanalen](channels.md).
+[Koppelingen van de organisatie](organisation-integrations.md).

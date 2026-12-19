@@ -130,7 +130,7 @@ ends is in [Setting up the contact center](contact-center-setup.md), step 10.
 ### The team's Webex space (fallback)
 
 Optional. The id of the team's Webex space. During a fallback the organisation's bot (see *Alerts
-to administrators* on Channels) posts a message there, and for each appointment that lands in the
+to administrators* on the organisation's Integrations) posts a message there, and for each appointment that lands in the
 queue the start time, the first name and a link to the queue. Never the link to the call: only
 whoever picks the appointment up gets that. Those messages stay in Webex after OpenPlanner has
 deleted the appointment's data; see [Setting up the contact center](contact-center-setup.md),

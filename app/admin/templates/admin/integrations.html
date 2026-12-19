@@ -1,4 +1,5 @@
 {% extends "admin/layout.html" %}
+{% from "admin/_test_steps.html" import test_steps with context %}
 {% block title %}{{ _("admin.integrations.title") }} – {{ _("admin.title") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -7,19 +8,13 @@
     <p class="page-header__lead">{{ _("admin.integrations.lead") }}</p>
   </div>
 </div>
-<section class="card" aria-labelledby="steps-heading">
-  <div class="card__header">
-    <h2 id="steps-heading">{{ _("admin.integrations.steps_title") }}</h2>
-    <p class="card__lead">{{ _("admin.integrations.steps_lead") }}</p>
-  </div>
-  <ol>
-    <li><a href="#service-app">{{ _("admin.integrations.step.service_app") }}</a></li>
-    <li><a href="#registrations">{{ _("admin.integrations.step.registrations") }}</a></li>
-    <li><a href="#delivery">{{ _("admin.integrations.step.delivery") }}</a></li>
-    <li><a href="#groups">{{ _("admin.integrations.step.group") }}</a></li>
-    <li><a href="#channels">{{ _("admin.integrations.step.organisation") }}</a></li>
-  </ol>
-</section>
+{{ test_steps([
+  ("#service-app", _("admin.integrations.step.service_app")),
+  ("#registrations", _("admin.integrations.step.registrations")),
+  ("#delivery", _("admin.integrations.step.delivery")),
+  ("#groups", _("admin.integrations.step.group")),
+  ("#channels", _("admin.integrations.step.organisation")),
+]) }}
 {% if view.refresh_expiring_soon %}
 <div class="alert alert--error" role="alert"><p>{{ _("admin.integrations.refresh_warning", date=view.refresh_expires) }}</p></div>
 {% endif %}
@@ -44,7 +39,7 @@
     <tbody>
       {% for overview in channels %}
       <tr>
-        <th scope="row"><a href="/admin/organisations/{{ overview.organisation.slug }}/channels">{{ overview.organisation.name }}</a></th>
+        <th scope="row"><a href="/admin/organisations/{{ overview.organisation.slug }}/integrations">{{ overview.organisation.name }}</a></th>
         {% for channel in overview.channels.values() %}
         <td>{% if channel and channel.ready %}<span class="chip chip--success">{{ _("admin.channels.ready") }}</span>{% elif channel %}<span class="chip chip--warning">{{ _("admin.channels.secret_missing") }}</span>{% else %}<span class="chip">{{ _("admin.channels.not_configured") }}</span>{% endif %}</td>
         {% endfor %}
@@ -109,7 +104,7 @@
     <thead><tr><th scope="col">{{ _("admin.integrations.col.organisation") }}</th><th scope="col">{{ _("admin.delivery.paused_dropped") }}</th></tr></thead>
     <tbody>
       {% for row in health.paused %}
-      <tr><th scope="row"><a href="/admin/organisations/{{ row.organisation }}/channels#contact-center">{{ row.organisation }}</a></th><td>{{ row.dropped }}</td></tr>
+      <tr><th scope="row"><a href="/admin/organisations/{{ row.organisation }}/integrations#contact-center">{{ row.organisation }}</a></th><td>{{ row.dropped }}</td></tr>
       {% endfor %}
     </tbody>
   </table>

@@ -16,7 +16,7 @@ from starlette.responses import HTMLResponse, Response
 from app.adapters.contact_centers import DESCRIPTORS, INBOUND
 from app.admin import forms
 from app.admin.authz import AdminContext
-from app.admin.channel_fields import Manage, channels_url, secret_field, value_of
+from app.admin.channel_fields import Manage, integrations_url, secret_field, value_of
 from app.admin.delivery_status import delivery_view
 from app.admin.forms import Field, FormData, moment_label
 from app.admin.pages import Locale, SameOrigin
@@ -66,7 +66,7 @@ ROTATED_DONE = {
 
 def _back(org: str, done: str) -> Response:
     """Return to the card on the organisation's *Kanalen* page with confirmation ``done``."""
-    return forms.redirect_done(channels_url(org), done, anchor=CONNECTION_ANCHOR)
+    return forms.redirect_done(integrations_url(org), done, anchor=CONNECTION_ANCHOR)
 
 
 def connection_service(request: Request) -> ContactCenterConnectionService:
@@ -211,7 +211,7 @@ async def connection_view(
     }
 
 
-@router.post("/organisations/{org}/channels/contact-center/webhook-secret")
+@router.post("/organisations/{org}/integrations/contact-center/webhook-secret")
 async def rotate_contact_center_secret(
     request: Request, org: str, _: SameOrigin, context: Manage
 ) -> Response:
@@ -225,7 +225,7 @@ async def rotate_contact_center_secret(
 
 
 @router.post(
-    "/organisations/{org}/channels/contact-center/message-secret", response_class=HTMLResponse
+    "/organisations/{org}/integrations/contact-center/message-secret", response_class=HTMLResponse
 )
 async def make_message_secret(
     request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
@@ -250,11 +250,11 @@ async def make_message_secret(
         locale,
         "admin/message_secret.html",
         context.principal,
-        {"secret": secret, "address": address, "back_url": channels_url(org)},
+        {"secret": secret, "address": address, "back_url": integrations_url(org)},
     )
 
 
-@router.post("/organisations/{org}/channels/contact-center/inbound")
+@router.post("/organisations/{org}/integrations/contact-center/inbound")
 async def set_contact_center_inbound(
     request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
 ) -> Response:
@@ -275,7 +275,7 @@ async def set_contact_center_inbound(
     return _back(org, "contact_center_resumed" if enabled else "contact_center_paused")
 
 
-@router.post("/organisations/{org}/channels/contact-center/delete")
+@router.post("/organisations/{org}/integrations/contact-center/delete")
 async def remove_contact_center(
     request: Request, org: str, _: SameOrigin, context: Manage
 ) -> Response:

@@ -2297,7 +2297,26 @@ msgid "admin.integrations.step.group"
 msgstr "Per groep: Koppeling controleren op de instellingen van de groep, met een proefvergadering en een proeftaak van begin tot eind."
 
 msgid "admin.integrations.step.organisation"
-msgstr "Per organisatie: e-mail, sms en een eigen contactcenterverbinding staan op het tabblad Kanalen van de organisatie."
+msgstr "Per organisatie: e-mail, sms, het contactcenter en de meldingen aan het team staan op het tabblad Koppelingen van de organisatie, met hun eigen stappen."
+
+msgid "admin.org_integrations.title"
+msgstr "Koppelingen"
+
+msgid "admin.org_integrations.lead"
+msgstr "Elke koppeling van deze organisatie met een ander platform: de mailserver, de sms-dienst, het contactcenter en de meldingen aan het team. Geheimen worden versleuteld bewaard en nooit getoond."
+
+msgid "admin.org_integrations.step.email"
+msgstr "E-mail: sla de mailserver op, verstuur een testmail en controleer het afzenderdomein."
+
+msgid "admin.org_integrations.step.sms"
+msgstr "Sms: sla de gegevens van de sms-dienst op."
+
+msgid "admin.org_integrations.step.contact_center"
+msgstr "Contactcenter: sla de verbinding op. OpenPlanner registreert het webhookadres zelf; lukt dat niet, dan staat dat op de kaart."
+
+msgid "admin.org_integrations.step.alerts"
+msgstr "Meldingen aan het team: voeg een e-mailadres of Webex-ruimte toe en verstuur een testmelding."
+
 
 msgid "admin.integrations.refresh_warning"
 msgstr "Het verversingstoken van de Webex Service App verloopt op {date}. Genereer tijdig een nieuw token (runbook)."
@@ -3012,9 +3031,6 @@ msgstr "De teksten zijn opgeslagen. Nieuwe berichten gebruiken ze meteen."
 
 msgid "admin.channels.title"
 msgstr "Berichtkanalen"
-
-msgid "admin.channels.lead"
-msgstr "Via welke mailserver en welke sms-dienst deelnemers berichten van deze organisatie krijgen."
 
 msgid "admin.integrations.channels_lead"
 msgstr "Mailserver en sms-dienst per organisatie. Kies een organisatie om ze in te stellen."
@@ -8402,8 +8418,8 @@ msgstr "Huisstijl"
 msgid "admin.tab.participants"
 msgstr "Deelnemers"
 
-msgid "admin.tab.channels"
-msgstr "Kanalen"
+msgid "admin.tab.organisation_integrations"
+msgstr "Koppelingen"
 
 msgid "admin.tab.contact"
 msgstr "Contact"

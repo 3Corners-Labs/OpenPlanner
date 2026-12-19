@@ -133,7 +133,7 @@ eindigt, staat in [Contactcenter inrichten](contact-center-setup.md), stap 10.
 ### Webex-ruimte van het team (terugval)
 
 Optioneel. Het id van de Webex-ruimte van het team. Bij terugval plaatst de bot van de organisatie
-(zie *Meldingen aan beheerders* op Kanalen) daar een bericht, en per afspraak die in de wachtrij
+(zie *Meldingen aan beheerders* op Koppelingen van de organisatie) daar een bericht, en per afspraak die in de wachtrij
 komt de begintijd, de voornaam en een link naar de wachtrij. Nooit de link naar het gesprek: die
 krijgt alleen wie de afspraak oppakt. Die berichten blijven in Webex staan nadat OpenPlanner de
 gegevens van de afspraak heeft verwijderd; zie [Contactcenter inrichten](contact-center-setup.md),

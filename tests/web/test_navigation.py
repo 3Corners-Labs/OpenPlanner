@@ -180,14 +180,12 @@ def test_the_organisation_is_an_object_page_with_five_tabs() -> None:
         "organisation.login",
         "organisation.configuration",
         "organisation.usage",
+        "organisation.integrations",
     ]
     # ADR 0105: what participants see and receive, in one tab; the branding page is its own.
     participants = organisation.tabs[1]
     assert participants.path == "/admin/organisations/{org}/branding"
-    assert [sub.key for sub in participants.subtabs] == [
-        "organisation.channels",
-        "organisation.texts",
-    ]
+    assert [sub.key for sub in participants.subtabs] == ["organisation.texts"]
 
 
 def test_groups_and_organisations_are_entries_of_manage() -> None:

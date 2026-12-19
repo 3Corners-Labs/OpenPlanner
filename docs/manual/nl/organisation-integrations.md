@@ -1,12 +1,30 @@
-# Kanalen
+# Koppelingen van de organisatie
 
-Op dit scherm legt de superuser per organisatie vast hoe berichten aan deelnemers de deur uit
-gaan: de mailserver (SMTP) voor e-mail en de sms-gateway voor sms. U opent het via
-**Organisaties → organisatie → Deelnemers → Kanalen**. Wachtwoorden en API-sleutels zijn alleen te schrijven:
+Op dit scherm legt de superuser elke koppeling van een organisatie met een ander platform vast: de
+mailserver (SMTP) voor e-mail, de sms-gateway voor sms, het eigen contactcenter en de meldingen aan
+het team. U opent het via **Organisaties → organisatie → Overzicht → Koppelingen**; het oude adres
+van het scherm **Kanalen** leidt hierheen. Wachtwoorden en API-sleutels zijn alleen te schrijven:
 het veld is altijd leeg, en een leeg veld laat het opgeslagen geheim staan (ADR 0022). Een
 wachtwoord wordt opgeslagen precies zoals u het typt, met spaties aan het begin of eind. Een
-API-sleutel gaat in een HTTP-header mee: alleen de letters A–Z, cijfers en leestekens, zonder
-spatie aan het begin of eind; het scherm weigert een andere sleutel met een melding bij het veld.
+API-sleutel gaat in een HTTP-header mee: alleen de letters A–Z, cijfers en leestekens, zonder spatie
+aan het begin of eind; het scherm weigert een andere sleutel met een melding bij het veld. De
+koppelingen van de installatie zelf (de Service App van Webex) staan op **Platform → Koppelingen**
+([uitleg](integrations.md)).
+
+## Zo test u de koppelingen
+
+Bovenaan het scherm staat de volgorde waarin u test; elke stap linkt naar de kaart die hem doet.
+Werk van boven naar beneden:
+
+1. **E-mail**: sla de mailserver op, verstuur een testmail en controleer het afzenderdomein.
+2. **Sms**: sla de gegevens van de sms-dienst op.
+3. **Contactcenter**: sla de verbinding op. OpenPlanner meldt het webhookadres zelf aan bij het
+   contactcenter; lukt dat niet, dan staat dat op de kaart.
+4. **Meldingen aan het team**: voeg een e-mailadres of Webex-ruimte toe en verstuur een
+   testmelding.
+5. **Per groep**: open de groep vanaf het overzicht van de organisatie en kies **Koppeling
+   controleren** op de instellingen van de groep. Die controle maakt een proefvergadering en een
+   proeftaak van begin tot eind.
 
 ## E-mail
 

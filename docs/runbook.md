@@ -1542,7 +1542,7 @@ a quick tunnel that does not do that cannot be used with a list. Do not set
 #### Chat messages of a conversation task (ADR 0123 step 7b)
 
 A service with a conversation task needs the contact center to deliver the staff member's
-messages to OpenPlanner. In the portal, on the organisation's *Channels* page, card *Contact
+messages to OpenPlanner. In the portal, on the organisation's *Koppelingen* page, card *Contact
 center*, section *Chat messages*: **Make a secret for this address**; the next page shows the
 address (`{WEBHOOK_BASE_URL}/webhooks/contact-center/webex_cc/{org}/messages`) and the secret
 once. Set both as the webhook address and secret of the messaging asset in Control Hub. The task
@@ -1560,7 +1560,7 @@ the migration `0121` loses nothing it knew, and a downgrade to before it drops t
 `POST /b/m/{ref}/call/chat` and reads through `GET /b/m/{ref}/call/chat`; both are open during
 maintenance like the call itself. A participant who says a message did not arrive: the message is
 stored first and taken back when the contact center cannot be reached, and the page then says "not
-sent" and keeps the text (a `503` with `unavailable`): look at the connection's card on *Channels*
+sent" and keeps the text (a `503` with `unavailable`): look at the connection's card on the organisation's *Koppelingen*
 and the contact center's status; a `403` on the append is `messaging_not_configured` (the feature or
 channel is not set up) and never turns into a work item. A message that stays *Verzonden* (sent)
 was accepted, or its answer was lost after the request may have arrived (it is then not taken back), and not confirmed: the subscription must include `task-message:appended`. A chat that
@@ -1704,7 +1704,7 @@ prove that Webex or WxCC send events. For that, check `webhooks-list` (all `CURR
 #### Webhooks refused for their network (ADR 0124)
 
 A webhook address can carry a list of allowed source networks: an organisation's own list on its
-connection card (*Kanalen*, contact center), and the installation's defaults under *Advanced
+connection card (the organisation's *Koppelingen*, contact center), and the installation's defaults under *Advanced
 settings* (`WEBHOOK_SOURCE_NETWORKS_VIDEO`, `WEBHOOK_SOURCE_NETWORKS_CONTACT_CENTER`, class C). A
 list is defence in depth: the supplier's ranges are shared by all its customers, so the signature is
 what stops a stranger, and a list that has gone stale refuses the supplier itself. Calls refused for
@@ -1893,8 +1893,8 @@ marked `failed` in the `jobs` table (`last_error` holds the exception type). Wit
 
 ## Mail and SMS (ADR 0022)
 
-Each organisation's mail server and SMS service are set by a superuser under **Koppelingen →
-Berichtkanalen** (`/admin/organisations/{org}/channels`). Passwords and SMS API keys are
+Each organisation's mail server and SMS service are set by a superuser under the organisation's **Overview →
+Koppelingen** (`/admin/organisations/{org}/integrations`). Passwords and SMS API keys are
 stored encrypted with `SETTINGS_ENCRYPTION_KEY`; without that key they cannot be saved
 (the form says so). Changes apply to the next message, no restart needed.
 
@@ -2890,7 +2890,7 @@ installation opens its secrets under either key.
 `webhook_secret_overlap_minutes` (class C, default 60, 0 to 1440, *Advanced settings*), so no event
 is refused while the platform takes up the new one.
 
-*An organisation's secret*: on the organisation's *Kanalen* page press *Make a new webhook secret*.
+*An organisation's secret*: on the organisation's *Koppelingen* page press *Make a new webhook secret*.
 The server makes the secret and tells the platform (the card says what came of it). The card then
 says until when the previous secret still works. A rotation inside that time stops the previous
 secret at once, together with the one before it. In *Deliveries seen* the count *Verified with the
@@ -3326,7 +3326,7 @@ number. A booking id links to that booking's timeline.
 | Skipped, `stale` | The appointment moved or was cancelled after the job was planned | nothing; the new time has its own jobs |
 | Skipped, `no_recipient` | No contact details (already purged, or no phone number for an SMS) | nothing, unless it happens for new bookings |
 | Will be retried, `<code>` | Failed, tried again after 1, 5, 15 minutes | watch for the next attempt; see the code below |
-| Failed, `channel_not_configured` | The organisation has no sender on that channel | set up mail/SMS under Channels (superuser) |
+| Failed, `channel_not_configured` | The organisation has no sender on that channel | set up mail/SMS under the organisation's Koppelingen (superuser) |
 | Failed, other `<code>` | Gave up after the last attempt, or a refusal | look up the code under the integration's section of this runbook |
 
 Every category has its own retention (ADR 0040): admin actions `AUDIT_RETENTION_DAYS`

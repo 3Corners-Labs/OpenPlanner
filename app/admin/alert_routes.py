@@ -10,7 +10,7 @@ the bot token are never written to the audit log, a log line or a URL.
     POST /admin/integrations/alerts/targets/{target_id}/remove       remove one
     POST /admin/integrations/alerts/targets/{target_id}/test         send a test alert
     POST /admin/integrations/alerts/bot                              set or clear the bot token
-    POST /admin/organisations/{org}/channels/alerts/...               the same for an organisation
+    POST /admin/organisations/{org}/integrations/alerts/...          the same for an organisation
 """
 
 from typing import Annotated
@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 
 from app.admin.authz import AdminContext, RequirePermission
+from app.admin.channel_fields import integrations_url
 from app.admin.forms import raise_refusal, read_form, redirect_done
 from app.admin.pages import Locale, SameOrigin
 from app.domain.alert_delivery import AlertTargetService
@@ -60,16 +61,12 @@ def alert_service(request: Request) -> AlertTargetService:
 
 def _page(organisation: str | None) -> str:
     """Return the page that shows the card of the scope."""
-    return (
-        f"/admin/organisations/{organisation}/channels" if organisation else "/admin/integrations"
-    )
+    return integrations_url(organisation) if organisation else "/admin/integrations"
 
 
 def _action(organisation: str | None) -> str:
     """Return the base path the card's forms post to."""
-    if organisation:
-        return f"/admin/organisations/{organisation}/channels/alerts"
-    return "/admin/integrations/alerts"
+    return f"{_page(organisation)}/alerts"
 
 
 async def alert_view(
@@ -196,7 +193,7 @@ async def platform_bot(
     return await _bot(request, locale, context.principal, None)
 
 
-@router.post("/organisations/{org}/channels/alerts/targets")
+@router.post("/organisations/{org}/integrations/alerts/targets")
 async def add_organisation_target(
     request: Request, locale: Locale, org: str, _: SameOrigin, context: Organisation
 ) -> Response:
@@ -204,7 +201,7 @@ async def add_organisation_target(
     return await _add(request, locale, context.principal, org)
 
 
-@router.post("/organisations/{org}/channels/alerts/targets/{target_id}/remove")
+@router.post("/organisations/{org}/integrations/alerts/targets/{target_id}/remove")
 async def remove_organisation_target(
     request: Request, org: str, target_id: int, _: SameOrigin, context: Organisation
 ) -> Response:
@@ -212,7 +209,7 @@ async def remove_organisation_target(
     return await _remove(request, context.principal, org, target_id)
 
 
-@router.post("/organisations/{org}/channels/alerts/targets/{target_id}/test")
+@router.post("/organisations/{org}/integrations/alerts/targets/{target_id}/test")
 async def send_organisation_test(
     request: Request, org: str, target_id: int, _: SameOrigin, context: Organisation
 ) -> Response:
@@ -220,7 +217,7 @@ async def send_organisation_test(
     return await _test(request, context.principal, org, target_id)
 
 
-@router.post("/organisations/{org}/channels/alerts/bot")
+@router.post("/organisations/{org}/integrations/alerts/bot")
 async def organisation_bot(
     request: Request, locale: Locale, org: str, _: SameOrigin, context: Organisation
 ) -> Response:
