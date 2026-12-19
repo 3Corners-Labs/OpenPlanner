@@ -28,10 +28,11 @@ beperkt tot die organisatie. Alleen de superuser kan een organisatie aanmaken.
     ([uitleg](organisation-texts.md)).
   - **Inbedding**: op welke websites de widget van de organisatie mag staan
     ([uitleg](embedding.md)).
+  - **Koppelingen**: de mailserver, de sms-gateway, het contactcenter en de meldingen aan het
+    team, met de volgorde waarin u ze test ([uitleg](organisation-integrations.md)); alleen de
+    superuser.
 - **Huisstijl**: naam, logo, kleuren en lettertypen van de afspraakpagina's
   ([uitleg](branding.md)); alleen de superuser.
-- **Kanalen**: de mailserver en de sms-gateway van de organisatie ([uitleg](channels.md));
-  alleen de superuser.
 - **Contact**: de contactalternatieven die deelnemers zien bij een sluiting
   ([uitleg](organisation-contacts.md)).
 - **Feestdagen**: welke feestdagkalenders de groepen van de organisatie volgen. De kalenders

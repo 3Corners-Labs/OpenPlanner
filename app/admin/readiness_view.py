@@ -37,7 +37,7 @@ STATES: dict[State, str] = {
 FIXED_ON: dict[Item, tuple[str, str]] = {
     Item.STAFFING: ("group.planning", ""),
     Item.TEXTS: ("group.texts", ""),
-    Item.CHANNELS: ("organisation.channels", ""),
+    Item.CHANNELS: ("organisation.integrations", ""),
     Item.CHECK: ("group.settings", "#check"),
     Item.BRANDING: ("organisation.participants", ""),
     Item.CONTACT: ("organisation.contact", ""),

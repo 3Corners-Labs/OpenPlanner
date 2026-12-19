@@ -21,7 +21,7 @@ The page lists the group's reminder rules: the channel, the moment, and a status
 status **Configured** when its channel can send, and **Not configured** when it cannot. A red
 notice above the list says so when at least one rule has a channel that is not set up: those
 messages are not sent until a superuser sets up the channel under Integrations (see
-[Channels](channels.md)). Email also counts as configured when the platform itself has an email
+[the organisation's Integrations](organisation-integrations.md)). Email also counts as configured when the platform itself has an email
 server set.
 
 Changes apply to new bookings. Reminders already planned for existing bookings stay, so nobody

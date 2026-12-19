@@ -301,6 +301,16 @@ _OPERATIONS = (
         "Housekeeping deleted change requests past `agent_change_request_retention_days`.",
     ),
     _e(
+        "components.vendor_manifest_unreadable",
+        _OPS,
+        "warning",
+        "error",
+        "A vendored manifest could not be read for the components page: {error}.",
+        "A `manifest.json` under `app/web/static/vendor/` is not valid, so *Handleiding* → "
+        "*Open-sourcecomponenten* lists no front-end files.",
+        "A bug in the image: report it; `tests/web/test_vendor.py` should have caught it.",
+    ),
+    _e(
         "reschedule.auto_sent",
         _OPS,
         "info",
@@ -2003,6 +2013,24 @@ _AUDIT = (
         "",
         "The Webex service app was checked: {outcome}.",
         "An admin checked the platform's Webex service app.",
+    ),
+    _e(
+        "integration.registrations_check",
+        _AUD,
+        "outcome",
+        "",
+        "The webhook registrations at Webex and Contact Center were checked: {outcome}.",
+        "An admin listed every webhook and subscription that points at this installation.",
+        "On failure: *Koppelingen* names what is stale or missing (runbook, Webex step 8).",
+    ),
+    _e(
+        "integration.delivery_test",
+        _AUD,
+        "outcome",
+        "",
+        "The webhook delivery self-test ran: {outcome}.",
+        "An admin sent signed test events through the public webhook address.",
+        "On failure: *Koppelingen* names the endpoint and what came back.",
     ),
     _e(
         "logging.destination",

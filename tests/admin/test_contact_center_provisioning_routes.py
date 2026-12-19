@@ -57,7 +57,7 @@ async def test_the_comparison_shows_what_is_there_and_what_is_missing(site: Site
     assert "Ontbreekt" in page
     assert "Naam uit de groep, zonder prefix" in page
     assert "1 aanwezig, 1 ontbreekt, 0 in de weg, 0 onbekend" in page
-    assert 'href="/admin/organisations/demo/channels"' in page
+    assert 'href="/admin/organisations/demo/integrations"' in page
 
 
 async def test_the_card_links_to_the_page_once_connected(site: Site) -> None:

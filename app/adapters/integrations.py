@@ -19,10 +19,11 @@ from app.adapters.crypto import SecretBox
 from app.adapters.db.credentials import CredentialStore
 from app.adapters.db.probes import ProbeReports
 from app.adapters.db.reports import ReportStore
-from app.adapters.group_check import CheckerConfig, PlatformChecker
+from app.adapters.group_check import PlatformChecker
 from app.adapters.organisation_dispatch import OrganisationWxcc
 from app.adapters.webex_auth import AuthorizedClient, ServiceAppConfig, WebexTokens
 from app.adapters.webex_meetings import WebexMeetings
+from app.adapters.webhook_checks import webhook_targets
 from app.adapters.wxcc import wxcc_tasks
 from app.config import Settings
 from app.domain.call_client import UsesCallPage, call_page_rule
@@ -172,17 +173,10 @@ def build_integrations(
     client = AuthorizedClient(http, tokens, request_log)
     video = WebexMeetings(client, settings.webex_api_base_url, clock)
     dispatcher = tasks if settings.dispatch_configured and settings.wxcc_api_base_url else None
-    webex_secret, wxcc_secret = settings.webex_webhook_secret, settings.wxcc_webhook_secret
     checker = PlatformChecker(
         http,
         tokens,
-        CheckerConfig(
-            webex_base_url=settings.webex_api_base_url,
-            wxcc_base_url=settings.wxcc_api_base_url if dispatcher else None,
-            webhook_base=settings.webhook_base,
-            webex_secret=webex_secret.get_secret_value() if webex_secret else None,
-            wxcc_secret=wxcc_secret.get_secret_value() if wxcc_secret else None,
-        ),
+        webhook_targets(settings),
         clock,
         request_log,
         dispatcher=dispatcher,

@@ -352,7 +352,7 @@ async def test_a_paused_address_reads_as_paused_on_koppelingen_and_the_overview(
     assert "Gepauzeerde adressen" not in before
     assert "Gepauzeerde adressen" in integrations
     assert (
-        '<th scope="row"><a href="/admin/organisations/demo/channels#contact-center">demo</a>'
+        '<th scope="row"><a href="/admin/organisations/demo/integrations#contact-center">demo</a>'
         in (integrations)
     )
     assert "<td>4</td>" in integrations  # the events dropped while it lasts
@@ -383,7 +383,7 @@ async def test_the_card_stays_behind_the_connection_right(site: Site) -> None:
 async def test_an_administrator_of_one_organisation_sees_nothing_of_another(site: Site) -> None:
     """Not the card, not the counts, not the paused state on the status screens."""
     await _connect(site)
-    other = "/admin/organisations/andere/channels"
+    other = "/admin/organisations/andere/integrations"
     saved = await site.client.post(f"{other}/contact-center", data=FORM, headers=SAME_ORIGIN)
     assert saved.status_code == 303
     await _pause(site, "off", org="andere")

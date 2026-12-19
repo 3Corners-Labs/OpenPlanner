@@ -8,6 +8,16 @@ Wat het beheerportaal kan, per scherm. Dezelfde tekst staat in het portaal onder
 **Handleiding** en achter de (i) bij elk invoerveld (ADR 0033). Deelnemers hebben deze
 handleiding niet nodig: hun pagina's leggen zichzelf uit.
 
+Next to the topics, the manual's page in the portal says which version runs and links two pages
+that are not manual files: the **release notes** (`CHANGELOG.md`, shipped in the image) and the
+**open-source components** with version and licence, read from what is installed
+(`app/web/release_notes.py`, `app/adapters/installed_software.py`).
+
+Naast de onderwerpen toont de pagina van de handleiding in het portaal welke versie draait, met
+twee pagina's die geen handleidingbestand zijn: de **release notes** (`CHANGELOG.md`, in het
+image meegeleverd) en de **open-sourcecomponenten** met versie en licentie, gelezen uit wat er
+is geïnstalleerd.
+
 | Screen / scherm | Nederlands | English |
 |---|---|---|
 | Overview / overzicht | [Overzicht](nl/overview.md) | [Overview](en/overview.md) |
@@ -35,7 +45,7 @@ handleiding niet nodig: hun pagina's leggen zichzelf uit.
 | Closure scenarios / scenario's voor een noodsluiting | [Scenario's voor een noodsluiting](nl/closure-scenarios.md) | [Scenarios for an emergency closure](en/closure-scenarios.md) |
 | Group agenda / agenda van de groep | [Agenda van de groep](nl/group-agenda.md) | [Group agenda](en/group-agenda.md) |
 | Maintenance mode / onderhoudsmodus | [Onderhoudsmodus](nl/maintenance.md) | [Maintenance mode](en/maintenance.md) |
-| Channels / kanalen (SMTP, SMS, sender domain) | [Kanalen](nl/channels.md) | [Channels](en/channels.md) |
+| Organisation integrations / koppelingen van de organisatie (SMTP, SMS, sender domain, contact center, alerts) | [Koppelingen van de organisatie](nl/organisation-integrations.md) | [Organisation integrations](en/organisation-integrations.md) |
 | Advanced settings / geavanceerde instellingen | [Geavanceerde instellingen](nl/advanced-settings.md) | [Advanced settings](en/advanced-settings.md) |
 | Data fields and personal data / gegevensvelden en persoonsgegevens | [Gegevensvelden en persoonsgegevens](nl/data-fields.md) | [Data fields and personal data](en/data-fields.md) |
 | Organisation settings / organisatie-instellingen | [Organisatie-instellingen](nl/organisation-settings.md) | [Organisation settings](en/organisation-settings.md) |

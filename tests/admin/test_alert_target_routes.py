@@ -44,17 +44,31 @@ async def test_a_platform_target_is_added_tested_and_removed(site: Site) -> None
 
 async def test_an_organisations_targets_live_on_its_channels_page(site: Site) -> None:
     await site.login_as(SUPER)
-    page = (await site.client.get("/admin/organisations/demo/channels")).text
-    assert 'action="/admin/organisations/demo/channels/alerts/targets"' in page
+    page = (await site.client.get("/admin/organisations/demo/integrations")).text
+    assert 'action="/admin/organisations/demo/integrations/alerts/targets"' in page
     assert "Webex-bot" in page
     empty = await site.client.post(
-        "/admin/organisations/demo/channels/alerts/bot", data={"token": ""}, headers=SAME_ORIGIN
+        "/admin/organisations/demo/integrations/alerts/bot", data={"token": ""}, headers=SAME_ORIGIN
     )
     assert "done=unchanged" in empty.headers["location"]  # an empty field removes nothing
     await site.login_as(ORG_ADMIN)
     refused = await site.client.post(
-        "/admin/organisations/demo/channels/alerts/targets",
+        "/admin/organisations/demo/integrations/alerts/targets",
         data={"kind": "email", "address": "ops@voorbeeld.nl", "min_level": "warning"},
         headers=SAME_ORIGIN,
     )
     assert refused.status_code == 403
+
+
+async def test_a_bot_token_is_taken_as_typed_and_a_blank_one_changes_nothing(site: Site) -> None:
+    await site.login_as(SUPER)
+    bot = "/admin/organisations/demo/integrations/alerts/bot"
+    token = "A" * 40
+
+    blank = await site.client.post(bot, data={"token": "   "}, headers=SAME_ORIGIN)
+    spaced = await site.client.post(bot, data={"token": f"{token} "}, headers=SAME_ORIGIN)
+    saved = await site.client.post(bot, data={"token": token}, headers=SAME_ORIGIN)
+
+    assert "done=unchanged" in blank.headers["location"]
+    assert "done=alert_refused" in spaced.headers["location"]  # never trimmed into another
+    assert "done=alert_bot_saved" in saved.headers["location"]

@@ -240,7 +240,7 @@ async def _configure(site: Site, app: FastAPI) -> None:
             )
             assert sent.status_code == 303, path
     smtp = await post(
-        f"/admin/organisations/{A.slug}/channels/email", data=SMTP, headers=SAME_ORIGIN
+        f"/admin/organisations/{A.slug}/integrations/email", data=SMTP, headers=SAME_ORIGIN
     )
     assert smtp.status_code == 303
     await app.state.live_settings.refresh()  # other processes follow within RELOAD_SECONDS

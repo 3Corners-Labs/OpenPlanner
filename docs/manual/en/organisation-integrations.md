@@ -1,9 +1,28 @@
-# Channels
+# Organisation integrations
 
-On this screen the superuser records, per organisation, how messages to participants leave the
-building: the mail server (SMTP) for email and the SMS gateway for text messages. You open it
-through **Organisations → organisation → Participants → Channels**. Passwords and API keys are write-only: the
-field is always empty, and an empty field keeps the stored secret (ADR 0022).
+On this screen the superuser records every connection of an organisation to another platform: the
+mail server (SMTP) for email, the SMS gateway for text messages, the organisation's own contact
+center and the alerts to the team. You open it through **Organisations → organisation → Overview →
+Integrations**; the old address of the **Channels** screen leads here. Passwords and API keys are
+write-only: the field is always empty, and an empty field keeps the stored secret (ADR 0022). A
+password is stored exactly as you type it, spaces at the start or end included. An API key travels
+in an HTTP header: only the letters A–Z, digits and punctuation, without a space at its start or
+end; the screen refuses another key with a message at the field. The installation's own integrations
+(the Webex Service App) are on **Platform → Integrations** ([more](integrations.md)).
+
+## How to test the integrations
+
+The top of the screen lists the order in which to test; each step links to the card that runs
+it. Work from top to bottom:
+
+1. **Email**: save the mail server, send a test email and check the sender domain.
+2. **SMS**: save the SMS service's details.
+3. **Contact center**: save the connection. OpenPlanner registers the webhook address with the
+   contact center itself; when that fails, the card says so.
+4. **Alerts to the team**: add an email address or Webex space and send a test alert.
+5. **Per group**: open the group from the organisation's overview and choose **Check
+   integration** on the group's settings. That check runs a probe meeting and a probe task from
+   start to end.
 
 ## Email
 

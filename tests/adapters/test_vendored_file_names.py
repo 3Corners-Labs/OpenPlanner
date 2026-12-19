@@ -1,7 +1,5 @@
 """What a vendored manifest may name, and when it is read (ADR 0123 point 3)."""
 
-import hashlib
-import json
 import os
 from pathlib import Path
 
@@ -9,16 +7,12 @@ import pytest
 
 from app.adapters import vendored_files
 from app.adapters.vendored_files import FileTrust, VendoredFile, load
+from tests.support.vendored import write_vendored
 
 
 def _manifest(folder: Path, name: str, data: bytes | None = None) -> Path:
     """Write a manifest that names ``name`` and, with ``data``, a checksum of it."""
-    fields: dict[str, object] = {"name": "x", "version": "1", "source": "s", "file": name}
-    if data is not None:
-        fields["checksum"] = {"version": "1", "sha256": hashlib.sha256(data).hexdigest()}
-    path = folder / "manifest.json"
-    path.write_text(json.dumps(fields))
-    return path
+    return write_vendored(folder, file=name, checksum_of=data)
 
 
 def test_a_manifest_that_names_a_path_is_refused_and_means_no_file(tmp_path: Path) -> None:

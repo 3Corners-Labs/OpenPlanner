@@ -26,9 +26,10 @@ Groups list narrowed to that organisation. Only the superuser can create an orga
   - **Texts**: the organisation's own wording of the pages and messages to participants
     ([more](organisation-texts.md)).
   - **Embedding**: which websites may carry the organisation's widget ([more](embedding.md)).
+  - **Integrations**: the mail server, the SMS gateway, the contact center and the alerts to the
+    team, with the order in which to test them ([more](organisation-integrations.md)); superuser
+    only.
 - **Branding**: name, logo, colours and fonts of the appointment pages ([more](branding.md));
-  superuser only.
-- **Channels**: the organisation's mail server and SMS gateway ([more](channels.md));
   superuser only.
 - **Contact**: the alternative contact options participants see during a closure
   ([more](organisation-contacts.md)).

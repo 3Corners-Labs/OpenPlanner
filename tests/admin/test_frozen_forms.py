@@ -59,7 +59,7 @@ async def test_superuser_keeps_integrations_and_the_check_but_not_the_rest(site:
     await maintenance(site).switch_on_host("host-cli", MaintenanceReason.OTHER)
     await site.login_as(SUPER)
 
-    channels = forms((await site.client.get("/admin/organisations/demo/channels")).text)
+    channels = forms((await site.client.get("/admin/organisations/demo/integrations")).text)
     settings = dict(forms((await site.client.get("/admin/groups/demo/settings")).text))
 
     assert channels

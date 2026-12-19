@@ -294,6 +294,7 @@ FIELD_MESSAGES: dict[str, str] = {
     "smtp_security": "admin.form.error.smtp_security",
     "smtp_username": "admin.form.error.integration_text",
     "smtp_credential": "admin.form.error.smtp_credential",
+    "smtp_credential_missing": "admin.form.error.smtp_credential_missing",
     "sender_address": "admin.form.error.sender_address",
     "sender_name": "admin.form.error.sender_name",
     "reply_to_address": "admin.form.error.reply_to_address",
@@ -301,6 +302,7 @@ FIELD_MESSAGES: dict[str, str] = {
     "sms_provider": "admin.form.error.sms_provider",
     "sms_api_base_url": "admin.form.error.sms_api_base_url",
     "sms_api_key": "admin.form.error.sms_api_key",
+    "sms_api_key_missing": "admin.form.error.sms_api_key_missing",
     "sms_sender_id": "admin.form.error.sms_sender_id",
     "sms_country_code": "admin.form.error.sms_country_code",
     "test_recipient": "admin.form.error.test_recipient",
@@ -353,6 +355,8 @@ FIELD_TARGET: dict[str, str] = {
     "subject_skill_ids": "subjects",
     **ROUTING_TARGETS,
     **CONNECTION_TARGETS,
+    "smtp_credential_missing": "smtp_credential",
+    "sms_api_key_missing": "sms_api_key",
 }
 """Schedule-level refusals are linked to the input the admin most likely needs to change."""
 
@@ -530,20 +534,39 @@ class Field:
 class FormData:
     """Submitted form values with parse errors collected per field.
 
+    Every value is trimmed of surrounding white space, except through ``secret``: a password
+    or key belongs to another system and is kept exactly as typed (ADR 0008).
+
     Args:
-        values: The submitted strings (already stripped of surrounding white space here).
+        values: The submitted strings, as the browser sent them.
         gettext: Translates error messages.
     """
 
     def __init__(self, values: Mapping[str, str], gettext: BoundGettext) -> None:
-        """Keep the trimmed values; no error yet."""
+        """Keep the trimmed values and, for ``secret``, the untouched ones; no error yet."""
         self.values = {key: value.strip() for key, value in values.items()}
+        self._raw = dict(values)
         self.errors: list[FormError] = []
         self._ = gettext
 
     def text(self, name: str) -> str:
         """Return the submitted text of ``name`` ('' when absent)."""
         return self.values.get(name, "")
+
+    def secret(self, name: str) -> str | None:
+        """Return the write-only secret ``name`` exactly as typed, spaces included.
+
+        A provider may issue a password that starts or ends with a space; trimming it would
+        store another password and break the login later. ``None`` when the input is absent,
+        empty or only white space: the admin typed no new secret and the stored one is kept.
+        The domain decides whether the secret's shape is acceptable.
+        """
+        raw = self._raw.get(name, "")
+        return raw if raw.strip() else None
+
+    def value(self, name: str, *, secret: bool) -> str | None:
+        """Return ``secret(name)`` for a write-only input, else ``text(name)``."""
+        return self.secret(name) if secret else self.text(name)
 
     def optional_text(self, name: str) -> str | None:
         """Return the submitted text, or ``None`` when empty."""

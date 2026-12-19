@@ -225,7 +225,7 @@ team's agents in it. The organisation chooses this by switching the fallback on 
 ## Step 11. The bot for alerts
 
 Screen: **developer.webex.com → My Webex Apps → Create a New App → Bot**, then in OpenPlanner
-**Organisations → organisation → Participants → Channels**, card **Alerts to administrators**
+**Organisations → organisation → Overview → Integrations**, card **Alerts to administrators**
 (superuser only).
 
 Alerts about the connection (degraded or down, tasks that were not reported back, a failed
@@ -245,4 +245,4 @@ For a Webex space:
    and the message is in the space; if not, check the bot's token and the room id.
 
 An alert holds only codes, the organisation, the group, the time and a link into the portal,
-never participants' data. More on repeating and counting is in [Channels](channels.md).
+never participants' data. More on repeating and counting is in [the organisation's Integrations](organisation-integrations.md).

@@ -1,7 +1,5 @@
 """The Service App check behind ``wxcc-check`` and the button on Koppelingen (ADR 0082)."""
 
-import hashlib
-import json
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -18,6 +16,7 @@ from app.adapters.vendored_files import VendoredFile
 from app.domain.guest_access import GUEST_FACT, GUEST_PROBE
 from tests.fakes.clock import FixedClock
 from tests.fakes.tokens import webex_tokens
+from tests.support.vendored import write_vendored
 
 WEBEX = "https://webexapis.com/v1"
 WXCC = "https://api.wxcc-eu1.cisco.com"
@@ -71,9 +70,7 @@ async def test_the_guest_token_is_asked_for_only_when_the_embedded_call_is_on() 
 async def test_the_sdk_file_is_judged_only_while_the_embedded_call_is_on(tmp_path: Path) -> None:
     folder = tmp_path / "webex"
     folder.mkdir()
-    (folder / "meetings.min.js").write_bytes(b"x")
-    manifest = {"name": "w", "version": "1", "source": "s", "file": "meetings.min.js"}
-    (folder / "manifest.json").write_text(json.dumps(manifest))
+    write_vendored(folder, file="meetings.min.js", content=b"x", name="w")
 
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={})
@@ -96,8 +93,7 @@ async def test_the_sdk_file_is_judged_only_while_the_embedded_call_is_on(tmp_pat
     assert "docs/runbook.md" in line[0].hint
     assert [r.name for r in without_service_app] == ["token refresh", SDK_FILE_CHECK]
     # A whole file passes; the hint carries no path and no checksum.
-    manifest["checksum"] = {"version": "1", "sha256": hashlib.sha256(b"x").hexdigest()}
-    (folder / "manifest.json").write_text(json.dumps(manifest))
+    write_vendored(folder, file="meetings.min.js", content=b"x", checksum_of=b"x", name="w")
     whole = await service_app_check(
         http, tokens, WEBEX, None, CLOCK, embedded_call_enabled=True, sdk=sdk
     )

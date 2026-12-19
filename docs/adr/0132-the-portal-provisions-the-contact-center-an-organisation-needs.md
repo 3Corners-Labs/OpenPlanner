@@ -104,8 +104,8 @@ What constrains the answer:
    and needs its own entry in `docs/dataflow.md` and the DPIA. Until that step is decided, the
    page lists which skills the team's agents need, and assigning them stays in Control Hub.
 8. **Its home: the organisation's contact-center connection.** A page *Inrichting* under
-   organisation → *Deelnemers* → *Kanalen*, card *Contactcenter*
-   (`/admin/organisations/{org}/channels/contact-center/provisioning`), registered in
+   organisation → *Overzicht* → *Koppelingen*, card *Contactcenter*
+   (`/admin/organisations/{org}/integrations/contact-center/provisioning`), registered in
    `app/web/navigation.py` as a page of that screen, not as a tab. It declares
    `integrations.manage`, the permission of the connection itself (ADR 0032 point 9), which ADR
    0039 keeps for the superuser; no permission is added. Width `wide` (an overview of objects).
@@ -146,7 +146,7 @@ rule, not a preference.
 | Step | What | PR | State |
 |---|---|---|---|
 | 0 | ADR proposed | #933 | merged |
-| 1 | *Plan*: the model and comparison of point 1 (`app/domain/contact_center_provisioning.py`, `contact_center_provisioning_service.py`), the WxCC adapter that derives the wanted objects and reads the tenant (`app/adapters/wxcc_provisioning.py`, through `OrganisationWxcc`), the page of point 8 read only with its link on the card, the manual (*Kanalen*, nl and en), the threat model and data flow | #933 | merged |
+| 1 | *Plan*: the model and comparison of point 1 (`app/domain/contact_center_provisioning.py`, `contact_center_provisioning_service.py`), the WxCC adapter that derives the wanted objects and reads the tenant (`app/adapters/wxcc_provisioning.py`, through `OrganisationWxcc`), the page of point 8 read only with its link on the card, the manual (*Koppelingen*, `organisation-integrations.md`, nl and en), the threat model and data flow | #933 | merged |
 | 2 | *Apply* without flows: the record of point 2, the write adapter with the corrections found on the test tenant, the switch, the audit events, filling a group's empty fields | | planned |
 | 3 | Flows: OpenPlanner's flow per task kind, import and publish, entry points; *own flow* per group | | planned |
 | 4 | *Remove*: recorded objects in reverse order, typed prefix, flow export | | planned |

@@ -51,7 +51,7 @@ forms and reading; a sub-page is `standard` unless the register lists it as wide
 | Status | `/admin/settings` | `settings.platform.view` | – | shortcut to `platform.settings` |
 | Tasks | `/admin/#widget-tasks` | `dashboard.view` | – | shortcut to `monitor.overview` |
 | Alerts | `/admin/#widget-alerts` | `dashboard.view` | – | shortcut to `monitor.overview` |
-| Manual | `/admin/help` | `dashboard.view` | standard | `/admin/help/{topic}` |
+| Manual | `/admin/help` | `dashboard.view` | standard | `/admin/help/release-notes`, `/admin/help/components`, `/admin/help/{topic}` |
 
 ## Object pages
 
@@ -68,8 +68,8 @@ Side navigation: *Organisations*. A row *Tab › Sub-tab* is a sub-tab of that t
 | Overview › Authentication | `/admin/organisations/{org}/login` | `identity_providers.view` | standard | `/admin/organisations/{org}/login/new`, `/admin/organisations/{org}/login/{idp_key}` |
 | Overview › Configuration | `/admin/organisations/{org}/configuration` | `settings.organisation.manage` | standard | – |
 | Overview › Usage | `/admin/organisations/{org}/usage` | `reports.view` | wide | – |
+| Overview › Integrations | `/admin/organisations/{org}/integrations` | `integrations.manage` | standard | `/admin/organisations/{org}/integrations/contact-center/provisioning` |
 | Participants | `/admin/organisations/{org}/branding` | `branding.manage` | standard | – |
-| Participants › Channels | `/admin/organisations/{org}/channels` | `integrations.manage` | standard | `/admin/organisations/{org}/channels/contact-center/provisioning` |
 | Participants › Texts | `/admin/organisations/{org}/texts` | `texts.organisation.manage` | standard | `/admin/organisations/{org}/texts/{text_locale}` |
 | Contact | `/admin/organisations/{org}/contacts` | `organisation.closure` | standard | – |
 | Holidays | `/admin/organisations/{org}/holidays` | `holidays.assign` | standard | – |

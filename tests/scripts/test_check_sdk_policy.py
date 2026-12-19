@@ -1,12 +1,12 @@
 """The scan of a placed SDK file against the call page's policy (ADR 0123 step 4c)."""
 
-import json
 from pathlib import Path
 
 import pytest
 
 from app.web.security_policy import CALL_CSP
 from scripts.check_sdk_policy import Finding, host_allowed, main, report, scan
+from tests.support.vendored import write_vendored
 
 
 @pytest.mark.parametrize(
@@ -104,11 +104,7 @@ def test_the_report_says_what_only_a_real_meeting_shows() -> None:
 def test_without_a_placed_file_it_is_skipped_with_the_reason(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    folder = tmp_path / "app/web/static/vendor/webex"
-    folder.mkdir(parents=True)
-    (folder / "manifest.json").write_text(
-        json.dumps({"name": "webex", "version": "1", "source": "s", "file": "meetings.min.js"})
-    )
+    write_vendored(tmp_path / "app/web/static/vendor/webex", file="meetings.min.js", name="webex")
 
     assert main(["x"], root=tmp_path) == 0
     assert "not placed" in capsys.readouterr().out

@@ -122,19 +122,20 @@ async def test_an_organisation_page_marks_its_entry_its_tab_and_its_sub_tab(site
     await site.login_as(SUPER)
 
     branding = (await site.client.get("/admin/organisations/demo/branding")).text
-    channels = (await site.client.get("/admin/organisations/demo/channels")).text
+    integrations = (await site.client.get("/admin/organisations/demo/integrations")).text
     settings = (await site.client.get("/admin/organisations/demo/settings")).text
     overview = (await site.client.get("/admin/organisations/demo")).text
 
-    # ADR 0105: Branding is the own page of the Participants tab, Channels one of its sub-tabs.
+    # ADR 0105: Branding is the own page of the Participants tab. ADR 0131: the integrations
+    # are a sub-tab of the overview.
     assert _current_links(branding) == [
         "/admin/organisations",
         "/admin/organisations/demo/branding",  # the tab and its own page, listed once
     ]
-    assert _current_links(channels) == [
+    assert _current_links(integrations) == [
         "/admin/organisations",
-        "/admin/organisations/demo/branding",
-        "/admin/organisations/demo/channels",
+        "/admin/organisations/demo",
+        "/admin/organisations/demo/integrations",
     ]
     # ADR 0047 §3: a sub-tab keeps its tab current and marks itself in the second row.
     assert _current_links(settings) == [

@@ -120,6 +120,11 @@ class Listing:
         return not self.errors
 
     @property
+    def in_order(self) -> bool:
+        """Whether every listing succeeded, nothing is stale and nothing is missing."""
+        return self.complete and not self.stale and not self.missing
+
+    @property
     def stale(self) -> list[Registration]:
         """The registrations ``webhooks-reset`` deletes."""
         return [r for r in self.registrations if r.state is State.STALE]

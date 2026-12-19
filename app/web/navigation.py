@@ -411,7 +411,11 @@ TOP_BAR = (
         "/admin/help",
         Permission.DASHBOARD_VIEW,
         "help",
-        ("/admin/help/{topic}",),
+        # The release notes and the open-source components (transparency) are pages of the
+        # help itself, next to its topics.
+        ("/admin/help/release-notes", "/admin/help/components", "/admin/help/{topic}"),
+        # The components are a list of every installed package (ADR 0080).
+        wide_subpages=("/admin/help/components",),
     ),
 )
 """Links in the top bar before the profile: three shortcuts, then the manual."""
@@ -511,6 +515,21 @@ OBJECTS = (
                         "analytics",
                         width=Width.WIDE,
                     ),
+                    # ADR 0131 point 9: every connection of the organisation to an outside
+                    # platform (mail, SMS, the alert bot, the contact center) on one page, with
+                    # the order of testing; it was *Kanalen* under *Participants* (ADR 0105).
+                    # ADR 0132 step 1: the contact-center card's page *Inrichting* (read only).
+                    Screen(
+                        "organisation.integrations",
+                        "admin.tab.organisation_integrations",
+                        f"{_ORGANISATION}/integrations",
+                        Permission.INTEGRATIONS_MANAGE,
+                        "settings",
+                        (f"{_ORGANISATION}/integrations/contact-center/provisioning",),
+                        wide_subpages=(
+                            f"{_ORGANISATION}/integrations/contact-center/provisioning",
+                        ),
+                    ),
                 ),
             ),
             # ADR 0105: what participants see and receive. The tab's own page is the branding;
@@ -522,16 +541,6 @@ OBJECTS = (
                 Permission.BRANDING_MANAGE,
                 "palette",
                 subtabs=(
-                    # ADR 0132 step 1: the contact-center card's page *Inrichting* (read only).
-                    Screen(
-                        "organisation.channels",
-                        "admin.tab.channels",
-                        f"{_ORGANISATION}/channels",
-                        Permission.INTEGRATIONS_MANAGE,
-                        "mail",
-                        (f"{_ORGANISATION}/channels/contact-center/provisioning",),
-                        wide_subpages=(f"{_ORGANISATION}/channels/contact-center/provisioning",),
-                    ),
                     Screen(
                         "organisation.texts",
                         "admin.tab.texts",

@@ -20,7 +20,7 @@ vraagt het portaal soms opnieuw om in te loggen.
 De pagina toont de herinneringsregels van de groep: het kanaal, het moment en een status. Een
 regel heeft de status **Ingesteld** als zijn kanaal kan versturen en **Niet ingesteld** als dat
 niet kan. Boven de lijst staat dan een melding: die berichten worden niet verstuurd tot een
-superuser het kanaal instelt bij Koppelingen (zie [Kanalen](channels.md)). E-mail telt ook als
+superuser het kanaal instelt bij Koppelingen (zie [Koppelingen van de organisatie](organisation-integrations.md)). E-mail telt ook als
 ingesteld als het platform zelf een e-mailserver heeft.
 
 Wijzigingen gelden voor nieuwe boekingen. Herinneringen die al voor bestaande boekingen zijn
