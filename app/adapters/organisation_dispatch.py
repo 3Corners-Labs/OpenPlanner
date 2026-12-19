@@ -156,7 +156,7 @@ class OrganisationWxcc:
         self._request_log = request_log
         self._webhook_base = webhook_base
         self._webex = webex
-        self._held: dict[int, tuple[str, WebexTokens]] = {}
+        self._held: dict[str, tuple[str, WebexTokens]] = {}
         self._built: dict[int, _Built] = {}
 
     async def own(self, organisation_id: int, kind: ContactCenterKind) -> OwnConnection | None:
@@ -238,8 +238,13 @@ class OrganisationWxcc:
         )
 
     def _tokens(self, organisation_id: int, sign_in: ServiceAppSignIn) -> WebexTokens:
-        """Return the organisation's one token holder for ``sign_in``, built or reused."""
-        held = self._held.get(organisation_id)
+        """Return the one token holder of ``sign_in``'s token record, built or reused.
+
+        Held per token record, not per organisation: a contact center with its own OAuth fields
+        and the organisation's Webex connection each keep theirs, so a check of the one never
+        replaces the holder the dispatcher of the other uses.
+        """
+        held = self._held.get(sign_in.tokens_name)
         if held is not None and held[0] == sign_in.digest:
             return held[1]
         config = ServiceAppConfig(
@@ -251,7 +256,7 @@ class OrganisationWxcc:
         tokens = WebexTokens(
             config, self._http, self._tokens_store, self._clock, self._security, sign_in.tokens_name
         )
-        self._held[organisation_id] = (sign_in.digest, tokens)
+        self._held[sign_in.tokens_name] = (sign_in.digest, tokens)
         return tokens
 
     async def _build(

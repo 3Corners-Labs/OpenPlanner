@@ -15,7 +15,9 @@ connection is not made again at the next start.
 The connection owns its last Service App check (``organisation_service_app_report``): a removal
 or another Service App clears it, so the card never shows a verdict about a previous one.
 
-Every write puts the tokens side first, so a run that stops half-way is finished by the next.
+A save drops the previous Service App's tokens before it writes; the move writes the
+connection, then the tokens beside a connection of the same Service App, then the mark. A run
+that stops half-way is finished by the next.
 """
 
 from collections.abc import Callable
@@ -173,26 +175,33 @@ class SealedWebexConnections:
     async def move(self, organisation_id: int, plan: MovePlan, now: datetime) -> None:
         """Carry out ``plan`` for a ``webex_cc`` contact-center record (ADR 0131 point 3).
 
-        For ``MAKE`` the tokens the record was given come first, under the connection's name, so
-        the Service App is not signed in a second time and no refresh invalidates the other's;
-        then the OAuth fields, never over a connection. The mark comes last, for ``MARK`` too.
-        Each step writes only what is missing, so a run that stops half-way is finished by the
-        next. The record keeps its copy (minor N).
+        For ``MAKE`` the OAuth fields become the connection, never over one. Then, for both
+        plans, the tokens the record was given come along, so the Service App is not signed in
+        a second time, but only beside a connection of that same Service App: one saved in the
+        portal meanwhile with another client or host never gets them. The mark comes last. Each
+        step writes only what is missing, so a run that stops half-way is finished by the next.
+        The record keeps its copy (minor N).
         """
         name = contact_center_credential_name(organisation_id)
         source = await self._store.get(name)
         if plan is MovePlan.NOTHING or source is None:
             return
         if plan is MovePlan.MAKE:
-            tokens = await self._store.get(organisation_tokens_name(organisation_id))
-            if tokens is not None:
-                await self._store.update(
-                    webex_tokens_name(organisation_id), _only_new(dict(tokens)), now
-                )
             copied: dict[str, object] = {
                 field: _text(source, field) for field in OAUTH_FIELDS if _text(source, field)
             }
             await self._store.update(webex_credential_name(organisation_id), _only_new(copied), now)
+        connection = await self.get(organisation_id)
+        tokens = await self._store.get(organisation_tokens_name(organisation_id))
+        same_app = (
+            connection is not None
+            and connection.api_base_url is None
+            and connection.client_id == _text(source, "client_id")
+        )
+        if tokens is not None and same_app:
+            await self._store.update(
+                webex_tokens_name(organisation_id), _only_new(dict(tokens)), now
+            )
         await self._store.update(name, _marked, now)
 
 

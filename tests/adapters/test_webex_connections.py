@@ -135,8 +135,42 @@ async def test_the_last_check_goes_with_the_service_app_it_was_about() -> None:
     assert reports.deleted == ["service_app_check:1", "service_app_check:1"]
 
 
+async def test_a_connection_saved_during_the_move_never_gets_the_contact_centers_tokens() -> None:
+    """The plan said MAKE, but the portal saved another Service App before the copy."""
+    secrets = FakeSecrets()
+    secrets.values["contact-center:1"] = dict(CONTACT_CENTER)
+    secrets.values["contact-center-tokens:1"] = {"access_token": "cc-access"}
+    connections = SealedWebexConnections(secrets, FakeReports())
+    plan = await connections.move_plan(1)
+
+    await connections.save(1, CHANGE, NOW)
+    await connections.move(1, plan, NOW)
+
+    assert secrets.values["webex:1"]["client_id"] == "client"
+    assert "webex-tokens:1" not in secrets.values
+    assert secrets.values["contact-center:1"]["moved_to_webex"] is True
+
+
+async def test_a_move_stopped_after_the_record_brings_the_tokens_at_the_next_start() -> None:
+    secrets = FakeSecrets()
+    secrets.values["contact-center:1"] = dict(CONTACT_CENTER)
+    secrets.values["contact-center-tokens:1"] = {"access_token": "cc-access"}
+    secrets.values["webex:1"] = {
+        "client_id": "cc-client",
+        "client_secret": "cc-secret",
+        "refresh_token": "cc-refresh",
+    }
+    connections = SealedWebexConnections(secrets, FakeReports())
+
+    plan = await connections.move_plan(1)
+    await connections.move(1, plan, NOW)
+
+    assert plan is MovePlan.MARK
+    assert secrets.values["webex-tokens:1"] == {"access_token": "cc-access"}
+
+
 async def test_a_move_that_stopped_half_way_is_finished_and_never_overwrites() -> None:
-    """Tokens first, record next, mark last: the next start completes what is missing."""
+    """Record, tokens, mark: the next start completes what is missing, never overwriting."""
     secrets = FakeSecrets()
     secrets.values["contact-center:1"] = dict(CONTACT_CENTER)
     secrets.values["contact-center-tokens:1"] = {"access_token": "a"}

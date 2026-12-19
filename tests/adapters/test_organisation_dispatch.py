@@ -5,7 +5,7 @@ import json
 import httpx
 
 from app.adapters.contact_center_connections import SealedConnections
-from app.adapters.organisation_dispatch import OrganisationWxcc
+from app.adapters.organisation_dispatch import OrganisationWxcc, ServiceAppSignIn
 from app.adapters.webex_connections import SealedWebexConnections
 from app.domain.calls import TaskState
 from app.domain.contact_center import ConnectionChange, ContactCenterKind, Registration
@@ -261,3 +261,18 @@ async def test_a_webex_connection_on_its_own_host_signs_in_there() -> None:
     [oauth] = seen
     assert str(oauth.url) == "https://webex.voorbeeld.nl/v1/access_token"
     assert target.webex_api_base == "https://webex.voorbeeld.nl/v1"
+
+
+def test_each_token_record_keeps_its_own_holder() -> None:
+    """One holder per token record: an own sign-in and the Webex connection's never swap."""
+    secrets, seen = FakeSecrets(), []  # type: list[httpx.Request]
+    organisations, _, _ = _with_webex(secrets, seen)
+    own = ServiceAppSignIn("own-client", "s", "r", "contact-center-tokens:1", WEBEX)
+    webex = ServiceAppSignIn("webex-client", "s", "r", "webex-tokens:1", WEBEX)
+
+    first = organisations._tokens(1, own)  # noqa: SLF001
+    checked = organisations._tokens(1, webex)  # noqa: SLF001
+
+    assert organisations._tokens(1, own) is first  # noqa: SLF001
+    assert organisations._tokens(1, webex) is checked  # noqa: SLF001
+    assert first is not checked
