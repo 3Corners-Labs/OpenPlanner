@@ -5612,6 +5612,9 @@ msgstr "Not available for this role"
 msgid "admin.roles.unavailable_lead"
 msgstr "These permissions are fixed in the code. They change only with a new version of OpenPlanner."
 
+msgid "admin.roles.reason_admin_only"
+msgstr "for administrators only; this role only reads"
+
 msgid "admin.roles.reason_write"
 msgstr "changes something; this role only reads"
 
@@ -5635,6 +5638,9 @@ msgstr "{permission} is outside this role's reach."
 
 msgid "admin.roles.error.pii"
 msgstr "{permission} shows personal data; a copy of Compliance and privacy may not."
+
+msgid "admin.roles.error.admin_only"
+msgstr "{permission} is for administrators only; a copy of Compliance and privacy may not."
 
 msgid "admin.roles.error.write"
 msgstr "{permission} changes something; a copy of Compliance and privacy only reads."
@@ -8692,6 +8698,9 @@ msgstr "See the organisation's identity providers"
 
 msgid "authz.permission.identity_providers_manage"
 msgstr "Register and change identity providers"
+
+msgid "authz.permission.software_view"
+msgstr "See the installed open-source components and their versions"
 
 msgid "authz.permission.logging_view"
 msgstr "See the log destinations and their status"
@@ -15123,3 +15132,105 @@ msgstr "Another client ID or host is another Service App: enter the client secre
 
 msgid "admin.webex.used_by.nothing"
 msgstr "Nothing yet."
+
+msgid "admin.provisioning.title"
+msgstr "Setup"
+
+msgid "admin.provisioning.lead"
+msgstr "What this organisation's groups need in the contact center, and what is already there. The Compare button reads the contact center, with the organisation's own Service App. The page creates, changes and deletes nothing."
+
+msgid "admin.provisioning.card_lead"
+msgstr "See what this organisation's groups need in the contact center, and what is already there."
+
+msgid "admin.provisioning.open"
+msgstr "View the setup"
+
+msgid "admin.provisioning.facts"
+msgstr "Basis"
+
+msgid "admin.provisioning.prefix"
+msgstr "Prefix"
+
+msgid "admin.provisioning.prefix_hint"
+msgstr "Every object OpenPlanner makes in the contact center starts with this prefix. For now it is the organisation's short name in upper case."
+
+msgid "admin.provisioning.not_compared"
+msgstr "Below is what the groups need. Whether it is already there has not been asked yet: compare it with the contact center."
+
+msgid "admin.provisioning.compare"
+msgstr "Compare with the contact center"
+
+msgid "admin.provisioning.groups"
+msgstr "Groups"
+
+msgid "admin.provisioning.no_groups"
+msgstr "No group of this organisation passes appointments to this contact center."
+
+msgid "admin.provisioning.summary_label"
+msgstr "State"
+
+msgid "admin.provisioning.summary"
+msgstr "{exists} present, {missing} missing, {in_the_way} in the way, {unknown} unknown"
+
+msgid "admin.provisioning.kind.skill"
+msgstr "Skills"
+
+msgid "admin.provisioning.kind.multimedia_profile"
+msgstr "Multimedia profile"
+
+msgid "admin.provisioning.kind.site"
+msgstr "Site"
+
+msgid "admin.provisioning.kind.team"
+msgstr "Teams"
+
+msgid "admin.provisioning.kind.queue"
+msgstr "Queues"
+
+msgid "admin.provisioning.kind.channel"
+msgstr "Channels"
+
+msgid "admin.provisioning.kind.asset"
+msgstr "Assets"
+
+msgid "admin.provisioning.kind.entry_point"
+msgstr "Entry points"
+
+msgid "admin.provisioning.state.exists"
+msgstr "Present"
+
+msgid "admin.provisioning.state.missing"
+msgstr "Missing"
+
+msgid "admin.provisioning.state.in_the_way"
+msgstr "In the way"
+
+msgid "admin.provisioning.state.unknown"
+msgstr "Unknown"
+
+msgid "admin.provisioning.column.name"
+msgstr "Name"
+
+msgid "admin.provisioning.column.state"
+msgstr "State"
+
+msgid "admin.provisioning.column.found"
+msgstr "In the contact center"
+
+msgid "admin.provisioning.column.groups"
+msgstr "Groups"
+
+msgid "admin.provisioning.hand_named"
+msgstr "Name from the group, without the prefix"
+
+msgid "admin.provisioning.problem.no_connection"
+msgstr "This organisation has no contact-center connection of its own. Set one up on the Contact center card first."
+
+msgid "admin.provisioning.problem.unsupported"
+msgstr "OpenPlanner cannot read the setup of this contact-center platform."
+
+msgid "admin.provisioning.problem.not_signed_in"
+msgstr "The connection lacks the client secret or the refresh token, so OpenPlanner cannot sign in to the contact center."
+
+msgid "admin.provisioning.problem.unreadable"
+msgstr "The contact center could not be read ({error}). It needs cjp:config_read and the Contact Center admin role."

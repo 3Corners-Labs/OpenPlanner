@@ -67,6 +67,10 @@ The file holds the value (a trailing newline is ignored). The service refuses to
 both `X` and `X_FILE` are set, or when the file is missing or empty; a file that others can
 read is accepted with the warning `settings.secret_file_readable` (variable name only).
 Kubernetes mounts secrets with mode 0644 unless the volume sets `defaultMode: 0400`; set it.
+With `fsGroup` the kubelet still adds group-read for that group; that is accepted when the
+process runs with the same group (`runAsGroup`), as the Helm chart does (`docs/kubernetes.md`).
+On a Compose host the same holds for a bind-mounted file of mode 0640 whose group is the
+container's gid 10001; give that gid to no other account on the host, or keep the file at 600.
 `settings list` shows such a secret with source `file`.
 
 ## Verifying the image signature
@@ -1334,7 +1338,10 @@ the host team needs to know about them:
    | `startTime` | Starttijd | no | yes |
    | `groupName` | Team | no | yes |
    | `meetingLink` | Videogesprek | no | yes |
-   | `kind` | Soort (scheduled/direct/cancelled/probe) | no | yes |
+   | `kind` | Soort | no | yes |
+
+   `kind` holds `scheduled`, `direct`, `cancelled` or `probe`. A display name takes letters,
+   digits, a space between words, `_` and `-`; the platform refuses anything else.
 
 3. **Entry point and flow** for the asset: `openplannerGroup` Case to **Queue Contact**,
    **Screen Pop** of `meetingLink`, and a **Case** on `kind = probe` that ends the contact

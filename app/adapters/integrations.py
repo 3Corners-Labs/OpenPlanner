@@ -32,6 +32,7 @@ from app.domain.contact_center import ContactCenterKind
 from app.domain.ports import (
     Clock,
     ContactCenterDispatchers,
+    ContactCenterProvisioning,
     IntegrationChecker,
     OrganisationConnections,
     RequestLog,
@@ -53,6 +54,8 @@ class Integrations:
     against (ADR 0131): the same token holder as its dispatcher's. It is a handle of its own
     because ``organisations`` is the domain's port, which a test replaces by a fake and which
     cannot name the adapter's token holder.
+    ``provisioning`` reads each organisation's tenant for the page *Inrichting* (ADR 0132); the
+    same adapter as ``organisations``.
     """
 
     tokens: WebexTokens | None = None
@@ -61,6 +64,7 @@ class Integrations:
     checker: IntegrationChecker | None = None
     organisations: OrganisationConnections | None = None
     organisation_check: Callable[[int], Awaitable[ServiceAppTarget | None]] | None = None
+    provisioning: ContactCenterProvisioning | None = None
 
     @property
     def dispatch_configured(self) -> bool:
@@ -162,7 +166,9 @@ def build_integrations(
     organisations = _organisation_dispatchers(settings, engine, http, clock, security, request_log)
     check = organisations.service_app_target if organisations else None
     if not client_id or secret is None or refresh is None:
-        return Integrations(organisations=organisations, organisation_check=check)
+        return Integrations(
+            organisations=organisations, organisation_check=check, provisioning=organisations
+        )
     config = ServiceAppConfig(
         client_id=client_id,
         client_secret=secret.get_secret_value(),
@@ -190,7 +196,9 @@ def build_integrations(
     dispatchers: ContactCenterDispatchers = (
         {ContactCenterKind.WEBEX_CC: dispatcher} if dispatcher else {}
     )
-    return Integrations(tokens, video, dispatchers, checker, organisations, check)
+    return Integrations(
+        tokens, video, dispatchers, checker, organisations, check, provisioning=organisations
+    )
 
 
 def _organisation_dispatchers(

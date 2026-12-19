@@ -272,6 +272,40 @@ appointment, like the participant's details. The contact center keeps its own tr
 conversation; OpenPlanner's deletion does not reach it. The meeting's own chat is switched off for
 these services, so staff answer in the contact center's desktop only.
 
+### Setup
+
+With a connection of its own, the card shows the link **View the setup**. That page sets what this
+organisation's groups need in the contact center beside what is already there: skills, multimedia
+profile, site, teams, queues, channels, assets and entry points. Opened, the page shows only what
+is needed. **Compare with the contact center** reads the contact center, with the organisation's
+own Service App, and shows for each object whether it is there. The page creates, changes and
+deletes nothing.
+
+What OpenPlanner needs follows from its own data:
+
+- a skill for each skill of the organisation that has a contact-center code;
+- a team and a queue for each group that passes appointments to the contact center (a work item
+  queue, or for a conversation a custom messaging queue);
+- a channel per kind of task: the channel the group names, else a channel with the prefix;
+- an asset and an entry point per channel and business address.
+
+Every name starts with the **prefix**, for now the organisation's short name in upper case. A
+channel a group names itself keeps that name; the page marks it *Name from the group, without the
+prefix*.
+
+Each object shows one of four words:
+
+- **Present**: the contact center has an object that matches it. An asset counts as present when
+  there is an asset on the group's channel with the group's business address, whatever it is
+  called; an entry point when there is one for that asset. What you set up by hand counts.
+- **Missing**: nothing matches it and the name is free.
+- **In the way**: the name is taken by something else, or the object has the wrong type (for
+  example a channel that is not a work item channel).
+- **Unknown**: the contact center did not let this part be read. It needs `cjp:config_read` and the
+  Contact Center admin role.
+
+A group without a business address needs no asset yet: you choose the address, on the group.
+
 ## What is recorded
 
 Every change goes to the audit log with the names of the changed fields, never the values. Of

@@ -11,12 +11,14 @@ handleiding niet nodig: hun pagina's leggen zichzelf uit.
 Next to the topics, the manual's page in the portal says which version runs and links two pages
 that are not manual files: the **release notes** (`CHANGELOG.md`, shipped in the image) and the
 **open-source components** with version and licence, read from what is installed
-(`app/web/release_notes.py`, `app/adapters/installed_software.py`).
+(`app/web/release_notes.py`, `app/adapters/installed_software.py`). The components page is for
+administrators only (`software.view`: superuser, organisation admin, group admin).
 
 Naast de onderwerpen toont de pagina van de handleiding in het portaal welke versie draait, met
 twee pagina's die geen handleidingbestand zijn: de **release notes** (`CHANGELOG.md`, in het
 image meegeleverd) en de **open-sourcecomponenten** met versie en licentie, gelezen uit wat er
-is geïnstalleerd.
+is geïnstalleerd. De componentenpagina is alleen voor beheerders (`software.view`: superuser,
+organisatiebeheerder, groepsbeheerder).
 
 | Screen / scherm | Nederlands | English |
 |---|---|---|
