@@ -1,9 +1,10 @@
 # 0119. A decision merges with its first build step, and the build status cannot go stale
 
 Status: accepted (2026-11-08), decided by the product owner in the conversation of 2026-11-08
-("voor de hele train heb je po:approved"). Partly built: steps 0 and 1 in the pull request that
-adds this ADR; step 2 is the version picker's own pull request. Amends ADR 0059 point 7 (the states of a *Build status* row), ADR 0078 (what the decision
-gate checks, and point 6, the drift report) and ADR 0001 (an ADR is not merged on its own).
+("voor de hele train heb je po:approved"). Built: step 1 in #595 and step 2 in #591 run on
+`main`; the product owner closed the ADR on 2026-12-20. Amends ADR 0059 point 7 (the states of a
+*Build status* row), ADR 0078 (what the decision gate checks, and point 6, the drift report) and
+ADR 0001 (an ADR is not merged on its own).
 
 ## Context
 
@@ -78,7 +79,7 @@ the gate and the test, and changing them is a decision (ADR 0078).
 |---|---|---|---|
 | 0 | ADR accepted | #595 | merged |
 | 1 | Gate blocks (points 1 and 2), tests on the overview and rows (points 3 to 5), `scripts/adr_tables.py` (point 6), orphan sync (point 7), release PR list (point 8), reconciliation (point 9), template and CLAUDE.md | #595 | merged |
-| 2 | Version picker marks a design-only candidate (point 8) | | planned |
+| 2 | Version picker marks a design-only candidate (point 8): `ListedRelease.docs_only` in `app/domain/updates.py` and the note `admin.updates.docs_only` on `/admin/updates`, from the Conventional Commit types of the release notes | #591 | merged |
 
 ## Consequences
 
@@ -91,3 +92,16 @@ the gate and the test, and changing them is a decision (ADR 0078).
   "Checked against the code" still means a person or a release audit looked; the date says when.
 - A pull request writes `merged` before it has merged. The gate and the queue make that true,
   and a reviewer should read it as "merged when this lands".
+
+## Closing note (2026-12-20)
+
+Step 2 was built in #591, which merged on 2026-11-08, about 100 minutes after #595 and without
+naming this ADR, so its row stayed `planned`. It marks a version whose release notes are all
+`docs` lines (design and documentation, ADRs among them) with a note that nothing changed in how
+OpenPlanner works, and marks each such line; `tests/admin/test_update_routes.py` and
+`tests/domain/test_updates.py` cover it. The product owner closed the ADR as built on 2026-12-20.
+
+The test of point 4 does not catch a PARTIAL row whose only open step was built by a pull request
+that never touched the table; it fails only for BUILT with a `planned` step and for NOT BUILT with
+a merged step. That gap is left as it is: it cost one stale row in 42 days and a reviewer sees it
+in the release PR's ADR list.
