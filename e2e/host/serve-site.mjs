@@ -63,5 +63,13 @@ createServer((request, response) => {
     response.writeHead(404, { 'content-type': 'text/plain' }).end('not found');
     return;
   }
-  response.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
+  let body;
+  try {
+    body = readFileSync(file);
+  } catch {
+    // The build changed between the check and the read: the file is gone, not the server.
+    response.writeHead(404, { 'content-type': 'text/plain' }).end('not found');
+    return;
+  }
+  response.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(body);
 }).listen(port, () => console.log(`website build ${root} on http://localhost:${port}`));

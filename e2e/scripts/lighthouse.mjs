@@ -26,6 +26,16 @@ const variants = [
   ...sitePages.map((page) => ({ title: page.title, path: new URL(page.path, SITE_URL).href, cookie: undefined })),
 ];
 
+/** Wait until a server that CI started a moment ago in the background answers (it binds asynchronously). */
+async function waitFor(url) {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    if (await fetch(url).then((response) => response.ok, () => false)) return;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`${url} did not answer in 30 s`);
+}
+if (sitePages.length > 0) await waitFor(new URL('/__up', SITE_URL).href);
+
 const chrome = await chromeLauncher.launch({
   chromePath: process.env.CHROME_PATH ?? chromium.executablePath(),
   chromeFlags: ['--headless=new', '--no-sandbox'],

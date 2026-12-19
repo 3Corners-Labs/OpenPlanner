@@ -158,11 +158,15 @@ for (const site of SITE_PAGES) {
       const toggle = page.locator('[data-tour-toggle]');
       await expect(toggle).toBeVisible();
       await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      // While it plays the scene advances every 6 s; without that, "paused" below would prove nothing.
+      const scene = () => picks.evaluateAll((els) => els.findIndex((el) => el.getAttribute('aria-pressed') === 'true'));
+      const playing = await scene();
+      await page.clock.fastForward(7000);
+      expect(await scene()).not.toBe(playing);
       await tabTo(page, toggle);
       await page.keyboard.press('Enter');
       await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-      // The scene advances every 6 s while it plays: past that, a paused tour has not moved.
-      const scene = () => picks.evaluateAll((els) => els.findIndex((el) => el.getAttribute('aria-pressed') === 'true'));
+      // Past the next 6 s a paused tour has not moved.
       const before = await scene();
       await page.clock.fastForward(7000);
       expect(await scene()).toBe(before);
@@ -173,6 +177,9 @@ for (const site of SITE_PAGES) {
     }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await open(page, site);
+      // The tour and its (hidden) control are on the page: absent elements would pass the checks below.
+      await expect(page.locator('[data-tour]')).toHaveCount(1);
+      await expect(page.locator('[data-tour-toggle]')).toHaveCount(1);
       await expect(page.locator('[data-tour-toggle]')).toBeHidden();
       await expect(page.locator('[data-tour]')).not.toHaveClass(/is-playing/);
       expect(await page.locator('video[autoplay]').count()).toBe(0);
