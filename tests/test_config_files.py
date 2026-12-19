@@ -1,5 +1,6 @@
 """``X_FILE`` for the bootstrap secrets: Docker and Kubernetes secrets (ADR 0042 §9)."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -17,10 +18,12 @@ def _clean(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(f"{name.upper()}_FILE", raising=False)
 
 
-def _secret_file(tmp_path: Path, content: str, mode: int = 0o600) -> Path:
+def _secret_file(tmp_path: Path, content: str, mode: int = 0o600, group: int | None = None) -> Path:
     path = tmp_path / "secret"
     path.write_text(content)
     path.chmod(mode)
+    if group is not None:
+        os.chown(path, -1, group)
     return path
 
 
@@ -105,6 +108,38 @@ def test_a_private_file_is_not_reported(tmp_path: Path) -> None:
     private = _secret_file(tmp_path, KEY, mode=0o600)
 
     assert loose_secret_files({"session_secret_file": str(private)}) == []
+
+
+def test_group_read_for_the_process_own_group_is_not_reported(tmp_path: Path) -> None:
+    # Kubernetes adds group-read to a Secret volume when the pod sets fsGroup (ADR 0114).
+    mounted = _secret_file(tmp_path, KEY, mode=0o440, group=os.getegid())
+
+    assert loose_secret_files({"SESSION_SECRET_FILE": str(mounted)}) == []
+
+
+def test_group_read_for_another_group_is_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mounted = _secret_file(tmp_path, KEY, mode=0o440, group=os.getegid())
+    monkeypatch.setattr("app.config.os.getegid", lambda: mounted.stat().st_gid + 1)
+
+    assert loose_secret_files({"SESSION_SECRET_FILE": str(mounted)}) == ["SESSION_SECRET_FILE"]
+
+
+def test_a_platform_without_group_ids_reports_group_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mounted = _secret_file(tmp_path, KEY, mode=0o440, group=os.getegid())
+    monkeypatch.delattr("app.config.os.getegid")
+
+    assert loose_secret_files({"SESSION_SECRET_FILE": str(mounted)}) == ["SESSION_SECRET_FILE"]
+
+
+@pytest.mark.parametrize("mode", [0o460, 0o444, 0o404])
+def test_more_than_group_read_is_reported_even_for_the_own_group(tmp_path: Path, mode: int) -> None:
+    mounted = _secret_file(tmp_path, KEY, mode=mode, group=os.getegid())
+
+    assert loose_secret_files({"SESSION_SECRET_FILE": str(mounted)}) == ["SESSION_SECRET_FILE"]
 
 
 def test_files_are_only_for_bootstrap_secrets() -> None:
