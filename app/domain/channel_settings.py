@@ -25,9 +25,9 @@ from urllib.parse import urlsplit
 
 from app.domain.channels import ChannelKind
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.networks import HOST_NAME, parse_https_origin
 from app.domain.secret_shape import acceptable
 
-MAX_HOST_LENGTH = 253
 MAX_USERNAME_LENGTH = 254
 MAX_SENDER_NAME_LENGTH = 100
 MAX_EMAIL_LENGTH = 254
@@ -37,9 +37,6 @@ CONFIGURABLE_CHANNELS = (ChannelKind.EMAIL, ChannelKind.SMS)
 """Channels an organisation can configure; WhatsApp waits for the privacy officer (ADR 0009)."""
 
 _CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
-_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
-_HOST = re.compile(rf"^(?=.{{1,{MAX_HOST_LENGTH}}}$){_LABEL}(?:\.{_LABEL})*$")
-"""A host name or IPv4 address: dot-separated labels of letters, digits and inner hyphens."""
 _ALPHANUMERIC_SENDER = re.compile(r"^(?=.*[A-Za-z])[A-Za-z0-9 ]{1,11}$")
 _NUMERIC_SENDER = re.compile(r"^\+?[0-9]{3,15}$")
 _COUNTRY_CODE = re.compile(r"^[1-9][0-9]{0,2}$")
@@ -127,7 +124,7 @@ class SmtpSettings:
 
     def __post_init__(self) -> None:
         """Validate every field."""
-        if not _HOST.fullmatch(self.host):
+        if not HOST_NAME.fullmatch(self.host):
             raise _invalid("smtp_host")
         if not 1 <= self.port <= 65535:
             raise _invalid("smtp_port")
@@ -142,7 +139,7 @@ class SmtpSettings:
             raise _invalid("sender_name")
         if self.reply_to_address is not None:
             _check_email(self.reply_to_address, "reply_to_address")
-        if self.dkim_selector is not None and not _HOST.fullmatch(self.dkim_selector):
+        if self.dkim_selector is not None and not HOST_NAME.fullmatch(self.dkim_selector):
             raise _invalid("dkim_selector")  # one or more DNS labels, like a host name
 
     @property
@@ -203,19 +200,10 @@ class SmsSettings:
         """Validate every field."""
         if not isinstance(self.provider, SmsProvider):
             raise _invalid("sms_provider")
-        parts = urlsplit(self.api_base_url)
-        if (
-            len(self.api_base_url) > MAX_URL_LENGTH
-            or parts.scheme != "https"
-            or not parts.hostname
-            or not _HOST.fullmatch(parts.hostname)
-            or parts.username is not None
-            or parts.password is not None
-            or parts.query
-            or parts.fragment
-            or _CONTROL_CHARS.search(self.api_base_url)
-        ):
-            raise _invalid("sms_api_base_url")
+        try:
+            parse_https_origin(self.api_base_url, allow_path=True, max_length=MAX_URL_LENGTH)
+        except ValueError:
+            raise _invalid("sms_api_base_url") from None
         if not (
             _ALPHANUMERIC_SENDER.fullmatch(self.sender_id)
             or _NUMERIC_SENDER.fullmatch(self.sender_id)

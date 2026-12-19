@@ -2941,6 +2941,13 @@ again. Each sealed value carries the id of the key that sealed it. In this order
 A configuration package (ADR 0089) can be exported and imported during a rotation: the
 installation opens its secrets under either key.
 
+**Bootstrap secrets from a secret manager (ADR 0133).** The procedure above is the same. Two
+points differ: the new and the old value go into the manager (and the previous one into the
+chart's `secretKeys`, a `helm upgrade`), and the restart in step 3 follows a forced sync of the
+Secret and takes both deployments together (`docs/kubernetes.md`, *Secrets from a secret
+manager*). The manager must never rotate `SETTINGS_ENCRYPTION_KEY` by itself on a schedule: the
+stored secrets stay sealed under the old value until `rekey` has run.
+
 **Rotating a webhook secret (ADR 0124 point 8)** keeps the old secret verifying for
 `webhook_secret_overlap_minutes` (class C, default 60, 0 to 1440, *Advanced settings*), so no event
 is refused while the platform takes up the new one.
