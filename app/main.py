@@ -684,18 +684,14 @@ def create_app(
             cache=lambda: timedelta(seconds=live().maintenance_cache_seconds),
         )
 
-        def dispatcher_choice() -> DispatcherChoice:
-            """Return the dispatchers of the installation and the organisations, read when used."""
-            return DispatcherChoice(
-                app.state.integrations.dispatchers, app.state.integrations.organisations
-            )
-
         app.state.planning_service = PlanningService(
             uow,
             clock,
             app.state.admin_service,
             # ADR 0043 point 1: a group can choose the contact center only where one is reachable.
-            lambda organisation_id: dispatcher_choice().available(organisation_id),
+            lambda organisation_id: DispatcherChoice(
+                app.state.integrations.dispatchers, app.state.integrations.organisations
+            ).available(organisation_id),
         )
         # ADR 0117 point 9: a team member's usage facts, only while the organisation has them on.
         staff_usage = StaffUsage(
@@ -740,7 +736,9 @@ def create_app(
         app.state.call_chat_service = CallChatService(
             uow,
             uses_page,
-            dispatcher_choice,
+            lambda: DispatcherChoice(
+                app.state.integrations.dispatchers, app.state.integrations.organisations
+            ),
             clock,
         )
         # ADR 0082 points 5 and 7: the last inbound webhooks and the health of the connections.
