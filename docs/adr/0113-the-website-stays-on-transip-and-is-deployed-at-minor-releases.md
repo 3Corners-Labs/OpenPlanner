@@ -5,7 +5,7 @@ Status: accepted (2026-11-03), decided by the product owner in the conversation 
 only a minor or major release publishes stays. Restores ADR 0087 points 5 and 6 (deploy by
 `git push` to TransIP with a key in the environment `website`) and ADR 0110 point 5 (a missing
 deploy configuration fails), with the changes below. Partly built: steps 1 to 3a in #485, step 4a
-live since 2026-11-15 and step 4b in #PRNUM; what is left, step 4c, is configuration in GitHub by a
+live since 2026-11-15 and step 4b in #965; what is left, step 4c, is configuration in GitHub by a
 repository administrator.
 
 ## Context
@@ -81,7 +81,7 @@ forge's, not the application's, so no class A–D).
 | 2 | Runbook, threat model, data flow, footer text, `site/README.md`, guardrail baseline (`website` limited to tags) | #485 | merged |
 | 3a | The README check: test and release checklist step (point 7) | #485 | merged |
 | 4a | Environment `website` with tags `v*.*.*`, the deploy key pair, the variables, the key on the TransIP package and AutoGit in the TransIP panel (an administrator) | | live (2026-11-15; `deploy-site` of `v0.6.0` succeeded; HTTPS answers with the certificate of openplanner.nl) |
-| 4b | HSTS (one year, no `includeSubDomains`, no preload) and the redirect of `www` to the apex in `.htaccess`; the runbook says HTTPS is on; test | #PRNUM | merged |
+| 4b | HSTS (one year, no `includeSubDomains`, no preload) and the redirect of `www` to the apex in `.htaccess`; the runbook says HTTPS is on; test | #965 | merged |
 | 4c | The environment `github-pages` and the Pages settings (custom domain `openplanner.nl`, build type workflow) removed (an administrator) | | planned |
 
 ## Consequences
