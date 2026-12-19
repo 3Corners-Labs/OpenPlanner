@@ -203,8 +203,10 @@ async def test_integrations_page_says_when_nothing_was_checked_yet(site: Site) -
 
     text = (await site.client.get("/admin/integrations")).text
 
-    assert "Nog niet gecontroleerd. Voer python -m app.cli webhooks-list uit" in text
-    assert "python -m app.cli webhooks-health" in text
+    assert (
+        "Nog niet gecontroleerd. Op de commandoregel doet python -m app.cli webhooks-list" in text
+    )
+    assert "doet python -m app.cli webhooks-health hetzelfde" in text
 
 
 async def test_integrations_page_shows_the_last_checks_read_only(site: Site) -> None:

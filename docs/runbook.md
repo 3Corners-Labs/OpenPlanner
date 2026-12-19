@@ -1647,8 +1647,11 @@ Once the routing is right, register the webhooks (section 4) and verify them (se
 
 Three commands for registrations at Webex and WxCC. Run them in the `web` container, like the
 others: they share its database (one token store, section 1 step 4) and its secrets. Each one
-stores its result, which **Koppelingen** in the admin portal shows read-only (time, states,
-delivery outcomes). Cleaning up happens only here, on the command line.
+stores its result, which **Koppelingen** in the admin portal shows (time, states, delivery
+outcomes). The superuser can run `webhooks-list` and `webhooks-health` from there too, with the
+buttons **Registraties controleren** and **Aflevering testen** (same code, audited as
+`integration.registrations_check` and `integration.delivery_test`). Cleaning up happens only
+here, on the command line.
 
 ```sh
 docker compose exec web python -m app.cli webhooks-list

@@ -2278,6 +2278,27 @@ msgstr "Koppelingen"
 msgid "admin.integrations.lead"
 msgstr "Webex-meetings en Webex Contact Center voor de hele installatie. Geheimen staan versleuteld opgeslagen en worden nooit getoond."
 
+msgid "admin.integrations.steps_title"
+msgstr "Zo test u de koppelingen"
+
+msgid "admin.integrations.steps_lead"
+msgstr "Werk van boven naar beneden: elke stap gaat ervan uit dat de vorige slaagt. Geen van de controles verandert een afspraak."
+
+msgid "admin.integrations.step.service_app"
+msgstr "Service App controleren: kan OpenPlanner Webex en WxCC aanroepen?"
+
+msgid "admin.integrations.step.registrations"
+msgstr "Registraties controleren: weten Webex en WxCC naar welk adres ze meldingen sturen?"
+
+msgid "admin.integrations.step.delivery"
+msgstr "Aflevering testen: komen ondertekende meldingen via het publieke adres binnen?"
+
+msgid "admin.integrations.step.group"
+msgstr "Per groep: Koppeling controleren op de instellingen van de groep, met een proefvergadering en een proeftaak van begin tot eind."
+
+msgid "admin.integrations.step.organisation"
+msgstr "Per organisatie: e-mail, sms en een eigen contactcenterverbinding staan op het tabblad Kanalen van de organisatie."
+
 msgid "admin.integrations.refresh_warning"
 msgstr "Het verversingstoken van de Webex Service App verloopt op {date}. Genereer tijdig een nieuw token (runbook)."
 
@@ -2303,13 +2324,16 @@ msgid "admin.integrations.webhooks"
 msgstr "Webhooks"
 
 msgid "admin.integrations.webhooks_lead"
-msgstr "Deze adressen ontvangen de meldingen van Webex en WxCC. Registreer ze met python -m app.cli register-webhooks."
+msgstr "Deze adressen ontvangen de meldingen van Webex en WxCC. Ze worden eenmalig bij Webex en WxCC geregistreerd op de commandoregel: python -m app.cli register-webhooks (runbook, Webex meetings and Webex Contact Center, stap 4)."
 
 msgid "admin.integrations.secret_set"
 msgstr "Geheim ingesteld"
 
 msgid "admin.integrations.secret_missing"
 msgstr "Geen geheim ingesteld: het adres is uitgeschakeld"
+
+msgid "admin.integrations.secret_missing_hint"
+msgstr "Zet {variable} in de omgeving van web en worker en start ze opnieuw (runbook, Webex meetings and Webex Contact Center, stap 4)."
 
 msgid "admin.integrations.groups"
 msgstr "Diensten"
@@ -4664,13 +4688,19 @@ msgid "admin.integrations.registrations"
 msgstr "Registraties bij Webex en WxCC"
 
 msgid "admin.integrations.registrations_lead"
-msgstr "Alle webhooks en abonnementen die naar OpenPlanner verwijzen, met hun staat bij de laatste controle. Bijwerken met python -m app.cli webhooks-list; verouderde registraties opruimen met python -m app.cli webhooks-reset (runbook, hoofdstuk 6)."
+msgstr "Alle webhooks en abonnementen die naar OpenPlanner verwijzen, met hun staat bij de laatste controle. De controle verandert niets bij Webex of WxCC. Verouderde registraties opruimen blijft op de commandoregel: python -m app.cli webhooks-reset (runbook, Webex meetings and Webex Contact Center, stap 8)."
+
+msgid "admin.integrations.registrations_button"
+msgstr "Registraties controleren"
+
+msgid "admin.integrations.registrations_unavailable"
+msgstr "Controleren kan pas als de Service App is ingesteld en WEBEX_WEBHOOK_SECRET in de omgeving staat."
 
 msgid "admin.integrations.checked_at"
 msgstr "Laatste controle: {date}, vergeleken met {base}."
 
 msgid "admin.integrations.not_checked"
-msgstr "Nog niet gecontroleerd. Voer {command} uit in de web-container."
+msgstr "Nog niet gecontroleerd. Op de commandoregel doet {command} hetzelfde."
 
 msgid "admin.integrations.none_found"
 msgstr "Geen registraties gevonden."
@@ -4745,7 +4775,16 @@ msgid "admin.integrations.delivery"
 msgstr "Afleveringstest"
 
 msgid "admin.integrations.delivery_lead"
-msgstr "Ondertekende testberichten via het webhookadres naar OpenPlanner zelf, met onbekende ids zodat geen afspraak verandert. Bijwerken met python -m app.cli webhooks-health."
+msgstr "Ondertekende testberichten via het webhookadres naar OpenPlanner zelf, met onbekende ids zodat geen afspraak verandert."
+
+msgid "admin.integrations.delivery_button"
+msgstr "Aflevering testen"
+
+msgid "admin.integrations.delivery_unavailable"
+msgstr "Testen kan pas als WEBEX_WEBHOOK_SECRET of WXCC_WEBHOOK_SECRET in de omgeving staat: zonder geheim staat het adres uit."
+
+msgid "admin.integrations.not_https"
+msgstr "Het webhookadres {base} is geen https-adres. Webex en WxCC roepen alleen openbare https-adressen aan, dus ze kunnen hier niet afleveren, ook als de test hieronder slaagt."
 
 msgid "admin.integrations.no_secrets"
 msgstr "Er is geen webhookgeheim ingesteld; er is niets getest."
@@ -7352,6 +7391,12 @@ msgstr "{count} taken van deze dienst wachten langer dan {minutes} minuten op de
 
 msgid "audit.event.integration_service_app_check"
 msgstr "Service App gecontroleerd"
+
+msgid "audit.event.integration_registrations_check"
+msgstr "Webhookregistraties gecontroleerd"
+
+msgid "audit.event.integration_delivery_test"
+msgstr "Aflevering van webhooks getest"
 
 msgid "audit.event.integration_request"
 msgstr "Verzoek aan Webex of Webex Contact Center"

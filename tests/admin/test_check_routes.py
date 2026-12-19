@@ -1,24 +1,36 @@
-"""The "Koppeling controleren" button on a group's settings page."""
+"""The check buttons: "Koppeling controleren" on a group, and the three on Koppelingen."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 import httpx
 import pytest
+from pydantic import SecretStr
 
 from app.adapters.db.engine import create_engine
+from app.adapters.db.reports import HEALTH_REPORT, REGISTRATIONS_REPORT
 from app.adapters.db.seed import seed_demo
 from app.adapters.integrations import Integrations
+from app.adapters.webhooks import sign_webex
 from app.config import Settings
 from app.domain.checks import CheckArea, CheckStatus, Finding
 from app.main import create_app
 from tests.fakes.clock import FixedClock
 from tests.fakes.identity import FakeIdentityProvider
-from tests.fakes.integrations import FakeChecker
-from tests.support.admin_site import ORG_ADMIN, SAME_ORIGIN, SUPER, Site, audit_events
+from tests.fakes.integrations import FakeChecker, FakeVideo
+from tests.fakes.tokens import ACCESS_TOKEN, webex_client
+from tests.support.admin_site import (
+    ORG_ADMIN,
+    SAME_ORIGIN,
+    SUPER,
+    Site,
+    audit_events,
+    running_site,
+)
 from tests.support.app_client import served
 from tests.support.domain import NOW
 from tests.support.group_settings import SETTINGS, SETTINGS_FORM, save_settings
+from tests.support.reports import stored_report
 
 FINDINGS = [
     Finding(CheckArea.WEBEX, "webex.host_ok", CheckStatus.OK, (("host", "host@example.nl"),)),
@@ -209,5 +221,145 @@ async def test_the_service_app_check_needs_the_integrations_permission(site: Sit
     await site.login_as(ORG_ADMIN)
 
     response = await site.client.post("/admin/integrations/service-app-check", headers=SAME_ORIGIN)
+
+    assert response.status_code == 403
+
+
+# --- The registration check and the delivery test on Koppelingen ------------------------------
+
+HOOKS = "https://hooks.example.nl"
+WEBEX_SECRET = "w" * 32
+
+
+def _webex(seen: list[httpx.Request]) -> Callable[[httpx.Request], httpx.Response]:
+    """Webex with no webhooks, and our webhook address that checks the Webex signature."""
+
+    def route(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/access_token":
+            return httpx.Response(200, json={"access_token": ACCESS_TOKEN, "expires_in": 3600})
+        seen.append(request)
+        if request.url.path == "/v1/webhooks":
+            return httpx.Response(200, json={"items": []})
+        signed = sign_webex(request.content, WEBEX_SECRET)["X-Spark-Signature"]
+        return httpx.Response(204 if request.headers.get("X-Spark-Signature") == signed else 401)
+
+    return route
+
+
+@asynccontextmanager
+async def _wired(
+    settings: Settings, admin_db: str, seen: list[httpx.Request], *, secret: str | None
+) -> AsyncIterator[Site]:
+    """The site with a Service App on a mock Webex and the Webex webhook secret ``secret``."""
+    tokens, http = webex_client(_webex(seen), FixedClock(NOW))
+    configured = settings.model_copy(
+        update={
+            "webhook_base_url": HOOKS,
+            "webex_webhook_secret": SecretStr(secret) if secret else None,
+            "webex_api_base_url": "https://webexapis.example/v1",
+        }
+    )
+    try:
+        async with running_site(
+            configured, admin_db, Integrations(tokens=tokens, video=FakeVideo())
+        ) as site:
+            site.app.state.http = http
+            yield site
+    finally:
+        await http.aclose()
+
+
+async def test_without_a_service_app_the_page_says_what_each_check_needs(
+    site: Site, admin_db: str
+) -> None:
+    await site.login_as(SUPER)
+
+    page = (await site.client.get("/admin/integrations")).text
+    listed = await site.client.post("/admin/integrations/registrations-check", headers=SAME_ORIGIN)
+    tested = await site.client.post("/admin/integrations/delivery-test", headers=SAME_ORIGIN)
+
+    assert "Zo test u de koppelingen" in page
+    assert 'href="#registrations"' in page
+    assert "Controleren kan pas als de Service App is ingesteld" in page
+    assert "Testen kan pas als WEBEX_WEBHOOK_SECRET of WXCC_WEBHOOK_SECRET" in page
+    assert "Zet WXCC_WEBHOOK_SECRET in de omgeving van web en worker" in page
+    assert "is geen https-adres" in page  # the test site runs on http
+    assert 'action="/admin/integrations/registrations-check"' not in page
+    assert 'action="/admin/integrations/delivery-test"' not in page
+    assert "in de web-container" not in page
+    assert listed.headers["location"] == "/admin/integrations#registrations"
+    assert tested.headers["location"] == "/admin/integrations#delivery"
+    assert await stored_report(admin_db, REGISTRATIONS_REPORT) is None
+    assert await stored_report(admin_db, HEALTH_REPORT) is None
+    actions = [action for _, action, _, _ in await audit_events(site)]
+    assert "integration.registrations_check" not in actions
+    assert "integration.delivery_test" not in actions
+
+
+async def test_a_service_app_without_the_webex_secret_cannot_list(
+    settings: Settings, admin_db: str
+) -> None:
+    seen: list[httpx.Request] = []
+    async with _wired(settings, admin_db, seen, secret=None) as site:
+        await site.login_as(SUPER)
+        page = (await site.client.get("/admin/integrations")).text
+        await site.client.post("/admin/integrations/registrations-check", headers=SAME_ORIGIN)
+
+    assert "Controleren kan pas als de Service App is ingesteld" in page
+    assert 'action="/admin/integrations/registrations-check"' not in page
+    assert "is geen https-adres" not in page
+    assert not seen
+    assert await stored_report(admin_db, REGISTRATIONS_REPORT) is None
+
+
+async def test_the_registrations_check_lists_at_webex_and_keeps_the_result(
+    settings: Settings, admin_db: str
+) -> None:
+    seen: list[httpx.Request] = []
+    async with _wired(settings, admin_db, seen, secret=WEBEX_SECRET) as site:
+        await site.login_as(SUPER)
+        before = (await site.client.get("/admin/integrations")).text
+        response = await site.client.post(
+            "/admin/integrations/registrations-check", headers=SAME_ORIGIN
+        )
+        page = (await site.client.get(response.headers["location"])).text
+        events = await audit_events(site)
+
+    assert 'action="/admin/integrations/registrations-check"' in before
+    assert response.headers["location"] == "/admin/integrations?done=checked#registrations"
+    assert [(r.method, r.url.path) for r in seen] == [("GET", "/v1/webhooks")]
+    assert await stored_report(admin_db, REGISTRATIONS_REPORT) is not None
+    assert f"vergeleken met {HOOKS}" in page
+    assert ("sub-super", "integration.registrations_check") in [(a, b) for a, b, _, _ in events]
+
+
+async def test_the_delivery_test_posts_to_the_own_address_and_keeps_the_outcomes(
+    settings: Settings, admin_db: str
+) -> None:
+    seen: list[httpx.Request] = []
+    async with _wired(settings, admin_db, seen, secret=WEBEX_SECRET) as site:
+        await site.login_as(SUPER)
+        response = await site.client.post("/admin/integrations/delivery-test", headers=SAME_ORIGIN)
+        page = (await site.client.get(response.headers["location"])).text
+        events = await audit_events(site)
+
+    assert response.headers["location"] == "/admin/integrations?done=checked#delivery"
+    posted = [r for r in seen if r.method == "POST"]
+    assert [str(r.url) for r in posted] == [f"{HOOKS}/webhooks/webex"] * 2
+    assert not any("authorization" in r.headers for r in posted)
+    assert await stored_report(admin_db, HEALTH_REPORT) is not None
+    assert "<code>/webhooks/webex</code>" in page
+    assert ("sub-super", "integration.delivery_test", "success", "passed") in [
+        (a, b, str(c), d) for a, b, c, d in events
+    ]
+
+
+@pytest.mark.parametrize(
+    "path", ["/admin/integrations/registrations-check", "/admin/integrations/delivery-test"]
+)
+async def test_the_webhook_checks_need_the_integrations_permission(site: Site, path: str) -> None:
+    await site.login_as(ORG_ADMIN)
+
+    response = await site.client.post(path, headers=SAME_ORIGIN)
 
     assert response.status_code == 403

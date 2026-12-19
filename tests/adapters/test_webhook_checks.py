@@ -1,0 +1,59 @@
+"""The webhook targets: the one home of the addresses and secrets the platforms deliver with."""
+
+from pydantic import SecretStr
+
+from app.adapters.webhook_checks import WebhookTargets, video_hosts, webhook_targets
+from app.config import Settings
+from tests.support.domain import make_group
+
+
+def test_the_targets_follow_the_webhook_base_and_wxcc_needs_its_secret(
+    settings: Settings,
+) -> None:
+    targets = webhook_targets(
+        settings.model_copy(
+            update={
+                "webhook_base_url": "https://hooks.example.nl/",
+                "webex_webhook_secret": SecretStr("w" * 32),
+                "wxcc_api_base_url": "https://api.wxcc.example",
+            }
+        )
+    )
+
+    assert targets.base == "https://hooks.example.nl"
+    assert targets.https
+    assert targets.webex_target == "https://hooks.example.nl/webhooks/webex"
+    assert targets.wxcc_target is None  # no WxCC secret: the address is disabled
+    assert targets.can_test_delivery
+
+
+def test_an_empty_secret_counts_as_not_set(settings: Settings) -> None:
+    targets = webhook_targets(
+        settings.model_copy(
+            update={
+                "webex_webhook_secret": SecretStr(""),
+                "wxcc_webhook_secret": SecretStr(""),
+                "wxcc_api_base_url": "https://api.wxcc.example",
+            }
+        )
+    )
+
+    assert targets.webex_secret is None
+    assert targets.wxcc_secret is None
+    assert targets.wxcc_target is None
+    assert not targets.can_test_delivery
+
+
+def test_an_http_base_cannot_be_delivered_to() -> None:
+    targets = WebhookTargets("https://webex.example", None, "http://10.0.0.5:8000", "s", None)
+
+    assert not targets.https
+
+
+def test_video_hosts_skips_groups_without_a_host() -> None:
+    groups = [
+        make_group(id=1, slug="a", video_host_email="host@example.nl"),
+        make_group(id=2, slug="b", video_host_email=None),
+    ]
+
+    assert video_hosts(groups) == ["host@example.nl"]
