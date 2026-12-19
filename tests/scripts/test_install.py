@@ -511,6 +511,18 @@ def test_an_installation_from_before_the_name_gets_one_and_never_loses_it(host: 
     assert host.settings(".env")["INSTALLATION_NAME"] == "prod-1"
 
 
+def test_a_name_from_the_configuration_package_is_not_overwritten(host: Host) -> None:
+    named_host(host, "docker01.lab.example.nl")
+    host.file(".env").write_text("ENVIRONMENT=test\nPUBLIC_BASE_URL=http://127.0.0.1:8000\n")
+    (host.checkout / "secrets").mkdir(exist_ok=True)
+    host.file("secrets/config.env").write_text("INSTALLATION_NAME='from-package'\n")
+
+    result = host.run("--mode", "lab", "--version", "1.4.0", "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    assert "INSTALLATION_NAME" not in host.file(".env").read_text()
+
+
 def test_an_invalid_signature_changes_nothing(host: Host) -> None:
     host.given("fail", "cosign\n")
 

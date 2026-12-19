@@ -153,7 +153,7 @@ closed list for the same reason.
 | 1 | The register (`app/domain/log_events.py`) with every current action and trace point, the scan test, `docs/logging.md` generated | #416 | merged |
 | 2 | `openplanner.event/3`: envelope on every line, message from the template, `error.message`, `labels.*`, `actor.type` and `actor.role`, library lines; `docs/audit-events.md`, CSV export | #431 | merged |
 | 3 | Category `authz` for destinations, syslog `MSGID` from the category, sentence in front of the syslog message | #431 | merged |
-| 4 | Installer writes `INSTALLATION_NAME`; warning on *System status* | #PRNUM | merged |
+| 4 | Installer writes `INSTALLATION_NAME`; warning on *System status* | #979 | merged |
 | 5 | Portal event screens render the register through `app/i18n` (nl, en) | | planned |
 
 ## Consequences

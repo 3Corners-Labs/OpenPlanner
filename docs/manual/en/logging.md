@@ -14,7 +14,7 @@ the newest lines are kept up to a limit and the oldest are dropped; the screen c
 Every line carries the name of the installation (`INSTALLATION_NAME`), so a platform that
 receives lines from several installations can tell them apart. The installer writes the host's
 short name; *System status* shows a warning while the name is empty and a destination exists.
-The name is set on the host, in `.env`, not in the portal.
+The name is set in the environment of the containers (`.env` on a host install), not in the portal.
 
 ## Adding a destination
 

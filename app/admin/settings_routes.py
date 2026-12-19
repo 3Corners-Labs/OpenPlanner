@@ -729,7 +729,7 @@ class LogSummary:
     total: int
     enabled: int
     failing: int
-    unnamed: bool = False
+    unnamed: bool
 
 
 @dataclass(frozen=True)

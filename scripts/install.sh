@@ -447,10 +447,12 @@ host_short_name() {
   printf '%s' "${name:0:64}"
 }
 
-# check_installation_name: the name, from the environment or chosen here, must fit the setting,
-# or the application refuses to start (ADR 0042 pattern of INSTALLATION_NAME).
-check_installation_name() {
-  [[ ${INSTALLATION_NAME:-} =~ ^[A-Za-z0-9_.-]{0,64}$ ]] \
+# ask_installation_name: the name from the environment, else the answer, else the host's short
+# name; it must fit the setting, or the application refuses to start (pattern of
+# INSTALLATION_NAME). The one place that decides the name, for a new .env and an old one.
+ask_installation_name() {
+  ask INSTALLATION_NAME "Name of this installation in every log line" "$(host_short_name)" optional
+  [[ $INSTALLATION_NAME =~ ^[A-Za-z0-9_.-]{0,64}$ ]] \
     || die "INSTALLATION_NAME may hold letters, digits, '.', '_' and '-' only, 64 at most"
 }
 
@@ -460,8 +462,7 @@ check_installation_name() {
 name_installation() {
   local backup
   [[ -z $(login_value INSTALLATION_NAME) ]] || return 0
-  INSTALLATION_NAME=${INSTALLATION_NAME:-$(host_short_name)}
-  check_installation_name
+  ask_installation_name
   [[ -n $INSTALLATION_NAME ]] || return 0
   # shellcheck disable=SC2016 # an awk program
   backup=$(rewrite_env -v name="$INSTALLATION_NAME" '
@@ -511,8 +512,7 @@ new_env() {
     [[ -z $SMTP_USERNAME ]] || ask SMTP_PASSWORD "SMTP password" '' secret
     ask MAIL_FROM "Sender address" "OpenPlanner <noreply@${TLS_DOMAIN:-openplanner.invalid}>"
   fi
-  ask INSTALLATION_NAME "Name of this installation in every log line (empty: none)" "$(host_short_name)" optional
-  check_installation_name
+  ask_installation_name
   ask UPDATE_CHECK_TOKEN "GitHub token with read access to $REPOSITORY (empty: public repository)" '' optional-secret
   {
     printf '# Written by scripts/install.sh (%s mode). Every setting: .env.example.\n' "$MODE"

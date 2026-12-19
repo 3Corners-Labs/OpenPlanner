@@ -15,7 +15,7 @@ weg; het scherm telt ze.
 Elke regel draagt de naam van de installatie (`INSTALLATION_NAME`), zodat een platform dat regels
 van meer installaties ontvangt ze uit elkaar kan houden. De installer schrijft de korte naam van
 de host; *Systeemstatus* toont een waarschuwing zolang de naam leeg is en er een bestemming is.
-De naam stel je in op de host, in `.env`, niet in het portaal.
+De naam stel je in in de omgeving van de containers (`.env` bij een installatie op een host), niet in het portaal.
 
 ## Een bestemming toevoegen
 

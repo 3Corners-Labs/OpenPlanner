@@ -9307,7 +9307,7 @@ msgid "admin.settings.logging.unnamed_chip"
 msgstr "Installatienaam ontbreekt"
 
 msgid "admin.settings.logging.unnamed"
-msgstr "Naam van deze installatie is leeg: een logplatform dat regels van meer installaties ontvangt, kan ze niet uit elkaar houden. Zet INSTALLATION_NAME in het .env-bestand op de host (de installer schrijft de hostnaam erin)."
+msgstr "Naam van deze installatie is leeg: een logplatform dat regels van meer installaties ontvangt, kan ze niet uit elkaar houden. Zet INSTALLATION_NAME in de omgeving van de web- en worker-containers (de installer schrijft de hostnaam in .env)."
 
 msgid "admin.settings.keys.title"
 msgstr "Sleutelrotatie"
