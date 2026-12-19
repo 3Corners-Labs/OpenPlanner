@@ -63,7 +63,7 @@
   </div>
   <ul class="check-list">
     {% for choice in choices if not choice.available %}
-    <li>{{ choice.label }} (<code>{{ choice.code }}</code>) — {% if choice.locked %}<span class="chip">{{ icon("lock") }}{{ _("admin.matrix.locked") }}</span>{% elif choice.pii %}<span class="chip chip--warning">{{ icon("info") }}{{ _("admin.matrix.pii") }}</span>{% elif read_only %}{{ _("admin.roles.reason_write") }}{% else %}{{ _("admin.roles.reason_reach") }}{% endif %}</li>
+    <li>{{ choice.label }} (<code>{{ choice.code }}</code>) — {% if choice.locked %}<span class="chip">{{ icon("lock") }}{{ _("admin.matrix.locked") }}</span>{% elif choice.pii %}<span class="chip chip--warning">{{ icon("info") }}{{ _("admin.matrix.pii") }}</span>{% elif read_only and choice.admin_only %}{{ _("admin.roles.reason_admin_only") }}{% elif read_only %}{{ _("admin.roles.reason_write") }}{% else %}{{ _("admin.roles.reason_reach") }}{% endif %}</li>
     {% endfor %}
   </ul>
 </section>

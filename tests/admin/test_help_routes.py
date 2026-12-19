@@ -10,7 +10,16 @@ from app.admin.routes import PUBLIC_ADMIN_PATHS
 from app.config import Settings
 from app.main import create_app
 from app.web.help import topic_for_path
-from tests.support.admin_site import GROUP_ADMIN, ORG_ADMIN, OUTSIDER, SUPER, Site, set_settings
+from tests.support.admin_site import (
+    AGENT,
+    AUDITOR,
+    GROUP_ADMIN,
+    ORG_ADMIN,
+    OUTSIDER,
+    SUPER,
+    Site,
+    set_settings,
+)
 from tests.support.group_settings import SETTINGS
 from tests.support.routes import all_routes
 
@@ -156,6 +165,18 @@ async def test_components_list_the_installed_packages_with_version_and_licence(s
     )
     assert "EUPL-1.2" in response.text
     assert 'data-width="wide"' in response.text  # a list (ADR 0080)
+
+
+async def test_only_an_administrator_sees_the_components(site: Site) -> None:
+    for role in (AGENT, AUDITOR):
+        await site.login_as(role)
+
+        listing = (await site.client.get("/admin/help")).text
+        response = await site.client.get("/admin/help/components")
+
+        assert 'href="/admin/help/release-notes"' in listing
+        assert 'href="/admin/help/components"' not in listing
+        assert response.status_code == 403
 
 
 async def test_the_transparency_pages_need_a_portal_login(site: Site) -> None:

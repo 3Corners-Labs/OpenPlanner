@@ -76,6 +76,7 @@ PERMISSION_LABELS: dict[Permission, str] = {
     Permission.IDENTITY_PROVIDERS_MANAGE: "authz.permission.identity_providers_manage",
     Permission.LOGGING_VIEW: "authz.permission.logging_view",
     Permission.LOGGING_MANAGE: "authz.permission.logging_manage",
+    Permission.SOFTWARE_VIEW: "authz.permission.software_view",
 }
 
 API_SCOPE_LABELS: dict[ApiScope, str] = {
