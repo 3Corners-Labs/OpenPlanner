@@ -301,6 +301,16 @@ _OPERATIONS = (
         "Housekeeping deleted change requests past `agent_change_request_retention_days`.",
     ),
     _e(
+        "components.vendor_manifest_unreadable",
+        _OPS,
+        "warning",
+        "error",
+        "A vendored manifest could not be read for the components page: {error}.",
+        "A `manifest.json` under `app/web/static/vendor/` is not valid, so *Handleiding* → "
+        "*Open-sourcecomponenten* lists no front-end files.",
+        "A bug in the image: report it; `tests/web/test_vendor.py` should have caught it.",
+    ),
+    _e(
         "reschedule.auto_sent",
         _OPS,
         "info",
@@ -1243,6 +1253,17 @@ _OPERATIONS = (
         _CHECK_HOST,
     ),
     _e(
+        "webex.move_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The contact centers' Service Apps could not be moved to the Webex connections: {error}.",
+        "At start-up the web process could not copy a `webex_cc` contact center's OAuth fields "
+        "into the organisation's Webex connection (ADR 0131 point 3). The contact center keeps "
+        "signing in with its own copy; the move is tried again at the next start.",
+        _CHECK_HOST,
+    ),
+    _e(
         "webex.refresh_token_expiring",
         _OPS,
         "warning",
@@ -1578,8 +1599,9 @@ _SECURITY = (
         "warning",
         "variable",
         "The secret file of {variable} can be read by others.",
-        "A bootstrap secret file (`X_FILE`, ADR 0042 §9) has loose permissions.",
-        "Run `chmod 600` on the file.",
+        "A bootstrap secret file (`X_FILE`, ADR 0042 §9) is readable beyond the process's own"
+        " user and group.",
+        "Run `chmod 600` on the file; on Kubernetes keep `fsGroup` equal to `runAsGroup`.",
     ),
     _e(
         "widget.origin_refused",
@@ -2002,7 +2024,38 @@ _AUDIT = (
         "outcome",
         "",
         "The Webex service app was checked: {outcome}.",
-        "An admin checked the platform's Webex service app.",
+        "An admin checked the platform's Webex service app, or an organisation's own (ADR 0131; "
+        "the event then names the organisation).",
+    ),
+    _e(
+        "integration.moved",
+        _SYS,
+        "outcome",
+        "",
+        "A contact center's Service App became the organisation's Webex connection.",
+        "At start-up the OAuth fields of the organisation's `webex_cc` contact center were "
+        "copied into its own Webex connection, with the tokens they were given (ADR 0131 "
+        "point 3). The contact center signs in with that connection from now on; its own copy "
+        "stays until the next minor.",
+        "Nothing; check the organisation's *Koppelingen* if the contact center stops working.",
+    ),
+    _e(
+        "integration.registrations_check",
+        _AUD,
+        "outcome",
+        "",
+        "The webhook registrations at Webex and Contact Center were checked: {outcome}.",
+        "An admin listed every webhook and subscription that points at this installation.",
+        "On failure: *Koppelingen* names what is stale or missing (runbook, Webex step 8).",
+    ),
+    _e(
+        "integration.delivery_test",
+        _AUD,
+        "outcome",
+        "",
+        "The webhook delivery self-test ran: {outcome}.",
+        "An admin sent signed test events through the public webhook address.",
+        "On failure: *Koppelingen* names the endpoint and what came back.",
     ),
     _e(
         "logging.destination",

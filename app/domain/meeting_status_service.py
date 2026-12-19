@@ -34,6 +34,7 @@ from app.domain.calls import (
 )
 from app.domain.integration import IntegrationService
 from app.domain.ports import REASON_LIMIT, Clock, IntegrationError, UnitOfWork, VideoProvider
+from app.domain.video_choice import VideoChoice
 
 MAX_POLLS_PER_VIEW = 25
 """Bookings asked of the provider per view. A protection, not a tunable: raising it only
@@ -53,8 +54,9 @@ class MeetingStatusService:
         uow: Opens database transactions.
         clock: Current time.
         integration: Authorises the view (``bookings.view``) and records failures.
-        video: Returns the video provider now, or ``None`` when Webex is not configured; a
-            function because the adapters are rebuilt when the settings change (ADR 0042).
+        video: Returns the choice of video provider now (``VideoChoice``): each booking is
+            polled through the connection that made its meeting (ADR 0131 point 5). A function
+            because the adapters are rebuilt when the settings change (ADR 0042).
         window: Returns the refresh window (``MEETING_STATUS_REFRESH_SECONDS``).
         version: ``APP_VERSION`` of this process, stamped on the events a poll adds.
     """
@@ -64,7 +66,7 @@ class MeetingStatusService:
         uow: UnitOfWork,
         clock: Clock,
         integration: IntegrationService,
-        video: Callable[[], VideoProvider | None],
+        video: Callable[[], VideoChoice],
         window: Callable[[], timedelta],
         version: str = "",
     ) -> None:
@@ -87,8 +89,8 @@ class MeetingStatusService:
             DomainError: ``group_not_found`` or ``not_permitted`` (``bookings.view``).
         """
         overview = await self._integration.day_overview(principal, slug, day)
-        provider = self._video()
-        if provider is None:
+        choice = self._video()
+        if not choice.configured:
             return overview
         now = self._clock.now()
         window = self._window()
@@ -105,8 +107,11 @@ class MeetingStatusService:
         gate = asyncio.Semaphore(MAX_PARALLEL)
 
         async def ask(item: BookingOverview) -> BookingOverview:
+            chosen = await choice.for_connection(item.booking.video_connection)
+            if chosen is None:  # the connection that made the meeting is gone
+                return item
             async with gate:
-                return await self._poll(provider, item, group.video_host_email or "", now)
+                return await self._poll(chosen.provider, item, group.video_host_email or "", now)
 
         refreshed = {o.booking.id: o for o in await asyncio.gather(*(ask(i) for i in due))}
         return [refreshed.get(o.booking.id, o) for o in overview]

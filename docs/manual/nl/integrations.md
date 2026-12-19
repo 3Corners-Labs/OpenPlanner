@@ -4,9 +4,11 @@ Dit scherm toont de staat van de koppelingen met Webex (videomeetings) en Webex 
 (WxCC) voor de hele installatie. U opent het met **Koppelingen** in het menu. Alleen de
 superuser ziet het. Geheimen staan versleuteld opgeslagen en worden nooit getoond.
 
-Het grootste deel van het scherm is een rapport. De enige knop is **Service App controleren**.
-De andere controles werkt u bij op de opdrachtregel van de webcontainer; het scherm toont dan
-hun laatste uitslag.
+Bovenaan staat **Zo test u de koppelingen**: de controles in de volgorde waarin u ze doet,
+elk met een link naar de kaart. Drie ervan zijn knoppen op dit scherm: **Service App
+controleren**, **Registraties controleren** en **Aflevering testen**. Geen van de drie verandert
+een afspraak. Alleen het registreren en het opruimen van webhooks blijven op de opdrachtregel
+van de webcontainer (runbook, *Webex meetings and Webex Contact Center*, stap 4 en 8).
 
 ## Webex Service App
 
@@ -21,8 +23,8 @@ geen meetings en werkitems meer worden aangemaakt.
 ## Kanalen
 
 Een tabel met één rij per organisatie toont of e-mail en sms **Ingesteld**, **Geheim ontbreekt** of
-**Niet ingesteld** zijn. De naam van de organisatie leidt naar het scherm **Kanalen**, waar u ze
-wijzigt (zie [Kanalen](channels.md)).
+**Niet ingesteld** zijn. De naam van de organisatie leidt naar haar scherm **Koppelingen**, waar u ze
+wijzigt (zie [Koppelingen van de organisatie](organisation-integrations.md)).
 
 ## Service App controleren
 
@@ -72,7 +74,7 @@ volgt de melding *Meldingen van het contactcenter*: kijk dan bij de registraties
 
 De adressen en de Webex-bot voor meldingen van het hele platform (updates, certificaten, het
 achtergrondproces, verzoeken zonder organisatie). Ze werken zoals bij een organisatie: zie
-[Kanalen](channels.md). Het aanmaken van de bot is stap 11 van
+[Koppelingen van de organisatie](organisation-integrations.md). Het aanmaken van de bot is stap 11 van
 [Contactcenter inrichten](contact-center-setup.md).
 
 ## Webhooks
@@ -92,9 +94,12 @@ met hun staat bij de laatste controle:
   gebruikt, een gebeurtenis die OpenPlanner niet gebruikt, inactief, of een dubbele.
 - **Niet van OpenPlanner**: hoort bij een andere toepassing en blijft met rust.
 
-Onder **Ontbreekt** staan registraties die er zouden moeten zijn maar er niet zijn. Dit scherm
-werkt de lijst niet zelf bij: voer `python -m app.cli webhooks-list` uit. Verouderde
-registraties ruimt u op met `python -m app.cli webhooks-reset` (runbook, hoofdstuk 6).
+Onder **Ontbreekt** staan registraties die er zouden moeten zijn maar er niet zijn. De knop
+**Registraties controleren** vraagt de lijst opnieuw op bij Webex en WxCC en verandert daar
+niets; op de opdrachtregel doet `python -m app.cli webhooks-list` hetzelfde. De knop staat er
+pas als de Service App en `WEBEX_WEBHOOK_SECRET` zijn ingesteld. Verouderde registraties ruimt
+u op met `python -m app.cli webhooks-reset` (runbook, *Webex meetings and Webex Contact
+Center*, stap 8).
 
 ## Afleveringstest
 
@@ -103,7 +108,11 @@ er geen afspraak verandert. Per adres en test zegt het resultaat of het bericht 
 en gecontroleerd, geweigerd zoals het hoort (een verkeerde handtekening), of wat er misgaat:
 een handtekening die afwijkt van het geheim van de webcontainer, controle die uitstaat, een
 adres dat OpenPlanner niet bereikt, een fout in tunnel of proxy, of een adres dat niet
-bereikbaar is. Bijwerken kan met `python -m app.cli webhooks-health`.
+bereikbaar is. De knop **Aflevering testen** stuurt de berichten opnieuw; op de opdrachtregel
+doet `python -m app.cli webhooks-health` hetzelfde. Zonder webhookgeheim staat het adres uit en
+is er niets te testen: de kaart **Webhooks** noemt dan de variabele die in de omgeving moet.
+Is het webhookadres geen https-adres, dan staat op deze kaart een waarschuwing: Webex en WxCC
+roepen alleen openbare https-adressen aan, dus ze leveren daar niet af, ook als de test slaagt.
 
 ## Groepen
 

@@ -2278,6 +2278,46 @@ msgstr "Integrations"
 msgid "admin.integrations.lead"
 msgstr "Webex meetings and Webex Contact Center for the whole installation. Secrets are stored encrypted and never shown."
 
+msgid "admin.integrations.steps_title"
+msgstr "How to test the integrations"
+
+msgid "admin.integrations.steps_lead"
+msgstr "Work from top to bottom: each step assumes the one before passes. None of the checks changes a booking."
+
+msgid "admin.integrations.step.service_app"
+msgstr "Check the Service App: can OpenPlanner call Webex and WxCC?"
+
+msgid "admin.integrations.step.registrations"
+msgstr "Check registrations: do Webex and WxCC know where to send their events?"
+
+msgid "admin.integrations.step.delivery"
+msgstr "Test delivery: do signed events reach OpenPlanner through the public address?"
+
+msgid "admin.integrations.step.group"
+msgstr "Per group: Check integration on the group's settings, with a probe meeting and a probe task from start to end."
+
+msgid "admin.integrations.step.organisation"
+msgstr "Per organisation: email, SMS, the contact center and the alerts to the team are on the organisation's Integrations tab, with steps of their own."
+
+msgid "admin.org_integrations.title"
+msgstr "Integrations"
+
+msgid "admin.org_integrations.lead"
+msgstr "Every connection of this organisation to another platform: the mail server, the SMS service, the contact center and the alerts to the team. Secrets are stored encrypted and never shown."
+
+msgid "admin.org_integrations.step.email"
+msgstr "Email: save the mail server, send a test email and check the sender domain."
+
+msgid "admin.org_integrations.step.sms"
+msgstr "SMS: save the SMS service's details."
+
+msgid "admin.org_integrations.step.contact_center"
+msgstr "Contact center: save the connection. OpenPlanner registers the webhook address itself; when that fails, the card says so."
+
+msgid "admin.org_integrations.step.alerts"
+msgstr "Alerts to the team: add an email address or Webex space and send a test alert."
+
+
 msgid "admin.integrations.refresh_warning"
 msgstr "The Webex Service App's refresh token expires on {date}. Generate a new one in time (runbook)."
 
@@ -2303,13 +2343,16 @@ msgid "admin.integrations.webhooks"
 msgstr "Webhooks"
 
 msgid "admin.integrations.webhooks_lead"
-msgstr "These addresses receive the events from Webex and WxCC. Register them with python -m app.cli register-webhooks."
+msgstr "These addresses receive the events from Webex and WxCC. They are registered with Webex and WxCC once, on the command line: python -m app.cli register-webhooks (runbook, Webex meetings and Webex Contact Center, step 4)."
 
 msgid "admin.integrations.secret_set"
 msgstr "Secret set"
 
 msgid "admin.integrations.secret_missing"
 msgstr "No secret set: the address is disabled"
+
+msgid "admin.integrations.secret_missing_hint"
+msgstr "Set {variable} in the environment of web and worker and restart them (runbook, Webex meetings and Webex Contact Center, step 4)."
 
 msgid "admin.integrations.groups"
 msgstr "Services"
@@ -2989,9 +3032,6 @@ msgstr "The texts have been saved. New messages use them straight away."
 msgid "admin.channels.title"
 msgstr "Message channels"
 
-msgid "admin.channels.lead"
-msgstr "The mail server and SMS service through which participants receive messages from this organisation."
-
 msgid "admin.integrations.channels_lead"
 msgstr "Mail server and SMS service per organisation. Choose an organisation to configure them."
 
@@ -3127,6 +3167,9 @@ msgstr "Enter a port between 1 and 65535."
 msgid "admin.form.error.smtp_credential"
 msgstr "Enter a password of at most 512 characters, without line breaks."
 
+msgid "admin.form.error.smtp_credential_missing"
+msgstr "Enter the password. It is needed with a username, and again after the server changes."
+
 msgid "admin.form.error.sender_address"
 msgstr "Enter a valid email address, without a name or angle brackets."
 
@@ -3140,7 +3183,10 @@ msgid "admin.form.error.sms_api_base_url"
 msgstr "Enter an https address without a username, query or fragment."
 
 msgid "admin.form.error.sms_api_key"
-msgstr "Enter the API key, at most 512 characters."
+msgstr "Enter the API key, at most 512 characters: only the letters A–Z, digits and punctuation, without a space at the start or end."
+
+msgid "admin.form.error.sms_api_key_missing"
+msgstr "Enter the API key. It is always needed, and again after the gateway address changes."
 
 msgid "admin.form.error.sms_sender_id"
 msgstr "Use at most 11 letters, digits or spaces with at least one letter, or a phone number."
@@ -4600,6 +4646,87 @@ msgstr "An explanation of this screen and each of its fields."
 msgid "help.other_language"
 msgstr "This explanation has not been translated yet and is shown below in Dutch."
 
+msgid "help.about.title"
+msgstr "About this installation"
+
+msgid "help.transparency"
+msgstr "Releases and components"
+
+msgid "help.about.development"
+msgstr "This installation runs a development build: not a release, without a version number."
+
+msgid "help.about.version"
+msgstr "Version"
+
+msgid "help.about.licence"
+msgstr "Licence"
+
+msgid "help.about.licence.value"
+msgstr "EUPL-1.2 (open source)"
+
+msgid "help.releases.title"
+msgstr "Release notes"
+
+msgid "help.releases.lead"
+msgstr "What changed in each version of OpenPlanner, up to the version that runs here."
+
+msgid "help.releases.english"
+msgstr "The release notes are written in English."
+
+msgid "help.releases.versions"
+msgstr "Versions"
+
+msgid "help.releases.unreleased"
+msgstr "Not yet released"
+
+msgid "help.releases.running"
+msgstr "Runs here"
+
+msgid "help.releases.released"
+msgstr "Released on {date}"
+
+msgid "help.releases.candidate"
+msgstr "This is a release candidate. What changed since the last release is listed here once the release is written."
+
+msgid "help.releases.none"
+msgstr "No notes were written for this version."
+
+msgid "help.releases.missing"
+msgstr "This installation contains no release notes."
+
+msgid "help.components.title"
+msgstr "Open-source components"
+
+msgid "help.components.lead"
+msgstr "The open-source software this installation runs on, with version and licence."
+
+msgid "help.components.source"
+msgstr "This list comes from the software installed here, not from a list kept by hand. The licence is what the package itself declares."
+
+msgid "help.components.python"
+msgstr "Python packages"
+
+msgid "help.components.frontend"
+msgstr "Front-end files"
+
+msgid "help.components.count"
+msgstr "Count: {count}"
+
+msgid "help.components.name"
+msgstr "Name"
+
+msgid "help.components.version"
+msgstr "Version"
+
+msgid "help.components.licence"
+msgstr "Licence"
+
+msgid "help.components.licence.unknown"
+msgstr "Not declared"
+
+msgid "help.components.more"
+msgstr "Every release also has a software bill of materials (SBOM, CycloneDX), signed with the image. It also names the image's system packages. The HTTPS proxy and the identity provider are images of their own, each with its own bill of materials."
+
 msgid "help.page_link"
 msgstr "Help with this page"
 
@@ -4658,13 +4785,19 @@ msgid "admin.integrations.registrations"
 msgstr "Registrations at Webex and WxCC"
 
 msgid "admin.integrations.registrations_lead"
-msgstr "Every webhook and subscription that points at OpenPlanner, with its state at the last check. Refresh with python -m app.cli webhooks-list; clean up stale registrations with python -m app.cli webhooks-reset (runbook, section 6)."
+msgstr "Every webhook and subscription that points at OpenPlanner, with its state at the last check. The check changes nothing at Webex or WxCC. Cleaning up stale registrations stays on the command line: python -m app.cli webhooks-reset (runbook, Webex meetings and Webex Contact Center, step 8)."
+
+msgid "admin.integrations.registrations_button"
+msgstr "Check registrations"
+
+msgid "admin.integrations.registrations_unavailable"
+msgstr "Checking needs the Service App and WEBEX_WEBHOOK_SECRET in the environment."
 
 msgid "admin.integrations.checked_at"
 msgstr "Last check: {date}, compared with {base}."
 
 msgid "admin.integrations.not_checked"
-msgstr "Not checked yet. Run {command} in the web container."
+msgstr "Not checked yet. On the command line {command} does the same."
 
 msgid "admin.integrations.none_found"
 msgstr "No registrations found."
@@ -4739,7 +4872,16 @@ msgid "admin.integrations.delivery"
 msgstr "Delivery self-test"
 
 msgid "admin.integrations.delivery_lead"
-msgstr "Signed test events through the webhook address to OpenPlanner itself, with unknown ids so no booking changes. Refresh with python -m app.cli webhooks-health."
+msgstr "Signed test events through the webhook address to OpenPlanner itself, with unknown ids so no booking changes."
+
+msgid "admin.integrations.delivery_button"
+msgstr "Test delivery"
+
+msgid "admin.integrations.delivery_unavailable"
+msgstr "Testing needs WEBEX_WEBHOOK_SECRET or WXCC_WEBHOOK_SECRET in the environment: without a secret the address is disabled."
+
+msgid "admin.integrations.not_https"
+msgstr "The webhook address {base} is not https. Webex and WxCC only call public https addresses, so they cannot deliver here, even when the test below passes."
 
 msgid "admin.integrations.no_secrets"
 msgstr "No webhook secret is configured; nothing was tested."
@@ -4853,6 +4995,9 @@ msgstr "Unknown outcome ({code})."
 
 msgid "admin.check.platform.not_configured"
 msgstr "No Webex Service App is configured; there is nothing to check."
+
+msgid "admin.check.webex.no_connection"
+msgstr "No Webex connection: the organisation has no connection of its own and the installation no Service App. This service gets no video calls."
 
 msgid "admin.check.webex.no_host"
 msgstr "No Webex host entered: this service gets no video calls."
@@ -5016,6 +5161,9 @@ msgstr "The flow shows a Screen Pop to the agent."
 msgid "admin.check.wxcc.screenpop.missing"
 msgstr "No Screen Pop: add one with meetingLink so the agent sees the link at once."
 
+msgid "admin.check.wxcc.probe.no_dispatcher"
+msgstr "No probe work item was sent: the organisation's contact center cannot sign in yet (a client secret or refresh token is missing)."
+
 msgid "admin.check.wxcc.probe.ok"
 msgstr "Probe work item {task} was created and ended by the flow ({seconds} s): token, scopes, asset, flow, subscription and webhook work."
 
@@ -5039,6 +5187,9 @@ msgstr "Probe work item {task} arrived (task:new); as the flow has no branch for
 
 msgid "admin.check.wxcc.probe.left"
 msgstr "Probe work item {task} could not be ended ({error}): end it in Agent Desktop, or add the scope cjp:user."
+
+msgid "admin.check.webhooks.organisation_later"
+msgstr "This service uses the organisation's own connection. The registrations and delivery at the organisation's own addresses are not checked here yet."
 
 msgid "admin.check.webhooks.not_https"
 msgstr "The webhook address {base} is not https: Webex and Webex Contact Center cannot deliver."
@@ -5470,6 +5621,9 @@ msgstr "Not available for this role"
 msgid "admin.roles.unavailable_lead"
 msgstr "These permissions are fixed in the code. They change only with a new version of OpenPlanner."
 
+msgid "admin.roles.reason_admin_only"
+msgstr "for administrators only; this role only reads"
+
 msgid "admin.roles.reason_write"
 msgstr "changes something; this role only reads"
 
@@ -5493,6 +5647,9 @@ msgstr "{permission} is outside this role's reach."
 
 msgid "admin.roles.error.pii"
 msgstr "{permission} shows personal data; a copy of Compliance and privacy may not."
+
+msgid "admin.roles.error.admin_only"
+msgstr "{permission} is for administrators only; a copy of Compliance and privacy may not."
 
 msgid "admin.roles.error.write"
 msgstr "{permission} changes something; a copy of Compliance and privacy only reads."
@@ -7334,6 +7491,12 @@ msgstr "{count} jobs of this service have waited longer than {minutes} minutes f
 msgid "audit.event.integration_service_app_check"
 msgstr "Service App checked"
 
+msgid "audit.event.integration_registrations_check"
+msgstr "Webhook registrations checked"
+
+msgid "audit.event.integration_delivery_test"
+msgstr "Webhook delivery tested"
+
 msgid "audit.event.integration_request"
 msgstr "Request to Webex or Webex Contact Center"
 
@@ -8257,8 +8420,8 @@ msgstr "Branding"
 msgid "admin.tab.participants"
 msgstr "Participants"
 
-msgid "admin.tab.channels"
-msgstr "Channels"
+msgid "admin.tab.organisation_integrations"
+msgstr "Integrations"
 
 msgid "admin.tab.contact"
 msgstr "Contact"
@@ -8544,6 +8707,9 @@ msgstr "See the organisation's identity providers"
 
 msgid "authz.permission.identity_providers_manage"
 msgstr "Register and change identity providers"
+
+msgid "authz.permission.software_view"
+msgstr "See the installed open-source components and their versions"
 
 msgid "authz.permission.logging_view"
 msgstr "See the log destinations and their status"
@@ -14882,3 +15048,204 @@ msgstr "The chat is no longer available. Your session may have ended: open your 
 
 msgid "callpage.chat.keys_touch"
 msgstr "Choose Send to send the message. Enter starts a new line."
+
+msgid "admin.org_integrations.step.webex"
+msgstr "Webex: save the organisation's Service App and choose Check connection."
+
+msgid "admin.webex.title"
+msgstr "Webex"
+
+msgid "admin.webex.lead"
+msgstr "The Service App this organisation approved in its own Webex organisation. The meetings of its services and the contact center (Webex Contact Center) sign in with it. The client secret and the refresh token are stored encrypted and never shown."
+
+msgid "admin.webex.state.own"
+msgstr "Own connection"
+
+msgid "admin.webex.state.incomplete"
+msgstr "Incomplete"
+
+msgid "admin.webex.state.installation"
+msgstr "Through the installation (for now)"
+
+msgid "admin.webex.state.unused"
+msgstr "Not used"
+
+msgid "admin.webex.used_by"
+msgstr "What uses this connection"
+
+msgid "admin.webex.used_by.contact_center"
+msgstr "This organisation's contact center"
+
+msgid "admin.webex.used_by.group"
+msgstr "Meetings of {name}"
+
+msgid "admin.webex.elsewhere"
+msgstr "Upcoming meetings made through the other connection: {count}. They stay there; only new meetings go through the connection in use now."
+
+msgid "admin.webex.used_by.meetings_installation"
+msgstr "Until the connection is complete, meetings go through the installation's Service App."
+
+msgid "admin.webex.client_id"
+msgstr "Client ID"
+
+msgid "admin.webex.client_id_hint"
+msgstr "The Service App's client ID, as Webex Control Hub shows it."
+
+msgid "admin.webex.client_secret"
+msgstr "Client secret"
+
+msgid "admin.webex.client_secret_hint"
+msgstr "Needed for a new connection and for another client ID or host. Otherwise an empty field keeps the stored value."
+
+msgid "admin.webex.refresh_token"
+msgstr "Refresh token"
+
+msgid "admin.webex.refresh_token_hint"
+msgstr "The refresh token the Webex organisation's administrator received on authorising the Service App."
+
+msgid "admin.webex.api_base_url"
+msgstr "Webex API host (optional)"
+
+msgid "admin.webex.api_base_url_hint"
+msgstr "An https address with a host name only, such as https://webexapis.com. Empty: the installation's host."
+
+msgid "admin.webex.check_title"
+msgstr "Check connection"
+
+msgid "admin.webex.check_lead"
+msgstr "Runs the checks of wxcc-check with this organisation's tokens: getting a token, and every kind of call OpenPlanner makes, without changing anything. When the contact center signs in with this connection, the calls to Webex Contact Center are checked too."
+
+msgid "admin.webex.check_incomplete"
+msgstr "Save the client secret and the refresh token first; without both, OpenPlanner gets no token."
+
+msgid "admin.webex.remove_lead"
+msgstr "Removes the connection, its tokens and the last check. A contact center that signed in with it then uses its own client ID and secrets, if it has them. New meetings go through the installation's Service App; meetings this connection made, and their guests, can then no longer be deleted or updated by OpenPlanner."
+
+msgid "admin.webex.remove"
+msgstr "Remove Webex connection"
+
+msgid "admin.channels.cc_signed_in"
+msgstr "The contact center signs in with this organisation's Webex connection; the client ID and secrets are there:"
+
+msgid "admin.done.webex_not_ready"
+msgstr "The check did not run: the Webex connection lacks the client secret or the refresh token."
+
+msgid "admin.done.webex_refused"
+msgstr "The Webex connection was not changed."
+
+msgid "audit.event.integration_moved"
+msgstr "Integration moved to the Webex connection"
+
+msgid "admin.webex.check_button"
+msgstr "Check connection"
+
+msgid "admin.form.error.wx_secret_needed"
+msgstr "Enter this: without the client secret and the refresh token OpenPlanner gets no token."
+
+msgid "admin.form.error.wx_secrets_again"
+msgstr "Another client ID or host is another Service App: enter the client secret and the refresh token again."
+
+msgid "admin.webex.used_by.nothing"
+msgstr "Nothing yet."
+
+msgid "admin.provisioning.title"
+msgstr "Setup"
+
+msgid "admin.provisioning.lead"
+msgstr "What this organisation's groups need in the contact center, and what is already there. The Compare button reads the contact center, with the organisation's own Service App. The page creates, changes and deletes nothing."
+
+msgid "admin.provisioning.card_lead"
+msgstr "See what this organisation's groups need in the contact center, and what is already there."
+
+msgid "admin.provisioning.open"
+msgstr "View the setup"
+
+msgid "admin.provisioning.facts"
+msgstr "Basis"
+
+msgid "admin.provisioning.prefix"
+msgstr "Prefix"
+
+msgid "admin.provisioning.prefix_hint"
+msgstr "Every object OpenPlanner makes in the contact center starts with this prefix. For now it is the organisation's short name in upper case."
+
+msgid "admin.provisioning.not_compared"
+msgstr "Below is what the groups need. Whether it is already there has not been asked yet: compare it with the contact center."
+
+msgid "admin.provisioning.compare"
+msgstr "Compare with the contact center"
+
+msgid "admin.provisioning.groups"
+msgstr "Groups"
+
+msgid "admin.provisioning.no_groups"
+msgstr "No group of this organisation passes appointments to this contact center."
+
+msgid "admin.provisioning.summary_label"
+msgstr "State"
+
+msgid "admin.provisioning.summary"
+msgstr "{exists} present, {missing} missing, {in_the_way} in the way, {unknown} unknown"
+
+msgid "admin.provisioning.kind.skill"
+msgstr "Skills"
+
+msgid "admin.provisioning.kind.multimedia_profile"
+msgstr "Multimedia profile"
+
+msgid "admin.provisioning.kind.site"
+msgstr "Site"
+
+msgid "admin.provisioning.kind.team"
+msgstr "Teams"
+
+msgid "admin.provisioning.kind.queue"
+msgstr "Queues"
+
+msgid "admin.provisioning.kind.channel"
+msgstr "Channels"
+
+msgid "admin.provisioning.kind.asset"
+msgstr "Assets"
+
+msgid "admin.provisioning.kind.entry_point"
+msgstr "Entry points"
+
+msgid "admin.provisioning.state.exists"
+msgstr "Present"
+
+msgid "admin.provisioning.state.missing"
+msgstr "Missing"
+
+msgid "admin.provisioning.state.in_the_way"
+msgstr "In the way"
+
+msgid "admin.provisioning.state.unknown"
+msgstr "Unknown"
+
+msgid "admin.provisioning.column.name"
+msgstr "Name"
+
+msgid "admin.provisioning.column.state"
+msgstr "State"
+
+msgid "admin.provisioning.column.found"
+msgstr "In the contact center"
+
+msgid "admin.provisioning.column.groups"
+msgstr "Groups"
+
+msgid "admin.provisioning.hand_named"
+msgstr "Name from the group, without the prefix"
+
+msgid "admin.provisioning.problem.no_connection"
+msgstr "This organisation has no contact-center connection of its own. Set one up on the Contact center card first."
+
+msgid "admin.provisioning.problem.unsupported"
+msgstr "OpenPlanner cannot read the setup of this contact-center platform."
+
+msgid "admin.provisioning.problem.not_signed_in"
+msgstr "The connection lacks the client secret or the refresh token, so OpenPlanner cannot sign in to the contact center."
+
+msgid "admin.provisioning.problem.unreadable"
+msgstr "The contact center could not be read ({error}). It needs cjp:config_read and the Contact Center admin role."

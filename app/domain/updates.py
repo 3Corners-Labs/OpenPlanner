@@ -126,6 +126,14 @@ class Version:
         major, minor, patch, candidate = match.groups()
         return cls(int(major), int(minor), int(patch), int(candidate) if candidate else None)
 
+    @classmethod
+    def parse_release(cls, raw: str) -> "Version | None":
+        """Return the release ``X.Y.Z`` written in ``raw``: no ``v`` prefix, no candidate."""
+        found = cls.parse(raw)
+        if found is None or found.is_candidate or raw.startswith("v"):
+            return None
+        return found
+
     @property
     def line(self) -> str:
         """The minor this version belongs to, ``MAJOR.MINOR`` (ADR 0116: its line)."""
@@ -156,8 +164,7 @@ class Version:
 
 def valid_release(value: str) -> bool:
     """Whether ``value`` is a release ``X.Y.Z``: no ``v`` prefix, no candidate (ADR 0116)."""
-    found = Version.parse(value)
-    return found is not None and not found.is_candidate and not value.startswith("v")
+    return Version.parse_release(value) is not None
 
 
 @dataclass(frozen=True)

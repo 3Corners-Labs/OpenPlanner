@@ -48,11 +48,11 @@ async def answer(site: Site, role: str, method: str, path: str) -> int:
 # updates, the switch itself and "Koppeling controleren" (maintenance_safe).
 WRITABLE_IN_MAINTENANCE = frozenset(
     {
-        "POST /admin/organisations/{org}/channels/email",
-        "POST /admin/organisations/{org}/channels/email/test",
-        "POST /admin/organisations/{org}/channels/email/domain",
-        "POST /admin/organisations/{org}/channels/sms",
-        "POST /admin/organisations/{org}/channels/{channel}/remove",
+        "POST /admin/organisations/{org}/integrations/email",
+        "POST /admin/organisations/{org}/integrations/email/test",
+        "POST /admin/organisations/{org}/integrations/email/domain",
+        "POST /admin/organisations/{org}/integrations/sms",
+        "POST /admin/organisations/{org}/integrations/{channel}/remove",
         "POST /admin/updates/check",
         "POST /admin/updates/update",
         "POST /admin/updates/restore",
@@ -62,18 +62,28 @@ WRITABLE_IN_MAINTENANCE = frozenset(
         "POST /admin/maintenance/off",
         "POST /admin/groups/{slug}/check",
         "POST /admin/integrations/service-app-check",
+        "POST /admin/integrations/registrations-check",
+        "POST /admin/integrations/delivery-test",
         # ADR 0082 point 9: an organisation's alert targets fall under integrations.manage, which
         # stays writable for the superuser during maintenance (a repaired channel is tested).
-        "POST /admin/organisations/{org}/channels/alerts/targets",
-        "POST /admin/organisations/{org}/channels/alerts/targets/{target_id}/remove",
-        "POST /admin/organisations/{org}/channels/alerts/targets/{target_id}/test",
-        "POST /admin/organisations/{org}/channels/alerts/bot",
+        "POST /admin/organisations/{org}/integrations/alerts/targets",
+        "POST /admin/organisations/{org}/integrations/alerts/targets/{target_id}/remove",
+        "POST /admin/organisations/{org}/integrations/alerts/targets/{target_id}/test",
+        "POST /admin/organisations/{org}/integrations/alerts/bot",
+        # ADR 0131 point 1: the organisation's Webex connection and its check, the same right.
+        "POST /admin/organisations/{org}/integrations/webex",
+        "POST /admin/organisations/{org}/integrations/webex/check",
+        "POST /admin/organisations/{org}/integrations/webex/delete",
         # ADR 0032 point 9: the organisation's contact-center connection, integrations.manage.
-        "POST /admin/organisations/{org}/channels/contact-center",
-        "POST /admin/organisations/{org}/channels/contact-center/webhook-secret",
-        "POST /admin/organisations/{org}/channels/contact-center/message-secret",
-        "POST /admin/organisations/{org}/channels/contact-center/inbound",
-        "POST /admin/organisations/{org}/channels/contact-center/delete",
+        "POST /admin/organisations/{org}/integrations/contact-center",
+        "POST /admin/organisations/{org}/integrations/contact-center/webhook-secret",
+        "POST /admin/organisations/{org}/integrations/contact-center/message-secret",
+        "POST /admin/organisations/{org}/integrations/contact-center/inbound",
+        "POST /admin/organisations/{org}/integrations/contact-center/delete",
+        # ADR 0132 step 1: comparing with the tenant reads only, under integrations.manage.
+        "POST /admin/organisations/{org}/integrations/contact-center/provisioning",
+        # ADR 0131 point 9: only sends a form from the old address on to the routes above.
+        "POST /admin/organisations/{org}/channels/{rest:path}",
     }
 )
 

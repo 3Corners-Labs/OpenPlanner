@@ -230,5 +230,8 @@ async def test_the_new_form_copies_the_template(site: Site) -> None:
     assert page.status_code == 200
     assert 'id="perm.audit.view" name="perm.audit.view" checked' in page.text
     assert 'id="perm.bookings.view"' not in page.text
+    # PO 2026-12-19: the component versions are for administrators only, and the editor says so.
+    assert 'id="perm.software.view"' not in page.text
+    assert "(<code>software.view</code>) — alleen voor beheerders" in page.text
     unknown = await site.client.get("/admin/roles/new", params={"template": "superuser"})
     assert "Kopie van Organisatiebeheerder" in unknown.text

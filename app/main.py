@@ -42,6 +42,7 @@ from app.adapters.integrations import (
     build_integrations,
     sealed_connections,
     secret_box,
+    webex_connections,
     webex_fingerprint,
 )
 from app.adapters.keycloak_directory import DirectoryAddresses, directory_from_settings
@@ -102,6 +103,7 @@ from app.domain.closure_service import ClosureService
 from app.domain.configuration_service import ConfigurationPackageService
 from app.domain.contact_center_connection import ContactCenterConnectionService
 from app.domain.contact_center_dispatch import DispatcherChoice
+from app.domain.contact_center_provisioning_service import ContactCenterProvisioningService
 from app.domain.contact_service import ContactService
 from app.domain.csv_export import ExportLimits
 from app.domain.diagnostics import DiagnosticsService
@@ -165,10 +167,12 @@ from app.domain.usage_api_service import UsageApiLimits, UsageApiService
 from app.domain.usage_export_service import UsageExportService
 from app.domain.usage_report_pool_service import PoolUsageService
 from app.domain.usage_report_service import UsageReportService
+from app.domain.video_choice import VideoChoice
 from app.domain.wallboard_link import parse_networks
 from app.domain.wallboard_link_service import WallboardLinkService
 from app.domain.wallboard_service import WallboardService
 from app.domain.web_transport import BUNDLED_REALM_PATH
+from app.domain.webex_connection_service import WebexConnectionService
 from app.i18n import Translator, load_catalogues
 from app.i18n.dates import configure_clock
 from app.keys import (
@@ -380,6 +384,7 @@ def create_app(
                 wired.organisations,
                 partial(conversation_opening, app.state.translator),
                 uses_page,
+                organisation_video=wired.organisations,
             )
             app.state.trial_call_service = TrialCallService(
                 uow,
@@ -387,6 +392,7 @@ def create_app(
                 app.state.integration_service,
                 clock,
                 uses_page,
+                wired.organisations,
             )
             # ADR 0123 point 6: the call page's guest token; rebuilt with the video provider.
             app.state.call_token_service = CallTokenService(
@@ -395,6 +401,7 @@ def create_app(
                 app.state.integration_service,
                 clock,
                 lambda: guest_pseudonym_keys(settings),
+                wired.organisations,
             )
             app.state.integration_check_service = IntegrationCheckService(
                 uow,
@@ -733,7 +740,7 @@ def create_app(
             uow,
             clock,
             app.state.integration_service,
-            lambda: app.state.integrations.video,
+            lambda: VideoChoice(app.state.integrations.video, app.state.integrations.organisations),
             lambda: timedelta(seconds=live().meeting_status_refresh_seconds),
             settings.app_version,
         )
@@ -812,12 +819,26 @@ def create_app(
         app.state.bot_tokens = alert_bots(app.state.engine, settings)
         # ADR 0032 point 9: each organisation's own contact-center connection, sealed.
         app.state.contact_center_connections = sealed_connections(app.state.engine, settings)
+        # ADR 0131: each organisation's own Webex connection, which a webex_cc contact center
+        # signs in with.
+        app.state.webex_connections = webex_connections(app.state.engine, settings)
+        app.state.webex_connection_service = WebexConnectionService(
+            uow, clock, app.state.admin_service, app.state.webex_connections
+        )
         app.state.contact_center_connection_service = ContactCenterConnectionService(
             uow,
             clock,
             app.state.admin_service,
             app.state.contact_center_connections,
             lambda: app.state.integrations.organisations,
+            app.state.webex_connections,
+        )
+        # ADR 0132 step 1: what the organisation's contact center needs and holds, read only.
+        app.state.contact_center_provisioning_service = ContactCenterProvisioningService(
+            uow,
+            app.state.admin_service,
+            app.state.contact_center_connections,
+            lambda: app.state.integrations.provisioning,
         )
         app.state.alert_target_service = AlertTargetService(
             uow,
@@ -924,6 +945,12 @@ def create_app(
             await app.state.update_service.note_running(settings.app_version, settings.app_commit)
         except Exception as exc:  # an old schema without the table must not stop the start
             structlog.get_logger().warning("updates.version_note_failed", error=type(exc).__name__)
+        # ADR 0131 point 3 (expand): a webex_cc contact center's Service App becomes the
+        # organisation's Webex connection, once. Until it has, the record's own copy is used.
+        try:
+            await app.state.webex_connection_service.move_contact_center_fields()
+        except Exception as exc:  # the contact center keeps signing in with its own copy
+            structlog.get_logger().warning("webex.move_failed", error=type(exc).__name__)
         if agent_api is not None:
             for name in (
                 "api_access",

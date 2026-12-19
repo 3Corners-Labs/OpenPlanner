@@ -6,7 +6,7 @@ video meetings and work items; bookings keep working. Without a settings key the
 """
 
 import hashlib
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
 
@@ -19,17 +19,20 @@ from app.adapters.crypto import SecretBox
 from app.adapters.db.credentials import CredentialStore
 from app.adapters.db.probes import ProbeReports
 from app.adapters.db.reports import ReportStore
-from app.adapters.group_check import CheckerConfig, PlatformChecker
-from app.adapters.organisation_dispatch import OrganisationWxcc
+from app.adapters.group_check import PlatformChecker
+from app.adapters.organisation_dispatch import OrganisationWxcc, ServiceAppTarget
 from app.adapters.webex_auth import AuthorizedClient, ServiceAppConfig, WebexTokens
+from app.adapters.webex_connections import SealedWebexConnections, oauth_url_of
 from app.adapters.webex_meetings import WebexMeetings
-from app.adapters.wxcc import wxcc_tasks
+from app.adapters.webhook_checks import webhook_targets
+from app.adapters.wxcc import WxccTasks, wxcc_tasks
 from app.config import Settings
 from app.domain.call_client import UsesCallPage, call_page_rule
 from app.domain.contact_center import ContactCenterKind
 from app.domain.ports import (
     Clock,
     ContactCenterDispatchers,
+    ContactCenterProvisioning,
     IntegrationChecker,
     OrganisationConnections,
     RequestLog,
@@ -47,7 +50,12 @@ class Integrations:
 
     ``dispatchers`` holds the installation's dispatcher per contact-center platform (ADR 0032
     point 5); ``organisations`` builds each organisation's own (point 9), ``None`` without a
-    settings key.
+    settings key. ``organisation_check`` gives what an organisation's own Service App check runs
+    against (ADR 0131): the same token holder as its dispatcher's. It is a handle of its own
+    because ``organisations`` is the domain's port, which a test replaces by a fake and which
+    cannot name the adapter's token holder.
+    ``provisioning`` reads each organisation's tenant for the page *Inrichting* (ADR 0132); the
+    same adapter as ``organisations``.
     """
 
     tokens: WebexTokens | None = None
@@ -55,6 +63,8 @@ class Integrations:
     dispatchers: ContactCenterDispatchers = field(default_factory=dict)
     checker: IntegrationChecker | None = None
     organisations: OrganisationConnections | None = None
+    organisation_check: Callable[[int], Awaitable[ServiceAppTarget | None]] | None = None
+    provisioning: ContactCenterProvisioning | None = None
 
     @property
     def dispatch_configured(self) -> bool:
@@ -104,14 +114,20 @@ def sealed_store(engine: AsyncEngine, settings: Settings) -> CredentialStore | N
 
 
 def webex_oauth_url(settings: Settings) -> str:
-    """Return the Webex token endpoint every Service App signs in at."""
-    return f"{settings.webex_api_base_url.rstrip('/')}/access_token"
+    """Return the Webex token endpoint the installation's Service App signs in at."""
+    return oauth_url_of(settings.webex_api_base_url.rstrip("/"))
 
 
 def sealed_connections(engine: AsyncEngine, settings: Settings) -> SealedConnections | None:
     """Return the organisations' contact-center connections, or ``None`` without a key."""
     store = sealed_store(engine, settings)
     return SealedConnections(store) if store is not None else None
+
+
+def webex_connections(engine: AsyncEngine, settings: Settings) -> SealedWebexConnections | None:
+    """Return the organisations' own Webex connections (ADR 0131), or ``None`` without a key."""
+    store = sealed_store(engine, settings)
+    return SealedWebexConnections(store, ReportStore(engine)) if store is not None else None
 
 
 def installation_box(settings: Settings) -> SecretBox:
@@ -148,8 +164,31 @@ def build_integrations(
         settings.webex_refresh_token,
     )
     organisations = _organisation_dispatchers(settings, engine, http, clock, security, request_log)
+    check = organisations.service_app_target if organisations else None
+
+    def checker_of(tokens: WebexTokens | None, dispatcher: WxccTasks | None) -> PlatformChecker:
+        """Return the group check: the installation's sides, and each organisation's own."""
+        return PlatformChecker(
+            http,
+            tokens,
+            webhook_targets(settings),
+            clock,
+            request_log,
+            dispatcher=dispatcher,
+            probes=ProbeReports(ReportStore(engine)) if dispatcher or organisations else None,
+            probe_timeout=probe_timeout
+            or (lambda: timedelta(seconds=settings.integration_probe_timeout_seconds)),
+            uses_page=uses_page or call_page_rule(lambda: settings.embedded_call_enabled),
+            organisations=organisations,
+        )
+
     if not client_id or secret is None or refresh is None:
-        return Integrations(organisations=organisations)
+        return Integrations(
+            organisations=organisations,
+            organisation_check=check,
+            checker=checker_of(None, None) if organisations else None,
+            provisioning=organisations,
+        )
     config = ServiceAppConfig(
         client_id=client_id,
         client_secret=secret.get_secret_value(),
@@ -157,41 +196,18 @@ def build_integrations(
         oauth_url=webex_oauth_url(settings),
     )
     store = CredentialStore(engine, installation_box(settings))
-    tokens, tasks = wxcc_tasks(
-        config,
-        http,
-        store,
-        clock,
-        settings.wxcc_api_base_url or "",
-        security=security,
-        request_log=request_log,
-    )
+    tokens = WebexTokens(config, http, store, clock, security)
+    tasks = wxcc_tasks(tokens, http, clock, settings.wxcc_api_base_url or "", request_log)
     client = AuthorizedClient(http, tokens, request_log)
     video = WebexMeetings(client, settings.webex_api_base_url, clock)
     dispatcher = tasks if settings.dispatch_configured and settings.wxcc_api_base_url else None
-    webex_secret, wxcc_secret = settings.webex_webhook_secret, settings.wxcc_webhook_secret
-    checker = PlatformChecker(
-        http,
-        tokens,
-        CheckerConfig(
-            webex_base_url=settings.webex_api_base_url,
-            wxcc_base_url=settings.wxcc_api_base_url if dispatcher else None,
-            webhook_base=settings.webhook_base,
-            webex_secret=webex_secret.get_secret_value() if webex_secret else None,
-            wxcc_secret=wxcc_secret.get_secret_value() if wxcc_secret else None,
-        ),
-        clock,
-        request_log,
-        dispatcher=dispatcher,
-        probes=ProbeReports(ReportStore(engine)) if dispatcher else None,
-        probe_timeout=probe_timeout
-        or (lambda: timedelta(seconds=settings.integration_probe_timeout_seconds)),
-        uses_page=uses_page or call_page_rule(lambda: settings.embedded_call_enabled),
-    )
+    checker = checker_of(tokens, dispatcher)
     dispatchers: ContactCenterDispatchers = (
         {ContactCenterKind.WEBEX_CC: dispatcher} if dispatcher else {}
     )
-    return Integrations(tokens, video, dispatchers, checker, organisations)
+    return Integrations(
+        tokens, video, dispatchers, checker, organisations, check, provisioning=organisations
+    )
 
 
 def _organisation_dispatchers(
@@ -211,8 +227,9 @@ def _organisation_dispatchers(
         store,
         http,
         clock,
-        webex_oauth_url(settings),
+        settings.webex_api_base_url,
         security,
         request_log,
         settings.webhook_base,
+        SealedWebexConnections(store, ReportStore(engine)),
     )

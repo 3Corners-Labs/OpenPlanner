@@ -62,6 +62,7 @@ from app.domain.ports import (
     ContactCenterDispatchers,
     IntegrationError,
     OrganisationDispatchers,
+    OrganisationVideo,
     SenderDirectory,
     Transaction,
     UnitOfWork,
@@ -165,6 +166,7 @@ class JobRunner:
             point 7); with them a ``rename_guest`` job can run.
         after_purge: Called once after a round that ran ``purge_pii`` jobs (the worker passes
             the WAL checkpoint, WP-A3); a failure is logged and never fails the round.
+        organisation_video: Each organisation's own meetings (ADR 0131), or ``None``.
     """
 
     def __init__(
@@ -189,6 +191,7 @@ class JobRunner:
         reconcile_minutes: Callable[[], int] | None = None,
         uses_page: UsesCallPage | None = None,
         guest_keys: GuestKeys | None = None,
+        organisation_video: OrganisationVideo | None = None,
     ) -> None:
         """Store the collaborators and decide which job types this worker can handle."""
         self._queue = queue
@@ -219,6 +222,7 @@ class JobRunner:
                 partial(conversation_opening, composer.translator),
                 uses_page,
                 guest_keys,
+                organisation_video,
             )
             if integration is not None
             else None

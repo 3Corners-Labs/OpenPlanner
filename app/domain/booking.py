@@ -271,6 +271,11 @@ class Booking:
     meeting: MeetingRef | None = None
     trial: TrialCall | None = None
     trial_count: int = 0
+    video_connection: int | None = None
+    """Whose Webex connection made the booking's meetings (ADR 0131 point 5): the organisation's
+    id, or ``None`` for the installation's Service App. Deleting, polling, the trial call and the
+    guest go through the same one. Names a connection, not a person, so the purge keeps it: the
+    guest of a purged booking is renamed through it."""
     contact_center_task: ContactCenterTaskRef | None = None
     """The task at the contact center and its platform (ADR 0032); purged with the contact."""
     attempted_task_kind: TaskKind | None = None

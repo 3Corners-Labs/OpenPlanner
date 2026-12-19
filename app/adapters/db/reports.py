@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.adapters.db.models import IntegrationReportRow
@@ -58,4 +59,11 @@ class ReportStore:
         async with locked_session(self._engine) as session:
             await session.merge(
                 IntegrationReportRow(name=name, body=json.dumps(body), checked_at=now)
+            )
+
+    async def delete(self, name: str) -> None:
+        """Remove the report ``name``; nothing happens when there is none."""
+        async with locked_session(self._engine) as session:
+            await session.execute(
+                delete(IntegrationReportRow).where(IntegrationReportRow.name == name)
             )

@@ -96,7 +96,12 @@ from app.domain.errors import DomainError
 from app.domain.event_context import TRACE_ID
 from app.domain.event_schema import rfc3339
 from app.domain.idp_mapping import EXPORTED_EVENT, GROUP_IDP_KEY_CHANGED
-from app.domain.integration_check import CHECK_EVENT, SERVICE_APP_CHECK_EVENT
+from app.domain.integration_check import (
+    CHECK_EVENT,
+    DELIVERY_TEST_EVENT,
+    REGISTRATIONS_CHECK_EVENT,
+    SERVICE_APP_CHECK_EVENT,
+)
 from app.domain.maintenance import OVERDUE_EVENT, MaintenanceReason
 from app.domain.organisations import IDP_KEY_CHANGED as ORGANISATION_IDP_KEY_CHANGED
 from app.domain.ports import Clock
@@ -125,6 +130,7 @@ from app.domain.storage import (
     FREE_SPACE_LOW,
     STORAGE_EVENT,
 )
+from app.domain.webex_connection_service import MOVED_EVENT
 from app.i18n import BoundGettext
 from app.web.authz_labels import (
     API_SCOPE_LABELS,
@@ -201,6 +207,11 @@ EVENT_LABELS: dict[str, str] = {
     CHECK_EVENT: "audit.event.integration_check",
     # ADR 0082: the Service App check from Koppelingen (global).
     SERVICE_APP_CHECK_EVENT: "audit.event.integration_service_app_check",
+    # ADR 0131 point 3: a contact center's Service App became the Webex connection (organisation).
+    MOVED_EVENT: "audit.event.integration_moved",
+    # The registration check and delivery self-test from Koppelingen (global).
+    REGISTRATIONS_CHECK_EVENT: "audit.event.integration_registrations_check",
+    DELIVERY_TEST_EVENT: "audit.event.integration_delivery_test",
     # ADR 0068: every request to Webex and WxCC for a booking.
     REQUEST_EVENT: "audit.event.integration_request",
     # Security events (ADR 0034): global, deduplicated per window.

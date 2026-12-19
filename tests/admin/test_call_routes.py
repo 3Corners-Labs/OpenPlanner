@@ -203,8 +203,10 @@ async def test_integrations_page_says_when_nothing_was_checked_yet(site: Site) -
 
     text = (await site.client.get("/admin/integrations")).text
 
-    assert "Nog niet gecontroleerd. Voer python -m app.cli webhooks-list uit" in text
-    assert "python -m app.cli webhooks-health" in text
+    assert (
+        "Nog niet gecontroleerd. Op de commandoregel doet python -m app.cli webhooks-list" in text
+    )
+    assert "doet python -m app.cli webhooks-health hetzelfde" in text
 
 
 async def test_integrations_page_shows_the_last_checks_read_only(site: Site) -> None:
@@ -399,7 +401,9 @@ async def test_ending_a_fallback_by_hand_counts_toward_the_planners_alert(
 async def _with_meeting(site: Site, booking_id: int, meeting_id: str) -> None:
     """Give the booking the Webex meeting ``meeting_id``, as the worker would."""
     async with site_uow(site).locked() as tx:
-        await tx.save_meeting(booking_id, MeetingRef(meeting_id, "https://site.webex.com/m/1"))
+        await tx.save_meeting(
+            booking_id, MeetingRef(meeting_id, "https://site.webex.com/m/1"), connection=None
+        )
 
 
 async def test_the_meeting_id_is_on_the_agenda_and_the_booking_page(site: Site) -> None:

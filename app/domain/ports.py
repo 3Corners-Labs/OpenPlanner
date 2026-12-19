@@ -68,6 +68,7 @@ from app.domain.contact_center import (
     Registration,
     TaskKind,
 )
+from app.domain.contact_center_provisioning import GroupNeeds, Inventory, Wanted
 from app.domain.contacts import ContactBlock
 from app.domain.diagnostic_mode import DiagnosticMode
 from app.domain.direct_queue import DirectCall
@@ -134,6 +135,7 @@ from app.domain.usage_report_pools import PoolInputs
 from app.domain.usage_rollup import UsageBatch, UsagePruned, UsageState
 from app.domain.usage_staff import StaffCell
 from app.domain.wallboard_link import WallboardLink
+from app.domain.webex_connection import MovePlan, WebexConnection, WebexConnectionChange
 from app.domain.webhook_secrets import Sighting, WebhookSecrets
 from app.domain.worker_check import WorkerHeartbeat
 
@@ -437,10 +439,13 @@ class VideoProvider(Protocol):
 class IntegrationChecker(Protocol):
     """Checks a group's integration chain at the platforms (read-only; verify button)."""
 
-    async def check_group(self, group: Group, peers: Sequence[Group]) -> list[Finding]:
+    async def check_group(self, group: Group, peers: Sequence[Group]) -> list[Finding] | None:
         """Return the findings for ``group``; ``peers`` are its organisation's groups.
 
-        Never raises for a platform problem: an unreachable or refusing platform is a finding.
+        ``None`` when no connection reaches the group's organisation: neither the installation's
+        Service App nor the organisation's own Webex or contact-center connection (ADR 0131
+        step 3). Never raises for a platform problem: an unreachable or refusing platform is a
+        finding.
         """
         ...
 
@@ -551,11 +556,46 @@ class ConnectionRegistrar(Protocol):
         ...
 
 
-class OrganisationConnections(Protocol):
-    """Dispatch and registration through each organisation's own connection (ADR 0032).
+class ContactCenterProvisioning(Protocol):
+    """What a platform needs for an organisation's groups, and what its tenant holds (ADR 0132).
 
-    One adapter does both (``OrganisationWxcc``); ``DispatcherChoice`` sees it as
-    ``OrganisationDispatchers`` and the connection service as ``ConnectionRegistrar``.
+    Step 1 (*Plan*) only reads: ``inventory`` lists the tenant's configuration with the
+    organisation's own connection; nothing is created, changed or deleted.
+    """
+
+    def supports(self, kind: ContactCenterKind) -> bool:
+        """Whether this adapter provisions connections of platform ``kind``."""
+        ...
+
+    def wanted(
+        self, prefix: str, groups: Sequence[GroupNeeds], skill_codes: Sequence[str]
+    ) -> tuple[Wanted, ...]:
+        """Return the objects ``groups`` need on the platform, named with ``prefix``."""
+        ...
+
+    async def inventory(self, organisation_id: int) -> Inventory | None:
+        """Return what the organisation's tenant holds; ``None`` when no token can be had.
+
+        Raises:
+            IntegrationError: When the tenant cannot be reached or refuses the token.
+        """
+        ...
+
+
+class OrganisationVideo(Protocol):
+    """Each organisation's own meetings, through its Webex connection (ADR 0131 point 2)."""
+
+    async def video(self, organisation_id: int) -> VideoProvider | None:
+        """Return the organisation's own meetings; ``None`` without a complete connection."""
+        ...
+
+
+class OrganisationConnections(Protocol):
+    """Dispatch, registration and meetings through each organisation's own connection.
+
+    One adapter does all three (``OrganisationWxcc``); ``DispatcherChoice`` sees it as
+    ``OrganisationDispatchers``, the connection service as ``ConnectionRegistrar`` and
+    ``VideoChoice`` as ``OrganisationVideo`` (ADR 0032, ADR 0131).
     """
 
     async def own(self, organisation_id: int, kind: ContactCenterKind) -> OwnConnection | None:
@@ -564,6 +604,44 @@ class OrganisationConnections(Protocol):
 
     async def register(self, organisation_id: int, organisation: str) -> Registration:
         """Register the organisation's webhook address at its platform (``ConnectionRegistrar``)."""
+        ...
+
+    async def video(self, organisation_id: int) -> VideoProvider | None:
+        """Return the organisation's own meetings (``OrganisationVideo``)."""
+        ...
+
+
+class WebexConnections(Protocol):
+    """The organisations' own Webex connections, sealed and write-only (ADR 0131 point 1).
+
+    The domain sees only ``WebexConnection``: never a secret. The secrets and the access tokens
+    are read by the adapters that sign in with them.
+    """
+
+    async def get(self, organisation_id: int) -> WebexConnection | None:
+        """Return the organisation's connection without its secrets, or ``None``."""
+        ...
+
+    async def save(
+        self, organisation_id: int, change: WebexConnectionChange, now: datetime
+    ) -> None:
+        """Store the connection; a ``None`` secret keeps the stored one."""
+        ...
+
+    async def delete(self, organisation_id: int) -> None:
+        """Remove the organisation's connection, its secrets and its access tokens."""
+        ...
+
+    async def move_plan(self, organisation_id: int) -> MovePlan:
+        """Return what the start-up move does for the organisation (ADR 0131 point 3)."""
+        ...
+
+    async def move(self, organisation_id: int, plan: MovePlan, now: datetime) -> None:
+        """Carry out ``plan``: for ``MAKE`` copy the tokens and the OAuth fields, then mark.
+
+        Every step writes only what is missing, so a run that stops half-way is finished by the
+        next; the contact-center record keeps its copy for one minor.
+        """
         ...
 
 
@@ -1343,6 +1421,16 @@ class Transaction(Protocol):
         """Return how many confirmed bookings of the group start after ``now``."""
         ...
 
+    async def count_meetings_elsewhere(
+        self, organisation_id: int, connection: int | None, now: datetime
+    ) -> int:
+        """Return how many of the organisation's upcoming meetings another connection made.
+
+        Bookings that hold a place, start after ``now`` and have a meeting whose
+        ``video_connection`` is not ``connection`` (ADR 0131 point 6).
+        """
+        ...
+
     async def get_schedule_items(
         self, group_id: int, from_day: date | None = None
     ) -> tuple[list[ScheduleRule], list[ScheduleOverride]]:
@@ -1435,12 +1523,19 @@ class Transaction(Protocol):
         """Replace the group's holiday choice."""
         ...
 
-    async def save_meeting(self, booking_id: int, meeting: MeetingRef) -> None:
-        """Store the booking's meeting id and join link."""
+    async def save_meeting(
+        self, booking_id: int, meeting: MeetingRef, *, connection: int | None
+    ) -> None:
+        """Store the booking's meeting id, join link and the connection that made it.
+
+        ``connection`` is the organisation's id, or ``None`` for the installation's (ADR 0131).
+        """
         ...
 
-    async def save_trial_call(self, booking_id: int, trial: TrialCall) -> None:
-        """Store a new trial call (ADR 0071) and add one to the booking's count."""
+    async def save_trial_call(
+        self, booking_id: int, trial: TrialCall, *, connection: int | None
+    ) -> None:
+        """Store a new trial call (ADR 0071), its connection, and add one to the booking's count."""
         ...
 
     async def clear_trial_call(self, booking_id: int) -> None:

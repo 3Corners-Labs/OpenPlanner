@@ -127,7 +127,9 @@ async def _site(settings: Settings) -> AsyncIterator[Site]:
             )
         engine = create_engine(settings.database_url)
         async with SqlUnitOfWork(engine).locked() as tx:
-            await tx.save_meeting(booking_id, MeetingRef("meeting-1", "https://m.example/guest"))
+            await tx.save_meeting(
+                booking_id, MeetingRef("meeting-1", "https://m.example/guest"), connection=None
+            )
         await engine.dispose()
         clock.advance(START - timedelta(minutes=5) - NOW)
         base = await open_link(client, token)

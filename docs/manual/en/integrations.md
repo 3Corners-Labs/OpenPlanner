@@ -4,9 +4,11 @@ This screen shows the state of the connections with Webex (video meetings) and W
 Center (WxCC) for the whole installation. Open it with **Integrations** in the menu. Only the
 superuser sees it. Secrets are stored encrypted and are never shown.
 
-Most of the screen is a report. The only button on it is **Check the Service App**. The other
-checks are refreshed on the command line of the web container; the screen then shows their
-last result.
+At the top, **How to test the integrations** lists the checks in the order you do them, each
+with a link to its card. Three of them are buttons on this screen: **Check the Service App**,
+**Check registrations** and **Test delivery**. None of the three changes a booking. Only
+registering and cleaning up webhooks stay on the command line of the web container (runbook,
+*Webex meetings and Webex Contact Center*, steps 4 and 8).
 
 ## Webex Service App
 
@@ -21,8 +23,8 @@ no longer be created.
 ## Channels
 
 A table with one row per organisation shows whether email and SMS are **Configured**, **Secret
-missing** or **Not configured**. The organisation's name leads to its **Channels** screen,
-where you change them (see [Channels](channels.md)).
+missing** or **Not configured**. The organisation's name leads to its **Integrations** screen,
+where you change them (see [the organisation's Integrations](organisation-integrations.md)).
 
 ## Check the Service App
 
@@ -72,7 +74,7 @@ by the alert *Events from the contact center*: then look at the registrations be
 
 The addresses and the Webex bot for alerts of the whole platform (updates, certificates, the
 background process, requests of no organisation). They work as for an organisation: see
-[Channels](channels.md). Creating the bot is step 11 of
+[the organisation's Integrations](organisation-integrations.md). Creating the bot is step 11 of
 [Setting up the contact center](contact-center-setup.md).
 
 ## Webhooks
@@ -92,9 +94,11 @@ state at the last check:
   OpenPlanner does not use, inactive, or a duplicate.
 - **Not OpenPlanner's**: belongs to another application and is left alone.
 
-Under **Missing** are registrations that should exist but do not. The list is not refreshed by
-this screen: run `python -m app.cli webhooks-list`. Clean up stale registrations with
-`python -m app.cli webhooks-reset` (runbook, section 6).
+Under **Missing** are registrations that should exist but do not. The button **Check
+registrations** asks Webex and WxCC for the list again and changes nothing there; on the command
+line `python -m app.cli webhooks-list` does the same. The button shows once the Service App and
+`WEBEX_WEBHOOK_SECRET` are set. Clean up stale registrations with `python -m app.cli
+webhooks-reset` (runbook, *Webex meetings and Webex Contact Center*, step 8).
 
 ## Delivery self-test
 
@@ -103,7 +107,11 @@ no appointment changes. Per address and test the result says whether it was deli
 verified, refused as it should be (a wrong signature), or what went wrong: a signature that
 differs from the web container's secret, verification that is switched off, an address that
 does not reach OpenPlanner, a tunnel or proxy error, or an address that cannot be reached.
-Refresh it with `python -m app.cli webhooks-health`.
+The button **Test delivery** sends the events again; on the command line `python -m app.cli
+webhooks-health` does the same. Without a webhook secret the address is disabled and there is
+nothing to test: the **Webhooks** card then names the variable to set in the environment.
+When the webhook address is not https, this card shows a warning: Webex and WxCC only call
+public https addresses, so they do not deliver there, even when the test passes.
 
 ## Groups
 

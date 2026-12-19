@@ -416,23 +416,29 @@ class ConnectionChange:
 
     kind: ContactCenterKind
     api_base_url: str
-    client_id: str
-    client_secret: str | None = None
-    refresh_token: str | None = None
+    client_id: str | None
+    client_secret: str | None = field(default=None, repr=False)
+    refresh_token: str | None = field(default=None, repr=False)
     allowed_networks: tuple[str, ...] | None = None
     allowed_networks_text: InitVar[str | None] = None
+    drop_own_secrets: bool = False
 
     def __post_init__(self, allowed_networks_text: str | None) -> None:
-        """Validate every field and drop a trailing slash; secrets are checked for shape only."""
-        if not API_HOST.fullmatch(self.api_base_url) or not host_is_public(self.api_base_url):
-            raise DomainError(ErrorCode.INVALID_CONFIGURATION, f"{CONNECTION_FIELD}api_base_url")
-        object.__setattr__(self, "api_base_url", self.api_base_url.rstrip("/"))
-        if not CLIENT_ID.fullmatch(self.client_id):
-            raise DomainError(ErrorCode.INVALID_CONFIGURATION, f"{CONNECTION_FIELD}client_id")
-        if self.client_secret is not None and not _secret_shape(self.client_secret):
-            raise DomainError(ErrorCode.INVALID_CONFIGURATION, f"{CONNECTION_FIELD}client_secret")
-        if self.refresh_token is not None and not _secret_shape(self.refresh_token):
-            raise DomainError(ErrorCode.INVALID_CONFIGURATION, f"{CONNECTION_FIELD}refresh_token")
+        """Validate every field and drop a trailing slash; secrets are checked for shape only.
+
+        A ``None`` client id asks for the one of the organisation's Webex connection: a
+        ``webex_cc`` connection that signs in with it (ADR 0131 point 2). The service resolves
+        it, and sets ``drop_own_secrets`` when that client is another than the record's, so the
+        record never keeps secrets of a Service App that its client id no longer names.
+        """
+        host = check_service_app(
+            CONNECTION_FIELD,
+            self.api_base_url,
+            self.client_id,
+            self.client_secret,
+            self.refresh_token,
+        )
+        object.__setattr__(self, "api_base_url", host)
         typed = allowed_networks_text
         if typed is None and self.allowed_networks is not None:
             typed = "\n".join(self.allowed_networks)
@@ -447,8 +453,40 @@ class ConnectionChange:
         return tuple(name for name, value in sent if value)
 
 
-def _secret_shape(value: str) -> bool:
-    """Whether a submitted secret is one printable token without spaces, within the cap."""
+def check_service_app(
+    prefix: str,
+    host: str | None,
+    client_id: str | None,
+    client_secret: str | None,
+    refresh_token: str | None,
+) -> str | None:
+    """Check the fields of a Service App's sign-in and return the host without a trailing slash.
+
+    The one rule for the contact center's connection (ADR 0032 point 12) and the Webex connection
+    (ADR 0131 point 1): an https host with at most a port and never an internal one, a client id
+    of ``CLIENT_ID``, secrets of ``provider_secret_shape``. A ``None`` field is not checked.
+
+    Raises:
+        DomainError: ``invalid_configuration`` naming ``<prefix><field>``.
+    """
+    if host is not None:
+        if not API_HOST.fullmatch(host) or not host_is_public(host):
+            raise DomainError(ErrorCode.INVALID_CONFIGURATION, f"{prefix}api_base_url")
+        host = host.rstrip("/")
+    if client_id is not None and not CLIENT_ID.fullmatch(client_id):
+        raise DomainError(ErrorCode.INVALID_CONFIGURATION, f"{prefix}client_id")
+    for name, value in (("client_secret", client_secret), ("refresh_token", refresh_token)):
+        if value is not None and not provider_secret_shape(value):
+            raise DomainError(ErrorCode.INVALID_CONFIGURATION, f"{prefix}{name}")
+    return host
+
+
+def provider_secret_shape(value: str) -> bool:
+    """Whether a submitted provider secret is one printable token without spaces, within the cap.
+
+    The rule of a platform's OAuth secrets (ADR 0032): the contact center's and the Webex
+    connection's (ADR 0131).
+    """
     return 0 < len(value) <= SECRET_MAX_LENGTH and value.isprintable() and " " not in value
 
 

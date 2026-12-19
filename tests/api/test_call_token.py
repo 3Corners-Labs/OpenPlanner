@@ -18,7 +18,7 @@ import pytest
 from sqlalchemy import select, update
 
 from app.adapters.db.engine import create_engine
-from app.adapters.db.models import BookingRow
+from app.adapters.db.models import BookingRow, GroupRow
 from app.adapters.db.uow import SqlUnitOfWork
 from app.adapters.integrations import Integrations
 from app.config import Settings
@@ -31,7 +31,13 @@ from app.domain.settings_registry import BY_KEY
 from app.keys import guest_pseudonym_key
 from app.logging import set_line_tap
 from tests.fakes.clock import FixedClock
-from tests.fakes.integrations import GUEST_EXPIRES, FakeDispatcher, FakeVideo, webex_cc
+from tests.fakes.integrations import (
+    GUEST_EXPIRES,
+    FakeDispatcher,
+    FakeOrganisationDispatchers,
+    FakeVideo,
+    webex_cc,
+)
 from tests.support.call_page import embedded_app_client
 from tests.support.domain import NOW
 from tests.support.participant import (
@@ -92,7 +98,7 @@ async def _meeting(settings: Settings, booking_id: int) -> None:
     """Give the booking its meeting (the guest link) and a host link that must never leave."""
     engine = create_engine(settings.database_url)
     async with SqlUnitOfWork(engine).locked() as tx:
-        await tx.save_meeting(booking_id, MeetingRef("meeting-1", LINK))
+        await tx.save_meeting(booking_id, MeetingRef("meeting-1", LINK), connection=None)
     async with engine.begin() as conn:
         await conn.execute(
             update(BookingRow).where(BookingRow.id == booking_id).values(host_join_url=HOST_LINK)
@@ -555,3 +561,41 @@ async def test_the_way_into_a_call_stays_open_during_maintenance(demo_settings: 
         assert closed.status_code == 503  # the installation is in maintenance
         assert response.status_code == 200
         assert len(video.guests) == 1
+
+
+# --- through the organisation's own Webex connection (ADR 0131 step 3) --------------------------
+
+
+async def test_the_guest_token_comes_from_the_connection_that_made_the_meeting(
+    demo_settings: Settings,
+) -> None:
+    settings = _on(demo_settings)
+    await _prepare(settings)
+    mine, own = FakeVideo(), FakeOrganisationDispatchers()
+    clock = FixedClock(NOW)
+    wired = Integrations(None, None, webex_cc(FakeDispatcher()), organisations=own)
+    async with embedded_app_client(settings, clock, wired) as client:
+        assert (await book(client)).status_code == 303
+        token = await confirm_newest(client)
+        booking_id = await _newest_booking(client)
+        await _meeting(settings, booking_id)
+        app = client._transport.app  # type: ignore[attr-defined]  # noqa: SLF001
+        async with app.state.engine.begin() as conn:
+            org = (
+                await conn.execute(
+                    select(GroupRow.organisation_id)
+                    .join(BookingRow, BookingRow.group_id == GroupRow.id)
+                    .where(BookingRow.id == booking_id)
+                )
+            ).scalar_one()
+            await conn.execute(
+                update(BookingRow).where(BookingRow.id == booking_id).values(video_connection=org)
+            )
+        own.videos[org] = mine
+        clock.advance(START - timedelta(minutes=5) - NOW)
+        base = await open_link(client, token)
+
+        response = await client.post(f"{base}/call/token", headers=SAME_ORIGIN)
+
+    assert response.status_code == 200
+    assert len(mine.guests) == 1

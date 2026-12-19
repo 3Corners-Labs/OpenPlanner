@@ -116,6 +116,11 @@ RONA timeout. The agents' *multimedia profile* must allow work items. Name the q
 contains the group's routing value (for example `ACME_video_support` for routing value
 `support`): the check then shows per group which queue it uses.
 
+When the contact centre routes on skills, choose **Skills Based** as *Queue Routing Type*;
+Control Hub offers it for *Channel type* Work item too. A group then keeps one queue and one
+team: the flow decides per work item which skills are needed, and agents with several skills are
+in that one team. A queue or a group per skill is not needed.
+
 ## Step 7. The group's fields in OpenPlanner
 
 Screen: **Groups → group → Settings**, part **Integrations: video and contact centre**.
@@ -220,7 +225,7 @@ team's agents in it. The organisation chooses this by switching the fallback on 
 ## Step 11. The bot for alerts
 
 Screen: **developer.webex.com → My Webex Apps → Create a New App → Bot**, then in OpenPlanner
-**Organisations → organisation → Participants → Channels**, card **Alerts to administrators**
+**Organisations → organisation → Overview → Integrations**, card **Alerts to administrators**
 (superuser only).
 
 Alerts about the connection (degraded or down, tasks that were not reported back, a failed
@@ -240,4 +245,4 @@ For a Webex space:
    and the message is in the space; if not, check the bot's token and the room id.
 
 An alert holds only codes, the organisation, the group, the time and a link into the portal,
-never participants' data. More on repeating and counting is in [Channels](channels.md).
+never participants' data. More on repeating and counting is in [the organisation's Integrations](organisation-integrations.md).

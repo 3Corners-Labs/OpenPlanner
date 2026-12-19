@@ -19,6 +19,11 @@ spec:
         - namespaceSelector:
             matchLabels:
               {{- toYaml .Values.networkPolicy.ingressNamespaceLabels | nindent 14 }}
+          {{- with .Values.networkPolicy.ingressPodLabels }}
+          podSelector:
+            matchLabels:
+              {{- toYaml . | nindent 14 }}
+          {{- end }}
       ports:
         - {port: 8000, protocol: TCP}
   {{- if $egress.enabled }}

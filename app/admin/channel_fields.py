@@ -1,7 +1,8 @@
-"""What the *Kanalen* page's cards share: the permission, the page address and the inputs.
+"""What the *Koppelingen* page's cards share: the permission, the page address and the inputs.
 
 The mail, SMS and contact-center cards of an organisation (ADR 0022, ADR 0032 point 9) live on
-one page under one permission; their write-only secret inputs render the same way.
+one page under one permission (ADR 0131 point 9); their write-only secret inputs render the
+same way.
 """
 
 from typing import Annotated
@@ -18,12 +19,12 @@ Manage = Annotated[
         RequirePermission(Permission.INTEGRATIONS_MANAGE, organisation_param="org", fresh=True)
     ),
 ]
-"""The permission of every channel page of one organisation."""
+"""The permission of the organisation's *Koppelingen* page and of every form on it."""
 
 
-def channels_url(org: str) -> str:
-    """Return the channels page of organisation ``org``."""
-    return f"/admin/organisations/{org}/channels"
+def integrations_url(org: str) -> str:
+    """Return the *Koppelingen* page of organisation ``org``."""
+    return f"/admin/organisations/{org}/integrations"
 
 
 def value_of(form: FormData, name: str, stored: object) -> str:

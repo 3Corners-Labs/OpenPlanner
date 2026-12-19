@@ -636,6 +636,9 @@ class BookingRow(Base):
     guest_join_url: Mapped[str | None] = mapped_column(String(2048))
     host_join_url: Mapped[str | None] = mapped_column(String(2048))
     video_room_id: Mapped[str | None] = mapped_column(String(255))
+    # ADR 0131 point 5: whose Webex connection made the booking's meetings, the organisation's id;
+    # NULL is the installation's Service App. Names a connection, not a person: not purged.
+    video_connection: Mapped[int | None] = mapped_column(Integer)
     # ADR 0032: the task at the contact center and the platform that holds it; a provider
     # link, purged with the contact (privacy.DERIVED_FIELDS).
     contact_center_task_id: Mapped[str | None] = mapped_column(String(255))

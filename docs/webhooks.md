@@ -374,7 +374,7 @@ are both still registered.
 
 ### A paused connection (ADR 0124 point 9)
 
-An organisation's connection can be paused with a button of its own on its card (*Kanalen*,
+An organisation's connection can be paused with a button of its own on its card (the organisation's *Koppelingen*,
 *Pause deliveries* and *Resume deliveries*; `inbound_enabled`, a field of the sealed connection
 record that only this action changes; a record without it is on). A paused address passes **every** check
 above, the signature included: a call that is refused for any reason is refused as for any other
@@ -400,7 +400,7 @@ registration and the outbound calls, which a pause does not touch, so they are u
 ### Source networks (`network`, `source_unknown`)
 
 A connection can carry a list of allowed source networks (IPv4 and IPv6, CIDR, at most 32), edited
-on the organisation's connection card (*Kanalen*, contact center) next to its other fields. The
+on the organisation's connection card (the organisation's *Koppelingen*, contact center) next to its other fields. The
 installation has a default per platform, set by the superuser under *Advanced settings*:
 `WEBHOOK_SOURCE_NETWORKS_VIDEO` for the video platform's address and
 `WEBHOOK_SOURCE_NETWORKS_CONTACT_CENTER` for the contact-center addresses (class C, empty by
@@ -470,7 +470,10 @@ the list:
 
 1. *A proxy trusted by a network instead of a single address*, such as a Kubernetes ingress whose
    pods change: `FORWARDED_ALLOW_IPS` is then wider than a single host. (The Helm chart's
-   `forwardedAllowIps` takes the ingress pods; pin them as single addresses to use a list.)
+   `forwardedAllowIps` takes the ingress pods; pin them as single addresses to use a list, or
+   keep the list at the ingress, on the chart's webhook host: `docs/kubernetes.md`, *A test
+   cluster on TransIP with public webhooks*. The chart refuses
+   `WEBHOOK_SOURCE_NETWORKS_REQUIRED` behind wider trust.)
 2. *A content delivery network in front of the proxy*: the caller the proxy sees is the network's
    address, and listing it would admit all of the network's customers. Do not put a list on such
    an address; the signature is the protection.
@@ -500,7 +503,7 @@ signature or address is stored. A flood is one event per reason, address and cal
 
 ### What the gate saw: the card, the ledger and the alert (ADR 0124 points 3, 9, 10, 12)
 
-The connection's card (*Kanalen*, contact center) and System status (*Address and proxy*, for the
+The connection's card (the organisation's *Koppelingen*, contact center) and System status (*Address and proxy*, for the
 installation-wide addresses) show **Deliveries seen**, server-rendered, without script:
 
 - *Last accepted* (when a delivery was last accepted) and *Last refused* (when, and the reason in
@@ -685,7 +688,7 @@ A conversation task (above) is read through two inbound paths of an organisation
 
 | Address | Secret | Carries |
 |---|---|---|
-| `POST /webhooks/contact-center/webex_cc/{org}/messages` | the connection's *message secret*, made in the portal and shown once (`POST /admin/organisations/{org}/channels/contact-center/message-secret`); a new one overlaps the old for `webhook_secret_overlap_minutes`; the address does not exist (404) until one is made | every message the flow or a staff member sends: `task-message:appended`, `messageDirection: OUTBOUND`, `senderType` `agent` or `system`; the administrator pastes the address and the secret into the messaging asset in the platform's console |
+| `POST /webhooks/contact-center/webex_cc/{org}/messages` | the connection's *message secret*, made in the portal and shown once (`POST /admin/organisations/{org}/integrations/contact-center/message-secret`); a new one overlaps the old for `webhook_secret_overlap_minutes`; the address does not exist (404) until one is made | every message the flow or a staff member sends: `task-message:appended`, `messageDirection: OUTBOUND`, `senderType` `agent` or `system`; the administrator pastes the address and the secret into the messaging asset in the platform's console |
 | `POST /webhooks/contact-center/webex_cc/{org}` (the subscription above) | the connection's webhook secret | `task-message:appended` (INBOUND: confirms a message we appended; OUTBOUND from a staff member is stored too if the subscription reports it: assumed, not seen, as for the message address's shape below) and `task-message:append-failed` (a message accepted after the end was refused) |
 
 Signature and time are the platform's own: `X-WebexCC-Signature` (hex HMAC-SHA256 of the raw body) and `X-WebExCC-Timestamp` equal to the body's `comciscotimestamp`, as for the events. What is read: `data.taskId`, `messageDirection`, `senderType`, `channelParams.message.aliasId`, `.text` and `.timestamp` (else `createdTime`); a body without `type` or `data` is read as an appended message at the message address (assumption of step 7b, measured shape on the lab tenant). The staff member's identifier (`senderId`), the origin and attachments are never read or kept; a message of the flow (`senderType: system`) is dropped, a staff message is stored as `delivered`, a confirmation turns our `sent` message into `delivered` and a refusal (which names the task and not the message) turns every message still `sent` into `refused`. Idempotence: the replay memory (by a digest of task, direction and message id) and a unique key per booking and message id. Every answer is an empty 204 (or the gate's refusal); the text is in no log line, event or refusal.

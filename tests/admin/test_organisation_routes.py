@@ -89,9 +89,10 @@ async def test_tabs_follow_the_rights_of_the_role(site: Site) -> None:
         "/admin/organisations/demo/login",
         "/admin/organisations/demo/configuration",
         "/admin/organisations/demo/usage",
+        "/admin/organisations/demo/integrations",  # ADR 0131 point 9
     ]
     assert "/admin/organisations/demo/branding" not in org_admin
-    assert "/admin/organisations/demo/channels" not in org_admin
+    assert "/admin/organisations/demo/integrations" not in org_admin
     # ADR 0105: the org admin may edit the texts, so the Participants tab stays and leads there.
     assert "/admin/organisations/demo/texts" in org_admin
     assert "/admin/organisations/demo/settings" in org_admin

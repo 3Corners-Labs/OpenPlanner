@@ -1,10 +1,12 @@
-"""Channel screens (ADR 0022): SMTP and SMS per organisation, write-only secrets, audit."""
+"""*Koppelingen* of an organisation (ADR 0022, ADR 0131): SMTP and SMS, secrets, audit, steps."""
 
 import smtplib
 
 import httpx
 import pytest
 
+from app.adapters.db.uow import SqlUnitOfWork
+from app.adapters.integrations import secret_box
 from app.admin.channel_routes import (
     REASON_LABELS,
     RECORD_LABELS,
@@ -13,11 +15,12 @@ from app.admin.channel_routes import (
     VERDICT_TONES,
 )
 from app.domain.channel_settings import SmsProvider
+from app.domain.channels import ChannelKind
 from app.domain.mail_domain import REASONS, Record, Verdict
 from tests.fakes.smtp import FakeSmtpServer
 from tests.support.admin_site import SAME_ORIGIN, SUPER, Site, audit_events, post_form
 
-PAGE = "/admin/organisations/demo/channels"
+PAGE = "/admin/organisations/demo/integrations"
 SMTP = {
     "smtp_host": "smtp.demo.nl",
     "smtp_port": "587",
@@ -45,8 +48,64 @@ async def test_integrations_page_links_every_organisation(site: Site) -> None:
     page = (await site.client.get("/admin/integrations")).text
 
     assert f'href="{PAGE}"' in page
-    assert 'href="/admin/organisations/andere/channels"' in page
+    assert 'href="/admin/organisations/andere/integrations"' in page
     assert "Niet ingesteld" in page
+
+
+async def test_the_page_is_koppelingen_and_starts_with_the_order_of_testing(site: Site) -> None:
+    """ADR 0131 points 9 and 11: one page, and each step links to the card that runs it."""
+    await site.login_as(SUPER)
+    page = (await site.client.get(PAGE)).text
+
+    assert "<title>Koppelingen · " in page
+    assert "Zo test u de koppelingen" in page
+    for anchor in ("email", "sms", "contact-center", "alerts"):
+        assert f'href="#{anchor}"' in page
+        assert f'id="{anchor}"' in page
+    steps = page[page.index('aria-labelledby="steps-heading"') :]
+    steps = steps[: steps.index("</section>")]
+    assert 'href="/admin/organisations/demo"' in steps  # per group: from the groups list
+
+
+@pytest.mark.parametrize("query", ["", "?done=saved"])
+async def test_the_old_address_redirects_to_koppelingen(site: Site, query: str) -> None:
+    """ADR 0131 point 9: a bookmark or help link to *Kanalen* still finds the page."""
+    await site.login_as(SUPER)
+
+    response = await site.client.get(f"/admin/organisations/demo/channels{query}")
+
+    assert response.status_code == 308
+    assert response.headers["location"] == PAGE
+
+
+@pytest.mark.parametrize(
+    "rest", ["email", "email/test", "contact-center/webhook-secret", "alerts/targets/7/remove"]
+)
+async def test_a_form_from_a_page_opened_before_the_move_is_posted_again(
+    site: Site, rest: str
+) -> None:
+    """ADR 0131 point 9: a 308 keeps the method and the form, so nothing is lost or done twice."""
+    await site.login_as(SUPER)
+
+    response = await site.client.post(
+        f"/admin/organisations/demo/channels/{rest}", data={}, headers=SAME_ORIGIN
+    )
+
+    assert response.status_code == 308
+    assert response.headers["location"] == f"{PAGE}/{rest}"
+
+
+@pytest.mark.parametrize("rest", ["email/%2e%2e", "%2e%2e/groups", "email/", "Email"])
+async def test_an_old_form_path_that_is_not_plain_segments_is_not_found(
+    site: Site, rest: str
+) -> None:
+    await site.login_as(SUPER)
+
+    response = await site.client.post(
+        f"/admin/organisations/demo/channels/{rest}", data={}, headers=SAME_ORIGIN
+    )
+
+    assert response.status_code == 404
 
 
 async def test_smtp_is_saved_and_the_password_never_shown(site: Site) -> None:
@@ -72,6 +131,55 @@ async def test_smtp_is_saved_and_the_password_never_shown(site: Site) -> None:
     assert again.headers["location"] == f"{PAGE}?done=unchanged"
 
 
+async def _stored_secret(site: Site, channel: ChannelKind) -> str | None:
+    box = secret_box(site.app.state.settings)
+    async with SqlUnitOfWork(site.app.state.engine, box).read() as tx:
+        organisation = await tx.get_organisation("demo")
+        assert organisation is not None
+        return await tx.get_channel_secret(organisation.id, channel)
+
+
+async def test_a_password_is_stored_exactly_as_typed_spaces_included(site: Site) -> None:
+    # A provider password may start or end with a space; trimming it breaks the login later.
+    await site.login_as(SUPER)
+    password = " Geheim wachtwoord "  # gitleaks:allow (test value)
+
+    await _post(site, "email", {**SMTP, "smtp_credential": password})
+
+    assert await _stored_secret(site, ChannelKind.EMAIL) == password
+
+
+@pytest.mark.parametrize("key", ["other-key ", "other-\u4e2d-key"])
+async def test_an_api_key_a_header_cannot_carry_is_refused_and_the_rule_named(
+    site: Site, key: str
+) -> None:
+    # The key travels in an HTTP header as ASCII, without outer spaces: say so instead of
+    # storing another key or one that fails every message.
+    await site.login_as(SUPER)
+    await _post(site, "sms", SMS)
+
+    refused = await _post(site, "sms", {**SMS, "sms_api_key": key})
+
+    assert refused.status_code == 422
+    assert 'href="#sms_api_key"' in refused.text
+    assert "alleen de letters A–Z, cijfers en leestekens" in refused.text
+    assert await _stored_secret(site, ChannelKind.SMS) == SMS["sms_api_key"]
+
+
+async def test_a_blank_or_white_space_secret_keeps_the_stored_one(site: Site) -> None:
+    await site.login_as(SUPER)
+    await _post(site, "email", SMTP)
+    await _post(site, "sms", SMS)
+
+    email = await _post(site, "email", {**SMTP, "smtp_credential": "   "})
+    sms = await _post(site, "sms", {**SMS, "sms_api_key": " "})
+
+    assert email.headers["location"] == f"{PAGE}?done=unchanged"
+    assert sms.headers["location"] == f"{PAGE}?done=unchanged"
+    assert await _stored_secret(site, ChannelKind.EMAIL) == SMTP["smtp_credential"]
+    assert await _stored_secret(site, ChannelKind.SMS) == SMS["sms_api_key"]
+
+
 async def test_a_header_injection_in_the_sender_is_refused(site: Site) -> None:
     await site.login_as(SUPER)
 
@@ -89,6 +197,30 @@ async def test_a_login_without_password_is_refused(site: Site) -> None:
 
     assert response.status_code == 422
     assert 'href="#smtp_credential"' in response.text
+    # A missing password says so; the length rule is for a password that was typed.
+    assert "nodig bij een gebruikersnaam" in response.text
+    assert "hoogstens 512 tekens" not in response.text
+
+
+async def test_a_password_that_is_too_long_names_the_limit(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    response = await _post(site, "email", {**SMTP, "smtp_credential": "x" * 513})
+
+    assert response.status_code == 422
+    assert 'href="#smtp_credential"' in response.text
+    assert "hoogstens 512 tekens" in response.text
+
+
+async def test_an_sms_gateway_without_api_key_says_it_is_missing(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    response = await _post(site, "sms", {**SMS, "sms_api_key": ""})
+
+    assert response.status_code == 422
+    assert 'href="#sms_api_key"' in response.text
+    assert "Die is altijd nodig" in response.text
+    assert "hoogstens 512 tekens" not in response.text
 
 
 async def test_sms_service_is_saved_and_removed(site: Site) -> None:
@@ -136,7 +268,7 @@ async def test_a_test_email_is_sent_with_the_stored_settings(
     await site.login_as(SUPER)
     await _post(site, "email", SMTP)
     page = (await site.client.get(PAGE)).text
-    assert 'action="/admin/organisations/demo/channels/email/test"' in page
+    assert 'action="/admin/organisations/demo/integrations/email/test"' in page
 
     response = await _post(site, "email/test", TEST_MAIL)
 

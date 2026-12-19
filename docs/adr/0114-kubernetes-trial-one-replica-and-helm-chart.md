@@ -1,8 +1,9 @@
 # 0114. A Kubernetes trial: one replica, a Helm chart, updates by the cluster's own tooling
 
 Status: accepted (2026-11-03), requested by the product owner for the 0.5.0 release
-candidates. Partly built: steps 1 to 3 in this PR; the trial on a cluster and the update
-signal are open. Extends ADR 0036 (scaling envelope: still one writer on one SQLite file) and
+candidates. Partly built: steps 0 to 2a, 3a (the kick-start for a test cluster on TransIP) and 4
+(the cluster updater of point 12); the trial on a cluster (3b) and the published chart (5) are
+open. Extends ADR 0036 (scaling envelope: still one writer on one SQLite file) and
 ADR 0108 (public images); sits beside ADR 0050 (the host installer) as a second way to run the
 same signed images.
 Note (2026-11-05): ADR 0116 point 9 withdraws the channel level `minor` of point 11 in favour of
@@ -11,6 +12,8 @@ Note (2026-11-08): ADR 0116 point 10 (built in #612) makes the public package ho
 release, patches included; point 9's "minor releases only" no longer holds.
 Note (2026-11-16): ADR 0130 makes the chart run under OpenShift's `restricted-v2`; point 8's
 "OpenShift" no longer holds.
+Note (2026-12-18): the product owner chose a cluster updater over the notice of step 4: point 12
+amends point 6 and the Kubernetes part of point 11, and step 4 builds it.
 
 ## Context
 
@@ -88,17 +91,68 @@ and `/readyz`. What does not carry over: the host installer and the host updater
     follows patches of one minor. A range that follows minor releases only cannot be written in
     semver, so for that level the portal's notice or a pinned version is the way.
 
+12. **A cluster updater carries out the portal's requests** (product owner, 2026-12-18; amends
+    point 6 and the Kubernetes part of point 11). With `updater.enabled` the chart adds a CronJob
+    that does on the cluster what the host updater does on a host (ADR 0029, 0048, 0116 point 6):
+    it claims the request through `python -m app.cli` in the `web` container, resolves the
+    version's tag to its digest, verifies that digest with cosign against this repository's
+    `main` workflow (release tags; with `updater.signer.candidates` also `refs/heads/main`, where
+    candidates are signed, ADR 0067), checks the new image's upgrade stop, switches maintenance
+    on, backs up, pins the Deployment to the verified digest and waits until it is rolled out and
+    ready; otherwise it scales the Deployment to 0, restores the backup in a Job, ends every
+    admin session and runs the previous image again. *Update now*, `UPDATE_AUTO_APPLY`,
+    `UPDATE_WINDOW` and the restore within 24 hours work as on a host. The choices of step 4:
+    - **A CronJob every minute**, one run at a time (`concurrencyPolicy: Forbid`), like the host
+      updater's timer; a run that dies is ended by `update_stalled_minutes`, and its deadline
+      stays below that setting's default.
+    - **The Deployment's image is patched, never `helm upgrade`**: helm would need the chart and
+      rights over every object of the release. The chart keeps the digest the updater chose on a
+      later `helm upgrade` (`lookup` of the updater's annotations), unless `image.tag` names a
+      newer release, so changing another value never takes the database back to an older version.
+    - **The updater runs in the application image** (its Python and httpx; nothing of `app`
+      runs), with `kubectl` and `cosign` mounted read-only from their official images, pinned by
+      digest, as image volumes (Kubernetes 1.35 or later). No image of our own to build and sign.
+    - **Least rights, namespaced**: a Role on this Deployment (get, watch, patch), pods (read,
+      exec) and Jobs (create, read, delete); no Secrets, no cluster scope, and the only pod of the
+      release with an API token is the updater's. Exec and Jobs reach every pod and Secret of the
+      namespace, as any updater that may change the image can: OpenPlanner gets a namespace of
+      its own.
+    - **The state for a restore** is kept in annotations on the Deployment, not on the volume a
+      restore replaces.
+    - **No volume snapshot** by the updater: the application's backup on the volume, as on a host;
+      a snapshot before a minor release stays the operator's (point 7).
+    - **No value switches the signature check off.** An admission policy (*Signed images only*)
+      stays the second check at the door. What the registry serves by digest (manifests, the
+      configuration with the upgrade stop) is checked against that digest, and a restore runs
+      only images of `image.repository` (the newer one by digest).
+    - **The updater's Jobs** (restore, downgrade, and recording an outcome while no pod runs) are
+      the `web` container without ports or probes; with `networkPolicy.enabled` nothing reaches
+      them and, with egress on, they reach nothing.
+    Off by default: without it, point 6 stands as written.
+
 ## Settings
 
 None in the application. The chart values are deployment parameters (class B, ADR 0042: tied
 to where the installation runs): `image.*`, `publicBaseUrl`, `forwardedAllowIps`, `env`,
 `existingSecret`, `persistence.*`, `ingress.*`, `webTls.*`, `networkPolicy.*`, `resources.*`.
-Step 4 adds the channel level `minor` to the existing class C setting `update_channel` (`release`, `rc`, `minor`; default `release`; permission `settings.platform.manage`; `rc` not usable in production) and a class B deployment shape (`kubernetes`) with the host updater's place taken by the cluster. Defaults are in `deploy/helm/openplanner/values.yaml`; the three that must be set (`image.tag`
+Step 4, as point 12 amends it, adds no application setting (the channel level `minor` was
+withdrawn by ADR 0116 point 9, and *Update now* works, so no deployment shape hides it); it adds
+the chart values `updater.*`, class B: `enabled` (default off), `schedule` (every minute),
+`healthTimeoutSeconds` (300, bounds 60–900), `jobTimeoutSeconds` (600, bounds 60–900),
+`signer.repository` (`3Corners-Labs/OpenPlanner`) and `signer.candidates` (off: release tags
+only), `registrySecret` (default the first pull secret), `kubectl` and `cosign` (images pinned by
+digest), `resources` and `egressTo`. Defaults are in `deploy/helm/openplanner/values.yaml`; the three that must be set (`image.tag`
 or `digest`, `publicBaseUrl`, `existingSecret`, with `forwardedAllowIps`) fail the render when
 missing, so nothing runs on a guess.
 
 **Fixed on purpose:** one replica and the `Recreate` strategy (a second writer corrupts SQLite);
-uid 10001 and the read-only root filesystem (the image's own contract); the probe paths.
+uid 10001 and the read-only root filesystem (the image's own contract); the probe paths. For the
+updater: the signature check itself and the OIDC issuer of the signer (no value skips them); the
+Role's rules; the run's deadline, derived from the two timeouts (four waits for the pods and
+three Jobs plus ten minutes, below the default `update_stalled_minutes` at the highest bounds);
+the plumbing of the CronJob and its Jobs: a missed start is skipped after 120 s, the last run and
+three failed runs are kept, a run for an hour and a restore Job for a day, the updater looks every
+5 s, a command may take an hour and a registry answer 30 s.
 
 ## Build status
 
@@ -108,8 +162,9 @@ uid 10001 and the read-only root filesystem (the image's own contract); the prob
 | 1 | `deploy/helm/openplanner/` chart, rendering tests | #495 | merged |
 | 2 | `docs/kubernetes.md`: install, upgrade, backup, TransIP notes; `docs/install.md` pointer | #495 | merged |
 | 2a | Outbound rules in the NetworkPolicy (`networkPolicy.egress`), no ingress-nginx default (retired in March 2026); `docs/kubernetes.md`: *Signed images only* (the admission policy of ADR 0116 step 9), *Outbound traffic*, backups on the volume and snapshots instead of a copy to a laptop, TransIP notes from its published facts (PROXY protocol, snapshot class, no dual-stack, open questions) | #536 | merged |
-| 3 | Trial on TransIP: ingress and certificates, volume snapshot, a real upgrade and a restore; findings written into `docs/kubernetes.md` (a person with a cluster) | | planned |
-| 4 | A deployment-shape setting (class B) that replaces *Update now* by what the channel offers and the `helm upgrade` command; the third channel level `minor` (class C, domain, portal, manual) | | planned |
+| 3a | The kick-start for the trial: Traefik values with the TransIP load balancer's PROXY protocol and no access log, cert-manager issuers and certificates, the edge's middlewares, the chart's values for a test cluster with public webhooks (`deploy/kubernetes/transip-test/`); validated by rendering and `kubeconform`; *A test cluster on TransIP with public webhooks* in `docs/kubernetes.md` | #925 | merged |
+| 3b | Trial on TransIP: ingress and certificates, volume snapshot, a real upgrade and a restore; findings written into `docs/kubernetes.md` (a person with a cluster) | | planned |
+| 4 | The cluster updater of point 12 (it replaces the deployment-shape notice; `minor` withdrawn by ADR 0116): `templates/updater.yaml` (CronJob, ServiceAccount, Role, RoleBinding, ConfigMap, NetworkPolicy), `files/updater.py`, the image kept by `lookup` in `_helpers.tpl`, `updater.*` values; `tests/deploy/test_k8s_updater.py`, `tests/deploy/test_helm_chart.py`; *The cluster updater* in `docs/kubernetes.md`, runbook | #928 | merged |
 | 5 | The chart published as an OCI artifact for every candidate and release, signed, package set to Public once (`helm install oci://ghcr.io/...`); the chart's `appVersion` and default tag follow the release | | planned |
 
 ## Consequences
@@ -120,3 +175,8 @@ uid 10001 and the read-only root filesystem (the image's own contract); the prob
 - The chart is tested by rendering (`helm lint`, `helm template`), not by a cluster in CI.
   Step 3 is where a real cluster tests it; until then it is a trial.
 - Nothing in `app/` changes in this decision.
+- With the updater (point 12) a cluster updates itself from the portal, and an update costs the
+  same few minutes without service as on a host, plus the image pull after the old pod is gone.
+  The updater's account can change what runs in the namespace; a namespace of OpenPlanner's own
+  keeps that power to OpenPlanner. Nothing in `app/` changes for it either: the claim, the steps
+  and the report are the host updater's.

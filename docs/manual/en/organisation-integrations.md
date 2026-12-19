@@ -1,9 +1,32 @@
-# Channels
+# Organisation integrations
 
-On this screen the superuser records, per organisation, how messages to participants leave the
-building: the mail server (SMTP) for email and the SMS gateway for text messages. You open it
-through **Organisations → organisation → Participants → Channels**. Passwords and API keys are write-only: the
-field is always empty, and an empty field keeps the stored secret (ADR 0022).
+On this screen the superuser records every connection of an organisation to another platform: the
+mail server (SMTP) for email, the SMS gateway for text messages, the organisation's own Webex
+connection, its own contact center and the alerts to the team. You open it through **Organisations → organisation → Overview →
+Integrations**; the old address of the **Channels** screen leads here. Passwords and API keys are
+write-only: the field is always empty, and an empty field keeps the stored secret (ADR 0022). A
+password is stored exactly as you type it, spaces at the start or end included. An API key travels
+in an HTTP header: only the letters A–Z, digits and punctuation, without a space at its start or
+end; the screen refuses another key with a message at the field. The installation's own integrations
+(the Webex Service App) are on **Platform → Integrations** ([more](integrations.md)).
+
+## How to test the integrations
+
+The top of the screen lists the order in which to test; each step links to the card that runs
+it. Work from top to bottom:
+
+1. **Email**: save the mail server, send a test email and check the sender domain.
+2. **SMS**: save the SMS service's details.
+3. **Webex**: save the organisation's Service App and choose **Check connection**.
+4. **Contact center**: save the connection. OpenPlanner registers the webhook address with the
+   contact center itself; when that fails, the card says so.
+5. **Alerts to the team**: add an email address or Webex space and send a test alert.
+6. **Per group**: open the group from the organisation's overview and choose **Check
+   integration** on the group's settings. That check runs a probe meeting and a probe task from
+   start to end, through the connections the group's appointments use: the organisation's when
+   it has one, the installation's otherwise. When the group uses the organisation's own
+   connection, the check says that the organisation's own webhook addresses are not checked
+   here yet.
 
 ## Email
 
@@ -73,6 +96,59 @@ reports.
 Choose the provider, enter the API host and the API key, and the sender participants see: a name of
 at most eleven characters or a registered number. The country code applies to numbers entered
 without one.
+
+## Webex
+
+Only the superuser sets this. An organisation with its own Webex organisation authorises a
+Service App there; this card keeps it (ADR 0131). Enter the Service App's **Client ID**, the
+**Client secret** and the **Refresh token** that the Webex organisation's administrator received
+on authorising it. The **Webex API host** is needed only for a host other than the public one:
+`https://` with a host name only, no path; a host on this server or in an internal network is
+refused. A new connection asks for both secrets. The secrets are stored encrypted and never shown
+again; an empty field keeps the stored secret. Changing the client ID or the host is another
+Service App: enter both secrets again then. The portal never sends the stored secrets to another
+Service App or host.
+
+The card says in a word which connection the organisation uses:
+
+- **Own connection**: the Service App is stored in full.
+- **Incomplete**: the client secret or the refresh token is missing; the check does not run, and
+  the contact center still signs in with its own details.
+- **Through the installation (for now)**: no own connection; the organisation uses the
+  installation's Service App. That works for one more version; after that this fallback ends.
+- **Not used**: no own connection and no Service App of the installation.
+
+**What uses this connection** lists what works with it now. A contact center of the kind Webex
+Contact Center signs in with this connection once it is complete: its card then asks for no client
+ID and secrets of its own. The meetings of the organisation's groups go through this connection
+too once it is complete: the trial call, the meeting of an appointment and the embedded call. The
+card then names every group with a Webex host, with a link to its settings. Until the connection
+is complete, meetings go through the installation's Service App.
+
+A meeting stays with the connection that made it. Moving, cancelling, the call's status and the
+guest of the embedded call go through that connection, also when the organisation saves or
+removes a connection of its own afterwards. Only new meetings go through the connection in use
+now. When upcoming meetings made by the other connection remain, the card says how many. A new
+client ID or host in another Webex organisation cannot reach the meetings of the previous Service
+App; so switch only when no upcoming meetings remain.
+
+**Check connection** runs the checks of `wxcc-check` with this organisation's tokens: getting a
+token, and every kind of call OpenPlanner makes, without changing anything. When the contact
+center signs in with this connection, the calls to Webex Contact Center are checked too. The
+result stays on the card with a verdict and a hint per call, as on **Platform → Integrations**.
+
+**Remove Webex connection** erases the connection, its tokens and the last check. A contact
+center that signed in with it then uses its own client ID and secrets again, if it still has
+them. New meetings go through the installation's Service App; a meeting this connection made, and
+the guest of its embedded call, can then no longer be deleted or updated by OpenPlanner. So remove the connection only when none of
+its meetings are upcoming, or clean those meetings up in Webex yourself. Another client ID or
+host erases the tokens and the last check too.
+
+If an organisation already had its own Webex Contact Center with a Service App, OpenPlanner
+moves that Service App to this card once, when this version starts, with the tokens already
+issued. The audit log calls that *Integration moved to the Webex connection*. In this version the
+contact center keeps its own copy. It happens once: a connection you remove afterwards does not
+come back at a restart.
 
 ## Contact center
 
@@ -209,6 +285,40 @@ The staff member's messages are kept with the appointment and deleted with it, 2
 appointment, like the participant's details. The contact center keeps its own transcript of the
 conversation; OpenPlanner's deletion does not reach it. The meeting's own chat is switched off for
 these services, so staff answer in the contact center's desktop only.
+
+### Setup
+
+With a connection of its own, the card shows the link **View the setup**. That page sets what this
+organisation's groups need in the contact center beside what is already there: skills, multimedia
+profile, site, teams, queues, channels, assets and entry points. Opened, the page shows only what
+is needed. **Compare with the contact center** reads the contact center, with the organisation's
+own Service App, and shows for each object whether it is there. The page creates, changes and
+deletes nothing.
+
+What OpenPlanner needs follows from its own data:
+
+- a skill for each skill of the organisation that has a contact-center code;
+- a team and a queue for each group that passes appointments to the contact center (a work item
+  queue, or for a conversation a custom messaging queue);
+- a channel per kind of task: the channel the group names, else a channel with the prefix;
+- an asset and an entry point per channel and business address.
+
+Every name starts with the **prefix**, for now the organisation's short name in upper case. A
+channel a group names itself keeps that name; the page marks it *Name from the group, without the
+prefix*.
+
+Each object shows one of four words:
+
+- **Present**: the contact center has an object that matches it. An asset counts as present when
+  there is an asset on the group's channel with the group's business address, whatever it is
+  called; an entry point when there is one for that asset. What you set up by hand counts.
+- **Missing**: nothing matches it and the name is free.
+- **In the way**: the name is taken by something else, or the object has the wrong type (for
+  example a channel that is not a work item channel).
+- **Unknown**: the contact center did not let this part be read. It needs `cjp:config_read` and the
+  Contact Center admin role.
+
+A group without a business address needs no asset yet: you choose the address, on the group.
 
 ## What is recorded
 

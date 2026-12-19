@@ -54,10 +54,7 @@ from urllib.parse import quote
 import httpx
 
 from app.adapters.webex_auth import (
-    CREDENTIAL_NAME,
     AuthorizedClient,
-    ServiceAppConfig,
-    TokenStore,
     WebexTokens,
 )
 from app.domain import calls
@@ -83,7 +80,6 @@ from app.domain.contact_center import (
 )
 from app.domain.interaction import InteractionKind
 from app.domain.ports import Clock, IntegrationError, RequestLog
-from app.domain.security_log import SecurityLog
 
 CONVERSATION_CHANNEL_TYPE = "customMessaging"
 """WxCC's name of a conversation task: the ``channelType`` of Create Task v2 and the
@@ -462,20 +458,15 @@ def task_snapshot(payload: object) -> TaskSnapshot:
 
 
 def wxcc_tasks(
-    config: ServiceAppConfig,
+    tokens: WebexTokens,
     http: httpx.AsyncClient,
-    store: TokenStore,
     clock: Clock,
     base_url: str,
-    *,
-    security: SecurityLog | None = None,
     request_log: RequestLog | None = None,
-    name: str = CREDENTIAL_NAME,
-) -> tuple[WebexTokens, WxccTasks]:
-    """Return a Service App's tokens and the WxCC dispatcher signed in with them.
+) -> WxccTasks:
+    """Return the WxCC dispatcher signed in with ``tokens``.
 
-    The one wiring of ``ServiceAppConfig`` → ``WebexTokens`` → ``AuthorizedClient`` →
-    ``WxccTasks``, for the installation's connection and an organisation's own (``name``).
+    The one wiring of ``WebexTokens`` → ``AuthorizedClient`` → ``WxccTasks``: the installation's
+    connection and each organisation's own (``organisation_dispatch``) build on it.
     """
-    tokens = WebexTokens(config, http, store, clock, security, name=name)
-    return tokens, WxccTasks(AuthorizedClient(http, tokens, request_log), base_url, clock)
+    return WxccTasks(AuthorizedClient(http, tokens, request_log), base_url, clock)

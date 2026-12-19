@@ -30,8 +30,11 @@ allowAnyForwarder: false
 # (SMTP_HOST, SMTP_PORT, MAIL_FROM) and so on. ENVIRONMENT is prod.
 # WEBHOOK_SOURCE_NETWORKS_REQUIRED: "true" makes an inbound webhook address without allowed source
 # networks refuse every call (ADR 0124 point 3). A list of source networks is only evaluated when
-# forwardedAllowIps names the ingress pods as single hosts or narrow ranges: with `*` or a wide
-# range the address of a caller cannot be trusted, and an address with a list refuses its calls.
+# forwardedAllowIps names the ingress pods as single hosts (comma separated addresses, /32 or
+# /128): with `*` or a range the address of a caller cannot be trusted, and an address with a list
+# refuses its calls.
+# The render therefore refuses the switch behind wider trust; keep the list at the edge instead
+# (webhookIngress.routes, docs/kubernetes.md).
 env:
   ENVIRONMENT: prod
 
@@ -73,6 +76,31 @@ ingress:
   # The TLS Secret of the ingress (cert-manager fills it); empty serves plain HTTP at the edge.
   tlsSecretName: ""
 
+# A host of its own for the inbound webhooks (ADR 0124 point 11, step 5a): the video platform and
+# the contact center call this name, and it serves nothing but /webhooks/* (and exactly
+# /api/v1/instance, for the worker's address check, ADR 0086), so the portal's host
+# can stay internal (an allow-list in ingress.annotations) while only this one faces the internet.
+# When enabled, the chart sets WEBHOOK_BASE_URL to https://<host>; do not set it in env as well.
+webhookIngress:
+  enabled: false
+  # Empty: ingress.className.
+  className: ""
+  # Required with enabled, and not the same as ingress.host.
+  host: ""
+  # Required with enabled: the platforms only call https on port 443 with a public certificate.
+  tlsSecretName: ""
+  # On every route of this host, for example the controller's body-size limit (64 KiB, ADR 0124
+  # point 6) and a read deadline. A route's own annotation replaces the host's annotation of the
+  # same key, it does not add to it: a route that names its own middlewares names them all.
+  annotations: {}
+  # One Ingress per route, so a route can carry its own allow-list of source networks at the
+  # edge (for example the contact center's published addresses on /webhooks/contact-center, and
+  # none on /webhooks/webex, whose platform publishes no fixed addresses). Every path lies under
+  # /webhooks; the render refuses anything else.
+  routes:
+    - path: /webhooks
+      annotations: {}
+
 # HTTPS between the ingress and the pod (ADR 0091 point 3): a kubernetes.io/tls Secret with
 # tls.crt and tls.key, mounted for uvicorn. The ingress must then speak HTTPS to the backend.
 webTls:
@@ -87,6 +115,11 @@ networkPolicy:
   # kubernetes.io/metadata.name: traefik. No default on purpose: an empty selector admits every
   # namespace, and a guessed controller that is not there blocks every visitor.
   ingressNamespaceLabels: {}
+  # Optional: the labels of the controller's own pods inside that namespace, for example
+  # app.kubernetes.io/name: traefik. Then only those pods may connect, and only they can hand the
+  # application an X-Forwarded-For that forwardedAllowIps trusts. Empty: every pod of the
+  # namespace.
+  ingressPodLabels: {}
   egress:
     # Off: the pod may reach any address. On: the cluster DNS and the list below only, which is
     # how a cluster enforces the outbound list of docs/dataflow.md (Outbound connections and the
@@ -105,6 +138,46 @@ networkPolicy:
     # matches addresses, not host names. Include the installation's own public address with
     # port 443: the worker checks the certificate and the round trip through it.
     to: []
+
+# The cluster updater (ADR 0114 point 12): a CronJob that carries out the portal's *Update now*
+# and the requests the worker files itself (UPDATE_AUTO_APPLY, UPDATE_WINDOW), as the host updater
+# does on a Docker host: it verifies the release's signature, backs up, switches the Deployment to
+# the verified digest and rolls back to the backup when the new version does not become ready.
+# Off: the portal's requests wait for nobody, and you upgrade with `helm upgrade` (docs/kubernetes.md).
+updater:
+  enabled: false
+  # How often it asks the application for a request (cron syntax, UTC). Every minute, as on a host.
+  schedule: "* * * * *"
+  # Seconds a new version may take to be rolled out and ready before it is rolled back (60-900).
+  healthTimeoutSeconds: 300
+  # Seconds the Job that restores a backup or takes the schema down may take (60-900).
+  jobTimeoutSeconds: 600
+  # Whose signature an image must carry before it runs (ADR 0006): the main workflow of this
+  # repository. candidates false: release tags only, for production. candidates true: also
+  # refs/heads/main, where release candidates are signed, for a cluster on the rc channel
+  # (ADR 0067). There is no value that skips the check.
+  signer:
+    repository: 3Corners-Labs/OpenPlanner
+    candidates: false
+  # A kubernetes.io/dockerconfigjson Secret the updater reads the registry with (tag to digest,
+  # the image's upgrade stop, cosign). Empty: the first of imagePullSecrets, or none for the
+  # public package.
+  registrySecret: ""
+  # The two tools, mounted read-only from their own images (image volumes, Kubernetes 1.35 or
+  # later); the updater itself runs in the application image. Pinned by digest; Renovate moves them.
+  kubectl:
+    repository: registry.k8s.io/kubectl
+    tag: v1.37.4@sha256:ffa73f706fa1bd37dee6b5300670334b0275a8754ac263f7623b1ff51e219c21
+  cosign:
+    repository: ghcr.io/sigstore/cosign/cosign
+    tag: v3.1.1@sha256:6bbe0d281d955c79f85b325f0f7e651c1bcab5a4fa4ad4903d74955178a3b2eb
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 512Mi}
+  # With networkPolicy.egress.enabled: where the updater may connect, as {cidr, ports}: the
+  # cluster's API server, the registry and Sigstore's trust root (tuf-repo-cdn.sigstore.dev), all
+  # on 443 (the API server on its own port). Required then; the updater has no inbound traffic.
+  egressTo: []
 
 resources:
   web:

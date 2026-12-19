@@ -4,10 +4,12 @@ The Webex and WxCC adapters (video, dispatch, probes, checks) and the request lo
 adapters report every call to (ADR 0068).
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
+from app.adapters.group_check import WxccSide
+from app.adapters.webex_meetings import WebexMeetings
 from app.domain.alert_model import AlertChannelKind, AlertTarget, RenderedAlert
 from app.domain.booking import MeetingRef
 from app.domain.calls import (
@@ -29,6 +31,7 @@ from app.domain.contact_center import (
     Registration,
     TaskKind,
 )
+from app.domain.contact_center_provisioning import GroupNeeds, Inventory, ObjectKind, Wanted
 from app.domain.guest_access import GuestAccess
 from app.domain.networks import NetworkList
 from app.domain.ports import (
@@ -36,8 +39,10 @@ from app.domain.ports import (
     IntegrationError,
     OwnConnection,
     RequestRecord,
+    VideoProvider,
 )
 from app.domain.scheduling import Group
+from app.domain.webex_connection import MovePlan, WebexConnection, WebexConnectionChange
 from app.domain.webhook_secrets import OVERLAP_MAX, WebhookSecrets, rotated, settled
 
 GUEST_EXPIRES = datetime(2026, 1, 1, 18, tzinfo=UTC)
@@ -54,10 +59,15 @@ class FakeVideo:
         self.status_error: IntegrationError | None = None
         self.guests: list[tuple[str, str]] = []
         self.guest_error: IntegrationError | None = None
+        self.before_create: Callable[[], Awaitable[None]] | None = None
+        """Run once, as the next meeting is made: what happens elsewhere meanwhile (a race)."""
 
     async def create_meeting(self, request: MeetingRequest) -> MeetingRef:
         if self.error:
             raise self.error
+        if self.before_create is not None:
+            step, self.before_create = self.before_create, None
+            await step()
         self.created.append(request)
         return MeetingRef(
             f"meeting-{len(self.created)}", f"https://site.webex.com/m/{len(self.created)}"
@@ -172,12 +182,13 @@ class FakeChecker:
         self.findings = list(findings)
         self.error = error
         self.calls: list[tuple[str, list[str]]] = []
+        self.reached = True
 
-    async def check_group(self, group: Group, peers: Sequence[Group]) -> list[Finding]:
+    async def check_group(self, group: Group, peers: Sequence[Group]) -> list[Finding] | None:
         self.calls.append((group.slug, sorted(p.slug for p in peers)))
         if self.error is not None:
             raise self.error
-        return self.findings
+        return self.findings if self.reached else None
 
 
 class FakeRequestLog:
@@ -309,8 +320,10 @@ class FakeContactCenterConnections:
             change.kind,
             change.api_base_url,
             change.client_id,
-            has_client_secret=bool(change.client_secret) or bool(old and old.has_client_secret),
-            has_refresh_token=bool(change.refresh_token) or bool(old and old.has_refresh_token),
+            has_client_secret=bool(change.client_secret)
+            or (not change.drop_own_secrets and bool(old and old.has_client_secret)),
+            has_refresh_token=bool(change.refresh_token)
+            or (not change.drop_own_secrets and bool(old and old.has_refresh_token)),
             webhook_secret_at=old.webhook_secret_at if old else now,
             allowed_networks=(
                 NetworkList(change.allowed_networks)
@@ -417,6 +430,7 @@ class FakeOrganisationDispatchers:
         self.connections = own or {}
         self.outcome = outcome
         self.registered: list[tuple[int, str]] = []
+        self.videos: dict[int, VideoProvider] = {}
 
     async def register(self, organisation_id: int, organisation: str) -> Registration:
         self.registered.append((organisation_id, organisation))
@@ -426,3 +440,131 @@ class FakeOrganisationDispatchers:
         if organisation_id not in self.connections:
             return None
         return OwnConnection(self.connections[organisation_id])
+
+    async def video(self, organisation_id: int) -> VideoProvider | None:
+        """Return the organisation's own meetings from ``videos``, or ``None``."""
+        return self.videos.get(organisation_id)
+
+
+class FakeWebexConnections:
+    """``WebexConnections`` in memory (ADR 0131): the views, and which organisations adopt.
+
+    ``unmoved`` holds the organisations whose ``webex_cc`` contact-center record has OAuth
+    fields not moved yet; ``move`` makes a connection for them once and marks them moved.
+    """
+
+    def __init__(self) -> None:
+        """Start without connections."""
+        self.connections: dict[int, WebexConnection] = {}
+        self.unmoved: set[int] = set()
+        self.deleted: list[int] = []
+
+    async def get(self, organisation_id: int) -> WebexConnection | None:
+        """Return the stored view."""
+        return self.connections.get(organisation_id)
+
+    async def save(
+        self, organisation_id: int, change: WebexConnectionChange, now: datetime
+    ) -> None:
+        """Keep what the sealed record would say about the change."""
+        stored = self.connections.get(organisation_id)
+        self.connections[organisation_id] = WebexConnection(
+            change.client_id,
+            change.api_base_url,
+            bool(change.client_secret) or bool(stored and stored.has_client_secret),
+            bool(change.refresh_token) or bool(stored and stored.has_refresh_token),
+        )
+
+    async def delete(self, organisation_id: int) -> None:
+        """Forget the connection."""
+        self.connections.pop(organisation_id, None)
+        self.deleted.append(organisation_id)
+
+    async def move_plan(self, organisation_id: int) -> MovePlan:
+        """Make for an unmoved organisation without a connection, mark for one with."""
+        if organisation_id not in self.unmoved:
+            return MovePlan.NOTHING
+        return MovePlan.MARK if organisation_id in self.connections else MovePlan.MAKE
+
+    async def move(self, organisation_id: int, plan: MovePlan, now: datetime) -> None:
+        """Carry out the plan: a connection for ``MAKE``, the mark for both."""
+        if plan is MovePlan.MAKE:
+            self.connections[organisation_id] = WebexConnection("adopted", None, True, True)
+        if plan is not MovePlan.NOTHING:
+            self.unmoved.discard(organisation_id)
+
+
+class FakeReports:
+    """The report store's ``delete`` (``CheckReports``), remembered."""
+
+    def __init__(self) -> None:
+        """Start without deletions."""
+        self.deleted: list[str] = []
+
+    async def delete(self, name: str) -> None:
+        """Remember the name."""
+        self.deleted.append(name)
+
+
+class FakeCheckSides:
+    """``CheckSides`` in memory: some organisations' own meetings and own contact centers."""
+
+    def __init__(
+        self, meetings: dict[int, WebexMeetings], wxcc: dict[int, WxccSide] | None = None
+    ) -> None:
+        self.meetings = meetings
+        self.wxcc = wxcc or {}
+        self.asked: list[int] = []
+
+    async def video(self, organisation_id: int) -> WebexMeetings | None:
+        self.asked.append(organisation_id)
+        return self.meetings.get(organisation_id)
+
+    async def wxcc_side(self, organisation_id: int) -> WxccSide | None:
+        return self.wxcc.get(organisation_id)
+
+
+class FakeProvisioning:
+    """``ContactCenterProvisioning`` in memory (ADR 0132): one object per group, a set inventory.
+
+    ``wanted`` asks one team per group (``{prefix}_{slug}``) and one skill per code; the tenant
+    holds ``held``. ``failure`` makes ``inventory`` raise it; ``signed_in`` off answers ``None``;
+    ``extra`` is wanted on top, whatever the groups.
+    """
+
+    def __init__(self, held: Inventory | None = None, extra: tuple[Wanted, ...] = ()) -> None:
+        self.held = held or Inventory()
+        self.extra = extra
+        self.failure: IntegrationError | None = None
+        self.signed_in = True
+        self.read: list[int] = []
+        self.asked: list[tuple[str, tuple[str, ...], tuple[str, ...]]] = []
+
+    def supports(self, kind: ContactCenterKind) -> bool:
+        return kind is ContactCenterKind.WEBEX_CC
+
+    def wanted(
+        self, prefix: str, groups: Sequence[GroupNeeds], skill_codes: Sequence[str]
+    ) -> tuple[Wanted, ...]:
+        self.asked.append((prefix, tuple(g.slug for g in groups), tuple(skill_codes)))
+        skills = [
+            Wanted(ObjectKind.SKILL, f"{prefix}_{code}", f"{prefix}_{code}".casefold())
+            for code in skill_codes
+        ]
+        teams = [
+            Wanted(
+                ObjectKind.TEAM,
+                f"{prefix}_{g.slug}",
+                f"{prefix}_{g.slug}".casefold(),
+                "",
+                (g.slug,),
+            )
+            for g in groups
+        ]
+        return (*teams, *skills, *self.extra)
+
+    async def inventory(self, organisation_id: int) -> Inventory | None:
+        self.read.append(organisation_id)
+        if self.failure is not None:
+            raise self.failure
+        return self.held if self.signed_in else None

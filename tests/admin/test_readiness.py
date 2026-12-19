@@ -33,7 +33,7 @@ async def test_the_group_overview_shows_what_is_missing_with_links(site: Site) -
 
     assert "Ready for bookings" in card
     assert "Missing" in channels  # the demo organisation has no channel that can send
-    assert '<a href="/admin/organisations/demo/channels">' in card
+    assert '<a href="/admin/organisations/demo/integrations">' in card
     assert '<a href="/admin/groups/demo/settings#check">' in card or "Not needed" in card
     assert "Default texts" in card or '<a href="/admin/groups/demo/messages">' in card
 
@@ -52,7 +52,7 @@ async def test_a_group_admin_is_not_offered_the_organisations_channels(site: Sit
 
     card = _checklist((await site.client.get("/admin/groups/demo?lang=en")).text)
 
-    assert "/admin/organisations/demo/channels" not in _links(card)
+    assert "/admin/organisations/demo/integrations" not in _links(card)
     assert "/admin/groups/demo/staffing" in _links(card)
 
 
@@ -64,7 +64,7 @@ async def test_the_organisation_overview_has_its_own_checklist(site: Site) -> No
     assert "Own branding" in card
     assert "Alternative contact options for a closure" in card
     assert set(_links(card)) <= {
-        "/admin/organisations/demo/channels",
+        "/admin/organisations/demo/integrations",
         "/admin/organisations/demo/branding",
         "/admin/organisations/demo/contacts",
     }
@@ -139,4 +139,4 @@ async def test_an_organisation_permission_counts_only_on_its_own_organisation(si
 
     card = _checklist((await site.client.get("/admin/groups/demo?lang=en")).text)
 
-    assert "/admin/organisations/demo/channels" not in _links(card)
+    assert "/admin/organisations/demo/integrations" not in _links(card)

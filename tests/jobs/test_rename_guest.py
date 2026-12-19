@@ -3,11 +3,11 @@
 import pytest
 
 from app.domain.audit import Outcome
+from app.domain.call_service import NO_GUEST_KEY
 from app.domain.guest_access import NEUTRAL_TERM, guest_subject
 from app.domain.job_plan import BACKOFF, JobType
 from app.domain.ports import IntegrationError
 from app.domain.purge import purge_booking
-from app.jobs.calls import NO_GUEST_KEY
 from tests.fakes.jobs import FakeQueue, job
 from tests.support.call_jobs import WIRED, Setup, group_uow
 from tests.support.domain import NOW
