@@ -6,7 +6,6 @@ has placed it.
 """
 
 import gzip
-import hashlib
 import json
 import os
 import subprocess
@@ -14,6 +13,7 @@ from pathlib import Path
 
 from app.adapters.vendored_files import Manifest, file_matches, load
 from scripts.vendor import manifests
+from tests.support.vendored import write_vendored
 
 WEBEX = Path("app/web/static/vendor/webex")
 MAX_GZIP_BYTES = 1_200 * 1024
@@ -42,15 +42,17 @@ def _folder(
     folder: Path, data: bytes | None, *, version: str = "1", checksum: dict[str, str] | None = None
 ) -> Manifest:
     """Write a manifest (and ``data`` as its file, if given) and read it back."""
-    fields: dict[str, object] = {"name": "x", "version": version, "source": "s", "file": "f.js"}
-    if data is not None:
-        (folder / "f.js").write_bytes(data)
-        fields["checksum"] = checksum or {
-            "version": "1",
-            "sha256": hashlib.sha256(data).hexdigest(),
-        }
-    (folder / "manifest.json").write_text(json.dumps(fields))
-    return load(folder / "manifest.json")
+    given = checksum or {}
+    return load(
+        write_vendored(
+            folder,
+            version=version,
+            content=data,
+            checksum_of=data,
+            sha256=given.get("sha256"),
+            checksum_version=given.get("version", "1"),
+        )
+    )
 
 
 def test_the_manifest_names_the_pinned_version_and_the_file() -> None:

@@ -418,6 +418,15 @@ def _trusted(html: str) -> Markup:
     return Markup(html)  # noqa: S704  # nosec B704 - see docstring; tested in test_help.py
 
 
+def render_markdown(text: str) -> Markup:
+    """Render Markdown that ships with the application the way the manual is rendered.
+
+    For text from the repository only (the release notes): raw HTML is off, so anything in
+    angle brackets arrives escaped.
+    """
+    return _trusted(_MD.render(text))
+
+
 @dataclass
 class _Open:
     """A marked section being collected."""

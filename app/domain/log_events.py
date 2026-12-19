@@ -301,6 +301,16 @@ _OPERATIONS = (
         "Housekeeping deleted change requests past `agent_change_request_retention_days`.",
     ),
     _e(
+        "components.vendor_manifest_unreadable",
+        _OPS,
+        "warning",
+        "error",
+        "A vendored manifest could not be read for the components page: {error}.",
+        "A `manifest.json` under `app/web/static/vendor/` is not valid, so *Handleiding* → "
+        "*Open-sourcecomponenten* lists no front-end files.",
+        "A bug in the image: report it; `tests/web/test_vendor.py` should have caught it.",
+    ),
+    _e(
         "reschedule.auto_sent",
         _OPS,
         "info",

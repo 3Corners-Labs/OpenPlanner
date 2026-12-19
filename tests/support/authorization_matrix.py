@@ -366,6 +366,13 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
         "/admin/help/group-settings": statuses(200, 200, 200, 200, 200, 200, 403),
         "/admin/help/nope": statuses(404, 404, 404, 404, 404, 404, 403),
     },
+    # The release notes and the open-source components: every admin, for transparency.
+    "GET /admin/help/release-notes": {
+        "/admin/help/release-notes": statuses(200, 200, 200, 200, 200, 200, 403)
+    },
+    "GET /admin/help/components": {
+        "/admin/help/components": statuses(200, 200, 200, 200, 200, 200, 403)
+    },
     # Integrations and secrets: superuser only.
     "GET /admin/integrations": {"/admin/integrations": statuses(200, 403, 403, 403, 403, 403, 403)},
     # ADR 0082: the Service App check from Koppelingen; whoever manages integrations.

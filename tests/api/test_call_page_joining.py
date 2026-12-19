@@ -8,7 +8,6 @@ values and the address of the token. The behaviour of the click is walked in
 
 import base64
 import hashlib
-import json
 import re
 from pathlib import Path
 from typing import Any
@@ -22,6 +21,7 @@ from tests.fakes.clock import FixedClock
 from tests.support.call_page import Page, embedded_app_client
 from tests.support.domain import NOW
 from tests.support.participant import booked, open_link
+from tests.support.vendored import write_vendored
 
 CONTENT = b"window.Webex = {};"
 
@@ -35,19 +35,15 @@ def call_settings(demo_settings: Settings) -> Settings:
 def _place(root: Path, *, sha256: str | None = None, checksum_version: str = "1") -> VendoredFile:
     """Put a vendored folder with a manifest under ``root``, laid out as the static folder is."""
     folder = root / "vendor" / "webex"
-    folder.mkdir(parents=True)
-    (folder / "meetings.min.js").write_bytes(CONTENT)
-    manifest = {
-        "name": "webex",
-        "version": "1",
-        "source": "test",
-        "file": "meetings.min.js",
-        "checksum": {
-            "version": checksum_version,
-            "sha256": sha256 or hashlib.sha256(CONTENT).hexdigest(),
-        },
-    }
-    (folder / "manifest.json").write_text(json.dumps(manifest))
+    write_vendored(
+        folder,
+        file="meetings.min.js",
+        content=CONTENT,
+        checksum_of=CONTENT,
+        sha256=sha256,
+        checksum_version=checksum_version,
+        name="webex",
+    )
     return VendoredFile(folder)
 
 

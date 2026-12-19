@@ -1,0 +1,38 @@
+{% extends "admin/layout.html" %}
+{% from "admin/_page_header.html" import page_header with context %}
+{% block title %}{{ _("help.components.title") }} · {{ _("help.title") }} – {{ _("admin.title") }}{% endblock %}
+{% macro component_table(heading_id, heading, rows) %}
+<section class="card" aria-labelledby="{{ heading_id }}">
+  <h2 id="{{ heading_id }}">{{ heading }}</h2>
+  <p class="hint">{{ _("help.components.count", count=rows|length) }}</p>
+  <div class="table-scroll" role="region" aria-labelledby="{{ heading_id }}" tabindex="0">
+  <table class="data-table">
+    <caption class="visually-hidden">{{ heading }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ _("help.components.name") }}</th>
+        <th scope="col">{{ _("help.components.version") }}</th>
+        <th scope="col">{{ _("help.components.licence") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in rows %}
+      <tr>
+        <th scope="row">{% if c.homepage %}<a href="{{ c.homepage }}" rel="noopener noreferrer">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</th>
+        <td><code>{{ c.version }}</code></td>
+        <td>{{ c.licence or _("help.components.licence.unknown") }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endmacro %}
+{% block content %}
+{{ page_header('/admin/help', _("help.title"), _("help.components.title"), _("help.components.title"), _("help.components.lead")) }}
+{% include "admin/_help_running.html" %}
+<p>{{ _("help.components.source") }}</p>
+{{ component_table("python-heading", _("help.components.python"), software.python) }}
+{% if software.frontend %}{{ component_table("frontend-heading", _("help.components.frontend"), software.frontend) }}{% endif %}
+<p class="hint">{{ _("help.components.more") }}</p>
+{% endblock %}
