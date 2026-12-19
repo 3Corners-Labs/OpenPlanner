@@ -45,10 +45,9 @@ is needed only when the text, the design or the recording changes.
    it; the `site` job, which runs on every merge and checks out and builds repository content,
    no longer has access. The guardrail baseline (ADR 0109) lists `website` limited to tags and
    no longer `github-pages`.
-6. **Headers are the host's again.** `.htaccess` sets the CSP, HSTS (`max-age=31536000`, no
-   `includeSubDomains`: other names of the domain are other hosts; no preload without a
-   decision), referrer policy, nosniff and frame options, and sends `www` to the apex. The
-   redirect from http to https is the host's (TransIP panel, certificate for openplanner.nl). The footer says the site is hosted by TransIP;
+6. **Headers are the host's again.** `.htaccess` sets the CSP, referrer policy, nosniff and
+   frame options; HSTS and the redirect to HTTPS follow once the certificate for openplanner.nl
+   is in the TransIP panel (ADR 0087 step 4). The footer says the site is hosted by TransIP;
    the visitor's browser talks to TransIP for the page and to GitHub for the release list, no
    cookie, no storage.
 
