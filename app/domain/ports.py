@@ -68,6 +68,7 @@ from app.domain.contact_center import (
     Registration,
     TaskKind,
 )
+from app.domain.contact_center_provisioning import GroupNeeds, Inventory, Wanted
 from app.domain.contacts import ContactBlock
 from app.domain.diagnostic_mode import DiagnosticMode
 from app.domain.direct_queue import DirectCall
@@ -548,6 +549,32 @@ class ConnectionRegistrar(Protocol):
 
     async def register(self, organisation_id: int, organisation: str) -> Registration:
         """Make the platform send the organisation's events, signed with its current secret."""
+        ...
+
+
+class ContactCenterProvisioning(Protocol):
+    """What a platform needs for an organisation's groups, and what its tenant holds (ADR 0132).
+
+    Step 1 (*Plan*) only reads: ``inventory`` lists the tenant's configuration with the
+    organisation's own connection; nothing is created, changed or deleted.
+    """
+
+    def supports(self, kind: ContactCenterKind) -> bool:
+        """Whether this adapter provisions connections of platform ``kind``."""
+        ...
+
+    def wanted(
+        self, prefix: str, groups: Sequence[GroupNeeds], skill_codes: Sequence[str]
+    ) -> tuple[Wanted, ...]:
+        """Return the objects ``groups`` need on the platform, named with ``prefix``."""
+        ...
+
+    async def inventory(self, organisation_id: int) -> Inventory | None:
+        """Return what the organisation's tenant holds; ``None`` when no token can be had.
+
+        Raises:
+            IntegrationError: When the tenant cannot be reached or refuses the token.
+        """
         ...
 
 

@@ -15052,3 +15052,105 @@ msgstr "De chat is niet meer beschikbaar. Uw sessie is mogelijk verlopen: open u
 
 msgid "callpage.chat.keys_touch"
 msgstr "Kies Verzenden om het bericht te sturen. Enter maakt een nieuwe regel."
+
+msgid "admin.provisioning.title"
+msgstr "Inrichting"
+
+msgid "admin.provisioning.lead"
+msgstr "Wat de groepen van deze organisatie in het contactcenter nodig hebben, en wat er al staat. Met de knop Vergelijken leest de pagina het contactcenter, met de eigen Service App van de organisatie. Ze maakt, wijzigt en verwijdert niets."
+
+msgid "admin.provisioning.card_lead"
+msgstr "Bekijk wat de groepen van deze organisatie in het contactcenter nodig hebben, en wat er al staat."
+
+msgid "admin.provisioning.open"
+msgstr "Inrichting bekijken"
+
+msgid "admin.provisioning.facts"
+msgstr "Uitgangspunten"
+
+msgid "admin.provisioning.prefix"
+msgstr "Prefix"
+
+msgid "admin.provisioning.prefix_hint"
+msgstr "Elk object dat OpenPlanner in het contactcenter maakt, begint met deze prefix. Voorlopig is dat de korte naam van de organisatie in hoofdletters."
+
+msgid "admin.provisioning.not_compared"
+msgstr "Hieronder staat wat de groepen nodig hebben. Of het er al staat, is nog niet gevraagd: vergelijk het met het contactcenter."
+
+msgid "admin.provisioning.compare"
+msgstr "Vergelijken met het contactcenter"
+
+msgid "admin.provisioning.groups"
+msgstr "Groepen"
+
+msgid "admin.provisioning.no_groups"
+msgstr "Geen groep van deze organisatie zet afspraken door naar dit contactcenter."
+
+msgid "admin.provisioning.summary_label"
+msgstr "Stand"
+
+msgid "admin.provisioning.summary"
+msgstr "{exists} aanwezig, {missing} ontbreekt, {in_the_way} in de weg, {unknown} onbekend"
+
+msgid "admin.provisioning.kind.skill"
+msgstr "Skills"
+
+msgid "admin.provisioning.kind.multimedia_profile"
+msgstr "Multimediaprofiel"
+
+msgid "admin.provisioning.kind.site"
+msgstr "Site"
+
+msgid "admin.provisioning.kind.team"
+msgstr "Teams"
+
+msgid "admin.provisioning.kind.queue"
+msgstr "Wachtrijen"
+
+msgid "admin.provisioning.kind.channel"
+msgstr "Kanalen"
+
+msgid "admin.provisioning.kind.asset"
+msgstr "Assets"
+
+msgid "admin.provisioning.kind.entry_point"
+msgstr "Entry points"
+
+msgid "admin.provisioning.state.exists"
+msgstr "Aanwezig"
+
+msgid "admin.provisioning.state.missing"
+msgstr "Ontbreekt"
+
+msgid "admin.provisioning.state.in_the_way"
+msgstr "In de weg"
+
+msgid "admin.provisioning.state.unknown"
+msgstr "Onbekend"
+
+msgid "admin.provisioning.column.name"
+msgstr "Naam"
+
+msgid "admin.provisioning.column.state"
+msgstr "Stand"
+
+msgid "admin.provisioning.column.found"
+msgstr "In het contactcenter"
+
+msgid "admin.provisioning.column.groups"
+msgstr "Groepen"
+
+msgid "admin.provisioning.hand_named"
+msgstr "Naam uit de groep, zonder prefix"
+
+msgid "admin.provisioning.problem.no_connection"
+msgstr "Deze organisatie heeft geen eigen contactcenterkoppeling. Leg die eerst vast op de kaart Contactcenter."
+
+msgid "admin.provisioning.problem.unsupported"
+msgstr "Voor dit contactcenterplatform kan OpenPlanner de inrichting niet lezen."
+
+msgid "admin.provisioning.problem.not_signed_in"
+msgstr "De koppeling mist het client secret of de refresh token, dus OpenPlanner kan niet inloggen bij het contactcenter."
+
+msgid "admin.provisioning.problem.unreadable"
+msgstr "Het contactcenter kon niet gelezen worden ({error}). Nodig zijn cjp:config_read en de beheerrol voor Contact Center."

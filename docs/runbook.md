@@ -1310,7 +1310,10 @@ the host team needs to know about them:
    | `startTime` | Starttijd | no | yes |
    | `groupName` | Team | no | yes |
    | `meetingLink` | Videogesprek | no | yes |
-   | `kind` | Soort (scheduled/direct/cancelled/probe) | no | yes |
+   | `kind` | Soort | no | yes |
+
+   `kind` holds `scheduled`, `direct`, `cancelled` or `probe`. A display name takes letters,
+   digits, a space between words, `_` and `-`; the platform refuses anything else.
 
 3. **Entry point and flow** for the asset: `openplannerGroup` Case to **Queue Contact**,
    **Screen Pop** of `meetingLink`, and a **Case** on `kind = probe` that ends the contact

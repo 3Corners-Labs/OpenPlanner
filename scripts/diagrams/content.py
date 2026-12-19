@@ -459,6 +459,7 @@ LAYERS = (
                 "ContactCenterDispatcher",
                 "ContactCenterConnections · OrganisationDispatchers",
                 "ConnectionRegistrar · OrganisationConnections",
+                "ContactCenterProvisioning",
                 "IntegrationChecker · ProbeRegistry",
                 "RequestLog",
                 "IdentityProvider · StaffDirectory",

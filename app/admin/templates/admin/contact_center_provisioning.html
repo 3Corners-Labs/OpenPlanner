@@ -1,0 +1,58 @@
+{#- What the organisation's contact center needs and what it holds (ADR 0132 step 1, *Plan*): read only, one table per kind of object; the tenant is asked only by the button (a POST). -#}
+{% extends "admin/layout.html" %}
+{% block title %}{{ _("admin.provisioning.title") }} – {{ _("admin.title") }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <p class="page-header__lead"><a href="{{ back_url }}">{{ _("admin.channels.cc_title") }}</a></p>
+    <h1>{{ _("admin.provisioning.title") }}</h1>
+    <p>{{ _("admin.provisioning.lead") }}</p>
+  </div>
+</div>
+<section class="card" aria-labelledby="provisioning-facts-heading">
+  <h2 id="provisioning-facts-heading">{{ _("admin.provisioning.facts") }}</h2>
+  <dl class="facts">
+    <div><dt>{{ _("admin.provisioning.prefix") }}</dt><dd><code>{{ prefix }}</code></dd></div>
+    <div><dt>{{ _("admin.provisioning.groups") }}</dt><dd>{% if groups %}{{ groups | join(", ") }}{% else %}{{ _("admin.provisioning.no_groups") }}{% endif %}</dd></div>
+    {% if summary %}<div><dt>{{ _("admin.provisioning.summary_label") }}</dt><dd>{{ summary }}</dd></div>{% endif %}
+  </dl>
+  <p class="hint">{{ _("admin.provisioning.prefix_hint") }}</p>
+  {% if can_compare %}
+  {% if not compared %}<p>{{ _("admin.provisioning.not_compared") }}</p>{% endif %}
+  <form method="post" action="{{ compare_url }}">
+    <button type="submit" class="button">{{ _("admin.provisioning.compare") }}</button>
+  </form>
+  {% endif %}
+</section>
+{% if problem %}
+<div class="alert alert--error" role="alert"><p>{{ problem }}</p></div>
+{% endif %}
+{% for kind in kinds %}
+<section class="card" aria-labelledby="provisioning-{{ kind.key }}-heading">
+  <h2 id="provisioning-{{ kind.key }}-heading">{{ kind.label }}</h2>
+  <div class="table-scroll" role="region" aria-labelledby="provisioning-{{ kind.key }}-heading" tabindex="0">
+  <table class="data-table">
+    <caption class="visually-hidden">{{ kind.label }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ _("admin.provisioning.column.name") }}</th>
+        <th scope="col">{{ _("admin.provisioning.column.state") }}</th>
+        <th scope="col">{{ _("admin.provisioning.column.found") }}</th>
+        <th scope="col">{{ _("admin.provisioning.column.groups") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for line in kind.lines %}
+      <tr>
+        <td><code>{{ line.name }}</code>{% if not line.carries_prefix %}<br><span class="hint">{{ _("admin.provisioning.hand_named") }}</span>{% endif %}</td>
+        <td><span class="chip{% if line.tone %} chip--{{ line.tone }}{% endif %}">{{ line.state }}</span></td>
+        <td>{% if line.found %}<code>{{ line.found }}</code>{% else %}–{% endif %}</td>
+        <td>{{ line.groups | join(", ") if line.groups else "–" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endfor %}
+{% endblock %}

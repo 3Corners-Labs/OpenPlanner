@@ -604,6 +604,21 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
         "/admin/organisations/demo/channels/email": statuses(308, 403, 403, 403, 403, 403, 403),
         "/admin/organisations/andere/channels/sms": statuses(308, 403, 403, 403, 403, 403, 403),
     },
+    # ADR 0132 step 1: the contact-center card's page *Inrichting*, read only, integrations.manage.
+    "GET /admin/organisations/{org}/integrations/contact-center/provisioning": {
+        "/admin/organisations/demo/integrations/contact-center/provisioning": statuses(
+            200, 403, 403, 403, 403, 403, 403
+        ),
+        "/admin/organisations/nope/integrations/contact-center/provisioning": statuses(
+            404, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    # ADR 0132 step 1: the comparison asks the tenant, so it is a POST; read only, no redirect.
+    "POST /admin/organisations/{org}/integrations/contact-center/provisioning": {
+        "/admin/organisations/demo/integrations/contact-center/provisioning": statuses(
+            200, 403, 403, 403, 403, 403, 403
+        ),
+    },
     "POST /admin/organisations/{org}/integrations/email": {
         "/admin/organisations/demo/integrations/email": statuses(422, 403, 403, 403, 403, 403, 403),
     },

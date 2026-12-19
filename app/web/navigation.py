@@ -519,12 +519,17 @@ OBJECTS = (
                     # ADR 0131 point 9: every connection of the organisation to an outside
                     # platform (mail, SMS, the alert bot, the contact center) on one page, with
                     # the order of testing; it was *Kanalen* under *Participants* (ADR 0105).
+                    # ADR 0132 step 1: the contact-center card's page *Inrichting* (read only).
                     Screen(
                         "organisation.integrations",
                         "admin.tab.organisation_integrations",
                         f"{_ORGANISATION}/integrations",
                         Permission.INTEGRATIONS_MANAGE,
                         "settings",
+                        (f"{_ORGANISATION}/integrations/contact-center/provisioning",),
+                        wide_subpages=(
+                            f"{_ORGANISATION}/integrations/contact-center/provisioning",
+                        ),
                     ),
                 ),
             ),

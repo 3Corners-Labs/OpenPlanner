@@ -243,9 +243,13 @@ TOPICS = (
     ),
     HelpTopic("maintenance", ("/admin/maintenance",), Permission.SYSTEM_MAINTENANCE),
     # ADR 0073, ADR 0131: the organisation's integrations, with the sender domain check.
+    # ADR 0132 step 1: the contact center's setup, a sub-page of the integrations.
     HelpTopic(
         "organisation-integrations",
-        ("/admin/organisations/{org}/integrations",),
+        (
+            "/admin/organisations/{org}/integrations",
+            "/admin/organisations/{org}/integrations/contact-center/provisioning",
+        ),
         Permission.INTEGRATIONS_MANAGE,
     ),
     # ADR 0085: the log destinations of the platform.
