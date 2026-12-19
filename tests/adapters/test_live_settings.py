@@ -179,6 +179,8 @@ async def test_the_organisation_states_show_the_source() -> None:
         "admin_timezone",
         "product_footer",
         "staff_dormant_after_days",
+        "staff_auto_suspend_enabled",
+        "staff_auto_suspend_after_days",
         "shortfall_horizon_days",
         "treatment_buffer_minutes",
         "assignment_start_lease_minutes",

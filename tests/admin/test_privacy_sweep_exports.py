@@ -47,6 +47,7 @@ EXPORTS = {
     "admin/branding_routes.py": "theme.css: colours of the organisation, swept as a page",
     "admin/idp_mapping_routes.py": "the claim mapping text, swept as a page",
     "admin/settings_routes.py": "the CSR and the internal CA certificate (public), swept as pages",
+    "admin/staff_routes.py": "the staff list CSV: staff names, never a participant marker",
     "admin/usage_routes.py": "the usage report CSVs: counts and codes, swept below",
 }
 

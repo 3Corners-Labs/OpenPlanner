@@ -57,6 +57,7 @@ from app.domain.ports import Clock, Transaction, UnitOfWork
 from app.domain.retention import RetentionOverview, candidates_before, summarise
 from app.domain.scheduling import GroupSummary
 from app.domain.staff import (
+    EXPORTED_EVENT,
     Membership,
     RefusedEntitlement,
     StaffFilter,
@@ -437,6 +438,45 @@ class AdminService:
         async with self._uow.read() as tx:
             members = await tx.list_staff(scope, narrow or StaffFilter())
         return [m.within(scope) for m in members]
+
+    async def export_staff(
+        self, principal: Principal, narrow: StaffFilter, limits: ExportLimits
+    ) -> list[StaffMember]:
+        """Return the people of exactly ``narrow`` inside the viewer's scope, for the CSV.
+
+        The same scope and filter as the list (``staff.view``); every export, and every refused
+        one, is an audit event (``staff.exported``, detail ``rows:<n>`` of people), at the
+        organisation when the viewer's scope or the filter names exactly one (ADR 0046 point 6).
+
+        Raises:
+            ExportRefused: ``too_many_rows``; narrow the filter.
+        """
+        scope = scope_for(principal, Permission.STAFF_VIEW)
+        members = await self.staff(principal, narrow)
+        if len(members) > limits.max_rows:
+            await self._record_staff_export(principal, scope, narrow, Outcome.FAILURE, 0)
+            raise ExportRefused(ExportRefusal.TOO_MANY_ROWS)
+        await self._record_staff_export(principal, scope, narrow, Outcome.SUCCESS, len(members))
+        return members
+
+    async def _record_staff_export(
+        self, principal: Principal, scope: Scope, narrow: StaffFilter, outcome: Outcome, rows: int
+    ) -> None:
+        """Audit a staff export at the one organisation it covers, else at the platform."""
+        single = next(iter(scope.organisations)) if len(scope.organisations) == 1 else None
+        organisation = narrow.organisation or (None if scope.everything else single)
+        async with self._uow.locked() as tx:
+            await tx.add_audit_event(
+                AuditEvent(
+                    self._clock.now(),
+                    principal.subject,
+                    EXPORTED_EVENT,
+                    outcome,
+                    ExportRefusal.TOO_MANY_ROWS if outcome is Outcome.FAILURE else "",
+                    organisation,
+                    detail=f"rows:{rows}" if outcome is Outcome.SUCCESS else "",
+                )
+            )
 
     async def staff_member(self, principal: Principal, member_id: int) -> StaffMember | None:
         """Return one person if ``principal`` may see them, else ``None`` (as if unknown)."""

@@ -35,6 +35,10 @@ SUSPENDED_EVENT = "staff.suspended"
 REINSTATED_EVENT = "staff.reinstated"
 """Audit event of an administrator lifting a suspension."""
 
+SUSPENDED_BY_INACTIVITY = "inactive"
+"""Reason of ``staff.suspended`` when the worker suspended a person who stayed away too long
+(ADR 0046 point 9b)."""
+
 ERASED_EVENT = "staff.erased"
 """Audit event of a person's data being erased, by the superuser or after the retention period."""
 
@@ -342,3 +346,7 @@ def change_events(old: StaffMember | None, new: StaffMember) -> list[AuditEvent]
     if not contexts:
         return [event(None, None)]
     return [event(m.organisation, m.group) for m in contexts]
+
+
+EXPORTED_EVENT = "staff.exported"
+"""Audit event of the staff list being downloaded as CSV for an access review (ADR 0046 point 6)."""

@@ -335,6 +335,24 @@ async def run_worker(
         fenced = await runner.requests.fence_round() if runner.requests else 0
         return replace(result, changed=result.changed + fenced)
 
+    def staff_absence_allowed(organisation: str | None) -> timedelta | None:
+        """Return how long an absence one organisation lets last, or ``None`` when it is off.
+
+        ``None`` as the organisation is the platform's own value, for a person without one.
+        """
+        own = (
+            live.settings
+            if organisation is None
+            else live.for_organisation(live.organisation_id(organisation))
+        )
+        if not own.staff_auto_suspend_enabled:
+            return None
+        return timedelta(days=own.staff_auto_suspend_after_days)
+
+    async def suspend_staff() -> int:
+        """Suspend the staff who stayed away longer than their organisations allow (ADR 0046)."""
+        return await staff_lifecycle.suspend_inactive(staff_absence_allowed)
+
     async def erase_staff() -> int:
         """Erase the staff records without a login for ``staff_retention_days`` (ADR 0046)."""
         return await staff_lifecycle.erase_inactive(
@@ -364,6 +382,7 @@ async def run_worker(
             sealed_connections(engine, settings),
             lambda: timedelta(minutes=live.settings.webhook_secret_overlap_minutes),
         ).run,
+        suspend_staff=suspend_staff,
     )
     # ADR 0117: usage facts into the hourly table, and the retention of both.
     usage = UsageRollup(
