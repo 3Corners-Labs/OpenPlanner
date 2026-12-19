@@ -19,7 +19,10 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: process.env.BASE_URL ?? 'http://127.0.0.1:18000',
-    trace: 'retain-on-failure',
+    // No trace: it records what is typed, and CI uploads test-results/ on a failure, which would
+    // carry the first password, the new one and the authenticator's secret of this stack.
+    trace: 'off',
+    screenshot: 'only-on-failure',
     locale: 'nl-NL',
   },
   projects: [
