@@ -8,9 +8,11 @@ The sweeps over role × route carry the ``matrix`` marker: they run in the merge
 pull request labelled ``ci:full``, not on every push (ADR 0058). The structural tests at the
 end of this file run everywhere, so a route without a permission is still caught at once.
 
-The reads (GET) change nothing, so they share one app per worker, each case in a browser of its
-own (ADR 0058 point 6); the writes and the maintenance sweep each get an app of their own, on a
-database copied from the seeded template.
+A request that changes nothing shares one app per worker, each case in a browser of its own
+(ADR 0058 point 6): every read (GET) and every write the portal refuses or rejects (403, 404, 422
+and the like), and the same in the maintenance sweep, in a second app with maintenance on. A
+write that goes ahead (it answers 200 or 303) can change what the next case sees, so it gets an
+app of its own, on a database copied from the seeded template.
 """
 
 from collections.abc import AsyncIterator
@@ -42,9 +44,15 @@ CASES = [
 GOES_AHEAD = frozenset({200, 303})
 """The answers of a request that went ahead: a page, or the redirect after a change."""
 
+
+def changes_nothing(case: tuple[str, str, str, int]) -> bool:
+    """Whether a case leaves the app as it was: a read, or a write that is refused or rejected."""
+    return case[1] == "GET" or case[3] not in GOES_AHEAD
+
+
 READS = [case for case in CASES if case[1] == "GET"]
-REFUSED_WRITES = [case for case in CASES if case[1] != "GET" and case[3] not in GOES_AHEAD]
-CHANGING_WRITES = [case for case in CASES if case[1] != "GET" and case[3] in GOES_AHEAD]
+REFUSED_WRITES = [case for case in CASES if case[1] != "GET" and changes_nothing(case)]
+CHANGING_WRITES = [case for case in CASES if not changes_nothing(case)]
 shared_loop = pytest.mark.asyncio(loop_scope="module")
 """The cases that share an app share the event loop it runs on."""
 
@@ -90,35 +98,31 @@ async def maintenance_site(maintenance_settings: Settings) -> AsyncIterator[Site
 async def test_matrix_reads(
     read_site: Site, role: str, method: str, path: str, status: int
 ) -> None:
-    assert await answer_in_new_browser(read_site, role, method, path) == status, (role, path)
+    await assert_answers(read_site, role, method, path, status)
 
 
 @pytest.mark.matrix
 @shared_loop
 @pytest.mark.parametrize(("role", "method", "path", "status"), REFUSED_WRITES)
-async def test_matrix_writes(
+async def test_matrix_refused_writes(
     read_site: Site, role: str, method: str, path: str, status: int
 ) -> None:
-    assert await answer_in_new_browser(read_site, role, method, path) == status, (
-        role,
-        method,
-        path,
-    )
+    await assert_answers(read_site, role, method, path, status)
 
 
 @pytest.mark.matrix
 @pytest.mark.parametrize(("role", "method", "path", "status"), CHANGING_WRITES)
-async def test_matrix_writes_that_go_ahead(
+async def test_matrix_changing_writes(
     site: Site, role: str, method: str, path: str, status: int
 ) -> None:
     assert await answer(site, role, method, path) == status, (role, method, path)
 
 
-async def answer_in_new_browser(site: Site, role: str, method: str, path: str) -> int:
-    """Log in as ``role`` in a browser of its own and return the status of an empty request."""
+async def assert_answers(site: Site, role: str, method: str, path: str, status: int) -> None:
+    """Assert the status of an empty request as ``role``, logged in in a browser of its own."""
     browser = site.browser()
     async with browser.client:
-        return await answer(browser, role, method, path)
+        assert await answer(browser, role, method, path) == status, (role, method, path)
 
 
 async def answer(site: Site, role: str, method: str, path: str) -> int:
@@ -217,26 +221,22 @@ MAINTENANCE_CASES = [
 ]
 
 
-MAINTENANCE_REFUSED = [case for case in MAINTENANCE_CASES if case[3] not in GOES_AHEAD]
-MAINTENANCE_GOES_AHEAD = [case for case in MAINTENANCE_CASES if case[3] in GOES_AHEAD]
+MAINTENANCE_UNCHANGED = [case for case in MAINTENANCE_CASES if changes_nothing(case)]
+MAINTENANCE_CHANGING = [case for case in MAINTENANCE_CASES if not changes_nothing(case)]
 
 
 @pytest.mark.matrix
 @shared_loop
-@pytest.mark.parametrize(("role", "method", "path", "status"), MAINTENANCE_REFUSED)
+@pytest.mark.parametrize(("role", "method", "path", "status"), MAINTENANCE_UNCHANGED)
 async def test_matrix_during_maintenance(
     maintenance_site: Site, role: str, method: str, path: str, status: int
 ) -> None:
-    assert await answer_in_new_browser(maintenance_site, role, method, path) == status, (
-        role,
-        method,
-        path,
-    )
+    await assert_answers(maintenance_site, role, method, path, status)
 
 
 @pytest.mark.matrix
-@pytest.mark.parametrize(("role", "method", "path", "status"), MAINTENANCE_GOES_AHEAD)
-async def test_matrix_changes_during_maintenance(
+@pytest.mark.parametrize(("role", "method", "path", "status"), MAINTENANCE_CHANGING)
+async def test_matrix_changing_writes_during_maintenance(
     site: Site, role: str, method: str, path: str, status: int
 ) -> None:
     await maintenance_on(site)
