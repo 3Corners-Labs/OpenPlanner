@@ -1,8 +1,10 @@
 """The cached organisation-text source behind the translator (ADR 0004 §9, ADR 0074)."""
 
+import pytest
+
 from app.adapters.db.text_overrides import REFRESH_SECONDS, CachedTextOverrides
 from app.i18n import Translator
-from tests.fakes.persistence import InMemoryUnitOfWork
+from tests.fakes.persistence import InMemoryTransaction, InMemoryUnitOfWork
 from tests.support.admin import two_organisations
 
 
@@ -20,7 +22,7 @@ def _source(uow: InMemoryUnitOfWork, ticker: Ticker) -> CachedTextOverrides:
     return CachedTextOverrides(uow, ticker)
 
 
-async def test_nothing_is_known_before_the_first_refresh_and_global_is_never_set() -> None:
+async def test_nothing_is_known_before_the_first_refresh_and_no_global_text_is_set() -> None:
     uow = InMemoryUnitOfWork(two_organisations())
     uow.state.organisation_texts[1] = {("nl", "booked.text"): "Eigen"}
     source = _source(uow, Ticker())
@@ -32,7 +34,7 @@ async def test_nothing_is_known_before_the_first_refresh_and_global_is_never_set
     assert source.get("nl", "booked.text", 1) == "Eigen"
     assert source.get("nl", "booked.text", 2) is None  # another organisation
     assert source.get("en", "booked.text", 1) is None  # another locale
-    assert source.get("nl", "booked.text", None) is None  # no global overrides yet
+    assert source.get("nl", "booked.text", None) is None  # no global text stored
 
 
 async def test_refresh_reads_the_database_at_most_every_interval() -> None:
@@ -138,3 +140,115 @@ async def test_a_database_that_cannot_be_read_leaves_the_shipped_texts() -> None
     await source.refresh()
 
     assert source.get("nl", "booked.text", 1) is None
+
+
+async def test_a_global_text_is_asked_with_no_organisation_and_loads_with_the_rest() -> None:
+    uow = InMemoryUnitOfWork(two_organisations())
+    uow.state.global_texts = {("nl", "booked.text"): "Globaal", ("de", "booked.text"): "Global"}
+    source = _source(uow, Ticker())
+
+    assert source.get("nl", "booked.text", None) is None
+
+    await source.refresh()
+
+    assert source.get("nl", "booked.text", None) == "Globaal"
+    assert source.get("de", "booked.text", None) == "Global"
+    assert source.get("en", "booked.text", None) is None
+
+
+async def test_a_global_text_beats_the_catalogue_and_an_organisation_text_beats_both() -> None:
+    uow = InMemoryUnitOfWork(two_organisations())
+    uow.state.global_texts = {("nl", "greeting"): "Goedendag {name}"}
+    uow.state.organisation_texts[1] = {("nl", "greeting"): "Welkom {name}"}
+    translator = Translator(
+        {"nl": {"greeting": "Hallo {name}", "bye": "Dag"}}, _source(uow, Ticker())
+    )
+
+    await translator.refresh()
+
+    assert translator.gettext("nl", "greeting", organisation_id=1, name="Ada") == "Welkom Ada"
+    assert translator.gettext("nl", "greeting", organisation_id=2, name="Ada") == "Goedendag Ada"
+    assert translator.gettext("nl", "greeting", name="Ada") == "Goedendag Ada"
+    assert translator.gettext("nl", "bye") == "Dag"  # no text of its own anywhere
+
+
+async def test_a_global_text_does_not_hide_a_group_term() -> None:
+    uow = InMemoryUnitOfWork(two_organisations())
+    uow.state.global_texts = {("nl", "term.agent"): "medewerker"}
+    source = _source(uow, Ticker())
+
+    await source.refresh()
+
+    assert source.get("nl", "term.agent", None, group_id=1) is None  # only the group's own word
+
+
+async def test_a_platform_text_table_that_cannot_be_read_keeps_only_its_own_last_copy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    uow = InMemoryUnitOfWork(two_organisations())
+    uow.state.organisation_texts[1] = {("nl", "booked.text"): "Eigen"}
+    uow.state.global_texts = {("nl", "greeting"): "Oud"}
+    ticker = Ticker()
+    source = _source(uow, ticker)
+    await source.refresh()
+
+    uow.state.organisation_texts[1] = {("nl", "booked.text"): "Nieuw"}
+    uow.state.global_texts = {("nl", "greeting"): "Nieuw globaal"}
+
+    async def broken(self: object) -> dict[tuple[str, str], str]:
+        raise RuntimeError("no such table")
+
+    monkeypatch.setattr(InMemoryTransaction, "get_global_texts", broken)
+    ticker.now += REFRESH_SECONDS
+    await source.refresh()  # does not raise
+
+    assert source.get("nl", "booked.text", 1) == "Nieuw"  # the organisation layer still loads
+    assert source.get("nl", "greeting", None) == "Oud"  # the platform layer keeps its last copy
+
+
+async def test_a_save_announced_while_a_refresh_reads_is_read_again_at_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    uow = InMemoryUnitOfWork(two_organisations())
+    uow.state.global_texts = {("nl", "greeting"): "Oud"}
+    source = _source(uow, Ticker())
+    original = InMemoryTransaction.get_global_texts
+
+    async def saved_meanwhile(self: InMemoryTransaction) -> dict[tuple[str, str], str]:
+        texts = await original(self)
+        source.invalidate()  # a save in this process announces itself during the read
+        return texts
+
+    monkeypatch.setattr(InMemoryTransaction, "get_global_texts", saved_meanwhile)
+    await source.refresh()
+    monkeypatch.setattr(InMemoryTransaction, "get_global_texts", original)
+    uow.state.global_texts = {("nl", "greeting"): "Nieuw"}
+
+    await source.refresh()  # no time has passed, yet the announced change is read
+
+    assert source.get("nl", "greeting", None) == "Nieuw"
+
+
+async def test_a_slower_refresh_never_replaces_what_a_newer_one_stored(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    uow = InMemoryUnitOfWork(two_organisations())
+    uow.state.global_texts = {("nl", "greeting"): "Oud"}
+    source = _source(uow, Ticker())
+    original = InMemoryTransaction.get_global_texts
+    reads: list[int] = []
+
+    async def slow_first_read(self: InMemoryTransaction) -> dict[tuple[str, str], str]:
+        reads.append(1)
+        mine = len(reads)
+        stale = dict(await original(self))
+        if mine == 1:
+            uow.state.global_texts = {("nl", "greeting"): "Nieuw"}  # a save commits meanwhile
+            source.invalidate()
+            await source.refresh()  # a newer refresh runs to the end while this one waits
+        return stale if mine == 1 else await original(self)
+
+    monkeypatch.setattr(InMemoryTransaction, "get_global_texts", slow_first_read)
+    await source.refresh()
+
+    assert source.get("nl", "greeting", None) == "Nieuw"

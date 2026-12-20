@@ -265,6 +265,9 @@ class Settings(BaseSettings):
     # ADR 0089, ADR 0099 (class C, platform): the largest configuration document the portal and the
     # API accept, in MB; fonts and closure images make up most of a document. The name stays.
     configuration_package_max_mb: int = Field(default=64, ge=1, le=512)
+    # ADR 0004 §7 (class C, platform): the largest ``.po`` file the portal accepts as the texts of
+    # one language, in MB; the shipped Dutch catalogue is about 0.5 MB with its source comments.
+    text_import_max_mb: int = Field(default=4, ge=1, le=16)
     # ADR 0099 (class C, platform): an apply whose plan holds more changes is refused, a guard
     # against a mistaken `replace` document.
     configuration_apply_max_changes: int = Field(default=500, ge=1, le=10_000)
@@ -771,6 +774,13 @@ class Settings(BaseSettings):
     proxy_read_body_timeout_seconds: int = Field(default=30, ge=10, le=3600)
     proxy_write_timeout_seconds: int = Field(default=60, ge=10, le=3600)
     proxy_idle_timeout_seconds: int = Field(default=120, ge=10, le=3600)
+    # Class C: the WAF's mode above the host's floor PROXY_MIN_WAF_MODE (ADR 0129 step 4); the
+    # portal can only raise it, so off is no choice here.
+    proxy_waf_mode: Literal["detect", "block"] = "detect"
+    # Class C: a security event when one caller has more WAF findings than this within the
+    # period (ADR 0129 step 4).
+    waf_burst_findings: int = Field(default=30, ge=5, le=1000)
+    waf_burst_minutes: int = Field(default=5, ge=1, le=60)
     # Class C: the proxy's latest log lines on System status (ADR 0129 step 3).
     proxy_log_lines_shown: int = Field(default=20, ge=5, le=100)
     proxy_status_dir: Path = Path("proxy-status")

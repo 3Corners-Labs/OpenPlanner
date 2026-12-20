@@ -25,8 +25,8 @@
 # The proxy's settings from the portal (ADR 0129 step 2) arrive as a document web writes next to
 # the certificate pair (proxy-settings in /portal-certs): which of the host's trusted networks the
 # proxy stops trusting, and shorter timeouts. The host's proxy.env is the floor: the portal can
-# only narrow PROXY_TRUSTED_NETWORKS and shorten the PROXY_MAX_*_SECONDS, and PROXY_PORTAL_LOCKED
-# keeps a part to the host. The same watcher reloads Caddy when the document changes, in every
+# only narrow PROXY_TRUSTED_NETWORKS, shorten the PROXY_MAX_*_SECONDS and raise PROXY_MIN_WAF_MODE, and
+# PROXY_PORTAL_LOCKED keeps a part to the host. The same watcher reloads Caddy when the document changes, in every
 # certificate mode. A document that breaks a rule, or a reload Caddy refuses, leaves the last good
 # configuration running. After every start and reload the proxy writes what it applied, and why
 # not, to /proxy-status/state, which web reads for the portal; the volume is the proxy's alone.
@@ -41,6 +41,7 @@ STATUS_DIR=${PROXY_STATUS_DIR:-/proxy-status} # where the report for the portal 
 status_writable() { [ -d "$STATUS_DIR" ] && [ -w "$STATUS_DIR" ]; } # the report and proxy.log
 CADDYFILE=/etc/caddy/Caddyfile
 IDP_CADDYFILE=/etc/caddy/idp.caddy
+WAF_CADDYFILE=/etc/caddy/waf.caddy
 
 fail() { echo "$1" >&2; exit 1; }
 
@@ -251,16 +252,33 @@ host_seconds PROXY_MAX_READ_BODY_SECONDS "$MAX_READ_BODY" 10
 host_seconds PROXY_MAX_WRITE_SECONDS "$MAX_WRITE" 10
 host_seconds PROXY_MAX_IDLE_SECONDS "$MAX_IDLE" 10
 
+# The WAF (ADR 0129 step 4): off, detect (findings logged, nothing refused) or block. The host's
+# PROXY_MIN_WAF_MODE is the floor; the portal can raise it to block, never lower it (ADR 0042).
+WAF_FLOOR=${PROXY_MIN_WAF_MODE:-detect}
+case $WAF_FLOOR in
+  off | detect | block) ;;
+  *) fail "PROXY_MIN_WAF_MODE must be off, detect or block" ;;
+esac
+
+# waf_rank MODE: the mode's strength, so the stronger of two can be taken.
+waf_rank() {
+  case $1 in
+    block) echo 2 ;;
+    detect) echo 1 ;;
+    *) echo 0 ;;
+  esac
+}
+
 # What the host keeps to itself: the proxy then ignores the portal's value for it.
 LOCKED=$(printf '%s' "${PROXY_PORTAL_LOCKED:-}" | tr ',\t\n' '   ')
 for lock in $LOCKED; do
   case $lock in
-    networks | timeouts | all) ;;
-    *) fail "PROXY_PORTAL_LOCKED: $lock is not networks, timeouts or all" ;;
+    networks | timeouts | waf | all) ;;
+    *) fail "PROXY_PORTAL_LOCKED: $lock is not networks, timeouts, waf or all" ;;
   esac
 done
 
-# locked PART: whether the host locks PART (networks or timeouts) of the portal's settings.
+# locked PART: whether the host locks PART (networks, timeouts or waf) of the portal's settings.
 locked() {
   for lock in $LOCKED; do
     if [ "$lock" = "$1" ] || [ "$lock" = all ]; then return 0; fi
@@ -279,7 +297,7 @@ document_serial() {
 # rule. Only known lines with plain values pass, so nothing in the document reaches the Caddyfile
 # but numbers and addresses. A line this image does not know (a later step's) is ignored.
 read_document() {
-  d_untrusted="" d_read_header="" d_read_body="" d_write="" d_idle="" REFUSED=""
+  d_untrusted="" d_read_header="" d_read_body="" d_write="" d_idle="" d_waf="" REFUSED=""
   [ -f "$DOCUMENT" ] || return 0
   version="" serial=""
   while IFS= read -r line || [ -n "$line" ]; do
@@ -301,6 +319,10 @@ read_document() {
       read_body_timeout) seconds "$value" 10 || { REFUSED=$key && return 1; } && d_read_body=$value ;;
       write_timeout) seconds "$value" 10 || { REFUSED=$key && return 1; } && d_write=$value ;;
       idle_timeout) seconds "$value" 10 || { REFUSED=$key && return 1; } && d_idle=$value ;;
+      # The portal can only raise the WAF's mode, so off is no value it can send.
+      waf_mode)
+        case $value in detect | block) d_waf=$value ;; *) REFUSED=$key && return 1 ;; esac
+        ;;
       *) echo "proxy settings: $key is not known to this image; ignored" >&2 ;;
     esac
   done <"$DOCUMENT"
@@ -313,7 +335,7 @@ load_document() {
   SEEN=$(document_serial)
   if read_document; then
     c_untrusted=$d_untrusted c_read_header=$d_read_header c_read_body=$d_read_body
-    c_write=$d_write c_idle=$d_idle
+    c_write=$d_write c_idle=$d_idle c_waf=$d_waf
     return 0
   fi
   echo "proxy settings from the portal refused ($REFUSED); the last good ones stay" >&2
@@ -323,13 +345,13 @@ load_document() {
 # keep_candidate: the candidate ran; it is now the last good configuration.
 keep_candidate() {
   g_untrusted=$c_untrusted g_read_header=$c_read_header g_read_body=$c_read_body
-  g_write=$c_write g_idle=$c_idle APPLIED=$SEEN
+  g_write=$c_write g_idle=$c_idle g_waf=$c_waf APPLIED=$SEEN
 }
 
 # use_good: the last good configuration becomes the candidate again, and is rendered.
 use_good() {
   c_untrusted=$g_untrusted c_read_header=$g_read_header c_read_body=$g_read_body
-  c_write=$g_write c_idle=$g_idle
+  c_write=$g_write c_idle=$g_idle c_waf=$g_waf
   render
 }
 
@@ -376,7 +398,17 @@ render() {
   fi
   READ_HEADER_TIMEOUT="${R_READ_HEADER}s" READ_BODY_TIMEOUT="${R_READ_BODY}s"
   WRITE_TIMEOUT="${R_WRITE}s" IDLE_TIMEOUT="${R_IDLE}s"
-  export TRUSTED_PROXIES_DIRECTIVE PROXY_PROTOCOL_DIRECTIVE READ_HEADER_TIMEOUT READ_BODY_TIMEOUT WRITE_TIMEOUT IDLE_TIMEOUT
+  # The WAF's mode: the host's floor, or the portal's when it is stronger and not locked.
+  R_WAF=$WAF_FLOOR
+  if [ -n "$c_waf" ] && ! locked waf && [ "$(waf_rank "$c_waf")" -gt "$(waf_rank "$WAF_FLOOR")" ]; then
+    R_WAF=$c_waf
+  fi
+  case $R_WAF in
+    block) WAF_DIRECTIVE="import $WAF_CADDYFILE On" ;;
+    detect) WAF_DIRECTIVE="import $WAF_CADDYFILE DetectionOnly" ;;
+    *) WAF_DIRECTIVE="" ;;
+  esac
+  export TRUSTED_PROXIES_DIRECTIVE PROXY_PROTOCOL_DIRECTIVE READ_HEADER_TIMEOUT READ_BODY_TIMEOUT WRITE_TIMEOUT IDLE_TIMEOUT WAF_DIRECTIVE
 }
 
 # report RESULT REASON: what the proxy runs with, and why not the portal's, for the portal.
@@ -385,6 +417,7 @@ report() {
   locks=""
   if locked networks; then locks="networks"; fi
   if locked timeouts; then locks="${locks:+$locks }timeouts"; fi
+  if locked waf; then locks="${locks:+$locks }waf"; fi
   {
     echo "version=1"
     echo "written_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -404,6 +437,8 @@ report() {
     echo "write_timeout_max=$MAX_WRITE"
     echo "idle_timeout=$R_IDLE"
     echo "idle_timeout_max=$MAX_IDLE"
+    echo "waf_mode=$R_WAF"
+    echo "waf_mode_floor=$WAF_FLOOR"
   } >"$STATUS_DIR/state.tmp" && mv "$STATUS_DIR/state.tmp" "$STATUS_DIR/state"
   case $1 in
     applied) log_line info entrypoint "the proxy settings from the portal were applied" ;;
@@ -477,7 +512,7 @@ watch() {
 
 # The portal's settings at start: a refused document starts with the host's own (nothing is
 # good yet but the host's), and the report says why.
-g_untrusted="" g_read_header="" g_read_body="" g_write="" g_idle=""
+g_untrusted="" g_read_header="" g_read_body="" g_write="" g_idle="" g_waf=""
 SEEN="" APPLIED="" RESULT=none REASON=""
 if [ -f "$DOCUMENT" ]; then
   if load_document; then
@@ -497,7 +532,7 @@ if status_writable; then
 			roll_size 1MiB
 			roll_keep 2
 		}
-		format json
+		format waf_finding
 		level INFO
 		exclude http.log.access
 	}"

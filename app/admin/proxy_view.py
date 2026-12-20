@@ -6,10 +6,11 @@ Two blocks of *Platform › Advanced settings › Proxy* (``platform.settings.pr
 - the certificate source of ADR 0070: the setting, the key on this host, the uploaded chain and
   a pending signing request (moved here from System status, which keeps the certificate check);
 - the proxy's report (ADR 0129 point 3): what it applies of the portal's settings and why not,
-  the host's trusted networks with the ones the portal stopped trusting, and the timeouts with
-  the host's ceiling.
+  the host's trusted networks with the ones the portal stopped trusting, the timeouts with the
+  host's ceiling, and the WAF's mode with the host's floor (step 4).
 
-The timeouts themselves are ordinary rows of the topic ``proxy``, rendered by ``settings_routes``.
+The timeouts and the WAF mode themselves are ordinary rows of the topic ``proxy``, rendered by
+``settings_routes``.
 """
 
 from dataclasses import dataclass
@@ -25,7 +26,14 @@ from app.domain.errors import ErrorCode
 from app.domain.own_certificate import SOURCE_KEY, SOURCES, OwnCertificate, SourceStatus
 from app.domain.ports import ProxyLog
 from app.domain.proxy_log import parse_lines
-from app.domain.proxy_settings import LOCK_TIMEOUTS, NETWORKS_KEY, TIMEOUTS, Result
+from app.domain.proxy_settings import (
+    NETWORKS_KEY,
+    PORTAL_KEYS,
+    TIMEOUTS,
+    WAF_KEY,
+    Result,
+    WafMode,
+)
 from app.domain.proxy_settings_service import ProxySettingsService
 from app.domain.tls_source import CertificateSourceService
 from app.web.locale import RequestLocale
@@ -115,10 +123,14 @@ class ProxyView:
         networks: The host's trusted networks, each trusted or not.
         networks_locked: Whether the host keeps the networks to itself (``PROXY_PORTAL_LOCKED``)
             or web's environment locks the setting.
-        timeouts_locked: Whether the host keeps the timeouts to itself.
         timeouts: Every timeout the proxy applies.
         editable: Whether the networks form is shown.
         error: A refusal of the networks form.
+        protocol_networks: The load balancers whose PROXY protocol header is read (step 2b).
+        waf: The WAF's mode and the host's floor in a sentence (step 4); empty for a proxy
+            image without a WAF.
+        held: The topic's setting keys the host keeps to itself (``PROXY_PORTAL_LOCKED``):
+            their rows are shown without a form.
     """
 
     applicable: bool
@@ -128,11 +140,22 @@ class ProxyView:
     written_at: str
     networks: list[NetworkRow]
     networks_locked: bool
-    timeouts_locked: bool
     timeouts: list[TimeoutRow]
     editable: bool
     error: str | None
     protocol_networks: tuple[str, ...] = ()
+    waf: str = ""
+    held: frozenset[str] = frozenset()
+
+    @property
+    def timeouts_locked(self) -> bool:
+        """Whether the host keeps the timeouts to itself."""
+        return not self.held.isdisjoint(TIMEOUTS)
+
+    @property
+    def waf_locked(self) -> bool:
+        """Whether the host keeps the WAF's mode to itself."""
+        return WAF_KEY in self.held
 
 
 _FINDINGS = {
@@ -142,6 +165,11 @@ _FINDINGS = {
     Result.RELOAD_FAILED: ("danger", "admin.proxy.finding.reload_failed"),
 }
 _LABEL_OF = {name: SETTING_LABELS[key] for key, name in TIMEOUTS.items()}
+_WAF_LABELS = {
+    WafMode.OFF: "admin.proxy.waf.mode.off",
+    WafMode.DETECT: "admin.proxy.waf.mode.detect",
+    WafMode.BLOCK: "admin.proxy.waf.mode.block",
+}
 
 
 async def certificate_source(request: Request) -> CertificateSourceService:
@@ -219,7 +247,7 @@ def proxy_view(
     if not state.applicable or report is None:
         finding = _("admin.proxy.finding.no_report") if state.applicable else ""
         return ProxyView(
-            state.applicable, False, "warning", finding, "", [], env_locked, False, [], False, error
+            state.applicable, False, "warning", finding, "", [], env_locked, [], False, error
         )
     chip, key = _FINDINGS[report.result]
     finding = _(key, reason=report.reason)
@@ -227,6 +255,13 @@ def proxy_view(
         chip, finding = "warning", _("admin.proxy.finding.pending")
     networks_locked = env_locked or state.networks_refusal is ErrorCode.SETTING_LOCKED
     trusted = set(report.trusted_networks)
+    waf = ""
+    if report.waf_mode is not None and report.waf_floor is not None:
+        waf = _(
+            "admin.proxy.waf.applied",
+            mode=_(_WAF_LABELS[report.waf_mode]),
+            floor=_(_WAF_LABELS[report.waf_floor]),
+        )
     return ProxyView(
         True,
         True,
@@ -235,11 +270,12 @@ def proxy_view(
         admin_moment(request, locale, report.written_at),
         [NetworkRow(entry, entry in trusted) for entry in report.host_networks],
         networks_locked,
-        LOCK_TIMEOUTS in report.locked,
         [TimeoutRow(_(_LABEL_OF[t.name]), t.seconds, t.host_max) for t in report.timeouts],
         manage and state.networks_refusal is None and not env_locked and bool(report.host_networks),
         error,
         report.protocol_networks,
+        waf,
+        frozenset(key for key in PORTAL_KEYS if key != NETWORKS_KEY and report.locks(key)),
     )
 
 
