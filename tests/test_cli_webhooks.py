@@ -123,6 +123,27 @@ async def test_the_reset_deletes_only_what_is_stale_at_its_own_address(keyed: Se
     assert [r.url.path for r in seen if r.method == "DELETE"] == ["/v1/webhooks/gone-host"]
 
 
+async def test_a_listing_refused_after_the_reset_fails_the_reset(keyed: Settings) -> None:
+    await _connected(keyed)
+    listings: list[httpx.Request] = []
+    webex = _webex([])
+
+    def route(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET" and request.url.path == "/v1/webhooks":
+            listings.append(request)
+            if len(listings) > 1:
+                return httpx.Response(503)
+        return webex.handle_request(request)
+
+    report, ok = await _organisation_webhooks(
+        keyed, _args("webhooks-reset", yes=True), httpx.MockTransport(route)
+    )
+
+    assert len(listings) == 2
+    assert not ok
+    assert "listing after the reset: refused" in report
+
+
 async def test_reregister_belongs_to_the_installation(keyed: Settings) -> None:
     seen: list[httpx.Request] = []
 

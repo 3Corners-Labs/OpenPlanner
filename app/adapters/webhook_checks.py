@@ -266,7 +266,8 @@ async def reset_stale(
     0131 point 8). Current, foreign and other addresses' registrations are never deleted.
 
     Returns:
-        The report's lines and whether nothing was refused or failed.
+        The report's lines and whether nothing was refused or failed: neither listing, the one
+        before the deletions and the one after them, nor a deletion.
     """
     hosts = tuple(hosts)
     listing = await check_registrations(side, hosts, reports, now)
@@ -281,11 +282,14 @@ async def reset_stale(
         wxcc_client=side.wxcc,
     )
     lines += [item.line for item in deleted]
+    errors = list(listing.errors)
     if confirmed:
-        await check_registrations(side, hosts, reports, now)
+        after = await check_registrations(side, hosts, reports, now)
+        lines += [f"{e.platform} listing after the reset: refused ({e.code})" for e in after.errors]
+        errors += after.errors
     else:
         lines.append("Dry run: nothing deleted. Run again with --yes to delete.")
-    ok = all(item.done for item in deleted) and not listing.errors
+    ok = all(item.done for item in deleted) and not errors
     return lines, ok
 
 

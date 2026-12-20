@@ -126,7 +126,6 @@ class SealedConnections:
         record = await self._record(organisation_id)
         if record is None:
             return None
-        rotated = record.get("webhook_secret_at")
         message_made = time_of(record.get(MESSAGE_AT_KEY))
         networks = (
             read_stored_networks(record["allowed_networks"])
@@ -139,7 +138,7 @@ class SealedConnections:
             str(record["client_id"]),
             has_client_secret=bool(record.get("client_secret")),
             has_refresh_token=bool(record.get("refresh_token")),
-            webhook_secret_at=datetime.fromisoformat(rotated) if isinstance(rotated, str) else None,
+            webhook_secret_at=time_of(record.get("webhook_secret_at")),
             has_previous_webhook_secret=bool(record.get(PREVIOUS_KEY)),
             allowed_networks=networks,
             inbound_enabled=inbound_of(record),
