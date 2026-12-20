@@ -38,6 +38,16 @@ MAX_ATTRIBUTE_LENGTH = 64
 MAX_VERSION = 100_000
 """Input rules of what an administrator types (ADR 0134, fixed on purpose): not settings."""
 
+SEALED_SOURCE_NAME = "local"
+"""What the portal calls the source that is no store: the secret typed in it and sealed in the
+database (ADR 0008), which a field has when it has no reference. No connection can be named so
+(ADR 0140)."""
+
+BUNDLED_CONNECTION_NAME = "bundled"
+"""The name of the connection to the store that ships with the installation. Only the installation
+makes it (``StoreConnection.installed``); no connection a superuser makes can be named so (ADR 0140
+point 4)."""
+
 VALUE_ATTRIBUTE = "value"
 """The attribute a store of one-value objects returns that value under (ADR 0134 point 5)."""
 
@@ -77,6 +87,17 @@ DEFAULT_ATTRIBUTE: Mapping[SecretField, str] = {
     SecretField.LOG_DESTINATION: "token",
 }
 """The attribute each field is offered under, so the common case is typing the object name only."""
+
+DEFAULT_OBJECT: Mapping[SecretField, str] = {
+    SecretField.EMAIL_CHANNEL: "smtp",
+    SecretField.SMS_CHANNEL: "sms",
+    SecretField.CONTACT_CENTER_CLIENT: "contact-center",
+    SecretField.WEBEX_CLIENT: "webex",
+    SecretField.IDP_CLIENT: "identity-provider",
+    SecretField.LOG_DESTINATION: "log-destination",
+}
+"""The object each field is offered under, one object per field, so a store can be filled from the
+list of what is needed (ADR 0140) without anybody choosing a name."""
 
 
 class SecretStoreReason(StrEnum):
@@ -203,6 +224,8 @@ class StoreConnection:
         address: The store's ``https`` address, the origin alone (``parse_https_origin``).
         mount: The mount of the store's secret engine, one level of words (``secret``).
         base_path: The template under the mount, with ``{scope}`` once (``check_base_path``).
+        installed: ``True`` for the connection the installation made to its own bundled store,
+            which alone may have the name ``bundled`` (ADR 0140 point 4).
     """
 
     name: str
@@ -210,11 +233,14 @@ class StoreConnection:
     address: str
     mount: str
     base_path: str
+    installed: bool = False
 
     def __post_init__(self) -> None:
         """Refuse a connection whose parts could not be composed into a safe path."""
-        if not is_slug(self.name):
+        if not is_slug(self.name) or self.name == SEALED_SOURCE_NAME:
             raise _invalid("name")
+        if (self.name == BUNDLED_CONNECTION_NAME) != self.installed:
+            raise _invalid("name" if not self.installed else "installed")
         try:
             parse_https_origin(self.address)
         except ValueError:

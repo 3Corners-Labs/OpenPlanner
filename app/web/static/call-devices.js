@@ -382,6 +382,12 @@
     list: list,
     snapshot: snapshot,
     release: release,
+    // The live microphone tracks of the check, for the echo test of the test call (ADR 0136).
+    microphone: function () {
+      return tracksOf("microphone").filter(function (track) {
+        return track.readyState === "live";
+      });
+    },
     speaker: function () {
       return chosen.speaker;
     },

@@ -34,3 +34,8 @@ def documents(result: subprocess.CompletedProcess[str]) -> list[dict]:  # type: 
     """Return the rendered documents of a render that must have succeeded."""
     assert result.returncode == 0, result.stderr
     return [d for d in yaml.safe_load_all(result.stdout) if d]
+
+
+def load_documents(path: Path) -> list[dict]:  # type: ignore[type-arg]
+    """Return the YAML documents of one manifest file, empty ones left out."""
+    return [d for d in yaml.safe_load_all(path.read_text()) if d]
