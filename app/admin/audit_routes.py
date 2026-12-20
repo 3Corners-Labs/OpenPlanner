@@ -130,7 +130,6 @@ from app.domain.storage import (
     FREE_SPACE_LOW,
     STORAGE_EVENT,
 )
-from app.domain.wallboard_link_service import REFUSAL_ALERT
 from app.domain.webex_connection_service import MOVED_EVENT
 from app.i18n import BoundGettext
 from app.web.authz_labels import (
@@ -177,8 +176,6 @@ EVENT_LABELS: dict[str, str] = {
     REVIEW_WAITING_EVENT: "audit.event.planner_auto_review_waiting",
     AUTO_PROPOSAL_EVENT: "audit.event.planner_auto_proposal",
     REVEALS_ALERT.action: "audit.event.contact_reveals_alert",
-    # ADR 0117 point 20: a display link was refused from an unexpected address.
-    REFUSAL_ALERT: "audit.event.wallboard_refusal_alert",
     # ADR 0049: entitlements and IdP values.
     ENTITLEMENT_REFUSED_EVENT: "audit.event.entitlement_refused",
     ENTITLEMENT_MISMATCH_EVENT: "audit.event.entitlement_mismatch",

@@ -2837,9 +2837,6 @@ msgstr "Automatic proposal for a new time"
 msgid "audit.event.contact_reveals_alert"
 msgstr "Many requests for contact details by one person"
 
-msgid "audit.event.wallboard_refusal_alert"
-msgstr "Display link refused from an unexpected address"
-
 msgid "admin.audit.detail.planner_move"
 msgstr "booking moved by a planner"
 

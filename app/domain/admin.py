@@ -26,15 +26,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 
 from app.domain.activity_alert import COUNTED_ACTIONS, ActivityAlert, alert_for
-from app.domain.audit import (
-    ANONYMOUS_ACTOR,
-    SYSTEM_ACTOR,
-    AuditEntry,
-    AuditEvent,
-    AuditFilter,
-    Outcome,
-    Source,
-)
+from app.domain.audit import ANONYMOUS_ACTOR, AuditEntry, AuditEvent, AuditFilter, Outcome
 from app.domain.audit_export import EXPORT_EVENT, audit_csv
 from app.domain.authorization import (
     LEVELS,
@@ -343,34 +335,6 @@ class AdminService:
             raise ValueError(f"a success of {action} is counted: use record_change")
         event = AuditEvent(
             self._clock.now(), actor, action, outcome, reason, organisation, group, detail
-        )
-        async with self._uow.locked() as tx:
-            await tx.add_audit_event(event)
-
-    async def record_system(
-        self,
-        action: str,
-        outcome: Outcome,
-        reason: str,
-        organisation: str | None,
-        group: str | None,
-        detail: str,
-    ) -> None:
-        """Write a system event: a warning the platform raises itself, with codes only.
-
-        It sits at the organisation and group it is about, so whoever may read that audit log
-        sees it, and it is shipped with the other system events (ADR 0034).
-        """
-        event = AuditEvent(
-            self._clock.now(),
-            SYSTEM_ACTOR,
-            action,
-            outcome,
-            reason,
-            organisation,
-            group,
-            detail,
-            Source.SYSTEM,
         )
         async with self._uow.locked() as tx:
             await tx.add_audit_event(event)
