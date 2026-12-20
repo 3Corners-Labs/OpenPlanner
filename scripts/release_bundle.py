@@ -29,6 +29,7 @@ checksums are missing or do not match, so an unsigned or altered bundle is never
 """
 
 import argparse
+import base64
 import hashlib
 import json
 import re
@@ -172,17 +173,36 @@ def prepare(
     (root / SUMS).write_text(checksums(root))
 
 
+def signed_digest(signature: Path) -> str:
+    """Return the SHA-256 (hex) of the file that the Sigstore bundle ``signature`` signed.
+
+    The signature itself is checked by ``cosign verify-blob`` (the release job right after
+    this, and every host); this only ties the bundle to the sums that are packed.
+    """
+    try:
+        digest = json.loads(signature.read_text())["messageSignature"]["messageDigest"]["digest"]
+        return base64.b64decode(digest, validate=True).hex()
+    except (ValueError, KeyError, TypeError) as exc:
+        raise BundleError(f"{signature.name} is not a Sigstore bundle of a blob") from exc
+
+
 def pack(root: Path, out: Path) -> None:
     """Write the bundle tar of ``root``; the same files always give the same bytes.
 
     Raises:
-        BundleError: The sums or their signature are missing, or a file differs from its sum.
+        BundleError: The sums or their signature are missing, the signature is not that of these
+            sums, or a file differs from its sum.
     """
     for name in (SUMS, SUMS_SIGNATURE):
         if not (root / name).is_file():
             raise BundleError(f"{name} is missing: sign the sums before packing")
     if (root / SUMS).read_text() != checksums(root):
         raise BundleError("a file changed after its checksum was written")
+    if (
+        signed_digest(root / SUMS_SIGNATURE)
+        != hashlib.sha256((root / SUMS).read_bytes()).hexdigest()
+    ):
+        raise BundleError(f"{SUMS_SIGNATURE} does not sign this {SUMS}: sign the sums again")
     # The small, signed members first: a host announces a release by reading only these
     # (``bundle_announce`` in scripts/bundle-lib.sh), long before it needs the images.
     head = [SUMS, SUMS_SIGNATURE, "bundle.env", "index.json"]

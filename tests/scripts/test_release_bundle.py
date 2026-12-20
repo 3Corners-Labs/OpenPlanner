@@ -18,6 +18,7 @@ from scripts.release_bundle import (
     pack,
     prepare,
 )
+from tests.support.bundle import stand_in_signature
 
 APP = "ghcr.io/acme/openplanner"
 DIGEST = "sha256:" + "a" * 64
@@ -102,7 +103,7 @@ def test_prepare_names_every_missing_file(tmp_path: Path) -> None:
 
 def signed(root: Path) -> None:
     made(root)
-    (root / SUMS_SIGNATURE).write_text("{}")
+    stand_in_signature(root)
 
 
 def test_pack_writes_the_same_bytes_for_the_same_files(tmp_path: Path) -> None:
@@ -159,7 +160,7 @@ def test_the_command_line_reports_a_refusal_and_succeeds_otherwise(
     assert main(arguments) == 0
     assert main(["pack", str(root), str(tmp_path / "x.tar")]) == 1
     assert "sign the sums" in capsys.readouterr().err
-    (root / SUMS_SIGNATURE).write_text("{}")
+    stand_in_signature(root)
     assert main(["pack", str(root), str(tmp_path / bundle_name("1.4.1"))]) == 0
 
 
@@ -169,3 +170,22 @@ def test_prepare_refuses_a_link_in_the_directory(tmp_path: Path) -> None:
 
     with pytest.raises(BundleError, match="links are not allowed"):
         made(root)
+
+
+def test_pack_refuses_a_signature_of_other_sums(tmp_path: Path) -> None:
+    root = release(tmp_path)
+    signed(root)
+    (root / "release-notes.md").write_text("changed\n")
+    made(root)  # the sums are written again, the old signature stays
+
+    with pytest.raises(BundleError, match="does not sign this SHA256SUMS"):
+        pack(root, tmp_path / "x.tar")
+
+
+def test_pack_refuses_a_placeholder_signature(tmp_path: Path) -> None:
+    root = release(tmp_path)
+    made(root)
+    (root / SUMS_SIGNATURE).write_text("{}")
+
+    with pytest.raises(BundleError, match="not a Sigstore bundle"):
+        pack(root, tmp_path / "x.tar")

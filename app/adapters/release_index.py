@@ -104,24 +104,31 @@ class ReleaseIndex:
         """Return the text the https location answers."""
         try:
             async with self._http.stream("GET", self._location) as response:
-                if response.status_code != 200:
-                    await response.aread()
-                    raise http_failure(response)
                 body = bytearray()
                 async for chunk in response.aiter_bytes():
                     body += chunk
                     if len(body) > INDEX_BYTES:  # stop reading: the cap bounds memory and time
                         break
+                if response.status_code != 200:
+                    # Only what was read (at most the cap) goes on to the failure mapping.
+                    raise http_failure(
+                        httpx.Response(
+                            response.status_code,
+                            content=bytes(body[:INDEX_BYTES]),
+                            headers={"trackingid": response.headers.get("trackingid", "")},
+                            request=response.request,
+                        )
+                    )
         except httpx.HTTPError as exc:
             log.warning("integration.unreachable", error=type(exc).__name__)
             raise IntegrationError("unreachable", retryable=True) from exc
-        return bytes(body[:INDEX_BYTES]).decode("utf-8", errors="replace")
+        return bytes(body[:INDEX_BYTES]).decode("utf-8-sig", errors="replace")
 
 
 def _read_capped(path: Path) -> str:
     """Read at most ``INDEX_BYTES`` of ``path`` as text."""
     with path.open("rb") as handle:
-        return handle.read(INDEX_BYTES).decode("utf-8", errors="replace")
+        return handle.read(INDEX_BYTES).decode("utf-8-sig", errors="replace")
 
 
 def _release(item: object) -> ListedRelease | None:

@@ -1,6 +1,9 @@
 """A release bundle built the way the release job builds it, for the script tests (ADR 0116)."""
 
+import base64
+import hashlib
 import io
+import json
 import tarfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -11,6 +14,13 @@ IMAGE = "ghcr.io/acme/openplanner"
 DIGEST = "sha256:" + "a" * 64
 REGEXP = "^https://github.com/acme/openplanner/"
 SUPPORT = '{"policy": "p", "lines": [{"line": "1.4", "status": "supported", "until": null}]}'
+
+
+def stand_in_signature(root: Path) -> None:
+    """Write a Sigstore-shaped bundle that names the digest of the sums (the signature is fake)."""
+    digest = base64.b64encode(hashlib.sha256((root / release_bundle.SUMS).read_bytes()).digest())
+    body = {"messageSignature": {"messageDigest": {"digest": digest.decode()}}}
+    (root / release_bundle.SUMS_SIGNATURE).write_text(json.dumps(body))
 
 
 def make_bundle(directory: Path, version: str = "1.4.0") -> Path:
@@ -42,7 +52,7 @@ def make_bundle(directory: Path, version: str = "1.4.0") -> Path:
         proxy_digest=DIGEST,
         published_at=datetime(2026, 12, 1, tzinfo=UTC),
     )
-    (root / release_bundle.SUMS_SIGNATURE).write_text('{"signature": "stand-in"}')
+    stand_in_signature(root)
     target = directory / release_bundle.bundle_name(version)
     release_bundle.pack(root, target)
     return target

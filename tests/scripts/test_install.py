@@ -1725,6 +1725,7 @@ def test_a_bundle_of_another_version_than_asked_is_refused(host: Host) -> None:
 
     assert result.returncode == 1
     assert "not a usable release bundle for 1.5.0" in result.stderr
+    assert not (host.checkout / ".bundle-stage").exists()  # nothing stays unpacked after a refusal
 
 
 def test_the_update_source_lands_in_the_updater_and_its_library_next_to_it(host: Host) -> None:
@@ -1741,3 +1742,32 @@ def test_the_update_source_lands_in_the_updater_and_its_library_next_to_it(host:
     library = host.staged / "usr/local/sbin/openplanner-bundle-lib.sh"
     assert library.read_text() == (REPO / "scripts/bundle-lib.sh").read_text()
     assert mode(library) == 0o644
+
+
+def test_a_rerun_without_an_update_source_keeps_the_one_set_before(host: Host) -> None:
+    source = host.root / "bundles"
+    source.mkdir()
+    host.run("--mode", "lab", "--non-interactive", "--update-source", str(source), **PRODUCTION)
+
+    result = host.run("--mode", "lab", "--non-interactive", **PRODUCTION)
+
+    assert result.returncode == 0, result.stderr
+    text = (host.staged / "etc/openplanner/updater.env").read_text()
+    assert f"UPDATE_SOURCE=file://{source}\n" in text
+
+
+def test_an_index_address_of_the_operator_is_kept_and_said_so(host: Host) -> None:
+    bundle = make_bundle(host.root, "1.4.0")
+    host.run("--mode", "lab", "--non-interactive", "--bundle", str(bundle))
+    env = host.file(".env")
+    env.write_text(
+        env.read_text().replace(
+            "UPDATE_INDEX_URL=file:///srv/data/release-index.json",
+            "UPDATE_INDEX_URL=https://mirror.example.nl/index.json",
+        )
+    )
+
+    result = host.run("--mode", "lab", "--non-interactive", "--bundle", str(bundle))
+
+    assert host.settings(".env")["UPDATE_INDEX_URL"] == "https://mirror.example.nl/index.json"
+    assert "the worker keeps reading it" in result.stderr

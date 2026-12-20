@@ -904,3 +904,15 @@ def test_the_bundle_image_that_runs_is_never_pruned(host: Host, bundles: Path) -
 
     removed = [c for c in host.commands() if c.startswith("docker rmi")]
     assert removed == [f"docker rmi {IMAGE}:1.2.0"]
+
+
+def test_a_web_container_that_is_down_is_retried_not_rejected(host: Host, bundles: Path) -> None:
+    host.given("fail", "compose-cp\n")
+    host.run()
+    assert not (host.root / "state" / "announced-1.4.0").exists()
+    assert not (host.root / "state" / "rejected-1.4.0").exists()
+
+    host.given("fail", "")
+    host.run()
+
+    assert (host.root / "state" / "announced-1.4.0").exists()

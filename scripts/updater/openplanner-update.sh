@@ -252,10 +252,10 @@ bundle_fetch() { # bundle_fetch ID VERSION: unpack, verify and load the bundle; 
 # Announce the newest bundle in the source directory that is newer than every release announced
 # before: its signed head is verified and its release index goes to the worker. An older bundle
 # never replaces the index (a replay would bring back old support lines), and one that failed is
-# not read again until its size changes.
+# not read again until its size changes (a web container that is down is retried, not rejected).
 bundle_announce_newest() {
   local file version newest size stage="$STATE_DIR/bundle-announce"
-  newest=$(ls -1 "$STATE_DIR" 2>/dev/null | sed -n 's/^announced-//p' | sort -V | tail -n 1) || true
+  newest=$(find "$STATE_DIR" -maxdepth 1 -name 'announced-*' 2>/dev/null | sed 's|.*/announced-||' | sort -V | tail -n 1) || true
   while IFS= read -r file; do
     version=${file##*/openplanner-bundle-}
     version=${version%.tar}
@@ -266,15 +266,19 @@ bundle_announce_newest() {
     size=$(wc -c <"$file" | tr -d ' ')
     [[ $(cat "$STATE_DIR/rejected-$version" 2>/dev/null || true) != "$size" ]] || continue
     if bundle_announce "$file" "$stage" "$CERT_IDENTITY_REGEXP" \
-      && [[ $(bundle_value "$stage" VERSION) == "$version" ]] \
-      && bundle_publish_index "$stage"; then
-      : >"$STATE_DIR/announced-$version"
-      log "announced release $version from its bundle"
+      && [[ $(bundle_value "$stage" VERSION) == "$version" ]]; then
+      # Verified. A web container that is down is a reason to try again next run, not to reject.
+      if bundle_publish_index "$stage"; then
+        : >"$STATE_DIR/announced-$version"
+        log "announced release $version from its bundle"
+      else
+        log "the bundle for $version is verified, but the web container did not take its release index; trying again"
+      fi
       break
     fi
     printf '%s' "$size" >"$STATE_DIR/rejected-$version"
-    log "the bundle for $version could not be announced (not signed, altered, or the web container is down)"
-  done < <(ls -1 "$BUNDLE_DIR"/openplanner-bundle-*.tar 2>/dev/null | sort -rV)
+    log "the bundle for $version could not be announced (not signed, or altered); it is read again when its size changes"
+  done < <(find "$BUNDLE_DIR" -maxdepth 1 -name 'openplanner-bundle-*.tar' 2>/dev/null | sort -rV)
   rm -rf "$stage"
 }
 

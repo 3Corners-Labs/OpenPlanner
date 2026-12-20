@@ -648,7 +648,7 @@ package_copy() {
   PACKAGE_DIR=$(mktemp -d "$DIR/.package.XXXXXX")
   chmod 755 "$PACKAGE_DIR"
   install -m 644 "$CONFIGURATION" "$PACKAGE_DIR/package.sqlite"
-  trap 'rm -rf "$PACKAGE_DIR"' EXIT
+  trap 'rm -rf "$PACKAGE_DIR" "$BUNDLE_STAGE"' EXIT
 }
 
 # The document goes into web from a readable copy too: `docker compose cp` keeps the owner and
@@ -657,7 +657,7 @@ document_copy() {
   PACKAGE_DIR=$(mktemp -d "$DIR/.package.XXXXXX")
   chmod 755 "$PACKAGE_DIR"
   install -m 644 "$CONFIGURATION" "$PACKAGE_DIR/document.json"
-  trap 'rm -rf "$PACKAGE_DIR"' EXIT
+  trap 'rm -rf "$PACKAGE_DIR" "$BUNDLE_STAGE"' EXIT
 }
 
 package_env() {
@@ -960,6 +960,7 @@ pull_verified() {
 # stage_bundle: unpack and verify --bundle, load its images, take its version (ADR 0116 point 11).
 stage_bundle() {
   local code=0
+  trap 'rm -rf "$BUNDLE_STAGE" "${PACKAGE_DIR:-}"' EXIT  # a die after this point leaves nothing unpacked in the checkout
   log "verifying the bundle $BUNDLE (offline)"
   bundle_stage "$BUNDLE" "$BUNDLE_STAGE" "$(identity_regexp)" "$VERSION" || code=$?
   case $code in
@@ -986,7 +987,14 @@ publish_bundle_index() {
 # --bundle: the worker reads the release index from the data volume instead of GitHub.
 bundle_index_setting() {
   [[ -n $BUNDLE ]] || return 0
-  [[ -n $(value "$ENV_FILE" UPDATE_INDEX_URL) ]] || printf 'UPDATE_INDEX_URL=file://%s\n' "$BUNDLE_INDEX_IN_WEB" >>"$ENV_FILE"
+  local set
+  set=$(value "$ENV_FILE" UPDATE_INDEX_URL)
+  if [[ -z $set ]]; then
+    printf 'UPDATE_INDEX_URL=file://%s\n' "$BUNDLE_INDEX_IN_WEB" >>"$ENV_FILE"
+  elif [[ $set != "file://$BUNDLE_INDEX_IN_WEB" ]]; then
+    # An address the operator chose stays: the bundle's index is copied, but the worker reads that one.
+    warn "UPDATE_INDEX_URL is $set; the worker keeps reading it, not the index of this bundle (file://$BUNDLE_INDEX_IN_WEB)"
+  fi
 }
 
 # The version baked into a pulled application image (APP_VERSION, ADR 0052), for an
@@ -1239,6 +1247,13 @@ root_file() { # root_file MODE TARGET: content on stdin
 
 install_updater() {
   local source=$DIR/scripts/updater docker_config=${DOCKER_CONFIG:-$HOME/.docker}/config.json
+  local source_line=''
+  # A rerun without --update-source keeps the source an earlier run set (it repairs, it does not reset).
+  if [[ -n $UPDATE_SOURCE ]]; then
+    source_line=UPDATE_SOURCE=file://$UPDATE_SOURCE
+  elif [[ -r $ROOT/etc/openplanner/updater.env ]]; then
+    source_line=$(grep '^UPDATE_SOURCE=' "$ROOT/etc/openplanner/updater.env" | head -n 1 || true)
+  fi
   log "installing the host updater (sudo)"
   root_install 755 "$source/openplanner-update.sh" "$ROOT/usr/local/sbin/openplanner-update"
   # Next to the updater and owned by root, never sourced from the checkout, which the operator can write.
@@ -1253,7 +1268,7 @@ UPDATE_PROXY_IMAGE=$(proxy_image_name)
 CERT_IDENTITY_REGEXP='$(identity_regexp)'
 HEALTH_TIMEOUT=$HEALTH_TIMEOUT
 READY_URL=$READY_URL
-${UPDATE_SOURCE:+UPDATE_SOURCE=file://$UPDATE_SOURCE}
+$source_line
 EOF
   # The unit hides /home (ProtectHome=yes); open this directory only, read-only elsewhere. HOME
   # holds the registry login and cosign's cache.

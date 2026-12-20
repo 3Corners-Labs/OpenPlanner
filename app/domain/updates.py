@@ -56,7 +56,7 @@ NOTES_CHARS = 4000
 
 _LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
 _PULL = re.compile(r"https://github\.com/[^/\s]+/[^/\s]+/pull/(\d+)")
-_BY = re.compile(r"\s+by\s+@[\w-]+")
+_BY = re.compile(r"\s+by\s+@[\w-]+(?=\s+in\s+\(#\d+\)\s*$)")
 _HEADING = re.compile(r"^#+\s*|\*\*")
 
 

@@ -1,6 +1,7 @@
 """The release index of a bundle (ADR 0116 point 11): file and https location, same rules."""
 
 import json
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -185,3 +186,30 @@ async def test_an_https_answer_is_read_up_to_the_cap_only() -> None:
         await ReleaseIndex(_http(handler), "https://mirror.example/i.json").listing()
 
     assert refused.value.code == "rejected"  # cut at the cap, no longer JSON
+
+
+async def test_an_index_file_with_a_byte_order_mark_is_read(tmp_path: Path) -> None:
+    data = {"lines": [], "releases": [{"version": "1.4.1", "url": PAGE, "notes": ""}]}
+    path = tmp_path / "index.json"
+    path.write_bytes(b"\xef\xbb\xbf" + json.dumps(data).encode())
+
+    listed = await ReleaseIndex(_http(), f"file://{path}").listing()
+
+    assert [release.version for release in listed] == [Version.parse("1.4.1")]
+
+
+async def test_a_large_error_body_is_not_read_beyond_the_cap() -> None:
+    reads: list[int] = []
+
+    async def chunks() -> AsyncIterator[bytes]:
+        for _ in range(100):
+            reads.append(1)
+            yield b"x" * 100_000
+
+    handler = lambda request: httpx.Response(503, content=chunks())  # noqa: E731
+
+    with pytest.raises(IntegrationError) as refused:
+        await ReleaseIndex(_http(handler), "https://mirror.example/i.json").listing()
+
+    assert refused.value.code == "server_error"
+    assert len(reads) < 20  # the cap is 10 chunks of 100 kB

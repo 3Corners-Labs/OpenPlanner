@@ -10,7 +10,7 @@ Behaviour is set through files in ``FAKE_HOST_DIR``:
 - ``revision``: what ``alembic current`` prints as the revision.
 - ``fail``: one operation per line that exits 1 (``pull``, ``cosign``, ``image-ls``, ``rmi``,
   ``backup-db``, ``restore-db``, ``sessions``, ``downgrade``, ``docker-info``, ``update-progress``,
-  ``maintenance``;
+  ``maintenance``, ``compose-cp`` (``docker compose cp``: the web container is down);
   ``pull-proxy`` and ``cosign-proxy`` fail only for the proxy image, ADR 0064).
 - ``compose-version``: what ``docker compose version --short`` prints (default 2.40.3).
 - ``engine-version``: what ``docker version --format {{.Server.Version}}`` prints (default 29.1.3).
@@ -193,6 +193,8 @@ def _idp(command: list[str]) -> int:
 def _compose(args: list[str]) -> int:
     """Handle ``docker compose --project-directory D --env-file F <command>``."""
     command = args[5:]
+    if command[:1] == ["cp"] and _failing("compose-cp"):  # the web container is down
+        return 1
     if command[:3] == ["exec", "-T", "idp"]:  # kcadm.sh inside the bundled provider
         return _idp(command[3:])
     if command[:3] == ["exec", "-T", "web"]:

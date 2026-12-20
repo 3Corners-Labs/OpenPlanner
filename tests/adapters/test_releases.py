@@ -285,3 +285,9 @@ async def test_no_support_index_is_none_and_a_failure_is_an_integration_error() 
     assert await _releases(lambda _: httpx.Response(200, text="not json")).support() is None
     with pytest.raises(IntegrationError):
         await _releases(lambda _: httpx.Response(500)).support()
+
+
+def test_a_title_with_by_and_a_name_in_it_keeps_its_words() -> None:
+    body = "* docs: sort by @decorator by @alice in https://github.com/o/r/pull/40"
+
+    assert plain_notes(body) == "docs: sort by @decorator (#40)"

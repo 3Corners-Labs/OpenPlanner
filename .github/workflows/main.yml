@@ -336,6 +336,9 @@ jobs:
             --app-image "${IMAGE,,}" --app-digest "$APP_DIGEST" \
             --proxy-image "${PROXY_IMAGE,,}" --proxy-digest "$PROXY_DIGEST"
           cosign sign-blob --yes --bundle bundle/SHA256SUMS.sigstore.json bundle/SHA256SUMS
+          cosign verify-blob --bundle bundle/SHA256SUMS.sigstore.json bundle/SHA256SUMS \
+            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/main.yml@$GITHUB_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null
           python3 -m scripts.release_bundle pack bundle "openplanner-bundle-$version.tar"
           # GitHub refuses a release asset of 2 GiB or more.
           size="$(stat -c %s "openplanner-bundle-$version.tar")"
