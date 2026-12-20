@@ -182,7 +182,7 @@ async def test_a_global_text_does_not_hide_a_group_term() -> None:
     assert source.get("nl", "term.agent", None, group_id=1) is None  # only the group's own word
 
 
-async def test_a_refresh_that_fails_halfway_leaves_every_table_as_it_was(
+async def test_a_platform_text_table_that_cannot_be_read_keeps_only_its_own_last_copy(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     uow = InMemoryUnitOfWork(two_organisations())
@@ -196,14 +196,14 @@ async def test_a_refresh_that_fails_halfway_leaves_every_table_as_it_was(
     uow.state.global_texts = {("nl", "greeting"): "Nieuw globaal"}
 
     async def broken(self: object) -> dict[tuple[str, str], str]:
-        raise RuntimeError("busy")
+        raise RuntimeError("no such table")
 
     monkeypatch.setattr(InMemoryTransaction, "get_global_texts", broken)
     ticker.now += REFRESH_SECONDS
     await source.refresh()  # does not raise
 
-    assert source.get("nl", "booked.text", 1) == "Eigen"
-    assert source.get("nl", "greeting", None) == "Oud"
+    assert source.get("nl", "booked.text", 1) == "Nieuw"  # the organisation layer still loads
+    assert source.get("nl", "greeting", None) == "Oud"  # the platform layer keeps its last copy
 
 
 async def test_a_save_announced_while_a_refresh_reads_is_read_again_at_once(
@@ -240,12 +240,13 @@ async def test_a_slower_refresh_never_replaces_what_a_newer_one_stored(
 
     async def slow_first_read(self: InMemoryTransaction) -> dict[tuple[str, str], str]:
         reads.append(1)
+        mine = len(reads)
         stale = dict(await original(self))
-        if len(reads) == 1:
+        if mine == 1:
             uow.state.global_texts = {("nl", "greeting"): "Nieuw"}  # a save commits meanwhile
             source.invalidate()
             await source.refresh()  # a newer refresh runs to the end while this one waits
-        return stale if len(reads) == 1 else await original(self)
+        return stale if mine == 1 else await original(self)
 
     monkeypatch.setattr(InMemoryTransaction, "get_global_texts", slow_first_read)
     await source.refresh()

@@ -15,7 +15,7 @@ from collections.abc import Callable
 
 import structlog
 
-from app.domain.ports import UnitOfWork
+from app.domain.ports import Transaction, UnitOfWork
 
 log = structlog.get_logger()
 
@@ -71,6 +71,18 @@ class CachedTextOverrides:
         self._loaded_at = None
         self._invalidations += 1
 
+    async def _read_global(self, tx: Transaction) -> dict[tuple[str, str], str]:
+        """Return the platform's texts, or the last copy when only this table cannot be read.
+
+        The platform layer is the newest table (migration 0126): its failure must not keep an
+        organisation's or a group's own texts from loading.
+        """
+        try:
+            return await tx.get_global_texts()
+        except Exception as exc:  # e.g. a table not migrated yet
+            log.warning("i18n.global_texts_refresh_failed", error=type(exc).__name__)
+            return self._global
+
     async def refresh(self) -> None:
         """Re-read the table unless it was read less than ``REFRESH_SECONDS`` ago.
 
@@ -87,7 +99,7 @@ class CachedTextOverrides:
             async with self._uow.read() as tx:
                 texts = await tx.get_all_organisation_texts()
                 group_terms = await tx.get_all_group_terms()
-                global_texts = await tx.get_global_texts()
+                global_texts = await self._read_global(tx)
             # All three or none, and only when no save announced itself while the tables were
             # read: those rows may be older than the save, and a newer read must not be replaced.
             if seen == self._invalidations:
