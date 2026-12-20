@@ -69,6 +69,14 @@ pseudonyms and webhook source networks see the visitor and not your edge. List o
 addresses: anything in a trusted range can claim any address. The value goes to `proxy.env`
 (`PROXY_TRUSTED_NETWORKS`); a later run keeps it, and `--trusted-proxies ''` removes it.
 
+The superuser can then narrow that list, never widen it, under *Advanced settings › Proxy*
+(ADR 0129 step 2a): untick an edge and the proxy stops trusting it within
+`TLS_PORTAL_POLL_SECONDS`. The same page shortens the proxy's timeouts. `proxy.env` sets the
+longest each may be (`PROXY_MAX_READ_HEADER_SECONDS=10`, `PROXY_MAX_READ_BODY_SECONDS=30`,
+`PROXY_MAX_WRITE_SECONDS=60`, `PROXY_MAX_IDLE_SECONDS=120`, whole seconds up to 3600) and can
+keep a part to the host with `PROXY_PORTAL_LOCKED=networks`, `timeouts` or `all`. The proxy
+reports what it applies on the volume `proxy-status`, which `web` reads.
+
 ## The identity provider (ADR 0106 step 5)
 
 `--idp bundled|own` decides who the staff log in with. **`bundled`** (the default in every mode) runs the Keycloak of ADR 0090: the installer renders its realm with generated secrets
@@ -153,7 +161,8 @@ system.
    ./scripts/install.sh --mode production
    ```
 
-   It asks for the host name, the operations mailbox, the identity provider (discovery URL,
+   It asks for the host name, the name of the installation in log lines (default: the host's short
+   name, ADR 0103), the operations mailbox, the identity provider (discovery URL,
    client secret), the SMTP fallback and, for a private repository, a GitHub token for the
    release check. Secrets are read without echo. It generates `MANAGEMENT_TOKEN_KEY`,
    `SESSION_SECRET` and `SETTINGS_ENCRYPTION_KEY` into `secrets/secrets.env`, apart from `.env`,

@@ -171,6 +171,14 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
     "GET /admin/settings/package": {
         "/admin/settings/package": statuses(200, 403, 403, 403, 403, 403, 403)
     },
+    # ADR 0129 step 2: the proxy sub-tab is read like the status; only the superuser narrows
+    # the trusted networks, refused without the bundled proxy (the test settings, 422).
+    "GET /admin/settings/proxy": {
+        "/admin/settings/proxy": statuses(200, 403, 403, 403, 200, 403, 403)
+    },
+    "POST /admin/settings/proxy/networks": {
+        "/admin/settings/proxy/networks": statuses(422, 403, 403, 403, 403, 403, 403)
+    },
     # ADR 0042 step 4: changing is the superuser's (settings.platform.manage is locked). An
     # empty value is outside the bounds (422); resetting what is not set returns to the page.
     "POST /admin/settings/{key}": {
@@ -248,10 +256,6 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
     },
     "POST /admin/settings/tls/check": {
         "/admin/settings/tls/check": statuses(303, 403, 403, 403, 403, 403, 403),
-    },
-    # ADR 0089, read for one release (ADR 0099 point 14): an empty form is no file.
-    "POST /admin/settings/package/import": {
-        "/admin/settings/package/import": statuses(422, 403, 403, 403, 403, 403, 403),
     },
     # ADR 0099: the configuration document. The platform's is the superuser's, the
     # organisation's its admin's (and the superuser's). An export without secrets succeeds, an

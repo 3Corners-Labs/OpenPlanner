@@ -306,3 +306,25 @@ def test_an_update_window_or_line_the_code_cannot_read_is_refused() -> None:
     with pytest.raises(ValueError, match="update_line"):
         Settings(environment="dev", update_line="1.4.0")
     assert Settings(environment="dev", update_line="1.4").update_line == "1.4"
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "proxy_read_header_timeout_seconds",
+        "proxy_read_body_timeout_seconds",
+        "proxy_write_timeout_seconds",
+        "proxy_idle_timeout_seconds",
+    ],
+)
+def test_a_proxy_timeout_below_the_proxys_minimum_is_refused(key: str) -> None:
+    """ADR 0129 step 2a: an environment lock below it would make the proxy refuse the document."""
+    from app.domain.settings_registry import lookup
+
+    spec = lookup(key)
+    assert spec is not None
+    minimum = int(spec.minimum or 0)
+
+    with pytest.raises(ValidationError):
+        Settings(environment="dev", **{key: minimum - 1})
+    assert getattr(Settings(environment="dev", **{key: minimum}), key) == minimum

@@ -47,6 +47,7 @@ from app.adapters.log_senders import build_sender
 from app.adapters.log_shipping import LogShipper, LogTester, SenderFactory, ship_settings
 from app.adapters.mail_dns import DnsTxtResolver
 from app.adapters.oidc import Guard, OidcConfig, OidcIdentityProvider, claim_mapping
+from app.adapters.proxy_volume import FileProxyVolume
 from app.adapters.releases import update_service
 from app.adapters.senders import configured_senders, fallback_sender
 from app.adapters.signing_keys import EcSigningKeys
@@ -137,6 +138,7 @@ from app.domain.ports import (
     SigningKeys,
     StaffDirectory,
 )
+from app.domain.proxy_settings_service import ProxySettingsService, chosen_values
 from app.domain.proxy_watch import ProxyHeaderWatch
 from app.domain.queue_service import QueueService
 from app.domain.readiness import ReadinessService
@@ -201,6 +203,52 @@ def _public_host(public_base_url: str) -> str | None:
     """Return the host an own certificate must cover: that of an ``https`` public address."""
     address = public_address(public_base_url)
     return address.host if address else None
+
+
+def _wire_bundled_proxy(
+    app: FastAPI,
+    settings: Settings,
+    uow: SqlUnitOfWork,
+    clock: Clock,
+    live: Callable[[], Settings],
+    certificate_probe: CertificateProbe | None,
+) -> None:
+    """Wire what the portal hands the bundled proxy over its volumes, and start the first sync.
+
+    ADR 0070: the certificate source, with the pair handed to the proxy through the shared volume
+    whenever the effective source changes. ADR 0129 step 2a: the proxy's settings from the portal
+    go to the proxy on the same volume; its report of what it applied comes back on its own.
+    """
+    app.state.certificate_source = CertificateSourceService(
+        uow,
+        clock,
+        app.state.admin_service,
+        app.state.settings_service,
+        CryptographyPemReader(),
+        FileCertificateVolume(settings.tls_portal_certificate_dir),
+        TlsWatch(
+            uow,
+            clock,
+            certificate_probe or internal_ca.certificate_probe(settings),
+            SystemLog(uow, clock),
+            public_base_url=settings.public_base_url,
+            interval=lambda: timedelta(hours=live().tls_check_interval_hours),
+            warn_within=lambda: timedelta(days=live().tls_expiry_warning_days),
+            repeat=lambda: timedelta(hours=live().tls_alert_repeat_hours),
+        ),
+        host=lambda: _public_host(settings.public_base_url),
+        bundled=lambda: settings.tls_proxy_bundled,
+        source=lambda: live().tls_certificate_source,
+    )
+    app.state.certificate_sync = asyncio.create_task(app.state.certificate_source.sync())
+    app.state.proxy_settings = ProxySettingsService(
+        app.state.admin_service,
+        app.state.settings_service,
+        FileProxyVolume(settings.tls_portal_certificate_dir, settings.proxy_status_dir),
+        bundled=lambda: settings.tls_proxy_bundled,
+        values=lambda: chosen_values(app.state.live_settings.states()),
+    )
+    app.state.proxy_settings.sync()
 
 
 def oidc_provider(
@@ -351,6 +399,10 @@ def create_app(
             source = getattr(app.state, "certificate_source", None)
             if source is not None:
                 app.state.certificate_sync = asyncio.create_task(source.sync())
+            # ADR 0129 step 2: and so do the proxy's settings, within the floor of proxy.env.
+            proxy = getattr(app.state, "proxy_settings", None)
+            if proxy is not None:
+                proxy.sync()
             # ADR 0042 step 6b: so can the Webex Service App and the WxCC host.
             wired_with = getattr(app.state, "webex_fingerprint", None)
             if wired_with is not None and wired_with != webex_fingerprint(current):
@@ -638,30 +690,7 @@ def create_app(
         app.state.proxy_watch = ProxyHeaderWatch(
             clock, lambda: timedelta(hours=live().tls_alert_repeat_hours)
         )
-        # ADR 0070: the certificate source of the bundled proxy, with the pair handed to the
-        # proxy through the shared volume whenever the effective source changes.
-        app.state.certificate_source = CertificateSourceService(
-            uow,
-            clock,
-            app.state.admin_service,
-            app.state.settings_service,
-            CryptographyPemReader(),
-            FileCertificateVolume(settings.tls_portal_certificate_dir),
-            TlsWatch(
-                uow,
-                clock,
-                certificate_probe or internal_ca.certificate_probe(settings),
-                SystemLog(uow, clock),
-                public_base_url=settings.public_base_url,
-                interval=lambda: timedelta(hours=live().tls_check_interval_hours),
-                warn_within=lambda: timedelta(days=live().tls_expiry_warning_days),
-                repeat=lambda: timedelta(hours=live().tls_alert_repeat_hours),
-            ),
-            host=lambda: _public_host(settings.public_base_url),
-            bundled=lambda: settings.tls_proxy_bundled,
-            source=lambda: live().tls_certificate_source,
-        )
-        app.state.certificate_sync = asyncio.create_task(app.state.certificate_source.sync())
+        _wire_bundled_proxy(app, settings, uow, clock, live, certificate_probe)
         # ADR 0038: read on every admin change (and participant write), cached for a few seconds.
         app.state.maintenance_service = MaintenanceService(
             uow,

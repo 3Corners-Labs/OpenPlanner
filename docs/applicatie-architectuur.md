@@ -1892,7 +1892,7 @@ De stand volgt `docs/adr-status.md` in de stand van rc.27 van 0.7.0. "Deels" bet
 | Deelnemerspagina's en widget | 0016 zonder JavaScript, 0020 kalender en tokens, 0035 inbedding, 0037 sluitingspagina, 0041 huisstijl, 0060 productlogo, 0080 paginabreedte, 0093 link naar cookie, 0118 eilanden | deels: 0118; de rest gebouwd |
 | Beheerportaal | 0014 matrix, 0015 verse login, 0033 handleiding, 0038 onderhoudsmodus, 0039 rollen en auditor, 0042 instellingen, 0047 structuur, 0061 overzicht, 0062 persoonlijke indeling, 0063 persoonsgegevens, 0096 widgets, 0101 subtabbladen, 0105 deelnemerstab | deels: 0042, 0047; 0062 vervangen door 0096; de rest gebouwd |
 | Identiteit | 0013 OIDC, 0046 medewerkersdirectory en SCIM, 0049 claim, 0083 provider per organisatie, 0090 meegeleverde provider, 0095 medewerkers in de provider, 0097 issuer, 0098 serversessies, 0100 tweede factor, 0106 standaard meegeleverd | deels: 0046, 0049, 0090, 0095, 0100, 0106; de rest gebouwd |
-| Privacy en beveiliging | 0008 secrets, 0023 machine-API, 0053 securityevents, 0091 versleutelde hops, 0092 uploads, 0094 cryptografie-inventaris, 0102 retentie, 0125 hops naar de meegeleverde provider, 0126 de route van de provider alleen voor het inloggen, 0129 de proxy als beveiligingsschil | deels: 0008, 0091, 0125 (stap 1 en 2 gebouwd, stap 3 volgt), 0126 (stap 1 gebouwd; stap 2 is de uitrol op de testhost), 0129 (stap 1 gebouwd, stap 2 tot en met 5 gepland); de rest gebouwd |
+| Privacy en beveiliging | 0008 secrets, 0023 machine-API, 0053 securityevents, 0091 versleutelde hops, 0092 uploads, 0094 cryptografie-inventaris, 0102 retentie, 0125 hops naar de meegeleverde provider, 0126 de route van de provider alleen voor het inloggen, 0129 de proxy als beveiligingsschil | deels: 0008, 0091, 0125 (stap 1 en 2 gebouwd, stap 3 volgt), 0126 (stap 1 gebouwd; stap 2 is de uitrol op de testhost), 0129 (stap 1 en 2a gebouwd: de instellingen van de proxy op het subtabblad *Proxy*; stap 2b tot en met 5 gepland); de rest gebouwd |
 | Logging en rapportage | 0031 audit per niveau, 0034 events naar logplatform, 0040 schema en opslag, 0085 logbestemmingen, 0103 zelfbeschrijvende regels, 0117 rapportage zonder persoonsgegevens | deels: 0103, 0117; de rest gebouwd |
 | Levering en beheer | 0006 ondertekening, 0029 updates, 0030 HTTPS, 0048 live voortgang, 0050 installer, 0052 releases, 0059 kandidaten, 0064 HTTPS standaard, 0067 versiebeheer, 0070 certificaatbron, 0079 release als workflow, 0086 publiek adres, 0089 configuratiepakket, 0099 configuratie als JSON, 0108 publieke images, 0112 interne CA, 0114 Kubernetes, 0116 één editie en geteste upgradepaden | deels: 0067, 0089, 0099, 0114, 0116; de rest gebouwd |
 | Schaal | 0036 schaalgrenzen en naden | niet gebouwd (de triggers zijn beleid) |
@@ -2003,8 +2003,8 @@ Wat na `v0.7.0-rc.27` nog openstaat, zoals `docs/adr-status.md` en de ADR's het 
 - De webhookpoort: een regel voor de proxy, een contract voor een eigen proxy met een
   ondertekende proeflevering, en de uitgaande bewaker voor een getypt API-adres (ADR 0124, stap 5
   tot en met 7).
-- De proxy als beveiligingsschil (ADR 0129): instellingen en certificaat in het portaal met het
-  PROXY-protocol (stap 2), de logregels van de proxy via OpenPlanner (stap 3), een WAF met Coraza
+- De proxy als beveiligingsschil (ADR 0129): het PROXY-protocol voor een load balancer op laag 4
+  (stap 2b), de logregels van de proxy via OpenPlanner (stap 3), een WAF met Coraza
   en de Core Rule Set (stap 4) en een publiek adres per organisatie (stap 5). ADR 0126, stap 2: de
   testhost neemt de release en zet de console op de loopback.
 - De proxy weigert een naam in `WEB_UPSTREAM` en `IDP_UPSTREAM` en schrapt de terugval op

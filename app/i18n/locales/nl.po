@@ -9312,6 +9312,12 @@ msgstr "{count} mislukt"
 msgid "admin.settings.logging.open"
 msgstr "Logbestemmingen openen"
 
+msgid "admin.settings.logging.unnamed_chip"
+msgstr "Installatienaam ontbreekt"
+
+msgid "admin.settings.logging.unnamed"
+msgstr "Naam van deze installatie is leeg: een logplatform dat regels van meer installaties ontvangt, kan ze niet uit elkaar houden. Zet INSTALLATION_NAME in de omgeving van de web- en worker-containers (de installer schrijft de hostnaam in .env)."
+
 msgid "admin.settings.keys.title"
 msgstr "Sleutelrotatie"
 
@@ -15316,3 +15322,96 @@ msgstr "De koppeling mist het client secret of de refresh token, dus OpenPlanner
 
 msgid "admin.provisioning.problem.unreadable"
 msgstr "Het contactcenter kon niet gelezen worden ({error}). Nodig zijn cjp:config_read en de beheerrol voor Contact Center."
+
+msgid "admin.settings.tab.proxy"
+msgstr "Proxy"
+
+msgid "admin.settings.tls.source.moved"
+msgstr "De bron van het certificaat en de instellingen van de meegeleverde proxy staan onder"
+
+msgid "admin.proxy.title"
+msgstr "Meegeleverde proxy"
+
+msgid "admin.proxy.not_applicable"
+msgstr "Deze installatie draait zonder de meegeleverde proxy (een eigen reverse proxy, of --no-tls). Deze instellingen gelden hier niet."
+
+msgid "admin.proxy.intro"
+msgstr "De proxy past de instellingen van het portaal toe binnen wat de host in proxy.env toestaat: het portaal kan vertrouwen alleen intrekken en time-outs alleen verkorten. Hieronder staat wat de proxy zelf meldt."
+
+msgid "admin.proxy.state"
+msgstr "Status"
+
+msgid "admin.proxy.finding.applied"
+msgstr "De proxy draait met de laatste instellingen van het portaal."
+
+msgid "admin.proxy.finding.none"
+msgstr "De proxy draait met de instellingen van de host; in het portaal is niets gekozen."
+
+msgid "admin.proxy.finding.refused"
+msgstr "De proxy weigerde de instellingen van het portaal (regel {reason}); de laatste goede blijven gelden."
+
+msgid "admin.proxy.finding.reload_failed"
+msgstr "Caddy weigerde de nieuwe configuratie; de laatste goede blijft gelden. Het log van de proxy-container zegt waarom."
+
+msgid "admin.proxy.finding.pending"
+msgstr "De proxy heeft de laatste wijziging nog niet opgepakt. Dat gebeurt binnen TLS_PORTAL_POLL_SECONDS (standaard 10 seconden); vernieuw de pagina daarna."
+
+msgid "admin.proxy.finding.no_report"
+msgstr "De proxy heeft geen leesbaar rapport geschreven. Draait er nog een proxy-image van vóór deze release, of ontbreekt de volume proxy-status? Tot dan zijn de vertrouwde netwerken hier niet te wijzigen."
+
+msgid "admin.proxy.written_at"
+msgstr "Rapport van de proxy"
+
+msgid "admin.proxy.networks.title"
+msgstr "Vertrouwde rand"
+
+msgid "admin.proxy.networks.intro"
+msgstr "De reverse proxies, WAF's en load balancers vóór de proxy die de host noemt (PROXY_TRUSTED_NETWORKS). Van een aangevinkt netwerk neemt de proxy het adres van de bezoeker uit X-Forwarded-For. Vink een netwerk uit om het niet meer te vertrouwen; een nieuw netwerk noemt de host in proxy.env."
+
+msgid "admin.proxy.networks.legend"
+msgstr "Netwerken die de proxy vertrouwt"
+
+msgid "admin.proxy.networks.none"
+msgstr "De host vertrouwt geen rand vóór de proxy: elke peer is de bezoeker."
+
+msgid "admin.proxy.networks.trusted"
+msgstr "vertrouwd"
+
+msgid "admin.proxy.networks.not_trusted"
+msgstr "niet vertrouwd"
+
+msgid "admin.proxy.locked"
+msgstr "De host houdt dit in eigen hand (PROXY_PORTAL_LOCKED in proxy.env, of een variabele in de omgeving van web); het portaal kan het hier niet wijzigen."
+
+msgid "admin.proxy.timeouts.title"
+msgstr "Time-outs die de proxy toepast"
+
+msgid "admin.proxy.timeouts.name"
+msgstr "Time-out"
+
+msgid "admin.proxy.timeouts.applied"
+msgstr "Toegepast (seconden)"
+
+msgid "admin.proxy.timeouts.host_max"
+msgstr "Hooguit volgens de host (seconden)"
+
+msgid "admin.form.error.proxy_not_reporting"
+msgstr "De proxy heeft geen rapport geschreven, dus welke netwerken de host vertrouwt is niet bekend. Controleer de proxy-container en de volume proxy-status."
+
+msgid "settings.topic.proxy"
+msgstr "Proxy: time-outs"
+
+msgid "settings.field.proxy_untrusted_networks.label"
+msgstr "Netwerken van de host die de proxy niet meer vertrouwt (zoals de host ze schreef)"
+
+msgid "settings.field.proxy_read_header_timeout_seconds.label"
+msgstr "Seconden die de proxy wacht op de headers van een verzoek (hooguit wat de host toestaat)"
+
+msgid "settings.field.proxy_read_body_timeout_seconds.label"
+msgstr "Seconden die de proxy neemt om een heel verzoek te lezen (hooguit wat de host toestaat)"
+
+msgid "settings.field.proxy_write_timeout_seconds.label"
+msgstr "Seconden die de proxy neemt om een antwoord te schrijven (hooguit wat de host toestaat)"
+
+msgid "settings.field.proxy_idle_timeout_seconds.label"
+msgstr "Seconden dat de proxy een stille verbinding openhoudt (hooguit wat de host toestaat)"
