@@ -264,8 +264,35 @@ trusts and which timeouts it applies. The portal can only stop trusting an entry
 - *No readable report*: the proxy image predates step 2a or the volume `proxy-status` is
   missing (`docker compose up -d proxy web` creates it). Until then the networks cannot be
   changed in the portal.
-- To take a part out of the portal's hands, set `PROXY_PORTAL_LOCKED=networks`, `timeouts` or
-  `all` in `proxy.env` and restart the proxy; the portal then shows it read-only.
+- To take a part out of the portal's hands, set `PROXY_PORTAL_LOCKED=networks`, `timeouts`,
+  `waf` or `all` in `proxy.env` and restart the proxy; the portal then shows it read-only.
+
+### The WAF (ADR 0129 step 4)
+
+The proxy inspects every request with OWASP Coraza and the Core Rule Set (paranoia level 1).
+Webhooks and the configuration package are not inspected; portal text fields (admin POST
+arguments) and login passwords are not read. `PROXY_MIN_WAF_MODE` in `proxy.env` is the least
+mode (`off`, `detect`, `block`; default `detect`); the portal's `proxy_waf_mode` can raise it to
+`block`.
+
+- *A rule refuses ordinary use (false positive)*: take the rule id from the security log
+  (`proxy.waf.finding`, field `rule_id`) and the page's path class. Until an exclusion is
+  released, set `PROXY_MIN_WAF_MODE=detect` and `PROXY_PORTAL_LOCKED=waf` in `proxy.env` and
+  restart the proxy: findings are still logged, nothing is refused.
+- *Kill switch*: `PROXY_MIN_WAF_MODE=off` with `PROXY_PORTAL_LOCKED=waf`, then restart the proxy.
+  The portal cannot switch the WAF off and cannot override the lock.
+- *`waf.burst` in the audit log*: one caller pseudonym had `waf_burst_findings` findings within
+  `waf_burst_minutes`. To tie it to an address from the edge's own logs, run
+  `docker compose exec web python -m app.cli client-pseudonym ADDRESS` and compare. Block the
+  address at the edge or raise the mode to `block`.
+- Reading findings: one request gives several. Each matching rule is a finding with action
+  `warned`, also in block mode; the anomaly evaluation (rule 949110) adds them up and, in block
+  mode, is the one with action `blocked`, its phase and score. So `waf_burst_findings` counts
+  findings, not requests: the default 30 is about five attack requests.
+- A finding never carries the path, query, headers or body: the proxy's own log encoder
+  (`deploy/proxy/waflog`) keeps the rule, action, severity, attack class, phase, score, the part
+  of the request and the path class. The visitor's address is in the proxy's own log only,
+  and the worker passes it on as a pseudonym.
 
 *Advanced settings* → *System status* → **Address and proxy** shows what the installation
 believes about its own address: the shape (bundled proxy, own reverse proxy, no proxy), the
@@ -508,7 +535,10 @@ Day to day:
   .env.update up -d` keeps the proxy in the stack. No host builds the proxy: `deploy/proxy/`
   is built only in CI (and by `make proxy-check`).
 - **Webhooks**: with a public domain, `WEBHOOK_BASE_URL` can stay empty; Webex and WxCC use
-  `PUBLIC_BASE_URL`.
+  `PUBLIC_BASE_URL`. A name of its own (`WEBHOOK_BASE_URL` in `.env` and `proxy.env`) keeps the
+  portal on an internal name; `WEBHOOK_PROXY_NETWORKS` in `proxy.env` admits only some sources to
+  `/webhooks/*`; the proxy answers anything but `POST` with 405 and a body over 64 KiB with 413
+  (`docs/install.md`, *Webhooks*, ADR 0124 point 11).
 - `web` stays reachable on `127.0.0.1:8000` of the host itself, without the proxy's limits;
   keep shell access to the host restricted.
 - `make proxy-check` (also in CI) runs the whole flow against Pebble, Let's Encrypt's test CA,
@@ -624,6 +654,7 @@ Moving docker01 from plain http to this took these steps, all without root, beca
    `internal-ca` and the `idp` service on the `edge` network.
 2. `proxy.env` with `TLS_DOMAIN`, `TLS_INTERNAL=true` and `IDP_UPSTREAM`: then `idp:8080`, since
    ADR 0125 step 2 the provider's fixed address `172.31.240.4:8080`, which the installer writes.
+   From step 3 the proxy refuses a name there.
 3. `docker-compose.override.yml`: `proxy` and `idp` under the profile the installer set
    (`profiles: !override [dev]`), the proxy image pinned by hand
    (`ghcr.io/3corners-labs/openplanner-proxy:<rc>`; the updater pins it only when
@@ -904,11 +935,13 @@ docker compose exec web python -m app.cli oidc-check --claims /tmp/sample-claims
 
 It prints the mode, every grant and every refused value with its reason.
 
-**Switching over.** `OIDC_CLAIM_MODE` (environment, restart `web`):
+**Switching over.** `OIDC_CLAIM_MODE` (environment, restart `web`). `legacy` and `shadow` are
+deprecated (ADR 0142): System status says so, and they stop working in the release after the
+one that made `entitlements` the default (a host still on them is refused at start from then on):
 
-1. `legacy` (default): the three claims decide. A login whose claims are ambiguous (two roles
-   of one reach while that reach's claim names more than one organisation or group) is
-   refused with `ambiguous_claims` and audited: that combination handed out rights nobody gave.
+1. `legacy` (the rollback, and the default before ADR 0049 step 4d): the three claims decide.
+   A login whose claims are ambiguous (two roles of one reach while that reach's claim names
+   more than one organisation or group) is refused with `ambiguous_claims` and audited: that combination handed out rights nobody gave.
    Before the first release with this check, look for such admins in PingFederate and either
    give them entitlements or split their roles.
 2. `shadow`: the three claims still decide; every login also parses the entitlement claim and
@@ -916,7 +949,15 @@ It prints the mode, every grant and every refused value with its reason.
    working week; no mismatch means PingFederate is right. System status shows the count of the
    last `idp_mapping_refused_window_days` (default 30), so you need not read the audit log to see
    whether it is zero.
-3. `entitlements`: only the entitlement claim decides. Rollback: set `legacy` and restart.
+3. `entitlements` (the default since step 4d): only the entitlement claim decides. An
+   installation whose identity provider does not send the entitlement claim yet **cannot log in
+   to the admin portal after the update** until the IdP team has the claim in place: set
+   `OIDC_CLAIM_MODE=legacy` in `.env` before updating, move to `shadow` once the claim is
+   sent, and to `entitlements` when `shadow` has run clean for a full working week. The
+   bundled Keycloak sends the claim when its realm was imported from a template with the
+   `openplanner_entitlements` mapper and the user has the `entitlements` attribute (Keycloak
+   imports the realm once); check a user with `oidc-check --claims`. Rollback: set `legacy`
+   and restart. `legacy` and `shadow` go away in a later release.
 
 The prefix (`OIDC_ENTITLEMENT_PREFIX`, default `openplanner`) separates installations that
 share one PingFederate: give acceptance `openplanner-acc`, and production values never work
@@ -983,7 +1024,17 @@ There is no login bypass, fallback IdP or local account. Diagnose and act from t
    reinstating and cancelling wait until someone can log in to the portal (*Noodsluiting*).
    The notices are shown to participants and mailed: plain text, no names or other personal data.
 
-## Creating an organisation's contact-center setup (ADR 0132 step 2)
+### Staff who stayed away (ADR 0046 point 9b)
+
+The worker suspends a person who has not logged in for 180 days (class D, per organisation:
+*staff_auto_suspend_after_days*, 30 to 730), before the retention erases the record. The step
+is **on by default**, and the first daily run after an update that brings it suspends everyone
+who has already been away longer than that; a superuser is never suspended. If that is not wanted,
+switch *staff_auto_suspend_enabled* off per organisation in the portal before updating. A
+suspended person is reinstated on the staff page (*Staff*), by an administrator whose scope covers them, and gets a
+fresh period from that moment.
+
+## Creating an organisation's contact-center setup (ADR 0132 steps 2 and 3)
 
 The page *Inrichting* under an organisation's contact-center card compares what its groups need
 with what its tenant holds. Its button *Apply* creates what is missing, through the
@@ -994,6 +1045,18 @@ Off, the page only compares and says why. The Service App then needs `cjp:config
 reason. *Apply* never changes or deletes an object; it records what it made in
 `contact_center_objects`, so a later *Remove* (step 4) can only touch those. To stop all writing
 at once, set the switch back to `false` and restart `web`.
+
+Since step 3 *Apply* also imports OpenPlanner's flow for each task kind into the organisation's
+Flow Designer project, publishes it, and makes an entry point per asset that starts the group's
+flow. A group whose field *Eigen WxCC-flow* names a flow keeps that flow: OpenPlanner reads it by
+name and never imports, publishes or changes it; check its branches with **Check integration**
+on the group. When groups are added after the first *Apply*, OpenPlanner's flow shows as *out of
+date*: *Apply* does not yet publish a new version (step 3b) and makes no new entry point onto it,
+so give the new group its branch (and entry point) by hand in Control Hub. Until then a task of
+the new group ends in the flow's default branch, which ends the flow: it reaches no queue, not
+another group's either, and shows as not taken. A flow that was imported but whose publish was
+refused is recorded as made and shows as *present*, so the next *Apply* makes its entry point:
+publish it in Flow Designer before the first task.
 
 ## Identity providers of organisations (ADR 0083)
 
@@ -1208,8 +1271,16 @@ docker compose --env-file .env.update exec -T idp-db pg_dump -U keycloak keycloa
 Restore into an empty `idp-db`: stop `idp`, `gunzip -c idp-<date>.sql.gz | docker compose
 --env-file .env.update exec -T idp-db psql -U keycloak keycloak`, start `idp`. The dump holds
 accounts and password hashes: keep it on the host's backup volume, never copy it off. The
-updater's own rollback copy covers the application's database only; the Keycloak dump is taken
-by you (a nightly job on the host) until the updater does it (ADR 0106 step 5c).
+updater takes this dump itself with every update and restore (ADR 0106 step 5c): it lies next to
+the application's rollback copy in `data/backups` as `request-<id>.sql.gz` (mode 600, deleted
+after 24 hours, counted with it on System status), and a rollback puts both back, stopping
+`idp` while it does. If the dump cannot be taken the update stops before anything changes
+(`backup_failed`); if the provider cannot be put back the rollback ends as `restore_failed` with
+maintenance on, and you restore by hand as above. A running version from before this step
+cannot keep the dump: the updater's log then says *this version cannot keep the identity
+provider's dump*, and that one update has no copy of the provider's accounts, so take the dump
+above first. For disaster recovery the nightly dump on the host stays your job: the rollback copy
+lives a day.
 
 **Data.** The named volume `idp-data` holds the staff accounts and their password hashes:
 back it up with the database volume, and treat it as personal data (`docs/dataflow.md`).
@@ -1233,8 +1304,10 @@ it is never in production, ADR 0125 point 5.) Before this step the hops used the
 `scripts/check-proxy.sh` (pass 4) shows it on a real Docker host.
 
 *Moving a host.* After a portal update, bring the checkout to the same release and run the
-installer (`docs/install.md`, *Upgrading*); until then the proxy finds web by its name as before
-and says so in its log. The installer writes `IDP_UPSTREAM` with the address, renders the
+installer (`docs/install.md`, *Upgrading*). Since step 3 the proxy no longer finds web by its
+name: without `WEB_UPSTREAM` from the checkout's `docker-compose.yml`, or with a name in it or in
+`IDP_UPSTREAM`, it refuses to start and says which, so bring the checkout to the release first
+when the update comes from the portal. The installer writes `IDP_UPSTREAM` with the address, renders the
 login, the directory and the database host again and replaces both client secrets
 (`KC_OPENPLANNER_CLIENT_SECRET`, `KC_DIRECTORY_CLIENT_SECRET`) unless the render script made them
 since this step (`KC_CLIENT_SECRETS_PINNED=true` in `secrets/keycloak.env`): whatever answered the
@@ -1332,6 +1405,7 @@ on the server (secrets, tokens, CLI commands) and the detail behind the checks.
    | `meeting:admin_schedule_write` | create and delete meetings on behalf of the group's host | no meetings |
    | `meeting:admin_schedule_read` | `GET /meetings`, org-owned `meetings` webhooks | no live meeting status |
    | `meeting:admin_participants_read` | org-owned `meetingParticipants` webhooks | no participant counts (`register-webhooks`: `meetingParticipants/…: refused (rejected_403)`) |
+   | `spark-admin:people_read` (optional) | after a refused meeting only: `GET /people?email=<host>`, to read whether the host is a user of the organisation and on which Meetings site it is a host | *Koppeling controleren* says the host is refused, not whether the user, the licence or the site is the cause |
    | `cjp:task_write` | Create Task v2 (work items), Task Messages (mark cancelled) | no work items |
    | `cjp:task_read` | task access the Work Items guide lists with `cjp:task_write` | – |
    | `cjp:user` (optional) | End Task v1 for cancelled bookings, after the v2 mark (ADR 0021) | cancelled tasks are marked cancelled (v2) but stay open until an agent ends them |
@@ -1409,6 +1483,16 @@ organisation's contact center is `webex_cc`.
   `webhooks-health` for that organisation (section 8). A meeting the installation's Service App made
   keeps reporting at the installation's address `/webhooks/webex`; at the organisation's own address
   it is unknown work.
+- **Which organisation uses which connection** (ADR 0131 step 5): platform *Koppelingen*, card
+  *Koppelingen per organisatie*, has one row per organisation with the state of its Webex
+  connection, contact center, email, SMS and alert bot, in words. *Via de installatie (tijdelijk)*
+  marks an organisation whose tasks still go through the installation's dispatcher (ADR 0032
+  point 11): set up its own contact center before the minor that drops that fallback, or its
+  groups lose their tasks then. *Via de installatie (standaard)* is the installation's Service App
+  or mail server, which stays (ADR 0131 point 4 as decided on 2026-12-20). *Onvolledig* is a connection
+  that is stored but cannot sign in; a contact center in that state holds its tasks instead of
+  sending them to the installation's tenant. The row links to the organisation's own page; the
+  platform page edits nothing of an organisation.
 - At start-up the `web` process copies the OAuth fields of every `webex_cc` contact-center
   record without a Webex connection into one, with the tokens already issued, once, audited as
   `integration.moved`. A failure logs `webex.move_failed` and is tried again at the next start;
@@ -2316,6 +2400,9 @@ The job `release PR` then:
 2. sets `version = "X.Y.Z"` in `pyproject.toml` and `uv.lock`, `softwareVersion` and
    `releaseDate` in `publiccode.yml` (ADR 0054), renames `## Unreleased` in
    `CHANGELOG.md` to `## X.Y.Z (date)` with a fresh empty `## Unreleased` above it;
+   gathers the release notes of `docs/release-notes/unreleased/` into
+   `docs/release-notes/X.Y.Z.toml` and writes their English text into that changelog
+   section (ADR 0144; nobody writes the changelog by hand);
 3. pushes `release/vX.Y.Z`, opens the PR `chore(release): vX.Y.Z` with the PR template filled
    in (the dispatcher's login is in it: that is the recorded instruction) and enables
    auto-merge.
@@ -2340,10 +2427,16 @@ nothing reads a verdict there.
 *Run workflow* on `main` with `step = tag` and `version = X.Y.Z`. The job:
 
 1. finds the merged `chore(release): vX.Y.Z (#NN)` on `main`, checks that `pyproject.toml` at
-   that commit says `X.Y.Z` and that the tag does not exist yet;
+   that commit says `X.Y.Z`, that no release note is left in `docs/release-notes/unreleased/`
+   there and that the tag does not exist yet;
 2. sets the annotated tag `vX.Y.Z` on that commit with the message
    `vX.Y.Z: tagged on the instruction of <your login> on <date>` and pushes it; `main.yml`
    takes over.
+
+If the job says that release notes are still waiting, a change with a note merged while the
+release PR was open (ADR 0144). Run step 2 again for the same version: the new release PR adds
+those notes to `docs/release-notes/X.Y.Z.toml` and to the release's changelog section. Merge
+it, then run this step again; the tag goes on the newest release commit.
 
 Before a minor or major release (`vX.Y.0`), the site goes live with the tag (ADR 0113), so read
 the README's opening and *What it does today* against `site/content/{nl,en}.json` (hero,
@@ -2456,6 +2549,153 @@ by hand, and the line's release tag installs everywhere as usual.
 A line lives as long as its minor is in the support window (`N-1` from 1.0.0, `SECURITY.md`),
 or longer as a paid extended line. Deleting a line means an administrator switches the
 ruleset `release lines` off for it, as on `main` (it has no bypass); its tags stay.
+
+
+### Offline updates (ADR 0116 point 11)
+
+For an installation without a route to GitHub or the registry. Every release `vX.Y.Z` carries
+`openplanner-bundle-X.Y.Z.tar`: the application and proxy images (`docker save`), both SBOMs, the
+Helm chart, the release notes, `index.json` (the release and the support lines the portal shows)
+and `SHA256SUMS` with its Sigstore signature. The release job signs `SHA256SUMS` keyless with the
+identity that signs the images, so the host checks the bundle with the same certificate identity as
+a pull from the registry (ADR 0006), without a network: `cosign verify-blob` needs Sigstore's trusted
+root on the host. The updater runs with `HOME=/var/lib/openplanner-updater`, so fill its cache while
+online with `sudo HOME=/var/lib/openplanner-updater cosign initialize` (and as the operator for the
+installer), or keep the file `trusted_root.json` and set `BUNDLE_TRUSTED_ROOT=/path/to/it` in
+`/etc/openplanner/updater.env` (and in the installer's environment). Without a trusted root every
+bundle fails as `signature_invalid`. **The bundle brings no trust of its own**; an altered file, an
+extra file, a link or a path that leaves the directory, a missing signature or a signature of another
+workflow all stop the run before anything is loaded.
+
+First install: `./scripts/install.sh --mode production --bundle /path/openplanner-bundle-X.Y.Z.tar
+--update-source /var/lib/openplanner-bundles`. The installer verifies, loads the images, pins them
+by tag, writes `UPDATE_INDEX_URL=file:///srv/data/release-index.json` to `.env`, copies the index
+into the data volume after the start, and leaves host packages alone (`--no-packages` is implied: install
+Docker, Compose and cosign yourself).
+
+Each later release: put `openplanner-bundle-X.Y.Z.tar` into the update source directory. Within a
+minute the host updater reads only the signed head of the newest bundle (it is the first part of
+the archive), verifies it and copies the index to the worker, so *Updates* in the portal offers the
+release (`announced release X.Y.Z from its bundle` in `journalctl -u openplanner-updater`). The
+update itself is requested in the portal as always; the updater then unpacks the whole bundle,
+verifies it, loads the images and pins them by tag (`repository:X.Y.Z`); it never pulls. The
+updater copies the bundle first, so a source directory that others can write cannot change it
+between the check and the unpacking. Only a bundle newer than every announced release replaces the
+release index (an old signed bundle cannot bring old support lines back), and a bundle that fails is
+not read again until its size changes. A refusal
+is reported as `signature_invalid` (not verified) or `image_not_found` (no bundle for that
+version, or one that does not hold it).
+
+A registry mirror needs no bundle: push the images there and point `UPDATE_IMAGE` at it.
+
+**Not proven yet.** The verification has been tested against fake `cosign`, `docker` and `tar`
+only. ADR 0116 requires that offline verification is proven on a disconnected VM, with a real
+release bundle, before it is promised to a customer; until that is done and written down here, do
+not promise it. The steps are in *Proof on a disconnected VM*, below.
+
+#### Proof on a disconnected VM (ADR 0116 step 7a)
+
+One person, one VM, about two hours. Nothing here is automated: the point is that the real
+`cosign`, `docker` and GNU `tar` accept a real bundle without a network. Write every result in
+the table at the end.
+
+**What to bring**
+
+- A real bundle `openplanner-bundle-X.Y.Z.tar` of a published `vX.Y.Z` (not a candidate: the
+  bundle version is plain `X.Y.Z`). For the update scenario (D) also the bundle of the release
+  before it, and a second, older one for the replay check (F) when one exists.
+- A Linux VM with Docker, Compose, bash, GNU `tar` (not BSD) and `cosign` installed, and the
+  repository checkout of `vX.Y.Z` (for `scripts/install.sh`). Copy everything by USB or `scp`.
+- Sigstore's `trusted_root.json`, fetched while the VM could still reach the network (or on
+  another machine), kept on the VM and named in `BUNDLE_TRUSTED_ROOT` (see above). Without it
+  every bundle is refused as `signature_invalid`; that is scenario G, not a failure of the proof.
+
+**A. The VM is disconnected.** Block the VM's route to the internet (unplug, or a firewall rule
+that drops everything but your own SSH or console), then show it:
+
+```sh
+docker pull ghcr.io/<owner>/<repo>:X.Y.Z   # must fail: no route, no registry
+curl -sS --max-time 10 https://github.com                # must fail
+```
+
+Keep the output. A proof on a VM that can still reach the registry proves nothing.
+
+**B. Look at the signed head.** The first members of the archive are the signed head; list them
+without any tool of ours:
+
+```sh
+mkdir -p /tmp/head && tar -xf openplanner-bundle-X.Y.Z.tar -C /tmp/head SHA256SUMS SHA256SUMS.sigstore.json
+cat /tmp/head/SHA256SUMS | head -n 3
+```
+
+The real verification is part of step C: the installer runs `cosign verify-blob` with the release
+workflow's identity and the trusted root, and refuses the bundle if it fails. Expected here: the
+three files open, `SHA256SUMS` lists the images and the other members.
+
+**C. First install.**
+
+```sh
+cd openplanner && sudo mkdir -p /var/lib/openplanner-bundles && sudo cp /path/openplanner-bundle-X.Y.Z.tar /var/lib/openplanner-bundles/
+BUNDLE_TRUSTED_ROOT=/path/trusted_root.json ./scripts/install.sh --mode production \
+  --bundle /var/lib/openplanner-bundles/openplanner-bundle-X.Y.Z.tar \
+  --update-source /var/lib/openplanner-bundles
+docker compose ps                        # web and worker healthy
+docker compose exec web python -m app.cli version   # X.Y.Z
+docker images | grep openplanner         # tags X.Y.Z, no digests pulled
+```
+
+Expected: the images are loaded and pinned by tag, `.env` holds `UPDATE_INDEX_URL=file:///srv/data/release-index.json`,
+and `/admin/updates` shows *Running now* `X.Y.Z` and the release notes from the bundle.
+
+**D. Update from the previous release.** Install the *previous* release's bundle as in C (so a
+real N-1 runs), then put the newer bundle in the update source and wait about a minute:
+
+```sh
+sudo cp /path/openplanner-bundle-X.Y.Z.tar /var/lib/openplanner-bundles/
+sudo journalctl -u openplanner-updater -n 20     # announced release X.Y.Z from its bundle
+ls /var/lib/openplanner-updater/                 # announced-X.Y.Z
+```
+
+Then request the update in the portal (*Updates*). Expected: the request moves through backup,
+loading from the bundle, pin by tag, health check; `Running now` becomes `X.Y.Z`; the journal
+shows no pull. Rollback after a failed health check is ADR 0029's and is not repeated here.
+
+**E. Altered bundle is refused.** Change one byte inside a member and keep the member order:
+
+```sh
+mkdir /tmp/alt && tar -xf openplanner-bundle-X.Y.Z.tar -C /tmp/alt
+printf x >> /tmp/alt/index.json
+tar -cf /tmp/openplanner-bundle-X.Y.Z.tar -C /tmp/alt $(tar -tf openplanner-bundle-X.Y.Z.tar)
+```
+
+Put it in the update source under the same name, as a release the host has not announced yet
+(so after removing `announced-X.Y.Z` on a test host, or for a newer version number). Expected:
+the journal says *the bundle for X.Y.Z could not be announced (not signed, or altered)*, the file
+`rejected-X.Y.Z` appears in `/var/lib/openplanner-updater/`, and nothing is loaded. A request
+for that version ends as `signature_invalid`.
+
+**F. An older bundle does not announce.** With `X.Y.Z` already announced, copy the older bundle
+into the update source. Expected: no `announced release` line for it, and the portal's release
+list does not go back to the older support lines.
+
+**G. No signature, no trust.** Remove `SHA256SUMS.sigstore.json` from a copy of the bundle (repack
+as in E, without it), and, separately, point `BUNDLE_TRUSTED_ROOT` at a missing file. Expected:
+both are refused as in E, and none of the images in the bundle is loaded (`docker images`
+unchanged).
+
+**Results** (fill in; a failed row is a defect to fix before the bundle is promised):
+
+| Scenario | Release / bundle | Date, who, VM | Result |
+|---|---|---|---|
+| A disconnected | | | |
+| C first install | | | |
+| D update from N-1 | | | |
+| E altered bundle | | | |
+| F older bundle | | | |
+| G no signature or root | | | |
+
+When every row passes, replace *Not proven yet* above with the date and release, set row 7a of
+ADR 0116 to `merged` with the PR that records the results, and update its Status line.
 
 ### Release candidates (ADR 0059)
 
@@ -2588,6 +2828,19 @@ CronJob of the chart with the same steps, reasons and portal reports, switched o
 journal, `updater.env` or `.env.update`, read there the run's log
 (`kubectl -n <namespace> logs job/<newest <release>-updater-…>`), the chart's `updater.*` values
 and the Deployment's `openplanner.nl/*` annotations.
+
+### An update stops with `data_migration_pending`
+
+A contract migration (a drop, a rename or a tightening) starts with `refuse_while_pending` of
+`migrations/data_migration_guard.py` and refuses while the data step it depends on is not done
+(ADR 0116 point 8). The updater reports the update as failed and returns to the previous
+version, which is the safe outcome. Open `/admin/updates`: the card *Data migrations* shows the
+step and its progress. A step that failed names its error type there and in the worker's log
+(`data_migration.failed`, with the `step` and the error type only); fix the cause (a full disk, a locked database), and
+the worker tries it again after `data_migration_retry_minutes`. When the card has gone, request
+the update again. The refusal also names a step that has no row at all: the update jumped over
+the minor that introduced it, so update through that minor first. Never mark a step done by hand: the row is the proof that every row was
+handled.
 
 ### Installing the host updater
 
@@ -3608,6 +3861,20 @@ redirect.
 The SDK file is committed and in every image since ADR 0123 step 2b (the product owner's decision
 of 2026-12-19, point 18). `embedded_call_enabled` stays off on a production installation until the
 other conditions of point 18 are met.
+
+**Recording that point 18 is met (production only, ADR 0123 step 2c).** On a production
+installation the code holds the call page: with `EMBEDDED_CALL_ENABLED` on in the environment the
+web container does not start, the portal refuses to save the switch, and a value stored earlier
+is ignored (its row on *Advanced settings* flags it; every other portal value still applies). The host lifts the hold by
+setting `EMBEDDED_CALL_PRODUCTION_ALLOWED=true` in the environment of `web` and `worker` and
+restarting them, and only when the organisation has, in writing: whether a page may leave the
+supplier's name out; the DPIA updated for the call page; the contact center's retention and
+deletion of chat transcripts (before chat is used); the manual accessibility pass of step 8 in
+`docs/a11y-audit.md` (before a service hides the supplier's app); and either the supplier's way
+to deny messaging to guests, shown to hold on the lab tenant, or the organisation's written
+acceptance of that risk. Keep those documents with the change record of the host; the setting
+itself is the record that they exist. Removing the variable and restarting puts the hold back;
+a service that chose the page then falls back to the browser link, as when the switch is off.
 
 ## Troubleshooting with the audit log (ADR 0031)
 

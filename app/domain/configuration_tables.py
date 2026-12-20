@@ -75,6 +75,9 @@ STATE_TABLES = frozenset(
         "contact_center_objects",
         "contact_center_provisioning",
         "diagnostic_modes",
+        # The platform's own texts are configuration, but the package has no kind for them yet
+        # (ADR 0004 step 4c); until then the ``.po`` export is how they move.
+        "global_texts",
         "instance",
         "integration_reports",
         "alert_deliveries",
@@ -94,6 +97,7 @@ STATE_TABLES = frozenset(
         "release_listing",
         "report_digest_runs",
         "report_subscriptions",
+        "retired_login_suffixes",
         "request_personal_data",
         "running_versions",
         "service_requests",
@@ -105,6 +109,7 @@ STATE_TABLES = frozenset(
         "staff_skills",  # who holds which skill: per person, like ``staff`` (ADR 0121 2b-ii)
         "wallboard_links",
         "staff_refused_entitlements",
+        "data_migrations",
         "update_requests",
         "usage_backfill",
         "usage_events",

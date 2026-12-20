@@ -4,12 +4,18 @@ Op dit scherm legt de superuser elke koppeling van een organisatie met een ander
 mailserver (SMTP) voor e-mail, de sms-gateway voor sms, de eigen Webex-verbinding, het eigen
 contactcenter en de meldingen aan het team. U opent het via **Organisaties → organisatie → Overzicht → Koppelingen**; het oude adres
 van het scherm **Kanalen** leidt hierheen. Wachtwoorden en API-sleutels zijn alleen te schrijven:
-het veld is altijd leeg, en een leeg veld laat het opgeslagen geheim staan (ADR 0022). Een
+een opgeslagen geheim staat als **Ingesteld** op het scherm, met een uitklapper **Vervangen** die het invoerveld opent; een geheim dat nog ontbreekt toont **Niet ingesteld** en het veld meteen (ADR 0022, ADR 0135). Een
 wachtwoord wordt opgeslagen precies zoals u het typt, met spaties aan het begin of eind. Een
 API-sleutel gaat in een HTTP-header mee: alleen de letters A–Z, cijfers en leestekens, zonder spatie
 aan het begin of eind; het scherm weigert een andere sleutel met een melding bij het veld. De
 koppelingen van de installatie zelf (de Service App van Webex) staan op **Platform → Koppelingen**
 ([uitleg](integrations.md)).
+
+Elke kaart zegt met een woord hoe het met haar koppeling staat, met dezelfde woorden als het
+overzicht op **Platform → Koppelingen**: **Eigen verbinding**, **Onvolledig**, **Via de installatie
+(standaard)** (Webex en e-mail via de Service App of de mailserver van de installatie, die blijven),
+**Via de installatie (tijdelijk)** (het contactcenter, dat een volgende versie niet meer van de
+installatie leent) of **Niet gebruikt**. De kaart van de Webex-bot zegt alleen of er een token is.
 
 ## Zo test u de koppelingen
 
@@ -123,7 +129,7 @@ de **Client secret** en het **Refresh token** dat de beheerder van de Webex-orga
 die de Service App goedkeurde. De **Webex API-host** is alleen nodig voor een andere host dan de
 openbare: alleen `https://` met een hostnaam, zonder pad; een host op deze server of in een intern
 netwerk weigert het portaal. Een nieuwe verbinding vraagt beide geheimen. De geheimen worden
-versleuteld bewaard en nooit meer getoond; een leeg veld laat het opgeslagen geheim staan. Wijzigt
+versleuteld bewaard en nooit meer getoond; de uitklapper **Vervangen** opent het veld voor een nieuw geheim, en wie niets invult, laat het opgeslagen geheim staan. Wijzigt
 u de client ID of de host, dan is dat een andere Service App: vul dan beide geheimen opnieuw in.
 Het portaal stuurt de bewaarde geheimen nooit naar een andere Service App of host.
 
@@ -132,8 +138,8 @@ De kaart zegt met een woord welke verbinding de organisatie gebruikt:
 - **Eigen verbinding**: de Service App is compleet opgeslagen.
 - **Onvolledig**: de client secret of het refresh token ontbreekt; de controle draait dan niet, en
   het contactcenter meldt zich nog met zijn eigen gegevens aan.
-- **Via de installatie (tijdelijk)**: geen eigen verbinding; de organisatie gebruikt de Service
-  App van de installatie. Dat kan nog één versie; daarna vervalt deze terugval.
+- **Via de installatie (standaard)**: geen eigen verbinding; de organisatie gebruikt de Service
+  App van de installatie. Een eigen verbinding vervangt die voor deze organisatie.
 - **Niet gebruikt**: geen eigen verbinding en geen Service App van de installatie.
 
 Onder **Wat deze verbinding gebruikt** staat wat er nu mee werkt. Het contactcenter van de soort
@@ -216,7 +222,7 @@ dat een andere omgeving (tenant) is dan die van de installatie. Kies het **Platf
 **API-adres** van uw regio in (alleen https), de **Client-ID** van de Service App en het
 **Clientgeheim**. Het **Refresh-token** is het token dat de Service App kreeg toen de beheerder
 van uw omgeving haar toestemming gaf. De geheimen worden versleuteld bewaard en nooit meer
-getoond; een leeg veld laat het bewaarde geheim staan.
+getoond; **Vervangen** opent het veld voor een nieuw geheim, en zonder invoer blijft het bewaarde geheim staan.
 
 Na het opslaan ziet u het **Webhookadres** van deze organisatie. Het contactcenter meldt daar de
 status van taken. OpenPlanner controleert elke melding met een geheim dat de server zelf maakt;
@@ -355,7 +361,7 @@ voor deze diensten uit, dus medewerkers antwoorden alleen in het bureaublad van 
 
 Met een eigen koppeling toont de kaart de link **Inrichting bekijken**. Die pagina zet naast elkaar
 wat de groepen van deze organisatie in het contactcenter nodig hebben en wat er al staat: skills,
-multimediaprofiel, site, teams, wachtrijen, kanalen, assets en entry points. Bij openen toont de
+multimediaprofiel, site, teams, wachtrijen, kanalen, assets, flows en entry points. Bij openen toont de
 pagina alleen wat nodig is. **Vergelijken met het contactcenter** leest het contactcenter, met de
 eigen Service App van de organisatie, en toont per object of het er staat. Vergelijken maakt,
 wijzigt en verwijdert niets; **Toepassen** (hieronder) maakt wat ontbreekt.
@@ -366,7 +372,9 @@ Wat OpenPlanner nodig vindt, volgt uit de eigen gegevens:
 - een team en een wachtrij per groep die afspraken naar het contactcenter doorzet (een work
   item-wachtrij, of voor een gesprek een wachtrij voor custom messaging);
 - een kanaal per soort taak: het kanaal dat de groep noemt, anders een kanaal met de prefix;
-- een asset en een entry point per kanaal en business address.
+- een asset en een entry point per kanaal en business address;
+- een flow per soort taak: de flow van OpenPlanner, met een tak per groep naar haar wachtrij,
+  tenzij de groep bij haar contactcentervelden in *Eigen WxCC-flow* een eigen flow noemt.
 
 Elke naam begint met de **prefix**. U kiest die op de kaart, onder **Prefix**: 2 tot 20 tekens,
 alleen hoofdletters A-Z, cijfers en `_` (geen `-`). Zonder keuze is het de korte naam van de
@@ -375,9 +383,10 @@ die van een andere organisatie, die met `_` voortzet (`ACME_2` naast `ACME`) of 
 wordt voortgezet, wordt geweigerd: anders zou OpenPlanner objecten van de ander voor eigen houden.
 Zodra **Toepassen** een object heeft gemaakt, ligt de prefix vast; de kaart toont hem dan zonder
 formulier. Een kanaal dat een groep zelf noemt, houdt die naam; de pagina markeert het als *Naam
-uit de groep, zonder prefix*.
+uit de groep, zonder prefix*. Een flow die een groep noemt, markeert de pagina als *Eigen flow van
+de groep*: OpenPlanner leest die op naam en maakt, importeert of wijzigt hem nooit.
 
-Per object staat er een van vier woorden:
+Per object staat er een van vijf woorden:
 
 - **Aanwezig**: het contactcenter heeft een object dat ermee overeenkomt. Een asset telt als
   aanwezig als er een asset is op het kanaal van de groep met het business address van de groep,
@@ -388,6 +397,9 @@ Per object staat er een van vier woorden:
   (bijvoorbeeld een kanaal dat geen work item-kanaal is).
 - **Onbekend**: het contactcenter gaf dit deel niet vrij. Nodig zijn `cjp:config_read` en de
   beheerrol voor Contact Center.
+- **Verouderd**: de flow van OpenPlanner staat er, maar gemaakt voor minder groepen of door een
+  eerdere release. Toepassen vervangt hem nog niet en maakt er geen nieuw entry point op; geef een
+  groep zonder tak die tak en haar entry point met de hand in Control Hub.
 
 Een groep zonder business address heeft nog geen asset nodig: het adres kiest u zelf, op de groep.
 
@@ -400,9 +412,11 @@ De Service App heeft dan naast `cjp:config_read` ook `cjp:config_write` nodig; z
 weigert het contactcenter het eerste object en staat de reden in het resultaat.
 
 Toepassen maakt elk object dat **Ontbreekt** en de prefix draagt, in de volgorde van de pagina:
-skills, multimediaprofiel, site, teams, wachtrijen, kanalen en assets. Het wijzigt en verwijdert
-niets dat er staat, en raakt een object **In de weg** of een naam uit de groep niet aan. Entry points
-komen later, samen met hun flow. De waarden die een object meekrijgt, staan onder
+skills, multimediaprofiel, site, teams, wachtrijen, kanalen, assets, flows en entry points. Het
+wijzigt en verwijdert niets dat er staat, en raakt een object **In de weg**, een naam uit de groep
+of een eigen flow van een groep niet aan. De flow van OpenPlanner wordt in Flow Designer van de
+organisatie geïmporteerd en gepubliceerd; een entry point start de flow van zijn groepen, dus
+groepen met hetzelfde business address kiezen dezelfde flow. De waarden die een object meekrijgt, staan onder
 *Overzicht › Instellingen › Contactcenter inrichten*: de servicedrempel en de langste wachttijd van
 een wachtrij, en hoeveel werkitems en gesprekken een medewerker tegelijk behandelt. Een wachtrij
 van een groep met een dienst die vaardigheden met een contactcentercode vraagt, verdeelt op skills;
@@ -441,5 +455,5 @@ nooit gegevens van deelnemers.
 **Webex-ruimte**: maak in het Webex-ontwikkelaarsportaal een bot aan (alleen het recht
 `spark:messages_write`), voeg de bot toe aan de ruimte, plak het token van de bot bij
 **Webex-bot** en vul het id van de ruimte in als adres. Het token wordt versleuteld bewaard en
-nooit meer getoond. Stap voor stap, met de terugval van een groep naar de eigen wachtrij: zie
+nooit meer getoond: er staat **Ingesteld**, en **Vervangen** opent het veld voor een nieuw token. Stap voor stap, met de terugval van een groep naar de eigen wachtrij: zie
 [Contactcenter inrichten](contact-center-setup.md), stap 10 en 11.

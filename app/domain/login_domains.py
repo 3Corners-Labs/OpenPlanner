@@ -11,6 +11,10 @@ a domain a provider claims, and an address on it always goes to the platform pro
     claim(domain) ──refusal_of_claim──► pending ──TXT found──► verified
     verified ──TXT missing──► failing (still routes) ──grace over──► lapsed (stops routing)
     address ──route──► reserved suffix? platform : longest routing claim : platform
+
+A changed suffix affects new accounts only (point 10): the suffix that was replaced is kept as a
+``RetiredSuffix`` and stays reserved and routed to the platform provider, next to the current
+one, until no account carries it any more (``accounts_carrying`` counts them).
 """
 
 import re
@@ -18,7 +22,7 @@ from collections.abc import Collection, Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.identity import PLATFORM
@@ -49,6 +53,9 @@ TEST_TLDS = frozenset({"test", "example", "invalid", "localhost"})
 """Top-level domains reserved for tests (RFC 2606, RFC 6761): they never resolve in public DNS."""
 
 _LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
+Suffixes = str | Collection[str]
+"""The platform suffix, or the current one with the retired ones that still count."""
 
 
 class DomainState(StrEnum):
@@ -106,6 +113,19 @@ class DomainClaim:
         return f"{CHALLENGE_PREFIX}{self.token}"
 
 
+@dataclass(frozen=True)
+class RetiredSuffix:
+    """A platform suffix that was replaced while accounts still carry it (point 10).
+
+    Attributes:
+        suffix: The suffix, as ``bundled_idp_login_suffix`` once had it.
+        since: When the setting stopped using it.
+    """
+
+    suffix: str
+    since: datetime
+
+
 def normalise_domain(text: str) -> str:
     """Return ``text`` as a lower-case ASCII domain of at least two labels.
 
@@ -139,17 +159,23 @@ def overlaps(first: str, second: str) -> bool:
     return covers(first, second) or covers(second, first)
 
 
-def reserved(domain: str, suffix: str) -> bool:
+def _as_tuple(suffixes: Suffixes) -> tuple[str, ...]:
+    """Return one suffix or several as a tuple."""
+    return (suffixes,) if isinstance(suffixes, str) else tuple(suffixes)
+
+
+def reserved(domain: str, suffix: Suffixes) -> bool:
     """Return whether ``domain`` overlaps the platform suffix (ADR 0106 point 9).
 
     Both directions count: a claim under the suffix would capture platform user names, and a
-    claim above it would let the organisation's DNS speak for them.
+    claim above it would let the organisation's DNS speak for them. With several suffixes (the
+    current one and the retired ones, point 10) overlapping any of them counts.
     """
-    return overlaps(domain, suffix)
+    return any(overlaps(domain, each) for each in _as_tuple(suffix))
 
 
 def refusal_of_claim(
-    domain: str, provider: str, claims: Collection[DomainClaim], suffix: str
+    domain: str, provider: str, claims: Collection[DomainClaim], suffix: Suffixes
 ) -> ErrorCode | None:
     """Return why ``provider`` may not claim ``domain``, or ``None`` (points 10 and 11)."""
     if reserved(domain, suffix):
@@ -191,20 +217,65 @@ def checked(
     return replace(claim, state=state, checked_at=now, missing_since=since)
 
 
+def on_suffix(domain: str, suffix: Suffixes) -> bool:
+    """Return whether ``domain`` is a reserved suffix or a subdomain of one."""
+    return any(covers(each, domain) for each in _as_tuple(suffix))
+
+
+def retiring(old: str, new: str) -> str | None:
+    """Return the suffix to remember when the setting moves from ``old`` to ``new``, if any."""
+    return old if old and old != new else None
+
+
+class SuffixLedger(Protocol):
+    """Where replaced platform suffixes are remembered; a transaction or a session adapter."""
+
+    async def retire_login_suffix(self, suffix: str, since: datetime) -> None:
+        """Remember a replaced suffix."""
+        ...
+
+    async def forget_login_suffix(self, suffix: str) -> bool:
+        """Stop remembering ``suffix``; ``False`` if it was not remembered."""
+        ...
+
+
+async def record_suffix_move(ledger: SuffixLedger, old: str, new: str, now: datetime) -> None:
+    """Remember the suffix a change replaces and forget one that is current again (point 10).
+
+    The one rule for every writer of ``bundled_idp_login_suffix``: the portal, the host CLI,
+    taking over an environment value and a configuration document.
+    """
+    replaced = retiring(old, new)
+    if replaced is not None:
+        await ledger.retire_login_suffix(replaced, now)
+    await ledger.forget_login_suffix(new)
+
+
+def accounts_carrying(user_names: Iterable[str], suffix: str, current: str) -> int:
+    """Count the accounts whose user name is on ``suffix`` and not on the ``current`` one."""
+    count = 0
+    for name in user_names:
+        domain = domain_of(name)
+        if domain and covers(suffix, domain) and not covers(current, domain):
+            count += 1
+    return count
+
+
 def domain_of(address: str) -> str:
     """Return the domain part of an address or user name, lower case ('' without one)."""
     _, at, domain = address.strip().rpartition("@")
     return domain.rstrip(".").lower() if at else ""
 
 
-def route(address: str, claims: Iterable[DomainClaim], suffix: str) -> str:
+def route(address: str, claims: Iterable[DomainClaim], suffix: Suffixes) -> str:
     """Return the key of the provider a login with ``address`` goes to (point 13).
 
-    The reserved suffix goes to the platform provider first; otherwise the longest routing
-    claim that covers the domain wins; no match is the platform provider.
+    A reserved suffix (the current one or a retired one) goes to the platform provider first;
+    otherwise the longest routing claim that covers the domain wins; no match is the platform
+    provider.
     """
     domain = domain_of(address)
-    if not domain or covers(suffix, domain):
+    if not domain or on_suffix(domain, suffix):
         return PLATFORM
     matches = [c for c in claims if c.state.routes and covers(c.domain, domain)]
     if not matches:

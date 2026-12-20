@@ -12,6 +12,7 @@ from app.adapters.wxcc import (
     BUSINESS_ADDRESS,
     CHANNEL,
     DESCRIPTOR,
+    FLOW,
     WORK_ITEM_FIELDS,
     WxccTasks,
     cancellation_body,
@@ -76,7 +77,9 @@ def test_the_descriptor_states_what_wxcc_needs_per_group() -> None:
     assert {s.name: s.max_length for s in DESCRIPTOR.attributes} == {
         BUSINESS_ADDRESS: 255,
         CHANNEL: 255,
+        FLOW: 255,
     }
+    assert FLOW not in DESCRIPTOR.required  # empty: OpenPlanner's flow (ADR 0132 point 6)
 
 
 def test_a_task_without_a_complete_routing_is_refused_before_it_is_sent() -> None:

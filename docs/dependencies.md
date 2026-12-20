@@ -110,6 +110,7 @@ The widget itself has no runtime dependencies: vanilla JavaScript, no framework.
 | registry.k8s.io/kubectl (official image) | The cluster updater's `kubectl` (ADR 0114 point 12), mounted read-only as an image volume; the binary only, nothing of it runs in the application | Apache-2.0 | very active (Kubernetes SIG Release, a patch release every month) | Pinned by tag and digest in `deploy/helm/openplanner/values.yaml` (`updater.kubectl`), kept at the cluster's minor; Renovate's helm-values manager tracks it. Checked 2026-12-18 |
 | ghcr.io/sigstore/cosign/cosign (official image) | The cluster updater's signature check (ADR 0006, ADR 0114 point 12), mounted read-only as an image volume | Apache-2.0 | very active (OpenSSF) | Same as the host package below, here as the project's own image; pinned by tag and digest (`updater.cosign`), tracked by Renovate's helm-values manager. Checked 2026-12-18 |
 | caddy, caddy builder (official images) | TLS proxy with automatic ACME certificates and renewal (`--profile tls`) | Apache-2.0 | very active (release every few months, Go stdlib TLS) | ADR 0030; checked 2026-10-26. Own image in `deploy/proxy/` (Caddy rebuilt with current Go, see the Dockerfile), built, scanned, signed and attested in CI as `ghcr.io/<owner>/<repo>-proxy` (ADR 0064 step 2); hosts pull it, never build it |
+| coraza-caddy, Coraza, coraza-coreruleset (OWASP Core Rule Set) | The proxy's WAF (ADR 0129 step 4): the Caddy module, the engine and the rules, compiled into the proxy image by xcaddy; pinned in `deploy/proxy/waflog/go.mod` (Renovate `gomod`) | Apache-2.0 | very active (OWASP projects; CRS releases monthly, Coraza several a year) | checked 2026-12-20. Transitive: libinjection-go (BSD-3-Clause), mergefs (Apache-2.0), aho-corasick, gjson, match, pretty (MIT), ocsf-schema-golang (Apache-2.0), binaryregexp (BSD-3-Clause); through coraza-caddy also go-json, jsonschema, go-i18n (MIT), go-urlpattern, messageformat, makeplural (BSD), whatwg-url and mage (Apache-2.0). Only in the proxy image, never in `web` or `worker`; the own module `deploy/proxy/waflog` (the log encoder) is EUPL-1.2 like the rest of the repository |
 
 ## Host packages (installed by `scripts/install.sh`)
 
@@ -131,3 +132,21 @@ engine (`docs/install.md`). Checked 2026-10-29.
 |---|---|---|
 | axllent/mailpit | Catch outgoing mail | MIT |
 | quay.io/keycloak/keycloak | OIDC provider standing in for PingFederate | Apache-2.0 |
+| ghcr.io/openbao/openbao | A secret store of our own for tests: KV version 2 and the Transit engine (ADR 0134 step 2b, ADR 0133 step 2b) | MPL-2.0 |
+
+**OpenBao** (`ghcr.io/openbao/openbao`, MPL-2.0) is the open-source fork of HashiCorp Vault (from its
+last MPL-licensed release), developed under the Linux Foundation (OpenSSF). It is here because the
+Vault KV v2 adapter and the resolver of ADR 0134 and the Transit adapter of ADR 0133 must be
+tested against a real store of the shape customers run: Vault or OpenBao. **Why a separate service
+and not a dependency:** it is a server, run in its own container under the compose profile
+`secret-store` (`deploy/secret-store/`) and on the test cluster
+(`deploy/kubernetes/transip-test/secret-store/`); no Python package, no client library (the adapters
+speak its HTTP API through `httpx`, ADR 0134 point 13), no line of it in the application image, and
+nothing of it in the production shape, so `scripts/check-licenses.sh` and the licence list of
+CLAUDE.md are untouched. MPL-2.0 is file-level copyleft and we neither modify nor link it; the
+image is used as published. **Maintenance
+check, 2026-12-20:** the registry lists 2.7.4 as the newest 2.x release, in a line of minor
+releases (2.6.x to 2.7.x) that continues; it speaks the Vault KV v2 and Transit API that the
+adapters need. Pinned by tag and digest in `docker-compose.yml` and in the cluster manifest, and
+moved together by Renovate (one group, `renovate.json`). The static seal and the one-node raft storage are
+test choices: a production store is the customer's own, and this image is never offered as one.

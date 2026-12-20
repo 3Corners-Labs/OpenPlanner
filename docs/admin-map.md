@@ -44,6 +44,7 @@ forms and reading; a sub-page is `standard` unless the register lists it as wide
 | Advanced settings › Proxy | `/admin/settings/proxy` | `settings.platform.view` | standard | – |
 | Advanced settings › Settings | `/admin/settings/values` | `settings.platform.view` | standard | – |
 | Advanced settings › Configuration package | `/admin/settings/package` | `settings.platform.manage` | standard | – |
+| Advanced settings › Texts | `/admin/settings/texts` | `texts.global.manage` | standard | `/admin/settings/texts/{text_locale}` |
 
 ## Top bar
 
@@ -65,7 +66,7 @@ Side navigation: *Organisations*. A row *Tab › Sub-tab* is a sub-tab of that t
 | Overview | `/admin/organisations/{org}` | `organisation.view` | wide | `/admin/organisations/{org}/edit`, `/admin/organisations/{org}/delete` |
 | Overview › Settings | `/admin/organisations/{org}/settings` | `settings.organisation.manage` | standard | – |
 | Overview › Embedding | `/admin/organisations/{org}/embedding` | `embedding.manage` | standard | – |
-| Overview › Skills and capacity | `/admin/organisations/{org}/skills` | `organisation.view` | standard | `/admin/organisations/{org}/skills/{skill_id}`, `/admin/organisations/{org}/skills/{skill_id}/archive`, `/admin/organisations/{org}/capacity/{pool_id}`, `/admin/organisations/{org}/capacity/{pool_id}/archive`, `/admin/organisations/{org}/capacity/{pool_id}/staffing`, `/admin/organisations/{org}/capacity/{pool_id}/staffing/{rule_id}`, `/admin/organisations/{org}/capacity/{pool_id}/staffing/{rule_id}/split`, `/admin/organisations/{org}/capacity/{pool_id}/exceptions`, `/admin/organisations/{org}/capacity/{pool_id}/exceptions/{override_id}` |
+| Overview › Skills and capacity | `/admin/organisations/{org}/skills` | `organisation.view` | standard | `/admin/organisations/{org}/skills/chain`, `/admin/organisations/{org}/skills/{skill_id}`, `/admin/organisations/{org}/skills/{skill_id}/archive`, `/admin/organisations/{org}/capacity/{pool_id}`, `/admin/organisations/{org}/capacity/{pool_id}/archive`, `/admin/organisations/{org}/capacity/{pool_id}/staffing`, `/admin/organisations/{org}/capacity/{pool_id}/staffing/{rule_id}`, `/admin/organisations/{org}/capacity/{pool_id}/staffing/{rule_id}/split`, `/admin/organisations/{org}/capacity/{pool_id}/exceptions`, `/admin/organisations/{org}/capacity/{pool_id}/exceptions/{override_id}` |
 | Overview › Authentication | `/admin/organisations/{org}/login` | `identity_providers.view` | standard | `/admin/organisations/{org}/login/new`, `/admin/organisations/{org}/login/{idp_key}` |
 | Overview › Configuration | `/admin/organisations/{org}/configuration` | `settings.organisation.manage` | standard | – |
 | Overview › Usage | `/admin/organisations/{org}/usage` | `reports.view` | wide | – |

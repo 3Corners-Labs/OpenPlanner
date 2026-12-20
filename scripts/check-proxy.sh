@@ -19,7 +19,9 @@
 # (only the login passes, the portal's cookies stay out, nothing in an answer acts on the whole
 # origin) and in pass 5 against the Keycloak image docker-compose.yml pins (what a browser needs
 # loads, the admin console and realm master do not, the console works on the loopback, the staff
-# directory's calls work). Pass 4 shows that every hop on the host goes to a fixed address and
+# directory's calls work). Pass 6 puts the webhooks on a host of their own, with a list of networks
+# (ADR 0124 point 11: POST only, at most 64 KiB, nothing logged, the portal's name refuses them).
+# Pass 4 shows that every hop on the host goes to a fixed address and
 # fails closed while its container is down, even when an impostor answers the container's name as
 # the host's DNS could (ADR 0125 step 2).
 # Used by CI and by `make proxy-check`. Needs docker with compose v2, bash, curl and openssl.
@@ -68,6 +70,10 @@ chmod 644 "$certs/pebble.minica.pem"
 
 resolve="--resolve booking.test:18443:127.0.0.1"
 fail() { echo "proxy check failed: $1" >&2; compose logs proxy >&2; exit 1; }
+
+# The webhook rule of ADR 0124 point 11: the assertions for every pass and pass 6.
+# shellcheck source=scripts/check-proxy-webhooks.sh
+. scripts/check-proxy-webhooks.sh
 
 wait_for_proxy() {
   for _ in $(seq 1 30); do
@@ -442,6 +448,55 @@ else:
   echo "  proxy.log: $verdict lines of JSON, no request in them"
 }
 
+waf_mode_is() { # waf_mode_is MODE: wait until the proxy reports it runs the WAF in MODE
+  for _ in $(seq 1 20); do
+    proxy_report | grep -q "^waf_mode=$1\$" && return 0
+    sleep 1
+  done
+  fail "the proxy does not run the WAF in $1 mode ($(proxy_report | grep '^waf_mode'))"
+}
+
+waf_check() { # ADR 0129 step 4: findings reduced in both modes, refused in block, webhooks left out
+  # An injection in a request whose path looks like a management link: detect lets it through,
+  # block refuses it, and neither the path nor the payload may reach the proxy's logs.
+  attack='https://booking.test:18443/b/checkproxywaftoken0123?q=1%27%20UNION%20SELECT%20password%20FROM%20staff--'
+  waf_mode_is detect
+  [ "$(status_of "$attack")" != "403" ] || fail "the WAF refused a request in detect mode"
+  proxy_document "render_document({'proxy_waf_mode': 'block'})"
+  waf_mode_is block
+  [ "$(status_of "$attack")" = "403" ] || fail "the WAF did not refuse an injection in block mode"
+  # The webhook gate answers for itself (a 404 or 403 of its own), so whether the WAF looked is
+  # read from the log: a finding with the path class webhook below.
+  status_of -X POST -H 'Content-Type: application/json' --data '{"q":"<script>alert(1)</script>"}' \
+    https://booking.test:18443/webhooks/checkproxy >/dev/null
+  proxy_document "render_document({})"
+  waf_mode_is detect
+  verdict="$(compose exec -T web python -c "
+from pathlib import Path
+from app.adapters.proxy_log import FileProxyLog
+lines = FileProxyLog(Path('/srv/proxy-status')).tail(500)
+if any(word in line for line in lines for word in ('checkproxywaftoken0123', 'UNION')):
+    print('request')
+elif any('\"path_class\":\"webhook\"' in line for line in lines):
+    print('webhook')
+elif not any('\"WAF finding\"' in line and '\"attack\":\"sqli\"' in line
+             and '\"path_class\":\"booking-management\"' in line for line in lines):
+    print('none')
+else:
+    print('ok')")"
+  case $verdict in
+    request) fail "a WAF finding carried the request's path or payload into proxy.log" ;;
+    webhook) fail "the WAF inspected a webhook, which only its signature check judges" ;;
+    none) fail "the WAF wrote no reduced sqli finding for the request to /b/ to proxy.log" ;;
+    ok) ;;
+    # Nothing printed (web not running, an import that failed) is no pass either.
+    *) fail "the WAF check could not read proxy.log (${verdict:-no answer from web})" ;;
+  esac
+  compose logs proxy 2>&1 | grep -q 'checkproxywaftoken0123\|UNION' \
+    && fail "a WAF finding carried the request's path or payload to the proxy's stderr"
+  echo "  WAF: detect passes, block refuses with 403, webhooks left out, findings reduced"
+}
+
 edge_checks() { # redirect, machine paths, body limit, non-root, standards: the same in every pass
   redirect="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: booking.test' 'http://127.0.0.1:18080/g/x?a=1')"
   [ "$redirect" = "308 https://booking.test/g/x?a=1" ] || fail "port 80 does not redirect ($redirect)"
@@ -454,12 +509,14 @@ edge_checks() { # redirect, machine paths, body limit, non-root, standards: the 
   hsts_checks
   forged_header_check
   proxy_log_check
+  waf_check
+  webhook_rule_checks booking.test
 }
 
 # The provider of pass 3 (ADR 0126): it answers every request with 200 and the Cookie,
 # X-Forwarded-For (ADR 0129) and X-Forwarded-Port headers it was given, sets every header an
 # answer must not get through to the browser, and prints each path it serves. It runs in web's
-# image on the edge network as idp-probe:8080.
+# image on the edge network at a fixed address (idp_probe_address), also known to web as idp-probe.
 idp_probe_code='
 import http.server, json
 FORGED = [
@@ -526,10 +583,16 @@ print("reachable" if asyncio.run(directory.reachable()) else "unreachable")
 # The headers the route drops, read from where they are written (deploy/proxy/idp.caddy).
 dropped_headers="$(sed -n 's/^[[:space:]]*header_down -\([^[:space:]]*\)$/\1/p' deploy/proxy/idp.caddy)"
 
-start_idp_probe() { # the provider of pass 3, on the edge network as idp-probe:8080
+# A fixed address below .8, which docker-compose.yml keeps for its own (.2 to .4) and this script
+# for Pebble (.5): the proxy refuses a name in IDP_UPSTREAM (ADR 0125 step 3).
+# not a pin: a fixed IPv4 address, not a version
+idp_probe_address=172.31.240.6
+
+start_idp_probe() { # the provider of pass 3, on the edge network at $idp_probe_address:8080
   image="$(docker inspect -f '{{.Config.Image}}' "$(compose ps -q web)")"
   docker rm -f "$project-idp-probe" >/dev/null 2>&1 || true
-  docker run -d --rm --name "$project-idp-probe" --network "${project}_edge" --network-alias idp-probe \
+  docker run -d --rm --name "$project-idp-probe" --network "${project}_edge" --ip "$idp_probe_address" \
+    --network-alias idp-probe \
     --entrypoint python "$image" -I -c "$idp_probe_code" >/dev/null
 }
 
@@ -869,7 +932,7 @@ echo "pass 2 ok: own certificate from files, redirect, body limit, non-root, TLS
 # leads to a probe that answers like a hostile provider.
 unset PROXY_CERT_FILE PROXY_KEY_FILE
 start_idp_probe
-export PROXY_INTERNAL=true PROXY_IDP_UPSTREAM=idp-probe:8080
+export PROXY_INTERNAL=true PROXY_IDP_UPSTREAM="$idp_probe_address:8080"
 compose up -d --force-recreate --wait proxy
 wait_for_proxy
 issuer | grep -q 'Caddy Local Authority' || fail "the internal authority did not issue the certificate ($(issuer))"
@@ -960,6 +1023,8 @@ keycloak_checks
 compose stop idp >/dev/null 2>&1
 echo "pass 5 ok: the bundled Keycloak's login, assets and account console pass the route; its admin console, REST API and realm master do not; the console works on the loopback; the staff directory works on the internal network"
 unset PROXY_INTERNAL PROXY_IDP_UPSTREAM
+
+webhook_host_pass # pass 6 (scripts/check-proxy-webhooks.sh)
 
 # A half-configured own certificate must stop the container, never serve plain HTTP.
 export PROXY_CERT_FILE=/pebble/own.crt

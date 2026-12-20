@@ -23,7 +23,14 @@ from starlette.responses import HTMLResponse, RedirectResponse, Response
 from app.admin.authz import AdminContext, RequirePermission
 from app.admin.forms import Field, FormData, done_message, raise_refusal, read_form, redirect_done
 from app.admin.message_routes import PART_LABELS, PURPOSE_LABELS, LocaleTab
-from app.admin.pages import Locale, SameOrigin, organisation_header, page
+from app.admin.pages import (
+    Locale,
+    SameOrigin,
+    app_translator,
+    checked_text_locale,
+    organisation_header,
+    page,
+)
 from app.domain.agent_term import MAX_TERM_LENGTH, MIN_TERM_LENGTH, TERM_SINGULAR
 from app.domain.authorization import Permission
 from app.domain.channels import ChannelKind
@@ -31,10 +38,9 @@ from app.domain.errors import DomainError, ErrorCode
 from app.domain.message_texts import BLOCKS_BY_KEY
 from app.domain.organisation_text_service import OrganisationTextService, OrganisationTextView
 from app.domain.text_overrides import EDITABLE_BY_KEY, EDITABLE_TEXTS, Area, EditableText
-from app.i18n import BoundGettext, Translator
+from app.i18n import BoundGettext
 from app.web.errors import FormError
 from app.web.locale import RequestLocale
-from app.web.protection import RejectedRequest
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
 
@@ -94,12 +100,6 @@ def _service(request: Request) -> OrganisationTextService:
     return service
 
 
-def _translator(request: Request) -> Translator:
-    """Return the application's translator."""
-    translator: Translator = request.app.state.translator
-    return translator
-
-
 def _url(org: str, text_locale: str) -> str:
     """Return the editor of organisation ``org`` in ``text_locale``."""
     return f"/admin/organisations/{org}/texts/{text_locale}"
@@ -152,7 +152,7 @@ def _sections(
     _: BoundGettext,
 ) -> list[TextSection]:
     """Return one section per message and one for the pages, with the text in effect."""
-    translator = _translator(request)
+    translator = app_translator(request)
     sections: dict[str, TextSection] = {}
     for spec in EDITABLE_TEXTS:
         own = stored.get((text_locale, spec.key))
@@ -184,7 +184,7 @@ async def _editor(
 ) -> HTMLResponse:
     """Render the editor of one locale."""
     view: OrganisationTextView = await _service(request).view(context.principal, org)
-    translator = _translator(request)
+    translator = app_translator(request)
     tabs = [
         LocaleTab(code, translator.gettext(code, "language.autonym"), code == text_locale)
         for code in translator.locales
@@ -210,17 +210,10 @@ async def _editor(
     return response
 
 
-def _text_locale(request: Request, value: str) -> str:
-    """Return ``value`` if texts can be written in it, else refuse with 404."""
-    if value not in _translator(request).locales:
-        raise RejectedRequest(404)
-    return value
-
-
 @router.get("/organisations/{org}/texts", response_class=HTMLResponse)
 async def texts(request: Request, org: str, context: Open) -> Response:
     """Open the editor in the default locale."""
-    return RedirectResponse(_url(org, _translator(request).locales[0]), status_code=303)
+    return RedirectResponse(_url(org, app_translator(request).locales[0]), status_code=303)
 
 
 @router.get("/organisations/{org}/texts/{text_locale}", response_class=HTMLResponse)
@@ -228,7 +221,7 @@ async def texts_in(
     request: Request, locale: Locale, org: str, text_locale: str, context: Open
 ) -> HTMLResponse:
     """Show the organisation's texts of one locale."""
-    code = _text_locale(request, text_locale)
+    code = checked_text_locale(request, text_locale)
     return await _editor(request, locale, context, org, code, FormData({}, locale.gettext))
 
 
@@ -237,9 +230,9 @@ async def save_texts(
     request: Request, locale: Locale, org: str, text_locale: str, _: SameOrigin, context: Change
 ) -> Response:
     """Save the texts of one locale; an empty or unchanged shipped text keeps the default."""
-    code = _text_locale(request, text_locale)
+    code = checked_text_locale(request, text_locale)
     form = await read_form(request, locale)
-    translator = _translator(request)
+    translator = app_translator(request)
     submitted: dict[str, str | None] = {}
     for key in EDITABLE_BY_KEY:
         if key not in form.values:

@@ -20,11 +20,15 @@ PROXY = {
     # ADR 0129: the edge in front, and the floors and locks of the portal's proxy settings.
     "proxy_trusted_networks",
     "proxy_protocol_networks",
+    # ADR 0124 point 11: the sources the proxy lets through to /webhooks/*.
+    "webhook_proxy_networks",
     "proxy_max_read_header_seconds",
     "proxy_max_read_body_seconds",
     "proxy_max_write_seconds",
     "proxy_max_idle_seconds",
     "proxy_portal_locked",
+    # ADR 0129 step 4: the WAF's floor, the host's kill switch.
+    "proxy_min_waf_mode",
 }
 """Read by the proxy container only, from ``proxy.env``."""
 

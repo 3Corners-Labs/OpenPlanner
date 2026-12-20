@@ -15,9 +15,11 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from app.adapters.bootstrap import GENERATED
 from app.config import Settings
 from app.domain.settings_registry import BY_KEY
+from app.domain.tenancy import EU_MEMBER_STATES
 from app.domain.web_transport import BUNDLED_IDP_DISCOVERY_URL, BUNDLED_IDP_UPSTREAM
 from tests.fakes import updater_host
 from tests.fakes.updater_host import digest
+from tests.support.bundle import make_bundle
 from tests.support.compose import compose_file, fixed_address
 
 REPO = Path(__file__).parents[2]
@@ -35,6 +37,7 @@ TOOLS = (
 SYSTEM = (
     *("awk", "base64", "cat", "chmod", "cp", "date", "dirname", "env", "grep", "head"),
     *("hostname", "install", "mkdir", "mktemp", "mv", "rm", "sed", "sort", "tail", "tr", "uniq"),
+    *("find", "tar"),  # a release bundle (ADR 0116 point 11)
 )
 KEYS = tuple(BY_KEY[key].env for key in GENERATED)
 IDP_UPSTREAM = BUNDLED_IDP_UPSTREAM
@@ -143,7 +146,7 @@ def host(tmp_path: Path) -> Host:
     shutil.copy(REPO / "scripts" / "install.sh", host.checkout / "scripts" / "install.sh")
     # The bundled identity provider is rendered on the host (ADR 0106 step 5), at the fixed
     # addresses both scripts read (ADR 0125 step 2).
-    for script in ("render-keycloak-realm.sh", "fixed-addresses.sh"):
+    for script in ("render-keycloak-realm.sh", "fixed-addresses.sh", "bundle-lib.sh"):
         shutil.copy(REPO / "scripts" / script, host.checkout / "scripts" / script)
     (host.checkout / "deploy" / "keycloak").mkdir(parents=True)
     shutil.copy(
@@ -1784,3 +1787,251 @@ def test_the_two_edge_lists_stand_apart(host: Host) -> None:
     assert text.count("in front of this proxy (ADR 0129)") == 1
     assert "PROXY_PROTOCOL_NETWORKS" not in host.settings("proxy.env")
     assert host.settings("proxy.env").get("PROXY_TRUSTED_NETWORKS") == "192.0.2.10"
+
+
+# Offline: --bundle takes the release from a bundle instead of the registry (ADR 0116 point 11) --
+
+
+def test_a_bundle_replaces_the_pull_and_the_verify_of_the_registry(host: Host) -> None:
+    bundle = make_bundle(host.root, "1.4.0")
+
+    result = host.run(
+        "--mode", "production", "--non-interactive", "--bundle", str(bundle), **PRODUCTION
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert not host.ran("docker pull")
+    assert not host.ran("cosign verify ")
+    assert host.ran("cosign verify-blob ")
+    pins = host.settings(".env.update")
+    assert pins["OPENPLANNER_IMAGE"] == f"{IMAGE}:1.4.0"
+    assert pins["OPENPLANNER_PROXY_IMAGE"] == f"{PROXY_IMAGE}:1.4.0"
+    assert host.ran("docker tag sha256:")
+    assert host.ran(f"{IMAGE}:1.4.0")
+    # Nothing of the network: no package manager, no release lookup.
+    assert not host.ran("apt-get")
+    assert not host.ran("api.github.com")
+    # The worker reads the release index from the data volume, put there after the start.
+    assert host.settings(".env")["UPDATE_INDEX_URL"] == "file:///srv/data/release-index.json"
+    assert host.after_start("cp ")
+    assert host.ran("web:/srv/data/release-index.json")
+    assert not (host.checkout / ".bundle-stage").exists()
+
+
+def test_a_bundle_that_does_not_verify_changes_nothing(host: Host) -> None:
+    bundle = make_bundle(host.root, "1.4.0")
+    host.given("fail", "cosign\n")
+
+    result = host.run("--mode", "lab", "--non-interactive", "--bundle", str(bundle))
+
+    assert result.returncode == 1
+    assert "not signed by a release" in result.stderr
+    assert not host.file(".env.update").exists()
+    assert not host.ran("docker load")
+
+
+def test_a_bundle_of_another_version_than_asked_is_refused(host: Host) -> None:
+    bundle = make_bundle(host.root, "1.4.0")
+
+    result = host.run(
+        "--mode", "lab", "--non-interactive", "--bundle", str(bundle), "--version", "1.5.0"
+    )
+
+    assert result.returncode == 1
+    assert "not a usable release bundle for 1.5.0" in result.stderr
+    assert not (host.checkout / ".bundle-stage").exists()  # nothing stays unpacked after a refusal
+
+
+def test_the_update_source_lands_in_the_updater_and_its_library_next_to_it(host: Host) -> None:
+    source = host.root / "bundles"
+    source.mkdir()
+
+    result = host.run(
+        "--mode", "lab", "--non-interactive", "--update-source", str(source), **PRODUCTION
+    )
+
+    assert result.returncode == 0, result.stderr
+    text = (host.staged / "etc/openplanner/updater.env").read_text()
+    assert f"UPDATE_SOURCE=file://{source}\n" in text
+    library = host.staged / "usr/local/sbin/openplanner-bundle-lib.sh"
+    assert library.read_text() == (REPO / "scripts/bundle-lib.sh").read_text()
+    assert mode(library) == 0o644
+
+
+def test_a_rerun_without_an_update_source_keeps_the_one_set_before(host: Host) -> None:
+    source = host.root / "bundles"
+    source.mkdir()
+    host.run("--mode", "lab", "--non-interactive", "--update-source", str(source), **PRODUCTION)
+
+    result = host.run("--mode", "lab", "--non-interactive", **PRODUCTION)
+
+    assert result.returncode == 0, result.stderr
+    text = (host.staged / "etc/openplanner/updater.env").read_text()
+    assert f"UPDATE_SOURCE=file://{source}\n" in text
+
+
+def test_an_index_address_of_the_operator_is_kept_and_said_so(host: Host) -> None:
+    bundle = make_bundle(host.root, "1.4.0")
+    host.run("--mode", "lab", "--non-interactive", "--bundle", str(bundle))
+    env = host.file(".env")
+    env.write_text(
+        env.read_text().replace(
+            "UPDATE_INDEX_URL=file:///srv/data/release-index.json",
+            "UPDATE_INDEX_URL=https://mirror.example.nl/index.json",
+        )
+    )
+
+    result = host.run("--mode", "lab", "--non-interactive", "--bundle", str(bundle))
+
+    assert host.settings(".env")["UPDATE_INDEX_URL"] == "https://mirror.example.nl/index.json"
+    assert "the worker keeps reading it" in result.stderr
+
+
+def test_a_shared_installation_is_refused_in_production_before_anything_is_written(
+    host: Host,
+) -> None:
+    """ADR 0138 point 4: the preflight stops a shared production host while steps are open."""
+    result = host.run(
+        "--mode", "production", "--tenancy", "shared", "--non-interactive", **PRODUCTION
+    )
+
+    assert result.returncode == 1
+    assert "--tenancy shared is refused in production until ADR 0138 is built" in result.stderr
+    assert not host.file(".env").exists()
+    assert not host.ran(" up -d")
+
+
+def test_an_unknown_tenancy_is_refused(host: Host) -> None:
+    result = host.run("--mode", "test", "--tenancy", "both", "--non-interactive")
+
+    assert result.returncode == 1
+    assert "--tenancy must be single or shared, not 'both'" in result.stderr
+
+
+def test_a_shared_test_installation_records_the_mode_and_the_country(host: Host) -> None:
+    """ADR 0138 points 3 and 21: the mode and the hosting country go into .env."""
+    result = host.run(
+        "--mode",
+        "test",
+        "--version",
+        "1.4.0",
+        "--tenancy",
+        "shared",
+        "--non-interactive",
+        TLS_DOMAIN="test.example.nl",
+        ACME_EMAIL="ops@example.nl",
+    )
+
+    assert result.returncode == 0, result.stderr
+    env = host.settings(".env")
+    assert env["TENANCY_MODE"] == "shared"
+    assert env["HOSTING_COUNTRY"] == "NL"
+
+
+def test_a_new_installation_without_the_option_stays_single(host: Host) -> None:
+    result = host.run("--mode", "production", "--non-interactive", **PRODUCTION)
+
+    assert result.returncode == 0, result.stderr
+    assert "TENANCY_MODE" not in host.settings(".env")  # the default, single (ADR 0138)
+
+
+def test_a_shared_env_in_production_and_a_changed_tenancy_need_a_person(host: Host) -> None:
+    """ADR 0138: an existing .env is never switched by the option; production refuses shared."""
+    host.file(".env").write_text(
+        "ENVIRONMENT=prod\nPUBLIC_BASE_URL=https://afspraak.example.nl\nTENANCY_MODE=shared\n"
+    )
+
+    shared = host.run("--mode", "production", "--non-interactive", **PRODUCTION)
+
+    assert shared.returncode == 1
+    assert "TENANCY_MODE=shared is refused in production until ADR 0138 is built" in shared.stderr
+    assert not host.ran(" up -d")
+
+    host.file(".env").write_text("ENVIRONMENT=test\nPUBLIC_BASE_URL=https://test.example.nl\n")
+    changed = host.run(
+        "--mode",
+        "test",
+        "--tenancy",
+        "shared",
+        "--non-interactive",
+        TLS_DOMAIN="test.example.nl",
+        ACME_EMAIL="ops@example.nl",
+    )
+
+    assert changed.returncode == 1
+    assert "TENANCY_MODE is single in .env and --tenancy asks shared" in changed.stderr
+
+
+def test_a_hosting_country_that_is_no_code_stops_before_anything_is_written(host: Host) -> None:
+    result = host.run(
+        "--mode",
+        "test",
+        "--tenancy",
+        "shared",
+        "--non-interactive",
+        TLS_DOMAIN="test.example.nl",
+        ACME_EMAIL="ops@example.nl",
+        HOSTING_COUNTRY="Netherlands",
+    )
+
+    assert result.returncode == 1
+    assert "HOSTING_COUNTRY must be a two-letter country code" in result.stderr
+    assert not host.file(".env").exists()
+
+
+def test_a_shared_installation_outside_the_european_union_stops_before_anything_is_written(
+    host: Host,
+) -> None:
+    result = host.run(
+        "--mode",
+        "test",
+        "--tenancy",
+        "shared",
+        "--non-interactive",
+        TLS_DOMAIN="test.example.nl",
+        ACME_EMAIL="ops@example.nl",
+        HOSTING_COUNTRY="us",
+    )
+
+    assert result.returncode == 1
+    assert "HOSTING_COUNTRY=US: a shared installation runs in a member state" in result.stderr
+    assert not host.file(".env").exists()
+
+
+def test_the_installer_knows_the_member_states_of_the_domain() -> None:
+    text = (REPO / "scripts" / "install.sh").read_text(encoding="utf-8")
+    listed = re.search(r"^EU_MEMBER_STATES='([A-Z ]+)'$", text, re.MULTILINE)
+
+    assert listed is not None
+    assert set(listed.group(1).split()) == EU_MEMBER_STATES
+
+
+def test_help_lists_every_option_line_of_the_header() -> None:
+    result = subprocess.run(  # noqa: S603 - our own script, fixed arguments
+        ["/bin/bash", str(REPO / "scripts" / "install.sh"), "--help"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert "--proxy-protocol" in result.stdout
+    assert "--tenancy single|shared" in result.stdout
+    assert "0. host packages" not in result.stdout
+
+
+def test_a_tenancy_mode_the_application_does_not_know_needs_a_person(host: Host) -> None:
+    host.file(".env").write_text(
+        "ENVIRONMENT=test\nPUBLIC_BASE_URL=https://test.example.nl\nTENANCY_MODE=Shared\n"
+    )
+
+    result = host.run(
+        "--mode",
+        "test",
+        "--non-interactive",
+        TLS_DOMAIN="test.example.nl",
+        ACME_EMAIL="ops@example.nl",
+    )
+
+    assert result.returncode == 1
+    assert "TENANCY_MODE=Shared: it must be single or shared" in result.stderr
+    assert not host.ran(" up -d")

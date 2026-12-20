@@ -6,8 +6,8 @@ last logged in, were active and logged out.
 
 Who you see depends on your own role:
 
-- **Organisation admin** and **Compliance and privacy**: staff of your own organisations and
-  their groups.
+- **Organisation admin**, **Evaluation admin** and **Compliance and privacy**: staff of your
+  own organisations and their groups.
 - **Group admin**: staff of your own groups.
 - **Superuser**: everyone.
 
@@ -51,7 +51,9 @@ IdP team changes rights there.
   `-3` and so on. The user name cannot be changed afterwards; the email address remains the
   address for the invitation, the password reset and calendar invitations, and also works to
   log in. The superuser sets the suffix (*User name suffix*); a change applies to new accounts
-  only.
+  only. Existing accounts keep their suffix, and the settings row lists how many accounts still
+  carry each replaced suffix; it keeps going to the platform login until none does, and is then
+  forgotten.
 - **Invited, not logged in yet**: people you created who have not logged in. You can resend the
   invitation.
   The list and a person's page show the **user name** next to the **e-mail address**: either
@@ -147,6 +149,28 @@ Erasing also happens by itself. A person who has not logged in for 365 days (the
 sets this in *Advanced settings*, 90 to 1825 days: *Erase staff data after*) is erased by the
 worker, once a day, as a system event `staff.erased`. Someone who comes back before that
 moment is kept.
+
+### Suspend automatically after a long absence
+
+An organisation admin can switch **Suspend staff automatically after a long absence** off or on (the
+organisation's settings, *Staff*; on by default) and choose after how many days without a login,
+30 to 730 (default 180). The worker then suspends, once a day, everyone who has not logged in for
+that long, as a system event `staff.suspended` with the reason *inactive*, and ends their
+sessions. A person who belongs to several organisations is suspended only when all of them have
+switched this on and the longest period has passed. A superuser is never suspended this way.
+To get back in, the person asks an administrator with `staff.manage` to **lift the suspension**;
+they then have a fresh period to log in. Choose a period below *Erase staff data after*,
+otherwise the record is erased first.
+
+## Export the list for an access review
+
+Above the list, **Download as CSV (for an access review)** gives the list as it is shown now,
+with the same filters and only the people you may see. There is one row per role and place
+(organisation and group): name, email address, status, identity provider, first login, last login,
+last seen, whether the person is dormant, and the number of rights not recognised. A person
+without a place, such as a superuser, has one row without organisation. An erased person has no
+name or address. Every download is an audit event (`staff.exported`) with the number of people.
+If the list is too long for one file, narrow it with a filter.
 
 <!-- field: screen_name -->
 ## Screen name

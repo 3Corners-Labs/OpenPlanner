@@ -1,5 +1,5 @@
-"""Planning an organisation's contact center (ADR 0132 steps 1-2): the model, the prefix rules
-and what *Apply* takes from a plan."""
+"""Planning an organisation's contact center (ADR 0132 steps 1-3): the model, the prefix rules,
+flows, and what *Apply* takes from a plan."""
 
 from dataclasses import replace
 
@@ -135,6 +135,32 @@ def test_a_match_with_another_detail_is_in_the_way() -> None:
     assert line.state is ObjectState.IN_THE_WAY
 
 
+def test_a_match_of_an_earlier_version_is_out_of_date_and_another_detail_in_the_way() -> None:
+    flow = Wanted(
+        ObjectKind.FLOW, "DEMO_flow", "demo_flow", "OpenPlanner flow 2 abc", family="OpenPlanner "
+    )
+
+    def state(detail: str) -> ObjectState:
+        found = Found(ObjectKind.FLOW, "DEMO_flow", "demo_flow", detail, "f-1")
+        (only,) = compare([flow], Inventory((found,)), "DEMO")
+        return only.state
+
+    assert state("OpenPlanner flow 2 abc") is ObjectState.EXISTS
+    assert state("OpenPlanner flow 1 abc") is ObjectState.OUTDATED
+    assert state("") is ObjectState.IN_THE_WAY
+    assert state("made by hand") is ObjectState.IN_THE_WAY
+
+
+def test_every_value_of_a_key_is_read_in_order() -> None:
+    flow = Wanted(
+        ObjectKind.FLOW, "f", "f", spec=(("route", "a"), ("task_kind", "form"), ("route", "b"))
+    )
+
+    assert flow.spec_values("route") == ["a", "b"]
+    assert flow.spec_value("route") == "a"
+    assert flow.spec_value("nothing") == ""
+
+
 def test_a_taken_name_without_a_match_is_in_the_way_and_case_is_ignored() -> None:
     asset = wanted(ObjectKind.ASSET, "DEMO_openplanner", "video\nafspraken@voorbeeld.nl")
     held = Inventory((Found(ObjectKind.ASSET, "demo_OPENPLANNER", "chat\nanders@voorbeeld.nl"),))
@@ -167,6 +193,7 @@ def test_lines_come_in_the_order_objects_are_made() -> None:
     lines = compare(
         [
             wanted(ObjectKind.ENTRY_POINT, "DEMO_ep"),
+            wanted(ObjectKind.FLOW, "DEMO_flow"),
             wanted(ObjectKind.SKILL, "DEMO_intake"),
             wanted(ObjectKind.TEAM, "DEMO_balie"),
             wanted(ObjectKind.SITE, "DEMO"),
@@ -179,6 +206,7 @@ def test_lines_come_in_the_order_objects_are_made() -> None:
         ObjectKind.SKILL,
         ObjectKind.SITE,
         ObjectKind.TEAM,
+        ObjectKind.FLOW,
         ObjectKind.ENTRY_POINT,
     ]
     assert [kind for kind, _ in plan_kinds(lines)] == [line.kind for line in lines]
@@ -200,7 +228,7 @@ def line(
     return PlanLine(kind, name, state, found, ("demo",), own)
 
 
-def test_apply_makes_the_missing_objects_with_the_prefix_but_no_entry_point() -> None:
+def test_apply_makes_the_missing_objects_with_the_prefix_flows_and_entry_points_included() -> None:
     plan = ProvisioningPlan(
         "DEMO",
         (
@@ -209,10 +237,29 @@ def test_apply_makes_the_missing_objects_with_the_prefix_but_no_entry_point() ->
             line(ObjectKind.QUEUE, "DEMO_q", ObjectState.IN_THE_WAY, found="DEMO_q"),
             line(ObjectKind.CHANNEL, "eigen-kanaal", ObjectState.MISSING, own=False),
             line(ObjectKind.ASSET, "DEMO_openplanner", ObjectState.MISSING),
+            line(ObjectKind.FLOW, "DEMO_openplanner_flow", ObjectState.MISSING),
+            line(ObjectKind.FLOW, "DEMO_old_flow", ObjectState.OUTDATED, found="DEMO_old_flow"),
             line(ObjectKind.ENTRY_POINT, "DEMO_openplanner_workitem", ObjectState.MISSING),
         ),
     )
-    assert [made.name for made in to_create(plan)] == ["DEMO_nl", "DEMO_openplanner"]
+    assert [made.name for made in to_create(plan)] == [
+        "DEMO_nl",
+        "DEMO_openplanner",
+        "DEMO_openplanner_flow",
+        "DEMO_openplanner_workitem",
+    ]
+
+
+def test_a_flow_a_group_names_as_its_own_is_never_made_even_with_the_prefix() -> None:
+    own = Wanted(ObjectKind.FLOW, "DEMO_eigen", "demo_eigen", groups=("balie",), foreign=True)
+
+    plan = ProvisioningPlan("DEMO", compare([own], Inventory(()), "DEMO"))
+
+    (planned,) = plan.lines
+    assert planned.state is ObjectState.MISSING
+    assert planned.carries_prefix
+    assert to_create(plan) == []
+    assert apply_stop(plan, writes_allowed=True) is ApplyStop.NOTHING
 
 
 def test_apply_needs_a_plan_read_whole() -> None:
@@ -245,6 +292,10 @@ def test_the_digest_changes_with_what_apply_would_make_of_a_line() -> None:
 
     assert before.lines == after.lines
     assert plan_digest(before) != plan_digest(after)
+    own = replace(queue, foreign=True)
+    assert plan_digest(ProvisioningPlan("DEMO", compare([own], Inventory(()), "DEMO"))) != (
+        plan_digest(before)
+    )
 
 
 def test_one_rule_says_why_apply_would_make_nothing() -> None:

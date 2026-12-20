@@ -71,7 +71,13 @@ def test_web_listens_on_ipv4_only_so_the_proxy_arrives_from_the_trusted_address(
     assert f"FORWARDED_ALLOW_IPS:-{BUNDLED_PROXY_ADDRESS}}}" in script
 
 
-FIXED = (("proxy", "edge"), ("web", "edge"), ("idp", "edge"), ("idp-db", "idp-store"))
+FIXED = (
+    ("proxy", "edge"),
+    ("web", "edge"),
+    ("idp", "edge"),
+    ("idp-db", "idp-store"),
+    ("secret-store", "secret-store"),  # the test store (ADR 0134 step 2b), profile secret-store
+)
 """Every container another one reaches on the host, and the network it is reached on."""
 
 
@@ -97,6 +103,16 @@ def test_every_hop_on_the_host_has_a_fixed_address_no_container_is_handed_adr_01
     check = compose_file("deploy/proxy/compose.pebble.yml")
     pebble = check["services"]["pebble"]["networks"]["edge"]["ipv4_address"]
     assert ipaddress.IPv4Address(pebble) not in taken  # scripts/check-proxy.sh's CA
+    # The provider stand-in of pass 3 (ADR 0125 step 3): a fixed address of its own, never a name.
+    script = (REPO / "scripts/check-proxy.sh").read_text()
+    match = re.search(r"^idp_probe_address=(\S+)$", script, re.M)
+    assert match, "scripts/check-proxy.sh gives the pass 3 probe no fixed address"
+    probe = ipaddress.IPv4Address(match.group(1))
+    edge = _ipv4_pool("edge")
+    assert probe in ipaddress.IPv4Network(edge["subnet"])
+    assert probe not in ipaddress.IPv4Network(edge["ip_range"])
+    assert probe not in taken
+    assert probe != ipaddress.IPv4Address(pebble)
 
 
 def test_the_hops_name_those_addresses_wherever_they_are_written_adr_0125() -> None:

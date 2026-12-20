@@ -5,6 +5,8 @@ from pydantic import ValidationError
 
 from app.config import Settings
 from app.domain.event_schema import Envelope
+from app.domain.settings_registry import BY_KEY
+from app.domain.tenancy import TenancyMode
 from app.domain.web_transport import BUNDLED_IDP_ADDRESS, BUNDLED_IDP_DISCOVERY_URL
 from app.i18n.dates import ClockStyle
 
@@ -81,6 +83,13 @@ def test_production_is_the_default_and_refuses_development_defaults(
 
     with pytest.raises(ValueError, match="SIMULATOR_ENABLED"):
         Settings(**production, simulator_enabled=True)  # type: ignore[arg-type]
+    # ADR 0138 point 3: no installation shared by several controllers until ADR 0138 is built.
+    with pytest.raises(ValueError, match="TENANCY_MODE=shared is not allowed in production"):
+        Settings(**production, tenancy_mode="shared", hosting_country="NL")  # type: ignore[arg-type]
+    assert Settings(**production, tenancy_mode="single").tenancy_mode is TenancyMode.SINGLE  # type: ignore[arg-type]
+    # ADR 0137 point 2: the sign-up of evaluation organisations never opens in production.
+    with pytest.raises(ValueError, match="EVALUATION_SIGNUP_ENABLED"):
+        Settings(**production, evaluation_signup_enabled=True)  # type: ignore[arg-type]
     # ADR 0059: production follows releases, on a superuser's click.
     with pytest.raises(ValueError, match="UPDATE_CHANNEL"):
         Settings(**production, update_channel="rc")  # type: ignore[arg-type]
@@ -160,6 +169,14 @@ def test_the_simulator_is_off_unless_switched_on(monkeypatch: pytest.MonkeyPatch
     assert not Settings(environment="dev").simulator_enabled
     monkeypatch.setenv("SIMULATOR_ENABLED", "true")
     assert Settings(environment="test").simulator_enabled
+
+
+def test_the_evaluation_sign_up_is_off_unless_switched_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ADR 0137 point 2: a demo installation opens the sign-up; nothing else does."""
+    monkeypatch.delenv("EVALUATION_SIGNUP_ENABLED", raising=False)
+    assert not Settings(environment="test").evaluation_signup_enabled
+    monkeypatch.setenv("EVALUATION_SIGNUP_ENABLED", "true")
+    assert Settings(environment="test").evaluation_signup_enabled
 
 
 def test_production_webex_needs_secrets_and_the_encryption_key() -> None:
@@ -264,16 +281,63 @@ def test_each_category_has_its_own_retention() -> None:
 
 
 def test_a_development_installation_lists_what_production_would_refuse() -> None:
-    problems = Settings(environment="dev", simulator_enabled=True).production_problems()
+    problems = Settings(
+        environment="dev", simulator_enabled=True, evaluation_signup_enabled=True
+    ).production_problems()
 
     assert [p.code for p in problems] == [
         "simulator_enabled",
+        "evaluation_signup_enabled",
         "management_token_key",
         "public_base_url",
         "session_secret",
     ]
     assert problems[0].variable == "SIMULATOR_ENABLED"
     assert problems[0].message == "SIMULATOR_ENABLED is not allowed in production"
+    # ADR 0137 point 2: System status says production would refuse the open sign-up.
+    assert problems[1].variable == "EVALUATION_SIGNUP_ENABLED"
+    assert (
+        problems[1].message == "EVALUATION_SIGNUP_ENABLED is not allowed in production (ADR 0137)"
+    )
+
+
+def test_single_is_the_default_tenancy_and_the_country_is_not_stated(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ADR 0138: an installation is one controller's unless the host says otherwise."""
+    monkeypatch.delenv("TENANCY_MODE", raising=False)
+    monkeypatch.delenv("HOSTING_COUNTRY", raising=False)
+    settings = Settings(environment="test")
+    assert settings.tenancy_mode is TenancyMode.SINGLE
+    assert settings.hosting_country is None
+    assert Settings(environment="test", hosting_country="").hosting_country is None
+    assert Settings(environment="test", hosting_country="  ").hosting_country is None
+    monkeypatch.setenv("TENANCY_MODE", "")
+    assert Settings(environment="test").tenancy_mode is TenancyMode.SINGLE
+    assert Settings(environment="test", hosting_country=" nl ").hosting_country == "NL"
+
+
+@pytest.mark.parametrize("country", ["Netherlands", "NLD", "N1", "ZZ"])
+def test_a_hosting_country_is_a_two_letter_code(country: str) -> None:
+    with pytest.raises(ValidationError, match="HOSTING_COUNTRY"):
+        Settings(environment="test", hosting_country=country)
+
+
+def test_a_shared_test_installation_lists_both_tenancy_conditions() -> None:
+    """ADR 0138 points 3 and 21: System status names what production would refuse."""
+    problems = Settings(
+        environment="test", tenancy_mode=TenancyMode.SHARED, hosting_country="CH"
+    ).production_problems()
+
+    tenancy = [p for p in problems if p.variable in ("TENANCY_MODE", "HOSTING_COUNTRY")]
+    assert [(p.code, p.variable) for p in tenancy] == [
+        ("tenancy_shared_unfinished", "TENANCY_MODE"),
+        ("tenancy_hosting_country", "HOSTING_COUNTRY"),
+    ]
+    inside = Settings(environment="test", tenancy_mode=TenancyMode.SHARED, hosting_country="NL")
+    assert "tenancy_hosting_country" not in {p.code for p in inside.production_problems()}
+    single = Settings(environment="test", hosting_country="CH").production_problems()
+    assert not {p.code for p in single} & {"tenancy_shared_unfinished", "tenancy_hosting_country"}
 
 
 def test_production_refuses_with_the_first_problem_in_the_same_words() -> None:
@@ -328,3 +392,24 @@ def test_a_proxy_timeout_below_the_proxys_minimum_is_refused(key: str) -> None:
     with pytest.raises(ValidationError):
         Settings(environment="dev", **{key: minimum - 1})
     assert getattr(Settings(environment="dev", **{key: minimum}), key) == minimum
+
+
+def test_production_holds_the_call_page_until_the_host_records_point_18() -> None:
+    """ADR 0123 point 18: production keeps the switch off until the host records the conditions."""
+    with pytest.raises(ValidationError, match="EMBEDDED_CALL_PRODUCTION_ALLOWED"):
+        Settings(**PRODUCTION, embedded_call_enabled=True)  # type: ignore[arg-type]
+
+    recorded = Settings(
+        **PRODUCTION,  # type: ignore[arg-type]
+        embedded_call_enabled=True,
+        embedded_call_production_allowed=True,
+    )
+    assert recorded.embedded_call_enabled
+    lab = Settings(environment="test", embedded_call_enabled=True)
+    assert lab.embedded_call_enabled
+    # System status of a test installation lists it with what production refuses.
+    assert "embedded_call_held" in {p.code for p in lab.production_problems()}
+    assert recorded.production_problems() == []
+    assert not Settings(**PRODUCTION).embedded_call_production_allowed  # type: ignore[arg-type]
+    # The host's record, never a portal value: it switches a protection off (ADR 0042).
+    assert not BY_KEY["embedded_call_production_allowed"].in_portal

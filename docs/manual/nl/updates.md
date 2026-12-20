@@ -59,8 +59,14 @@ controle is aangevraagd.
 
 ## Bijwerken
 
-Is er een nieuwere versie, dan zegt een kaart dat, met de toelichting bij de release. Twee
-dingen om te weten:
+Is er een nieuwere versie, dan zegt een kaart dat, met de toelichting bij de release. Onder
+elke versie opent **Wat is er nieuw (release notes)** de publieke pagina bij die versie: wat er
+nieuw, verbeterd en opgelost is, en onder *Let op bij het bijwerken* wat u eerst moet doen. Lees
+dat deel voordat u bijwerkt. **Deze versie op GitHub** opent de release zelf. Wat de versie die
+hier draait heeft gebracht, staat onder *Help → Release notes*, zonder het portaal te verlaten.
+Het adres van de publieke pagina is de instelling *Adres van de publieke release notes*
+(Geavanceerde instellingen, onderwerp Updates); is die leeg, dan staat er alleen de link naar
+GitHub. Twee dingen om te weten:
 
 - De boekingspagina's zijn tijdens de update enkele seconden niet bereikbaar. Kies een rustig
   moment.
@@ -124,6 +130,22 @@ geldig, het image is niet gevonden, de back-up is mislukt, de database kon niet 
 teruggezet, de nieuwe versie werd niet gezond, of de gevraagde versie draait daarna niet.
 Mislukt ook het terugzetten, volg dan het runbook.
 
+## Datamigraties
+
+Sommige updates veranderen gegevens in veel rijen, bijvoorbeeld als een kolom door een andere
+wordt vervangen. De update zelf bereidt dat alleen voor; de worker maakt het daarna op de
+achtergrond af, in kleine porties, zodat het portaal bruikbaar blijft. Zolang zo'n stap niet af
+is, staat de kaart **Datamigraties** op de pagina, met per stap de naam, de status (*Bezig* of
+*Mislukt, wordt vanzelf opnieuw geprobeerd*) en hoeveel rijen klaar zijn. Een stap die mislukt
+wordt vanzelf opnieuw geprobeerd na de instelling *Minuten voor een mislukte datamigratie
+opnieuw wordt geprobeerd*; de instelling *Rijen per portie van een datamigratie* bepaalt hoeveel
+één portie doet. De kaart verdwijnt als elke stap klaar is.
+
+Een latere update die van zo'n stap afhangt, start niet zolang de stap niet af is (de updater
+meldt de update als mislukt en draait terug). Wacht tot de kaart weg is en vraag de update dan
+opnieuw aan. Een installatie die de versie overslaat waarin een stap is ingevoerd, heeft er nog
+geen kaart voor: werk eerst bij naar die versie.
+
 ## Vorige versie terugzetten
 
 Na een geslaagde update biedt een kaart aan om terug te gaan naar de versie die is vervangen.
@@ -144,3 +166,11 @@ versie naar welke, en door wie: een persoon, het systeem (automatische updates),
 de server of de server zelf buiten het portaal. Is de versie buiten het portaal gewisseld (door
 het installatieprogramma of met de hand op de server), dan meldt een bericht dat. Dezelfde
 gebeurtenissen staan in de auditlog; een link gaat naar de update-gebeurtenissen daar.
+
+## Installaties zonder internet
+
+Een installatie zonder route naar GitHub haalt releases uit releasebundels (het runbook,
+*Offline updates*): de updater op de server kondigt de nieuwste bundel in zijn bronmap aan, en
+deze pagina biedt die release dan aan zoals elke andere. Aanvraag, back-up, gezondheidscontrole en
+terugdraaien zijn hetzelfde. Een bundel die is gewijzigd of niet is ondertekend door de
+release-workflow wordt geweigerd (`signature_invalid`); er wordt niets van geladen.

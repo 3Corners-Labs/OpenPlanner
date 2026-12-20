@@ -51,8 +51,8 @@ token has its own field. For Splunk the path defaults to `/services/collector/ev
 ## Token or key
 
 The Splunk HEC token, the Elastic API key or a bearer token. It is stored encrypted, never
-shown again and never written to a log or the audit log. Leave the field empty to keep the
-stored one. Syslog takes none. If the settings encryption key is missing or changed, the page
+shown again and never written to a log or the audit log. A stored token shows **Set**;
+**Replace** opens the input for a new one. Syslog takes none. If the settings encryption key is missing or changed, the page
 says the stored token cannot be opened.
 
 <!-- field: index -->

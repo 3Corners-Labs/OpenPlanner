@@ -4,7 +4,6 @@ Every operation needs ``integrations.manage`` on the organisation (superuser onl
 §6), asks ``AdminService.authorize`` first and records an audit event in the same transaction
 with the names of what changed, never the values (ADR 0008).
 
-    organisations   integrations.manage   organisations in scope
     overview        integrations.manage   stored settings, whether a secret is set
     plaintext_relays integrations.manage  organisations with SMTP without TLS (ADR 0091)
     save / remove   integrations.manage   change or remove one channel
@@ -92,11 +91,6 @@ class ChannelSettingsService:
         self._senders = senders
         self._resolver = resolver
         self._fallback_sender = fallback_sender
-
-    async def organisations(self, principal: Principal) -> list[Organisation]:
-        """Return the organisations whose channels ``principal`` may configure."""
-        async with self._uow.read() as tx:
-            return await tx.list_organisations(scope_for(principal, Permission.INTEGRATIONS_MANAGE))
 
     async def plaintext_relays(self, principal: Principal) -> list[str]:
         """Return the slugs of organisations whose stored SMTP server runs without TLS.

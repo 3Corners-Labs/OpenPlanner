@@ -6,8 +6,9 @@
 #   ./scripts/install.sh --mode production|test|lab [--version X.Y.Z] [--repository owner/name]
 #                        [--non-interactive] [--no-tls | --tls-domain HOST] [--own-certificate | --internal-ca]
 #                        [--idp bundled|own] [--acme-staging] [--no-updater] [--upgrade-docker] [--no-packages]
+#                        [--bundle FILE] [--update-source DIR]
 #                        [--configuration FILE [--passphrase-file PATH]] [--trusted-proxies 'CIDR,...']
-#                        [--proxy-protocol 'CIDR,...']
+#                        [--proxy-protocol 'CIDR,...'] [--tenancy single|shared]
 #
 #   0. host packages   Ubuntu/Debian: curl, flock, Compose plugin and cosign at their newest
 #                      version on every run; Docker Engine from Docker's own repository when
@@ -46,6 +47,13 @@
 #                      and mode; with the HTTPS proxy the same for <image>-proxy:<version>
 #                      (ADR 0064 step 2: no host builds Caddy); without --version existing
 #                      pins stay
+#                      with --bundle FILE (ADR 0116 point 11, offline) the two images come from the
+#                      release bundle instead of the registry: its signature is verified with the
+#                      release workflow's identity against Sigstore's trusted root on this host, the
+#                      images are loaded, the release index goes to the worker (UPDATE_INDEX_URL),
+#                      and host packages are not touched (--no-packages is implied). With
+#                      --update-source DIR the host updater takes later releases from the bundles
+#                      in DIR (docs/runbook.md, Offline updates)
 #   5. start           docker compose --env-file .env.update up -d, wait for health
 #                      with --configuration: then the file is copied into web and applied
 #                      (every organisation, group, channel, provider and integration). A JSON
@@ -77,6 +85,8 @@ CONFIG_ENV=$DIR/secrets/config.env
 # down. The address lives in scripts/fixed-addresses.sh, with the render script's.
 # shellcheck source=scripts/fixed-addresses.sh
 . "$DIR/scripts/fixed-addresses.sh"
+# shellcheck source=scripts/bundle-lib.sh
+. "$DIR/scripts/bundle-lib.sh"
 BUNDLED_IDP_UPSTREAM=$BUNDLED_IDP_ADDRESS:$BUNDLED_IDP_PORT
 # Written once the bundled provider's old client secrets are dropped, removed once Keycloak has
 # the new ones (new_client_secrets, idp_client_secrets): a run that stops in between leaves it,
@@ -99,25 +109,31 @@ KERNEL_IPV6=${KERNEL_IPV6:-/proc/sys/net/ipv6}
 VERSION_RE='^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}(-rc\.[0-9]{1,4})?$'
 RELEASE_RE='^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$'
 REPOSITORY_RE='^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
+# The member states of the European Union, as app.domain.tenancy.EU_MEMBER_STATES (a test keeps
+# them equal): a shared installation runs in one of them (ADR 0138 point 21).
+EU_MEMBER_STATES=' AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK '
 
 OS_RELEASE=$ROOT/etc/os-release
 # Docker's release key (https://docs.docker.com/engine/install/ubuntu/); a fixed trust anchor.
 DOCKER_KEY_FINGERPRINT=9DC858229FC7DD38854AE2D88D81803C0EBFCD88
 DOCKER_KEYRING=$ROOT/etc/apt/keyrings/docker.asc
 
+# --bundle FILE (ADR 0116 point 11): a release bundle; BUNDLE_STAGE is where it is unpacked.
+BUNDLE='' UPDATE_SOURCE='' BUNDLE_STAGE=$DIR/.bundle-stage
 MODE='' VERSION='' REPOSITORY='' INTERACTIVE=1 ACME_STAGING=0 UPDATER=1 PACKAGES=1 UPGRADE_DOCKER=0
 # TLS: '' decides by the pin file, then the mode; 1 runs the HTTPS proxy, 0 leaves TLS to your own.
 TLS='' OWN_CERT=0 INTERNAL_CA=0
 # ADR 0106 step 5: bundled | own; empty decides by the pin file, then the mode.
 IDP=''
+# ADR 0138: the tenancy the host asks for; empty leaves TENANCY_MODE as .env has it (single).
+TENANCY=''
 TRUSTED_PROXIES='' TRUSTED_SET=0 # --trusted-proxies: the edge in front of the proxy (ADR 0129)
 PROXY_PROTOCOL='' PROXY_PROTOCOL_SET=0 # --proxy-protocol: layer-4 load balancers (ADR 0129 step 2b)
 CERTS_DIR=$DIR/certs
 # --configuration FILE --passphrase-file PATH (ADR 0099); PACKAGE_DIR is the readable copy made
-# for the containers, removed on exit. CONFIG_KIND is what FILE is, found by its content:
-# document (JSON, ADR 0099); a SQLite package of ADR 0089 is refused (step 5).
+# for the containers, removed on exit. FILE must be a document (JSON, ADR 0099); a SQLite
+# package of ADR 0089 is refused (step 5).
 CONFIGURATION=${OPENPLANNER_CONFIGURATION:-} PASSPHRASE_FILE=${OPENPLANNER_PASSPHRASE_FILE:-} PACKAGE_DIR=''
-CONFIG_KIND=''
 OWN_CERT_FILE=/certs/fullchain.pem OWN_KEY_FILE=/certs/privkey.pem
 
 log() { printf '==> %s\n' "$*"; }
@@ -128,7 +144,9 @@ die() {
   (($# == 0)) || printf '%s\n' "$@" >&2
   exit 1
 }
-usage() { sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+# The header up to the end of its option list (the second empty comment line), so a new option
+# line is never cut off.
+usage() { awk 'NR > 1 && /^#$/ && ++blank == 2 { exit } NR > 1' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 compose() { docker compose --project-directory "$DIR" --env-file "$PIN_FILE" "$@"; }
 # A value from an env file, read as data (never sourced); the last occurrence wins, as in Compose.
 value() {
@@ -151,10 +169,13 @@ parse_args() {
       --own-certificate) OWN_CERT=1 ;;
       --internal-ca) INTERNAL_CA=1 ;;
       --idp) IDP=${2:?--idp needs bundled or own} && shift ;;
+      --tenancy) TENANCY=${2:?--tenancy needs single or shared} && shift ;;
       --trusted-proxies) TRUSTED_PROXIES=${2?--trusted-proxies needs a list (an empty one clears it)} TRUSTED_SET=1 && shift ;;
       --proxy-protocol) PROXY_PROTOCOL=${2?--proxy-protocol needs a list (an empty one clears it)} PROXY_PROTOCOL_SET=1 && shift ;;
       --no-updater) UPDATER=0 ;;
       --no-packages) PACKAGES=0 ;;
+      --bundle) BUNDLE=${2:?--bundle needs the bundle file} PACKAGES=0 && shift ;;
+      --update-source) UPDATE_SOURCE=${2:?--update-source needs a directory} && shift ;;
       --upgrade-docker) UPGRADE_DOCKER=1 ;;
       --configuration) CONFIGURATION=${2:?--configuration needs a file} && shift ;;
       --passphrase-file) PASSPHRASE_FILE=${2:?--passphrase-file needs a path} && shift ;;
@@ -171,6 +192,18 @@ parse_args() {
     '') usage >&2 && die "--mode is required on the first run" ;;
     *) die "--mode must be production, test or lab, not '$MODE'" ;;
   esac
+  [[ -z $BUNDLE ]] || [[ -f $BUNDLE && -r $BUNDLE ]] || die "cannot read the bundle $BUNDLE"
+  # ADR 0138 point 4: a shared installation is refused before anything is written.
+  case $TENANCY in
+    '' | single) ;;
+    shared)
+      [[ $MODE != production ]] \
+        || die "--tenancy shared is refused in production until ADR 0138 is built"
+      ;;
+    *) die "--tenancy must be single or shared, not '$TENANCY'" ;;
+  esac
+  [[ -z $UPDATE_SOURCE ]] || [[ -d $UPDATE_SOURCE && $UPDATE_SOURCE == /* && $UPDATE_SOURCE =~ ^[A-Za-z0-9._/-]+$ ]] \
+    || die "--update-source needs an absolute directory (letters, digits, . _ - /)"
   # ADR 0067: a release candidate may be pinned on a test or lab host; production runs releases.
   [[ -z $VERSION || $VERSION =~ $VERSION_RE ]] || die "--version must look like 1.2.3 (or 1.2.3-rc.4 outside production)"
   [[ -z $VERSION || $MODE != production || $VERSION =~ $RELEASE_RE ]] \
@@ -204,7 +237,7 @@ parse_args() {
     || die "cannot read the configuration file $CONFIGURATION"
   [[ -z $PASSPHRASE_FILE ]] || [[ -f $PASSPHRASE_FILE && -r $PASSPHRASE_FILE ]] \
     || die "cannot read the passphrase file $PASSPHRASE_FILE (its first line is the passphrase)"
-  [[ -z $CONFIGURATION ]] || config_kind
+  [[ -z $CONFIGURATION ]] || check_document
   if [[ -n $CONFIGURATION && -z $PASSPHRASE_FILE ]] && grep -q '"sealed"' "$CONFIGURATION"; then
     die "the configuration document holds sealed secrets: give --passphrase-file (its first line is the passphrase)"
   fi
@@ -213,7 +246,7 @@ parse_args() {
 # What --configuration names, by its content: a document is JSON, so its first character that is
 # not white space is a brace. A SQLite package (ADR 0089, header "SQLite format 3") is refused
 # with the way out, since it is no longer read (ADR 0099 step 5).
-config_kind() {
+check_document() {
   local start
   if [[ $(head -c 15 "$CONFIGURATION") == 'SQLite format 3' ]]; then
     die "$CONFIGURATION is a SQLite configuration package, which this release no longer reads (ADR 0099 step 5)" \
@@ -223,7 +256,6 @@ config_kind() {
   start=$(head -c 4096 "$CONFIGURATION")
   [[ $start =~ ^[[:space:]]*\{ ]] \
     || die "$CONFIGURATION is not a configuration document (JSON)"
-  CONFIG_KIND=document
 }
 
 # 0. Host packages ------------------------------------------------------------------------------
@@ -536,11 +568,20 @@ new_env() {
   else
     ask_installation_name
   fi
+  [[ $TENANCY != shared ]] \
+    || ask HOSTING_COUNTRY "Country this installation runs in (ISO code; shared needs the EU)" NL
+  [[ -z ${HOSTING_COUNTRY:-} || $HOSTING_COUNTRY =~ ^[A-Za-z]{2}$ ]] \
+    || die "HOSTING_COUNTRY must be a two-letter country code such as NL (ADR 0138)"
+  HOSTING_COUNTRY=$(printf '%s' "${HOSTING_COUNTRY:-}" | tr '[:lower:]' '[:upper:]')
+  [[ $TENANCY != shared || $EU_MEMBER_STATES == *" $HOSTING_COUNTRY "* ]] \
+    || die "HOSTING_COUNTRY=$HOSTING_COUNTRY: a shared installation runs in a member state of the European Union (ADR 0138)"
   ask UPDATE_CHECK_TOKEN "GitHub token with read access to $REPOSITORY (empty: public repository)" '' optional-secret
   {
     printf '# Written by scripts/install.sh (%s mode). Every setting: .env.example.\n' "$MODE"
     printf '# Holds secrets: mode 600, never copied off this host. Keys: secrets/secrets.env.\n'
     put ENVIRONMENT "$environment"
+    put TENANCY_MODE "$TENANCY"
+    put HOSTING_COUNTRY "${HOSTING_COUNTRY:-}"
     # ADR 0106 point 4: with the bundled provider the second factor is asked for, in every mode.
     [[ $IDP != bundled ]] || put ADMIN_MFA_REQUIRED true
     put PUBLIC_BASE_URL "$PUBLIC_BASE_URL"
@@ -661,6 +702,8 @@ check_env() {
         || problems+=("$key is missing")
     done
     [[ $(value "$ENV_FILE" SIMULATOR_ENABLED) != true ]] || problems+=("SIMULATOR_ENABLED=true is refused in production")
+    [[ $(value "$ENV_FILE" TENANCY_MODE) != shared ]] || problems+=("TENANCY_MODE=shared is refused in production until ADR 0138 is built")
+    [[ $(value "$ENV_FILE" EVALUATION_SIGNUP_ENABLED) != true ]] || problems+=("EVALUATION_SIGNUP_ENABLED=true is refused in production (ADR 0137)")
     [[ $(value "$ENV_FILE" UPDATE_CHANNEL) != rc ]] || problems+=("UPDATE_CHANNEL=rc is refused in production (ADR 0067)")
     [[ $(value "$ENV_FILE" UPDATE_AUTO_APPLY) != true ]] || problems+=("UPDATE_AUTO_APPLY=true is refused in production (ADR 0067)")
     case $(login_value OIDC_DISCOVERY_URL) in
@@ -673,6 +716,14 @@ check_env() {
   elif [[ $environment == prod ]]; then
     problems+=("ENVIRONMENT=prod in $MODE mode: use --mode production")
   fi
+  local tenancy
+  tenancy=$(value "$ENV_FILE" TENANCY_MODE)
+  case $tenancy in
+    '' | single | shared) ;;
+    *) problems+=("TENANCY_MODE=$tenancy: it must be single or shared (ADR 0138)") ;;
+  esac
+  [[ -z $TENANCY || ${tenancy:-single} == "$TENANCY" ]] \
+    || problems+=("TENANCY_MODE is ${tenancy:-single} in .env and --tenancy asks $TENANCY: change .env yourself (ADR 0138)")
   [[ -n $(value "$ENV_FILE" UPDATE_REPOSITORY) ]] \
     || warn "UPDATE_REPOSITORY is not set: the portal will not offer updates"
   if ((${#problems[@]})); then
@@ -682,14 +733,15 @@ check_env() {
 
 # 2a. The configuration document (ADR 0099) -----------------------------------------------------
 
-# The document goes into web from a readable copy: `docker compose cp` keeps the owner and the
-# mode of the operator's file (a 600 document the web user cannot read otherwise); the web
-# container runs as uid 10001 with a read-only filesystem.
+# The document goes into web from a readable copy: `docker compose cp` keeps the mode of the
+# operator's file (a 600 document the web user cannot read otherwise); the web container runs as
+# uid 10001 with a read-only filesystem. The copy is 644 for that reason, so the directory around
+# it stays 700: no other user of this host reaches it, and the client that runs `cp` is ours.
 document_copy() {
   PACKAGE_DIR=$(mktemp -d "$DIR/.package.XXXXXX")
-  chmod 755 "$PACKAGE_DIR"
+  chmod 700 "$PACKAGE_DIR"
   install -m 644 "$CONFIGURATION" "$PACKAGE_DIR/document.json"
-  trap 'rm -rf "$PACKAGE_DIR"' EXIT
+  trap 'rm -rf "$PACKAGE_DIR" "$BUNDLE_STAGE"' EXIT
 }
 
 # 2b. After health: a configuration document (ADR 0099) into web, planned, then applied with the
@@ -936,6 +988,46 @@ pull_verified() {
   printf -v "$1" '%s' "$ref"
 }
 
+# stage_bundle: unpack and verify --bundle, load its images, take its version (ADR 0116 point 11).
+stage_bundle() {
+  local code=0
+  trap 'rm -rf "$BUNDLE_STAGE" "${PACKAGE_DIR:-}"' EXIT  # a die after this point leaves nothing unpacked in the checkout
+  log "verifying the bundle $BUNDLE (offline)"
+  bundle_stage "$BUNDLE" "$BUNDLE_STAGE" "$(identity_regexp)" "$VERSION" || code=$?
+  case $code in
+    0) ;;
+    2) die "$BUNDLE is not a usable release bundle${VERSION:+ for $VERSION}; nothing was changed" ;;
+    *) die "$BUNDLE is not signed by a release of $REPOSITORY (or a file was altered); nothing was changed" ;;
+  esac
+  VERSION=$(bundle_value "$BUNDLE_STAGE" VERSION)
+  [[ $MODE != production || $VERSION =~ $RELEASE_RE ]] || die "the bundle is $VERSION; production runs releases only"
+  bundle_load "$BUNDLE_STAGE" "$(image_name)" "$(proxy_image_name)" "$TLS" \
+    || die "could not load the images of $BUNDLE into docker"
+  log "signature verified and images loaded: $VERSION"
+}
+
+# After the start: the bundle's release index goes into the data volume, where the worker reads it
+# (UPDATE_INDEX_URL, written to .env before the start), so the portal knows this release.
+publish_bundle_index() {
+  [[ -n $BUNDLE ]] || return 0
+  bundle_publish_index "$BUNDLE_STAGE" \
+    || warn "could not copy the release index into the web container; the portal will not list this release"
+  rm -rf "$BUNDLE_STAGE"
+}
+
+# --bundle: the worker reads the release index from the data volume instead of GitHub.
+bundle_index_setting() {
+  [[ -n $BUNDLE ]] || return 0
+  local set
+  set=$(value "$ENV_FILE" UPDATE_INDEX_URL)
+  if [[ -z $set ]]; then
+    printf 'UPDATE_INDEX_URL=file://%s\n' "$BUNDLE_INDEX_IN_WEB" >>"$ENV_FILE"
+  elif [[ $set != "file://$BUNDLE_INDEX_IN_WEB" ]]; then
+    # An address the operator chose stays: the bundle's index is copied, but the worker reads that one.
+    warn "UPDATE_INDEX_URL is $set; the worker keeps reading it, not the index of this bundle (file://$BUNDLE_INDEX_IN_WEB)"
+  fi
+}
+
 # The version baked into a pulled application image (APP_VERSION, ADR 0052), for an
 # installation whose proxy image is not pinned yet (from before ADR 0064 step 2).
 pinned_version() {
@@ -954,7 +1046,12 @@ pin_release() {
   if ((TLS)); then profiles=${profiles:+$profiles,}tls; fi
   current=$(value "$PIN_FILE" OPENPLANNER_IMAGE)
   proxy_current=$(value "$PIN_FILE" OPENPLANNER_PROXY_IMAGE)
-  if [[ -z $VERSION && -n $current ]]; then
+  if [[ -n $BUNDLE ]]; then
+    # Offline (ADR 0116 point 11): verified like a registry pull, then the same pins by tag.
+    stage_bundle
+    digest=$image:$VERSION
+    ((!TLS)) || proxy_digest=$(proxy_image_name):$VERSION
+  elif [[ -z $VERSION && -n $current ]]; then
     log "keeping the pinned release $current"
     digest=$current
   else
@@ -962,7 +1059,9 @@ pin_release() {
     pull_verified digest "$image" "$VERSION"
   fi
   # The proxy image at the same version (ADR 0064 step 2); a host never builds it.
-  if ((TLS)); then
+  if [[ -n $BUNDLE ]]; then
+    :
+  elif ((TLS)); then
     if [[ -n $VERSION ]]; then
       pull_verified proxy_digest "$(proxy_image_name)" "$VERSION"
     elif [[ -n $proxy_current ]]; then
@@ -1179,8 +1278,17 @@ root_file() { # root_file MODE TARGET: content on stdin
 
 install_updater() {
   local source=$DIR/scripts/updater docker_config=${DOCKER_CONFIG:-$HOME/.docker}/config.json
+  local source_line=''
+  # A rerun without --update-source keeps the source an earlier run set (it repairs, it does not reset).
+  if [[ -n $UPDATE_SOURCE ]]; then
+    source_line=UPDATE_SOURCE=file://$UPDATE_SOURCE
+  elif [[ -r $ROOT/etc/openplanner/updater.env ]]; then
+    source_line=$(grep '^UPDATE_SOURCE=' "$ROOT/etc/openplanner/updater.env" | head -n 1 || true)
+  fi
   log "installing the host updater (sudo)"
   root_install 755 "$source/openplanner-update.sh" "$ROOT/usr/local/sbin/openplanner-update"
+  # Next to the updater and owned by root, never sourced from the checkout, which the operator can write.
+  root_install 644 "$DIR/scripts/bundle-lib.sh" "$ROOT/usr/local/sbin/openplanner-bundle-lib.sh"
   root_install 644 "$source/openplanner-updater.service" "$UNIT_DIR/openplanner-updater.service"
   root_install 644 "$source/openplanner-updater.timer" "$UNIT_DIR/openplanner-updater.timer"
   root_file 600 "$ROOT/etc/openplanner/updater.env" <<EOF
@@ -1191,6 +1299,7 @@ UPDATE_PROXY_IMAGE=$(proxy_image_name)
 CERT_IDENTITY_REGEXP='$(identity_regexp)'
 HEALTH_TIMEOUT=$HEALTH_TIMEOUT
 READY_URL=$READY_URL
+$source_line
 EOF
   # The unit hides /home (ProtectHome=yes); open this directory only, read-only elsewhere. HOME
   # holds the registry login and cosign's cache.
@@ -1222,9 +1331,11 @@ main() {
   # A document carries no login: the login is asked for as usual.
   settings
   pin_release
-  [[ $CONFIG_KIND != document ]] || document_copy
+  [[ -z $CONFIGURATION ]] || document_copy
+  bundle_index_setting
   start
-  [[ $CONFIG_KIND != document ]] || apply_document
+  publish_bundle_index
+  [[ -z $CONFIGURATION ]] || apply_document
   if ((UPDATER)); then
     install_updater
   else

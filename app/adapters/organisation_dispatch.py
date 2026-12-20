@@ -65,7 +65,7 @@ from app.domain.ports import (
     RequestLog,
 )
 from app.domain.security_log import SecurityLog
-from app.domain.webex_connection import signs_in_with_webex
+from app.domain.webex_connection import meets_through_own, signs_in_with_webex
 
 
 def _digest(parts: Iterable[str]) -> str:
@@ -266,9 +266,12 @@ class OrganisationWxcc:
         return WxccSide(self._tokens(organisation_id, sign_in), base, None)
 
     async def _complete_webex(self, organisation_id: int) -> WebexCredentials | None:
-        """Return the organisation's Webex connection when it is complete, else ``None``."""
+        """Return the organisation's Webex connection while its meetings go through it.
+
+        ``meets_through_own``: the rule the gate of the call page reads too (``GuestChecks``).
+        """
         webex = await self._webex.credentials(organisation_id) if self._webex else None
-        return webex if webex is not None and webex.view.complete else None
+        return webex if webex is not None and meets_through_own(webex.view) else None
 
     async def _sign_in(
         self, organisation_id: int, credentials: ConnectionCredentials

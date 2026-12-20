@@ -94,6 +94,7 @@ SETTING_LABELS: dict[str, str] = {
     "audit_export_max_rows": "settings.field.audit_export_max_rows.label",
     "audit_export_max_days": "settings.field.audit_export_max_days.label",
     "max_font_unpacked_bytes": "settings.field.max_font_unpacked_bytes.label",
+    "text_import_max_mb": "settings.field.text_import_max_mb.label",
     "configuration_package_max_mb": "settings.field.configuration_package_max_mb.label",
     "configuration_apply_max_changes": "settings.field.configuration_apply_max_changes.label",
     "configuration_review_minutes": "settings.field.configuration_review_minutes.label",
@@ -119,6 +120,9 @@ SETTING_LABELS: dict[str, str] = {
     "proxy_write_timeout_seconds": "settings.field.proxy_write_timeout_seconds.label",
     "proxy_idle_timeout_seconds": "settings.field.proxy_idle_timeout_seconds.label",
     "proxy_log_lines_shown": "settings.field.proxy_log_lines_shown.label",
+    "proxy_waf_mode": "settings.field.proxy_waf_mode.label",
+    "waf_burst_findings": "settings.field.waf_burst_findings.label",
+    "waf_burst_minutes": "settings.field.waf_burst_minutes.label",
     "webhook_secret_overlap_minutes": "settings.field.webhook_secret_overlap_minutes.label",
     "rate_limit_agent_calls": "settings.field.rate_limit_agent_calls.label",
     "admin_session_hours": "settings.field.admin_session_hours.label",
@@ -165,13 +169,18 @@ SETTING_LABELS: dict[str, str] = {
     "update_auto_apply": "settings.field.update_auto_apply.label",
     "update_check_minutes": "settings.field.update_check_minutes.label",
     "update_stalled_minutes": "settings.field.update_stalled_minutes.label",
+    "data_migration_batch_rows": "settings.field.data_migration_batch_rows.label",
+    "data_migration_retry_minutes": "settings.field.data_migration_retry_minutes.label",
     "update_line": "settings.field.update_line.label",
     "update_window": "settings.field.update_window.label",
+    "release_notes_url": "settings.field.release_notes_url.label",
     "update_check_token": "settings.field.update_check_token.label",  # nosec B105 - an i18n key
     "time_format": "settings.field.time_format.label",
     "admin_timezone": "settings.field.admin_timezone.label",
     "product_footer": "settings.field.product_footer.label",
     "staff_dormant_after_days": "settings.field.staff_dormant_after_days.label",
+    "staff_auto_suspend_enabled": "settings.field.staff_auto_suspend_enabled.label",
+    "staff_auto_suspend_after_days": "settings.field.staff_auto_suspend_after_days.label",
     "shortfall_horizon_days": "settings.field.shortfall_horizon_days.label",
     "treatment_buffer_minutes": "settings.field.treatment_buffer_minutes.label",
     "assignment_start_lease_minutes": "settings.field.assignment_start_lease_minutes.label",
@@ -220,6 +229,7 @@ SETTING_LABELS: dict[str, str] = {
     "embedded_call_chat_poll_seconds": "settings.field.embedded_call_chat_poll_seconds.label",
     "embedded_call_chat_per_minute": "settings.field.embedded_call_chat_per_minute.label",
     "embedded_call_chat_max_chars": "settings.field.embedded_call_chat_max_chars.label",
+    "test_call_echo_seconds": "settings.field.test_call_echo_seconds.label",
     "embedded_call_display_name": "settings.field.embedded_call_display_name.label",
     "embedded_call_staff_name": "settings.field.embedded_call_staff_name.label",
     "embedded_call_webex_option": "settings.field.embedded_call_webex_option.label",
@@ -272,6 +282,9 @@ CLASS_LABELS: dict[SettingClass, str] = {
 
 PROBLEM_LABELS: dict[str, str] = {
     "simulator_enabled": "admin.settings.problem.simulator_enabled",
+    "tenancy_shared_unfinished": "admin.settings.problem.tenancy_shared_unfinished",
+    "tenancy_hosting_country": "admin.settings.problem.tenancy_hosting_country",
+    "evaluation_signup_enabled": "admin.settings.problem.evaluation_signup_enabled",
     "management_token_key": "admin.settings.problem.management_token_key",  # nosec B105 - an i18n key
     "public_base_url": "admin.settings.problem.public_base_url",
     "session_secret": "admin.settings.problem.session_secret",  # nosec B105 - an i18n key
@@ -281,6 +294,7 @@ PROBLEM_LABELS: dict[str, str] = {
     "oidc_incomplete": "admin.settings.problem.oidc_incomplete",
     "update_channel": "admin.settings.problem.update_channel",
     "update_auto_apply": "admin.settings.problem.update_auto_apply",
+    "embedded_call_held": "admin.settings.problem.embedded_call_held",
 }
 """What production would refuse, by the code of ``Settings.production_problems``."""
 

@@ -30,6 +30,7 @@ from app.adapters.db.text_overrides import CachedTextOverrides
 from app.adapters.db.uow import SqlUnitOfWork
 from app.adapters.discovery import GuardedDiscoveryFetcher
 from app.adapters.event_sink import StdoutEventSink
+from app.adapters.guest_checks import GuestChecks
 from app.adapters.heartbeat import read_heartbeat
 from app.adapters.http_trace import traced_transport
 from app.adapters.idp_registry import OrganisationProviders
@@ -99,7 +100,6 @@ from app.domain.channel_service import ChannelSettingsService
 from app.domain.client_pseudonym import ClientPseudonyms
 from app.domain.closure_service import ClosureService
 from app.domain.contact_center_connection import ContactCenterConnectionService
-from app.domain.contact_center_dispatch import DispatcherChoice
 from app.domain.contact_center_provisioning import ProvisioningValues
 from app.domain.contact_center_provisioning_service import ContactCenterProvisioningService
 from app.domain.contact_service import ContactService
@@ -112,12 +112,14 @@ from app.domain.event_context import set_service
 from app.domain.fallback import FallbackService
 from app.domain.flow_service import FlowService
 from app.domain.form_service import FormService
+from app.domain.global_text_service import GlobalTextService
 from app.domain.holiday_service import HolidayService
 from app.domain.identity_provider_service import IdentityProviderService
 from app.domain.idp_mapping import IdpMappingService, MappingSettings
 from app.domain.integration import IntegrationService
 from app.domain.integration_check import IntegrationCheckService
 from app.domain.integration_health import IntegrationHealthService
+from app.domain.integration_overview import IntegrationOverviewService
 from app.domain.log_destination_service import LogDestinationService
 from app.domain.login_service import ClaimSettings, LoginService
 from app.domain.maintenance_service import MaintenanceService
@@ -565,6 +567,7 @@ def create_app(
         app.state.wallboard_link_service = WallboardLinkService(
             uow,
             app.state.admin_service,
+            SystemLog(uow, clock),
             clock,
             lambda organisation: (
                 per_organisation(organisation).reporting_wallboard_display_links_enabled
@@ -688,6 +691,10 @@ def create_app(
             settings=live,
             discovery=discovery_fetcher or GuardedDiscoveryFetcher(http, allow_private=lab),
             locked=app.state.live_settings.locked,
+            contact_center_available=lambda organisation_id: (
+                app.state.integrations.dispatcher_choice().available(organisation_id)
+            ),
+            guest_check=lambda organisation_id: app.state.guest_checks.of(organisation_id),
         )
         app.state.reviewed_documents = ReviewedDocuments()
         app.state.certificate_status = CertificateStatus(uow)
@@ -718,9 +725,9 @@ def create_app(
             clock,
             app.state.admin_service,
             # ADR 0043 point 1: a group can choose the contact center only where one is reachable.
-            lambda organisation_id: DispatcherChoice(
-                app.state.integrations.dispatchers, app.state.integrations.organisations
-            ).available(organisation_id),
+            lambda organisation_id: app.state.integrations.dispatcher_choice().available(
+                organisation_id
+            ),
         )
         # ADR 0117 point 9: a team member's usage facts, only while the organisation has them on.
         staff_usage = StaffUsage(
@@ -765,9 +772,7 @@ def create_app(
         app.state.call_chat_service = CallChatService(
             uow,
             uses_page,
-            lambda: DispatcherChoice(
-                app.state.integrations.dispatchers, app.state.integrations.organisations
-            ),
+            lambda: app.state.integrations.dispatcher_choice(),
             clock,
         )
         # ADR 0082 points 5 and 7: the last inbound webhooks and the health of the connections.
@@ -860,6 +865,11 @@ def create_app(
         # ADR 0131: each organisation's own Webex connection, which a webex_cc contact center
         # signs in with.
         app.state.webex_connections = webex_connections(app.state.engine, settings)
+        # ADR 0123 point 17 with ADR 0131 point 4: the Service App check that counts for an
+        # organisation's guests, which the group form and the configuration package both read.
+        app.state.guest_checks = GuestChecks(
+            app.state.webex_connections, ReportStore(app.state.engine)
+        )
         # ADR 0131 point 8: Webhooks registreren also registers the contact center's address;
         # its service is made below, so it is read when the button is pressed.
         app.state.contact_center_connection_service = ContactCenterConnectionService(
@@ -877,6 +887,13 @@ def create_app(
             app.state.webex_connections,
             lambda: app.state.integrations.organisation_webhooks,
             app.state.contact_center_connection_service.register,
+        )
+        # ADR 0131 point 12: platform Koppelingen's row per organisation, read only.
+        app.state.integration_overview_service = IntegrationOverviewService(
+            uow,
+            app.state.contact_center_connections,
+            app.state.webex_connections,
+            app.state.bot_tokens,
         )
         # ADR 0132 step 1: what the organisation's contact center needs and holds, read only.
         app.state.contact_center_provisioning_service = ContactCenterProvisioningService(
@@ -935,6 +952,15 @@ def create_app(
                 }
                 for code in app.state.translator.locales
             },
+            on_change=text_overrides.invalidate,
+        )
+        # ADR 0004 §7: the platform's own texts; the shipped catalogues are the source and the
+        # rule for every text (the placeholders of the Dutch one).
+        app.state.global_text_service = GlobalTextService(
+            uow,
+            clock,
+            app.state.admin_service,
+            load_catalogues(),
             on_change=text_overrides.invalidate,
         )
         app.state.messaging_service = MessagingService(

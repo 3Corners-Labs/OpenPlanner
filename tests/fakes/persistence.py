@@ -53,6 +53,7 @@ from app.domain.connection_health import (
 from app.domain.contact_center import ContactCenterKind, ContactCenterTaskRef, TaskKind
 from app.domain.contact_center_provisioning import ProvisionedObject
 from app.domain.contacts import ContactBlock
+from app.domain.data_migrations import DataMigrationProgress
 from app.domain.db_load import LoadCell
 from app.domain.diagnostic_mode import DiagnosticMode
 from app.domain.direct_queue import DirectCall
@@ -77,7 +78,7 @@ from app.domain.job_plan import (
     PlannedJob,
 )
 from app.domain.log_destinations import DestinationStatus, LogDestination
-from app.domain.login_domains import DomainClaim
+from app.domain.login_domains import DomainClaim, RetiredSuffix
 from app.domain.mail_domain import MailDomainCheck
 from app.domain.maintenance import OFF as MAINTENANCE_OFF
 from app.domain.maintenance import MaintenanceState
@@ -173,6 +174,7 @@ class State:
     api_clients: dict[str, ApiClient] = field(default_factory=dict)
     identity_providers: dict[str, OrganisationProvider] = field(default_factory=dict)
     login_domains: dict[int, DomainClaim] = field(default_factory=dict)
+    retired_suffixes: dict[str, RetiredSuffix] = field(default_factory=dict)
     provider_secrets: dict[str, str] = field(default_factory=dict)
     log_destinations: dict[int, LogDestination] = field(default_factory=dict)
     log_secrets: dict[int, str] = field(default_factory=dict)
@@ -184,9 +186,11 @@ class State:
     channel_secrets: dict[tuple[int, ChannelKind], str] = field(default_factory=dict)
     group_texts: dict[int, dict[tuple[str, str], str]] = field(default_factory=dict)
     organisation_texts: dict[int, dict[tuple[str, str], str]] = field(default_factory=dict)
+    global_texts: dict[tuple[str, str], str] = field(default_factory=dict)
     release_check: ReleaseCheck | None = None
     running_versions: list[RunningVersion] = field(default_factory=list)
     release_listing: list[ListedRelease] = field(default_factory=list)
+    data_migrations: list[DataMigrationProgress] = field(default_factory=list)
     certificate_check: CertificateCheck | None = None
     instance_id: str | None = None
     probe_nonce: tuple[str, datetime] | None = None
@@ -389,6 +393,9 @@ class InMemoryTransaction(ServiceRequestStore):
     async def set_staff_logout(self, subject: str, at: datetime) -> None:
         if subject in self.state.staff:
             self.state.staff[subject] = replace(self.state.staff[subject], last_logout_at=at)
+
+    async def count_staff(self, scope: Scope, narrow: StaffFilter) -> int:
+        return sum(1 for m in self.state.staff.values() if visible(m, scope) and narrow.matches(m))
 
     async def list_staff(self, scope: Scope, narrow: StaffFilter) -> list[StaffMember]:
         found = [m for m in self.state.staff.values() if visible(m, scope) and narrow.matches(m)]
@@ -1148,6 +1155,15 @@ class InMemoryTransaction(ServiceRequestStore):
             for (locale, key), text in texts.items()
         }
 
+    async def get_global_texts(self) -> dict[tuple[str, str], str]:
+        return dict(self.state.global_texts)
+
+    async def save_global_text(self, locale: str, key: str, text: str | None) -> None:
+        if text is None:
+            self.state.global_texts.pop((locale, key), None)
+        else:
+            self.state.global_texts[(locale, key)] = text
+
     async def get_all_group_terms(self) -> dict[tuple[int, str, str], str]:
         return {
             (group, locale, key): text
@@ -1838,6 +1854,15 @@ class InMemoryTransaction(ServiceRequestStore):
     async def delete_login_domain(self, claim_id: int) -> bool:
         return self.state.login_domains.pop(claim_id, None) is not None
 
+    async def retired_login_suffixes(self) -> list[RetiredSuffix]:
+        return sorted(self.state.retired_suffixes.values(), key=lambda r: r.since)
+
+    async def retire_login_suffix(self, suffix: str, since: datetime) -> None:
+        self.state.retired_suffixes.setdefault(suffix, RetiredSuffix(suffix, since))
+
+    async def forget_login_suffix(self, suffix: str) -> bool:
+        return self.state.retired_suffixes.pop(suffix, None) is not None
+
     async def delete_identity_provider(self, key: str) -> bool:
         self.state.login_domains = {
             i: c for i, c in self.state.login_domains.items() if c.provider != key
@@ -1959,6 +1984,15 @@ class InMemoryTransaction(ServiceRequestStore):
     async def add_running_version(self, running: RunningVersion) -> RunningVersion:
         self.state.running_versions.append(running)
         return running
+
+    async def data_migration_progress(self) -> list[DataMigrationProgress]:
+        return sorted(self.state.data_migrations, key=lambda row: row.name)
+
+    async def save_data_migration(self, progress: DataMigrationProgress) -> None:
+        rows = self.state.data_migrations
+        for position, row in enumerate(rows):
+            if row.name == progress.name:
+                rows[position] = progress
 
     async def get_certificate_check(self) -> CertificateCheck | None:
         return self.state.certificate_check
@@ -2095,6 +2129,7 @@ class InMemoryTransaction(ServiceRequestStore):
             snapshot,
             version=self.state.settings_version,
             usage=replace(snapshot.usage, locked_settings=locked_settings),
+            retired_suffixes=tuple(self.state.retired_suffixes),
         )
 
     async def apply_configuration(self, changes: Sequence[Change]) -> int:
@@ -2174,6 +2209,13 @@ class InMemoryUnitOfWork:
             yield InMemoryTransaction(working)
             await asyncio.sleep(0)  # let a competing transaction queue up on the lock
             self.state = working
+
+
+class BrokenUnitOfWork(InMemoryUnitOfWork):
+    """Fails every locked transaction, like a disk that is full or a database that is away."""
+
+    def locked(self):  # type: ignore[no-untyped-def]  # raises before it returns
+        raise OSError("disk full")
 
 
 class CommitFailingUnitOfWork:

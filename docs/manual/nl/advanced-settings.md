@@ -6,7 +6,7 @@ kunnen het bekijken. De superuser kan een deel van de instellingen wijzigen; de 
 alleen.
 
 Geheime waarden, zoals wachtwoorden en sleutels, worden nooit getoond: alleen of ze zijn
-ingesteld.
+ingesteld. Een ingesteld geheim toont **Ingesteld** met een uitklapper **Vervangen**; een ontbrekend geheim toont **Niet ingesteld** en het invoerveld.
 
 Het scherm heeft vier tabbladen onder de titel:
 
@@ -32,7 +32,9 @@ nooit met een van deze punten.
 ### Rechten uit de identiteitsprovider
 
 In `legacy`- en `shadow`-modus (`OIDC_CLAIM_MODE`) staat onder de organisatie-providers het blok
-*Rechten uit de identiteitsprovider*. In `shadow`-modus staat er hoeveel inlogs in de afgelopen
+*Rechten uit de identiteitsprovider*. Het begint met een melding dat beide modi verouderd zijn
+(ADR 0142): ze werken niet meer in de release na die waarin `entitlements` de standaard werd, en
+de host start dan niet. In `shadow`-modus staat er hoeveel inlogs in de afgelopen
 dagen (het venster van de instelling *Niet-herkende waarden tonen over (dagen)*, standaard 30) een
 andere set rechten gaven via de rechtenclaim dan via de drie claims. Bij 0 staat er dat de
 rechtenclaim hetzelfde geeft; anders staat er een waarschuwing en verwijst het blok naar het
@@ -237,6 +239,23 @@ serverbeheerder toestaat. Onder het onderwerp *Proxy* hieronder kan de superuser
 hoe lang een bezoeker mag doen over het versturen van de headers en de inhoud van een verzoek,
 hoe lang de proxy mag doen over het antwoord, en hoe lang een stille verbinding open blijft. Een
 waarde geldt alleen als die korter is dan die van de serverbeheerder.
+
+**Web application firewall (WAF).** De proxy controleert elk verzoek met OWASP Coraza en de
+OWASP Core Rule Set op paranoia-niveau 1. In de modus *detecteren* wordt een bevinding alleen
+gelogd; in de modus *blokkeren* weigert de proxy daarnaast met 403 een verzoek dat de
+drempel haalt. De pagina toont de modus die de proxy draait en het minimum van de
+serverbeheerder (`PROXY_MIN_WAF_MODE`). Onder het onderwerp *Proxy* kan de superuser detecteren
+verhogen naar blokkeren, maar de WAF nooit uitzetten: dat kan alleen de serverbeheerder.
+Webhooks en het configuratiepakket worden niet gecontroleerd (die zijn ondertekend of
+verzegeld); de tekstvelden van het portaal en de wachtwoorden bij het inloggen worden ook niet
+gelezen, zodat een notitie in het portaal geen regel raakt. Een bevinding komt in het
+beveiligingslog met de regel, de aanvalsklasse, de klasse van het pad (boekingspagina, portaal,
+inloggen, …) en de beller als pseudoniem, nooit het pad, de query of wat er is verstuurd. Heeft
+één beller `waf_burst_findings` bevindingen binnen `waf_burst_minutes`, dan krijgt het auditlog
+de beveiligingsgebeurtenis *Veel WAF-bevindingen van één beller*. Eén verzoek geeft meerdere
+bevindingen (één per regel die raakt, en de anomalie-evaluatie die ze optelt en in de modus
+blokkeren weigert), dus de grens telt bevindingen, geen verzoeken. Weigert een regel steeds
+gewoon gebruik, dan is dat een vals positief: meld het nummer van de regel.
 
 Houdt de serverbeheerder een deel in eigen hand (`PROXY_PORTAL_LOCKED`), dan staat dat er
 zonder formulier. Elke wijziging en elke weigering staat in het auditlog; voor een wijziging is

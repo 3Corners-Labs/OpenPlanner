@@ -10,13 +10,19 @@ Behaviour is set through files in ``FAKE_HOST_DIR``:
 - ``revision``: what ``alembic current`` prints as the revision.
 - ``fail``: one operation per line that exits 1 (``pull``, ``cosign``, ``image-ls``, ``rmi``,
   ``backup-db``, ``restore-db``, ``sessions``, ``downgrade``, ``docker-info``, ``update-progress``,
-  ``maintenance``;
+  ``maintenance``, ``compose-cp`` (``docker compose cp``: the web container is down);
   ``pull-proxy`` and ``cosign-proxy`` fail only for the proxy image, ADR 0064).
 - ``compose-version``: what ``docker compose version --short`` prints (default 2.40.3).
 - ``engine-version``: what ``docker version --format {{.Server.Version}}`` prints (default 29.1.3).
 - ``edge-ipv6``: whether the project's ``edge`` network has IPv6, as ``docker network inspect``
   says (default ``true``).
 - ``latest``: the tag of the latest GitHub release (default none: the API call fails).
+- ``idp-dump-kept`` and ``idp-restored`` (written, not read): what ``app.cli backup-idp`` received
+  on stdin (the fake ``pg_dump``'s output, ``IDP_DUMP``) and what the provider's ``psql`` received
+  from ``app.cli restore-idp`` (ADR 0106 step 5c); ``fail`` may list ``idp-dump`` (``pg_dump``
+  exits 1), ``backup-idp`` (the application cannot keep it), ``restore-idp``, ``idp-psql``, or
+  ``backup-idp-command`` (a running version from before the command: ``backup-idp --help``
+  exits 2).
 - ``idp-container``: what ``docker compose ps -q idp`` prints (default ``IDP``); an empty file
   is a provider that is not running (ADR 0126).
 - ``idp-ports``: what ``docker port`` prints for that container, one binding per line (default
@@ -27,6 +33,8 @@ Behaviour is set through files in ``FAKE_HOST_DIR``:
   for one without a tag; ``docker image ls`` lists them, ``docker rmi`` only records the call.
 - ``unhealthy``: one image reference per line; the worker (or, for a proxy image, the proxy)
   reports ``unhealthy`` while it is pinned.
+- ``load`` in ``fail``: ``docker load`` exits 1 (a release bundle's image archive, ADR 0116
+  point 11); otherwise it prints ``Loaded image ID: sha256:<hash of the archive>``.
 - ``cosign-version``: the installed cosign (default v3.1.4, the latest the fake GitHub offers).
 - ``installed``: Debian packages ``dpkg -s`` finds; ``upgradable``: ``apt list --upgradable``.
 - ``docker-key``: the fingerprint of Docker's release key (default the real one).
@@ -58,6 +66,8 @@ PROJECT = "openplanner"
 PLAN_HASH = "ab" * 32
 PROXY = "proxy-container-id"
 IDP = "idp-container-id"
+IDP_DUMP = "-- PostgreSQL database dump\nSELECT 1;\n-- PostgreSQL database dump complete\n"
+"""What the fake ``pg_dump`` of the bundled provider's database prints (ADR 0106 step 5c)."""
 IDP_PORT = "8080/tcp -> 127.0.0.1:8080"
 """What `docker port` prints for the bundled provider of docker-compose.yml (ADR 0126)."""
 KCADM_AS_ADMIN = "/opt/openplanner/kcadm-as-admin.sh"
@@ -168,11 +178,44 @@ def _idp(command: list[str]) -> int:
     return 0
 
 
+def _idp_db(command: list[str]) -> int:
+    """Handle ``compose exec -T idp-db pg_dump|psql ...`` of the updater (ADR 0106 step 5c)."""
+    if command[0] == "pg_dump":
+        if _failing("idp-dump"):
+            sys.stdout.write("-- PostgreSQL database dump\n")  # cut short
+            return 1
+        sys.stdout.write(IDP_DUMP)
+        return 0
+    (_host() / "idp-restored").write_text(sys.stdin.read())
+    return _failing("idp-psql")
+
+
+def _provider_dump(command: list[str]) -> int:
+    """Handle ``app.cli backup-idp|restore-idp NAME``: the dump the application keeps."""
+    kept = _host() / "idp-dump-kept"
+    if command[0] == "backup-idp":
+        if command[1:] == ["--help"]:
+            return 2 if _failing("backup-idp-command") else 0
+        text = sys.stdin.read()
+        if _failing("backup-idp") or "dump complete" not in text:
+            return 1
+        kept.write_text(text)
+    elif _failing("restore-idp") or not kept.exists():
+        return 1
+    else:
+        sys.stdout.write(kept.read_text())
+    return 0
+
+
 def _compose(args: list[str]) -> int:
     """Handle ``docker compose --project-directory D --env-file F <command>``."""
     command = args[5:]
+    if command[:1] == ["cp"] and _failing("compose-cp"):  # the web container is down
+        return 1
     if command[:3] == ["exec", "-T", "idp"]:  # kcadm.sh inside the bundled provider
         return _idp(command[3:])
+    if command[:3] == ["exec", "-T", "idp-db"]:  # pg_dump and psql of the provider's database
+        return _idp_db(command[3:])
     if command[:3] == ["exec", "-T", "web"]:
         command = command[3:]
     elif command[:1] == ["run"] and "web" in command:
@@ -193,6 +236,8 @@ def _compose(args: list[str]) -> int:
     elif command[:3] == ["python", "-m", "app.cli"]:
         if command[3] == "update-claim":
             sys.stdout.write((_host() / "claim").read_text())
+        elif command[3] in ("backup-idp", "restore-idp"):
+            return _provider_dump(command[3:])
         elif command[3] == "backup-db" and command[4:] != ["--prune"]:
             return _failing("backup-db")
         elif command[3] == "upgrade-path-check":
@@ -238,6 +283,10 @@ def _docker(args: list[str]) -> int:
         return _failing("pull") or (_is_proxy(args[-1]) and _failing("pull-proxy"))
     if args[0] == "rmi":
         return _failing("rmi")
+    if args[0] == "load":  # a release bundle's image archive (ADR 0116 point 11)
+        if _failing("load"):
+            return 1
+        print("Loaded image ID: sha256:" + hashlib.sha256(Path(args[-1]).read_bytes()).hexdigest())
     if args[:2] == ["image", "ls"]:
         if _failing("image-ls"):
             return 1
@@ -316,6 +365,8 @@ def main() -> int:
         return _curl(args)
     if tool in ("dpkg", "apt", "gpg"):
         return _packages(tool, args)
+    if tool == "sha256sum" and args[:1] == ["-c"]:
+        return 0  # a bundle's sums: the real check is tested with the real tool (test_bundle_lib)
     if tool == "sha256sum":
         print(f"{hashlib.sha256(Path(args[0]).read_bytes()).hexdigest()}  {args[0]}")
     if tool == "id":

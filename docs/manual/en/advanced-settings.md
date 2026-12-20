@@ -4,7 +4,7 @@ This screen shows how the installation is configured and where each value comes 
 with **Advanced settings** in the menu. The superuser and the Compliance and privacy role can
 view it. The superuser can change some of the settings; the auditor only reads.
 
-Secret values, such as passwords and keys, are never shown: only whether they are set.
+Secret values, such as passwords and keys, are never shown: only whether they are set. A stored secret shows **Set** with a **Replace** disclosure; a missing one shows **Not set** and the input.
 
 The screen has four tabs under its title:
 
@@ -30,7 +30,9 @@ Production never starts with any of these.
 ### Rights from the identity provider
 
 In `legacy` and `shadow` mode (`OIDC_CLAIM_MODE`) the block *Rights from the identity provider*
-sits below the organisation providers. In `shadow` mode it shows how many logins in the last
+sits below the organisation providers and starts with a notice that both modes are deprecated
+(ADR 0142): they stop working in the release after the one that made `entitlements` the default (the host then
+refuses to start). In `shadow` mode it shows how many logins in the last
 days (the setting *Show unrecognised values for (days)*, 30 by default) got
 other rights from the entitlement claim than from the three claims. At 0 it says the
 entitlement claim gives the same rights; otherwise a warning appears and the block points to
@@ -223,6 +225,22 @@ allows. Under the topic *Proxy* below the superuser can shorten them: how long a
 take to send the request headers and the body, how long the proxy may take to write the answer,
 and how long an idle connection stays open. A value is used only when it is shorter than the
 operator's.
+
+**Web application firewall (WAF).** The proxy checks every request with OWASP Coraza and the
+OWASP Core Rule Set at paranoia level 1. In *detect* mode a finding is only logged; in *block*
+mode a request that reaches the anomaly threshold is also refused with 403. The page shows the
+mode the proxy runs and the server operator's minimum (`PROXY_MIN_WAF_MODE`). Under the topic
+*Proxy* the superuser can raise detect to block, never switch the WAF off: that is the server
+operator's alone. Webhooks and the configuration package are not inspected (they are signed or
+sealed); the text fields of the portal and the passwords at login are not read either, so a
+note in the portal cannot trip a rule. A finding goes to the security log with the rule, its
+attack class, the class of the path (booking page, portal, login, …) and the caller as a
+pseudonym, never the path, the query or what was sent. When one caller has
+`waf_burst_findings` findings within `waf_burst_minutes`, the audit log gets the security event
+*Many WAF findings from one caller*. One request gives several findings (one per matching
+rule, and the anomaly evaluation that adds them up and, in block mode, refuses), so the
+threshold counts findings, not requests. A rule that keeps refusing ordinary use is a false
+positive: report its rule id.
 
 When the server operator keeps a part to themselves (`PROXY_PORTAL_LOCKED`), it is shown
 without a form. Every change and every refusal is recorded in the audit log; you need a recent

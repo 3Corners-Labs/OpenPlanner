@@ -6,6 +6,7 @@ import httpx
 import pytest
 
 from app.adapters.registrations import (
+    MAX_PAGES,
     Deleted,
     Expected,
     Listing,
@@ -250,8 +251,26 @@ async def test_a_next_page_is_followed_on_the_same_https_host_only(elsewhere: st
 
     listing = await list_registrations(authorized_client(route), WEBEX, None, EXPECTED)
 
-    assert len(listing.registrations) == 4
     assert [p.url.host for p in pages] == ["webexapis.com", "webexapis.com"]
+    assert listing.registrations == []
+    assert [(e.platform, e.code) for e in listing.errors] == [("webex", "incomplete_listing")]
+
+
+async def test_a_listing_with_pages_left_after_the_page_limit_is_reported_incomplete() -> None:
+    pages: list[httpx.Request] = []
+
+    def route(request: httpx.Request) -> httpx.Response:
+        pages.append(request)
+        return httpx.Response(
+            200,
+            json={"items": []},
+            headers={"Link": f'<{WEBEX}/webhooks?ownedBy=org&cursor={len(pages)}>; rel="next"'},
+        )
+
+    listing = await list_registrations(authorized_client(route), WEBEX, None, EXPECTED)
+
+    assert len(pages) == MAX_PAGES
+    assert [(e.platform, e.code) for e in listing.errors] == [("webex", "incomplete_listing")]
 
 
 async def test_a_dry_run_deletes_nothing_and_says_what_it_would_delete() -> None:

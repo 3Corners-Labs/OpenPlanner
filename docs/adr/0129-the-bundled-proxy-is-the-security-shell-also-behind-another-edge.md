@@ -3,7 +3,8 @@
 Status: accepted (2026-11-14), requested by the product owner in the conversation of
 2026-11-14. Partly built: steps 0 and 1 in the pull request that adds this ADR, step 2a (proxy
 settings and the certificate source in the portal) in #993, step 2b (the PROXY protocol) in
-#1006, step 3 (the proxy's log lines through OpenPlanner) in #1011; steps 4 and 5 are planned; see *Build status*. Extends ADR 0030 and ADR 0064 (the proxy as the default), ADR 0070
+#1006, step 3 (the proxy's log lines through OpenPlanner) in #1011, step 4 (the WAF) in
+#1093; step 5 is planned; see *Build status*. Extends ADR 0030 and ADR 0064 (the proxy as the default), ADR 0070
 (the certificate in the portal), ADR 0086 (the public address), ADR 0091 (encrypted hops) and
 ADR 0125 (fixed addresses on the host).
 
@@ -139,7 +140,7 @@ These protect the visitor's address and the tokens in paths, and are not tuning.
 | 2a | Proxy settings and the certificate in the portal: the sub-tab *Proxy* of Advanced settings (`/admin/settings/proxy`) with the certificate source of ADR 0070, the proxy's report, the host's trusted networks to narrow and the timeouts; the document `proxy-settings` on `portal-certs`, the watcher's render and reload with the last good configuration kept, the report on the new volume `proxy-status`; floors (`PROXY_MAX_*_SECONDS`) and locks (`PROXY_PORTAL_LOCKED`) in `proxy.env` | #993 | merged |
 | 2b | The PROXY protocol for load balancers at layer 4: the Caddy module in the image, the host's switch and the networks it accepts it from. Built as `PROXY_PROTOCOL_NETWORKS` in `proxy.env` (installer `--proxy-protocol`), rendered by `deploy/proxy/entrypoint.sh` into Caddy's own `proxy_protocol` listener wrapper before `tls` (part of Caddy since 2.7, so no module is added), `fallback_policy reject`, the header's wait the read header timeout; shown read-only on the *Proxy* sub-tab; `scripts/check-proxy.sh` `proxy_protocol_check` | #1006 | merged |
 | 3 | The proxy's log lines through OpenPlanner's logging, masked, at the log destinations and on System status. Built as Caddy's `log openplanner` (JSON, rolled at 1 MiB) and the entrypoint's own lines in `proxy.log` on `proxy-status`; the worker (`app/jobs/proxy_log.py`) reads the new lines each round and logs `proxy.line` (system) or `proxy.security` (security) at the proxy's level; of each line only time, level, logger and the message are kept, with addresses as the caller pseudonym of ADR 0053 and paths and URLs left out (`app/domain/proxy_log.py`); System status shows the latest `proxy_log_lines_shown` lines | #1011 | merged |
-| 4 | The WAF: Coraza and the Core Rule Set in the image, the modes, exclusions, the audit log off, findings through step 3 | | planned |
+| 4 | The WAF: Coraza and the Core Rule Set in the image, the modes, exclusions, the audit log off, findings through step 3. Built as coraza-caddy with CRS v4 (paranoia level 1) in the proxy image (Caddy 2.11.9), imported from `deploy/proxy/waf.caddy` with the exclusions of `deploy/proxy/waf-exclusions.conf` (no webhooks, no configuration package, no portal POST arguments, no login passwords); the mode `PROXY_MIN_WAF_MODE` in `proxy.env` as the floor, `proxy_waf_mode` (detect or block) in the portal to raise it, the lock `waf`; the proxy's own log encoder `waf_finding` (`deploy/proxy/waflog`) keeps only rule, action, phase, severity, attack class, score, request part, path class and address; the worker logs `proxy.waf.finding` and raises `waf.burst` past `waf_burst_findings` within `waf_burst_minutes` (`app/domain/waf_burst.py`) | #1093 | merged |
 | 5 | A public base URL per organisation, served by the proxy and used in that organisation's links and messages | | planned |
 
 ## Consequences

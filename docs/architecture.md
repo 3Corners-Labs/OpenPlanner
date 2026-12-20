@@ -169,7 +169,13 @@ flowchart TB
   `proxy.env`, reloads, keeps the last good configuration when a reload fails, and writes its
   report to the volume `proxy-status`, which `web` reads (ADR 0129 step 2a). Its own log lines
   go there too (`proxy.log`); the worker passes them on masked as `proxy.line` and
-  `proxy.security`, and System status shows the latest (ADR 0129 step 3).
+  `proxy.security`, and System status shows the latest (ADR 0129 step 3). Every request passes
+  the proxy's WAF (OWASP Coraza with the Core Rule Set, paranoia level 1) except webhooks and
+  the configuration package; `PROXY_MIN_WAF_MODE` is the least mode (`detect` by default), the
+  portal can raise it to `block`. A finding leaves the proxy reduced by its own log encoder
+  (`deploy/proxy/waflog`) to rule, classes and address; the worker logs it as
+  `proxy.waf.finding` with the caller pseudonym and raises `waf.burst` when one caller has many
+  (ADR 0129 step 4).
   `edge` is dual-stack, so Docker forwards visitors over IPv6 to the proxy with NAT and their
   own address reaches the rate limits; web listens on IPv4 only, so the proxy reaches it from
   that one trusted address.
@@ -354,7 +360,8 @@ same commit and rollback behaviour as the SQL one.
 | The readiness checklist of a flow and what may be done with it (ADR 0121; its own module since step 6b) | `app/domain/flow_readiness.py` |
 | Request work at the contact center: attempt, fence, reconciliation of an unknown outcome, adoption of a late task, platform events (ADR 0121 step 6b) | `app/domain/contact_center_attempts.py`, `app/domain/request_dispatch.py`, `app/jobs/calls.py`, `app/domain/integration.py` |
 | Immediate intake and check-in on the pool of appointments: admission, the participant's request page, immediate work in the own queue (ADR 0121 step 7) | `app/domain/immediate_intake.py`, `app/domain/immediate_requests.py`, `app/domain/request_queue.py`, `app/api/immediate_pages.py`, `app/admin/request_queue_routes.py` |
-| Updates from the admin portal: versions, requests, release check, banner, host updater (ADR 0029); live steps (ADR 0048) | `app/domain/updates.py`, `app/domain/update_service.py`, `app/adapters/releases.py`, `app/adapters/db/updates.py`, `app/adapters/db/backup.py`, `app/admin/update_routes.py`, `app/web/static/update-progress.js`, `app/cli.py`, `scripts/updater/` |
+| Updates from the admin portal: versions, requests, release check, banner, host updater (ADR 0029); live steps (ADR 0048); offline bundles (ADR 0116 point 11: the release index file `app/adapters/release_index.py`, the bundle builder `scripts/release_bundle.py`, the host side `scripts/bundle-lib.sh`) | `app/domain/updates.py`, `app/domain/update_service.py`, `app/adapters/releases.py`, `app/adapters/release_index.py`, `app/adapters/db/updates.py`, `app/adapters/db/backup.py`, `app/admin/update_routes.py`, `app/web/static/update-progress.js`, `app/cli.py`, `scripts/updater/` |
+| Long data migrations in batches after a schema step, progress on the updates page, the guard of a contract migration (ADR 0116 point 8) | `app/domain/data_migrations.py`, `app/domain/data_migration_runner.py`, `app/adapters/db/updates.py`, `migrations/data_migration_guard.py`, `app/jobs/worker.py` |
 | Installing and repairing a host: packages, settings files, pinned release, host updater (ADR 0050) | `scripts/install.sh`, `docs/install.md` |
 | Maintenance mode: switch, cache, refusals in `RequirePermission`, disabled buttons, participant and machine-API rules, alert (ADR 0038) | `app/domain/maintenance.py`, `app/domain/maintenance_service.py`, `app/adapters/db/maintenance_state.py`, `app/admin/maintenance_routes.py`, `app/admin/frozen_forms.py`, `app/api/maintenance.py`, `app/cli.py`, `scripts/updater/` |
 | Webex and WxCC adapters, encrypted tokens, webhooks (`/webhooks/webex`, `/webhooks/contact-center/{kind}`) | `app/adapters/webex_auth.py`, `webex_meetings.py`, `wxcc.py`, `webhooks.py`, `crypto.py`, `db/credentials.py`, `app/api/webhooks.py` |

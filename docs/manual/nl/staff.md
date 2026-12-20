@@ -6,8 +6,8 @@ wanneer de persoon voor het laatst heeft ingelogd, actief was en zich heeft afge
 
 Wie u ziet, hangt af van uw eigen rol:
 
-- **Organisatiebeheerder** en **Compliance en privacy**: medewerkers van uw eigen
-  organisaties en hun groepen.
+- **Organisatiebeheerder**, **Beheerder proefomgeving** en **Compliance en privacy**:
+  medewerkers van uw eigen organisaties en hun groepen.
 - **Groepsbeheerder**: medewerkers van uw eigen groepen.
 - **Superuser**: iedereen.
 
@@ -47,7 +47,9 @@ knoppen niet: daar wijzigt het IdP-team rechten.
   `-3`, enzovoort. De inlognaam is daarna niet te wijzigen; het e-mailadres blijft het adres
   voor de uitnodiging, de wachtwoordreset en agenda-uitnodigingen, en werkt ook om in te loggen.
   Het achtervoegsel stelt de superuser in (*Achtervoegsel van de inlognaam*); een wijziging
-  geldt alleen voor nieuwe accounts.
+  geldt alleen voor nieuwe accounts. Bestaande accounts houden hun achtervoegsel; bij de
+  instelling staat hoeveel accounts een vervangen achtervoegsel nog dragen. Dat achtervoegsel
+  blijft naar de login van het platform gaan tot er geen meer zijn, en wordt daarna vergeten.
 - **Uitgenodigd, nog niet ingelogd**: mensen die u heeft aangemaakt en die nog niet hebben
   ingelogd. U kunt de uitnodiging opnieuw sturen.
   De lijst en de pagina van een persoon tonen de **inlognaam** naast het **e-mailadres**: inloggen
@@ -153,6 +155,28 @@ Wissen gebeurt ook vanzelf. Wie 365 dagen niet heeft ingelogd (de superuser stel
 *Geavanceerde instellingen*, 90 tot 1825 dagen: *Medewerkergegevens wissen na*) wordt door de
 worker eenmaal per dag gewist, als systeemgebeurtenis `staff.erased`. Wie vóór dat moment
 terugkomt, blijft staan.
+
+### Automatisch schorsen na lange afwezigheid
+
+Een organisatiebeheerder kan **Medewerkers automatisch schorsen na lange afwezigheid** uit- of aanzetten
+(instellingen van de organisatie, *Medewerkers*; standaard aan) en kiezen na hoeveel dagen zonder
+login, 30 tot 730 (standaard 180). De worker schorst dan eenmaal per dag iedereen die zo lang niet
+is ingelogd, als systeemgebeurtenis `staff.suspended` met reden *inactive*, en beëindigt hun
+sessies. Hoort iemand bij meer organisaties, dan wordt die alleen geschorst als ze het allemaal
+hebben aangezet en de langste periode voorbij is. Een superuser wordt nooit zo geschorst. Om weer
+binnen te komen vraagt de persoon een beheerder met `staff.manage` de schorsing op te heffen;
+daarna begint er een nieuwe periode om in te loggen. Kies een periode korter dan
+*Medewerkergegevens wissen na*, anders wordt het record eerst gewist.
+
+## De lijst exporteren voor een toegangsreview
+
+Boven de lijst geeft **Download als CSV (voor een toegangsreview)** de lijst zoals die nu getoond
+wordt, met dezelfde filters en alleen de mensen die u mag zien. Er is één rij per rol en plaats
+(organisatie en groep): naam, e-mailadres, status, identiteitsprovider, eerste login, laatste
+login, laatst actief, of de persoon lang niet is ingelogd en het aantal niet herkende rechten.
+Iemand zonder plaats, zoals een superuser, heeft één rij zonder organisatie. Een gewiste persoon
+heeft geen naam of adres. Elke download is een auditgebeurtenis (`staff.exported`) met het aantal
+mensen. Is de lijst te lang voor één bestand, beperk haar dan met een filter.
 
 <!-- field: screen_name -->
 ## Schermnaam

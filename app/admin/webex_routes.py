@@ -36,13 +36,18 @@ from app.admin.check_audit import TESTED, record_check
 from app.admin.contact_center_routes import connection_service
 from app.admin.delivery_status import delivery_view
 from app.admin.forms import Field, FormData, moment_label
-from app.admin.integration_views import CheckView, check_view, service_app_report
+from app.admin.integration_views import (
+    CONNECTION_STATE_LABELS,
+    CheckView,
+    check_view,
+    installation_of,
+    service_app_report,
+)
 from app.admin.pages import SameOrigin
 from app.domain.errors import DomainError
 from app.domain.integration_check import SERVICE_APP_CHECK_EVENT, organisation_service_app_report
 from app.domain.ports import Clock
 from app.domain.webex_connection import (
-    ConnectionState,
     WebexConnection,
     signs_in_with_webex,
     state_of,
@@ -60,14 +65,6 @@ router = APIRouter(prefix="/admin", include_in_schema=False)
 WEBEX_ANCHOR = "webex"
 """The id of the Webex card, so a confirmation scrolls to it."""
 
-STATE_LABELS = {
-    ConnectionState.OWN: ("admin.webex.state.own", "success"),
-    ConnectionState.INCOMPLETE: ("admin.webex.state.incomplete", "warning"),
-    ConnectionState.INSTALLATION: ("admin.webex.state.installation", ""),
-    ConnectionState.UNUSED: ("admin.webex.state.unused", ""),
-}
-"""The written label of each state and the chip's tone; the label is the signal, not the colour."""
-
 
 def webex_service(request: Request) -> WebexConnectionService:
     """Return the application's Webex connection service (ADR 0131 point 1)."""
@@ -82,7 +79,6 @@ def _back(org: str, done: str) -> Response:
 
 def webex_fields(form: FormData, stored: WebexConnection | None, _: BoundGettext) -> list[Field]:
     """Return the Webex connection's inputs; the secrets are write-only."""
-    secret_hint = _("admin.channels.secret_hint_set")
     return [
         Field(
             "wx_client_id",
@@ -95,20 +91,18 @@ def webex_fields(form: FormData, stored: WebexConnection | None, _: BoundGettext
         secret_field(
             "wx_client_secret",
             _("admin.webex.client_secret"),
-            secret_hint
-            if stored and stored.has_client_secret
-            else _("admin.webex.client_secret_hint"),
+            _("admin.webex.client_secret_hint"),
             form,
-            required=not (stored and stored.has_client_secret),
+            is_set=bool(stored and stored.has_client_secret),
+            required=True,
         ),
         secret_field(
             "wx_refresh_token",
             _("admin.webex.refresh_token"),
-            secret_hint
-            if stored and stored.has_refresh_token
-            else _("admin.webex.refresh_token_hint"),
+            _("admin.webex.refresh_token_hint"),
             form,
-            required=not (stored and stored.has_refresh_token),
+            is_set=bool(stored and stored.has_refresh_token),
+            required=True,
         ),
         Field(
             "wx_api_base_url",
@@ -135,9 +129,8 @@ async def webex_view(
     _ = locale.gettext
     service = webex_service(request)
     stored = await service.view(context.principal, org)
-    wired: Integrations = request.app.state.integrations
-    installation = wired.tokens is not None
-    label, tone = STATE_LABELS[state_of(stored, installation)]
+    installation = installation_of(request).service_app
+    label, tone = CONNECTION_STATE_LABELS[state_of(stored, installation)]
     contact_center = await connection_service(request).view(context.principal, org)
     report = None
     organisation_id = await admin_service(request).organisation_id(org)

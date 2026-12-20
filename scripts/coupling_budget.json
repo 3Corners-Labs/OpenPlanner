@@ -11,8 +11,8 @@
       "symbol": "Transaction",
       "path": "app/domain/ports.py",
       "kind": "afferent",
-      "ceiling": 66,
-      "reason": "The persistence port; a new user of it is a new adapter call, not a new dependency. 66: the sender domain watch of ADR 0073 step 2 (mail_domain_watch.py) is one more domain service on the port"
+      "ceiling": 67,
+      "reason": "The persistence port; a new user of it is a new adapter call, not a new dependency. 67: the data migration runner (ADR 0116 step 8) hands each batch the open transaction, and the sender domain watch of ADR 0073 step 2 (mail_domain_watch.py) is one more domain service on the port"
     },
     {
       "symbol": "create_app",
@@ -25,8 +25,8 @@
       "symbol": "run_worker",
       "path": "app/jobs/worker.py",
       "kind": "efferent",
-      "ceiling": 139,
-      "reason": "The one place that wires the worker loop; a new job registers itself"
+      "ceiling": 143,
+      "reason": "The one place that wires the worker loop; a new job registers itself. 143: the sender domain watch of ADR 0073 step 2 (MailDomainWatch and its fallback sender)"
     }
   ]
 }

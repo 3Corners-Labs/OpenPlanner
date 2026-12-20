@@ -36,6 +36,7 @@ from app.domain.settings_registry import PHONE_REGIONS, REGISTRY, SettingClass
 from app.domain.source_networks import MAX_WEBHOOK_NETWORKS, valid_source_networks
 from app.domain.staff_directory import ADMIN_URL_PATTERN
 from app.domain.system_log import EventRetention
+from app.domain.tenancy import OPEN_STEPS, TenancyMode, hosting_allows_shared
 from app.domain.update_policy import valid_line, valid_window
 from app.domain.updates import valid_release
 from app.domain.user_names import DEFAULT_SUFFIX, valid_suffix
@@ -157,6 +158,12 @@ class _SecretFiles(PydanticBaseSettingsSource):
         return values
 
 
+CALL_PAGE_HELD = (
+    "EMBEDDED_CALL_ENABLED needs EMBEDDED_CALL_PRODUCTION_ALLOWED in production (ADR 0123 point 18)"
+)
+"""The hold of ADR 0123 point 18, in the start-up check's words."""
+
+
 @dataclass(frozen=True)
 class ProductionProblem:
     """One reason production refuses to start, with a stable code for the portal's text.
@@ -258,6 +265,9 @@ class Settings(BaseSettings):
     # ADR 0089, ADR 0099 (class C, platform): the largest configuration document the portal and the
     # API accept, in MB; fonts and closure images make up most of a document. The name stays.
     configuration_package_max_mb: int = Field(default=64, ge=1, le=512)
+    # ADR 0004 §7 (class C, platform): the largest ``.po`` file the portal accepts as the texts of
+    # one language, in MB; the shipped Dutch catalogue is about 0.5 MB with its source comments.
+    text_import_max_mb: int = Field(default=4, ge=1, le=16)
     # ADR 0099 (class C, platform): an apply whose plan holds more changes is refused, a guard
     # against a mistaken `replace` document.
     configuration_apply_max_changes: int = Field(default=500, ge=1, le=10_000)
@@ -483,6 +493,10 @@ class Settings(BaseSettings):
     # conditions of its point 18 are met; the connect values are how long and how often the page
     # tries before it says it cannot connect. Class C, platform.
     embedded_call_enabled: bool = False
+    # Class B (ADR 0123 point 18): the host's record that the conditions of point 18 are met (the
+    # supplier's answers, the DPIA, the accessibility pass, the guest's messaging risk). In
+    # production the switch above stays off without it, from the environment or the portal.
+    embedded_call_production_allowed: bool = False
     embedded_call_connect_seconds: int = Field(default=30, ge=10, le=90)
     embedded_call_connect_attempts: int = Field(default=3, ge=1, le=5)
     # ADR 0123 point 6: guest tokens one booking may ask for in an hour (step 4a). Class C.
@@ -494,6 +508,9 @@ class Settings(BaseSettings):
     # platform) and the longest one (class D, organisation).
     embedded_call_chat_per_minute: int = Field(default=20, ge=5, le=60)
     embedded_call_chat_max_chars: int = Field(default=1000, ge=200, le=4000)
+    # ADR 0136: how long the echo test of the test call records the microphone, in seconds
+    # (class D, organisation).
+    test_call_echo_seconds: int = Field(default=5, ge=3, le=10)
     # ADR 0046, staff directory. An admin's "last seen" is written at most once per this many
     # seconds (class C, platform; ADR 0042 registry).
     staff_last_seen_interval_seconds: int = Field(default=300, ge=60, le=3600)
@@ -503,6 +520,11 @@ class Settings(BaseSettings):
     # Without a login for this many days, a person is marked dormant in the staff list
     # (class D, organisation; one value for every organisation until the portal stores it).
     staff_dormant_after_days: int = Field(default=90, ge=14, le=365)
+    # ADR 0046 point 9b: suspend a person who has not logged in for this many days, before the
+    # retention erases the record (class D, organisation). On unless an organisation switches
+    # it off.
+    staff_auto_suspend_enabled: bool = True
+    staff_auto_suspend_after_days: int = Field(default=180, ge=30, le=730)
     admin_timezone: str = "Europe/Amsterdam"
     oidc_discovery_url: str | None = None
     # The issuer the discovery document and every ID token must carry, compared exactly. Empty:
@@ -541,8 +563,9 @@ class Settings(BaseSettings):
     oidc_role_auditor: str = "openplanner-auditor"
     oidc_role_agent: str = "openplanner-agent"
     # ADR 0049: one claim with role and scope per value. The mode is class B: moving back to
-    # ``legacy`` weakens a protection, which the portal may never do.
-    oidc_claim_mode: Literal["legacy", "shadow", "entitlements"] = "legacy"
+    # ``legacy`` weakens a protection, which the portal may never do. ``entitlements`` is the
+    # default since step 4d (E4); ``legacy`` stays one release as the rollback.
+    oidc_claim_mode: Literal["legacy", "shadow", "entitlements"] = "entitlements"
     oidc_entitlement_claim: str = "openplanner_entitlements"
     oidc_entitlement_prefix: str = "openplanner"
     oidc_entitlements_max_values: int = Field(default=200, ge=20, le=1000)
@@ -605,6 +628,16 @@ class Settings(BaseSettings):
     # Simulator for platform events on admin booking pages; off unless switched on, refused in
     # production (docs/runbook.md, section 10).
     simulator_enabled: bool = False
+    # ADR 0138 point 3 (class B): one data controller (single, today's installation) or several
+    # sharing it (shared, the SaaS variant). It moves the trust boundary of the installation, so
+    # it is the host's; production refuses shared while a condition of ADR 0138 is open.
+    tenancy_mode: TenancyMode = TenancyMode.SINGLE
+    # ADR 0138 point 21 (class B): the ISO 3166-1 alpha-2 code of the country the installation
+    # runs in; shared mode needs a member state of the European Union. Tied to the host.
+    hosting_country: str | None = None
+    # ADR 0137 point 2 (class B): opens the public sign-up of evaluation organisations on a demo
+    # installation; off unless switched on, refused in production.
+    evaluation_signup_enabled: bool = False
     rate_limit_bookings: str = "10/hour"
     rate_limit_reads: str = "60/minute"
     # Links that match no booking, per IP address and path-independent (ADR 0011, 0042 §7).
@@ -658,6 +691,10 @@ class Settings(BaseSettings):
     app_image_digest: str = Field(default="", pattern=r"^(sha256:[0-9a-f]{64})?$")
     update_repository: str | None = None
     update_check_token: SecretStr | None = None
+    # ADR 0116 point 11 (class B, tied to the host's network): where a host without GitHub reads
+    # the release index of the bundle it was given: an https address or a file on the worker's
+    # volume (``file:///app/data/release-index.json``). Empty: the releases of UPDATE_REPOSITORY.
+    update_index_url: str | None = None
     # ADR 0059, 0065: UPDATE_CHANNEL (class C) says whether release candidates are offered too;
     # UPDATE_AUTO_APPLY (C) lets the worker request an update itself. The superuser sets both
     # in the portal; here they are the code defaults and, when set, the environment lock.
@@ -670,6 +707,9 @@ class Settings(BaseSettings):
     # production only with a window set.
     update_line: str = ""
     update_window: str = ""
+    # ADR 0144 (class C): where the release notes for readers are. The updates page links
+    # every offered version to its heading there. Empty: no link, the release on GitHub only.
+    release_notes_url: str | None = "https://openplanner.nl/release-notes/"
     # ADR 0116 point 6 (class B, build: baked into the image next to APP_VERSION): a database
     # last run by an older version must upgrade through this stop first. It applies only to
     # images at or above it, so images before 1.0.0 know no stop.
@@ -683,6 +723,10 @@ class Settings(BaseSettings):
     # host restart) otherwise blocks every later request for ever. An update takes minutes;
     # the updater's own health wait is 5 minutes.
     update_stalled_minutes: int = Field(default=120, ge=15, le=1440)
+    # Long data migrations (ADR 0116 point 8, class C): rows per batch under the write lock, and
+    # how long a failed step waits before the worker tries it again.
+    data_migration_batch_rows: int = Field(default=500, ge=50, le=10000)
+    data_migration_retry_minutes: int = Field(default=15, ge=1, le=1440)
 
     # Maintenance mode (ADR 0038). MAINTENANCE_MODE (class B, deployment: needed while the
     # database is unavailable or being restored) switches it on from the environment; the
@@ -732,6 +776,13 @@ class Settings(BaseSettings):
     proxy_read_body_timeout_seconds: int = Field(default=30, ge=10, le=3600)
     proxy_write_timeout_seconds: int = Field(default=60, ge=10, le=3600)
     proxy_idle_timeout_seconds: int = Field(default=120, ge=10, le=3600)
+    # Class C: the WAF's mode above the host's floor PROXY_MIN_WAF_MODE (ADR 0129 step 4); the
+    # portal can only raise it, so off is no choice here.
+    proxy_waf_mode: Literal["detect", "block"] = "detect"
+    # Class C: a security event when one caller has more WAF findings than this within the
+    # period (ADR 0129 step 4).
+    waf_burst_findings: int = Field(default=30, ge=5, le=1000)
+    waf_burst_minutes: int = Field(default=5, ge=1, le=60)
     # Class C: the proxy's latest log lines on System status (ADR 0129 step 3).
     proxy_log_lines_shown: int = Field(default=20, ge=5, le=100)
     proxy_status_dir: Path = Path("proxy-status")
@@ -810,6 +861,8 @@ class Settings(BaseSettings):
             and not (self.smtp_starttls or self.smtp_implicit_tls)
         ):
             return "SMTP_USERNAME needs SMTP_STARTTLS or SMTP_TLS"
+        if self.environment == "prod" and self.call_page_held:
+            return CALL_PAGE_HELD
         return None
 
     @field_validator("rate_limit_storage_uri")
@@ -822,6 +875,34 @@ class Settings(BaseSettings):
         if scheme not in SCHEMES:
             raise ValueError("rate_limit_storage_uri names an unknown store")
         return value
+
+    @field_validator("tenancy_mode", mode="before")
+    @classmethod
+    def _empty_tenancy_is_single(cls, value: object) -> object:
+        """Read an empty ``TENANCY_MODE=`` as the default, ``single`` (ADR 0138).
+
+        The installer accepts it as not stated, so the application does too.
+        """
+        if isinstance(value, str) and not value.strip():
+            return TenancyMode.SINGLE
+        return value
+
+    @field_validator("hosting_country", mode="before")
+    @classmethod
+    def _valid_country(cls, value: object) -> object:
+        """Refuse a ``HOSTING_COUNTRY`` that is no known ISO 3166-1 region (ADR 0138).
+
+        Empty or blank means not stated and is kept as ``None``; lower case is read as upper
+        case. The regions are those of ``PHONE_DEFAULT_REGION`` (``PHONE_REGIONS``).
+        """
+        if value is None:
+            return None
+        country = value.strip().upper() if isinstance(value, str) else ""
+        if isinstance(value, str) and not country:
+            return None
+        if country not in PHONE_REGIONS:
+            raise ValueError("HOSTING_COUNTRY must be empty or a known ISO 3166-1 region")
+        return country
 
     @field_validator("update_window")
     @classmethod
@@ -889,6 +970,25 @@ class Settings(BaseSettings):
             "SIMULATOR_ENABLED",
             "SIMULATOR_ENABLED is not allowed in production",
         )
+        shared = self.tenancy_mode is TenancyMode.SHARED
+        check(
+            shared and bool(OPEN_STEPS),
+            "tenancy_shared_unfinished",
+            "TENANCY_MODE",
+            "TENANCY_MODE=shared is not allowed in production until ADR 0138 is built",
+        )
+        check(
+            shared and not hosting_allows_shared(self.hosting_country),
+            "tenancy_hosting_country",
+            "HOSTING_COUNTRY",
+            "TENANCY_MODE=shared needs HOSTING_COUNTRY in the European Union (ADR 0138)",
+        )
+        check(
+            self.evaluation_signup_enabled,
+            "evaluation_signup_enabled",
+            "EVALUATION_SIGNUP_ENABLED",
+            "EVALUATION_SIGNUP_ENABLED is not allowed in production (ADR 0137)",
+        )
         check(
             self.update_channel != "release",
             "update_channel",
@@ -918,6 +1018,12 @@ class Settings(BaseSettings):
             "session_secret",
             "SESSION_SECRET",
             "SESSION_SECRET is required in production",
+        )
+        check(
+            self.call_page_held,
+            "embedded_call_held",
+            "EMBEDDED_CALL_PRODUCTION_ALLOWED",
+            CALL_PAGE_HELD,
         )
         for name in type(self).model_fields:
             value = getattr(self, name)
@@ -995,6 +1101,27 @@ class Settings(BaseSettings):
         return bool(self.smtp_host) and not (self.smtp_starttls or self.smtp_implicit_tls)
 
     @property
+    def call_page_held(self) -> bool:
+        """Whether the call page is switched on without the host's record of ADR 0123 point 18.
+
+        Production refuses it, at start and when the portal saves it; elsewhere *System status*
+        lists it with what production refuses.
+        """
+        return self.embedded_call_enabled and not self.embedded_call_production_allowed
+
+    @property
+    def held_portal_values(self) -> dict[str, frozenset[object]]:
+        """Return the portal values this installation holds back, by key.
+
+        In production the call page's switch, stored in the portal, does not apply without the
+        host's record of ADR 0123 point 18: that one value is ignored and flagged, and every
+        other portal value still applies.
+        """
+        if self.environment == "prod" and not self.embedded_call_production_allowed:
+            return {"embedded_call_enabled": frozenset({True})}
+        return {}
+
+    @property
     def smtp_plaintext_allowed(self) -> bool:
         """Whether mail without TLS may go out: outside production, or by the host's decision.
 
@@ -1032,6 +1159,18 @@ class Settings(BaseSettings):
         ):
             raise ValueError("UPDATE_REPOSITORY must be owner/name")
         return value
+
+    @field_validator("update_index_url")
+    @classmethod
+    def _index_is_https_or_a_file(cls, value: str | None) -> str | None:
+        """Accept an https address or an absolute ``file:///`` path without ``..``."""
+        if not value:
+            return None
+        if value.startswith("https://") and len(value) > len("https://"):
+            return value
+        if value.startswith("file:///") and ".." not in value.split("/"):
+            return value
+        raise ValueError("UPDATE_INDEX_URL must be an https:// address or a file:/// path")
 
     @field_validator("keycloak_admin_url")
     @classmethod

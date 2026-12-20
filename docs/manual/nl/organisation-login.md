@@ -66,7 +66,7 @@ versleuteld opgeslagen en nooit meer getoond.
 <!-- field: client_secret -->
 ### Client secret
 
-Alleen bij client secret. Het veld is altijd leeg; leeg laten behoudt het opgeslagen secret.
+Alleen bij client secret. Een opgeslagen secret toont **Ingesteld** en wordt nooit getoond; **Vervangen** opent het veld voor een nieuw secret. Zonder opgeslagen secret staat het veld open en staat er **Niet ingesteld**.
 
 <!-- field: scopes -->
 ### Scopes

@@ -64,7 +64,9 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `PROXY_STATUS_DIR` | path | `proxy-status` | The volume the bundled proxy writes its report to, read-only for web; what it applies of the portal's proxy settings, and why not (ADR 0129 step 2). |
 | `PROXY_TRUSTED_NETWORKS` | string | `""` | The reverse proxies, WAFs and load balancers in front of the bundled proxy (proxy.env, ADR 0129): addresses or CIDR ranges, at most 32, never a range of length 0. The widest trust there is: the portal can only stop trusting entries of it. |
 | `PROXY_PROTOCOL_NETWORKS` | string | `""` | The load balancers at layer 4 in front of the bundled proxy that send the PROXY protocol (proxy.env, ADR 0129 step 2b): addresses or CIDR ranges, at most 32, never a range of length 0. From them the visitor's address is the header's; a header from anyone else refuses the connection. Empty: no PROXY protocol is read. |
-| `PROXY_PORTAL_LOCKED` | string | `""` | What the host keeps to itself, so the proxy ignores the portal's value (proxy.env, ADR 0129 step 2): `networks`, `timeouts`, or `all`, space or comma separated. |
+| `WEBHOOK_PROXY_NETWORKS` | string | `""` | The only sources the bundled proxy lets through to /webhooks/* (proxy.env, ADR 0124 point 11): addresses or CIDR ranges, at most 32, never a range of length 0. Every other call is refused with a 403 before the application sees it. Empty: any source; the application's own lists and the signature still apply. The host's alone: a protection is not switched off from the portal. |
+| `PROXY_PORTAL_LOCKED` | string | `""` | What the host keeps to itself, so the proxy ignores the portal's value (proxy.env, ADR 0129 steps 2 and 4): `networks`, `timeouts`, `waf`, or `all`, space or comma separated. |
+| `PROXY_MIN_WAF_MODE` | enum | `detect` | The WAF's mode the host requires at least (proxy.env, ADR 0129 step 4): `off`, `detect` (findings logged, nothing refused) or `block`. The portal's proxy_waf_mode can only raise it; `off` is the host's kill switch, never the portal's. |
 | `PROXY_MAX_READ_HEADER_SECONDS` | int | `10` | The longest the proxy waits for a request's headers (proxy.env, ADR 0129 step 2); the portal can only shorten it. |
 | `PROXY_MAX_READ_BODY_SECONDS` | int | `30` | The longest the proxy takes to read a whole request (proxy.env, ADR 0129 step 2); the portal can only shorten it. |
 | `PROXY_MAX_WRITE_SECONDS` | int | `60` | The longest the proxy takes to write an answer (proxy.env, ADR 0129 step 2); the portal can only shorten it. |
@@ -78,6 +80,9 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `INSTALLATION_NAME` | string | `""` | Name of this installation in every log line and event record (ADR 0040/0034). |
 | `WEBEX_API_BASE_URL` | url | `https://webexapis.com/v1` | Webex API endpoint; changed only for test doubles. |
 | `SIMULATOR_ENABLED` | bool | `false` | Platform-event simulator on admin booking pages; refused in production. |
+| `TENANCY_MODE` | enum | `single` | One data controller (`single`) or several sharing the installation (`shared`, ADR 0138); production refuses `shared` while a condition of ADR 0138 is open. |
+| `HOSTING_COUNTRY` | string | — | ISO 3166-1 alpha-2 code of the country the installation runs in; `shared` needs a member state of the European Union (ADR 0138). |
+| `EVALUATION_SIGNUP_ENABLED` | bool | `false` | Public sign-up of evaluation organisations on a demo installation; refused in production (ADR 0137). |
 | `AGENT_API_ENABLED` | bool | `false` | Machine API for contact-center bots; off means the routes do not exist (ADR 0023). |
 | `RATE_LIMIT_ENABLED` | bool | `true` | Off switch for every rate limit; never in the portal. |
 | `RATE_LIMIT_STORAGE_URI` | secret | — | Where the rate-limit counters live: empty or `memory://` (this process) or a shared store of the limits library, once more than one `web` process runs (ADR 0036). Tied to the host; its address may carry credentials, so it is a secret. |
@@ -88,8 +93,10 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `DEV_SETTINGS_KEY_PATH` | path | `data/dev-settings.key` | Development settings key file. |
 | `CONFIGURATION_PLAINTEXT_EXPORT_ALLOWED` | bool | `false` | Allow the superuser to export the configuration with its secrets in clear text (ADR 0099 point 8a). Off by default; never in the portal, because it switches a protection off. |
 | `WEBHOOK_SOURCE_NETWORKS_REQUIRED` | bool | `false` | Whether an inbound webhook address without allowed networks refuses every call. Class B because whether a list is mandatory is a protection, and a protection is not switched off from the portal (ADR 0124 point 3). |
-| `OIDC_CLAIM_MODE` | enum | `legacy` | Where rights come from: legacy (three claims), shadow (compare), entitlements (ADR 0049); moving back to legacy weakens a protection, so env only. |
+| `OIDC_CLAIM_MODE` | enum | `entitlements` | Where rights come from: entitlements (one claim, the default), shadow (compare) or legacy (three claims, the rollback; ADR 0049); moving back to legacy weakens a protection, so env only. |
 | `SMTP_PLAINTEXT_RELAY_ALLOWED` | bool | `false` | Allow mail without TLS in production, for a relay on a trusted network (ADR 0091); otherwise saving it is refused and System status reports it. Never in the portal. |
+| `UPDATE_INDEX_URL` | string | — | Where a host without GitHub reads the release index of its bundle (ADR 0116 point 11): an `https://` address or a `file:///` path on the worker's volume. Empty: the releases of `UPDATE_REPOSITORY`. Tied to the host's network, so not in the portal. |
+| `EMBEDDED_CALL_PRODUCTION_ALLOWED` | bool | `false` | The host's record that the conditions of ADR 0123 point 18 are met; in production EMBEDDED_CALL_ENABLED stays off without it, and saving it in the portal is refused. Never in the portal. |
 
 ## C. Platform (portal, *Advanced settings*; lockable by env)
 
@@ -154,6 +161,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `SECURITY_EVENT_MAX_SOURCES` | int | `1000` | 10–100000 | `settings.platform.manage` | Windows (kind of event × caller) a process keeps; beyond that, callers count as many (ADR 0053). |
 | `AUDIT_EXPORT_MAX_ROWS` | int | `100000` | 1000–1000000 | `settings.platform.manage` | Most rows one CSV export of the audit log may hold; more is refused (ADR 0040). |
 | `MAX_FONT_UNPACKED_BYTES` | int | `2000000` | 256000–8000000 | `settings.platform.manage` | Largest unpacked size (WOFF2 totalSfntSize) of an uploaded font, in bytes (ADR 0092). |
+| `TEXT_IMPORT_MAX_MB` | int | `4` | 1–16 | `settings.platform.manage` | Largest .po file (MB) the portal accepts as the texts of one language (ADR 0004). |
 | `CONFIGURATION_PACKAGE_MAX_MB` | int | `64` | 1–512 | `settings.platform.manage` | Largest configuration document (MB) the portal and the API accept (ADR 0089, ADR 0099). |
 | `CONFIGURATION_APPLY_MAX_CHANGES` | int | `500` | 1–10000 | `settings.platform.manage` | Most changes one configuration document may apply; a larger plan is refused (ADR 0099). |
 | `CONFIGURATION_REVIEW_MINUTES` | int | `30` | 5–240 | `settings.platform.manage` | Minutes the portal keeps an uploaded configuration document after its plan (ADR 0099). |
@@ -217,8 +225,11 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `UPDATE_AUTO_APPLY` | bool | `false` | — | `settings.platform.manage` | The worker requests a newer version itself as soon as the check finds one (ADR 0059, 0065); in production only with `update_window` set (ADR 0116). |
 | `UPDATE_LINE` | string | `""` | — | `settings.platform.manage` | Follow the patches of one minor `X.Y` only (ADR 0116 point 9); empty follows everything the channel offers. |
 | `UPDATE_WINDOW` | string | `""` | — | `settings.platform.manage` | When automatic updates happen, in `admin_timezone`: up to 7 ranges such as `mon 02:00-04:00, sat 01:00-05:00`, each at least 30 minutes (ADR 0116 point 9); empty is any time. A superuser's click is immediate. |
+| `RELEASE_NOTES_URL` | url | `https://openplanner.nl/release-notes/` | https only | `settings.platform.manage` | Where the release notes for readers are (ADR 0144): the updates page and the help link every version to its heading on that page. Empty: no link, for an installation whose administrators cannot reach it. |
 | `UPDATE_CHECK_MINUTES` | int | `60` | 5–1440 | `settings.platform.manage` | Minutes between two release checks by the worker (ADR 0067); "Check now" on the updates page asks for one ahead of time. |
 | `UPDATE_STALLED_MINUTES` | int | `120` | 15–1440 | `settings.platform.manage` | Minutes a request the host updater claimed may stay silent (no step reported) before the application ends it as failed (`updater_stalled`), so it stops blocking later updates. |
+| `DATA_MIGRATION_BATCH_ROWS` | int | `500` | 50–10000 | `settings.platform.manage` | Rows a long data migration handles in one batch under the write lock (ADR 0116 point 8); a smaller batch holds the lock for a shorter time and takes more rounds. |
+| `DATA_MIGRATION_RETRY_MINUTES` | int | `15` | 1–1440 | `settings.platform.manage` | Minutes a failed data migration waits before the worker tries its next batch again (ADR 0116 point 8). |
 | `PLANNER_CHANGES_ALERT_PER_HOUR` | int | `50` | 5–1000 | `settings.platform.manage` | Changes by one planner per hour above which a system event warns (ADR 0044). |
 | `CONTACT_REVEALS_ALERT_PER_HOUR` | int | `20` | 5–500 | `settings.platform.manage` | Requests for participants' contact details by one person per hour above which a system event warns (ADR 0044 §2). |
 | `QUEUE_REFRESH_SECONDS` | int | `10` | 5–60 | `settings.platform.manage` | Seconds between two refreshes of the own queue, a claimed booking and the participant's waiting page (ADR 0072). |
@@ -238,6 +249,9 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `PROXY_READ_BODY_TIMEOUT_SECONDS` | int | `30` | 10–30 | `settings.platform.manage` | Seconds the bundled proxy takes to read a whole request; it applies at most PROXY_MAX_READ_BODY_SECONDS of the host (ADR 0129 step 2). |
 | `PROXY_WRITE_TIMEOUT_SECONDS` | int | `60` | 10–60 | `settings.platform.manage` | Seconds the bundled proxy takes to write an answer; it applies at most PROXY_MAX_WRITE_SECONDS of the host (ADR 0129 step 2). |
 | `PROXY_IDLE_TIMEOUT_SECONDS` | int | `120` | 10–120 | `settings.platform.manage` | Seconds the bundled proxy keeps an idle connection open; it applies at most PROXY_MAX_IDLE_SECONDS of the host (ADR 0129 step 2). |
+| `PROXY_WAF_MODE` | enum | `detect` | detect, block | `settings.platform.manage` | The bundled proxy's WAF (OWASP Coraza with the Core Rule Set, ADR 0129 step 4): detect logs its findings, block also refuses a request whose score reaches the threshold. It applies at least the host's PROXY_MIN_WAF_MODE; the portal can raise it, never switch it off. |
+| `WAF_BURST_FINDINGS` | int | `30` | 5–1000 | `settings.platform.manage` | WAF findings of one caller within waf_burst_minutes that raise a security event (ADR 0129 step 4); the caller is named by its pseudonym, never its address. |
+| `WAF_BURST_MINUTES` | int | `5` | 1–60 | `settings.platform.manage` | The period in minutes over which the WAF findings of one caller are counted for waf_burst_findings (ADR 0129 step 4). |
 | `PROXY_LOG_LINES_SHOWN` | int | `20` | 5–100 | `settings.platform.manage` | How many of the bundled proxy's latest log lines System status shows, masked (ADR 0129 step 3); the worker passes every line to the logs whatever this says. |
 | `EMBEDDED_CALL_ENABLED` | bool | `false` | — | `settings.platform.manage` | Whether groups on this installation may let participants join the call in the organisation's own page instead of the Webex app; off until the conditions of ADR 0123 point 18 are met. |
 | `EMBEDDED_CALL_CONNECT_SECONDS` | int | `30` | 10–90 | `settings.platform.manage` | Seconds the call page waits for one attempt at registering or joining before it tries again (ADR 0123). |
@@ -269,6 +283,8 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `ADMIN_TIMEZONE` | string | `Europe/Amsterdam` | — | `settings.organisation.manage` | IANA time zone of the admin portal. |
 | `PRODUCT_FOOTER` | bool | `true` | — | `settings.organisation.manage` | "Appointments via OpenPlanner" with the product mark at the foot of the booking pages and in the HTML part of emails (ADR 0060 §6). |
 | `STAFF_DORMANT_AFTER_DAYS` | int | `90` | 14–365 | `settings.organisation.manage` | Days without a login after which a person is marked dormant in the staff list (ADR 0046). |
+| `STAFF_AUTO_SUSPEND_ENABLED` | bool | `true` | — | `settings.organisation.manage` | Whether the portal suspends a person of this organisation who has not logged in for the period below, before their record is erased (ADR 0046 point 9b). On by default. |
+| `STAFF_AUTO_SUSPEND_AFTER_DAYS` | int | `180` | 30–730 | `settings.organisation.manage` | Days without a login after which a person is suspended automatically; keep it below the retention of staff records (ADR 0046 point 9b). |
 | `SHORTFALL_HORIZON_DAYS` | int | `14` | 1–60 | `settings.organisation.manage` | Days ahead the shortfall notice on group pages and the dashboard looks (ADR 0044). |
 | `TREATMENT_BUFFER_MINUTES` | int | `0` | 0–120 | `settings.organisation.manage` | Wrap-up minutes added to every appointment of a shared capacity pool; read when an appointment is admitted and fixed into its commitment (ADR 0122). |
 | `ASSIGNMENT_START_LEASE_MINUTES` | int | `5` | 1–30 | `settings.organisation.manage` | Minutes a claimed request without video may wait for its start before it goes back to the queue; fixed into the work item at the claim (ADR 0121 step 5). |
@@ -290,6 +306,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `BOOKING_CONFIRM_CUTOFF_HOURS` | int | `2` | 0–24 | `settings.organisation.manage` | Hours before the start by which the participant confirms at the latest (ADR 0056). |
 | `BOOKING_CONFIRM_REMINDERS` | int | `1` | 0–3 | `settings.organisation.manage` | Reminders to confirm, spread evenly over the time to confirm (ADR 0056). |
 | `EMBEDDED_CALL_CHAT_MAX_CHARS` | int | `1000` | 200–4000 | `settings.organisation.manage` | Longest chat message a participant may send on the call page, in characters (ADR 0123 step 7b). |
+| `TEST_CALL_ECHO_SECONDS` | int | `5` | 3–10 | `settings.organisation.manage` | How long the echo test of the test call records the participant's microphone before it plays the recording back, in seconds (ADR 0136). |
 | `EMBEDDED_CALL_DISPLAY_NAME` | enum | `first_name` | first_name, term | `settings.organisation.manage` | What staff see as the participant's name in the call page's meeting: the first name, or the organisation's word for a participant (ADR 0123). |
 | `EMBEDDED_CALL_STAFF_NAME` | enum | `screen_name` | screen_name, name, term | `settings.organisation.manage` | How the call page names the staff member to the participant: the screen name kept with their staff record (the organisation's word for staff alone when they have none), the name of their account, or the organisation's word for staff alone (ADR 0123). |
 | `EMBEDDED_CALL_WEBEX_OPTION` | enum | `hidden` | hidden, on_failure, always | `settings.organisation.manage` | Whether the call page shows the participant a way into the video platform's own app (never, only when the page cannot give the call, or always). It holds for every service that has not chosen its own; a service may (Group > Settings > Video, ADR 0123 step 6a). |

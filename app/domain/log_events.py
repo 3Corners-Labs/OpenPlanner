@@ -145,6 +145,12 @@ _AUD, _SYS, _SEC, _DECISION, _OPS, _DIAG = (
     LogCategory.DIAGNOSTIC,
 )
 
+_SCREEN_REFUSED_TODO = (
+    "Ask who runs the screen. A screen whose address changed needs a new link; an address "
+    "nobody knows means the link leaked: revoke it on the wallboard page."
+)
+"""What to do about a refused display screen, for both of its events (ADR 0117 point 20)."""
+
 _TRACE_POINTS = (
     _e(
         "http.request",
@@ -686,6 +692,15 @@ _OPERATIONS = (
         _FAILED,
     ),
     _e(
+        "i18n.global_texts_refresh_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The platform's own texts could not be reloaded: {error}.",
+        "The pages keep the platform texts they had; the organisation texts still load.",
+        _FAILED,
+    ),
+    _e(
         "instance.prepare_failed",
         _OPS,
         "warning",
@@ -984,6 +999,15 @@ _OPERATIONS = (
         "Webex Connect took the message; `correlation_id` is its reference.",
     ),
     _e(
+        "staff.suspend_failed",
+        _OPS,
+        "warning",
+        "error",
+        "Staff away for too long could not be suspended: {error}.",
+        "Housekeeping could not suspend inactive staff (ADR 0046 point 9b).",
+        _FAILED,
+    ),
+    _e(
         "staff.erase_failed",
         _OPS,
         "warning",
@@ -1140,10 +1164,39 @@ _OPERATIONS = (
         "debug info warning error critical",
         "proxy_logger text written_at",
         "The proxy ({proxy_logger}) reported for security: {text}.",
-        "A security line of the bundled proxy (TLS handshakes, refused settings, from step 4 the "
-        "WAF), passed on masked: addresses as caller pseudonyms, no path or URL (ADR 0129 step 3).",
+        "A security line of the bundled proxy (TLS handshakes, refused settings, the WAF's own "
+        "lines that are no finding), passed on masked: addresses as caller pseudonyms, no path or "
+        "URL (ADR 0129 step 3).",
         "Many lines from one caller pseudonym: a scanner; a refused settings document: compare "
         "the proxy image with web's.",
+    ),
+    _e(
+        "proxy.waf.finding",
+        _SEC,
+        "debug info warning error critical",
+        "rule_id waf_action phase severity attack score part path_class client written_at",
+        "The WAF {waf_action} a request to {path_class}: rule {rule_id} ({attack}, {severity}) "
+        "from caller {client}.",
+        "A rule of the bundled proxy's WAF (OWASP Coraza with the Core Rule Set) matched a "
+        "request (ADR 0129 step 4): `warned` in detect mode, `blocked` in block mode. Only the "
+        "rule, its attack class and severity, the phase of a block, the anomaly score, the part "
+        "of the request (arguments, headers, cookies, uri, body; never its value), the class of "
+        "the path (never the path) and the caller pseudonym are kept, by the proxy's own encoder.",
+        "One finding: nothing. Many from one caller: `waf.burst` follows. A rule that keeps "
+        "matching ordinary use is a false positive: report it with the rule id.",
+    ),
+    _e(
+        "waf.burst",
+        _SEC,
+        "outcome",
+        "client",
+        "A caller had many WAF findings in a short time.",
+        "One caller pseudonym reached waf_burst_findings findings of the proxy's WAF within "
+        "waf_burst_minutes (ADR 0129 step 4): a scanner or an attack. Recorded at most once per "
+        "security event window for the same caller.",
+        "Find the caller: `python -m app.cli client-pseudonym ADDRESS` gives the pseudonym of a "
+        "suspect address from the edge's own logs. Block it at the edge, or raise the WAF mode "
+        "to block (Platform > Advanced settings > Proxy).",
     ),
     _e(
         "tls.volume.key_imported",
@@ -1275,6 +1328,25 @@ _OPERATIONS = (
         "error",
         "The re-check of the login domains did not run: {error}.",
         "The worker could not run the scheduled TXT check of the login domains (ADR 0083).",
+        _CHECK_HOST,
+    ),
+    _e(
+        "login.suffixes_released",
+        _OPS,
+        "info",
+        "count",
+        "{count} replaced platform login suffixes that no account carries any more are forgotten.",
+        "The worker found no account on a replaced platform suffix and stopped routing it "
+        "(ADR 0106 point 10).",
+    ),
+    _e(
+        "login.suffixes_release_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The release of replaced login suffixes did not run: {error}.",
+        "The worker could not count the accounts on a replaced platform suffix; none is forgotten "
+        "(ADR 0106 point 10).",
         _CHECK_HOST,
     ),
     _e(
@@ -1524,6 +1596,36 @@ _OPERATIONS = (
         "fields",
         "The widget sent an invalid request (fields {fields}).",
         "A booking or availability request did not validate; only the field names are logged.",
+    ),
+    _e(
+        "data_migration.failed",
+        _OPS,
+        "warning",
+        "done error step",
+        "The data migration {step} failed after {done} rows: {error}.",
+        "A long data step (ADR 0116 point 8) failed in its last batch; nothing of that batch "
+        "was kept, and the worker tries it again after `data_migration_retry_minutes`.",
+        "Read the error type; fix the cause (a full disk, a locked database) and wait for the "
+        "retry. A contract migration refuses to run until the step is done.",
+    ),
+    _e(
+        "data_migration.progress",
+        _OPS,
+        "info",
+        "done finished step total",
+        "The data migration {step}: {done} of {total} rows; finished: {finished}.",
+        "A batch of a long data step (ADR 0116 point 8) was handled; `finished` says whether it "
+        "was the last.",
+    ),
+    _e(
+        "data_migration.round_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The data migrations could not be run this round: {error}.",
+        "Reading or writing the progress of the long data steps failed (for example before the "
+        "schema is migrated); the worker goes on and tries again next round.",
+        _CHECK_HOST,
     ),
     _e(
         "worker.heartbeat_failed",
@@ -2364,8 +2466,21 @@ _AUDIT = (
         "from another address than the one it is pinned to (`pin`); at most one event per link "
         "and hour (ADR 0117 point 20, R10). The link stays valid for the right address; the "
         "address that was refused is not recorded.",
-        "Ask who runs the screen. A screen whose address changed needs a new link; an address "
-        "nobody knows means the link leaked: revoke it on the wallboard page.",
+        _SCREEN_REFUSED_TODO,
+    ),
+    _e(
+        "wallboard.refusal_alert",
+        _SYS,
+        "outcome",
+        "reason",
+        "A display link was refused from an unexpected address for the first time: {reason}.",
+        "The first refusal of a display link, when it is for the address: a request from a "
+        "network outside its list (`network`) or from another address than the one it is pinned "
+        "to (`pin`). Written once per link, next to the audit event `wallboard.session_refused` "
+        "that follows every hour; a link refused earlier for another reason (used up, expired) "
+        "has had its first refusal, so it raises no warning (ADR 0117 point 20). The detail "
+        "names the link; the address is not recorded and nothing was changed.",
+        _SCREEN_REFUSED_TODO,
     ),
     _e(
         "staff.created",
@@ -2377,12 +2492,31 @@ _AUDIT = (
         _ADMIN_SEEN,
     ),
     _e(
+        "staff.suspended_inactive",
+        _AUD,
+        "info outcome",
+        "staff",
+        "Staff suspended after a long absence.",
+        "Housekeeping suspended staff away longer than their organisation allows "
+        "(ADR 0046 point 9b).",
+    ),
+    _e(
         "staff.erased",
         _AUD,
         "info outcome",
         "staff",
         "Staff erased after their retention.",
         "Suspended staff past their retention were erased (ADR 0046).",
+    ),
+    _e(
+        "staff.exported",
+        _AUD,
+        "outcome",
+        "",
+        "The staff list was exported as CSV.",
+        "`detail` holds `rows:<n>` of people; a refused export (too many) has reason "
+        "`too_many_rows` (ADR 0046 point 6).",
+        _ADMIN_SEEN,
     ),
     _e(
         "staff.membership_changed",
@@ -2418,7 +2552,9 @@ _AUDIT = (
         "outcome",
         "",
         "A staff member was suspended.",
-        "The person can no longer sign in; their sessions ended.",
+        "The person can no longer sign in; their sessions ended. The worker does it too, with "
+        "reason `inactive`, for a person away longer than the organisation allows "
+        "(ADR 0046 point 9b).",
         _ADMIN_SEEN,
     ),
     _e(

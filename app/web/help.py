@@ -122,6 +122,7 @@ TOPICS = (
         "organisation-skills-capacity",
         (
             "/admin/organisations/{org}/skills",
+            "/admin/organisations/{org}/skills/chain",
             "/admin/organisations/{org}/skills/{skill_id}",
             "/admin/organisations/{org}/skills/{skill_id}/archive",
             "/admin/organisations/{org}/capacity/{pool_id}",
@@ -275,6 +276,11 @@ TOPICS = (
         "organisation-settings",
         ("/admin/organisations/{org}/settings",),
         Permission.SETTINGS_ORGANISATION_MANAGE,
+    ),
+    HelpTopic(
+        "global-texts",
+        ("/admin/settings/texts", "/admin/settings/texts/{text_locale}"),
+        Permission.TEXTS_GLOBAL_MANAGE,
     ),
     HelpTopic(
         "organisation-texts",

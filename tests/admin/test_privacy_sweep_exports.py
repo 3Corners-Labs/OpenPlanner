@@ -28,7 +28,7 @@ from tests.support.admin_site import (
     Site,
     site_uow,
 )
-from tests.support.configuration_package import PACKAGE_PASSPHRASE
+from tests.support.configuration_fixtures import PACKAGE_PASSPHRASE
 from tests.support.downloads import DOWNLOAD_MODULES
 from tests.support.privacy_sweep import LOG_DESTINATION, Fixture, marker_leaks
 
@@ -45,9 +45,12 @@ EXPORTS = {
     "and tests/api/test_privacy_sweep_api.py",
     "admin/audit_routes.py": "the audit export, per role below",
     "admin/branding_routes.py": "theme.css: colours of the organisation, swept as a page",
+    "admin/global_text_routes.py": "the platform's texts as a .po file (POST): the wording of the "
+    "catalogue and the superuser's own, no data of people; read back in test_global_text_routes",
     "admin/idp_mapping_routes.py": "the claim mapping text, swept as a page",
     "admin/proxy_routes.py": "the CSR (public, ADR 0129 step 2a moved it here), swept as a page",
     "admin/settings_routes.py": "the internal CA certificate (public), swept as a page",
+    "admin/staff_routes.py": "the staff list CSV: staff names, never a participant marker",
     "admin/usage_routes.py": "the usage report CSVs: counts and codes, swept below",
 }
 

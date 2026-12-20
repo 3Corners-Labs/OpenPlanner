@@ -45,11 +45,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Annotated
+from urllib.parse import urlencode
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, Response
 
-from app.adapters.live_settings import LiveSettings
+from app.admin import staff_export as staff_export_file
 from app.admin.audit_routes import audit_views
 from app.admin.authz import (
     AdminContext,
@@ -58,7 +60,15 @@ from app.admin.authz import (
     screen_names,
     skill_service,
 )
-from app.admin.forms import FormData, Option, done_message, read_form, redirect_done
+from app.admin.forms import (
+    FormData,
+    Option,
+    done_message,
+    read_form,
+    redirect_done,
+    redirect_refused,
+    refused_message,
+)
 from app.admin.idp_mapping_routes import reason_label
 from app.admin.pages import Locale, SameOrigin, admin_moment
 from app.admin.pages import page as _page
@@ -80,6 +90,7 @@ from app.admin.staff_directory_routes import (
 )
 from app.domain.audit import AuditFilter
 from app.domain.authorization import Permission, Principal, Role, scope_for
+from app.domain.csv_export import ExportLimits, ExportRefusal, ExportRefused, checksum, to_csv
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.guest_access import StaffNameMode
 from app.domain.identity import PLATFORM
@@ -87,7 +98,7 @@ from app.domain.scheduling import GroupSummary
 from app.domain.staff import StaffFilter, StaffMember, StaffStatus
 from app.web.authz_labels import ROLE_LABELS
 from app.web.locale import RequestLocale
-from app.web.organisation_settings import settings_for
+from app.web.organisation_settings import settings_for, settings_of_organisation
 from app.web.protection import RejectedRequest
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
@@ -169,12 +180,11 @@ def _screen_name_organisations(request: Request, members: list[StaffMember]) -> 
 
     Each organisation's setting is read once for the page, not once per person.
     """
-    live: LiveSettings = request.app.state.live_settings
     slugs = {slug for member in members for slug in member.organisations}
     return frozenset(
         slug
         for slug in slugs
-        if live.for_organisation(live.organisation_id(slug)).embedded_call_staff_name
+        if settings_of_organisation(request, slug).embedded_call_staff_name
         == StaffNameMode.SCREEN_NAME.value
     )
 
@@ -305,7 +315,7 @@ async def staff_list(
     service = admin_service(request)
     now = request.app.state.clock.now()
     in_scope = await service.groups(context.principal, Permission.STAFF_VIEW)
-    providers = frozenset(m.provider for m in await service.staff(context.principal, StaffFilter()))
+    providers = await service.staff_providers(context.principal)
     narrow = _narrow(
         organisation,
         group,
@@ -359,6 +369,94 @@ async def staff_list(
             "pending": [manage_view(request, locale, context, p, in_scope) for p in pending],
             "filters": filters,
             "dormant_days": settings_for(request).staff_dormant_after_days,
+            "export_query": _filter_query(narrow),
+            "export_error": refused_message(request, EXPORT_REFUSALS, locale.gettext),
+        },
+    )
+
+
+EXPORT_REFUSALS: dict[str, str] = {
+    ExportRefusal.TOO_MANY_ROWS: "admin.staff.export.refused.too_many"
+}
+"""Why a staff export was refused, per refusal code (the key of the list's message)."""
+
+
+def _filter_query(narrow: StaffFilter) -> str:
+    """Return the query of a validated filter, to carry from the list to its export.
+
+    Built from the filter, never from the request: a value the list ignored is not echoed.
+    """
+    provider = PLATFORM_VALUE if narrow.provider == PLATFORM else narrow.provider
+    values = {
+        "organisation": narrow.organisation,
+        "group": narrow.group,
+        "role": narrow.role.value if narrow.role else None,
+        "dormant": "1" if narrow.dormant_before else None,
+        "unrecognised": "1" if narrow.unrecognised else None,
+        "provider": provider,
+    }
+    return urlencode({key: value for key, value in values.items() if value})
+
+
+@router.get("/staff/export.csv", response_model=None)
+async def staff_export(
+    request: Request,
+    locale: Locale,
+    _: SameOrigin,
+    context: Annotated[AdminContext, Depends(RequirePermission(Permission.STAFF_VIEW))],
+    organisation: str | None = None,
+    group: str | None = None,
+    role: str | None = None,
+    dormant: str | None = None,
+    unrecognised: str | None = None,
+    provider: str | None = None,
+) -> Response:
+    """Download exactly the current filter of the list as CSV for an access review (point 6).
+
+    Same permission and scope as the list; the export is audited (``staff.exported``). Because
+    opening it writes an audit event, a request another site makes is refused (``SameOrigin``).
+    A refused export sends the admin back to the list with why.
+    """
+    service = admin_service(request)
+    settings = settings_for(request)
+    now = request.app.state.clock.now()
+    in_scope = await service.groups(context.principal, Permission.STAFF_VIEW)
+    # The file has no provider filter to draw, so they are read only when the request names one.
+    providers = (
+        await service.staff_providers(context.principal) if provider is not None else frozenset()
+    )
+    dormant_before = now - _dormant_after(request)
+    narrow = _narrow(
+        organisation,
+        group,
+        role,
+        dormant,
+        in_scope,
+        dormant_before,
+        unrecognised,
+        provider,
+        providers,
+    )
+    try:
+        members = await service.export_staff(
+            context.principal, narrow, ExportLimits(max_rows=settings.audit_export_max_rows)
+        )
+    except ExportRefused as refused:
+        query = _filter_query(narrow)
+        return redirect_refused(f"/admin/staff?{query}" if query else "/admin/staff", refused.code)
+    translate = locale.gettext
+    zone = ZoneInfo(settings.admin_timezone)
+    document = to_csv(
+        staff_export_file.header(translate),
+        staff_export_file.rows(members, _names(in_scope), dormant_before, zone, translate),
+    )
+    return Response(
+        document.encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "content-disposition": f'attachment; filename="staff-{now:%Y%m%dt%H%M%S}z.csv"',
+            "cache-control": "no-store",
+            "x-content-sha256": checksum(document),
         },
     )
 

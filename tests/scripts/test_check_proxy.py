@@ -11,6 +11,7 @@ follows a control.
 """
 
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -52,6 +53,12 @@ def test_every_pass_runs_the_standards_through_edge_checks() -> None:
 
     assert "tls_version_checks" in edge
     assert "hsts_checks" in edge
+    assert "waf_check" in edge  # ADR 0129 step 4: in every certificate mode
+    waf = _body("waf_check")
+    # The finding judged is the attack's own: an injection on a management path, nothing else.
+    assert "booking.test:18443/b/" in waf
+    assert '\\"attack\\":\\"sqli\\"' in waf
+    assert '\\"path_class\\":\\"booking-management\\"' in waf
     passes = len(re.findall(r"^edge_checks$", SCRIPT, re.MULTILINE))
     assert passes == 4  # ACME, the portal's certificate, own files, the internal authority
 
@@ -154,11 +161,15 @@ def test_pass_three_puts_a_hostile_provider_behind_the_route() -> None:
     assert "the proxy passes the detour" in body
     assert body.index("the proxy passes the detour") < body.index("a detour reached the provider")
     assert re.search(
-        r"^start_idp_probe\nexport PROXY_INTERNAL=true PROXY_IDP_UPSTREAM=idp-probe:8080$",
+        r"^start_idp_probe\nexport PROXY_INTERNAL=true "
+        r'PROXY_IDP_UPSTREAM="\$idp_probe_address:8080"$',
         SCRIPT,
         re.M,
     )
     assert re.search(r"^idp_route_checks$", SCRIPT, re.MULTILINE)
+    # ADR 0125 step 3: the proxy refuses a name, so the probe has a fixed address of its own.
+    assert re.search(r"^idp_probe_address=\S+$", SCRIPT, re.MULTILINE)  # compose test: free
+    assert '--ip "$idp_probe_address"' in _body("start_idp_probe")
 
 
 def test_pass_five_runs_the_pinned_keycloak_as_compose_defines_it() -> None:
@@ -348,3 +359,21 @@ def test_the_impostors_are_removed_before_the_networks_they_hold() -> None:
 def test_an_impostor_counts_only_the_hops_that_reach_it() -> None:
     """The image's health check asks 127.0.0.1:8000, which the impostor for web answers."""
     assert "--no-healthcheck" in _body("impostor")
+
+
+def test_the_waf_check_fails_when_web_gives_no_verdict() -> None:
+    # An empty answer (web down, an import that failed) must not fall through to the pass line.
+    waf = _body("waf_check")
+    case = waf[waf.index("  case $verdict in") : waf.index("  esac") + len("  esac")]
+    for verdict, passes in (("", False), ("garbage", False), ("ok", True)):
+        ran = subprocess.run(  # noqa: S603 - a fixed program, the verdict as an argument
+            [
+                "/bin/bash",
+                "-c",
+                f'fail() {{ exit 1; }}; verdict="$1"\n{case}\nexit 0',
+                "_",
+                verdict,
+            ],
+            check=False,
+        )
+        assert (ran.returncode == 0) is passes, verdict

@@ -19,14 +19,14 @@
 # WEB_UPSTREAM (address:port) is where everything else goes: web's fixed address on edge, set in
 # docker-compose.yml. IDP_UPSTREAM (address:port) adds the route /idp to the bundled identity
 # provider (ADR 0112) at its fixed address, written by the installer; what the route lets through
-# and keeps out is in idp.caddy (ADR 0126). A name works but is named in the log: this host's DNS
-# may answer it while its container is down (ADR 0125).
+# and keeps out is in idp.caddy (ADR 0126). A name is refused: this host's DNS may answer it
+# while its container is down (ADR 0125 step 3); neither is optional, there is no fallback.
 #
 # The proxy's settings from the portal (ADR 0129 step 2) arrive as a document web writes next to
 # the certificate pair (proxy-settings in /portal-certs): which of the host's trusted networks the
 # proxy stops trusting, and shorter timeouts. The host's proxy.env is the floor: the portal can
-# only narrow PROXY_TRUSTED_NETWORKS and shorten the PROXY_MAX_*_SECONDS, and PROXY_PORTAL_LOCKED
-# keeps a part to the host. The same watcher reloads Caddy when the document changes, in every
+# only narrow PROXY_TRUSTED_NETWORKS, shorten the PROXY_MAX_*_SECONDS and raise PROXY_MIN_WAF_MODE, and
+# PROXY_PORTAL_LOCKED keeps a part to the host. The same watcher reloads Caddy when the document changes, in every
 # certificate mode. A document that breaks a rule, or a reload Caddy refuses, leaves the last good
 # configuration running. After every start and reload the proxy writes what it applied, and why
 # not, to /proxy-status/state, which web reads for the portal; the volume is the proxy's alone.
@@ -41,6 +41,7 @@ STATUS_DIR=${PROXY_STATUS_DIR:-/proxy-status} # where the report for the portal 
 status_writable() { [ -d "$STATUS_DIR" ] && [ -w "$STATUS_DIR" ]; } # the report and proxy.log
 CADDYFILE=/etc/caddy/Caddyfile
 IDP_CADDYFILE=/etc/caddy/idp.caddy
+WAF_CADDYFILE=/etc/caddy/waf.caddy
 
 fail() { echo "$1" >&2; exit 1; }
 
@@ -80,20 +81,38 @@ publish_root() {
   done
 }
 
-# upstream NAME VALUE: refuse anything but host:port, since the value goes into the Caddyfile,
-# and say so when it is a name rather than an address (ADR 0125 step 2).
+# upstream NAME VALUE: a numeric host and a port, four dotted numbers, a colon and a port (Caddy still refuses an
+# impossible address or port). A name is refused, not just
+# named: this host's DNS may answer it while its container is down, and what answers receives the
+# traffic (ADR 0125 step 3, after the warning of step 2). The value goes into the Caddyfile, so
+# anything else is refused too, and so is a value without a port, which Caddy would fail on later.
 upstream() {
   case $2 in
     '' | *[!A-Za-z0-9.:_-]*) fail "$1 must be host:port" ;;
-    *[!0-9.:]*) echo "warning: $1=$2 is a name, which this host's DNS may answer while its container is down; docker-compose.yml and scripts/install.sh give its fixed address (ADR 0125)" >&2 ;;
   esac
+  # The port first, so that a numeric host with a named port gets the right message: at most one
+  # colon, a host before it and digits after it.
+  case $2 in
+    :* | *: | *:*[!0-9]*) fail "$1 must be host:port" ;;
+  esac
+  upstream_host=${2%:*}
+  case $upstream_host in
+    *[!0-9.]*) fail "$1=$2 is a name, which this host's DNS may answer while its container is down; name its fixed address (docker-compose.yml, scripts/install.sh; ADR 0125)" ;;
+    .* | *. | *..*) fail "$1 must be host:port" ;;
+  esac
+  case $2 in
+    *:*) ;;
+    *) fail "$1 must be host:port" ;;
+  esac
+  upstream_dots=$(printf '%s' "$upstream_host" | tr -cd '.')
+  [ "${#upstream_dots}" -eq 3 ] || fail "$1 must be host:port"
 }
 
-# A docker-compose.yml from before ADR 0125 step 2 sets no WEB_UPSTREAM: this image then finds
-# web by its name as the earlier one did, until the checkout of this release is in place (a
-# portal update replaces the image before the operator updates the checkout; docs/install.md,
-# Upgrading). The fallback goes a minor later (ADR 0116: expand, then contract).
-WEB_UPSTREAM=${WEB_UPSTREAM:-web:8000}
+# docker-compose.yml gives the proxy web's fixed address (ADR 0125 step 2). A checkout from
+# before that sets none, and the image no longer finds web by its name (step 3, a minor after the
+# release that carried step 2; ADR 0116: expand, then contract): update the checkout first.
+[ -n "${WEB_UPSTREAM:-}" ] \
+  || fail "WEB_UPSTREAM is required: the checkout's docker-compose.yml is older than this image; update it (docs/install.md, Upgrading)"
 upstream WEB_UPSTREAM "$WEB_UPSTREAM"
 export WEB_UPSTREAM
 
@@ -107,12 +126,13 @@ else
 fi
 export IDP_DIRECTIVE
 
-# edge_networks NAME VALUE: the edge's own addresses in the list NAME (ADR 0129), comma or space
-# separated, as one space-separated line: PROXY_TRUSTED_NETWORKS, the reverse proxies, WAFs and
-# load balancers in front whose X-Forwarded-For names the visitor, and PROXY_PROTOCOL_NETWORKS,
-# the load balancers at layer 4 that send the PROXY protocol. Only addresses and CIDR ranges, at
-# most 32, and never a range of length 0: trusting every address would let any visitor choose
-# theirs. Caddy itself refuses a malformed address.
+# edge_networks NAME VALUE: the addresses in the list NAME (ADR 0129), comma or space separated,
+# as one space-separated line: PROXY_TRUSTED_NETWORKS, the reverse proxies, WAFs and load
+# balancers in front whose X-Forwarded-For names the visitor, PROXY_PROTOCOL_NETWORKS, the load
+# balancers at layer 4 that send the PROXY protocol, and WEBHOOK_PROXY_NETWORKS (ADR 0124 point
+# 11), the sources a webhook may come from. Only addresses and CIDR ranges, at most 32, and never
+# a range of length 0: it matches every address, which would let any visitor choose theirs, or
+# make a list of nothing. Caddy itself refuses a malformed address.
 edge_networks() {
   ranges=$(printf '%s' "$2" | tr ',\t\n' '   ')
   count=0
@@ -123,8 +143,13 @@ edge_networks() {
     case $range in
       */*)
         prefix=${range##*/}
-        [ "$prefix" -gt 0 ] 2>/dev/null \
-          || fail "$1: $range trusts every address; name the edge's own addresses"
+        # A prefix length is digits, at most 3 and at most 128; anything else is no range at all.
+        case $prefix in
+          *[!0-9]* | ????*) fail "$1: $range is not an IP address or CIDR range" ;;
+        esac
+        [ "$prefix" -le 128 ] || fail "$1: $range is not an IP address or CIDR range"
+        [ "$prefix" -gt 0 ] \
+          || fail "$1: $range matches every address; name the networks you mean"
         ;;
     esac
     count=$((count + 1))
@@ -153,6 +178,58 @@ for range in $PROTOCOL_NETWORKS; do
   PROTOCOL_ALLOW="${PROTOCOL_ALLOW:+$PROTOCOL_ALLOW }$range"
 done
 
+# ADR 0124 point 11, the rule for /webhooks/* (the Caddyfile's webhook_rules). With
+# WEBHOOK_PROXY_NETWORKS only calls from those networks pass; the rest is refused with a 403
+# before the application sees them. It is the host's alone (class B): a protection is not
+# switched off from the portal, and the application keeps its own lists per connection.
+WEBHOOK_NETWORKS=$(edge_networks WEBHOOK_PROXY_NETWORKS "${WEBHOOK_PROXY_NETWORKS:-}")
+if [ -n "$WEBHOOK_NETWORKS" ]; then
+  echo "webhook calls admitted from: $WEBHOOK_NETWORKS only (ADR 0124)"
+  export WEBHOOK_NETWORKS
+elif [ -n "$(printf '%s' "${WEBHOOK_PROXY_NETWORKS:-}" | tr -d ' \t\n')" ]; then
+  fail "WEBHOOK_PROXY_NETWORKS: names no address; an empty list would admit every source"
+fi
+
+# webhook_host URL: the host of WEBHOOK_BASE_URL, which must be the application's setting of the
+# same name (proxy.env repeats it: the proxy never reads the application's). An https address
+# with a name and nothing else (no port, no user, no path): the host goes into the Caddyfile.
+webhook_host() {
+  case $1 in
+    https://*) ;;
+    *) fail "WEBHOOK_BASE_URL must be an https address (https://hooks.example.nl)" ;;
+  esac
+  rest=${1#https://}
+  host=${rest%%/*}
+  [ "$host" = "$rest" ] || [ "${rest#*/}" = "" ] \
+    || fail "WEBHOOK_BASE_URL must be a host name without a path"
+  case $host in
+    '' | .* | *. | *[!A-Za-z0-9.-]* | *..*) fail "WEBHOOK_BASE_URL needs a host name" ;;
+    *.*) ;;
+    *) fail "WEBHOOK_BASE_URL needs a host name with a dot" ;;
+  esac
+  printf '%s' "$host" | tr '[:upper:]' '[:lower:]'
+}
+
+# A host of its own (not the portal's name): it serves /webhooks/* and nothing else, and the
+# portal's name answers /webhooks/* with 404, so the portal can stay on an internal name while
+# only the webhook name faces the internet (ADR 0124 point 11). Otherwise the one name serves both.
+WEBHOOK_HOST=""
+if [ -n "${WEBHOOK_BASE_URL:-}" ]; then
+  WEBHOOK_HOST=$(webhook_host "$WEBHOOK_BASE_URL")
+  [ "$WEBHOOK_HOST" != "$(printf '%s' "$TLS_DOMAIN" | tr '[:upper:]' '[:lower:]')" ] || WEBHOOK_HOST=""
+fi
+if [ -n "$WEBHOOK_HOST" ]; then
+  echo "webhooks served on their own name $WEBHOOK_HOST; $TLS_DOMAIN answers /webhooks/* with 404 (ADR 0124)"
+  WEBHOOK_SITE_DIRECTIVE="import /etc/caddy/webhooks-site.caddy"
+  WEBHOOK_MAIN_RULE="error 404"
+  HTTP_SITE_ADDRESSES="http://$TLS_DOMAIN:8080, http://$WEBHOOK_HOST:8080"
+else
+  WEBHOOK_SITE_DIRECTIVE=""
+  WEBHOOK_MAIN_RULE="import webhook_rules"
+  HTTP_SITE_ADDRESSES="http://$TLS_DOMAIN:8080"
+fi
+export WEBHOOK_HOST WEBHOOK_SITE_DIRECTIVE WEBHOOK_MAIN_RULE HTTP_SITE_ADDRESSES
+
 # seconds VALUE MIN: whether VALUE is a whole number of seconds from MIN to 3600.
 seconds() {
   case $1 in '' | *[!0-9]*) return 1 ;; esac
@@ -175,16 +252,33 @@ host_seconds PROXY_MAX_READ_BODY_SECONDS "$MAX_READ_BODY" 10
 host_seconds PROXY_MAX_WRITE_SECONDS "$MAX_WRITE" 10
 host_seconds PROXY_MAX_IDLE_SECONDS "$MAX_IDLE" 10
 
+# The WAF (ADR 0129 step 4): off, detect (findings logged, nothing refused) or block. The host's
+# PROXY_MIN_WAF_MODE is the floor; the portal can raise it to block, never lower it (ADR 0042).
+WAF_FLOOR=${PROXY_MIN_WAF_MODE:-detect}
+case $WAF_FLOOR in
+  off | detect | block) ;;
+  *) fail "PROXY_MIN_WAF_MODE must be off, detect or block" ;;
+esac
+
+# waf_rank MODE: the mode's strength, so the stronger of two can be taken.
+waf_rank() {
+  case $1 in
+    block) echo 2 ;;
+    detect) echo 1 ;;
+    *) echo 0 ;;
+  esac
+}
+
 # What the host keeps to itself: the proxy then ignores the portal's value for it.
 LOCKED=$(printf '%s' "${PROXY_PORTAL_LOCKED:-}" | tr ',\t\n' '   ')
 for lock in $LOCKED; do
   case $lock in
-    networks | timeouts | all) ;;
-    *) fail "PROXY_PORTAL_LOCKED: $lock is not networks, timeouts or all" ;;
+    networks | timeouts | waf | all) ;;
+    *) fail "PROXY_PORTAL_LOCKED: $lock is not networks, timeouts, waf or all" ;;
   esac
 done
 
-# locked PART: whether the host locks PART (networks or timeouts) of the portal's settings.
+# locked PART: whether the host locks PART (networks, timeouts or waf) of the portal's settings.
 locked() {
   for lock in $LOCKED; do
     if [ "$lock" = "$1" ] || [ "$lock" = all ]; then return 0; fi
@@ -203,7 +297,7 @@ document_serial() {
 # rule. Only known lines with plain values pass, so nothing in the document reaches the Caddyfile
 # but numbers and addresses. A line this image does not know (a later step's) is ignored.
 read_document() {
-  d_untrusted="" d_read_header="" d_read_body="" d_write="" d_idle="" REFUSED=""
+  d_untrusted="" d_read_header="" d_read_body="" d_write="" d_idle="" d_waf="" REFUSED=""
   [ -f "$DOCUMENT" ] || return 0
   version="" serial=""
   while IFS= read -r line || [ -n "$line" ]; do
@@ -225,6 +319,10 @@ read_document() {
       read_body_timeout) seconds "$value" 10 || { REFUSED=$key && return 1; } && d_read_body=$value ;;
       write_timeout) seconds "$value" 10 || { REFUSED=$key && return 1; } && d_write=$value ;;
       idle_timeout) seconds "$value" 10 || { REFUSED=$key && return 1; } && d_idle=$value ;;
+      # The portal can only raise the WAF's mode, so off is no value it can send.
+      waf_mode)
+        case $value in detect | block) d_waf=$value ;; *) REFUSED=$key && return 1 ;; esac
+        ;;
       *) echo "proxy settings: $key is not known to this image; ignored" >&2 ;;
     esac
   done <"$DOCUMENT"
@@ -237,7 +335,7 @@ load_document() {
   SEEN=$(document_serial)
   if read_document; then
     c_untrusted=$d_untrusted c_read_header=$d_read_header c_read_body=$d_read_body
-    c_write=$d_write c_idle=$d_idle
+    c_write=$d_write c_idle=$d_idle c_waf=$d_waf
     return 0
   fi
   echo "proxy settings from the portal refused ($REFUSED); the last good ones stay" >&2
@@ -247,13 +345,13 @@ load_document() {
 # keep_candidate: the candidate ran; it is now the last good configuration.
 keep_candidate() {
   g_untrusted=$c_untrusted g_read_header=$c_read_header g_read_body=$c_read_body
-  g_write=$c_write g_idle=$c_idle APPLIED=$SEEN
+  g_write=$c_write g_idle=$c_idle g_waf=$c_waf APPLIED=$SEEN
 }
 
 # use_good: the last good configuration becomes the candidate again, and is rendered.
 use_good() {
   c_untrusted=$g_untrusted c_read_header=$g_read_header c_read_body=$g_read_body
-  c_write=$g_write c_idle=$g_idle
+  c_write=$g_write c_idle=$g_idle c_waf=$g_waf
   render
 }
 
@@ -300,7 +398,17 @@ render() {
   fi
   READ_HEADER_TIMEOUT="${R_READ_HEADER}s" READ_BODY_TIMEOUT="${R_READ_BODY}s"
   WRITE_TIMEOUT="${R_WRITE}s" IDLE_TIMEOUT="${R_IDLE}s"
-  export TRUSTED_PROXIES_DIRECTIVE PROXY_PROTOCOL_DIRECTIVE READ_HEADER_TIMEOUT READ_BODY_TIMEOUT WRITE_TIMEOUT IDLE_TIMEOUT
+  # The WAF's mode: the host's floor, or the portal's when it is stronger and not locked.
+  R_WAF=$WAF_FLOOR
+  if [ -n "$c_waf" ] && ! locked waf && [ "$(waf_rank "$c_waf")" -gt "$(waf_rank "$WAF_FLOOR")" ]; then
+    R_WAF=$c_waf
+  fi
+  case $R_WAF in
+    block) WAF_DIRECTIVE="import $WAF_CADDYFILE On" ;;
+    detect) WAF_DIRECTIVE="import $WAF_CADDYFILE DetectionOnly" ;;
+    *) WAF_DIRECTIVE="" ;;
+  esac
+  export TRUSTED_PROXIES_DIRECTIVE PROXY_PROTOCOL_DIRECTIVE READ_HEADER_TIMEOUT READ_BODY_TIMEOUT WRITE_TIMEOUT IDLE_TIMEOUT WAF_DIRECTIVE
 }
 
 # report RESULT REASON: what the proxy runs with, and why not the portal's, for the portal.
@@ -309,6 +417,7 @@ report() {
   locks=""
   if locked networks; then locks="networks"; fi
   if locked timeouts; then locks="${locks:+$locks }timeouts"; fi
+  if locked waf; then locks="${locks:+$locks }waf"; fi
   {
     echo "version=1"
     echo "written_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -328,6 +437,8 @@ report() {
     echo "write_timeout_max=$MAX_WRITE"
     echo "idle_timeout=$R_IDLE"
     echo "idle_timeout_max=$MAX_IDLE"
+    echo "waf_mode=$R_WAF"
+    echo "waf_mode_floor=$WAF_FLOOR"
   } >"$STATUS_DIR/state.tmp" && mv "$STATUS_DIR/state.tmp" "$STATUS_DIR/state"
   case $1 in
     applied) log_line info entrypoint "the proxy settings from the portal were applied" ;;
@@ -401,7 +512,7 @@ watch() {
 
 # The portal's settings at start: a refused document starts with the host's own (nothing is
 # good yet but the host's), and the report says why.
-g_untrusted="" g_read_header="" g_read_body="" g_write="" g_idle=""
+g_untrusted="" g_read_header="" g_read_body="" g_write="" g_idle="" g_waf=""
 SEEN="" APPLIED="" RESULT=none REASON=""
 if [ -f "$DOCUMENT" ]; then
   if load_document; then
@@ -421,7 +532,7 @@ if status_writable; then
 			roll_size 1MiB
 			roll_keep 2
 		}
-		format json
+		format waf_finding
 		level INFO
 		exclude http.log.access
 	}"

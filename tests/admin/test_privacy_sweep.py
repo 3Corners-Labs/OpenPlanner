@@ -159,6 +159,7 @@ PATHS: dict[str, str] = {
     "/admin/organisations/{org}/configuration": "/admin/organisations/demo/configuration",
     "/admin/organisations/{org}/texts/{text_locale}": "/admin/organisations/demo/texts/nl",
     "/admin/organisations/{org}/texts": "/admin/organisations/demo/texts",
+    "/admin/settings/texts/{text_locale}": "/admin/settings/texts/nl",
     "/admin/organisations/{org}/branding": "/admin/organisations/demo/branding",
     "/admin/organisations/{org}/branding/theme.css": "/admin/organisations/demo/branding/theme.css",
     "/admin/organisations/{org}/integrations": "/admin/organisations/demo/integrations",
@@ -176,6 +177,7 @@ PATHS: dict[str, str] = {
     "/admin/organisations/{org}/embedding": "/admin/organisations/demo/embedding",
     # ADR 0121: the skills and capacity pools; the sweep stores one of each.
     "/admin/organisations/{org}/skills": "/admin/organisations/demo/skills",
+    "/admin/organisations/{org}/skills/chain": "/admin/organisations/demo/skills/chain",
     "/admin/organisations/{org}/skills/{skill_id}": "/admin/organisations/demo/skills/{skill}",
     "/admin/organisations/{org}/skills/{skill_id}/archive": (
         "/admin/organisations/demo/skills/{skill}/archive"
@@ -223,6 +225,7 @@ PATHS: dict[str, str] = {
         "/admin/organisations/demo/closure/scenarios/{org_scenario}/image"
     ),
     "/admin/roles/{role_id}": "/admin/roles/{role}",
+    "/admin/staff/export.csv": "/admin/staff/export.csv",
     "/admin/staff/{member_id}": "/admin/staff/{member}",
     "/admin/help/{topic}": "/admin/help/advanced-settings",
     "/admin/holidays/{calendar}": "/admin/holidays/nationaal",

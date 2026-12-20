@@ -17,63 +17,64 @@ Maintenance (ADR 0038): while maintenance mode is on, every change is refused ex
 for the permissions marked *maintenance*, and those only for the superuser. Reading
 stays open to every role as usual.
 
-| Permission | Level | Bounds | Superuser | Organisation admin | Service admin | Compliance and privacy (read-only) | Agent |
-|---|---|---|---|---|---|---|---|
-| View overview (`dashboard.view`) | Portal | – | yes | yes | yes | yes | yes |
-| View own rights (`rights.view`) | Portal | – | yes | yes | yes | yes | yes |
-| View rights matrix (`matrix.view`) | Portal | – | yes | yes | yes | yes | yes |
-| Manage organisations (`organisation.manage`) | Portal | locked | yes | – | – | – | – |
-| Delete organisations (`organisation.delete`) | Portal | locked | yes | – | – | – | – |
-| Switch diagnostic mode (`diagnostics.manage`) | Portal | locked | yes | – | – | – | – |
-| Maintain holiday calendars (for every organisation) (`holidays.manage`) | Portal | locked | yes | – | – | – | – |
-| Manage API clients (`api_clients.manage`) | Portal | locked | yes | – | – | – | – |
-| Update the installation (`system.update`) | Portal | locked, maintenance | yes | – | – | – | – |
-| Switch maintenance mode on and off (`system.maintenance`) | Portal | locked, maintenance | yes | – | – | – | – |
-| Adjust roles (`roles.manage`) | Portal | locked | yes | – | – | – | – |
-| Erase a staff member's data (`staff.erase`) | Portal | locked, needs `staff.view` | yes | – | – | – | – |
-| View system status and advanced settings (`settings.platform.view`) | Portal | – | yes | – | – | yes | – |
-| Change platform settings (`settings.platform.manage`) | Portal | locked | yes | – | – | – | – |
-| Change the login mapping (claims and roles) (`settings.login.manage`) | Portal | locked | yes | – | – | – | – |
-| Register and change identity providers (`identity_providers.manage`) | Portal | locked | yes | – | – | – | – |
-| See the log destinations and their status (`logging.view`) | Portal | – | yes | – | – | yes | – |
-| Create, change, test and delete log destinations (`logging.manage`) | Portal | locked | yes | – | – | – | – |
-| See the installed open-source components and their versions (`software.view`) | Portal | – | yes | yes | yes | – | – |
-| View an organisation (`organisation.view`) | Organisation | – | yes | yes | – | yes | – |
-| Manage integrations and secrets (`integrations.manage`) | Organisation | locked, maintenance | yes | – | – | – | – |
-| Manage an organisation's branding (`branding.manage`) | Organisation | – | yes | – | – | – | – |
-| Choose holiday calendars for an organisation (`holidays.assign`) | Organisation | – | yes | yes | – | – | – |
-| Create services (`group.create`) | Organisation | – | yes | yes | – | – | – |
-| Archive services (`group.delete`) | Organisation | – | yes | yes | – | – | – |
-| Close every team of an organisation at once (`organisation.closure`) | Organisation | needs `closure.manage` | yes | yes | – | – | – |
-| View retention (`retention.view`) | Organisation | – | yes | yes | – | yes | – |
-| Manage the digest of the reports (`reports.digest.manage`) | Organisation | needs `reports.view` | yes | yes | – | – | – |
-| See the load per team member in the reports (`reports.staff.view`) | Organisation | personal data, needs `reports.view` | yes | yes | – | – | – |
-| Make and revoke display links for the wallboard (`reports.wallboard.link.manage`) | Organisation | needs `reports.view`, `reports.wallboard.view` | yes | yes | – | – | – |
-| Manage staff (`staff.manage`) | Organisation | needs `staff.view` | yes | yes | – | – | – |
-| Send a password reset or invitation (`staff.reset_password`) | Organisation | needs `staff.view` | yes | yes | – | – | – |
-| Manage embedding on websites (`embedding.manage`) | Organisation | – | yes | yes | – | – | – |
-| Manage and grant skills (`skills.manage`) | Organisation | – | yes | yes | – | – | – |
-| Manage capacity pools (`capacity.manage`) | Organisation | – | yes | yes | – | – | – |
-| Change the organisation's settings (`settings.organisation.manage`) | Organisation | – | yes | yes | – | – | – |
-| Change the organisation's texts (`texts.organisation.manage`) | Organisation | – | yes | yes | – | – | – |
-| View the identity provider mapping (`idp_mapping.view`) | Organisation | – | yes | yes | – | yes | – |
-| Change a service's IdP value (`idp_mapping.manage`) | Organisation | needs `idp_mapping.view` | yes | yes | – | – | – |
-| See the organisation's identity providers (`identity_providers.view`) | Organisation | – | yes | yes | – | yes | – |
-| View audit log (`audit.view`) | Service | – | yes | yes | yes | yes | – |
-| Export audit log (`audit.export`) | Service | – | yes | yes | – | yes | – |
-| View service (`group.view`) | Service | – | yes | yes | yes | yes | yes |
-| Change service settings (`group.edit`) | Service | needs `group.view` | yes | yes | – | – | – |
-| Manage staffing and staffing exceptions (`schedule.manage`) | Service | needs `group.view` | yes | yes | yes | – | – |
-| Manage texts (`texts.manage`) | Service | needs `group.view` | yes | yes | yes | – | – |
-| Manage reminders (`reminders.manage`) | Service | needs `group.view` | yes | yes | – | – | – |
-| View bookings (`bookings.view`) | Service | personal data | yes | yes | yes | – | – |
-| Change bookings (`bookings.manage`) | Service | personal data, needs `bookings.view`, `group.view` | yes | yes | yes | – | – |
-| Close a team in an emergency and handle appointments on hold (`closure.manage`) | Service | needs `group.view` | yes | yes | yes | – | – |
-| View usage reports (`reports.view`) | Service | – | yes | yes | yes | yes | – |
-| Download usage reports (`reports.export`) | Service | needs `reports.view` | yes | yes | yes | yes | – |
-| Show the live wallboard of the services (`reports.wallboard.view`) | Service | needs `reports.view` | yes | yes | yes | – | – |
-| View staff (`staff.view`) | Service | – | yes | yes | yes | yes | – |
-| Pick up appointments in the own queue (`queue.work`) | Service | personal data | yes | yes | yes | – | yes |
+| Permission | Level | Bounds | Superuser | Organisation admin | Service admin | Compliance and privacy (read-only) | Agent | Evaluation admin |
+|---|---|---|---|---|---|---|---|---|
+| View overview (`dashboard.view`) | Portal | – | yes | yes | yes | yes | yes | yes |
+| View own rights (`rights.view`) | Portal | – | yes | yes | yes | yes | yes | yes |
+| View rights matrix (`matrix.view`) | Portal | – | yes | yes | yes | yes | yes | yes |
+| Manage organisations (`organisation.manage`) | Portal | locked | yes | – | – | – | – | – |
+| Delete organisations (`organisation.delete`) | Portal | locked | yes | – | – | – | – | – |
+| Switch diagnostic mode (`diagnostics.manage`) | Portal | locked | yes | – | – | – | – | – |
+| Maintain holiday calendars (for every organisation) (`holidays.manage`) | Portal | locked | yes | – | – | – | – | – |
+| Manage API clients (`api_clients.manage`) | Portal | locked | yes | – | – | – | – | – |
+| Update the installation (`system.update`) | Portal | locked, maintenance | yes | – | – | – | – | – |
+| Switch maintenance mode on and off (`system.maintenance`) | Portal | locked, maintenance | yes | – | – | – | – | – |
+| Adjust roles (`roles.manage`) | Portal | locked | yes | – | – | – | – | – |
+| Erase a staff member's data (`staff.erase`) | Portal | locked, needs `staff.view` | yes | – | – | – | – | – |
+| View system status and advanced settings (`settings.platform.view`) | Portal | – | yes | – | – | yes | – | – |
+| Change platform settings (`settings.platform.manage`) | Portal | locked | yes | – | – | – | – | – |
+| Change the login mapping (claims and roles) (`settings.login.manage`) | Portal | locked | yes | – | – | – | – | – |
+| Change the platform's texts in every language (`texts.global.manage`) | Portal | locked | yes | – | – | – | – | – |
+| Register and change identity providers (`identity_providers.manage`) | Portal | locked | yes | – | – | – | – | – |
+| See the log destinations and their status (`logging.view`) | Portal | – | yes | – | – | yes | – | – |
+| Create, change, test and delete log destinations (`logging.manage`) | Portal | locked | yes | – | – | – | – | – |
+| See the installed open-source components and their versions (`software.view`) | Portal | – | yes | yes | yes | – | – | – |
+| View an organisation (`organisation.view`) | Organisation | – | yes | yes | – | yes | – | yes |
+| Manage integrations and secrets (`integrations.manage`) | Organisation | locked, maintenance | yes | – | – | – | – | – |
+| Manage an organisation's branding (`branding.manage`) | Organisation | – | yes | – | – | – | – | – |
+| Choose holiday calendars for an organisation (`holidays.assign`) | Organisation | – | yes | yes | – | – | – | yes |
+| Create services (`group.create`) | Organisation | – | yes | yes | – | – | – | yes |
+| Archive services (`group.delete`) | Organisation | – | yes | yes | – | – | – | yes |
+| Close every team of an organisation at once (`organisation.closure`) | Organisation | needs `closure.manage` | yes | yes | – | – | – | yes |
+| View retention (`retention.view`) | Organisation | – | yes | yes | – | yes | – | yes |
+| Manage the digest of the reports (`reports.digest.manage`) | Organisation | needs `reports.view` | yes | yes | – | – | – | yes |
+| See the load per team member in the reports (`reports.staff.view`) | Organisation | personal data, needs `reports.view` | yes | yes | – | – | – | yes |
+| Make and revoke display links for the wallboard (`reports.wallboard.link.manage`) | Organisation | needs `reports.view`, `reports.wallboard.view` | yes | yes | – | – | – | – |
+| Manage staff (`staff.manage`) | Organisation | needs `staff.view` | yes | yes | – | – | – | yes |
+| Send a password reset or invitation (`staff.reset_password`) | Organisation | needs `staff.view` | yes | yes | – | – | – | yes |
+| Manage embedding on websites (`embedding.manage`) | Organisation | – | yes | yes | – | – | – | yes |
+| Manage and grant skills (`skills.manage`) | Organisation | – | yes | yes | – | – | – | yes |
+| Manage capacity pools (`capacity.manage`) | Organisation | – | yes | yes | – | – | – | yes |
+| Change the organisation's settings (`settings.organisation.manage`) | Organisation | – | yes | yes | – | – | – | yes |
+| Change the organisation's texts (`texts.organisation.manage`) | Organisation | – | yes | yes | – | – | – | yes |
+| View the identity provider mapping (`idp_mapping.view`) | Organisation | – | yes | yes | – | yes | – | – |
+| Change a service's IdP value (`idp_mapping.manage`) | Organisation | needs `idp_mapping.view` | yes | yes | – | – | – | – |
+| See the organisation's identity providers (`identity_providers.view`) | Organisation | – | yes | yes | – | yes | – | – |
+| View audit log (`audit.view`) | Service | – | yes | yes | yes | yes | – | yes |
+| Export audit log (`audit.export`) | Service | – | yes | yes | – | yes | – | yes |
+| View service (`group.view`) | Service | – | yes | yes | yes | yes | yes | yes |
+| Change service settings (`group.edit`) | Service | needs `group.view` | yes | yes | – | – | – | yes |
+| Manage staffing and staffing exceptions (`schedule.manage`) | Service | needs `group.view` | yes | yes | yes | – | – | yes |
+| Manage texts (`texts.manage`) | Service | needs `group.view` | yes | yes | yes | – | – | yes |
+| Manage reminders (`reminders.manage`) | Service | needs `group.view` | yes | yes | – | – | – | yes |
+| View bookings (`bookings.view`) | Service | personal data | yes | yes | yes | – | – | yes |
+| Change bookings (`bookings.manage`) | Service | personal data, needs `bookings.view`, `group.view` | yes | yes | yes | – | – | yes |
+| Close a team in an emergency and handle appointments on hold (`closure.manage`) | Service | needs `group.view` | yes | yes | yes | – | – | yes |
+| View usage reports (`reports.view`) | Service | – | yes | yes | yes | yes | – | yes |
+| Download usage reports (`reports.export`) | Service | needs `reports.view` | yes | yes | yes | yes | – | yes |
+| Show the live wallboard of the services (`reports.wallboard.view`) | Service | needs `reports.view` | yes | yes | yes | – | – | yes |
+| View staff (`staff.view`) | Service | – | yes | yes | yes | yes | – | yes |
+| Pick up appointments in the own queue (`queue.work`) | Service | personal data | yes | yes | yes | – | yes | yes |
 
 ## Custom roles
 

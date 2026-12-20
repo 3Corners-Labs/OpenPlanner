@@ -35,8 +35,9 @@ from tests.support.admin_site import (
     running_site,
     site_uow,
 )
-from tests.support.configuration_package import PACKAGE_PASSPHRASE
+from tests.support.configuration_fixtures import PACKAGE_PASSPHRASE
 from tests.support.principals import principal
+from tests.support.secret_markup import behind_replace, open_for_typing
 
 NOW = datetime(2026, 10, 29, 12, 0, tzinfo=UTC)
 
@@ -260,6 +261,26 @@ async def test_a_secret_is_written_but_never_shown(site: Site) -> None:
     assert app.state.settings.smtp_password.get_secret_value() == SECRET
 
 
+async def test_a_secret_reads_as_set_with_a_replace_control_and_unset_as_an_open_field(
+    site: Site,
+) -> None:
+    """ADR 0135 point 1: no empty field next to the word "set"; typing waits behind *Vervangen*."""
+    await site.login_as(SUPER)
+
+    before = (await site.client.get("/admin/settings/values")).text
+    assert open_for_typing(before, "smtp_password")
+    assert not behind_replace(before, "smtp_password")
+
+    await site.client.post(
+        "/admin/settings/smtp_password", data={"value": SECRET}, headers=SAME_ORIGIN
+    )
+    after = (await site.client.get("/admin/settings/values")).text
+
+    assert behind_replace(after, "smtp_password")
+    assert not open_for_typing(after, "smtp_password")
+    assert SECRET not in after
+
+
 async def test_an_empty_secret_keeps_the_current_one(site: Site) -> None:
     await site.login_as(SUPER)
     app = site.app
@@ -307,6 +328,22 @@ async def test_a_bearer_token_with_an_outer_space_is_refused_at_its_row(site: Si
 
     assert refused.status_code == 422
     assert site.app.state.settings.update_check_token is None
+
+
+async def test_a_refused_replacement_of_a_stored_secret_reopens_the_input(site: Site) -> None:
+    """ADR 0135 point 1: the error sits beside an open input, not behind a closed *Vervangen*."""
+    await site.login_as(SUPER)
+    await site.client.post(
+        "/admin/settings/update_check_token", data={"value": "ghp_x"}, headers=SAME_ORIGIN
+    )
+
+    refused = await site.client.post(
+        "/admin/settings/update_check_token", data={"value": "ghp_y "}, headers=SAME_ORIGIN
+    )
+
+    assert refused.status_code == 422
+    assert '<details class="secret__replace" open>' in refused.text
+    assert 'aria-invalid="true"' in refused.text
 
 
 @pytest.mark.usefixtures("lock_session_hours")

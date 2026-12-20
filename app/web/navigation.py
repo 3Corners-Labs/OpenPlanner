@@ -381,6 +381,15 @@ SECTIONS = (
                         Permission.SETTINGS_PLATFORM_MANAGE,
                         "export",
                     ),
+                    # ADR 0004 §7: the platform's own wording of every text, one task of its own.
+                    Screen(
+                        "platform.texts",
+                        "admin.settings.tab.texts",
+                        "/admin/settings/texts",
+                        Permission.TEXTS_GLOBAL_MANAGE,
+                        "agenda",
+                        ("/admin/settings/texts/{text_locale}",),
+                    ),
                 ),
             ),
         ),
@@ -483,6 +492,9 @@ OBJECTS = (
                         Permission.ORGANISATION_VIEW,
                         "tasks",
                         (
+                            # ADR 0121 step 4d: the read-only overview of how skills, pools and
+                            # flows fit together, a sub-page of the same tab.
+                            f"{_ORGANISATION}/skills/chain",
                             f"{_ORGANISATION}/skills/{{skill_id}}",
                             f"{_ORGANISATION}/skills/{{skill_id}}/archive",
                             f"{_ORGANISATION}/capacity/{{pool_id}}",
@@ -495,7 +507,11 @@ OBJECTS = (
                             f"{_ORGANISATION}/capacity/{{pool_id}}/exceptions",
                             f"{_ORGANISATION}/capacity/{{pool_id}}/exceptions/{{override_id}}",
                         ),
-                        wide_subpages=(f"{_ORGANISATION}/capacity/{{pool_id}}/staffing",),
+                        # The overview of ADR 0121 step 4d is a table of seven columns (ADR 0080).
+                        wide_subpages=(
+                            f"{_ORGANISATION}/capacity/{{pool_id}}/staffing",
+                            f"{_ORGANISATION}/skills/chain",
+                        ),
                     ),
                     # ADR 0083 step 2: the organisation's own identity providers. A sub-tab
                     # of the overview, like the other organisation-wide settings, so the

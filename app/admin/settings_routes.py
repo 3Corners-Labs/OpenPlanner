@@ -52,6 +52,7 @@ The block *Configuration package* carries the JSON document (ADR 0099, see
 from the form and never echoed, logged or stored.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated
@@ -67,9 +68,10 @@ from app.admin.address_view import address_view
 from app.admin.authz import AdminContext, RequirePermission, can_function
 from app.admin.backup_view import backup_view
 from app.admin.configuration_view import DOCUMENT_KEY, document_block
-from app.admin.forms import CODE_MESSAGES, done_message, raise_refusal, read_form, redirect_done
+from app.admin.forms import done_message, raise_refusal, read_form, redirect_done, refusal_message
 from app.admin.identity_view import identity_view
 from app.admin.load_view import load_view
+from app.admin.login_suffix_notes import suffix_notes
 from app.admin.pages import Locale, SameOrigin, admin_moment
 from app.admin.pages import page as _page
 from app.admin.proxy_view import certificate_source, proxy_lines, proxy_view, source_view
@@ -87,7 +89,7 @@ from app.domain.login_domains import DomainState
 from app.domain.login_mapping import LOGIN_KEYS, validate_mapping
 from app.domain.own_certificate import SOURCE_KEY, SOURCES
 from app.domain.privacy import DATA_FIELDS, ENTITY, Classification
-from app.domain.proxy_settings import NETWORKS_KEY, TIMEOUTS
+from app.domain.proxy_settings import NETWORKS_KEY
 from app.domain.settings_registry import (
     BY_KEY,
     LOG_LEVEL_MAX_EXPIRY_HOURS,
@@ -95,7 +97,7 @@ from app.domain.settings_registry import (
     SettingClass,
     Topic,
 )
-from app.domain.settings_service import LOG_LEVEL, SettingsService, editable
+from app.domain.settings_service import LOG_LEVEL, LOGIN_SUFFIX, SettingsService, editable
 from app.domain.tls import Finding
 from app.domain.tls_check import CertificateStatus
 from app.web.locale import RequestLocale
@@ -172,9 +174,11 @@ class SettingRow:
     expires: bool = False
     error: str | None = None
     secret: bool = False
+    secret_set: bool = False
     adoptable: bool = False
     adopted: bool = False
     boolean: bool = False
+    notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -487,7 +491,7 @@ async def render_tab(
     errors = {}
     if refusal is not None:
         key, error = refusal
-        errors[key] = _(CODE_MESSAGES.get(error.code, "error.invalid_request"))
+        errors[key] = _(refusal_message(key, error))
     values: dict[str, object] = {
         "refused": live.refused,
         "done": done_message(request, locale.gettext),
@@ -539,8 +543,7 @@ async def render_tab(
         held: frozenset[str] = frozenset()
         if tab is Tab.PROXY:
             proxy = proxy_view(request, locale, states, manage=manage, errors=errors)
-            if proxy.timeouts_locked:  # the host keeps them (proxy.env); the other rows stay
-                held = frozenset(TIMEOUTS)
+            held = proxy.held  # the host keeps them (proxy.env); the other rows stay
             values |= {
                 "source": await source_view(request, locale, states, manage=manage, errors=errors),
                 "proxy": proxy,
@@ -555,6 +558,7 @@ async def render_tab(
                 manage=manage,
                 errors=errors,
                 stored=_stored(live),
+                notes={LOGIN_SUFFIX: await suffix_notes(request, locale)},
                 screen_key=screen_key,
                 held=held,
             ),
@@ -697,13 +701,15 @@ def _sections(
     manage: bool = False,
     errors: dict[str, str] | None = None,
     stored: frozenset[str] = frozenset(),
+    notes: Mapping[str, tuple[str, ...]] | None = None,
     screen_key: str,
     held: frozenset[str] = frozenset(),
 ) -> list[TopicSection]:
     """Group the class C and D settings by topic, in the order the register declares.
 
     ``stored`` names the keys the portal holds a value for, so a locked one that was taken
-    over says which variable to remove. ``screen_key`` names the screen whose topics are shown.
+    over says which variable to remove; ``notes`` are lines a row shows under its value.
+    ``screen_key`` names the screen whose topics are shown.
     ``held`` names keys the host keeps outside the portal (``PROXY_PORTAL_LOCKED``, ADR 0129):
     their rows are shown without a field.
     """
@@ -720,6 +726,7 @@ def _sections(
                 manage=manage and state.spec.key not in held,
                 error=errors.get(state.spec.key),
                 stored=stored,
+                notes=(notes or {}).get(state.spec.key, ()),
             )
         )
     return topic_sections(screen_key, by_topic, locale)
@@ -732,6 +739,7 @@ def setting_row_for(
     manage: bool,
     error: str | None = None,
     stored: frozenset[str] = frozenset(),
+    notes: tuple[str, ...] = (),
 ) -> SettingRow:
     """Build the row of one class C or D setting (Advanced settings and the Updates card)."""
     _ = locale.gettext
@@ -751,9 +759,11 @@ def setting_row_for(
         expires=state.spec.key == LOG_LEVEL,
         error=error,
         secret=state.spec.secret,
+        secret_set=state.spec.secret and state.is_set,
         adoptable=manage and editable(state.spec) and state.locked and state.spec.key not in stored,
         adopted=state.locked and state.spec.key in stored,
         boolean=state.spec.kind is Kind.BOOL,
+        notes=notes,
     )
 
 

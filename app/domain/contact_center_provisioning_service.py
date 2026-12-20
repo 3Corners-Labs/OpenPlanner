@@ -1,16 +1,17 @@
-"""Plans and builds an organisation's contact center from its own data (ADR 0132 steps 1-2).
+"""Plans and builds an organisation's contact center from its own data (ADR 0132 steps 1-3).
 
 The service behind the page *Inrichting* of the organisation's contact-center connection: it
 authorises ``integrations.manage``, gathers the organisation's contact-center groups and skill
 codes, asks the platform's adapter what they need and what the tenant holds, and compares the
 two (``contact_center_provisioning``).
 
-*Plan* only reads. *Apply* (step 2) creates what the plan shows as missing and carries the
-prefix, only when the installation writes into contact centers at all
-(``CONTACT_CENTER_PROVISIONING_WRITE``), only on the plan that was shown, and never changes or
-deletes an object. Each object made is recorded and audited in one locked transaction, and the
-groups' empty fields get the names it used (ADR 0132 points 2, 3, 5 and 9). The prefix is fixed
-by the first *Apply*; until then the administrator may choose another on the card.
+*Plan* only reads. *Apply* (steps 2 and 3) creates what the plan shows as missing and carries
+the prefix, OpenPlanner's flow and the entry points included, only when the installation writes
+into contact centers at all (``CONTACT_CENTER_PROVISIONING_WRITE``), only on the plan that was
+shown, and never changes or deletes an object. Each object made is recorded and audited in one
+locked transaction, and the groups' empty fields get the names it used (ADR 0132 points 2, 3, 5
+and 9). The prefix is fixed by the first *Apply*; until then the administrator may choose
+another on the card.
 """
 
 from collections.abc import Callable
@@ -281,7 +282,9 @@ class ContactCenterProvisioningService:
     ) -> tuple[list[ApplyLine], ApplyStop | None]:
         """Make each missing object in order; return what happened and why it stopped."""
         # Only what is there and fits is referred to: an object in the way (a channel of the
-        # wrong type, say) is never another object's channel, team or site.
+        # wrong type, say) is never another object's channel, team or site, and an out-of-date
+        # flow is no new entry point's flow: a group without its branch would reach another
+        # group's queue.
         ids = {
             (line.kind, line.name): line.found_id
             for line in planned.plan.lines

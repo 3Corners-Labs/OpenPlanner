@@ -22,6 +22,7 @@ from app.domain.booking_video import flow_has_video
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.job_plan import RETRYABLE_JOBS, JobType, PlannedJob
 from app.domain.lookups import group_booking
+from app.domain.meeting_gap import meeting_blocker
 from app.domain.ports import Clock, UnitOfWork
 from app.domain.scheduling import Group
 
@@ -90,7 +91,9 @@ def _missing(booking: Booking, group: Group, job: JobType, video: bool) -> bool:
     if booking.contact is None:
         return False
     if job is JobType.CREATE_VIDEO_ROOM:
-        return video and group.video_enabled and booking.meeting is None
+        return meeting_blocker(group, video_flow=video, provider=True) is None and (
+            booking.meeting is None
+        )
     return group.dispatch_enabled and not booking.contact_center_task
 
 

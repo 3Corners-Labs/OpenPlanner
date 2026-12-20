@@ -283,21 +283,27 @@ class PoolStaffingQueries(CapacityPoolQueries):
             SlotRow.occupied_until > lower,
         )
         booked = await self._session.execute(
-            select(BookingRow.id, SlotRow.start, SlotRow.occupied_until)
+            select(BookingRow.id, SlotRow.start, SlotRow.occupied_until, SlotRow.group_id)
             .join(SlotRow, SlotRow.id == BookingRow.slot_id)
             .where(*window, BookingRow.status.in_(_HOLDS_PLACE))
             .order_by(SlotRow.start, BookingRow.id)
         )
-        found = [Commitment(("booking", i), s, u) for i, s, u in booked if u is not None]
+        found = [
+            Commitment(("booking", i), s, u, group_id=g) for i, s, u, g in booked if u is not None
+        ]
         owner = aliased(BookingRow)
         held = await self._session.execute(
-            select(RescheduleProposalRow.id, SlotRow.start, SlotRow.occupied_until)
+            select(
+                RescheduleProposalRow.id, SlotRow.start, SlotRow.occupied_until, SlotRow.group_id
+            )
             .join(SlotRow, SlotRow.id == RescheduleProposalRow.slot_id)
             .join(owner, owner.id == RescheduleProposalRow.booking_id)
             .where(*window, *open_proposal(owner))
             .order_by(SlotRow.start, RescheduleProposalRow.id)
         )
-        proposals = [Commitment(("proposal", i), s, u) for i, s, u in held if u is not None]
+        proposals = [
+            Commitment(("proposal", i), s, u, group_id=g) for i, s, u, g in held if u is not None
+        ]
         return found + proposals + await open_occupations(self._session, pool_id, upper)
 
 

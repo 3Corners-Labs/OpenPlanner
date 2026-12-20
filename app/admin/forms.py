@@ -182,6 +182,7 @@ DONE_MESSAGES: dict[str, str] = {
     "restore_requested": "admin.done.restore_requested",
     "request_cancelled": "admin.done.request_cancelled",
     "texts_saved": "admin.done.texts_saved",
+    "texts_imported": "admin.done.texts_imported",
     "test_sent": "admin.done.test_sent",
     "sessions_ended_others": "admin.done.sessions_ended_others",
     "sessions_ended_person": "admin.done.sessions_ended_person",
@@ -415,6 +416,7 @@ CODE_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.ORGANISATION_NOT_FOUND: "admin.form.error.organisation",
     ErrorCode.GROUP_HAS_FUTURE_BOOKINGS: "admin.form.error.future_bookings",
     ErrorCode.CONTACT_CENTER_UNAVAILABLE: "admin.form.error.contact_center_unavailable",
+    ErrorCode.OWN_QUEUE_IN_USE: "admin.form.error.own_queue_in_use",
     ErrorCode.DATABASE_BUSY: "error.database_busy",
     ErrorCode.HOLIDAY_CALENDAR_IN_USE: "admin.form.error.calendar_in_use",
     ErrorCode.CLOSURE_EXISTS: "admin.form.error.closure_exists",
@@ -459,6 +461,23 @@ CODE_MESSAGES: dict[ErrorCode, str] = {
 }
 
 
+COMBINATION_MESSAGES: dict[str, str] = {
+    "embedded_call_enabled": "admin.form.error.embedded_call_production_hold",
+}
+"""A refused combination that has its own words, by the key that was saved (ADR 0123 point 18)."""
+
+
+def refusal_message(key: str, error: DomainError) -> str:
+    """Return the message key for a refused change of ``key``, shown at its row.
+
+    A combination the rules refuse names its own rule where it has one, so the superuser reads
+    what to do instead of the general sentence.
+    """
+    if error.code is ErrorCode.SETTING_COMBINATION and key in COMBINATION_MESSAGES:
+        return COMBINATION_MESSAGES[key]
+    return CODE_MESSAGES.get(error.code, "error.invalid_request")
+
+
 @dataclass(frozen=True)
 class Option:
     """One choice of a select or radio group."""
@@ -491,7 +510,8 @@ class Field:
         label: Visible label.
         kind: ``text``, ``number``, ``time`` (24-hour text), ``date`` (dd-mm-yyyy text),
             ``datetime`` (a date input plus a 24-hour ``{name}_time`` input; value
-            ``YYYY-MM-DDTHH:MM``), ``textarea`` or ``select``.
+            ``YYYY-MM-DDTHH:MM``), ``textarea``, ``select`` or ``secret`` (a write-only
+            password input that shows whether one is stored, ADR 0135).
         value: Current or submitted value.
         hint: Help text, linked with ``aria-describedby``.
         error: Message for this field, linked the same way.
@@ -502,6 +522,7 @@ class Field:
         more: The input's section of the manual (rendered HTML), shown in an (i) disclosure
             (ADR 0033).
         more_link: The help page anchored at that section.
+        secret_set: For ``kind="secret"``: whether a secret is stored (ADR 0135 point 1).
     """
 
     name: str
@@ -516,6 +537,7 @@ class Field:
     attributes: Mapping[str, str] = field(default_factory=dict)
     more: str | None = None
     more_link: str | None = None
+    secret_set: bool = False
 
     @property
     def described_by(self) -> str:

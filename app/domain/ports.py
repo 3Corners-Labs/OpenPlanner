@@ -76,6 +76,7 @@ from app.domain.contact_center_provisioning import (
     Wanted,
 )
 from app.domain.contacts import ContactBlock
+from app.domain.data_migrations import DataMigrationProgress
 from app.domain.db_load import LoadCell
 from app.domain.diagnostic_mode import DiagnosticMode
 from app.domain.direct_queue import DirectCall
@@ -88,7 +89,7 @@ from app.domain.identity_providers import GeneratedKey, OrganisationProvider, Si
 from app.domain.images import ImageFile, ImageText
 from app.domain.job_plan import JobCounts, JobSummary, JobType, PlannedJob
 from app.domain.log_destinations import DestinationStatus, LogDestination
-from app.domain.login_domains import DomainClaim
+from app.domain.login_domains import DomainClaim, RetiredSuffix
 from app.domain.mail_domain import MailDomainCheck
 from app.domain.maintenance import MaintenanceState
 from app.domain.own_certificate import HostKeys, OwnCertificate, ParsedChain, ParsedKey
@@ -1388,6 +1389,10 @@ class Transaction(Protocol):
         """Record the latest logout of ``subject``; unknown subjects are ignored."""
         ...
 
+    async def count_staff(self, scope: Scope, narrow: StaffFilter) -> int:
+        """Return how many people ``list_staff`` would return, without loading them."""
+        ...
+
     async def list_staff(self, scope: Scope, narrow: StaffFilter) -> list[StaffMember]:
         """Return the staff ``scope`` may see (``app.domain.staff.visible``), by name.
 
@@ -1831,6 +1836,14 @@ class Transaction(Protocol):
 
     async def get_all_organisation_texts(self) -> dict[tuple[int, str, str], str]:
         """Return every organisation's texts by ``(organisation id, locale, key)``."""
+        ...
+
+    async def get_global_texts(self) -> dict[tuple[str, str], str]:
+        """Return the platform's own texts by ``(locale, key)`` (ADR 0004 §4)."""
+        ...
+
+    async def save_global_text(self, locale: str, key: str, text: str | None) -> None:
+        """Store the platform's text of a key in a locale; ``None`` removes it."""
         ...
 
     async def get_all_group_terms(self) -> dict[tuple[int, str, str], str]:
@@ -2733,6 +2746,17 @@ class Transaction(Protocol):
         """Record a version seen at start-up."""
         ...
 
+    async def data_migration_progress(self) -> list[DataMigrationProgress]:
+        """Return the progress of every long data migration, by name (ADR 0116 point 8)."""
+        ...
+
+    async def save_data_migration(self, progress: DataMigrationProgress) -> None:
+        """Write the row of ``progress.name``, which the expand migration registered.
+
+        A row that is not there is not created: the guard of a contract migration relies on it.
+        """
+        ...
+
     async def list_identity_providers(self, scope: Scope) -> list[OrganisationProvider]:
         """Return the organisation providers of the organisations inside ``scope`` (ADR 0083).
 
@@ -2791,6 +2815,18 @@ class Transaction(Protocol):
 
     async def delete_login_domain(self, claim_id: int) -> bool:
         """Remove one domain claim; ``False`` if there was none."""
+        ...
+
+    async def retired_login_suffixes(self) -> list[RetiredSuffix]:
+        """Return the platform suffixes that were replaced and may still be carried (ADR 0106)."""
+        ...
+
+    async def retire_login_suffix(self, suffix: str, since: datetime) -> None:
+        """Remember a replaced platform suffix; one already remembered keeps its first date."""
+        ...
+
+    async def forget_login_suffix(self, suffix: str) -> bool:
+        """Stop remembering a retired suffix; ``False`` if it was not remembered."""
         ...
 
     async def get_signing_keys(self, provider_key: str) -> list[SigningKey]:

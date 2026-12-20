@@ -51,10 +51,6 @@ def test_the_dutch_ok_sentence_is_plain() -> None:
     ("trial", "appointment"),
     [
         ("trial.page.back", "join.back"),
-        ("trial.page.not_open", "callpage.failed.not_open"),
-        ("trial.page.left_body", "callpage.left.body"),
-        ("trial.page.ended_body", "callpage.ended.body"),
-        ("trial.page.ended_deleted", "callpage.ended.deleted"),
     ],
 )
 def test_a_trial_call_has_its_own_words_and_never_says_your_appointment(

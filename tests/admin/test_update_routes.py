@@ -3,10 +3,12 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy import text
 
 from app.adapters.db.engine import create_engine
 from app.adapters.db.uow import SqlUnitOfWork
 from app.config import Settings
+from app.domain.data_migrations import DataMigrationProgress, MigrationState
 from app.domain.update_service import UpdateService
 from app.domain.updates import (
     LineStatus,
@@ -20,7 +22,7 @@ from app.domain.updates import (
     Version,
 )
 from app.web.static_assets import ASSETS
-from tests.support.admin_site import ORG_ADMIN, SAME_ORIGIN, SUPER, Site
+from tests.support.admin_site import ORG_ADMIN, SAME_ORIGIN, SUPER, Site, set_settings
 from tests.support.domain import NOW
 
 RELEASE = Release(Version(1, 4, 0), "https://github.com/acme/openplanner/releases/tag/v1.4.0")
@@ -96,6 +98,47 @@ async def test_picker_marks_docs_lines_and_a_version_that_changes_no_behaviour(
     assert NO_BEHAVIOUR not in newest  # a feature is built in 1.4.0
     assert docs_only.count(DOCS_CHIP) == 1
     assert NO_BEHAVIOUR in docs_only
+
+
+async def test_page_lists_unfinished_data_migrations_with_their_progress(
+    site: Site, admin_db: str
+) -> None:
+    engine = create_engine(admin_db)
+    try:
+        async with engine.begin() as connection:
+            for name in ("backfill_example", "other_step"):
+                await connection.execute(
+                    text(
+                        "INSERT INTO data_migrations (name, state, done, error) "
+                        "VALUES (:n, 'pending', 0, '')"
+                    ),
+                    {"n": name},
+                )
+        async with SqlUnitOfWork(engine).locked() as tx:
+            await tx.save_data_migration(
+                DataMigrationProgress(
+                    "backfill_example", MigrationState.PENDING, done=250, total=1000, updated_at=NOW
+                )
+            )
+            await tx.save_data_migration(
+                DataMigrationProgress("other_step", MigrationState.FAILED, error="OperationalError")
+            )
+    finally:
+        await engine.dispose()
+    await site.login_as(SUPER)
+
+    page = (await site.client.get("/admin/updates")).text
+
+    assert "<code>backfill_example</code>" in page
+    assert "250 van 1000 rijen (25 %)" in page
+    assert '<progress value="25" max="100"' in page
+    assert "Mislukt, wordt vanzelf opnieuw geprobeerd" in page
+    assert "Laatste fout: OperationalError" in page
+
+
+async def test_page_has_no_data_migration_section_when_all_are_done(site: Site) -> None:
+    await site.login_as(SUPER)
+    assert "data-heading" not in (await site.client.get("/admin/updates")).text
 
 
 @pytest.mark.usefixtures("released")
@@ -561,3 +604,31 @@ async def test_posting_a_locked_channel_is_refused(site: Site) -> None:
         CHANNEL_POST, data={"update_channel": "rc"}, headers=SAME_ORIGIN
     )
     assert refused.status_code == 409
+
+
+@pytest.mark.usefixtures("listed")
+async def test_every_offered_version_links_to_its_notes_on_the_public_page(site: Site) -> None:
+    """ADR 0144: the notes for readers are one click away, next to the release on GitHub."""
+    await site.login_as(SUPER)
+
+    page = (await site.client.get("/admin/updates")).text
+
+    assert 'href="https://openplanner.nl/release-notes/#v1.4.0"' in page
+    assert 'href="https://openplanner.nl/release-notes/#v1.3.1"' in page
+    assert "Wat is er nieuw (release notes)" in page
+    assert page.count("Deze versie op GitHub") == 2
+    assert f'href="{RELEASE.url}"' in page
+
+
+@pytest.mark.usefixtures("released")
+async def test_without_a_public_page_the_release_on_github_is_the_only_link(site: Site) -> None:
+    await site.login_as(SUPER)
+    with_page = (await site.client.get("/admin/updates")).text
+    set_settings(site, release_notes_url=None)
+
+    without = (await site.client.get("/admin/updates")).text
+
+    assert 'href="https://openplanner.nl/release-notes/#v1.4.0"' in with_page
+    assert "openplanner.nl/release-notes" not in without
+    assert "Deze versie op GitHub" not in without
+    assert f'href="{RELEASE.url}"' in without

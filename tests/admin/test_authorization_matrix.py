@@ -8,9 +8,11 @@ The sweeps over role × route carry the ``matrix`` marker: they run in the merge
 pull request labelled ``ci:full``, not on every push (ADR 0058). The structural tests at the
 end of this file run everywhere, so a route without a permission is still caught at once.
 
-The reads (GET) change nothing, so they share one app per worker, each case in a browser of its
-own (ADR 0058 point 6); the writes and the maintenance sweep each get an app of their own, on a
-database copied from the seeded template.
+A request that changes nothing shares one app per worker, each case in a browser of its own
+(ADR 0058 point 6): every read (GET) and every write the portal refuses or rejects (403, 404, 422
+and the like), and the same in the maintenance sweep, in a second app with maintenance on. A
+write that goes ahead (it answers 200 or 303) can change what the next case sees, so it gets an
+app of its own, on a database copied from the seeded template.
 """
 
 from collections.abc import AsyncIterator
@@ -39,25 +41,54 @@ CASES = [
 ]
 
 
+GOES_AHEAD = frozenset({200, 303})
+"""The answers of a request that went ahead: a page, or the redirect after a change."""
+
+
+def changes_nothing(case: tuple[str, str, str, int]) -> bool:
+    """Whether a case leaves the app as it was: a read, or a write that is refused or rejected."""
+    return case[1] == "GET" or case[3] not in GOES_AHEAD
+
+
 READS = [case for case in CASES if case[1] == "GET"]
-WRITES = [case for case in CASES if case[1] != "GET"]
+REFUSED_WRITES = [case for case in CASES if case[1] != "GET" and changes_nothing(case)]
+CHANGING_WRITES = [case for case in CASES if not changes_nothing(case)]
 shared_loop = pytest.mark.asyncio(loop_scope="module")
-"""The reads share one app, so they share the event loop it runs on."""
+"""The cases that share an app share the event loop it runs on."""
+
+
+def settings_on_seeded_copy(tmp_path_factory: pytest.TempPathFactory, name: str) -> Settings:
+    """Settings on a copy of the seeded database; made outside the event loop (Alembic)."""
+    directory = tmp_path_factory.mktemp(name)
+    with pytest.MonkeyPatch.context() as patch:
+        database = seeded_database(directory, patch, name)
+    return settings_for(directory).model_copy(update={"database_url": database})
 
 
 @pytest.fixture(scope="module")
 def read_settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
-    """Settings on a copy of the seeded database for the reads; made outside the event loop."""
-    directory = tmp_path_factory.mktemp("matrix")
-    with pytest.MonkeyPatch.context() as patch:
-        database = seeded_database(directory, patch, "matrix")
-    return settings_for(directory).model_copy(update={"database_url": database})
+    """Settings for the app of the reads and the refused writes."""
+    return settings_on_seeded_copy(tmp_path_factory, "matrix")
+
+
+@pytest.fixture(scope="module")
+def maintenance_settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
+    """Settings for the app of the maintenance sweep."""
+    return settings_on_seeded_copy(tmp_path_factory, "maintenance")
 
 
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
 async def read_site(read_settings: Settings) -> AsyncIterator[Site]:
-    """One app for every read of the sweep."""
+    """One app for every read and every refused write of the sweep."""
     async with running_site(read_settings, read_settings.database_url) as running:
+        yield running
+
+
+@pytest_asyncio.fixture(scope="module", loop_scope="module")
+async def maintenance_site(maintenance_settings: Settings) -> AsyncIterator[Site]:
+    """One app with maintenance on, for the requests of the sweep that change nothing."""
+    async with running_site(maintenance_settings, maintenance_settings.database_url) as running:
+        await maintenance_on(running)
         yield running
 
 
@@ -67,15 +98,31 @@ async def read_site(read_settings: Settings) -> AsyncIterator[Site]:
 async def test_matrix_reads(
     read_site: Site, role: str, method: str, path: str, status: int
 ) -> None:
-    browser = read_site.browser()
-    async with browser.client:
-        assert await answer(browser, role, method, path) == status, (role, path)
+    await assert_answers(read_site, role, method, path, status)
 
 
 @pytest.mark.matrix
-@pytest.mark.parametrize(("role", "method", "path", "status"), WRITES)
-async def test_matrix_writes(site: Site, role: str, method: str, path: str, status: int) -> None:
+@shared_loop
+@pytest.mark.parametrize(("role", "method", "path", "status"), REFUSED_WRITES)
+async def test_matrix_refused_writes(
+    read_site: Site, role: str, method: str, path: str, status: int
+) -> None:
+    await assert_answers(read_site, role, method, path, status)
+
+
+@pytest.mark.matrix
+@pytest.mark.parametrize(("role", "method", "path", "status"), CHANGING_WRITES)
+async def test_matrix_changing_writes(
+    site: Site, role: str, method: str, path: str, status: int
+) -> None:
     assert await answer(site, role, method, path) == status, (role, method, path)
+
+
+async def assert_answers(site: Site, role: str, method: str, path: str, status: int) -> None:
+    """Assert the status of an empty request as ``role``, logged in in a browser of its own."""
+    browser = site.browser()
+    async with browser.client:
+        assert await answer(browser, role, method, path) == status, (role, method, path)
 
 
 async def answer(site: Site, role: str, method: str, path: str) -> int:
@@ -174,9 +221,22 @@ MAINTENANCE_CASES = [
 ]
 
 
+MAINTENANCE_UNCHANGED = [case for case in MAINTENANCE_CASES if changes_nothing(case)]
+MAINTENANCE_CHANGING = [case for case in MAINTENANCE_CASES if not changes_nothing(case)]
+
+
 @pytest.mark.matrix
-@pytest.mark.parametrize(("role", "method", "path", "status"), MAINTENANCE_CASES)
+@shared_loop
+@pytest.mark.parametrize(("role", "method", "path", "status"), MAINTENANCE_UNCHANGED)
 async def test_matrix_during_maintenance(
+    maintenance_site: Site, role: str, method: str, path: str, status: int
+) -> None:
+    await assert_answers(maintenance_site, role, method, path, status)
+
+
+@pytest.mark.matrix
+@pytest.mark.parametrize(("role", "method", "path", "status"), MAINTENANCE_CHANGING)
+async def test_matrix_changing_writes_during_maintenance(
     site: Site, role: str, method: str, path: str, status: int
 ) -> None:
     await maintenance_on(site)
@@ -280,7 +340,14 @@ PUBLIC_SCOPED = frozenset(
         "GET /o/{slug}/theme.css",
     }
 )
-QUERY_SCOPED = frozenset({"GET /admin/audit", "GET /admin/audit/export.csv", "GET /admin/staff"})
+QUERY_SCOPED = frozenset(
+    {
+        "GET /admin/audit",
+        "GET /admin/audit/export.csv",
+        "GET /admin/staff",
+        "GET /admin/staff/export.csv",
+    }
+)
 """Admin lists whose scope comes from the principal; ``group`` or ``organisation`` in the query
 only narrows. ``test_privacy_sweep_exports`` proves a narrowing cannot widen."""
 

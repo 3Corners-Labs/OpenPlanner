@@ -78,13 +78,37 @@ list and cannot change it. Switch the PROXY protocol on at the balancer and in `
 With an edge at layer 7 behind such a balancer, `--trusted-proxies` names that edge's own address
 as the header carries it, not the balancer's: the header's address is judged next.
 
+**Webhooks (ADR 0124 point 11).** The bundled proxy gives `/webhooks/*` a rule of its own: `POST`
+only (anything else is a 405), at most 64 KiB (413) read within the proxy's read-body timeout, and,
+with `WEBHOOK_PROXY_NETWORKS` in `proxy.env` (addresses or CIDR ranges, at most 32, never a range of
+length 0), only from those sources: every other call is refused with a 403 before the application
+sees it. The list is the host's alone. The platforms publish their addresses for some routes only
+(the contact center does, the video platform does not), so list what you know and keep the
+signature and the application's own lists as they are. To keep the portal on an internal name,
+give the webhooks a name of their own: set `WEBHOOK_BASE_URL=https://hooks.example.nl` in `.env`
+for the application and again in `proxy.env`. The proxy then serves that name with `/webhooks/*`
+and nothing else (every other path is a 404), and the portal's name answers `/webhooks/*` with
+404. Its certificate: ACME and the internal authority obtain it by themselves; an own certificate
+must name both hosts. The two names share the proxy's one port 443: a request must carry the name
+its handshake asked for (421 otherwise), so the portal is not served to a caller who reached the
+webhook name. The portal's own login stays what protects it from callers who can reach its name;
+keep that name internal at your edge. Without a name of its own, the portal's name serves the
+rule.
+
 The superuser can then narrow the trusted networks, never widen them, under *Advanced settings › Proxy*
 (ADR 0129 step 2a): untick an edge and the proxy stops trusting it within
 `TLS_PORTAL_POLL_SECONDS`. The same page shortens the proxy's timeouts. `proxy.env` sets the
 longest each may be (`PROXY_MAX_READ_HEADER_SECONDS=10`, `PROXY_MAX_READ_BODY_SECONDS=30`,
 `PROXY_MAX_WRITE_SECONDS=60`, `PROXY_MAX_IDLE_SECONDS=120`, whole seconds up to 3600) and can
-keep a part to the host with `PROXY_PORTAL_LOCKED=networks`, `timeouts` or `all`. The proxy
-reports what it applies on the volume `proxy-status`, which `web` reads.
+keep a part to the host with `PROXY_PORTAL_LOCKED=networks`, `timeouts`, `waf` or `all`. The
+proxy reports what it applies on the volume `proxy-status`, which `web` reads.
+
+The proxy's WAF (OWASP Coraza with the Core Rule Set, ADR 0129 step 4) runs in *detect* mode
+by default: findings are logged, nothing is refused. `PROXY_MIN_WAF_MODE=block` makes it refuse
+from the start; the superuser can raise detect to block in the portal, never lower it.
+`PROXY_MIN_WAF_MODE=off` with `PROXY_PORTAL_LOCKED=waf` (or `all`) switches it off (without the
+lock a mode chosen in the portal, detect or block, still applies), and only `proxy.env` can do
+that.
 
 ## The identity provider (ADR 0106 step 5)
 
@@ -106,7 +130,8 @@ otherwise win over the one in `.env`, removes the `/idp` route from `proxy.env` 
 In `production` Keycloak runs in production mode (`start`, not `start-dev`) on its own
 PostgreSQL container `idp-db` (the application's database stays SQLite), the second factor is
 required (`ADMIN_MFA_REQUIRED=true`), and the volumes `idp-data` and `idp-db-data` belong in the
-backup (runbook, *Bundled identity provider*). A production host that already has a login of
+backup (runbook, *Bundled identity provider*); the updater keeps a dump of `idp-db` with every
+rollback copy and puts it back with a rollback (ADR 0106 step 5c). A production host that already has a login of
 its own in `.env` (or names one in the environment of the run) stays on `own`; `--idp bundled`
 moves it, and the users are re-invited. Without the HTTPS proxy the bundled provider answers on the
 host only (`127.0.0.1:8080`): logging in from another machine needs `--tls-domain`. The choice is
@@ -138,6 +163,8 @@ container is down (ADR 0125 step 2; runbook, *Fixed addresses on the host*).
   `172.31.240.0/28` (the network `edge`) and `172.31.240.16/28` (`idp-store`, between the
   bundled identity provider and its database), and `fdf2:d3f5:96ab::/64` for `edge`'s IPv6. A
   Docker network or VPN route of the host that holds one of them stops `docker compose up`.
+  The test store of ADR 0134 (profile `secret-store`, never in production) takes a third one,
+  `172.31.240.32/28`, only where it runs.
 
 Everything else the script installs or brings up to date:
 
@@ -300,9 +327,12 @@ earlier installer gave a `secrets/config.env` keeps working: the file is still r
 | `--own-certificate` | `proxy.env` names `certs/fullchain.pem` and `certs/privkey.pem` instead of ACME (runbook, *Own certificate*); locks the portal's certificate source (`TLS_CERTIFICATE_SOURCE=own` in `.env`, ADR 0070) |
 | `--internal-ca` | `proxy.env` gets `TLS_INTERNAL=true`: Caddy's own certificate authority, for a lab without a public name (runbook, *Internal certificate authority for a lab*, ADR 0112); locks the portal's certificate source; refused with `--own-certificate`, warned in production |
 | `--idp bundled\|own` | the bundled Keycloak (default) or your own provider; remembered (*The identity provider*) |
+| `--tenancy single\|shared` | the installation serves one data controller (`single`, the default) or several (`shared`, ADR 0138): writes `TENANCY_MODE` and, for `shared`, `HOSTING_COUNTRY` into a new `.env`; never changes an existing one (a different value there is reported); `shared` is refused in production until ADR 0138 is built |
 | `--acme-staging` | with the HTTPS proxy: the first `proxy.env` points at Let's Encrypt's staging CA |
 | `--upgrade-docker` | also upgrade Docker Engine (restarts every container on the host) |
 | `--no-packages` | leave the host's packages alone; only check them |
+| `--bundle FILE` | offline (ADR 0116 point 11): take the release from `openplanner-bundle-X.Y.Z.tar` instead of the registry; verified with the release workflow's identity against Sigstore's trusted root on this host, images loaded and pinned by tag, the release index copied to the worker; implies `--no-packages`. See the runbook, *Offline updates* |
+| `--update-source DIR` | the host updater takes later releases from the bundles in `DIR` (`UPDATE_SOURCE` in `updater.env`) and never pulls |
 | `--no-updater` | do not install the host updater (portal update requests then wait) |
 | `--configuration FILE [--passphrase-file PATH]` | install from a configuration document (JSON, ADR 0099: planned, then applied with the plan's hash once web is healthy; the passphrase only when it holds sealed secrets; a SQLite package of ADR 0089 is refused since ADR 0099 step 5); see *Installing from a configuration document*; `OPENPLANNER_CONFIGURATION` and `OPENPLANNER_PASSPHRASE_FILE` without a terminal |
 
@@ -347,11 +377,19 @@ candidate directly.
 - **The application and proxy images**: "Update now" in the admin portal (`/admin/updates`);
   the host updater pulls and verifies both, backs up and switches, with automatic rollback
   (runbook, *Updates from the admin portal*). The proxy restarts with the new version.
+- **Where admin rights come from** (`OIDC_CLAIM_MODE`, ADR 0049 step 4d): the default is now
+  `entitlements`. A host whose identity provider sends only the three legacy claims has to put
+  `OIDC_CLAIM_MODE=legacy` in `.env` **before** the update, or no admin can log in afterwards
+  (runbook, *Switching over*; with Helm, `env.OIDC_CLAIM_MODE=legacy`). The bundled Keycloak
+  of a new installation sends the entitlement claim.
 - **Compose file and scripts** change with the release too. After a portal update, bring the
   checkout to the same tag and run the installer, which also reinstalls the updater (and, from
   ADR 0125 step 2, moves the hops on the host to their fixed addresses; a production host whose
   bundled login still names `idp` runs it before the portal update, since the new image refuses
-  that address at start):
+  that address at start; since ADR 0125 step 3 the same goes for every host, since the proxy
+  refuses to start without `WEB_UPSTREAM` from the checkout's `docker-compose.yml`, and with a name
+  in it or in `IDP_UPSTREAM`; update the checkout before the portal update from a release before
+  that step):
 
   ```sh
   cd ~/openplanner

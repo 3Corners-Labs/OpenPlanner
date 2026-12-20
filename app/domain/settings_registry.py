@@ -20,6 +20,8 @@ import phonenumbers
 from app.domain.authorization import Permission
 from app.domain.call_page import OtherWayOffer
 from app.domain.guest_access import DisplayNameMode, StaffNameMode
+from app.domain.proxy_settings import PORTAL_WAF_MODES
+from app.domain.tenancy import TenancyMode
 
 
 class SettingClass(StrEnum):
@@ -587,13 +589,38 @@ REGISTRY: tuple[SettingSpec, ...] = (
         in_config=False,
     ),
     S(
+        "webhook_proxy_networks",
+        K.STRING,
+        "",
+        _B,
+        T.HOST,
+        "The only sources the bundled proxy lets through to /webhooks/* (proxy.env, ADR 0124 point "
+        "11): addresses or CIDR ranges, at most 32, never a range of length 0. Every other call is "
+        "refused with a 403 before the application sees it. Empty: any source; the application's "
+        "own lists and the signature still apply. The host's alone: a protection is not switched "
+        "off from the portal.",
+        in_config=False,
+    ),
+    S(
         "proxy_portal_locked",
         K.STRING,
         "",
         _B,
         T.HOST,
         "What the host keeps to itself, so the proxy ignores the portal's value (proxy.env, ADR "
-        "0129 step 2): `networks`, `timeouts`, or `all`, space or comma separated.",
+        "0129 steps 2 and 4): `networks`, `timeouts`, `waf`, or `all`, space or comma separated.",
+        in_config=False,
+    ),
+    S(
+        "proxy_min_waf_mode",
+        K.ENUM,
+        "detect",
+        _B,
+        T.HOST,
+        "The WAF's mode the host requires at least (proxy.env, ADR 0129 step 4): "
+        "`off`, `detect` (findings logged, nothing refused) or `block`. The portal's "
+        "proxy_waf_mode can only raise it; `off` is the host's kill switch, never the portal's.",
+        choices=("off", "detect", "block"),
         in_config=False,
     ),
     S(
@@ -704,6 +731,35 @@ REGISTRY: tuple[SettingSpec, ...] = (
         _B,
         T.SWITCHES,
         "Platform-event simulator on admin booking pages; refused in production.",
+    ),
+    S(
+        "tenancy_mode",
+        K.ENUM,
+        "single",
+        _B,
+        T.SWITCHES,
+        "One data controller (`single`) or several sharing the installation (`shared`, ADR "
+        "0138); production refuses `shared` while a condition of ADR 0138 is open.",
+        choices=tuple(m.value for m in TenancyMode),
+    ),
+    S(
+        "hosting_country",
+        K.STRING,
+        None,
+        _B,
+        T.HOST,
+        "ISO 3166-1 alpha-2 code of the country the installation runs in; `shared` needs a "
+        "member state of the European Union (ADR 0138).",
+        optional=True,
+    ),
+    S(
+        "evaluation_signup_enabled",
+        K.BOOL,
+        False,
+        _B,
+        T.SWITCHES,
+        "Public sign-up of evaluation organisations on a demo installation; refused in "
+        "production (ADR 0137).",
     ),
     S(
         "agent_api_enabled",
@@ -1529,6 +1585,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=8_000_000,
     ),
     S(
+        "text_import_max_mb",
+        K.INT,
+        4,
+        _C,
+        T.OPERATIONS,
+        "Largest .po file (MB) the portal accepts as the texts of one language (ADR 0004).",
+        minimum=1,
+        maximum=16,
+    ),
+    S(
         "configuration_package_max_mb",
         K.INT,
         64,
@@ -1919,11 +1985,12 @@ REGISTRY: tuple[SettingSpec, ...] = (
     S(
         "oidc_claim_mode",
         K.ENUM,
-        "legacy",
+        "entitlements",
         _B,
         T.LOGIN,
-        "Where rights come from: legacy (three claims), shadow (compare), entitlements "
-        "(ADR 0049); moving back to legacy weakens a protection, so env only.",
+        "Where rights come from: entitlements (one claim, the default), shadow (compare) or "
+        "legacy (three claims, the rollback; ADR 0049); moving back to legacy weakens a "
+        "protection, so env only.",
         choices=CLAIM_MODES,
     ),
     S(
@@ -2140,6 +2207,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         optional=True,
     ),
     S(
+        "update_index_url",
+        K.STRING,
+        None,
+        _B,
+        T.UPDATES,
+        "Where a host without GitHub reads the release index of its bundle (ADR 0116 point 11): "
+        "an `https://` address or a `file:///` path on the worker's volume. Empty: the releases "
+        "of `UPDATE_REPOSITORY`. Tied to the host's network, so not in the portal.",
+        optional=True,
+    ),
+    S(
         "update_check_token",
         K.SECRET,
         None,
@@ -2190,6 +2268,18 @@ REGISTRY: tuple[SettingSpec, ...] = (
         optional=True,
     ),
     S(
+        "release_notes_url",
+        K.URL,
+        "https://openplanner.nl/release-notes/",
+        _C,
+        T.UPDATES,
+        "Where the release notes for readers are (ADR 0144): the updates page and the help "
+        "link every version to its heading on that page. Empty: no link, for an installation "
+        "whose administrators cannot reach it.",
+        https_only=True,
+        optional=True,
+    ),
+    S(
         "update_check_minutes",
         K.INT,
         60,
@@ -2210,6 +2300,28 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "the application ends it as failed (`updater_stalled`), so it stops blocking later "
         "updates.",
         minimum=15,
+        maximum=1440,
+    ),
+    S(
+        "data_migration_batch_rows",
+        K.INT,
+        500,
+        _C,
+        T.UPDATES,
+        "Rows a long data migration handles in one batch under the write lock (ADR 0116 point "
+        "8); a smaller batch holds the lock for a shorter time and takes more rounds.",
+        minimum=50,
+        maximum=10000,
+    ),
+    S(
+        "data_migration_retry_minutes",
+        K.INT,
+        15,
+        _C,
+        T.UPDATES,
+        "Minutes a failed data migration waits before the worker tries its next batch again "
+        "(ADR 0116 point 8).",
+        minimum=1,
         maximum=1440,
     ),
     # D. Organisation: the value per organisation; the superuser's or the environment's value
@@ -2249,6 +2361,26 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Days without a login after which a person is marked dormant in the staff list (ADR 0046).",
         minimum=14,
         maximum=365,
+    ),
+    S(
+        "staff_auto_suspend_enabled",
+        K.BOOL,
+        True,
+        _D,
+        T.STAFF,
+        "Whether the portal suspends a person of this organisation who has not logged in for the "
+        "period below, before their record is erased (ADR 0046 point 9b). On by default.",
+    ),
+    S(
+        "staff_auto_suspend_after_days",
+        K.INT,
+        180,
+        _D,
+        T.STAFF,
+        "Days without a login after which a person is suspended automatically; keep it below the "
+        "retention of staff records (ADR 0046 point 9b).",
+        minimum=30,
+        maximum=730,
     ),
     S(
         "shortfall_horizon_days",
@@ -2667,6 +2799,40 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=120,
     ),
     S(
+        "proxy_waf_mode",
+        K.ENUM,
+        "detect",
+        _C,
+        T.PROXY,
+        "The bundled proxy's WAF (OWASP Coraza with the Core Rule Set, ADR 0129 step 4): detect "
+        "logs its findings, block also refuses a request whose score reaches the threshold. It "
+        "applies at least the host's PROXY_MIN_WAF_MODE; the portal can raise it, never switch it "
+        "off.",
+        choices=PORTAL_WAF_MODES,
+    ),
+    S(
+        "waf_burst_findings",
+        K.INT,
+        30,
+        _C,
+        T.PROXY,
+        "WAF findings of one caller within waf_burst_minutes that raise a security event "
+        "(ADR 0129 step 4); the caller is named by its pseudonym, never its address.",
+        minimum=5,
+        maximum=1000,
+    ),
+    S(
+        "waf_burst_minutes",
+        K.INT,
+        5,
+        _C,
+        T.PROXY,
+        "The period in minutes over which the WAF findings of one caller are counted for "
+        "waf_burst_findings (ADR 0129 step 4).",
+        minimum=1,
+        maximum=60,
+    ),
+    S(
         "proxy_log_lines_shown",
         K.INT,
         20,
@@ -2686,6 +2852,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Whether groups on this installation may let participants join the call in the "
         "organisation's own page instead of the Webex app; off until the conditions of "
         "ADR 0123 point 18 are met.",
+    ),
+    S(
+        "embedded_call_production_allowed",
+        K.BOOL,
+        False,
+        _B,
+        T.WEBEX,
+        "The host's record that the conditions of ADR 0123 point 18 are met; in production "
+        "EMBEDDED_CALL_ENABLED stays off without it, and saving it in the portal is refused. "
+        "Never in the portal.",
     ),
     S(
         "embedded_call_connect_seconds",
@@ -2751,6 +2927,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "(ADR 0123 step 7b).",
         minimum=200,
         maximum=4000,
+    ),
+    S(
+        "test_call_echo_seconds",
+        K.INT,
+        5,
+        _D,
+        T.DISPLAY,
+        "How long the echo test of the test call records the participant's microphone before "
+        "it plays the recording back, in seconds (ADR 0136).",
+        minimum=3,
+        maximum=10,
     ),
     S(
         "embedded_call_display_name",

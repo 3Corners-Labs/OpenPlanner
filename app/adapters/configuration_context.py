@@ -19,6 +19,8 @@ from app.config import Settings
 from app.domain.admin import AdminService
 from app.domain.configuration_changes import RuleContext
 from app.domain.configuration_document_service import ConfigurationDocumentService
+from app.domain.contact_center_dispatch import ContactCenterAvailable
+from app.domain.guest_access import GuestCheckOf
 from app.domain.ports import Clock, DiscoveryFetcher, UnitOfWork
 
 LOCALES = frozenset({"nl", "en"})
@@ -67,6 +69,8 @@ def document_service(
     settings: Callable[[], Settings],
     discovery: DiscoveryFetcher,
     locked: Callable[[], frozenset[str]] = locked_settings,
+    guest_check: GuestCheckOf,
+    contact_center_available: ContactCenterAvailable | None = None,
 ) -> ConfigurationDocumentService:
     """Build the service that exports, plans and applies configuration documents (ADR 0099).
 
@@ -81,6 +85,11 @@ def document_service(
             the service is built.
         discovery: Fetches the discovery document of a new or moved identity provider.
         locked: The settings the environment locks.
+        contact_center_available: Whether an organisation has a contact center to dispatch to
+            (ADR 0043 point 1); the portal and the machine API pass it, the host command has no
+            integrations and leaves the check out.
+        guest_check: The Service App check that counts for an organisation's guests (ADR 0123
+            point 17; ``GuestChecks.of``), which the portal and the host command both read.
     """
     return ConfigurationDocumentService(
         uow,
@@ -95,5 +104,7 @@ def document_service(
         max_bytes=lambda: settings().configuration_package_max_mb * 1024 * 1024,
         max_changes=lambda: settings().configuration_apply_max_changes,
         issuer_of=issuer_fetcher(discovery, production=settings().environment == "prod"),
+        contact_center_available=contact_center_available,
+        guest_check=guest_check,
         plaintext_export=lambda: settings().configuration_plaintext_export_allowed,
     )

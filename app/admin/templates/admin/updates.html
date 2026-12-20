@@ -2,6 +2,14 @@
 {% from "admin/_icons.html" import icon %}
 {% from "admin/_fields.html" import field with context %}
 {% from "admin/_setting_form.html" import setting_row, setting_head with context %}
+{# The links of one offered version: its notes on the public page (ADR 0144) when the
+   installation has one set, and the release itself on GitHub. #}
+{% macro release_links(notes_url, release_url) %}
+<p>
+  {% if notes_url %}<a href="{{ notes_url }}">{{ icon("external") }}<span>{{ _("admin.updates.release_notes") }}</span></a> · <a href="{{ release_url }}">{{ icon("external") }}<span>{{ _("admin.updates.release_page") }}</span></a>
+  {% else %}<a href="{{ release_url }}">{{ icon("external") }}<span>{{ _("admin.updates.release_notes") }}</span></a>{% endif %}
+</p>
+{% endmacro %}
 {% block title %}{{ _("admin.updates.title") }} – {{ _("admin.title") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -75,6 +83,36 @@
   </div>
 </section>
 {% endif %}
+{% if data_migrations %}
+<section class="card" aria-labelledby="data-heading">
+  <div class="card__header">
+    <h2 id="data-heading">{{ _("admin.updates.data.heading") }}</h2>
+    <p class="card__lead">{{ _("admin.updates.data.lead") }}</p>
+  </div>
+  <div class="table-scroll" role="region" aria-labelledby="data-heading" tabindex="0">
+  <table class="data-table">
+    <caption class="visually-hidden">{{ _("admin.updates.data.heading") }}</caption>
+    <thead><tr>
+      <th scope="col">{{ _("admin.updates.data.name") }}</th>
+      <th scope="col">{{ _("admin.updates.data.state") }}</th>
+      <th scope="col">{{ _("admin.updates.data.progress") }}</th>
+    </tr></thead>
+    <tbody>
+      {% for step in data_migrations %}
+      <tr{% if step.failed %} class="data-table__row--problem"{% endif %}>
+        <th scope="row"><code>{{ step.name }}</code></th>
+        <td><span class="chip{% if step.failed %} chip--warning{% endif %}">{{ step.state_label }}</span>{% if step.error %}<br><span class="hint">{{ _("admin.updates.data.error", code=step.error) }}</span>{% endif %}</td>
+        <td>
+          {% if step.percent is not none %}<progress value="{{ step.percent }}" max="100" aria-label="{{ step.name }}">{{ step.percent }} %</progress><br>{% endif %}
+          {{ step.count }}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
 {% if overview.available %}
 <section class="card" aria-labelledby="update-heading">
   <div class="card__header">
@@ -90,7 +128,7 @@
         <h3><code>{{ item.version }}</code>{% if item.candidate %} <span class="chip">{{ _("admin.updates.candidate") }}</span>{% endif %}{% if item.published %} <span class="hint">{{ _("admin.updates.published", at=item.published) }}</span>{% endif %}</h3>
         {% if item.docs_only %}<div class="alert alert--info"><p>{{ _("admin.updates.docs_only") }}</p></div>{% endif %}
         {% if item.lines %}<ul class="hint">{% for line in item.lines %}<li>{% if line.docs %}<span class="chip chip--wrap">{{ _("admin.updates.note.docs") }}</span> {% endif %}{{ line.text }}</li>{% endfor %}</ul>{% else %}<p class="hint">{{ _("admin.updates.no_notes") }}</p>{% endif %}
-        <p><a href="{{ item.url }}">{{ icon("external") }}<span>{{ _("admin.updates.release_notes") }}</span></a></p>
+        {{ release_links(item.notes_url, item.url) }}
         <div class="form-actions">
           <button type="submit" name="target" value="{{ item.version }}" class="button{% if not loop.first %} button--secondary{% endif %}">{% if loop.first %}{{ _("admin.updates.update_now", version=item.version) }}{% else %}{{ _("admin.updates.install_this", version=item.version) }}{% endif %}</button>
         </div>
@@ -98,7 +136,7 @@
       {% endfor %}
     </ul>
     {% else %}
-    <p><a href="{{ overview.available.url }}">{{ icon("external") }}<span>{{ _("admin.updates.release_notes") }}</span></a></p>
+    {{ release_links(available_notes_url, overview.available.url) }}
     <div class="form-actions">
       <button type="submit" class="button">{{ _("admin.updates.update_now", version=overview.available.version) }}</button>
     </div>

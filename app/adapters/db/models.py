@@ -81,6 +81,7 @@ __all__ = [
     "ChannelSettingsRow",
     "GroupTextRow",
     "OrganisationTextRow",
+    "GlobalTextRow",
     "AuditEventRow",
     "Base",
     "BookingRow",
@@ -567,6 +568,16 @@ class OrganisationTextRow(Base):
     )
     locale: Mapped[str] = mapped_column(String(8), primary_key=True)
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    text: Mapped[str] = mapped_column(String(2000))
+
+
+class GlobalTextRow(Base):
+    """The platform's own text of one catalogue key in one locale (ADR 0004 §4, §7)."""
+
+    __tablename__ = "global_texts"
+
+    locale: Mapped[str] = mapped_column(String(8), primary_key=True)
+    key: Mapped[str] = mapped_column(String(128), primary_key=True)
     text: Mapped[str] = mapped_column(String(2000))
 
 
@@ -1163,6 +1174,23 @@ class UsageBackfillRow(Base):
     )
 
 
+class DataMigrationRow(Base):
+    """The progress of one long data migration (ADR 0116 point 8): counts and a code only."""
+
+    __tablename__ = "data_migrations"
+
+    name: Mapped[str] = mapped_column(String(64), primary_key=True)
+    state: Mapped[str] = mapped_column(String(16), server_default=text("'pending'"))
+    done: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    total: Mapped[int | None] = mapped_column(Integer)
+    error: Mapped[str] = mapped_column(String(64), server_default=text("''"))
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+    __table_args__ = (CheckConstraint("state IN ('pending', 'done', 'failed')", name="state"),)
+
+
 class CallStatusRow(Base):
     """The aggregated meeting and work item state of a booking (ADR 0010)."""
 
@@ -1399,6 +1427,19 @@ class IdentityProviderDomainRow(Base):
     __table_args__ = (
         CheckConstraint("state IN ('pending', 'verified', 'failing', 'lapsed')", name="state"),
     )
+
+
+class RetiredLoginSuffixRow(Base):
+    """A platform suffix that was replaced while accounts still carry it (ADR 0106 point 10).
+
+    It stays reserved and routed to the platform provider until no account carries it. A domain
+    name of the platform, never personal data.
+    """
+
+    __tablename__ = "retired_login_suffixes"
+
+    suffix: Mapped[str] = mapped_column(String(190), primary_key=True)
+    retired_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
 class ApiClientRow(Base):

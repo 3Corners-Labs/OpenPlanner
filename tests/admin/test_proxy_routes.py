@@ -1,4 +1,4 @@
-"""The *Proxy* sub-tab of Advanced settings: report, networks, timeouts (ADR 0129 step 2a)."""
+"""The *Proxy* sub-tab of Advanced settings: report, networks, timeouts, WAF (ADR 0129 2a, 4)."""
 
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -233,3 +233,64 @@ async def test_the_balancers_that_send_the_proxy_protocol_are_shown_read_only(
     assert "PROXY-protocol" in text
     assert "<li><code>10.20.40.0/28</code></li>" in text
     assert "proxy_protocol_networks" not in text  # no form: the host's alone
+
+
+# ADR 0129 step 4: the WAF's mode, shown with the host's floor; the portal can only raise it.
+
+
+async def test_the_waf_mode_and_the_hosts_floor_are_shown(site: Site, status: Path) -> None:
+    proxy_reports(status, waf_mode="block", waf_floor="detect")
+    await site.login_as(SUPER)
+
+    text = (await site.client.get(PAGE)).text
+
+    assert "Web application firewall (WAF)" in text
+    assert "Modus nu: blokkeren. Ondergrens van de host: detecteren." in text
+    assert 'name="proxy_waf_mode"' in text
+
+
+async def test_a_proxy_without_a_waf_says_so(site: Site, status: Path) -> None:
+    proxy_reports(status, waf_mode="")
+    await site.login_as(SUPER)
+
+    text = (await site.client.get(PAGE)).text
+
+    assert "Deze proxy heeft nog geen WAF" in text
+
+
+async def test_choosing_block_writes_the_document(site: Site, status: Path, portal: Path) -> None:
+    proxy_reports(status)
+    await site.login_as(SUPER)
+
+    saved = await site.client.post(
+        "/admin/settings/topic/proxy", data={"proxy_waf_mode": "block"}, headers=SAME_ORIGIN
+    )
+    await site.client.get(saved.headers["location"])
+
+    assert saved.status_code == 303
+    assert "waf_mode=block" in (portal / DOCUMENT_NAME).read_text()
+
+
+async def test_the_portal_cannot_switch_the_waf_off(site: Site, status: Path) -> None:
+    """Switching a protection off is never a portal setting (ADR 0042)."""
+    proxy_reports(status)
+    await site.login_as(SUPER)
+
+    refused = await site.client.post(
+        "/admin/settings/topic/proxy", data={"proxy_waf_mode": "off"}, headers=SAME_ORIGIN
+    )
+
+    assert refused.status_code == 422
+
+
+async def test_a_host_lock_on_the_waf_leaves_its_mode_without_a_form(
+    site: Site, status: Path
+) -> None:
+    proxy_reports(status, locked="waf")
+    await site.login_as(SUPER)
+
+    text = (await site.client.get(PAGE)).text
+
+    assert 'name="proxy_waf_mode"' not in text
+    assert 'name="proxy_read_header_timeout_seconds"' in text
+    assert 'name="waf_burst_findings"' in text  # the alarm is the worker's, not the proxy's

@@ -13,6 +13,7 @@ ROLE_LABELS: dict[Role, str] = {
     Role.GROUP_ADMIN: "authz.role.group_admin",
     Role.AUDITOR: "authz.role.auditor",
     Role.AGENT: "authz.role.agent",
+    Role.EVALUATION_ADMIN: "authz.role.evaluation_admin",
 }
 
 LEVEL_LABELS: dict[Level, str] = {
@@ -70,6 +71,7 @@ PERMISSION_LABELS: dict[Permission, str] = {
     Permission.SETTINGS_LOGIN_MANAGE: "authz.permission.settings_login_manage",
     Permission.SETTINGS_ORGANISATION_MANAGE: "authz.permission.settings_organisation_manage",
     Permission.TEXTS_ORGANISATION_MANAGE: "authz.permission.texts_organisation_manage",
+    Permission.TEXTS_GLOBAL_MANAGE: "authz.permission.texts_global_manage",
     Permission.IDP_MAPPING_VIEW: "authz.permission.idp_mapping_view",
     Permission.IDP_MAPPING_MANAGE: "authz.permission.idp_mapping_manage",
     Permission.IDENTITY_PROVIDERS_VIEW: "authz.permission.identity_providers_view",

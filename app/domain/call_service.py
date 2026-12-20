@@ -12,7 +12,7 @@ Ending a cancelled booking's task (ADR 0021), the cancellation message first:
              ─► end_task       ─► task_end_requested      (refused: end_not_possible, code)
 """
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from datetime import datetime
 
@@ -36,7 +36,8 @@ from app.domain.fallback import FallbackService
 from app.domain.guest_access import NEUTRAL_TERM, GuestKeys, guest_subject
 from app.domain.integration import IntegrationService
 from app.domain.interaction import InteractionKind
-from app.domain.job_plan import JobType
+from app.domain.job_plan import JobSummary, JobType
+from app.domain.meeting_gap import MeetingGap, meeting_gap
 from app.domain.ports import (
     ContactCenterDispatcher,
     ContactCenterDispatchers,
@@ -137,6 +138,23 @@ class CallService:
     def dispatch_available(self) -> bool:
         """Whether tasks can be created (needs video for the meeting link)."""
         return self._video.configured and self._dispatchers.configured
+
+    async def meeting_gap(
+        self, booking: Booking, group: Group, jobs: Sequence[JobSummary]
+    ) -> MeetingGap | None:
+        """Return why ``booking`` has no meeting yet (ADR 0139 point 1), or ``None``.
+
+        The provider question is answered by ``VideoChoice.for_booking``, as ``ensure_meeting``
+        asks it (a booking whose trial call went through a connection keeps that connection);
+        the flow question by ``flow_has_video``. So the page reads what the worker acts on.
+        """
+        return meeting_gap(
+            booking,
+            group,
+            video_flow=await self.flow_has_video(booking),
+            provider=await self._video.for_booking(booking, group.organisation_id) is not None,
+            jobs=jobs,
+        )
 
     async def flow_has_video(self, booking: Booking) -> bool:
         """Return whether ``booking`` is a video call by its flow (ADR 0121 row 36)."""
