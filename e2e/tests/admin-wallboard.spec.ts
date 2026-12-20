@@ -128,8 +128,12 @@ test.describe('a display link and its screen (ADR 0117 point 20)', () => {
 
   test('the copy button appears with the script, says what happened, and the address stays a field', async ({
     browser,
+    browserName,
   }) => {
-    const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+    // Only Chromium takes the clipboard permissions by name; the others say 'copied' or, when they
+    // refuse the write, 'selected': both are the island's two honest answers.
+    const chromium = browserName === 'chromium';
+    const context = await browser.newContext(chromium ? { permissions: ['clipboard-read', 'clipboard-write'] } : {});
     const page = await context.newPage();
     const address = await makeLink(page);
     expect(address).toContain('/display/start/');
@@ -138,8 +142,10 @@ test.describe('a display link and its screen (ADR 0117 point 20)', () => {
     await expect(button).toBeVisible();
     await button.focus();
     await page.keyboard.press('Enter');
-    await expect(page.locator('[data-copy-status]')).toHaveText(/gekopieerd|copied/i);
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
+    await expect(page.locator('[data-copy-status]')).toHaveText(
+      chromium ? /gekopieerd|copied/i : /gekopieerd|copied|geselecteerd|selected/i,
+    );
+    if (chromium) expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
     await expectNoAxeViolations(page);
     await context.close();
   });
