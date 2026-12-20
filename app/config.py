@@ -36,6 +36,7 @@ from app.domain.settings_registry import PHONE_REGIONS, REGISTRY, SettingClass
 from app.domain.source_networks import MAX_WEBHOOK_NETWORKS, valid_source_networks
 from app.domain.staff_directory import ADMIN_URL_PATTERN
 from app.domain.system_log import EventRetention
+from app.domain.tenancy import OPEN_STEPS, TenancyMode, hosting_allows_shared
 from app.domain.update_policy import valid_line, valid_window
 from app.domain.updates import valid_release
 from app.domain.user_names import DEFAULT_SUFFIX, valid_suffix
@@ -622,6 +623,13 @@ class Settings(BaseSettings):
     # Simulator for platform events on admin booking pages; off unless switched on, refused in
     # production (docs/runbook.md, section 10).
     simulator_enabled: bool = False
+    # ADR 0138 point 3 (class B): one data controller (single, today's installation) or several
+    # sharing it (shared, the SaaS variant). It moves the trust boundary of the installation, so
+    # it is the host's; production refuses shared while a condition of ADR 0138 is open.
+    tenancy_mode: TenancyMode = TenancyMode.SINGLE
+    # ADR 0138 point 21 (class B): the ISO 3166-1 alpha-2 code of the country the installation
+    # runs in; shared mode needs a member state of the European Union. Tied to the host.
+    hosting_country: str | None = None
     # ADR 0137 point 2 (class B): opens the public sign-up of evaluation organisations on a demo
     # installation; off unless switched on, refused in production.
     evaluation_signup_enabled: bool = False
@@ -853,6 +861,34 @@ class Settings(BaseSettings):
             raise ValueError("rate_limit_storage_uri names an unknown store")
         return value
 
+    @field_validator("tenancy_mode", mode="before")
+    @classmethod
+    def _empty_tenancy_is_single(cls, value: object) -> object:
+        """Read an empty ``TENANCY_MODE=`` as the default, ``single`` (ADR 0138).
+
+        The installer accepts it as not stated, so the application does too.
+        """
+        if isinstance(value, str) and not value.strip():
+            return TenancyMode.SINGLE
+        return value
+
+    @field_validator("hosting_country", mode="before")
+    @classmethod
+    def _valid_country(cls, value: object) -> object:
+        """Refuse a ``HOSTING_COUNTRY`` that is no known ISO 3166-1 region (ADR 0138).
+
+        Empty or blank means not stated and is kept as ``None``; lower case is read as upper
+        case. The regions are those of ``PHONE_DEFAULT_REGION`` (``PHONE_REGIONS``).
+        """
+        if value is None:
+            return None
+        country = value.strip().upper() if isinstance(value, str) else ""
+        if isinstance(value, str) and not country:
+            return None
+        if country not in PHONE_REGIONS:
+            raise ValueError("HOSTING_COUNTRY must be empty or a known ISO 3166-1 region")
+        return country
+
     @field_validator("update_window")
     @classmethod
     def _valid_window(cls, value: str) -> str:
@@ -918,6 +954,19 @@ class Settings(BaseSettings):
             "simulator_enabled",
             "SIMULATOR_ENABLED",
             "SIMULATOR_ENABLED is not allowed in production",
+        )
+        shared = self.tenancy_mode is TenancyMode.SHARED
+        check(
+            shared and bool(OPEN_STEPS),
+            "tenancy_shared_unfinished",
+            "TENANCY_MODE",
+            "TENANCY_MODE=shared is not allowed in production until ADR 0138 is built",
+        )
+        check(
+            shared and not hosting_allows_shared(self.hosting_country),
+            "tenancy_hosting_country",
+            "HOSTING_COUNTRY",
+            "TENANCY_MODE=shared needs HOSTING_COUNTRY in the European Union (ADR 0138)",
         )
         check(
             self.evaluation_signup_enabled,
