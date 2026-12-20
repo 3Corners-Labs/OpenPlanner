@@ -31,7 +31,12 @@ HOLDERS = {
     "app/adapters/db/config_group.py": "the column list of the configuration package's export",
     "app/adapters/db/seed.py": "creates the demo team that chose the page; sets the column",
     "app/domain/configuration_v1_group.py": (
-        "the configuration package: field spec, enum and the refusal of a new ``embedded``"
+        "the configuration package: field spec, enum and the platform switch's refusal of a new"
+        " ``embedded``"
+    ),
+    "app/domain/configuration_document_service.py": (
+        "the configuration package's outside rule: a new ``embedded`` needs the counted guest"
+        " check (ADR 0123 point 17), the refusal names the field; no decision about the client"
     ),
     "app/admin/call_client_input.py": "the settings form's own select and its refusals",
     "app/admin/group_routes.py": "hands the form's choice to GroupSettings, no decision",
