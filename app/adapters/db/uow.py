@@ -206,6 +206,7 @@ from app.domain.job_plan import (
     JobSummary,
     JobType,
     PlannedJob,
+    stored_job_values,
 )
 from app.domain.participant_links import new_public_ref
 from app.domain.ports import EventSink
@@ -2112,7 +2113,7 @@ class SqlTransaction(
             delete(JobRow).where(
                 JobRow.booking_id == booking_id,
                 JobRow.status == _PENDING,
-                JobRow.type.not_in(sorted(t.value for t in OUTLIVES_PURGE)),
+                JobRow.type.not_in(stored_job_values(OUTLIVES_PURGE)),
             )
         )
         await self.add_jobs(booking_id, jobs)
@@ -2140,7 +2141,7 @@ class SqlTransaction(
             delete(JobRow).where(
                 JobRow.booking_id == booking_id,
                 JobRow.status == _PENDING,
-                JobRow.type.in_(sorted(t.value for t in types)),
+                JobRow.type.in_(stored_job_values(types)),
             )
         )
 
@@ -2150,7 +2151,7 @@ class SqlTransaction(
             update(JobRow)
             .where(
                 JobRow.booking_id == booking_id,
-                JobRow.type == job_type.value,
+                JobRow.type.in_(stored_job_values([job_type])),
                 JobRow.status == _PENDING,
             )
             .values(status=_RUNNING, claimed_at=now, attempts=JobRow.attempts + 1)
@@ -2163,7 +2164,7 @@ class SqlTransaction(
             update(JobRow)
             .where(
                 JobRow.booking_id == booking_id,
-                JobRow.type == job_type.value,
+                JobRow.type.in_(stored_job_values([job_type])),
                 JobRow.status == _RUNNING,
             )
             .values(status=_DONE if done else _PENDING, last_error=None)
