@@ -8,14 +8,14 @@ against a file written by the test.
 import gzip
 import json
 import os
+import re
 import subprocess
-from fnmatch import fnmatch
 from pathlib import Path
 
 import pytest
 
 from app.adapters.vendored_files import Manifest, file_matches, load
-from scripts.vendor import manifests
+from scripts.vendor import ROOT, manifests
 from tests.support.vendored import write_vendored
 
 WEBEX = Path("app/web/static/vendor/webex")
@@ -142,12 +142,26 @@ def test_the_file_is_not_ignored_by_git() -> None:
     assert _git("check-ignore", "--no-index", "--", FILE).returncode == 1
 
 
+def _docker_pattern(pattern: str) -> re.Pattern[str]:
+    """Return ``pattern`` of a ``.dockerignore`` line as a regular expression."""
+    out, index = "", 0
+    while index < len(pattern):
+        if pattern.startswith("**/", index):
+            out, index = out + "(?:.*/)?", index + 3
+        elif pattern.startswith("**", index):
+            out, index = out + ".*", index + 2
+        else:
+            char = pattern[index]
+            out += {"*": "[^/]*", "?": "[^/]"}.get(char, re.escape(char))
+            index += 1
+    return re.compile(out)
+
+
 def _docker_ignores(path: str, lines: list[str]) -> bool:
     """Whether the ``.dockerignore`` ``lines`` leave ``path`` out of the build context.
 
-    The last rule that matches the path or one of its folders wins, as in Docker. ``fnmatch``
-    lets ``*`` cross a ``/``, so this errs towards "left out": it never passes a rule that drops
-    the file.
+    The last rule that matches the path or one of its folders wins, as in Docker; ``*`` and ``?``
+    stay inside one path segment and ``**`` crosses them, as in Docker's patterns.
     """
     parts = Path(path).parts
     candidates = ["/".join(parts[:end]) for end in range(1, len(parts) + 1)]
@@ -157,7 +171,8 @@ def _docker_ignores(path: str, lines: list[str]) -> bool:
         if not line or line.startswith("#"):
             continue
         pattern = line.removeprefix("!").strip("/")
-        if any(fnmatch(c, pattern) or fnmatch(c, pattern.replace("**/", "")) for c in candidates):
+        rule = _docker_pattern(pattern)
+        if any(rule.fullmatch(candidate) for candidate in candidates):
             ignored = not line.startswith("!")
     return ignored
 
@@ -171,3 +186,20 @@ def test_the_image_carries_the_file() -> None:
 @pytest.mark.parametrize("rule", [FILE, "**/*.min.js", "app/web/static/vendor/", "**/vendor"])
 def test_a_rule_that_drops_the_file_is_seen(rule: str) -> None:
     assert _docker_ignores(FILE, ["*", "!app/", rule])
+
+
+def test_a_negation_that_does_not_reach_the_file_does_not_bring_it_back() -> None:
+    # Docker's ``*`` stays inside one segment: ``app/*/vendor/*.js`` names no file at this depth.
+    assert _docker_ignores(FILE, ["*", "!app/", "app/web/static/vendor/", "!app/*/vendor/*.js"])
+    assert not _docker_ignores(FILE, ["*", "!app/", "app/web/static/vendor/", "!app/**/*.js"])
+
+
+def test_only_the_vendored_files_are_exempt_from_semgrep_and_jscpd() -> None:
+    # A supplier's file is exempt by name; anything else placed in the vendor folder is scanned.
+    files = {m.vendored.relative_to(ROOT).as_posix() for m in manifests()}
+    makefile = Path("Makefile").read_text()
+    workflow = Path(".github/workflows/ci.yml").read_text()
+    jscpd = json.loads(Path(".jscpd.json").read_text())["ignore"]
+    for text in (makefile, workflow):
+        assert set(re.findall(r"--exclude (\S+)", text)) == files
+    assert {entry for entry in jscpd if "vendor" in entry} == files

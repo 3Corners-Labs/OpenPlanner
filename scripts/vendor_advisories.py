@@ -50,22 +50,31 @@ def ask_osv(query: dict[str, object]) -> dict[str, object]:
 
 
 def advisories(name: str, version: str, ask: Ask = ask_osv) -> list[str]:
-    """Return the identifiers of the advisories of npm package ``name`` at ``version``."""
+    """Return the identifiers of the advisories of npm package ``name`` at ``version``.
+
+    A withdrawn advisory (OSV's ``withdrawn`` field) no longer applies and is left out.
+    """
     answer = ask({"package": {"name": name, "ecosystem": "npm"}, "version": version})
     if not isinstance(answer, dict):
         raise ValueError("the answer is not an object")
     found = answer.get("vulns") or []
     if not isinstance(found, list):
         raise ValueError("the answer's vulns is not a list")
-    ids = [item.get("id") if isinstance(item, dict) else None for item in found]
+    current = [item for item in found if not (isinstance(item, dict) and item.get("withdrawn"))]
+    ids = [item.get("id") if isinstance(item, dict) else None for item in current]
     if not all(isinstance(found_id, str) for found_id in ids):
         raise ValueError("an advisory of the answer has no identifier")
     return sorted(str(found_id) for found_id in ids)
 
 
 def main(root: Path = ROOT, ask: Ask = ask_osv) -> int:
-    """Ask for every vendored manifest under ``root``; return the exit status."""
-    status = 0
+    """Ask for every vendored manifest under ``root``; return the exit status.
+
+    Every manifest is asked, also after one fails. A known advisory (1) outweighs a question
+    without an answer (2), so one unreachable answer never hides an advisory found.
+    """
+    found_any = False
+    unanswered = False
     for manifest in manifests(root):
         try:
             found = advisories(manifest.name, manifest.version, ask)
@@ -74,17 +83,18 @@ def main(root: Path = ROOT, ask: Ask = ask_osv) -> int:
                 f"{manifest.name}@{manifest.version}: no answer ({type(error).__name__})",
                 file=sys.stderr,
             )
-            return 2
+            unanswered = True
+            continue
         if found:
             print(
                 f"{manifest.name}@{manifest.version}: advisories {', '.join(found)}; move to a "
                 "version without them (docs/runbook.md, the call page's SDK)",
                 file=sys.stderr,
             )
-            status = 1
+            found_any = True
         else:
             print(f"{manifest.name}@{manifest.version}: no known advisory")
-    return status
+    return 1 if found_any else 2 if unanswered else 0
 
 
 if __name__ == "__main__":

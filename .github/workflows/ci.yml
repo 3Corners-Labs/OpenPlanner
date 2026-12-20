@@ -152,7 +152,7 @@ jobs:
         run: >-
           semgrep scan --error --metrics=off
           --config p/python --config p/owasp-top-ten --config p/secrets
-          --config .semgrep/rules.yml --exclude app/web/static/vendor app/
+          --config .semgrep/rules.yml --exclude app/web/static/vendor/webex/meetings.min.js app/
 
   gitleaks:
     runs-on: ubuntu-26.04

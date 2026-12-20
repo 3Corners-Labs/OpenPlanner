@@ -110,6 +110,15 @@ def test_a_missing_file_fails_with_the_reason(
     assert "missing" in capsys.readouterr().err
 
 
+def test_without_a_webex_manifest_it_fails_and_says_so(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "app/web/static/vendor").mkdir(parents=True)
+
+    assert main(["x"], root=tmp_path) == 1
+    assert "no vendored manifest named webex" in capsys.readouterr().err
+
+
 def test_a_given_file_is_scanned_and_a_finding_fails(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

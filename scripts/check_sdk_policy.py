@@ -132,13 +132,18 @@ def main(argv: list[str], root: Path = ROOT) -> int:
     if len(argv) == 2:
         path = Path(argv[1])
     else:
-        placed = [m.vendored for m in manifests(root) if m.name == "webex" and m.placed]
-        if not placed:
+        sdk = [m for m in manifests(root) if m.name == "webex"]
+        if not sdk:
+            print(
+                "no vendored manifest named webex: nothing says which file to scan", file=sys.stderr
+            )
+            return 1
+        if not sdk[0].placed:
             print(
                 "the SDK file is missing; it is committed since ADR 0123 step 2b", file=sys.stderr
             )
             return 1
-        path = placed[0]
+        path = sdk[0].vendored
     findings = scan(path.read_text(encoding="utf-8", errors="replace"))
     print(report(findings))
     return 1 if findings else 0

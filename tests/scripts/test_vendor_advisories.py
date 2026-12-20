@@ -38,6 +38,36 @@ def test_an_advisory_fails_and_is_named(tmp_path: Path, capsys: pytest.CaptureFi
     assert "GHSA-aaaa, GHSA-bbbb" in capsys.readouterr().err
 
 
+def test_a_withdrawn_advisory_no_longer_counts(tmp_path: Path) -> None:
+    answer: dict[str, object] = {
+        "vulns": [{"id": "GHSA-gone", "withdrawn": "2026-12-01T00:00:00Z"}]
+    }
+
+    assert main(_root(tmp_path), lambda _: answer) == 0
+
+
+def _two_packages(tmp_path: Path) -> Path:
+    write_vendored(tmp_path / FOLDER, name="webex", version="3.13.0")
+    write_vendored(tmp_path / "app/web/static/vendor/other", name="other", version="1.0.0")
+    return tmp_path
+
+
+def test_one_unanswered_question_neither_hides_an_advisory_nor_stops_the_sweep(
+    tmp_path: Path,
+) -> None:
+    asked: list[object] = []
+
+    def ask(query: dict[str, object]) -> dict[str, object]:
+        package = query["package"]
+        asked.append(package)
+        if isinstance(package, dict) and package["name"] == "other":
+            raise OSError("unreachable")
+        return {"vulns": [{"id": "GHSA-aaaa"}]}
+
+    assert main(_two_packages(tmp_path), ask) == 1
+    assert len(asked) == 2
+
+
 def test_no_answer_is_not_a_pass(tmp_path: Path) -> None:
     def ask(query: dict[str, object]) -> dict[str, object]:
         raise OSError("unreachable")
