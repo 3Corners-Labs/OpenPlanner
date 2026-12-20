@@ -35,6 +35,8 @@ REGIONS = ("eu1", "eu2", "us1", "ca1", "anz1", "jp1", "sg1")
 WORK_ITEM = "WORK_ITEM"
 PAGE_SIZE = 100
 MAX_PAGES = 20
+REGION_CHECK = "WxCC region"
+"""The name of the region check's line in the Service App check."""
 
 Result = Callable[..., CheckResult]
 """Builds one group's check line: ``result(name, ok, hint="ok", *, required=True)``."""
@@ -659,7 +661,7 @@ async def region_check(
     if org is None:
         return (
             CheckResult(
-                "WxCC region",
+                REGION_CHECK,
                 None,
                 False,
                 "organisation id unknown: GET /v2/subscriptions failed (cjp:config_read)",
@@ -672,7 +674,7 @@ async def region_check(
     configured = base_url.rstrip("/")
     if found == configured:
         ok = CheckResult(
-            "WxCC region",
+            REGION_CHECK,
             200,
             True,
             f"ok ({configured})",
@@ -683,12 +685,12 @@ async def region_check(
     if found:
         hint = f"the organisation's configuration lives at {found}: set WXCC_API_BASE_URL={found}"
         wrong = CheckResult(
-            "WxCC region", 404, False, hint, code="region.wrong", params=(("host", found),)
+            REGION_CHECK, 404, False, hint, code="region.wrong", params=(("host", found),)
         )
         return wrong, found, org
     return (
         CheckResult(
-            "WxCC region",
+            REGION_CHECK,
             None,
             False,
             "no region's configuration service knows "

@@ -13,15 +13,10 @@ from app.adapters.service_app_check import (
     service_app_check,
 )
 from app.adapters.vendored_files import VendoredFile
+from app.adapters.wxcc_config import REGION_CHECK
 from app.domain.guest_access import GUEST_FACT, GUEST_PROBE
 from tests.fakes.clock import FixedClock
-from tests.fakes.tokens import (
-    ACCESS_TOKEN,
-    REVOKED_REASON,
-    REVOKED_REFRESH_TOKEN,
-    revoked_tokens,
-    webex_tokens,
-)
+from tests.fakes.tokens import REVOKED_SECRETS, revoked_tokens, webex_tokens
 from tests.support.vendored import write_vendored
 
 WEBEX = "https://webexapis.com/v1"
@@ -68,11 +63,28 @@ async def test_revoked_tokens_give_a_stored_failure_without_a_secret() -> None:
 
     assert body["passed"] is False
     assert body[GUEST_FACT] is False
-    failed = [r for r in results_from_report(body) if not r.ok]
+    failed = [r for r in results_from_report(body) if not r.ok and r.name != SDK_FILE_CHECK]
+    assert [r.name for r in failed] == ["GET /meetings"]
     assert failed[0].status is None
     assert "generate new tokens for the Service App" in failed[0].hint
-    for secret in (ACCESS_TOKEN, REVOKED_REFRESH_TOKEN, REVOKED_REASON):
+    assert REGION_CHECK not in [r.name for r in results]  # no region check on a dead token
+    for secret in REVOKED_SECRETS:
         assert secret not in str(body)
+
+
+async def test_an_unreachable_wxcc_host_fails_the_region_line() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host != "webexapis.com":
+            raise httpx.ConnectError("no route to the WxCC host")
+        return httpx.Response(200, json={})
+
+    tokens, http = webex_tokens(handler, CLOCK)
+
+    results = await service_app_check(http, tokens, WEBEX, WXCC, CLOCK)
+
+    region = results[-1]
+    assert (region.name, region.status, region.ok) == (REGION_CHECK, None, False)
+    assert "WXCC_API_BASE_URL" in region.hint
 
 
 async def test_the_guest_token_is_asked_for_only_when_the_embedded_call_is_on() -> None:

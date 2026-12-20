@@ -17,13 +17,7 @@ from app.main import create_app
 from tests.fakes.clock import FixedClock
 from tests.fakes.identity import FakeIdentityProvider
 from tests.fakes.integrations import FakeChecker, FakeVideo
-from tests.fakes.tokens import (
-    ACCESS_TOKEN,
-    REVOKED_REASON,
-    REVOKED_REFRESH_TOKEN,
-    revoked_tokens,
-    webex_client,
-)
+from tests.fakes.tokens import ACCESS_TOKEN, REVOKED_SECRETS, revoked_tokens, webex_client
 from tests.support.admin_site import (
     ORG_ADMIN,
     SAME_ORIGIN,
@@ -256,7 +250,7 @@ async def test_revoked_tokens_show_a_failed_check_instead_of_an_error(
     report = await stored_report(admin_db, SERVICE_APP_REPORT)
     assert report is not None
     assert report.body["passed"] is False
-    for secret in (ACCESS_TOKEN, REVOKED_REFRESH_TOKEN, REVOKED_REASON):
+    for secret in REVOKED_SECRETS:
         assert secret not in str(report.body)
         assert secret not in page
 

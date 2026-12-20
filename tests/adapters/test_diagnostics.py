@@ -23,8 +23,7 @@ from app.domain.guest_access import CHECK_SUBJECT, NEUTRAL_TERM
 from tests.fakes.clock import FixedClock
 from tests.fakes.tokens import (
     ACCESS_TOKEN,
-    REVOKED_REASON,
-    REVOKED_REFRESH_TOKEN,
+    REVOKED_SECRETS,
     revoked_tokens,
     webex_client,
     webex_tokens,
@@ -40,7 +39,7 @@ CLOCK = FixedClock(datetime(2026, 10, 24, 12, 0, tzinfo=UTC))
 
 async def _check(handler: Callable[[httpx.Request], httpx.Response]) -> list[CheckResult]:
     tokens, http = webex_tokens(handler, CLOCK)
-    return await run_checks(http, tokens, probes(WEBEX, WXCC), CLOCK)
+    return (await run_checks(http, tokens, probes(WEBEX, WXCC), CLOCK)).results
 
 
 def _today(request: httpx.Request) -> httpx.Response:
@@ -98,7 +97,7 @@ async def test_refused_refresh_token_skips_the_api_calls() -> None:
 
     tokens, http = webex_client(route, CLOCK)
 
-    results = await run_checks(http, tokens, probes(WEBEX, WXCC), CLOCK)
+    results = (await run_checks(http, tokens, probes(WEBEX, WXCC), CLOCK)).results
 
     assert [(r.name, r.ok) for r in results] == [("token refresh", False)]
     assert "WEBEX_REFRESH_TOKEN" in results[0].hint
@@ -110,7 +109,9 @@ async def test_unreachable_host_is_reported_without_details() -> None:
 
     tokens, http = webex_tokens(handler, CLOCK)
 
-    results = await run_checks(http, tokens, probes(WEBEX, None), FixedClock(datetime.now(UTC)))
+    results = (
+        await run_checks(http, tokens, probes(WEBEX, None), FixedClock(datetime.now(UTC)))
+    ).results
 
     meetings = next(r for r in results if r.name == "GET /meetings")
     assert (meetings.status, meetings.ok, meetings.hint) == (
@@ -130,10 +131,11 @@ async def test_a_401_retries_once_with_a_fresh_token() -> None:
 
     tokens, http = webex_tokens(handler, CLOCK)
 
-    results = await run_checks(http, tokens, probes(WEBEX, None)[:1], FixedClock(datetime.now(UTC)))
+    run = await run_checks(http, tokens, probes(WEBEX, None)[:1], FixedClock(datetime.now(UTC)))
 
     assert calls == ["/v1/meetings", "/v1/meetings"]
-    assert results[-1].ok
+    assert run.results[-1].ok
+    assert run.token == ACCESS_TOKEN  # the fresh token, for the checks that follow
 
 
 async def test_a_refused_refresh_after_a_401_is_a_failed_line_not_a_crash() -> None:
@@ -142,7 +144,7 @@ async def test_a_refused_refresh_after_a_401_is_a_failed_line_not_a_crash() -> N
     tokens, http = revoked_tokens(CLOCK)
 
     with capture_logs() as logs:
-        results = await run_checks(http, tokens, probes(WEBEX, WXCC), CLOCK)
+        results = (await run_checks(http, tokens, probes(WEBEX, WXCC), CLOCK)).results
 
     assert results[0] == CheckResult("token refresh", None, True, "ok")
     refused = results[1]
@@ -156,7 +158,7 @@ async def test_a_refused_refresh_after_a_401_is_a_failed_line_not_a_crash() -> N
     assert len(results) == 2, "the check stops at the refused refresh"
     assert not passed(results)
     shown = f"{format_report(results)}{logs}"
-    for secret in (ACCESS_TOKEN, REVOKED_REFRESH_TOKEN, REVOKED_REASON):
+    for secret in REVOKED_SECRETS:
         assert secret not in shown
 
 
@@ -164,16 +166,17 @@ async def test_a_refused_refresh_fails_even_a_secondary_probe() -> None:
     tokens, http = revoked_tokens(CLOCK)
     v1_only = [p for p in probes(WEBEX, WXCC) if not p.required]
 
-    results = await run_checks(http, tokens, v1_only, CLOCK)
+    run = await run_checks(http, tokens, v1_only, CLOCK)
 
-    assert [(r.ok, r.required) for r in results[1:]] == [(False, True)]
-    assert not passed(results)
+    assert [(r.ok, r.required) for r in run.results[1:]] == [(False, True)]
+    assert not passed(run.results)
+    assert run.token is None  # nothing may follow the probes with the dead token
 
 
 async def test_a_refused_first_refresh_names_the_new_tokens_too() -> None:
     tokens, http = revoked_tokens(CLOCK, first_refresh=False)
 
-    results = await run_checks(http, tokens, probes(WEBEX, WXCC), CLOCK)
+    results = (await run_checks(http, tokens, probes(WEBEX, WXCC), CLOCK)).results
 
     assert [(r.name, r.status, r.ok) for r in results] == [("token refresh", None, False)]
     assert "generate new tokens for the Service App" in results[0].hint
@@ -224,7 +227,7 @@ async def test_without_the_embedded_call_there_is_no_guest_probe() -> None:
         return httpx.Response(200, json={})
 
     tokens, http = webex_tokens(handler, CLOCK)
-    results = await run_checks(http, tokens, probes(WEBEX, None), CLOCK)
+    results = (await run_checks(http, tokens, probes(WEBEX, None), CLOCK)).results
 
     assert "/v1/guests/token" not in seen
     assert not [r for r in results if "guest" in r.name]
@@ -251,7 +254,7 @@ async def test_a_refused_guest_token_fails_the_check() -> None:
 
     tokens, http = webex_tokens(handler, CLOCK)
 
-    results = await run_checks(http, tokens, probes(WEBEX, None, guest=True), CLOCK)
+    results = (await run_checks(http, tokens, probes(WEBEX, None, guest=True), CLOCK)).results
 
     guest = next(r for r in results if r.name == "POST /guests/token")
     assert (guest.ok, guest.required) == (False, True)

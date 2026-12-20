@@ -12,10 +12,10 @@ from typing import Any
 import httpx
 
 from app.adapters.db.reports import ReportStore
-from app.adapters.diagnostics import CheckResult, passed, probes, run_checks, token_failure
+from app.adapters.diagnostics import CheckResult, passed, probes, run_checks
 from app.adapters.vendored_files import STATIC_VENDOR, FileTrust, VendoredFile
 from app.adapters.webex_auth import WebexTokens
-from app.adapters.wxcc_config import region_check
+from app.adapters.wxcc_config import REGION_CHECK, region_check
 from app.domain.guest_access import GUEST_FACT, GUEST_PROBE
 from app.domain.integration_check import SERVICE_APP_REPORT
 from app.domain.ports import Clock, IntegrationError
@@ -79,26 +79,32 @@ async def service_app_check(
     """
     if tokens is None:
         return [NOT_CONFIGURED, *_sdk_lines(embedded_call_enabled, sdk)]
-    results = await run_checks(
+    run = await run_checks(
         http,
         tokens,
         probes(webex_base_url, wxcc_base_url, guest=embedded_call_enabled),
         clock,
     )
-    if wxcc_base_url and results[0].ok:
-        results.append(await _region_line(http, tokens, wxcc_base_url))
+    results = run.results
+    if wxcc_base_url and run.token is not None:
+        results = [*results, await _region_line(http, run.token, wxcc_base_url)]
     return [*results, *_sdk_lines(embedded_call_enabled, sdk)]
 
 
-async def _region_line(
-    http: httpx.AsyncClient, tokens: WebexTokens, wxcc_base_url: str
-) -> CheckResult:
-    """Return the WxCC region check's line; a token Webex will not hand out fails it."""
+async def _region_line(http: httpx.AsyncClient, token: str, wxcc_base_url: str) -> CheckResult:
+    """Return the WxCC region check's line, sent with the token the probes ended with.
+
+    A WxCC host that cannot be reached fails the line, as it fails a probe.
+    """
     try:
-        token = await tokens.access_token()
+        return (await region_check(http, token, wxcc_base_url))[0]
     except IntegrationError as error:
-        return token_failure("WxCC region", error)
-    return (await region_check(http, token, wxcc_base_url))[0]
+        return CheckResult(
+            REGION_CHECK,
+            None,
+            False,
+            f"WxCC host {error.code}: check WXCC_API_BASE_URL and the network",
+        )
 
 
 def _sdk_lines(embedded_call_enabled: bool, sdk: VendoredFile | None) -> list[CheckResult]:

@@ -29,14 +29,19 @@ class MemoryTokenStore:
 
 
 def webex_client(
-    route: Callable[[httpx.Request], httpx.Response], clock: FixedClock
+    route: Callable[[httpx.Request], httpx.Response],
+    clock: FixedClock,
+    *,
+    refresh_token: str = "r",  # noqa: S107 - test value
 ) -> tuple[WebexTokens, httpx.AsyncClient]:
     """Return Service App tokens in an empty store and the client they share with the API.
 
-    Every request, the token refresh too, is answered by ``route``.
+    Every request, the token refresh too, is answered by ``route``; ``refresh_token`` is the
+    Service App's bootstrap refresh token.
     """
     http = httpx.AsyncClient(transport=httpx.MockTransport(route))
-    tokens = WebexTokens(ServiceAppConfig("c", "s", "r"), http, MemoryTokenStore(), clock)
+    config = ServiceAppConfig("c", "s", refresh_token)
+    tokens = WebexTokens(config, http, MemoryTokenStore(), clock)
     return tokens, http
 
 
@@ -71,6 +76,9 @@ REVOKED_REFRESH_TOKEN = "refresh-token-value-never-printed"  # noqa: S105 - test
 REVOKED_REASON = "invalid_grant: the refresh token was revoked in Control Hub (reason-text)"
 """Webex's own words on the refused refresh: they stay out of the report and the logs."""
 
+REVOKED_SECRETS = (ACCESS_TOKEN, REVOKED_REFRESH_TOKEN, REVOKED_REASON)
+"""What no page, report or log line of a check on ``revoked_tokens`` may show."""
+
 
 def revoked_tokens(
     clock: FixedClock, *, first_refresh: bool = True
@@ -91,6 +99,4 @@ def revoked_tokens(
             return httpx.Response(400, json={"error": REVOKED_REASON})
         return httpx.Response(401, json={"message": REVOKED_REASON})
 
-    http = httpx.AsyncClient(transport=httpx.MockTransport(route))
-    config = ServiceAppConfig("c", "s", REVOKED_REFRESH_TOKEN)
-    return WebexTokens(config, http, MemoryTokenStore(), clock), http
+    return webex_client(route, clock, refresh_token=REVOKED_REFRESH_TOKEN)
