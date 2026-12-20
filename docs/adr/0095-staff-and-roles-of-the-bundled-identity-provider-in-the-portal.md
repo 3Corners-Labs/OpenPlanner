@@ -11,9 +11,14 @@ Amended on 2026-11-01 (re-evaluation): point 3's `staff.manage` is the permissio
 already defines (suspend, end sessions), extended here with create, change and disable for the
 bundled provider; it is not a second permission of the same name. This ADR amends ADR 0046 U1
 for the bundled provider only. The claims written follow ADR 0049 E1 (role key and `idp_key`).
-Still open after #361: `KEYCLOAK_DIRECTORY_CLIENT_SECRET` is class A, but ADR 0042 §1 reserves A
-for what is needed before login or the database works; either it becomes a sealed integration
-secret (ADR 0008) or the ADR records why it must stay on the host.
+Decided on 2026-12-20 (product owner, in conversation): `KEYCLOAK_DIRECTORY_CLIENT_SECRET` stays
+class A. It is tied to the host, which is one of the reasons ADR 0042 §1 gives for A: the installer
+generates it once, writes it to the host's environment and into the realm import of the same
+Keycloak in one step (`deploy/keycloak/realm.template.json`; a test checks that both sides hold the
+same value), and rotates it together with `OIDC_CLIENT_SECRET`. A sealed copy in the database
+(ADR 0008) would be a second value that has to match the host's Keycloak, and it would be edited
+in a portal whose own login depends on that Keycloak. Where the platform's provider is the
+operator's own, the directory is not used and the secret is absent.
 
 ## Context
 

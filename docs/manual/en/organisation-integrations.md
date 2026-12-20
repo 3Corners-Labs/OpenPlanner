@@ -10,6 +10,12 @@ in an HTTP header: only the letters A–Z, digits and punctuation, without a spa
 end; the screen refuses another key with a message at the field. The installation's own integrations
 (the Webex Service App) are on **Platform → Integrations** ([more](integrations.md)).
 
+Each card says in one word how its integration stands, in the same words as the overview on
+**Platform → Integrations**: **Own connection**, **Incomplete**, **Through the installation
+(default)** (Webex and email through the installation's Service App or mail server, which stay),
+**Through the installation (for now)** (the contact center, which a later version no longer
+borrows from the installation) or **Not used**. The Webex bot's card only says whether there is a token.
+
 ## How to test the integrations
 
 The top of the screen lists the order in which to test; each step links to the card that runs

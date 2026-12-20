@@ -33,6 +33,7 @@ Maak een Service App met precies deze scopes. Bewaar het *client secret* als het
 | `cjp:task_write` | work items aanmaken en als geannuleerd markeren | geen work items |
 | `cjp:task_read` | toegang tot taken, hoort bij `cjp:task_write` | – |
 | `cjp:user` (optioneel) | een geannuleerd work item beëindigen | een geannuleerd item blijft open tot een medewerker het sluit |
+| `spark-admin:people_read` (optioneel) | alleen nadat Webex een meeting voor de host weigerde: lezen of dat adres een gebruiker van de organisatie is en op welke Meetings-site het host is | **Koppeling controleren** zegt dat de host geweigerd wordt, maar niet of de gebruiker, de licentie of de site de oorzaak is |
 | `cjp:config_read` | de inrichting lezen voor **Koppeling controleren**, de staat van een taak opvragen | de controle en het nalopen van taken werken niet |
 | `cjp:config_write` | het abonnement op taakmeldingen aanmaken (stap 8) | OpenPlanner hoort niet of een medewerker het item oppakt |
 
@@ -170,10 +171,36 @@ per dag.
 | Onderdeel | Wat de regels zeggen | Bij een fout |
 |---|---|---|
 | **Koppelingen** | of er een Service App is | stap 1 |
-| **Webex (videogesprek)** | of de host bestaat en een licentie heeft, of de proefmeeting en het proefgesprek lukken | het antwoord van Webex staat op de regel; controleer de host en de site-instellingen |
+| **Webex (videogesprek)** | of de host bestaat en een licentie heeft, of de proefmeeting en het proefgesprek lukken | het antwoord van Webex staat op de regel; na een weigering noemt de regel de oorzaak (hieronder) |
 | **Webex Contact Center (routering naar de queue)** | regio, kanaal, asset, dataschema, entry point, flow (`openplannerGroup`, een tak voor de routeringswaarde, de tak `probe`), wachtrijen, naam van de wachtrij, Screen Pop, en het proef-work item | stap 2 tot en met 6; de link bij de regel opent de uitleg |
 | **Webhooks (terugmeldingen naar OpenPlanner)** | of het webhookadres https is, of de webhooks en het abonnement actief zijn op het huidige adres, en of een ondertekend testbericht aankomt | stap 8 |
 | **Achtergrondtaken (worker)** | of de worker draait, welke versie, of hij videogesprekken en work items maakt, en of er taken van de groep mislukt zijn of te laat zijn | waarschuw het hostteam |
+
+De regels over een proefmeeting die Webex weigert. Webex beantwoordt een ontbrekende scope,
+een ontbrekende autorisatie en een host waarvoor het niet mag plannen met dezelfde zin. De
+controle stelt Webex daarna hooguit drie vragen die niets wijzigen, en de regel noemt wat
+daaruit blijkt:
+
+- **weigert de Service App zelf**: de app mag ook geen enkele meeting lezen. De scopes
+  `meeting:admin_schedule_read` en `meeting:admin_schedule_write` ontbreken, of geen
+  volledige beheerder heeft de app geautoriseerd (stap 1).
+- **mag de meetings van de host lezen maar er geen plannen**: waarschijnlijk mist het token
+  `meeting:admin_schedule_write`. Voeg de scope toe, laat de app opnieuw autoriseren en
+  genereer nieuwe tokens: een token houdt de scopes waarmee het is gemaakt.
+- **weigert de app voor deze host**: de app werkt, de host is de oorzaak. Zonder de optionele
+  scope `spark-admin:people_read` noemt de regel de drie dingen om te controleren; met die
+  scope is de regel een van de volgende drie.
+- **is geen gebruiker van de Webex-organisatie**: de app plant alleen voor gebruikers van de
+  organisatie die de app autoriseerde. Vul een andere host in, of voeg de gebruiker toe in
+  Control Hub.
+- **geen host-account op een Meetings-site**: de gebruiker heeft geen Webex
+  Meetings-licentie, of is alleen attendee. Wijs de licentie met de rol host toe onder
+  **Users**.
+- **is host op (site), maar de app mag daar niet plannen**: waarschijnlijk is de beheerder
+  die de app autoriseerde geen sitebeheerder van die Meetings-site.
+
+Deze regels zeggen wat de antwoorden van Webex het meest aannemelijk maken. Een bewijs is het
+niet: Webex zegt niet welke scopes een token heeft.
 
 De regels over het proef-work item:
 

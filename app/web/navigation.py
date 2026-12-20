@@ -507,7 +507,11 @@ OBJECTS = (
                             f"{_ORGANISATION}/capacity/{{pool_id}}/exceptions",
                             f"{_ORGANISATION}/capacity/{{pool_id}}/exceptions/{{override_id}}",
                         ),
-                        wide_subpages=(f"{_ORGANISATION}/capacity/{{pool_id}}/staffing",),
+                        # The overview of ADR 0121 step 4d is a table of seven columns (ADR 0080).
+                        wide_subpages=(
+                            f"{_ORGANISATION}/capacity/{{pool_id}}/staffing",
+                            f"{_ORGANISATION}/skills/chain",
+                        ),
                     ),
                     # ADR 0083 step 2: the organisation's own identity providers. A sub-tab
                     # of the overview, like the other organisation-wide settings, so the

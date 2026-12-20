@@ -26,6 +26,7 @@ from starlette.responses import HTMLResponse, RedirectResponse, Response
 from app.admin.authz import AdminContext, RequirePermission
 from app.admin.forms import Field, FormData, Option, raise_refusal, read_form, redirect_done
 from app.admin.group_routes import group_page
+from app.admin.integration_views import installation_of
 from app.admin.pages import Locale, SameOrigin, app_translator, checked_text_locale
 from app.domain.agent_term import MAX_TERM_LENGTH, MIN_TERM_LENGTH, TERM_KEYS, TERM_SINGULAR
 from app.domain.authorization import Permission
@@ -184,7 +185,7 @@ async def _reminders_response(
     """Render the rules with the add-reminder form."""
     slug = context.group.group.slug
     reminders = await messaging_service(request).reminders(context.principal, slug)
-    views = _views(reminders, bool(request.app.state.settings.smtp_host), locale.gettext)
+    views = _views(reminders, installation_of(request).mail, locale.gettext)
     return group_page(
         request,
         locale,
