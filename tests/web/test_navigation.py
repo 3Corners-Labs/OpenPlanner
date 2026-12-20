@@ -152,13 +152,14 @@ def test_sub_tabs_of_an_entry_live_under_its_path() -> None:
 
 def test_advanced_settings_has_four_sub_tabs() -> None:
     """ADR 0101 point 2: System status (the entry's own page), Proxy (ADR 0129 step 2), Settings,
-    Configuration package."""
+    Configuration package, Texts (ADR 0004 §7)."""
     settings = next(e for s in SECTIONS for e in s.entries if e.key == "platform.settings")
 
     assert [sub.key for sub in settings.subtabs] == [
         "platform.settings.proxy",
         "platform.settings.values",
         "platform.package",
+        "platform.texts",
     ]
     assert home_of("/admin/settings/proxy") == Home(
         "platform.settings", None, "platform.settings.proxy"

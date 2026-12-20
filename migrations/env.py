@@ -20,7 +20,7 @@ import structlog
 from alembic import context
 from sqlalchemy.engine import Connection
 
-from app.adapters.db.engine import create_engine
+from app.adapters.db.engine import engine_for
 from app.adapters.db.maintenance import enable_incremental_vacuum
 from app.adapters.db.models import Base
 from app.adapters.db.types import UTCDateTime
@@ -93,7 +93,7 @@ def _incremental_vacuum(connection: Connection) -> None:
 
 async def _run_online() -> None:
     """Open an engine for the configured database and migrate it."""
-    engine = create_engine(Settings().database_url)
+    engine = engine_for(Settings())
     try:
         async with engine.connect() as connection:
             await connection.run_sync(_run)

@@ -73,7 +73,7 @@ provider (ADR 0028) adds a processor: add its row to the table above in the same
 ## Channel settings and message texts (ADR 0022)
 
 SMTP and SMS settings per organisation are organisation data; their password and SMS API key
-are sealed with AES-256-GCM (ADR 0008). Group texts are text blocks without personal data. Organisation texts (ADR 0074, table `organisation_texts`) are the same kind of plain text, shown to every participant of the organisation's groups on pages and in messages; they never hold personal data and leave the system only inside those messages.
+are sealed with AES-256-GCM (ADR 0008). Group texts are text blocks without personal data. Organisation texts (ADR 0074, table `organisation_texts`) are the same kind of plain text, shown to every participant of the organisation's groups on pages and in messages; they never hold personal data and leave the system only inside those messages. The platform's own texts (ADR 0004 §7, table `global_texts`, edited by the superuser or uploaded as a `.po` file) are the same kind of plain text for every organisation and hold no personal data either.
 Neither leaves the system except as part of the messages above.
 
 ```
@@ -806,6 +806,24 @@ secrets sealed under the passphrase alone, so a document exported without secret
 It holds business addresses (a group's video host and invitation address, alert targets,
 contact blocks). The uploaded document lives in the web process's memory until it is applied,
 discarded or lapsed; it is written nowhere, and the passphrase is kept nowhere.
+
+## An external database (ADR 0143 step 2)
+
+With `DATABASE_URL=postgresql+asyncpg:...` every personal field listed under *Stored personal data*
+lives in a PostgreSQL database run by someone else, over the network. Nothing else changes in
+what is stored or sent. What is new:
+
+- **The database service is a processor.** It holds the tables, its write-ahead log, its backups,
+  any read replica and any logical dump. The 24-hour purge deletes fields from the live tables; the
+  copies in those places hold the old values until they expire, so the operator keeps the service's
+  backup and recovery retention at or below the bound the portal states (ADR 0143 point 11, built
+  in step 5), and a restore runs the purges again before the application serves.
+- **Until step 5 production refuses a PostgreSQL URL** (`ENVIRONMENT=prod`), so no personal data
+  of a real participant reaches an external database before that retention is in place.
+- **The connection** carries the personal fields in both directions: TLS 1.2 or higher with the
+  certificate and host name checked for any host but this machine, never switched off.
+- **The URL and its password** are bootstrap secrets (class A): in the environment or a file, never
+  in the database itself, the portal or a log line.
 
 ## Residual data after a purge (WP-A3, PI-08)
 
