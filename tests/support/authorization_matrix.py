@@ -334,6 +334,10 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
     },
     # ADR 0046: staff in the own scope; an unknown or invisible person is a 404, not a 403.
     "GET /admin/staff": {"/admin/staff": statuses(200, 200, 200, 200, 200, 403, 403, 200, 200)},
+    # ADR 0046 point 6: the CSV of the same list, same scope (staff.view), audited.
+    "GET /admin/staff/export.csv": {
+        "/admin/staff/export.csv": statuses(200, 200, 200, 200, 200, 403, 403, 200, 200)
+    },
     # ADR 0049 point 17: the mapping page is an input for the access review (organisation
     # level): the superuser, org admins and the auditor; never a group admin or an agent.
     "GET /admin/idp-mapping": {
@@ -735,6 +739,19 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
     "POST /admin/organisations/{org}/integrations/contact-center/provisioning": {
         "/admin/organisations/demo/integrations/contact-center/provisioning": statuses(
             200, 403, 403, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    # ADR 0132 step 2: Apply under the same right; with the write switch off (the default) it
+    # makes nothing and renders the page with the reason, so the superuser gets a 200.
+    "POST /admin/organisations/{org}/integrations/contact-center/provisioning/apply": {
+        "/admin/organisations/demo/integrations/contact-center/provisioning/apply": statuses(
+            200, 403, 403, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    # ADR 0132 point 2: the prefix; an empty one is refused and sent back to the card (303).
+    "POST /admin/organisations/{org}/integrations/contact-center/prefix": {
+        "/admin/organisations/demo/integrations/contact-center/prefix": statuses(
+            303, 403, 403, 403, 403, 403, 403, 403, 403
         ),
     },
     "POST /admin/organisations/{org}/integrations/email": {

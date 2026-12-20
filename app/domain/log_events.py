@@ -274,6 +274,24 @@ _OPERATIONS = (
         "Compare the audit log in the portal with the log platform for the period.",
     ),
     _e(
+        "db_load.flush_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The write-lock measurements could not be saved: {error}.",
+        "A process could not write its hourly counts; it keeps them and tries again.",
+        "Check the database; the counts are not lost while the process runs.",
+    ),
+    _e(
+        "db_load.prune_failed",
+        _OPS,
+        "warning",
+        "error",
+        "Old write-lock measurements could not be deleted: {error}.",
+        "Housekeeping could not prune `db_load_hour`.",
+        "Check the database; the table only grows by one row per hour and process.",
+    ),
+    _e(
         "backups.prune_failed",
         _OPS,
         "warning",
@@ -966,6 +984,15 @@ _OPERATIONS = (
         "Webex Connect took the message; `correlation_id` is its reference.",
     ),
     _e(
+        "staff.suspend_failed",
+        _OPS,
+        "warning",
+        "error",
+        "Staff away for too long could not be suspended: {error}.",
+        "Housekeeping could not suspend inactive staff (ADR 0046 point 9b).",
+        _FAILED,
+    ),
+    _e(
         "staff.erase_failed",
         _OPS,
         "warning",
@@ -1095,6 +1122,37 @@ _OPERATIONS = (
         "The proxy-status volume is missing or not readable by web.",
         "Check the volume proxy-status (docker-compose.yml); *Advanced settings › Proxy* shows "
         "no report until then.",
+    ),
+    _e(
+        "proxy.log.unreadable",
+        _OPS,
+        "warning",
+        "error",
+        "The proxy's log lines could not be read: {error}.",
+        "The file proxy.log on the proxy-status volume is missing or not readable by web or the "
+        "worker (ADR 0129 step 3).",
+        "Check the volume proxy-status on web and worker (docker-compose.yml).",
+    ),
+    _e(
+        "proxy.line",
+        _SYS,
+        "debug info warning error critical",
+        "proxy_logger text written_at",
+        "The proxy ({proxy_logger}) wrote: {text}.",
+        "A line of the bundled proxy's own log (start, reload, certificates), passed on masked: "
+        "addresses as caller pseudonyms, no path or URL (ADR 0129 step 3). Never a request.",
+        "At warning or above: read the line; `docker compose logs proxy` has the rest.",
+    ),
+    _e(
+        "proxy.security",
+        _SEC,
+        "debug info warning error critical",
+        "proxy_logger text written_at",
+        "The proxy ({proxy_logger}) reported for security: {text}.",
+        "A security line of the bundled proxy (TLS handshakes, refused settings, from step 4 the "
+        "WAF), passed on masked: addresses as caller pseudonyms, no path or URL (ADR 0129 step 3).",
+        "Many lines from one caller pseudonym: a scanner; a refused settings document: compare "
+        "the proxy image with web's.",
     ),
     _e(
         "tls.volume.key_imported",
@@ -2306,12 +2364,31 @@ _AUDIT = (
         _ADMIN_SEEN,
     ),
     _e(
+        "staff.suspended_inactive",
+        _AUD,
+        "info outcome",
+        "staff",
+        "Staff suspended after a long absence.",
+        "Housekeeping suspended staff away longer than their organisation allows "
+        "(ADR 0046 point 9b).",
+    ),
+    _e(
         "staff.erased",
         _AUD,
         "info outcome",
         "staff",
         "Staff erased after their retention.",
         "Suspended staff past their retention were erased (ADR 0046).",
+    ),
+    _e(
+        "staff.exported",
+        _AUD,
+        "outcome",
+        "",
+        "The staff list was exported as CSV.",
+        "`detail` holds `rows:<n>` of people; a refused export (too many) has reason "
+        "`too_many_rows` (ADR 0046 point 6).",
+        _ADMIN_SEEN,
     ),
     _e(
         "staff.membership_changed",
@@ -2347,7 +2424,9 @@ _AUDIT = (
         "outcome",
         "",
         "A staff member was suspended.",
-        "The person can no longer sign in; their sessions ended.",
+        "The person can no longer sign in; their sessions ended. The worker does it too, with "
+        "reason `inactive`, for a person away longer than the organisation allows "
+        "(ADR 0046 point 9b).",
         _ADMIN_SEEN,
     ),
     _e(

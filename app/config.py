@@ -11,6 +11,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any, Literal
 
+from limits.storage import SCHEMES  # type: ignore[attr-defined]  # exported at runtime, not typed
 from pydantic import (
     AliasChoices,
     Field,
@@ -225,6 +226,10 @@ class Settings(BaseSettings):
     # ADR 0068 (class C): a pending job this many minutes past its planned time counts as
     # overdue in a group's "Koppeling controleren".
     job_overdue_minutes: int = Field(default=10, ge=1, le=1440)
+    # ADR 0036 point 4 (class C): the p95 write time above which System status warns, and how long
+    # the hourly write-lock measurements are kept.
+    load_p95_warn_ms: int = Field(default=1000, ge=100, le=10000)
+    load_retention_days: int = Field(default=30, ge=7, le=365)
     # ADR 0040: grades of the data volume. Below these free-space percentages (or above
     # DATABASE_MAX_MB, default no limit) the worker records a system event, logs a warning or
     # error every hour and /readyz answers "degraded".
@@ -496,6 +501,11 @@ class Settings(BaseSettings):
     # Without a login for this many days, a person is marked dormant in the staff list
     # (class D, organisation; one value for every organisation until the portal stores it).
     staff_dormant_after_days: int = Field(default=90, ge=14, le=365)
+    # ADR 0046 point 9b: suspend a person who has not logged in for this many days, before the
+    # retention erases the record (class D, organisation). On unless an organisation switches
+    # it off.
+    staff_auto_suspend_enabled: bool = True
+    staff_auto_suspend_after_days: int = Field(default=180, ge=30, le=730)
     admin_timezone: str = "Europe/Amsterdam"
     oidc_discovery_url: str | None = None
     # The issuer the discovery document and every ID token must carry, compared exactly. Empty:
@@ -577,6 +587,19 @@ class Settings(BaseSettings):
 
     # Rate limits on public endpoints (CLAUDE.md security baseline).
     rate_limit_enabled: bool = True
+    # ADR 0036: where the counters live. Memory (this process) unless several web processes must
+    # count together; then a shared store of the limits library. Class B: tied to the host. A
+    # secret, as its address may carry credentials (also as RATE_LIMIT_STORAGE_URI_FILE).
+    rate_limit_storage_uri: SecretStr | None = None
+
+    # ADR 0132 step 2 (class B): whether *Apply* may create objects in an organisation's contact
+    # center at all; off, the portal only plans. The objects' values are the organisation's
+    # (class D): a queue's service level and longest wait, an agent's capacity per task kind.
+    contact_center_provisioning_write: bool = False
+    contact_center_queue_service_level_seconds: int = Field(default=60, ge=1, le=3600)
+    contact_center_queue_max_wait_seconds: int = Field(default=3600, ge=60, le=86400)
+    contact_center_agent_capacity_form: int = Field(default=1, ge=1, le=5)
+    contact_center_agent_capacity_conversation: int = Field(default=1, ge=1, le=5)
 
     # ADR 0085 point 7 (class B, kill switch): off stops every log destination without deleting
     # its configuration, for an incident in which the platform's own traffic is the problem.
@@ -715,6 +738,8 @@ class Settings(BaseSettings):
     proxy_read_body_timeout_seconds: int = Field(default=30, ge=10, le=3600)
     proxy_write_timeout_seconds: int = Field(default=60, ge=10, le=3600)
     proxy_idle_timeout_seconds: int = Field(default=120, ge=10, le=3600)
+    # Class C: the proxy's latest log lines on System status (ADR 0129 step 3).
+    proxy_log_lines_shown: int = Field(default=20, ge=5, le=100)
     proxy_status_dir: Path = Path("proxy-status")
     # Class C: the worker checks every group with a Webex host whose latest integration check
     # is older than this many hours, and records a system event on failure (ADR 0065 step 2).
@@ -792,6 +817,17 @@ class Settings(BaseSettings):
         ):
             return "SMTP_USERNAME needs SMTP_STARTTLS or SMTP_TLS"
         return None
+
+    @field_validator("rate_limit_storage_uri")
+    @classmethod
+    def _known_storage_scheme(cls, value: SecretStr | None) -> SecretStr | None:
+        """Refuse a rate-limit store the limits library has no adapter for (ADR 0036)."""
+        if value is None:
+            return None
+        scheme = value.get_secret_value().partition(":")[0]
+        if scheme not in SCHEMES:
+            raise ValueError("rate_limit_storage_uri names an unknown store")
+        return value
 
     @field_validator("update_window")
     @classmethod

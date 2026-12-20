@@ -83,6 +83,7 @@ class Topic(StrEnum):
     CONFIRMATION = "confirmation"
     PARTICIPANT_LINK = "participant_link"
     PROXY = "proxy"
+    CONTACT_CENTER = "contact_center"
 
 
 PLATFORM_VIEW = Permission.SETTINGS_PLATFORM_VIEW
@@ -450,6 +451,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "certificate and address checks trust it when the file exists; the proxy writes it.",
     ),
     S(
+        "contact_center_provisioning_write",
+        K.BOOL,
+        False,
+        _B,
+        T.SWITCHES,
+        "Whether this installation may create objects in an organisation's contact center at all "
+        "(ADR 0132 step 2, Apply). Off: the portal only plans. B: a host decides whether its "
+        "OpenPlanner writes into other systems; off is the safe side.",
+    ),
+    S(
         "organisation_idps_enabled",
         K.BOOL,
         False,
@@ -718,6 +729,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
         _B,
         T.SWITCHES,
         "Off switch for every rate limit; never in the portal.",
+    ),
+    S(
+        "rate_limit_storage_uri",
+        K.SECRET,
+        None,
+        _B,
+        T.HOST,
+        "Where the rate-limit counters live: empty or `memory://` (this process) or a shared "
+        "store of the limits library, once more than one `web` process runs (ADR 0036). Tied to "
+        "the host; its address may carry credentials, so it is a secret.",
     ),
     S(
         "log_shipping_enabled",
@@ -1233,6 +1254,49 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=20,
     ),
     S(
+        "contact_center_queue_service_level_seconds",
+        K.INT,
+        60,
+        _D,
+        T.CONTACT_CENTER,
+        "The service level threshold of a queue that Apply makes in the organisation's contact "
+        "center (ADR 0132 step 2); an existing queue is never changed.",
+        minimum=1,
+        maximum=3600,
+    ),
+    S(
+        "contact_center_queue_max_wait_seconds",
+        K.INT,
+        3600,
+        _D,
+        T.CONTACT_CENTER,
+        "The longest time in queue of a queue that Apply makes (ADR 0132 step 2).",
+        minimum=60,
+        maximum=86400,
+    ),
+    S(
+        "contact_center_agent_capacity_form",
+        K.INT,
+        1,
+        _D,
+        T.CONTACT_CENTER,
+        "How many work items an agent handles at once, in the multimedia profile Apply makes "
+        "(ADR 0132 step 2).",
+        minimum=1,
+        maximum=5,
+    ),
+    S(
+        "contact_center_agent_capacity_conversation",
+        K.INT,
+        1,
+        _D,
+        T.CONTACT_CENTER,
+        "How many conversations an agent handles at once, in the multimedia profile Apply makes "
+        "(ADR 0132 step 2).",
+        minimum=1,
+        maximum=5,
+    ),
+    S(
         "reporting_org_min_cell_size",
         K.INT,
         3,
@@ -1532,6 +1596,28 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Most host websites one organisation may allow for the embedded widget (ADR 0035).",
         minimum=1,
         maximum=100,
+    ),
+    S(
+        "load_p95_warn_ms",
+        K.INT,
+        1000,
+        _C,
+        T.OPERATIONS,
+        "Time in milliseconds above which the 95th percentile of a write transaction is too slow: "
+        "System status warns. One of the triggers of ADR 0036 (1000 there).",
+        minimum=100,
+        maximum=10000,
+    ),
+    S(
+        "load_retention_days",
+        K.INT,
+        30,
+        _C,
+        T.OPERATIONS,
+        "How many days the hourly write-lock measurements are kept (ADR 0036); counts and "
+        "milliseconds only, no personal data.",
+        minimum=7,
+        maximum=365,
     ),
     S(
         "storage_low_free_percent",
@@ -2163,6 +2249,26 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=365,
     ),
     S(
+        "staff_auto_suspend_enabled",
+        K.BOOL,
+        True,
+        _D,
+        T.STAFF,
+        "Whether the portal suspends a person of this organisation who has not logged in for the "
+        "period below, before their record is erased (ADR 0046 point 9b). On by default.",
+    ),
+    S(
+        "staff_auto_suspend_after_days",
+        K.INT,
+        180,
+        _D,
+        T.STAFF,
+        "Days without a login after which a person is suspended automatically; keep it below the "
+        "retention of staff records (ADR 0046 point 9b).",
+        minimum=30,
+        maximum=730,
+    ),
+    S(
         "shortfall_horizon_days",
         K.INT,
         14,
@@ -2577,6 +2683,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "PROXY_MAX_IDLE_SECONDS of the host (ADR 0129 step 2).",
         minimum=10,
         maximum=120,
+    ),
+    S(
+        "proxy_log_lines_shown",
+        K.INT,
+        20,
+        _C,
+        T.PROXY,
+        "How many of the bundled proxy's latest log lines System status shows, masked "
+        "(ADR 0129 step 3); the worker passes every line to the logs whatever this says.",
+        minimum=5,
+        maximum=100,
     ),
     S(
         "embedded_call_enabled",

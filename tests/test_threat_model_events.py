@@ -253,6 +253,10 @@ FLOWS: dict[str, Flow] = {
     "## Flow: the contact center's setup, read for its organisation (ADR 0132 step 1)": Flow(
         (DENIED,)
     ),
+    # Each object made or refused, and the prefix, are audited changes; a refusal the denial.
+    "## Flow: the contact center's setup, made for its organisation (ADR 0132 step 2, *Apply*)": (
+        Flow((DENIED, CHANGE))
+    ),
     "## Flow: updates from the admin portal (ADR 0029)": Flow((CHANGE,)),
     "## Flow: maintenance mode (ADR 0038)": Flow((CHANGE,)),
     "## Flow: build supply chain and dependency updates (ADR 0051)": Flow(

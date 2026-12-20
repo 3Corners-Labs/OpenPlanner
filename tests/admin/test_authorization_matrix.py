@@ -131,6 +131,9 @@ WRITABLE_IN_MAINTENANCE = frozenset(
         "POST /admin/organisations/{org}/integrations/contact-center/delete",
         # ADR 0132 step 1: comparing with the tenant reads only, under integrations.manage.
         "POST /admin/organisations/{org}/integrations/contact-center/provisioning",
+        # ADR 0132 step 2: Apply and the prefix, the same right as the rest of the card.
+        "POST /admin/organisations/{org}/integrations/contact-center/provisioning/apply",
+        "POST /admin/organisations/{org}/integrations/contact-center/prefix",
         # ADR 0131 point 9: only sends a form from the old address on to the routes above.
         "POST /admin/organisations/{org}/channels/{rest:path}",
     }
@@ -277,7 +280,14 @@ PUBLIC_SCOPED = frozenset(
         "GET /o/{slug}/theme.css",
     }
 )
-QUERY_SCOPED = frozenset({"GET /admin/audit", "GET /admin/audit/export.csv", "GET /admin/staff"})
+QUERY_SCOPED = frozenset(
+    {
+        "GET /admin/audit",
+        "GET /admin/audit/export.csv",
+        "GET /admin/staff",
+        "GET /admin/staff/export.csv",
+    }
+)
 """Admin lists whose scope comes from the principal; ``group`` or ``organisation`` in the query
 only narrows. ``test_privacy_sweep_exports`` proves a narrowing cannot widen."""
 

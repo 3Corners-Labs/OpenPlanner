@@ -60,6 +60,17 @@ a warning appears: neither deleter has worked, so check that the worker runs and
 volume is writable. File names are never shown. Back-ups for disaster recovery are a matter of
 the hosting party, not of this screen (runbook, *Backup and restore*).
 
+### Database load
+
+Every write to the database waits for the write lock, one at a time. The block adds up the last
+24 hours for the web and the worker together: how many writes there were, how long the slowest
+5 % of the web's writes took, the average and the longest wait for the lock, and how many writes gave up waiting. A
+warning appears when one write gave up waiting, or when the slowest 5 % take longer than the
+limit *Slow write above (ms)* (1000 ms by default). Both are triggers for the step beyond one
+server (runbook, *Scaling*): they mean the installation outgrows one host with one database file.
+The figures are counts and milliseconds; no booking or person is named. The hourly figures are
+kept for the number of days of *Keep write measurements (days)* (30 by default).
+
 ### Address and proxy
 
 Above the certificate is what the installation knows about its own address. Every link in an
@@ -92,6 +103,13 @@ public). The address is shown only when it is a proxy in your own network, never
 visitor. Every finding that is not *fine* is also a system event `public_address` in the audit
 log, repeated while it lasts (setting *Repeat the certificate report every*). In the Overview
 widget System status one row *Proxy* then points here.
+
+**Latest lines of the proxy** (with the bundled proxy, ADR 0129 step 3) lists the proxy's own
+log lines, newest first: start, reload, certificates and refusals, never a request. An address is
+shown as a caller pseudonym, the same one the security log uses, and paths and URLs are left out,
+so no link or token can appear. The worker passes every line, masked the same way, to the system
+and security logs and to the log destinations. *Advanced settings › Proxy* sets how many lines
+this page shows.
 
 ### Certificate of the public address
 

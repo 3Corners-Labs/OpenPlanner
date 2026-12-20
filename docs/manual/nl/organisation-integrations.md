@@ -346,8 +346,8 @@ Met een eigen koppeling toont de kaart de link **Inrichting bekijken**. Die pagi
 wat de groepen van deze organisatie in het contactcenter nodig hebben en wat er al staat: skills,
 multimediaprofiel, site, teams, wachtrijen, kanalen, assets en entry points. Bij openen toont de
 pagina alleen wat nodig is. **Vergelijken met het contactcenter** leest het contactcenter, met de
-eigen Service App van de organisatie, en toont per object of het er staat. De pagina maakt,
-wijzigt en verwijdert niets.
+eigen Service App van de organisatie, en toont per object of het er staat. Vergelijken maakt,
+wijzigt en verwijdert niets; **Toepassen** (hieronder) maakt wat ontbreekt.
 
 Wat OpenPlanner nodig vindt, volgt uit de eigen gegevens:
 
@@ -357,9 +357,14 @@ Wat OpenPlanner nodig vindt, volgt uit de eigen gegevens:
 - een kanaal per soort taak: het kanaal dat de groep noemt, anders een kanaal met de prefix;
 - een asset en een entry point per kanaal en business address.
 
-Elke naam begint met de **prefix**, voorlopig de korte naam van de organisatie in hoofdletters.
-Een kanaal dat een groep zelf noemt, houdt die naam; de pagina markeert het als *Naam uit de groep,
-zonder prefix*.
+Elke naam begint met de **prefix**. U kiest die op de kaart, onder **Prefix**: 2 tot 20 tekens,
+alleen hoofdletters A-Z, cijfers en `_` (geen `-`). Zonder keuze is het de korte naam van de
+organisatie in hoofdletters, zonder `-` (`acme-demo` wordt `ACMEDEMO`). Een prefix die gelijk is aan
+die van een andere organisatie, die met `_` voortzet (`ACME_2` naast `ACME`) of door die met `_`
+wordt voortgezet, wordt geweigerd: anders zou OpenPlanner objecten van de ander voor eigen houden.
+Zodra **Toepassen** een object heeft gemaakt, ligt de prefix vast; de kaart toont hem dan zonder
+formulier. Een kanaal dat een groep zelf noemt, houdt die naam; de pagina markeert het als *Naam
+uit de groep, zonder prefix*.
 
 Per object staat er een van vier woorden:
 
@@ -374,6 +379,32 @@ Per object staat er een van vier woorden:
   beheerrol voor Contact Center.
 
 Een groep zonder business address heeft nog geen asset nodig: het adres kiest u zelf, op de groep.
+
+#### Toepassen
+
+Na een vergelijking zonder fout en zonder **Onbekend** toont de pagina **Toepassen**, als deze
+installatie dat toestaat. Het beheer van de host zet dat aan met
+`CONTACT_CENTER_PROVISIONING_WRITE`; staat die uit, dan zegt de pagina dat en vergelijkt ze alleen.
+De Service App heeft dan naast `cjp:config_read` ook `cjp:config_write` nodig; zonder die scope
+weigert het contactcenter het eerste object en staat de reden in het resultaat.
+
+Toepassen maakt elk object dat **Ontbreekt** en de prefix draagt, in de volgorde van de pagina:
+skills, multimediaprofiel, site, teams, wachtrijen, kanalen en assets. Het wijzigt en verwijdert
+niets dat er staat, en raakt een object **In de weg** of een naam uit de groep niet aan. Entry points
+komen later, samen met hun flow. De waarden die een object meekrijgt, staan onder
+*Overzicht › Instellingen › Contactcenter inrichten*: de servicedrempel en de langste wachttijd van
+een wachtrij, en hoeveel werkitems en gesprekken een medewerker tegelijk behandelt. Een wachtrij
+van een groep met een dienst die vaardigheden met een contactcentercode vraagt, verdeelt op skills;
+de andere naar de medewerker die het langst beschikbaar is. Een gemaakt kanaal komt in het lege
+veld *Kanaal* van zijn groepen. Een asset voor gesprekken krijgt het berichtenadres en het geheim
+daarvan mee; maak dat geheim eerst op deze kaart.
+
+Toepassen werkt op het plan dat u zag. Is het contactcenter of zijn de groepen sindsdien veranderd,
+dan maakt het niets en toont het het nieuwe plan. Weigert het contactcenter een object, dan stopt
+het: wat al gemaakt is blijft vastgelegd, de reden van het contactcenter staat in het resultaat, en
+een object dat naar iets ontbrekends verwijst, wordt overgeslagen. Elk gemaakt of geweigerd object
+komt in het auditlog, met soort, naam en de id van het contactcenter. Een verlopen token vernieuwt
+OpenPlanner zelf, eenmaal per aanvraag.
 
 ## Wat wordt vastgelegd
 

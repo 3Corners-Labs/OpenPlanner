@@ -216,8 +216,9 @@ async def test_a_host_lock_on_the_timeouts_leaves_their_rows_without_a_form(
 
     text = (await site.client.get(PAGE)).text
 
-    assert 'action="/admin/settings/topic/proxy"' not in text
-    assert 'action="/admin/settings/proxy_read_header_timeout_seconds"' not in text
+    assert 'name="proxy_read_header_timeout_seconds"' not in text
+    assert 'name="proxy_idle_timeout_seconds"' not in text
+    assert 'name="proxy_log_lines_shown"' in text  # only the timeouts are the host's
     assert f'action="{NETWORKS}"' in text  # the networks stay the portal's
 
 

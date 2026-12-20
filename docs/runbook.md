@@ -130,6 +130,57 @@ outgoing call, slow statement and page render for an hour, without personal data
 expected volume (peak 20 bookings/min) this indicates a stuck transaction or a slow disk, not
 load: check for long-running admin exports or a full volume.
 
+### Scaling: when one server is no longer enough (ADR 0036)
+
+The installation is one host with one SQLite file. ADR 0036 names when that stops being enough;
+raise the ADR for the step beyond one host (an external database and more than one `web`) when
+one of these holds:
+
+| Trigger | Where to read it |
+|---|---|
+| Sustained load above 2,000 bookings per working day, or p95 web write time above 1 s | *Database load* on **System status**: *Slowest 5 % of writes take*. The portal warns above `LOAD_P95_WARN_MS` (class C, default 1000). Bookings per day: the *Reports* screen |
+| `database is locked` errors in production | *Database load*: *Writes that gave up waiting* (any count above 0 warns); `database_busy` in the log |
+| An availability need above one host with a tested restore (recovery under 15 minutes, or outside office hours) | A decision with the client, not a measurement |
+| A client that hosts on its own managed database or on a platform without a persistent single-host volume | A decision with the client, not a measurement |
+
+The figures are the write transactions of `web` and `worker` together, per hour, kept for
+`LOAD_RETENTION_DAYS` (class C, default 30). Counts and milliseconds only. Until the step is
+taken, scale the one host up first (CPU, memory, faster disk). Settings that are ready for it:
+`RATE_LIMIT_STORAGE_URI` (class B, default `memory://`) puts the rate-limit counters in a store
+that several `web` processes share, and backups go through one interface
+(`app/adapters/db/backup.py`, `database_backup`), which another database implements.
+
+#### Settings of this section (ADR 0036)
+
+| Key | Class | Default | Bounds | Where |
+|---|---|---|---|---|
+| `RATE_LIMIT_STORAGE_URI` | B (secret, also as `_FILE`) | empty, meaning `memory://` | a scheme the limits library knows | `.env.example`; tied to the host: only the host knows the shared store; its address may carry credentials |
+| `LOAD_P95_WARN_MS` | C | 1000 | 100 to 10000 | System status, the p95 write time above which it warns (point 2) |
+| `LOAD_RETENTION_DAYS` | C | 30 | 7 to 365 | System status, how long the hourly measurements are kept |
+
+Hard-coded on purpose: the duration buckets of the measurement (a storage format: counts of one
+set of edges cannot be added to another), the quantile (95 %) and the period System status sums
+(24 hours), both from the triggers' wording, how often a process writes its counts (a minute: only
+how fresh System status is) and how often the worker prunes (six hours). A busy timeout warns at
+the first one: the trigger of point 2 is "any", not a rate. The percentile is read from the web
+process's writes only: the worker's job-queue polls are tens of thousands a day and would bury the
+writes people wait for.
+
+When a shared rate-limit store is configured and unreachable, slowapi raises on every limited
+endpoint (fail closed); whether to degrade to a process-local count instead is decided with the
+ADR of point 5, which also adds the flow (caller addresses in an external store) to
+`docs/dataflow.md` and `docs/threat-model.md`.
+
+## Consequences
+
+- The decision of 2026-10-23 stands; this ADR explains its limits and gives reviewers a
+  concrete answer to "does it scale?".
+- The three seams cost little and are testable now: the contract test for the write lock runs
+  against the SQL unit of work and the in-memory fake alike.
+- A client with a hard high-availability requirement today cannot be served by this shape; the
+  answer is to take the step in point 5 first, not to stretch one VM.
+- `docs/runbook.md` gets the triggers and where to read the measurements.
+
 ## Production settings
 
 **Which environment am I in?** `ENVIRONMENT` decides, and it defaults to `prod`, so a forgotten
@@ -191,6 +242,13 @@ rules of `PROXY_TRUSTED_NETWORKS` and is the host's alone; *Advanced settings â€
 Both lists together (a reverse proxy or WAF behind a layer-4 balancer): the proxy reads the PROXY
 header first and judges `X-Forwarded-For` against the header's address, so `PROXY_TRUSTED_NETWORKS`
 names the reverse proxy's own address, never the balancer's or a range that holds visitors.
+
+**The proxy's own lines (ADR 0129 step 3).** The proxy writes its lines (Caddy's runtime log
+and the entrypoint's) as JSON to `proxy.log` on `proxy-status`, rolled at 1 MiB with two old
+files kept. The worker reads the new ones each round and logs them masked as `proxy.line` or
+`proxy.security`; *System status* shows the latest. `docker compose logs proxy` still has them
+in clear, unmasked: that is the host's own view. No lines on System status: the worker or web
+lacks the volume (`docker compose up -d worker web`), or the proxy image predates step 3.
 
 **The proxy's settings in the portal (ADR 0129 step 2a).** *Advanced settings â€º Proxy* shows
 the proxy's own report: whether it runs with the portal's last settings, which networks it
@@ -922,6 +980,28 @@ There is no login bypass, fallback IdP or local account. Diagnose and act from t
    lasts until it is lifted. Lifting from the host never reinstates appointments: moving,
    reinstating and cancelling wait until someone can log in to the portal (*Noodsluiting*).
    The notices are shown to participants and mailed: plain text, no names or other personal data.
+
+### Staff who stayed away (ADR 0046 point 9b)
+
+The worker suspends a person who has not logged in for 180 days (class D, per organisation:
+*staff_auto_suspend_after_days*, 30 to 730), before the retention erases the record. The step
+is **on by default**, and the first daily run after an update that brings it suspends everyone
+who has already been away longer than that; a superuser is never suspended. If that is not wanted,
+switch *staff_auto_suspend_enabled* off per organisation in the portal before updating. A
+suspended person is reinstated on the staff page (*Staff*), by an administrator whose scope covers them, and gets a
+fresh period from that moment.
+
+## Creating an organisation's contact-center setup (ADR 0132 step 2)
+
+The page *Inrichting* under an organisation's contact-center card compares what its groups need
+with what its tenant holds. Its button *Apply* creates what is missing, through the
+organisation's own Service App, only when the host allows it:
+`CONTACT_CENTER_PROVISIONING_WRITE=true` in `.env` (class B, off by default), then restart `web`.
+Off, the page only compares and says why. The Service App then needs `cjp:config_write` next to
+`cjp:config_read`; without it the first create is refused and the page shows the platform's
+reason. *Apply* never changes or deletes an object; it records what it made in
+`contact_center_objects`, so a later *Remove* (step 4) can only touch those. To stop all writing
+at once, set the switch back to `false` and restart `web`.
 
 ## Identity providers of organisations (ADR 0083)
 
