@@ -43,7 +43,7 @@ shellcheck:
 # ADR 0127: no unused code in app/. vulture runs from PyPI like shellcheck, pinned, never installed
 # in the project; its settings are [tool.vulture] in pyproject.toml.
 # renovate: datasource=pypi depName=vulture
-VULTURE_VERSION := 2.14
+VULTURE_VERSION := 2.16
 deadcode:
 	uvx --from vulture==$(VULTURE_VERSION) vulture
 
