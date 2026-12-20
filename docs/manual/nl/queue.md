@@ -32,6 +32,8 @@ De lijst ververst zichzelf om de paar seconden (de beheerder stelt het interval 
 niet te herladen; met **Vernieuwen** kan het ook met de hand. Een nieuwe of wachtende
 deelnemer wordt voorgelezen door de schermlezer.
 
+**Pauzeer verversen** zet het vragen van de pagina stil tot u **Hervat verversen** kiest, en de pagina zegt dat in woorden zolang hij gepauzeerd is. Kon de pagina drie keer achter elkaar niet worden bijgewerkt, dan staat er in woorden dat wat u ziet verouderd kan zijn, en wordt dat één keer voorgelezen.
+
 ## Een afspraak oppakken
 
 Kies **Volgende oppakken**. U krijgt de deelnemer die het langst wacht; wacht er niemand, dan

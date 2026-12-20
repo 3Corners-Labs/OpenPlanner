@@ -274,7 +274,8 @@
       "user": "super",
       "locales": [
         "nl"
-      ]
+      ],
+      "island": true
     },
     {
       "name": "organisation usage",
@@ -282,7 +283,8 @@
       "user": "super",
       "locales": [
         "nl"
-      ]
+      ],
+      "island": true
     },
     {
       "name": "group usage queue and calls",
@@ -300,7 +302,8 @@
       "locales": [
         "nl",
         "en"
-      ]
+      ],
+      "island": true
     },
     {
       "name": "group usage wallboard full screen",
@@ -375,6 +378,16 @@
       "locales": [
         "nl"
       ]
+    },
+    {
+      "name": "software updates",
+      "path": "/admin/updates",
+      "locales": [
+        "nl",
+        "en"
+      ],
+      "user": "super",
+      "island": true
     },
     {
       "name": "advanced settings: proxy",
@@ -485,7 +498,8 @@
       "locales": [
         "nl",
         "en"
-      ]
+      ],
+      "island": true
     },
     {
       "name": "group agenda week",
@@ -494,7 +508,8 @@
       "locales": [
         "nl",
         "en"
-      ]
+      ],
+      "island": true
     },
     {
       "name": "overview as auditor",
@@ -628,7 +643,8 @@
       "locales": [
         "nl",
         "en"
-      ]
+      ],
+      "island": true
     },
     {
       "name": "own queue with work without an appointment",
