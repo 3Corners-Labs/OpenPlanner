@@ -292,10 +292,11 @@ def test_single_is_the_default_tenancy_and_the_country_is_not_stated(
     assert settings.tenancy_mode is TenancyMode.SINGLE
     assert settings.hosting_country is None
     assert Settings(environment="test", hosting_country="").hosting_country is None
+    assert Settings(environment="test", hosting_country="  ").hosting_country is None
     assert Settings(environment="test", hosting_country=" nl ").hosting_country == "NL"
 
 
-@pytest.mark.parametrize("country", ["Netherlands", "NLD", "N1"])
+@pytest.mark.parametrize("country", ["Netherlands", "NLD", "N1", "ZZ"])
 def test_a_hosting_country_is_a_two_letter_code(country: str) -> None:
     with pytest.raises(ValidationError, match="HOSTING_COUNTRY"):
         Settings(environment="test", hosting_country=country)

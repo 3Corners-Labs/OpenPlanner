@@ -20,6 +20,7 @@ import phonenumbers
 from app.domain.authorization import Permission
 from app.domain.call_page import OtherWayOffer
 from app.domain.guest_access import DisplayNameMode, StaffNameMode
+from app.domain.tenancy import TenancyMode
 
 
 class SettingClass(StrEnum):
@@ -713,7 +714,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         T.SWITCHES,
         "One data controller (`single`) or several sharing the installation (`shared`, ADR "
         "0138); production refuses `shared` while a condition of ADR 0138 is open.",
-        choices=("single", "shared"),
+        choices=tuple(m.value for m in TenancyMode),
     ),
     S(
         "hosting_country",

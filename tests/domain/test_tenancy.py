@@ -1,17 +1,12 @@
 """Tests for the tenancy of an installation (ADR 0138)."""
 
-import re
 from pathlib import Path
 
 import pytest
 
-from app.domain.tenancy import (
-    EU_MEMBER_STATES,
-    OPEN_STEPS,
-    TenancyMode,
-    hosting_allows_shared,
-    valid_country,
-)
+from app.domain.settings_registry import PHONE_REGIONS
+from app.domain.tenancy import EU_MEMBER_STATES, OPEN_STEPS, TenancyMode, hosting_allows_shared
+from scripts.adr_tables import state_of, table_rows
 
 ADR = next(Path(__file__).parents[2].glob("docs/adr/0138-*.md"))
 
@@ -22,7 +17,7 @@ def test_single_is_the_mode_of_today_and_shared_the_other() -> None:
 
 def test_the_union_has_twenty_seven_member_states() -> None:
     assert len(EU_MEMBER_STATES) == 27
-    assert all(valid_country(code) for code in EU_MEMBER_STATES)
+    assert set(PHONE_REGIONS) >= EU_MEMBER_STATES  # a typo is no known region
 
 
 @pytest.mark.parametrize(
@@ -34,17 +29,8 @@ def test_shared_mode_needs_hosting_inside_the_union(country: str | None, allowed
     assert hosting_allows_shared(country) is allowed
 
 
-@pytest.mark.parametrize("value", ["nl", "NLD", "N", "", "N1"])
-def test_a_country_is_two_upper_case_letters(value: str) -> None:
-    assert not valid_country(value)
-
-
 def test_the_open_steps_are_the_planned_rows_of_the_adr() -> None:
     """Every step PR removes its number from ``OPEN_STEPS`` and marks its row merged."""
-    text = ADR.read_text(encoding="utf-8")
-    table = text.split("## Build status", 1)[1].split("## Consequences", 1)[0]
-    planned = tuple(
-        int(match.group(1))
-        for match in re.finditer(r"^\| (\d+) \|.*\| planned \|$", table, flags=re.MULTILINE)
-    )
-    assert planned == OPEN_STEPS
+    rows = table_rows(ADR.read_text(encoding="utf-8"))
+    assert rows is not None
+    assert tuple(int(cells[0]) for cells in rows if state_of(cells) == "planned") == OPEN_STEPS

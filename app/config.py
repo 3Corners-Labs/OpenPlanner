@@ -36,7 +36,7 @@ from app.domain.settings_registry import PHONE_REGIONS, REGISTRY, SettingClass
 from app.domain.source_networks import MAX_WEBHOOK_NETWORKS, valid_source_networks
 from app.domain.staff_directory import ADMIN_URL_PATTERN
 from app.domain.system_log import EventRetention
-from app.domain.tenancy import OPEN_STEPS, TenancyMode, hosting_allows_shared, valid_country
+from app.domain.tenancy import OPEN_STEPS, TenancyMode, hosting_allows_shared
 from app.domain.update_policy import valid_line, valid_window
 from app.domain.updates import valid_release
 from app.domain.user_names import DEFAULT_SUFFIX, valid_suffix
@@ -860,17 +860,19 @@ class Settings(BaseSettings):
     @field_validator("hosting_country", mode="before")
     @classmethod
     def _valid_country(cls, value: object) -> object:
-        """Refuse a ``HOSTING_COUNTRY`` that is no ISO 3166-1 alpha-2 code (ADR 0138).
+        """Refuse a ``HOSTING_COUNTRY`` that is no known ISO 3166-1 region (ADR 0138).
 
-        Empty means not stated and is kept as ``None``; lower case is read as upper case.
+        Empty or blank means not stated and is kept as ``None``; lower case is read as upper
+        case. The regions are those of ``PHONE_DEFAULT_REGION`` (``PHONE_REGIONS``).
         """
-        if value is None or value == "":
+        if value is None:
             return None
-        if not isinstance(value, str) or not valid_country(value.strip().upper()):
-            raise ValueError(
-                "HOSTING_COUNTRY must be empty or a two-letter country code such as NL"
-            )
-        return value.strip().upper()
+        country = value.strip().upper() if isinstance(value, str) else ""
+        if isinstance(value, str) and not country:
+            return None
+        if country not in PHONE_REGIONS:
+            raise ValueError("HOSTING_COUNTRY must be empty or a known ISO 3166-1 region")
+        return country
 
     @field_validator("update_window")
     @classmethod

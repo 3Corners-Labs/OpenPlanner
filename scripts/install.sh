@@ -565,6 +565,8 @@ new_env() {
   fi
   [[ $TENANCY != shared ]] \
     || ask HOSTING_COUNTRY "Country this installation runs in (ISO code; shared needs the EU)" NL
+  [[ -z ${HOSTING_COUNTRY:-} || $HOSTING_COUNTRY =~ ^[A-Za-z]{2}$ ]] \
+    || die "HOSTING_COUNTRY must be a two-letter country code such as NL (ADR 0138)"
   ask UPDATE_CHECK_TOKEN "GitHub token with read access to $REPOSITORY (empty: public repository)" '' optional-secret
   {
     printf '# Written by scripts/install.sh (%s mode). Every setting: .env.example.\n' "$MODE"
@@ -707,6 +709,10 @@ check_env() {
   fi
   local tenancy
   tenancy=$(value "$ENV_FILE" TENANCY_MODE)
+  case $tenancy in
+    '' | single | shared) ;;
+    *) problems+=("TENANCY_MODE=$tenancy: it must be single or shared (ADR 0138)") ;;
+  esac
   [[ -z $TENANCY || ${tenancy:-single} == "$TENANCY" ]] \
     || problems+=("TENANCY_MODE is ${tenancy:-single} in .env and --tenancy asks $TENANCY: change .env yourself (ADR 0138)")
   [[ -n $(value "$ENV_FILE" UPDATE_REPOSITORY) ]] \

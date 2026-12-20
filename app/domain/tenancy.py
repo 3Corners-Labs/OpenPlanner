@@ -11,11 +11,7 @@ ADR 0138 point 21). Both are fixed on purpose: the first is the state of the bui
 a requirement of the variant.
 """
 
-import re
 from enum import StrEnum
-
-COUNTRY_PATTERN = re.compile(r"[A-Z]{2}")
-"""An ISO 3166-1 alpha-2 code in upper case, as ``HOSTING_COUNTRY`` holds it."""
 
 EU_MEMBER_STATES = frozenset(
     {
@@ -68,11 +64,6 @@ class TenancyMode(StrEnum):
     """Several controllers, one tenant per organisation, under the conditions of ADR 0138."""
 
 
-def valid_country(value: str) -> bool:
-    """Return whether ``value`` is written as an ISO 3166-1 alpha-2 code in upper case."""
-    return COUNTRY_PATTERN.fullmatch(value) is not None
-
-
 def hosting_allows_shared(country: str | None) -> bool:
     """Return whether an installation hosted in ``country`` may run in shared mode.
 
@@ -82,4 +73,4 @@ def hosting_allows_shared(country: str | None) -> bool:
     Returns:
         ``True`` only for a member state of the European Union (ADR 0138 point 21).
     """
-    return country is not None and country in EU_MEMBER_STATES
+    return country in EU_MEMBER_STATES

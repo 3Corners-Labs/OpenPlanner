@@ -1959,3 +1959,38 @@ def test_a_shared_env_in_production_and_a_changed_tenancy_need_a_person(host: Ho
 
     assert changed.returncode == 1
     assert "TENANCY_MODE is single in .env and --tenancy asks shared" in changed.stderr
+
+
+def test_a_hosting_country_that_is_no_code_stops_before_anything_is_written(host: Host) -> None:
+    result = host.run(
+        "--mode",
+        "test",
+        "--tenancy",
+        "shared",
+        "--non-interactive",
+        TLS_DOMAIN="test.example.nl",
+        ACME_EMAIL="ops@example.nl",
+        HOSTING_COUNTRY="Netherlands",
+    )
+
+    assert result.returncode == 1
+    assert "HOSTING_COUNTRY must be a two-letter country code" in result.stderr
+    assert not host.file(".env").exists()
+
+
+def test_a_tenancy_mode_the_application_does_not_know_needs_a_person(host: Host) -> None:
+    host.file(".env").write_text(
+        "ENVIRONMENT=test\nPUBLIC_BASE_URL=https://test.example.nl\nTENANCY_MODE=Shared\n"
+    )
+
+    result = host.run(
+        "--mode",
+        "test",
+        "--non-interactive",
+        TLS_DOMAIN="test.example.nl",
+        ACME_EMAIL="ops@example.nl",
+    )
+
+    assert result.returncode == 1
+    assert "TENANCY_MODE=Shared: it must be single or shared" in result.stderr
+    assert not host.ran(" up -d")
