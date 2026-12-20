@@ -4,7 +4,7 @@ On this screen the superuser records every connection of an organisation to anot
 mail server (SMTP) for email, the SMS gateway for text messages, the organisation's own Webex
 connection, its own contact center and the alerts to the team. You open it through **Organisations → organisation → Overview →
 Integrations**; the old address of the **Channels** screen leads here. Passwords and API keys are
-write-only: the field is always empty, and an empty field keeps the stored secret (ADR 0022). A
+write-only: a stored secret shows as **Set**, with a **Replace** disclosure that opens the input; a secret that is still missing shows **Not set** and the input straight away (ADR 0022, ADR 0135). A
 password is stored exactly as you type it, spaces at the start or end included. An API key travels
 in an HTTP header: only the letters A–Z, digits and punctuation, without a space at its start or
 end; the screen refuses another key with a message at the field. The installation's own integrations
@@ -107,7 +107,7 @@ Service App there; this card keeps it (ADR 0131). Enter the Service App's **Clie
 on authorising it. The **Webex API host** is needed only for a host other than the public one:
 `https://` with a host name only, no path; a host on this server or in an internal network is
 refused. A new connection asks for both secrets. The secrets are stored encrypted and never shown
-again; an empty field keeps the stored secret. Changing the client ID or the host is another
+again; **Replace** opens the input for a new secret, and leaving it empty keeps the stored one. Changing the client ID or the host is another
 Service App: enter both secrets again then. The portal never sends the stored secrets to another
 Service App or host.
 
@@ -194,8 +194,8 @@ Only the superuser sets this. An organisation can connect its own contact center
 is another environment (tenant) than the installation's. Choose the **Platform**, enter the **API
 address** of your region (https only), the Service App's **Client ID** and its **Client secret**.
 The **Refresh token** is the token the Service App received when your environment's administrator
-authorised it. The secrets are stored encrypted and never shown again; an empty field keeps the
-stored secret.
+authorised it. The secrets are stored encrypted and never shown again; **Replace** opens the input
+for a new secret, and leaving it empty keeps the stored one.
 
 After saving you see this organisation's **Webhook address**. The contact center reports the
 status of tasks there. OpenPlanner checks every report with a secret the server makes itself;

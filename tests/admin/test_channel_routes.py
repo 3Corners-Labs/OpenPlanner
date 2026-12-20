@@ -1,5 +1,6 @@
 """*Koppelingen* of an organisation (ADR 0022, ADR 0131): SMTP and SMS, secrets, audit, steps."""
 
+import re
 import smtplib
 
 import httpx
@@ -19,6 +20,7 @@ from app.domain.channels import ChannelKind
 from app.domain.mail_domain import REASONS, Record, Verdict
 from tests.fakes.smtp import FakeSmtpServer
 from tests.support.admin_site import SAME_ORIGIN, SUPER, Site, audit_events, post_form
+from tests.support.secret_markup import behind_replace, open_for_typing
 
 PAGE = "/admin/organisations/demo/integrations"
 SMTP = {
@@ -118,7 +120,6 @@ async def test_smtp_is_saved_and_the_password_never_shown(site: Site) -> None:
     page = (await site.client.get(PAGE)).text
     assert 'value="smtp.demo.nl"' in page
     assert "Geheim-wachtwoord-123" not in page
-    assert "Er is een geheim opgeslagen" in page
     assert 'autocomplete="new-password"' in page
     assert ("sub-super", "integrations.manage", "success", "") in [
         (a, b, str(c), d) for a, b, c, d in await audit_events(site)
@@ -129,6 +130,39 @@ async def test_smtp_is_saved_and_the_password_never_shown(site: Site) -> None:
     # A blank password keeps the stored one; nothing else changed.
     again = await _post(site, "email", {**SMTP, "smtp_credential": ""})
     assert again.headers["location"] == f"{PAGE}?done=unchanged"
+
+
+async def test_a_stored_password_reads_as_set_with_a_replace_control_not_an_empty_field(
+    site: Site,
+) -> None:
+    """ADR 0135 point 1: a secret that exists is announced, and typing waits behind *Vervangen*."""
+    await site.login_as(SUPER)
+
+    before = (await site.client.get(PAGE)).text
+    assert open_for_typing(before, "smtp_credential")
+    assert not behind_replace(before, "smtp_credential")
+
+    await _post(site, "email", SMTP)
+    after = (await site.client.get(PAGE)).text
+
+    assert behind_replace(after, "smtp_credential")
+    assert not open_for_typing(after, "smtp_credential")
+    assert 'class="chip chip--success">Ingesteld</span>' in after
+    assert "Geheim-wachtwoord-123" not in after
+
+
+async def test_an_api_key_is_required_only_while_none_is_stored(site: Site) -> None:
+    """ADR 0135 point 1: a stored key is kept by a blank input, so the input is not required."""
+    await site.login_as(SUPER)
+
+    before = (await site.client.get(PAGE)).text
+    assert re.search(r'<input id="sms_api_key"[^>]*\brequired\b', before)
+
+    await _post(site, "sms", SMS)
+    after = (await site.client.get(PAGE)).text
+
+    assert behind_replace(after, "sms_api_key")
+    assert not re.search(r'<input id="sms_api_key"[^>]*\brequired\b', after)
 
 
 async def _stored_secret(site: Site, channel: ChannelKind) -> str | None:
