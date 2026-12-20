@@ -25,7 +25,7 @@
       "symbol": "run_worker",
       "path": "app/jobs/worker.py",
       "kind": "efferent",
-      "ceiling": 139,
+      "ceiling": 140,
       "reason": "The one place that wires the worker loop; a new job registers itself"
     }
   ]
