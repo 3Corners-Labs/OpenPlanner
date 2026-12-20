@@ -111,8 +111,8 @@ platform's, read from its answer.
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR proposed | #PRNUM | merged |
-| 1 | The kind `webex_calling_customer_assist` and its descriptor in `app/adapters/webex_calling.py`; one required attribute, no interaction kind, no skills; not registered, so no form, route or job reaches it | #PRNUM | merged |
+| 0 | ADR proposed | #1121 | merged |
+| 1 | The kind `webex_calling_customer_assist` and its descriptor in `app/adapters/webex_calling.py`; one required attribute, no interaction kind, no skills; not registered, so no form, route or job reaches it | #1121 | merged |
 | 2 | The connection: the Service App's credentials and refresh token, the check; needs a tenant | | planned |
 | 3 | Decision PR: the Web Calling SDK on the call page and the payload sentence of CLAUDE.md (point 8); then the issuer of the guest and call tokens, the participant's call, whether a descriptor may leave the routing value out (point 3; the descriptor is not registered before that is settled, or the group form would show an input the platform ignores), what the purge does for call records at Webex Calling (data flow), registration of the descriptor; needs a tenant | | planned |
 | 4 | How a call taken or missed reaches OpenPlanner (point 7); needs a tenant | | planned |
