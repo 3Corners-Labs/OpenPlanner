@@ -459,7 +459,7 @@ organisation's settings sub-tab); the exact topic is fixed in `settings_registry
 | 12 | `report-charts.js`: tooltips, focus, series toggles, SVG/PNG download, drill-down links; script CSP on report pages; JS-off and axe runs | #689 | merged |
 | 13 | Wallboard: `view=wallboard`, kiosk layout, live tiles on the shared fragment poll, stale state, wait alert, `reports.wallboard.view` | #703 | merged |
 | 14 | Display links: creation, hash, expiry, revocation, kiosk session, audit, manual and threat model | #711 | merged |
-| S2 | Team utilisation: the agent-seconds on `slot.closed`, the seconds of the scheduled calls on `call.ended`, one figure on the *Team* screen | #NNNN | merged |
+| S2 | Team utilisation: the agent-seconds on `slot.closed`, the seconds of the scheduled calls on `call.ended`, one figure on the *Team* screen | #1152 | merged |
 
 **Open points after step 14 (not lost, each a follow-up):**
 - *S2 team utilisation* (step 7 notes): built, see the *Step S2 notes* below.
