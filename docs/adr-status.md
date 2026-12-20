@@ -92,7 +92,7 @@ from the rows below.
 | 0070 | Certificate source in the portal | BUILT | #149; migration 0061 | – |
 | 0071 | Trial call on Webex | BUILT | #154; migration 0063 | – |
 | 0072 | Direct calls per block, live status | BUILT | step 1 #155 (migration 0064), step 2 #964 (updates page on `live-region.js`, `update-progress.js` removed) | – |
-| 0073 | Email deliverability: sender domain check, system mail headers | BUILT | step 1 #166 (no migration); step 2 #PRNUM: `app/domain/mail_domain_watch.py`, the worker's re-check, `mail_domain_recheck_hours`, migration 0124, system event `mail.domain_check` | – |
+| 0073 | Email deliverability: sender domain check, system mail headers | BUILT | step 1 #166 (no migration); step 2 #985: `app/domain/mail_domain_watch.py`, the worker's re-check, `mail_domain_recheck_hours`, migration 0124, system event `mail.domain_check` | – |
 | 0074 | Organisation text overrides | BUILT | #168; migration 0074; `domain/text_overrides.py`, `adapters/db/text_overrides.py`, `admin/organisation_text_routes.py` | – (the global layer and `.po` export are the open step 4 of ADR 0004) |
 | 0075 | Browser-direct join link per group | PARTIAL | Steps 1 and 2 (#171); migration 0075 | Step 3: confirmation with the Webex app installed, on docker01 |
 | 0076 | Participant journey: trial call events, the page sent to | PARTIAL | Step 1 (#171); no migration | Step 2: the signal *followed, nobody entered*; step 3: the merged journey view |

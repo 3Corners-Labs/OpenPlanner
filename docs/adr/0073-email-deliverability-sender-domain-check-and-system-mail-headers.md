@@ -118,7 +118,7 @@ checked (SPF, DKIM, DMARC are the three every receiver evaluates).
 | Step | What | PR | State |
 |---|---|---|---|
 | 1 | Headers, the two fields, the sender domain check on *Channels*, manual topic `channels`, `dnspython` | #166 | merged |
-| 2 | Periodic check in the worker with a system event (decision 6): `app/domain/mail_domain_watch.py` (`MailDomainWatch`), `app/adapters/db/mail_domain.py`, migration 0124 (`mail_domain_checks`), `mail_domain_recheck_hours`, system event `mail.domain_check`, manual, threat model | #PRNUM | merged |
+| 2 | Periodic check in the worker with a system event (decision 6): `app/domain/mail_domain_watch.py` (`MailDomainWatch`), `app/adapters/db/mail_domain.py`, migration 0124 (`mail_domain_checks`), `mail_domain_recheck_hours`, system event `mail.domain_check`, manual, threat model | #985 | merged |
 
 (State as checked against the code on 2026-10-30; the overview of every ADR is `docs/adr-status.md`.)
 
