@@ -53,7 +53,7 @@ Behaviour is set through files in ``FAKE_HOST_DIR``:
 - ``idp-reset-flow``: the realm's reset flow (default ``reset credentials``, Keycloak's own);
   ``idp-flows``: its top-level flows as ``id,alias`` lines (default the built-in two). The
   executions of ``openplanner reset`` and its sub-flow are the realm template's steps, each with
-  the id ``e-<provider or sub-flow alias>`` (``reset_steps``).
+  the id ``e-<provider or sub-flow alias, spaces as hyphens>`` (``reset_steps``).
 
 ``apt-get``, ``usermod`` and ``systemctl`` only record their call; ``curl -o`` writes a small
 stand-in for the downloaded file, with a matching checksum unless ``fail`` lists ``checksum``.
@@ -194,7 +194,8 @@ def reset_steps(alias: str) -> list[dict[str, object]]:
     """Return the template's steps of flow ``alias`` in order, each with the fake's id."""
     flows = {f["alias"]: f for f in json.loads(TEMPLATE.read_text())["authenticationFlows"]}
     steps = sorted(flows[alias]["authenticationExecutions"], key=lambda e: e["priority"])
-    return [{**step, "id": f"e-{step.get('authenticator') or step['flowAlias']}"} for step in steps]
+    named = [(step, str(step.get("authenticator") or step["flowAlias"])) for step in steps]
+    return [{**step, "id": f"e-{name.replace(' ', '-')}"} for step, name in named]
 
 
 def _execution_rows(alias: str, level: int = 0) -> list[str]:
