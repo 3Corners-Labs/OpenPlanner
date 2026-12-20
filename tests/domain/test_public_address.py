@@ -18,6 +18,7 @@ from app.domain.public_address import (
     shape_of,
     trusted_proxy,
     url_on,
+    webhooks_have_own_origin,
 )
 
 ID = "11111111-1111-4111-8111-111111111111"
@@ -138,3 +139,21 @@ def test_forwarded_headers_are_honoured_when_the_app_took_the_visitors_address()
 )
 def test_a_peer_is_only_ever_known_by_its_class(address: str | None, expected: PeerClass) -> None:
     assert classify_peer(address) is expected
+
+
+@pytest.mark.parametrize(
+    ("webhook", "own"),
+    [
+        ("https://hooks.example.nl", True),
+        ("https://planner.example.nl:8443", True),
+        ("http://planner.example.nl", True),
+        ("https://planner.example.nl", False),
+        ("https://planner.example.nl/webhooks", False),
+        ("", False),
+        (None, False),
+    ],
+)
+def test_the_webhooks_have_a_name_of_their_own_when_its_origin_differs(
+    webhook: str | None, own: bool
+) -> None:
+    assert webhooks_have_own_origin("https://planner.example.nl", webhook) is own

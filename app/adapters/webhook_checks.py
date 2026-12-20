@@ -38,6 +38,7 @@ from app.adapters.webex_auth import AuthorizedClient, WebexTokens
 from app.adapters.webhook_selftest import Delivery, deliveries_to_report, self_test
 from app.adapters.webhooks import WEBEX_PATH, WXCC_INBOUND, webex_organisation_path
 from app.config import Settings
+from app.domain.public_address import webhooks_have_own_origin
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,8 @@ class WebhookTargets:
             or an organisation's own ``/webhooks/webex/{organisation}`` (ADR 0131 point 7).
         wxcc_paths: The contact center's addresses that are this scope's own; the first is
             where it registers (the installation's alias and address, or an organisation's own).
+        portal_base: The portal's name when the webhooks have one of their own, else ``None``:
+            the delivery test asks it whether it still serves them (ADR 0124 point 11).
     """
 
     webex_base_url: str
@@ -66,6 +69,7 @@ class WebhookTargets:
     wxcc_secret: str | None
     webex_path: str = WEBEX_PATH
     wxcc_paths: tuple[str, ...] = (WXCC_INBOUND.registered_path, WXCC_INBOUND.path)
+    portal_base: str | None = None
 
     @property
     def base(self) -> str:
@@ -173,12 +177,14 @@ def webhook_targets(settings: Settings) -> WebhookTargets:
     registered with it and nothing is tested.
     """
     webex, wxcc = settings.webex_webhook_secret, settings.wxcc_webhook_secret
+    own_name = webhooks_have_own_origin(settings.public_base_url, settings.webhook_base_url)
     return WebhookTargets(
         webex_base_url=settings.webex_api_base_url,
         wxcc_base_url=settings.wxcc_api_base_url,
         webhook_base=settings.webhook_base,
         webex_secret=(webex.get_secret_value() or None) if webex else None,
         wxcc_secret=(wxcc.get_secret_value() or None) if wxcc else None,
+        portal_base=settings.public_base_url if own_name else None,
     )
 
 
@@ -249,6 +255,7 @@ async def send_test_events(
         now=now,
         webex_path=targets.webex_path,
         wxcc_path=targets.wxcc_paths[0],
+        portal_base=targets.portal_base,
     )
 
 

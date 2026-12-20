@@ -156,6 +156,18 @@ def origin_of(url: str) -> str:
     return f"{parts.scheme}://{host}{port}"
 
 
+def webhooks_have_own_origin(public_base_url: str, webhook_base_url: str | None) -> bool:
+    """Whether ``WEBHOOK_BASE_URL`` names an origin other than the portal's own.
+
+    The one rule for "the webhooks have a name of their own" (ADR 0124 point 11): the address
+    check probes it separately and the delivery test asks the portal's name whether it still
+    serves webhooks.
+    """
+    return bool(webhook_base_url) and origin_of(webhook_base_url or "") != origin_of(
+        public_base_url
+    )
+
+
 def url_on(public_base_url: str, path: str) -> str:
     """Return ``path`` on the public address: the one way a link is built (ADR 0086 point 4)."""
     return f"{public_base_url.rstrip('/')}{path}"

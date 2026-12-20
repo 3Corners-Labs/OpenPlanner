@@ -347,6 +347,56 @@ own, IPv4 comes first), but an egress firewall on the host must cover IPv6 as we
 (`scripts/check-proxy.sh`, `ipv6_client_check`). With a reverse proxy of your own, the same holds
 for its network: it must see and pass on the visitor's address for IPv4 and IPv6 alike.
 
+### Webhooks behind your own proxy or ingress (ADR 0124 point 11)
+
+The platforms call `/webhooks/*` from the internet, without a login. The bundled proxy gives that
+path a rule of its own (`docs/install.md`, *Webhooks*); a proxy, WAF or ingress of your own has to
+keep the same contract. Each point is something the bundled proxy does and `make proxy-check`
+asserts.
+
+1. **Let through `POST /webhooks/*` and nothing else, from outside, when the portal is internal.**
+   Give the webhooks a name of their own (`WEBHOOK_BASE_URL`) and publish only that name; the
+   portal's name answers `/webhooks/*` with 404. Two names behind one listener must not be asked
+   for over each other's handshake (a request's `Host` must be the name its TLS handshake asked
+   for; Caddy's `strict_sni_host`, nginx `ssl_reject_handshake` for names it does not serve,
+   Traefik's host rule per router).
+2. **Hand on the caller's address from a trusted hop.** The application takes the address the
+   server derived from `FORWARDED_ALLOW_IPS` and nothing a caller wrote. Name the hops in front
+   as single addresses, send `X-Forwarded-For` with the caller appended or replaced (never a
+   caller's own value passed through), or speak the PROXY protocol at a layer-4 balancer and end
+   it at the proxy: the application never reads it. Without this a list of networks on a webhook
+   address cannot be evaluated, and every call to such an address is refused (`source_unknown`).
+3. **The size limit: 64 KiB**, on the path, before the body is read in full, and a deadline for
+   reading the body (the application has none of its own).
+4. **No bodies in an access log.** A delivery's body and path are not for a log; log the status
+   and the timing.
+5. **An allow-list at the edge where the edge can do it.** The contact center publishes the
+   addresses its deliveries come from (the tenant's region); the video platform publishes none.
+   The application's own lists per connection are defence in depth, never the only protection.
+6. **Check it with the signed test delivery.** `python -m app.cli webhooks-health`, or *Test
+   delivery* on *Koppelingen*, sends signed test events through `WEBHOOK_BASE_URL` and shows, for
+   each, the address the application saw the call come from. Read it before you rely on a list:
+   it must be the address the chain is meant to keep (this server's own outbound address when the
+   test goes out and in again, a hop of yours when the chain does not hand the caller on). It also
+   asks the portal's name for `/webhooks/webex` with a wrong signature: anything but a 404 there
+   is the portal's name still serving webhooks. A portal name that cannot be reached from this
+   server counts as refusing (an internal name is meant to be), so a typo in `PUBLIC_BASE_URL`
+   hides this check: confirm the name once from outside. The address is the one the application
+   derived, never a forwarded header, and it is shown to anyone who may run the test.
+
+Three set-ups cannot use a list of networks in the application, and the list is refused rather
+than passed:
+
+- **A proxy trusted by a network, not an address** (an ingress whose pods change): any pod in the
+  range could hand the application an address. Pin the ingress as single addresses (the chart's
+  `ingressAddresses`, `docs/kubernetes.md`), or keep the list at the edge.
+- **A content delivery network in front of the proxy.** The caller the proxy sees is the
+  network's address, and listing it would admit every customer of the network. No list belongs
+  there; the signature is the protection, and the network's own rules the rest.
+- **A supplier that calls a public name from a private address** (split DNS). The caller is
+  private while the public address is public, so the application refuses the call as
+  `source_unknown`. Give the supplier the public name, or keep the list at the edge.
+
 ### TLS from a proxy on another machine to web (ADR 0091 point 3)
 
 With the bundled proxy the hop to `web` is plain HTTP on the `edge` network of one host, a

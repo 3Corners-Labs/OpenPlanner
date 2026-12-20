@@ -643,6 +643,11 @@ narrows who may reach the pod to the controller's own pods, so only they can han
 `X-Forwarded-For` it trusts. A content delivery network in front of the ingress hides the caller
 behind its own address: do not list on such an address either.
 
+The contract an ingress of your own keeps for `/webhooks/*` (a name of its own, `POST` only, 64 KiB
+and a body deadline, no bodies in the access log, the caller's address handed on from a pinned
+hop) is in `docs/runbook.md`, *Webhooks behind your own proxy or ingress*; `webhooks-health` shows
+the address the application saw, which is how you check it on this cluster.
+
 ## Troubleshooting
 
 | You see | Cause and fix |

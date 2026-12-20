@@ -4988,6 +4988,15 @@ msgstr "Not found: no secret configured, or the webhook address does not reach O
 msgid "admin.integrations.outcome.network_refused"
 msgstr "Refused for the network: a list of allowed networks applies to this address. It holds the platform's ranges, not this server's address, so this test cannot pass there; the platform's own deliveries can."
 
+msgid "admin.integrations.outcome.portal_refuses"
+msgstr "The portal's name does not serve webhooks, as it should."
+
+msgid "admin.integrations.outcome.portal_serves"
+msgstr "The portal's name still serves /webhooks/*: the webhook host is not the only name that takes webhooks. Make the portal's name refuse them with a 404 (the proxy's rule, docs/install.md, or your own proxy's)."
+
+msgid "admin.integrations.delivery.seen"
+msgstr "The application saw the call come from {address}. A list of allowed networks must hold this address, or the address of the chain in front of it once that hands it on."
+
 msgid "admin.integrations.outcome.rate_limited"
 msgstr "Too many requests; try again in a minute."
 
