@@ -492,7 +492,8 @@ class Field:
         label: Visible label.
         kind: ``text``, ``number``, ``time`` (24-hour text), ``date`` (dd-mm-yyyy text),
             ``datetime`` (a date input plus a 24-hour ``{name}_time`` input; value
-            ``YYYY-MM-DDTHH:MM``), ``textarea`` or ``select``.
+            ``YYYY-MM-DDTHH:MM``), ``textarea``, ``select`` or ``secret`` (a write-only
+            password input that shows whether one is stored, ADR 0135).
         value: Current or submitted value.
         hint: Help text, linked with ``aria-describedby``.
         error: Message for this field, linked the same way.
@@ -503,6 +504,7 @@ class Field:
         more: The input's section of the manual (rendered HTML), shown in an (i) disclosure
             (ADR 0033).
         more_link: The help page anchored at that section.
+        secret_set: For ``kind="secret"``: whether a secret is stored (ADR 0135 point 1).
     """
 
     name: str
@@ -517,6 +519,7 @@ class Field:
     attributes: Mapping[str, str] = field(default_factory=dict)
     more: str | None = None
     more_link: str | None = None
+    secret_set: bool = False
 
     @property
     def described_by(self) -> str:

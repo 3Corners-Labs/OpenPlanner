@@ -82,7 +82,6 @@ def _back(org: str, done: str) -> Response:
 
 def webex_fields(form: FormData, stored: WebexConnection | None, _: BoundGettext) -> list[Field]:
     """Return the Webex connection's inputs; the secrets are write-only."""
-    secret_hint = _("admin.channels.secret_hint_set")
     return [
         Field(
             "wx_client_id",
@@ -95,20 +94,18 @@ def webex_fields(form: FormData, stored: WebexConnection | None, _: BoundGettext
         secret_field(
             "wx_client_secret",
             _("admin.webex.client_secret"),
-            secret_hint
-            if stored and stored.has_client_secret
-            else _("admin.webex.client_secret_hint"),
+            _("admin.webex.client_secret_hint"),
             form,
-            required=not (stored and stored.has_client_secret),
+            is_set=bool(stored and stored.has_client_secret),
+            required=True,
         ),
         secret_field(
             "wx_refresh_token",
             _("admin.webex.refresh_token"),
-            secret_hint
-            if stored and stored.has_refresh_token
-            else _("admin.webex.refresh_token_hint"),
+            _("admin.webex.refresh_token_hint"),
             form,
-            required=not (stored and stored.has_refresh_token),
+            is_set=bool(stored and stored.has_refresh_token),
+            required=True,
         ),
         Field(
             "wx_api_base_url",
