@@ -7,11 +7,12 @@ Docker. The real proxy is exercised by ``scripts/check-proxy.sh`` in CI.
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
@@ -35,7 +36,16 @@ echo "$1:${PROXY_PROTOCOL_DIRECTIVE-unset}" >> "$CADDY_LOG.protocol"
 printf '%s\n' "$1:${PROXY_LOG_DIRECTIVE-unset}" | head -n 2 >> "$CADDY_LOG.logdir"
 echo "$1:${READ_HEADER_TIMEOUT-} ${READ_BODY_TIMEOUT-} ${WRITE_TIMEOUT-} ${IDLE_TIMEOUT-}" \
   >> "$CADDY_LOG.timeouts"
-if [ "$1" = run ]; then sleep "${CADDY_RUN_SECONDS:-0}"; fi
+if [ "$1" = run ]; then
+  {
+    printf 'main<%s>\n' "${WEBHOOK_MAIN_RULE-unset}"
+    printf 'site<%s>\n' "${WEBHOOK_SITE_DIRECTIVE-unset}"
+    printf 'networks<%s>\n' "${WEBHOOK_NETWORKS-unset}"
+    printf 'http<%s>\n' "${HTTP_SITE_ADDRESSES-unset}"
+    printf 'host<%s>\n' "${WEBHOOK_HOST-unset}"
+  } >> "$CADDY_LOG.webhooks"
+  sleep "${CADDY_RUN_SECONDS:-0}"
+fi
 if [ "$1" = reload ] && [ -n "${CADDY_RELOAD_FAILS:-}" ]; then exit 1; fi
 """
 
@@ -68,6 +78,8 @@ class Outcome:
     timeouts: list[str]
     report: dict[str, str]
     protocol: str
+    webhooks: dict[str, str] = field(default_factory=dict)
+    """What the Caddyfile reads for ``/webhooks/*`` (ADR 0124 point 11), by variable."""
 
 
 def run(bin_dir: Path, tmp_path: Path, run_seconds: int = 0, **env: str) -> Outcome:
@@ -108,7 +120,13 @@ def run(bin_dir: Path, tmp_path: Path, run_seconds: int = 0, **env: str) -> Outc
     timeouts = timeouts_log.read_text().splitlines() if timeouts_log.exists() else []
     protocol_log = Path(f"{log}.protocol")
     protocol = protocol_log.read_text() if protocol_log.exists() else ""
-    for used in (idp_log, web_log, trusted_log, timeouts_log, protocol_log):
+    webhooks_log = Path(f"{log}.webhooks")
+    webhooks = dict(
+        re.findall(r"^(\w+)<(.*?)>$", webhooks_log.read_text(), re.MULTILINE | re.DOTALL)
+        if webhooks_log.exists()
+        else []
+    )
+    for used in (idp_log, web_log, trusted_log, timeouts_log, protocol_log, webhooks_log):
         used.unlink(missing_ok=True)  # the next run in the same test starts its own
     state = status / "state"
     report = dict(
@@ -125,6 +143,7 @@ def run(bin_dir: Path, tmp_path: Path, run_seconds: int = 0, **env: str) -> Outc
         timeouts,
         report,
         protocol,
+        webhooks,
     )
 
 
@@ -409,7 +428,7 @@ def test_a_range_that_trusts_every_address_is_refused(
     outcome = run(bin_dir, tmp_path, **COMPOSE, PROXY_TRUSTED_NETWORKS=f"192.0.2.10 {everything}")
 
     assert outcome.returncode == 1
-    assert "trusts every address" in outcome.stderr
+    assert "matches every address" in outcome.stderr
     assert outcome.logged == []
 
 
@@ -754,7 +773,7 @@ def test_the_proxy_protocol_waits_as_long_as_the_portal_allows_for_headers(
 @pytest.mark.parametrize(
     ("networks", "refusal"),
     [
-        ("0.0.0.0/0", "trusts every address"),
+        ("0.0.0.0/0", "matches every address"),
         ("lb.example.nl", "is not an IP address or CIDR range"),
         ("192.0.2.20 }\nimport /etc/passwd", "is not an IP address or CIDR range"),
         (" ".join(f"192.0.2.{n}" for n in range(1, 34)), "at most 32 entries, 33 given"),
@@ -850,3 +869,109 @@ def test_a_start_without_a_document_is_one_line(bin_dir: Path, tmp_path: Path) -
     assert [(line["logger"], line["msg"]) for line in proxy_log(tmp_path)] == [
         ("entrypoint", "the proxy started with the host's settings")
     ]
+
+
+# ADR 0124 point 11: the webhook rule, the host of its own and the networks the host admits.
+
+
+def test_webhooks_go_through_the_rule_on_the_portals_name_by_default(
+    bin_dir: Path, tmp_path: Path
+) -> None:
+    outcome = run(bin_dir, tmp_path, **COMPOSE)
+
+    assert outcome.returncode == 0, outcome.stderr
+    assert outcome.webhooks["main"] == "import webhook_rules"
+    assert outcome.webhooks["site"] == ""
+    assert outcome.webhooks["networks"] == "unset"  # any source: the application's own lists
+    assert outcome.webhooks["http"] == f"http://{COMPOSE['TLS_DOMAIN']}:8080"
+    assert outcome.webhooks["host"] == ""
+
+
+def test_webhook_networks_become_one_refusal_before_the_application(
+    bin_dir: Path, tmp_path: Path
+) -> None:
+    outcome = run(
+        bin_dir,
+        tmp_path,
+        **COMPOSE,
+        WEBHOOK_PROXY_NETWORKS="198.51.100.0/24, 192.0.2.10\n2001:db8::/48",
+    )
+
+    assert outcome.returncode == 0, outcome.stderr
+    assert outcome.webhooks["networks"] == "198.51.100.0/24 192.0.2.10 2001:db8::/48"
+    assert "admitted from: 198.51.100.0/24 192.0.2.10 2001:db8::/48 only" in outcome.stdout
+
+
+@pytest.mark.parametrize(
+    ("networks", "refusal"),
+    [
+        ("0.0.0.0/0", "matches every address"),
+        ("::/0", "matches every address"),
+        ("192.0.2.1 10.0.0.0/00", "matches every address"),
+        ("hooks.example.nl", "is not an IP address or CIDR range"),
+        ("192.0.2.20 }\nimport /etc/passwd", "is not an IP address or CIDR range"),
+        (" ".join(f"192.0.2.{n}" for n in range(1, 34)), "at most 32 entries, 33 given"),
+        (",", "names no address"),
+    ],
+)
+def test_webhook_networks_follow_the_rules_of_every_list_of_the_edge(
+    bin_dir: Path, tmp_path: Path, networks: str, refusal: str
+) -> None:
+    outcome = run(bin_dir, tmp_path, **COMPOSE, WEBHOOK_PROXY_NETWORKS=networks)
+
+    assert outcome.returncode == 1
+    assert "WEBHOOK_PROXY_NETWORKS: " in outcome.stderr
+    assert refusal in outcome.stderr
+    assert outcome.logged == []
+
+
+def test_a_webhook_host_of_its_own_serves_webhooks_alone_and_the_portal_refuses_them(
+    bin_dir: Path, tmp_path: Path
+) -> None:
+    outcome = run(bin_dir, tmp_path, **COMPOSE, WEBHOOK_BASE_URL="https://Hooks.Example.nl/")
+
+    assert outcome.returncode == 0, outcome.stderr
+    assert outcome.webhooks["host"] == "hooks.example.nl"
+    assert outcome.webhooks["site"] == "import /etc/caddy/webhooks-site.caddy"
+    assert outcome.webhooks["main"] == "error 404"
+    assert outcome.webhooks["http"] == (
+        f"http://{COMPOSE['TLS_DOMAIN']}:8080, http://hooks.example.nl:8080"
+    )
+    assert "served on their own name hooks.example.nl" in outcome.stdout
+
+
+def test_the_webhook_address_on_the_portals_own_name_is_no_host_of_its_own(
+    bin_dir: Path, tmp_path: Path
+) -> None:
+    same = f"https://{COMPOSE['TLS_DOMAIN'].upper()}"
+
+    outcome = run(bin_dir, tmp_path, **COMPOSE, WEBHOOK_BASE_URL=same)
+
+    assert outcome.returncode == 0, outcome.stderr
+    assert outcome.webhooks["site"] == ""
+    assert outcome.webhooks["host"] == ""
+    assert outcome.webhooks["main"] == "import webhook_rules"
+
+
+@pytest.mark.parametrize(
+    "odd",
+    [
+        "http://hooks.example.nl",
+        "hooks.example.nl",
+        "https://hooks.example.nl/webhooks",
+        "https://hooks.example.nl:8443",
+        "https://user@hooks.example.nl",
+        "https://hooks",
+        "https://hooks.example.nl {\nimport /etc/passwd\n}",
+        "https://.example.nl",
+        "https://hooks..example.nl",
+    ],
+)
+def test_a_webhook_address_that_is_no_plain_https_host_is_refused(
+    bin_dir: Path, tmp_path: Path, odd: str
+) -> None:
+    outcome = run(bin_dir, tmp_path, **COMPOSE, WEBHOOK_BASE_URL=odd)
+
+    assert outcome.returncode == 1
+    assert "WEBHOOK_BASE_URL" in outcome.stderr
+    assert outcome.logged == []

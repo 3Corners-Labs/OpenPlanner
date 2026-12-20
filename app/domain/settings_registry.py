@@ -587,6 +587,19 @@ REGISTRY: tuple[SettingSpec, ...] = (
         in_config=False,
     ),
     S(
+        "webhook_proxy_networks",
+        K.STRING,
+        "",
+        _B,
+        T.HOST,
+        "The only sources the bundled proxy lets through to /webhooks/* (proxy.env, ADR 0124 point "
+        "11): addresses or CIDR ranges, at most 32, never a range of length 0. Every other call is "
+        "refused with a 403 before the application sees it. Empty: any source; the application's "
+        "own lists and the signature still apply. The host's alone: a protection is not switched "
+        "off from the portal.",
+        in_config=False,
+    ),
+    S(
         "proxy_portal_locked",
         K.STRING,
         "",

@@ -24,6 +24,17 @@ publicBaseUrl: ""
 # Docker host before its edge network became dual-stack (docs/runbook.md, Visitors over IPv6).
 forwardedAllowIps: ""
 allowAnyForwarder: false
+# The other way to name the ingress (ADR 0124 step 5b): its own addresses, single hosts only (an
+# address, /32 or /128), a list. One value then does two things: uvicorn trusts X-Forwarded-For
+# from these addresses and nobody else (FORWARDED_ALLOW_IPS), so a list of source networks on a
+# webhook address can be evaluated, and, with networkPolicy.enabled, only these addresses may
+# connect to the pod (an ipBlock each, instead of ingressNamespaceLabels and ingressPodLabels,
+# which it refuses beside it). Set it or forwardedAllowIps, not both. It needs a controller that keeps its addresses: a Service with a
+# fixed address in front of it that the controller's own traffic leaves from, a controller on host
+# networking (its nodes' addresses), or pod addresses the CNI assigns from a pool you fix for it;
+# otherwise a pod that restarts on another address is refused, and so is every call
+# (docs/kubernetes.md, Webhook source networks and the ingress).
+ingressAddresses: []
 
 # Settings of the application that are not secret, as environment variables (.env.example lists
 # them): the login (OIDC_DISCOVERY_URL, OIDC_CLIENT_ID, OIDC_ISSUER), the mail server

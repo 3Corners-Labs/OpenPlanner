@@ -91,7 +91,15 @@ seccompProfile:
 
 
 {{/*
-Whether forwardedAllowIps names single hosts only, read as the application reads it
+Who the application trusts X-Forwarded-For from (FORWARDED_ALLOW_IPS): the ingress pinned as single
+addresses (ingressAddresses, ADR 0124 step 5b), else forwardedAllowIps as written.
+*/}}
+{{- define "openplanner.trust" -}}
+{{- if .Values.ingressAddresses -}}{{ join "," .Values.ingressAddresses }}{{- else -}}{{ .Values.forwardedAllowIps }}{{- end -}}
+{{- end -}}
+
+{{/*
+Whether the trust (openplanner.trust) names single hosts only, read as the application reads it
 (app/domain/webhook_sources.py, ProxyChain.standing_faults): comma separated, and each entry an
 IPv4 address with no suffix or /32, or an IPv6 address in hex groups with no suffix or /128. `*`,
 a range and an entry that is no address (a name, a socket path) are not single hosts: any pod
@@ -101,7 +109,8 @@ has a list of source networks (ADR 0124 point 4, source_unknown). tests/deploy/t
 holds the two readings to one table.
 */}}
 {{- define "openplanner.trustIsSingleHosts" -}}
-{{- $single := and (ne (trim .Values.forwardedAllowIps) "") (not .Values.allowAnyForwarder) -}}
+{{- $trust := include "openplanner.trust" . -}}
+{{- $single := and (ne (trim $trust) "") (not .Values.allowAnyForwarder) -}}
 {{- $octet := "(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])" -}}
 {{- $v4 := printf "^%s(\\.%s){3}(/32)?$" $octet $octet -}}
 {{- $g := "[0-9A-Fa-f]{1,4}" -}}
@@ -116,7 +125,7 @@ holds the two readings to one table.
   (printf "%s:(:%s){1,6}" $g $g)
   (printf ":((:%s){1,7}|:)" $g) -}}
 {{- $v6 := printf "^(%s)(/128)?$" (join "|" $v6forms) -}}
-{{- range splitList "," .Values.forwardedAllowIps -}}
+{{- range splitList "," $trust -}}
 {{- $entry := trim . -}}
 {{- if and $entry (not (or (regexMatch $v4 $entry) (regexMatch $v6 $entry))) -}}
 {{- $single = false -}}
@@ -132,11 +141,23 @@ holds the two readings to one table.
 
 {{/* Fail the render on a combination of values that cannot work (ADR 0114, ADR 0124 step 5a). */}}
 {{- define "openplanner.checks" -}}
-{{- if and (eq (trim .Values.forwardedAllowIps) "") (not .Values.allowAnyForwarder) -}}
-{{- fail "forwardedAllowIps is required: the ingress controller's pod addresses (or set allowAnyForwarder: true knowingly)" -}}
+{{- if and .Values.ingressAddresses (ne (trim .Values.forwardedAllowIps) "") -}}
+{{- fail "ingressAddresses and forwardedAllowIps are two ways to name the ingress: set one" -}}
+{{- end -}}
+{{- if and .Values.ingressAddresses (or .Values.networkPolicy.ingressNamespaceLabels .Values.networkPolicy.ingressPodLabels) -}}
+{{- fail "ingressAddresses names the ingress as the policy's peers: networkPolicy.ingressNamespaceLabels and ingressPodLabels would be ignored, so set one way" -}}
+{{- end -}}
+{{- if and .Values.ingressAddresses .Values.allowAnyForwarder -}}
+{{- fail "ingressAddresses pins the ingress and allowAnyForwarder trusts every sender: set one" -}}
+{{- end -}}
+{{- if and .Values.ingressAddresses (not (include "openplanner.trustIsSingleHosts" .)) -}}
+{{- fail "ingressAddresses must be single addresses (an IPv4 or IPv6 address, or /32 or /128): a range is what forwardedAllowIps is for" -}}
+{{- end -}}
+{{- if and (eq (trim (include "openplanner.trust" .)) "") (not .Values.allowAnyForwarder) -}}
+{{- fail "forwardedAllowIps or ingressAddresses is required: the ingress controller's pod addresses (or set allowAnyForwarder: true knowingly)" -}}
 {{- end -}}
 {{- if and (include "openplanner.truthy" (default "" (index .Values.env "WEBHOOK_SOURCE_NETWORKS_REQUIRED"))) (not (include "openplanner.trustIsSingleHosts" .)) -}}
-{{- fail "env.WEBHOOK_SOURCE_NETWORKS_REQUIRED is on, but forwardedAllowIps is not single hosts: every webhook would be refused as source_unknown. Pin the ingress to single addresses, or leave the switch off and keep the list at the edge (docs/kubernetes.md, Webhook source networks and the ingress)" -}}
+{{- fail "env.WEBHOOK_SOURCE_NETWORKS_REQUIRED is on, but the trust (ingressAddresses or forwardedAllowIps) is not single hosts: every webhook would be refused as source_unknown. Pin the ingress to single addresses, or leave the switch off and keep the list at the edge (docs/kubernetes.md, Webhook source networks and the ingress)" -}}
 {{- end -}}
 {{- with .Values.webhookIngress -}}
 {{- if .enabled -}}

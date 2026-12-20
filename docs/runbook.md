@@ -508,7 +508,10 @@ Day to day:
   .env.update up -d` keeps the proxy in the stack. No host builds the proxy: `deploy/proxy/`
   is built only in CI (and by `make proxy-check`).
 - **Webhooks**: with a public domain, `WEBHOOK_BASE_URL` can stay empty; Webex and WxCC use
-  `PUBLIC_BASE_URL`.
+  `PUBLIC_BASE_URL`. A name of its own (`WEBHOOK_BASE_URL` in `.env` and `proxy.env`) keeps the
+  portal on an internal name; `WEBHOOK_PROXY_NETWORKS` in `proxy.env` admits only some sources to
+  `/webhooks/*`; the proxy answers anything but `POST` with 405 and a body over 64 KiB with 413
+  (`docs/install.md`, *Webhooks*, ADR 0124 point 11).
 - `web` stays reachable on `127.0.0.1:8000` of the host itself, without the proxy's limits;
   keep shell access to the host restricted.
 - `make proxy-check` (also in CI) runs the whole flow against Pebble, Let's Encrypt's test CA,

@@ -57,7 +57,7 @@ spec:
           env:
             {{- include "openplanner.env" . | nindent 12 }}
             - name: FORWARDED_ALLOW_IPS
-              value: {{ if .Values.forwardedAllowIps }}{{ .Values.forwardedAllowIps | quote }}{{ else }}"*"{{ end }}
+              value: {{ if include "openplanner.trust" . }}{{ include "openplanner.trust" . | quote }}{{ else }}"*"{{ end }}
             {{- if .Values.webTls.enabled }}
             - {name: WEB_TLS_CERT_FILE, value: /web-tls/tls.crt}
             - {name: WEB_TLS_KEY_FILE, value: /web-tls/tls.key}
