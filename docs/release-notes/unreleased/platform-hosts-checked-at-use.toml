@@ -1,0 +1,9 @@
+[[note]]
+kind = "security"
+nl = "Een API-adres dat een organisatie in het portal intypt (Webex, contact center, sms-gateway) wordt bij elk gebruik opnieuw gecontroleerd: het moet publiek zijn en de aanroep gaat naar het gecontroleerde adres. Een intern of omgeleid adres wordt geweigerd voordat er iets is verstuurd."
+en = "An API address that an organisation types in the portal (Webex, contact center, SMS gateway) is checked again at every use: it must be public and the call goes to the address that was checked. An internal or redirected address is refused before anything is sent."
+
+[[note]]
+kind = "upgrade"
+nl = "Een API-adres van Webex, het contact center of de sms-gateway dat naar een intern adres wijst, werkt in productie niet meer. Een stand-in voor een platform op een intern adres blijft werken op een installatie die niet op productie staat."
+en = "An API address of Webex, the contact center or the SMS gateway that points at an internal address no longer works in production. A stand-in for a platform on an internal address keeps working on an installation that is not set to production."
