@@ -23,10 +23,14 @@ documented, so an account that says the address is no user, or no host, wins ove
 ``reads_host`` and ``reads_account`` say which read is worth asking after which answer, so the
 adapter asks no more than the rule uses.
 
-An answer that is no clear yes or no (busy, unreachable, an unexpected status) leaves the cause
-``UNKNOWN``: the finding then says what it said before, never a guess. The account is read only
-when the application holds the scope for it, which is optional (``docs/runbook.md``). The
-causes are what the answers make most likely, not proof: the texts say so.
+An answer to one of the first two reads that is no clear yes or no (busy, unreachable, an
+unexpected status) leaves the cause ``UNKNOWN``: the finding then says what it said before,
+never a guess. The account only refines what the host read showed. It is read only when the
+application holds the scope for it, which is optional (``docs/runbook.md``), and an account
+that cannot be read, for want of that scope or of a clear answer, leaves the cause at what
+the host read showed (``WRITE_SCOPE`` or ``HOST``), never at ``UNKNOWN``: the platform did
+answer about the host. The causes are what the answers make most likely, not proof: the texts
+say so.
 """
 
 from dataclasses import dataclass
@@ -86,8 +90,8 @@ def refusal_cause(
     Args:
         app_read: Status of reading meetings without a host; ``None`` without an answer.
         host_read: Status of reading the host's meetings; ``None`` when not asked or unanswered.
-        account: The host's account; ``None`` when it was not asked for or the application
-            may not read accounts.
+        account: The host's account; ``None`` when it was not asked for, the application may
+            not read accounts, or the platform gave no clear answer about it.
     """
     if app_read in APP_REFUSED:
         return RefusalCause.NOT_AUTHORISED

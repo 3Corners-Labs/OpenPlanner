@@ -134,7 +134,8 @@ link: no participant data; its `task:new` and `task:ended` are kept as event kin
 `integration_reports` (row `wxcc_probe`), replaced by the next check. A request event (`integration.request`, ADR 0068) records each
 call to Webex and WxCC made for a booking as method, path without its query string, status,
 duration, the platform's tracking id and the version: never a body, a query or a header, so
-neither the host's address (a query parameter of `DELETE /meetings`) nor a participant's first name
+neither the host's address (a query parameter of `DELETE /meetings`, of the status reads and of
+the reads after a refused probe meeting, as Webex's API takes it) nor a participant's first name
 (the work item body) reaches it. Request events are kept `INTEGRATION_REQUEST_RETENTION_DAYS`
 (default 30). The definitions of
 custom fields (`group_form_fields`: keys, labels, options) are the organisation's questions,

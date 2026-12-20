@@ -1904,7 +1904,7 @@ msgid "call.hint.meeting.rejected_400"
 msgstr "Webex weigerde de meeting; het antwoord van Webex staat hierboven. Vaak is de Webex-host van deze dienst (Instellingen) geen gebruiker met een Meetings-licentie in de Webex-organisatie van de Service App, of mag de Service App niet namens die host plannen. Druk bij de dienst op Koppeling controleren: die plant een proefmeeting zoals een afspraak dat doet. Een nieuwe of verplaatste afspraak probeert het opnieuw."
 
 msgid "call.hint.meeting.rejected_403"
-msgstr "Webex weigerde de toegang: de Service App mist de scope om meetings te plannen, is niet geautoriseerd door een beheerder van de Webex-organisatie, of mag niet plannen voor de Webex-host van deze dienst. Druk bij de dienst op Koppeling controleren: die zegt welke van de drie het is en wat er moet veranderen. Een nieuwe of verplaatste afspraak probeert het opnieuw."
+msgstr "Webex weigerde de toegang: de Service App mist de scope om meetings te plannen, is niet geautoriseerd door een beheerder van de Webex-organisatie, of mag niet plannen voor de Webex-host van deze dienst. Druk bij de dienst op Koppeling controleren: die zoekt de oorzaak verder uit en zegt wat er moet veranderen. Een nieuwe of verplaatste afspraak probeert het opnieuw."
 
 msgid "call.hint.meeting.rejected_404"
 msgstr "Webex kent de Webex-host van deze dienst niet. Controleer het e-mailadres onder Instellingen."

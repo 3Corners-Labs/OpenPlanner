@@ -546,7 +546,9 @@ async def test_a_host_on_a_site_names_the_site(sites: list[Any]) -> None:
 
 
 @pytest.mark.parametrize("people", [403, 404, 503])
-async def test_without_the_people_scope_the_cause_is_the_host_without_more(people: int) -> None:
+async def test_an_account_that_cannot_be_read_leaves_the_cause_at_the_host_without_more(
+    people: int,
+) -> None:
     handler, _ = _refusing(people=people)
 
     refusal = await _meetings(handler).scheduling_refusal(HOST_ADDRESS)
