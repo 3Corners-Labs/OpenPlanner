@@ -152,3 +152,11 @@ and by whom: a person, the system (automatic updates), the updater on the server
 itself outside the portal. When the version was changed outside the portal (by the installer or
 by hand on the server), a notice says so. The same events are in the audit log; a link goes
 to the update events there.
+
+## Offline installations
+
+An installation without a route to GitHub takes releases from release bundles (the runbook,
+*Offline updates*): the host updater announces the newest bundle in its source directory, and
+this page then offers that release like any other. The request, the backup, the health check and
+the rollback are the same. A bundle that is altered or not signed by the release workflow is refused
+(`signature_invalid`); nothing of it is loaded.

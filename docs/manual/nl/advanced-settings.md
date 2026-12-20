@@ -6,7 +6,7 @@ kunnen het bekijken. De superuser kan een deel van de instellingen wijzigen; de 
 alleen.
 
 Geheime waarden, zoals wachtwoorden en sleutels, worden nooit getoond: alleen of ze zijn
-ingesteld.
+ingesteld. Een ingesteld geheim toont **Ingesteld** met een uitklapper **Vervangen**; een ontbrekend geheim toont **Niet ingesteld** en het invoerveld.
 
 Het scherm heeft vier tabbladen onder de titel:
 
