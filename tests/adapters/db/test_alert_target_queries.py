@@ -47,8 +47,11 @@ async def test_deleting_an_organisation_deletes_its_sealed_records(engine: Async
         OrganisationRow,
     )
     from app.adapters.db.record_names import (
+        HEALTH_REPORT,
+        REGISTRATIONS_REPORT,
         bot_credential_name,
         contact_center_credential_name,
+        organisation_report,
         organisation_tokens_name,
         webex_credential_name,
         webex_tokens_name,
@@ -67,10 +70,15 @@ async def test_deleting_an_organisation_deletes_its_sealed_records(engine: Async
             webex_credential_name(stored.id),
             webex_tokens_name(stored.id),
         )
-        report = organisation_service_app_report(stored.id)
-        tx._session.add(  # type: ignore[attr-defined]  # noqa: SLF001
-            IntegrationReportRow(name=report, body="{}", checked_at=NOW)
+        reports = (
+            organisation_service_app_report(stored.id),
+            organisation_report(REGISTRATIONS_REPORT, stored.id),
+            organisation_report(HEALTH_REPORT, stored.id),
         )
+        for report in reports:
+            tx._session.add(  # type: ignore[attr-defined]  # noqa: SLF001
+                IntegrationReportRow(name=report, body="{}", checked_at=NOW)
+            )
         for name in names:
             tx._session.add(  # type: ignore[attr-defined]  # noqa: SLF001
                 IntegrationCredentialRow(name=name, nonce=b"n", ciphertext=b"c", updated_at=NOW)
@@ -82,5 +90,6 @@ async def test_deleting_an_organisation_deletes_its_sealed_records(engine: Async
         assert await session.get(IntegrationCredentialRow, bot_credential_name(stored.id)) is None
         for name in names:
             assert await session.get(IntegrationCredentialRow, name) is None
-        assert await session.get(IntegrationReportRow, report) is None
+        for report in reports:
+            assert await session.get(IntegrationReportRow, report) is None
         assert (await session.scalars(select(OrganisationRow.id))).all() == []

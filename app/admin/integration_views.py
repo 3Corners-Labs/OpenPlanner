@@ -28,6 +28,7 @@ STATE_LABELS: dict[State, tuple[str, str]] = {
 REASON_LABELS: dict[Reason, str] = {
     Reason.NONE: "",
     Reason.FOREIGN: "admin.integrations.reason.foreign",
+    Reason.OTHER_ADDRESS: "admin.integrations.reason.other_address",
     Reason.OTHER_TARGET: "admin.integrations.reason.other_target",
     Reason.UNFILTERED: "admin.integrations.reason.unfiltered",
     Reason.UNKNOWN_HOST: "admin.integrations.reason.unknown_host",
@@ -48,6 +49,7 @@ OUTCOME_LABELS: dict[Outcome, str] = {
     Outcome.SIGNATURE_REFUSED: "admin.integrations.outcome.signature_refused",
     Outcome.UNSIGNED_ACCEPTED: "admin.integrations.outcome.unsigned_accepted",
     Outcome.NOT_FOUND: "admin.integrations.outcome.not_found",
+    Outcome.NETWORK_REFUSED: "admin.integrations.outcome.network_refused",
     Outcome.RATE_LIMITED: "admin.integrations.outcome.rate_limited",
     Outcome.PROXY_ERROR: "admin.integrations.outcome.proxy_error",
     Outcome.UNREACHABLE: "admin.integrations.outcome.unreachable",
@@ -187,7 +189,7 @@ def check_view(
         tested_base=str(tested.body.get("base", "")) if tested else "",
         deliveries=[
             DeliveryRow(
-                endpoint=f"/webhooks/{d.endpoint}",
+                endpoint=d.address,
                 kind=_(
                     "admin.integrations.delivery.signed"
                     if d.signed

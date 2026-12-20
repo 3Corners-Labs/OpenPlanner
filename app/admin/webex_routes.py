@@ -7,27 +7,36 @@
     POST /admin/organisations/{org}/integrations/webex/delete  integrations.manage
 
 The card shows the connection's state as a written label, what uses it, the form with its
-write-only secrets, and its test: the Service App check with the organisation's tokens, whose
+write-only secrets, its webhooks (their address, secret, pause and buttons are in
+``webex_webhook_routes``), and its test: the Service App check with the organisation's tokens, whose
 verdicts are stored as the organisation's report. Saving the form re-renders the whole page with
 its errors, so that route lives with the page in ``channel_routes``. Every route depends on
 ``integrations.manage`` for the organisation, which ADR 0039 keeps for the superuser.
 """
 
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Request
 from starlette.responses import Response
 
-from app.adapters.db.reports import ReportStore
+from app.adapters.db.reports import (
+    HEALTH_REPORT,
+    REGISTRATIONS_REPORT,
+    ReportStore,
+    organisation_report,
+)
 from app.adapters.integrations import Integrations
 from app.adapters.service_app_check import run_and_store_service_app_check
+from app.adapters.webhooks import WEBEX_INBOUND, webex_organisation_path
 from app.admin import forms
 from app.admin.authz import AdminContext, admin_service
 from app.admin.channel_fields import Manage, integrations_url, secret_field, value_of
 from app.admin.check_audit import TESTED, record_check
 from app.admin.contact_center_routes import connection_service
+from app.admin.delivery_status import delivery_view
 from app.admin.forms import Field, FormData, moment_label
-from app.admin.integration_views import service_app_report
+from app.admin.integration_views import CheckView, check_view, service_app_report
 from app.admin.pages import SameOrigin
 from app.domain.errors import DomainError
 from app.domain.integration_check import SERVICE_APP_CHECK_EVENT, organisation_service_app_report
@@ -39,9 +48,12 @@ from app.domain.webex_connection import (
     state_of,
 )
 from app.domain.webex_connection_service import WebexConnectionService
+from app.domain.webhook_ledger import AddressKey
+from app.domain.webhook_secrets import shown_previous_until
 from app.i18n import BoundGettext
 from app.web.locale import RequestLocale
 from app.web.protection import check_limit, limiter
+from app.web.webhook_ledger import ledger_view
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
 
@@ -145,6 +157,54 @@ async def webex_view(
         "usage": await service.usage(context.principal, org, installation=installation),
         "fields": webex_fields(form, stored, _),
         "report": service_app_report(report, _, lambda at: moment_label(at, tz, locale.code)),
+        "webhooks": await _webhooks_view(request, locale, org, stored, tz),
+    }
+
+
+async def _webhooks_view(
+    request: Request,
+    locale: RequestLocale,
+    org: str,
+    stored: WebexConnection | None,
+    tz: ZoneInfo,
+) -> dict[str, object] | None:
+    """Return the card's part *Webhooks* (ADR 0131 point 7); ``None`` without a connection.
+
+    The secret is never shown: ``shown_previous_until`` says until when the previous one
+    verifies (ADR 0124 point 8).
+    """
+    if stored is None:
+        return None
+    _ = locale.gettext
+    wired: Integrations = request.app.state.integrations
+    settings = request.app.state.settings
+    now = request.app.state.clock.now()
+    made = stored.webhook_secret_at
+    overlap = timedelta(minutes=settings.webhook_secret_overlap_minutes)
+    until = shown_previous_until(made, stored.has_previous_webhook_secret, now, overlap)
+    organisation_id = await admin_service(request).organisation_id(org)
+    checks: CheckView | None = None
+
+    def moment(at: datetime) -> str:
+        return moment_label(at, tz, locale.code)
+
+    if organisation_id is not None:
+        reports = ReportStore(request.app.state.engine)
+        listed = await reports.get(organisation_report(REGISTRATIONS_REPORT, organisation_id))
+        tested = await reports.get(organisation_report(HEALTH_REPORT, organisation_id))
+        checks = check_view(listed, tested, _, moment)
+    return {
+        "address": f"{settings.webhook_base}{webex_organisation_path(org)}",
+        "secret_made": moment(made) if made else "",
+        "previous_until": moment(until) if until else "",
+        "overlap_minutes": settings.webhook_secret_overlap_minutes,
+        "complete": stored.complete,
+        "wired": wired.organisation_webhooks is not None,
+        "paused": not stored.inbound_enabled,
+        "delivery": delivery_view(
+            _, ledger_view(request, AddressKey(WEBEX_INBOUND.source, org)), moment
+        ),
+        "checks": checks,
     }
 
 

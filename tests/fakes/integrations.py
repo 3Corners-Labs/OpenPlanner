@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 
 from app.adapters.group_check import WxccSide
 from app.adapters.webex_meetings import WebexMeetings
+from app.adapters.webhook_checks import WebhookSide
 from app.domain.alert_model import AlertChannelKind, AlertTarget, RenderedAlert
 from app.domain.booking import MeetingRef
 from app.domain.calls import (
@@ -182,10 +183,14 @@ class FakeChecker:
         self.findings = list(findings)
         self.error = error
         self.calls: list[tuple[str, list[str]]] = []
+        self.organisations: list[str] = []
         self.reached = True
 
-    async def check_group(self, group: Group, peers: Sequence[Group]) -> list[Finding] | None:
+    async def check_group(
+        self, group: Group, peers: Sequence[Group], *, organisation: str
+    ) -> list[Finding] | None:
         self.calls.append((group.slug, sorted(p.slug for p in peers)))
+        self.organisations.append(organisation)
         if self.error is not None:
             raise self.error
         return self.findings if self.reached else None
@@ -458,6 +463,8 @@ class FakeWebexConnections:
         self.connections: dict[int, WebexConnection] = {}
         self.unmoved: set[int] = set()
         self.deleted: list[int] = []
+        self.secrets: dict[int, WebhookSecrets] = {}
+        self.swept: list[tuple[list[int], timedelta]] = []
 
     async def get(self, organisation_id: int) -> WebexConnection | None:
         """Return the stored view."""
@@ -468,12 +475,19 @@ class FakeWebexConnections:
     ) -> None:
         """Keep what the sealed record would say about the change."""
         stored = self.connections.get(organisation_id)
+        moves = stored is not None and (
+            (stored.client_id, stored.api_base_url) != (change.client_id, change.api_base_url)
+        )
         self.connections[organisation_id] = WebexConnection(
             change.client_id,
             change.api_base_url,
             bool(change.client_secret) or bool(stored and stored.has_client_secret),
             bool(change.refresh_token) or bool(stored and stored.has_refresh_token),
+            inbound_enabled=stored.inbound_enabled if stored else True,
         )
+        if moves or organisation_id not in self.secrets:
+            self.secrets[organisation_id] = WebhookSecrets(f"made-{organisation_id}", None, now)
+        self._show(organisation_id)
 
     async def delete(self, organisation_id: int) -> None:
         """Forget the connection."""
@@ -492,6 +506,85 @@ class FakeWebexConnections:
             self.connections[organisation_id] = WebexConnection("adopted", None, True, True)
         if plan is not MovePlan.NOTHING:
             self.unmoved.discard(organisation_id)
+
+    async def webhook_secrets(self, organisation_id: int) -> WebhookSecrets | None:
+        """Return the address's secrets, as the sealed record holds them."""
+        return self.secrets.get(organisation_id)
+
+    async def ensure_webhook_secret(self, organisation_id: int, now: datetime) -> bool:
+        """Make a secret for a connection without one."""
+        if organisation_id not in self.connections:
+            return False
+        if organisation_id not in self.secrets:
+            self.secrets[organisation_id] = WebhookSecrets(f"made-{organisation_id}", None, now)
+            self._show(organisation_id)
+        return True
+
+    async def rotate_webhook_secret(self, organisation_id: int, now: datetime) -> bool:
+        """Rotate by the domain's rule."""
+        if organisation_id not in self.connections:
+            return False
+        current = self.secrets.get(organisation_id)
+        count = len(self.secrets) + 1 + (len(current.current) if current else 0)
+        self.secrets[organisation_id] = rotated(current, f"rotated-{count}", now)
+        self._show(organisation_id)
+        return True
+
+    async def set_inbound_enabled(self, organisation_id: int, enabled: bool, now: datetime) -> None:
+        """Pause or resume the stored view."""
+        stored = self.connections.get(organisation_id)
+        if stored is not None:
+            self.connections[organisation_id] = replace(stored, inbound_enabled=enabled)
+
+    async def drop_expired_previous(
+        self, organisation_ids: Sequence[int], now: datetime, overlap: timedelta
+    ) -> int:
+        """Remember the sweep; drop the previous secrets whose overlap ended."""
+        self.swept.append((list(organisation_ids), overlap))
+        dropped = 0
+        for organisation_id in organisation_ids:
+            secrets = self.secrets.get(organisation_id)
+            if secrets is not None and secrets.previous is not None:
+                if secrets.previous_valid_until(now, overlap) is None:
+                    self.secrets[organisation_id] = replace(secrets, previous=None)
+                    dropped += 1
+        return dropped
+
+    def _show(self, organisation_id: int) -> None:
+        """Let the view say what the record now holds."""
+        stored = self.connections[organisation_id]
+        secrets = self.secrets[organisation_id]
+        self.connections[organisation_id] = replace(
+            stored,
+            webhook_secret_at=secrets.rotated_at,
+            has_previous_webhook_secret=secrets.previous is not None,
+        )
+
+
+class FakeOrganisationWebhooks:
+    """``OrganisationWebhooks`` that remembers each registration and answers ``outcome``."""
+
+    def __init__(
+        self, outcome: Registration = Registration.REGISTERED, side: WebhookSide | None = None
+    ) -> None:
+        """Answer ``outcome`` to every registration and ``side`` for every organisation."""
+        self.outcome = outcome
+        self.side_of = side
+        self.calls: list[tuple[int, str, tuple[str, ...]]] = []
+
+    async def side(self, organisation_id: int, organisation: str) -> WebhookSide | None:
+        """Return the organisation's webhook side, as set."""
+        return self.side_of
+
+    async def register_meetings(
+        self,
+        organisation_id: int,
+        organisation: str,
+        hosts: Sequence[str],
+    ) -> Registration:
+        """Remember the call."""
+        self.calls.append((organisation_id, organisation, tuple(hosts)))
+        return self.outcome
 
 
 class FakeReports:
