@@ -17,6 +17,21 @@ web ──Set-Cookie: lang=<locale>──> visitor browser (functional preferenc
 The `lang` cookie stores only a locale code after an explicit choice in the language switcher.
 It identifies nobody and is strictly functional, so no consent banner is needed.
 
+## Controller and processor (ADR 0138)
+
+Who decides about the data of an installation depends on its tenancy (`TENANCY_MODE`, class B):
+
+| Mode | Controller (*verwerkingsverantwoordelijke*) | Processor (*verwerker*) | Where it is written |
+|---|---|---|---|
+| `single` (Enterprise, the default) | the one organisation, or group of organisations, that runs the installation (BP-4, `docs/threat-model.md`) | its hosting party and the providers in the tables below, under that controller's own agreements | the controller's DPIA; this page is its input |
+| `shared` (SaaS) | each organisation, one tenant and one controller of its participants' and staff data | the operator of the installation, for every tenant, under one standard processing agreement; the operator's sub-processors (hosting, the platform's mail and SMS providers, Cisco for Webex Meetings, the bundled identity provider) on one list | the processing agreement and the list of sub-processors (outside the repository, linked from the installation, ADR 0138 point 1); the operator's DPIA annex built from this page; each tenant's own DPIA |
+
+In shared mode the contact center is always the tenant's own (ADR 0138 point 9), so its row
+below names the tenant's provider as the tenant's processor, never the operator's. Production
+refuses `shared` until every build step of ADR 0138 has landed (`tenancy_shared_unfinished`);
+the column *Legal basis owner* of the tables below then reads "the tenant" for every
+organisation of the installation.
+
 ## Outgoing email (WP3, ADR 0022)
 
 ```
