@@ -110,7 +110,9 @@ Center outage), you can switch the group to the own queue for the time being.
 You can only switch back to **Contact center** when the organisation has a contact center to send
 to: its own connection under the organisation's **Channels**, or the installation's connection.
 Otherwise OpenPlanner refuses the choice and the group stays on the own queue. A group that is on
-**Contact center** already stays editable.
+**Contact center** already stays editable. A configuration package that switches a group back to
+**Contact center** is refused the same way in the portal and the API; the host command has no
+such check.
 
 <!-- field: dispatch_fallback -->
 ### Fallback when the contact center fails
