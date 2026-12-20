@@ -10,7 +10,8 @@ A vendored file lives under ``app/web/static/vendor/<name>/`` next to a ``manife
       "checksum": {"version": "3.13.0", "sha256": "<64 hex characters>"}
     }
 
-``checksum`` is absent until the file is placed (ADR 0123 point 3). Renovate moves ``version``
+``checksum`` is absent until the file is placed (ADR 0123 point 3; the SDK of the call page is
+placed and committed since step 2b). Renovate moves ``version``
 only, so a checksum whose own ``version`` differs belongs to an older file: ``checksum_is_current``
 is false until the file and the checksum are replaced together.
 
@@ -58,7 +59,7 @@ class Manifest:
 
     @property
     def vendored(self) -> Path:
-        """The vendored file's path (it may not exist: it is placed, not committed)."""
+        """The vendored file's path (it may not exist where a checkout or an image lacks it)."""
         return self.path.parent / self.file
 
     @property

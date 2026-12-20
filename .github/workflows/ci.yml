@@ -152,7 +152,7 @@ jobs:
         run: >-
           semgrep scan --error --metrics=off
           --config p/python --config p/owasp-top-ten --config p/secrets
-          --config .semgrep/rules.yml app/
+          --config .semgrep/rules.yml --exclude app/web/static/vendor/webex/meetings.min.js app/
 
   gitleaks:
     runs-on: ubuntu-26.04
@@ -286,7 +286,7 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
           "anchore/syft:${SYFT_VERSION}" docker:openplanner:ci -o cyclonedx-json
           > sbom.cdx.json
-      # ADR 0123 point 3: a vendored front-end file is in no image scan; list it when it is placed.
+      # ADR 0123 point 3: a vendored front-end file is in no image scan; the SBOM lists it here.
       - name: SBOM (vendored front-end files)
         run: python3 -m scripts.vendor_sbom sbom.cdx.json
       - name: grype
