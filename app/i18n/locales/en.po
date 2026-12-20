@@ -16167,3 +16167,30 @@ msgstr "Certificate check"
 
 msgid "log.event.staff.suspended_inactive"
 msgstr "Staff suspended after a long absence"
+
+msgid "authz.permission.integrations_view"
+msgstr "View the organisation's integrations"
+
+msgid "admin.org_integrations.view.lead"
+msgstr "The connections your organisation set up itself and what uses them. You read the state only: changes and tests are made by the administrator of the installation. Secrets are stored encrypted and never shown."
+
+msgid "admin.org_integrations.view.used_by"
+msgstr "What uses this connection"
+
+msgid "admin.org_integrations.view.state.default"
+msgstr "Platform default"
+
+msgid "admin.org_integrations.view.webex_lead"
+msgstr "Webex Meetings for your organisation's services, and the contact center when it signs in with this connection."
+
+msgid "admin.org_integrations.view.contact_center_lead"
+msgstr "The connection to the contact center that receives bookings as tasks."
+
+msgid "admin.org_integrations.view.email_lead"
+msgstr "The mail server that sends messages to participants."
+
+msgid "admin.org_integrations.view.sms_lead"
+msgstr "The SMS service for messages to participants."
+
+msgid "admin.org_integrations.view.alerts_lead"
+msgstr "Alerts to the team: email addresses or Webex spaces."

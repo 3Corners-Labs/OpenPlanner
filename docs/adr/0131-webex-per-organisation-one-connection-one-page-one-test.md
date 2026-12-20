@@ -4,7 +4,8 @@ Status: accepted (2026-12-19), requested by the product owner in the conversatio
 2026-12-19, who also decided open point O1 as recommended (point 4). Partly built: steps 0 and 1
 in the pull request that adds this ADR (ADR 0119), step 2 (the Webex connection) in #944,
 step 3 (Meetings per organisation) in #950, step 4 (webhooks per organisation) in #1010;
-steps 5 and 6 are planned; see *Build status*.
+open point O2 (an organisation admin reads *Koppelingen*, decided 2026-12-20) in the decision
+pull request that adds `integrations.view`; steps 5 and 6 are planned; see *Build status*.
 
 This ADR extends:
 - ADR 0032, the organisation's contact-center connection (points 9 to 13);
@@ -177,8 +178,15 @@ That causes four problems:
     - **Editing and testing:** need `integrations.manage` for the organisation. That right is
       locked to the superuser (ADR 0039), as the product owner decided for the contact-center
       connection on 2026-11-09 (issue #684: an organisation admin later).
-    - **Reading the tab:** read-only access for the organisation's admin is open point O2.
-      Until it is decided the tab is not shown to them. This ADR does not change the matrix.
+    - **Reading the tab:** the organisation's admin reads it, read only, with the new right
+      `integrations.view` (organisation level, point O2). It shows, for each service, its state
+      and what uses it, and nothing else: no form, no test, no address, no secret, nothing of
+      the installation or of another organisation. Where the organisation uses the
+      installation's default, the row says *Standaard van het platform* and never what that
+      default is. The page is the same address as the forms: the server shows the forms only to
+      whoever also holds `integrations.manage`, and every other route of the page keeps that
+      right. The auditor does not hold `integrations.view` (it is for administrators only, like
+      the installed components), and a custom role copied from the auditor cannot get it.
 15. **No new personal data and no new outbound field.** Meetings carry what they carry today
     (CLAUDE.md, *Privacy rules*). The connection holds no participant data. The booking's new
     column of point 5 names a connection, not a person, and is not purged. Every change to a
@@ -189,9 +197,12 @@ That causes four problems:
 - **O1. Does the installation's Service App stay?** Decided on 2026-12-19, as recommended: it
   is dropped after one minor (point 4). That gives one rule for Meetings and Contact Center, and
   nothing stays configured in two places.
-- **O2 (open). May an organisation's admin read *Koppelingen*?** Seeing the state, without forms or
-  tests, would let them answer "is our Webex connected?" themselves. It needs a matrix change
-  (`integrations.view` at the organisation level) and is a decision pull request of its own.
+- **O2. May an organisation's admin read *Koppelingen*?** Decided on 2026-12-20 by the product
+  owner: yes, but only the connections the organisation has set up itself and nothing
+  platform-wide. At most a neutral label such as *Standaard van het platform* shows where the
+  organisation uses the installation's default (for example the Service App); never
+  platform-wide detail, secrets or other organisations. Built as `integrations.view` at the
+  organisation level (point 14): a decision pull request, because it changes the matrix.
 
 ## Settings
 
@@ -222,6 +233,7 @@ That causes four problems:
 | 2 | The Webex connection: record, form, Service App check with the organisation's tokens; `webex_cc` reads its OAuth fields from it (expand, point 3). The card's *what uses it* names the contact center; the groups follow with Meetings in step 3 | #944 | merged |
 | 3 | Meetings per organisation: the video provider per organisation, the booking's connection column (migration), the group check per organisation. The card names the groups whose meetings use the connection and counts the upcoming meetings the other connection made (point 6; tasks have no such column, point 5). Until step 4 the group check tells a group on its organisation's own connection that its own webhook addresses are not checked yet | #950 | merged |
 | 4 | Webhooks per organisation: `/webhooks/webex/{organisation}` through the gate, its secret and rotation, *Webhooks registreren* per organisation, the registration check and the delivery test per organisation with the gate's rules for a test (point 11), `webhooks-reset --organisation`. Also the address's pause (point 7, as for the contact center) and the group check of the organisation's own addresses (point 13). As built, *Webhooks registreren* never deletes a Webex webhook, but it renews a `webex_cc` subscription as *Opslaan* does (ADR 0124 point 8): WxCC keeps a subscription's secret, so the new one is made at the organisation's own address before the old one there is removed; nothing at another address is touched | #1010 | merged |
+| O2 | `integrations.view` (organisation level) for the organisation admin and the evaluation admin, read only: the page shows each service's state and what uses it (`app/domain/integrations_summary.py`, `app/admin/integrations_summary_view.py`), the forms only with `integrations.manage` | #PR | merged |
 | 5 | Platform *Koppelingen*: the overview row per organisation; runbook | | planned |
 | 6 | Contract in minor N+1: the contact-center record stops carrying OAuth fields; the installation's fallback ends (if O1 confirms point 4) | | planned |
 

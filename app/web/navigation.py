@@ -539,7 +539,7 @@ OBJECTS = (
                         "organisation.integrations",
                         "admin.tab.organisation_integrations",
                         f"{_ORGANISATION}/integrations",
-                        Permission.INTEGRATIONS_MANAGE,
+                        Permission.INTEGRATIONS_VIEW,
                         "settings",
                         (f"{_ORGANISATION}/integrations/contact-center/provisioning",),
                         wide_subpages=(

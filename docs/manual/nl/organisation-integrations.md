@@ -11,6 +11,23 @@ aan het begin of eind; het scherm weigert een andere sleutel met een melding bij
 koppelingen van de installatie zelf (de Service App van Webex) staan op **Platform → Koppelingen**
 ([uitleg](integrations.md)).
 
+## Alleen lezen voor de beheerder van de organisatie
+
+De beheerder van een organisatie opent hetzelfde scherm en ziet dan een overzicht, geen
+formulieren (ADR 0131, punt O2; besloten op 2026-12-20). Per dienst staan de stand, geschreven als
+woorden en niet alleen als kleur, en wat de dienst gebruikt:
+
+- **Eigen verbinding**: de organisatie heeft de koppeling zelf ingericht en ze is compleet;
+- **Onvolledig**: er is iets opgeslagen, maar er ontbreekt een gegeven;
+- **Standaard van het platform**: de organisatie heeft geen eigen koppeling en gebruikt wat de
+  installatie biedt. Wat dat is, staat hier niet;
+- **Niet gebruikt**: er is geen eigen koppeling en ook geen standaard.
+
+Bij Webex en het contactcenter staan de diensten die de koppeling gebruiken, met een verwijzing
+naar hun instellingen. Het overzicht toont geen geheimen, geen adressen, geen resultaat van een
+controle en niets van andere organisaties of van de installatie. Een koppeling inrichten,
+wijzigen, controleren of testen blijft aan de superuser.
+
 ## Zo test u de koppelingen
 
 Bovenaan het scherm staat de volgorde waarin u test; elke stap linkt naar de kaart die hem doet.

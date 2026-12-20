@@ -10,6 +10,23 @@ in an HTTP header: only the letters A–Z, digits and punctuation, without a spa
 end; the screen refuses another key with a message at the field. The installation's own integrations
 (the Webex Service App) are on **Platform → Integrations** ([more](integrations.md)).
 
+## Read-only for the organisation's admin
+
+An organisation's admin opens the same screen and sees an overview instead of forms (ADR 0131,
+point O2; decided on 2026-12-20). For each service it shows the state, written as words and not
+by colour alone, and what the service uses:
+
+- **Own connection**: the organisation set the connection up itself and it is complete;
+- **Incomplete**: something is stored, but a detail is missing;
+- **Platform default**: the organisation has no connection of its own and uses what the
+  installation offers. What that is, is not shown here;
+- **Not used**: there is no connection of its own and no default either.
+
+For Webex and the contact center the overview names the services that use the connection, with a
+link to their settings. It shows no secrets, no addresses, no result of a check and nothing of
+other organisations or of the installation. Setting up, changing, checking or testing a connection
+stays with the superuser.
+
 ## How to test the integrations
 
 The top of the screen lists the order in which to test; each step links to the card that runs
