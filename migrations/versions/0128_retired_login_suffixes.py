@@ -12,7 +12,7 @@ it keeps routing only the current suffix, as it did, and the rows wait for the n
 Downgrade drops the table; a replaced suffix is then forgotten and its accounts route as an
 organisation login until the setting is put back.
 
-Revision ID: 0125
+Revision ID: 0128
 Revises: 0124
 """
 
@@ -21,7 +21,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0125"
+revision: str = "0128"
 down_revision: str | None = "0124"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
