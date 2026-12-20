@@ -301,3 +301,13 @@ async def test_an_import_entry_left_blank_never_removes_a_global_text(
         ("nl", "home.title"): "Anders",
         ("nl", "note.long"): "Een\nanders",
     }
+
+
+async def test_a_blank_entry_for_a_key_off_the_catalogue_is_still_refused(
+    service: GlobalTextService, uow: InMemoryUnitOfWork
+) -> None:
+    with pytest.raises(DomainError) as error:
+        await service.import_texts(SUPER, "nl", {"gone.key": " ", "home.title": "Anders"})
+
+    assert (error.value.code, error.value.field) == (ErrorCode.INVALID_CONFIGURATION, "gone.key")
+    assert uow.state.global_texts == {}

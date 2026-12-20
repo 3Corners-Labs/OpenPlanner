@@ -42,6 +42,7 @@ class CachedTextOverrides:
         self._group_terms: dict[tuple[int, str, str], str] = {}
         self._global: dict[tuple[str, str], str] = {}
         self._loaded_at: float | None = None
+        self._invalidations = 0
 
     def get(
         self, locale: str, key: str, organisation_id: int | None, group_id: int | None = None
@@ -63,8 +64,12 @@ class CachedTextOverrides:
         self.invalidate()
 
     def invalidate(self) -> None:
-        """Make the next ``refresh`` read the table, whatever its age."""
+        """Make the next ``refresh`` read the table, whatever its age.
+
+        Also when a refresh is reading right now: that read may have started before the change.
+        """
         self._loaded_at = None
+        self._invalidations += 1
 
     async def refresh(self) -> None:
         """Re-read the table unless it was read less than ``REFRESH_SECONDS`` ago.
@@ -77,6 +82,7 @@ class CachedTextOverrides:
         now = self._monotonic()
         if self._loaded_at is not None and now - self._loaded_at < REFRESH_SECONDS:
             return
+        seen = self._invalidations
         try:
             async with self._uow.read() as tx:
                 texts = await tx.get_all_organisation_texts()
@@ -86,4 +92,5 @@ class CachedTextOverrides:
             self._texts, self._group_terms, self._global = texts, group_terms, global_texts
         except Exception as exc:  # a missing table or a busy database must not fail a page
             log.warning("i18n.overrides_refresh_failed", error=type(exc).__name__)
-        self._loaded_at = now
+        if seen == self._invalidations:
+            self._loaded_at = now

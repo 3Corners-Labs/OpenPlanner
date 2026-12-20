@@ -204,3 +204,26 @@ async def test_a_refresh_that_fails_halfway_leaves_every_table_as_it_was(
 
     assert source.get("nl", "booked.text", 1) == "Eigen"
     assert source.get("nl", "greeting", None) == "Oud"
+
+
+async def test_a_save_announced_while_a_refresh_reads_is_read_again_at_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    uow = InMemoryUnitOfWork(two_organisations())
+    uow.state.global_texts = {("nl", "greeting"): "Oud"}
+    source = _source(uow, Ticker())
+    original = InMemoryTransaction.get_global_texts
+
+    async def saved_meanwhile(self: InMemoryTransaction) -> dict[tuple[str, str], str]:
+        texts = await original(self)
+        source.invalidate()  # a save in this process announces itself during the read
+        return texts
+
+    monkeypatch.setattr(InMemoryTransaction, "get_global_texts", saved_meanwhile)
+    await source.refresh()
+    monkeypatch.setattr(InMemoryTransaction, "get_global_texts", original)
+    uow.state.global_texts = {("nl", "greeting"): "Nieuw"}
+
+    await source.refresh()  # no time has passed, yet the announced change is read
+
+    assert source.get("nl", "greeting", None) == "Nieuw"

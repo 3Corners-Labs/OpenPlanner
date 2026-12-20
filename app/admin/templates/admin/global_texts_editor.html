@@ -37,7 +37,7 @@
   <form method="get" action="/admin/settings/texts/{{ text_locale }}" role="search" novalidate>
     <div class="field">
       <label for="find-q">{{ _("admin.global_texts.find.label") }}</label>
-      <input id="find-q" name="q" type="search" value="{{ query }}" maxlength="100">
+      <input id="find-q" name="find" type="search" value="{{ query }}" maxlength="100">
     </div>
     <div class="form-actions">
       <button type="submit" class="button button--secondary">{{ _("admin.global_texts.find.button") }}</button>
@@ -54,7 +54,7 @@
 {% if section or query %}
 <form method="post" action="/admin/settings/texts/{{ text_locale }}" novalidate lang="{{ text_locale }}">
   <input type="hidden" name="_section" value="{{ section }}">
-  <input type="hidden" name="_q" value="{{ query }}">
+  <input type="hidden" name="_find" value="{{ query }}">
   <input type="hidden" name="_page" value="{{ page_number }}">
   <fieldset class="card">
     <legend class="card__legend">{{ query if query else section }}</legend>

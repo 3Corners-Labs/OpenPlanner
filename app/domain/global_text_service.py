@@ -17,7 +17,7 @@ of the Dutch text of the same key (the shipped catalogues are held to the same r
 ``tests/i18n/test_catalogues.py``), so the templates keep receiving the values they ask for.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
 from app.domain.admin import AdminService, record_change, require
@@ -188,6 +188,7 @@ class GlobalTextService:
         """
         await self._authorize(principal)
         self._check_locale(locale)
+        self._check_keys(entries)
         # A file leaves a key it has no text for blank; that never removes a global text.
         translated = {key: text for key, text in entries.items() if text.strip()}
         wanted = self._clean_all(locale, translated)
@@ -229,6 +230,13 @@ class GlobalTextService:
         if (stored or removed) and self._on_change is not None:
             self._on_change()
         return stored, removed
+
+    def _check_keys(self, keys: Iterable[str]) -> None:
+        """Raise ``invalid_configuration`` (field: the key) for a key off the Dutch catalogue."""
+        source = self._shipped[SOURCE_LOCALE]
+        for key in keys:
+            if key not in source:
+                raise DomainError(ErrorCode.INVALID_CONFIGURATION, key)
 
     def _clean_all(self, locale: str, texts: Mapping[str, str | None]) -> dict[str, str | None]:
         """Return the texts to store per key, ``None`` where the shipped text applies.

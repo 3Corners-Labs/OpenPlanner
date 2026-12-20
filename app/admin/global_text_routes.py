@@ -55,8 +55,10 @@ PAGE_SIZE = 25
 """Texts per page of the editor; the catalogue has some five thousand, so the editor pages them.
 A layout size (one screen of fields), not a policy."""
 
-_SECTION, _PAGE, _QUERY = "_section", "_page", "_q"
-"""Hidden fields that bring the admin back to the list they saved from; no key starts with ``_``."""
+_SECTION, _PAGE, _QUERY = "_section", "_page", "_find"
+"""Hidden fields that bring the admin back to the list they saved from; no key starts with ``_``.
+The search term is ``find``, not ``q``: it searches the platform's wording, never people, and the
+privacy sweep (ADR 0063 §3) keeps ``q`` for lists that could hold personal data."""
 
 
 @dataclass(frozen=True)
@@ -116,7 +118,7 @@ def _url(text_locale: str, section: str = "", page_number: int = 1, query: str =
         name: value
         for name, value in (
             ("section", section),
-            ("q", query),
+            ("find", query),
             ("page", str(page_number) if page_number > 1 else ""),
         )
         if value
@@ -294,7 +296,9 @@ async def texts_in(
     """Show the sections of one language, a search, or one page of texts."""
     code = checked_text_locale(request, text_locale)
     params = request.query_params
-    state = ListState.read(params.get("section", ""), params.get("page", "1"), params.get("q", ""))
+    state = ListState.read(
+        params.get("section", ""), params.get("page", "1"), params.get("find", "")
+    )
     return await _editor(request, locale, context, code, FormData({}, locale.gettext), state=state)
 
 

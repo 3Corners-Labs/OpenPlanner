@@ -67,8 +67,8 @@ async def test_a_section_lists_its_texts_with_the_shipped_text_and_the_dutch_sou
 async def test_a_search_finds_a_text_by_its_key_or_by_a_word_of_it(site: Site) -> None:
     await site.login_as(SUPER)
 
-    by_key = (await site.client.get(f"{TEXTS}/nl?q=booked.lapse")).text
-    by_word = (await site.client.get(f"{TEXTS}/en?q=Choose+a+day")).text
+    by_key = (await site.client.get(f"{TEXTS}/nl?find=booked.lapse")).text
+    by_word = (await site.client.get(f"{TEXTS}/en?find=Choose+a+day")).text
 
     assert 'name="booked.lapse"' in by_key
     assert 'name="group.intro"' in by_word
@@ -92,7 +92,7 @@ async def test_a_saved_text_shows_for_every_organisation_at_once(site: Site) -> 
 
     saved = await site.client.post(
         f"{TEXTS}/nl",
-        data={"group.intro": INTRO, "_section": "group", "_page": "1", "_q": ""},
+        data={"group.intro": INTRO, "_section": "group", "_page": "1", "_find": ""},
         headers=SAME_ORIGIN,
     )
 
@@ -153,7 +153,7 @@ async def test_other_placeholders_are_refused_and_the_form_keeps_what_was_typed(
 
     response = await site.client.post(
         f"{TEXTS}/nl",
-        data={"group.intro": "Hoi {minutes} {ssn}", "_section": "group", "_page": "1", "_q": ""},
+        data={"group.intro": "Hoi {minutes} {ssn}", "_section": "group", "_page": "1", "_find": ""},
         headers=SAME_ORIGIN,
     )
 
@@ -168,10 +168,10 @@ async def test_a_query_in_the_return_address_cannot_add_parameters(site: Site) -
     await site.login_as(SUPER)
 
     saved = await site.client.post(
-        f"{TEXTS}/nl", data={"_q": "a&done=evil#x", "booked.text": "Eigen"}, headers=SAME_ORIGIN
+        f"{TEXTS}/nl", data={"_find": "a&done=evil#x", "booked.text": "Eigen"}, headers=SAME_ORIGIN
     )
 
-    assert saved.headers["location"] == f"{TEXTS}/nl?q=a%26done%3Devil%23x&done=texts_saved"
+    assert saved.headers["location"] == f"{TEXTS}/nl?find=a%26done%3Devil%23x&done=texts_saved"
 
 
 async def test_an_unknown_key_in_the_form_is_ignored(site: Site) -> None:
@@ -332,10 +332,10 @@ async def test_a_search_finds_a_text_that_only_the_platform_has_saved(site: Site
     await site.login_as(SUPER)
     await site.client.post(
         f"{TEXTS}/en",
-        data={"booked.title": "Zebra crossing", "_section": "booked", "_page": "1", "_q": ""},
+        data={"booked.title": "Zebra crossing", "_section": "booked", "_page": "1", "_find": ""},
         headers=SAME_ORIGIN,
     )
 
-    found = (await site.client.get(f"{TEXTS}/en?q=zebra+crossing")).text
+    found = (await site.client.get(f"{TEXTS}/en?find=zebra+crossing")).text
 
     assert 'name="booked.title"' in found
