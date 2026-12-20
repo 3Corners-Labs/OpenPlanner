@@ -27,6 +27,28 @@ async function openTestCall(page: Page): Promise<void> {
 
 // The texts are read inside the group: the page also keeps hidden copies of them for the live region.
 const echo = (page: Page) => page.getByRole('group', { name: 'Hear yourself' });
+/** The step of the echo test that shows now: a failed run names the step it stopped at. */
+const step = (page: Page) => echo(page).locator('[data-call-echo-step]:not([hidden])');
+
+/**
+ * The made-up speakers do not exist, so a real browser refuses to send sound to them: they take
+ * the sound, as the made-up microphone gives one. The page's own refusal path is a unit of its own.
+ */
+async function madeUpSpeakers(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    if ('setSinkId' in HTMLMediaElement.prototype) {
+      (HTMLMediaElement.prototype as unknown as { setSinkId: () => Promise<void> }).setSinkId = async () => {};
+    }
+  });
+}
+
+/** A browser without MediaRecorder says so at once (the page's own answer); it cannot run the rest. */
+async function cannotRecord(page: Page): Promise<boolean> {
+  if (await page.evaluate(() => Boolean(window.MediaRecorder))) return false;
+  await expect(step(page)).toHaveAttribute('data-call-echo-step', 'unsupported');
+  await expect(echo(page).getByText(/cannot play back a recording/)).toBeVisible();
+  return true;
+}
 const start = (page: Page) => page.getByRole('button', { name: 'Record and play back' });
 
 test('the start state has no appointment time and no way into a call', async ({ page }) => {
@@ -43,6 +65,7 @@ test('the start state has no appointment time and no way into a call', async ({ 
 
 test('the echo test: record, play back, and say that you heard yourself', async ({ page }) => {
   await spy(page, { devices: 'made-up' });
+  await madeUpSpeakers(page);
   await openTestCall(page);
   // From here on the page may ask only its own origin (the recording is held in memory, not sent).
   const external: string[] = [];
@@ -53,11 +76,12 @@ test('the echo test: record, play back, and say that you heard yourself', async 
   });
   await page.getByRole('button', { name: 'Test camera and microphone' }).click();
   await expect(echo(page)).toBeVisible();
+  if (await cannotRecord(page)) return;
 
   await start(page).click();
   await expect(echo(page).getByText('Recording. Speak now, for 5 seconds.')).toBeVisible();
   // The recording is played back by the page's audio context and the question follows.
-  await expect(echo(page).getByText('Did you hear yourself well?')).toBeVisible({ timeout: 30_000 });
+  await expect(step(page)).toHaveAttribute('data-call-echo-step', 'question', { timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Yes, I hear myself' })).toBeFocused();
   expect(await statuses(page)).toContain('Playing your recording.');
   await expectNoAxeViolations(page);
@@ -70,10 +94,13 @@ test('the echo test: record, play back, and say that you heard yourself', async 
 
 test('"not well" says what to look at, and trying again starts over', async ({ page }) => {
   await spy(page, { devices: 'made-up' });
+  await madeUpSpeakers(page);
   await openTestCall(page);
   await page.getByRole('button', { name: 'Test camera and microphone' }).click();
+  await expect(echo(page)).toBeVisible();
+  if (await cannotRecord(page)) return;
   await start(page).click();
-  await expect(echo(page).getByText('Did you hear yourself well?')).toBeVisible({ timeout: 30_000 });
+  await expect(step(page)).toHaveAttribute('data-call-echo-step', 'question', { timeout: 30_000 });
 
   await page.getByRole('button', { name: 'No, I hear nothing or not well' }).click();
   await expect(echo(page).getByText('Check the following, then try again:')).toBeVisible();
@@ -89,6 +116,7 @@ test('without a microphone the test says so and the page keeps working', async (
   await openTestCall(page);
   await page.getByRole('button', { name: 'Test camera and microphone' }).click();
   await expect(echo(page)).toBeVisible();
+  if (await cannotRecord(page)) return;
 
   await start(page).click();
   await expect(echo(page).getByText('No microphone is on.')).toBeVisible();
