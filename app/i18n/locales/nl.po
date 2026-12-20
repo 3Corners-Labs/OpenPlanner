@@ -2309,7 +2309,7 @@ msgid "admin.org_integrations.title"
 msgstr "Koppelingen"
 
 msgid "admin.org_integrations.lead"
-msgstr "Elke koppeling van deze organisatie met een ander platform: de mailserver, de sms-dienst, het contactcenter en de meldingen aan het team. Geheimen worden versleuteld bewaard en nooit getoond."
+msgstr "Elke koppeling van deze organisatie met een ander platform: de Webex-verbinding, de mailserver, de sms-dienst, het contactcenter en de meldingen aan het team. Geheimen worden versleuteld bewaard en nooit getoond."
 
 msgid "admin.org_integrations.step.email"
 msgstr "E-mail: sla de mailserver op, verstuur een testmail en controleer het afzenderdomein."

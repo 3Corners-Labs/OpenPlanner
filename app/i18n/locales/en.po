@@ -2309,7 +2309,7 @@ msgid "admin.org_integrations.title"
 msgstr "Integrations"
 
 msgid "admin.org_integrations.lead"
-msgstr "Every connection of this organisation to another platform: the mail server, the SMS service, the contact center and the alerts to the team. Secrets are stored encrypted and never shown."
+msgstr "Every connection of this organisation to another platform: the Webex connection, the mail server, the SMS service, the contact center and the alerts to the team. Secrets are stored encrypted and never shown."
 
 msgid "admin.org_integrations.step.email"
 msgstr "Email: save the mail server, send a test email and check the sender domain."

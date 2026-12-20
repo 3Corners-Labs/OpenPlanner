@@ -122,6 +122,7 @@ async def test_the_page_is_koppelingen_and_starts_with_the_order_of_testing(site
 
     assert "<title>Koppelingen · " in page
     assert "Zo test u de koppelingen" in page
+    assert "ander platform: de Webex-verbinding, de mailserver" in page  # the lead names every card
     for anchor in ("email", "sms", "contact-center", "alerts"):
         assert f'href="#{anchor}"' in page
         assert f'id="{anchor}"' in page
