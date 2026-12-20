@@ -7,6 +7,7 @@ from app.adapters.live_settings import LiveSettings, keep_current
 from app.config import Settings
 from app.domain.platform_settings import PlatformSettingsStore
 from app.domain.scheduling import Organisation
+from app.jobs.worker import staff_absence_allowed
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import InMemoryUnitOfWork
 
@@ -255,3 +256,19 @@ async def test_a_refused_stored_value_plays_no_part_while_the_environment_sets_t
     live = await _with_stored("garbage", {VIDEO_SOURCES.upper(): "8.8.8.0/24"})
 
     assert not live.portal_ignored(VIDEO_SOURCES)
+
+
+async def test_the_worker_reads_the_absence_an_organisation_allows() -> None:
+    live = await _with_organisations({7: {"staff_auto_suspend_after_days": 60}})
+
+    assert staff_absence_allowed(live, "demo") == timedelta(days=60)
+    assert staff_absence_allowed(live, "andere") == timedelta(days=180)  # the platform's
+    assert staff_absence_allowed(live, None) == timedelta(days=180)
+    assert staff_absence_allowed(live, "unknown") == timedelta(days=180)
+
+
+async def test_an_organisation_that_switches_the_suspension_off_has_no_period() -> None:
+    live = await _with_organisations({7: {"staff_auto_suspend_enabled": False}})
+
+    assert staff_absence_allowed(live, "demo") is None
+    assert staff_absence_allowed(live, "andere") == timedelta(days=180)

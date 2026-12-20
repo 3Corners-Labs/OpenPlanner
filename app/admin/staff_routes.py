@@ -370,7 +370,7 @@ async def staff_list(
             "pending": [manage_view(request, locale, context, p, in_scope) for p in pending],
             "filters": filters,
             "dormant_days": settings_for(request).staff_dormant_after_days,
-            "export_query": _filter_query(request),
+            "export_query": _filter_query(narrow),
             "export_error": refused_message(request, EXPORT_REFUSALS, locale.gettext),
         },
     )
@@ -382,10 +382,21 @@ EXPORT_REFUSALS: dict[str, str] = {
 """Why a staff export was refused, per refusal code (the key of the list's message)."""
 
 
-def _filter_query(request: Request) -> str:
-    """Return the query of the current filter, to carry from the list to its export."""
-    keys = ("organisation", "group", "role", "dormant", "unrecognised", "provider")
-    return urlencode({k: v for k in keys if (v := request.query_params.get(k))})
+def _filter_query(narrow: StaffFilter) -> str:
+    """Return the query of a validated filter, to carry from the list to its export.
+
+    Built from the filter, never from the request: a value the list ignored is not echoed.
+    """
+    provider = PLATFORM_VALUE if narrow.provider == PLATFORM else narrow.provider
+    values = {
+        "organisation": narrow.organisation,
+        "group": narrow.group,
+        "role": narrow.role.value if narrow.role else None,
+        "dormant": "1" if narrow.dormant_before else None,
+        "unrecognised": "1" if narrow.unrecognised else None,
+        "provider": provider,
+    }
+    return urlencode({key: value for key, value in values.items() if value})
 
 
 @router.get("/staff/export.csv", response_model=None)
@@ -429,13 +440,13 @@ async def staff_export(
             context.principal, narrow, ExportLimits(max_rows=settings.audit_export_max_rows)
         )
     except ExportRefused as refused:
-        query = _filter_query(request)
+        query = _filter_query(narrow)
         return redirect_refused(f"/admin/staff?{query}" if query else "/admin/staff", refused.code)
-    _ = locale.gettext
+    translate = locale.gettext
     zone = ZoneInfo(settings.admin_timezone)
     document = to_csv(
-        staff_export_file.header(_),
-        staff_export_file.rows(members, _names(in_scope), dormant_before, zone, _),
+        staff_export_file.header(translate),
+        staff_export_file.rows(members, _names(in_scope), dormant_before, zone, translate),
     )
     return Response(
         document.encode("utf-8"),

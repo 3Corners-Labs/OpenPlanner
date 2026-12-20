@@ -343,6 +343,16 @@ async def test_a_superuser_is_never_suspended_by_the_system(
     assert uow.state.staff["root"].status is StaffStatus.ACTIVE
 
 
+async def test_a_record_from_before_the_directory_is_left_alone(
+    uow: InMemoryUnitOfWork, service: StaffLifecycleService
+) -> None:
+    # Its roles are unknown, so it may be a superuser's: the next login records it first.
+    _person(uow, "old", last_login_days_ago=900, recorded=False)
+
+    assert await service.suspend_inactive(_periods(demo=HALF_YEAR)) == 0
+    assert uow.state.staff["old"].status is StaffStatus.ACTIVE
+
+
 async def test_a_person_without_organisation_follows_the_platform_value(
     uow: InMemoryUnitOfWork, service: StaffLifecycleService
 ) -> None:

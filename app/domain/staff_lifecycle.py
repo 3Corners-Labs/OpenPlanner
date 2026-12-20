@@ -320,15 +320,24 @@ def _erasable(member: StaffMember) -> bool:
 
 
 def _suspendable(member: StaffMember) -> bool:
-    """Whether the worker may suspend ``member``: active, and not a superuser."""
-    return member.status is StaffStatus.ACTIVE and Role.SUPERUSER not in member.roles
+    """Whether the worker may suspend ``member``: active, recorded, and not a superuser.
+
+    A record carried over from before ADR 0046 (``recorded`` false) has unknown roles, so it
+    may hold a superuser's: it is left alone until the person's next login records it.
+    """
+    return (
+        member.status is StaffStatus.ACTIVE
+        and member.recorded
+        and Role.SUPERUSER not in member.roles
+    )
 
 
 def _away(
     member: StaffMember, now: datetime, period_of: Callable[[str | None], timedelta | None]
 ) -> bool:
     """Whether ``member`` has stayed away as long as every one of their organisations allows."""
-    periods = [period_of(organisation) for organisation in member.organisations or [None]]
+    places: list[str | None] = [*member.organisations] or [None]
+    periods = [period_of(organisation) for organisation in places]
     if any(period is None for period in periods):
         return False
     since = max(member.last_login_at, member.status_at or member.last_login_at)
