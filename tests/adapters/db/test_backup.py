@@ -142,6 +142,15 @@ def test_another_database_has_no_backup_yet_and_says_so() -> None:
         database_backup("postgresql+asyncpg://db/booking")
 
 
+def test_only_a_postgresql_database_is_said_to_have_its_own_backup() -> None:
+    with pytest.raises(ValueError, match="database service"):
+        database_backup("postgresql+asyncpg://db/booking")
+    with pytest.raises(ValueError, match="no backup") as other:
+        database_backup("mysql+aiomysql://db/booking")
+
+    assert "PostgreSQL" not in str(other.value)
+
+
 def test_an_in_memory_database_has_no_backup() -> None:
     with pytest.raises(ValueError, match="in-memory"):
         database_backup("sqlite+aiosqlite:///:memory:")

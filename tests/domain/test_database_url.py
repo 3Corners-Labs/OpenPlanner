@@ -73,3 +73,18 @@ def test_a_second_remote_host_makes_the_database_not_local(url: str) -> None:
 
 def test_an_ipv6_loopback_with_a_port_is_local() -> None:
     assert is_local("postgresql+asyncpg://u:p@[::1]:5432/db")
+
+
+def test_a_password_in_a_url_with_several_hosts_is_masked() -> None:
+    url = "postgresql+asyncpg://u:pw@h1:5432,h2:5432/db"
+
+    assert "pw" not in masked(url)
+    assert "pw" not in repr(DatabaseUrl(url))
+    assert "h1:5432,h2:5432" in masked(url)
+
+
+def test_a_password_in_the_query_is_masked() -> None:
+    url = "postgresql+asyncpg://u@h/db?password=secret&application_name=x"
+
+    assert "secret" not in repr(DatabaseUrl(url))
+    assert "application_name=x" in masked(url)

@@ -2536,7 +2536,9 @@ class SqlUnitOfWork:
 
     @asynccontextmanager
     async def locked(self) -> AsyncIterator[SqlTransaction]:
-        """Open a write transaction with ``BEGIN IMMEDIATE``; commit on success.
+        """Open a write transaction holding the database-wide write lock; commit on success.
+
+        The lock is ``BEGIN IMMEDIATE`` on SQLite and one advisory lock on PostgreSQL.
 
         Raises:
             DomainError: ``database_busy`` if the write lock is not obtained in time.

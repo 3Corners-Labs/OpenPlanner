@@ -23,6 +23,7 @@ from typing import Protocol
 from sqlalchemy.engine import make_url
 
 from app.domain.backup_age import BACKUP_LIFETIME, BackupAge
+from app.domain.database_url import POSTGRESQL, dialect
 
 _NAME = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _SUFFIX = ".db"
@@ -170,7 +171,7 @@ def database_backup(database_url: str) -> DatabaseBackup:
     try:
         return SqliteBackup(database_path(database_url), backup_directory(database_url))
     except ValueError:
-        raise ValueError(
-            "no backup by the application for this kind of database: a PostgreSQL database is "
-            "backed up by its database service (ADR 0143)"
-        ) from None
+        reason = "no backup by the application for this kind of database"
+        if dialect(database_url) == POSTGRESQL:
+            reason += ": a PostgreSQL database is backed up by its database service (ADR 0143)"
+        raise ValueError(reason) from None

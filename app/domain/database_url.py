@@ -86,13 +86,20 @@ def tls_parameters(url: str) -> list[str]:
 
 
 def masked(url: str) -> str:
-    """Return ``url`` with the password replaced by ``***``; nothing else changes."""
+    """Return ``url`` with every password replaced by ``***``; nothing else changes.
+
+    The password of the user information and a ``password=`` query parameter are both hidden; the
+    host part is kept as written, so a URL with several hosts masks like any other.
+    """
     parts = _split(url)
-    if parts.password is None:
-        return url
-    user = parts.username or ""
-    host = parts.hostname or ""
-    if ":" in host:  # an IPv6 literal is written in brackets
-        host = f"[{host}]"
-    port = f":{parts.port}" if parts.port else ""
-    return parts._replace(netloc=f"{user}:***@{host}{port}").geturl()
+    userinfo, at, hostport = parts.netloc.rpartition("@")
+    if at and ":" in userinfo:
+        userinfo = f"{userinfo.partition(':')[0]}:***"
+    query = "&".join(
+        f"{pair.partition('=')[0]}=***" if pair.partition("=")[0].lower() == "password" else pair
+        for pair in parts.query.split("&")
+    )
+    netloc = f"{userinfo}{at}{hostport}"
+    if netloc == parts.netloc and query == parts.query:
+        return url  # nothing to hide: keep the text exactly as written
+    return parts._replace(netloc=netloc, query=query).geturl()
