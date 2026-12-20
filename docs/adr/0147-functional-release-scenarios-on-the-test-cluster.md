@@ -1,8 +1,9 @@
 # 0147. Functional release scenarios on the test cluster, after every update
 
 Status: proposed (2026-12-20), requested by the product owner in the conversation of
-2026-12-20, who accepted the five choices of point 1 to 5. Not built yet: step 1 comes in the
-pull request that adds this ADR (ADR 0119); see *Build status*. Extends ADR 0058 (the quality
+2026-12-20, who accepted the five choices of point 1 to 5. Partly built: steps 0 and 1 (the
+suite with A1, A2, A5 and V1, Mailpit, the reports volume and the Job, started by hand) come in
+the pull request that adds this ADR (ADR 0119); steps 2 to 7 are not built; see *Build status*. Extends ADR 0058 (the quality
 gates), ADR 0059 (a candidate per merge, the test host on `rc`) and the cluster updater of
 `docs/kubernetes.md`. Leaves the release checklist's walk-through by a person
 (`docs/release-checklist.md`, A) as it is until step 4 replaces its booking part.
@@ -93,8 +94,8 @@ tokens and participant values in evidence, and that the report is never public.
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR proposed | | planned |
-| 1 | Suite under `e2e/release/` with Allure; Mailpit, report volume and Job for the test cluster; catalogue `docs/release-scenarios.md`; scenarios book (A1), confirm (A2), cancel by participant (A5) and trial call on the call page (V1); started by hand | | planned |
+| 0 | ADR proposed | #1129 | merged |
+| 1 | Suite under `e2e/release/` with Allure; Mailpit, report volume and Job for the test cluster; catalogue `docs/release-scenarios.md`; scenarios book (A1), confirm (A2), cancel by participant (A5) and trial call on the call page (V1); started by hand | #1129 | merged |
 | 2 | The cluster updater starts the Job after a successful update | | planned |
 | 3 | `/qa/` serves the report to the superuser, with its own permission | | planned |
 | 4 | The rest of phase 1: not confirmed, move, cancel by staff, reminders, limits, language; the release checklist's booking walk-through points at the report | | planned |

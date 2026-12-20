@@ -79,6 +79,15 @@ Developers Italia) and is never part of the project or the image.
 @playwright/test, @axe-core/playwright (MPL-2.0, required by CLAUDE.md), lighthouse,
 chrome-launcher: all active (ADR 0006).
 
+| Package | Purpose | License | Maintenance | Note |
+|---|---|---|---|---|
+| allure-playwright 3.16.0 | Playwright reporter that writes Allure results for the release scenarios (`e2e/release/`, ADR 0147): labels, steps and the scenarios' own masked attachments | Apache-2.0 (checked in the package and its `allure-js-commons` 3.16.0, 2026-12-20) | very active (`allure-framework/allure-js`, Qameta Software; releases every few weeks, 3.16.0 checked 2026-12-20) | The de facto standard report format for test runs. Runs with `npm run release` only, never in CI's gates or the image. `detail: false`: Playwright's own steps, which name addresses, stay out |
+| allure 3.34.1 | Allure Report 3: builds the report site with history from those results (`npm run release:report`) | Apache-2.0 (checked 2026-12-20; its `@allurereport/*` packages likewise) | very active (`allure-framework/allure3`, Qameta Software; releases weekly, 3.34.1 checked 2026-12-20) | Node only, no Java. Its pages load Google Tag Manager unasked: `release/scrub.mjs --trackers` takes the tag out and fails when one is left. Its update check is off under npm (`NO_UPDATE_NOTIFIER` in the Job) |
+
+The two add transitive packages under MIT, ISC, BSD-2-Clause, BSD-3-Clause, BlueOak-1.0.0,
+PSF-2.0 and `(MPL-2.0 OR Apache-2.0)` to `e2e/package-lock.json`, all on the allowed list or an
+allowed choice; `npm audit` covers them with the rest of `e2e/`.
+
 `e2e/package.json` overrides `glob` (14.0.3) and `minimatch` (11.0.3) since 2026-10-31. `npm audit`
 (CI job *lockfile, audit, licenses*) began to fail on two moderate advisories,
 GHSA-3g3m-2fjr-6pw4 (glob) and GHSA-g3hv-75wg-m249 (minimatch), reached through
@@ -130,9 +139,10 @@ engine (`docs/install.md`). Checked 2026-10-29.
 
 | Image | Purpose | License |
 |---|---|---|
-| axllent/mailpit | Catch outgoing mail | MIT |
+| axllent/mailpit | Catch outgoing mail; on the test cluster also the mailbox of the release scenarios (`manifests/mailpit.yaml`, ADR 0147), the same version, pinned by digest | MIT |
 | quay.io/keycloak/keycloak | OIDC provider standing in for PingFederate | Apache-2.0 |
 | ghcr.io/openbao/openbao | A secret store of our own for tests: KV version 2 and the Transit engine (ADR 0134 step 2b, ADR 0133 step 2b) | MPL-2.0 |
+| mcr.microsoft.com/playwright | The release scenarios' Job on the test cluster (ADR 0147): Playwright's browsers in the version of `e2e/package.json`, pinned by digest, moved by Renovate with `@playwright/test` | Apache-2.0 |
 
 **OpenBao** (`ghcr.io/openbao/openbao`, MPL-2.0) is the open-source fork of HashiCorp Vault (from its
 last MPL-licensed release), developed under the Linux Foundation (OpenSSF). It is here because the

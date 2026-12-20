@@ -24,7 +24,10 @@
   },
   "osvVulnerabilityAlerts": true,
   "kubernetes": {
-    "managerFilePatterns": ["/^deploy/kubernetes/.+/secret-store/.+\\.ya?ml$/"]
+    "managerFilePatterns": [
+      "/^deploy/kubernetes/.+/secret-store/.+\\.ya?ml$/",
+      "/^deploy/kubernetes/.+/manifests/.+\\.ya?ml$/"
+    ]
   },
   "customManagers": [
     {
@@ -69,6 +72,11 @@
       "description": "The Playwright image tag must equal @playwright/test (checked in ci.yml).",
       "matchDepNames": ["@playwright/test", "mcr.microsoft.com/playwright"],
       "groupName": "playwright"
+    },
+    {
+      "description": "One Mailpit version in docker-compose.yml and on the test cluster (ADR 0147).",
+      "matchDepNames": ["axllent/mailpit"],
+      "groupName": "mailpit"
     },
     {
       "description": "One uv version in CI and in the image.",
