@@ -80,7 +80,7 @@ def _timed(fact: UsageFact) -> bool:
 
 
 def _scheduled(fact: UsageFact) -> bool:
-    """Only a scheduled call has a start to be punctual or late against (metric Q3)."""
+    """A scheduled call with its seconds: it has a start (metric Q3) and a staffing plan (S2)."""
     return fact.booking_kind is BookingKind.SCHEDULED and _timed(fact)
 
 
@@ -123,6 +123,21 @@ def _idle(fact: UsageFact) -> int:
     """The places of a closed slot nobody booked (metric C3)."""
     return max(_capacity(fact) - _booked(fact), 0)
 
+
+def _staffed(fact: UsageFact) -> int:
+    """The agent-seconds on duty in a closed slot (metric S2)."""
+    return fact.value_seconds or 0
+
+
+def _handled(fact: UsageFact) -> int:
+    """The seconds of a scheduled call that ended (metric S2)."""
+    return fact.value_seconds or 0
+
+
+STAFFED = "staffed"
+HANDLED = "handled"
+"""The ``reason_code`` words of the two cells metric S2 reads: agent-seconds on duty in the closed
+scheduled slots, and the seconds of the scheduled calls that ended."""
 
 FILL_CLASSES: tuple[str, ...] = ("empty", "under_half", "under_full", "full")
 """The fill classes of metric C2, in order."""
@@ -191,6 +206,7 @@ _FEEDS: dict[FactKind, tuple[_Feed, ...]] = {
     FactKind.CALL_ENDED: (
         _Feed("Q5", duration=True, cuts=("booking_kind", "dispatch_kind"), only=_timed),
         _Feed("U11", figure=_people, cuts=("booking_kind",)),
+        _Feed("S2", figure=_handled, fixed=(("reason_code", HANDLED),), only=_scheduled),
     ),
     FactKind.CALL_WAITING_LEFT: (
         _Feed("Q6", duration=True, cuts=("dispatch_kind", "reason_code"), only=_direct_timed),
@@ -218,6 +234,7 @@ _FEEDS: dict[FactKind, tuple[_Feed, ...]] = {
         _Feed("C1", figure=_capacity, fixed=(("reason_code", "capacity"),)),
         _Feed("C2", tag=fill_class),
         _Feed("C3", figure=_idle),
+        _Feed("S2", figure=_staffed, fixed=(("reason_code", STAFFED),), only=_timed),
     ),
     FactKind.SLOT_SHORTFALL: (_Feed("C5", cuts=("reason_code",)),),
     FactKind.MESSAGE_SENT: (_Feed("M1", cuts=("channel_kind",), tag=_message_state("sent")),),

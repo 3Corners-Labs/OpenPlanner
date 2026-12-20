@@ -131,6 +131,8 @@ The load per team member: calls handled, minutes in calls, claims from the own q
 
 The table is sorted by name. There is no ranking, no *top* or *worst* list, no total row and no cut by group or hour. A figure below the minimum is hidden and written as *< 5*, and the minutes go with the calls. Only calls an agent claimed from the own queue are attributed to a person; a call the contact center handled has no team member in this installation. When a team member is removed, their figures become one row, *Former team members*, so the history keeps its totals and no individual remains. The Team family is not in the CSV files or the machine interface, so its page offers only the file of all hourly figures.
 
+Below the table is the **Utilisation of the staffing**: the hours of the scheduled calls that ended, over the agent hours that the staffing plan had on duty in the slots that have closed, as one figure for the organisation. Above 100 % the calls ran longer than the staffed time. It is not about a person, and it has no cut by group or hour; it needs at least as many closed slots with staffing as the minimum, and says *hidden* otherwise. A slot counts only from the upgrade that brought it, and only when the agenda could show its staffing; direct calls have no staffing plan and are not in it. A scheduled call of a shared pool, or of a slot from before the upgrade, adds time to the calls but nothing to the staffing, so the first weeks read too high. The figure is also hidden while fewer calls than the minimum stand behind it, and it is in no file.
+
 ### Wallboard
 
 A live display of today for a screen in the team's room, for organisation admins and group admins (the right *Show the live wallboard of the groups*). It is the **Wallboard** link on the Usage page, of a group or of the organisation's groups, and **Open full screen** shows it without the menu. It shows six tiles, each with the words for what it is and *as of* when: **Waiting now**, **Longest wait**, **In a call**, **Appointments today** (with the no-shows so far), **Fill of the current block** (with the next block) and **Failed hand-overs**, this hour and the one before. Under them are the appointments per hour of today, the part of the day still to come lightly shaded.
@@ -149,6 +151,3 @@ The address is shown **once**, on the page that answers the form, and cannot be 
 
 The list shows each link with its status (not opened yet, active, expired, revoked), the pinned address, the networks, when it was last used and when it expires. **Revoke** ends the screen within one refresh. Making, first use and revoking are in the audit log; the address of a link is never in it.
 
-## What is not here yet
-
-The share of staffed time spent in calls (team utilisation) follows in a later step.

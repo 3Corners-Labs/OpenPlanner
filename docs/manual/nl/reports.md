@@ -137,6 +137,8 @@ De werklast per teamlid: afgehandelde gesprekken, minuten in gesprek, uit de eig
 
 De tabel staat op naam. Er is geen rangorde, geen *top*- of *slechtste*-lijst, geen totaalrij en geen indeling naar groep of uur. Een getal onder het minimum is verborgen en staat als *< 5*; de minuten gaan mee met de gesprekken. Alleen gesprekken die een medewerker uit de eigen wachtrij heeft opgepakt, worden aan een persoon toegerekend; een gesprek dat het contactcenter afhandelde, heeft in deze installatie geen teamlid. Wordt een teamlid verwijderd, dan worden zijn of haar cijfers één rij, *Voormalige teamleden*, zodat de geschiedenis haar totalen houdt en er geen persoon overblijft. De Team-familie staat niet in de CSV-bestanden en niet in de machine-interface; haar pagina biedt daarom alleen het bestand met alle uurcijfers aan.
 
+Onder de tabel staat de **Bezetting van de planning**: de uren van de geplande gesprekken die zijn afgelopen, gedeeld door de uren die het bezettingsplan beschikbaar had in de blokken die zijn afgesloten, als één getal voor de organisatie. Boven 100 % duurden de gesprekken langer dan de bezette tijd. Het gaat niet over een persoon en er is geen indeling naar groep of uur; er zijn minstens zoveel afgesloten blokken met bezetting nodig als het minimum, anders staat er *verborgen*. Een blok telt pas vanaf de upgrade die dit bracht, en alleen als de agenda zijn bezetting kon tonen; directe gesprekken hebben geen bezettingsplan en tellen niet mee. Een gepland gesprek van een gedeelde pool, of van een blok van voor de upgrade, telt wel mee bij de gesprekken maar niet bij de bezetting, waardoor de eerste weken te hoog uitvallen. Het getal is ook verborgen zolang minder gesprekken dan het minimum erachter staan, en het staat in geen enkel bestand.
+
 ### Wallboard
 
 Een live weergave van vandaag voor een scherm in de teamruimte, voor organisatiebeheerders en groepsbeheerders (het recht *Het live wallboard van de groepen tonen*). Het is de koppeling **Wallboard** op de pagina Gebruik, van een groep of van de groepen van de organisatie, en **Open schermvullend** toont het zonder menu. Het heeft zes tegels, elk met de woorden voor wat het is en *per* wanneer: **Wachtend nu**, **Langste wachttijd**, **In gesprek**, **Afspraken vandaag** (met de no-shows tot nu toe), **Bezetting huidig blok** (met het volgende blok) en **Mislukte doorzettingen**, dit uur en het uur ervoor. Eronder staan de afspraken per uur van vandaag, het deel van de dag dat nog komt vaag gearceerd.
@@ -155,6 +157,3 @@ Het adres wordt **één keer** getoond, op de pagina die het formulier beantwoor
 
 De lijst toont elke link met zijn status (nog niet geopend, actief, verlopen, ingetrokken), het gepinde adres, de netwerken, wanneer hij voor het laatst is gebruikt en wanneer hij verloopt. **Intrekken** beëindigt het scherm binnen één verversing. Maken, eerste gebruik en intrekken staan in het auditlog; het adres van een link staat er nooit in.
 
-## Wat hier nog niet staat
-
-Het aandeel van de bezette tijd dat in gesprekken gaat (bezetting van het team) volgt in een latere stap.

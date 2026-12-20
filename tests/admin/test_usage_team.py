@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import GroupRow, StaffRow
+from app.domain.usage import UsageCell
 from app.domain.usage_staff import StaffCell
 from tests.support.admin_site import (
     AUDITOR,
@@ -136,3 +137,68 @@ async def test_the_other_families_still_offer_the_export_of_their_screen(site: S
     export = page.split('class="report-export"', 1)[1].split("</p>", 1)[0]
     assert "view=queue" in export
     assert "view=tidy" in export
+
+
+async def _put_utilisation(site: Site, slots: int, calls: int) -> None:
+    """Write the staffed and handled cells of metric S2 for the demo group."""
+    async with AsyncSession(site.app.state.engine) as session:
+        group = (
+            await session.execute(select(GroupRow).where(GroupRow.slug == "demo"))
+        ).scalar_one()
+    cells = [
+        UsageCell(
+            HOUR,
+            group.organisation_id,
+            group.id,
+            "S2",
+            slots,
+            4 * 3600,
+            3600,
+            reason_code="staffed",
+        ),
+        UsageCell(
+            HOUR,
+            group.organisation_id,
+            group.id,
+            "S2",
+            calls,
+            2 * 3600,
+            3600,
+            reason_code="handled",
+        ),
+    ]
+    async with site_uow(site).locked() as tx:
+        await tx.add_usage_cells(cells)
+
+
+async def test_the_team_view_shows_the_utilisation_of_the_staffing(site: Site) -> None:
+    await site.login_as(ORG_ADMIN)
+    await _switch_on(site)
+    await _put_utilisation(site, slots=6, calls=6)
+
+    page = (await site.client.get(f"{ORG_USAGE}?view=team&{RANGE}")).text
+
+    section = page.split('id="utilisation-heading"', 1)[1].split("</section>", 1)[0]
+    assert "50 %" in section
+
+
+async def test_the_utilisation_is_hidden_while_too_few_slots_stand_behind_it(site: Site) -> None:
+    await site.login_as(ORG_ADMIN)
+    await _switch_on(site)
+    await _put_utilisation(site, slots=2, calls=9)
+
+    page = (await site.client.get(f"{ORG_USAGE}?view=team&{RANGE}")).text
+
+    assert 'id="utilisation-heading"' not in page
+    assert "Verborgen: minder dan 5 afgesloten blokken" in page
+
+
+async def test_the_utilisation_is_in_no_file_of_the_organisation(site: Site) -> None:
+    await site.login_as(ORG_ADMIN)
+    await _switch_on(site)
+    await _put_utilisation(site, slots=6, calls=6)
+
+    tidy = await site.client.get(f"{ORG_USAGE}/export.csv?view=tidy&{RANGE}")
+
+    assert tidy.status_code == 200
+    assert "S2" not in tidy.text

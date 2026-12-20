@@ -263,3 +263,15 @@ def test_a_completion_after_the_closing_is_written_and_before_it_is_left_to_the_
         UsageOutcome.COMPLETED,
         start,
     )
+
+
+def test_a_closed_slot_with_staffing_carries_its_agent_seconds() -> None:
+    (closed, *_) = _facts(_slot(_booking()), SlotStaffing(2, 1, accepted=False))
+
+    assert closed.value_seconds == 2 * 30 * 60
+
+
+def test_a_closed_slot_without_staffing_has_no_agent_seconds_and_not_zero() -> None:
+    (closed, *_) = _facts(_slot(_booking()), None)
+
+    assert closed.value_seconds is None

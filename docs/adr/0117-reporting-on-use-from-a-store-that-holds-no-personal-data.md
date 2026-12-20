@@ -1,10 +1,9 @@
 # 0117. Reporting on use, from a store that holds no personal data
 
-Status: accepted (2026-11-06, PR #558), requested by the product owner (open point O16). Partly built: steps 1 to 14
+Status: accepted (2026-11-06, PR #558), requested by the product owner (open point O16). Built: steps 1 to 14
 are merged (the domain, the store and the facts, rollup and retention, the reports with their charts, the
-*Team* view, export, machine API, digest, log lines, the wallboard and display links). One follow-up is
-not built and is listed under the build status: S2 (team utilisation, which needs a staffed-seconds
-fact).
+*Team* view, export, machine API, digest, log lines, the wallboard and display links), and so are the
+follow-ups listed under the build status, S2 (team utilisation) among them.
 Extends
 ADR 0102 (what remains after a purge; step 4 is its first statistics table), ADR 0014
 (authorisation), ADR 0023 (machine API), ADR 0047 (admin structure), ADR 0042 (settings) and
@@ -460,9 +459,10 @@ organisation's settings sub-tab); the exact topic is fixed in `settings_registry
 | 12 | `report-charts.js`: tooltips, focus, series toggles, SVG/PNG download, drill-down links; script CSP on report pages; JS-off and axe runs | #689 | merged |
 | 13 | Wallboard: `view=wallboard`, kiosk layout, live tiles on the shared fragment poll, stale state, wait alert, `reports.wallboard.view` | #703 | merged |
 | 14 | Display links: creation, hash, expiry, revocation, kiosk session, audit, manual and threat model | #711 | merged |
+| S2 | Team utilisation: the agent-seconds on `slot.closed`, the seconds of the scheduled calls on `call.ended`, one figure on the *Team* screen | #NNNN | merged |
 
 **Open points after step 14 (not lost, each a follow-up):**
-- *S2 team utilisation* (step 7 notes): needs a staffed-seconds fact.
+- *S2 team utilisation* (step 7 notes): built, see the *Step S2 notes* below.
 - Built after step 14 (a follow-up PR, no new decision): the *copy button* of the shown-once link as the island `op-copy-link` (`app/web/static/copy-link.js`, entry in `docs/islands.md`, button rendered `hidden`, the field stays the fallback and the clipboard refusal selects the field), and the axe run on the screen of a display link (`e2e/tests/admin-wallboard.spec.ts` makes a link, opens its address in a second browser and checks `/display`). The specs run in CI only.
 - Built after step 14 (a follow-up PR; the assumptions are the product owner's to change): the *alert on a refused display screen* (point 20). The first refusal of a link, when it is for network or pin (a link refused earlier as used up or expired has had its first refusal and raises none), writes one system event `wallboard.refusal_alert` (`failure`, reason `network` or `pin`, detail `link:<id>`, at the link's organisation and group), next to the audit event `wallboard.session_refused` that follows every hour. It is a one-off warning like `planner.changes_alert` (`app/domain/activity_alert.py`), not an alert of ADR 0061: a refusal has no end, so a start-and-end alert would stay open forever. It shows in the audit log of whoever may read that organisation's, and is shipped with the other system events (ADR 0034); a banner or an e-mail to the organisation admins is not built. No new setting: the once-per-link rule is the threshold.
 
@@ -756,9 +756,27 @@ page, not a new route; it needs `reports.staff.view` (a decision PR, organisatio
 `reporting_staff_view_enabled`, and answers 404 while that is off. Team facts exist only for calls an agent claimed
 from the own queue (the pseudonym of the claim is matched to the staff entry); calls handled in the contact center have
 no team member here. Metric S1 is stored as three sub-metrics in `usage_staff_hour` (`S1c` calls and seconds, `S1k`
-claims, `S1p` scheduled calls and how many were on time). **S2 (team utilisation) is not built:** no fact records
-staffed seconds; it needs one, and is a follow-up. Removal of a person folds their rows and their waiting facts into the
+claims, `S1p` scheduled calls and how many were on time). **S2 (team utilisation) was not built then** (no fact recorded
+staffed seconds; see the *Step S2 notes*). Removal of a person folds their rows and their waiting facts into the
 *former team members* row in the same transaction; retention prunes the table with `reporting_retention_months`.
+
+**Step S2 notes (one clarification of point 9):** `slot.closed` carries the agent-seconds on duty in the slot
+(`value_seconds`: the agents the agenda shows for the whole slot times its length; none when the agenda cannot show
+the slot, so that a missing figure is not read as zero), and metric S2 is two cells in `usage_hour`, `reason_code`
+`staffed` (one per closed scheduled slot, with the seconds) and `handled` (the seconds of every scheduled call that
+ended). No cell holds a person, so S2 is a figure about the staffing plan and not about a team member; point 9 names
+S1 and S2 together, but only S1 is personal data. It sits on the *Team* screen all the same, under the same
+permission and the same switch, as one figure for the organisation with no cut by group, member or hour, and it is
+hidden while fewer closed slots, or fewer calls, than `reporting_min_cell_size` stand behind it. The two cells are
+left out of the tidy file and the machine API (`PUBLISHED_METRIC_IDS`), and `slot.closed` logs no duration, because its
+seconds are staffing. The ratio is high where its terms differ in population: a scheduled call of a counted pool
+(ADR 0122) and a call of a slot closed before the upgrade add handled seconds without staffed seconds, so the first
+weeks read too high. The ratio can pass 100 % (calls ran
+longer than the staffed time), and a direct call has no plan, so it is not in either term. The staffing is the
+agenda's at the moment the slot is closed, two hours after it ended (`CLOSE_DELAY`); a later change of the plan does
+not rewrite a closed slot, and slots that ended before the upgrade have no staffed seconds. The staffed seconds are
+written whether or not the team view is on (they hold no person); only reading the figure needs the switch. No new
+setting.
 
 **Step 12 notes (no change of a decision, one difference):** `<op-report-chart>` wraps every chart; the
 points carry `data-i` and `data-s`, the day charts' table rows are ordinary links (drill-down), and the

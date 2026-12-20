@@ -50,10 +50,18 @@ class UsageReportQueries:
         return [ReportGroup(*row) for row in rows]
 
     async def read_usage_cells(
-        self, scope: Scope, group_ids: Sequence[int], first_hour: datetime, last_hour: datetime
+        self,
+        scope: Scope,
+        group_ids: Sequence[int],
+        first_hour: datetime,
+        last_hour: datetime,
+        metric: str | None = None,
     ) -> list[UsageCell]:
-        """Return the hourly cells of ``group_ids`` inside ``scope`` in the half-open range."""
-        rows = await self._session.scalars(
+        """Return the hourly cells of ``group_ids`` inside ``scope`` in the half-open range.
+
+        ``metric`` limits them to one metric.
+        """
+        query = (
             select(UsageHourRow)
             .join(GroupRow, GroupRow.id == UsageHourRow.group_id)
             .join(OrganisationRow, OrganisationRow.id == GroupRow.organisation_id)
@@ -65,7 +73,9 @@ class UsageReportQueries:
             )
             .order_by(UsageHourRow.bucket_hour, UsageHourRow.id)
         )
-        return [cell_of(row) for row in rows]
+        if metric is not None:
+            query = query.where(UsageHourRow.metric == metric)
+        return [cell_of(row) for row in await self._session.scalars(query)]
 
     async def read_day_status_counts(
         self, scope: Scope, group_ids: Sequence[int], first_day: date, last_day: date
