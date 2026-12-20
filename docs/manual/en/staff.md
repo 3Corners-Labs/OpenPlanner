@@ -30,7 +30,9 @@ to it. It is replaced or cleared at every login and deleted when the person is e
 
 When you change the address at the bundled identity provider (*Change e-mail address*, below),
 this address follows at the first login after the staff member confirmed the new address. A
-login before that leaves it empty until the confirmation.
+login before that leaves it empty until the confirmation; the usage digest is not sent to the
+unconfirmed address in that time. The audit log holds the change with the admin and the staff
+member's identifier, without an address.
 
 ## Rights not recognised
 

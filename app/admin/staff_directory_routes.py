@@ -40,8 +40,13 @@ from app.admin.pages import page as _page
 from app.domain.authorization import Grant, Permission, Principal, Role
 from app.domain.errors import DomainError
 from app.domain.scheduling import GroupSummary
-from app.domain.staff_directory import AddressChange, NewStaffMember
-from app.domain.staff_directory_service import ManagedPerson, StaffDirectoryService
+from app.domain.staff_directory import (
+    AddressChange,
+    ManagedPerson,
+    NewStaffMember,
+    may_set_address,
+)
+from app.domain.staff_directory_service import StaffDirectoryService
 from app.web.authz_labels import ROLE_LABELS
 from app.web.errors import FormError
 from app.web.locale import RequestLocale
@@ -102,7 +107,7 @@ class ManageView:
     email_verified: bool = True
     """Whether the person confirmed the address; an address an admin just set is not yet."""
     can_change_email: bool = False
-    """Whether this admin may change the address (``StaffDirectoryService.may_set_address``)."""
+    """Whether this admin may change the address (``staff_directory.may_set_address``)."""
 
 
 def grant_from_key(key: str) -> Grant | None:
@@ -158,7 +163,7 @@ def manage_view(
         can,
         person.user.username,
         person.user.email_verified,
-        StaffDirectoryService.may_set_address(context.principal, person),
+        may_set_address(context.principal, person),
     )
 
 

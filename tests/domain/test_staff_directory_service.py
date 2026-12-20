@@ -43,9 +43,9 @@ NEW = NewStaffMember("nina@example.test", "Nina", "Nieuw")
 
 
 def person(user_id: str, *values: str, enabled: bool = True) -> DirectoryUser:
-    return DirectoryUser(
-        user_id, f"{user_id}@x.test", f"{user_id}@x.test", "A", "B", enabled, frozenset(values)
-    )
+    """A person who confirmed their address, as after a first login."""
+    address = f"{user_id}@x.test"
+    return DirectoryUser(user_id, address, address, "A", "B", enabled, frozenset(values), True)
 
 
 @pytest.fixture
@@ -547,7 +547,7 @@ async def test_a_changed_address_is_unconfirmed_and_the_person_is_mailed_to_conf
     assert changed.username == "kc-mine@x.test"
     assert directory.mails == [("kc-mine", {StaffAction.VERIFY_EMAIL}, 7 * 86400)]
     [(actor, action, _, detail, _)] = audit_rows(uow)
-    assert (actor, action, detail) == ("o-1", "staff.manage", "directory.email_changed")
+    assert (actor, action, detail) == ("o-1", "staff.manage", "directory.email_changed:kc-mine")
     assert "x.test" not in repr(uow.state.audit)
 
 
@@ -656,9 +656,9 @@ async def test_an_admin_does_not_change_the_address_of_someone_who_holds_more(
 
     assert refused is ErrorCode.NOT_PERMITTED
     assert done is AddressChange.CHANGED
-    assert [(actor, outcome.value, detail) for actor, _, outcome, detail, _ in audit_rows(uow)] == [
-        ("c-1", "denied", "directory.email_changed"),
-        ("o-1", "success", "directory.email_changed"),
+    assert [(e.actor, e.outcome.value, e.organisation, e.detail) for e in uow.state.audit] == [
+        ("c-1", "denied", "demo", "directory.email_changed:kc-peer"),
+        ("o-1", "success", "demo", "directory.email_changed:kc-peer"),
     ]
 
 
@@ -718,6 +718,41 @@ async def test_an_address_that_is_a_colleagues_user_name_is_in_use(
     assert invited is ErrorCode.STAFF_ADDRESS_IN_USE
 
 
+async def test_a_user_name_that_someone_holds_as_address_is_not_handed_out(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    """The provider looks at addresses first: the name would answer that person's login."""
+    await service(uow, directory).set_email(
+        ORG_ADMIN, "kc-mine", "nina.nieuw@demo.openplanner.internal"
+    )
+    new = NewStaffMember("nina@example.test", "Nina", "Nieuw")
+
+    await service(uow, directory).invite(ORG_ADMIN, new, [Grant("agent", "demo", "demo")])
+    typed = await code_of(
+        service(uow, directory).invite(
+            ORG_ADMIN,
+            NewStaffMember("n2@example.test", "N", "N"),
+            [Grant("agent", "demo", "demo")],
+            local_part="nina.nieuw",
+        )
+    )
+
+    [invited] = [u for u in directory.users.values() if u.email == "nina@example.test"]
+    assert invited.username == "nina.nieuw-2@demo.openplanner.internal"
+    assert typed is ErrorCode.STAFF_USER_NAME_IN_USE
+
+
+async def test_a_refused_disabling_is_audited_like_a_refused_address(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    code = await code_of(service(uow, directory).set_enabled(ORG_ADMIN, "kc-both", False))
+
+    assert code is ErrorCode.NOT_PERMITTED
+    assert [(e.actor, e.outcome.value, e.organisation, e.detail) for e in uow.state.audit] == [
+        ("o-1", "denied", "demo", "directory.disabled")
+    ]
+
+
 async def test_asking_for_the_unconfirmed_address_again_sends_the_link_again(
     uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
 ) -> None:
@@ -732,8 +767,8 @@ async def test_asking_for_the_unconfirmed_address_again_sends_the_link_again(
     assert done is AddressChange.LINK_SENT
     assert directory.mails == [("kc-mine", {StaffAction.VERIFY_EMAIL}, 7 * 86400)]
     assert [row[3] for row in audit_rows(uow)] == [
-        "directory.email_changed",
-        "directory.email_link_sent",
+        "directory.email_changed:kc-mine",
+        "directory.email_link_sent:kc-mine",
     ]
 
 
@@ -758,4 +793,4 @@ async def test_a_confirmation_that_cannot_be_sent_is_reported_after_the_change(
 
     assert code is ErrorCode.STAFF_MAIL_FAILED
     assert directory.users["kc-mine"].email == "new@x.test"
-    assert [row[3] for row in audit_rows(uow)] == ["directory.email_changed"]
+    assert [row[3] for row in audit_rows(uow)] == ["directory.email_changed:kc-mine"]

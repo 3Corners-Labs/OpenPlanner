@@ -274,3 +274,15 @@ async def test_a_taken_user_name_is_asked_for_exactly() -> None:
     query = server.requests[-1].url.params
     assert taken is True
     assert (query["username"], query["exact"]) == ("olaf@example.test", "true")
+
+
+async def test_a_name_someone_holds_as_address_is_asked_for_exactly() -> None:
+    server = Server()
+    server.routes[("GET", "/users")] = httpx.Response(200, json=[])
+
+    taken = await directory(server).address_taken("olaf.org@demo.openplanner.internal")
+
+    query = server.requests[-1].url.params
+    assert taken is False
+    assert (query["email"], query["exact"]) == ("olaf.org@demo.openplanner.internal", "true")
+    assert "username" not in query

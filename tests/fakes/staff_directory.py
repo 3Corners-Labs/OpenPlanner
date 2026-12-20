@@ -33,6 +33,10 @@ class FakeStaffDirectory:
         self._check()
         return any(u.username == username for u in self.users.values())
 
+    async def address_taken(self, address: str) -> bool:
+        self._check()
+        return any(u.email.casefold() == address.casefold() for u in self.users.values())
+
     async def create_user(self, new: NewStaffMember) -> DirectoryUser:
         self._check()
         username = new.username or new.email
@@ -48,30 +52,14 @@ class FakeStaffDirectory:
         user = self.users.get(user_id)
         if user is None:
             raise DirectoryError("not_found")
-        self.users[user_id] = DirectoryUser(
-            user.id,
-            user.username,
-            user.email,
-            user.first_name,
-            user.last_name,
-            user.enabled,
-            frozenset(values),
-        )
+        self.users[user_id] = replace(user, entitlements=frozenset(values))
 
     async def set_enabled(self, user_id: str, enabled: bool) -> None:
         self._check()
         user = self.users.get(user_id)
         if user is None:
             raise DirectoryError("not_found")
-        self.users[user_id] = DirectoryUser(
-            user.id,
-            user.username,
-            user.email,
-            user.first_name,
-            user.last_name,
-            enabled,
-            user.entitlements,
-        )
+        self.users[user_id] = replace(user, enabled=enabled)
 
     async def set_email(self, user_id: str, email: str) -> None:
         self._check()

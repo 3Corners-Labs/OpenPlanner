@@ -155,8 +155,20 @@ class KeycloakDirectory:
 
     async def user_name_taken(self, username: str) -> bool:
         """Return whether the realm holds exactly this user name (``exact=true``)."""
+        return await self._holds("username", username)
+
+    async def address_taken(self, address: str) -> bool:
+        """Return whether a person of the realm holds exactly this address (``exact=true``)."""
+        return await self._holds("email", address)
+
+    async def _holds(self, attribute: str, value: str) -> bool:
+        """Return whether a person has exactly ``value`` as ``attribute``.
+
+        The provider offers this search only as a query, so the value is in the address of a
+        call that stays between the portal and its own provider.
+        """
         response = await self._call(
-            "GET", "/users", params={"username": username, "exact": "true", "max": 1}
+            "GET", "/users", params={attribute: value, "exact": "true", "max": 1}
         )
         return bool(response.json())
 
@@ -269,8 +281,9 @@ class DirectoryAddresses:
     """``StaffAddresses`` over the bundled provider's directory (ADR 0117 point 16).
 
     The fallback of ``StoredAddresses``, for a person whose login stored none. A person it does
-    not hold, one who is disabled, a provider without a directory or one that does not answer
-    has none: the digest skips them rather than fail.
+    not hold, one who is disabled, one whose address is not confirmed (an admin may have set
+    it, ADR 0095 step 6), a provider without a directory or one that does not answer has none:
+    the digest skips them rather than fail.
 
     Args:
         directory: The provider's directory, or ``None`` for a provider without one.
@@ -290,4 +303,6 @@ class DirectoryAddresses:
             user = await self._directory.get_user(subject)
         except DirectoryError:
             return None
-        return user.email if user is not None and user.enabled and user.email else None
+        if user is None or not (user.enabled and user.email_verified):
+            return None
+        return user.email or None

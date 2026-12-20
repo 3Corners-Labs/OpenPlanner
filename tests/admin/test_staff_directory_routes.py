@@ -41,6 +41,7 @@ async def managed(settings: Settings, admin_db: str) -> AsyncIterator[Site]:
                 "B",
                 True,
                 frozenset({f"{P}:org_admin:demo"}),
+                True,
             ),
         ]
     )

@@ -111,7 +111,9 @@ gewist en verdwijnt als de persoon wordt gewist.
 
 Wijzigt u het adres bij de meegeleverde identiteitsprovider (*E-mailadres wijzigen*, hierboven),
 dan volgt dit adres bij de eerstvolgende login nadat de medewerker het nieuwe adres heeft
-bevestigd. Logt de medewerker eerder in, dan is het hier leeg tot de bevestiging.
+bevestigd. Logt de medewerker eerder in, dan is het hier leeg tot de bevestiging; de
+gebruiksoverzicht-mail gaat in die tijd niet naar het onbevestigde adres. In het auditlog
+staat de wijziging met de beheerder en de kenmerkcode van de medewerker, zonder adres.
 
 ## De pagina van een medewerker
 

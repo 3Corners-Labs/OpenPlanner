@@ -45,12 +45,15 @@ from app.domain.staff_directory import (
     DirectoryRefusal,
     DirectoryState,
     DirectoryUser,
+    ManagedPerson,
     NewStaffMember,
     StaffAction,
     exceeds_own_rights,
     in_scope,
+    may_set_address,
     plan_entitlements,
     refusal_of,
+    works_only_here,
 )
 from app.domain.user_names import (
     DEFAULT_SUFFIX,
@@ -69,6 +72,10 @@ _ERRORS = {
     "not_found": ErrorCode.STAFF_NOT_FOUND,
 }
 """Provider failure codes with a meaning of their own; every other one is "unavailable"."""
+
+_EMAIL_CHANGED = "directory.email_changed"
+_LINK_SENT = "directory.email_link_sent"
+"""Audit details of an address change; the provider's id of the person follows, never a name."""
 
 _ERROR_FIELDS = {"conflict": "email"}
 """The input a provider failure is about: a conflict is the address someone else has."""
@@ -104,22 +111,6 @@ class RetiredSuffixUse:
     suffix: str
     since: datetime
     accounts: int | None
-
-
-@dataclass(frozen=True)
-class ManagedPerson:
-    """A person of the provider as the admin may see them.
-
-    Attributes:
-        user: The provider's record.
-        grants: Their grants inside the admin's scope, readable ones only.
-        works_elsewhere: Whether they hold a readable grant outside the scope, or one this
-            installation cannot read (they are then not disabled from here).
-    """
-
-    user: DirectoryUser
-    grants: tuple[Grant, ...]
-    works_elsewhere: bool
 
 
 class StaffDirectoryService:
@@ -338,13 +329,7 @@ class StaffDirectoryService:
         user = await _guard(directory.create_user(replace(new, username=username)))
         await _guard(directory.set_entitlements(user.id, values))
         await self._change(principal, Permission.STAFF_MANAGE, grants, _created(grants))
-        await _guard(
-            directory.send_actions_email(
-                user.id,
-                [StaffAction.UPDATE_PASSWORD],
-                settings.invite_expiry_days * _SECONDS_PER_DAY,
-            )
-        )
+        await self._mail(directory, user.id, StaffAction.UPDATE_PASSWORD)
 
     async def set_grants(
         self, principal: Principal, subject: str, grants: Collection[Grant]
@@ -379,14 +364,11 @@ class StaffDirectoryService:
         directory = await self._ready(principal, Permission.STAFF_MANAGE)
         self._not_oneself(principal, subject)
         person = await self._find(principal, directory, Permission.STAFF_MANAGE, subject)
-        self._only_ours(principal, person)
+        detail = "directory.enabled" if enabled else "directory.disabled"
+        if not works_only_here(principal, person):
+            await self._refuse(principal, person, detail)
         await _guard(directory.set_enabled(subject, enabled))
-        await self._change(
-            principal,
-            Permission.STAFF_MANAGE,
-            person.grants,
-            "directory.enabled" if enabled else "directory.disabled",
-        )
+        await self._change(principal, Permission.STAFF_MANAGE, person.grants, detail)
 
     async def set_email(self, principal: Principal, subject: str, email: str) -> AddressChange:
         """Replace a person's address and mail the new one a link that confirms it.
@@ -411,21 +393,20 @@ class StaffDirectoryService:
                 ``invalid_configuration`` or ``staff_address_in_use`` naming ``email``, or
                 ``staff_mail_failed`` when the address changed and the mail could not be sent.
         """
-        person = await self.address_holder(principal, subject)
-        directory = await self._ready(principal, Permission.STAFF_MANAGE)
+        directory, person = await self._address_holder(principal, subject)
         user = person.user
         if email.strip().casefold() == user.email.casefold():
             if user.email_verified or not user.enabled:
                 return AddressChange.UNCHANGED
             await self._mail_link(directory, subject)
             await self._change(
-                principal, Permission.STAFF_MANAGE, person.grants, "directory.email_link_sent"
+                principal, Permission.STAFF_MANAGE, person.grants, f"{_LINK_SENT}:{subject}"
             )
             return AddressChange.LINK_SENT
         address = await _free_address(directory, email, user.username)
         await _guard(directory.set_email(subject, address))
         await self._change(
-            principal, Permission.STAFF_MANAGE, person.grants, "directory.email_changed"
+            principal, Permission.STAFF_MANAGE, person.grants, f"{_EMAIL_CHANGED}:{subject}"
         )
         if user.enabled:
             await self._mail_link(directory, subject)
@@ -434,12 +415,14 @@ class StaffDirectoryService:
     async def _mail_link(self, directory: StaffDirectory, subject: str) -> None:
         """Mail the link that confirms an address; the invitation for who never logged in."""
         known = await self._has_logged_in(subject)
-        action = StaffAction.VERIFY_EMAIL if known else StaffAction.UPDATE_PASSWORD
-        await _guard(
-            directory.send_actions_email(
-                subject, [action], self._settings().invite_expiry_days * _SECONDS_PER_DAY
-            )
+        await self._mail(
+            directory, subject, StaffAction.VERIFY_EMAIL if known else StaffAction.UPDATE_PASSWORD
         )
+
+    async def _mail(self, directory: StaffDirectory, subject: str, action: StaffAction) -> None:
+        """Have the provider mail the person a link for ``action``, valid as the setting says."""
+        lifespan = self._settings().invite_expiry_days * _SECONDS_PER_DAY
+        await _guard(directory.send_actions_email(subject, [action], lifespan))
 
     async def send_reset(self, principal: Principal, subject: str) -> None:
         """Mail a person a link to choose a new password.
@@ -450,13 +433,7 @@ class StaffDirectoryService:
         """
         directory = await self._ready(principal, Permission.STAFF_RESET_PASSWORD)
         person = await self._find(principal, directory, Permission.STAFF_RESET_PASSWORD, subject)
-        await _guard(
-            directory.send_actions_email(
-                subject,
-                [StaffAction.UPDATE_PASSWORD],
-                self._settings().invite_expiry_days * _SECONDS_PER_DAY,
-            )
-        )
+        await self._mail(directory, subject, StaffAction.UPDATE_PASSWORD)
         await self._change(
             principal,
             Permission.STAFF_RESET_PASSWORD,
@@ -470,33 +447,6 @@ class StaffDirectoryService:
         if principal.subject == subject:
             raise DomainError(ErrorCode.NOT_PERMITTED)
 
-    @staticmethod
-    def _works_only_here(principal: Principal, person: ManagedPerson) -> bool:
-        """Return whether every place the person works in is inside the admin's scope."""
-        return (
-            not person.works_elsewhere or scope_for(principal, Permission.STAFF_MANAGE).everything
-        )
-
-    @classmethod
-    def _only_ours(cls, principal: Principal, person: ManagedPerson) -> None:
-        """Refuse a change to the whole account of a person who also works outside the scope."""
-        if not cls._works_only_here(principal, person):
-            raise DomainError(ErrorCode.NOT_PERMITTED)
-
-    @classmethod
-    def may_set_address(cls, principal: Principal, person: ManagedPerson) -> bool:
-        """Return whether ``principal`` may change the address of ``person``.
-
-        Yes for oneself. For another person only when they work in no place outside the
-        admin's scope (the rule of disabling) and hold no right in scope that the admin does not
-        (``exceeds_own_rights``, as for a grant): the address is where a password reset goes.
-        """
-        if principal.subject == person.user.id or Role.SUPERUSER in principal.roles:
-            return True
-        return cls._works_only_here(principal, person) and not any(
-            exceeds_own_rights(principal, grant) for grant in person.grants
-        )
-
     async def address_holder(self, principal: Principal, subject: str) -> ManagedPerson:
         """Return the person whose address ``principal`` may change; audit a refusal.
 
@@ -504,18 +454,33 @@ class StaffDirectoryService:
             DomainError: ``not_permitted`` (also for a person the admin may not become, see
                 ``may_set_address``), ``staff_not_found`` or ``staff_directory_unavailable``.
         """
+        return (await self._address_holder(principal, subject))[1]
+
+    async def _address_holder(
+        self, principal: Principal, subject: str
+    ) -> tuple[StaffDirectory, ManagedPerson]:
+        """Return the directory and the person of ``address_holder``."""
         directory = await self._ready(principal, Permission.STAFF_MANAGE)
         person = await self._find(principal, directory, Permission.STAFF_MANAGE, subject)
-        if not self.may_set_address(principal, person):
-            await self._admin.record(
-                principal.subject,
-                Permission.STAFF_MANAGE.value,
-                Outcome.DENIED,
-                Reason.OUT_OF_SCOPE.value,
-                detail="directory.email_changed",
-            )
-            raise DomainError(ErrorCode.NOT_PERMITTED)
-        return person
+        if not may_set_address(principal, person):
+            await self._refuse(principal, person, f"{_EMAIL_CHANGED}:{subject}")
+        return directory, person
+
+    async def _refuse(self, principal: Principal, person: ManagedPerson, detail: str) -> None:
+        """Audit and refuse a change to the whole account of a person who is not the admin's.
+
+        Raises:
+            DomainError: ``not_permitted``, always.
+        """
+        await self._admin.record(
+            principal.subject,
+            Permission.STAFF_MANAGE.value,
+            Outcome.DENIED,
+            Reason.OUT_OF_SCOPE.value,
+            _organisation_of(person.grants),
+            detail=detail,
+        )
+        raise DomainError(ErrorCode.NOT_PERMITTED)
 
     async def _has_logged_in(self, subject: str) -> bool:
         """Return whether the person has a staff record, which their first login writes."""
@@ -530,12 +495,16 @@ class StaffDirectoryService:
         detail: str,
     ) -> None:
         """Audit a change with role names and places; the organisation when there is one."""
-        organisations = {g.organisation for g in grants if g.organisation}
-        organisation = next(iter(organisations)) if len(organisations) == 1 else None
         async with self._uow.locked() as tx:
             await record_change(
-                tx, self._clock.now(), principal, permission, organisation, None, detail
+                tx, self._clock.now(), principal, permission, _organisation_of(grants), None, detail
             )
+
+
+def _organisation_of(grants: Collection[Grant]) -> str | None:
+    """Return the one organisation the grants are in, or ``None`` for none or several."""
+    organisations = {g.organisation for g in grants if g.organisation}
+    return next(iter(organisations)) if len(organisations) == 1 else None
 
 
 def _key(grant: Grant) -> tuple[str, str, str]:
@@ -577,7 +546,12 @@ async def _free_user_name(
         else iter([user_name(local_part, label, suffix)])
     )
     for name in names:
-        if not await _guard(directory.user_name_taken(name)):
+        # The provider logs in by address too, and looks there first: a name that somebody
+        # holds as their address would answer that person's login.
+        if not (
+            await _guard(directory.user_name_taken(name))
+            or await _guard(directory.address_taken(name))
+        ):
             return name
     raise DomainError(ErrorCode.STAFF_USER_NAME_IN_USE, "user_name")
 

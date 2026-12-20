@@ -15,8 +15,10 @@ class _Directory:
         return self._users.get(user_id)
 
 
-def _user(email: str = "olga@voorbeeld.nl", *, enabled: bool = True) -> DirectoryUser:
-    return DirectoryUser("u1", "olga", email, "Olga", "Test", enabled)
+def _user(
+    email: str = "olga@voorbeeld.nl", *, enabled: bool = True, confirmed: bool = True
+) -> DirectoryUser:
+    return DirectoryUser("u1", "olga", email, "Olga", "Test", enabled, email_verified=confirmed)
 
 
 async def test_a_person_the_directory_holds_has_an_address() -> None:
@@ -32,6 +34,9 @@ async def test_no_directory_an_unknown_person_a_disabled_one_or_a_broken_provide
     assert await DirectoryAddresses(_Directory({})).address_of("u1") is None  # type: ignore[arg-type]
     disabled = DirectoryAddresses(_Directory({"u1": _user(enabled=False)}))  # type: ignore[arg-type]
     assert await disabled.address_of("u1") is None
+    # An address an admin set and the person did not confirm may be a typing error.
+    unconfirmed = DirectoryAddresses(_Directory({"u1": _user(confirmed=False)}))  # type: ignore[arg-type]
+    assert await unconfirmed.address_of("u1") is None
     assert await DirectoryAddresses(_Directory({}, broken=True)).address_of("u1") is None  # type: ignore[arg-type]
 
 

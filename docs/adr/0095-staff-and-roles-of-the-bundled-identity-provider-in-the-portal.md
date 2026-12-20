@@ -29,11 +29,16 @@ one on the login page, so whoever sets an address can become that person. Theref
 
 - An admin changes the address only of a person who works in no place outside the admin's scope
   (the rule of disabling) and who holds no right in scope that the admin lacks (the rule of
-  granting, point 3). The superuser changes anyone's. A refusal is audited.
+  granting, point 3). The superuser changes anyone's. A refusal is audited, and so is from
+  now on a refused disabling. The audit event of a change names the admin and the provider's
+  id of the person, never an address.
 - The own address is the one change an admin makes to themselves, an exception to "nobody
   changes themselves": it gives no rights and the user name keeps working.
 - An address that is someone else's address or user name is refused, because the provider also
-  logs a person in by their address.
+  logs a person in by their address; for the same reason an invitation hands out no user name
+  that somebody holds as their address.
+- Mail that the portal itself sends to staff (the usage digest, ADR 0117) never goes to an
+  address that is not confirmed.
 - The provider holds a changed address as unconfirmed and mails it a link: the confirmation, or
   the invitation again for someone who never logged in. Asking for the same unconfirmed address
   again sends the link again. The link's lifetime is `staff_invite_expiry_days`, so there is no
@@ -102,7 +107,7 @@ portal and, where it is OpenPlanner's own, integrated.
 | 3 | Staff screen actions (invite, add and remove a role, disable, password reset), manual topic nl/en, audit events | #361 | merged |
 | 4 | Threat model (service-account secret, privilege escalation by claims) | #361 | merged |
 | 5 | System status shows the platform's provider and the directory state (point 6; the directory state was built as ADR 0106 step 2, #429); the superuser's pointer to the runbook in place of the console link (point 4, ADR 0126); data flow; e2e spec `admin-system-status-provider.spec.ts` | #959 | merged |
-| 6 | *Change e-mail address* on a person's page and in the list of invited people: `StaffDirectory.set_email`, `StaffDirectoryService.may_set_address`, the form page, the unconfirmed mark, the confirmation or invitation mail and sending it again, audit details `directory.email_changed` and `directory.email_link_sent`, a person's id as one path segment in the adapter, manual topic nl/en, threat model | #PRNUMBER | merged |
+| 6 | *Change e-mail address* on a person's page and in the list of invited people: `StaffDirectory.set_email`, `StaffDirectoryService.may_set_address`, the form page, the unconfirmed mark, the confirmation or invitation mail and sending it again, audit details `directory.email_changed:<id>` and `directory.email_link_sent:<id>` and the audited refusal, a person's id as one path segment in the adapter, `StaffDirectory.address_taken` for user names, no digest to an unconfirmed address, manual topic nl/en, threat model | #PRNUMBER | merged |
 
 ## Consequences
 

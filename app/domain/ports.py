@@ -1148,6 +1148,10 @@ class StaffDirectory(Protocol):
         """Return one person by the provider's id, or ``None``."""
         ...
 
+    async def address_taken(self, address: str) -> bool:
+        """Return whether a person holds exactly this e-mail address."""
+        ...
+
     async def user_name_taken(self, username: str) -> bool:
         """Return whether a person with exactly this user name exists (ADR 0106 point 6)."""
         ...
