@@ -3,6 +3,7 @@
 import pytest
 import structlog.testing
 
+from app.adapters.contact_centers import DESCRIPTORS
 from app.adapters.db.credentials import CredentialStore
 from app.adapters.db.record_names import contact_center_credential_name
 from app.adapters.integrations import sealed_store
@@ -585,17 +586,20 @@ async def test_a_paused_address_still_refuses_what_any_address_refuses(site: Sit
 
 
 async def test_a_platform_without_an_adapter_is_neither_offered_nor_saved(site: Site) -> None:
-    """Genesys Cloud has a kind and a descriptor (ADR 0141 step 1) but nothing that dispatches."""
+    """A kind with a descriptor but no adapter (ADR 0141, ADR 0145 step 1) is not a choice."""
     _registrar(site)
     await site.login_as(SUPER)
+    unregistered = [kind for kind in ContactCenterKind if kind not in DESCRIPTORS]
+    assert unregistered
 
     page = (await site.client.get(PAGE)).text
-    refused = await site.client.post(
-        f"{PAGE}/contact-center",
-        data=FORM | {"cc_kind": ContactCenterKind.GENESYS_CLOUD.value},
-        headers=SAME_ORIGIN,
-    )
+    for kind in unregistered:
+        refused = await site.client.post(
+            f"{PAGE}/contact-center",
+            data=FORM | {"cc_kind": kind.value},
+            headers=SAME_ORIGIN,
+        )
 
-    assert f'value="{ContactCenterKind.GENESYS_CLOUD.value}"' not in page
-    assert refused.status_code == 422
+        assert f'value="{kind.value}"' not in page
+        assert refused.status_code == 422
     assert await _connections(site).get(1) is None

@@ -1666,6 +1666,18 @@ msgstr "Routeringswaarde voor het Genesys Cloud-werkitem"
 msgid "admin.field.genesys_routing_value_hint"
 msgstr "Genesys Cloud routeert hierop. Leeg: het webadres van de dienst."
 
+msgid "admin.contact_center.webex_calling_customer_assist"
+msgstr "Webex Calling Customer Assist"
+
+msgid "admin.field.webex_calling_destination"
+msgstr "Nummer van de Customer Assist-wachtrij"
+
+msgid "admin.field.webex_calling_destination_hint"
+msgstr "Het nummer dat de browser van de deelnemer belt, zoals ingeschakeld voor click-to-call in Control Hub."
+
+msgid "admin.field.webex_calling_routing_value"
+msgstr "Routeringswaarde (niet gebruikt door dit platform)"
+
 msgid "admin.field.contact_center_task_kind"
 msgstr "Soort taak in het contactcenter"
 
