@@ -46,9 +46,9 @@
         <td>{{ flow.dispatch }}</td>
         <td>
           {% if flow.contact_center %}
-            <code>openplannerSkills</code>: {% if flow.sent %}<code>{{ flow.sent | join(",") }}</code>{% else %}{{ _("admin.chain.not_sent") }}{% endif %}
+            <code class="nowrap">openplannerSkills</code>: {% if flow.sent %}<code>{{ flow.sent | join(",") }}</code>{% else %}{{ _("admin.chain.not_sent") }}{% endif %}
             {% for subject in flow.subjects if subject.sent != flow.sent %}<br><span class="muted">{{ _("admin.chain.subject_sends", subject=subject.code) }} <code>{{ subject.sent | join(",") }}</code></span>{% endfor %}
-            {% if flow.interaction %}<br><code>openplannerInteraction</code>: {{ flow.interaction }}{% endif %}
+            {% if flow.interaction %}<br><code class="nowrap">openplannerInteraction</code>: <code>{{ flow.interaction }}</code>{% endif %}
           {% else %}{{ _("admin.chain.own_queue") }}{% endif %}
         </td>
         <td>{% if flow.hints %}<ul>{% for hint in flow.hints %}<li>{{ hint }}</li>{% endfor %}</ul>{% else %}{{ _("admin.chain.nothing_open") }}{% endif %}</td>
