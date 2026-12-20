@@ -90,7 +90,7 @@ async def test_only_the_organisation_admin_makes_links(site: Site) -> None:
     ).status_code == 200
 
 
-async def test_the_superuser_sees_the_organisations_switch_and_defaults_not_the_platforms(
+async def test_the_superuser_sees_the_organisations_own_values_not_the_platforms(
     site: Site,
 ) -> None:
     """The page reads the organisation's own values, as the service does, whoever looks."""
@@ -104,6 +104,17 @@ async def test_the_superuser_sees_the_organisations_switch_and_defaults_not_the_
     assert "Displaylinks staan uit voor deze organisatie." not in page
     assert f'action="{CREATE}"' in page
     assert "10.20.0.0/16" in page
+
+
+async def test_the_superuser_still_sees_the_off_notice_of_an_organisation_that_has_it_off(
+    site: Site,
+) -> None:
+    await site.login_as(SUPER)
+
+    page = (await site.client.get(BOARD_PAGE)).text
+
+    assert "Displaylinks staan uit voor deze organisatie." in page
+    assert f'action="{CREATE}"' not in page
 
 
 async def test_the_new_link_has_a_hidden_copy_button_under_the_pages_own_script(site: Site) -> None:
