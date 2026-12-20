@@ -5,6 +5,7 @@ import re
 from datetime import timedelta
 
 from tests.support.admin_site import ORG_ADMIN, OUTSIDER, SAME_ORIGIN, SUPER, Site
+from tests.support.group_settings import SETTINGS_FORM, save_settings
 
 PLATFORM = "/admin/settings/configuration"
 ORGANISATION = "/admin/organisations/demo/configuration"
@@ -327,3 +328,25 @@ async def test_the_export_without_encryption_is_clear_text_needs_no_passphrase_a
     assert b'"sealed"' not in response.content
     again = await plan(plain_site, document)
     assert again.status_code == 200
+
+
+async def test_a_document_cannot_switch_a_group_to_the_contact_center_without_a_connection(
+    site: Site,
+) -> None:
+    """ADR 0043 point 1 holds for the portal's import as it does for the settings form."""
+    await site.login_as(SUPER)
+    own_queue = {**SETTINGS_FORM, "dispatch_kind": "openplanner_queue"}
+    assert (await save_settings(site, own_queue)).status_code == 303
+    document = await export(site, PLATFORM)
+    organisations = document["organisations"]
+    assert isinstance(organisations, list)
+    demo = next(o for o in organisations if o["slug"] == "demo")
+    group = next(g for g in demo["groups"] if g["slug"] == "demo")
+    assert group["dispatch_kind"] == "openplanner_queue"
+    group["dispatch_kind"] = "contact_center"
+
+    planned = await plan(site, document)
+
+    assert planned.status_code == 200
+    assert "Deze organisatie heeft geen koppeling" in planned.text
+    assert 'name="token"' not in planned.text  # refused: nothing to apply
