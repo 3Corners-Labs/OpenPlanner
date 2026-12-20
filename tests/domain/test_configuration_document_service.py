@@ -681,3 +681,21 @@ async def test_a_group_that_stays_on_the_contact_center_needs_no_connection() ->
     plan = await build(unit, contact_center_available=nobody).plan(HOST, encoded(renamed), None)
 
     assert plan.ok, plan.refusals
+
+
+async def test_a_connection_that_goes_away_before_the_write_stops_the_switch() -> None:
+    """The apply asks again inside the write lock: the first plan saw a connection, the write
+    does not."""
+    unit = _queue_team_unit()
+    answers = iter([True, False])
+
+    async def goes_away(organisation_id: int) -> bool:
+        return next(answers)
+
+    result = await build(unit, contact_center_available=goes_away).apply(
+        HOST, encoded(SWITCH_BACK), None, None
+    )
+
+    assert not result.applied
+    assert [r.code for r in result.plan.refusals] == [ErrorCode.CONTACT_CENTER_UNAVAILABLE]
+    assert unit.state.applied_configuration == []

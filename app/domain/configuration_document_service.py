@@ -37,7 +37,7 @@ from app.domain.configuration_visibility import visible_to
 from app.domain.contact_center_dispatch import ContactCenterAvailable
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.ports import Clock, UnitOfWork
-from app.domain.scheduling import DispatchKind
+from app.domain.scheduling import DispatchKind, Organisation
 
 MIN_PASSPHRASE_LENGTH = 16
 """A passphrase protects every secret of a document: a protection, never a setting (ADR 0008)."""
@@ -51,6 +51,9 @@ PERSONAL_KINDS = frozenset({"platform_alert_target", "organisation_alert_target"
 
 type IssuerOf = Callable[[str, str], Awaitable[str]]
 """Fetches and checks a discovery document: (discovery URL, client auth) to the issuer."""
+
+type OrganisationOf = Callable[[str], Awaitable[Organisation | None]]
+"""Reads an organisation by its slug."""
 
 
 class DocumentCodec(Protocol):
@@ -357,7 +360,9 @@ class ConfigurationDocumentService:
         try:
             async with self._uow.locked() as tx:
                 snapshot = await tx.read_configuration(self._clock.now(), self._locked())
-                plan = self._plan(actor, document, snapshot)
+                plan = await self._connected(
+                    self._plan(actor, document, snapshot), tx.get_organisation
+                )
                 problem = self._problem(plan, first, plan_hash)
                 if plan.refusals or problem is not None:
                     result = ApplyResult(plan, None)
@@ -469,12 +474,14 @@ class ConfigurationDocumentService:
                 refusals.append(Refusal(change.path, error.code, error.field))
         return issuers, (*plan.refusals, *refusals) if refusals else ()
 
-    async def _connected(self, plan: Plan) -> Plan:
+    async def _connected(self, plan: Plan, organisation: OrganisationOf | None = None) -> Plan:
         """Refuse a plan that switches a group to a contact center where none is reachable.
 
         The group's settings form refuses the same switch (ADR 0043 point 1). Only a switch counts:
         a group that stays on the contact center, or is created with the default, needs nothing.
-        The answer is read once per plan, before the write lock, as the issuer fetch is.
+        An apply asks again inside the write lock (``organisation`` then reads in the locked
+        transaction), so a connection that went away after the first plan stops the write, as it
+        does for the form.
         """
         available = self._contact_center_available
         if available is None or not plan.ok:
@@ -491,14 +498,19 @@ class ConfigurationDocumentService:
             ):
                 continue
             if change.organisation not in reachable:
-                async with self._uow.read() as tx:
-                    found = await tx.get_organisation(change.organisation)
+                find = organisation or self._find_organisation
+                found = await find(change.organisation)
                 reachable[change.organisation] = found is not None and await available(found.id)
             if not reachable[change.organisation]:
                 refusals.append(
                     Refusal(change.path, ErrorCode.CONTACT_CENTER_UNAVAILABLE, "dispatch_kind")
                 )
         return replace(plan, refusals=tuple(refusals)) if refusals else plan
+
+    async def _find_organisation(self, slug: str) -> Organisation | None:
+        """Return the organisation with this slug, read in a transaction of its own."""
+        async with self._uow.read() as tx:
+            return await tx.get_organisation(slug)
 
     async def _refused(self, actor: Actor, document: Document, plan: Plan) -> ApplyResult:
         """Audit a refused apply and return its plan; a plan with too many changes raises.
