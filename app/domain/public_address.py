@@ -7,7 +7,6 @@ and the CLI say the same thing. No address of a visitor is ever kept here.
 """
 
 import hashlib
-import hmac
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -164,13 +163,6 @@ def url_on(public_base_url: str, path: str) -> str:
 def nonce_hash(nonce: str) -> str:
     """Return the ``sha256`` of a probe nonce; the database keeps only this."""
     return hashlib.sha256(nonce.encode()).hexdigest()
-
-
-def nonce_matches(stored: str | None, offered: str) -> bool:
-    """Compare an offered nonce with the stored hash in constant time."""
-    if not stored or not offered:
-        return False
-    return hmac.compare_digest(stored, nonce_hash(offered))
 
 
 def judge(reply: InstanceReply, *, instance_id: str, public_https: bool) -> AddressFinding:

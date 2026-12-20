@@ -18,6 +18,9 @@ the direction. A ceiling is raised by editing ``scripts/coupling_budget.json`` i
 request, with a ``reason``, so the growth is a decision a reviewer sees. A measure far under its
 ceiling is reported so the ceiling can be lowered; that never fails the run.
 
+The same two measures, taken over every public top-level function and class of ``app/``, give
+the hotspot list of the release pull request (ADR 0127 step 4, :func:`hotspots`).
+
     python3 -m scripts.coupling_budget [--root PATH]
 
 Exit 1 when a measure is over its ceiling or a listed symbol cannot be found. Standard library
@@ -118,13 +121,8 @@ def afferent(root: Path, entry: Entry) -> int:
     return count
 
 
-def efferent(root: Path, entry: Entry) -> int:
-    """Count the different names that the body of the symbol calls.
-
-    Raises:
-        LookupError: The symbol is not defined in its file.
-    """
-    node = _definition(root, entry)
+def _called(node: ast.AST) -> int:
+    """Count the different names that the calls inside a tree call."""
     called: set[str] = set()
     for inner in ast.walk(node):
         if isinstance(inner, ast.Call):
@@ -132,6 +130,120 @@ def efferent(root: Path, entry: Entry) -> int:
             called.add(func.id if isinstance(func, ast.Name) else getattr(func, "attr", ""))
     called.discard("")
     return len(called)
+
+
+def efferent(root: Path, entry: Entry) -> int:
+    """Count the different names that the body of the symbol calls.
+
+    Raises:
+        LookupError: The symbol is not defined in its file.
+    """
+    return _called(_definition(root, entry))
+
+
+@dataclass(frozen=True)
+class Hotspot:
+    """One symbol's measure: which symbol, in which file, which measure and its value."""
+
+    symbol: str
+    path: str
+    kind: str
+    value: int
+
+
+def _module(path: str) -> str:
+    """Return the dotted module name of a file path such as ``app/domain/ports.py``."""
+    return path.removesuffix(".py").removesuffix("/__init__").replace("/", ".")
+
+
+def _imported(tree: ast.AST) -> tuple[set[tuple[str, str]], set[str]]:
+    """Return what a tree imports: ``(module, name)`` pairs and the modules imported whole.
+
+    ``from app.domain import errors`` gives the pair ``("app.domain", "errors")`` and the module
+    ``app.domain.errors``, because the name may be either; ``import app.config`` gives the module.
+    """
+    pairs: set[tuple[str, str]] = set()
+    modules: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            for alias in node.names:
+                pairs.add((node.module, alias.name))
+                modules.add(f"{node.module}.{alias.name}")
+        elif isinstance(node, ast.Import):
+            modules.update(alias.name for alias in node.names)
+    return pairs, modules
+
+
+def _attributes(tree: ast.AST) -> set[str]:
+    """Return every attribute name accessed in a tree (``errors.DomainError`` gives one)."""
+    return {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+
+
+def _imports(
+    module: str,
+    name: str,
+    pairs: set[tuple[str, str]],
+    modules: set[str],
+    attributes: set[str],
+) -> bool:
+    """Return whether a file's imports reach ``name`` of ``module``, directly or as an attribute."""
+    return (module, name) in pairs or (module in modules and name in attributes)
+
+
+def measures(root: Path) -> dict[tuple[str, str, str], int]:
+    """Measure every public top-level function and class of ``app/`` both ways.
+
+    A symbol is public when its name does not start with ``_``. Over the whole of ``app/`` a
+    bare name would match every attribute of the same name (``status``, ``key``), so here a file
+    counts for ``afferent`` only when it imports the symbol from its module, or imports the
+    module and reads the symbol from it. Each file is parsed once.
+
+    Args:
+        root: The repository root, or any directory holding an ``app/`` tree.
+
+    Returns:
+        ``(kind, path, symbol)`` to the value, ``path`` relative to ``root``. Empty when there is
+        no ``app/``.
+    """
+    trees = {
+        file.relative_to(root).as_posix(): ast.parse(file.read_text(encoding="utf-8"))
+        for file in sorted((root / "app").rglob("*.py"))
+    }
+    uses = {path: (*_imported(tree), _attributes(tree)) for path, tree in trees.items()}
+    found: dict[tuple[str, str, str], int] = {}
+    for path, tree in trees.items():
+        module = _module(path)
+        for node in tree.body:
+            if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+                continue
+            if node.name.startswith("_"):
+                continue
+            found["afferent", path, node.name] = sum(
+                1
+                for other, (pairs, modules, attributes) in uses.items()
+                if other != path and _imports(module, node.name, pairs, modules, attributes)
+            )
+            found["efferent", path, node.name] = _called(node)
+    return found
+
+
+def hotspots(found: dict[tuple[str, str, str], int], top: int = 10) -> dict[str, list[Hotspot]]:
+    """Return the ``top`` symbols of each measure, highest first.
+
+    Args:
+        found: The result of :func:`measures`.
+        top: How many symbols per measure.
+
+    Returns:
+        ``afferent`` and ``efferent`` to their list; ties are ordered by file and name so the
+        list is the same on every run.
+    """
+    ranked: dict[str, list[Hotspot]] = {}
+    for kind in KINDS:
+        rows = [Hotspot(s, p, k, v) for (k, p, s), v in found.items() if k == kind]
+        rows.sort(key=lambda row: (-row.value, row.path, row.symbol))
+        ranked[kind] = rows[:top]
+    return ranked
 
 
 def measure(root: Path, entry: Entry) -> int:

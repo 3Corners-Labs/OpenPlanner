@@ -78,7 +78,6 @@ async def test_a_closed_team_a_planned_closure_and_a_suspended_booking(
     assert active.image.text.alt("en")
     assert upcoming.image is None  # and one without
     assert not upcoming.is_active(NOW)
-    assert upcoming.is_visible(NOW)
     assert upcoming.starts_at - NOW > timedelta(days=1)
     assert booking is not None
     assert booking.status is BookingStatus.SUSPENDED

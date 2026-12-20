@@ -13,7 +13,6 @@ from app.domain.public_address import (
     forwarded_state,
     judge,
     nonce_hash,
-    nonce_matches,
     origin_of,
     shape_of,
     trusted_proxy,
@@ -50,14 +49,11 @@ def test_a_link_is_built_on_the_public_address_only() -> None:
     assert origin_of("http://[::1]:8000/") == "http://[::1]:8000"
 
 
-def test_the_nonce_is_kept_as_a_hash_and_compared_in_constant_time() -> None:
+def test_the_nonce_is_kept_as_a_hash() -> None:
     digest = nonce_hash("abc")
 
     assert digest != "abc"
-    assert nonce_matches(digest, "abc")
-    assert not nonce_matches(digest, "abd")
-    assert not nonce_matches(None, "abc")
-    assert not nonce_matches(digest, "")
+    assert digest == nonce_hash("abc") != nonce_hash("abd")
 
 
 @pytest.mark.parametrize(

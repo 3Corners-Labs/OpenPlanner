@@ -72,7 +72,8 @@ class OidcInspection:
     """The findings of one check, and what the provider announced for the evidence report.
 
     Attributes:
-        results: The findings, as ``check_oidc`` returns them.
+        results: The findings; the checks stop after the discovery when the document is
+            unusable.
         announced: The ``ADVERTISED`` lists the document carries, bounded; empty when the
             document was unusable.
     """
@@ -81,13 +82,8 @@ class OidcInspection:
     announced: dict[str, tuple[str, ...]]
 
 
-async def check_oidc(http: httpx.AsyncClient, target: OidcTarget) -> list[CheckResult]:
-    """Return the findings; stop after the discovery when the document is unusable."""
-    return (await inspect_oidc(http, target)).results
-
-
 async def inspect_oidc(http: httpx.AsyncClient, target: OidcTarget) -> OidcInspection:
-    """Run the checks of ``check_oidc`` and keep what the discovery document announced.
+    """Run the checks and keep what the discovery document announced.
 
     One discovery read serves both, so the evidence report cannot disagree with the check.
     """

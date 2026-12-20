@@ -46,7 +46,6 @@ from app.web.locale import RequestLocale
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
 
-INVITE_URL = "/admin/staff/invite"
 STAFF_URL = "/admin/staff"
 _MANAGE = Annotated[AdminContext, Depends(RequirePermission(Permission.STAFF_MANAGE, fresh=True))]
 _RESET = Annotated[
@@ -88,7 +87,6 @@ class ManageView:
     enabled: bool
     grants: tuple[GrantView, ...]
     works_elsewhere: bool
-    can_reset: bool
     username: str = ""
     """The name the person logs in with (ADR 0106); shown next to the address, which differs."""
 
@@ -129,7 +127,6 @@ def manage_view(
     """Translate a managed person for the templates."""
     _ = locale.gettext
     names = _places(groups)
-    can = directory_service(request).available
     return ManageView(
         person.user.id,
         person.user.email,
@@ -143,7 +140,6 @@ def manage_view(
             for g in person.grants
         ),
         person.works_elsewhere,
-        can,
         person.user.username,
     )
 

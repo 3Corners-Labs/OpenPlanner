@@ -11,7 +11,9 @@ from scripts.release_pr import (
     bump_lock,
     bump_publiccode,
     bump_pyproject,
+    hotspot_section,
     main,
+    measures_at,
     merge_changelogs,
     parse_version,
     plan,
@@ -490,3 +492,65 @@ def test_a_release_on_a_line_takes_nothing_from_another_line(
 
     assert code == 0, capsys.readouterr().err
     assert not (notes / "0.3.1.toml").exists()
+
+
+# The coupling hotspots (ADR 0127 point 5).
+
+
+def test_the_hotspot_section_lists_both_measures_and_names_what_grew() -> None:
+    now = {
+        ("afferent", "app/domain/ports.py", "Clock"): 12,
+        ("afferent", "app/domain/errors.py", "DomainError"): 30,
+        ("efferent", "app/main.py", "create_app"): 200,
+    }
+    before = {
+        ("afferent", "app/domain/errors.py", "DomainError"): 30,
+        ("efferent", "app/main.py", "create_app"): 180,
+    }
+
+    section = hotspot_section(now, before, "v0.6.0")
+
+    assert section.startswith("## Coupling hotspots\n")
+    assert "| afferent | `DomainError` | `app/domain/errors.py` | 30 | 30 |" in section
+    assert "| afferent | `Clock` | `app/domain/ports.py` | 12 | – |" in section
+    assert "| efferent | `create_app` | `app/main.py` | 200 | 180 |" in section
+    assert "Grown since v0.6.0: `create_app` (efferent, +20)." in section
+
+
+def test_without_a_measure_at_the_last_release_growth_is_not_claimed() -> None:
+    section = hotspot_section({("afferent", "app/x.py", "X"): 1}, {}, "v0.6.0")
+
+    assert "Not measured at v0.6.0" in section
+    assert "Grown since" not in section
+
+
+def test_the_measure_at_a_tag_reads_that_tree_not_the_working_copy(
+    git: Git, tmp_path: Path
+) -> None:
+    app = tmp_path / "app"
+    app.mkdir()
+    (app / "core.py").write_text("def wire():\n    a()\n", encoding="utf-8")
+    commit_all(git, "feat: core")
+    git("tag", "-a", "v0.1.0", "-m", "v0.1.0")
+    (app / "core.py").write_text("def wire():\n    a()\n    b()\n", encoding="utf-8")
+
+    assert measures_at("v0.1.0")["efferent", "app/core.py", "wire"] == 1
+    assert measures_at("v9.9.9") == {}
+
+
+def test_the_release_pr_body_carries_the_hotspot_section(
+    released: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    app = released / "app"
+    app.mkdir()
+    (app / "core.py").write_text("def wire():\n    a()\n", encoding="utf-8")
+    body = released / "body.md"
+
+    assert main(["prepare", "--version", "0.4.0", "--body", str(body)]) == 0, (
+        capsys.readouterr().err
+    )
+
+    text = body.read_text()
+    assert "## Coupling hotspots" in text
+    assert "| efferent | `wire` | `app/core.py` | 1 | – |" in text
+    assert text.index("## Coupling hotspots") < text.index("## Why")

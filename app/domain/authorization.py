@@ -769,10 +769,6 @@ class Principal:
         names = {r.value for r in Role}
         return frozenset(Role(g.role) for g in self.grants if g.role in names)
 
-    def grants_of(self, role: str) -> frozenset[Grant]:
-        """Return the grants of one role key."""
-        return frozenset(g for g in self.grants if g.role == role)
-
 
 @dataclass(frozen=True)
 class RoleCatalogue:
@@ -1078,8 +1074,3 @@ def permissions_for(principal: Principal) -> list[tuple[Permission, Scope | None
         if not scope.is_empty:
             rights.append((permission, scope))
     return rights
-
-
-def roles_with(permission: Permission) -> Iterable[Role]:
-    """Return the roles that include ``permission``, in matrix order (for reports)."""
-    return [role for role in Role if permission in MATRIX[role]]

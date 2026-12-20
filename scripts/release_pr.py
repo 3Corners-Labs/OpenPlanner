@@ -14,7 +14,8 @@ number is here and tested in ``tests/scripts/test_release_pr.py``:
   into *Unreleased* in ``CHANGELOG.md`` (ADR 0144), moves *Unreleased* under
   ``## X.Y.Z (date)``, takes over the released sections and the release notes files of every
   maintenance line on ``origin`` that ``main`` lacks, and writes the pull request body, the PR
-  template filled in, to ``FILE``.
+  template filled in, to ``FILE``. The body lists the ADRs the release finishes (ADR 0119) and
+  the coupling hotspots, with what grew since the last release (ADR 0127 point 5).
 - ``tag-check --version X.Y.Z [--ref release/X.Y]``: finds the squash-merged release PR on
   ``origin/main`` (or on the version's own line), checks that
   ``pyproject.toml`` at that commit says the version, that no release note is left waiting
@@ -28,15 +29,18 @@ adds its findings to the release PR by hand.
 """
 
 import argparse
+import io
 import re
-import subprocess  # noqa: S404 - only for git's CalledProcessError
+import subprocess  # noqa: S404 - git's CalledProcessError, and git archive for the hotspots
 import sys
-from collections.abc import Sequence
+import tarfile
+import tempfile
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
 from app.domain import changelog
-from scripts import release_notes
+from scripts import coupling_budget, release_notes
 from scripts.adr_tables import overview_rows
 from scripts.release_plan import (
     MAIN,
@@ -191,6 +195,72 @@ def adr_progress(before: str, after: str, previous: str) -> str:
     )
 
 
+def hotspot_section(
+    now: Mapping[tuple[str, str, str], int],
+    before: Mapping[tuple[str, str, str], int],
+    previous: str,
+) -> str:
+    """Return the release PR's hotspot section: the most coupled symbols, and what grew.
+
+    Args:
+        now: :func:`scripts.coupling_budget.measures` on the release.
+        before: The same at the last release; empty when it could not be measured.
+        previous: The last release tag, for the wording.
+
+    Returns:
+        A Markdown section with the ten symbols of each measure and their value at the last
+        release; the input of a refactor decision (ADR 0127 point 5). It decides nothing.
+    """
+    ranked = coupling_budget.hotspots(dict(now))
+    grown: list[str] = []
+    lines = [
+        "## Coupling hotspots\n",
+        "The ten public symbols of `app/` that the most files import (afferent) and the ten "
+        "whose body calls the most names (efferent), measured on this commit as "
+        f"`scripts/coupling_budget.py` measures, next to the value at {previous} "
+        "(ADR 0127 point 5). The input for a refactor decision; nothing here fails, and "
+        "`make coupling` holds the ceilings.\n",
+        f"| Measure | Symbol | File | Now | At {previous} |",
+        "|---|---|---|---|---|",
+    ]
+    for kind, rows in ranked.items():
+        for row in rows:
+            then = before.get((kind, row.path, row.symbol))
+            if then is not None and row.value > then:
+                grown.append(f"`{row.symbol}` ({kind}, +{row.value - then})")
+            shown = "–" if then is None else str(then)
+            lines.append(f"| {kind} | `{row.symbol}` | `{row.path}` | {row.value} | {shown} |")
+    if not before:
+        summary = f"Not measured at {previous}: growth cannot be told."
+    else:
+        summary = f"Grown since {previous}: {', '.join(grown) or 'none'}."
+    return "\n".join(lines) + f"\n\n{summary}\n\n"
+
+
+def measures_at(ref: str) -> dict[tuple[str, str, str], int]:
+    """Measure the coupling of ``app/`` as it was at a git ref, without checking it out.
+
+    Args:
+        ref: A tag or commit, normally the last release.
+
+    Returns:
+        The result of :func:`scripts.coupling_budget.measures` on that tree; empty when the
+        ref has no ``app/`` or cannot be read.
+    """
+    try:
+        archive = subprocess.run(  # noqa: S603 - fixed argument list, no shell
+            ["git", "archive", "--format=tar", ref, "--", "app"],  # noqa: S607 - git from PATH
+            check=True,
+            capture_output=True,
+        ).stdout
+    except subprocess.CalledProcessError:
+        return {}
+    with tempfile.TemporaryDirectory() as folder:
+        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+            tar.extractall(folder, filter="data")
+        return coupling_budget.measures(Path(folder))
+
+
 def pr_body(
     version: str,
     previous: str,
@@ -198,6 +268,7 @@ def pr_body(
     actor: str,
     date: str,
     adrs: str,
+    hotspots: str = "",
 ) -> str:
     """Return the release PR's description: the PR template with every section answered.
 
@@ -209,6 +280,7 @@ def pr_body(
         date: The date in the changelog heading.
         adrs: The ADR section of :func:`adr_progress`; empty when the overview at the last
             release could not be read.
+        hotspots: The section of :func:`hotspot_section`.
     """
     listed = "\n".join(f"- {subject}" for subject in subjects) or "- (none)"
     return (
@@ -217,7 +289,10 @@ def pr_body(
         f"and *Unreleased* in `CHANGELOG.md` is now `## {version} ({date})`. Opened by the "
         "`release` workflow on "
         f"the dispatch of {actor} (ADR 0079); nothing else changes.\n\n"
-        f"Commits since {previous} ({len(subjects)}):\n\n{listed}\n\n" + adrs + "## Why\n\n"
+        f"Commits since {previous} ({len(subjects)}):\n\n{listed}\n\n"
+        + adrs
+        + hotspots
+        + "## Why\n\n"
         "A release is a release PR plus a tag on the product owner's instruction (ADR 0052 "
         "point 3). This PR is the first half; the `tag` dispatch of the same workflow sets the "
         "tag on its merge commit, and `main.yml` builds, signs and publishes.\n\n"
@@ -358,7 +433,10 @@ def _prepare(args: argparse.Namespace) -> None:
     adrs = (
         adr_progress(before, overview.read_text(), previous) if before and overview.exists() else ""
     )
-    Path(args.body).write_text(pr_body(version, previous, subjects, args.actor, date, adrs))
+    hotspots = hotspot_section(coupling_budget.measures(Path()), measures_at(previous), previous)
+    Path(args.body).write_text(
+        pr_body(version, previous, subjects, args.actor, date, adrs, hotspots)
+    )
     sys.stdout.write(f"prepared v{version} ({date}); body in {args.body}\n")
 
 

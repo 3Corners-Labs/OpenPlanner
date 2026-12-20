@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from app.adapters.diagnostics import passed
-from app.adapters.oidc_check import OidcTarget, check_oidc
+from app.adapters.oidc_check import OidcTarget, inspect_oidc
 from app.domain.web_transport import BUNDLED_IDP_DISCOVERY_URL
 from tests.fakes.identity_providers import discovery_document
 from tests.fakes.oidc_provider import DISCOVERY, ISSUER, oidc_provider, signing_key
@@ -21,7 +21,7 @@ TARGET = OidcTarget(
 
 async def _check(transport: httpx.MockTransport, target: OidcTarget = TARGET) -> list[Any]:
     async with httpx.AsyncClient(transport=transport) as http:
-        return await check_oidc(http, target)
+        return (await inspect_oidc(http, target)).results
 
 
 async def test_a_sound_configuration_passes_with_two_reads_and_no_login() -> None:

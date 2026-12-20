@@ -4531,12 +4531,6 @@ msgstr "From → to"
 msgid "admin.updates.none"
 msgstr "No updates requested yet."
 
-msgid "admin.updates.action.update"
-msgstr "Update"
-
-msgid "admin.updates.action.restore"
-msgstr "Restore"
-
 msgid "admin.updates.status.requested"
 msgstr "Requested"
 

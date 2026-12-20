@@ -131,10 +131,3 @@ def rekey_database(database: Path, box: SecretBox) -> RekeyCounts:
             raise
         db.execute("COMMIT")
     return counts
-
-
-def stale_count(database: Path, box: SecretBox) -> int:
-    """Return how many sealed values of ``database`` are not under ``box``'s current key."""
-    uri = f"file:{database}?mode=ro"
-    with closing(sqlite3.connect(uri, uri=True, timeout=BUSY_TIMEOUT_SECONDS)) as db:
-        return count_stale(db, box)

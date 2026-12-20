@@ -100,3 +100,57 @@ def test_an_entry_needs_a_known_kind_a_ceiling_and_a_reason(
     file.write_text(json.dumps({"symbols": [raw]}), encoding="utf-8")
     with pytest.raises(ValueError, match="bad budget entry"):
         cb.load(file)
+
+
+def _hotspot_tree(tmp_path: Path) -> Path:
+    """Build an ``app/`` whose ``status`` name is everywhere but whose ``Thing`` is imported."""
+    app = tmp_path / "app"
+    (app / "pkg").mkdir(parents=True)
+    (app / "pkg" / "core.py").write_text(
+        "class Thing:\n    pass\n\n\ndef status():\n    a()\n    b()\n\n\ndef _hidden():\n"
+        "    pass\n",
+        encoding="utf-8",
+    )
+    (app / "one.py").write_text("from app.pkg.core import Thing\nx.status\n", encoding="utf-8")
+    (app / "two.py").write_text("from app.pkg import core\ny = core.Thing\n", encoding="utf-8")
+    (app / "three.py").write_text("status = 1\nThing = 2\n", encoding="utf-8")
+    return tmp_path
+
+
+def test_the_whole_app_is_measured_by_imports_so_a_common_name_does_not_count(
+    tmp_path: Path,
+) -> None:
+    found = cb.measures(_hotspot_tree(tmp_path))
+
+    # one.py imports it, two.py reads it from its imported module; three.py has its own.
+    assert found["afferent", "app/pkg/core.py", "Thing"] == 2
+    # ``x.status`` in one.py is another object's attribute, not an import of the function.
+    assert found["afferent", "app/pkg/core.py", "status"] == 0
+    assert found["efferent", "app/pkg/core.py", "status"] == 2
+    assert not any(symbol == "_hidden" for _, _, symbol in found)
+
+
+def test_the_hotspots_are_the_highest_of_each_measure_in_a_stable_order() -> None:
+    found = {
+        ("afferent", "app/a.py", "A"): 3,
+        ("afferent", "app/b.py", "B"): 9,
+        ("afferent", "app/c.py", "C"): 3,
+        ("efferent", "app/a.py", "A"): 1,
+    }
+
+    ranked = cb.hotspots(found, top=2)
+
+    assert [h.symbol for h in ranked["afferent"]] == ["B", "A"]
+    assert [(h.symbol, h.value) for h in ranked["efferent"]] == [("A", 1)]
+
+
+def test_without_an_app_tree_nothing_is_measured(tmp_path: Path) -> None:
+    assert cb.measures(tmp_path) == {}
+
+
+def test_the_repository_measure_agrees_with_the_budget_for_an_imported_port() -> None:
+    root = Path(__file__).resolve().parents[2]
+    found = cb.measures(root)
+    entry = next(e for e in cb.load() if e.symbol == "Transaction")
+
+    assert found["afferent", entry.path, entry.symbol] <= entry.ceiling
