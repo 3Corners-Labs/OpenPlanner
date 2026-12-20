@@ -311,6 +311,12 @@ refuse those work items. Remove fields of your own or set them to Required No. S
 <!-- field: wxcc_flow -->
 ### The WxCC flow for this group
 
+Leave **WxCC flow of its own** empty and the group uses OpenPlanner's flow, which **Apply** on
+the organisation's contact-center setup imports and publishes
+([Connections](organisation-integrations.md), *Setup*); it already has the three parts below.
+Name a flow here only when the organisation keeps a flow of its own: OpenPlanner then starts the
+group's entry point on it and never imports, publishes or changes it.
+
 **Check integration** reads the flow behind the asset's entry point and warns about three parts
 the contact-centre administrator adds in Flow Designer:
 
@@ -441,7 +447,9 @@ The third choice can be made only when the installation's administrator has swit
 page (the platform setting *embedded_call_enabled*; on a production installation only after the
 host has recorded that the conditions for production use are met), and only after the Service App
 check on **Integrations** has been able to create a guest at the video platform (the Service App's guest
-scopes). That is needed for the whole team: without those scopes no participant can join. If the
+scopes). If the organisation has a complete Webex connection of its own, that connection creates
+the guests and the check of its own Service App counts, on the organisation's **Integrations** tab;
+the installation's check does not count then. That is needed for the whole team: without those scopes no participant can join. If the
 platform setting is switched off later, your choice stays, but the participants of this team are
 sent to Webex in the meantime, straight into the browser. The texts in the confirmation, on the call page and on the trial call page follow this choice.
 Webex can change the behaviour of the direct browser link itself; if the participant does see the

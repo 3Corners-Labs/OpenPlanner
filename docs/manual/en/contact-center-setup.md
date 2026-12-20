@@ -33,6 +33,7 @@ Create a Service App with exactly these scopes. Keep the *client secret* when it
 | `cjp:task_write` | create work items and mark them cancelled | no work items |
 | `cjp:task_read` | task access, goes with `cjp:task_write` | – |
 | `cjp:user` (optional) | end a cancelled work item | a cancelled item stays open until an agent closes it |
+| `spark-admin:people_read` (optional) | only after Webex refused a meeting for the host: read whether that address is a user of the organisation and on which Meetings site it is a host | **Check integration** says that the host is refused, but not whether the user, the licence or the site is the cause |
 | `cjp:config_read` | read the configuration for **Check integration**, read a task's state | the check and the task reconcile do not work |
 | `cjp:config_write` | create the subscription to task events (step 8) | OpenPlanner does not hear whether an agent picks the item up |
 
@@ -163,10 +164,33 @@ group by itself, once a day by default.
 | Part | What its lines say | On an error |
 |---|---|---|
 | **Integrations** | whether there is a Service App | step 1 |
-| **Webex (video call)** | whether the host exists and is licensed, whether the probe meeting and the trial call work | Webex's answer is on the line; check the host and the site settings |
+| **Webex (video call)** | whether the host exists and is licensed, whether the probe meeting and the trial call work | Webex's answer is on the line; after a refusal the line names the cause (below) |
 | **Webex Contact Center (routing to the queue)** | region, channel, asset, data schema, entry point, flow (`openplannerGroup`, a branch for the routing value, the `probe` branch), queues, queue naming, Screen Pop, and the probe work item | steps 2 to 6; the link on the line opens the explanation |
 | **Webhooks (events back to OpenPlanner)** | whether the webhook address is https, whether the webhooks and the subscription are active on the current address, and whether a signed test message arrives | step 8 |
 | **Background jobs (worker)** | whether the worker runs, which version, whether it makes video calls and work items, and whether jobs of the group failed or are late | tell the host team |
+
+The lines about a probe meeting Webex refuses. Webex answers a missing scope, a missing
+authorisation and a host it may not act for with the same sentence, so the check then asks
+Webex up to three more things that change nothing, and the line names what it found:
+
+- **refuses the Service App itself**: the app may not read any meeting either. The scopes
+  `meeting:admin_schedule_read` and `meeting:admin_schedule_write` are missing, or no full
+  administrator authorised the app (step 1).
+- **may read the host's meetings but not schedule one**: most likely the token lacks
+  `meeting:admin_schedule_write`. Add the scope, have the app authorised again and generate
+  new tokens: a token keeps the scopes it was made with.
+- **refuses it for this host**: the app works, the host is the cause. Without the optional
+  scope `spark-admin:people_read` the line lists the three things to check; with it the line
+  is one of the next three.
+- **is not a user of the Webex organisation**: the app schedules only for users of the
+  organisation that authorised it. Enter another host, or add the user in Control Hub.
+- **no host account on a Meetings site**: the user has no Webex Meetings licence, or is an
+  attendee only. Assign the licence with the host role under **Users**.
+- **is a host on (site), but the app may not schedule there**: most likely the administrator
+  who authorised the app is not site administrator of that Meetings site.
+
+These lines say what Webex's answers make most likely. They are no proof: Webex does not
+tell which scopes a token carries.
 
 The lines about the probe work item:
 

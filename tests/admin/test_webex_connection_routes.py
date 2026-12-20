@@ -8,13 +8,13 @@ from sqlalchemy import select, update
 
 from app.adapters.db.models import GroupRow, OrganisationRow
 from app.adapters.organisation_dispatch import ServiceAppTarget
-from app.adapters.webex_auth import AuthorizedClient
+from app.adapters.webex_auth import AuthorizedClient, WebexTokens
 from app.adapters.webhook_checks import WebhookSide, organisation_side, organisation_targets
 from app.domain.contact_center import ContactCenterKind, Registration
 from app.domain.webhook_secrets import WebhookSecrets
 from tests.fakes.clock import FixedClock
 from tests.fakes.integrations import FakeOrganisationWebhooks
-from tests.fakes.tokens import webex_tokens
+from tests.fakes.tokens import REVOKED_SECRETS, revoked_tokens, webex_tokens
 from tests.support.admin_site import ORG_ADMIN, SAME_ORIGIN, SUPER, Site, audit_rows
 from tests.support.contact_center_site import FORM, PAGE, _registrar
 from tests.support.domain import NOW
@@ -115,14 +115,8 @@ async def test_a_contact_center_signed_in_by_webex_asks_no_oauth_fields(site: Si
     assert "done=contact_center_registered" in saved.headers["location"]
 
 
-async def test_the_check_runs_with_the_organisations_own_tokens(site: Site) -> None:
-    seen: list[httpx.Request] = []
-
-    def answer(request: httpx.Request) -> httpx.Response:
-        seen.append(request)
-        return httpx.Response(200, json={"items": []})
-
-    tokens, http = webex_tokens(answer, FixedClock(NOW))
+async def _check_with(site: Site, tokens: WebexTokens, http: httpx.AsyncClient) -> httpx.Response:
+    """Save the connection, run the card's check on ``tokens`` and return its answer."""
 
     async def own(organisation_id: int) -> ServiceAppTarget | None:
         return (
@@ -136,8 +130,19 @@ async def test_the_check_runs_with_the_organisations_own_tokens(site: Site) -> N
     state.http = http
     await site.login_as(SUPER)
     await _save(site)
+    return await site.client.post(f"{PAGE}/webex/check", headers=SAME_ORIGIN)
 
-    checked = await site.client.post(f"{PAGE}/webex/check", headers=SAME_ORIGIN)
+
+async def test_the_check_runs_with_the_organisations_own_tokens(site: Site) -> None:
+    seen: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"items": []})
+
+    tokens, http = webex_tokens(answer, FixedClock(NOW))
+
+    checked = await _check_with(site, tokens, http)
 
     assert checked.status_code == 303
     assert checked.headers["location"].endswith("done=checked#webex")
@@ -147,6 +152,23 @@ async def test_the_check_runs_with_the_organisations_own_tokens(site: Site) -> N
     assert ("integration.service_app_check", "demo") in [
         (action, organisation) for _, action, _, _, organisation, _ in await audit_rows(site)
     ]
+
+
+async def test_revoked_organisation_tokens_show_a_failed_check(site: Site) -> None:
+    tokens, http = revoked_tokens(FixedClock(NOW))
+
+    checked = await _check_with(site, tokens, http)
+
+    assert checked.status_code == 303  # not a 500
+    assert checked.headers["location"].endswith("done=checked#webex")
+    page = (await site.client.get(PAGE)).text
+    assert "generate new tokens for the Service App" in page
+    assert ("integration.service_app_check", "failure", "demo") in [
+        (action, str(outcome), organisation)
+        for _, action, outcome, _, organisation, _ in await audit_rows(site)
+    ]
+    for secret in REVOKED_SECRETS:
+        assert secret not in page
 
 
 async def test_without_the_secrets_the_check_does_not_run(site: Site) -> None:

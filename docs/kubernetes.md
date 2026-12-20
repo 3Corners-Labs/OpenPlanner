@@ -578,6 +578,12 @@ platform ──https:443──► TransIP HA-IP ──TCP + PROXY protocol──
   cluster itself is the caller: its outbound address, or a pod address when the cluster routes a
   call to its own load balancer internally. It is refused at `contact-center-sources` (403); add
   that address there for the test, or read the 403 as the edge's answer, not the application's.
+  A group's integration check sends the same deliveries (`webhooks.delivery_failed` with
+  `network_refused`). For the test cluster the address is `185.10.48.182`, its one node's
+  `EXTERNAL-IP` (`kubectl get nodes -o wide`; the same address a pod's outbound call shows), and it
+  is in `manifests/middlewares.yaml` since 2026-12-20. The HA-IP is published as a host name, so
+  the cluster does not short-circuit the call to its own load balancer and the edge sees the
+  node's address. A new or replaced node has an address of its own; add it to the list.
 - Confirm that the contact center's subscription deliveries arrive from the listed addresses:
   Cisco names them for flow requests and external webhooks. A task event that never reaches the
   booking's timeline while the subscription reports failures means the list is too narrow; take
@@ -610,8 +616,26 @@ the application knows the caller's address for certain, and that needs `forwarde
 the ingress as **single addresses**. The example above names the whole pod network, and the chart's
 fallback is `*`: with either, an address that has a list refuses every call (`source_unknown`)
 and System status says why. An address without a list is not affected. The ingress pods change, so
-a list is only usable here when the controller keeps fixed addresses (a Service with a fixed
-address, or a controller on host networking); otherwise leave the webhook addresses without a list,
+a list is only usable here when the controller keeps fixed addresses (a controller on host
+networking, whose pods have their nodes' addresses, or pod addresses the CNI assigns from a pool
+you fix for it, for example Calico's `cni.projectcalico.org/ipAddrs` or Cilium's
+`ipam.cilium.io/ips` on the controller's pods).
+
+**Pinning the ingress (ADR 0124 step 5b).** Name those addresses once, in `ingressAddresses`:
+
+```yaml
+ingressAddresses: [10.244.1.5, fd00::5]   # single addresses; instead of forwardedAllowIps
+```
+
+The chart then sets `FORWARDED_ALLOW_IPS` to exactly these addresses, so a list on a webhook
+address can be evaluated and `env.WEBHOOK_SOURCE_NETWORKS_REQUIRED` renders, and, with
+`networkPolicy.enabled`, admits only these addresses to the pod (an `ipBlock` each, in place of
+`ingressNamespaceLabels`). Set `ingressAddresses` or `forwardedAllowIps`, not both; a range or a
+name in `ingressAddresses` stops the render, and so does `networkPolicy.ingressNamespaceLabels` or
+`ingressPodLabels` beside it (the addresses are the peers). Kubernetes means `ipBlock` for
+addresses outside the cluster; whether it matches the controller's pod addresses depends on the
+CNI, so check that deliveries arrive (`webhooks-health`) after the first install. A controller that restarts on another address is
+refused until the value follows it, so pin only what you keep fixed; otherwise leave the webhook addresses without a list,
 put the list at the edge (*A test cluster on TransIP with public webhooks*), and rely on the
 signature. The chart refuses `env.WEBHOOK_SOURCE_NETWORKS_REQUIRED` while `forwardedAllowIps` is
 wider than single hosts, because every webhook would then be refused. `networkPolicy.ingressPodLabels`
@@ -633,7 +657,7 @@ behind its own address: do not list on such an address either.
 | Pod `Pending` | the claim has no volume: `kubectl describe pvc`, the storage class |
 | `web` restarts, log says a secret file is unreadable | a key is missing in the Secret, or its name differs from `secretKeys` |
 | Log warns `settings.secret_file_readable` | a secret file is readable by others or by a group that is not the process's own: keep `fsGroup` equal to `runAsGroup`, and mount the Secret with `defaultMode: 0400` |
-| Everyone appears as the ingress address in the logs | `forwardedAllowIps` does not contain the ingress pods |
+| Everyone appears as the ingress address in the logs | `forwardedAllowIps` (or `ingressAddresses`) does not contain the ingress pods |
 | *database is locked* | a second pod on the volume: it must be one replica, and `Recreate` |
 | Login redirects fail | `publicBaseUrl` or the provider's redirect address differs from the real name |
 | The portal says no updater picked up the request | `updater.enabled` is off, or the CronJob's pods do not start: `kubectl get jobs`, `kubectl describe pod` (an image volume needs Kubernetes 1.35 or later) |

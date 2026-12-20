@@ -42,7 +42,7 @@ from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from app.adapters.contact_centers import routing
-from app.adapters.db.reports import ReportStore
+from app.adapters.guest_checks import GuestChecks
 from app.admin.authz import AdminContext, RequirePermission, can_function
 from app.admin.block_subjects import block_subject_values, read_block_subjects, subject_choices
 from app.admin.call_client_input import (
@@ -261,12 +261,15 @@ async def _call_client_inputs(
 ) -> tuple[EmbeddedOffer, OtherWayOffer]:
     """Return what the settings form needs to offer ``embedded`` and its option, resolved here.
 
-    The platform switch and the stored finding of the guest check, and the value of the option that
-    holds for the group's organisation (what a service without its own value gets).
+    The platform switch and the guest check that counts for the group's organisation (its own
+    Service App's once its meetings go through its own connection, ADR 0131 point 4), and the
+    value of the option that holds for the group's organisation (what a service without its own
+    value gets).
     """
+    guest_checks: GuestChecks = request.app.state.guest_checks
     offer = EmbeddedOffer(
         request.app.state.settings.embedded_call_enabled,
-        await ReportStore(request.app.state.engine).guest_check_passed(),
+        await guest_checks.of(group.organisation_id),
     )
     organisation = follow(request, group.organisation_id).embedded_call_webex_option
     return offer, OtherWayOffer.of(organisation)

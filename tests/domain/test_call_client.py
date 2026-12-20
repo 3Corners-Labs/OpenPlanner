@@ -17,6 +17,7 @@ from app.domain.call_client import (
 )
 from app.domain.call_page import OtherWayOffer
 from app.domain.calls import RedirectClient, join_link
+from app.domain.guest_access import GuestCheck
 from app.domain.scheduling import JoinClient
 from tests.support.domain import make_group
 
@@ -111,15 +112,21 @@ def test_only_hidden_keeps_the_platforms_address_closed() -> None:
 
 
 @pytest.mark.parametrize(
-    ("enabled", "passed", "expected"),
+    ("enabled", "own", "passed", "expected"),
     [
-        (False, False, EmbeddedBlocker.PLATFORM_SWITCH),
-        (False, True, EmbeddedBlocker.PLATFORM_SWITCH),
-        (True, False, EmbeddedBlocker.GUEST_CHECK),
-        (True, True, None),
+        (False, False, False, EmbeddedBlocker.PLATFORM_SWITCH),
+        (False, False, True, EmbeddedBlocker.PLATFORM_SWITCH),
+        (False, True, True, EmbeddedBlocker.PLATFORM_SWITCH),
+        (True, False, False, EmbeddedBlocker.GUEST_CHECK),
+        (True, True, False, EmbeddedBlocker.OWN_GUEST_CHECK),
+        (True, False, True, None),
+        (True, True, True, None),
     ],
 )
-def test_embedded_needs_the_switch_and_a_guest_the_check_minted(
-    enabled: bool, passed: bool, expected: EmbeddedBlocker | None
+def test_embedded_needs_the_switch_and_a_guest_the_counted_check_minted(
+    enabled: bool, own: bool, passed: bool, expected: EmbeddedBlocker | None
 ) -> None:
-    assert embedded_blocker(platform_enabled=enabled, guest_check_passed=passed) is expected
+    """The reason names whose check failed, so the refusal points at the page where it runs."""
+    check = GuestCheck(own=own, passed=passed)
+
+    assert embedded_blocker(platform_enabled=enabled, guest_check=check) is expected

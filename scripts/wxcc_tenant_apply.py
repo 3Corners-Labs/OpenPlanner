@@ -44,7 +44,7 @@ from typing import Any
 
 import httpx
 
-from app.adapters.wxcc_config import PROJECT_ID, REGIONS
+from app.adapters.wxcc_config import REGIONS, flows_address
 from app.domain.contact_center_provisioning import carries_prefix
 from scripts.wxcc_tenant import (
     HOME,
@@ -156,7 +156,7 @@ class Api:
 
     def flows(self, path: str = "") -> str:
         """Return an address under the organisation's flow project."""
-        return f"/{self.org}/project/{PROJECT_ID}{path}"
+        return f"{flows_address('', self.org)}{path}"
 
     def send(self, method: str, path: str, **how: Any) -> Any:
         """Send one call and return its JSON, if any.

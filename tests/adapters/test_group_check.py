@@ -20,7 +20,7 @@ from app.adapters.webex_auth import AuthorizedClient, ServiceAppConfig, WebexTok
 from app.adapters.webex_meetings import WebexMeetings
 from app.adapters.webhook_checks import WebhookSide, WebhookTargets, organisation_targets
 from app.adapters.webhook_registration import WEBEX_EVENTS
-from app.adapters.wxcc_config import parse_flow
+from app.adapters.wxcc_config import REGION_CHECK, parse_flow
 from app.domain.call_client import call_page_rule
 from app.domain.calls import EventKind
 from app.domain.checks import CheckArea, CheckStatus, Finding
@@ -111,6 +111,12 @@ class Platforms:
         self.browser_keeps_parameter = True
         self.browser_unreachable = False
         self.reason = "Host host@example.nl is not a valid user."
+        self.app_read = 200
+        """Answer to reading meetings without a host, asked after a refused probe."""
+        self.host_read = 403
+        """Answer to reading the host's meetings, asked after a refused probe."""
+        self.people: list[dict[str, Any]] | None = None
+        """The accounts Webex lists for the host; ``None``: the app may not read accounts."""
         self.hooks = _hooks()
         self.subscriptions = _subscriptions()
         self.webhook_status: int | None = None
@@ -145,6 +151,13 @@ class Platforms:
                 return httpx.Response(status, json=refusal)
             stored = self.trial_stored if trial else {}
             return httpx.Response(200, json={"id": "probe-1", "webLink": self.web_link, **stored})
+        if request.url.path == "/v1/meetings" and request.method == "GET":
+            status = self.host_read if "hostEmail" in request.url.params else self.app_read
+            return httpx.Response(status, json={"items": []})
+        if request.url.path == "/v1/people":
+            if self.people is None:
+                return httpx.Response(403, json={"message": "Refused."})
+            return httpx.Response(200, json={"items": self.people})
         if url.startswith("https://w.example/j") and request.method == "GET":
             if self.browser_unreachable:
                 raise httpx.ConnectError("no route", request=request)
@@ -182,7 +195,7 @@ def wxcc_ok(monkeypatch: pytest.MonkeyPatch) -> None:
 
     async def region(*_: object) -> tuple[CheckResult, str, str]:
         line = CheckResult(
-            "WxCC region", 200, True, "ok", code="region.ok", params=(("host", WXCC),)
+            REGION_CHECK, 200, True, "ok", code="region.ok", params=(("host", WXCC),)
         )
         return line, WXCC, "org-1"
 
@@ -280,7 +293,7 @@ async def test_a_probe_that_cannot_be_deleted_is_a_warning_naming_it() -> None:
 
 @pytest.mark.parametrize(
     ("status", "code"),
-    [(404, "webex.host_unknown"), (400, "webex.schedule_refused"), (403, "webex.host_refused")],
+    [(404, "webex.host_unknown"), (400, "webex.schedule_refused"), (403, "webex.refused.host")],
 )
 @pytest.mark.usefixtures("wxcc_ok")
 async def test_a_refused_probe_fails_with_webexs_reason(status: int, code: str) -> None:
@@ -294,6 +307,65 @@ async def test_a_refused_probe_fails_with_webexs_reason(status: int, code: str) 
     assert ("error", f"rejected_{status}") in findings[0].params
     assert ("reason", "Host *** is not a valid user.") in findings[0].params  # masked
     assert not any(r.method == "DELETE" for r in platforms.requests)
+
+
+def _refused_probe(platforms: Platforms) -> Platforms:
+    """Make Webex refuse the probe meeting with its one sentence for every cause."""
+    platforms.host_status = 403
+    platforms.reason = "The access token is missing required scopes or the user is missing roles."
+    return platforms
+
+
+@pytest.mark.parametrize(
+    ("app_read", "host_read", "people", "code"),
+    [
+        (403, 403, None, "webex.refused.not_authorised"),
+        (200, 200, None, "webex.refused.write_scope"),
+        (200, 403, None, "webex.refused.host"),
+        (200, 404, [], "webex.refused.host_not_in_organisation"),
+        (
+            200,
+            403,
+            [{"id": "p", "siteUrls": ["a.webex.com#attendee"]}],
+            "webex.refused.host_no_licence",
+        ),
+        (503, 403, None, "webex.host_refused"),
+    ],
+)
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_a_refused_probe_names_the_cause_the_reads_after_it_show(
+    app_read: int, host_read: int, people: list[dict[str, Any]] | None, code: str
+) -> None:
+    platforms = _refused_probe(Platforms())
+    platforms.app_read, platforms.host_read, platforms.people = app_read, host_read, people
+
+    findings = await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
+
+    assert (findings[0].code, findings[0].status) == (code, CheckStatus.FAIL)
+    assert ("host", GROUP.video_host_email) in findings[0].params
+    assert ("error", "rejected_403") in findings[0].params
+    assert not any(r.method not in ("GET", "POST") for r in platforms.requests)
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_a_host_on_a_site_the_app_may_not_use_names_that_site() -> None:
+    platforms = _refused_probe(Platforms())
+    platforms.people = [{"id": "p", "siteUrls": ["a.webex.com#host", "b.webex.com#host"]}]
+
+    findings = await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
+
+    assert findings[0].code == "webex.refused.host_site"
+    assert ("sites", "a.webex.com, b.webex.com") in findings[0].params
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_a_probe_that_works_asks_nothing_about_the_app_or_the_host() -> None:
+    platforms = Platforms()
+
+    await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
+
+    assert not any(r.url.path == "/v1/people" for r in platforms.requests)
+    assert not any(r.url.path == "/v1/meetings" and r.method == "GET" for r in platforms.requests)
 
 
 @pytest.mark.usefixtures("wxcc_ok")

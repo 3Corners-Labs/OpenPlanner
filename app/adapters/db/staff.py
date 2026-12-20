@@ -292,6 +292,13 @@ class StaffQueries:
             row.last_logout_at = at
             await self._session.flush()
 
+    async def count_staff(self: _Transaction, scope: Scope, narrow: StaffFilter) -> int:
+        """Return how many people ``scope`` may see inside ``narrow``, without loading them."""
+        count = await self._session.scalar(
+            select(func.count()).select_from(StaffRow).where(_visible(scope), *_narrowed(narrow))
+        )
+        return int(count or 0)
+
     async def list_staff(
         self: _Transaction, scope: Scope, narrow: StaffFilter
     ) -> list[StaffMember]:
