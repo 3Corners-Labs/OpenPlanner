@@ -1,0 +1,33 @@
+{% extends "admin/layout.html" %}
+{% block title %}{{ _("admin.settings.tab.texts") }} – {{ _("admin.settings.title") }} – {{ _("admin.title") }}{% endblock %}
+{% block content %}
+{% include "admin/_settings_header.html" %}
+<section class="card" aria-labelledby="languages-heading">
+  <div class="card__header">
+    <h2 id="languages-heading">{{ _("admin.global_texts.title") }}</h2>
+    <p class="card__lead">{{ _("admin.global_texts.lead") }}</p>
+  </div>
+  <table class="data-table">
+    <caption class="visually-hidden">{{ _("admin.global_texts.languages") }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ _("admin.global_texts.language") }}</th>
+        <th scope="col">{{ _("admin.global_texts.translated") }}</th>
+        <th scope="col">{{ _("admin.global_texts.own") }}</th>
+        <th scope="col"><span class="visually-hidden">{{ _("admin.global_texts.actions") }}</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for language in language_rows %}
+      <tr>
+        <th scope="row" lang="{{ language.locale }}">{{ language.name }}</th>
+        <td>{{ _("admin.global_texts.complete", percent=language.percent, translated=language.summary.translated, total=language.summary.total) }}</td>
+        <td>{{ language.summary.overridden }}</td>
+        <td><a class="button button--secondary button--small" href="{{ language.url }}">{{ _("admin.global_texts.open") }}<span class="visually-hidden"> {{ language.name }}</span></a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="hint">{{ _("admin.global_texts.order") }}</p>
+</section>
+{% endblock %}

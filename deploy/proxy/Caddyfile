@@ -140,7 +140,13 @@
 	request_body @package {
 		max_size 512MiB
 	}
-	@other not path /webhooks/* /g/* /b/* /admin/settings/configuration/plan /admin/organisations/*/configuration/plan /api/agent/v1/configuration /api/agent/v1/configuration/plan /api/agent/v1/configuration/apply
+	# The texts of a language as a .po file (ADR 0004 §7) is about 1 MB; text_import_max_mb
+	# (at most 16 MiB) is enforced by the app.
+	@texts path /admin/settings/texts/*/import
+	request_body @texts {
+		max_size 16MiB
+	}
+	@other not path /webhooks/* /g/* /b/* /admin/settings/configuration/plan /admin/organisations/*/configuration/plan /api/agent/v1/configuration /api/agent/v1/configuration/plan /api/agent/v1/configuration/apply /admin/settings/texts/*/import
 	request_body @other {
 		max_size 1MB
 	}

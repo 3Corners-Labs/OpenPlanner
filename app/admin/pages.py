@@ -31,7 +31,7 @@ from app.admin.session import (
 from app.admin.top_bar import top_links
 from app.domain.authorization import Permission, Principal, Role, Scope, scope_for
 from app.domain.scheduling import GroupSummary, Organisation
-from app.i18n import BoundGettext
+from app.i18n import BoundGettext, Translator
 from app.web.authz_labels import ROLE_LABELS
 from app.web.help import HelpTopic, shipped_manual, topic_for_path
 from app.web.locale import RequestLocale, request_locale
@@ -47,7 +47,7 @@ from app.web.navigation import (
     object_page,
 )
 from app.web.organisation_settings import settings_for
-from app.web.protection import require_same_origin
+from app.web.protection import RejectedRequest, require_same_origin
 from app.web.security_policy import PageKind
 from app.web.templates import create_templates, kept_query, render
 from app.web.widgets import on_overview as overview_widgets
@@ -96,6 +96,19 @@ class ObjectHeader:
 
 ORGANISATIONS_PATH = "/admin/organisations"
 """The organisations list, where old per-organisation lists redirect to (ADR 0047 §4)."""
+
+
+def app_translator(request: Request) -> Translator:
+    """Return the application's translator."""
+    translator: Translator = request.app.state.translator
+    return translator
+
+
+def checked_text_locale(request: Request, value: str) -> str:
+    """Return ``value`` if texts can be written in that locale, else refuse with 404."""
+    if value not in app_translator(request).locales:
+        raise RejectedRequest(404)
+    return value
 
 
 def object_tabs(
