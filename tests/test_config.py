@@ -293,6 +293,8 @@ def test_single_is_the_default_tenancy_and_the_country_is_not_stated(
     assert settings.hosting_country is None
     assert Settings(environment="test", hosting_country="").hosting_country is None
     assert Settings(environment="test", hosting_country="  ").hosting_country is None
+    monkeypatch.setenv("TENANCY_MODE", "")
+    assert Settings(environment="test").tenancy_mode is TenancyMode.SINGLE
     assert Settings(environment="test", hosting_country=" nl ").hosting_country == "NL"
 
 

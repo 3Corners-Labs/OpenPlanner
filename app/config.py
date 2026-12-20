@@ -857,6 +857,17 @@ class Settings(BaseSettings):
             raise ValueError("rate_limit_storage_uri names an unknown store")
         return value
 
+    @field_validator("tenancy_mode", mode="before")
+    @classmethod
+    def _empty_tenancy_is_single(cls, value: object) -> object:
+        """Read an empty ``TENANCY_MODE=`` as the default, ``single`` (ADR 0138).
+
+        The installer accepts it as not stated, so the application does too.
+        """
+        if isinstance(value, str) and not value.strip():
+            return TenancyMode.SINGLE
+        return value
+
     @field_validator("hosting_country", mode="before")
     @classmethod
     def _valid_country(cls, value: object) -> object:
