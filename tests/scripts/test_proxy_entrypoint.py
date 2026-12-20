@@ -707,17 +707,23 @@ def test_without_proxy_protocol_networks_no_header_is_read(bin_dir: Path, tmp_pa
 def test_the_proxy_protocol_is_read_from_the_named_balancers_only(
     bin_dir: Path, tmp_path: Path
 ) -> None:
-    outcome = run(bin_dir, tmp_path, **COMPOSE, PROXY_PROTOCOL_NETWORKS="10.20.40.0/28, 192.0.2.20")
+    outcome = run(
+        bin_dir,
+        tmp_path,
+        **COMPOSE,
+        PROXY_PROTOCOL_NETWORKS="10.20.40.0/28, 192.0.2.20, 2001:db8::7",
+    )
 
     assert outcome.returncode == 0, outcome.stderr
     directive = outcome.protocol.removeprefix("run:")
     assert directive.startswith("listener_wrappers {")
-    assert "allow 10.20.40.0/28 192.0.2.20" in directive
+    # Caddy's wrapper reads only ranges: a single address is written as its /32 or /128.
+    assert "allow 10.20.40.0/28 192.0.2.20/32 2001:db8::7/128" in directive
     assert "fallback_policy reject" in directive  # a header from anyone else: refused
     assert "timeout 10s" in directive  # the read header timeout, the host's or the portal's
     assert directive.index("proxy_protocol") < directive.index("tls")  # before the handshake
-    assert outcome.report["proxy_protocol_networks"] == "10.20.40.0/28 192.0.2.20"
-    assert "PROXY protocol header of: 10.20.40.0/28 192.0.2.20" in outcome.stdout
+    assert outcome.report["proxy_protocol_networks"] == "10.20.40.0/28 192.0.2.20 2001:db8::7"
+    assert "PROXY protocol header of: 10.20.40.0/28 192.0.2.20 2001:db8::7" in outcome.stdout
 
 
 def test_the_proxy_protocol_waits_as_long_as_the_portal_allows_for_headers(

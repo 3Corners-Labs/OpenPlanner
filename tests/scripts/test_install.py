@@ -1649,19 +1649,28 @@ def test_a_passphrase_file_alone_is_refused(host: Host) -> None:
     assert "--configuration and --passphrase-file go together" in alone.stderr
 
 
-def test_trusted_proxies_are_written_kept_on_a_rerun_and_cleared(host: Host) -> None:
+@pytest.mark.parametrize(
+    ("flag", "variable"),
+    [
+        ("--trusted-proxies", "PROXY_TRUSTED_NETWORKS"),
+        ("--proxy-protocol", "PROXY_PROTOCOL_NETWORKS"),
+    ],
+)
+def test_an_edge_list_is_written_kept_on_a_rerun_and_cleared(
+    host: Host, flag: str, variable: str
+) -> None:
     """ADR 0129: the edge in front of the proxy goes to proxy.env; an empty list removes it."""
     args = ("--mode", "test", "--idp", "own", "--non-interactive")
 
-    first = host.run(*args, "--trusted-proxies", "10.20.0.0/16, 192.0.2.10", **PRODUCTION)
-    trusted = host.settings("proxy.env").get("PROXY_TRUSTED_NETWORKS")
+    first = host.run(*args, flag, "10.20.0.0/16, 192.0.2.10", **PRODUCTION)
+    written = host.settings("proxy.env").get(variable)
     rerun = host.run(*args, **PRODUCTION)
-    kept = host.settings("proxy.env").get("PROXY_TRUSTED_NETWORKS")
-    cleared = host.run(*args, "--trusted-proxies", "", **PRODUCTION)
+    kept = host.settings("proxy.env").get(variable)
+    cleared = host.run(*args, flag, "", **PRODUCTION)
 
     assert first.returncode == rerun.returncode == cleared.returncode == 0, cleared.stderr
-    assert trusted == kept == "10.20.0.0/16, 192.0.2.10"
-    assert "PROXY_TRUSTED_NETWORKS" not in host.settings("proxy.env")
+    assert written == kept == "10.20.0.0/16, 192.0.2.10"
+    assert variable not in host.settings("proxy.env")
 
 
 @pytest.mark.parametrize(
@@ -1679,26 +1688,19 @@ def test_an_edge_list_refuses_anything_but_addresses(host: Host, flag: str, vari
     assert variable not in host.settings("proxy.env")
 
 
-def test_the_proxy_protocol_balancers_are_written_kept_and_cleared(host: Host) -> None:
-    """ADR 0129 step 2b: next to the trusted proxies, each under its own comment, once."""
+def test_the_two_edge_lists_stand_apart(host: Host) -> None:
+    """ADR 0129 step 2b: each list keeps its own comment, once; clearing one keeps the other."""
     args = ("--mode", "test", "--idp", "own", "--non-interactive")
 
     first = host.run(
-        *args,
-        "--proxy-protocol",
-        "10.20.40.0/28",
-        "--trusted-proxies",
-        "192.0.2.10",
-        **PRODUCTION,
+        *args, "--proxy-protocol", "10.20.40.0/28", "--trusted-proxies", "192.0.2.10", **PRODUCTION
     )
     again = host.run(*args, "--proxy-protocol", "10.20.40.0/28", **PRODUCTION)
-    written = host.settings("proxy.env")
     text = host.file("proxy.env").read_text()
     cleared = host.run(*args, "--proxy-protocol", "", **PRODUCTION)
 
     assert first.returncode == again.returncode == cleared.returncode == 0, cleared.stderr
-    assert written.get("PROXY_PROTOCOL_NETWORKS") == "10.20.40.0/28"
-    assert written.get("PROXY_TRUSTED_NETWORKS") == "192.0.2.10"  # the other list stays
-    assert text.count("send the PROXY protocol") == 1  # the comment is not repeated
+    assert text.count("send the PROXY protocol") == 1
+    assert text.count("in front of this proxy (ADR 0129)") == 1
     assert "PROXY_PROTOCOL_NETWORKS" not in host.settings("proxy.env")
     assert host.settings("proxy.env").get("PROXY_TRUSTED_NETWORKS") == "192.0.2.10"

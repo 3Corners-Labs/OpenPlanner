@@ -188,6 +188,9 @@ proxy that reads it accepts a connection from the balancer without a header (the
 the balancer), but a proxy that does not read it fails every TLS handshake from a balancer that
 sends one. A header from an address that is not named refuses the connection. The list follows the
 rules of `PROXY_TRUSTED_NETWORKS` and is the host's alone; *Advanced settings › Proxy* shows it.
+Both lists together (a reverse proxy or WAF behind a layer-4 balancer): the proxy reads the PROXY
+header first and judges `X-Forwarded-For` against the header's address, so `PROXY_TRUSTED_NETWORKS`
+names the reverse proxy's own address, never the balancer's or a range that holds visitors.
 
 **The proxy's settings in the portal (ADR 0129 step 2a).** *Advanced settings › Proxy* shows
 the proxy's own report: whether it runs with the portal's last settings, which networks it

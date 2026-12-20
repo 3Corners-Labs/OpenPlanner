@@ -75,6 +75,8 @@ step 2b). The proxy then takes the visitor's address from the header of those pe
 from any other address refuses the connection, and a connection from the balancer without a header
 is served as the balancer. Same rules as above, in `PROXY_PROTOCOL_NETWORKS`; the portal shows the
 list and cannot change it. Switch the PROXY protocol on at the balancer and in `proxy.env` together.
+With an edge at layer 7 behind such a balancer, `--trusted-proxies` names that edge's own address
+as the header carries it, not the balancer's: the header's address is judged next.
 
 The superuser can then narrow the trusted networks, never widen them, under *Advanced settings › Proxy*
 (ADR 0129 step 2a): untick an edge and the proxy stops trusting it within

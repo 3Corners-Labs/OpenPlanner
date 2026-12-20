@@ -141,6 +141,16 @@ HOST_NETWORKS=$(edge_networks PROXY_TRUSTED_NETWORKS "${PROXY_TRUSTED_NETWORKS:-
 PROTOCOL_NETWORKS=$(edge_networks PROXY_PROTOCOL_NETWORKS "${PROXY_PROTOCOL_NETWORKS:-}")
 [ -z "$PROTOCOL_NETWORKS" ] \
   || echo "visitor's address taken from the PROXY protocol header of: $PROTOCOL_NETWORKS (ADR 0129)"
+# Caddy's proxy_protocol reads only CIDR ranges: a single address becomes its /32 or /128.
+PROTOCOL_ALLOW=""
+for range in $PROTOCOL_NETWORKS; do
+  case $range in
+    */*) ;;
+    *:*) range="$range/128" ;;
+    *) range="$range/32" ;;
+  esac
+  PROTOCOL_ALLOW="${PROTOCOL_ALLOW:+$PROTOCOL_ALLOW }$range"
+done
 
 # seconds VALUE MIN: whether VALUE is a whole number of seconds from MIN to 3600.
 seconds() {
@@ -279,7 +289,7 @@ render() {
     PROXY_PROTOCOL_DIRECTIVE="listener_wrappers {
 			proxy_protocol {
 				timeout ${R_READ_HEADER}s
-				allow $PROTOCOL_NETWORKS
+				allow $PROTOCOL_ALLOW
 				fallback_policy reject
 			}
 			tls

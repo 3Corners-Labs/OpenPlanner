@@ -279,8 +279,8 @@ protocol_refused() { # the PROXY protocol header from a peer that is not named: 
 }
 
 proxy_protocol_check() { # ADR 0129 step 2b: from a named balancer the header names the visitor
-  # This host plays the balancer, as in trusted_edge_check: the proxy reads the PROXY protocol
-  # from exactly the address it sees this host as. A balancer that sends no header is served as
+  # This host plays the balancer, as in trusted_edge_check (whose $peer it takes): the proxy reads
+  # the PROXY protocol from exactly the address it sees this host as. A balancer that sends no header is served as
   # itself (Caddy's policy for a named peer); X-Forwarded-For from it is not trusted. Then the
   # header from a peer the host does not name is refused (fallback_policy reject), and the proxy
   # is started again without the PROXY protocol.
@@ -359,7 +359,8 @@ trusted_edge_check() { # ADR 0129: from a trusted edge, web gets the visitor's a
     || fail "a visitor who adds an address in front of the edge's chooses their own (not read right to left)"
   portal_narrows_the_edge "$peer"
   unset PROXY_TRUSTED_NETWORKS
-  proxy_protocol_check "$peer"
+  compose up -d --force-recreate --wait proxy
+  wait_for_proxy
 }
 
 # One request to the proxy from the address given as the first argument, port 18444. Only the
@@ -756,9 +757,10 @@ issuer | grep -q 'Pebble' || fail "no certificate from the ACME CA ($(issuer))"
 edge_checks
 ipv6_client_check
 trusted_edge_check
+proxy_protocol_check "$peer"
 round_trip ok pebble
 tls_check untrusted Pebble
-echo "pass 1 ok: certificate obtained over ACME, redirect, body limit, non-root, TLS versions, HSTS, a visitor's IPv6 address, a trusted edge, round trip, tls-check"
+echo "pass 1 ok: certificate obtained over ACME, redirect, body limit, non-root, TLS versions, HSTS, a visitor's IPv6 address, a trusted edge, the PROXY protocol, round trip, tls-check"
 
 # A proxy address the app does not trust: the app must say so, not report ok (ADR 0086 point 2).
 # In a subshell: an assignment in front of a shell function would outlive the call.

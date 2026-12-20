@@ -425,23 +425,24 @@ write_private() {
 # drop_lines FILE PATTERN: rewrite FILE without the lines that match the extended regular
 # expression PATTERN (write_private); the run stops if that fails, with FILE as it was. The
 # pattern reaches awk through its environment, where no backslash in it is rewritten.
-# edge_list FLAG VARIABLE VALUE COMMENT ON OFF: write a list of the edge's addresses to proxy.env
-# (ADR 0129), or remove it when VALUE is empty. The proxy checks the list itself at start.
-edge_list() {
-  [[ $3 =~ ^[0-9A-Fa-f.:/,\ ]*$ ]] || die "$1 takes IP addresses and CIDR ranges, comma or space separated"
-  drop_lines "$PROXY_ENV" "^(# ${4%% (*}|$2=)" # the comment up to its "(ADR", no regex in it
-  if [[ -n ${3// /} ]]; then
-    { printf '# %s\n' "$4"; put "$2" "$3"; } >>"$PROXY_ENV"
-    log "$2 in $PROXY_ENV: $5 $3"
-  else
-    log "removed $2 from $PROXY_ENV: $6"
-  fi
-}
-
 drop_lines() {
   # shellcheck disable=SC2016 # an awk program
   write_private "$1" env DROP_PATTERN="$2" awk '$0 !~ ENVIRON["DROP_PATTERN"]' "$1" \
     || die "could not rewrite $1"
+}
+
+# edge_list FLAG VARIABLE VALUE DROP COMMENT ON OFF: write a list of the edge's addresses to
+# proxy.env (ADR 0129) under COMMENT, or remove it when VALUE is empty; DROP is the extended
+# regular expression of the comment lines an earlier run wrote. The proxy checks the list itself.
+edge_list() {
+  [[ $3 =~ ^[0-9A-Fa-f.:/,\ ]*$ ]] || die "$1 takes IP addresses and CIDR ranges, comma or space separated"
+  drop_lines "$PROXY_ENV" "^($4|$2=)"
+  if [[ -n ${3// /} ]]; then
+    { printf '# %s\n' "$5"; put "$2" "$3"; } >>"$PROXY_ENV"
+    log "$2 in $PROXY_ENV: $6 $3"
+  else
+    log "removed $2 from $PROXY_ENV: $7"
+  fi
 }
 
 # public_address HINT DEFAULT: with the HTTPS proxy the address follows the host name.
@@ -877,9 +878,11 @@ proxy_settings() {
   # list), and (step 2b) the load balancers at layer 4 that hand the visitor's address on with
   # the PROXY protocol. A rerun without the flag keeps what is there; an empty list removes it.
   ((!TRUSTED_SET)) || edge_list --trusted-proxies PROXY_TRUSTED_NETWORKS "$TRUSTED_PROXIES" \
+    '# The reverse proxies, WAFs or load balancers in front' \
     "The reverse proxies, WAFs or load balancers in front of this proxy (ADR 0129)." \
     "the visitor's address comes from X-Forwarded-For of" "no proxy in front is trusted"
   ((!PROXY_PROTOCOL_SET)) || edge_list --proxy-protocol PROXY_PROTOCOL_NETWORKS "$PROXY_PROTOCOL" \
+    '# The load balancers at layer 4 that send the PROXY protocol' \
     "The load balancers at layer 4 that send the PROXY protocol (ADR 0129 step 2b)." \
     "the visitor's address comes from the PROXY protocol header of" "no PROXY protocol is accepted"
   [[ -n $TLS_DOMAIN ]] || die "$PROXY_ENV needs TLS_DOMAIN"
