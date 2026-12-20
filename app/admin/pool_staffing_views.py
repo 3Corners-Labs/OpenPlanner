@@ -55,20 +55,25 @@ def _when(item: Shortfall, zone: ZoneInfo, locale: str) -> str:
     return f"{start} – {_moment(item.end, zone, locale)}"
 
 
+def _service_name(services: Mapping[int, str], group_id: int, locale: RequestLocale) -> str:
+    """Return the name of a service, or a phrase for one the page may not name."""
+    return services.get(group_id) or locale.gettext("admin.pool_staffing.holder_unknown")
+
+
 def _holders(
     shares: tuple[ServiceShare, ...], services: Mapping[int, str], locale: RequestLocale
 ) -> str:
     """Return who holds the places of a shortfall: ``Service A: 2, Service B: 1``."""
     _ = locale.gettext
-    names = (
-        _("admin.pool_staffing.holder_without_appointment")
-        if share.group_id is None
-        else services.get(share.group_id) or _("admin.pool_staffing.holder_unknown")
-        for share in shares
-    )
     return ", ".join(
-        _("admin.pool_staffing.holder_item", service=name, count=share.count)
-        for name, share in zip(names, shares, strict=True)
+        _(
+            "admin.pool_staffing.holder_item",
+            service=_("admin.pool_staffing.holder_without_appointment")
+            if share.group_id is None
+            else _service_name(services, share.group_id, locale),
+            count=share.count,
+        )
+        for share in shares
     )
 
 
@@ -77,13 +82,14 @@ def shortfall_list(
     total: int,
     zone_name: str,
     locale: RequestLocale,
-    shares: tuple[tuple[ServiceShare, ...], ...] = (),
-    services: Mapping[int, str] | None = None,
+    shares: tuple[tuple[ServiceShare, ...], ...],
+    services: Mapping[int, str],
 ) -> ShortfallList:
     """Turn the pool's listed shortfalls into sentences in the pool's time zone.
 
     ``total`` is how many there are in all; the page model carries only the first ones.
-    ``shares`` has one entry per listed shortfall, ``services`` names the services in them.
+    ``shares`` has one entry per listed shortfall, in the same order, and ``services`` names the
+    services in them.
     """
     _ = locale.gettext
     zone = ZoneInfo(zone_name)
@@ -97,12 +103,12 @@ def shortfall_list(
             ),
             _(
                 "admin.pool_staffing.shortfall_holders",
-                holders=_holders(held, services or {}, locale),
+                holders=_holders(held, services, locale),
             )
             if held
             else "",
         )
-        for item, held in zip(found, shares or ((),) * len(found), strict=True)
+        for item, held in zip(found, shares, strict=True)
     ]
     return ShortfallList(tuple(rows), max(0, total - len(found)))
 
@@ -116,7 +122,7 @@ def overlap_list(
     return tuple(
         _(
             "admin.pool_staffing.overlap_row",
-            service=services.get(item.group_id) or _("admin.pool_staffing.holder_unknown"),
+            service=_service_name(services, item.group_id, locale),
             weekday=days[item.weekday],
             opens=format_time_of_day(item.opens, locale.code),
             closes=format_time_of_day(item.closes, locale.code),

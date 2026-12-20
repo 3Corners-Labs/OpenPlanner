@@ -313,7 +313,7 @@ async def test_another_organisations_archived_and_legacy_pools_are_not_there(
 async def commit(
     uow: InMemoryUnitOfWork, pid: int, count: int, start: datetime = SLOT_0900, group: int = 1
 ) -> None:
-    """Hold ``count`` places of service ``group`` in a 30-minute slot of pool ``pid`` at ``start``."""
+    """Hold ``count`` places of service ``group`` in a 30-minute slot of ``pid`` at ``start``."""
     end = start + timedelta(minutes=30)
     async with uow.locked() as tx:
         slot = await tx.add_slot(
@@ -567,3 +567,18 @@ async def test_the_waiting_limit_is_set_bounded_audited_and_shown(
     assert [d for d in details(uow) if d.startswith("pool_staffing")] == [
         "pool_staffing.max_waiting,pool:loket-demo"
     ] * 2
+
+
+async def test_a_holder_the_reader_may_not_name_is_not_named() -> None:
+    uow = three_groups()
+    service, _ = build(uow)
+    pid = await pool(uow)
+    await service.add_rule(ORG_ADMIN, "demo", pid, monday(9, 12, units=1))
+    await commit(uow, pid, 1, group=1)
+    await commit(uow, pid, 1, group=2)  # a service of the other organisation
+    await commit(uow, pid, 1, group=3)
+
+    page = await service.staffing(ORG_ADMIN, "demo", pid)
+
+    assert {share.group_id for share in page.shares[0]} == {1, 2, 3}
+    assert page.services == {1: "Demo", 3: "Demo twee"}

@@ -12992,7 +12992,7 @@ msgid "admin.capacity.lead"
 msgstr "Een capaciteitspool is de tijd waaruit flows putten, met de vaardigheden die iedere getelde medewerker van de pool heeft."
 
 msgid "admin.capacity.count_warning"
-msgstr "Let op bij het tellen. Een pool belooft dat iedere getelde medewerker alle vaardigheden van de pool heeft. Tel dezelfde persoon niet in twee pools, of in een pool en in de eigen bezetting van een dienst, op hetzelfde moment: het portaal kan dat nog niet voor u controleren."
+msgstr "Let op bij het tellen. Een pool belooft dat iedere getelde medewerker alle vaardigheden van de pool heeft. Tel dezelfde persoon niet in twee pools, of in een pool en in de eigen bezetting van een dienst, op hetzelfde moment: het portaal kan dat niet voor u controleren."
 
 msgid "admin.capacity.count"
 msgstr "Capaciteitspools ({count})"

@@ -44,10 +44,14 @@ def shares_at(shortfall: Shortfall, commitments: Iterable[Commitment]) -> tuple[
 
     A shortfall is a stretch with the same units and the same load throughout, so the load is
     the number of commitments in force at its start; the shares add up to it. A service with
-    equal counts comes in order of its id and the places without a service last.
+    equal counts comes in order of its id and the places without a service last. A place
+    belongs to the service of any commitment with its key, so an appointment that has started
+    (its occupation replaces the booking's hold, and has no service) stays with its service.
     """
+    every = list(commitments)
+    owners = {c.key: c.group_id for c in every if c.group_id is not None}
     held = Counter(
-        c.group_id for c in one_per_key(commitments) if c.start <= shortfall.start < c.until
+        owners.get(c.key) for c in one_per_key(every) if c.start <= shortfall.start < c.until
     )
     return tuple(
         ServiceShare(group, count)
@@ -99,14 +103,13 @@ def _spans(
 def overlaps(
     pool: PoolStaffing, services: Iterable[OwnStaffing], today: date
 ) -> tuple[ServiceOverlap, ...]:
-    """Return where the weekly blocks of each service meet the pool's, one row per weekday.
+    """Return where the weekly blocks of each service meet the pool's, one row per stretch.
 
     The blocks of both sides are put on the same days as UTC intervals: the pool's for the week
     from ``today`` in its zone, the service's for a day before to a day after that week in its
     own. A service in another time zone is compared on the clock, not on the weekday. A block
     with no units and a block no longer in force are left out; exceptions and holidays are not
-    looked at,
-    because the list answers where the plans meet, not what happens on one date.
+    looked at, because the list answers where the plans meet, not what happens on one date.
     """
     zone = pool.timezone
     mine = _spans(pool.rules, zone, today, _WEEK)

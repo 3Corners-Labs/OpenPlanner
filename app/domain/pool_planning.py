@@ -8,7 +8,8 @@ that validates the whole schedule (``check_pool_staffing``), writes and audits w
 code and what changed, never a value or a name. A pool of another organisation, an archived one
 and a legacy pool answer like a missing one.
 
-    staffing      the pool's time zone, blocks, coming exceptions and coming shortfalls
+    staffing      the pool's time zone, blocks, coming exceptions and coming shortfalls with who
+                  holds their places, and where services' own staffing overlaps the pool's
     rule, override   one block or exception, to change it
     set_timezone  the zone the blocks are read in; blocks can be entered only after it
     set_max_waiting  how many people without an appointment may wait (ADR 0121 step 7)
@@ -16,7 +17,7 @@ and a legacy pool answer like a missing one.
 
 Nothing here changes a booking: existing appointments stay (decision P3) and a drop in staffing
 shows as a shortfall, a stretch where the commitments of the pool exceed its staffed units. The
-pool's staffing is not read by any booking path yet (``ROLLBACK_SAFE`` is false until step 5).
+pool's staffing is read by the booking paths of a flow once an administrator activates it.
 """
 
 import hashlib
@@ -47,6 +48,7 @@ from app.domain.pool_staffing import (
 )
 from app.domain.ports import Clock, Transaction, UnitOfWork
 from app.domain.scheduling import (
+    Group,
     Organisation,
     ScheduleOverride,
     ScheduleRule,
@@ -227,15 +229,12 @@ class PoolPlanningService:
             today = now.astimezone(found.timezone).date()
             upcoming = tuple(o for o in found.overrides if o.day >= today)
             short, total, shares = await _shortfalls(tx, organisation, pool_id, found, now, horizon)
-            overlapping, names = await _own_staffing_overlaps(
-                tx,
-                scope,
-                organisation,
-                pool_id,
-                found,
-                today,
-                {s.group_id for r in shares for s in r},
-            )
+            drawing = set((await tx.flows_on_pool(scope, pool_id)).groups)
+            holders = {s.group_id for held in shares for s in held if s.group_id is not None}
+            named = await _services_named(tx, scope, organisation, drawing | holders)
+            own = [await _own_staffing(tx, named[i], today) for i in sorted(drawing & named.keys())]
+            overlapping = overlaps(found, own, today)
+            names = {i: group.name for i, group in named.items()}
         return PoolStaffingPage(
             organisation,
             pool,
@@ -613,35 +612,25 @@ async def _shortfalls(
     return short, total, tuple(shares_at(item, commitments) for item in short)
 
 
-async def _own_staffing_overlaps(
-    tx: Transaction,
-    scope: Scope,
-    organisation: Organisation,
-    pool_id: int,
-    staffing: PoolStaffing,
-    today: date,
-    holders: set[int | None],
-) -> tuple[tuple[ServiceOverlap, ...], dict[int, str]]:
-    """Return where services with a flow on the pool staff themselves at the same time.
+async def _services_named(
+    tx: Transaction, scope: Scope, organisation: Organisation, ids: set[int]
+) -> dict[int, Group]:
+    """Return the services of ``organisation`` among ``ids`` that ``scope`` sees, by id.
 
-    Only services with a not archived flow on the pool are compared (the pool is not what they
-    are counting twice otherwise). The second value names those services and the ones that hold
-    places in a listed shortfall, so the page can say who they are.
+    A service that is archived since, or outside the scope, is not among them, so a page names
+    only what its reader may see.
     """
-    drawing = set((await tx.flows_on_pool(scope, pool_id)).groups)
-    named = {
+    return {
         s.group.id: s.group
         for s in await tx.list_groups(scope)
-        if s.group.organisation_id == organisation.id
-        and s.group.id is not None
-        and s.group.id in drawing | {h for h in holders if h is not None}
+        if s.group.organisation_id == organisation.id and s.group.id in ids
     }
-    own: list[OwnStaffing] = []
-    for group_id in sorted(drawing & named.keys()):
-        rules, _ = await tx.get_schedule(group_id, today, today)
-        current = tuple(r for r in rules if r.applies_from(today))
-        own.append(OwnStaffing(group_id, named[group_id].tz, current))
-    return overlaps(staffing, own, today), {i: g.name for i, g in named.items()}
+
+
+async def _own_staffing(tx: Transaction, group: Group, today: date) -> OwnStaffing:
+    """Return the weekly blocks of a service, with the time zone they are read in."""
+    rules, _ = await tx.get_schedule(group.id, today, today)
+    return OwnStaffing(group.id, group.tz, tuple(rules))
 
 
 async def _closed_days(

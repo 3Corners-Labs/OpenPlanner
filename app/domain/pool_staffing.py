@@ -272,8 +272,7 @@ def supply_between(
     for offset in range((last - first).days + 1):
         day = first + timedelta(days=offset)
         for window in windows_on(day, staffing.rules, overrides):
-            start = _utc(day, window.opens, zone)
-            end = _utc(day, window.closes, zone, ends=True)
+            start, end = window_span(day, window, zone)
             if window.staffed and start < end and start < upper and lower < end:
                 segments.append(Segment(start, end, window.capacity, window.offer))
     return Supply(tuple(sorted(segments, key=lambda s: s.start)))

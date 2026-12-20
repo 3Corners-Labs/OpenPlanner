@@ -655,8 +655,7 @@ async def test_a_pool_outside_the_scope_is_missing_to_every_method(world: World)
         async with world.uow.locked() as tx:
             await tx.save_capacity_pool(BETA, replace(pool, name="Taken over"))
     async with world.uow.read() as tx:
-        assert await tx.flows_on_pool(ACME, pool.id) == PoolFlows((flow.id,))
-        assert (await tx.flows_on_pool(ACME, pool.id)).groups == (flow.group_id,)
+        assert await tx.flows_on_pool(ACME, pool.id) == PoolFlows((flow.id,), 0, (flow.group_id,))
         (unchanged,) = await tx.list_capacity_pools(EVERYTHING, world.acme)
     assert (unchanged.name, unchanged.archived_at) == ("Mine", None)
 
@@ -667,7 +666,7 @@ async def test_a_pool_that_a_flow_draws_on_cannot_be_archived(world: World) -> N
     draft = await add_flow(world, capacity_pool_id=pool.id)
     assert draft.id is not None
     async with world.uow.read() as tx:
-        assert await tx.flows_on_pool(ACME, pool.id) == PoolFlows((draft.id,))
+        assert await tx.flows_on_pool(ACME, pool.id) == PoolFlows((draft.id,), 0, (draft.group_id,))
     with refused(ErrorCode.CONFIGURATION_OBJECT_IN_USE, "capacity_pool"):  # a draft holds it
         async with world.uow.locked() as tx:
             await tx.archive_capacity_pool(ACME, pool.id, NOW)
@@ -768,11 +767,14 @@ async def test_the_flows_on_a_pool_follow_the_callers_groups_and_count_the_rest(
         await tx.save_draft(EVERYTHING, blank(world, "unrelated", other.id))
     assert mine.id is not None
     flows = (mine.id, *(f.id for f in elsewhere))
+    groups = tuple(sorted({mine.group_id, other.id}))
 
     async with world.uow.read() as tx:
-        assert await tx.flows_on_pool(ACME, pool.id) == PoolFlows(flows, 0)
-        assert await tx.flows_on_pool(EVERYTHING, pool.id) == PoolFlows(flows, 0)
-        assert await tx.flows_on_pool(ACME_GROUP, pool.id) == PoolFlows((mine.id,), 2)
+        assert await tx.flows_on_pool(ACME, pool.id) == PoolFlows(flows, 0, groups)
+        assert await tx.flows_on_pool(EVERYTHING, pool.id) == PoolFlows(flows, 0, groups)
+        assert await tx.flows_on_pool(ACME_GROUP, pool.id) == PoolFlows(
+            (mine.id,), 2, (mine.group_id,)
+        )
 
 
 # --- flows ------------------------------------------------------------------------------------

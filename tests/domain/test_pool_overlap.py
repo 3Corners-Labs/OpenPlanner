@@ -48,6 +48,13 @@ def test_shares_put_equal_counts_by_service_id_and_work_without_a_service_last()
     )
 
 
+def test_an_appointment_that_has_started_stays_with_its_service() -> None:
+    reservation = held(1, 7)
+    occupation = Commitment(("booking", 1), T0, T2, in_progress=True)  # no service of its own
+
+    assert shares_at(Shortfall(T0, T1, 0, 1), [reservation, occupation]) == (ServiceShare(7, 1),)
+
+
 def test_a_unit_held_twice_under_one_key_is_one_place() -> None:
     reservation = held(1, 7)
     started = Commitment(("booking", 1), T0, T2, in_progress=True, group_id=7)

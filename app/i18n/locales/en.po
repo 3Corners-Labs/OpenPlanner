@@ -12979,7 +12979,7 @@ msgid "admin.capacity.lead"
 msgstr "A capacity pool is the time that flows draw on, with the skills every counted member of staff of the pool holds."
 
 msgid "admin.capacity.count_warning"
-msgstr "Mind the counting. A pool promises that every counted member of staff has all of the pool's skills. Do not count the same person in two pools, or in a pool and in a service's own staffing, at the same time: the portal cannot check that for you yet."
+msgstr "Mind the counting. A pool promises that every counted member of staff has all of the pool's skills. Do not count the same person in two pools, or in a pool and in a service's own staffing, at the same time: the portal cannot check that for you."
 
 msgid "admin.capacity.count"
 msgstr "Capacity pools ({count})"
