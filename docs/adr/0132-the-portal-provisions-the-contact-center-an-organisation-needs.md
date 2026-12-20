@@ -5,7 +5,8 @@ Status: accepted, partly built (2026-12-20), requested by the product owner. Ste
 group's own flow) are built; step 3b (a new version of OpenPlanner's flow) and the rest are
 planned (see *Build status*). The product owner
 decided the four open questions on 2026-12-19 (points 1, 2, 6 and 7); step 5 moves to an ADR
-of its own. Extends ADR
+of its own. Steps 3 and 4 are in release v0.7.0; step 5 (its own ADR) and step 6 (the scripts)
+come later, after that release (product owner, 2026-12-20). Extends ADR
 0032 (a contact-center connection per organisation), ADR 0018 (dispatch as work items), ADR
 0121 (services and skills) and ADR 0123 (conversation tasks); ADR 0124 (the webhook gate) is
 unchanged.
@@ -183,8 +184,8 @@ rule, not a preference.
 | 3 | Flows: OpenPlanner's flow per task kind, import and publish, entry points; *own flow* per group, *OpenPlanner's flow* the default of a new group (point 6, decided 2026-12-19). Built: the kind `flow` and the state *out of date* in the domain (`Wanted.foreign` for a group's own flow, never made; `Wanted.family` for the version OpenPlanner made); OpenPlanner's flow is the layout of `wxcc_sample_flow` (a conversation without the probe and the Screen Pop) with a branch per group of its kind, its version and a digest of its branches in the description, imported into the organisation's Flow Designer project and published, an ambiguous refusal when only the publish fails; an entry point per asset with its asset, channel and flow, in the way when the groups of one asset choose different flows; the group field *WxCC flow of its own* (optional, empty is OpenPlanner's flow); the flows listing read, and of a flow named like OpenPlanner's its exported description. No bodies have been sent to a tenant yet (`docs/wxcc-tenant.md`, *Not yet seen*) | #1091 | merged |
 | 3b | A new version of OpenPlanner's flow offered by *Apply* (point 6): a flow of an earlier release or for fewer groups shows as *out of date*, and until this step *Apply* neither replaces it nor makes an entry point onto it; waits for the platform's call for a new version of an existing flow, seen on a test tenant | | planned |
 | 4 | *Remove*: recorded objects in reverse order, typed prefix, flow export | | planned |
-| 5 | Agents (point 7): its own decision first | | follow-up: moved to a later ADR of its own with the DPIA and `docs/dataflow.md` (product owner, 2026-12-19); assigning stays in Control Hub |
-| 6 | The scripts as a thin command line over steps 1–4 (point 10) | | planned |
+| 5 | Agents (point 7): its own decision first | | follow-up: moved to a later ADR of its own with the DPIA and `docs/dataflow.md` (product owner, 2026-12-19); assigning stays in Control Hub; later, not in v0.7.0 (product owner, 2026-12-20) |
+| 6 | The scripts as a thin command line over steps 1–4 (point 10) | | planned, later: after release v0.7.0 (product owner, 2026-12-20) |
 
 ## Consequences
 
