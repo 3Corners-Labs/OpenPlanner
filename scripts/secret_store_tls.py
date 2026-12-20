@@ -11,8 +11,13 @@ Runs once, as the compose service ``secret-store-tls``, inside the application i
 * the server certificate, its key and the 32-byte key of the store's static seal go to a volume
   that only the store mounts.
 
-Existing files are kept, so a second run changes nothing; remove the volumes to start over.
-Test material only: the key is world-readable inside a volume that only the store mounts.
+A finished run is kept as it is, so a second run changes nothing; remove the volumes to start over.
+Every file is written whole under a temporary name and then renamed, and ``server.pem`` goes last:
+a run that stops halfway leaves no ``server.pem``, so the next run makes the certificates again
+(the store cannot have started without it). The seal key is the exception: one of the right
+length is never replaced, because a store that already opened under it could not open again.
+Test material only: the two keys are world-readable (mode 0644) on purpose, inside a volume that
+only the store mounts, because this script and the store run as different users.
 """
 
 import datetime
@@ -28,8 +33,8 @@ from cryptography.x509.oid import NameOID
 
 STORE_ADDRESS = "172.31.240.34"
 """The store's fixed address on the network ``secret-store`` of ``docker-compose.yml``."""
-NAMES = ("localhost",)
-"""DNS names the certificate also holds: the host's loopback. The store is reached by address."""
+NAMES = ("secret-store", "localhost")
+"""DNS names the certificate also holds: the compose service name, and the host's loopback."""
 VALID_DAYS = 365
 SEAL_KEY_BYTES = 32
 """The static seal's key: 32 bytes for AES-256-GCM-96, read as raw bytes from the file."""
@@ -108,12 +113,17 @@ def make_certificates() -> tuple[bytes, bytes, bytes]:
     )
 
 
-def _write_once(path: Path, content: bytes) -> None:
-    """Write a world-readable file unless it exists (a test store's material, not a secret)."""
-    if path.exists():
-        return
-    path.write_bytes(content)
-    path.chmod(0o644)
+def _write_atomic(path: Path, content: bytes) -> None:
+    """Write a world-readable file whole: under a temporary name, then renamed into place."""
+    temporary = path.with_name(path.name + ".new")
+    temporary.write_bytes(content)
+    temporary.chmod(0o644)
+    temporary.replace(path)
+
+
+def _seal_key_is_whole(path: Path) -> bool:
+    """Tell whether the seal key file exists with exactly the length the store reads."""
+    return path.is_file() and path.stat().st_size == SEAL_KEY_BYTES
 
 
 def main(argv: list[str]) -> int:
@@ -133,13 +143,17 @@ def main(argv: list[str]) -> int:
     files_directory.mkdir(parents=True, exist_ok=True)
     store_directory.chmod(0o755)
     files_directory.chmod(0o755)
-    if (store_directory / "server.pem").exists():
+    seal_key = store_directory / "seal.key"
+    ca_file = files_directory / "secret-store-ca.pem"
+    server_file = store_directory / "server.pem"
+    if server_file.is_file() and ca_file.is_file() and _seal_key_is_whole(seal_key):
         return 0
     authority, server, server_key = make_certificates()
-    _write_once(store_directory / "server.pem", server)
-    _write_once(store_directory / "server-key.pem", server_key)
-    _write_once(store_directory / "seal.key", secrets.token_bytes(SEAL_KEY_BYTES))
-    _write_once(files_directory / "secret-store-ca.pem", authority)
+    if not _seal_key_is_whole(seal_key):
+        _write_atomic(seal_key, secrets.token_bytes(SEAL_KEY_BYTES))
+    _write_atomic(store_directory / "server-key.pem", server_key)
+    _write_atomic(ca_file, authority)
+    _write_atomic(server_file, server)  # last: its presence says the run finished
     return 0
 
 

@@ -122,16 +122,21 @@ TABLE
 }
 
 # Writes a token for one identity to one file, unless the file holds a token that still works.
+# issue_token POLICY FILE MODE: the application's tokens are 0644 (it runs as another user than
+# this script and only reads them from a volume it mounts read-only); the operator's and the
+# bootstrap reader's stay 0600, like the root token.
 issue_token() {
 	policy=$1
 	file=$2
+	mode=$3
 	# Looked up with the root token: a token of these policies may not look itself up.
 	if [ -s "$file" ] && bao token lookup "$(cat "$file")" >/dev/null 2>&1; then
+		chmod "$mode" "$file"
 		return 0
 	fi
 	bao token create -policy="openplanner-$policy" -orphan -period="$TOKEN_PERIOD" \
 		-display-name="openplanner-$policy" -field=token >"$file.new"
-	chmod 0644 "$file.new"
+	chmod "$mode" "$file.new"
 	mv "$file.new" "$file"
 	say "token for openplanner-$policy written to $file"
 }
@@ -146,8 +151,8 @@ export BAO_TOKEN
 enable_engines
 write_policies
 seed_objects
-issue_token app-secrets "$FILES_DIR/secret-store-token"
-issue_token app-key "$KEY_DIR/key-service-token"
-issue_token operator-key "$ADMIN_DIR/operator-token"
-issue_token bootstrap-reader "$ADMIN_DIR/bootstrap-reader-token"
+issue_token app-secrets "$FILES_DIR/secret-store-token" 0644
+issue_token app-key "$KEY_DIR/key-service-token" 0644
+issue_token operator-key "$ADMIN_DIR/operator-token" 0600
+issue_token bootstrap-reader "$ADMIN_DIR/bootstrap-reader-token" 0600
 say "done"

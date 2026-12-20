@@ -12,7 +12,9 @@
 #
 # Environment: SECRET_STORE_PORT (host port on the loopback, default 18200), KEEP=1 (do not remove
 # after the default run). The project name is fixed, so a sibling stack of this checkout is never
-# touched: `down` removes only this one.
+# touched: `down` removes only this one. The store also has a fixed network and a fixed port, so
+# two runs cannot share a host: `all` and `up` refuse to start while the project still has a
+# container, instead of letting one run remove the other's store at its exit.
 
 set -eu
 
@@ -52,6 +54,14 @@ require_docker() {
 # The content of one file of a volume of the project, read through the seed service's mounts.
 volume_file() {
 	compose run --rm -T --no-deps --entrypoint cat secret-store-seed "$1" 2>/dev/null
+}
+
+# Refuses to start next to a run of this project that is still up (or was left up with KEEP=1).
+refuse_a_second_run() {
+	if [ -n "$(compose ps --all --quiet 2>/dev/null)" ]; then
+		echo "secret-store-test: the project $COMPOSE_PROJECT_NAME is already up; run '$0 down' first" >&2
+		exit 1
+	fi
 }
 
 start() {
@@ -152,10 +162,14 @@ down() {
 action=${1:-all}
 require_docker
 case "$action" in
-up) start ;;
+up)
+	refuse_a_second_run
+	start
+	;;
 check) check ;;
 down) down ;;
 all)
+	refuse_a_second_run
 	[ "${KEEP:-0}" = 1 ] || trap 'cleanup; down' EXIT
 	start
 	check

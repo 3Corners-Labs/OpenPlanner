@@ -99,6 +99,11 @@ DOCKER = shutil.which("docker")
 @pytest.mark.skipif(DOCKER is None, reason="docker is not installed")
 def test_the_override_keeps_the_networks_web_and_worker_already_have() -> None:
     """Base `web` lists its networks as a mapping, `worker` as a list: both must merge."""
+    version = subprocess.run(  # noqa: S603
+        [str(DOCKER), "compose", "version"], capture_output=True, check=False, timeout=60
+    )
+    if version.returncode != 0:
+        pytest.skip("the docker compose plugin is not installed")
     result = subprocess.run(  # noqa: S603
         [
             str(DOCKER),
@@ -117,8 +122,7 @@ def test_the_override_keeps_the_networks_web_and_worker_already_have() -> None:
         check=False,
         timeout=60,
     )
-    if result.returncode != 0:
-        pytest.skip("docker compose cannot render the files here")
+    assert result.returncode == 0, result.stderr  # a typo in the override must fail, not skip
     merged = json.loads(result.stdout)["services"]
 
     for name in ("web", "worker"):
@@ -204,7 +208,30 @@ def test_the_seeded_values_are_obvious_fakes_for_two_organisations() -> None:
     assert "openplanner/acme/" in script
     assert "openplanner/demo/" in script
     assert len(values) == len(set(values))  # no two objects share a value
-    assert not re.findall(r"\b(?:secret|key|token|password)\w*=(?!fake-)\w{8,}", script)
+    assert not re.findall(
+        r"\b(?:secret|key|token|password)\w*=(?!fake-)\w{8,}", script, re.IGNORECASE
+    )
+
+
+def test_only_the_applications_tokens_are_readable_by_other_users() -> None:
+    script = SEED.read_text()
+
+    assert re.search(r'issue_token app-secrets "\$FILES_DIR/secret-store-token" 0644', script)
+    assert re.search(r'issue_token app-key "\$KEY_DIR/key-service-token" 0644', script)
+    assert re.search(r'issue_token operator-key "\$ADMIN_DIR/operator-token" 0600', script)
+    assert re.search(
+        r'issue_token bootstrap-reader "\$ADMIN_DIR/bootstrap-reader-token" 0600', script
+    )
+    assert 'chmod "$mode" "$file.new"' in script  # no fixed mode that ignores the argument
+    assert "chmod 0644" not in script
+
+
+def test_the_smoke_test_refuses_to_start_next_to_a_run_that_is_still_up() -> None:
+    script = SMOKE.read_text()
+    guarded = re.findall(r"refuse_a_second_run\n\s*(?:\[ \"\$\{KEEP|start)", script)
+
+    assert "compose ps --all --quiet" in script
+    assert len(guarded) == 2  # the `up` action and the default `all` run
 
 
 def test_the_seal_key_and_the_certificate_sit_where_the_config_reads_them() -> None:
