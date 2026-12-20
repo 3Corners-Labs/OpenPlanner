@@ -27,7 +27,7 @@
   var session = 0; // moves when a test starts or the check ends; an older answer is dropped
   var timer = 0;
   var recorder = null;
-  var destination = null; // where the recording is played into; made in the click, see prepare
+  var destination = null; // the stream the recording is played into; made in the click (see prepare)
   var supported = false;
 
   // One step shows at a time. Focus that was inside the block (the button just pressed goes away
@@ -81,7 +81,7 @@
   }
 
   // In the participant's click: the audio element starts on a silent stream. A browser that wants a
-  // gesture for sound lets it play later, when the recording is fed into that stream seconds on.
+  // gesture for sound lets it keep playing when the recording is fed into that stream seconds on.
   function prepare() {
     destination = app.sound.context().createMediaStreamDestination();
     output.srcObject = destination.stream;
