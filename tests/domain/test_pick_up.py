@@ -9,11 +9,11 @@ from app.domain.pick_up import PickUpLine, pick_up_lines
 from app.domain.service_flows import FlowState, ServiceFlow
 from app.domain.skill_service import SkillService
 from app.domain.skills import Skill
-from tests.domain.test_skill_service import ORG_ADMIN, make, person
 from tests.fakes.persistence import InMemoryUnitOfWork
-from tests.support.admin import OUTSIDER, SUPER, two_organisations
+from tests.support.admin import ORG_ADMIN, OUTSIDER, SUPER, two_organisations
 from tests.support.domain import NOW
 from tests.support.service_flows import flow, legacy, revision
+from tests.support.skill_people import make_skill_service, person
 
 GERMAN, INTAKE = 10, 11
 SKILLS = {
@@ -99,7 +99,7 @@ def uow() -> InMemoryUnitOfWork:
 
 @pytest.fixture
 def service(uow: InMemoryUnitOfWork) -> SkillService:
-    return make(uow)
+    return make_skill_service(uow)
 
 
 async def test_the_service_reads_the_flows_of_the_persons_organisation_with_their_skills(
