@@ -33,6 +33,7 @@ echo "$1:${IDP_DIRECTIVE-unset}" >> "$CADDY_LOG.idp"
 echo "$1:${WEB_UPSTREAM-unset}" >> "$CADDY_LOG.web"
 echo "$1:${TRUSTED_PROXIES_DIRECTIVE-unset}" >> "$CADDY_LOG.trusted"
 echo "$1:${PROXY_PROTOCOL_DIRECTIVE-unset}" >> "$CADDY_LOG.protocol"
+echo "$1:${WAF_DIRECTIVE-unset}" >> "$CADDY_LOG.waf"
 printf '%s\n' "$1:${PROXY_LOG_DIRECTIVE-unset}" | head -n 2 >> "$CADDY_LOG.logdir"
 echo "$1:${READ_HEADER_TIMEOUT-} ${READ_BODY_TIMEOUT-} ${WRITE_TIMEOUT-} ${IDLE_TIMEOUT-}" \
   >> "$CADDY_LOG.timeouts"
@@ -563,7 +564,7 @@ def test_the_portal_never_trusts_what_the_host_does_not_name(bin_dir: Path, tmp_
     [
         ("networks", EDGE, "run:5s 30s 60s 120s", "networks"),
         ("timeouts", "10.20.30.0/28", "run:10s 30s 60s 120s", "timeouts"),
-        ("all", EDGE, "run:10s 30s 60s 120s", "networks timeouts"),
+        ("all", EDGE, "run:10s 30s 60s 120s", "networks timeouts waf"),
         ("networks, timeouts", EDGE, "run:10s 30s 60s 120s", "networks timeouts"),
     ],
 )
@@ -627,13 +628,15 @@ def test_a_document_of_another_version_is_refused(
 def test_a_line_of_a_later_step_is_ignored_with_a_warning(bin_dir: Path, tmp_path: Path) -> None:
     portal = tmp_path / "portal-certs"
     portal.mkdir()
-    (portal / DOCUMENT_NAME).write_text("version=1\nserial=ab\nwaf_mode=block\nidle_timeout=60\n")
+    (portal / DOCUMENT_NAME).write_text(
+        "version=1\nserial=ab\npublic_base_url=x\nidle_timeout=60\n"
+    )
 
     outcome = run(bin_dir, tmp_path, **COMPOSE)
 
     assert outcome.report["result"] == "applied"
     assert outcome.timeouts == ["run:10s 30s 60s 60s"]
-    assert "waf_mode is not known to this image" in outcome.stderr
+    assert "public_base_url is not known to this image" in outcome.stderr
 
 
 def wait_for(path: Path) -> None:
@@ -747,10 +750,10 @@ def test_a_document_value_below_the_portals_minimum_is_refused(
 
 
 def test_an_unknown_lock_stops_the_proxy(bin_dir: Path, tmp_path: Path) -> None:
-    outcome = run(bin_dir, tmp_path, **COMPOSE, PROXY_PORTAL_LOCKED="waf")
+    outcome = run(bin_dir, tmp_path, **COMPOSE, PROXY_PORTAL_LOCKED="tls")
 
     assert outcome.returncode == 1
-    assert "waf is not networks, timeouts or all" in outcome.stderr
+    assert "tls is not networks, timeouts, waf or all" in outcome.stderr
 
 
 # ADR 0129 step 2b: the PROXY protocol from load balancers at layer 4, the host's alone.
@@ -894,6 +897,75 @@ def test_a_start_without_a_document_is_one_line(bin_dir: Path, tmp_path: Path) -
     assert [(line["logger"], line["msg"]) for line in proxy_log(tmp_path)] == [
         ("entrypoint", "the proxy started with the host's settings")
     ]
+
+
+# ADR 0129 step 4: the WAF's mode, the host's floor raised by the portal, never lowered.
+
+WAF_ON = "import /etc/caddy/waf.caddy On"
+WAF_DETECT = "import /etc/caddy/waf.caddy DetectionOnly"
+
+
+def waf_directive(tmp_path: Path) -> list[str]:
+    """Return the WAF directive of every start and reload of the fake caddy."""
+    return (tmp_path / "caddy.log.waf").read_text().splitlines()
+
+
+def test_the_waf_detects_by_default(bin_dir: Path, tmp_path: Path) -> None:
+    outcome = run(bin_dir, tmp_path, **COMPOSE)
+
+    assert outcome.returncode == 0, outcome.stderr
+    assert waf_directive(tmp_path) == [f"run:{WAF_DETECT}"]
+    assert (outcome.report["waf_mode"], outcome.report["waf_mode_floor"]) == ("detect", "detect")
+
+
+@pytest.mark.parametrize(
+    ("floor", "portal", "lock", "directive", "mode"),
+    [
+        ("off", "", "", "", "off"),
+        ("block", "", "", WAF_ON, "block"),
+        ("detect", "block", "", WAF_ON, "block"),
+        ("off", "detect", "", WAF_DETECT, "detect"),
+        ("block", "detect", "", WAF_ON, "block"),
+        ("detect", "block", "waf", WAF_DETECT, "detect"),
+        ("off", "block", "all", "", "off"),
+    ],
+)
+def test_the_portal_raises_the_hosts_waf_mode_unless_the_host_locks_it(
+    bin_dir: Path, tmp_path: Path, floor: str, portal: str, lock: str, directive: str, mode: str
+) -> None:
+    if portal:
+        portal_writes(tmp_path, proxy_waf_mode=portal)
+
+    outcome = run(bin_dir, tmp_path, **COMPOSE, PROXY_MIN_WAF_MODE=floor, PROXY_PORTAL_LOCKED=lock)
+
+    assert outcome.returncode == 0, outcome.stderr
+    assert waf_directive(tmp_path) == [f"run:{directive}"]
+    assert (outcome.report["waf_mode"], outcome.report["waf_mode_floor"]) == (mode, floor)
+
+
+@pytest.mark.parametrize("value", ["off", "Block", "block; respond 200", ""])
+def test_a_document_that_lowers_or_breaks_the_waf_mode_is_refused(
+    bin_dir: Path, tmp_path: Path, value: str
+) -> None:
+    portal = tmp_path / "portal-certs"
+    portal.mkdir()
+    (portal / DOCUMENT_NAME).write_text(f"version=1\nserial=ab\nwaf_mode={value}\n")
+
+    outcome = run(bin_dir, tmp_path, **COMPOSE, PROXY_MIN_WAF_MODE="block")
+
+    assert outcome.report["result"] == "refused"
+    assert outcome.report["reason"] == "waf_mode"
+    assert waf_directive(tmp_path) == [f"run:{WAF_ON}"]
+
+
+@pytest.mark.parametrize("value", ["on", "DetectionOnly", "block "])
+def test_a_waf_mode_the_host_misspells_stops_the_proxy(
+    bin_dir: Path, tmp_path: Path, value: str
+) -> None:
+    outcome = run(bin_dir, tmp_path, **COMPOSE, PROXY_MIN_WAF_MODE=value)
+
+    assert outcome.returncode == 1
+    assert "PROXY_MIN_WAF_MODE must be off, detect or block" in outcome.stderr
 
 
 # ADR 0124 point 11: the webhook rule, the host of its own and the networks the host admits.

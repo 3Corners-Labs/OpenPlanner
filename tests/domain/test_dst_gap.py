@@ -61,3 +61,12 @@ def test_an_exception_on_the_day_replaces_the_weekly_blocks() -> None:
     assert touched_windows(GAP, [block(1, 4)], [closed]) == []
     own = TimeWindow(time(2), time(6), 2)
     assert touched_windows(GAP, [block(9, 17)], [ScheduleOverride(GAP.day, own)]) == [own]
+
+
+def test_a_change_at_local_midnight_is_found_and_counts_from_the_first_minute() -> None:
+    """The clock of Santiago goes from 00:00 to 01:00, so the day has no midnight of its own."""
+    found = next_gap(ZoneInfo("America/Santiago"), date(2027, 1, 1))
+    assert found == DstGap(date(2027, 9, 5), time(0), time(1))
+    assert next_gap(ZoneInfo("America/Santiago"), date(2027, 9, 5)) == found
+    assert found.touches(TimeWindow(time(0), time(6), 1))
+    assert not found.touches(TimeWindow(time(1), time(6), 1))

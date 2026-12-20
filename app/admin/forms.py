@@ -183,6 +183,7 @@ DONE_MESSAGES: dict[str, str] = {
     "restore_requested": "admin.done.restore_requested",
     "request_cancelled": "admin.done.request_cancelled",
     "texts_saved": "admin.done.texts_saved",
+    "texts_imported": "admin.done.texts_imported",
     "test_sent": "admin.done.test_sent",
     "sessions_ended_others": "admin.done.sessions_ended_others",
     "sessions_ended_person": "admin.done.sessions_ended_person",

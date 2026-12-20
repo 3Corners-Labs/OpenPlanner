@@ -61,7 +61,9 @@ def next_gap(zone: ZoneInfo, today: date, horizon_days: int = HORIZON_DAYS) -> D
 def _gap_on(zone: ZoneInfo, day: date) -> DstGap | None:
     """Return the gap of ``day`` in ``zone``, or ``None`` when the clock does not jump forward."""
     first = datetime(day.year, day.month, day.day, tzinfo=zone)
-    moment = first.astimezone(UTC)
+    # Start one step before local midnight: a zone that jumps at 00:00 has no midnight that day,
+    # and the instant ``first`` stands for is then the change itself, with the new offset.
+    moment = first.astimezone(UTC) - _STEP
     last = (first + timedelta(days=1)).astimezone(UTC)
     before = moment.astimezone(zone).utcoffset()
     if before is None or last.astimezone(zone).utcoffset() == before:

@@ -17,6 +17,8 @@ raw code.
 LOG_EVENT_LABELS: dict[str, str] = {
     "proxy.line": "log.event.proxy.line",
     "proxy.security": "log.event.proxy.security",
+    "proxy.waf.finding": "log.event.proxy.waf.finding",
+    "waf.burst": "log.event.waf.burst",
     "alert.delivery_failed": "log.event.alert.delivery_failed",
     "webhook.subscription_gap": "log.event.webhook.subscription_gap",
     "webhook.organisation_registered": "log.event.webhook.organisation_registered",
