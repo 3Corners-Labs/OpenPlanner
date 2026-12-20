@@ -71,6 +71,7 @@ Side navigation: *Organisations*. A row *Tab › Sub-tab* is a sub-tab of that t
 | Overview › Usage | `/admin/organisations/{org}/usage` | `reports.view` | wide | – |
 | Overview › Integrations | `/admin/organisations/{org}/integrations` | `integrations.manage` | standard | `/admin/organisations/{org}/integrations/contact-center/provisioning` |
 | Participants | `/admin/organisations/{org}/branding` | `branding.manage` | standard | – |
+| Participants › Instruction video | `/admin/organisations/{org}/instruction` | `branding.manage` | standard | – |
 | Participants › Texts | `/admin/organisations/{org}/texts` | `texts.organisation.manage` | standard | `/admin/organisations/{org}/texts/{text_locale}` |
 | Contact | `/admin/organisations/{org}/contacts` | `organisation.closure` | standard | – |
 | Holidays | `/admin/organisations/{org}/holidays` | `holidays.assign` | standard | – |

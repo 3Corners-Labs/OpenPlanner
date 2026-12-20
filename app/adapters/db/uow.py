@@ -87,6 +87,7 @@ from app.adapters.db.models import (
     OrganisationContactsRow,
     OrganisationFontRow,
     OrganisationHolidayCalendarRow,
+    OrganisationInstructionRow,
     OrganisationLogoRow,
     OrganisationOriginRow,
     OrganisationRow,
@@ -203,6 +204,7 @@ from app.domain.errors import DomainError, ErrorCode
 from app.domain.flow_resolution import FlowRef
 from app.domain.holidays import GroupHolidays, Holiday, HolidayCalendar, HolidaySource
 from app.domain.images import PageImage
+from app.domain.instruction import InstructionFile, InstructionKind, InstructionRef
 from app.domain.job_plan import (
     OUTLIVES_PURGE,
     JobCounts,
@@ -1040,6 +1042,70 @@ class SqlTransaction(
             update(OrganisationRow)
             .where(OrganisationRow.id == organisation_id)
             .values(font_digests=json.dumps(digests, sort_keys=True))
+        )
+
+    async def get_instruction_file(
+        self, organisation_slug: str, locale: str, kind: InstructionKind
+    ) -> InstructionFile | None:
+        """Return the organisation's instruction file of ``kind`` in ``locale``, if it has one."""
+        found = (
+            await self._session.execute(
+                select(OrganisationInstructionRow.media_type, OrganisationInstructionRow.data)
+                .join(
+                    OrganisationRow,
+                    OrganisationInstructionRow.organisation_id == OrganisationRow.id,
+                )
+                .where(
+                    OrganisationRow.slug == organisation_slug,
+                    OrganisationInstructionRow.locale == locale,
+                    OrganisationInstructionRow.kind == kind,
+                )
+            )
+        ).first()
+        return InstructionFile(locale, kind, found.media_type, found.data) if found else None
+
+    async def list_instruction(self, organisation_slug: str) -> tuple[InstructionRef, ...]:
+        """Return the references of the organisation's instruction files, by language and kind."""
+        rows = await self._session.execute(
+            select(
+                OrganisationInstructionRow.locale,
+                OrganisationInstructionRow.kind,
+                OrganisationInstructionRow.media_type,
+                OrganisationInstructionRow.digest,
+            )
+            .join(OrganisationRow, OrganisationInstructionRow.organisation_id == OrganisationRow.id)
+            .where(OrganisationRow.slug == organisation_slug)
+            .order_by(OrganisationInstructionRow.locale, OrganisationInstructionRow.kind)
+        )
+        return tuple(
+            InstructionRef(row.locale, InstructionKind(row.kind), row.media_type, row.digest)
+            for row in rows
+        )
+
+    async def save_instruction_file(self, organisation_id: int, file: InstructionFile) -> None:
+        """Store the instruction file, replacing the one of its language and kind."""
+        await self.remove_instruction_file(organisation_id, file.locale, file.kind)
+        self._session.add(
+            OrganisationInstructionRow(
+                organisation_id=organisation_id,
+                locale=file.locale,
+                kind=file.kind,
+                media_type=file.media_type,
+                digest=file.digest,
+                data=file.data,
+            )
+        )
+
+    async def remove_instruction_file(
+        self, organisation_id: int, locale: str, kind: InstructionKind
+    ) -> None:
+        """Remove the instruction file of ``kind`` in ``locale``; none is not an error."""
+        await self._session.execute(
+            delete(OrganisationInstructionRow).where(
+                OrganisationInstructionRow.organisation_id == organisation_id,
+                OrganisationInstructionRow.locale == locale,
+                OrganisationInstructionRow.kind == kind,
+            )
         )
 
     async def get_contact_block(self, organisation_id: int) -> ContactBlock | None:

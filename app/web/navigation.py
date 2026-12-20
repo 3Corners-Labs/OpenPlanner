@@ -558,6 +558,13 @@ OBJECTS = (
                 "palette",
                 subtabs=(
                     Screen(
+                        "organisation.instruction",
+                        "admin.tab.instruction",
+                        f"{_ORGANISATION}/instruction",
+                        Permission.BRANDING_MANAGE,
+                        "video",
+                    ),
+                    Screen(
                         "organisation.texts",
                         "admin.tab.texts",
                         f"{_ORGANISATION}/texts",

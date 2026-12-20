@@ -29,6 +29,7 @@ from app.adapters.db.models import (
     OrganisationContactsRow,
     OrganisationFontRow,
     OrganisationHolidayCalendarRow,
+    OrganisationInstructionRow,
     OrganisationLogoRow,
     OrganisationOriginRow,
     OrganisationRow,
@@ -42,6 +43,7 @@ from app.domain.configuration_changes import Change, ChangeAction
 from app.domain.configuration_tree import Entity
 from app.domain.configuration_v1_names import (
     ORGANISATION_FONT_KIND,
+    ORGANISATION_INSTRUCTION_KIND,
     ORGANISATION_KIND,
     ORGANISATION_LOGO_KIND,
     ORGANISATION_SETTING_KIND,
@@ -50,6 +52,7 @@ from app.domain.configuration_v1_names import (
 from app.domain.configuration_values import Binary, Json, Value
 from app.domain.contacts import block_to_json
 from app.domain.images import recognise
+from app.domain.instruction import InstructionFile, InstructionKind
 
 """Applies one change of a plan inside the caller's transaction."""
 
@@ -103,6 +106,15 @@ async def read_organisations(session: AsyncSession, box: SecretBox | None) -> di
         )
     ):
         fonts.setdefault(font.organisation_id, []).append(font)
+    instruction: dict[int, list[OrganisationInstructionRow]] = {}
+    for stored in await session.scalars(
+        select(OrganisationInstructionRow).order_by(
+            OrganisationInstructionRow.organisation_id,
+            OrganisationInstructionRow.locale,
+            OrganisationInstructionRow.kind,
+        )
+    ):
+        instruction.setdefault(stored.organisation_id, []).append(stored)
     return {
         row.slug: Entity(
             ORGANISATION_KIND,
@@ -110,7 +122,7 @@ async def read_organisations(session: AsyncSession, box: SecretBox | None) -> di
             fields=_fields(
                 row, contacts.get(row.id), origins.get(row.id, []), calendars.get(row.id, [])
             ),
-            children=_children(row, settings, texts, logos, fonts),
+            children=_children(row, settings, texts, logos, fonts, instruction),
         )
         for row in organisations
     }
@@ -122,6 +134,7 @@ def _children(
     texts: dict[int, tuple[Entity, ...]],
     logos: dict[int, bytes],
     fonts: dict[int, list[OrganisationFontRow]],
+    instruction: dict[int, list[OrganisationInstructionRow]],
 ) -> dict[str, tuple[Entity, ...]]:
     """Return what an organisation holds itself; a single logo that is not there is left out."""
     children: dict[str, tuple[Entity, ...]] = {
@@ -134,6 +147,14 @@ def _children(
                 fields={"data": Binary(FONT_MEDIA_TYPE, font.data)},
             )
             for font in fonts.get(row.id, ())
+        ),
+        "instruction": tuple(
+            Entity(
+                ORGANISATION_INSTRUCTION_KIND,
+                (file.locale, file.kind),
+                fields={"data": Binary(file.media_type, file.data)},
+            )
+            for file in instruction.get(row.id, ())
         ),
     }
     logo = _logo(row, logos.get(row.id))
@@ -472,11 +493,39 @@ async def _write_font(session: AsyncSession, box: SecretBox | None, change: Chan
     )
 
 
+async def _write_instruction(session: AsyncSession, box: SecretBox | None, change: Change) -> None:
+    """Replace or remove one file of the instruction of the test call."""
+    organisation_id = await find_organisation_id(session, change.address[0])
+    locale, kind = change.key[0], InstructionKind(change.key[1])
+    await session.execute(
+        delete(OrganisationInstructionRow).where(
+            OrganisationInstructionRow.organisation_id == organisation_id,
+            OrganisationInstructionRow.locale == locale,
+            OrganisationInstructionRow.kind == kind,
+        )
+    )
+    if change.action is ChangeAction.DELETE:
+        return
+    binary = _binary(change)
+    file = InstructionFile(locale, kind, binary.media_type, binary.data)
+    session.add(
+        OrganisationInstructionRow(
+            organisation_id=organisation_id,
+            locale=locale,
+            kind=kind,
+            media_type=file.media_type,
+            digest=file.digest,
+            data=file.data,
+        )
+    )
+
+
 WRITERS: dict[str, Writer] = {
     ORGANISATION_KIND: _write_organisation,
     ORGANISATION_SETTING_KIND: _write_setting,
     ORGANISATION_TEXT_KIND: _write_text,
     ORGANISATION_LOGO_KIND: _write_logo,
     ORGANISATION_FONT_KIND: _write_font,
+    ORGANISATION_INSTRUCTION_KIND: _write_instruction,
 }
 """The writer of each kind this slice owns, by v1 kind name."""

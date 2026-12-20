@@ -118,6 +118,8 @@ DONE_MESSAGES: dict[str, str] = {
     "logo_removed": "admin.done.logo_removed",
     "font_saved": "admin.done.font_saved",
     "font_removed": "admin.done.font_removed",
+    "instruction_saved": "admin.done.instruction_saved",
+    "instruction_removed": "admin.done.instruction_removed",
     "theme_saved": "admin.done.theme_saved",
     "image_saved": "admin.done.image_saved",
     "image_removed": "admin.done.image_removed",

@@ -168,6 +168,23 @@ class OrganisationFontRow(Base):
     __table_args__ = (CheckConstraint("role IN ('text', 'text-bold', 'heading')", name="role"),)
 
 
+class OrganisationInstructionRow(Base):
+    """One file of an organisation's test-call instruction (ADR 0136): video, captions or text."""
+
+    __tablename__ = "organisation_instruction"
+
+    organisation_id: Mapped[int] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE"), primary_key=True
+    )
+    locale: Mapped[str] = mapped_column(String(16), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), primary_key=True)
+    media_type: Mapped[str] = mapped_column(String(40))
+    digest: Mapped[str] = mapped_column(String(16))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+
+    __table_args__ = (CheckConstraint("kind IN ('video', 'captions', 'transcript')", name="kind"),)
+
+
 class OrganisationContactsRow(Base):
     """The default contact block of an organisation (ADR 0037) as JSON; no personal data."""
 
