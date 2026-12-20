@@ -217,7 +217,8 @@ Still refused? Ask the IdP team; the refusal is in the audit log as `mfa_require
 any personal data.
 
 Forgot your password? With the bundled Keycloak choose *Forgot password* at the login and follow
-the link in the email. After the new password Keycloak asks for the code from your authenticator
-app (or your security key): the link alone is not enough, so someone who reads your mail cannot
-take over your account. No second factor yet, or lost it as well? Ask the superuser to reset
-your password or your authenticator app.
+the link in the email. Keycloak then asks for the code from your authenticator app (or your
+security key), and only after that for the new password: the link alone is not enough, so someone
+who reads your mail cannot take over your account. No second factor yet? Ask an administrator to
+send you a password reset from the Staff screen. Lost your authenticator app as well? The host's
+operator removes it in Keycloak, and the next login asks you to set up a new one.

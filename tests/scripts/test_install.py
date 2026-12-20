@@ -1088,46 +1088,75 @@ def test_the_realms_mail_server_is_set_after_the_start_without_a_password_in_an_
     assert "mail server: smtp.example.nl" in result.stderr + result.stdout
 
 
-RESET = "authentication/flows/openplanner%20reset/executions"
-SECOND = "authentication/flows/openplanner%20reset%20second%20factor/executions"
+RESET_FLOWS = ("openplanner reset", "openplanner reset second factor")
+"""The realm template's reset flow and its sub-flow, which the installer builds (ADR 0100)."""
+
+
+def _executions(alias: str) -> str:
+    return f"authentication/flows/{alias.replace(' ', '%20')}/executions"
 
 
 def _reset_bodies(host: Host) -> list[dict[str, object]]:
-    """The requirement bodies the installer sent for the reset flow's steps, in order."""
+    """The requirement bodies the installer sent for the reset flows' steps, in order."""
     lines = (host.fakes / "idp-stdin.jsonl").read_text().splitlines()
     calls = [json.loads(line) for line in lines]
+    paths = {_executions(alias) for alias in RESET_FLOWS}
     return [
         json.loads(call["stdin"])
         for call in calls
-        if call["args"][:1] == ["update"] and call["args"][1] in {RESET, SECOND}
+        if call["args"][:1] == ["update"] and call["args"][1] in paths
     ]
+
+
+def test_the_installers_reset_steps_are_the_realm_templates() -> None:
+    """The installer's own copy of the flows (bash cannot read the template) must not drift."""
+    script = (REPO / "scripts/install.sh").read_text()
+    table = re.search(r"^RESET_STEPS=\(\n(.*?)^\)", script, re.M | re.S)
+    assert table, "RESET_STEPS is gone from scripts/install.sh"
+    names = {"$RESET_FLOW": RESET_FLOWS[0], "$RESET_SECOND": RESET_FLOWS[1]}
+    rows = [
+        [names.get(cell, cell) for cell in line.strip().strip('"').split("|")]
+        for line in table.group(1).splitlines()
+    ]
+    expected = [
+        [
+            alias,
+            "execution" if "authenticator" in step else "flow",
+            str(step.get("authenticator") or step["flowAlias"]),
+            str(step["requirement"]),
+            str(step["priority"]),
+        ]
+        for alias in RESET_FLOWS
+        for step in updater_host.reset_steps(alias)
+    ]
+    template = json.loads(updater_host.TEMPLATE.read_text())
+    (top,) = [f for f in template["authenticationFlows"] if f["alias"] == RESET_FLOWS[0]]
+
+    assert rows == expected
+    assert f'RESET_DESCRIPTION="{top["description"]}"' in script
+    assert not any(s["userSetupAllowed"] for a in RESET_FLOWS for s in updater_host.reset_steps(a))
 
 
 def test_a_realm_from_before_gets_the_reset_flow_that_asks_for_the_second_factor(
     host: Host,
 ) -> None:
-    """ADR 0100 point 7: a realm imported before the flow existed gets it after the start."""
+    """ADR 0100 point 7: a realm on Keycloak's own flow gets the template's after the start."""
     result = host.run("--mode", "test", "--non-interactive", **WITHOUT_MAIL)
 
     assert result.returncode == 0, result.stderr
     assert host.after_start("create authentication/flows -r openplanner -f -")
-    for provider in (
-        "reset-credentials-choose-user",
-        "reset-credential-email",
-        "reset-password",
-    ):
-        assert host.ran(f"create {RESET}/execution -r openplanner -s provider={provider}")
-    assert host.ran(f"create {RESET}/flow -r openplanner -s alias=openplanner reset second factor")
-    for provider in ("auth-otp-form", "webauthn-authenticator"):
-        assert host.ran(f"create {SECOND}/execution -r openplanner -s provider={provider}")
-    # The order of the template goes with each requirement: Keycloak sets 0 when it is left out.
+    for alias in RESET_FLOWS:
+        for step in updater_host.reset_steps(alias):
+            if "authenticator" in step:
+                added = f"execution -r openplanner -s provider={step['authenticator']}"
+            else:
+                added = f"flow -r openplanner -s alias={step['flowAlias']}"
+            assert host.ran(f"create {_executions(alias)}/{added}")
+    # The priority goes with each requirement: Keycloak sets 0 when a body leaves it out.
     assert _reset_bodies(host) == [
-        {"id": "e-choose", "requirement": "REQUIRED", "priority": 10},
-        {"id": "e-mail", "requirement": "REQUIRED", "priority": 20},
-        {"id": "e-password", "requirement": "REQUIRED", "priority": 30},
-        {"id": "e-second", "requirement": "REQUIRED", "priority": 40},
-        {"id": "e-otp", "requirement": "ALTERNATIVE", "priority": 10},
-        {"id": "e-key", "requirement": "ALTERNATIVE", "priority": 20},
+        {"id": step["id"], "requirement": step["requirement"], "priority": step["priority"]}
+        for alias in RESET_FLOWS
+        for step in updater_host.reset_steps(alias)
     ]
     assert host.ran("update realms/openplanner -s resetCredentialsFlow=openplanner reset")
     assert not host.ran("delete authentication/flows")
@@ -1155,16 +1184,29 @@ def test_a_realm_that_uses_the_reset_flow_is_left_alone(host: Host) -> None:
     assert not host.ran("resetCredentialsFlow=")
 
 
-def test_a_refused_reset_step_keeps_keycloaks_flow_and_says_the_mailbox_alone_passes(
-    host: Host,
-) -> None:
-    host.given("fail", "idp-reset-flow\n")
+def test_a_reset_flow_the_operator_bound_is_kept_with_a_warning(host: Host) -> None:
+    host.given("idp-reset-flow", "acme reset\n")
 
     result = host.run("--mode", "test", "--non-interactive", **WITHOUT_MAIL)
 
     assert result.returncode == 0, result.stderr
+    assert not host.ran("authentication/flows")
     assert not host.ran("resetCredentialsFlow=")
+    assert "runs the flow 'acme reset', not Keycloak's own: left as it is" in result.stderr
+
+
+@pytest.mark.parametrize("refused", ["idp-reset-flow", "idp-reset-bind"])
+def test_a_refused_reset_step_keeps_keycloaks_flow_and_says_the_mailbox_alone_passes(
+    host: Host, refused: str
+) -> None:
+    """A refused step, or a refused binding at the end, leaves Keycloak's own flow and says so."""
+    host.given("fail", f"{refused}\n")
+
+    result = host.run("--mode", "test", "--non-interactive", HEALTH_TIMEOUT="5", **WITHOUT_MAIL)
+
+    assert result.returncode == 0, result.stderr
     assert "Forgot password still uses Keycloak's own flow" in result.stderr
+    assert "Forgot password asks for the second factor" not in result.stdout
     assert host.ran("update realms/master")  # the console step still runs
 
 

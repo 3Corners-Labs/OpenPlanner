@@ -1251,12 +1251,13 @@ Read the generated secret in the admin console (*Clients* → `openplanner-direc
 *Credentials*), never in a shell history.
 
 **Forgot password (ADR 0100 point 7).** The login's *Forgot password* runs the realm's flow
-`openplanner reset`: the mailed link, a new password, then the authenticator app or security key
-the person already has. The link alone resets nothing, and no new second factor can be added on
+`openplanner reset`: the mailed link, then the authenticator app or security key the person
+already has, then a new password. The link alone resets nothing, and no new second factor can be added on
 the way. Someone without a second factor (an invitation not yet finished) cannot reset by mail;
 reset that password in the admin console as below, for `super` and staff alike. A realm imported
 before this flow gets it from the installer after the start (`idp_reset_flow`); the installer
-says so, or warns that *Forgot password still uses Keycloak's own flow*: run it again. Check it in
+says so, or warns that *Forgot password still uses Keycloak's own flow*: run it again. A realm
+whose operator bound a reset flow of their own keeps it, with a warning to check it. Check it in
 the admin console: realm `openplanner` → *Authentication* → the flow bound as *Reset credentials
 flow* is `openplanner reset`. Someone who lost the second factor too goes to whoever opens the
 admin console, who deletes the OTP under *Users* → the person → *Credentials*, so the next login

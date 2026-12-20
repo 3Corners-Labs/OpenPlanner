@@ -58,8 +58,9 @@ version: only MFA, configured at the IdP, requested and checked by OpenPlanner.
    login prompt offers *Forgot password*, and a user changes the password and registers the
    authenticator app again (delete the old OTP, add a new one) under *Signing in* in the
    Keycloak account console. Both are the IdP's, not OpenPlanner's. *Forgot password* runs the
-   realm's own flow `openplanner reset` (step 2): the mailed link, a new password, then the OTP
-   or security key the user already has; it offers no setup of a new one and removes none.
+   realm's own flow `openplanner reset` (step 2): the mailed link, then the OTP or security key
+   the user already has, then a new password (Keycloak sets the password only once the flow has
+   passed, so a wrong code leaves the old one); it offers no setup of a new one and removes none.
    Keycloak's built-in `reset credentials` flow ends in a conditional *Reset OTP*: with only the
    mailbox, someone set a new password and registered an OTP of their own and then logged in with
    a second factor (Keycloak 26.8.1, 2026-12-20). With the realm's flow that stops at the existing

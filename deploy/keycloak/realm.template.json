@@ -261,7 +261,7 @@
     },
     {
       "alias": "openplanner reset",
-      "description": "Forgot password: the mailed link, a new password, then the second factor the user already has (ADR 0100 point 7)",
+      "description": "Forgot password: the mailed link, then the second factor the user already has, then a new password (ADR 0100 point 7)",
       "providerId": "basic-flow",
       "topLevel": true,
       "builtIn": false,
