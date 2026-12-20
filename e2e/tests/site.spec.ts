@@ -74,22 +74,19 @@ async function open(page: Page, site: SitePage): Promise<void> {
 }
 
 /**
- * axe on the page once its animations have finished: the confirmation's list fades in over about a second
- * (`rise`, staggered), and a scan in the middle of the fade reads a colour that is only on its way.
+ * axe on the page in its final state. The page reveals sections as they scroll into view and fades the
+ * confirmation's list in, and a scan in the middle of an animation reads a colour that is only on its way
+ * (a dark band half transparent over a light page). Under `prefers-reduced-motion` the page has no animation
+ * and shows every section as it ends up (`site.css`), so the scan runs there and the setting is put back.
+ * The animated states are not skipped: the same colours are what the animation ends on.
  */
 async function expectNoAxeViolationsAtRest(page: Page): Promise<void> {
-  // Only those that run by the clock and end: the tour's progress bar repeats for ever, and the reveal of a
-  // section further down (a view timeline) does not move until the visitor scrolls to it.
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((animation) => animation.timeline === document.timeline)
-        .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime ?? Infinity))
-        .map((animation) => animation.finished.catch(() => undefined)),
-    ),
-  );
-  await expectNoAxeViolations(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  try {
+    await expectNoAxeViolations(page);
+  } finally {
+    await page.emulateMedia({ reducedMotion: null });
+  }
 }
 
 /** The demo's day buttons that can be chosen (a closed or full day is disabled). */
