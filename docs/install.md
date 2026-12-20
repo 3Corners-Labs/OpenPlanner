@@ -78,6 +78,23 @@ list and cannot change it. Switch the PROXY protocol on at the balancer and in `
 With an edge at layer 7 behind such a balancer, `--trusted-proxies` names that edge's own address
 as the header carries it, not the balancer's: the header's address is judged next.
 
+**Webhooks (ADR 0124 point 11).** The bundled proxy gives `/webhooks/*` a rule of its own: `POST`
+only (anything else is a 405), at most 64 KiB (413) read within the proxy's read-body timeout, and,
+with `WEBHOOK_PROXY_NETWORKS` in `proxy.env` (addresses or CIDR ranges, at most 32, never a range of
+length 0), only from those sources: every other call is refused with a 403 before the application
+sees it. The list is the host's alone. The platforms publish their addresses for some routes only
+(the contact center does, the video platform does not), so list what you know and keep the
+signature and the application's own lists as they are. To keep the portal on an internal name,
+give the webhooks a name of their own: set `WEBHOOK_BASE_URL=https://hooks.example.nl` in `.env`
+for the application and again in `proxy.env`. The proxy then serves that name with `/webhooks/*`
+and nothing else (every other path is a 404), and the portal's name answers `/webhooks/*` with
+404. Its certificate: ACME and the internal authority obtain it by themselves; an own certificate
+must name both hosts. The two names share the proxy's one port 443: a request must carry the name
+its handshake asked for (421 otherwise), so the portal is not served to a caller who reached the
+webhook name. The portal's own login stays what protects it from callers who can reach its name;
+keep that name internal at your edge. Without a name of its own, the portal's name serves the
+rule.
+
 The superuser can then narrow the trusted networks, never widen them, under *Advanced settings › Proxy*
 (ADR 0129 step 2a): untick an edge and the proxy stops trusting it within
 `TLS_PORTAL_POLL_SECONDS`. The same page shortens the proxy's timeouts. `proxy.env` sets the

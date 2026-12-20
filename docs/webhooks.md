@@ -361,6 +361,17 @@ and the first that fails refuses:
 | 10 | The address is not paused (below): a verified event at a paused address is dropped | | 204 |
 | 11 | The event was not seen before (*Replays*, below), asked by the domain after the gate; a replay is acknowledged | | 204 |
 
+**In front of the gate, the bundled proxy (ADR 0124 point 11).** The bundled proxy gives
+`/webhooks/*` a rule of its own that runs before any of this and never sees a secret: `POST` only
+(405 for anything else), at most 64 KiB (413), the body read within the proxy's read-body timeout,
+and, with `WEBHOOK_PROXY_NETWORKS` in `proxy.env`, only from those sources (403). Its answers carry
+the proxy's own deny-by-default headers and no body, and the proxy keeps no access log, so a
+delivery's path and body are never written. With `WEBHOOK_BASE_URL` naming a host other than the
+portal's, the proxy serves `/webhooks/*` on that name alone and the portal's name answers
+`/webhooks/*` with 404 (`docs/install.md`, *Webhooks*). Behind another proxy or ingress the same
+rules are the operator's to apply (the Kubernetes guide); `make proxy-check` asserts them for the
+bundled one (`scripts/check-proxy-webhooks.sh`: pass 6 and `webhook_rule_checks`).
+
 The limits come after the checks, so a call that cannot sign never uses up the budget of the
 authentic ones. Both buckets have the value of `rate_limit_webhook_per_minute` (class C, default
 600, 60 to 6000) and the key platform, organisation (or `-` for an address of the installation)
@@ -525,8 +536,8 @@ the list:
 
 1. *A proxy trusted by a network instead of a single address*, such as a Kubernetes ingress whose
    pods change: `FORWARDED_ALLOW_IPS` is then wider than a single host. (The Helm chart's
-   `forwardedAllowIps` takes the ingress pods; pin them as single addresses to use a list, or
-   keep the list at the ingress, on the chart's webhook host: `docs/kubernetes.md`, *A test
+   `forwardedAllowIps` takes the ingress pods; pin them as single addresses with the chart's
+   `ingressAddresses` to use a list, or keep the list at the ingress, on the chart's webhook host: `docs/kubernetes.md`, *A test
    cluster on TransIP with public webhooks*. The chart refuses
    `WEBHOOK_SOURCE_NETWORKS_REQUIRED` behind wider trust.)
 2. *A content delivery network in front of the proxy*: the caller the proxy sees is the network's
