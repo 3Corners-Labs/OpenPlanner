@@ -488,6 +488,9 @@ else:
     request) fail "a WAF finding carried the request's path or payload into proxy.log" ;;
     webhook) fail "the WAF inspected a webhook, which only its signature check judges" ;;
     none) fail "the WAF wrote no reduced sqli finding for the request to /b/ to proxy.log" ;;
+    ok) ;;
+    # Nothing printed (web not running, an import that failed) is no pass either.
+    *) fail "the WAF check could not read proxy.log (${verdict:-no answer from web})" ;;
   esac
   compose logs proxy 2>&1 | grep -q 'checkproxywaftoken0123\|UNION' \
     && fail "a WAF finding carried the request's path or payload to the proxy's stderr"

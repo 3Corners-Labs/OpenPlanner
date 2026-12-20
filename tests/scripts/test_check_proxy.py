@@ -11,6 +11,7 @@ follows a control.
 """
 
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -358,3 +359,21 @@ def test_the_impostors_are_removed_before_the_networks_they_hold() -> None:
 def test_an_impostor_counts_only_the_hops_that_reach_it() -> None:
     """The image's health check asks 127.0.0.1:8000, which the impostor for web answers."""
     assert "--no-healthcheck" in _body("impostor")
+
+
+def test_the_waf_check_fails_when_web_gives_no_verdict() -> None:
+    # An empty answer (web down, an import that failed) must not fall through to the pass line.
+    waf = _body("waf_check")
+    case = waf[waf.index("  case $verdict in") : waf.index("  esac") + len("  esac")]
+    for verdict, passes in (("", False), ("garbage", False), ("ok", True)):
+        ran = subprocess.run(  # noqa: S603 - a fixed program, the verdict as an argument
+            [
+                "/bin/bash",
+                "-c",
+                f'fail() {{ exit 1; }}; verdict="$1"\n{case}\nexit 0',
+                "_",
+                verdict,
+            ],
+            check=False,
+        )
+        assert (ran.returncode == 0) is passes, verdict

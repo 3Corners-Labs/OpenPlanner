@@ -44,6 +44,7 @@ class WafBurstWatch:
         self._period = period
         self._max_callers = max_callers
         self._seen: dict[str, deque[datetime]] = {}
+        self._newest: datetime | None = None
 
     def observe(self, caller: str, at: datetime) -> str | None:
         """Count one finding of ``caller`` at ``at``.
@@ -53,12 +54,16 @@ class WafBurstWatch:
             at their maximum) when this finding reaches the threshold; ``None`` otherwise.
         """
         period = value_of(self._period)
+        # Idle is judged against the newest time seen, not this finding's: a line that comes
+        # late must not keep a caller that is already idle and push a new one into ``many``.
+        self._newest = at if self._newest is None else max(self._newest, at)
+        idle_before = self._newest - period
         caller = admit(
             self._seen,
             caller,
             MANY_CLIENTS,
             value_of(self._max_callers),
-            lambda times: not times or times[-1] <= at - period,
+            lambda times: not times or times[-1] <= idle_before,
         )
         # The time is the proxy's own, read from its log: after a roll or a restart a line can
         # come later than a newer one, so the times stay sorted and the period ends at the

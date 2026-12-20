@@ -72,3 +72,14 @@ def test_callers_without_a_recent_finding_are_forgotten_first() -> None:
 
     assert watch.observe("c", at(400)) is None
     assert watch.observe("c", at(401)) == "c"
+
+
+def test_a_late_finding_judges_idle_callers_against_the_newest_time_seen() -> None:
+    # Five minutes: "a" was last seen at 09:54, "b" at 10:00; a late line of "c" says 09:58.
+    # Against 10:00 "a" is idle and goes, so "c" counts under its own key, not under many.
+    watch = WafBurstWatch(2, PERIOD, max_callers=2)
+    watch.observe("a", at(54 * 60))
+    watch.observe("b", at(60 * 60))
+
+    assert watch.observe("c", at(58 * 60)) is None
+    assert watch.observe("c", at(58 * 60 + 1)) == "c"
