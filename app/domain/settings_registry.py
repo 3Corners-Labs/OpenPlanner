@@ -722,6 +722,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Off switch for every rate limit; never in the portal.",
     ),
     S(
+        "rate_limit_storage_uri",
+        K.SECRET,
+        None,
+        _B,
+        T.HOST,
+        "Where the rate-limit counters live: empty or `memory://` (this process) or a shared "
+        "store of the limits library, once more than one `web` process runs (ADR 0036). Tied to "
+        "the host; its address may carry credentials, so it is a secret.",
+    ),
+    S(
         "log_shipping_enabled",
         K.BOOL,
         True,
@@ -1577,6 +1587,28 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Most host websites one organisation may allow for the embedded widget (ADR 0035).",
         minimum=1,
         maximum=100,
+    ),
+    S(
+        "load_p95_warn_ms",
+        K.INT,
+        1000,
+        _C,
+        T.OPERATIONS,
+        "Time in milliseconds above which the 95th percentile of a write transaction is too slow: "
+        "System status warns. One of the triggers of ADR 0036 (1000 there).",
+        minimum=100,
+        maximum=10000,
+    ),
+    S(
+        "load_retention_days",
+        K.INT,
+        30,
+        _C,
+        T.OPERATIONS,
+        "How many days the hourly write-lock measurements are kept (ADR 0036); counts and "
+        "milliseconds only, no personal data.",
+        minimum=7,
+        maximum=365,
     ),
     S(
         "storage_low_free_percent",

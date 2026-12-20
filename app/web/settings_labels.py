@@ -98,6 +98,8 @@ SETTING_LABELS: dict[str, str] = {
     "configuration_apply_max_changes": "settings.field.configuration_apply_max_changes.label",
     "configuration_review_minutes": "settings.field.configuration_review_minutes.label",
     "embedding_max_origins": "settings.field.embedding_max_origins.label",
+    "load_p95_warn_ms": "settings.field.load_p95_warn_ms.label",
+    "load_retention_days": "settings.field.load_retention_days.label",
     "storage_low_free_percent": "settings.field.storage_low_free_percent.label",
     "storage_critical_free_percent": "settings.field.storage_critical_free_percent.label",
     "database_max_mb": "settings.field.database_max_mb.label",

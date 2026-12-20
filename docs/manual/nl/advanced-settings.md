@@ -62,6 +62,18 @@ waarschuwing: geen van beide verwijdert nog, dus controleer of de worker draait 
 datavolume schrijfbaar is. Bestandsnamen worden nooit getoond. Back-ups voor disaster recovery
 zijn een zaak van de hostingpartij, niet van dit scherm (draaiboek, *Backup and restore*).
 
+### Databasedrukte
+
+Elke schrijfactie naar de database wacht op het schrijfslot, één voor één. Het blok telt de
+afgelopen 24 uur op voor de web en de worker samen: hoeveel schrijfacties er waren, hoe lang de
+traagste 5 % van de schrijfacties van de web duurde, de gemiddelde en de langste wachttijd op het slot en hoeveel schrijfacties
+het wachten opgaven. Er verschijnt een waarschuwing als één schrijfactie het wachten opgaf, of
+als de traagste 5 % van de web langer duurt dan de grens *Trage schrijfactie boven (ms)* (standaard
+1000 ms). Beide zijn aanleidingen voor de stap voorbij één server (draaiboek, *Scaling*): de
+installatie groeit dan uit één host met één databasebestand. De cijfers zijn aantallen en
+milliseconden; er wordt geen boeking of persoon genoemd. De uurcijfers blijven bewaard voor het
+aantal dagen van *Schrijfmetingen bewaren (dagen)* (standaard 30).
+
 ### Adres en proxy
 
 Boven het certificaat staat wat de installatie over haar eigen adres weet. Elke link in een

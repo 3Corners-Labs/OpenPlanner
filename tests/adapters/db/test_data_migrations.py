@@ -108,16 +108,16 @@ def test_the_table_is_dropped_by_the_downgrade_and_made_again_by_the_upgrade(
 ) -> None:
     path = tmp_path / "x.db"
     config = _config(path, monkeypatch)
-    command.upgrade(config, "0125")
+    command.upgrade(config, "0126")
 
     def tables() -> set[str]:
         with closing(sqlite3.connect(path)) as database:
             return {r[0] for r in database.execute("SELECT name FROM sqlite_master")}
 
     assert "data_migrations" in tables()
-    command.downgrade(config, "0124")
+    command.downgrade(config, "0125")
     assert "data_migrations" not in tables()
-    command.upgrade(config, "0125")
+    command.upgrade(config, "0126")
     assert "data_migrations" in tables()
 
 
@@ -169,7 +169,7 @@ def _chain(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, db: Path) -> Config:
     (scripts / "versions").mkdir(parents=True)
     for source in (ROOT / "migrations" / "versions").glob("[0-9]*.py"):
         (scripts / "versions" / source.name).write_text(source.read_text())
-    base = "0125"
+    base = "0126"
     for newest in sorted((ROOT / "migrations" / "versions").glob("[0-9]*.py")):
         base = newest.name.split("_", 1)[0]
     (scripts / "versions" / "9001_expand.py").write_text(EXPAND.format(base=base))
@@ -200,7 +200,7 @@ def test_an_installation_with_rows_to_fill_stops_at_the_contract_step(
 ) -> None:
     db = tmp_path / "used.db"
     config = _chain(tmp_path, monkeypatch, db)
-    command.upgrade(config, "0125")
+    command.upgrade(config, "0126")
     with closing(sqlite3.connect(db)) as database:
         database.execute("CREATE TABLE example_rows (id INTEGER PRIMARY KEY, example_new INTEGER)")
         database.execute("INSERT INTO example_rows (id) VALUES (1)")
@@ -225,7 +225,7 @@ def test_the_guard_checks_the_data_again_when_asked_and_replaces_a_stale_row(
     from migrations.data_migration_guard import refuse_while_pending, register_step
 
     db = tmp_path / "guard.db"
-    command.upgrade(_config(db, monkeypatch), "0125")
+    command.upgrade(_config(db, monkeypatch), "0126")
     with closing(sqlite3.connect(db)) as database:
         database.execute("CREATE TABLE example_rows (id INTEGER PRIMARY KEY, example_new INTEGER)")
         database.commit()

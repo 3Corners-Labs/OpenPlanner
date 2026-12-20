@@ -11,8 +11,8 @@ The previous image does not know the table and never reads it. Downgrade drops i
 data step goes with it, and the expand migration that introduced the step registers it again when
 it runs, so the step starts from its first batch, which is safe because a batch is idempotent.
 
-Revision ID: 0125
-Revises: 0124
+Revision ID: 0126
+Revises: 0125
 """
 
 from collections.abc import Sequence
@@ -22,8 +22,8 @@ from alembic import op
 
 from app.adapters.db.types import UTCDateTime
 
-revision: str = "0125"
-down_revision: str | None = "0124"
+revision: str = "0126"
+down_revision: str | None = "0125"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

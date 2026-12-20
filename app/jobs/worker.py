@@ -60,6 +60,7 @@ from app.domain.call_client import call_page_rule
 from app.domain.change_request_service import prune_change_requests
 from app.domain.data_migration_runner import DATA_MIGRATIONS, DataMigrationRunner
 from app.domain.data_migrations import MigrationState
+from app.domain.db_load_service import LoadService
 from app.domain.diagnostics import DiagnosticsService
 from app.domain.event_context import set_service, trace_scope
 from app.domain.fallback import FallbackService
@@ -370,6 +371,9 @@ async def run_worker(
             lambda: timedelta(minutes=live.settings.webhook_secret_overlap_minutes),
             webex_connections(engine, settings),
         ).run,
+        LoadService(
+            uow, clock, "worker", lambda: timedelta(days=live.settings.load_retention_days)
+        ),
     )
     # ADR 0117: usage facts into the hourly table, and the retention of both.
     usage = UsageRollup(

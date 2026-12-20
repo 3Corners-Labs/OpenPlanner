@@ -6688,6 +6688,12 @@ msgstr "Most websites per organisation"
 msgid "settings.field.storage_low_free_percent.label"
 msgstr "Low free space below (%)"
 
+msgid "settings.field.load_p95_warn_ms.label"
+msgstr "Slow write above (ms)"
+
+msgid "settings.field.load_retention_days.label"
+msgstr "Keep write measurements (days)"
+
 msgid "settings.field.storage_critical_free_percent.label"
 msgstr "Critical free space below (%)"
 
@@ -9897,6 +9903,51 @@ msgstr "The usage figures could not be read from the database."
 
 msgid "admin.settings.usage.off"
 msgstr "Usage reporting is switched off: no facts are written."
+
+msgid "admin.settings.load.title"
+msgstr "Database load"
+
+msgid "admin.settings.load.intro"
+msgstr "Every write to the database waits for the write lock, one at a time. This is what the last 24 hours cost, for the web and the worker together. It tells you when one server is no longer enough."
+
+msgid "admin.settings.load.writes"
+msgstr "Writes"
+
+msgid "admin.settings.load.p95"
+msgstr "Slowest 5 % of web writes take"
+
+msgid "admin.settings.load.p95.value"
+msgstr "up to {ms} ms"
+
+msgid "admin.settings.load.p95.beyond"
+msgstr "more than {ms} ms"
+
+msgid "admin.settings.load.wait_mean"
+msgstr "Average wait for the lock"
+
+msgid "admin.settings.load.wait_max"
+msgstr "Longest wait for the lock"
+
+msgid "admin.settings.load.ms"
+msgstr "{ms} ms"
+
+msgid "admin.settings.load.busy"
+msgstr "Writes that gave up waiting"
+
+msgid "admin.settings.load.none"
+msgstr "No writes measured yet."
+
+msgid "admin.settings.load.chip"
+msgstr "Warning"
+
+msgid "admin.settings.load.busy_warning"
+msgstr "{count} writes gave up waiting for the database lock in the last 24 hours. The database is too busy for one server: see the scaling triggers in the runbook."
+
+msgid "admin.settings.load.slow_warning"
+msgstr "The slowest 5 % of web writes take longer than {ms} ms. If this lasts, one server is no longer enough: see the scaling triggers in the runbook."
+
+msgid "admin.settings.load.unreadable"
+msgstr "The measurements could not be read from the database."
 
 msgid "admin.settings.backups.title"
 msgstr "Update back-ups"

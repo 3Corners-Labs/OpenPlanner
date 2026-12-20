@@ -54,6 +54,7 @@ from app.domain.contact_center import ContactCenterKind, ContactCenterTaskRef, T
 from app.domain.contact_center_provisioning import ProvisionedObject
 from app.domain.contacts import ContactBlock
 from app.domain.data_migrations import DataMigrationProgress
+from app.domain.db_load import LoadCell
 from app.domain.diagnostic_mode import DiagnosticMode
 from app.domain.direct_queue import DirectCall
 from app.domain.embedding import AllowedOrigins
@@ -192,6 +193,7 @@ class State:
     probe_nonce: tuple[str, datetime] | None = None
     address_checks: dict[AddressKind, AddressCheck] = field(default_factory=dict)
     secret_sightings: dict[str, Sighting] = field(default_factory=dict)
+    load_cells: dict[tuple[datetime, str], LoadCell] = field(default_factory=dict)
     own_certificate: OwnCertificate | None = None
     maintenance: MaintenanceState = MAINTENANCE_OFF
     update_requests: dict[int, UpdateRequest] = field(default_factory=dict)
@@ -2005,6 +2007,22 @@ class InMemoryTransaction(ServiceRequestStore):
 
     async def delete_address_check(self, kind: AddressKind) -> None:
         self.state.address_checks.pop(kind, None)
+
+    async def add_load_cells(self, cells: Sequence[LoadCell]) -> None:
+        for cell in cells:
+            key = (cell.hour, cell.service)
+            stored = self.state.load_cells.get(key)
+            self.state.load_cells[key] = stored.plus(cell) if stored else cell
+
+    async def load_cells_since(self, since: datetime) -> list[LoadCell]:
+        found = [c for c in self.state.load_cells.values() if c.hour >= since]
+        return sorted(found, key=lambda c: (c.hour, c.service))
+
+    async def prune_load_cells(self, before: datetime) -> int:
+        old = [key for key in self.state.load_cells if key[0] < before]
+        for key in old:
+            del self.state.load_cells[key]
+        return len(old)
 
     async def get_own_certificate(self) -> OwnCertificate | None:
         return self.state.own_certificate
