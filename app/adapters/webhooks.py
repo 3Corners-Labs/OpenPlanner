@@ -16,6 +16,7 @@ email addresses in the payloads are ignored.
 import hashlib
 import hmac
 import json
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
@@ -330,6 +331,25 @@ class ContactCenterWebhook(InboundWebhook):
 WEBEX_PATH = "/webhooks/webex"
 """The address of the video platform's webhooks."""
 
+SELFTEST_PREFIX = "openplanner-selftest-"
+"""The start of the id of every test event OpenPlanner sends itself (``webhook_selftest``)."""
+
+
+def webex_organisation_path(organisation: str) -> str:
+    """Return an organisation's own address for the video platform (ADR 0131 point 7)."""
+    return f"{WEBEX_PATH}/{organisation}"
+
+
+def is_self_test(inbound: InboundWebhook, payload: dict[str, Any]) -> bool:
+    """Whether a verified body is one of OpenPlanner's own test events (ADR 0131 point 11).
+
+    Read from the event's target, the meeting or the task its platform names: a test event
+    names one that starts with ``SELFTEST_PREFIX``, which no meeting or task has.
+    """
+    event = inbound.parse(payload)
+    return event is not None and event.target_id.startswith(SELFTEST_PREFIX)
+
+
 CONTACT_CENTER_PATH = "/webhooks/contact-center"
 """The prefix of every contact-center platform's webhook address (ADR 0032 point 6)."""
 
@@ -406,6 +426,19 @@ sake of three stubs; the unused hooks are ``_no_secret`` and ``_no_event``):
 ``/webhooks/contact-center/webex_cc/{org}/messages``
 (ADR 0124 point 15). The signature is WxCC's own, as for the events; the secret is the connection's
 message secret. It exists only per organisation and reads chat events, never task events."""
+
+
+WEBEX_ADDRESSES = re.compile(r"/webhooks/webex(/[^/]+)?")
+"""Every address OpenPlanner has for the video platform: the installation's (``WEBEX_PATH``)
+and each organisation's (``webex_organisation_path``, ADR 0131 point 7). A registration at one of
+them is OpenPlanner's, whatever scope lists it; ``app.adapters.registrations`` never deletes one
+of another scope's. A literal pattern (ASVS V1.2.9); a test checks that every address the builders
+make matches it."""
+
+CONTACT_CENTER_ADDRESSES = re.compile(r"/webhooks/(wxcc|contact-center/[^/]+(/[^/]+){0,2})")
+"""Every address OpenPlanner has for a contact-center platform: the installation's
+(``ContactCenterWebhook.path``) and its alias, each organisation's (``organisation_path``) and its
+message deliveries (``messages_path``; ADR 0032, 0124 point 15)."""
 
 
 def _webex_type(payload: dict[str, Any]) -> str:

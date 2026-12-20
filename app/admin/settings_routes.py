@@ -46,13 +46,10 @@ through a response. Without the bundled proxy the block says the source does not
     POST /admin/settings/tls/certificate          settings.platform.manage (recent login): upload
     POST /admin/settings/tls/certificate/remove   settings.platform.manage (recent login)
     POST /admin/settings/tls/check                settings.platform.manage (recent login)
-    POST /admin/settings/package/import           settings.platform.manage (recent login): upload
 
 The block *Configuration package* carries the JSON document (ADR 0099, see
-``configuration_routes``) and, for one release, the import of the old SQLite package
-(ADR 0089), which is converted to a replacing document and applied with the admin's rights per
-change. The SQLite package is no longer exported. The passphrase is read from the form and
-never echoed, logged or stored.
+``configuration_routes``); the old SQLite package (ADR 0089) is gone. The passphrase is read
+from the form and never echoed, logged or stored.
 """
 
 from dataclasses import dataclass
@@ -74,16 +71,13 @@ from app.admin.forms import CODE_MESSAGES, done_message, raise_refusal, read_for
 from app.admin.identity_view import identity_view
 from app.admin.pages import Locale, SameOrigin, admin_moment
 from app.admin.pages import page as _page
-from app.admin.proxy_view import certificate_source, proxy_view, source_view
+from app.admin.proxy_view import certificate_source, proxy_lines, proxy_view, source_view
 from app.admin.session import save_login_trial
-from app.admin.uploads import read_uploads
 from app.admin.usage_view import usage_view
 from app.config import Settings
 from app.domain.authorization import Permission
 from app.domain.configuration_document import Scope
-from app.domain.configuration_document_service import Actor
-from app.domain.configuration_service import ConfigurationPackageService
-from app.domain.errors import DomainError, ErrorCode
+from app.domain.errors import DomainError
 from app.domain.identity_provider_service import IdentityProviderService
 from app.domain.key_rotation import RotationStatus
 from app.domain.log_destination_service import LogDestinationService
@@ -92,7 +86,7 @@ from app.domain.login_domains import DomainState
 from app.domain.login_mapping import LOGIN_KEYS, validate_mapping
 from app.domain.own_certificate import SOURCE_KEY, SOURCES
 from app.domain.privacy import DATA_FIELDS, ENTITY, Classification
-from app.domain.proxy_settings import NETWORKS_KEY
+from app.domain.proxy_settings import NETWORKS_KEY, TIMEOUTS
 from app.domain.settings_registry import (
     BY_KEY,
     LOG_LEVEL_MAX_EXPIRY_HOURS,
@@ -120,7 +114,6 @@ router = APIRouter(prefix="/admin", include_in_schema=False)
 
 URL = "/admin/settings"
 VALUES_URL = f"{URL}/values"
-PACKAGE_URL = f"{URL}/package"
 PROXY_URL = f"{URL}/proxy"
 
 
@@ -196,11 +189,6 @@ class CertificateView:
 
 
 _DANGER = (Finding.EXPIRED, Finding.NOT_YET_VALID)
-
-PACKAGE_KEY = "package"
-"""The error key of the configuration package block (ADR 0089)."""
-PACKAGE_FIELDS = ("passphrase", "confirm")
-"""The text fields next to the uploaded package."""
 
 
 @dataclass(frozen=True)
@@ -305,7 +293,7 @@ async def setting_values(request: Request, locale: Locale, context: View) -> HTM
 
 @router.get("/settings/package", response_class=HTMLResponse)
 async def configuration_package(request: Request, locale: Locale, context: Manage) -> HTMLResponse:
-    """Show the export and import of the configuration package (ADR 0089)."""
+    """Show the export, plan and apply of the configuration document (ADR 0099)."""
     return await render_tab(request, locale, context, Tab.PACKAGE)
 
 
@@ -442,45 +430,6 @@ async def adopt_setting(
     return redirect_done(_home(key), "adopted", anchor=_anchor(key))
 
 
-@router.post("/settings/package/import", response_class=HTMLResponse)
-async def import_package(
-    request: Request, locale: Locale, _: SameOrigin, context: Change
-) -> Response:
-    """Apply an uploaded SQLite package as a replacing document (ADR 0099 point 14).
-
-    The package format is read for one release and no longer written. The package is
-    converted to a ``replace`` document of the platform and planned and applied with the
-    admin's rights per change; a refusal of the plan is the page's error.
-    """
-    current: Settings = request.app.state.settings
-    uploads = await read_uploads(
-        request, (PACKAGE_KEY,), current.configuration_package_max_mb * 1024 * 1024, PACKAGE_FIELDS
-    )
-    try:
-        if uploads.values.get("confirm") != "yes":
-            raise DomainError(ErrorCode.CONFIRMATION_MISMATCH, PACKAGE_KEY)
-        summary = await _packages(request).import_(
-            Actor(context.principal.subject, context.principal),
-            uploads.files[PACKAGE_KEY],
-            uploads.values.get("passphrase", "").strip(),
-        )
-    except DomainError as error:
-        raise_refusal(error)
-        return await render_tab(request, locale, context, Tab.PACKAGE, (PACKAGE_KEY, error), 422)
-    return redirect_done(
-        PACKAGE_URL,
-        "package_imported",
-        summary.counts.get("organisations", 0),
-        anchor="package-heading",
-    )
-
-
-def _packages(request: Request) -> ConfigurationPackageService:
-    """Return the application's configuration package service."""
-    service: ConfigurationPackageService = request.app.state.configuration_packages
-    return service
-
-
 def _hours(raw: str) -> int | None:
     """Return the submitted expiry in hours, or ``None`` when it is not a small whole number."""
     return int(raw) if raw.isdigit() and len(raw) <= 3 else None
@@ -543,11 +492,7 @@ async def render_tab(
         "done": done_message(request, locale.gettext),
         "manage": manage,
         "unknown_error": next(
-            (
-                m
-                for k, m in errors.items()
-                if k not in BY_KEY and k not in (PACKAGE_KEY, DOCUMENT_KEY)
-            ),
+            (m for k, m in errors.items() if k not in BY_KEY and k != DOCUMENT_KEY),
             None,
         ),
     }
@@ -555,6 +500,7 @@ async def render_tab(
         values |= {
             "environment_label": _(ENVIRONMENT_LABELS[current.environment]),
             "address": await address_view(request, locale, current),
+            "proxy_lines": proxy_lines(request, locale, current.proxy_log_lines_shown),
             "backups": backup_view(request, locale, current),
             "usage": await usage_view(request, locale, current),
             "certificate": await _certificate(request, locale),
@@ -588,10 +534,11 @@ async def render_tab(
             "data_fields": data_field_rows(locale),
         }
     elif tab in TOPIC_TABS.values():
-        editable = manage
+        held: frozenset[str] = frozenset()
         if tab is Tab.PROXY:
             proxy = proxy_view(request, locale, states, manage=manage, errors=errors)
-            editable = manage and not proxy.timeouts_locked  # the host keeps them (proxy.env)
+            if proxy.timeouts_locked:  # the host keeps them (proxy.env); the other rows stay
+                held = frozenset(TIMEOUTS)
             values |= {
                 "source": await source_view(request, locale, states, manage=manage, errors=errors),
                 "proxy": proxy,
@@ -600,14 +547,14 @@ async def render_tab(
             values["login_form"] = _login_form(context, current, live, errors, locale)
         screen_key = next(key for key, shown in TOPIC_TABS.items() if shown is tab)
         values |= {
-            "sections_manage": editable,
             "sections": _sections(
                 states,
                 locale,
-                manage=editable,
+                manage=manage,
                 errors=errors,
                 stored=_stored(live),
                 screen_key=screen_key,
+                held=held,
             ),
             "max_hours": LOG_LEVEL_MAX_EXPIRY_HOURS,
             "trace_max_hours": current.trace_level_max_hours,
@@ -616,10 +563,6 @@ async def render_tab(
         values["document"] = document_block(
             current, Scope(), can_seal=True, error=errors.get(DOCUMENT_KEY)
         )
-        values["package"] = {
-            "error": errors.get(PACKAGE_KEY),
-            "max_mb": current.configuration_package_max_mb,
-        }
     response = _page(request, locale, tab.value, context.principal, values)
     response.status_code = status
     return response
@@ -753,11 +696,14 @@ def _sections(
     errors: dict[str, str] | None = None,
     stored: frozenset[str] = frozenset(),
     screen_key: str,
+    held: frozenset[str] = frozenset(),
 ) -> list[TopicSection]:
     """Group the class C and D settings by topic, in the order the register declares.
 
     ``stored`` names the keys the portal holds a value for, so a locked one that was taken
     over says which variable to remove. ``screen_key`` names the screen whose topics are shown.
+    ``held`` names keys the host keeps outside the portal (``PROXY_PORTAL_LOCKED``, ADR 0129):
+    their rows are shown without a field.
     """
     _ = locale.gettext
     errors = errors or {}
@@ -767,7 +713,11 @@ def _sections(
             continue
         by_topic.setdefault(state.spec.topic, []).append(
             setting_row_for(
-                state, locale, manage=manage, error=errors.get(state.spec.key), stored=stored
+                state,
+                locale,
+                manage=manage and state.spec.key not in held,
+                error=errors.get(state.spec.key),
+                stored=stored,
             )
         )
     return topic_sections(screen_key, by_topic, locale)

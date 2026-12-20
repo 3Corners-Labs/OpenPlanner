@@ -12,10 +12,9 @@ from app.domain.admin import AdminService
 from app.domain.audit import Outcome
 from app.domain.authorization import Permission, Role, Target
 from app.domain.configuration_changes import ConfigurationSnapshot, RuleContext, Usage
-from app.domain.configuration_document import Scope, parse_document
+from app.domain.configuration_document import Scope
 from app.domain.configuration_document_service import Actor, ConfigurationDocumentService
 from app.domain.configuration_tree import Entity
-from app.domain.configuration_v1 import FORMATS
 from app.domain.configuration_values import Secret
 from app.domain.errors import DomainError, ErrorCode
 from tests.fakes.clock import FixedClock
@@ -562,33 +561,6 @@ async def test_a_plan_that_archives_needs_the_reviewed_hash_as_one_that_deletes_
     assert wrong.value.code is ErrorCode.CONFIGURATION_PLAN_STALE
     assert result.applied
     assert [c.action.value for c in unit.state.applied_configuration[0]] == ["archive"]
-
-
-async def test_an_import_that_cannot_be_reviewed_may_confirm_an_archive_as_it_may_a_delete() -> (
-    None
-):
-    root = installation(flow_organisation("acme", skills=(skill("passport"),)))
-    unit = InMemoryUnitOfWork()
-    unit.state.configuration = ConfigurationSnapshot(
-        root, Usage(kept={"skill": frozenset({("acme", "passport")})}), 0
-    )
-    service = build(unit)
-    document = parse_document(
-        {
-            "format": "openplanner.config/v1",
-            "mode": "replace",
-            "scope": {"organisation": "acme"},
-            "organisations": [{"slug": "acme", "skills": []}],
-        },
-        FORMATS,
-    )
-
-    with pytest.raises(DomainError) as refused:
-        await service.apply_document(HOST, document, None)
-    confirmed = await service.apply_document(HOST, document, None, confirmed=True)
-
-    assert refused.value.code is ErrorCode.CONFIGURATION_PLAN_STALE
-    assert confirmed.applied
 
 
 async def test_an_export_names_a_counted_pool_that_has_no_code_and_writes_nothing() -> None:

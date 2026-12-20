@@ -16,19 +16,22 @@ koppelingen van de installatie zelf (de Service App van Webex) staan op **Platfo
 Bovenaan het scherm staat de volgorde waarin u test; elke stap linkt naar de kaart die hem doet.
 Werk van boven naar beneden:
 
-1. **E-mail**: sla de mailserver op, verstuur een testmail en controleer het afzenderdomein.
-2. **Sms**: sla de gegevens van de sms-dienst op.
-3. **Webex**: sla de Service App van de organisatie op en kies **Verbinding controleren**.
+1. **Webex**: sla de Service App van de organisatie op en kies **Verbinding controleren**.
+2. **Webhooks**: kies **Webhooks registreren** en daarna **Registraties controleren**.
+3. **Aflevering**: kies **Aflevering testen**. Een ondertekende testgebeurtenis moet aankomen op
+   de eigen adressen van de organisatie.
 4. **Contactcenter**: sla de verbinding op. OpenPlanner meldt het webhookadres zelf aan bij het
    contactcenter; lukt dat niet, dan staat dat op de kaart.
-5. **Meldingen aan het team**: voeg een e-mailadres of Webex-ruimte toe en verstuur een
+5. **E-mail**: sla de mailserver op, verstuur een testmail en controleer het afzenderdomein.
+6. **Sms**: sla de gegevens van de sms-dienst op.
+7. **Meldingen aan het team**: voeg een e-mailadres of Webex-ruimte toe en verstuur een
    testmelding.
-6. **Per groep**: open de groep vanaf het overzicht van de organisatie en kies **Koppeling
+8. **Per groep**: open de groep vanaf het overzicht van de organisatie en kies **Koppeling
    controleren** op de instellingen van de groep. Die controle maakt een proefvergadering en een
    proeftaak van begin tot eind, via de verbindingen die de afspraken van de groep gebruiken: die
    van de organisatie als die er is, anders die van de installatie. Gebruikt de groep de eigen
-   verbinding van de organisatie, dan zegt de controle dat de eigen webhookadressen van de
-   organisatie hier nog niet worden gecontroleerd.
+   verbinding van de organisatie, dan controleert zij ook de webhooks op de eigen adressen van de
+   organisatie.
 
 ## E-mail
 
@@ -149,14 +152,51 @@ contactcenter dat zich ermee aanmeldde, gebruikt daarna weer zijn eigen client I
 als die er nog zijn. Nieuwe vergaderingen gaan via de Service App van de installatie; een
 vergadering die deze verbinding maakte, en de gast van het ingebedde gesprek, kan OpenPlanner
 daarna niet meer verwijderen of bijwerken. Verwijder de verbinding dus pas als er geen komende vergaderingen meer van zijn, of
-ruim die vergaderingen zelf op in Webex. Een andere client ID of host wist ook de tokens en de
-laatste controle.
+ruim die vergaderingen zelf op in Webex. Haar webhooks blijven bij Webex staan en wijzen naar het
+adres van de organisatie, dat ze niet meer aanneemt: laat het hostteam `webhooks-reset
+--organisation` draaien voordat u haar verwijdert, of laat de Webex-beheerder ze daarna
+verwijderen. Een andere client ID of host wist ook de tokens en de laatste controle.
 
 Had een organisatie al een eigen Webex Contact Center met een Service App, dan zet OpenPlanner
 die bij het starten van deze versie eenmalig over naar deze kaart, met de tokens die al waren
 uitgegeven. Het auditlog noemt dat *Koppeling overgezet naar de Webex-verbinding*. Het
 contactcenter houdt in deze versie zijn eigen kopie. Dat gebeurt één keer: een verbinding die u
 daarna verwijdert, komt bij een herstart niet terug.
+
+### Webhooks
+
+Webex meldt het begin en einde van de vergaderingen van deze organisatie op een eigen adres,
+`/webhooks/webex/{organisatie}`, dat op de kaart staat. Het adres heeft een eigen geheim dat
+OpenPlanner maakt bij het opslaan van de verbinding; niemand typt of ziet het. Op dat adres zoekt
+OpenPlanner alleen vergaderingen op die deze verbinding voor een afspraak van deze organisatie
+heeft gemaakt. Een vergadering van de installatie of van een andere organisatie is daar onbekend.
+
+- **Webhooks registreren** registreert per hostaccount van de groepen met video één set webhooks bij
+  Webex, op het eigen adres, of werkt die bij. Heeft de organisatie een Webex Contact Center, dan
+  wordt ook het abonnement van het contactcenter vernieuwd: het nieuwe wordt gemaakt voordat het
+  oude op hetzelfde adres verdwijnt, zoals bij **Opslaan**. Er wordt geen webhook verwijderd en geen
+  registratie op een ander adres aangeraakt, ook niet als organisaties dezelfde Webex-organisatie
+  delen. Bestaande webhooks krijgen daarbij het huidige geheim. Registreer opnieuw nadat u een host
+  aan een groep hebt toegevoegd of gewijzigd, en nadat u een andere Service App of API-host hebt
+  opgeslagen: die krijgt een nieuw geheim, en de webhooks van daarvoor worden pas daarmee
+  bijgewerkt.
+- **Nieuw webhookgeheim maken** vervangt het geheim en geeft het meteen aan de bestaande webhooks.
+  Het vorige geheim blijft werken tijdens de overlap die de platformbeheerder instelde
+  (standaard 60 minuten); de kaart zegt tot wanneer.
+- **Bezorgingen pauzeren** laat het adres ondertekende bezorgingen beantwoorden zonder ze te
+  verwerken, zoals bij het contactcenter. Webex houdt zijn webhooks.
+- **Registraties controleren** toont wat er bij Webex op de eigen adressen staat: actueel,
+  ontbrekend of verouderd. Een registratie op het adres van een andere organisatie of van de
+  installatie staat er met het volledige adres bij en blijft ongemoeid.
+- **Aflevering testen** stuurt naar elk eigen adres een ondertekende en een verkeerd ondertekende
+  testgebeurtenis. De ondertekende moet aankomen en telt als test, nooit als onbekend werk; de
+  andere moet worden geweigerd. Geen van beide wijzigt een afspraak of geeft een melding. Heeft de
+  verbinding een lijst van bronnetwerken, dan staat het eigen adres van deze server daar niet op
+  en meldt de test dat het netwerk is geweigerd: de lijst bevat de netwerken van het platform.
+
+Een verouderde registratie ruimt de beheerder van de host op met
+`webhooks-reset --organisation {organisatie}` (eerst zonder `--yes`, dan zien ze wat er weg zou
+gaan). Dat verwijdert alleen verouderde registraties op de eigen adressen van deze organisatie.
 
 ## Contactcenter
 
@@ -306,8 +346,8 @@ Met een eigen koppeling toont de kaart de link **Inrichting bekijken**. Die pagi
 wat de groepen van deze organisatie in het contactcenter nodig hebben en wat er al staat: skills,
 multimediaprofiel, site, teams, wachtrijen, kanalen, assets en entry points. Bij openen toont de
 pagina alleen wat nodig is. **Vergelijken met het contactcenter** leest het contactcenter, met de
-eigen Service App van de organisatie, en toont per object of het er staat. De pagina maakt,
-wijzigt en verwijdert niets.
+eigen Service App van de organisatie, en toont per object of het er staat. Vergelijken maakt,
+wijzigt en verwijdert niets; **Toepassen** (hieronder) maakt wat ontbreekt.
 
 Wat OpenPlanner nodig vindt, volgt uit de eigen gegevens:
 
@@ -317,9 +357,14 @@ Wat OpenPlanner nodig vindt, volgt uit de eigen gegevens:
 - een kanaal per soort taak: het kanaal dat de groep noemt, anders een kanaal met de prefix;
 - een asset en een entry point per kanaal en business address.
 
-Elke naam begint met de **prefix**, voorlopig de korte naam van de organisatie in hoofdletters.
-Een kanaal dat een groep zelf noemt, houdt die naam; de pagina markeert het als *Naam uit de groep,
-zonder prefix*.
+Elke naam begint met de **prefix**. U kiest die op de kaart, onder **Prefix**: 2 tot 20 tekens,
+alleen hoofdletters A-Z, cijfers en `_` (geen `-`). Zonder keuze is het de korte naam van de
+organisatie in hoofdletters, zonder `-` (`acme-demo` wordt `ACMEDEMO`). Een prefix die gelijk is aan
+die van een andere organisatie, die met `_` voortzet (`ACME_2` naast `ACME`) of door die met `_`
+wordt voortgezet, wordt geweigerd: anders zou OpenPlanner objecten van de ander voor eigen houden.
+Zodra **Toepassen** een object heeft gemaakt, ligt de prefix vast; de kaart toont hem dan zonder
+formulier. Een kanaal dat een groep zelf noemt, houdt die naam; de pagina markeert het als *Naam
+uit de groep, zonder prefix*.
 
 Per object staat er een van vier woorden:
 
@@ -334,6 +379,32 @@ Per object staat er een van vier woorden:
   beheerrol voor Contact Center.
 
 Een groep zonder business address heeft nog geen asset nodig: het adres kiest u zelf, op de groep.
+
+#### Toepassen
+
+Na een vergelijking zonder fout en zonder **Onbekend** toont de pagina **Toepassen**, als deze
+installatie dat toestaat. Het beheer van de host zet dat aan met
+`CONTACT_CENTER_PROVISIONING_WRITE`; staat die uit, dan zegt de pagina dat en vergelijkt ze alleen.
+De Service App heeft dan naast `cjp:config_read` ook `cjp:config_write` nodig; zonder die scope
+weigert het contactcenter het eerste object en staat de reden in het resultaat.
+
+Toepassen maakt elk object dat **Ontbreekt** en de prefix draagt, in de volgorde van de pagina:
+skills, multimediaprofiel, site, teams, wachtrijen, kanalen en assets. Het wijzigt en verwijdert
+niets dat er staat, en raakt een object **In de weg** of een naam uit de groep niet aan. Entry points
+komen later, samen met hun flow. De waarden die een object meekrijgt, staan onder
+*Overzicht › Instellingen › Contactcenter inrichten*: de servicedrempel en de langste wachttijd van
+een wachtrij, en hoeveel werkitems en gesprekken een medewerker tegelijk behandelt. Een wachtrij
+van een groep met een dienst die vaardigheden met een contactcentercode vraagt, verdeelt op skills;
+de andere naar de medewerker die het langst beschikbaar is. Een gemaakt kanaal komt in het lege
+veld *Kanaal* van zijn groepen. Een asset voor gesprekken krijgt het berichtenadres en het geheim
+daarvan mee; maak dat geheim eerst op deze kaart.
+
+Toepassen werkt op het plan dat u zag. Is het contactcenter of zijn de groepen sindsdien veranderd,
+dan maakt het niets en toont het het nieuwe plan. Weigert het contactcenter een object, dan stopt
+het: wat al gemaakt is blijft vastgelegd, de reden van het contactcenter staat in het resultaat, en
+een object dat naar iets ontbrekends verwijst, wordt overgeslagen. Elk gemaakt of geweigerd object
+komt in het auditlog, met soort, naam en de id van het contactcenter. Een verlopen token vernieuwt
+OpenPlanner zelf, eenmaal per aanvraag.
 
 ## Wat wordt vastgelegd
 

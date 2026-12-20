@@ -15,18 +15,20 @@ end; the screen refuses another key with a message at the field. The installatio
 The top of the screen lists the order in which to test; each step links to the card that runs
 it. Work from top to bottom:
 
-1. **Email**: save the mail server, send a test email and check the sender domain.
-2. **SMS**: save the SMS service's details.
-3. **Webex**: save the organisation's Service App and choose **Check connection**.
+1. **Webex**: save the organisation's Service App and choose **Check connection**.
+2. **Webhooks**: choose **Register webhooks**, then **Check registrations**.
+3. **Delivery**: choose **Test delivery**. A signed test event must arrive at the
+   organisation's own addresses.
 4. **Contact center**: save the connection. OpenPlanner registers the webhook address with the
    contact center itself; when that fails, the card says so.
-5. **Alerts to the team**: add an email address or Webex space and send a test alert.
-6. **Per group**: open the group from the organisation's overview and choose **Check
+5. **Email**: save the mail server, send a test email and check the sender domain.
+6. **SMS**: save the SMS service's details.
+7. **Alerts to the team**: add an email address or Webex space and send a test alert.
+8. **Per group**: open the group from the organisation's overview and choose **Check
    integration** on the group's settings. That check runs a probe meeting and a probe task from
    start to end, through the connections the group's appointments use: the organisation's when
    it has one, the installation's otherwise. When the group uses the organisation's own
-   connection, the check says that the organisation's own webhook addresses are not checked
-   here yet.
+   connection, it also checks the webhooks at the organisation's own addresses.
 
 ## Email
 
@@ -141,14 +143,50 @@ result stays on the card with a verdict and a hint per call, as on **Platform �
 center that signed in with it then uses its own client ID and secrets again, if it still has
 them. New meetings go through the installation's Service App; a meeting this connection made, and
 the guest of its embedded call, can then no longer be deleted or updated by OpenPlanner. So remove the connection only when none of
-its meetings are upcoming, or clean those meetings up in Webex yourself. Another client ID or
-host erases the tokens and the last check too.
+its meetings are upcoming, or clean those meetings up in Webex yourself. Its webhooks stay at
+Webex and keep pointing at the organisation's address, which no longer answers them: ask the
+host team to run `webhooks-reset --organisation` before you remove it, or have the Webex
+administrator delete them afterwards. Another client ID or host erases the tokens and the last
+check too.
 
 If an organisation already had its own Webex Contact Center with a Service App, OpenPlanner
 moves that Service App to this card once, when this version starts, with the tokens already
 issued. The audit log calls that *Integration moved to the Webex connection*. In this version the
 contact center keeps its own copy. It happens once: a connection you remove afterwards does not
 come back at a restart.
+
+### Webhooks
+
+Webex reports the start and end of this organisation's meetings at an address of its own,
+`/webhooks/webex/{organisation}`, shown on the card. The address has a secret of its own that
+OpenPlanner makes when the connection is saved; nobody types or sees it. At that address
+OpenPlanner looks up only meetings that this connection made for one of this organisation's
+appointments. A meeting of the installation or of another organisation is unknown there.
+
+- **Register webhooks** registers or updates one set of Webex webhooks per host account of the
+  groups with video, at the organisation's own address. When the organisation has a Webex Contact
+  Center, its subscription is renewed too: the new one is made before the old one at the same
+  address goes, as with **Save**. No webhook is deleted and no registration at another address is
+  touched, also when organisations share a Webex organisation. Existing webhooks are given the
+  current secret. Register again after adding or changing a group's host, and after saving another
+  Service App or API host: it gets a new secret, and the webhooks from before are updated only then.
+- **Make a new webhook secret** replaces the secret and gives it to the existing webhooks at
+  once. The previous secret keeps working for the overlap the platform administrator set (60
+  minutes by default); the card says until when.
+- **Pause deliveries** makes the address answer verified deliveries without handling them, as
+  for the contact center. Webex keeps its webhooks.
+- **Check registrations** lists what Webex has at the organisation's own addresses: current,
+  missing or stale. A registration at another organisation's address or the installation's is
+  shown with its full address and left alone.
+- **Test delivery** sends a signed and a wrongly signed test event to each of the own addresses.
+  The signed one must arrive and counts as a test, never as unknown work; the other must be
+  refused. Neither changes a booking or raises an alert. When the connection has a list of
+  source networks, this server's own address is not on it and the test reports the refusal for
+  the network: the list holds the platform's networks.
+
+The host's administrator cleans up a stale registration with
+`webhooks-reset --organisation {organisation}` (first without `--yes`, to see what would go).
+It deletes only stale registrations at this organisation's own addresses.
 
 ## Contact center
 
@@ -292,8 +330,8 @@ With a connection of its own, the card shows the link **View the setup**. That p
 organisation's groups need in the contact center beside what is already there: skills, multimedia
 profile, site, teams, queues, channels, assets and entry points. Opened, the page shows only what
 is needed. **Compare with the contact center** reads the contact center, with the organisation's
-own Service App, and shows for each object whether it is there. The page creates, changes and
-deletes nothing.
+own Service App, and shows for each object whether it is there. Comparing creates, changes and
+deletes nothing; **Apply** (below) makes what is missing.
 
 What OpenPlanner needs follows from its own data:
 
@@ -303,9 +341,13 @@ What OpenPlanner needs follows from its own data:
 - a channel per kind of task: the channel the group names, else a channel with the prefix;
 - an asset and an entry point per channel and business address.
 
-Every name starts with the **prefix**, for now the organisation's short name in upper case. A
-channel a group names itself keeps that name; the page marks it *Name from the group, without the
-prefix*.
+Every name starts with the **prefix**. You choose it on the card, under **Prefix**: 2 to 20
+characters, only upper-case letters A-Z, digits and `_` (no `-`). Without a choice it is the
+organisation's short name in upper case, without `-` (`acme-demo` becomes `ACMEDEMO`). A prefix that
+equals another organisation's, continues it with `_` (`ACME_2` beside `ACME`) or is continued by it
+with `_` is refused: OpenPlanner would otherwise take the other's objects for its own. Once **Apply**
+has made an object, the prefix is fixed; the card then shows it without a form. A channel a group
+names itself keeps that name; the page marks it *Name from the group, without the prefix*.
 
 Each object shows one of four words:
 
@@ -319,6 +361,30 @@ Each object shows one of four words:
   Contact Center admin role.
 
 A group without a business address needs no asset yet: you choose the address, on the group.
+
+#### Apply
+
+After a comparison without an error and without **Unknown**, the page shows **Apply**, when this
+installation allows it. The host's operators switch that on with
+`CONTACT_CENTER_PROVISIONING_WRITE`; when it is off, the page says so and only compares.
+The Service App then needs `cjp:config_write` next to `cjp:config_read`; without that scope the
+contact center refuses the first object and the result shows its reason.
+
+Apply makes each object that is **Missing** and carries the prefix, in the order of the page:
+skills, multimedia profile, site, teams, queues, channels and assets. It changes and deletes
+nothing that exists, and leaves an object **In the way** and a name from the group alone. Entry
+points come later, with their flow. The values an object gets are under
+*Overview › Settings › Contact center setup*: a queue's service level threshold and longest wait,
+and how many work items and conversations an agent handles at once. The queue of a group with a
+service that requires skills with a contact-center code routes on skills; the others to the agent
+longest available. A channel made fills the empty *Channel* field of its groups. A conversation's
+asset gets the message address and its secret; make that secret on this card first.
+
+Apply works on the plan you saw. When the contact center or the groups changed since, it makes
+nothing and shows the new plan. When the contact center refuses an object, it stops: what was made
+stays recorded, the contact center's reason is in the result, and an object that refers to
+something missing is skipped. Every object made or refused goes to the audit log, with its kind,
+name and the contact center's id. OpenPlanner renews an expired token itself, once per request.
 
 ## What is recorded
 

@@ -84,8 +84,8 @@ services:
       # The own certificate managed in the portal (ADR 0070): its private key lives here and
       # nowhere else (never in the database); web writes, the proxy reads. Empty with ACME.
       - portal-certs:/srv/portal-certs
-      # The bundled proxy's report of the portal's proxy settings it applied (ADR 0129 step 2);
-      # only the proxy writes it.
+      # The bundled proxy's report of the portal's proxy settings it applied (ADR 0129 step 2) and
+      # its own log lines (step 3, the latest on System status); only the proxy writes it.
       - proxy-status:/srv/proxy-status:ro
       # Certificate and key for WEB_TLS_CERT_FILE/WEB_TLS_KEY_FILE (ADR 0091): /web-tls/cert.pem
       # and /web-tls/key.pem, readable by uid 10001. Unused without those two settings.
@@ -102,6 +102,14 @@ services:
   worker:
     <<: *app
     command: ["python", "-m", "app.jobs.worker"]
+    volumes:
+      - data:/srv/data
+      - internal-ca:/internal-ca:ro
+      # The bundled proxy's own log lines (proxy.log, ADR 0129 step 3), which the worker passes
+      # on masked; only the proxy writes this volume.
+      - proxy-status:/srv/proxy-status:ro
+    environment:
+      PROXY_STATUS_DIR: /srv/proxy-status
     # edge: the staff directory of the bundled identity provider, at its fixed address (ADR 0125
     # step 2). The worker's own address on edge is dynamic; nothing trusts it.
     networks: [default, edge]

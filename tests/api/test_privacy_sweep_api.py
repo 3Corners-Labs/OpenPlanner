@@ -34,7 +34,6 @@ SWEPT = frozenset(
         "POST /configuration/plan",
         "POST /configuration/apply",
         "PUT /configuration",
-        "PUT /configuration/package",
         "POST /groups/{slug}/change-requests",
         "GET /change-requests/{request_id}",
     }

@@ -21,10 +21,6 @@ from app.adapters.certificate_pem import CryptographyPemReader
 from app.adapters.certificate_volume import FileCertificateVolume
 from app.adapters.clock import SystemClock
 from app.adapters.configuration_context import document_service
-from app.adapters.db.backup import database_path
-from app.adapters.db.configuration_package import (
-    SqliteConfigurationTransfer,
-)
 from app.adapters.db.engine import create_engine, set_slow_query_ms
 from app.adapters.db.identity_providers import ProviderCredentialStore
 from app.adapters.db.log_destinations import LogDestinationCredentialStore
@@ -51,6 +47,7 @@ from app.adapters.log_senders import build_sender
 from app.adapters.log_shipping import LogShipper, LogTester, SenderFactory, ship_settings
 from app.adapters.mail_dns import DnsTxtResolver
 from app.adapters.oidc import Guard, OidcConfig, OidcIdentityProvider, claim_mapping
+from app.adapters.proxy_log import FileProxyLog
 from app.adapters.proxy_volume import FileProxyVolume
 from app.adapters.releases import update_service
 from app.adapters.senders import configured_senders, fallback_sender
@@ -101,9 +98,9 @@ from app.domain.change_request_service import ChangePolicy, ChangeRequestService
 from app.domain.channel_service import ChannelSettingsService
 from app.domain.client_pseudonym import ClientPseudonyms
 from app.domain.closure_service import ClosureService
-from app.domain.configuration_service import ConfigurationPackageService
 from app.domain.contact_center_connection import ContactCenterConnectionService
 from app.domain.contact_center_dispatch import DispatcherChoice
+from app.domain.contact_center_provisioning import ProvisioningValues
 from app.domain.contact_center_provisioning_service import ContactCenterProvisioningService
 from app.domain.contact_service import ContactService
 from app.domain.csv_export import ExportLimits
@@ -254,6 +251,8 @@ def _wire_bundled_proxy(
         values=lambda: chosen_values(app.state.live_settings.states()),
     )
     app.state.proxy_settings.sync()
+    # ADR 0129 step 3: System status shows the proxy's latest lines, masked, from its volume.
+    app.state.proxy_log = FileProxyLog(settings.proxy_status_dir)
 
 
 def oidc_provider(
@@ -681,17 +680,6 @@ def create_app(
             discovery=discovery_fetcher or GuardedDiscoveryFetcher(http, allow_private=lab),
             locked=app.state.live_settings.locked,
         )
-        # ADR 0099 point 14: a SQLite package (ADR 0089) is still read for one release,
-        # converted to a document and applied by the service above.
-        app.state.configuration_packages = ConfigurationPackageService(
-            SqliteConfigurationTransfer(
-                database_path(settings.database_url), secret_box(settings), now=clock.now
-            ),
-            app.state.configuration_documents,
-            clock,
-            app.state.admin_service,
-            max_bytes=lambda: live().configuration_package_max_mb * 1024 * 1024,
-        )
         app.state.reviewed_documents = ReviewedDocuments()
         app.state.certificate_status = CertificateStatus(uow)
         # ADR 0086: the round trip to the public address, the endpoint it asks and the watch on
@@ -863,9 +851,8 @@ def create_app(
         # ADR 0131: each organisation's own Webex connection, which a webex_cc contact center
         # signs in with.
         app.state.webex_connections = webex_connections(app.state.engine, settings)
-        app.state.webex_connection_service = WebexConnectionService(
-            uow, clock, app.state.admin_service, app.state.webex_connections
-        )
+        # ADR 0131 point 8: Webhooks registreren also registers the contact center's address;
+        # its service is made below, so it is read when the button is pressed.
         app.state.contact_center_connection_service = ContactCenterConnectionService(
             uow,
             clock,
@@ -874,12 +861,23 @@ def create_app(
             lambda: app.state.integrations.organisations,
             app.state.webex_connections,
         )
+        app.state.webex_connection_service = WebexConnectionService(
+            uow,
+            clock,
+            app.state.admin_service,
+            app.state.webex_connections,
+            lambda: app.state.integrations.organisation_webhooks,
+            app.state.contact_center_connection_service.register,
+        )
         # ADR 0132 step 1: what the organisation's contact center needs and holds, read only.
         app.state.contact_center_provisioning_service = ContactCenterProvisioningService(
             uow,
             app.state.admin_service,
             app.state.contact_center_connections,
             lambda: app.state.integrations.provisioning,
+            clock,
+            lambda: live().contact_center_provisioning_write,
+            lambda organisation: _provisioning_values(per_organisation(organisation)),
         )
         app.state.alert_target_service = AlertTargetService(
             uow,
@@ -1002,7 +1000,6 @@ def create_app(
                 "maintenance_service",
                 "security_log",
                 "client_pseudonyms",
-                "configuration_packages",  # ADR 0089 point 7: the same service as the portal
                 "configuration_documents",  # ADR 0099: the document service, same as the portal
                 "usage_api_service",  # ADR 0117 point 13: the hourly figures, scoped to the client
                 "change_request_service",  # ADR 0023 step 2
@@ -1097,3 +1094,13 @@ def create_app(
         app.mount(AGENT_API_PREFIX, agent_api)
     app.mount("/static", VersionedStaticFiles(ASSETS), name="static")
     return app
+
+
+def _provisioning_values(settings: Settings) -> ProvisioningValues:
+    """Return an organisation's settings for the objects *Apply* makes (ADR 0132 step 2)."""
+    return ProvisioningValues(
+        settings.contact_center_queue_service_level_seconds,
+        settings.contact_center_queue_max_wait_seconds,
+        settings.contact_center_agent_capacity_form,
+        settings.contact_center_agent_capacity_conversation,
+    )

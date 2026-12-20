@@ -5,6 +5,7 @@ and ``reload`` with the ``TLS_DIRECTIVE`` it was given, so the shell logic is te
 Docker. The real proxy is exercised by ``scripts/check-proxy.sh`` in CI.
 """
 
+import json
 import os
 import shutil
 import subprocess
@@ -28,6 +29,8 @@ echo "$1:${TLS_DIRECTIVE-unset}" >> "$CADDY_LOG"
 echo "$1:${IDP_DIRECTIVE-unset}" >> "$CADDY_LOG.idp"
 echo "$1:${WEB_UPSTREAM-unset}" >> "$CADDY_LOG.web"
 echo "$1:${TRUSTED_PROXIES_DIRECTIVE-unset}" >> "$CADDY_LOG.trusted"
+echo "$1:${PROXY_PROTOCOL_DIRECTIVE-unset}" >> "$CADDY_LOG.protocol"
+printf '%s\n' "$1:${PROXY_LOG_DIRECTIVE-unset}" | head -n 2 >> "$CADDY_LOG.logdir"
 echo "$1:${READ_HEADER_TIMEOUT-} ${READ_BODY_TIMEOUT-} ${WRITE_TIMEOUT-} ${IDLE_TIMEOUT-}" \
   >> "$CADDY_LOG.timeouts"
 if [ "$1" = run ]; then sleep "${CADDY_RUN_SECONDS:-0}"; fi
@@ -62,6 +65,7 @@ class Outcome:
     trusted: list[str]
     timeouts: list[str]
     report: dict[str, str]
+    protocol: str
 
 
 def run(bin_dir: Path, tmp_path: Path, run_seconds: int = 0, **env: str) -> Outcome:
@@ -99,14 +103,25 @@ def run(bin_dir: Path, tmp_path: Path, run_seconds: int = 0, **env: str) -> Outc
     web = web_log.read_text().splitlines() if web_log.exists() else []
     trusted = trusted_log.read_text().splitlines() if trusted_log.exists() else []
     timeouts = timeouts_log.read_text().splitlines() if timeouts_log.exists() else []
-    for used in (idp_log, web_log, trusted_log, timeouts_log):
+    protocol_log = Path(f"{log}.protocol")
+    protocol = protocol_log.read_text() if protocol_log.exists() else ""
+    for used in (idp_log, web_log, trusted_log, timeouts_log, protocol_log):
         used.unlink(missing_ok=True)  # the next run in the same test starts its own
     state = status / "state"
     report = dict(
         line.split("=", 1) for line in (state.read_text().splitlines() if state.exists() else [])
     )
     return Outcome(
-        returncode, out.read_text(), err.read_text(), lines, idp, web, trusted, timeouts, report
+        returncode,
+        out.read_text(),
+        err.read_text(),
+        lines,
+        idp,
+        web,
+        trusted,
+        timeouts,
+        report,
+        protocol,
     )
 
 
@@ -679,3 +694,146 @@ def test_an_unknown_lock_stops_the_proxy(bin_dir: Path, tmp_path: Path) -> None:
 
     assert outcome.returncode == 1
     assert "waf is not networks, timeouts or all" in outcome.stderr
+
+
+# ADR 0129 step 2b: the PROXY protocol from load balancers at layer 4, the host's alone.
+
+
+def test_without_proxy_protocol_networks_no_header_is_read(bin_dir: Path, tmp_path: Path) -> None:
+    outcome = run(bin_dir, tmp_path, **COMPOSE)
+
+    assert outcome.protocol == "run:\n"
+    assert outcome.report["proxy_protocol_networks"] == ""
+
+
+def test_the_proxy_protocol_is_read_from_the_named_balancers_only(
+    bin_dir: Path, tmp_path: Path
+) -> None:
+    outcome = run(
+        bin_dir,
+        tmp_path,
+        **COMPOSE,
+        PROXY_PROTOCOL_NETWORKS="10.20.40.0/28, 192.0.2.20, 2001:db8::7",
+    )
+
+    assert outcome.returncode == 0, outcome.stderr
+    directive = outcome.protocol.removeprefix("run:")
+    assert directive.startswith("listener_wrappers {")
+    # Caddy's wrapper reads only ranges: a single address is written as its /32 or /128.
+    assert "allow 10.20.40.0/28 192.0.2.20/32 2001:db8::7/128" in directive
+    assert "fallback_policy reject" in directive  # a header from anyone else: refused
+    assert "timeout 10s" in directive  # the read header timeout, the host's or the portal's
+    assert directive.index("proxy_protocol") < directive.index("tls")  # before the handshake
+    assert outcome.report["proxy_protocol_networks"] == "10.20.40.0/28 192.0.2.20 2001:db8::7"
+    assert "PROXY protocol header of: 10.20.40.0/28 192.0.2.20 2001:db8::7" in outcome.stdout
+
+
+def test_the_proxy_protocol_waits_as_long_as_the_portal_allows_for_headers(
+    bin_dir: Path, tmp_path: Path
+) -> None:
+    portal_writes(tmp_path, proxy_read_header_timeout_seconds=4)
+
+    outcome = run(bin_dir, tmp_path, **COMPOSE, PROXY_PROTOCOL_NETWORKS="192.0.2.20")
+
+    assert "timeout 4s" in outcome.protocol
+
+
+@pytest.mark.parametrize(
+    ("networks", "refusal"),
+    [
+        ("0.0.0.0/0", "trusts every address"),
+        ("lb.example.nl", "is not an IP address or CIDR range"),
+        ("192.0.2.20 }\nimport /etc/passwd", "is not an IP address or CIDR range"),
+        (" ".join(f"192.0.2.{n}" for n in range(1, 34)), "at most 32 entries, 33 given"),
+    ],
+)
+def test_proxy_protocol_networks_follow_the_trusted_networks_rules(
+    bin_dir: Path, tmp_path: Path, networks: str, refusal: str
+) -> None:
+    outcome = run(bin_dir, tmp_path, **COMPOSE, PROXY_PROTOCOL_NETWORKS=networks)
+
+    assert outcome.returncode == 1
+    assert "PROXY_PROTOCOL_NETWORKS: " in outcome.stderr
+    assert refusal in outcome.stderr
+    assert outcome.logged == []
+
+
+# ADR 0129 step 3: the proxy's own lines, as JSON, on its volume for OpenPlanner's worker.
+
+
+def proxy_log(tmp_path: Path) -> list[dict[str, object]]:
+    path = tmp_path / "proxy-status" / "proxy.log"
+    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+
+def test_caddy_logs_to_the_volume_when_it_is_writable(bin_dir: Path, tmp_path: Path) -> None:
+    outcome = run(bin_dir, tmp_path, **COMPOSE)
+
+    assert outcome.returncode == 0, outcome.stderr
+    rendered = (tmp_path / "caddy.log.logdir").read_text().splitlines()
+    assert rendered[0] == "run:log openplanner {"
+    assert f"output file {tmp_path / 'proxy-status'}/proxy.log {{" in rendered[1]
+
+
+def test_without_a_writable_volume_caddy_starts_without_the_file_log(
+    bin_dir: Path, tmp_path: Path
+) -> None:
+    outcome = run(bin_dir, tmp_path, **COMPOSE, PROXY_STATUS_DIR=str(tmp_path / "missing"))
+
+    assert outcome.returncode == 0, outcome.stderr
+    assert (tmp_path / "caddy.log.logdir").read_text().splitlines()[0] == "run:"
+
+
+def test_the_entrypoint_writes_its_own_lines_as_json(bin_dir: Path, tmp_path: Path) -> None:
+    portal = tmp_path / "portal-certs"
+    portal.mkdir()
+    (portal / DOCUMENT_NAME).write_text('version=1\nserial=ab\nread_header_timeout=5 "x\\\n')
+
+    outcome = run(bin_dir, tmp_path, **COMPOSE)
+
+    assert outcome.returncode == 0, outcome.stderr
+    (line,) = proxy_log(tmp_path)  # one JSON object, quotes and backslashes escaped
+    assert line["logger"] == "proxy.refused"
+    assert line["level"] == "warn"
+    assert str(line["msg"]).startswith("the proxy settings from the portal were refused (")
+    assert isinstance(line["ts"], int)
+
+
+def test_the_entrypoints_log_line_escapes_quotes_backslashes_and_control_characters(
+    tmp_path: Path,
+) -> None:
+    source = ENTRYPOINT.read_text()
+    start = source.index("log_line() {")
+    function = source[start : source.index("\n}\n", start) + 3]
+    script = (
+        f'STATUS_DIR="{tmp_path}"\nstatus_writable() {{ true; }}\n{function}'
+        'log_line warn proxy.refused "$(printf \'a "quoted" \\\\ back\\tslash\\001\')"\n'
+    )
+
+    subprocess.run([SH, "-c", script], check=True, timeout=10)  # noqa: S603 - our own function
+
+    (line,) = [json.loads(text) for text in (tmp_path / "proxy.log").read_text().splitlines()]
+    assert line["msg"] == 'a "quoted" \\ backslash'
+
+
+def test_a_line_that_cannot_be_written_stops_nothing(tmp_path: Path) -> None:
+    (tmp_path / "proxy.log").mkdir()  # the append fails
+    source = ENTRYPOINT.read_text()
+    start = source.index("log_line() {")
+    function = source[start : source.index("\n}\n", start) + 3]
+    script = f'set -eu\nSTATUS_DIR="{tmp_path}"\nstatus_writable() {{ true; }}\n{function}'
+    script += "log_line info entrypoint lost\necho still-running\n"
+
+    done = subprocess.run(  # noqa: S603 - our own function
+        [SH, "-c", script], capture_output=True, text=True, timeout=10, check=False
+    )
+
+    assert (done.returncode, done.stdout, done.stderr) == (0, "still-running\n", "")
+
+
+def test_a_start_without_a_document_is_one_line(bin_dir: Path, tmp_path: Path) -> None:
+    run(bin_dir, tmp_path, **COMPOSE)
+
+    assert [(line["logger"], line["msg"]) for line in proxy_log(tmp_path)] == [
+        ("entrypoint", "the proxy started with the host's settings")
+    ]

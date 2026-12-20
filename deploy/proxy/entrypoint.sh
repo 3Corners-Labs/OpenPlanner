@@ -38,6 +38,7 @@ CA_ROOT=${TLS_CA_ROOT:-/data/caddy/pki/authorities/local/root.crt}
 POLL=${TLS_PORTAL_POLL_SECONDS:-10}
 DOCUMENT="$PORTAL_DIR/proxy-settings" # the portal's proxy settings (ADR 0129 step 2)
 STATUS_DIR=${PROXY_STATUS_DIR:-/proxy-status} # where the report for the portal goes
+status_writable() { [ -d "$STATUS_DIR" ] && [ -w "$STATUS_DIR" ]; } # the report and proxy.log
 CADDYFILE=/etc/caddy/Caddyfile
 IDP_CADDYFILE=/etc/caddy/idp.caddy
 
@@ -106,33 +107,51 @@ else
 fi
 export IDP_DIRECTIVE
 
-# trusted_networks VALUE: the reverse proxies, WAFs and load balancers in front of this proxy
-# (PROXY_TRUSTED_NETWORKS, ADR 0129), comma or space separated, as one space-separated line.
-# Only addresses and CIDR ranges, at most 32, and never a range of length 0: trusting every
-# address would let any visitor choose theirs. Caddy itself refuses a malformed address.
-trusted_networks() {
-  ranges=$(printf '%s' "$1" | tr ',\t\n' '   ')
+# edge_networks NAME VALUE: the edge's own addresses in the list NAME (ADR 0129), comma or space
+# separated, as one space-separated line: PROXY_TRUSTED_NETWORKS, the reverse proxies, WAFs and
+# load balancers in front whose X-Forwarded-For names the visitor, and PROXY_PROTOCOL_NETWORKS,
+# the load balancers at layer 4 that send the PROXY protocol. Only addresses and CIDR ranges, at
+# most 32, and never a range of length 0: trusting every address would let any visitor choose
+# theirs. Caddy itself refuses a malformed address.
+edge_networks() {
+  ranges=$(printf '%s' "$2" | tr ',\t\n' '   ')
   count=0
   for range in $ranges; do
     case $range in
-      *[!0-9A-Fa-f.:/]* | /* | */*/* | */) fail "PROXY_TRUSTED_NETWORKS: $range is not an IP address or CIDR range" ;;
+      *[!0-9A-Fa-f.:/]* | /* | */*/* | */) fail "$1: $range is not an IP address or CIDR range" ;;
     esac
     case $range in
       */*)
         prefix=${range##*/}
         [ "$prefix" -gt 0 ] 2>/dev/null \
-          || fail "PROXY_TRUSTED_NETWORKS: $range trusts every address; name the edge's own addresses"
+          || fail "$1: $range trusts every address; name the edge's own addresses"
         ;;
     esac
     count=$((count + 1))
   done
-  [ "$count" -le 32 ] || fail "PROXY_TRUSTED_NETWORKS: at most 32 entries, $count given"
+  [ "$count" -le 32 ] || fail "$1: at most 32 entries, $count given"
   printf '%s' "$ranges" | tr -s ' ' | sed 's/^ //; s/ $//'
 }
 
-HOST_NETWORKS=$(trusted_networks "${PROXY_TRUSTED_NETWORKS:-}")
+HOST_NETWORKS=$(edge_networks PROXY_TRUSTED_NETWORKS "${PROXY_TRUSTED_NETWORKS:-}")
 [ -z "$HOST_NETWORKS" ] \
   || echo "visitor's address taken from X-Forwarded-For of: $HOST_NETWORKS (right to left, ADR 0129)"
+# ADR 0129 step 2b: from these peers the visitor's address is the one their PROXY protocol header
+# names; a header from any other address refuses the connection. The host's alone (class B): the
+# portal shows it and cannot change it.
+PROTOCOL_NETWORKS=$(edge_networks PROXY_PROTOCOL_NETWORKS "${PROXY_PROTOCOL_NETWORKS:-}")
+[ -z "$PROTOCOL_NETWORKS" ] \
+  || echo "visitor's address taken from the PROXY protocol header of: $PROTOCOL_NETWORKS (ADR 0129)"
+# Caddy's proxy_protocol reads only CIDR ranges: a single address becomes its /32 or /128.
+PROTOCOL_ALLOW=""
+for range in $PROTOCOL_NETWORKS; do
+  case $range in
+    */*) ;;
+    *:*) range="$range/128" ;;
+    *) range="$range/32" ;;
+  esac
+  PROTOCOL_ALLOW="${PROTOCOL_ALLOW:+$PROTOCOL_ALLOW }$range"
+done
 
 # seconds VALUE MIN: whether VALUE is a whole number of seconds from MIN to 3600.
 seconds() {
@@ -266,14 +285,27 @@ render() {
     if [ -n "$c_write" ] && [ "$c_write" -lt "$MAX_WRITE" ]; then R_WRITE=$c_write; fi
     if [ -n "$c_idle" ] && [ "$c_idle" -lt "$MAX_IDLE" ]; then R_IDLE=$c_idle; fi
   fi
+  # The PROXY protocol header comes before the request's headers: it gets the same time.
+  if [ -n "$PROTOCOL_NETWORKS" ]; then
+    PROXY_PROTOCOL_DIRECTIVE="listener_wrappers {
+			proxy_protocol {
+				timeout ${R_READ_HEADER}s
+				allow $PROTOCOL_ALLOW
+				fallback_policy reject
+			}
+			tls
+		}"
+  else
+    PROXY_PROTOCOL_DIRECTIVE=""
+  fi
   READ_HEADER_TIMEOUT="${R_READ_HEADER}s" READ_BODY_TIMEOUT="${R_READ_BODY}s"
   WRITE_TIMEOUT="${R_WRITE}s" IDLE_TIMEOUT="${R_IDLE}s"
-  export TRUSTED_PROXIES_DIRECTIVE READ_HEADER_TIMEOUT READ_BODY_TIMEOUT WRITE_TIMEOUT IDLE_TIMEOUT
+  export TRUSTED_PROXIES_DIRECTIVE PROXY_PROTOCOL_DIRECTIVE READ_HEADER_TIMEOUT READ_BODY_TIMEOUT WRITE_TIMEOUT IDLE_TIMEOUT
 }
 
 # report RESULT REASON: what the proxy runs with, and why not the portal's, for the portal.
 report() {
-  [ -d "$STATUS_DIR" ] && [ -w "$STATUS_DIR" ] || return 0
+  status_writable || return 0
   locks=""
   if locked networks; then locks="networks"; fi
   if locked timeouts; then locks="${locks:+$locks }timeouts"; fi
@@ -286,6 +318,7 @@ report() {
     echo "applied=$APPLIED"
     echo "host_networks=$HOST_NETWORKS"
     echo "trusted_networks=$EFFECTIVE_NETWORKS"
+    echo "proxy_protocol_networks=$PROTOCOL_NETWORKS"
     echo "locked=$locks"
     echo "read_header_timeout=$R_READ_HEADER"
     echo "read_header_timeout_max=$MAX_READ_HEADER"
@@ -296,6 +329,24 @@ report() {
     echo "idle_timeout=$R_IDLE"
     echo "idle_timeout_max=$MAX_IDLE"
   } >"$STATUS_DIR/state.tmp" && mv "$STATUS_DIR/state.tmp" "$STATUS_DIR/state"
+  case $1 in
+    applied) log_line info entrypoint "the proxy settings from the portal were applied" ;;
+    refused) log_line warn proxy.refused "the proxy settings from the portal were refused ($2); the last good ones stay" ;;
+    reload_failed) log_line error entrypoint "Caddy refused the new configuration; the last good one stays" ;;
+    *) log_line info entrypoint "the proxy started with the host's settings" ;;
+  esac
+}
+
+# log_line LEVEL LOGGER MESSAGE: one JSON line in proxy.log on the proxy's volume, next to
+# Caddy's own (ADR 0129 step 3); OpenPlanner's worker forwards it, masked, to the system and
+# security logs. MESSAGE is this script's own text; control characters, quotes and backslashes
+# are taken out or escaped, so the line stays one JSON object.
+log_line() {
+  status_writable || return 0
+  text=$(printf '%s' "$3" | tr -d '\000-\037' | sed 's/\\/\\\\/g; s/"/\\"/g')
+  # A line that cannot be written is lost, never the start or the watcher (set -e).
+  { printf '{"level":"%s","ts":%s,"logger":"%s","msg":"%s"}\n' "$1" "$(date +%s)" "$2" "$text" \
+    >>"$STATUS_DIR/proxy.log"; } 2>/dev/null || true
 }
 
 # watch CERT: every POLL seconds, reload Caddy when the portal's document or (unless CERT is -)
@@ -361,8 +412,23 @@ if [ -f "$DOCUMENT" ]; then
   fi
 fi
 use_good
-[ -d "$STATUS_DIR" ] && [ -w "$STATUS_DIR" ] \
+status_writable \
   || echo "warning: $STATUS_DIR is not writable by uid 10001; the portal sees no report (volume proxy-status, docker-compose.yml)" >&2
+# ADR 0129 step 3: Caddy's own lines also go, as JSON, to proxy.log on that volume.
+if status_writable; then
+  PROXY_LOG_DIRECTIVE="log openplanner {
+		output file $STATUS_DIR/proxy.log {
+			roll_size 1MiB
+			roll_keep 2
+		}
+		format json
+		level INFO
+		exclude http.log.access
+	}"
+else
+  PROXY_LOG_DIRECTIVE=""
+fi
+export PROXY_LOG_DIRECTIVE
 report "$RESULT" "$REASON"
 
 if [ -n "${TLS_CERT_FILE:-}" ] || [ -n "${TLS_KEY_FILE:-}" ]; then

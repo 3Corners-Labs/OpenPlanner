@@ -83,6 +83,7 @@ class Topic(StrEnum):
     CONFIRMATION = "confirmation"
     PARTICIPANT_LINK = "participant_link"
     PROXY = "proxy"
+    CONTACT_CENTER = "contact_center"
 
 
 PLATFORM_VIEW = Permission.SETTINGS_PLATFORM_VIEW
@@ -450,6 +451,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "certificate and address checks trust it when the file exists; the proxy writes it.",
     ),
     S(
+        "contact_center_provisioning_write",
+        K.BOOL,
+        False,
+        _B,
+        T.SWITCHES,
+        "Whether this installation may create objects in an organisation's contact center at all "
+        "(ADR 0132 step 2, Apply). Off: the portal only plans. B: a host decides whether its "
+        "OpenPlanner writes into other systems; off is the safe side.",
+    ),
+    S(
         "organisation_idps_enabled",
         K.BOOL,
         False,
@@ -561,6 +572,18 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "The reverse proxies, WAFs and load balancers in front of the bundled proxy (proxy.env, "
         "ADR 0129): addresses or CIDR ranges, at most 32, never a range of length 0. The widest "
         "trust there is: the portal can only stop trusting entries of it.",
+        in_config=False,
+    ),
+    S(
+        "proxy_protocol_networks",
+        K.STRING,
+        "",
+        _B,
+        T.HOST,
+        "The load balancers at layer 4 in front of the bundled proxy that send the PROXY protocol "
+        "(proxy.env, ADR 0129 step 2b): addresses or CIDR ranges, at most 32, never a range of "
+        "length 0. From them the visitor's address is the header's; a header from anyone else "
+        "refuses the connection. Empty: no PROXY protocol is read.",
         in_config=False,
     ),
     S(
@@ -1212,6 +1235,49 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=20,
     ),
     S(
+        "contact_center_queue_service_level_seconds",
+        K.INT,
+        60,
+        _D,
+        T.CONTACT_CENTER,
+        "The service level threshold of a queue that Apply makes in the organisation's contact "
+        "center (ADR 0132 step 2); an existing queue is never changed.",
+        minimum=1,
+        maximum=3600,
+    ),
+    S(
+        "contact_center_queue_max_wait_seconds",
+        K.INT,
+        3600,
+        _D,
+        T.CONTACT_CENTER,
+        "The longest time in queue of a queue that Apply makes (ADR 0132 step 2).",
+        minimum=60,
+        maximum=86400,
+    ),
+    S(
+        "contact_center_agent_capacity_form",
+        K.INT,
+        1,
+        _D,
+        T.CONTACT_CENTER,
+        "How many work items an agent handles at once, in the multimedia profile Apply makes "
+        "(ADR 0132 step 2).",
+        minimum=1,
+        maximum=5,
+    ),
+    S(
+        "contact_center_agent_capacity_conversation",
+        K.INT,
+        1,
+        _D,
+        T.CONTACT_CENTER,
+        "How many conversations an agent handles at once, in the multimedia profile Apply makes "
+        "(ADR 0132 step 2).",
+        minimum=1,
+        maximum=5,
+    ),
+    S(
         "reporting_org_min_cell_size",
         K.INT,
         3,
@@ -1458,7 +1524,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         64,
         _C,
         T.OPERATIONS,
-        "Largest configuration package (MB) the portal and the API accept for import (ADR 0089).",
+        "Largest configuration document (MB) the portal and the API accept (ADR 0089, ADR 0099).",
         minimum=1,
         maximum=512,
     ),
@@ -2576,6 +2642,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "PROXY_MAX_IDLE_SECONDS of the host (ADR 0129 step 2).",
         minimum=10,
         maximum=120,
+    ),
+    S(
+        "proxy_log_lines_shown",
+        K.INT,
+        20,
+        _C,
+        T.PROXY,
+        "How many of the bundled proxy's latest log lines System status shows, masked "
+        "(ADR 0129 step 3); the worker passes every line to the logs whatever this says.",
+        minimum=5,
+        maximum=100,
     ),
     S(
         "embedded_call_enabled",

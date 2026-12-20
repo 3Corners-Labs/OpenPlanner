@@ -29,6 +29,8 @@ the display name of admins, from the identity provider (ADR 0046).
                          │  └───* reminder_rules
                          │  └───* closures 1──* closure_notices (ADR 0024)
                          │            └──? closure_images (ADR 0037 §3; one per closure)
+    organisations 1──? contact_center_provisioning (the prefix, ADR 0132 point 2)
+    organisations 1──* contact_center_objects (what OpenPlanner made at the platform; no PII)
     organisations 1──* closure_scenarios ──? closure_images (ADR 0037 §4; group_id NULL: the
                          organisation's, else one group's)
                          │  └───* group_texts (message texts per locale and block)
@@ -2341,3 +2343,40 @@ class RequestPersonalDataRow(Base):
     email: Mapped[str | None] = mapped_column(String(254))
     phone: Mapped[str | None] = mapped_column(String(16))
     form_answers: Mapped[str | None] = mapped_column(Text)
+
+
+class ContactCenterProvisioningRow(Base):
+    """The prefix an organisation's contact-center objects carry (ADR 0132 point 2).
+
+    Integration data of the organisation's connection, edited on its card; no secret. Kept in a
+    table, not in the sealed record, so that one query sees every organisation's prefix for the
+    overlap check. Fixed once ``contact_center_objects`` holds a row of the organisation.
+    """
+
+    __tablename__ = "contact_center_provisioning"
+
+    organisation_id: Mapped[int] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE"), primary_key=True
+    )
+    prefix: Mapped[str] = mapped_column(String(20), unique=True)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class ContactCenterObjectRow(Base):
+    """An object OpenPlanner made in an organisation's contact center (ADR 0132 point 2).
+
+    Names, kinds and the platform's ids only: no personal data. Only a recorded object is ever
+    removed (step 4).
+    """
+
+    __tablename__ = "contact_center_objects"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # The unique constraint leads with it, so it needs no index of its own.
+    organisation_id: Mapped[int] = mapped_column(ForeignKey("organisations.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(32))
+    name: Mapped[str] = mapped_column(String(200))
+    platform_id: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+    __table_args__ = (UniqueConstraint("organisation_id", "kind", "platform_id"),)

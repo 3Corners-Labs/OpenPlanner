@@ -257,10 +257,6 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
     "POST /admin/settings/tls/check": {
         "/admin/settings/tls/check": statuses(303, 403, 403, 403, 403, 403, 403),
     },
-    # ADR 0089, read for one release (ADR 0099 point 14): an empty form is no file.
-    "POST /admin/settings/package/import": {
-        "/admin/settings/package/import": statuses(422, 403, 403, 403, 403, 403, 403),
-    },
     # ADR 0099: the configuration document. The platform's is the superuser's, the
     # organisation's its admin's (and the superuser's). An export without secrets succeeds, an
     # empty upload has no document (422) and an apply without a reviewed plan is stale (409).
@@ -631,6 +627,19 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
             200, 403, 403, 403, 403, 403, 403
         ),
     },
+    # ADR 0132 step 2: Apply under the same right; with the write switch off (the default) it
+    # makes nothing and renders the page with the reason, so the superuser gets a 200.
+    "POST /admin/organisations/{org}/integrations/contact-center/provisioning/apply": {
+        "/admin/organisations/demo/integrations/contact-center/provisioning/apply": statuses(
+            200, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    # ADR 0132 point 2: the prefix; an empty one is refused and sent back to the card (303).
+    "POST /admin/organisations/{org}/integrations/contact-center/prefix": {
+        "/admin/organisations/demo/integrations/contact-center/prefix": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
     "POST /admin/organisations/{org}/integrations/email": {
         "/admin/organisations/demo/integrations/email": statuses(422, 403, 403, 403, 403, 403, 403),
     },
@@ -660,6 +669,33 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
     },
     "POST /admin/organisations/{org}/integrations/webex/delete": {
         "/admin/organisations/demo/integrations/webex/delete": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    # ADR 0131 points 7, 8 and 11: the connection's webhooks (integrations.manage). Without a
+    # connection the superuser is sent back to the card; the pause needs the state it asks for.
+    "POST /admin/organisations/{org}/integrations/webex/webhooks": {
+        "/admin/organisations/demo/integrations/webex/webhooks": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/integrations/webex/webhook-secret": {
+        "/admin/organisations/demo/integrations/webex/webhook-secret": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/integrations/webex/inbound": {
+        "/admin/organisations/demo/integrations/webex/inbound": statuses(
+            422, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/integrations/webex/registrations-check": {
+        "/admin/organisations/demo/integrations/webex/registrations-check": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/integrations/webex/delivery-test": {
+        "/admin/organisations/demo/integrations/webex/delivery-test": statuses(
             303, 403, 403, 403, 403, 403, 403
         ),
     },

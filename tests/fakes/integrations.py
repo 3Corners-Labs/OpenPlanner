@@ -4,12 +4,13 @@ The Webex and WxCC adapters (video, dispatch, probes, checks) and the request lo
 adapters report every call to (ADR 0068).
 """
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from app.adapters.group_check import WxccSide
 from app.adapters.webex_meetings import WebexMeetings
+from app.adapters.webhook_checks import WebhookSide
 from app.domain.alert_model import AlertChannelKind, AlertTarget, RenderedAlert
 from app.domain.booking import MeetingRef
 from app.domain.calls import (
@@ -31,7 +32,14 @@ from app.domain.contact_center import (
     Registration,
     TaskKind,
 )
-from app.domain.contact_center_provisioning import GroupNeeds, Inventory, ObjectKind, Wanted
+from app.domain.contact_center_provisioning import (
+    Found,
+    GroupNeeds,
+    Inventory,
+    ObjectKind,
+    ProvisioningValues,
+    Wanted,
+)
 from app.domain.guest_access import GuestAccess
 from app.domain.networks import NetworkList
 from app.domain.ports import (
@@ -182,10 +190,14 @@ class FakeChecker:
         self.findings = list(findings)
         self.error = error
         self.calls: list[tuple[str, list[str]]] = []
+        self.organisations: list[str] = []
         self.reached = True
 
-    async def check_group(self, group: Group, peers: Sequence[Group]) -> list[Finding] | None:
+    async def check_group(
+        self, group: Group, peers: Sequence[Group], *, organisation: str
+    ) -> list[Finding] | None:
         self.calls.append((group.slug, sorted(p.slug for p in peers)))
+        self.organisations.append(organisation)
         if self.error is not None:
             raise self.error
         return self.findings if self.reached else None
@@ -458,6 +470,8 @@ class FakeWebexConnections:
         self.connections: dict[int, WebexConnection] = {}
         self.unmoved: set[int] = set()
         self.deleted: list[int] = []
+        self.secrets: dict[int, WebhookSecrets] = {}
+        self.swept: list[tuple[list[int], timedelta]] = []
 
     async def get(self, organisation_id: int) -> WebexConnection | None:
         """Return the stored view."""
@@ -468,12 +482,19 @@ class FakeWebexConnections:
     ) -> None:
         """Keep what the sealed record would say about the change."""
         stored = self.connections.get(organisation_id)
+        moves = stored is not None and (
+            (stored.client_id, stored.api_base_url) != (change.client_id, change.api_base_url)
+        )
         self.connections[organisation_id] = WebexConnection(
             change.client_id,
             change.api_base_url,
             bool(change.client_secret) or bool(stored and stored.has_client_secret),
             bool(change.refresh_token) or bool(stored and stored.has_refresh_token),
+            inbound_enabled=stored.inbound_enabled if stored else True,
         )
+        if moves or organisation_id not in self.secrets:
+            self.secrets[organisation_id] = WebhookSecrets(f"made-{organisation_id}", None, now)
+        self._show(organisation_id)
 
     async def delete(self, organisation_id: int) -> None:
         """Forget the connection."""
@@ -492,6 +513,85 @@ class FakeWebexConnections:
             self.connections[organisation_id] = WebexConnection("adopted", None, True, True)
         if plan is not MovePlan.NOTHING:
             self.unmoved.discard(organisation_id)
+
+    async def webhook_secrets(self, organisation_id: int) -> WebhookSecrets | None:
+        """Return the address's secrets, as the sealed record holds them."""
+        return self.secrets.get(organisation_id)
+
+    async def ensure_webhook_secret(self, organisation_id: int, now: datetime) -> bool:
+        """Make a secret for a connection without one."""
+        if organisation_id not in self.connections:
+            return False
+        if organisation_id not in self.secrets:
+            self.secrets[organisation_id] = WebhookSecrets(f"made-{organisation_id}", None, now)
+            self._show(organisation_id)
+        return True
+
+    async def rotate_webhook_secret(self, organisation_id: int, now: datetime) -> bool:
+        """Rotate by the domain's rule."""
+        if organisation_id not in self.connections:
+            return False
+        current = self.secrets.get(organisation_id)
+        count = len(self.secrets) + 1 + (len(current.current) if current else 0)
+        self.secrets[organisation_id] = rotated(current, f"rotated-{count}", now)
+        self._show(organisation_id)
+        return True
+
+    async def set_inbound_enabled(self, organisation_id: int, enabled: bool, now: datetime) -> None:
+        """Pause or resume the stored view."""
+        stored = self.connections.get(organisation_id)
+        if stored is not None:
+            self.connections[organisation_id] = replace(stored, inbound_enabled=enabled)
+
+    async def drop_expired_previous(
+        self, organisation_ids: Sequence[int], now: datetime, overlap: timedelta
+    ) -> int:
+        """Remember the sweep; drop the previous secrets whose overlap ended."""
+        self.swept.append((list(organisation_ids), overlap))
+        dropped = 0
+        for organisation_id in organisation_ids:
+            secrets = self.secrets.get(organisation_id)
+            if secrets is not None and secrets.previous is not None:
+                if secrets.previous_valid_until(now, overlap) is None:
+                    self.secrets[organisation_id] = replace(secrets, previous=None)
+                    dropped += 1
+        return dropped
+
+    def _show(self, organisation_id: int) -> None:
+        """Let the view say what the record now holds."""
+        stored = self.connections[organisation_id]
+        secrets = self.secrets[organisation_id]
+        self.connections[organisation_id] = replace(
+            stored,
+            webhook_secret_at=secrets.rotated_at,
+            has_previous_webhook_secret=secrets.previous is not None,
+        )
+
+
+class FakeOrganisationWebhooks:
+    """``OrganisationWebhooks`` that remembers each registration and answers ``outcome``."""
+
+    def __init__(
+        self, outcome: Registration = Registration.REGISTERED, side: WebhookSide | None = None
+    ) -> None:
+        """Answer ``outcome`` to every registration and ``side`` for every organisation."""
+        self.outcome = outcome
+        self.side_of = side
+        self.calls: list[tuple[int, str, tuple[str, ...]]] = []
+
+    async def side(self, organisation_id: int, organisation: str) -> WebhookSide | None:
+        """Return the organisation's webhook side, as set."""
+        return self.side_of
+
+    async def register_meetings(
+        self,
+        organisation_id: int,
+        organisation: str,
+        hosts: Sequence[str],
+    ) -> Registration:
+        """Remember the call."""
+        self.calls.append((organisation_id, organisation, tuple(hosts)))
+        return self.outcome
 
 
 class FakeReports:
@@ -529,7 +629,10 @@ class FakeProvisioning:
 
     ``wanted`` asks one team per group (``{prefix}_{slug}``) and one skill per code; the tenant
     holds ``held``. ``failure`` makes ``inventory`` raise it; ``signed_in`` off answers ``None``;
-    ``extra`` is wanted on top, whatever the groups.
+    ``extra`` is wanted on top, whatever the groups. Its writer (step 2) records each create in
+    ``created`` (kind, name and the ids it was given), answers ``id-<name>`` and refuses the
+    names in ``refuse`` with ``rejected_400``. A name in ``lost`` is made (the tenant holds it
+    with id ``late-<name>``) but answered as a timeout, so its outcome is unknown.
     """
 
     def __init__(self, held: Inventory | None = None, extra: tuple[Wanted, ...] = ()) -> None:
@@ -539,6 +642,11 @@ class FakeProvisioning:
         self.signed_in = True
         self.read: list[int] = []
         self.asked: list[tuple[str, tuple[str, ...], tuple[str, ...]]] = []
+        self.needs: list[GroupNeeds] = []
+        self.created: list[tuple[ObjectKind, str, dict[tuple[ObjectKind, str], str]]] = []
+        self.values: list[ProvisioningValues] = []
+        self.refuse: set[str] = set()
+        self.lost: set[str] = set()
 
     def supports(self, kind: ContactCenterKind) -> bool:
         return kind is ContactCenterKind.WEBEX_CC
@@ -547,6 +655,7 @@ class FakeProvisioning:
         self, prefix: str, groups: Sequence[GroupNeeds], skill_codes: Sequence[str]
     ) -> tuple[Wanted, ...]:
         self.asked.append((prefix, tuple(g.slug for g in groups), tuple(skill_codes)))
+        self.needs = list(groups)
         skills = [
             Wanted(ObjectKind.SKILL, f"{prefix}_{code}", f"{prefix}_{code}".casefold())
             for code in skill_codes
@@ -568,3 +677,19 @@ class FakeProvisioning:
         if self.failure is not None:
             raise self.failure
         return self.held if self.signed_in else None
+
+    async def writer(self, organisation_id: int, organisation: str) -> "FakeProvisioning | None":
+        return self if self.signed_in else None
+
+    async def create(
+        self, item: Wanted, ids: Mapping[tuple[ObjectKind, str], str], values: ProvisioningValues
+    ) -> str:
+        self.created.append((item.kind, item.name, dict(ids)))
+        self.values.append(values)
+        if item.name in self.refuse:
+            raise IntegrationError("rejected_400", retryable=False, reason="name taken")
+        if item.name in self.lost:
+            made = Found(item.kind, item.name, item.name.casefold(), ident=f"late-{item.name}")
+            self.held = Inventory((*self.held.found, made), self.held.unreadable)
+            raise IntegrationError("unreachable", retryable=True, ambiguous=True)
+        return f"id-{item.name}"
