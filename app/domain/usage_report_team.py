@@ -68,15 +68,15 @@ class TeamUtilisation:
 
     Attributes:
         slots: The closed slots whose staffing is behind the figure.
-        staffed_hours: Agent-hours on duty in them, whole hours.
-        handled_hours: Hours of the scheduled calls that ended in the same range, whole hours.
+        staffed_hours: Agent-hours on duty in them, hours to one decimal.
+        handled_hours: Hours of the scheduled calls that ended in the same range, to one decimal.
         percent: Handled over staffed in whole percent; more than 100 means the calls were longer
             than the staffed time.
     """
 
     slots: int
-    staffed_hours: int
-    handled_hours: int
+    staffed_hours: float
+    handled_hours: float
     percent: int
 
 
@@ -161,8 +161,8 @@ def team_utilisation(
         return None
     return TeamUtilisation(
         slots,
-        round(staffed / SECONDS_PER_HOUR),
-        round(handled / SECONDS_PER_HOUR),
+        round(staffed / SECONDS_PER_HOUR, 1),
+        round(handled / SECONDS_PER_HOUR, 1),
         round(100 * handled / staffed),
     )
 

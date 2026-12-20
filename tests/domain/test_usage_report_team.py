@@ -111,6 +111,12 @@ def test_the_utilisation_is_the_handled_hours_over_the_staffed_hours() -> None:
     assert shown == TeamUtilisation(6, 10, 4, 40)
 
 
+def test_a_short_handled_time_does_not_show_as_zero_hours_next_to_a_percentage() -> None:
+    shown = _report([], usage=_slot_cells(5, 3600, 1500)).utilisation
+
+    assert shown == TeamUtilisation(5, 1.0, 0.4, 42)
+
+
 def test_the_utilisation_may_pass_a_hundred_percent() -> None:
     shown = _report([], usage=_slot_cells(5, 3600, 7200)).utilisation
 
