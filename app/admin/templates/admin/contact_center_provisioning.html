@@ -56,7 +56,7 @@
   <p class="hint">{{ _("admin.provisioning.exports_hint") }}</p>
   <ul aria-labelledby="provisioning-exports-heading">
     {% for export in result.exports %}
-    <li><a href="{{ export.href }}" download="{{ export.file }}">{{ _("admin.provisioning.export_download", name=export.name) }}</a></li>
+    <li><a href="data:application/json;base64,{{ export.encoded }}" download="{{ export.file }}">{{ _("admin.provisioning.export_download", name=export.name) }}</a></li>
     {% endfor %}
   </ul>
   {% endif %}

@@ -630,15 +630,15 @@ def _result_view[S: StrEnum, O: StrEnum](
 
 
 def _export_view(export: FlowExport) -> dict[str, str]:
-    """Return a flow *Remove* exported as a download: its file name and its document in the link.
+    """Return a flow *Remove* exported as a download: its file name and its document, encoded.
 
-    The document is in the answer only (a ``data:`` address), so nothing is stored for it.
+    The template puts the document in a ``data:`` address, so it is in the answer only and
+    nothing is stored for it.
     """
-    encoded = b64encode(export.document.encode()).decode()
     return {
         "name": export.name,
         "file": f"{export.name}.json",
-        "href": f"data:application/json;base64,{encoded}",
+        "encoded": b64encode(export.document.encode()).decode(),
     }
 
 

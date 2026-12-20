@@ -180,6 +180,8 @@ WRITABLE_IN_MAINTENANCE = frozenset(
         "POST /admin/organisations/{org}/integrations/contact-center/provisioning",
         # ADR 0132 step 2: Apply and the prefix, the same right as the rest of the card.
         "POST /admin/organisations/{org}/integrations/contact-center/provisioning/apply",
+        # ADR 0132 step 4: Remove, the same right, behind the switch and the typed prefix.
+        "POST /admin/organisations/{org}/integrations/contact-center/provisioning/remove",
         "POST /admin/organisations/{org}/integrations/contact-center/prefix",
         # ADR 0131 point 9: only sends a form from the old address on to the routes above.
         "POST /admin/organisations/{org}/channels/{rest:path}",
