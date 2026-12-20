@@ -11,12 +11,14 @@ import httpx
 import pytest
 from structlog.testing import capture_logs
 
-from app.adapters.webex_meetings import WebexMeetings, guest_token_request
+from app.adapters.webex_meetings import SchedulingRefusal, WebexMeetings, guest_token_request
 from app.domain.booking import MeetingRef
 from app.domain.calls import CallState, MeetingRequest, MeetingStatus
 from app.domain.guest_access import GuestAccess
 from app.domain.ports import IntegrationError
+from app.domain.scheduling_refusal import RefusalCause
 from tests.fakes.clock import FixedClock
+from tests.fakes.integrations import FakeRequestLog
 from tests.fakes.tokens import authorized_client
 from tests.support.domain import NOW, SLOT_0900
 from tests.support.meetings import REQUEST
@@ -416,3 +418,167 @@ async def test_a_refusal_names_no_subject_name_or_reason(status: int, code: str)
     assert error.value.reason == ""
     assert "Ada" not in str(logs)
     assert "op1-abc" not in str(logs)
+
+
+HOST_ADDRESS = "host@example.nl"
+
+
+def _refusing(
+    app: int = 200, host: int = 403, people: int = 200, items: list[dict[str, Any]] | None = None
+) -> tuple[Callable[[httpx.Request], httpx.Response], list[httpx.Request]]:
+    """A Webex that answers the reads after a refused meeting; returns it and what it was asked."""
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path.endswith("/people"):
+            return httpx.Response(people, json={"items": items or []})
+        status = host if "hostEmail" in request.url.params else app
+        return httpx.Response(status, json={"items": []})
+
+    return handler, seen
+
+
+async def test_an_app_that_may_not_read_meetings_is_not_authorised_and_nothing_more_is_asked() -> (
+    None
+):
+    handler, seen = _refusing(app=403)
+
+    refusal = await _meetings(handler).scheduling_refusal(HOST_ADDRESS)
+
+    assert refusal == SchedulingRefusal(RefusalCause.NOT_AUTHORISED)
+    assert [(r.method, r.url.path, dict(r.url.params)) for r in seen] == [
+        ("GET", "/v1/meetings", {"max": "1"})
+    ]
+
+
+async def test_a_token_webex_no_longer_accepts_is_not_authorised() -> None:
+    handler, _ = _refusing(app=401)
+
+    refusal = await _meetings(handler).scheduling_refusal(HOST_ADDRESS)
+
+    assert refusal.cause is RefusalCause.NOT_AUTHORISED
+
+
+@pytest.mark.parametrize(
+    ("people", "items"), [(403, None), (200, [{"id": "p1", "siteUrls": ["acme.webex.com#host"]}])]
+)
+async def test_an_app_that_reads_for_the_host_lacks_only_the_write_scope(
+    people: int, items: list[dict[str, Any]] | None
+) -> None:
+    handler, seen = _refusing(host=200, people=people, items=items)
+
+    refusal = await _meetings(handler).scheduling_refusal(HOST_ADDRESS)
+
+    assert refusal == SchedulingRefusal(RefusalCause.WRITE_SCOPE)
+    assert dict(seen[1].url.params) == {"max": "1", "hostEmail": HOST_ADDRESS}
+
+
+async def test_an_account_webex_does_not_list_wins_over_a_host_read_that_worked() -> None:
+    handler, _ = _refusing(host=200)
+
+    refusal = await _meetings(handler).scheduling_refusal(HOST_ADDRESS)
+
+    assert refusal == SchedulingRefusal(RefusalCause.HOST_NOT_IN_ORGANISATION)
+
+
+async def test_the_reads_do_not_count_for_the_connections_health() -> None:
+    handler, _ = _refusing()
+    log = FakeRequestLog()
+    meetings = WebexMeetings(
+        authorized_client(handler, log), "https://webexapis.com/v1", FixedClock(NOW)
+    )
+
+    await meetings.scheduling_refusal(HOST_ADDRESS)
+
+    assert [(r.path, r.status, r.error, r.platform) for r in log.records] == [
+        ("/v1/meetings", 200, "", None),
+        ("/v1/meetings", 403, "", None),
+        ("/v1/people", 200, "", None),
+    ]
+
+
+async def test_an_address_webex_lists_no_user_for_is_not_in_the_organisation() -> None:
+    handler, seen = _refusing()
+
+    refusal = await _meetings(handler).scheduling_refusal(HOST_ADDRESS)
+
+    assert refusal == SchedulingRefusal(RefusalCause.HOST_NOT_IN_ORGANISATION)
+    assert (seen[-1].url.path, dict(seen[-1].url.params)) == (
+        "/v1/people",
+        {"email": HOST_ADDRESS, "max": "1"},
+    )
+
+
+@pytest.mark.parametrize(
+    "person",
+    [
+        {"id": "p1"},
+        {"id": "p1", "siteUrls": []},
+        {"id": "p1", "siteUrls": ["acme.webex.com#attendee"]},
+        {"id": "p1", "siteUrls": [{"siteUrl": "acme.webex.com", "accountType": "attendee"}]},
+        {"id": "p1", "siteUrls": "acme.webex.com#host"},
+    ],
+)
+async def test_a_user_without_a_host_account_on_a_site_has_no_licence(
+    person: dict[str, Any],
+) -> None:
+    handler, _ = _refusing(items=[person])
+
+    refusal = await _meetings(handler).scheduling_refusal(HOST_ADDRESS)
+
+    assert refusal == SchedulingRefusal(RefusalCause.HOST_NO_LICENCE)
+
+
+@pytest.mark.parametrize(
+    "sites",
+    [
+        ["acme.webex.com#host", "demo.webex.com#attendee", 7],
+        [{"siteUrl": "acme.webex.com", "accountType": "host"}, {"accountType": "host"}],
+    ],
+)
+async def test_a_host_on_a_site_names_the_site(sites: list[Any]) -> None:
+    handler, _ = _refusing(items=[{"id": "p1", "siteUrls": sites}])
+
+    refusal = await _meetings(handler).scheduling_refusal(HOST_ADDRESS)
+
+    assert refusal == SchedulingRefusal(RefusalCause.HOST_SITE, ("acme.webex.com",))
+
+
+@pytest.mark.parametrize("people", [403, 404, 503])
+async def test_without_the_people_scope_the_cause_is_the_host_without_more(people: int) -> None:
+    handler, _ = _refusing(people=people)
+
+    refusal = await _meetings(handler).scheduling_refusal(HOST_ADDRESS)
+
+    assert refusal == SchedulingRefusal(RefusalCause.HOST)
+
+
+async def test_a_people_answer_of_another_shape_is_not_read_as_no_user() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/people"):
+            return httpx.Response(200, content=b"<html>gateway</html>")
+        return httpx.Response(403 if "hostEmail" in request.url.params else 200, json={})
+
+    refusal = await _meetings(handler).scheduling_refusal(HOST_ADDRESS)
+
+    assert refusal == SchedulingRefusal(RefusalCause.HOST)
+
+
+async def test_a_webex_that_does_not_answer_the_reads_leaves_the_cause_unknown() -> None:
+    handler, _ = _refusing(app=503)
+
+    refusal = await _meetings(handler).scheduling_refusal(HOST_ADDRESS)
+
+    assert refusal == SchedulingRefusal(RefusalCause.UNKNOWN)
+
+
+async def test_the_reads_log_nothing_of_the_host_or_the_account() -> None:
+    person = {"id": "p1", "displayName": "Ada Host", "emails": [HOST_ADDRESS]}
+    handler, _ = _refusing(items=[person])
+
+    with capture_logs() as logs:
+        await _meetings(handler).scheduling_refusal(HOST_ADDRESS)
+
+    assert HOST_ADDRESS not in str(logs)
+    assert "Ada" not in str(logs)
