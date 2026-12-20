@@ -1754,10 +1754,11 @@ _AUDIT = (
         _AUD,
         "outcome",
         "",
-        "A login's entitlements do not match its organisation's provider.",
-        "An organisation's identity provider sent entitlements for another organisation "
-        "(ADR 0083).",
-        "Check the entitlement prefix and the provider's mapping.",
+        "In shadow mode a login's entitlement claim gave other rights than its three claims.",
+        "The identity provider's entitlement values differ from its role, organisation and "
+        "group claims (ADR 0049 point 13).",
+        "Compare both in the audit event's detail and correct the entitlement values at the "
+        "identity provider.",
     ),
     _e(
         "auth.entitlement_refused",

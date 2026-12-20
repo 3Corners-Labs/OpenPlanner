@@ -824,7 +824,9 @@ It prints the mode, every grant and every refused value with its reason.
    give them entitlements or split their roles.
 2. `shadow`: the three claims still decide; every login also parses the entitlement claim and
    writes `auth.entitlement_mismatch` to the audit log when the two disagree. Run it for a full
-   working week; no mismatch means PingFederate is right.
+   working week; no mismatch means PingFederate is right. System status shows the count of the
+   last `idp_mapping_refused_window_days` (default 30), so you need not read the audit log to see
+   whether it is zero.
 3. `entitlements`: only the entitlement claim decides. Rollback: set `legacy` and restart.
 
 The prefix (`OIDC_ENTITLEMENT_PREFIX`, default `openplanner`) separates installations that

@@ -7,19 +7,29 @@ It must not be derived from the implementation.
 The sweeps over role × route carry the ``matrix`` marker: they run in the merge queue and on a
 pull request labelled ``ci:full``, not on every push (ADR 0058). The structural tests at the
 end of this file run everywhere, so a route without a permission is still caught at once.
+
+The reads (GET) change nothing, so they share one app per worker, each case in a browser of its
+own (ADR 0058 point 6); the writes and the maintenance sweep each get an app of their own, on a
+database copied from the seeded template.
 """
 
+from collections.abc import AsyncIterator
+
 import pytest
+import pytest_asyncio
 
 from app.admin.authz import RequirePermission
 from app.admin.routes import PUBLIC_ADMIN_PATHS
+from app.config import Settings
 from app.domain.authorization import Principal
 from app.domain.maintenance import MaintenanceReason
 from app.domain.maintenance_service import MaintenanceService
 from app.web.route_dependencies import guards
-from tests.support.admin_site import SAME_ORIGIN, Site
+from tests.support.admin_site import SAME_ORIGIN, Site, running_site
 from tests.support.authorization_matrix import EXPECTED, ROLES
+from tests.support.database import seeded_database
 from tests.support.routes import all_routes, scoped_routes
+from tests.support.settings import settings_for
 
 CASES = [
     (role, key.split(" ", 1)[0], path, status)
@@ -29,9 +39,42 @@ CASES = [
 ]
 
 
+READS = [case for case in CASES if case[1] == "GET"]
+WRITES = [case for case in CASES if case[1] != "GET"]
+shared_loop = pytest.mark.asyncio(loop_scope="module")
+"""The reads share one app, so they share the event loop it runs on."""
+
+
+@pytest.fixture(scope="module")
+def read_settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
+    """Settings on a copy of the seeded database for the reads; made outside the event loop."""
+    directory = tmp_path_factory.mktemp("matrix")
+    with pytest.MonkeyPatch.context() as patch:
+        database = seeded_database(directory, patch, "matrix")
+    return settings_for(directory).model_copy(update={"database_url": database})
+
+
+@pytest_asyncio.fixture(scope="module", loop_scope="module")
+async def read_site(read_settings: Settings) -> AsyncIterator[Site]:
+    """One app for every read of the sweep."""
+    async with running_site(read_settings, read_settings.database_url) as running:
+        yield running
+
+
 @pytest.mark.matrix
-@pytest.mark.parametrize(("role", "method", "path", "status"), CASES)
-async def test_matrix(site: Site, role: str, method: str, path: str, status: int) -> None:
+@shared_loop
+@pytest.mark.parametrize(("role", "method", "path", "status"), READS)
+async def test_matrix_reads(
+    read_site: Site, role: str, method: str, path: str, status: int
+) -> None:
+    browser = read_site.browser()
+    async with browser.client:
+        assert await answer(browser, role, method, path) == status, (role, path)
+
+
+@pytest.mark.matrix
+@pytest.mark.parametrize(("role", "method", "path", "status"), WRITES)
+async def test_matrix_writes(site: Site, role: str, method: str, path: str, status: int) -> None:
     assert await answer(site, role, method, path) == status, (role, method, path)
 
 
@@ -169,9 +212,11 @@ GET_PATHS = [p for key, routes in EXPECTED.items() if key.startswith("GET ") for
 
 
 @pytest.mark.matrix
+@shared_loop
 @pytest.mark.parametrize("path", GET_PATHS)
-async def test_anonymous_visitors_are_sent_to_the_login(site: Site, path: str) -> None:
-    response = await site.client.get(path)
+async def test_anonymous_visitors_are_sent_to_the_login(read_site: Site, path: str) -> None:
+    async with read_site.browser().client as anonymous:
+        response = await anonymous.get(path)
 
     assert response.status_code == 303
     assert response.headers["location"].startswith("/admin/login?next=/admin")

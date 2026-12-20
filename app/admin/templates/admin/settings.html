@@ -45,6 +45,21 @@
   {% else %}
   <p class="muted">{{ _("admin.settings.org_idps.none") }}</p>
   {% endif %}
+  {% if claims.mode.value != "entitlements" %}
+  <h3 id="claims-heading">{{ _("admin.settings.claims.title") }}</h3>
+  {% if claims.mismatches is none %}
+  <p>{{ _("admin.settings.claims.not_measured", mode=claims.mode.value) }}</p>
+  {% else %}
+  <dl class="facts" aria-labelledby="claims-heading">
+    <div><dt>{{ _("admin.settings.claims.mismatches", days=claims.window_days) }}</dt><dd>{{ claims.mismatches }}</dd></div>
+  </dl>
+  {% if claims.mismatches %}
+  <p><span class="chip chip--warning">{{ _("admin.settings.directory.chip") }}</span> {{ _("admin.settings.claims.some") }}</p>
+  {% else %}
+  <p>{{ _("admin.settings.claims.none") }}</p>
+  {% endif %}
+  {% endif %}
+  {% endif %}
   {% if rotation.active %}
   <h3 id="keys-heading">{{ _("admin.settings.keys.title") }}</h3>
   <p>{{ _("admin.settings.keys.intro") }}</p>

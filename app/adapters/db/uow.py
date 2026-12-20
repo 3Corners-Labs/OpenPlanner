@@ -2295,19 +2295,25 @@ class SqlTransaction(
                 )
             )
 
-    async def count_audit_successes(self, actor: str, action: str, since: datetime) -> int:
-        """Return how many successful events with ``action`` ``actor`` has had since then."""
-        count = await self._session.scalar(
+    async def count_audit_events(
+        self,
+        action: str,
+        since: datetime,
+        *,
+        actor: str | None = None,
+        outcome: Outcome | None = None,
+    ) -> int:
+        """Return how many events with ``action`` happened since then, narrowed by actor/outcome."""
+        query = (
             select(func.count())
             .select_from(AuditEventRow)
-            .where(
-                AuditEventRow.actor == actor,
-                AuditEventRow.action == action,
-                AuditEventRow.outcome == Outcome.SUCCESS.value,
-                AuditEventRow.at >= since,
-            )
+            .where(AuditEventRow.action == action, AuditEventRow.at >= since)
         )
-        return int(count or 0)
+        if actor is not None:
+            query = query.where(AuditEventRow.actor == actor)
+        if outcome is not None:
+            query = query.where(AuditEventRow.outcome == outcome.value)
+        return int(await self._session.scalar(query) or 0)
 
     async def get_closures(self, group_id: int, now: datetime) -> list[Closure]:
         """Return the group's closures that have not ended at ``now``, earliest first."""
