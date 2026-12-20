@@ -14,8 +14,9 @@ four things are kept, and the message is masked first:
   name of at most 64 characters from a closed alphabet;
 * the message (``msg``, with ``error`` after it when present), where an IP address becomes the
   caller pseudonym of ADR 0053, a URL becomes ``<url>``, anything that starts with ``/`` becomes
-  ``<path>`` (so no token in a path survives), control characters go and the text is cut at
-  ``MESSAGE_MAX`` characters.
+  ``<path>``, and any run of 20 or more letters, digits, ``-`` or ``_`` becomes ``<token>`` (so no
+  token survives, also not in a path written without its slash, like ``host/m/<token>``);
+  control characters go and the text is cut at ``MESSAGE_MAX`` characters.
 
 Every other field (request, headers, uri, remote address) is dropped unread. A line that is no
 JSON object, or has no message, is skipped. Pure: the worker forwards the lines and System status
@@ -42,7 +43,8 @@ LINE_MAX = 16 * 1024
 
 _LOGGER = re.compile(r"[a-z0-9_.\-]{1,64}")
 _URL = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*://\S*")
-_PATH = re.compile(r"(?<![\w.:\]])/\S*")
+_PATH = re.compile(r"(?<![\w.\]])/\S*")
+_TOKEN = re.compile(r"[A-Za-z0-9_\-]{20,}")
 _IPV6 = re.compile(
     r"\[?((?:[0-9A-Fa-f]{0,4}:){2,7}(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9A-Fa-f]{1,4})?)"
     r"(?:%[\w.]+)?\]?(?::\d{1,5})?"
@@ -101,6 +103,7 @@ def mask(text: str, pseudonyms: ClientPseudonyms) -> str:
     text = _CONTROL.sub(" ", text)
     text = _URL.sub("<url>", text)
     text = _PATH.sub("<path>", text)
+    text = _TOKEN.sub("<token>", text)
     text = _IPV6.sub(lambda found: _pseudonym(found, pseudonyms), text)
     text = _IPV4.sub(lambda found: _pseudonym(found, pseudonyms), text)
     text = " ".join(text.split())

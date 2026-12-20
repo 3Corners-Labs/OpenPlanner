@@ -34,6 +34,12 @@ def caller(address: str) -> str:
         ("error:2001:db8::7 refused", f"error:{caller('2001:db8::7')} refused"),
         ("::ffff:203.0.113.9 came", f"{caller('203.0.113.9')} came"),  # one caller, two spellings
         ("GET /m/0123456789abcdef failed", "GET <path> failed"),  # no token in a path survives
+        ("uri=/m/x and path:/m/y", "uri=<path> and path:<path>"),
+        (
+            "for booking.test/m/AbCdEf0123456789-_xyzQ refused",
+            "for booking.test/m/<token> refused",
+        ),  # a path without its own slash: the token still goes
+        ("key aBcDeF0123456789ghij0 seen", "key <token> seen"),
         ("see https://acme.example/dir?token=x now", "see <url> now"),
         ("line\nbreak\x07bell", "line break bell"),
         ("at 12:30:45 on 2.11.7, ratio 1/2", "at 12:30:45 on 2.11.7, ratio 1/2"),  # no address
@@ -44,7 +50,7 @@ def test_a_message_keeps_no_address_path_or_url_in_clear(text: str, masked: str)
 
 
 def test_a_long_message_is_cut() -> None:
-    masked = mask("x" * (MESSAGE_MAX * 2), PSEUDONYMS)
+    masked = mask("word " * MESSAGE_MAX, PSEUDONYMS)
 
     assert len(masked) == MESSAGE_MAX
     assert masked.endswith("…")
