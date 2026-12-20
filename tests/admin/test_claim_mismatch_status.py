@@ -91,7 +91,8 @@ async def test_shadow_mode_is_marked_deprecated_too(shadow: Site) -> None:
     part = await _part(shadow)
 
     assert "chip--accent" in part
-    assert "shadow" in part
+    # Only the notice names the setting in shadow mode: the "not measured" text is legacy's.
+    assert "OIDC_CLAIM_MODE" in part
 
 
 async def test_the_deprecation_notice_is_in_english_on_the_english_page(site: Site) -> None:
