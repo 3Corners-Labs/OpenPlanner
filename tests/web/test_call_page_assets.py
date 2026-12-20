@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 
 from app.i18n import CATALOGUE_DIR, load_catalogues
+from tests.support.call_page import SUPPLIER
 
 STATIC = Path("app/web/static")
 SCRIPT_FILES = (
@@ -35,8 +36,6 @@ SOURCES = {name: (STATIC / name).read_text() for name in SCRIPT_FILES}
 SCRIPT = "\n".join(SOURCES.values())
 STYLES = (STATIC / "call-page.css").read_text()
 TEMPLATE = Path("app/api/templates/call.html").read_text()
-SUPPLIER = ("webex", "cisco", "wbx2")
-"""Words that name the supplier or its product; a participant text of the page has none."""
 PAGE_KEYS = ("callpage.", "call.title", "call.unavailable")
 
 
