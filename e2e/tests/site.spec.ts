@@ -6,7 +6,8 @@
  * link, the demo from the first day to the confirmation, the tour's controls), reduced motion
  * honoured (2.2.2, 2.3.1), content that reflows at 320 px (1.4.10), and the privacy rules of point 3:
  * no cookie, no storage, and no request to an origin other than the page's own and GitHub's public
- * release list (ADR 0110). Lighthouse reads the same pages in scripts/lighthouse.mjs.
+ * release list (ADR 0110). The release notes pages (ADR 0142) are held to the same bar with their own
+ * tests: the versions published after the build are added from GitHub's answer, as text. Lighthouse reads the same pages in scripts/lighthouse.mjs.
  *
  * GitHub is answered by the test, never reached: the live release list is filled from a fixed answer,
  * so the run does not depend on the network or on GitHub's anonymous rate limit.
@@ -20,7 +21,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { expectNoAxeViolations, tabTo } from '../helpers';
-import { SITE_PAGES, SITE_URL, siteBuilt, type SitePage } from '../site';
+import { SITE_NOTES_PAGES, SITE_PAGES, SITE_URL, siteBuilt, type SitePage } from '../site';
 
 const GITHUB_API = 'https://api.github.com';
 
@@ -35,6 +36,14 @@ const RELEASES = [
     published_at: '2030-02-02T10:00:00Z',
     prerelease: true,
     draft: false,
+    // ADR 0142: a release's text opens with its notes as data (app.domain.release_notes, `announcement`).
+    // The second note has a kind the page does not know and must be left out; the first carries markup
+    // that must arrive as text.
+    body:
+      '<!-- openplanner-release-notes/1 {"notes":[' +
+      '{"kind":"fixed","nl":"Een fout met \\u003cb\\u003evet\\u003c/b\\u003e is weg.","en":"A fault with \\u003cb\\u003ebold\\u003c/b\\u003e is gone.","pr":77},' +
+      '{"kind":"toString","nl":"Hoort hier niet.","en":"Does not belong here."}' +
+      ']} -->\n## Release notes\n\n- **Fixed:** A fault is gone. (#77)\n',
   },
   {
     tag_name: 'v9.0.0',
@@ -238,4 +247,105 @@ test('the two pages link to each other', async ({ page }) => {
   await page.locator('a.lang').click();
   await expect(page).toHaveURL(`${SITE_URL}/`);
   await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+});
+
+/** The heading of the version that only GitHub's answer knows, on a release notes page. */
+const LIVE = 'v9.1.0-rc.3';
+const liveEntry = (page: Page) => page.locator(`article[id="${LIVE}"]`);
+
+for (const site of SITE_NOTES_PAGES) {
+  test.describe(site.title, () => {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      test(`axe: zero violations of WCAG 2.2 AA, with a version added from GitHub (${colorScheme} colours)`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme });
+        await open(page, site);
+        await expect(page.locator('html')).toHaveAttribute('lang', site.locale);
+        await expect(liveEntry(page)).toBeVisible();
+        await expectNoAxeViolationsAtRest(page);
+      });
+    }
+
+    test('a version published after the build is added on top, as text and with its own links', async ({ page }) => {
+      await open(page, site);
+      const entry = liveEntry(page);
+      // Newest first: above everything the build knew, in the list and in the contents.
+      await expect(page.locator('[data-notes] article').first()).toHaveAttribute('id', LIVE);
+      await expect(page.locator('[data-notes-toc] a').first()).toHaveAttribute('href', `#${LIVE}`);
+      await expect(entry.getByRole('heading', { level: 2 })).toContainText('9.1.0-rc.3');
+      // The note in the page's language; its markup is text, never an element.
+      const note = entry.locator('li');
+      await expect(note).toHaveCount(1);
+      await expect(note).toContainText(site.locale === 'nl' ? 'Een fout met <b>vet</b> is weg.' : 'A fault with <b>bold</b> is gone.');
+      await expect(entry.locator('b')).toHaveCount(0);
+      // The links are the page's own: the release by its tag, the pull request by its number.
+      await expect(entry.locator('.entry__meta a')).toHaveAttribute(
+        'href',
+        'https://github.com/3Corners-Labs/OpenPlanner/releases/tag/v9.1.0-rc.3',
+      );
+      await expect(entry.locator('.entry__pr')).toHaveAttribute('href', 'https://github.com/3Corners-Labs/OpenPlanner/pull/77');
+      // A release without the block (v9.0.0 in the answer) adds nothing.
+      await expect(page.locator('article[id="v9.0.0"]')).toHaveCount(0);
+    });
+
+    test('a link to a version that was added just now lands on it', async ({ page }) => {
+      await page.goto(`${SITE_URL}${site.path}#${LIVE}`, { waitUntil: 'networkidle' });
+      await expect(liveEntry(page)).toBeInViewport();
+    });
+
+    test('keyboard: the skip link comes first, the list of versions leads to a version', async ({ page }) => {
+      await open(page, site);
+      await page.keyboard.press('Tab');
+      await expect(page.locator('a.skip')).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(/#main$/);
+      const first = page.locator('[data-notes-toc] a').first();
+      await tabTo(page, first);
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(new RegExp(`#${LIVE.replaceAll('.', '\\.')}$`));
+      await expect(liveEntry(page)).toBeInViewport();
+    });
+
+    test('320 px: the content reflows without scrolling sideways (1.4.10)', async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await open(page, site);
+      await expect(liveEntry(page)).toBeVisible();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+      await expectNoAxeViolationsAtRest(page);
+    });
+
+    test('privacy: no cookie, no storage, no request beyond the page and GitHub', async ({ page, context }) => {
+      const origins = new Set<string>();
+      page.on('request', (request) => {
+        if (request.url().startsWith('data:')) return;
+        origins.add(new URL(request.url()).origin);
+      });
+      await open(page, site);
+      await expect(liveEntry(page)).toBeVisible();
+      expect(await context.cookies()).toEqual([]);
+      expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
+      expect([...origins].sort()).toEqual([GITHUB_API, new URL(SITE_URL).origin].sort());
+    });
+  });
+}
+
+test('the release notes pages link to each other and keep the version', async ({ page }) => {
+  await page.goto(`${SITE_URL}/release-notes/#${LIVE}`, { waitUntil: 'networkidle' });
+  await page.locator('a.lang').click();
+  await expect(page).toHaveURL(`${SITE_URL}/en/release-notes/#${LIVE}`);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(liveEntry(page)).toBeInViewport();
+  await page.locator('a.lang').click();
+  await expect(page).toHaveURL(`${SITE_URL}/release-notes/#${LIVE}`);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+});
+
+test('the main page leads to the release notes', async ({ page }) => {
+  await page.goto(`${SITE_URL}/`);
+  await page.locator('#releases-title').scrollIntoViewIfNeeded();
+  await page.locator('a[href="/release-notes/"]').first().click();
+  await expect(page).toHaveURL(`${SITE_URL}/release-notes/`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });

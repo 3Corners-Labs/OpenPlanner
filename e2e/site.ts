@@ -2,7 +2,7 @@
  * The public website's pages under test (ADR 0087 step 2): the build of `site/` served by
  * host/serve-site.mjs. Unlike pages.json these pages are on another origin than the app and
  * their language is the path (`/` Dutch, `/en/` English), not `?lang=` (ADR 0087 point 3), so
- * they have their own short list. tests/site.spec.ts and scripts/lighthouse.mjs both read it.
+ * they have their own short lists. tests/site.spec.ts and scripts/lighthouse.mjs both read it.
  */
 import { existsSync } from 'node:fs';
 
@@ -22,6 +22,16 @@ export interface SitePage {
 export const SITE_PAGES: readonly SitePage[] = [
   { locale: 'nl', path: '/', title: 'website (nl)' },
   { locale: 'en', path: '/en/', title: 'website (en)' },
+];
+
+/**
+ * The release notes per version and per release candidate (ADR 0142): a page of its own in each
+ * language, without the demo and the tour, so tests/site.spec.ts walks it with its own tests.
+ * Lighthouse reads both lists.
+ */
+export const SITE_NOTES_PAGES: readonly SitePage[] = [
+  { locale: 'nl', path: '/release-notes/', title: 'website release notes (nl)' },
+  { locale: 'en', path: '/en/release-notes/', title: 'website release notes (en)' },
 ];
 
 /**
