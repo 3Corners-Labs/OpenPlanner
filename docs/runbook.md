@@ -2042,9 +2042,10 @@ TransIP AutoGit (panel: *Shared Hosting* → openplanner.nl → *Advanced* → *
 production branch on every push: it needs `.autogit.yml` in the repository root, which the
 script writes from `site/deploy/autogit.yml`, and serves `www/`. It keeps the two newest
 releases. First push on 2026-11-01: deployed, `www` pointing at the release. HTTPS for
-openplanner.nl still has to be switched on in the panel (*SSL*, Let's Encrypt for the apex and
-`www`); until then port 443 answers with another domain's certificate and a placeholder page,
-and http redirects there.
+openplanner.nl and `www` is on in the panel (*SSL*, Let's Encrypt) and http redirects to https;
+`.htaccess` adds HSTS (one year) and sends `www` to the apex (ADR 0113 step 4b). If the
+certificate ever lapses, visitors who saw the header cannot reach the site until it is back:
+renew before sending a release, and check with `curl -sI https://openplanner.nl/`.
 
 ### The recorded walkthrough (ADR 0087 step 3)
 
