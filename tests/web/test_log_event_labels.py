@@ -5,7 +5,7 @@ import pytest
 from app.admin.audit_routes import EVENT_LABELS
 from app.domain.authorization import ApiScope, Permission
 from app.domain.log_events import ENTRIES, LogCategory
-from app.i18n import CATALOGUE_DIR, load_catalogues
+from app.i18n import CATALOGUE_DIR, load_catalogues, placeholders
 from app.web.log_event_labels import LOG_EVENT_LABELS
 from tests.support.locales import REQUIRED_LOCALES
 
@@ -40,3 +40,11 @@ def test_every_label_is_translated(locale: str) -> None:
 
 def test_a_label_is_named_after_its_action() -> None:
     assert {a: k for a, k in LOG_EVENT_LABELS.items() if k != f"log.event.{a}"} == {}
+
+
+@pytest.mark.parametrize("locale", REQUIRED_LOCALES)
+def test_a_label_carries_no_field_of_the_event(locale: str) -> None:
+    """The portal calls `_(key)` without values: a placeholder would show as written."""
+    catalogue = load_catalogues(CATALOGUE_DIR)[locale]
+
+    assert {k for k in LOG_EVENT_LABELS.values() if placeholders(catalogue[k]) - {"agent"}} == set()
