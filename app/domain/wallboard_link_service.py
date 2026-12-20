@@ -94,6 +94,7 @@ class WallboardLinkService:
         default_networks: The organisation's default ACL (``reporting_wallboard_link_networks``,
             class D), parsed; an empty tuple is any network.
         max_days: ``reporting_wallboard_link_max_days`` (class C), read each time.
+        system_log: Writes the one-off warning for the first refusal of a link (last argument).
     """
 
     def __init__(
