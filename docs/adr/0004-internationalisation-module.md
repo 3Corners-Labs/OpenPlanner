@@ -115,7 +115,7 @@ without a restart.
 | 1 | Core, `nl`/`en` catalogues, negotiation, switcher (§1–§6) | #1, #19, #85 | built |
 | 2 | Group texts (`group_texts`, §7 last bullet) | #29 | built |
 | 3 | Organisation overrides: store, cached source, editor (§4 step 1, §7 org_admin, §9) | #168 | merged |
-| 4a | Global (superuser) overrides and `.po` export and import for the shipped languages (§4 step 2, §7); migration 0124; also the open step 2 of ADR 0074 (product owner, 2026-12-19); the revision counter is replaced by the 5 s re-read of ADR 0074 §5 | #1017 | merged |
+| 4a | Global (superuser) overrides and `.po` export and import for the shipped languages (§4 step 2, §7); migration 0125; also the open step 2 of ADR 0074 (product owner, 2026-12-19); the revision counter is replaced by the 5 s re-read of ADR 0074 §5 | #1017 | merged |
 | 4b | Enable and add languages in the portal: `locales` table, a dynamic list of languages, the switcher label from `language.autonym` (§7 first bullet) | | follow-up |
 | 4c | The platform's texts in the configuration package (ADR 0099): a kind under `platform` with a texts map; until then `global_texts` is listed as state and only the `.po` export moves them | | follow-up |
 
@@ -124,7 +124,7 @@ without a restart.
 - **Where:** Platform › Advanced settings › Texts (`/admin/settings/texts`, ADR 0047, ADR 0101), a
   sub-tab of the existing screen; no new top-level entry. Permission `texts.global.manage`,
   locked to the superuser (ADR 0014); a change needs a recent login.
-- **Store:** table `global_texts(locale, key, text)`, migration 0124, expand only. A text equal
+- **Store:** table `global_texts(locale, key, text)`, migration 0125, expand only. A text equal
   to the shipped text counts as "no override" and is deleted.
 - **Rules per text** (the rules of §8, enforced by `GlobalTextService`): plain text, at most
   2000 characters, no control characters, a line break only where the Dutch text has one,

@@ -13,6 +13,12 @@
 	# ACME HTTP-01 challenges on port 80 are still answered.
 	auto_https disable_redirects
 	admin 127.0.0.1:2019
+	# The proxy's own lines, also as JSON on its volume, where OpenPlanner's worker reads them,
+	# masks them and passes them to the system and security logs (ADR 0129 step 3). entrypoint.sh
+	# renders the `log openplanner` block only when the volume is writable, so a host without it
+	# still starts. Never an access log: there is none, and http.log.access is left out should
+	# one be added. The default log to stderr (docker compose logs proxy) stays as it is.
+	{$PROXY_LOG_DIRECTIVE}
 	servers {
 		protocols h1 h2
 		# Caddy sets no read timeouts by default; these stop slow-loris clients. No page

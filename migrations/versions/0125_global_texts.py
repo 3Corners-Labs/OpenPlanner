@@ -11,8 +11,8 @@ until the new image runs.
 
 Downgrade drops the table; the shipped texts apply again and what the superuser wrote is lost.
 
-Revision ID: 0124
-Revises: 0123
+Revision ID: 0125
+Revises: 0124
 Create Date: 2026-12-20 09:00:00.000000
 """
 
@@ -21,8 +21,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0124"
-down_revision: str | None = "0123"
+revision: str = "0125"
+down_revision: str | None = "0124"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

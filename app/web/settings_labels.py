@@ -61,6 +61,10 @@ SETTING_LABELS: dict[str, str] = {
     "reporting_staff_view_enabled": "settings.field.reporting_staff_view_enabled.label",
     "reporting_wallboard_refresh_seconds": "settings.field.reporting_wallboard_refresh_seconds.label",  # noqa: E501
     "reporting_wallboard_wait_alert_minutes": "settings.field.reporting_wallboard_wait_alert_minutes.label",  # noqa: E501
+    "contact_center_queue_service_level_seconds": "settings.field.contact_center_queue_service_level_seconds.label",  # noqa: E501
+    "contact_center_queue_max_wait_seconds": "settings.field.contact_center_queue_max_wait_seconds.label",  # noqa: E501
+    "contact_center_agent_capacity_form": "settings.field.contact_center_agent_capacity_form.label",  # noqa: E501
+    "contact_center_agent_capacity_conversation": "settings.field.contact_center_agent_capacity_conversation.label",  # noqa: E501
     "reporting_wallboard_display_links_enabled": "settings.field.reporting_wallboard_display_links_enabled.label",  # noqa: E501
     "reporting_wallboard_link_networks": "settings.field.reporting_wallboard_link_networks.label",
     "reporting_wallboard_link_pin_default": "settings.field.reporting_wallboard_link_pin_default.label",  # noqa: E501
@@ -113,6 +117,7 @@ SETTING_LABELS: dict[str, str] = {
     "proxy_read_body_timeout_seconds": "settings.field.proxy_read_body_timeout_seconds.label",
     "proxy_write_timeout_seconds": "settings.field.proxy_write_timeout_seconds.label",
     "proxy_idle_timeout_seconds": "settings.field.proxy_idle_timeout_seconds.label",
+    "proxy_log_lines_shown": "settings.field.proxy_log_lines_shown.label",
     "webhook_secret_overlap_minutes": "settings.field.webhook_secret_overlap_minutes.label",
     "rate_limit_agent_calls": "settings.field.rate_limit_agent_calls.label",
     "admin_session_hours": "settings.field.admin_session_hours.label",
@@ -242,6 +247,7 @@ TOPIC_LABELS: dict[Topic, str] = {
     Topic.CONFIRMATION: "settings.topic.confirmation",
     Topic.PARTICIPANT_LINK: "settings.topic.participant_link",
     Topic.PROXY: "settings.topic.proxy",
+    Topic.CONTACT_CENTER: "settings.topic.contact_center",
 }
 """The heading of every topic."""
 

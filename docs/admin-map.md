@@ -121,9 +121,11 @@ setting's on an organisation screen; a test fails otherwise.
 | `booking_form` | Settings | `/admin/settings/values#topic-booking_form` |
 | `confirmation` | Settings | `/admin/settings/values#topic-confirmation` |
 | `participant_link` | Settings | `/admin/settings/values#topic-participant_link` |
+| `contact_center` | Settings | `/admin/settings/values#topic-contact_center` |
 | `retention` | Settings | `/admin/organisations/{org}/settings#topic-retention` |
 | `display` | Settings | `/admin/organisations/{org}/settings#topic-display` |
 | `staff` | Settings | `/admin/organisations/{org}/settings#topic-staff` |
 | `planner` | Settings | `/admin/organisations/{org}/settings#topic-planner` |
 | `booking_form` | Settings | `/admin/organisations/{org}/settings#topic-booking_form` |
 | `confirmation` | Settings | `/admin/organisations/{org}/settings#topic-confirmation` |
+| `contact_center` | Settings | `/admin/organisations/{org}/settings#topic-contact_center` |

@@ -23,8 +23,9 @@ A connection of another kind, or one without both OAuth secrets, gives no dispat
 organisation's tasks then wait for it and never go to the installation's tenant
 (``DispatcherChoice``).
 
-The same signed-in tokens read the tenant's configuration for provisioning (ADR 0132 step 1,
-``ContactCenterProvisioning``); nothing is written there.
+The same signed-in tokens read the tenant's configuration for provisioning and, for *Apply*,
+create objects in it (ADR 0132 steps 1-2, ``ContactCenterProvisioning``). A token the platform
+refuses is refreshed once and the call repeated, for the reads as for the writes.
 """
 
 import hashlib
@@ -48,7 +49,12 @@ from app.adapters.webex_meetings import WebexMeetings
 from app.adapters.webhook_registration import secret_update
 from app.adapters.webhooks import WXCC_INBOUND
 from app.adapters.wxcc import DESCRIPTOR, WxccTasks, wxcc_tasks
-from app.adapters.wxcc_provisioning import read_inventory
+from app.adapters.wxcc_provisioning import (
+    WxccWriter,
+    configuration_base,
+    read_inventory,
+    reading,
+)
 from app.adapters.wxcc_provisioning import wanted as wxcc_wanted
 from app.domain.contact_center import ContactCenterKind, Registration
 from app.domain.contact_center_provisioning import GroupNeeds, Inventory, Wanted
@@ -324,17 +330,55 @@ class OrganisationWxcc:
     async def inventory(self, organisation_id: int) -> Inventory | None:
         """Read the organisation's tenant with its own Service App; ``None`` without tokens.
 
+        The reads go through ``AuthorizedClient``, which refreshes a refused token once
+        (ADR 0132 step 2) and writes each call to the request log.
+
         Raises:
-            IntegrationError: When the token is refused or the tenant cannot be read.
+            IntegrationError: When the token is refused twice or the tenant cannot be read.
         """
+        found = await self._provisioning_client(organisation_id)
+        if found is None:
+            return None
+        client, base_url = found
+        return await read_inventory(reading(client), base_url)
+
+    async def writer(self, organisation_id: int, organisation: str) -> WxccWriter | None:
+        """Return what creates objects in the organisation's tenant; ``None`` without tokens.
+
+        Its calls go through ``AuthorizedClient``, which refreshes a refused token once. A
+        conversation's asset gets the organisation's message address and its current secret,
+        read from the sealed record and never shown (ADR 0132 point 9).
+
+        Raises:
+            IntegrationError: When the token is refused twice or the tenant cannot be reached.
+        """
+        found = await self._provisioning_client(organisation_id)
+        if found is None:
+            return None
+        client, base_url = found
+        base = await configuration_base(reading(client), base_url)
+        secrets = await self._connections.message_secrets(
+            organisation_id, ContactCenterKind.WEBEX_CC
+        )
+        webhook = (
+            (WXCC_INBOUND.messages_url(self._webhook_base, organisation), secrets.current)
+            if secrets is not None and secrets.current
+            else None
+        )
+        return WxccWriter(client, base, webhook)
+
+    async def _provisioning_client(
+        self, organisation_id: int
+    ) -> tuple[AuthorizedClient, str] | None:
+        """Return a client with the organisation's Service App and its API host, or ``None``."""
         credentials = await self._connections.credentials(organisation_id)
         if credentials is None:
             return None
         built = await self._build(organisation_id, credentials, ContactCenterKind.WEBEX_CC)
         if built is None:
             return None
-        token = await built.tokens.access_token()
-        return await read_inventory(self._http, token, credentials.api_base_url)
+        client = AuthorizedClient(self._http, built.tokens, self._request_log)
+        return client, credentials.api_base_url
 
     async def _build(
         self, organisation_id: int, credentials: ConnectionCredentials, kind: ContactCenterKind

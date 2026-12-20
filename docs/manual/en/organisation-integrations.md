@@ -330,8 +330,8 @@ With a connection of its own, the card shows the link **View the setup**. That p
 organisation's groups need in the contact center beside what is already there: skills, multimedia
 profile, site, teams, queues, channels, assets and entry points. Opened, the page shows only what
 is needed. **Compare with the contact center** reads the contact center, with the organisation's
-own Service App, and shows for each object whether it is there. The page creates, changes and
-deletes nothing.
+own Service App, and shows for each object whether it is there. Comparing creates, changes and
+deletes nothing; **Apply** (below) makes what is missing.
 
 What OpenPlanner needs follows from its own data:
 
@@ -341,9 +341,13 @@ What OpenPlanner needs follows from its own data:
 - a channel per kind of task: the channel the group names, else a channel with the prefix;
 - an asset and an entry point per channel and business address.
 
-Every name starts with the **prefix**, for now the organisation's short name in upper case. A
-channel a group names itself keeps that name; the page marks it *Name from the group, without the
-prefix*.
+Every name starts with the **prefix**. You choose it on the card, under **Prefix**: 2 to 20
+characters, only upper-case letters A-Z, digits and `_` (no `-`). Without a choice it is the
+organisation's short name in upper case, without `-` (`acme-demo` becomes `ACMEDEMO`). A prefix that
+equals another organisation's, continues it with `_` (`ACME_2` beside `ACME`) or is continued by it
+with `_` is refused: OpenPlanner would otherwise take the other's objects for its own. Once **Apply**
+has made an object, the prefix is fixed; the card then shows it without a form. A channel a group
+names itself keeps that name; the page marks it *Name from the group, without the prefix*.
 
 Each object shows one of four words:
 
@@ -357,6 +361,30 @@ Each object shows one of four words:
   Contact Center admin role.
 
 A group without a business address needs no asset yet: you choose the address, on the group.
+
+#### Apply
+
+After a comparison without an error and without **Unknown**, the page shows **Apply**, when this
+installation allows it. The host's operators switch that on with
+`CONTACT_CENTER_PROVISIONING_WRITE`; when it is off, the page says so and only compares.
+The Service App then needs `cjp:config_write` next to `cjp:config_read`; without that scope the
+contact center refuses the first object and the result shows its reason.
+
+Apply makes each object that is **Missing** and carries the prefix, in the order of the page:
+skills, multimedia profile, site, teams, queues, channels and assets. It changes and deletes
+nothing that exists, and leaves an object **In the way** and a name from the group alone. Entry
+points come later, with their flow. The values an object gets are under
+*Overview › Settings › Contact center setup*: a queue's service level threshold and longest wait,
+and how many work items and conversations an agent handles at once. The queue of a group with a
+service that requires skills with a contact-center code routes on skills; the others to the agent
+longest available. A channel made fills the empty *Channel* field of its groups. A conversation's
+asset gets the message address and its secret; make that secret on this card first.
+
+Apply works on the plan you saw. When the contact center or the groups changed since, it makes
+nothing and shows the new plan. When the contact center refuses an object, it stops: what was made
+stays recorded, the contact center's reason is in the result, and an object that refers to
+something missing is skipped. Every object made or refused goes to the audit log, with its kind,
+name and the contact center's id. OpenPlanner renews an expired token itself, once per request.
 
 ## What is recorded
 

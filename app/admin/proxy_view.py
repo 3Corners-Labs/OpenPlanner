@@ -18,9 +18,13 @@ from fastapi import Request
 
 from app.adapters.live_settings import LiveSettings
 from app.adapters.settings_report import SettingState
+from app.admin.audit_routes import LEVEL_LABELS
 from app.admin.pages import admin_moment
+from app.domain.audit import Level
 from app.domain.errors import ErrorCode
 from app.domain.own_certificate import SOURCE_KEY, SOURCES, OwnCertificate, SourceStatus
+from app.domain.ports import ProxyLog
+from app.domain.proxy_log import parse_lines
 from app.domain.proxy_settings import LOCK_TIMEOUTS, NETWORKS_KEY, TIMEOUTS, Result
 from app.domain.proxy_settings_service import ProxySettingsService
 from app.domain.tls_source import CertificateSourceService
@@ -237,3 +241,48 @@ def proxy_view(
         error,
         report.protocol_networks,
     )
+
+
+@dataclass(frozen=True)
+class ProxyLineRow:
+    """One of the proxy's latest log lines on System status (ADR 0129 step 3), masked.
+
+    Attributes:
+        at: When the proxy wrote it, in the viewer's time zone.
+        level: Its level, in the viewer's language.
+        chip: The chip's kind for that level.
+        logger: The proxy's logger that wrote it.
+        message: The masked message.
+    """
+
+    at: str
+    level: str
+    chip: str
+    logger: str
+    message: str
+
+
+_CHIPS = {Level.WARNING: "warning", Level.ERROR: "danger", Level.CRITICAL: "danger"}
+
+
+def proxy_lines(request: Request, locale: RequestLocale, count: int) -> list[ProxyLineRow] | None:
+    """Return the proxy's latest ``count`` lines, newest first; ``None`` without a bundled proxy.
+
+    The lines are masked as the worker masks them before they reach the logs: addresses become
+    caller pseudonyms, paths and URLs are left out (``app.domain.proxy_log``).
+    """
+    if not request.app.state.settings.tls_proxy_bundled:
+        return None
+    source: ProxyLog = request.app.state.proxy_log
+    pseudonyms = request.app.state.client_pseudonyms
+    lines = parse_lines(source.tail(count), pseudonyms, request.app.state.clock.now())
+    return [
+        ProxyLineRow(
+            admin_moment(request, locale, line.at),
+            locale.gettext(LEVEL_LABELS[line.level]),
+            _CHIPS.get(line.level, ""),
+            line.logger,
+            line.message,
+        )
+        for line in reversed(lines)
+    ]

@@ -640,6 +640,19 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
             200, 403, 403, 403, 403, 403, 403
         ),
     },
+    # ADR 0132 step 2: Apply under the same right; with the write switch off (the default) it
+    # makes nothing and renders the page with the reason, so the superuser gets a 200.
+    "POST /admin/organisations/{org}/integrations/contact-center/provisioning/apply": {
+        "/admin/organisations/demo/integrations/contact-center/provisioning/apply": statuses(
+            200, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    # ADR 0132 point 2: the prefix; an empty one is refused and sent back to the card (303).
+    "POST /admin/organisations/{org}/integrations/contact-center/prefix": {
+        "/admin/organisations/demo/integrations/contact-center/prefix": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
     "POST /admin/organisations/{org}/integrations/email": {
         "/admin/organisations/demo/integrations/email": statuses(422, 403, 403, 403, 403, 403, 403),
     },

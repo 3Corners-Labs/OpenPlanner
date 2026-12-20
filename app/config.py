@@ -581,6 +581,15 @@ class Settings(BaseSettings):
     # Rate limits on public endpoints (CLAUDE.md security baseline).
     rate_limit_enabled: bool = True
 
+    # ADR 0132 step 2 (class B): whether *Apply* may create objects in an organisation's contact
+    # center at all; off, the portal only plans. The objects' values are the organisation's
+    # (class D): a queue's service level and longest wait, an agent's capacity per task kind.
+    contact_center_provisioning_write: bool = False
+    contact_center_queue_service_level_seconds: int = Field(default=60, ge=1, le=3600)
+    contact_center_queue_max_wait_seconds: int = Field(default=3600, ge=60, le=86400)
+    contact_center_agent_capacity_form: int = Field(default=1, ge=1, le=5)
+    contact_center_agent_capacity_conversation: int = Field(default=1, ge=1, le=5)
+
     # ADR 0085 point 7 (class B, kill switch): off stops every log destination without deleting
     # its configuration, for an incident in which the platform's own traffic is the problem.
     log_shipping_enabled: bool = True
@@ -715,6 +724,8 @@ class Settings(BaseSettings):
     proxy_read_body_timeout_seconds: int = Field(default=30, ge=10, le=3600)
     proxy_write_timeout_seconds: int = Field(default=60, ge=10, le=3600)
     proxy_idle_timeout_seconds: int = Field(default=120, ge=10, le=3600)
+    # Class C: the proxy's latest log lines on System status (ADR 0129 step 3).
+    proxy_log_lines_shown: int = Field(default=20, ge=5, le=100)
     proxy_status_dir: Path = Path("proxy-status")
     # Class C: the worker checks every group with a Webex host whose latest integration check
     # is older than this many hours, and records a system event on failure (ADR 0065 step 2).

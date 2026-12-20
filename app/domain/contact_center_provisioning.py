@@ -1,6 +1,7 @@
 """What an organisation's contact center needs, and what it holds (ADR 0132, step 1: *Plan*).
 
-The model and the comparison; ``contact_center_provisioning_service`` runs them:
+The model, the comparison and the rules of *Apply* (step 2); ``contact_center_provisioning_service``
+runs them:
 
     plan(org) ─► authorise integrations.manage ─► the organisation's own connection
               ─► its contact-center groups and its skills with a contact-center code
@@ -8,9 +9,15 @@ The model and the comparison; ``contact_center_provisioning_service`` runs them:
               ─► the platform's adapter: what the tenant holds, read only (``inventory``)
               ─► ``compare``: per object exists, missing, in the way or unknown
 
-Nothing is written at the platform. The domain owns the model and the comparison; which objects
-a platform needs for a group, and how they are named, is its adapter's (each platform its own
-objects, as each describes its own routing attributes, ADR 0032 point 4).
+    apply(org, shown) ─► the switch ─► plan again ─► the plan shown (``plan_digest``)?
+              ─► the prefix fixed (``prefixes_overlap`` with no other organisation's)
+              ─► per missing object that carries the prefix (``to_create``): create, record,
+                 audit, fill the groups' empty field (``Wanted.fills``); stop at a refusal
+
+*Plan* writes nothing at the platform; *Apply* only creates, never changes or deletes. The
+domain owns the model and the comparison; which objects a platform needs for a group, and how
+they are named, is its adapter's (each platform its own objects, as each describes its own
+routing attributes, ADR 0032 point 4).
 
 An object is matched on what makes it work, not on its name alone (``Wanted.match``): an asset on
 the group's channel with the group's business address is the group's asset, whoever made it and
@@ -18,14 +25,21 @@ whatever it is called (ADR 0132 point 5). A name that is taken by an object that
 *in the way*. A kind whose listing could not be read is *unknown*, never *missing*.
 """
 
+import hashlib
+import json
+import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
+from datetime import datetime
 from enum import StrEnum
 
 from app.domain.contact_center import ContactCenterRouting, TaskKind
 
-PREFIX_MAX = 20
-"""The longest prefix (ADR 0132, *Settings*)."""
+PREFIX_MIN, PREFIX_MAX = 2, 20
+"""The shortest and the longest prefix (ADR 0132, *Settings*)."""
+PREFIX_PATTERN = re.compile(r"[A-Z0-9_]+")
+"""What a prefix is made of: upper-case letters, digits and ``_``, never ``-`` (the product owner,
+2026-12-19), so that a ``-`` or a space after it always ends it."""
 PREFIX_JOINS = ("_", "-", " ")
 """What may follow the prefix in a name that carries it (a safety rule, ADR 0132 *Settings*)."""
 
@@ -54,7 +68,8 @@ class ObjectState(StrEnum):
     MISSING = "missing"
     """Nothing of its kind matches it and its name is free."""
     IN_THE_WAY = "in_the_way"
-    """Its name is taken by an object that does not match, or the match has another detail."""
+    """Its name is taken by an object that does not match, or the match has another detail, or
+    its own groups ask two different objects under that name (``Wanted.conflict``)."""
     UNKNOWN = "unknown"
     """Its kind could not be read; nothing is said about it."""
 
@@ -79,10 +94,13 @@ class GroupNeeds:
     Attributes:
         slug: The group's slug: part of the names of its own objects.
         routing: The group's routing at the platform (ADR 0032): its task kind and attributes.
+        skills_based: Whether a service of the group requires skills, so its queue routes on
+            them; else to the agent longest available (ADR 0132 point 1).
     """
 
     slug: str
     routing: ContactCenterRouting
+    skills_based: bool = False
 
     @property
     def task_kind(self) -> TaskKind:
@@ -102,6 +120,14 @@ class Wanted:
             lower case: a name, or a channel and an address).
         detail: What it must also have, such as a channel type; ``""`` asks nothing.
         groups: The slugs of the groups that need it, sorted.
+        needs: The wanted objects (kind and wanted name) it refers to, so they are made first;
+            *Apply* skips it while one of them is not there (ADR 0132 point 3).
+        spec: What else its platform needs to make it, as the adapter's own words (a queue's
+            routing, an asset's business address); the domain never reads it.
+        fills: The routing attribute of its groups that names it, filled with its name when
+            *Apply* makes it and the field is empty (ADR 0132 point 5); ``""``: none.
+        conflict: Whether its groups ask two different things under this one name (a channel
+            two kinds of task share): it is in the way of itself and never made.
     """
 
     kind: ObjectKind
@@ -109,6 +135,14 @@ class Wanted:
     match: str
     detail: str = ""
     groups: tuple[str, ...] = ()
+    needs: tuple[tuple[ObjectKind, str], ...] = ()
+    spec: tuple[tuple[str, str], ...] = ()
+    fills: str = ""
+    conflict: bool = False
+
+    def spec_value(self, key: str) -> str:
+        """Return the value of ``key`` in ``spec``; ``""`` when it has none."""
+        return next((value for name, value in self.spec if name == key), "")
 
 
 @dataclass(frozen=True)
@@ -120,12 +154,14 @@ class Found:
         name: Its name at the platform.
         match: Its key, made by the adapter the way it makes ``Wanted.match``.
         detail: Its detail, such as a channel type.
+        ident: The platform's id: what *Apply* refers to when another object needs it.
     """
 
     kind: ObjectKind
     name: str
     match: str
     detail: str = ""
+    ident: str = ""
 
 
 @dataclass(frozen=True)
@@ -153,6 +189,8 @@ class PlanLine:
         groups: The groups that need it.
         carries_prefix: Whether its wanted name carries the organisation's prefix, so that
             OpenPlanner may make it under that name (ADR 0132 point 2).
+        found_id: The platform's id of the object that matches it; ``None`` when none.
+        wanted: The wanted object itself, so the digest covers what *Apply* would make of it.
     """
 
     kind: ObjectKind
@@ -161,6 +199,8 @@ class PlanLine:
     found_name: str | None
     groups: tuple[str, ...]
     carries_prefix: bool
+    found_id: str | None = None
+    wanted: Wanted | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -191,11 +231,27 @@ class ProvisioningPlan:
 def default_prefix(organisation: str) -> str:
     """Return the prefix of an organisation without one of its own: its slug in upper case.
 
-    The slug's grammar (``a-z``, ``0-9``, ``-``) leaves a valid prefix once it is cut to
-    ``PREFIX_MAX`` and stripped of a trailing ``-``; a one-letter slug is doubled to reach two.
+    The slug's grammar (``a-z``, ``0-9``, ``-``) leaves a valid prefix once each ``-`` is left
+    out (``acme-demo`` gives ``ACMEDEMO``, the product owner, 2026-12-19) and it is cut to
+    ``PREFIX_MAX``; a one-letter slug is doubled to reach two.
     """
-    prefix = organisation.upper()[:PREFIX_MAX].rstrip("-")
-    return prefix if len(prefix) > 1 else (prefix * 2 or "OP")
+    prefix = organisation.upper().replace("-", "")[:PREFIX_MAX]
+    return prefix if len(prefix) >= PREFIX_MIN else (prefix * 2 or "OP")
+
+
+def valid_prefix(prefix: str) -> bool:
+    """Whether ``prefix`` is 2 to 20 characters of ``A-Z``, ``0-9`` and ``_`` (ADR 0132)."""
+    return PREFIX_MIN <= len(prefix) <= PREFIX_MAX and PREFIX_PATTERN.fullmatch(prefix) is not None
+
+
+def prefixes_overlap(first: str, second: str) -> bool:
+    """Whether one prefix carries the other's names: equal, or one continues the other with ``_``.
+
+    ``_`` is both part of a prefix and a join (``PREFIX_JOINS``), so ``DEMO`` carries the names
+    of ``DEMO_X``, whichever was chosen first (ADR 0132, *Consequences*). ``-`` and a space are
+    never part of a prefix, so they cannot make two prefixes overlap.
+    """
+    return first == second or first.startswith(second + "_") or second.startswith(first + "_")
 
 
 def carries_prefix(name: str, prefix: str) -> bool:
@@ -216,8 +272,16 @@ def compare(wanted: Iterable[Wanted], inventory: Inventory, prefix: str) -> tupl
 
 
 def _line(item: Wanted, inventory: Inventory, prefix: str) -> PlanLine:
-    """Return the plan line of one wanted object."""
+    """Return the plan line of one wanted object, carrying it (``PlanLine.wanted``)."""
+    line = _state(item, inventory, prefix)
+    return replace(line, wanted=item)
+
+
+def _state(item: Wanted, inventory: Inventory, prefix: str) -> PlanLine:
+    """Return where one wanted object stands, without the object itself."""
     own = carries_prefix(item.name, prefix)
+    if item.conflict:
+        return PlanLine(item.kind, item.name, ObjectState.IN_THE_WAY, None, item.groups, own)
     if item.kind in inventory.unreadable:
         return PlanLine(item.kind, item.name, ObjectState.UNKNOWN, None, item.groups, own)
     same_kind = [found for found in inventory.found if found.kind is item.kind]
@@ -228,7 +292,7 @@ def _line(item: Wanted, inventory: Inventory, prefix: str) -> PlanLine:
             if not item.detail or match.detail == item.detail
             else ObjectState.IN_THE_WAY
         )
-        return PlanLine(item.kind, item.name, state, match.name, item.groups, own)
+        return PlanLine(item.kind, item.name, state, match.name, item.groups, own, match.ident)
     name = item.name.casefold()
     taken = next((found for found in same_kind if found.name.casefold() == name), None)
     if taken is not None:
@@ -243,3 +307,164 @@ def plan_kinds(lines: Sequence[PlanLine]) -> list[tuple[ObjectKind, list[PlanLin
         for kind in ObjectKind
         if any(line.kind is kind for line in lines)
     ]
+
+
+APPLY_KINDS = frozenset(ObjectKind) - {ObjectKind.ENTRY_POINT}
+"""What *Apply* makes in step 2: everything but the entry points, which come with their flow in
+step 3 (ADR 0132, *Build status*)."""
+
+
+class ApplyOutcome(StrEnum):
+    """What *Apply* did with one missing object."""
+
+    CREATED = "created"
+    """Made at the platform and recorded."""
+    FAILED = "failed"
+    """The platform refused it; nothing after it was tried."""
+    BLOCKED = "blocked"
+    """Not tried: an object it refers to is not there (in the way, or refused before)."""
+
+
+class ApplyStop(StrEnum):
+    """Why *Apply* made nothing, or stopped before the end."""
+
+    DISABLED = "disabled"
+    """The installation writes into no contact center (``CONTACT_CENTER_PROVISIONING_WRITE``)."""
+    NOT_READY = "not_ready"
+    """The tenant could not be read whole, or no writer can be had: nothing unread is made."""
+    CHANGED = "changed"
+    """The tenant or the groups changed since the plan that was shown; the page plans again."""
+    PREFIX_TAKEN = "prefix_taken"
+    """Another organisation's prefix overlaps this one (``prefixes_overlap``)."""
+    NOTHING = "nothing"
+    """No missing object carries the prefix."""
+    FAILED = "failed"
+    """A create was refused; the objects after it were not tried."""
+
+
+@dataclass(frozen=True)
+class ApplyLine:
+    """What *Apply* did with one object.
+
+    Attributes:
+        kind: Its kind.
+        name: Its name.
+        outcome: What was done.
+        platform_id: The platform's id of what was made; ``""`` otherwise.
+        error: The platform's code when it refused (``rejected_400``); ``""`` otherwise.
+        reason: The platform's own reason, with the asset's webhook values removed.
+        ambiguous: Whether the refusal left unknown if the platform made it (a timeout after
+            sending, a server error): the tenant read again decides.
+    """
+
+    kind: ObjectKind
+    name: str
+    outcome: ApplyOutcome
+    platform_id: str = ""
+    error: str = ""
+    reason: str = ""
+    ambiguous: bool = False
+
+
+@dataclass(frozen=True)
+class ApplyResult:
+    """What one press of *Apply* came to.
+
+    Attributes:
+        plan: The plan after it: read again when something was made.
+        lines: One line per object it tried or skipped, in the order they were taken.
+        stop: Why it made nothing or stopped early; ``None`` when it went to the end.
+    """
+
+    plan: ProvisioningPlan
+    lines: tuple[ApplyLine, ...] = ()
+    stop: ApplyStop | None = None
+
+
+@dataclass(frozen=True)
+class ProvisionedObject:
+    """An object OpenPlanner made in an organisation's contact center (ADR 0132 point 2).
+
+    Only a recorded object is ever removed (step 4), and only while its name carries the prefix.
+
+    Attributes:
+        kind: Its kind.
+        name: The name it was made with.
+        platform_id: The platform's id.
+        created_at: When it was made (UTC).
+    """
+
+    kind: ObjectKind
+    name: str
+    platform_id: str
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class ProvisioningValues:
+    """The organisation's settings that *Apply* gives the objects it makes (ADR 0132 *Settings*).
+
+    Attributes:
+        service_level_seconds: A queue's service level threshold.
+        max_wait_seconds: A queue's maximum time in queue.
+        capacity_form: How many work items an agent handles at once.
+        capacity_conversation: How many conversations an agent handles at once.
+    """
+
+    service_level_seconds: int
+    max_wait_seconds: int
+    capacity_form: int
+    capacity_conversation: int
+
+
+def plan_digest(plan: ProvisioningPlan) -> str:
+    """Return a digest of what ``plan`` showed, so *Apply* runs only on that plan (point 3).
+
+    It covers the prefix and per line the kind, name, state and what was found, and what *Apply*
+    would make of it (detail, groups, references, the adapter's spec, the field it fills): a
+    tenant or a group that changed in between, a flow that changes a queue's routing among them,
+    gives another digest.
+    """
+    shown = [plan.prefix, *[_shown(line) for line in plan.lines]]
+    return hashlib.sha256(json.dumps(shown).encode()).hexdigest()
+
+
+def _shown(line: PlanLine) -> list[object]:
+    """Return what the digest holds of one line."""
+    item = line.wanted
+    made = [item.detail, item.groups, item.needs, item.spec, item.fills] if item else []
+    return [line.kind, line.name, line.state, line.found_name or "", *made]
+
+
+def to_create(plan: ProvisioningPlan) -> list[PlanLine]:
+    """Return the lines *Apply* makes, in order: missing, carrying the prefix, of ``APPLY_KINDS``.
+
+    A name without the prefix (one a group chose) is the organisation's to make; an object in
+    the way is never touched.
+    """
+    return [
+        line
+        for line in plan.lines
+        if line.state is ObjectState.MISSING and line.carries_prefix and line.kind in APPLY_KINDS
+    ]
+
+
+def ready_to_apply(plan: ProvisioningPlan) -> bool:
+    """Whether ``plan`` was read whole: compared, without a problem and without unknown lines."""
+    return plan.compared and plan.problem is None and plan.count(ObjectState.UNKNOWN) == 0
+
+
+def apply_stop(plan: ProvisioningPlan, writes_allowed: bool) -> ApplyStop | None:
+    """Return why *Apply* would make nothing of ``plan``; ``None`` when it would make something.
+
+    The one rule for both the page (whether it offers the button, and else why not) and the
+    service (whether it goes ahead): the installation must write, the plan must have been read
+    whole, and something with the prefix must be missing.
+    """
+    if not writes_allowed:
+        return ApplyStop.DISABLED
+    if not ready_to_apply(plan):
+        return ApplyStop.NOT_READY
+    if not to_create(plan):
+        return ApplyStop.NOTHING
+    return None
