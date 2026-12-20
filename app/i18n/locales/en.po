@@ -6583,6 +6583,9 @@ msgstr "D · organisation"
 msgid "admin.settings.problem.simulator_enabled"
 msgstr "the simulator is not allowed in production."
 
+msgid "admin.settings.problem.database_postgresql"
+msgstr "PostgreSQL is not allowed in production until backup and retention by the database service are built."
+
 msgid "admin.settings.problem.tenancy_shared_unfinished"
 msgstr "shared mode for several data controllers is not allowed in production until every step of its design is built."
 
@@ -6735,6 +6738,15 @@ msgstr "Log level TRACE falls back after at most (hours)"
 
 msgid "settings.field.sql_slow_ms.label"
 msgstr "Trace a database statement slower than (milliseconds)"
+
+msgid "settings.field.database_lock_timeout_ms.label"
+msgstr "A writer waits for the database lock at most (milliseconds)"
+
+msgid "settings.field.database_statement_timeout_s.label"
+msgstr "PostgreSQL ends a statement running longer than (seconds)"
+
+msgid "settings.field.database_idle_in_transaction_timeout_s.label"
+msgstr "PostgreSQL ends a transaction that does nothing for (seconds)"
 
 msgid "settings.field.log_ship_batch_size.label"
 msgstr "Lines per delivery to a log destination (at most)"
@@ -9493,6 +9505,9 @@ msgstr "Wait until these bookings are over and remove MANAGEMENT_TOKEN_KEY_PREVI
 
 msgid "settings.field.max_font_unpacked_bytes.label"
 msgstr "Largest unpacked size of an uploaded font (bytes)"
+
+msgid "settings.field.text_import_max_mb.label"
+msgstr "Largest .po file with texts (MB)"
 
 msgid "settings.field.configuration_package_max_mb.label"
 msgstr "Largest configuration document (MB)"
@@ -16075,6 +16090,116 @@ msgstr "Load balancers at layer 4 that hand the visitor's address on with the PR
 msgid "admin.proxy.protocol.none"
 msgstr "The proxy reads no PROXY protocol."
 
+# ADR 0004 §7: the platform's own texts (Platform > Advanced settings > Texts).
+
+msgid "admin.settings.tab.texts"
+msgstr "Texts"
+
+msgid "admin.global_texts.title"
+msgstr "Texts of the platform"
+
+msgid "admin.global_texts.lead"
+msgstr "Here you change the texts of the whole platform, in every language, and add translations with a .po file. An organisation can still change a text for its own participants: that text comes first."
+
+msgid "admin.global_texts.languages"
+msgstr "Languages and how complete they are"
+
+msgid "admin.global_texts.language"
+msgstr "Language"
+
+msgid "admin.global_texts.translated"
+msgstr "Translated"
+
+msgid "admin.global_texts.own"
+msgstr "Own texts"
+
+msgid "admin.global_texts.actions"
+msgstr "Actions"
+
+msgid "admin.global_texts.complete"
+msgstr "{percent}% ({translated} of {total})"
+
+msgid "admin.global_texts.open"
+msgstr "Open texts"
+
+msgid "admin.global_texts.order"
+msgstr "The order of the texts: first the own text of a group or organisation, then the platform text you set here, then the text shipped with OpenPlanner."
+
+msgid "admin.global_texts.back"
+msgstr "Back to the languages"
+
+msgid "admin.global_texts.po.title"
+msgstr "Translating with a .po file"
+
+msgid "admin.global_texts.po.lead"
+msgstr "Download every text of this language as a .po file for a translator (Poedit, Weblate). The Dutch text stands above each text. Upload the translated file below."
+
+msgid "admin.global_texts.po.export"
+msgstr "Download .po file"
+
+msgid "admin.global_texts.po.import.title"
+msgstr "Upload a .po file"
+
+msgid "admin.global_texts.po.import.hint"
+msgstr "At most {max_mb} MB. Only translated lines are taken over, and a text equal to the shipped text stays the shipped text. If one line is invalid, nothing is saved."
+
+msgid "admin.global_texts.po.import.file"
+msgstr ".po file"
+
+msgid "admin.global_texts.po.import.button"
+msgstr "Upload and save"
+
+msgid "admin.global_texts.import.error_file"
+msgstr "This file is not a valid .po file, is empty or is larger than {max_mb} MB. Nothing was saved."
+
+msgid "admin.global_texts.import.error_entry"
+msgstr "The text with key {entry} is not allowed: the key does not exist, or the text is empty, too long or uses other {{placeholders}} than the Dutch text. Nothing was saved."
+
+msgid "admin.global_texts.find.title"
+msgstr "Find a text"
+
+msgid "admin.global_texts.find.label"
+msgstr "Search in keys and texts"
+
+msgid "admin.global_texts.find.button"
+msgstr "Search"
+
+msgid "admin.global_texts.sections"
+msgstr "Sections"
+
+msgid "admin.global_texts.section_counts"
+msgstr "{count} texts, {own} own"
+
+msgid "admin.global_texts.shown"
+msgstr "{count} texts, page {page}"
+
+msgid "admin.global_texts.none"
+msgstr "No texts found."
+
+msgid "admin.global_texts.save_hint"
+msgstr "Save your changes before you go to another page. An empty field, or the shipped text, brings the shipped text back."
+
+msgid "admin.global_texts.previous"
+msgstr "Previous page"
+
+msgid "admin.global_texts.next"
+msgstr "Next page"
+
+msgid "admin.global_texts.custom"
+msgstr "The platform's own text."
+
+msgid "admin.global_texts.dutch"
+msgstr "Dutch: {source}"
+
+msgid "admin.global_texts.error.text"
+msgstr "This text must not be empty, may have at most {max} characters and may only use these placeholders: {names}."
+
+msgid "admin.done.texts_imported"
+msgstr "The file was saved: {count} texts changed."
+
+msgid "authz.permission.texts_global_manage"
+msgstr "Change the platform's texts in every language"
+
 msgid "admin.settings.proxy_lines.title"
 msgstr "Latest lines of the proxy"
 
@@ -16360,3 +16485,27 @@ msgstr "per hour"
 
 msgid "admin.settings.bounds.per_day"
 msgstr "per day"
+
+msgid "authz.permission.integrations_view"
+msgstr "View the organisation's integrations"
+
+msgid "admin.org_integrations.view.lead"
+msgstr "The connections your organisation set up itself and what uses them. You read the state only: changes and tests are made by the administrator of the installation. Secrets are stored encrypted and never shown."
+
+msgid "admin.org_integrations.view.used_by"
+msgstr "What uses this connection"
+
+msgid "admin.org_integrations.view.webex_lead"
+msgstr "Webex Meetings for your organisation's services, and the contact center when it signs in with this connection."
+
+msgid "admin.org_integrations.view.contact_center_lead"
+msgstr "The connection to the contact center that receives bookings as tasks."
+
+msgid "admin.org_integrations.view.email_lead"
+msgstr "The mail server that sends messages to participants."
+
+msgid "admin.org_integrations.view.sms_lead"
+msgstr "The SMS service for messages to participants."
+
+msgid "admin.org_integrations.view.alerts_lead"
+msgstr "The Webex bot that sends alerts to the team."

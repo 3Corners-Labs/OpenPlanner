@@ -185,6 +185,7 @@ class State:
     channel_secrets: dict[tuple[int, ChannelKind], str] = field(default_factory=dict)
     group_texts: dict[int, dict[tuple[str, str], str]] = field(default_factory=dict)
     organisation_texts: dict[int, dict[tuple[str, str], str]] = field(default_factory=dict)
+    global_texts: dict[tuple[str, str], str] = field(default_factory=dict)
     release_check: ReleaseCheck | None = None
     running_versions: list[RunningVersion] = field(default_factory=list)
     release_listing: list[ListedRelease] = field(default_factory=list)
@@ -1151,6 +1152,15 @@ class InMemoryTransaction(ServiceRequestStore):
             for org, texts in self.state.organisation_texts.items()
             for (locale, key), text in texts.items()
         }
+
+    async def get_global_texts(self) -> dict[tuple[str, str], str]:
+        return dict(self.state.global_texts)
+
+    async def save_global_text(self, locale: str, key: str, text: str | None) -> None:
+        if text is None:
+            self.state.global_texts.pop((locale, key), None)
+        else:
+            self.state.global_texts[(locale, key)] = text
 
     async def get_all_group_terms(self) -> dict[tuple[int, str, str], str]:
         return {

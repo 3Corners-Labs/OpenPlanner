@@ -27,7 +27,7 @@ from app.admin.authz import AdminContext, RequirePermission
 from app.admin.forms import Field, FormData, Option, raise_refusal, read_form, redirect_done
 from app.admin.group_routes import group_page
 from app.admin.integration_views import installation_of
-from app.admin.pages import Locale, SameOrigin
+from app.admin.pages import Locale, SameOrigin, app_translator, checked_text_locale
 from app.domain.agent_term import MAX_TERM_LENGTH, MIN_TERM_LENGTH, TERM_KEYS, TERM_SINGULAR
 from app.domain.authorization import Permission
 from app.domain.channels import ChannelKind, ReminderRule
@@ -104,12 +104,6 @@ def messaging_service(request: Request) -> MessagingService:
     """Return the application's messaging service."""
     service: MessagingService = request.app.state.messaging_service
     return service
-
-
-def _translator(request: Request) -> Translator:
-    """Return the application's translator."""
-    translator: Translator = request.app.state.translator
-    return translator
 
 
 # --- reminders ------------------------------------------------------------------------------
@@ -398,7 +392,7 @@ def _sections(
     _: BoundGettext,
 ) -> list[TextSection]:
     """Return one section per message with the text in effect per block."""
-    translator = _translator(request)
+    translator = app_translator(request)
     organisation_id = context.group.group.organisation_id
     sections: dict[str, TextSection] = {}
     for block in MESSAGE_BLOCKS:
@@ -474,7 +468,7 @@ async def _texts_response(
     """Render the text editor of one locale."""
     stored = await messaging_service(request).texts(context.principal, context.group.group.slug)
     _ = locale.gettext
-    translator = _translator(request)
+    translator = app_translator(request)
     tabs = [
         LocaleTab(code, translator.gettext(code, "language.autonym"), code == text_locale)
         for code in translator.locales
@@ -494,17 +488,10 @@ async def _texts_response(
     )
 
 
-def _text_locale(request: Request, value: str) -> str:
-    """Return ``value`` if texts can be edited in it, else refuse with 404."""
-    if value not in _translator(request).locales:
-        raise RejectedRequest(404)
-    return value
-
-
 @router.get("/groups/{slug}/messages", response_class=HTMLResponse)
 async def messages(request: Request, slug: str, context: ManageTexts) -> Response:
     """Open the editor in the default locale."""
-    default = _translator(request).locales[0]
+    default = app_translator(request).locales[0]
     return RedirectResponse(f"/admin/groups/{slug}/messages/{default}", status_code=303)
 
 
@@ -513,7 +500,7 @@ async def messages_in(
     request: Request, locale: Locale, slug: str, text_locale: str, context: ManageTexts
 ) -> HTMLResponse:
     """Show the message texts of one locale."""
-    code = _text_locale(request, text_locale)
+    code = checked_text_locale(request, text_locale)
     return await _texts_response(request, locale, context, code, FormData({}, locale.gettext), 200)
 
 
@@ -527,9 +514,9 @@ async def save_messages(
     context: ManageTexts,
 ) -> Response:
     """Save the texts of one locale; an empty or unchanged default text keeps the default."""
-    code = _text_locale(request, text_locale)
+    code = checked_text_locale(request, text_locale)
     form = await read_form(request, locale)
-    translator = _translator(request)
+    translator = app_translator(request)
     organisation_id = context.group.group.organisation_id
     texts: dict[str, str | None] = {}
     for key in (*BLOCKS_BY_KEY, *TERM_KEYS):
