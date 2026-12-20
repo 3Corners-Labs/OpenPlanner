@@ -152,7 +152,7 @@ FLOWS: dict[str, Flow] = {
         "reverse proxy (open decision O7)"
     ),
     "## Flow: TLS termination (ADR 0030)": Flow((CHANGE, JOB)),
-    "## Flow: an external PostgreSQL database (ADR 0141 step 2)": Flow(
+    "## Flow: an external PostgreSQL database (ADR 0143 step 2)": Flow(
         no_event="a configuration by the operator and an infrastructure failure, not a caller's "
         "attack: a refused start-up or a busy lock leaves the existing `database_busy` answer and "
         "the `database.unreachable` warning, and nobody outside can reach the database directly"

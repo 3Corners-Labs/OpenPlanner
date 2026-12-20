@@ -42,7 +42,7 @@ def partial_where(predicate: str) -> dict[str, Any]:
     """Return the keyword arguments that make an index partial on every supported database.
 
     SQLite and PostgreSQL both build a partial index from a ``WHERE`` predicate, under a
-    different keyword (ADR 0141). Writing the predicate once, through this function, keeps the
+    different keyword (ADR 0143). Writing the predicate once, through this function, keeps the
     two from drifting apart.
 
     Args:

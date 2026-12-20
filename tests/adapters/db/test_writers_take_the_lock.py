@@ -1,7 +1,7 @@
 """No code in ``app/`` opens a transaction that could write without taking the write lock.
 
 On SQLite a stray writer is still serialised by the file lock; on PostgreSQL nothing would
-serialise it (ADR 0141 point 5). So every way to open a session or a connection is listed here
+serialise it (ADR 0143 point 5). So every way to open a session or a connection is listed here
 with the reason it only reads, and a new one fails this test until it is listed or goes through
 ``locked_session``.
 """
@@ -21,7 +21,7 @@ READS_ONLY = {
     "adapters/db/uow.py": "read() is the read-only transaction; locked_session is the writer",
     "adapters/db/updates.py": "last_running_version reads before the migration runs",
     "adapters/db/rotation.py": "counters of sealed values: reads only",
-    "adapters/db/maintenance.py": "SQLite pragmas (PostgreSQL branches come with ADR 0141 step 3)",
+    "adapters/db/maintenance.py": "SQLite pragmas (PostgreSQL branches come with ADR 0143 step 3)",
     "adapters/db/engine.py": "the reachability probe reads one row",
     "adapters/db/upgrade_fixture.py": "test tooling for a SQLite file: bulk insert and inspection",
 }

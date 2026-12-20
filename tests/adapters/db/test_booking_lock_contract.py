@@ -3,7 +3,7 @@
 The guarantee belongs to the unit of work, not to one database: whoever holds the write lock
 books the place, the others find it taken. The test states it through ``BookingService`` only,
 on the SQL adapter (separate connections, as separate processes would have), on PostgreSQL when
-a server is configured (ADR 0141), and on the in-memory fake: every database passes the one test.
+a server is configured (ADR 0143), and on the in-memory fake: every database passes the one test.
 """
 
 import asyncio

@@ -97,7 +97,7 @@ jobs:
       - name: pytest -m matrix
         run: make matrix
 
-  # ADR 0141 point 14: the write lock, the unit of work and the writers that select before they
+  # ADR 0143 point 14: the write lock, the unit of work and the writers that select before they
   # insert, against a real PostgreSQL server. The server is a service container; the tests
   # skip without TEST_POSTGRESQL_URL, so the `python` job above runs them as skipped.
   postgresql:
@@ -514,7 +514,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The PostgreSQL job (ADR 0141) is no required check of its own: this required job
+      # The PostgreSQL job (ADR 0143) is no required check of its own: this required job
       # carries it, so a red or skipped PostgreSQL job stops the merge queue.
       - name: the PostgreSQL job passed
         env:

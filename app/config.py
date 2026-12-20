@@ -209,16 +209,16 @@ class Settings(BaseSettings):
 
     environment: Literal["dev", "test", "prod"] = "prod"
     # The URL carries the password of an external database, so it is a secret (class A, also as
-    # DATABASE_URL_FILE; ADR 0141 point 10). ``DatabaseUrl`` is a ``str`` whose repr hides it.
+    # DATABASE_URL_FILE; ADR 0143 point 10). ``DatabaseUrl`` is a ``str`` whose repr hides it.
     database_url: Annotated[DatabaseUrl, PlainSerializer(masked, when_used="always")] = DatabaseUrl(
         "sqlite+aiosqlite:///data/booking.db"
     )
-    # ADR 0141 step 2 (class B): the CA that signs the database host's certificate (TLS is
+    # ADR 0143 step 2 (class B): the CA that signs the database host's certificate (TLS is
     # always on, host name checked, for a database on another machine); empty uses the system's.
     database_ssl_root_cert: Path | None = None
-    # ADR 0141 step 2 (class B): connections kept open per process, tied to the database's limit.
+    # ADR 0143 step 2 (class B): connections kept open per process, tied to the database's limit.
     database_pool_size: int = Field(default=10, ge=1, le=100)
-    # ADR 0141 step 2 (class C): how long a writer waits for the write lock, and how long a
+    # ADR 0143 step 2 (class C): how long a writer waits for the write lock, and how long a
     # statement or an open transaction may run on PostgreSQL before the server ends it.
     database_lock_timeout_ms: int = Field(default=5000, ge=1000, le=60000)
     database_statement_timeout_s: int = Field(default=30, ge=5, le=300)
@@ -573,8 +573,9 @@ class Settings(BaseSettings):
     oidc_role_auditor: str = "openplanner-auditor"
     oidc_role_agent: str = "openplanner-agent"
     # ADR 0049: one claim with role and scope per value. The mode is class B: moving back to
-    # ``legacy`` weakens a protection, which the portal may never do.
-    oidc_claim_mode: Literal["legacy", "shadow", "entitlements"] = "legacy"
+    # ``legacy`` weakens a protection, which the portal may never do. ``entitlements`` is the
+    # default since step 4d (E4); ``legacy`` stays one release as the rollback.
+    oidc_claim_mode: Literal["legacy", "shadow", "entitlements"] = "entitlements"
     oidc_entitlement_claim: str = "openplanner_entitlements"
     oidc_entitlement_prefix: str = "openplanner"
     oidc_entitlements_max_values: int = Field(default=200, ge=20, le=1000)
@@ -879,7 +880,7 @@ class Settings(BaseSettings):
         url = DatabaseUrl(value)
         if tls_parameters(url):
             raise ValueError(
-                "DATABASE_URL must not set ssl options; TLS follows the host (ADR 0141)"
+                "DATABASE_URL must not set ssl options; TLS follows the host (ADR 0143)"
             )
         return url
 
@@ -948,7 +949,7 @@ class Settings(BaseSettings):
             "database_postgresql",
             "DATABASE_URL",
             "PostgreSQL is not allowed in production until backup and retention by the database "
-            "service are built (ADR 0141 step 5)",
+            "service are built (ADR 0143 step 5)",
         )
         check(
             self.simulator_enabled,

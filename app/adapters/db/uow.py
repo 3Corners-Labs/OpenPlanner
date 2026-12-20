@@ -4,7 +4,7 @@
 front, so the capacity check and the insert of a booking can never interleave with another
 writer. ``read()`` uses a deferred ``BEGIN``; in WAL mode readers never wait for writers.
 
-On PostgreSQL (ADR 0141) ``locked()`` takes one advisory lock for the transaction, so writers stay
+On PostgreSQL (ADR 0143) ``locked()`` takes one advisory lock for the transaction, so writers stay
 serialised database-wide, whatever process or host they run on, and every select-then-insert
 pre-check keeps working. ``read()`` is ``REPEATABLE READ`` and read-only there: one snapshot for the
 request, as SQLite gives it.

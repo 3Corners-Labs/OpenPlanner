@@ -1,7 +1,7 @@
 """Async SQLAlchemy engine factory and database reachability probe.
 
 SQLite in WAL mode is the default; PostgreSQL is the external database for installations that need
-it (ADR 0141): ``postgresql+asyncpg:`` URLs get a bounded pool, ``READ COMMITTED``, keepalives and
+it (ADR 0143): ``postgresql+asyncpg:`` URLs get a bounded pool, ``READ COMMITTED``, keepalives and
 server-side limits, and TLS with the host name checked for any host but this machine. The write
 lock of PostgreSQL is taken in ``app.adapters.db.uow``, not here. The Python driver's implicit
 transaction handling is switched off so that we emit ``BEGIN`` ourselves: a plain ``BEGIN``
@@ -46,7 +46,7 @@ KEEPALIVE_SETTINGS = {
     "tcp_keepalives_count": "3",
 }
 """Server-side TCP keepalives: a peer that vanished is noticed in about a minute, its
-transaction ends and so does its hold on the write lock (ADR 0141 point 3). Fixed on purpose."""
+transaction ends and so does its hold on the write lock (ADR 0143 point 3). Fixed on purpose."""
 
 BEGIN_MODE_OPTION = "sqlite_begin"
 """Execution option that selects the ``BEGIN`` variant of the next transaction."""
@@ -67,7 +67,7 @@ _STARTED = "openplanner_started"
 
 @dataclass(frozen=True)
 class DatabaseLimits:
-    """The three limits of ADR 0141 point 3 (``DATABASE_*_TIMEOUT*``, class C).
+    """The three limits of ADR 0143 point 3 (``DATABASE_*_TIMEOUT*``, class C).
 
     Attributes:
         lock_timeout_ms: How long a writer waits for the write lock.
@@ -213,7 +213,7 @@ def _tls_context(root_cert: Path | None) -> ssl.SSLContext:
     """Return the TLS context for a PostgreSQL host: certificate and host name checked.
 
     The system's authorities are used unless ``root_cert`` names the CA of the database host.
-    TLS 1.2 is the lowest version. Never switched off (ADR 0141 point 10).
+    TLS 1.2 is the lowest version. Never switched off (ADR 0143 point 10).
     """
     context = ssl.create_default_context(cafile=str(root_cert) if root_cert else None)
     context.minimum_version = ssl.TLSVersion.TLSv1_2

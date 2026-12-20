@@ -21,7 +21,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | Variable | Kind | Default | Note |
 |---|---|---|---|
 | `ENVIRONMENT` | enum | `prod` | Selects the production checks. |
-| `DATABASE_URL` | secret | — | The database the portal settings live in: SQLite (`sqlite+aiosqlite:`) or an external PostgreSQL (`postgresql+asyncpg:`, ADR 0141). The address may carry a password, so it is a secret. A PostgreSQL host other than this machine is reached over TLS with the host name checked; the URL may not choose that itself. |
+| `DATABASE_URL` | secret | — | The database the portal settings live in: SQLite (`sqlite+aiosqlite:`) or an external PostgreSQL (`postgresql+asyncpg:`, ADR 0143). The address may carry a password, so it is a secret. A PostgreSQL host other than this machine is reached over TLS with the host name checked; the URL may not choose that itself. |
 | `SETTINGS_ENCRYPTION_KEY` | secret | — | Seals every secret in the database (ADR 0008). |
 | `MANAGEMENT_TOKEN_KEY` | secret | — | Derives management tokens (ADR 0011); required in production. |
 | `SETTINGS_ENCRYPTION_KEY_PREVIOUS` | secret | — | The key before a rotation (at least 32 bytes); sealed values under it stay readable until `rekey` has run. Empty outside a rotation (ADR 0094). |
@@ -39,8 +39,8 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 
 | Variable | Kind | Default | Note |
 |---|---|---|---|
-| `DATABASE_SSL_ROOT_CERT` | path | — | File with the CA certificate that signs the PostgreSQL host's certificate; empty uses the system's (ADR 0141). Tied to the host. |
-| `DATABASE_POOL_SIZE` | int | `10` | Database connections each `web` and `worker` process keeps open. Tied to the database's own connection limit (ADR 0141). |
+| `DATABASE_SSL_ROOT_CERT` | path | — | File with the CA certificate that signs the PostgreSQL host's certificate; empty uses the system's (ADR 0143). Tied to the host. |
+| `DATABASE_POOL_SIZE` | int | `10` | Database connections each `web` and `worker` process keeps open. Tied to the database's own connection limit (ADR 0143). |
 | `OIDC_ISSUER` | url | — | Issuer the IdP announces, when it differs from the discovery URL without its suffix. |
 | `ADMIN_MFA_REQUIRED` | bool | `false` | Refuse an admin login without a second factor (ADR 0100); on for the bundled Keycloak. |
 | `OIDC_ACR_VALUES` | string | `mfa` | acr_values requested at login; an acr from this list counts as proof of MFA (ADR 0100). |
@@ -91,7 +91,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `DEV_SETTINGS_KEY_PATH` | path | `data/dev-settings.key` | Development settings key file. |
 | `CONFIGURATION_PLAINTEXT_EXPORT_ALLOWED` | bool | `false` | Allow the superuser to export the configuration with its secrets in clear text (ADR 0099 point 8a). Off by default; never in the portal, because it switches a protection off. |
 | `WEBHOOK_SOURCE_NETWORKS_REQUIRED` | bool | `false` | Whether an inbound webhook address without allowed networks refuses every call. Class B because whether a list is mandatory is a protection, and a protection is not switched off from the portal (ADR 0124 point 3). |
-| `OIDC_CLAIM_MODE` | enum | `legacy` | Where rights come from: legacy (three claims), shadow (compare), entitlements (ADR 0049); moving back to legacy weakens a protection, so env only. |
+| `OIDC_CLAIM_MODE` | enum | `entitlements` | Where rights come from: entitlements (one claim, the default), shadow (compare) or legacy (three claims, the rollback; ADR 0049); moving back to legacy weakens a protection, so env only. |
 | `SMTP_PLAINTEXT_RELAY_ALLOWED` | bool | `false` | Allow mail without TLS in production, for a relay on a trusted network (ADR 0091); otherwise saving it is refused and System status reports it. Never in the portal. |
 | `UPDATE_INDEX_URL` | string | — | Where a host without GitHub reads the release index of its bundle (ADR 0116 point 11): an `https://` address or a `file:///` path on the worker's volume. Empty: the releases of `UPDATE_REPOSITORY`. Tied to the host's network, so not in the portal. |
 | `EMBEDDED_CALL_PRODUCTION_ALLOWED` | bool | `false` | The host's record that the conditions of ADR 0123 point 18 are met; in production EMBEDDED_CALL_ENABLED stays off without it, and saving it in the portal is refused. Never in the portal. |
@@ -100,9 +100,9 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 
 | Variable | Kind | Default | Portal bounds | Permission | Note |
 |---|---|---|---|---|---|
-| `DATABASE_LOCK_TIMEOUT_MS` | int | `5000` | 1000–60000 | `settings.platform.manage` | How long a writer waits for the write lock before the request is refused as busy (milliseconds). A change reaches a writer at once on PostgreSQL and every connection opened after it on SQLite (ADR 0141). |
-| `DATABASE_STATEMENT_TIMEOUT_S` | int | `30` | 5–300 | `settings.platform.manage` | PostgreSQL only: a statement running longer than this is ended by the server, so one stuck query cannot hold the write lock for everyone. A change is live (ADR 0141). |
-| `DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_S` | int | `60` | 10–600 | `settings.platform.manage` | PostgreSQL only: a transaction that does nothing for this long is ended by the server, so a hung process releases the write lock (ADR 0141). |
+| `DATABASE_LOCK_TIMEOUT_MS` | int | `5000` | 1000–60000 | `settings.platform.manage` | How long a writer waits for the write lock before the request is refused as busy (milliseconds). A change reaches a writer at once on PostgreSQL and every connection opened after it on SQLite (ADR 0143). |
+| `DATABASE_STATEMENT_TIMEOUT_S` | int | `30` | 5–300 | `settings.platform.manage` | PostgreSQL only: a statement running longer than this is ended by the server, so one stuck query cannot hold the write lock for everyone. A change is live (ADR 0143). |
+| `DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_S` | int | `60` | 10–600 | `settings.platform.manage` | PostgreSQL only: a transaction that does nothing for this long is ended by the server, so a hung process releases the write lock (ADR 0143). |
 | `LOG_LEVEL` | enum | `INFO` | TRACE, DEBUG, INFO, WARNING, ERROR, CRITICAL | `settings.platform.manage` | Log level; set in the portal it expires after at most 24 hours (TRACE: after at most TRACE_LEVEL_MAX_HOURS). |
 | `TRACE_LEVEL_MAX_HOURS` | int | `4` | 1–24 | `settings.platform.manage` | Hours after which LOG_LEVEL=TRACE set in the portal falls back (ADR 0085). |
 | `LOG_SHIP_BATCH_SIZE` | int | `100` | 1–1000 | `settings.platform.manage` | Lines a log destination receives in one delivery at most (ADR 0085). |

@@ -2,7 +2,7 @@
 
 ``TEST_POSTGRESQL_URL`` names a server (a URL of a role that may create databases, on its
 ``postgres`` database). The tests skip without it; CI starts a service container and sets it
-(ADR 0141 point 14). The schema is made once per process from the models and copied per test
+(ADR 0143 point 14). The schema is made once per process from the models and copied per test
 (``CREATE DATABASE ... TEMPLATE``), so each test has an empty database of its own in milliseconds.
 """
 

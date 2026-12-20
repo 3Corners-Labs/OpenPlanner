@@ -172,5 +172,5 @@ def database_backup(database_url: str) -> DatabaseBackup:
     except ValueError:
         raise ValueError(
             "no backup by the application for this kind of database: a PostgreSQL database is "
-            "backed up by its database service (ADR 0141)"
+            "backed up by its database service (ADR 0143)"
         ) from None

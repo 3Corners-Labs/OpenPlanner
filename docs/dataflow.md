@@ -782,7 +782,7 @@ It holds business addresses (a group's video host and invitation address, alert 
 contact blocks). The uploaded document lives in the web process's memory until it is applied,
 discarded or lapsed; it is written nowhere, and the passphrase is kept nowhere.
 
-## An external database (ADR 0141 step 2)
+## An external database (ADR 0143 step 2)
 
 With `DATABASE_URL=postgresql+asyncpg:...` every personal field listed under *Stored personal data*
 lives in a PostgreSQL database run by someone else, over the network. Nothing else changes in
@@ -791,7 +791,7 @@ what is stored or sent. What is new:
 - **The database service is a processor.** It holds the tables, its write-ahead log, its backups,
   any read replica and any logical dump. The 24-hour purge deletes fields from the live tables; the
   copies in those places hold the old values until they expire, so the operator keeps the service's
-  backup and recovery retention at or below the bound the portal states (ADR 0141 point 11, built
+  backup and recovery retention at or below the bound the portal states (ADR 0143 point 11, built
   in step 5), and a restore runs the purges again before the application serves.
 - **Until step 5 production refuses a PostgreSQL URL** (`ENVIRONMENT=prod`), so no personal data
   of a real participant reaches an external database before that retention is in place.

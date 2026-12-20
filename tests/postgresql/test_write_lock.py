@@ -1,6 +1,6 @@
 """The write lock on PostgreSQL: one advisory lock, a limit on the wait, one snapshot per read.
 
-These tests need a server (``TEST_POSTGRESQL_URL``); they skip without one (ADR 0141 point 14).
+These tests need a server (``TEST_POSTGRESQL_URL``); they skip without one (ADR 0143 point 14).
 """
 
 import asyncio

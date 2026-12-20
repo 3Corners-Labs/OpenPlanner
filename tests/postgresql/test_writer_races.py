@@ -1,4 +1,4 @@
-"""Writers that select before they insert stay correct on PostgreSQL (ADR 0141 points 2 and 5).
+"""Writers that select before they insert stay correct on PostgreSQL (ADR 0143 points 2 and 5).
 
 Each test starts several writers at once, each on an engine of its own, through the entry point
 the application uses: the job queue claims, and a credential update reads and then writes.

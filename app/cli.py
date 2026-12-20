@@ -782,7 +782,7 @@ async def _rekey(settings: Settings) -> tuple[str, int]:
         return f"{error}\n", 1
     if dialect(settings.database_url) != SQLITE:
         return (
-            "rekey works on a SQLite database for now; PostgreSQL follows with ADR 0141 step 5.\n"
+            "rekey works on a SQLite database for now; PostgreSQL follows with ADR 0143 step 5.\n"
             "Nothing was changed.\n",
             1,
         )

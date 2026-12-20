@@ -304,7 +304,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         _A,
         T.BOOTSTRAP,
         "The database the portal settings live in: SQLite (`sqlite+aiosqlite:`) or an external "
-        "PostgreSQL (`postgresql+asyncpg:`, ADR 0141). The address may carry a password, so it is "
+        "PostgreSQL (`postgresql+asyncpg:`, ADR 0143). The address may carry a password, so it is "
         "a secret. A PostgreSQL host other than this machine is reached over TLS with the host "
         "name checked; the URL may not choose that itself.",
     ),
@@ -315,7 +315,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         _B,
         T.STORAGE,
         "File with the CA certificate that signs the PostgreSQL host's certificate; empty uses "
-        "the system's (ADR 0141). Tied to the host.",
+        "the system's (ADR 0143). Tied to the host.",
         optional=True,
     ),
     S(
@@ -325,7 +325,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         _B,
         T.STORAGE,
         "Database connections each `web` and `worker` process keeps open. Tied to the database's "
-        "own connection limit (ADR 0141).",
+        "own connection limit (ADR 0143).",
         minimum=1,
         maximum=100,
     ),
@@ -337,7 +337,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         T.STORAGE,
         "How long a writer waits for the write lock before the request is refused as busy "
         "(milliseconds). A change reaches a writer at once on PostgreSQL and every connection "
-        "opened after it on SQLite (ADR 0141).",
+        "opened after it on SQLite (ADR 0143).",
         minimum=1000,
         maximum=60_000,
     ),
@@ -348,7 +348,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         _C,
         T.STORAGE,
         "PostgreSQL only: a statement running longer than this is ended by the server, so one "
-        "stuck query cannot hold the write lock for everyone. A change is live (ADR 0141).",
+        "stuck query cannot hold the write lock for everyone. A change is live (ADR 0143).",
         minimum=5,
         maximum=300,
     ),
@@ -359,7 +359,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         _C,
         T.STORAGE,
         "PostgreSQL only: a transaction that does nothing for this long is ended by the server, "
-        "so a hung process releases the write lock (ADR 0141).",
+        "so a hung process releases the write lock (ADR 0143).",
         minimum=10,
         maximum=600,
     ),
@@ -1986,11 +1986,12 @@ REGISTRY: tuple[SettingSpec, ...] = (
     S(
         "oidc_claim_mode",
         K.ENUM,
-        "legacy",
+        "entitlements",
         _B,
         T.LOGIN,
-        "Where rights come from: legacy (three claims), shadow (compare), entitlements "
-        "(ADR 0049); moving back to legacy weakens a protection, so env only.",
+        "Where rights come from: entitlements (one claim, the default), shadow (compare) or "
+        "legacy (three claims, the rollback; ADR 0049); moving back to legacy weakens a "
+        "protection, so env only.",
         choices=CLAIM_MODES,
     ),
     S(

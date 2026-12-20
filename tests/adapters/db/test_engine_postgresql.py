@@ -1,4 +1,4 @@
-"""The PostgreSQL engine's arguments, without a server (ADR 0141 points 3 and 10)."""
+"""The PostgreSQL engine's arguments, without a server (ADR 0143 points 3 and 10)."""
 
 import ssl
 from collections.abc import Callable

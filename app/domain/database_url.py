@@ -1,7 +1,7 @@
 """The database URL: its dialect, where the host is, and a form that hides the password.
 
 Pure Python (no SQLAlchemy): ``app/config.py`` and the engine factory both use it, so the rule
-"a database on another host needs TLS with the host name checked" (ADR 0141 point 10) has one
+"a database on another host needs TLS with the host name checked" (ADR 0143 point 10) has one
 home. The URL is a secret, as its password is.
 """
 

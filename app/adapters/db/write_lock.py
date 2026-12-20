@@ -1,4 +1,4 @@
-"""The write lock on PostgreSQL: one advisory lock for every writer (ADR 0141 point 2).
+"""The write lock on PostgreSQL: one advisory lock for every writer (ADR 0143 point 2).
 
 SQLite takes its write lock with ``BEGIN IMMEDIATE`` (``app.adapters.db.engine``). PostgreSQL has no
 such thing, so every writer takes one advisory lock for the length of its transaction. Writers stay
@@ -20,7 +20,7 @@ ADVISORY_NAMESPACE = 0x4F50
 own, so another application's lock can never be the same one. Fixed: every process must agree."""
 
 ADVISORY_WRITE_KEY = 1
-"""Second key of the one write lock (ADR 0141 point 2). Fixed for the same reason."""
+"""Second key of the one write lock (ADR 0143 point 2). Fixed for the same reason."""
 
 LOCK_TIMEOUT_STATE = "55P03"
 """SQLSTATE of ``lock_not_available``: what ``lock_timeout`` raises."""

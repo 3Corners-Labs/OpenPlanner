@@ -1,4 +1,4 @@
-# 0141. An external PostgreSQL database, and more than one `web` replica
+# 0143. An external PostgreSQL database, and more than one `web` replica
 
 Status: proposed (2026-12-20), requested by the product owner on 2026-12-19 ("expect an external database instead of the embedded one"). Implements point 5 of ADR 0036. Amends ADR 0002 and the *Stack* line of `CLAUDE.md` ("Postgres is not a target", decided 2026-10-23). Partly built: steps 0 to 2 (see *Build status*); PostgreSQL runs in development and test, production refuses it until step 5.
 

@@ -1,4 +1,4 @@
-"""``DATABASE_URL`` is a secret, and PostgreSQL is refused in production for now (ADR 0141)."""
+"""``DATABASE_URL`` is a secret, and PostgreSQL is refused in production for now (ADR 0143)."""
 
 from pathlib import Path
 
