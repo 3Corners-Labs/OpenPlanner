@@ -28,6 +28,12 @@ spec:
       - 3.67.159.214/32
       - 3.65.95.10/32
       - 3.69.237.238/32
+      # The test cluster's own outbound address (its one node, `kubectl get nodes -o wide`,
+      # EXTERNAL-IP; read 2026-12-20). `webhooks-health` and a group's integration check send
+      # their signed test deliveries from the pod through the public name, so this cluster is the
+      # caller; without it the edge refuses them with 403 (docs/kubernetes.md). A new or replaced
+      # node has an address of its own: add it here too.
+      - 185.10.48.182/32
 ---
 # The networks that may open the portal and the participant pages of the test cluster: the
 # testers' office or VPN egress. The documentation range below admits nobody; replace it.

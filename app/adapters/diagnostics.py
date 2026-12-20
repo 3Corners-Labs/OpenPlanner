@@ -158,30 +158,67 @@ def probes(webex_base_url: str, wxcc_base_url: str | None, *, guest: bool = Fals
     ]
 
 
+@dataclass(frozen=True)
+class ProbeRun:
+    """The lines of one run of the probes and the access token it ended with.
+
+    ``token`` is ``None`` when the run stopped at a token Webex would not hand out: a check that
+    follows the probes (the WxCC region) runs only with a token that held.
+    """
+
+    results: list[CheckResult]
+    token: str | None
+
+
 async def run_checks(
     http: httpx.AsyncClient, tokens: WebexTokens, checks: list[Probe], clock: Clock
-) -> list[CheckResult]:
-    """Refresh the token, then run every probe; stop after a refused token refresh."""
+) -> ProbeRun:
+    """Refresh the token, then run every probe; stop at a refused token.
+
+    A token that cannot be had, first or as the fresh one after a 401, is the failed line of
+    the probe that asked for it, and no later probe runs: each would only ask the token
+    endpoint again.
+    """
     try:
-        await tokens.access_token()
+        token = await tokens.access_token()
     except IntegrationError as error:
-        hint = (
-            "the refresh token was refused: generate new tokens in the developer portal and "
-            "set WEBEX_REFRESH_TOKEN (runbook, Service App)"
-            if error.code == "unauthorized"
-            else f"token endpoint {error.code}: check WEBEX_API_BASE_URL and the network"
-        )
-        return [CheckResult("token refresh", None, False, hint)]
+        return ProbeRun([_token_failure("token refresh", error)], None)
     results = [CheckResult("token refresh", None, True, "ok")]
     for probe in checks:
-        results.append(await _run(http, tokens, probe, clock))
-    return results
+        try:
+            result, token = await _run(http, tokens, probe, clock)
+        except IntegrationError as error:
+            return ProbeRun([*results, _token_failure(probe.name, error)], None)
+        results.append(result)
+    return ProbeRun(results, token)
+
+
+def _token_failure(name: str, error: IntegrationError) -> CheckResult:
+    """Return the failed, required line ``name`` for a token Webex would not hand out.
+
+    The hint says what to do; only the error's code is used, never Webex's reason, which is
+    not shown or stored with the check.
+    """
+    hint = (
+        "the refresh token was refused: generate new tokens for the Service App in the "
+        "developer portal and save the new refresh token (WEBEX_REFRESH_TOKEN, or the "
+        "organisation's Webex card; runbook, Service App)"
+        if error.code == "unauthorized"
+        else f"token endpoint {error.code}: check WEBEX_API_BASE_URL and the network"
+    )
+    return CheckResult(name, None, False, hint)
 
 
 async def _run(
     http: httpx.AsyncClient, tokens: WebexTokens, probe: Probe, clock: Clock
-) -> CheckResult:
-    """Send one probe (once more with a fresh token after a 401) and classify its status."""
+) -> tuple[CheckResult, str]:
+    """Send one probe (once more with a fresh token after a 401) and classify its status.
+
+    Returns the probe's line and the access token it was sent with last.
+
+    Raises:
+        IntegrationError: the token endpoint refused or failed to hand out a token.
+    """
     params = dict(probe.params)
     if probe.last_hour:
         now = clock.now()
@@ -200,11 +237,12 @@ async def _run(
             )
         except httpx.HTTPError as error:
             hint = f"unreachable ({type(error).__name__})"
-            return CheckResult(probe.name, None, False, hint, probe.required)
+            return CheckResult(probe.name, None, False, hint, probe.required), token
         status = response.status_code
         if status != 401:
             break
-    return CheckResult(probe.name, status, status in probe.ok, _hint(probe, status), probe.required)
+    line = CheckResult(probe.name, status, status in probe.ok, _hint(probe, status), probe.required)
+    return line, token
 
 
 def _hint(probe: Probe, status: int) -> str:

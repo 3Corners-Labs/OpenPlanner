@@ -1,5 +1,5 @@
 {{- if .Values.networkPolicy.enabled }}
-{{- if empty .Values.networkPolicy.ingressNamespaceLabels }}
+{{- if and (empty .Values.networkPolicy.ingressNamespaceLabels) (empty .Values.ingressAddresses) }}
 {{- fail "networkPolicy.ingressNamespaceLabels is required: the labels of the ingress controller's namespace (an empty selector admits every namespace)" }}
 {{- end }}
 {{- $egress := .Values.networkPolicy.egress }}
@@ -16,6 +16,14 @@ spec:
   policyTypes: [Ingress{{ if $egress.enabled }}, Egress{{ end }}]
   ingress:
     - from:
+        {{- if .Values.ingressAddresses }}
+        {{- /* The ingress pinned as single addresses (ADR 0124 step 5b): only they may connect. */}}
+        {{- range .Values.ingressAddresses }}
+        {{- $address := trim (toString .) }}
+        - ipBlock:
+            cidr: {{ if contains "/" $address }}{{ $address }}{{ else if contains ":" $address }}{{ $address }}/128{{ else }}{{ $address }}/32{{ end }}
+        {{- end }}
+        {{- else }}
         - namespaceSelector:
             matchLabels:
               {{- toYaml .Values.networkPolicy.ingressNamespaceLabels | nindent 14 }}
@@ -24,6 +32,7 @@ spec:
             matchLabels:
               {{- toYaml . | nindent 14 }}
           {{- end }}
+        {{- end }}
       ports:
         - {port: 8000, protocol: TCP}
   {{- if $egress.enabled }}

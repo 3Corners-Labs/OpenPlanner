@@ -1,4 +1,4 @@
-"""Webex Contact Center's side of provisioning (ADR 0132 step 1): wanted objects and the tenant.
+"""Webex Contact Center's side of provisioning (ADR 0132 steps 1-3): wanted objects and the tenant.
 
 The tenant is ``FakeTenant``, the one model of what a test tenant answered on 2026-12-18
 (``docs/wxcc-tenant.md``): its regional host, both API versions, paged and plain-list listings.
@@ -9,15 +9,17 @@ import pytest
 
 from app.adapters.contact_center_connections import SealedConnections
 from app.adapters.organisation_dispatch import OrganisationWxcc
-from app.adapters.wxcc import BUSINESS_ADDRESS, CHANNEL, DESCRIPTOR
+from app.adapters.wxcc import BUSINESS_ADDRESS, CHANNEL, DESCRIPTOR, FLOW
 from app.adapters.wxcc_config import MAX_PAGES, bearer
-from app.adapters.wxcc_provisioning import read_inventory, wanted
+from app.adapters.wxcc_provisioning import FLOW_FAMILY, payload, read_inventory, wanted
 from app.domain.contact_center import ConnectionChange, ContactCenterRouting, TaskKind
 from app.domain.contact_center_provisioning import (
     GroupNeeds,
     Inventory,
     ObjectKind,
     ObjectState,
+    ProvisioningValues,
+    Wanted,
     compare,
 )
 from app.domain.ports import IntegrationError
@@ -30,6 +32,7 @@ EU1 = "https://api.wxcc-eu1.cisco.com"
 EU2 = "api.wxcc-eu2.cisco.com"
 OAUTH = "https://webexapis.com/v1/access_token"
 ADDRESS = "afspraken@voorbeeld.nl"
+VALUES = ProvisioningValues(60, 3600, 1, 2)
 
 
 def group(
@@ -37,13 +40,16 @@ def group(
     task_kind: TaskKind = TaskKind.FORM,
     channel: str | None = None,
     address: str | None = None,
+    *,
+    flow: str | None = None,
+    value: str | None = None,
 ) -> GroupNeeds:
     attributes = {
-        name: value
-        for name, value in ((CHANNEL, channel), (BUSINESS_ADDRESS, address))
-        if value is not None
+        name: given
+        for name, given in ((CHANNEL, channel), (BUSINESS_ADDRESS, address), (FLOW, flow))
+        if given is not None
     }
-    return GroupNeeds(slug, ContactCenterRouting(DESCRIPTOR, None, attributes, task_kind))
+    return GroupNeeds(slug, ContactCenterRouting(DESCRIPTOR, value, attributes, task_kind))
 
 
 # What groups need ------------------------------------------------------------------------------
@@ -53,6 +59,8 @@ def test_groups_need_a_skill_per_code_a_team_and_queue_each_and_one_site_and_pro
     objects = wanted("DEMO", [group("balie", address=ADDRESS)], ["advies", "intake"])
 
     names = [(item.kind, item.name, item.detail) for item in objects]
+    marker = next(item.detail for item in objects if item.kind is ObjectKind.FLOW)
+    assert marker.startswith(f"{FLOW_FAMILY}1 ")
     assert names == [
         (ObjectKind.SKILL, "DEMO_advies", ""),
         (ObjectKind.SKILL, "DEMO_intake", ""),
@@ -62,6 +70,7 @@ def test_groups_need_a_skill_per_code_a_team_and_queue_each_and_one_site_and_pro
         (ObjectKind.QUEUE, "DEMO_openplanner_balie", "WORK_ITEM"),
         (ObjectKind.CHANNEL, "DEMO-openplanner-video", "WORK_ITEM"),
         (ObjectKind.ASSET, "DEMO_openplanner", ""),
+        (ObjectKind.FLOW, "DEMO_openplanner_flow", marker),
         (ObjectKind.ENTRY_POINT, "DEMO_openplanner_workitem", "active"),
     ]
 
@@ -79,6 +88,8 @@ def test_a_conversation_gets_a_custom_messaging_queue_channel_and_chain() -> Non
     assert by_kind[ObjectKind.CHANNEL].detail == "CUSTOM_MESSAGING"
     assert by_kind[ObjectKind.ASSET].name == "DEMO_openplanner_chat"
     assert by_kind[ObjectKind.ENTRY_POINT].name == "DEMO_openplanner_chat"
+    assert by_kind[ObjectKind.FLOW].name == "DEMO_openplanner_chat_flow"
+    assert by_kind[ObjectKind.FLOW].spec_value("task_kind") == "conversation"
 
 
 def test_a_channel_a_form_and_a_conversation_share_is_in_the_way_and_never_made() -> None:
@@ -186,6 +197,7 @@ async def test_the_plan_of_a_hand_made_chain_finds_it_and_names_what_is_in_the_w
         (ObjectKind.CHANNEL, "Handwerk"): ObjectState.EXISTS,
         (ObjectKind.CHANNEL, "DEMO-openplanner-video"): ObjectState.IN_THE_WAY,
         (ObjectKind.ASSET, "DEMO_openplanner"): ObjectState.EXISTS,
+        (ObjectKind.FLOW, "DEMO_openplanner_flow"): ObjectState.MISSING,
         (ObjectKind.ENTRY_POINT, "DEMO_openplanner_workitem"): ObjectState.EXISTS,
     }
     found = {line.name: line.found_name for line in lines}
@@ -329,3 +341,169 @@ async def test_an_entry_point_that_is_switched_off_is_in_the_way() -> None:
     entry = next(line for line in lines if line.kind is ObjectKind.ENTRY_POINT)
     assert entry.state is ObjectState.IN_THE_WAY
     assert entry.found_name == "Ingang"
+
+
+# Flows (step 3) -----------------------------------------------------------------------------------
+
+
+def flows_of(objects: tuple[Wanted, ...]) -> dict[str, Wanted]:
+    return {item.name: item for item in objects if item.kind is ObjectKind.FLOW}
+
+
+def entry_of(objects: tuple[Wanted, ...]) -> Wanted:
+    (entry,) = [item for item in objects if item.kind is ObjectKind.ENTRY_POINT]
+    return entry
+
+
+def test_openplanners_flow_has_a_branch_per_group_of_its_kind_to_its_queue() -> None:
+    objects = wanted(
+        "DEMO",
+        [
+            group("loket", address=ADDRESS, value="loket-1"),
+            group("balie"),
+            group("inloop", TaskKind.CONVERSATION),
+        ],
+        [],
+    )
+
+    (flow,) = flows_of(objects).values()
+    assert flow.name == "DEMO_openplanner_flow"
+    # A group without an address yet keeps its branch, so its address later changes nothing.
+    document = payload(flow, {need: f"id-{need[1]}" for need in flow.needs}, VALUES)
+    activities = {a["name"]: a["properties"] for a in document["process"]["activities"].values()}
+    assert activities["CaseGroup"]["menuLinks_input"] == ["balie", "loket-1"]
+    assert [activities[f"Queue_{i}"]["destination"] for i in range(2)] == [
+        "id-DEMO_openplanner_balie",
+        "id-DEMO_openplanner_loket",
+    ]
+    # A value without a branch (a group added since) ends the flow, in no other group's queue.
+    assert "QueueDefault" not in activities
+    names = {key: a["name"] for key, a in document["process"]["activities"].items()}
+    (default,) = [
+        link
+        for link in document["process"]["links"]
+        if names[link["sourceActivityId"]] == "CaseGroup" and link.get("conditionExpr") == "default"
+    ]
+    assert names[default["targetActivityId"]] == "EndFlow"
+    assert flow.groups == ("balie", "loket")
+    assert (ObjectKind.QUEUE, "DEMO_openplanner_balie") in flow.needs
+    assert (ObjectKind.CHANNEL, "DEMO-openplanner-video") in flow.needs
+    assert not flow.foreign
+    assert flow.family == FLOW_FAMILY
+    assert entry_of(objects).needs == (
+        (ObjectKind.CHANNEL, "DEMO-openplanner-video"),
+        (ObjectKind.ASSET, "DEMO_openplanner"),
+        (ObjectKind.FLOW, "DEMO_openplanner_flow"),
+    )
+
+
+def test_no_flow_is_wanted_while_no_entry_point_needs_it() -> None:
+    objects = wanted("DEMO", [group("balie"), group("inloop", TaskKind.CONVERSATION)], [])
+
+    assert flows_of(objects) == {}
+
+
+def test_the_flows_version_changes_with_its_groups_but_not_with_their_order() -> None:
+    one = wanted("DEMO", [group("balie", address=ADDRESS)], [])
+    two = wanted("DEMO", [group("balie", address=ADDRESS), group("loket")], [])
+    turned = wanted("DEMO", [group("loket"), group("balie", address=ADDRESS)], [])
+
+    detail = {objects: flows_of(objects)["DEMO_openplanner_flow"].detail for objects in (one, two)}
+    assert detail[one] != detail[two]
+    assert flows_of(turned) == flows_of(two)
+
+
+def test_two_groups_with_one_routing_value_put_the_flow_in_its_own_way() -> None:
+    objects = wanted(
+        "DEMO",
+        [group("balie", address=ADDRESS, value="zelfde"), group("loket", value="zelfde")],
+        [],
+    )
+
+    assert flows_of(objects)["DEMO_openplanner_flow"].conflict
+
+
+def test_a_group_that_names_its_own_flow_is_read_never_made_and_left_out_of_ours() -> None:
+    objects = wanted(
+        "DEMO",
+        [group("balie", address=ADDRESS, flow="Eigen flow"), group("loket")],
+        [],
+    )
+
+    assert list(flows_of(objects)) == ["Eigen flow"]
+    own = flows_of(objects)["Eigen flow"]
+    assert (own.foreign, own.groups, own.detail, own.needs) == (True, ("balie",), "", ())
+    assert (ObjectKind.FLOW, "Eigen flow") in entry_of(objects).needs
+
+
+def test_a_field_that_names_openplanners_flow_is_openplanners_flow() -> None:
+    objects = wanted("DEMO", [group("balie", address=ADDRESS, flow="demo_openplanner_flow")], [])
+
+    (flow,) = flows_of(objects).values()
+    assert (flow.name, flow.foreign) == ("DEMO_openplanner_flow", False)
+
+
+def test_naming_the_other_kinds_flow_of_openplanner_puts_the_entry_point_in_the_way() -> None:
+    # That flow has no branch for a group of another kind: its tasks would go nowhere.
+    objects = wanted(
+        "DEMO", [group("balie", address=ADDRESS, flow="DEMO_openplanner_chat_flow")], []
+    )
+
+    assert entry_of(objects).conflict
+    assert flows_of(objects) == {}
+
+
+def test_groups_that_share_an_entry_point_but_not_a_flow_are_in_its_way() -> None:
+    objects = wanted(
+        "DEMO",
+        [group("balie", address=ADDRESS), group("loket", address=ADDRESS, flow="Eigen flow")],
+        [],
+    )
+
+    entry = entry_of(objects)
+    assert entry.conflict
+    assert set(flows_of(objects)) == {"Eigen flow", "DEMO_openplanner_flow"}
+    (line,) = [x for x in compare(objects, Inventory(()), "DEMO") if x.kind is entry.kind]
+    assert line.state is ObjectState.IN_THE_WAY
+
+
+async def test_a_flow_of_ours_is_read_with_its_version_and_a_namesake_is_in_the_way() -> None:
+    needs = [group("balie", channel="Handwerk", address=ADDRESS), group("loket")]
+    objects = wanted("DEMO", needs, [])
+    current = flows_of(objects)["DEMO_openplanner_flow"].detail
+
+    async def state(description: str) -> ObjectState:
+        tenant = lab()
+        tenant.flows["f-1"] = {"name": "DEMO_openplanner_flow", "description": description}
+        tenant.flows["f-2"] = {"name": "Andermans flow", "description": "niet de onze"}
+        inventory = await read_inventory(bearer(client(tenant), TOKEN), EU1)
+        flows = [found for found in inventory.found if found.kind is ObjectKind.FLOW]
+        assert {(found.name, found.ident) for found in flows} == {
+            ("DEMO_openplanner_flow", "f-1"),
+            ("Andermans flow", "f-2"),
+        }
+        assert tenant.writes == []
+        (line,) = [x for x in compare(objects, inventory, "DEMO") if x.kind is ObjectKind.FLOW]
+        return line.state
+
+    assert await state(current) is ObjectState.EXISTS
+    assert await state(f"{FLOW_FAMILY}0 0123456789ab") is ObjectState.OUTDATED
+    assert await state("OpenPlanner work items: probe, Screen Pop, queue per group") is (
+        ObjectState.IN_THE_WAY
+    )
+
+
+async def test_a_flow_of_ours_that_cannot_be_exported_leaves_the_flows_unknown() -> None:
+    tenant = lab()
+    tenant.flows["f-1"] = {"name": "DEMO_openplanner_flow", "description": "x"}
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith(":export"):
+            return httpx.Response(500)
+        return tenant.transport().handle_request(request)
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    inventory = await read_inventory(bearer(http, TOKEN), EU1)
+
+    assert ObjectKind.FLOW in inventory.unreadable
+    assert not any(found.kind is ObjectKind.FLOW for found in inventory.found)

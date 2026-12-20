@@ -52,6 +52,7 @@ RUN apk add --no-cache busybox=1.37.0-r34 ssl_client=1.37.0-r34 \
 COPY Caddyfile /etc/caddy/Caddyfile
 # The /idp route of the bundled identity provider (ADR 0126); imported only with IDP_UPSTREAM.
 COPY idp.caddy /etc/caddy/idp.caddy
+COPY webhooks-site.caddy /etc/caddy/webhooks-site.caddy
 COPY --chmod=755 entrypoint.sh /usr/local/bin/entrypoint.sh
 USER 10001:10001
 EXPOSE 8080 8443

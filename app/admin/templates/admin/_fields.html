@@ -46,23 +46,28 @@
 {%- if f.kind == "secret" %}{{ secret_field(f) }}{% else %}{{ plain_field(f) }}{% endif -%}
 {%- endmacro %}
 
-{#- A secret input of a card form: its name, the state, then the hint. -#}
-{% macro secret_field(f) -%}
-<div class="field{% if f.error %} field--error{% endif %}">
-  {%- if f.secret_set %}
-  <span class="field__label">{{ f.label }}</span>
+{#- A secret input with its label, state and hint: a span while one is stored (the label is inside *Replace*), else a label. -#}
+{% macro secret_block(id, name, label, is_set, hint="", hint_id="", error=none, required=false) -%}
+<div class="field{% if error %} field--error{% endif %}">
+  {%- if is_set %}
+  <span class="field__label">{{ label }}</span>
   {%- else %}
-  <label for="{{ f.name }}">{{ f.label }}
-    {%- if not f.required %} <span class="optional">{{ _("form.optional") }}</span>{% endif %}</label>
+  <label for="{{ id }}">{{ label }}
+    {%- if not required %} <span class="optional">{{ _("form.optional") }}</span>{% endif %}</label>
   {%- endif %}
-  {{ secret_control(f.name, f.name, f.label, f.secret_set, f.described_by, f.error is not none, f.required) }}
-  {%- if f.hint %}
-  <p class="hint" id="{{ f.name }}-hint">{{ f.hint }}</p>
+  {{ secret_control(id, name, label, is_set, ((hint_id if hint else "") ~ " " ~ ((name ~ "-error") if error else "")) | trim, error is not none, required) }}
+  {%- if hint %}
+  <p class="hint" id="{{ hint_id }}">{{ hint }}</p>
   {%- endif %}
-  {%- if f.error %}
-  {{ error_message(f.error, f.name ~ "-error") }}
+  {%- if error %}
+  {{ error_message(error, name ~ "-error") }}
   {%- endif %}
 </div>
+{%- endmacro %}
+
+{#- A secret input of a card form, from its Field. -#}
+{% macro secret_field(f) -%}
+{{ secret_block(f.name, f.name, f.label, f.secret_set, f.hint, f.name ~ "-hint", f.error, f.required) }}
 {%- endmacro %}
 
 {% macro plain_field(f) -%}

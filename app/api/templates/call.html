@@ -44,7 +44,7 @@
 {#- The participant's own picture, in the check, the lobby and the call: one markup, a name of its
     own for each place (a screen reader user must tell them apart). -#}
 {% macro own_picture(where, label, note=True) -%}
-<video muted playsinline autoplay hidden aria-label="{{ label }}" {% if where == "check" %}data-call-preview{% else %}data-call-self="{{ where }}"{% endif %}></video>
+<video muted playsinline autoplay hidden tabindex="-1" aria-label="{{ label }}" {% if where == "check" %}data-call-preview{% else %}data-call-self="{{ where }}"{% endif %}></video>
 {%- if note %}
 <p class="call-preview__off">{{ _("callpage.check.camera_off") }}</p>{% endif %}
 {%- endmacro %}
@@ -277,8 +277,8 @@
     <h1 class="call-quiet" id="call-call-heading" tabindex="-1">{{ _("callpage.call.heading") }}</h1>
     <div class="call-media">
     <div class="call-stage" data-call-stage>
-      <video class="call-remote-share" playsinline autoplay muted hidden aria-label="{{ _("callpage.share.view") }}" data-call-share-view></video>
-      <video class="call-remote" playsinline autoplay muted aria-label="{{ _("callpage.staff.term") }}" data-call-remote></video>
+      <video class="call-remote-share" playsinline autoplay muted hidden tabindex="-1" aria-label="{{ _("callpage.share.view") }}" data-call-share-view></video>
+      <video class="call-remote" playsinline autoplay muted tabindex="-1" aria-label="{{ _("callpage.staff.term") }}" data-call-remote></video>
       {#- Who the participant talks to: a name and the team's word for staff, or the word alone. The script sets the text; the picture carries the same words as its accessible name, so the label is hidden from assistive technology (it would be read twice). -#}
       <p class="call-remote__label" aria-hidden="true" data-call-remote-label>{{ _("callpage.staff.term") }}</p>
       <p class="call-remote__off" data-call-remote-off hidden>{{ _("callpage.call.remote_off") }}</p>

@@ -17,6 +17,7 @@ from app.domain.configuration_document_service import Actor, ConfigurationDocume
 from app.domain.configuration_tree import Entity
 from app.domain.configuration_values import Secret
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.guest_access import NO_GUEST_CHECK, GuestCheck
 from app.domain.scheduling import Organisation
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import InMemoryUnitOfWork
@@ -66,6 +67,7 @@ def build(
     changes: int = 500,
     issuer_of: object = None,
     contact_center_available: object = None,
+    guest_check: object = None,
     settings: dict[str, object] | None = None,
     plaintext: bool = False,
 ) -> ConfigurationDocumentService:
@@ -84,6 +86,7 @@ def build(
         max_changes=lambda: changes,
         issuer_of=issuer_of,  # type: ignore[arg-type]
         contact_center_available=contact_center_available,  # type: ignore[arg-type]
+        guest_check=guest_check,  # type: ignore[arg-type]
         plaintext_export=lambda: plaintext,
     )
 
@@ -681,3 +684,166 @@ async def test_a_group_that_stays_on_the_contact_center_needs_no_connection() ->
     plan = await build(unit, contact_center_available=nobody).plan(HOST, encoded(renamed), None)
 
     assert plan.ok, plan.refusals
+
+
+# --- the guest check that counts for a group's organisation (ADR 0123 point 17, ADR 0131 4) -----
+
+TO_EMBEDDED = {
+    "format": "openplanner.config/v1",
+    "organisations": [{"slug": "acme", "groups": [{"slug": "team", "join_client": "embedded"}]}],
+}
+SWITCH_ON = {"embedded_call_enabled": True}
+
+
+def _checks(acme: GuestCheck = NO_GUEST_CHECK) -> tuple[list[int | None], object]:
+    """Return the organisations asked and a reader of the check that counts for ``acme`` (1)."""
+    asked: list[int | None] = []
+
+    async def of(organisation_id: int | None) -> GuestCheck:
+        asked.append(organisation_id)
+        return acme if organisation_id == 1 else NO_GUEST_CHECK
+
+    return asked, of
+
+
+@pytest.mark.parametrize(
+    ("check", "applied"),
+    [
+        # Seen on the test host: the organisation's own check minted a guest, the platform's did
+        # not; its guests are minted with its own tokens, so its own check is the one that counts.
+        pytest.param(GuestCheck(own=True, passed=True), True, id="own check minted"),
+        # The platform's check minted one, the organisation's own did not: refused all the same.
+        pytest.param(GuestCheck(own=True, passed=False), False, id="own check did not mint"),
+        pytest.param(GuestCheck(own=False, passed=True), True, id="installation's minted"),
+        pytest.param(GuestCheck(own=False, passed=False), False, id="nothing minted"),
+    ],
+)
+async def test_a_document_sets_embedded_only_where_the_counted_check_minted_a_guest(
+    check: GuestCheck, applied: bool
+) -> None:
+    unit = _queue_team_unit()
+    asked, of = _checks(acme=check)
+
+    result = await build(unit, guest_check=of, settings=SWITCH_ON).apply(
+        HOST, encoded(TO_EMBEDDED), None, None
+    )
+
+    # read for the group's own organisation, once per plan: an apply asks again inside the lock
+    assert asked == ([1, 1] if applied else [1])
+    assert result.applied is applied
+    if not applied:
+        assert [(r.code, r.field) for r in result.plan.refusals] == [
+            (ErrorCode.INVALID_CONFIGURATION, "join_client")
+        ]
+
+
+async def test_without_a_reader_no_document_sets_embedded() -> None:
+    plan = await build(_queue_team_unit(), settings=SWITCH_ON).plan(
+        HOST, encoded(TO_EMBEDDED), None
+    )
+
+    assert [(r.code, r.field) for r in plan.refusals] == [
+        (ErrorCode.INVALID_CONFIGURATION, "join_client")
+    ]
+
+
+async def test_a_group_that_holds_embedded_is_not_checked_again() -> None:
+    unit = _queue_team_unit()
+    group = unit.state.configuration.root.children["organisations"][0].children["groups"][0]
+    group.fields["join_client"] = "embedded"
+    asked, of = _checks()
+    renamed = {
+        "format": "openplanner.config/v1",
+        "organisations": [{"slug": "acme", "groups": [{"slug": "team", "name": "Other"}]}],
+    }
+
+    plan = await build(unit, guest_check=of).plan(HOST, encoded(renamed), None)
+
+    assert plan.ok, plan.refusals
+    assert asked == []
+
+
+async def test_a_new_organisation_counts_the_installation_check_for_its_embedded_group() -> None:
+    """An organisation the document creates has no id and no connection: its group is asked by
+    ``None``, so the installation's check counts, and a failed one refuses the group."""
+    asked, of = _checks()
+    created = {
+        "format": "openplanner.config/v1",
+        "organisations": [
+            {
+                "slug": "beta",
+                "name": "Beta",
+                "groups": [
+                    {
+                        "slug": "desk",
+                        "name": "Desk",
+                        "timezone": "Europe/Amsterdam",
+                        "slot_minutes": 30,
+                        "join_client": "embedded",
+                    }
+                ],
+            }
+        ],
+    }
+
+    plan = await build(InMemoryUnitOfWork(), guest_check=of, settings=SWITCH_ON).plan(
+        HOST, encoded(created), None
+    )
+
+    assert asked == [None], plan.refusals
+    assert (ErrorCode.INVALID_CONFIGURATION, "join_client") in [
+        (r.code, r.field) for r in plan.refusals
+    ]
+
+
+async def test_one_document_gets_both_outside_refusals() -> None:
+    """A group switched to an unreachable contact center and newly set to ``embedded`` without a
+    minted guest is refused on both fields in one plan."""
+    asked, of = _checks()
+    both = {
+        "format": "openplanner.config/v1",
+        "organisations": [
+            {
+                "slug": "acme",
+                "groups": [
+                    {"slug": "team", "dispatch_kind": "contact_center", "join_client": "embedded"}
+                ],
+            }
+        ],
+    }
+
+    async def unreachable(organisation_id: int) -> bool:
+        return False
+
+    plan = await build(
+        _queue_team_unit(),
+        guest_check=of,
+        contact_center_available=unreachable,
+        settings=SWITCH_ON,
+    ).plan(HOST, encoded(both), None)
+
+    assert sorted((r.code, r.field) for r in plan.refusals) == sorted(
+        [
+            (ErrorCode.CONTACT_CENTER_UNAVAILABLE, "dispatch_kind"),
+            (ErrorCode.INVALID_CONFIGURATION, "join_client"),
+        ]
+    )
+    assert asked == [1]
+
+
+async def test_a_connection_that_goes_away_before_the_write_stops_the_switch() -> None:
+    """The apply asks again inside the write lock: the first plan saw a connection, the write
+    does not."""
+    unit = _queue_team_unit()
+    answers = iter([True, False])
+
+    async def goes_away(organisation_id: int) -> bool:
+        return next(answers)
+
+    result = await build(unit, contact_center_available=goes_away).apply(
+        HOST, encoded(SWITCH_BACK), None, None
+    )
+
+    assert not result.applied
+    assert [r.code for r in result.plan.refusals] == [ErrorCode.CONTACT_CENTER_UNAVAILABLE]
+    assert unit.state.applied_configuration == []

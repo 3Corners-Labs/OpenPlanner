@@ -1435,6 +1435,19 @@ class IdentityProviderDomainRow(Base):
     )
 
 
+class RetiredLoginSuffixRow(Base):
+    """A platform suffix that was replaced while accounts still carry it (ADR 0106 point 10).
+
+    It stays reserved and routed to the platform provider until no account carries it. A domain
+    name of the platform, never personal data.
+    """
+
+    __tablename__ = "retired_login_suffixes"
+
+    suffix: Mapped[str] = mapped_column(String(190), primary_key=True)
+    retired_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
 class ApiClientRow(Base):
     """A registered bot (ADR 0023); only the SHA-256 of its secret is stored."""
 

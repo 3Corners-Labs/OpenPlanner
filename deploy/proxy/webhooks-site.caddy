@@ -1,0 +1,20 @@
+# The webhook host of its own (ADR 0124 point 11), imported by the Caddyfile when entrypoint.sh
+# finds that WEBHOOK_BASE_URL names a host other than TLS_DOMAIN. The portal can then stay on an
+# internal name while only this name faces the internet: it serves /webhooks/* and nothing else
+# (every other path is a 404), and the portal's name answers /webhooks/* with 404.
+# The certificate of the portal's name must cover this name too: ACME and the internal authority
+# obtain it by themselves, an own certificate or the portal's pair must name both (ADR 0064).
+{$WEBHOOK_HOST}:8443 {
+	{$TLS_DIRECTIVE}
+	# No access log, as for the portal: a delivery's body and path are not for a log.
+	handle /webhooks/* {
+		import webhook_rules
+	}
+	handle {
+		error 404
+	}
+	# The answers the proxy makes itself carry the portal's deny-by-default headers.
+	handle_errors {
+		import error_headers
+	}
+}

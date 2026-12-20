@@ -22,6 +22,7 @@ from tests.support.admin_site import (
     running_site,
     site_uow,
 )
+from tests.support.secret_markup import behind_replace, open_for_typing
 
 LOGGING = "/admin/logging"
 TOKEN = "hec-token-0123456789"
@@ -320,3 +321,17 @@ async def test_with_the_switch_on_the_screen_has_no_such_notice(superuser: Site)
     await create(superuser)
 
     assert "staat uit op de host" not in (await superuser.client.get(LOGGING)).text
+
+
+async def test_a_stored_token_reads_as_set_with_a_replace_control(superuser: Site) -> None:
+    url = await create(superuser)
+    bare = await create(superuser, name="Bare", kind="http", secret="")
+
+    stored = await superuser.client.get(url)
+    open_page = await superuser.client.get(bare)
+
+    assert behind_replace(stored.text, "secret")
+    assert not open_for_typing(stored.text, "secret")
+    assert TOKEN not in stored.text
+    assert open_for_typing(open_page.text, "secret")
+    assert not behind_replace(open_page.text, "secret")

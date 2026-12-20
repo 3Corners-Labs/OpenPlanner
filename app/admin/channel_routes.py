@@ -37,6 +37,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException, Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
+from app.adapters.contact_centers import DESCRIPTORS
 from app.admin import forms
 from app.admin.alert_routes import alert_view
 from app.admin.authz import AdminContext
@@ -48,6 +49,7 @@ from app.admin.contact_center_routes import (
     connection_view,
 )
 from app.admin.forms import Field, FormData, moment_label
+from app.admin.integration_views import CONNECTION_STATE_LABELS, installation_of
 from app.admin.pages import Locale, SameOrigin, organisation_header
 from app.admin.pages import page as _page
 from app.admin.webex_routes import WEBEX_ANCHOR, webex_service, webex_view
@@ -63,8 +65,9 @@ from app.domain.channel_settings import (
 from app.domain.channels import ChannelKind
 from app.domain.contact_center import ConnectionChange, ContactCenterKind
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.integration_overview import Installation, channel_state
 from app.domain.mail_domain import DomainReport, Record, Verdict
-from app.domain.webex_connection import WebexConnectionChange
+from app.domain.webex_connection import ConnectionState, WebexConnectionChange
 from app.i18n import BoundGettext
 from app.web.errors import FormError
 from app.web.locale import RequestLocale
@@ -313,16 +316,28 @@ def _test_failure(failure: str, _: BoundGettext) -> str:
     return _("admin.channels.test_failed.other")
 
 
-def _status(stored: ChannelSettings | None, locale: RequestLocale, tz: ZoneInfo) -> dict[str, str]:
-    """Return the status chip of a channel: label, tone and when it last changed."""
-    _ = locale.gettext
-    if stored is None:
-        return {"label": _("admin.channels.not_configured"), "tone": "", "changed": ""}
-    at: datetime = stored.updated_at
-    changed = moment_label(at, tz, locale.code)
-    if not stored.ready:
-        return {"label": _("admin.channels.secret_missing"), "tone": "warning", "changed": changed}
-    return {"label": _("admin.channels.ready"), "tone": "success", "changed": changed}
+def _status(
+    stored: ChannelSettings | None,
+    kind: ChannelKind,
+    installation: Installation,
+    locale: RequestLocale,
+    tz: ZoneInfo,
+) -> dict[str, object]:
+    """Return the status chip of a channel: label, tone and when it last changed.
+
+    The state is ``channel_state``, in the words of every card and of the platform's overview
+    (ADR 0131 point 10); ``fallback``: the card says the installation's server sends for it.
+    """
+    state = channel_state(stored, kind, installation)
+    label, tone = CONNECTION_STATE_LABELS[state]
+    at: datetime | None = stored.updated_at if stored else None
+    changed = moment_label(at, tz, locale.code) if at else ""
+    return {
+        "label": locale.gettext(label),
+        "tone": tone,
+        "changed": changed,
+        "fallback": state is ConnectionState.FALLBACK,
+    }
 
 
 async def _form_page(
@@ -348,6 +363,7 @@ async def _form_page(
     domain = domain or FormData({}, _)
     connection = connection or FormData({}, _)
     webex = webex or FormData({}, _)
+    installation = installation_of(request)
     stored_email = overview.channels[ChannelKind.EMAIL]
     stored_sms = overview.channels[ChannelKind.SMS]
     response = _page(
@@ -367,11 +383,10 @@ async def _form_page(
             ),
             "email_fields": _smtp_fields(email, stored_email, _),
             "sms_fields": _sms_fields(sms, stored_sms, _),
-            "email_status": _status(stored_email, locale, tz),
-            "sms_status": _status(stored_sms, locale, tz),
+            "email_status": _status(stored_email, ChannelKind.EMAIL, installation, locale, tz),
+            "sms_status": _status(stored_sms, ChannelKind.SMS, installation, locale, tz),
             "email_stored": stored_email is not None,
             "sms_stored": stored_sms is not None,
-            "fallback_mail": bool(request.app.state.settings.smtp_host),
             "test_fields": _test_fields(test, _),
             "domain_error": domain.error_for(DOMAIN_FIELD),
             "domain_report": _domain_view(report, _) if report else None,
@@ -574,7 +589,7 @@ async def save_contact_center(
 ) -> Response:
     """Save the organisation's own contact-center connection; blank secrets keep the stored ones."""
     form = await forms.read_form(request, locale)
-    kind = form.choice("cc_kind", {k.value for k in ContactCenterKind})
+    kind = form.choice("cc_kind", {k.value for k in DESCRIPTORS})
     if kind is not None:
         try:
             change = ConnectionChange(

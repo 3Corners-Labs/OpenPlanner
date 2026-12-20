@@ -3,8 +3,8 @@
 The status is for everyone with ``identity_providers.view`` on the organisation (org admin,
 auditor, superuser); every change needs ``identity_providers.manage`` (locked to the
 superuser) and a fresh login. Changes are POST forms with the Fetch Metadata check. The
-client secret is write-only: its field is always empty and a blank field keeps the stored
-one (ADR 0008). A private key is never shown; the page shows the key id and the JWKS
+client secret is write-only: a stored one reads as set with a *Replace* control, a blank field
+keeps it (ADR 0008, ADR 0135). A private key is never shown; the page shows the key id and the JWKS
 address the IdP team registers. ``IdentityProviderService`` authorises again, validates,
 checks discovery and audits.
 
@@ -37,6 +37,7 @@ from fastapi.responses import JSONResponse
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from app.admin.authz import AdminContext, RequirePermission
+from app.admin.channel_fields import secret_field
 from app.admin.forms import (
     Field,
     FormData,
@@ -288,13 +289,13 @@ def _fields(
             hint=_("admin.idp.client_auth_hint"),
             options=options((m.value, _(AUTH_LABELS[m])) for m in ClientAuth),
         ),
-        Field(
+        secret_field(
             "client_secret",
             _("admin.idp.client_secret"),
-            kind="password",
-            hint=_("admin.idp.client_secret_hint"),
+            _("admin.idp.client_secret_hint"),
+            form,
+            is_set=bool(current and current.secret_set),
             required=False,
-            attributes={"maxlength": "512", "autocomplete": "new-password"},
         ),
         Field(
             "scopes",

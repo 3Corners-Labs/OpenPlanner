@@ -20,6 +20,7 @@ import phonenumbers
 from app.domain.authorization import Permission
 from app.domain.call_page import OtherWayOffer
 from app.domain.guest_access import DisplayNameMode, StaffNameMode
+from app.domain.tenancy import TenancyMode
 
 
 class SettingClass(StrEnum):
@@ -587,6 +588,19 @@ REGISTRY: tuple[SettingSpec, ...] = (
         in_config=False,
     ),
     S(
+        "webhook_proxy_networks",
+        K.STRING,
+        "",
+        _B,
+        T.HOST,
+        "The only sources the bundled proxy lets through to /webhooks/* (proxy.env, ADR 0124 point "
+        "11): addresses or CIDR ranges, at most 32, never a range of length 0. Every other call is "
+        "refused with a 403 before the application sees it. Empty: any source; the application's "
+        "own lists and the signature still apply. The host's alone: a protection is not switched "
+        "off from the portal.",
+        in_config=False,
+    ),
+    S(
         "proxy_portal_locked",
         K.STRING,
         "",
@@ -704,6 +718,26 @@ REGISTRY: tuple[SettingSpec, ...] = (
         _B,
         T.SWITCHES,
         "Platform-event simulator on admin booking pages; refused in production.",
+    ),
+    S(
+        "tenancy_mode",
+        K.ENUM,
+        "single",
+        _B,
+        T.SWITCHES,
+        "One data controller (`single`) or several sharing the installation (`shared`, ADR "
+        "0138); production refuses `shared` while a condition of ADR 0138 is open.",
+        choices=tuple(m.value for m in TenancyMode),
+    ),
+    S(
+        "hosting_country",
+        K.STRING,
+        None,
+        _B,
+        T.HOST,
+        "ISO 3166-1 alpha-2 code of the country the installation runs in; `shared` needs a "
+        "member state of the European Union (ADR 0138).",
+        optional=True,
     ),
     S(
         "evaluation_signup_enabled",

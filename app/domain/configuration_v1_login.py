@@ -263,10 +263,12 @@ def _providers_per_organisation(resolution: Resolution) -> Iterable[Refusal]:
 def _domains(resolution: Resolution) -> Iterable[Refusal]:
     """Refuse a new login domain that is reserved, claimed twice or beyond the limit.
 
-    The reserved suffix is the platform's ``bundled_idp_login_suffix``; the limit is
+    The reserved suffix is the platform's ``bundled_idp_login_suffix`` and the ones it replaced
+    that accounts may still carry (ADR 0106 point 10); the limit is
     ``MAX_DOMAINS_PER_PROVIDER`` (ADR 0083 point 11). Only domains this plan adds are refused.
     """
     suffix = text_setting(resolution.context, "bundled_idp_login_suffix")
+    suffixes = (suffix, *resolution.context.retired_suffixes) if suffix else ()
     known = _known_addresses(resolution, DOMAIN_KIND)
     owners: dict[str, int] = defaultdict(int)
     per_provider: dict[Address, int] = defaultdict(int)
@@ -278,7 +280,7 @@ def _domains(resolution: Resolution) -> Iterable[Refusal]:
         if address in known or not entity.path:
             continue
         code = None
-        if suffix and reserved(domain, suffix):
+        if suffixes and reserved(domain, suffixes):
             code = ErrorCode.IDP_DOMAIN_RESERVED
         elif owners[domain] > 1:
             code = ErrorCode.IDP_DOMAIN_TAKEN

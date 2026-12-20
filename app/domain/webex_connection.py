@@ -12,8 +12,10 @@ The connection also has an address of its own for the video platform's webhooks,
 ``/webhooks/webex/{organisation}`` (point 7), signed with a secret the server makes and never
 shows; ``WebhookRegistration`` is what registering it came to (point 8).
 
-``state_of`` is the one rule for what the card says about it (point 10), and
-``signs_in_with_webex`` the one rule for whether a contact center signs in with it (points 2-3).
+``state_of`` is the one rule for what the card says about it (point 10),
+``signs_in_with_webex`` the one rule for whether a contact center signs in with it (points 2-3),
+and ``meets_through_own`` the one rule for whether its new meetings, and so the guests of its call
+page (ADR 0123 point 17), go through it (point 4).
 """
 
 from collections.abc import Iterable
@@ -21,7 +23,12 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
-from app.domain.contact_center import ContactCenterKind, Registration, check_service_app
+from app.domain.contact_center import (
+    ContactCenterKind,
+    OrganisationConnection,
+    Registration,
+    check_service_app,
+)
 from app.domain.scheduling import Group
 
 WEBEX_FIELD = "webex_connection."
@@ -61,9 +68,11 @@ class WebexConnection:
 
 
 class ConnectionState(StrEnum):
-    """What the card says about the organisation's Webex connection (ADR 0131 point 10).
+    """What a card says about one of the organisation's connections (ADR 0131 point 10).
 
-    Always written as a label, never only shown by colour.
+    The Webex connection, the contact center and the mail and SMS channels, on the
+    organisation's *Koppelingen* and on the platform's overview (point 12). Always written as a
+    label, never only shown by colour.
     """
 
     OWN = "own"
@@ -71,9 +80,13 @@ class ConnectionState(StrEnum):
     INCOMPLETE = "incomplete"
     """A connection is stored, but a secret is missing: no token can be had."""
     INSTALLATION = "installation"
-    """No connection of its own: the installation's Service App is used, for one minor (point 4)."""
+    """No connection of its own: the installation's, for one minor (the contact center, ADR 0032
+    point 11); a migration window that a later version closes."""
+    FALLBACK = "fallback"
+    """No connection of its own: the installation's default, which stays (its Service App for
+    Meetings, point 4 as decided on 2026-12-20, or its mail server)."""
     UNUSED = "unused"
-    """No connection of its own and no Service App of the installation either."""
+    """No connection of its own and nothing of the installation's to fall back to."""
 
 
 class MeetingsVia(StrEnum):
@@ -175,6 +188,20 @@ def signs_in_with_webex(kind: ContactCenterKind, connection: WebexConnection | N
     return kind is ContactCenterKind.WEBEX_CC and connection is not None and connection.complete
 
 
+def contact_center_signs_in(stored: OrganisationConnection, webex: WebexConnection | None) -> bool:
+    """Whether the organisation's contact center can sign in, so that it gets a dispatcher.
+
+    The rule of ``app.adapters.organisation_dispatch``, which decides on the credentials
+    themselves: only a ``webex_cc`` connection is dispatched to, with the organisation's complete
+    Webex connection (``signs_in_with_webex``) or with both OAuth secrets of its own. Without
+    that its tasks wait; they never go to the installation's tenant.
+    """
+    return stored.kind is ContactCenterKind.WEBEX_CC and (
+        signs_in_with_webex(stored.kind, webex)
+        or (stored.has_client_secret and stored.has_refresh_token)
+    )
+
+
 def state_of(connection: WebexConnection | None, installation_configured: bool) -> ConnectionState:
     """Return the state the card shows for ``connection``.
 
@@ -184,16 +211,27 @@ def state_of(connection: WebexConnection | None, installation_configured: bool) 
     """
     if connection is not None:
         return ConnectionState.OWN if connection.complete else ConnectionState.INCOMPLETE
-    return ConnectionState.INSTALLATION if installation_configured else ConnectionState.UNUSED
+    return ConnectionState.FALLBACK if installation_configured else ConnectionState.UNUSED
+
+
+def meets_through_own(connection: WebexConnection | None) -> bool:
+    """Whether the organisation's new meetings go through its own Webex connection (point 4).
+
+    Once it is complete; until then the installation's Service App makes them. The one rule
+    ``VideoChoice.for_new`` follows through ``OrganisationVideo``, the card shows
+    (``meetings_via``) and the gate of the call page reads (which Service App check counts for
+    the guests, ADR 0123 point 17).
+    """
+    return connection is not None and connection.complete
 
 
 def meetings_via(connection: WebexConnection | None, installation_configured: bool) -> MeetingsVia:
     """Return which connection makes the organisation's new meetings (``VideoChoice.for_new``).
 
-    Its own once it is complete; until then the installation's Service App, when there is one
-    (point 4).
+    Its own once it is complete (``meets_through_own``); until then the installation's Service
+    App, when there is one (point 4).
     """
-    if connection is not None and connection.complete:
+    if meets_through_own(connection):
         return MeetingsVia.OWN
     return MeetingsVia.INSTALLATION if installation_configured else MeetingsVia.NONE
 

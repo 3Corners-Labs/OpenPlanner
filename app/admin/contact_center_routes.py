@@ -22,6 +22,7 @@ from app.admin.authz import AdminContext
 from app.admin.channel_fields import Manage, integrations_url, secret_field, value_of
 from app.admin.delivery_status import delivery_view
 from app.admin.forms import Field, FormData, moment_label
+from app.admin.integration_views import CONNECTION_STATE_LABELS, installation_of
 from app.admin.pages import Locale, SameOrigin
 from app.admin.pages import page as _page
 from app.admin.source_findings import card_finding
@@ -49,6 +50,7 @@ from app.domain.contact_center_provisioning_service import (
 from app.domain.errors import DomainError
 from app.domain.networks import NetworkList
 from app.domain.source_networks import MAX_WEBHOOK_NETWORKS
+from app.domain.webex_connection import ConnectionState
 from app.domain.webhook_ledger import AddressKey
 from app.domain.webhook_secrets import shown_previous_until
 from app.domain.webhook_sources import source_list_that_applies
@@ -86,6 +88,7 @@ STATE_TONES = {
     ObjectState.MISSING: "warning",
     ObjectState.IN_THE_WAY: "danger",
     ObjectState.UNKNOWN: "",
+    ObjectState.OUTDATED: "warning",
 }
 """The chip of each state on the page *Inrichting*; the state's word is always beside it."""
 OUTCOME_KEYS = {
@@ -127,6 +130,7 @@ STATE_KEYS = {
     ObjectState.MISSING: "admin.provisioning.state.missing",
     ObjectState.IN_THE_WAY: "admin.provisioning.state.in_the_way",
     ObjectState.UNKNOWN: "admin.provisioning.state.unknown",
+    ObjectState.OUTDATED: "admin.provisioning.state.outdated",
 }
 """The word of each state on the page *Inrichting*."""
 KIND_KEYS = {
@@ -137,6 +141,7 @@ KIND_KEYS = {
     ObjectKind.QUEUE: "admin.provisioning.kind.queue",
     ObjectKind.CHANNEL: "admin.provisioning.kind.channel",
     ObjectKind.ASSET: "admin.provisioning.kind.asset",
+    ObjectKind.FLOW: "admin.provisioning.kind.flow",
     ObjectKind.ENTRY_POINT: "admin.provisioning.kind.entry_point",
 }
 """The heading of each kind's table on the page *Inrichting*."""
@@ -251,8 +256,8 @@ async def connection_view(
     """
     service = connection_service(request)
     _ = locale.gettext
-    stored = await service.view(context.principal, org)
-    signed_in = await service.signed_in_by_webex(context.principal, org)
+    card = await service.card(context.principal, org, installation_of(request))
+    stored, signed_in = card.stored, card.signed_in_by_webex
     settings = request.app.state.settings
     base = settings.webhook_base
     made = stored.webhook_secret_at if stored else None
@@ -274,9 +279,13 @@ async def connection_view(
         required=settings.webhook_source_networks_required,
         chain=proxy_chain(request),
     )
+    label, tone = CONNECTION_STATE_LABELS[card.state]
     return {
         "available": service.available,
         "stored": stored is not None,
+        "state": _(label),
+        "tone": tone,
+        "via_installation": card.state is ConnectionState.INSTALLATION,
         "fields": _connection_fields(form, stored, _, signed_in),
         "signed_in": signed_in,
         "webhook": INBOUND[stored.kind].organisation_url(base, org) if stored else "",
@@ -535,11 +544,14 @@ def _plan_view(plan: ProvisioningPlan, _: BoundGettext) -> dict[str, object]:
         "compared": plan.compared,
         "can_compare": plan.problem not in (PlanProblem.NO_CONNECTION, PlanProblem.UNSUPPORTED),
         "summary": _(
-            "admin.provisioning.summary",
+            "admin.provisioning.summary_outdated"
+            if counts[ObjectState.OUTDATED]
+            else "admin.provisioning.summary",
             exists=counts[ObjectState.EXISTS],
             missing=counts[ObjectState.MISSING],
             in_the_way=counts[ObjectState.IN_THE_WAY],
             unknown=counts[ObjectState.UNKNOWN],
+            outdated=counts[ObjectState.OUTDATED],
         )
         if plan.lines and plan.compared
         else "",
@@ -564,4 +576,7 @@ def _line_view(line: PlanLine, _: BoundGettext) -> dict[str, object]:
         "found": line.found_name,
         "groups": line.groups,
         "carries_prefix": line.carries_prefix,
+        # A group's own flow is read and compared, never made (ADR 0132 point 6).
+        "own": line.organisation_makes,
+        "outdated": line.state is ObjectState.OUTDATED,
     }

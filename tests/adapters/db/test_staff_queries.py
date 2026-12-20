@@ -82,9 +82,11 @@ async def test_sql_applies_the_domain_rules(
 
     async with uow.read() as tx:
         found = await tx.list_staff(scope, narrow)
+        counted = await tx.count_staff(scope, narrow)
 
     expected = sorted(p.display_name for p in PEOPLE if visible(p, scope) and narrow.matches(p))
     assert [m.display_name for m in found] == expected
+    assert counted == len(expected)
 
 
 async def test_a_record_round_trips_and_its_memberships_are_replaced(engine: AsyncEngine) -> None:
