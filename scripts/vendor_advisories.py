@@ -14,6 +14,7 @@ Exit 0 when no manifest has an advisory, 1 when one has (the advisories are name
 database could not be asked (no answer is not "no advisory"). Standard library only.
 """
 
+import http.client
 import json
 import sys
 import urllib.request
@@ -24,6 +25,8 @@ from scripts.vendor import ROOT, manifests
 
 OSV_QUERY = "https://api.osv.dev/v1/query"
 """The OSV query endpoint: one package at one version per request."""
+MAX_PAGES = 20
+"""How many pages of one answer are followed (OSV's ``next_page_token``); more is no answer."""
 TIMEOUT_SECONDS = 30
 """How long one question may take; a weekly job, so patience is cheap."""
 
@@ -52,14 +55,28 @@ def ask_osv(query: dict[str, object]) -> dict[str, object]:
 def advisories(name: str, version: str, ask: Ask = ask_osv) -> list[str]:
     """Return the identifiers of the advisories of npm package ``name`` at ``version``.
 
-    A withdrawn advisory (OSV's ``withdrawn`` field) no longer applies and is left out.
+    A withdrawn advisory (OSV's ``withdrawn`` field) no longer applies and is left out. A long
+    answer comes in pages; every page is read, up to ``MAX_PAGES``.
+
+    Raises:
+        ValueError: The answer has the wrong shape or more pages than ``MAX_PAGES``.
     """
-    answer = ask({"package": {"name": name, "ecosystem": "npm"}, "version": version})
-    if not isinstance(answer, dict):
-        raise ValueError("the answer is not an object")
-    found = answer.get("vulns") or []
-    if not isinstance(found, list):
-        raise ValueError("the answer's vulns is not a list")
+    query: dict[str, object] = {"package": {"name": name, "ecosystem": "npm"}, "version": version}
+    found: list[object] = []
+    for _ in range(MAX_PAGES):
+        answer = ask(query)
+        if not isinstance(answer, dict):
+            raise ValueError("the answer is not an object")
+        page = answer.get("vulns", [])
+        if not isinstance(page, list):
+            raise ValueError("the answer's vulns is not a list")
+        found.extend(page)
+        token = answer.get("next_page_token")
+        if not token:
+            break
+        query = {**query, "page_token": token}
+    else:
+        raise ValueError("the answer has more pages than are read")
     current = [item for item in found if not (isinstance(item, dict) and item.get("withdrawn"))]
     ids = [item.get("id") if isinstance(item, dict) else None for item in current]
     if not all(isinstance(found_id, str) for found_id in ids):
@@ -78,7 +95,7 @@ def main(root: Path = ROOT, ask: Ask = ask_osv) -> int:
     for manifest in manifests(root):
         try:
             found = advisories(manifest.name, manifest.version, ask)
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, http.client.HTTPException) as error:
             print(
                 f"{manifest.name}@{manifest.version}: no answer ({type(error).__name__})",
                 file=sys.stderr,

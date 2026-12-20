@@ -1,5 +1,6 @@
 """The weekly advisory check of the vendored SDK (ADR 0123 point 3, step 2b)."""
 
+import http.client
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,29 @@ def test_an_advisory_fails_and_is_named(tmp_path: Path, capsys: pytest.CaptureFi
 
     assert main(_root(tmp_path), lambda _: answer) == 1
     assert "GHSA-aaaa, GHSA-bbbb" in capsys.readouterr().err
+
+
+def test_every_page_of_the_answer_is_read() -> None:
+    pages: dict[object, dict[str, object]] = {
+        None: {"vulns": [], "next_page_token": "two"},
+        "two": {"vulns": [{"id": "GHSA-late"}]},
+    }
+
+    def ask(query: dict[str, object]) -> dict[str, object]:
+        return pages[query.get("page_token")]
+
+    assert advisories("webex", "3.13.0", ask) == ["GHSA-late"]
+
+
+def test_an_answer_that_never_ends_is_not_a_pass(tmp_path: Path) -> None:
+    assert main(_root(tmp_path), lambda _: {"vulns": [], "next_page_token": "again"}) == 2
+
+
+def test_a_broken_reply_is_no_answer(tmp_path: Path) -> None:
+    def ask(query: dict[str, object]) -> dict[str, object]:
+        raise http.client.IncompleteRead(b"")
+
+    assert main(_root(tmp_path), ask) == 2
 
 
 def test_a_withdrawn_advisory_no_longer_counts(tmp_path: Path) -> None:
@@ -75,7 +99,12 @@ def test_no_answer_is_not_a_pass(tmp_path: Path) -> None:
     assert main(_root(tmp_path), ask) == 2
 
 
-WRONG_SHAPES: list[object] = [{"vulns": "none"}, [], {"vulns": [{"summary": "no id"}]}]
+WRONG_SHAPES: list[object] = [
+    {"vulns": "none"},
+    {"vulns": ""},
+    [],
+    {"vulns": [{"summary": "no id"}]},
+]
 
 
 @pytest.mark.parametrize("answer", WRONG_SHAPES)

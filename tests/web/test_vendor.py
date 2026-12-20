@@ -194,6 +194,12 @@ def test_a_negation_that_does_not_reach_the_file_does_not_bring_it_back() -> Non
     assert not _docker_ignores(FILE, ["*", "!app/", "app/web/static/vendor/", "!app/**/*.js"])
 
 
+def test_a_negation_brings_a_file_back_from_an_excluded_folder() -> None:
+    # Unlike git, Docker walks into an excluded folder when an exception may match inside it, so
+    # the file is in the context (the base ``.dockerignore`` itself works so: ``*`` then ``!app/``).
+    assert not _docker_ignores(FILE, ["*", "!app/", "app/web/static/vendor/", f"!{FILE}"])
+
+
 def test_only_the_vendored_files_are_exempt_from_semgrep_and_jscpd() -> None:
     # A supplier's file is exempt by name; anything else placed in the vendor folder is scanned.
     files = {m.vendored.relative_to(ROOT).as_posix() for m in manifests()}
