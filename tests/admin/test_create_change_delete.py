@@ -43,6 +43,12 @@ PERMANENT_HOLIDAY_RANGE = Gap("ADR 0084 context: the Dutch holidays are dates, e
 DIGEST_REPLACED = Gap("ADR 0117 point 16: a digest subscription is deleted and added again")
 
 CREATABLES: dict[str, Creatable] = {
+    # ADR 0131 point 8: the organisation's webhooks are registered and updated at the platform by
+    # one button; a stale one is deleted on the command line, never in the portal.
+    "/admin/organisations/{org}/integrations/webex/webhooks": Creatable(
+        change="/admin/organisations/{org}/integrations/webex/webhooks",
+        delete=Gap("ADR 0131 point 8: cleaning up is `webhooks-reset --organisation`"),
+    ),
     # ADR 0117 point 16: a subscription names recipients and a schedule; it is replaced, not edited.
     "/admin/organisations/{org}/usage/digest": Creatable(
         change=DIGEST_REPLACED,
@@ -213,8 +219,8 @@ def test_a_gap_names_the_decision_that_allows_it() -> None:
     assert all(gap.decision.startswith("ADR ") for gap in gaps)
     # What is left is the decision's own: a holiday date is its identity, the Dutch holidays
     # are dates, each removed alone; an alert target (two homes) and a digest subscription
-    # are removed and added again.
-    assert len(gaps) == 6
+    # are removed and added again; an organisation's webhooks are cleaned up on the command line.
+    assert len(gaps) == 7
 
 
 def test_the_heuristic_finds_the_known_creators() -> None:

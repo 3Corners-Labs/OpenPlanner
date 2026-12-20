@@ -6,9 +6,11 @@ view it. The superuser can change some of the settings; the auditor only reads.
 
 Secret values, such as passwords and keys, are never shown: only whether they are set.
 
-The screen has three tabs under its title:
+The screen has four tabs under its title:
 
 - **System status**: the environment, the certificate and the data fields;
+- **Proxy**: the bundled HTTPS proxy, its certificate source, the edge it trusts and its
+  timeouts;
 - **Settings**: every platform setting by topic, with *On this page* at the top, a list of links
   to each topic, and the trial of the login mapping;
 - **Configuration package** (the superuser only): export and import.
@@ -24,6 +26,19 @@ For each one you see whether it is set and where it comes from, never its value.
 When the installation does not run as production (for example a test environment), the
 screen also lists what production would refuse: a missing key or an address without https.
 Production never starts with any of these.
+
+### Rights from the identity provider
+
+In `legacy` and `shadow` mode (`OIDC_CLAIM_MODE`) the block *Rights from the identity provider*
+sits below the organisation providers. In `shadow` mode it shows how many logins in the last
+days (the setting *Show unrecognised values for (days)*, 30 by default) got
+other rights from the entitlement claim than from the three claims. At 0 it says the
+entitlement claim gives the same rights; otherwise a warning appears and the block points to
+the audit log (`auth.entitlement_mismatch`) for the values. Switch to `entitlements` only when
+no new difference has appeared for a full working week (the audit log shows when each one
+happened). In `legacy` mode the block says nothing is
+measured; in `entitlements` mode it does not appear. Only numbers appear, never names or
+values.
 
 ### Key rotation
 
@@ -103,6 +118,12 @@ round, for example after changing the source below.
 
 Support may ask for a screenshot of this screen instead of the server's configuration.
 
+## Proxy
+
+On a small installation the bundled HTTPS proxy is the installation's security shell
+(ADR 0129). This tab gathers what the portal may set on it. The server operator sets the limits
+in `proxy.env`; the portal can only tighten within them, never loosen them.
+
 ### Certificate source
 
 On a small installation the bundled HTTPS proxy serves the certificate, and the superuser
@@ -112,7 +133,7 @@ chooses where it comes from:
   renews it; nothing to do.
 - **Own certificate**: the proxy serves the certificate placed here, for example a PKIoverheid
   or other organisation-validated certificate. Renewal is then yours: place the new chain
-  before the old one expires; the finding *expiring soon* above is the reminder.
+  before the old one expires; the finding *expiring soon* on *System status* is the reminder.
 
 The private key of an own certificate is made on this server and never leaves it: it is not in
 the database, not in a backup of it, and never shown. To get an own certificate:
@@ -149,7 +170,41 @@ fingerprint and expiry date, never a key. You need a recent login for any of the
 When the server operator manages the certificate on the server itself, the setting is **locked
 by the server operator** and there are no forms. When HTTPS ends at a reverse proxy or load
 balancer of your own, the screen says the source does not apply: the certificate is managed
-there, and the block above still shows what visitors see.
+there, and *System status* still shows what visitors see.
+
+### Bundled proxy
+
+The block **Bundled proxy** shows what the proxy itself reports: whether it runs with the
+portal's last settings, when it wrote its report, the networks it trusts and the timeouts it
+applies. After a change the proxy picks it up within about ten seconds; until then the block
+says so, and refreshing the page shows the result.
+
+- **The proxy refused the portal's settings (line …)**: the proxy could not read what the
+  portal wrote, usually because its image is older than the portal. It keeps the last good
+  settings; ask the server operator to update the proxy.
+- **Caddy refused the new configuration**: the last good configuration stays. The proxy's log
+  says why.
+- **No readable report**: the proxy predates this release or cannot write its report. Until
+  then the trusted edge cannot be changed here.
+
+**Trusted edge.** Reverse proxies, WAFs and load balancers in front of the bundled proxy, as the
+server operator names them (`PROXY_TRUSTED_NETWORKS`). From a ticked network the proxy takes
+the visitor's address out of `X-Forwarded-For`. Untick a network and save to stop trusting it,
+for example when an edge is taken out of service. A new network can only be added by the server
+operator. Untick only an edge that no longer carries traffic: while visitors still come through
+it, they all arrive with the edge's address, so they share one rate limit and one caller
+pseudonym, and webhooks sent through it may be refused by their source networks.
+
+**Timeouts.** The table shows the timeouts the proxy applies and the longest the server operator
+allows. Under the topic *Proxy* below the superuser can shorten them: how long a visitor may
+take to send the request headers and the body, how long the proxy may take to write the answer,
+and how long an idle connection stays open. A value is used only when it is shorter than the
+operator's.
+
+When the server operator keeps a part to themselves (`PROXY_PORTAL_LOCKED`), it is shown
+without a form. Every change and every refusal is recorded in the audit log; you need a recent
+login to make one. Without the bundled proxy (a reverse proxy of your own, or `--no-tls`) these
+settings do not apply, and the tab says so.
 
 ## Platform settings
 

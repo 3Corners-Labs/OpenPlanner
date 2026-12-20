@@ -1,10 +1,10 @@
 # 0117. Reporting on use, from a store that holds no personal data
 
-Status: accepted (2026-11-06, PR #558), requested by the product owner (open point O16). Partly built:
-steps 1 (the domain), 2 (the store and the booking facts), 3 (the call, queue, message, rebooking and
-slot facts), 4 (rollup, retention, backfill, lag), 5 (permission, navigation, query layer, the *Volume*
-screen) and 6 (the SVG charts and the *Queue and calls*, *Capacity* and *Channels* screens) are merged;
-the rest is planned.
+Status: accepted (2026-11-06, PR #558), requested by the product owner (open point O16). Partly built: steps 1 to 14
+are merged (the domain, the store and the facts, rollup and retention, the reports with their charts, the
+*Team* view, export, machine API, digest, log lines, the wallboard and display links). Two follow-ups are
+not built and are listed under the build status: the alert on a refused display screen and S2 (team
+utilisation, which needs a staffed-seconds fact).
 Extends
 ADR 0102 (what remains after a purge; step 4 is its first statistics table), ADR 0014
 (authorisation), ADR 0023 (machine API), ADR 0047 (admin structure), ADR 0042 (settings) and
@@ -463,9 +463,8 @@ organisation's settings sub-tab); the exact topic is fixed in `settings_registry
 
 **Open points after step 14 (not lost, each a follow-up):**
 - *Alert on a refused display screen* (point 20): a refusal for network or pin is one audit event per link and hour (`wallboard.session_refused`, reason only, no address), but the ADR's alert to the organisation admins is not built. `ALERT_RULES` alerts are a start and an end event; a refusal has no end, so it needs its own rule (for example an hourly count like `ActivityAlert`) and a decision on where it shows.
-- *Copy button* of the shown-once link: an island under ADR 0118 (own script, gates of `tests/islands.spec.ts`); until then the address is a read-only field.
 - *S2 team utilisation* (step 7 notes): needs a staffed-seconds fact.
-- Wallboard and display link Playwright specs (`e2e/tests/admin-wallboard.spec.ts`) run in CI only; the screen side (`/display`) has no axe run yet.
+- Built after step 14 (a follow-up PR, no new decision): the *copy button* of the shown-once link as the island `op-copy-link` (`app/web/static/copy-link.js`, entry in `docs/islands.md`, button rendered `hidden`, the field stays the fallback and the clipboard refusal selects the field), and the axe run on the screen of a display link (`e2e/tests/admin-wallboard.spec.ts` makes a link, opens its address in a second browser and checks `/display`). The specs run in CI only.
 
 **Build order (agreed with the product owner, 2026-11-08):** 1, 2, 4, 5, then 3, then 6 to 14. The
 *Volume* screen of step 5 needs only the booking facts of step 2, so the first visible screen comes

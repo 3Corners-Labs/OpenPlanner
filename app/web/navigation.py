@@ -355,6 +355,16 @@ SECTIONS = (
                 "sliders",
                 own_label_key="admin.settings.tab.status",
                 subtabs=(
+                    # ADR 0129 step 2: one page for the bundled proxy, its certificate source
+                    # (ADR 0070) included; within the floor of the host's proxy.env.
+                    Screen(
+                        "platform.settings.proxy",
+                        "admin.settings.tab.proxy",
+                        "/admin/settings/proxy",
+                        Permission.SETTINGS_PLATFORM_VIEW,
+                        "lock",
+                        topics=(Topic.PROXY,),
+                    ),
                     Screen(
                         "platform.settings.values",
                         "admin.settings.tab.values",

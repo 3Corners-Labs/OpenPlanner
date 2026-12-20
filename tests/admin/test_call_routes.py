@@ -1,6 +1,7 @@
 """Agenda and booking timeline in the admin portal (ADR 0010)."""
 
 from dataclasses import replace
+from datetime import timedelta
 
 import pytest
 
@@ -32,11 +33,13 @@ from app.domain.services import BookingService, ContactInput
 from tests.support.admin_site import (
     AUDITOR,
     GROUP_ADMIN,
+    ORG_ADMIN,
     OUTSIDER,
     SAME_ORIGIN,
     SUPER,
     Site,
     audit_log,
+    post_form,
     running_site,
     set_settings,
     site_uow,
@@ -86,6 +89,55 @@ async def test_timeline_lists_events_with_reason_codes(site: Site) -> None:
     assert "Videomeeting aangemaakt" in text
     assert "Taak in de wachtrij van het contactcenter gezet" in text
     assert "<code>ENTRY_POINT_NOT_FOUND</code>" in text
+
+
+async def _record(site: Site, booking_id: int, kind: EventKind, detail: str = "") -> None:
+    uow = site_uow(site)
+    await IntegrationService(uow, site.clock, AdminService(uow, site.clock)).record(
+        booking_id, kind, detail=detail
+    )
+
+
+async def test_a_followed_trial_link_without_an_entry_is_flagged(site: Site) -> None:
+    """ADR 0076 step 2: the click is old enough and nobody entered the trial meeting."""
+    booking_id = await _book(site, "demo")
+    await _record(site, booking_id, EventKind.TRIAL_JOINED, "browser")
+    site.clock.advance(timedelta(minutes=4))
+    await site.login_as(GROUP_ADMIN)
+
+    text = (await site.client.get(f"/admin/groups/demo/bookings/{booking_id}")).text
+
+    assert "Link van het proefgesprek gevolgd, niemand kwam binnen" in text
+
+
+async def test_the_flag_waits_for_the_organisations_period(site: Site) -> None:
+    booking_id = await _book(site, "demo")
+    await _record(site, booking_id, EventKind.TRIAL_JOINED, "browser")
+    site.clock.advance(timedelta(minutes=2))
+    await site.login_as(ORG_ADMIN)
+    url = f"/admin/groups/demo/bookings/{booking_id}"
+
+    assert "niemand kwam binnen" not in (await site.client.get(url)).text
+
+    saved = await post_form(
+        site, "/admin/organisations/demo/settings/trial_entry_wait_minutes", {"value": "1"}
+    )
+    assert saved.status_code == 303
+    await site.app.state.live_settings.refresh()
+
+    assert "niemand kwam binnen" in (await site.client.get(url)).text
+
+
+async def test_an_entry_into_the_trial_call_takes_the_flag_away(site: Site) -> None:
+    booking_id = await _book(site, "demo")
+    await _record(site, booking_id, EventKind.TRIAL_JOINED, "browser")
+    await _record(site, booking_id, EventKind.TRIAL_ENTERED)
+    site.clock.advance(timedelta(minutes=10))
+    await site.login_as(GROUP_ADMIN)
+
+    text = (await site.client.get(f"/admin/groups/demo/bookings/{booking_id}")).text
+
+    assert "niemand kwam binnen" not in text
 
 
 async def test_the_booking_links_back_to_its_day_in_the_agenda(site: Site) -> None:

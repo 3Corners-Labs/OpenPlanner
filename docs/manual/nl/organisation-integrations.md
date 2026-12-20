@@ -16,19 +16,22 @@ koppelingen van de installatie zelf (de Service App van Webex) staan op **Platfo
 Bovenaan het scherm staat de volgorde waarin u test; elke stap linkt naar de kaart die hem doet.
 Werk van boven naar beneden:
 
-1. **E-mail**: sla de mailserver op, verstuur een testmail en controleer het afzenderdomein.
-2. **Sms**: sla de gegevens van de sms-dienst op.
-3. **Webex**: sla de Service App van de organisatie op en kies **Verbinding controleren**.
+1. **Webex**: sla de Service App van de organisatie op en kies **Verbinding controleren**.
+2. **Webhooks**: kies **Webhooks registreren** en daarna **Registraties controleren**.
+3. **Aflevering**: kies **Aflevering testen**. Een ondertekende testgebeurtenis moet aankomen op
+   de eigen adressen van de organisatie.
 4. **Contactcenter**: sla de verbinding op. OpenPlanner meldt het webhookadres zelf aan bij het
    contactcenter; lukt dat niet, dan staat dat op de kaart.
-5. **Meldingen aan het team**: voeg een e-mailadres of Webex-ruimte toe en verstuur een
+5. **E-mail**: sla de mailserver op, verstuur een testmail en controleer het afzenderdomein.
+6. **Sms**: sla de gegevens van de sms-dienst op.
+7. **Meldingen aan het team**: voeg een e-mailadres of Webex-ruimte toe en verstuur een
    testmelding.
-6. **Per groep**: open de groep vanaf het overzicht van de organisatie en kies **Koppeling
+8. **Per groep**: open de groep vanaf het overzicht van de organisatie en kies **Koppeling
    controleren** op de instellingen van de groep. Die controle maakt een proefvergadering en een
    proeftaak van begin tot eind, via de verbindingen die de afspraken van de groep gebruiken: die
    van de organisatie als die er is, anders die van de installatie. Gebruikt de groep de eigen
-   verbinding van de organisatie, dan zegt de controle dat de eigen webhookadressen van de
-   organisatie hier nog niet worden gecontroleerd.
+   verbinding van de organisatie, dan controleert zij ook de webhooks op de eigen adressen van de
+   organisatie.
 
 ## E-mail
 
@@ -37,8 +40,9 @@ en, als de server dat vraagt, een gebruikersnaam met wachtwoord. Een login zonde
 TLS weigert het portaal: het wachtwoord zou dan leesbaar over de lijn gaan. In productie weigert het portaal
 ook een server zonder STARTTLS of TLS (*geen*): de e-mail bevat namen, adressen en deelnamelinks.
 Alleen de beheerder van de server kan een uitzondering toestaan, met de hostinstelling
-`SMTP_PLAINTEXT_RELAY_ALLOWED`; een oudere server van die soort staat als fout op het overzicht tot
-hij is aangepast.
+`SMTP_PLAINTEXT_RELAY_ALLOWED`; een oudere server van die soort staat als fout op het overzicht en wordt
+niet meer gebruikt om te verzenden: de e-mail gaat niet weg en de testmail zegt waarom. Zet de
+server op STARTTLS of TLS.
 
 Het **afzenderadres** is wat deelnemers in hun postvak zien. Gebruik een adres van het domein van
 de organisatie, bijvoorbeeld `afspraken@acme.nl`, met een **afzendernaam** zoals
@@ -148,14 +152,51 @@ contactcenter dat zich ermee aanmeldde, gebruikt daarna weer zijn eigen client I
 als die er nog zijn. Nieuwe vergaderingen gaan via de Service App van de installatie; een
 vergadering die deze verbinding maakte, en de gast van het ingebedde gesprek, kan OpenPlanner
 daarna niet meer verwijderen of bijwerken. Verwijder de verbinding dus pas als er geen komende vergaderingen meer van zijn, of
-ruim die vergaderingen zelf op in Webex. Een andere client ID of host wist ook de tokens en de
-laatste controle.
+ruim die vergaderingen zelf op in Webex. Haar webhooks blijven bij Webex staan en wijzen naar het
+adres van de organisatie, dat ze niet meer aanneemt: laat het hostteam `webhooks-reset
+--organisation` draaien voordat u haar verwijdert, of laat de Webex-beheerder ze daarna
+verwijderen. Een andere client ID of host wist ook de tokens en de laatste controle.
 
 Had een organisatie al een eigen Webex Contact Center met een Service App, dan zet OpenPlanner
 die bij het starten van deze versie eenmalig over naar deze kaart, met de tokens die al waren
 uitgegeven. Het auditlog noemt dat *Koppeling overgezet naar de Webex-verbinding*. Het
 contactcenter houdt in deze versie zijn eigen kopie. Dat gebeurt één keer: een verbinding die u
 daarna verwijdert, komt bij een herstart niet terug.
+
+### Webhooks
+
+Webex meldt het begin en einde van de vergaderingen van deze organisatie op een eigen adres,
+`/webhooks/webex/{organisatie}`, dat op de kaart staat. Het adres heeft een eigen geheim dat
+OpenPlanner maakt bij het opslaan van de verbinding; niemand typt of ziet het. Op dat adres zoekt
+OpenPlanner alleen vergaderingen op die deze verbinding voor een afspraak van deze organisatie
+heeft gemaakt. Een vergadering van de installatie of van een andere organisatie is daar onbekend.
+
+- **Webhooks registreren** registreert per hostaccount van de groepen met video één set webhooks bij
+  Webex, op het eigen adres, of werkt die bij. Heeft de organisatie een Webex Contact Center, dan
+  wordt ook het abonnement van het contactcenter vernieuwd: het nieuwe wordt gemaakt voordat het
+  oude op hetzelfde adres verdwijnt, zoals bij **Opslaan**. Er wordt geen webhook verwijderd en geen
+  registratie op een ander adres aangeraakt, ook niet als organisaties dezelfde Webex-organisatie
+  delen. Bestaande webhooks krijgen daarbij het huidige geheim. Registreer opnieuw nadat u een host
+  aan een groep hebt toegevoegd of gewijzigd, en nadat u een andere Service App of API-host hebt
+  opgeslagen: die krijgt een nieuw geheim, en de webhooks van daarvoor worden pas daarmee
+  bijgewerkt.
+- **Nieuw webhookgeheim maken** vervangt het geheim en geeft het meteen aan de bestaande webhooks.
+  Het vorige geheim blijft werken tijdens de overlap die de platformbeheerder instelde
+  (standaard 60 minuten); de kaart zegt tot wanneer.
+- **Bezorgingen pauzeren** laat het adres ondertekende bezorgingen beantwoorden zonder ze te
+  verwerken, zoals bij het contactcenter. Webex houdt zijn webhooks.
+- **Registraties controleren** toont wat er bij Webex op de eigen adressen staat: actueel,
+  ontbrekend of verouderd. Een registratie op het adres van een andere organisatie of van de
+  installatie staat er met het volledige adres bij en blijft ongemoeid.
+- **Aflevering testen** stuurt naar elk eigen adres een ondertekende en een verkeerd ondertekende
+  testgebeurtenis. De ondertekende moet aankomen en telt als test, nooit als onbekend werk; de
+  andere moet worden geweigerd. Geen van beide wijzigt een afspraak of geeft een melding. Heeft de
+  verbinding een lijst van bronnetwerken, dan staat het eigen adres van deze server daar niet op
+  en meldt de test dat het netwerk is geweigerd: de lijst bevat de netwerken van het platform.
+
+Een verouderde registratie ruimt de beheerder van de host op met
+`webhooks-reset --organisation {organisatie}` (eerst zonder `--yes`, dan zien ze wat er weg zou
+gaan). Dat verwijdert alleen verouderde registraties op de eigen adressen van deze organisatie.
 
 ## Contactcenter
 

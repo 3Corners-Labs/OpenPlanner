@@ -1,7 +1,6 @@
 {% extends "admin/layout.html" %}
 {% from "_error_message.html" import error_message %}
 {% from "admin/_page_toc.html" import page_toc with context %}
-{% from "admin/_setting_form.html" import setting_row, setting_head with context %}
 {% block title %}{{ _("admin.settings.tab.values") }} – {{ _("admin.settings.title") }} – {{ _("admin.title") }}{% endblock %}
 {% block content %}
 {% include "admin/_settings_header.html" %}
@@ -23,26 +22,5 @@
   <button type="submit" class="button">{{ _("admin.settings.login.test") }}</button>
 </form>
 {% endif %}
-{% for section in sections %}
-{#- With the manage permission each topic is one form with one Save; Reset and Take over post
-    through formaction. Without it the topic is a read-only section. -#}
-{% if manage %}
-<form method="post" action="/admin/settings/topic/{{ section.key }}" novalidate class="card settings-group" aria-labelledby="{{ section.anchor }}">
-{% else %}
-<section class="card settings-group" aria-labelledby="{{ section.anchor }}">
-{% endif %}
-  <h2 id="{{ section.anchor }}">{{ section.heading }}</h2>
-  <div class="settings-list">
-    {{ setting_head() }}
-    {% for row in section.rows %}
-    {{ setting_row(row, "/admin/settings/" ~ row.key, _("admin.settings.reset"), max_hours, trace_max_hours) }}
-    {% endfor %}
-  </div>
-  {% if manage and section.rows | selectattr("editable") | list %}
-  <div class="form-actions">
-    <button type="submit" class="button">{{ _("admin.settings.save") }}</button>
-  </div>
-  {% endif %}
-{% if manage %}</form>{% else %}</section>{% endif %}
-{% endfor %}
+{% include "admin/_topic_sections.html" %}
 {% endblock %}

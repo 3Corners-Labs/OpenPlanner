@@ -25,3 +25,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/check-renovate-alive.sh 8 14
+
+  vendored:
+    # ADR 0123 point 3: the call page's SDK is one bundle with its own dependencies, which no scan
+    # of our packages sees; fail when its package has a known advisory at the pinned version.
+    name: The vendored SDK has no known advisory
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: advisories of the pinned version (OSV)
+        run: python3 -m scripts.vendor_advisories

@@ -41,6 +41,7 @@ forms and reading; a sub-page is `standard` unless the register lists it as wide
 | Updates | `/admin/updates` | `system.update` | standard | – |
 | Maintenance | `/admin/maintenance` | `system.maintenance` | standard | – |
 | Advanced settings | `/admin/settings` | `settings.platform.view` | standard | – |
+| Advanced settings › Proxy | `/admin/settings/proxy` | `settings.platform.view` | standard | – |
 | Advanced settings › Settings | `/admin/settings/values` | `settings.platform.view` | standard | – |
 | Advanced settings › Configuration package | `/admin/settings/package` | `settings.platform.manage` | standard | – |
 
@@ -103,6 +104,7 @@ setting's on an organisation screen; a test fails otherwise.
 
 | Topic | Screen | Section |
 |---|---|---|
+| `proxy` | Proxy | `/admin/settings/proxy#topic-proxy` |
 | `operations` | Settings | `/admin/settings/values#topic-operations` |
 | `retention` | Settings | `/admin/settings/values#topic-retention` |
 | `storage` | Settings | `/admin/settings/values#topic-storage` |

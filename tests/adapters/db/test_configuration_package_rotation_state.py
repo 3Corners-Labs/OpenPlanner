@@ -20,7 +20,7 @@ from app.adapters.db.configuration_package import (
     _open_package,
 )
 from app.adapters.db.credentials import CredentialStore
-from app.adapters.db.record_names import contact_center_credential_name
+from app.adapters.db.record_names import contact_center_credential_name, webex_credential_name
 from app.adapters.db.sealed import without_rotation_state
 from app.domain.contact_center import ConnectionChange, ContactCenterKind, Registration
 from tests.support.configuration_package import NOW, PASSPHRASE, SOURCE_BOX, database_path
@@ -132,7 +132,7 @@ async def test_reading_such_a_package_leaves_the_installation_without_a_previous
     assert new not in text
 
 
-def test_only_a_contact_center_record_is_scrubbed_and_anything_else_is_left_as_it_was() -> None:
+def test_only_a_connection_record_is_scrubbed_and_anything_else_is_left_as_it_was() -> None:
     other = json.dumps({"previous_webhook_secret": "x", "registration": "gone"}).encode()
 
     assert without_rotation_state("channel:1:sms", other) == other
@@ -140,3 +140,19 @@ def test_only_a_contact_center_record_is_scrubbed_and_anything_else_is_left_as_i
     assert without_rotation_state(NAME, b"[1, 2]") == b"[1, 2]"
     scrubbed = json.loads(without_rotation_state(NAME, other))
     assert scrubbed == {}
+
+
+def test_the_webex_connections_previous_secret_never_goes_into_a_package() -> None:
+    """ADR 0131 point 7: the Webex record holds a webhook secret with the same fields."""
+    record = {
+        "client_id": "client",
+        "webhook_secret": "new",
+        "webhook_secret_at": "2026-01-01T08:05:00+00:00",
+        "previous_webhook_secret": "old",
+    }
+
+    scrubbed = json.loads(
+        without_rotation_state(webex_credential_name(1), json.dumps(record).encode())
+    )
+
+    assert scrubbed == {"client_id": "client", "webhook_secret": "new"}

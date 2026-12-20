@@ -62,7 +62,9 @@ class ActivityAlert:
         ``event.at``, ``event`` included.
         """
         since = event.at - WINDOW
-        count = await tx.count_audit_successes(event.actor, self.permission.value, since)
+        count = await tx.count_audit_events(
+            self.permission.value, since, actor=event.actor, outcome=Outcome.SUCCESS
+        )
         if count != threshold + 1:
             return
         await tx.add_audit_event(

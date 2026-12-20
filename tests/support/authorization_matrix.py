@@ -171,6 +171,14 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
     "GET /admin/settings/package": {
         "/admin/settings/package": statuses(200, 403, 403, 403, 403, 403, 403)
     },
+    # ADR 0129 step 2: the proxy sub-tab is read like the status; only the superuser narrows
+    # the trusted networks, refused without the bundled proxy (the test settings, 422).
+    "GET /admin/settings/proxy": {
+        "/admin/settings/proxy": statuses(200, 403, 403, 403, 200, 403, 403)
+    },
+    "POST /admin/settings/proxy/networks": {
+        "/admin/settings/proxy/networks": statuses(422, 403, 403, 403, 403, 403, 403)
+    },
     # ADR 0042 step 4: changing is the superuser's (settings.platform.manage is locked). An
     # empty value is outside the bounds (422); resetting what is not set returns to the page.
     "POST /admin/settings/{key}": {
@@ -661,6 +669,33 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
     },
     "POST /admin/organisations/{org}/integrations/webex/delete": {
         "/admin/organisations/demo/integrations/webex/delete": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    # ADR 0131 points 7, 8 and 11: the connection's webhooks (integrations.manage). Without a
+    # connection the superuser is sent back to the card; the pause needs the state it asks for.
+    "POST /admin/organisations/{org}/integrations/webex/webhooks": {
+        "/admin/organisations/demo/integrations/webex/webhooks": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/integrations/webex/webhook-secret": {
+        "/admin/organisations/demo/integrations/webex/webhook-secret": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/integrations/webex/inbound": {
+        "/admin/organisations/demo/integrations/webex/inbound": statuses(
+            422, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/integrations/webex/registrations-check": {
+        "/admin/organisations/demo/integrations/webex/registrations-check": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/integrations/webex/delivery-test": {
+        "/admin/organisations/demo/integrations/webex/delivery-test": statuses(
             303, 403, 403, 403, 403, 403, 403
         ),
     },

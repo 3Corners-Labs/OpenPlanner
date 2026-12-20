@@ -18,7 +18,7 @@ from app.adapters.diagnostics import CheckResult
 from app.adapters.group_check import PlatformChecker
 from app.adapters.webex_auth import AuthorizedClient, ServiceAppConfig, WebexTokens
 from app.adapters.webex_meetings import WebexMeetings
-from app.adapters.webhook_checks import WebhookTargets
+from app.adapters.webhook_checks import WebhookSide, WebhookTargets, organisation_targets
 from app.adapters.webhook_registration import WEBEX_EVENTS
 from app.adapters.wxcc_config import parse_flow
 from app.domain.call_client import call_page_rule
@@ -160,7 +160,8 @@ class Platforms:
         if url.startswith(BASE):
             if self.webhook_status is not None:
                 return httpx.Response(self.webhook_status)
-            return _verify_webex(request) if url.endswith("/webex") else _verify_wxcc(request)
+            webex = "/webhooks/webex" in url
+            return _verify_webex(request) if webex else _verify_wxcc(request)
         return httpx.Response(404)
 
 
@@ -198,7 +199,7 @@ def _codes(findings: list[Finding]) -> dict[str, CheckStatus]:
 
 @pytest.mark.usefixtures("wxcc_ok")
 async def test_a_complete_chain_is_all_ok() -> None:
-    findings = await _checker(Platforms()).check_group(GROUP, [GROUP])
+    findings = await _checker(Platforms()).check_group(GROUP, [GROUP], organisation="demo")
     codes = _codes(findings)
 
     assert codes["webex.host_ok"] is CheckStatus.OK
@@ -216,7 +217,7 @@ async def test_a_complete_chain_is_all_ok() -> None:
 @pytest.mark.usefixtures("wxcc_ok")
 async def test_the_probe_meeting_is_scheduled_as_a_booking_would_and_deleted_again() -> None:
     platforms = Platforms()
-    await _checker(platforms).check_group(GROUP, [GROUP])
+    await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
 
     webex = [r for r in platforms.requests if str(r.url).startswith(f"{WEBEX}/meetings")]
     assert [(r.method, r.url.path) for r in webex] == [
@@ -241,7 +242,7 @@ async def test_the_probe_meeting_is_scheduled_as_a_booking_would_and_deleted_aga
 @pytest.mark.usefixtures("wxcc_ok")
 async def test_besides_the_probe_nothing_is_written_and_no_token_leaves_for_our_endpoints() -> None:
     platforms = Platforms()
-    await _checker(platforms).check_group(GROUP, [GROUP])
+    await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
 
     writes = [
         r
@@ -266,7 +267,7 @@ async def test_a_probe_that_cannot_be_deleted_is_a_warning_naming_it() -> None:
     platforms = Platforms()
     platforms.delete_status = 500
 
-    findings = await _checker(platforms).check_group(GROUP, [GROUP])
+    findings = await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
 
     assert [f.code for f in findings[:3]] == [
         "webex.host_ok",
@@ -286,7 +287,7 @@ async def test_a_refused_probe_fails_with_webexs_reason(status: int, code: str) 
     platforms = Platforms()
     platforms.host_status = status
 
-    findings = await _checker(platforms).check_group(GROUP, [GROUP])
+    findings = await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
 
     assert findings[0].code == code
     assert findings[0].status is CheckStatus.FAIL
@@ -299,7 +300,7 @@ async def test_a_refused_probe_fails_with_webexs_reason(status: int, code: str) 
 async def test_without_host_or_wxcc_mapping_the_check_warns() -> None:
     bare = replace(GROUP, video_host_email=None, contact_center=None)
 
-    codes = _codes(await _checker(Platforms()).check_group(bare, [bare]))
+    codes = _codes(await _checker(Platforms()).check_group(bare, [bare], organisation="demo"))
 
     assert codes["webex.no_host"] is CheckStatus.WARN
     assert codes["wxcc.no_mapping"] is CheckStatus.WARN
@@ -309,7 +310,9 @@ async def test_without_host_or_wxcc_mapping_the_check_warns() -> None:
 async def test_without_wxcc_the_routing_is_skipped() -> None:
     config = replace(CONFIG, wxcc_base_url=None)
 
-    codes = _codes(await _checker(Platforms(), config).check_group(GROUP, [GROUP]))
+    codes = _codes(
+        await _checker(Platforms(), config).check_group(GROUP, [GROUP], organisation="demo")
+    )
 
     assert codes["wxcc.not_configured"] is CheckStatus.SKIPPED
     assert "webhooks.wxcc_ok" not in codes
@@ -321,7 +324,7 @@ async def test_a_refused_wxcc_configuration_is_a_finding(monkeypatch: pytest.Mon
 
     monkeypatch.setattr(group_check, "region_check", refused)
 
-    codes = _codes(await _checker(Platforms()).check_group(GROUP, [GROUP]))
+    codes = _codes(await _checker(Platforms()).check_group(GROUP, [GROUP], organisation="demo"))
 
     assert codes["wxcc.config_refused"] is CheckStatus.FAIL
 
@@ -335,7 +338,7 @@ async def test_missing_and_stale_registrations_are_reported() -> None:
     )
     platforms.subscriptions = []
 
-    findings = await _checker(platforms).check_group(GROUP, [GROUP])
+    findings = await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
     by_code = {f.code: f for f in findings}
 
     assert by_code["webhooks.webex_missing"].status is CheckStatus.WARN
@@ -351,7 +354,7 @@ async def test_a_dead_tunnel_fails_the_delivery() -> None:
     platforms = Platforms()
     platforms.webhook_status = 502
 
-    findings = await _checker(platforms).check_group(GROUP, [GROUP])
+    findings = await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
     failed = [f for f in findings if f.code == "webhooks.delivery_failed"]
 
     assert failed
@@ -362,7 +365,7 @@ async def test_a_dead_tunnel_fails_the_delivery() -> None:
 async def test_a_base_url_without_https_stops_the_webhook_checks() -> None:
     config = replace(CONFIG, webhook_base="http://127.0.0.1:8000", wxcc_base_url=None)
 
-    findings = await _checker(Platforms(), config).check_group(GROUP, [GROUP])
+    findings = await _checker(Platforms(), config).check_group(GROUP, [GROUP], organisation="demo")
 
     assert [f.code for f in findings if f.area.value == "webhooks"] == ["webhooks.not_https"]
 
@@ -378,7 +381,7 @@ async def test_groups_sharing_an_asset_are_named_only_from_the_peers_given() -> 
         ),
     )
 
-    findings = await _checker(Platforms()).check_group(GROUP, [GROUP, twin])
+    findings = await _checker(Platforms()).check_group(GROUP, [GROUP, twin], organisation="demo")
     shared = [f for f in findings if f.code == "wxcc.routing.shared"]
 
     assert shared
@@ -390,7 +393,7 @@ async def test_groups_sharing_an_asset_are_named_only_from_the_peers_given() -> 
 async def test_a_trial_call_probe_follows_the_booking_probe_with_entry_before_the_host() -> None:
     platforms = Platforms()
 
-    findings = await _checker(platforms).check_group(GROUP, [GROUP])
+    findings = await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
 
     webex = [f for f in findings if f.area is CheckArea.WEBEX]
     assert [f.code for f in webex] == ["webex.host_ok", "webex.browser_link_ok", "webex.trial_ok"]
@@ -409,7 +412,7 @@ async def test_a_site_that_refuses_entry_before_the_host_is_a_warning_with_the_r
     platforms = Platforms()
     platforms.trial_status = 400
 
-    findings = await _checker(platforms).check_group(GROUP, [GROUP])
+    findings = await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
 
     webex = [f for f in findings if f.area is CheckArea.WEBEX]
     assert [f.code for f in webex] == [
@@ -426,7 +429,7 @@ async def test_no_trial_probe_when_the_group_has_no_trial_call() -> None:
     platforms = Platforms()
     group = replace(GROUP, trial_call_enabled=False)
 
-    findings = await _checker(platforms).check_group(group, [group])
+    findings = await _checker(platforms).check_group(group, [group], organisation="demo")
 
     assert [f.code for f in findings if f.area is CheckArea.WEBEX] == [
         "webex.host_ok",
@@ -443,7 +446,7 @@ async def test_a_trial_probe_that_cannot_be_deleted_is_a_warning_naming_it() -> 
     platforms = Platforms()
     platforms.delete_status = 500
 
-    findings = await _checker(platforms).check_group(GROUP, [GROUP])
+    findings = await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
 
     codes = [f.code for f in findings if f.area is CheckArea.WEBEX]
     assert codes == [
@@ -463,7 +466,7 @@ def _gets(platforms: Platforms) -> list[httpx.Request]:
 async def test_the_browser_link_is_followed_once_before_the_probe_is_deleted() -> None:
     platforms = Platforms()
 
-    findings = await _checker(platforms).check_group(GROUP, [GROUP])
+    findings = await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
 
     (get,) = _gets(platforms)
     assert str(get.url) == "https://w.example/j?launchApp=true"
@@ -487,7 +490,7 @@ async def test_a_browser_link_webex_no_longer_carries_through_is_a_warning(
     platforms.browser_status = status
     platforms.browser_keeps_parameter = keeps
 
-    findings = await _checker(platforms).check_group(GROUP, [GROUP])
+    findings = await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
 
     lost = next(f for f in findings if f.code == "webex.browser_link_lost")
     assert lost.status is CheckStatus.WARN  # participants still get Webex's page: nothing breaks
@@ -500,7 +503,7 @@ async def test_an_unreachable_join_page_is_told_apart_from_a_lost_parameter() ->
     platforms = Platforms()
     platforms.browser_unreachable = True
 
-    findings = await _checker(platforms).check_group(GROUP, [GROUP])
+    findings = await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
 
     unreachable = next(f for f in findings if f.code == "webex.browser_link_unreachable")
     assert unreachable.status is CheckStatus.WARN
@@ -513,7 +516,7 @@ async def test_a_group_that_keeps_webexs_choice_is_not_asked_about_the_browser_l
     platforms = Platforms()
     group = replace(GROUP, join_client=JoinClient.CHOICE)
 
-    findings = await _checker(platforms).check_group(group, [group])
+    findings = await _checker(platforms).check_group(group, [group], organisation="demo")
 
     assert not _gets(platforms)
     assert not [f for f in findings if f.code.startswith("webex.browser_link")]
@@ -524,7 +527,7 @@ async def test_a_probe_link_that_is_not_https_is_never_visited() -> None:
     platforms = Platforms()
     platforms.web_link = "http://w.example/j"
 
-    findings = await _checker(platforms).check_group(GROUP, [GROUP])
+    findings = await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
 
     assert not _gets(platforms)
     assert _codes(findings)["webex.browser_link_lost"] is CheckStatus.WARN
@@ -542,7 +545,7 @@ async def test_a_site_that_ignores_the_trial_options_is_a_warning_naming_what_it
     platforms = Platforms()
     platforms.trial_stored = LOBBY
 
-    findings = await _checker(platforms).check_group(GROUP, [GROUP])
+    findings = await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
 
     webex = [f for f in findings if f.area is CheckArea.WEBEX]
     assert [f.code for f in webex] == [
@@ -568,7 +571,7 @@ async def test_one_ignored_trial_option_is_enough_for_the_warning() -> None:
         "enableConnectAudioBeforeHost": True,
     }
 
-    findings = await _checker(platforms).check_group(GROUP, [GROUP])
+    findings = await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
 
     lobby = next(f for f in findings if f.code == "webex.trial_lobby")
     assert dict(lobby.params)["stored"] == "unlockedMeetingJoinSecurity=allowJoinWithLobby"
@@ -583,7 +586,7 @@ async def test_a_site_that_keeps_the_trial_options_is_ok() -> None:
         "unlockedMeetingJoinSecurity": "allowJoin",
     }
 
-    findings = await _checker(platforms).check_group(GROUP, [GROUP])
+    findings = await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
 
     assert _codes(findings)["webex.trial_ok"] is CheckStatus.OK
     assert "webex.trial_lobby" not in _codes(findings)
@@ -593,7 +596,7 @@ async def test_a_site_that_keeps_the_trial_options_is_ok() -> None:
 async def test_an_answer_without_the_options_is_not_taken_for_a_refusal() -> None:
     platforms = Platforms()  # the default answer carries no options at all
 
-    findings = await _checker(platforms).check_group(GROUP, [GROUP])
+    findings = await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
 
     assert _codes(findings)["webex.trial_ok"] is CheckStatus.OK
 
@@ -603,7 +606,7 @@ async def test_the_trial_probe_is_still_deleted_when_the_options_were_ignored() 
     platforms = Platforms()
     platforms.trial_stored = LOBBY
 
-    await _checker(platforms).check_group(GROUP, [GROUP])
+    await _checker(platforms).check_group(GROUP, [GROUP], organisation="demo")
 
     deletes = [r for r in platforms.requests if r.method == "DELETE"]
     assert len(deletes) == 2  # the booking probe and the trial probe
@@ -643,7 +646,7 @@ async def test_the_probe_work_item_is_a_bookings_work_item_without_a_participant
     probes = FakeProbes([EventKind.TASK_CREATED, EventKind.TASK_ENDED])
     checker, dispatcher = _probing(Platforms(), probes)
 
-    findings = await checker.check_group(GROUP, [GROUP])
+    findings = await checker.check_group(GROUP, [GROUP], organisation="demo")
     codes = _codes(findings)
 
     assert codes["wxcc.probe.ok"] is CheckStatus.OK
@@ -665,7 +668,7 @@ async def test_the_probe_work_item_is_a_bookings_work_item_without_a_participant
 async def test_a_probe_that_gets_no_events_fails_and_is_ended_by_openplanner() -> None:
     checker, dispatcher = _probing(Platforms(), FakeProbes(), timeout=timedelta(0))
 
-    codes = _codes(await checker.check_group(GROUP, [GROUP]))
+    codes = _codes(await checker.check_group(GROUP, [GROUP], organisation="demo"))
 
     assert codes["wxcc.probe.no_events"] is CheckStatus.FAIL
     assert dispatcher.ended == ["task-1"]
@@ -678,7 +681,7 @@ async def test_a_probe_that_arrives_but_is_not_ended_warns_without_the_branch() 
     probes = FakeProbes([EventKind.TASK_CREATED])
     checker, dispatcher = _probing(Platforms(), probes, timeout=timedelta(0))
 
-    codes = _codes(await checker.check_group(GROUP, [GROUP]))
+    codes = _codes(await checker.check_group(GROUP, [GROUP], organisation="demo"))
 
     assert codes["wxcc.probe.missing"] is CheckStatus.WARN
     assert codes["wxcc.probe.ended_here"] is CheckStatus.WARN
@@ -703,7 +706,7 @@ async def test_a_probe_that_arrives_but_is_not_ended_fails_when_the_flow_has_the
     probes = FakeProbes([EventKind.TASK_CREATED])
     checker, dispatcher = _probing(Platforms(), probes, timeout=timedelta(0))
 
-    codes = _codes(await checker.check_group(GROUP, [GROUP]))
+    codes = _codes(await checker.check_group(GROUP, [GROUP], organisation="demo"))
 
     assert codes["wxcc.probe.ok"] is CheckStatus.OK  # the branch rule
     assert codes["wxcc.probe.not_ended"] is CheckStatus.FAIL
@@ -715,7 +718,7 @@ async def test_a_probe_wxcc_reports_as_failed_is_a_failure() -> None:
     probes = FakeProbes([EventKind.TASK_CREATED, EventKind.TASK_FAILED])
     checker, dispatcher = _probing(Platforms(), probes)
 
-    codes = _codes(await checker.check_group(GROUP, [GROUP]))
+    codes = _codes(await checker.check_group(GROUP, [GROUP], organisation="demo"))
 
     assert codes["wxcc.probe.failed"] is CheckStatus.FAIL
     assert dispatcher.ended == []
@@ -730,8 +733,10 @@ async def test_a_refused_probe_and_a_probe_that_cannot_be_ended_are_named() -> N
     left.end_error = IntegrationError("rejected_403", retryable=False)
     checker_left, _ = _probing(Platforms(), FakeProbes(), left, timeout=timedelta(0))
 
-    refusal = _codes(await checker.check_group(GROUP, [GROUP]))
-    not_ended = {f.code: f for f in await checker_left.check_group(GROUP, [GROUP])}
+    refusal = _codes(await checker.check_group(GROUP, [GROUP], organisation="demo"))
+    not_ended = {
+        f.code: f for f in await checker_left.check_group(GROUP, [GROUP], organisation="demo")
+    }
 
     assert refusal["wxcc.probe.refused"] is CheckStatus.FAIL
     assert "wxcc.probe.no_events" not in refusal
@@ -741,7 +746,7 @@ async def test_a_refused_probe_and_a_probe_that_cannot_be_ended_are_named() -> N
 
 @pytest.mark.usefixtures("wxcc_ok")
 async def test_without_a_dispatcher_or_registry_no_probe_work_item_is_created() -> None:
-    codes = _codes(await _checker(Platforms()).check_group(GROUP, [GROUP]))
+    codes = _codes(await _checker(Platforms()).check_group(GROUP, [GROUP], organisation="demo"))
 
     assert not any(
         code.startswith("wxcc.probe.") and code != "wxcc.probe.missing" for code in codes
@@ -755,7 +760,7 @@ async def test_a_probe_without_a_probe_meeting_carries_a_placeholder_link() -> N
     probes = FakeProbes([EventKind.TASK_CREATED, EventKind.TASK_ENDED])
     checker, dispatcher = _probing(platforms, probes)
 
-    await checker.check_group(GROUP, [GROUP])
+    await checker.check_group(GROUP, [GROUP], organisation="demo")
 
     assert dispatcher.items[0].meeting_link == "https://openplanner.invalid/probe"
 
@@ -773,7 +778,9 @@ def _guest_requests(platforms: Platforms) -> list[httpx.Request]:
 async def test_a_group_that_uses_the_call_page_mints_the_one_fixed_guest() -> None:
     platforms = Platforms()
 
-    findings = await _checker(platforms, page=True).check_group(EMBEDDED, [EMBEDDED])
+    findings = await _checker(platforms, page=True).check_group(
+        EMBEDDED, [EMBEDDED], organisation="demo"
+    )
 
     assert _codes(findings)["webex.guest_ok"] is CheckStatus.OK
     (request,) = _guest_requests(platforms)
@@ -788,7 +795,7 @@ async def test_a_held_embedded_group_acts_as_browser_while_the_switch_is_off() -
     """Its participants get the redirect then, so the browser link is checked like a browser's."""
     platforms = Platforms()
 
-    findings = await _checker(platforms).check_group(EMBEDDED, [EMBEDDED])
+    findings = await _checker(platforms).check_group(EMBEDDED, [EMBEDDED], organisation="demo")
 
     (get,) = _gets(platforms)
     assert str(get.url) == "https://w.example/j?launchApp=true"
@@ -801,7 +808,9 @@ async def test_a_refusal_fails_with_the_code_and_no_token_is_in_a_finding() -> N
     platforms = Platforms()
     platforms.guest_status = 403
 
-    findings = await _checker(platforms, page=True).check_group(EMBEDDED, [EMBEDDED])
+    findings = await _checker(platforms, page=True).check_group(
+        EMBEDDED, [EMBEDDED], organisation="demo"
+    )
 
     refused = next(f for f in findings if f.code == "webex.guest_refused")
     assert refused.status is CheckStatus.FAIL
@@ -821,7 +830,7 @@ async def test_a_refusal_fails_with_the_code_and_no_token_is_in_a_finding() -> N
 async def test_any_other_group_creates_no_guest_and_sees_no_finding(group: Any, page: bool) -> None:
     platforms = Platforms()
 
-    findings = await _checker(platforms, page=page).check_group(group, [group])
+    findings = await _checker(platforms, page=page).check_group(group, [group], organisation="demo")
 
     assert _guest_requests(platforms) == []
     assert not [f for f in findings if f.code.startswith("webex.guest")]
@@ -844,8 +853,8 @@ async def test_the_probe_meetings_of_a_group_that_uses_the_call_page_have_no_cha
     the trial probe; a service that did not choose the page keeps the chat as before."""
     on, off = Platforms(), Platforms()
 
-    await _checker(on, page=True).check_group(EMBEDDED, [EMBEDDED])
-    await _checker(off, page=True).check_group(GROUP, [GROUP])
+    await _checker(on, page=True).check_group(EMBEDDED, [EMBEDDED], organisation="demo")
+    await _checker(off, page=True).check_group(GROUP, [GROUP], organisation="demo")
 
     bodies = _meeting_bodies(on)
     assert len(bodies) == 3  # the booking's probe, the trial's, the captions'
@@ -858,7 +867,9 @@ async def test_the_probe_meetings_of_a_group_that_uses_the_call_page_have_no_cha
 async def test_a_site_that_keeps_closed_captions_is_ok() -> None:
     platforms = Platforms()
 
-    findings = await _checker(platforms, page=True).check_group(EMBEDDED, [EMBEDDED])
+    findings = await _checker(platforms, page=True).check_group(
+        EMBEDDED, [EMBEDDED], organisation="demo"
+    )
 
     assert _codes(findings)["webex.captions_ok"] is CheckStatus.OK
     asked = [
@@ -878,7 +889,9 @@ async def test_a_site_without_closed_captions_is_a_warning(stored: bool | None, 
     platforms = Platforms()
     platforms.captions_stored = stored
 
-    findings = await _checker(platforms, page=True).check_group(EMBEDDED, [EMBEDDED])
+    findings = await _checker(platforms, page=True).check_group(
+        EMBEDDED, [EMBEDDED], organisation="demo"
+    )
 
     assert _codes(findings)[code] is CheckStatus.WARN
     assert "webex.captions_ok" not in _codes(findings)
@@ -889,7 +902,9 @@ async def test_a_refused_captions_probe_is_a_warning_and_never_a_failure() -> No
     platforms = Platforms()
     platforms.captions_status = 400
 
-    findings = await _checker(platforms, page=True).check_group(EMBEDDED, [EMBEDDED])
+    findings = await _checker(platforms, page=True).check_group(
+        EMBEDDED, [EMBEDDED], organisation="demo"
+    )
 
     refused = next(f for f in findings if f.code == "webex.captions_refused")
     assert refused.status is CheckStatus.WARN
@@ -907,7 +922,7 @@ async def test_any_other_group_sends_no_captions_probe_and_sees_no_finding(
 ) -> None:
     platforms = Platforms()
 
-    findings = await _checker(platforms, page=page).check_group(group, [group])
+    findings = await _checker(platforms, page=page).check_group(group, [group], organisation="demo")
 
     assert not [f for f in findings if f.code.startswith("webex.captions")]
     assert not [
@@ -920,7 +935,9 @@ async def test_a_captions_probe_that_cannot_be_deleted_is_a_warning_naming_it() 
     platforms = Platforms()
     platforms.delete_status = 500
 
-    findings = await _checker(platforms, page=True).check_group(EMBEDDED, [EMBEDDED])
+    findings = await _checker(platforms, page=True).check_group(
+        EMBEDDED, [EMBEDDED], organisation="demo"
+    )
 
     left = next(f for f in findings if f.code == "webex.captions_left")
     assert left.status is CheckStatus.WARN
@@ -937,7 +954,9 @@ async def test_a_refused_base_probe_sends_no_captions_probe_and_gives_no_caption
     platforms = Platforms()
     platforms.host_status = status
 
-    findings = await _checker(platforms, page=True).check_group(EMBEDDED, [EMBEDDED])
+    findings = await _checker(platforms, page=True).check_group(
+        EMBEDDED, [EMBEDDED], organisation="demo"
+    )
 
     assert not [f for f in findings if f.code.startswith("webex.captions")]
     assert len(_meeting_bodies(platforms)) == 1  # the base probe only: no second create call
@@ -949,7 +968,7 @@ async def test_a_group_without_a_host_sends_no_captions_probe() -> None:
     platforms = Platforms()
     bare = replace(EMBEDDED, video_host_email=None)
 
-    findings = await _checker(platforms, page=True).check_group(bare, [bare])
+    findings = await _checker(platforms, page=True).check_group(bare, [bare], organisation="demo")
 
     assert _codes(findings)["webex.no_host"] is CheckStatus.WARN
     assert _meeting_bodies(platforms) == []
@@ -963,10 +982,26 @@ def _own_token(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200, json={"access_token": "org-token", "expires_in": 3600})
 
 
+class FakeWebhookSides:
+    """``WebhookSides`` with one organisation's own addresses, remembering who asked."""
+
+    def __init__(self, side: WebhookSide) -> None:
+        self.side_of = side
+        self.asked: list[tuple[int, str]] = []
+
+    async def side(self, organisation_id: int, organisation: str) -> WebhookSide | None:
+        self.asked.append((organisation_id, organisation))
+        return self.side_of if organisation_id == GROUP.organisation_id else None
+
+
 def _own_checker(
-    platforms: Platforms, *, installation: bool = True
+    platforms: Platforms, *, installation: bool = True, own_webhooks: bool = False
 ) -> tuple[PlatformChecker, FakeCheckSides]:
-    """The checker with the installation's tokens (or none) and the organisation's own."""
+    """The checker with the installation's tokens (or none) and the organisation's own.
+
+    With ``own_webhooks`` the organisation ``demo`` has its own address for the video platform,
+    listed with its own client (``FakeWebhookSides``).
+    """
     clock = FixedClock(NOW)
     tokens, http = webex_client(platforms, clock)
     own_http = httpx.AsyncClient(transport=httpx.MockTransport(_own_token))
@@ -982,6 +1017,17 @@ def _own_checker(
         clock,
         uses_page=call_page_rule(lambda: False),
         organisations=sides,
+        webhooks=FakeWebhookSides(
+            WebhookSide(
+                organisation_targets(
+                    BASE, "demo", WEBEX, None, webex_secret=WEBEX_SECRET, wxcc_secret=None
+                ),
+                own_client,
+                None,
+            )
+        )
+        if own_webhooks
+        else None,
     )
     return checker, sides
 
@@ -991,24 +1037,24 @@ async def test_the_probe_meetings_go_through_the_organisations_own_connection() 
     platforms = Platforms()
     checker, sides = _own_checker(platforms)
 
-    codes = _codes(await checker.check_group(GROUP, [GROUP]))
+    codes = _codes(await checker.check_group(GROUP, [GROUP], organisation="demo"))
 
     meetings = [r for r in platforms.requests if str(r.url).startswith(f"{WEBEX}/meetings")]
     assert meetings
     assert {r.headers["authorization"] for r in meetings} == {"Bearer org-token"}
     assert sides.asked == [GROUP.organisation_id]
     assert codes["webex.host_ok"] is CheckStatus.OK
-    # Its own webhook addresses are step 4: told, never checked against the installation's.
-    assert codes["webhooks.organisation_later"] is CheckStatus.WARN
+    # Without its own addresses at hand it is told so, never checked against the installation's.
+    assert codes["webhooks.organisation_unchecked"] is CheckStatus.WARN
     assert "webhooks.webex_ok" not in codes
-    assert not [r for r in platforms.requests if str(r.url).startswith(BASE)]
+    assert not [r for r in platforms.requests if str(r.url).startswith(f"{BASE}/webhooks/webex")]
 
 
 async def test_without_the_installation_a_group_on_its_own_connection_is_still_checked() -> None:
     platforms = Platforms()
     checker, _ = _own_checker(platforms, installation=False)
 
-    codes = _codes(await checker.check_group(GROUP, [GROUP]))
+    codes = _codes(await checker.check_group(GROUP, [GROUP], organisation="demo"))
 
     assert codes["webex.host_ok"] is CheckStatus.OK
     assert codes["wxcc.not_configured"] is CheckStatus.SKIPPED
@@ -1019,11 +1065,16 @@ async def test_with_no_connection_at_all_nothing_is_checked() -> None:
     _, http = webex_client(Platforms(), clock)
     checker = PlatformChecker(http, None, CONFIG, clock, organisations=FakeCheckSides({}))
 
-    findings = await checker.check_group(GROUP, [GROUP])
+    findings = await checker.check_group(GROUP, [GROUP], organisation="demo")
 
     assert findings is None  # the admin's run shows ``platform.not_configured`` for it
     own_only, _ = _own_checker(Platforms(), installation=False)
-    assert await own_only.check_group(replace(GROUP, organisation_id=2), [GROUP]) is None
+    assert (
+        await own_only.check_group(
+            replace(GROUP, organisation_id=2), [GROUP], organisation="andere"
+        )
+        is None
+    )
 
 
 @pytest.mark.usefixtures("wxcc_ok")
@@ -1037,11 +1088,42 @@ async def test_with_only_its_contact_center_its_own_the_installations_webex_side
     own = {GROUP.organisation_id: group_check.WxccSide(tokens, WXCC, None)}
     checker = PlatformChecker(http, tokens, CONFIG, clock, organisations=FakeCheckSides({}, own))
 
-    codes = _codes(await checker.check_group(GROUP, [GROUP]) or [])
+    codes = _codes(await checker.check_group(GROUP, [GROUP], organisation="demo") or [])
 
     assert codes["webhooks.webex_ok"] is CheckStatus.OK  # the installation's Webex side
-    assert codes["webhooks.organisation_later"] is CheckStatus.WARN  # its own contact center
+    assert codes["webhooks.organisation_unchecked"] is CheckStatus.WARN  # its own contact center
     assert "webhooks.wxcc_ok" not in codes
     assert not [r for r in platforms.requests if str(r.url) == f"{BASE}/webhooks/wxcc"]
     # Its contact center cannot sign in yet: no dispatcher, so no probe, and the check says so.
     assert codes["wxcc.probe.no_dispatcher"] is CheckStatus.SKIPPED
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_its_own_webhook_addresses_are_checked_with_its_own_connection() -> None:
+    """ADR 0131 point 13: the registrations and delivery of the organisation's own address."""
+    platforms = Platforms()
+    platforms.hooks = [
+        {**hook, "targetUrl": f"{BASE}/webhooks/webex/demo"} for hook in platforms.hooks
+    ]
+    checker, _ = _own_checker(platforms, own_webhooks=True)
+
+    codes = _codes(await checker.check_group(GROUP, [GROUP], organisation="demo") or [])
+
+    assert codes["webhooks.webex_ok"] is CheckStatus.OK
+    assert codes["webhooks.delivery_ok"] is CheckStatus.OK
+    assert "webhooks.organisation_unchecked" not in codes
+    listed = [r for r in platforms.requests if str(r.url).startswith(f"{WEBEX}/webhooks")]
+    assert {r.headers["authorization"] for r in listed} == {"Bearer org-token"}
+    posted = {str(r.url) for r in platforms.requests if str(r.url).startswith(BASE)}
+    assert f"{BASE}/webhooks/webex/demo" in posted
+    assert f"{BASE}/webhooks/webex" not in posted
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_the_installations_registration_does_not_count_for_its_own_address() -> None:
+    platforms = Platforms()  # every webhook points at the installation's address
+    checker, _ = _own_checker(platforms, own_webhooks=True)
+
+    codes = _codes(await checker.check_group(GROUP, [GROUP], organisation="demo") or [])
+
+    assert codes.get("webhooks.webex_ok") is not CheckStatus.OK
