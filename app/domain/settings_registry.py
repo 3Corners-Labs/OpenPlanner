@@ -2262,6 +2262,26 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=365,
     ),
     S(
+        "staff_auto_suspend_enabled",
+        K.BOOL,
+        True,
+        _D,
+        T.STAFF,
+        "Whether the portal suspends a person of this organisation who has not logged in for the "
+        "period below, before their record is erased (ADR 0046 point 9b). On by default.",
+    ),
+    S(
+        "staff_auto_suspend_after_days",
+        K.INT,
+        180,
+        _D,
+        T.STAFF,
+        "Days without a login after which a person is suspended automatically; keep it below the "
+        "retention of staff records (ADR 0046 point 9b).",
+        minimum=30,
+        maximum=730,
+    ),
+    S(
         "shortfall_horizon_days",
         K.INT,
         14,

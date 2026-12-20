@@ -173,6 +173,8 @@ SETTING_LABELS: dict[str, str] = {
     "admin_timezone": "settings.field.admin_timezone.label",
     "product_footer": "settings.field.product_footer.label",
     "staff_dormant_after_days": "settings.field.staff_dormant_after_days.label",
+    "staff_auto_suspend_enabled": "settings.field.staff_auto_suspend_enabled.label",
+    "staff_auto_suspend_after_days": "settings.field.staff_auto_suspend_after_days.label",
     "shortfall_horizon_days": "settings.field.shortfall_horizon_days.label",
     "treatment_buffer_minutes": "settings.field.treatment_buffer_minutes.label",
     "assignment_start_lease_minutes": "settings.field.assignment_start_lease_minutes.label",
