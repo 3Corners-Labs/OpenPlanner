@@ -5,7 +5,8 @@ appends its own lines; web and the worker mount the volume read-only. The worker
 stopped: the file's inode and offset. A new inode (Caddy rolled the file) first finishes the
 rolled file, found beside it by that inode (``proxy-<time>.log``), then starts the new one at 0;
 a shorter file starts again at 0; at most ``READ_MAX`` bytes are read per call, and a part line
-waits for its newline. The first call starts at the end, so a restarted worker does not pass the history on again.
+waits for its newline. The first call starts at the end, so a restarted worker does not pass the
+history on again.
 
 No call raises: a file that cannot be read is logged by the exception's type, never a line.
 """
