@@ -33,7 +33,7 @@ def upgrade() -> None:
         "languages",
         sa.Column("code", sa.String(length=8), primary_key=True),
         sa.Column("autonym", sa.String(length=64), nullable=False),
-        sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+        sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.text("false")),
     )
 
 

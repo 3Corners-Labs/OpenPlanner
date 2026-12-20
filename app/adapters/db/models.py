@@ -590,7 +590,7 @@ class LanguageRow(Base):
 
     code: Mapped[str] = mapped_column(String(8), primary_key=True)
     autonym: Mapped[str] = mapped_column(String(64))
-    enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
+    enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
 
 
 class SlotRow(Base):
