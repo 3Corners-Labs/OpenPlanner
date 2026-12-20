@@ -44,7 +44,7 @@
         <th scope="row"><code>{{ row.endpoint }}</code></th>
         <td>{{ row.kind }}</td>
         <td>{{ row.status }}</td>
-        <td>{% if row.ok %}<span class="chip chip--success">{{ _("admin.integrations.ok") }}</span>{% else %}<span class="chip chip--danger">{{ _("admin.integrations.failed") }}</span>{% endif %} {{ row.outcome }}</td>
+        <td>{% if row.ok %}<span class="chip chip--success">{{ _("admin.integrations.ok") }}</span>{% else %}<span class="chip chip--danger">{{ _("admin.integrations.failed") }}</span>{% endif %} {{ row.outcome }}{% if row.seen %}<br><small>{{ row.seen }}</small>{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

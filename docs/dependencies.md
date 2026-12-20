@@ -15,6 +15,7 @@ Checked on 2026-10-23 against PyPI release history and GitHub activity (tzdata: 
 | uvicorn | ASGI server | BSD-3 | active | |
 | sqlalchemy | ORM, SQL | MIT | very active | Stack |
 | aiosqlite | Async SQLite driver | MIT | active (release 2025-12) | |
+| asyncpg | Async PostgreSQL driver, for the external database (ADR 0143) | Apache-2.0 | active (release 0.32.0) | The driver SQLAlchemy's asyncio PostgreSQL dialect uses; step 2. Reviewed 2026-12-20. |
 | alembic | Migrations | MIT | very active | Stack |
 | pydantic, pydantic-settings | Validation, settings | MIT | very active | Stack |
 | structlog | JSON logging | MIT / Apache-2.0 | active | Stack |

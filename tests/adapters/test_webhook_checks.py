@@ -1,5 +1,6 @@
 """The webhook targets: the one home of the addresses and secrets the platforms deliver with."""
 
+import pytest
 from pydantic import SecretStr
 
 from app.adapters.webhook_checks import WebhookTargets, webhook_targets
@@ -59,3 +60,27 @@ def test_the_hosts_are_one_per_account_and_skip_groups_without_one() -> None:
     ]
 
     assert meeting_hosts(groups) == ("host@example.nl",)
+
+
+@pytest.mark.parametrize(
+    ("public", "webhook", "portal"),
+    [
+        ("https://planner.example.nl", "https://hooks.example.nl", "https://planner.example.nl"),
+        ("https://planner.example.nl", None, None),
+        ("https://planner.example.nl", "", None),
+        ("https://planner.example.nl", "https://planner.example.nl/", None),  # the same origin
+        (
+            "https://planner.example.nl",
+            "https://planner.example.nl:8443",
+            "https://planner.example.nl",
+        ),
+    ],
+)
+def test_the_portals_name_is_asked_only_when_the_webhooks_have_a_name_of_their_own(
+    settings: Settings, public: str, webhook: str | None, portal: str | None
+) -> None:
+    configured = settings.model_copy(
+        update={"public_base_url": public, "webhook_base_url": webhook}
+    )
+
+    assert webhook_targets(configured).portal_base == portal
