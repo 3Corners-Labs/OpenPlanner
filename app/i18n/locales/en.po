@@ -1255,6 +1255,12 @@ msgstr "The organisation's own page can be chosen once the Service App check on 
 msgid "admin.field.join_client_embedded_held_unchecked"
 msgstr "The latest Service App check could not create a guest. Participants of this group still get our page, but they may not get into the call. Restore the guest scopes of the Service App and run the check on Integrations again; or set the group to 'Straight into the browser' for now."
 
+msgid "admin.field.join_client_embedded_own_unchecked"
+msgstr "The organisation's own page can be chosen once the check of the organisation's own Service App, on the organisation's Integrations tab, has succeeded with the guest scopes."
+
+msgid "admin.field.join_client_embedded_own_held_unchecked"
+msgstr "The latest check of the organisation's own Service App could not create a guest. Participants of this group still get our page, but they may not get into the call. Restore the guest scopes of that Service App and run the check on the organisation's Integrations tab again; or set the group to 'Straight into the browser' for now."
+
 msgid "admin.field.embedded_call_webex_option"
 msgstr "Way into Webex next to our page"
 
@@ -1278,6 +1284,9 @@ msgstr "The call in the organisation's own page is switched off for this install
 
 msgid "admin.form.error.embedded_guest_check"
 msgstr "Not yet: run the Service App check on Integrations first; it must have created a guest at the video platform."
+
+msgid "admin.form.error.embedded_own_guest_check"
+msgstr "Not yet: run the check of the organisation's own Service App on the organisation's Integrations tab first; it must have created a guest at the video platform."
 
 msgid "admin.field.trial_call_minutes"
 msgstr "Trial call stays open (minutes)"

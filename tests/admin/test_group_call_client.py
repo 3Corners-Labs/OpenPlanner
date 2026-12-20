@@ -15,7 +15,7 @@ from app.adapters.diagnostics import CheckResult
 from app.adapters.service_app_check import report_body
 from app.domain.call_page import OtherWayOffer
 from app.domain.guest_access import GUEST_PROBE
-from app.domain.integration_check import SERVICE_APP_REPORT
+from app.domain.integration_check import SERVICE_APP_REPORT, organisation_service_app_report
 from app.domain.scheduling import Group, JoinClient
 from tests.support.admin_site import (
     ORG_ADMIN,
@@ -35,14 +35,30 @@ OPTION = "embedded_call_webex_option"
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
 
-async def _check(site: Site, *, guest: bool | None) -> None:
-    """Store a service-app check: with the guest line passed or failed, or without one."""
+async def _check(site: Site, *, guest: bool | None, name: str = SERVICE_APP_REPORT) -> None:
+    """Store a service-app check: with the guest line passed or failed, or without one.
+
+    ``name`` is the installation's check by default, or an organisation's own (ADR 0131).
+    """
     lines = [CheckResult("GET /meetings", 200, True, "")]
     if guest is not None:
         lines.append(CheckResult(GUEST_PROBE, 200 if guest else 403, guest, "scope"))
-    await ReportStore(site.app.state.engine).put(
-        SERVICE_APP_REPORT, report_body(lines, wxcc_checked=False), NOW
+    await ReportStore(site.app.state.engine).put(name, report_body(lines, wxcc_checked=False), NOW)
+
+
+async def _own_connection(site: Site) -> None:
+    """Give the group's organisation a complete Webex connection of its own (ADR 0131)."""
+    saved = await site.client.post(
+        "/admin/organisations/demo/integrations/webex",
+        data={
+            "wx_client_id": "Webex-client",
+            "wx_client_secret": "webex-secret-value",
+            "wx_refresh_token": "webex-refresh-value",
+            "wx_api_base_url": "",
+        },
+        headers=SAME_ORIGIN,
     )
+    assert saved.status_code == 303
 
 
 async def _stored(site: Site) -> Group:
@@ -115,6 +131,52 @@ async def test_embedded_is_refused_with_a_plain_sentence_until_the_guest_check_p
         stored = await _stored(site)
         assert stored.join_client is JoinClient.BROWSER
         assert stored.name != "X"  # nothing at all was saved
+
+
+async def test_an_organisation_on_its_own_connection_may_choose_embedded_on_its_own_check(
+    site: Site,
+) -> None:
+    """Seen on the test host: the organisation's own check minted a guest, the platform's did not.
+
+    Its guests are minted with its own tokens (ADR 0131 point 4), so its own check is the one
+    that counts.
+    """
+    await site.login_as(SUPER)
+    set_settings(site, embedded_call_enabled=True)
+    await _own_connection(site)
+    await _check(site, guest=False)
+    await _check(site, guest=True, name=organisation_service_app_report(1))
+
+    page = (await site.client.get(f"{GROUP}/settings?lang=en")).text
+    saved = await save_settings(site, {**SETTINGS_FORM, CLIENT: "embedded"})
+
+    assert "Integrations tab" not in page  # no note: the check that counts has passed
+    assert saved.headers["location"] == f"{GROUP}/settings?done=saved"
+    assert (await _stored(site)).join_client is JoinClient.EMBEDDED
+
+
+async def test_an_organisation_on_its_own_connection_is_refused_on_its_own_failed_check(
+    site: Site,
+) -> None:
+    """Abuse case: the platform's check minted a guest, the one that mints its guests did not."""
+    await site.login_as(SUPER)
+    set_settings(site, embedded_call_enabled=True)
+    await _own_connection(site)
+    await _check(site, guest=True)
+    await _check(site, guest=False, name=organisation_service_app_report(1))
+
+    response = await save_settings(site, {**SETTINGS_FORM, "name": "X", CLIENT: "embedded"})
+    page = (await site.client.get(f"{GROUP}/settings?lang=en")).text
+
+    assert response.status_code == 422
+    assert f'<a href="#{CLIENT}">' in response.text
+    assert "tabblad Koppelingen van de organisatie" in response.text  # where the counted check runs
+    assert "on the organisation&#39;s Integrations tab" in page or (
+        "on the organisation's Integrations tab" in page
+    )
+    stored = await _stored(site)
+    assert stored.join_client is JoinClient.BROWSER
+    assert stored.name != "X"  # nothing at all was saved
 
 
 async def test_embedded_submitted_while_the_switch_is_off_is_refused(site: Site) -> None:

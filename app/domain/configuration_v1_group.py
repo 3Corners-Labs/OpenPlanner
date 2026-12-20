@@ -22,7 +22,6 @@ from typing import Any, cast
 from app.domain.agenda import agents_for
 from app.domain.agent_term import TERM_KEYS, clean_term
 from app.domain.authorization import Permission
-from app.domain.call_client import embedded_blocker
 from app.domain.call_page import OtherWayOffer
 from app.domain.channel_settings import CONFIGURABLE_CHANNELS
 from app.domain.channels import (
@@ -334,12 +333,15 @@ def _check_schedule(
 
 
 def _check_embedded(group: Group, current: Mapping[str, Value] | None, ctx: RuleContext) -> None:
-    """Refuse a group that would newly use the call page where the settings form would refuse it.
+    """Refuse a group that would newly use the call page while the platform switch is off.
 
-    Choosing ``embedded`` needs the platform switch on and a guest token minted by the service-app
-    check (ADR 0123 point 17); keeping it does not, so a document that repeats a group's stored
-    value is accepted as it is. A document may not turn the switch on and choose ``embedded`` in
-    one go: the switch is audited and the check runs after it, so each is its own step.
+    Choosing ``embedded`` needs the platform switch on (ADR 0123 point 18) and a guest token minted
+    by the Service App check that counts for the group's organisation (point 17). The switch is
+    checked here; the guest check is read per organisation by the service once the plan stands
+    (``ConfigurationDocumentService._outside``), as the form reads it. Keeping ``embedded`` needs
+    neither, so a document that repeats a group's stored value is accepted as it is. A document
+    may not turn the switch on and choose ``embedded`` in one go: the switch is audited and the
+    check runs after it, so each is its own step.
 
     Raises:
         DomainError: ``invalid_configuration`` naming ``join_client``.
@@ -347,8 +349,7 @@ def _check_embedded(group: Group, current: Mapping[str, Value] | None, ctx: Rule
     already = current is not None and current.get("join_client") == JoinClient.EMBEDDED.value
     if group.join_client is not JoinClient.EMBEDDED or already:
         return
-    enabled = ctx.settings.get("embedded_call_enabled") is True
-    if embedded_blocker(platform_enabled=enabled, guest_check_passed=ctx.guest_check_passed):
+    if ctx.settings.get("embedded_call_enabled") is not True:
         raise invalid("join_client")
 
 

@@ -156,8 +156,8 @@ READY = RuleContext(
     now=NOW,
     settings={"booking_form_max_custom_fields": 2, "embedded_call_enabled": True},
     contact_centers={WEBEX_CC.kind.value: WEBEX_CC},
-    guest_check_passed=True,
 )
+"""The switch is on: the plan accepts ``embedded``; the guest check is the service's to read."""
 EMBEDDED_TEAM = {**NEW_TEAM, "join_client": "embedded", "embedded_call_webex_option": "always"}
 
 
@@ -173,20 +173,15 @@ def test_a_new_embedded_group_is_accepted_where_the_form_would_accept_it() -> No
     "context",
     [
         pytest.param(CONTEXT, id="switch off"),
+        # Only ``EmbeddedBlocker.PLATFORM_SWITCH`` can refuse this one in the plan: the form never
+        # offers ``embedded`` while the switch is off, so the package is where that reason is
+        # reached. The guest check is read per organisation by the service (its own tests).
         pytest.param(
-            RuleContext(now=NOW, settings={"embedded_call_enabled": True}), id="no guest minted yet"
-        ),
-        # Only ``EmbeddedBlocker.PLATFORM_SWITCH`` can refuse this one: the form never offers
-        # ``embedded`` while the switch is off, so the package is where that reason is reached.
-        pytest.param(
-            RuleContext(
-                now=NOW, settings={"embedded_call_enabled": False}, guest_check_passed=True
-            ),
-            id="switch off, guest minted",
+            RuleContext(now=NOW, settings={"embedded_call_enabled": False}), id="switch off, set"
         ),
     ],
 )
-def test_embedded_is_refused_where_the_form_refuses_it_with_its_field(context: RuleContext) -> None:
+def test_embedded_is_refused_while_the_switch_is_off_with_its_field(context: RuleContext) -> None:
     result = planned(doc(EMBEDDED_TEAM), context=context)
 
     assert refusals(result) == [
