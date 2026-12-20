@@ -145,6 +145,12 @@ _AUD, _SYS, _SEC, _DECISION, _OPS, _DIAG = (
     LogCategory.DIAGNOSTIC,
 )
 
+_SCREEN_REFUSED_TODO = (
+    "Ask who runs the screen. A screen whose address changed needs a new link; an address "
+    "nobody knows means the link leaked: revoke it on the wallboard page."
+)
+"""What to do about a refused display screen, for both of its events (ADR 0117 point 20)."""
+
 _TRACE_POINTS = (
     _e(
         "http.request",
@@ -2390,8 +2396,21 @@ _AUDIT = (
         "from another address than the one it is pinned to (`pin`); at most one event per link "
         "and hour (ADR 0117 point 20, R10). The link stays valid for the right address; the "
         "address that was refused is not recorded.",
-        "Ask who runs the screen. A screen whose address changed needs a new link; an address "
-        "nobody knows means the link leaked: revoke it on the wallboard page.",
+        _SCREEN_REFUSED_TODO,
+    ),
+    _e(
+        "wallboard.refusal_alert",
+        _SYS,
+        "outcome",
+        "reason",
+        "A display link was refused from an unexpected address for the first time: {reason}.",
+        "The first refusal of a display link, when it is for the address: a request from a "
+        "network outside its list (`network`) or from another address than the one it is pinned "
+        "to (`pin`). Written once per link, next to the audit event `wallboard.session_refused` "
+        "that follows every hour; a link refused earlier for another reason (used up, expired) "
+        "has had its first refusal, so it raises no warning (ADR 0117 point 20). The detail "
+        "names the link; the address is not recorded and nothing was changed.",
+        _SCREEN_REFUSED_TODO,
     ),
     _e(
         "staff.created",

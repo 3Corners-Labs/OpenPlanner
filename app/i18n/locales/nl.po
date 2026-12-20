@@ -15501,7 +15501,7 @@ msgid "admin.webex.state.incomplete"
 msgstr "Onvolledig"
 
 msgid "admin.webex.state.installation"
-msgstr "Via de installatie (tijdelijk)"
+msgstr "Via de installatie (standaard)"
 
 msgid "admin.webex.state.unused"
 msgstr "Niet gebruikt"
@@ -16346,6 +16346,9 @@ msgstr "Weergavescherm geopend"
 
 msgid "log.event.wallboard.session_refused"
 msgstr "Weergavescherm geweigerd"
+
+msgid "log.event.wallboard.refusal_alert"
+msgstr "Weergavescherm voor het eerst geweigerd"
 
 msgid "log.event.queue.not_picked_up"
 msgstr "Boeking niet opgepakt"
