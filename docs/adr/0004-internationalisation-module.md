@@ -116,7 +116,7 @@ without a restart.
 | 2 | Group texts (`group_texts`, §7 last bullet) | #29 | built |
 | 3 | Organisation overrides: store, cached source, editor (§4 step 1, §7 org_admin, §9) | #168 | merged |
 | 4a | Global (superuser) overrides and `.po` export and import for the shipped languages (§4 step 2, §7); migration 0128; also the open step 2 of ADR 0074 (product owner, 2026-12-19); the revision counter is replaced by the 5 s re-read of ADR 0074 §5 | #1017 | merged |
-| 4b | Add and enable languages in the portal: table `languages` (migration 0129), a dynamic list of served languages, the switcher label from the language's own name (§7 first bullet) | PR | in PR |
+| 4b | Add and enable languages in the portal: table `languages` (migration 0129), a dynamic list of served languages, the switcher label from the language's own name (§7 first bullet) | #1088 | merged |
 | 4c | The platform's texts in the configuration package (ADR 0099): a kind under `platform` with a texts map; until then `global_texts` is listed as state and only the `.po` export moves them | | follow-up |
 
 ## Built in step 4a
