@@ -39,25 +39,48 @@ CASES = [
 ]
 
 
+GOES_AHEAD = frozenset({200, 303})
+"""The answers of a request that went ahead: a page, or the redirect after a change."""
+
 READS = [case for case in CASES if case[1] == "GET"]
-WRITES = [case for case in CASES if case[1] != "GET"]
+REFUSED_WRITES = [case for case in CASES if case[1] != "GET" and case[3] not in GOES_AHEAD]
+CHANGING_WRITES = [case for case in CASES if case[1] != "GET" and case[3] in GOES_AHEAD]
 shared_loop = pytest.mark.asyncio(loop_scope="module")
-"""The reads share one app, so they share the event loop it runs on."""
+"""The cases that share an app share the event loop it runs on."""
+
+
+def settings_on_seeded_copy(tmp_path_factory: pytest.TempPathFactory, name: str) -> Settings:
+    """Settings on a copy of the seeded database; made outside the event loop (Alembic)."""
+    directory = tmp_path_factory.mktemp(name)
+    with pytest.MonkeyPatch.context() as patch:
+        database = seeded_database(directory, patch, name)
+    return settings_for(directory).model_copy(update={"database_url": database})
 
 
 @pytest.fixture(scope="module")
 def read_settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
-    """Settings on a copy of the seeded database for the reads; made outside the event loop."""
-    directory = tmp_path_factory.mktemp("matrix")
-    with pytest.MonkeyPatch.context() as patch:
-        database = seeded_database(directory, patch, "matrix")
-    return settings_for(directory).model_copy(update={"database_url": database})
+    """Settings for the app of the reads and the refused writes."""
+    return settings_on_seeded_copy(tmp_path_factory, "matrix")
+
+
+@pytest.fixture(scope="module")
+def maintenance_settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
+    """Settings for the app of the maintenance sweep."""
+    return settings_on_seeded_copy(tmp_path_factory, "maintenance")
 
 
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
 async def read_site(read_settings: Settings) -> AsyncIterator[Site]:
-    """One app for every read of the sweep."""
+    """One app for every read and every refused write of the sweep."""
     async with running_site(read_settings, read_settings.database_url) as running:
+        yield running
+
+
+@pytest_asyncio.fixture(scope="module", loop_scope="module")
+async def maintenance_site(maintenance_settings: Settings) -> AsyncIterator[Site]:
+    """One app with maintenance on, for the requests of the sweep that change nothing."""
+    async with running_site(maintenance_settings, maintenance_settings.database_url) as running:
+        await maintenance_on(running)
         yield running
 
 
@@ -67,15 +90,35 @@ async def read_site(read_settings: Settings) -> AsyncIterator[Site]:
 async def test_matrix_reads(
     read_site: Site, role: str, method: str, path: str, status: int
 ) -> None:
-    browser = read_site.browser()
-    async with browser.client:
-        assert await answer(browser, role, method, path) == status, (role, path)
+    assert await answer_in_new_browser(read_site, role, method, path) == status, (role, path)
 
 
 @pytest.mark.matrix
-@pytest.mark.parametrize(("role", "method", "path", "status"), WRITES)
-async def test_matrix_writes(site: Site, role: str, method: str, path: str, status: int) -> None:
+@shared_loop
+@pytest.mark.parametrize(("role", "method", "path", "status"), REFUSED_WRITES)
+async def test_matrix_writes(
+    read_site: Site, role: str, method: str, path: str, status: int
+) -> None:
+    assert await answer_in_new_browser(read_site, role, method, path) == status, (
+        role,
+        method,
+        path,
+    )
+
+
+@pytest.mark.matrix
+@pytest.mark.parametrize(("role", "method", "path", "status"), CHANGING_WRITES)
+async def test_matrix_writes_that_go_ahead(
+    site: Site, role: str, method: str, path: str, status: int
+) -> None:
     assert await answer(site, role, method, path) == status, (role, method, path)
+
+
+async def answer_in_new_browser(site: Site, role: str, method: str, path: str) -> int:
+    """Log in as ``role`` in a browser of its own and return the status of an empty request."""
+    browser = site.browser()
+    async with browser.client:
+        return await answer(browser, role, method, path)
 
 
 async def answer(site: Site, role: str, method: str, path: str) -> int:
@@ -174,9 +217,26 @@ MAINTENANCE_CASES = [
 ]
 
 
+MAINTENANCE_REFUSED = [case for case in MAINTENANCE_CASES if case[3] not in GOES_AHEAD]
+MAINTENANCE_GOES_AHEAD = [case for case in MAINTENANCE_CASES if case[3] in GOES_AHEAD]
+
+
 @pytest.mark.matrix
-@pytest.mark.parametrize(("role", "method", "path", "status"), MAINTENANCE_CASES)
+@shared_loop
+@pytest.mark.parametrize(("role", "method", "path", "status"), MAINTENANCE_REFUSED)
 async def test_matrix_during_maintenance(
+    maintenance_site: Site, role: str, method: str, path: str, status: int
+) -> None:
+    assert await answer_in_new_browser(maintenance_site, role, method, path) == status, (
+        role,
+        method,
+        path,
+    )
+
+
+@pytest.mark.matrix
+@pytest.mark.parametrize(("role", "method", "path", "status"), MAINTENANCE_GOES_AHEAD)
+async def test_matrix_changes_during_maintenance(
     site: Site, role: str, method: str, path: str, status: int
 ) -> None:
     await maintenance_on(site)
