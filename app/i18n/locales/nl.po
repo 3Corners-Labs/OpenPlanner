@@ -4468,6 +4468,36 @@ msgstr "Koppelingen"
 msgid "admin.updates.history"
 msgstr "Geschiedenis"
 
+msgid "admin.updates.data.heading"
+msgstr "Datamigraties"
+
+msgid "admin.updates.data.lead"
+msgstr "Na een update maakt de worker deze datastappen op de achtergrond af, in kleine porties. Een latere update die erop voortbouwt wacht tot een stap klaar is."
+
+msgid "admin.updates.data.name"
+msgstr "Stap"
+
+msgid "admin.updates.data.state"
+msgstr "Status"
+
+msgid "admin.updates.data.progress"
+msgstr "Voortgang"
+
+msgid "admin.updates.data.state.pending"
+msgstr "Bezig"
+
+msgid "admin.updates.data.state.failed"
+msgstr "Mislukt, wordt vanzelf opnieuw geprobeerd"
+
+msgid "admin.updates.data.count"
+msgstr "{done} van {total} rijen ({percent} %)"
+
+msgid "admin.updates.data.count_unknown"
+msgstr "Tot nu toe {done} rijen"
+
+msgid "admin.updates.data.error"
+msgstr "Laatste fout: {code}"
+
 msgid "admin.updates.versions"
 msgstr "Van → naar"
 
@@ -6790,6 +6820,12 @@ msgstr "Minuten tussen twee versiecontroles"
 msgid "settings.field.update_stalled_minutes.label"
 msgstr "Minuten voordat een stille update wordt beëindigd"
 
+msgid "settings.field.data_migration_batch_rows.label"
+msgstr "Rijen per portie van een datamigratie"
+
+msgid "settings.field.data_migration_retry_minutes.label"
+msgstr "Minuten voor een mislukte datamigratie opnieuw wordt geprobeerd"
+
 msgid "settings.field.update_line.label"
 msgstr "Alleen één minorversie volgen (X.Y)"
 
@@ -7467,6 +7503,27 @@ msgstr "Mislukt"
 
 msgid "admin.booking.retry"
 msgstr "Opnieuw proberen"
+
+msgid "admin.booking.gap.not_a_video_call"
+msgstr "Deze afspraak hoort bij een dienst zonder videogesprek: er wordt geen meeting aangemaakt."
+
+msgid "admin.booking.gap.no_video_host"
+msgstr "Er is geen meeting, want deze groep heeft geen Webex-host. Vul bij de koppeling van de groep de Webex-host (e-mailadres) in; daarna kun je de taak hieronder opnieuw plannen."
+
+msgid "admin.booking.gap.no_provider"
+msgstr "Er is geen meeting, want er is geen Webex-verbinding om hem mee aan te maken: de organisatie heeft geen eigen verbinding en de installatie heeft geen Service App. Richt een van beide in en plan de taak hieronder opnieuw."
+
+msgid "admin.booking.gap.job_pending"
+msgstr "De meeting wordt aangemaakt; de taak hieronder is gepland of loopt."
+
+msgid "admin.booking.gap.job_failed"
+msgstr "De taak die de meeting aanmaakt is mislukt. De reden staat bij de taak hieronder; los die op en gebruik daar Opnieuw proberen."
+
+msgid "admin.booking.gap.job_done_without_meeting"
+msgstr "De taak die de meeting aanmaakt is klaar, maar de afspraak heeft geen meeting. Gebruik de controle op Koppelingen en plan de taak opnieuw."
+
+msgid "admin.booking.gap.no_job"
+msgstr "Er is geen meeting en er staat geen taak om hem aan te maken. Plan de taak opnieuw."
 
 msgid "admin.booking.no_jobs"
 msgstr "Er zijn geen taken voor deze afspraak."
@@ -13020,6 +13077,123 @@ msgstr "Vaardigheden en capaciteit"
 
 msgid "admin.skills_capacity.lead"
 msgstr "Vaardigheden bepalen wie een verzoek mag oppakken; capaciteitspools bepalen waaruit de tijd komt. Beide beheert u hier."
+
+msgid "admin.skills_capacity.see_chain"
+msgstr "Bekijk hoe het samenhangt"
+
+msgid "admin.chain.title"
+msgstr "Hoe het samenhangt"
+
+msgid "admin.chain.lead"
+msgstr "Per dienst: welke flows er zijn, uit welke pool ze putten, welke vaardigheden ze vragen en wat het contact center ontvangt. Dit overzicht toont wat is ingericht en schrijft geen opzet voor."
+
+msgid "admin.chain.back"
+msgstr "Terug naar vaardigheden en capaciteit"
+
+msgid "admin.chain.sent.heading"
+msgstr "Wat een contact center ontvangt"
+
+msgid "admin.chain.sent.lead"
+msgstr "Bij een flow die naar het contact center gaat, krijgt het platform deze flowvariabelen mee om verder te routeren. Wat het platform ermee doet, bepaalt de organisatie in de eigen flow daar."
+
+msgid "admin.chain.sent.group"
+msgstr "De routeringswaarde van de dienst: waarmee de flow van het platform de wachtrij kiest."
+
+msgid "admin.chain.sent.skills"
+msgstr "De contact-center-codes van de vaardigheden die de afspraak vraagt, gesorteerd en kommagescheiden. Alle codes zijn tegelijk nodig (en, niet of). Afwezig als er geen vaardigheid nodig is."
+
+msgid "admin.chain.sent.interaction"
+msgstr "De soort contact (telefoon, op locatie, geen). Alleen bij een andere soort dan video."
+
+msgid "admin.chain.sent.mapped_term"
+msgstr "Gekoppelde variabelen"
+
+msgid "admin.chain.sent.mapped"
+msgstr "De variabelen die de dienst zelf koppelt aan onderwerpen en voorkeuren (taal, kanaal), met de waarde per code."
+
+msgid "admin.chain.routing_value"
+msgstr "Routeringswaarde (openplannerGroup):"
+
+msgid "admin.chain.table"
+msgstr "Flows van {service}"
+
+msgid "admin.chain.col.flow"
+msgstr "Flow"
+
+msgid "admin.chain.col.reached"
+msgstr "Bereikbaar via"
+
+msgid "admin.chain.col.pool"
+msgstr "Pool"
+
+msgid "admin.chain.col.needs"
+msgstr "Vraagt om"
+
+msgid "admin.chain.col.goes_to"
+msgstr "Gaat naar"
+
+msgid "admin.chain.col.received"
+msgstr "Wat het contact center ontvangt"
+
+msgid "admin.chain.col.open"
+msgstr "Open punten"
+
+msgid "admin.chain.none"
+msgstr "Geen"
+
+msgid "admin.chain.no_skills"
+msgstr "Geen vaardigheden"
+
+msgid "admin.chain.subject_adds"
+msgstr "Onderwerp {subject} voegt toe: {skills}"
+
+msgid "admin.chain.subject_sends"
+msgstr "Onderwerp {subject}:"
+
+msgid "admin.chain.not_sent"
+msgstr "niet meegestuurd"
+
+msgid "admin.chain.own_queue"
+msgstr "Niets: het werk blijft in de eigen wachtrij"
+
+msgid "admin.chain.nothing_open"
+msgstr "Niets open"
+
+msgid "admin.chain.no_flows"
+msgstr "Deze dienst heeft nog geen flow."
+
+msgid "admin.chain.mappings"
+msgstr "Gekoppelde variabelen"
+
+msgid "admin.chain.no_values"
+msgstr "geen waarden"
+
+msgid "admin.chain.no_services"
+msgstr "U ziet geen diensten van deze organisatie."
+
+msgid "admin.chain.unused.heading"
+msgstr "Niet gebruikt door een flow"
+
+msgid "admin.chain.unused.lead"
+msgstr "Dit is geen fout: een vaardigheid of pool kan klaarstaan voor later, of voor een flow van een dienst die u niet ziet."
+
+msgid "admin.chain.unused.skills"
+msgstr "Vaardigheden"
+
+msgid "admin.chain.unused.pools"
+msgstr "Pools"
+
+msgid "admin.chain.unused.none"
+msgstr "Geen"
+
+msgid "admin.chain.hint.skill_unmapped"
+msgstr "Vaardigheid {skill} heeft geen contact-center-code."
+
+msgid "admin.chain.hint.pool_lacks_skill"
+msgstr "De pool garandeert {skill} niet."
+
+msgid "admin.chain.hint.no_pool"
+msgstr "De flow heeft geen pool."
 
 msgid "admin.skills_capacity.back"
 msgstr "Terug naar vaardigheden en capaciteit"

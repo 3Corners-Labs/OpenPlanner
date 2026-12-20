@@ -15,6 +15,7 @@ pages that edit one skill, are ``skills.manage``.
     archive        skills.manage       no new requirement or grant; what has it keeps it
     staff_skills   staff.view          the skills a person holds, per organisation they belong to
     staff_pick_up  staff.view          which flows in effect the person may take by skill, or not
+    chain          organisation.view   skills, pools, flows and what the contact center receives
     grant          skills.manage       replace the skills a person holds in one organisation
 """
 
@@ -24,6 +25,7 @@ from datetime import datetime
 
 from app.domain.admin import AdminService
 from app.domain.authorization import Permission, Principal, Scope, scope_for
+from app.domain.chain import Chain, build_chain
 from app.domain.errors import DomainError, ErrorCode, missing_object
 from app.domain.organisations import organisation_by_slug, own_object
 from app.domain.pick_up import PickUpLine, pick_up_lines
@@ -86,6 +88,14 @@ class SkillCatalogue:
     editable: bool
     can_add: bool
     limit: int
+
+
+@dataclass(frozen=True)
+class ChainPage:
+    """The chain of an organisation (ADR 0121 step 4d) with the organisation it belongs to."""
+
+    organisation: Organisation
+    chain: Chain
 
 
 @dataclass(frozen=True)
@@ -385,6 +395,30 @@ class SkillService:
                         lines += pick_up_lines(flow, summary.group.name, catalogue, held_here)
                 sections.append(PersonPickUp(organisation, tuple(lines)))
         return sections
+
+    async def chain(self, principal: Principal, slug: str) -> ChainPage:
+        """Return the organisation's skills, pools and flows read together (ADR 0121 step 4d).
+
+        The services listed are those inside the viewer's ``organisation.view`` reach, so a
+        group admin sees their own services; what the chain calls unused is judged on those.
+
+        Raises:
+            DomainError: ``not_permitted`` (``organisation.view``) or ``organisation_not_found``.
+        """
+        scope = await self._admin.scoped(principal, Permission.ORGANISATION_VIEW, slug)
+        async with self._uow.read() as tx:
+            organisation = await organisation_by_slug(tx, slug)
+            catalogue = {s.id: s for s in await all_skills(tx, scope, organisation.id) if s.id}
+            pools = await tx.list_capacity_pools(scope, organisation.id)
+            pools += await tx.list_capacity_pools(scope, organisation.id, archived=True)
+            services = [
+                (summary.group, await tx.list_service_flows(scope, summary.group.id))
+                for summary in sorted(
+                    await tx.list_groups(scope), key=lambda s: (s.group.name, s.group.slug)
+                )
+                if summary.organisation_slug == slug
+            ]
+        return ChainPage(organisation, build_chain(services, pools, catalogue))
 
     async def grant(
         self, principal: Principal, slug: str, member_id: int, skill_ids: Collection[int]

@@ -58,6 +58,8 @@ from app.domain.alerts import QUEUE_WAIT_EVENT, RECOVERY_EVENT, open_conditions
 from app.domain.booking_rollup_service import BookingRowRollup
 from app.domain.call_client import call_page_rule
 from app.domain.change_request_service import prune_change_requests
+from app.domain.data_migration_runner import DATA_MIGRATIONS, DataMigrationRunner
+from app.domain.data_migrations import MigrationState
 from app.domain.db_load_service import LoadService
 from app.domain.diagnostics import DiagnosticsService
 from app.domain.event_context import set_service, trace_scope
@@ -497,7 +499,7 @@ async def run_worker(
         fallback_mail=fallback_mail(settings) is not None,
         video_enabled=wired.video is not None,
         dispatch_enabled=wired.dispatch_configured,
-        release_check=settings.update_repository is not None,
+        release_check=settings.update_repository is not None or bool(settings.update_index_url),
     )
     await repair_default_flows(uow)  # ADR 0121 step 2e: groups an older image created
     try:
@@ -522,7 +524,7 @@ async def run_worker(
                     await backfill_usage(backfill)  # ADR 0117: bounded, until complete
                     await close_slots(slot_closer)  # ADR 0117 step 3; logs, never raises
                     await roll_up_usage(usage)  # ADR 0117; logs a failure, never raises
-                    await _check_releases(updates)
+                    await _check_releases(updates, uow, clock, live)
                     await _watch_maintenance(maintenance)
                     await _watch_certificate(tls)
                     await _watch_address(address)
@@ -573,13 +575,52 @@ def _apply(current: Settings) -> None:
     configure_clock(current.time_format)
 
 
-async def _check_releases(updates: UpdateService) -> None:
-    """Look up the latest release when due; a failure is logged and never stops the loop."""
+async def _check_releases(
+    updates: UpdateService, uow: UnitOfWork, clock: Clock, live: LiveSettings
+) -> None:
+    """Look up the latest release when due, then run one batch of the data migrations.
+
+    Both belong to the update path (ADR 0116 point 8); a failure of either is logged and never
+    stops the loop. The runner keeps no state of its own (the progress is in the database), so it
+    is built for each round and reads the batch size and the retry wait as they are now.
+    """
     try:
         if await updates.check_if_due():
             log.info("updates.checked", current=str(updates.current or "none"))
     except Exception as exc:  # e.g. schema not migrated yet
         log.warning("updates.check_failed", error=type(exc).__name__)
+    await _run_data_migrations(
+        DataMigrationRunner(
+            uow,
+            DATA_MIGRATIONS,
+            clock,
+            lambda: live.settings.data_migration_batch_rows,
+            lambda: timedelta(minutes=live.settings.data_migration_retry_minutes),
+        )
+    )
+
+
+async def _run_data_migrations(runner: DataMigrationRunner) -> None:
+    """Run one batch of the long data migrations; a failure is logged, never fatal."""
+    try:
+        progress = await runner.run_round()
+    except Exception as exc:  # e.g. the schema is not migrated yet; the next round tries again
+        log.warning("data_migration.round_failed", error=type(exc).__name__)
+        return
+    if progress is None:
+        return
+    if progress.state is MigrationState.FAILED:
+        log.warning(
+            "data_migration.failed", step=progress.name, error=progress.error, done=progress.done
+        )
+    else:
+        log.info(
+            "data_migration.progress",
+            step=progress.name,
+            done=progress.done,
+            total=progress.total or 0,
+            finished=progress.state is MigrationState.DONE,
+        )
 
 
 async def _watch_maintenance(watch: MaintenanceWatch) -> None:

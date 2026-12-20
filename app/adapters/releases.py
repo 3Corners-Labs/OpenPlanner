@@ -9,20 +9,20 @@ GitHub's generated notes, without authors or links.
 The optional token is for a private repository and needs read access to its contents only.
 """
 
-import re
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 import structlog
 
+from app.adapters.release_index import ReleaseIndex
 from app.adapters.webex_auth import http_failure
 from app.config import Settings
 from app.domain.admin import AdminService
 from app.domain.errors import DomainError
-from app.domain.ports import Clock, IntegrationError, UnitOfWork
+from app.domain.ports import Clock, IntegrationError, ReleaseSource, UnitOfWork
 from app.domain.update_policy import (
     ANY_TIME,
     UpdateWindow,
@@ -30,7 +30,14 @@ from app.domain.update_policy import (
     parse_window,
 )
 from app.domain.update_service import UpdateService
-from app.domain.updates import NOTES_CHARS, ListedRelease, SupportLine, UpdateChannel, Version
+from app.domain.updates import (
+    ListedRelease,
+    SupportLine,
+    UpdateChannel,
+    Version,
+    parse_moment,
+    plain_notes,
+)
 
 log = structlog.get_logger()
 
@@ -41,11 +48,6 @@ SUPPORT_FILE = "support.json"
 """The support index at the repository's root (ADR 0116 point 9)."""
 SUPPORT_CHARS = 20_000
 """More than a support index ever needs; a larger answer is cut and then fails to parse."""
-
-_LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
-_PULL = re.compile(r"https://github\.com/[^/\s]+/[^/\s]+/pull/(\d+)")
-_BY = re.compile(r"\s+by\s+@[\w-]+")
-_HEADING = re.compile(r"^#+\s*|\*\*")
 
 
 class GitHubReleases:
@@ -155,46 +157,12 @@ class GitHubReleases:
             return ListedRelease(
                 version,
                 page,
-                _moment(data.get("published_at")),
+                parse_moment(data.get("published_at")),
                 plain_notes(body if isinstance(body, str) else ""),
             )
         except DomainError:
             log.warning("updates.release_ignored", reason="foreign_page")
             return None
-
-
-def _moment(raw: object) -> datetime | None:
-    """Parse GitHub's ``published_at`` (RFC 3339, ``Z``); ``None`` when absent or odd."""
-    if not isinstance(raw, str):
-        return None
-    try:
-        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-
-
-def plain_notes(body: str) -> str:
-    """Reduce GitHub's generated notes to the PR titles and numbers, one per line.
-
-    ``* feat(x): title by @user in https://github.com/o/r/pull/12`` becomes
-    ``feat(x): title (#12)``; headings, the "Full Changelog" line, links and authors go.
-    Anything else is kept as its plain text. At most ``NOTES_CHARS``.
-    """
-    lines = []
-    for raw in body.splitlines():
-        text = raw.strip()
-        if not text or text.lower().startswith("**full changelog"):
-            continue
-        text = _HEADING.sub("", text).strip()
-        if text.lower() == "what's changed":
-            continue
-        text = text.lstrip("*- ").strip()
-        text = _PULL.sub(r"(#\1)", text)
-        text = _BY.sub("", text).replace(" in (#", " (#")
-        text = _LINK.sub(r"\1", text)
-        if text:
-            lines.append(text)
-    return "\n".join(lines)[:NOTES_CHARS]
 
 
 def running_version(settings: Settings) -> Version | None:
@@ -237,20 +205,20 @@ def update_service(
         except (ValueError, ZoneInfoNotFoundError):  # pragma: no cover - the settings check both
             return ANY_TIME
 
-    releases = (
-        GitHubReleases(
+    source: ReleaseSource | None = None
+    if lookup and settings.update_index_url:
+        source = ReleaseIndex(http, settings.update_index_url)
+    elif lookup and settings.update_repository:
+        source = GitHubReleases(
             http, settings.update_repository, token.get_secret_value() if token else None
         )
-        if settings.update_repository and lookup
-        else None
-    )
     return UpdateService(
         uow,
         clock,
         AdminService(uow, clock),
         current=running_version(settings),
-        releases=releases,
-        checking=settings.update_repository is not None,
+        releases=source,
+        checking=settings.update_repository is not None or bool(settings.update_index_url),
         channel=channel,
         auto_apply=lambda: current().update_auto_apply,
         interval=lambda: timedelta(minutes=current().update_check_minutes),

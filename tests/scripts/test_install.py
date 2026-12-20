@@ -18,6 +18,7 @@ from app.domain.settings_registry import BY_KEY
 from app.domain.web_transport import BUNDLED_IDP_DISCOVERY_URL, BUNDLED_IDP_UPSTREAM
 from tests.fakes import updater_host
 from tests.fakes.updater_host import digest
+from tests.support.bundle import make_bundle
 from tests.support.compose import compose_file, fixed_address
 
 REPO = Path(__file__).parents[2]
@@ -35,6 +36,7 @@ TOOLS = (
 SYSTEM = (
     *("awk", "base64", "cat", "chmod", "cp", "date", "dirname", "env", "grep", "head"),
     *("hostname", "install", "mkdir", "mktemp", "mv", "rm", "sed", "sort", "tail", "tr", "uniq"),
+    *("find", "tar"),  # a release bundle (ADR 0116 point 11)
 )
 KEYS = tuple(BY_KEY[key].env for key in GENERATED)
 IDP_UPSTREAM = BUNDLED_IDP_UPSTREAM
@@ -143,7 +145,7 @@ def host(tmp_path: Path) -> Host:
     shutil.copy(REPO / "scripts" / "install.sh", host.checkout / "scripts" / "install.sh")
     # The bundled identity provider is rendered on the host (ADR 0106 step 5), at the fixed
     # addresses both scripts read (ADR 0125 step 2).
-    for script in ("render-keycloak-realm.sh", "fixed-addresses.sh"):
+    for script in ("render-keycloak-realm.sh", "fixed-addresses.sh", "bundle-lib.sh"):
         shutil.copy(REPO / "scripts" / script, host.checkout / "scripts" / script)
     (host.checkout / "deploy" / "keycloak").mkdir(parents=True)
     shutil.copy(
@@ -526,7 +528,7 @@ def test_a_name_from_the_configuration_package_is_not_overwritten(host: Host) ->
     assert host.settings("secrets/config.env")["INSTALLATION_NAME"] == "from-package"
 
 
-def test_an_empty_name_in_env_does_not_override_the_package(host: Host) -> None:
+def test_an_empty_name_in_env_gives_way_to_the_package(host: Host) -> None:
     named_host(host, "docker01.lab.example.nl")
     host.file(".env").write_text(
         "ENVIRONMENT=test\nINSTALLATION_NAME=\nPUBLIC_BASE_URL=http://127.0.0.1:8000\n"
@@ -537,7 +539,8 @@ def test_an_empty_name_in_env_does_not_override_the_package(host: Host) -> None:
     result = host.run("--mode", "lab", "--version", "1.4.0", "--non-interactive")
 
     assert result.returncode == 0, result.stderr
-    assert "docker01" not in host.file(".env").read_text()
+    assert "INSTALLATION_NAME" not in host.file(".env").read_text()
+    assert host.settings("secrets/config.env")["INSTALLATION_NAME"] == "from-package"
 
 
 def test_a_new_installation_leaves_the_name_to_the_configuration_package(host: Host) -> None:
@@ -1784,3 +1787,101 @@ def test_the_two_edge_lists_stand_apart(host: Host) -> None:
     assert text.count("in front of this proxy (ADR 0129)") == 1
     assert "PROXY_PROTOCOL_NETWORKS" not in host.settings("proxy.env")
     assert host.settings("proxy.env").get("PROXY_TRUSTED_NETWORKS") == "192.0.2.10"
+
+
+# Offline: --bundle takes the release from a bundle instead of the registry (ADR 0116 point 11) --
+
+
+def test_a_bundle_replaces_the_pull_and_the_verify_of_the_registry(host: Host) -> None:
+    bundle = make_bundle(host.root, "1.4.0")
+
+    result = host.run(
+        "--mode", "production", "--non-interactive", "--bundle", str(bundle), **PRODUCTION
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert not host.ran("docker pull")
+    assert not host.ran("cosign verify ")
+    assert host.ran("cosign verify-blob ")
+    pins = host.settings(".env.update")
+    assert pins["OPENPLANNER_IMAGE"] == f"{IMAGE}:1.4.0"
+    assert pins["OPENPLANNER_PROXY_IMAGE"] == f"{PROXY_IMAGE}:1.4.0"
+    assert host.ran("docker tag sha256:")
+    assert host.ran(f"{IMAGE}:1.4.0")
+    # Nothing of the network: no package manager, no release lookup.
+    assert not host.ran("apt-get")
+    assert not host.ran("api.github.com")
+    # The worker reads the release index from the data volume, put there after the start.
+    assert host.settings(".env")["UPDATE_INDEX_URL"] == "file:///srv/data/release-index.json"
+    assert host.after_start("cp ")
+    assert host.ran("web:/srv/data/release-index.json")
+    assert not (host.checkout / ".bundle-stage").exists()
+
+
+def test_a_bundle_that_does_not_verify_changes_nothing(host: Host) -> None:
+    bundle = make_bundle(host.root, "1.4.0")
+    host.given("fail", "cosign\n")
+
+    result = host.run("--mode", "lab", "--non-interactive", "--bundle", str(bundle))
+
+    assert result.returncode == 1
+    assert "not signed by a release" in result.stderr
+    assert not host.file(".env.update").exists()
+    assert not host.ran("docker load")
+
+
+def test_a_bundle_of_another_version_than_asked_is_refused(host: Host) -> None:
+    bundle = make_bundle(host.root, "1.4.0")
+
+    result = host.run(
+        "--mode", "lab", "--non-interactive", "--bundle", str(bundle), "--version", "1.5.0"
+    )
+
+    assert result.returncode == 1
+    assert "not a usable release bundle for 1.5.0" in result.stderr
+    assert not (host.checkout / ".bundle-stage").exists()  # nothing stays unpacked after a refusal
+
+
+def test_the_update_source_lands_in_the_updater_and_its_library_next_to_it(host: Host) -> None:
+    source = host.root / "bundles"
+    source.mkdir()
+
+    result = host.run(
+        "--mode", "lab", "--non-interactive", "--update-source", str(source), **PRODUCTION
+    )
+
+    assert result.returncode == 0, result.stderr
+    text = (host.staged / "etc/openplanner/updater.env").read_text()
+    assert f"UPDATE_SOURCE=file://{source}\n" in text
+    library = host.staged / "usr/local/sbin/openplanner-bundle-lib.sh"
+    assert library.read_text() == (REPO / "scripts/bundle-lib.sh").read_text()
+    assert mode(library) == 0o644
+
+
+def test_a_rerun_without_an_update_source_keeps_the_one_set_before(host: Host) -> None:
+    source = host.root / "bundles"
+    source.mkdir()
+    host.run("--mode", "lab", "--non-interactive", "--update-source", str(source), **PRODUCTION)
+
+    result = host.run("--mode", "lab", "--non-interactive", **PRODUCTION)
+
+    assert result.returncode == 0, result.stderr
+    text = (host.staged / "etc/openplanner/updater.env").read_text()
+    assert f"UPDATE_SOURCE=file://{source}\n" in text
+
+
+def test_an_index_address_of_the_operator_is_kept_and_said_so(host: Host) -> None:
+    bundle = make_bundle(host.root, "1.4.0")
+    host.run("--mode", "lab", "--non-interactive", "--bundle", str(bundle))
+    env = host.file(".env")
+    env.write_text(
+        env.read_text().replace(
+            "UPDATE_INDEX_URL=file:///srv/data/release-index.json",
+            "UPDATE_INDEX_URL=https://mirror.example.nl/index.json",
+        )
+    )
+
+    result = host.run("--mode", "lab", "--non-interactive", "--bundle", str(bundle))
+
+    assert host.settings(".env")["UPDATE_INDEX_URL"] == "https://mirror.example.nl/index.json"
+    assert "the worker keeps reading it" in result.stderr
