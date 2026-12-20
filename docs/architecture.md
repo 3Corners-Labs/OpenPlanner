@@ -718,7 +718,7 @@ worker's housekeeping. Three SQLAlchemy events in `app/adapters/db/tenant_lock.p
 row a select returns, an update or delete touches and an insert or flush writes, through each
 table's link to its organisation (derived from the metadata). A row of another organisation
 stops the statement with `tenant_boundary`, answered as not found; the edge then writes the
-security event `tenancy.boundary` (`app/adapters/tenant_audit.py`). Reads that cross
+security event `tenancy.boundary` (`record_breaches` in `app/domain/security_log.py`). Reads that cross
 organisations by design (the process-wide caches, the configuration document, the reference
 checks that refuse another organisation's skill or pool) declare themselves with
 `platform_work()`.

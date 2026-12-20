@@ -44,9 +44,16 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import ORMExecuteState, Session, UOWTransaction
 from sqlalchemy.orm.attributes import get_history
+from sqlalchemy.orm.context import FromStatement
 from sqlalchemy.sql.elements import BindParameter, ClauseElement, TextClause
 from sqlalchemy.sql.functions import FunctionElement
-from sqlalchemy.sql.selectable import Alias, AliasedReturnsRows, CompoundSelect, TableClause
+from sqlalchemy.sql.selectable import (
+    Alias,
+    AliasedReturnsRows,
+    CompoundSelect,
+    TableClause,
+    TextualSelect,
+)
 from sqlalchemy.sql.visitors import iterate
 
 from app.adapters.db import models  # noqa: F401 - fills the metadata the links are read from
@@ -70,6 +77,7 @@ UNLINKED: Mapping[str, str] = {
     "data_migrations": "the installation's data migrations",
     "db_load_hour": "load of the installation's database, no rows of an organisation",
     "diagnostic_modes": "installation-wide switch",
+    "global_texts": "the platform layer of texts, the same for every organisation",
     "holiday_calendars": "shared catalogue (ADR 0138 point 17); an organisation links to it",
     "holidays": "days of a shared calendar",
     "instance": "the installation's processes",
@@ -198,15 +206,25 @@ def _own_organisation(table: Table) -> Select[Any]:
     return select(organisation_of(table, TENANT_LINKS[table.name][0])).select_from(table)
 
 
-def tenant_expressions(statement: Select[Any]) -> list[tuple[str, ColumnElement[Any]]]:
-    """Return ``(table name, organisation expression)`` for every linked table in the FROM."""
+def tenant_expressions(
+    statement: Select[Any], outer: frozenset[FromClause] = frozenset()
+) -> list[tuple[str, ColumnElement[Any]]]:
+    """Return ``(table name, organisation expression)`` for every linked table in the FROM.
+
+    ``outer`` are the tables of the enclosing selects: a nested select that correlates to one
+    of them reads the outer row, which the outer select already checks.
+    """
     found: list[tuple[str, ColumnElement[Any]]] = []
-    for clause in statement.get_final_froms():
-        for name, source in _tables(clause):
-            links = TENANT_LINKS.get(name)
-            if links:  # a row's own organisation: its first, surest link
-                found.append((name, organisation_of(source, links[0])))
+    for name, source in _sources(statement):
+        links = TENANT_LINKS.get(name)
+        if links and source not in outer:  # a row's own organisation: its first, surest link
+            found.append((name, organisation_of(source, links[0])))
     return found
+
+
+def _sources(statement: Select[Any]) -> list[tuple[str, FromClause]]:
+    """Return the tables (or their aliases) in the FROM of ``statement``, with their names."""
+    return [pair for clause in statement.get_final_froms() for pair in _tables(clause)]
 
 
 def _tables(clause: FromClause) -> Iterable[tuple[str, FromClause]]:
@@ -267,18 +285,23 @@ def _every(expression: ColumnElement[Any]) -> ColumnElement[Any]:
     return func.group_concat(expression.distinct())
 
 
-def _row_expressions(statement: Select[Any]) -> list[tuple[str, ColumnElement[Any]]]:
+def _row_expressions(
+    statement: Select[Any], outer: frozenset[FromClause] = frozenset()
+) -> list[tuple[str, ColumnElement[Any]]]:
     """Return the organisation expressions of one row of ``statement``, nested selects included.
 
     A select nested in the columns, the WHERE or the HAVING (a scalar subquery, ``IN``,
     ``EXISTS``) reads rows too: each becomes a correlated scalar subquery that returns every
-    organisation it reads, comma-joined, so the shadow checks it on the same row.
+    organisation it reads, comma-joined, so the shadow checks it on the same row. The tables
+    it correlates to are the outer select's, checked there: aggregating over their columns
+    would make the aggregate the outer select's and collapse the shadow to one row.
     """
-    found = tenant_expressions(statement)
+    found = tenant_expressions(statement, outer)
+    enclosing = outer | {source for _, source in _sources(statement)}
     having = statement._having_criteria  # noqa: SLF001 - no public accessor
     where = (statement.whereclause,) if statement.whereclause is not None else ()
     for inner in _inner_selects((*statement.selected_columns, *where, *having)):
-        for name, expression in _row_expressions(inner):
+        for name, expression in _row_expressions(inner, enclosing):
             reads = _bare(inner.with_only_columns(_every(expression), maintain_column_froms=True))
             reads._group_by_clauses = ()  # noqa: SLF001 - every row the inner select reads
             reads._having_criteria = ()  # noqa: SLF001
@@ -371,25 +394,40 @@ def _organisation_of_value(
     return None if not rows or rows[0][0] is None else int(rows[0][0])
 
 
-def _plain(value: Any) -> Any:
-    """Return the literal behind a bound value, or ``None`` for an SQL expression."""
+UNREADABLE = object()
+"""A written value the lock cannot read (an SQL expression): refused in a tenant column."""
+
+
+def _plain(value: Any, binds: Mapping[str, Any]) -> Any:
+    """Return the literal behind a written value; ``UNREADABLE`` for an SQL expression.
+
+    A bound value takes its value from ``binds`` (the statement's parameters) when it is
+    filled there, as in ``values(group_id=bindparam("g"))`` run with ``{"g": 2}``.
+    """
     if isinstance(value, BindParameter):
-        return value.effective_value
+        return binds.get(value.key, value.effective_value)
     if isinstance(value, ColumnElement):
-        return None
+        return UNREADABLE
     return value
 
 
-def _values(statement: Insert | Update, parameters: Any) -> list[Mapping[str, Any]]:
-    """Return the rows of values an insert or update writes, by column name."""
+def _values(
+    statement: Insert | Update, parameters: Any, binds: Any = None
+) -> list[Mapping[str, Any]]:
+    """Return the rows of values an insert or update writes, by column name.
+
+    ``parameters`` are rows of column values (an insert's, an executemany's); ``binds`` the
+    parameters that fill the bound values of ``.values()``, one row each.
+    """
     rows: list[Mapping[str, Any]] = []
     given = getattr(statement, "_values", None) or {}
     if given:
-        rows.append({_name(k): _plain(v) for k, v in given.items()})
+        for bound in _parameter_rows(binds) or [{}]:
+            rows.append({_name(k): _plain(v, bound) for k, v in given.items()})
     for multi in getattr(statement, "_multi_values", ()) or ():
         for row in multi:
             if isinstance(row, Mapping):
-                rows.append({_name(k): _plain(v) for k, v in row.items()})
+                rows.append({_name(k): _plain(v, {}) for k, v in row.items()})
     rows += _parameter_rows(parameters)
     return rows
 
@@ -411,14 +449,16 @@ def _name(key: Any) -> str:
 def _check_values(
     session: Session, guard: TenantGuard, table: Table, rows: list[Mapping[str, Any]]
 ) -> None:
-    """Refuse values that point at an organisation outside the context."""
+    """Refuse values that point at an organisation outside the context, or cannot be read."""
     links = TENANT_LINKS.get(table.name, ())
-    found = [
-        (table.name, _organisation_of_value(session, link, row))
-        for row in rows
-        for link in links
-        if all(c in row for c in link.columns)
-    ]
+    found: list[tuple[str, int | None]] = []
+    for row in rows:
+        for link in links:
+            if not all(c in row for c in link.columns):
+                continue
+            if any(row[c] is UNREADABLE for c in link.columns):
+                _refuse(guard, table.name, "write")
+            found.append((table.name, _organisation_of_value(session, link, row)))
     _check(guard, "write", found)
 
 
@@ -445,7 +485,8 @@ def _check_dml(
         found = _run(session, hit.distinct(), given or None)
         _check(guard, "write", ((table.name, value) for row in found for value in row))
     if isinstance(statement, Update):
-        _check_values(session, guard, table, _values(statement, parameters if many else None))
+        written = _values(statement, parameters if many else None, parameters)
+        _check_values(session, guard, table, written)
 
 
 def _check_select(
@@ -484,10 +525,12 @@ def _on_execute(state: ORMExecuteState) -> None:
     elif isinstance(statement, Update | Delete):
         _check_dml(state.session, guard, statement, state.parameters)
     elif isinstance(statement, Insert) and isinstance(statement.table, Table):
-        rows = _values(statement, state.parameters)
+        if statement.select is not None and statement.table.name in TENANT_LINKS:
+            _refuse(guard, statement.table.name, "write")  # rows from a select: not read here
+        rows = _values(statement, state.parameters, state.parameters)
         _check_values(state.session, guard, statement.table, rows)
-    elif isinstance(statement, TextClause):  # what it reads cannot be told: never in a request
-        _refuse(guard, "text", "read")
+    elif isinstance(statement, TextClause | TextualSelect | FromStatement):
+        _refuse(guard, "text", "read")  # what text SQL reads cannot be told: never under a guard
 
 
 @event.listens_for(Session, "after_flush")
@@ -499,9 +542,19 @@ def _on_flush(session: Session, _context: UOWTransaction) -> None:
     here), and a changed row also by the one it points at now.
     """
     guard = current_guard()
+    while guard is not None and guard.is_platform and guard.parent is not None:
+        guard = guard.parent  # an autoflush inside platform_work() writes the request's rows
     if guard is None or guard.is_platform:
         return
     _resolve(session, guard)
+    known: dict[tuple[str, tuple[Any, ...]], int | None] = {}
+
+    def organisation(link: TenantLink, row: Mapping[str, Any]) -> int | None:
+        key = (link.referred, tuple(row.get(c) for c in link.columns))
+        if key not in known:  # one lookup per parent row per flush
+            known[key] = _organisation_of_value(session, link, row)
+        return known[key]
+
     for instance in [*session.new, *session.dirty, *session.deleted]:
         table = getattr(type(instance), "__table__", None)
         if not isinstance(table, Table):
@@ -517,7 +570,7 @@ def _on_flush(session: Session, _context: UOWTransaction) -> None:
                 for c, k, h in zip(link.columns, keys, histories, strict=True)
             }
             if instance not in session.deleted:
-                found.append((table.name, _organisation_of_value(session, link, now)))
+                found.append((table.name, organisation(link, now)))
             if instance not in session.new and before != now or instance in session.deleted:
-                found.append((table.name, _organisation_of_value(session, link, before)))
+                found.append((table.name, organisation(link, before)))
         _check(guard, "write", found)

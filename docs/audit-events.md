@@ -96,11 +96,11 @@ puts bound values in an exception text (`hide_parameters` on every engine, ASVS 
 the log processor cuts any `[parameters: …]` it still meets.
 
 `tenancy.boundary` (category `security`, outcome `denied`, reason `tenant_boundary`, detail
-`table:<table>,operation:read|write,context:unbound|organisations`, ADR 0138 point 6) is
+`table:<table>,operation:read|write,context:unbound|organisations,client:<actor>`, ADR 0138 point 6) is
 written when the second lock in the SQL adapter refused a row of another organisation: the
 statement did not run, the request answered as not found and the job failed. The actor is the
 person (OIDC subject) or API client the request was narrowed to, `anonymous` for a public
-page, `system` for a job. At most one per table, operation and context per window, through
+page, `system` for a job. At most one per table, operation, context and actor per window, through
 the same security log as the events above; no row, id or value is in it.
 
 ADR 0068 adds `integration.request` (category `system`): one per call to Webex or WxCC, at the

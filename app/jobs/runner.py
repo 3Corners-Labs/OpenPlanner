@@ -35,7 +35,7 @@ import structlog
 
 from app.adapters.db.jobs import ClaimedJob
 from app.domain import booking_changes
-from app.domain.audit import Outcome
+from app.domain.audit import SYSTEM_ACTOR, Outcome
 from app.domain.booking import Booking
 from app.domain.booking_video import flow_has_video
 from app.domain.call_client import UsesCallPage
@@ -271,6 +271,7 @@ class JobRunner:
         """
         for job in jobs:
             with trace_scope(), tenant_scope() as guard:
+                guard.actor = SYSTEM_ACTOR  # a job's breach is the system's
                 await self._bind(job)
                 started = self._clock.now()
                 ticks = perf_counter()

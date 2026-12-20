@@ -364,3 +364,79 @@ async def test_an_update_with_a_list_of_parameters_is_checked_per_row(
     async with AsyncSession(seeded) as session:
         ends = dict((await session.execute(select(ClosureRow.id, ClosureRow.ends_at))).all())
     assert ends == {1: AT, 2: None}
+
+
+async def test_a_correlated_subquery_does_not_hide_the_outer_rows(seeded: AsyncEngine) -> None:
+    statement = (
+        select(ClosureNoticeRow.text)
+        .join(GroupRow, GroupRow.slug != ClosureNoticeRow.locale)
+        .where(GroupRow.organisation_id == DEMO)
+        .where(exists().where(ClosureRow.group_id == GroupRow.id))
+    )
+    with tenant_scope(ONLY_DEMO):
+        async with AsyncSession(seeded) as session:
+            with pytest.raises(TenantBoundaryError) as refused:
+                await session.execute(statement)
+
+    assert refused.value.breach.table == "closure_notices"
+
+
+async def test_a_grouped_select_with_a_correlated_subquery_is_read(seeded: AsyncEngine) -> None:
+    statement = (
+        select(GroupRow.organisation_id, func.count())
+        .where(GroupRow.organisation_id == DEMO)
+        .where(exists().where(ClosureRow.group_id == GroupRow.id))
+        .group_by(GroupRow.organisation_id)
+    )
+    with tenant_scope(ONLY_DEMO):
+        async with AsyncSession(seeded) as session:
+            rows = (await session.execute(statement)).all()
+
+    assert [tuple(row) for row in rows] == [(DEMO, 1)]
+
+
+async def test_an_autoflush_inside_platform_work_is_checked_for_the_request(
+    seeded: AsyncEngine,
+) -> None:
+    with tenant_scope(ONLY_DEMO):
+        async with AsyncSession(seeded) as session:
+            session.add(ClosureNoticeRow(closure_id=2, locale="en", text="closed"))
+            with platform_work(), pytest.raises(TenantBoundaryError):
+                await session.execute(select(GroupRow.slug))
+            await session.rollback()
+
+    async with AsyncSession(seeded) as session:
+        assert await session.scalar(select(func.count()).select_from(ClosureNoticeRow)) == 2
+
+
+async def test_a_tenant_column_written_by_a_bound_value_is_checked(seeded: AsyncEngine) -> None:
+    table = ClosureRow.__table__
+    statement = update(table).where(table.c.id == 1).values(group_id=bindparam("g"))
+    with tenant_scope(ONLY_DEMO):
+        async with AsyncSession(seeded) as session:
+            with pytest.raises(TenantBoundaryError):
+                await session.execute(statement, {"g": 2})
+
+
+async def test_an_insert_from_a_select_is_refused(seeded: AsyncEngine) -> None:
+    table = ClosureNoticeRow.__table__
+    copy = insert(table).from_select(
+        ["closure_id", "locale", "text"],
+        select(table.c.closure_id, func.upper(table.c.locale), table.c.text),
+    )
+    with tenant_scope(ONLY_DEMO):
+        async with AsyncSession(seeded) as session:
+            with pytest.raises(TenantBoundaryError):
+                await session.execute(copy)
+
+
+@pytest.mark.parametrize("shape", ["columns", "from_statement"])
+async def test_text_sql_behind_a_select_is_refused(seeded: AsyncEngine, shape: str) -> None:
+    raw = text("SELECT slug FROM groups")
+    statement = (
+        raw.columns(GroupRow.slug) if shape == "columns" else select(GroupRow).from_statement(raw)
+    )
+    with tenant_scope(ONLY_DEMO):
+        async with AsyncSession(seeded) as session:
+            with pytest.raises(TenantBoundaryError):
+                await session.execute(statement)

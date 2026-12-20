@@ -182,7 +182,7 @@ async def record_breaches(guard: TenantGuard, security: SecurityLog) -> None:
     The lock refuses inside the request's or job's own transaction, which rolls back, so the
     edge (the HTTP middleware, the job runner) hands the guard here once the work is over. The
     write is platform work: the event is the installation's, and the request's own context may
-    be what refused it. Per table, operation and context at most one event per window, so a
+    be what refused it. Per table, operation, context and actor at most one event per window, so a
     page that hits a missed filter on every request cannot fill the table. The detail names
     the table and the kind of context, never a row, an id or a value.
 
@@ -199,5 +199,6 @@ async def record_breaches(guard: TenantGuard, security: SecurityLog) -> None:
                 detail=(
                     f"table:{breach.table},operation:{breach.operation},context:{breach.kind.value}"
                 ),
+                client=guard.actor,  # per actor: one person's breach never hides another's
                 actor=guard.actor,
             )

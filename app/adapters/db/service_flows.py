@@ -478,10 +478,11 @@ class ServiceFlowQueries:
                 if revision.capacity_pool_id is not None
                 else None
             )
+            pool = (await pools_from_rows(self._session, [pool_row]))[0] if pool_row else None
         check_flow_references(
             group.organisation_id,
             revision,
-            (await pools_from_rows(self._session, [pool_row]))[0] if pool_row else None,
+            pool,
             await load_skills(self._session, revision.all_skill_ids),
             based_on.all_skill_ids if based_on else frozenset(),
             [subject.code for subject in routing_from_json(group.routing).subjects],

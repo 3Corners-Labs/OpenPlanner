@@ -32,7 +32,7 @@ async def test_a_breach_becomes_one_security_event_and_is_cleared() -> None:
         Category.SECURITY,
     )
     assert (event.actor, event.reason) == ("sub-1", "tenant_boundary")
-    assert event.detail == "table:bookings,operation:read,context:organisations"
+    assert event.detail == "table:bookings,operation:read,context:organisations,client:sub-1"
     assert guard.breaches == []
 
 
@@ -45,6 +45,17 @@ async def test_a_page_that_breaches_on_every_request_writes_one_event_per_window
         await record_breaches(guard, security)
 
     assert len(uow.state.audit) == 1
+
+
+async def test_a_breach_of_one_person_does_not_hide_another_persons() -> None:
+    uow = InMemoryUnitOfWork(State())
+    security = _security(uow)
+    for actor in ("sub-1", "sub-2"):
+        guard = TenantGuard(DEMO, actor=actor)
+        guard.refuse("bookings", "read")
+        await record_breaches(guard, security)
+
+    assert [event.actor for event in uow.state.audit] == ["sub-1", "sub-2"]
 
 
 async def test_a_failing_write_raises_for_the_edge_and_clears_the_breaches() -> None:

@@ -122,11 +122,14 @@ class TenantGuard:
         actor: Who acts, for the audit event of a breach: the admin's subject or an API
             client's actor once the edge knows; ``anonymous`` until then.
         breaches: What the lock refused, written to the audit by the edge afterwards.
+        parent: For the guard of ``platform_work()``, the request's or job's own guard: rows
+            a flush writes there are the request's, checked against it.
     """
 
     context: TenantContext
     actor: str = ANONYMOUS_ACTOR
     breaches: list[Breach] = field(default_factory=list)
+    parent: "TenantGuard | None" = None
     _admitted: frozenset[int] | None = None
     _bound: int | None = None
 
@@ -215,8 +218,11 @@ def platform_work() -> Iterator[None]:
     For the few places that must see several organisations by design (choosing the identity
     provider by email domain, a sweep over every organisation, writing the lock's own audit
     event); every use names its reason in a comment. The request's own guard comes back after.
+    Statements run here are not checked; rows a flush writes here (an autoflush of the
+    request's pending rows) are still checked against the request's own guard.
     """
-    token = _GUARD.set(TenantGuard(TenantContext.platform()))
+    parent = _GUARD.get()
+    token = _GUARD.set(TenantGuard(TenantContext.platform(), parent=parent))
     try:
         yield
     finally:
