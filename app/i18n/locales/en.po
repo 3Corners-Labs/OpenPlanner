@@ -7455,6 +7455,27 @@ msgstr "Failed"
 msgid "admin.booking.retry"
 msgstr "Try again"
 
+msgid "admin.booking.gap.not_a_video_call"
+msgstr "This appointment belongs to a service without a video call: no meeting is made."
+
+msgid "admin.booking.gap.no_video_host"
+msgstr "There is no meeting because this group has no Webex host. Enter the Webex host (email address) in the group's integration, then plan the task below again."
+
+msgid "admin.booking.gap.no_provider"
+msgstr "There is no meeting because there is no Webex connection to make it with: the organisation has none of its own and the installation has no Service App. Set up one of them and plan the task below again."
+
+msgid "admin.booking.gap.job_pending"
+msgstr "The meeting is being made; the task below is planned or running."
+
+msgid "admin.booking.gap.job_failed"
+msgstr "The task that makes the meeting failed. Its reason is on the task below; fix that and use Try again there."
+
+msgid "admin.booking.gap.job_done_without_meeting"
+msgstr "The task that makes the meeting finished, but the appointment has no meeting. Run the check on Integrations and plan the task again."
+
+msgid "admin.booking.gap.no_job"
+msgstr "There is no meeting and no task to make it. Plan the task again."
+
 msgid "admin.booking.no_jobs"
 msgstr "There are no jobs for this booking."
 
