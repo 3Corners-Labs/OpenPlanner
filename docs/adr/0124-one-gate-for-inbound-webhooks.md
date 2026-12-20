@@ -1,7 +1,8 @@
 # 0124. One gate for inbound webhooks, also behind a reverse proxy
 
 Status: accepted, partly built (2026-11-13), requested by the product owner. Steps 0 to 4, 5a
-5b and 6 are built (see *Build status*); 7 is planned, 8 and 9 are follow-ups. Extends ADR 0032 (a contact-center
+5b and 6 are built (see *Build status*); 7 is planned. Steps 8 and 9 are follow-ups,
+deliberately left for later (not in v0.7.0). Extends ADR 0032 (a contact-center
 connection per organisation), ADR 0034 and ADR 0053 (security events), ADR 0064 and ADR 0086
 (the proxy and the public address). ADR 0123 (chat through the contact center) depends on it.
 
