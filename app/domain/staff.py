@@ -187,17 +187,18 @@ class StaffMember:
         )
 
     def grants(self) -> list[tuple[str, str, str]]:
-        """Return ``(role, organisation, group)`` per grant, for the access review export.
+        """Return ``(role, organisation, group)`` per grant, sorted, for the access review export.
 
-        A membership is one grant; a role no membership carries (the superuser's) is one with
-        empty places; a person with nothing at all is one empty row, so nobody drops out.
+        A membership is one grant. A role with no place is one only when it has none by nature
+        (the superuser's) or when the record has no membership at all (a record from before the
+        directory): a role another membership of the same person carries stays out, so a viewer
+        whose scope narrowed the memberships never learns of a role held elsewhere. A person
+        with nothing at all is one empty row, so nobody drops out of the file.
         """
-        grants = [(m.role, m.organisation, m.group or "") for m in self.memberships]
-        placed = {role for role, _, _ in grants}
-        grants += [
-            (role.value, "", "") for role in Role if role in self.roles and role.value not in placed
-        ]
-        return grants or [("", "", "")]
+        grants = {(m.role, m.organisation, m.group or "") for m in self.memberships}
+        placeless = {Role.SUPERUSER} & self.roles if self.memberships else set(self.roles)
+        grants |= {(role.value, "", "") for role in placeless}
+        return sorted(grants) or [("", "", "")]
 
     def erased(self, at: datetime) -> "StaffMember":
         """Return the record with every personal and access detail removed (ADR 0046 point 9).
