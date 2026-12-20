@@ -558,8 +558,9 @@ class Settings(BaseSettings):
     oidc_role_auditor: str = "openplanner-auditor"
     oidc_role_agent: str = "openplanner-agent"
     # ADR 0049: one claim with role and scope per value. The mode is class B: moving back to
-    # ``legacy`` weakens a protection, which the portal may never do.
-    oidc_claim_mode: Literal["legacy", "shadow", "entitlements"] = "legacy"
+    # ``legacy`` weakens a protection, which the portal may never do. ``entitlements`` is the
+    # default since step 4d (E4); ``legacy`` stays one release as the rollback.
+    oidc_claim_mode: Literal["legacy", "shadow", "entitlements"] = "entitlements"
     oidc_entitlement_claim: str = "openplanner_entitlements"
     oidc_entitlement_prefix: str = "openplanner"
     oidc_entitlements_max_values: int = Field(default=200, ge=20, le=1000)
@@ -629,6 +630,9 @@ class Settings(BaseSettings):
     # ADR 0138 point 21 (class B): the ISO 3166-1 alpha-2 code of the country the installation
     # runs in; shared mode needs a member state of the European Union. Tied to the host.
     hosting_country: str | None = None
+    # ADR 0137 point 2 (class B): opens the public sign-up of evaluation organisations on a demo
+    # installation; off unless switched on, refused in production.
+    evaluation_signup_enabled: bool = False
     rate_limit_bookings: str = "10/hour"
     rate_limit_reads: str = "60/minute"
     # Links that match no booking, per IP address and path-independent (ADR 0011, 0042 §7).
@@ -963,6 +967,12 @@ class Settings(BaseSettings):
             "tenancy_hosting_country",
             "HOSTING_COUNTRY",
             "TENANCY_MODE=shared needs HOSTING_COUNTRY in the European Union (ADR 0138)",
+        )
+        check(
+            self.evaluation_signup_enabled,
+            "evaluation_signup_enabled",
+            "EVALUATION_SIGNUP_ENABLED",
+            "EVALUATION_SIGNUP_ENABLED is not allowed in production (ADR 0137)",
         )
         check(
             self.update_channel != "release",

@@ -80,6 +80,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `SIMULATOR_ENABLED` | bool | `false` | Platform-event simulator on admin booking pages; refused in production. |
 | `TENANCY_MODE` | enum | `single` | One data controller (`single`) or several sharing the installation (`shared`, ADR 0138); production refuses `shared` while a condition of ADR 0138 is open. |
 | `HOSTING_COUNTRY` | string | — | ISO 3166-1 alpha-2 code of the country the installation runs in; `shared` needs a member state of the European Union (ADR 0138). |
+| `EVALUATION_SIGNUP_ENABLED` | bool | `false` | Public sign-up of evaluation organisations on a demo installation; refused in production (ADR 0137). |
 | `AGENT_API_ENABLED` | bool | `false` | Machine API for contact-center bots; off means the routes do not exist (ADR 0023). |
 | `RATE_LIMIT_ENABLED` | bool | `true` | Off switch for every rate limit; never in the portal. |
 | `RATE_LIMIT_STORAGE_URI` | secret | — | Where the rate-limit counters live: empty or `memory://` (this process) or a shared store of the limits library, once more than one `web` process runs (ADR 0036). Tied to the host; its address may carry credentials, so it is a secret. |
@@ -90,7 +91,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `DEV_SETTINGS_KEY_PATH` | path | `data/dev-settings.key` | Development settings key file. |
 | `CONFIGURATION_PLAINTEXT_EXPORT_ALLOWED` | bool | `false` | Allow the superuser to export the configuration with its secrets in clear text (ADR 0099 point 8a). Off by default; never in the portal, because it switches a protection off. |
 | `WEBHOOK_SOURCE_NETWORKS_REQUIRED` | bool | `false` | Whether an inbound webhook address without allowed networks refuses every call. Class B because whether a list is mandatory is a protection, and a protection is not switched off from the portal (ADR 0124 point 3). |
-| `OIDC_CLAIM_MODE` | enum | `legacy` | Where rights come from: legacy (three claims), shadow (compare), entitlements (ADR 0049); moving back to legacy weakens a protection, so env only. |
+| `OIDC_CLAIM_MODE` | enum | `entitlements` | Where rights come from: entitlements (one claim, the default), shadow (compare) or legacy (three claims, the rollback; ADR 0049); moving back to legacy weakens a protection, so env only. |
 | `SMTP_PLAINTEXT_RELAY_ALLOWED` | bool | `false` | Allow mail without TLS in production, for a relay on a trusted network (ADR 0091); otherwise saving it is refused and System status reports it. Never in the portal. |
 | `UPDATE_INDEX_URL` | string | — | Where a host without GitHub reads the release index of its bundle (ADR 0116 point 11): an `https://` address or a `file:///` path on the worker's volume. Empty: the releases of `UPDATE_REPOSITORY`. Tied to the host's network, so not in the portal. |
 | `EMBEDDED_CALL_PRODUCTION_ALLOWED` | bool | `false` | The host's record that the conditions of ADR 0123 point 18 are met; in production EMBEDDED_CALL_ENABLED stays off without it, and saving it in the portal is refused. Never in the portal. |

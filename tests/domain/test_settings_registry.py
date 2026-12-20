@@ -62,6 +62,7 @@ def test_kill_switches_and_keys_never_reach_the_portal() -> None:
         # ADR 0138: the trust boundary of the installation is the host's.
         "tenancy_mode",
         "hosting_country",
+        "evaluation_signup_enabled",
         "settings_encryption_key",
         "settings_encryption_key_previous",
         "management_token_key",

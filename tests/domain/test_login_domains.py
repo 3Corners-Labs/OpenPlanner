@@ -10,6 +10,7 @@ from app.domain.login_domains import (
     MAX_DOMAINS_PER_PROVIDER,
     DomainClaim,
     DomainState,
+    accounts_carrying,
     checked,
     covers,
     domain_of,
@@ -19,6 +20,7 @@ from app.domain.login_domains import (
     refusal_of_claim,
     refusal_of_identity,
     reserved,
+    retiring,
     route,
     suffix_conflicts,
 )
@@ -188,3 +190,54 @@ async def test_a_real_domain_always_needs_its_record() -> None:
     assert found == ("other",)
     assert not proven_without_dns("test.nl", production=False)
     assert await lookup_record(claim("acme.nl"), None, production=False) is None
+
+
+# --- the suffix that was replaced (ADR 0106 point 10) -----------------------------------------
+
+OLD = "oud.internal"
+
+
+def test_both_suffixes_route_to_the_platform_provider() -> None:
+    claims = [claim("acme.nl")]
+    suffixes = (SUFFIX, OLD)
+
+    assert route("jan@demo.openplanner.internal", claims, suffixes) == PLATFORM
+    assert route("jan@demo.oud.internal", claims, suffixes) == PLATFORM
+    assert route("jan@acme.nl", claims, suffixes) == "org-a"
+    # A single suffix still works as before.
+    assert route("jan@demo.oud.internal", [claim("oud.internal")], SUFFIX) == "org-a"
+
+
+def test_a_provider_may_claim_neither_suffix() -> None:
+    suffixes = (SUFFIX, OLD)
+
+    assert refusal_of_claim("demo.oud.internal", "org-a", [], suffixes) is (
+        ErrorCode.IDP_DOMAIN_RESERVED
+    )
+    assert reserved("oud.internal", suffixes)
+    assert not reserved("acme.nl", suffixes)
+
+
+def test_the_suffix_that_is_replaced_is_remembered_only_when_it_changes() -> None:
+    assert retiring("oud.internal", "openplanner.internal") == "oud.internal"
+    assert retiring("oud.internal", "oud.internal") is None
+    assert retiring("", "openplanner.internal") is None
+
+
+def test_accounts_that_carry_the_old_suffix_are_counted() -> None:
+    names = [
+        "jan@demo.oud.internal",
+        "els@oud.internal",
+        "kim@demo.openplanner.internal",
+        "pim@elders.example.nl",
+    ]
+
+    assert accounts_carrying(names, OLD, SUFFIX) == 2
+    assert accounts_carrying(names, "ander.internal", SUFFIX) == 0
+
+
+def test_an_account_under_the_current_suffix_never_carries_a_parent_suffix() -> None:
+    # The suffix was moved down to a subdomain of the old one: those names are current.
+    names = ["jan@demo.staff.openplanner.internal", "els@demo.openplanner.internal"]
+
+    assert accounts_carrying(names, "openplanner.internal", "staff.openplanner.internal") == 1
