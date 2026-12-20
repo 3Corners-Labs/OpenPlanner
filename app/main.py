@@ -21,7 +21,7 @@ from app.adapters.certificate_pem import CryptographyPemReader
 from app.adapters.certificate_volume import FileCertificateVolume
 from app.adapters.clock import SystemClock
 from app.adapters.configuration_context import document_service
-from app.adapters.db.engine import create_engine, set_slow_query_ms
+from app.adapters.db.engine import engine_for, set_database_limits, set_slow_query_ms
 from app.adapters.db.identity_providers import ProviderCredentialStore
 from app.adapters.db.log_destinations import LogDestinationCredentialStore
 from app.adapters.db.probes import ProbeReports
@@ -381,7 +381,7 @@ def create_app(
         set_service("web")
         configure_logging(settings.log_level, envelope=settings.event_envelope)
         warn_loose_secret_files(loose_secret_files(environment()))
-        app.state.engine = create_engine(settings.database_url)
+        app.state.engine = engine_for(settings)
         app.state.http = http  # ADR 0082: the Service App check runs the probes from here
         # ADR 0034: committed audit events also go to stdout for the log platform.
         uow = SqlUnitOfWork(
@@ -401,6 +401,7 @@ def create_app(
             set_rate_limits(RateLimits.from_settings(current))
             set_log_level(current.log_level)
             set_slow_query_ms(current.sql_slow_ms)
+            set_database_limits(current)
             configure_clock(current.time_format)
             # ADR 0042 step 6: the release repository and its token can change in the portal.
             app.state.update_service = update_service(current, uow, clock, http, lookup=False)

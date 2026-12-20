@@ -21,7 +21,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | Variable | Kind | Default | Note |
 |---|---|---|---|
 | `ENVIRONMENT` | enum | `prod` | Selects the production checks. |
-| `DATABASE_URL` | string | `sqlite+aiosqlite:///data/booking.db` | The database the portal settings live in. |
+| `DATABASE_URL` | secret | — | The database the portal settings live in: SQLite (`sqlite+aiosqlite:`) or an external PostgreSQL (`postgresql+asyncpg:`, ADR 0141). The address may carry a password, so it is a secret. A PostgreSQL host other than this machine is reached over TLS with the host name checked; the URL may not choose that itself. |
 | `SETTINGS_ENCRYPTION_KEY` | secret | — | Seals every secret in the database (ADR 0008). |
 | `MANAGEMENT_TOKEN_KEY` | secret | — | Derives management tokens (ADR 0011); required in production. |
 | `SETTINGS_ENCRYPTION_KEY_PREVIOUS` | secret | — | The key before a rotation (at least 32 bytes); sealed values under it stay readable until `rekey` has run. Empty outside a rotation (ADR 0094). |
@@ -39,6 +39,8 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 
 | Variable | Kind | Default | Note |
 |---|---|---|---|
+| `DATABASE_SSL_ROOT_CERT` | path | — | File with the CA certificate that signs the PostgreSQL host's certificate; empty uses the system's (ADR 0141). Tied to the host. |
+| `DATABASE_POOL_SIZE` | int | `10` | Database connections each `web` and `worker` process keeps open. Tied to the database's own connection limit (ADR 0141). |
 | `OIDC_ISSUER` | url | — | Issuer the IdP announces, when it differs from the discovery URL without its suffix. |
 | `ADMIN_MFA_REQUIRED` | bool | `false` | Refuse an admin login without a second factor (ADR 0100); on for the bundled Keycloak. |
 | `OIDC_ACR_VALUES` | string | `mfa` | acr_values requested at login; an acr from this list counts as proof of MFA (ADR 0100). |
@@ -97,6 +99,9 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 
 | Variable | Kind | Default | Portal bounds | Permission | Note |
 |---|---|---|---|---|---|
+| `DATABASE_LOCK_TIMEOUT_MS` | int | `5000` | 1000–60000 | `settings.platform.manage` | How long a writer waits for the write lock before the request is refused as busy (milliseconds). On SQLite it applies to connections opened after the change (ADR 0141). |
+| `DATABASE_STATEMENT_TIMEOUT_S` | int | `30` | 5–300 | `settings.platform.manage` | PostgreSQL only: a statement running longer than this is ended by the server, so one stuck query cannot hold the write lock for everyone (ADR 0141). |
+| `DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_S` | int | `60` | 10–600 | `settings.platform.manage` | PostgreSQL only: a transaction that does nothing for this long is ended by the server, so a hung process releases the write lock (ADR 0141). |
 | `LOG_LEVEL` | enum | `INFO` | TRACE, DEBUG, INFO, WARNING, ERROR, CRITICAL | `settings.platform.manage` | Log level; set in the portal it expires after at most 24 hours (TRACE: after at most TRACE_LEVEL_MAX_HOURS). |
 | `TRACE_LEVEL_MAX_HOURS` | int | `4` | 1–24 | `settings.platform.manage` | Hours after which LOG_LEVEL=TRACE set in the portal falls back (ADR 0085). |
 | `LOG_SHIP_BATCH_SIZE` | int | `100` | 1–1000 | `settings.platform.manage` | Lines a log destination receives in one delivery at most (ADR 0085). |

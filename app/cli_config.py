@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.adapters.clock import SystemClock
 from app.adapters.configuration_context import document_service
-from app.adapters.db.engine import create_engine
+from app.adapters.db.engine import engine_for
 from app.adapters.db.uow import SqlUnitOfWork
 from app.adapters.discovery import GuardedDiscoveryFetcher
 from app.adapters.integrations import secret_box
@@ -90,7 +90,7 @@ def _service(
 
     ``http`` is the client the guarded discovery fetch of a new or moved provider uses.
     """
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     clock = SystemClock()
     uow = SqlUnitOfWork(engine, secret_box(settings))
     service = document_service(

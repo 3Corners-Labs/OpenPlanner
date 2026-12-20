@@ -2,8 +2,8 @@
 
 The guarantee belongs to the unit of work, not to one database: whoever holds the write lock
 books the place, the others find it taken. The test states it through ``BookingService`` only,
-on the SQL adapter (separate connections, as separate processes would have) and on the in-memory
-fake, so another database has a test to pass without naming SQLite.
+on the SQL adapter (separate connections, as separate processes would have), on PostgreSQL when
+a server is configured (ADR 0141), and on the in-memory fake: every database passes the one test.
 """
 
 import asyncio
@@ -45,9 +45,12 @@ def _services(units: list[object]) -> list[BookingService]:
     ]
 
 
-@pytest.fixture(params=["sql", "fake"])
+@pytest.fixture(params=["sql", "postgresql", "fake"])
 async def contenders(
-    request: pytest.FixtureRequest, engine: AsyncEngine, database_url: str
+    request: pytest.FixtureRequest,
+    engine: AsyncEngine,
+    database_url: str,
+    postgresql_database: str | None,
 ) -> AsyncIterator[list[BookingService]]:
     """Booking services that share one database, each on a connection of its own."""
     if request.param == "fake":
@@ -57,7 +60,15 @@ async def contenders(
         shared = InMemoryUnitOfWork(state)
         yield _services([shared] * CONTENDERS)
         return
-    await seed_group(engine)
+    if request.param == "postgresql":
+        if postgresql_database is None:
+            pytest.skip("TEST_POSTGRESQL_URL names no PostgreSQL server")
+        database_url = postgresql_database
+        seeding = create_engine(database_url)
+        await seed_group(seeding)
+        await seeding.dispose()
+    else:
+        await seed_group(engine)
     async with AsyncExitStack() as stack:
         units = []
         for _ in range(CONTENDERS):

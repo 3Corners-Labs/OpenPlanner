@@ -84,6 +84,11 @@ SETTING_LABELS: dict[str, str] = {
     "diagnostic_mode_hours": "settings.field.diagnostic_mode_hours.label",
     "trace_level_max_hours": "settings.field.trace_level_max_hours.label",
     "sql_slow_ms": "settings.field.sql_slow_ms.label",
+    "database_lock_timeout_ms": "settings.field.database_lock_timeout_ms.label",
+    "database_statement_timeout_s": "settings.field.database_statement_timeout_s.label",
+    "database_idle_in_transaction_timeout_s": (
+        "settings.field.database_idle_in_transaction_timeout_s.label"
+    ),
     "log_ship_batch_size": "settings.field.log_ship_batch_size.label",
     "log_ship_flush_seconds": "settings.field.log_ship_flush_seconds.label",
     "log_ship_timeout_seconds": "settings.field.log_ship_timeout_seconds.label",

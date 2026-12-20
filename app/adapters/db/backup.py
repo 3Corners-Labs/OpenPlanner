@@ -170,4 +170,7 @@ def database_backup(database_url: str) -> DatabaseBackup:
     try:
         return SqliteBackup(database_path(database_url), backup_directory(database_url))
     except ValueError:
-        raise ValueError("no backup for this kind of database yet (ADR 0036)") from None
+        raise ValueError(
+            "no backup by the application for this kind of database: a PostgreSQL database is "
+            "backed up by its database service (ADR 0141)"
+        ) from None

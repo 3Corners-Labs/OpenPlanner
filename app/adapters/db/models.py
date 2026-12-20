@@ -332,9 +332,11 @@ class GroupContactCenterRow(Base):
     """The kind of task a request becomes (ADR 0123 step 7a): ``form`` or ``conversation``."""
 
     __table_args__ = (
+        # SQLite's JSON functions; PostgreSQL has none of them. The routing code parses the value
+        # before it is stored, so on PostgreSQL the application is the guard (ADR 0141 step 2).
         CheckConstraint(
             "json_valid(attributes) AND json_type(attributes) = 'object'", name="attributes"
-        ),
+        ).ddl_if(dialect="sqlite"),
     )
 
 

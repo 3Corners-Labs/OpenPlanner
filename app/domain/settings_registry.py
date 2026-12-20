@@ -299,11 +299,68 @@ REGISTRY: tuple[SettingSpec, ...] = (
     ),
     S(
         "database_url",
-        K.STRING,
+        K.SECRET,
         "sqlite+aiosqlite:///data/booking.db",
         _A,
         T.BOOTSTRAP,
-        "The database the portal settings live in.",
+        "The database the portal settings live in: SQLite (`sqlite+aiosqlite:`) or an external "
+        "PostgreSQL (`postgresql+asyncpg:`, ADR 0141). The address may carry a password, so it is "
+        "a secret. A PostgreSQL host other than this machine is reached over TLS with the host "
+        "name checked; the URL may not choose that itself.",
+    ),
+    S(
+        "database_ssl_root_cert",
+        K.PATH,
+        None,
+        _B,
+        T.STORAGE,
+        "File with the CA certificate that signs the PostgreSQL host's certificate; empty uses "
+        "the system's (ADR 0141). Tied to the host.",
+        optional=True,
+    ),
+    S(
+        "database_pool_size",
+        K.INT,
+        10,
+        _B,
+        T.STORAGE,
+        "Database connections each `web` and `worker` process keeps open. Tied to the database's "
+        "own connection limit (ADR 0141).",
+        minimum=1,
+        maximum=100,
+    ),
+    S(
+        "database_lock_timeout_ms",
+        K.INT,
+        5000,
+        _C,
+        T.STORAGE,
+        "How long a writer waits for the write lock before the request is refused as busy "
+        "(milliseconds). On SQLite it applies to connections opened after the change (ADR 0141).",
+        minimum=1000,
+        maximum=60_000,
+    ),
+    S(
+        "database_statement_timeout_s",
+        K.INT,
+        30,
+        _C,
+        T.STORAGE,
+        "PostgreSQL only: a statement running longer than this is ended by the server, so one "
+        "stuck query cannot hold the write lock for everyone (ADR 0141).",
+        minimum=5,
+        maximum=300,
+    ),
+    S(
+        "database_idle_in_transaction_timeout_s",
+        K.INT,
+        60,
+        _C,
+        T.STORAGE,
+        "PostgreSQL only: a transaction that does nothing for this long is ended by the server, "
+        "so a hung process releases the write lock (ADR 0141).",
+        minimum=10,
+        maximum=600,
     ),
     S(
         "settings_encryption_key",

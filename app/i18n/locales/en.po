@@ -6673,6 +6673,15 @@ msgstr "Log level TRACE falls back after at most (hours)"
 msgid "settings.field.sql_slow_ms.label"
 msgstr "Trace a database statement slower than (milliseconds)"
 
+msgid "settings.field.database_lock_timeout_ms.label"
+msgstr "A writer waits for the database lock at most (milliseconds)"
+
+msgid "settings.field.database_statement_timeout_s.label"
+msgstr "PostgreSQL ends a statement running longer than (seconds)"
+
+msgid "settings.field.database_idle_in_transaction_timeout_s.label"
+msgstr "PostgreSQL ends a transaction that does nothing for (seconds)"
+
 msgid "settings.field.log_ship_batch_size.label"
 msgstr "Lines per delivery to a log destination (at most)"
 

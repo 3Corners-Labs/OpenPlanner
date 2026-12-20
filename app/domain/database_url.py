@@ -1,0 +1,80 @@
+"""The database URL: its dialect, where the host is, and a form that hides the password.
+
+Pure Python (no SQLAlchemy): ``app/config.py`` and the engine factory both use it, so the rule
+"a database on another host needs TLS with the host name checked" (ADR 0141 point 10) has one
+home. The URL is a secret, as its password is.
+"""
+
+from urllib.parse import SplitResult, urlsplit
+
+SQLITE = "sqlite"
+POSTGRESQL = "postgresql"
+
+LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+"""Hosts on this machine: a connection to them does not leave it, so TLS is not required."""
+
+_TLS_PARAMETERS = frozenset({"ssl", "sslmode", "sslrootcert", "sslcert", "sslkey"})
+"""Query parameters that would decide TLS from the URL; refused, TLS follows the rule here."""
+
+
+class DatabaseUrl(str):
+    """A database URL whose ``repr`` hides the password.
+
+    It is a ``str`` (the engine reads it as one) and a secret in the registry: only ``repr`` is
+    changed, so a settings dump, a traceback or a log line shows ``***`` and never the password.
+    """
+
+    def __repr__(self) -> str:
+        """Return the URL with the password replaced."""
+        return repr(masked(str(self)))
+
+    def get_secret_value(self) -> str:
+        """Return the real URL, as ``SecretStr`` does: every other secret has this accessor."""
+        return str.__str__(self)
+
+
+def _split(url: str) -> SplitResult:
+    """Split ``url`` the way every check here reads it."""
+    return urlsplit(url)
+
+
+def dialect(url: str) -> str:
+    """Return the backend of ``url``: ``sqlite``, ``postgresql``, or the raw scheme if unknown."""
+    return _split(url).scheme.partition("+")[0]
+
+
+def is_local(url: str) -> bool:
+    """Return whether the database is on this machine (no TLS needed)."""
+    parts = _split(url)
+    if (parts.hostname or "").lower() in LOCAL_HOSTS:
+        return True
+    # A Unix socket is given as ``?host=/var/run/postgresql`` and has no network hop.
+    return any(value.startswith("/") for value in _query(parts).get("host", []))
+
+
+def _query(parts: SplitResult) -> dict[str, list[str]]:
+    """Return the query of ``parts`` as name to values."""
+    found: dict[str, list[str]] = {}
+    for pair in parts.query.split("&"):
+        if pair:
+            name, _, value = pair.partition("=")
+            found.setdefault(name.lower(), []).append(value)
+    return found
+
+
+def tls_parameters(url: str) -> list[str]:
+    """Return the query parameters of ``url`` that would choose TLS for themselves."""
+    return sorted(set(_query(_split(url))) & _TLS_PARAMETERS)
+
+
+def masked(url: str) -> str:
+    """Return ``url`` with the password replaced by ``***``; nothing else changes."""
+    parts = _split(url)
+    if parts.password is None:
+        return url
+    user = parts.username or ""
+    host = parts.hostname or ""
+    if ":" in host:  # an IPv6 literal is written in brackets
+        host = f"[{host}]"
+    port = f":{parts.port}" if parts.port else ""
+    return parts._replace(netloc=f"{user}:***@{host}{port}").geturl()
