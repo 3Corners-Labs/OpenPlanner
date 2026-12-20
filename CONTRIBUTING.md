@@ -69,7 +69,13 @@ read-only over `/srv/app/web/static/vendor/webex/` of the container and sets
 variable; without them the spec skips itself, and the stand-in is never part of an image). Where the
 Playwright browser download is blocked, use an installed Chrome:
 `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome npx playwright test --project=chromium` and
-`CHROME_PATH=/path/to/chrome npm run lighthouse`. CI additionally runs gitleaks, hadolint, trivy, schemathesis, SBOM + grype, and on
+`CHROME_PATH=/path/to/chrome npm run lighthouse`. The first login to the bundled identity provider
+(ADR 0090) is not part of `make e2e`: it needs the realm an installation gets, rendered from
+`deploy/keycloak/realm.template.json`. Locally:
+`work="$(scripts/run-bundled-idp-stack.sh up <app image>)"`, then in `e2e/`
+`BUNDLED_IDP_E2E_DIR="$work" npm run bundled-idp`, then `scripts/run-bundled-idp-stack.sh down`
+(it uses the ports 18000 and 18081 and its own container names, so a development stack can keep
+running). CI additionally runs gitleaks, hadolint, trivy, schemathesis, SBOM + grype, and on
 `main` an OWASP ZAP baseline scan. See `.github/workflows/`.
 
 ## Layout
