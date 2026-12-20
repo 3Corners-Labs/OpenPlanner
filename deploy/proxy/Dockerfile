@@ -15,13 +15,33 @@
 # up to 3 times (waits of 10 s and 30 s); the module cache is a BuildKit cache mount, so a retry
 # only fetches what is still missing. Checksum verification stays on: never set GOSUMDB=off,
 # GONOSUMDB, GONOSUMCHECK or GOFLAGS=-insecure here.
-FROM caddy:2.11.7-builder-alpine AS build
+FROM caddy:2.11.9-builder-alpine AS build
 # Go 1.27.5 fixes the stdlib CVEs trivy reports for 1.27.3 (CVE-2026-97044, -97047, -97048,
 # -97049, -97053).
 ENV GOTOOLCHAIN=go1.27.5
+# The WAF (ADR 0129 step 4): OWASP Coraza and the OWASP Core Rule Set come in through the
+# proxy's own module waflog, whose go.mod pins both (Renovate's gomod manager proposes every
+# release, ADR 0051). The module also holds the log encoder that keeps the request's URI, the
+# matched data and every header out of the WAF's log lines. Its tests run here, with gofmt and
+# go vet: an image whose encoder fails them is never built.
+COPY waflog /src/waflog
+COPY waf.caddy waf-exclusions.conf /src/
+WORKDIR /src/waflog
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    attempt=1; \
+    until go mod download; do \
+      if [ "$attempt" -ge 3 ]; then echo "go mod download failed after $attempt attempts" >&2; exit 1; fi; \
+      delay=10; if [ "$attempt" -eq 2 ]; then delay=30; fi; \
+      echo "go mod download attempt $attempt failed; retrying in ${delay}s" >&2; \
+      sleep "$delay"; attempt=$((attempt + 1)); \
+    done \
+ && unformatted=$(gofmt -l .) \
+ && if [ -n "$unformatted" ]; then echo "gofmt: $unformatted" >&2; exit 1; fi \
+ && go vet ./... && go test ./...
 RUN --mount=type=cache,target=/go/pkg/mod \
     attempt=1; \
-    until xcaddy build v2.11.7 \
+    until xcaddy build v2.11.9 \
+        --with github.com/3Corners-Labs/OpenPlanner/deploy/proxy/waflog=/src/waflog \
         --replace golang.org/x/net=golang.org/x/net@v0.64.0 \
         --replace github.com/go-jose/go-jose/v4=github.com/go-jose/go-jose/v4@v4.1.6 \
         --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.2 \
@@ -32,9 +52,10 @@ RUN --mount=type=cache,target=/go/pkg/mod \
       sleep "$delay"; attempt=$((attempt + 1)); \
     done
 
-FROM caddy:2.11.7-alpine
+FROM caddy:2.11.9-alpine
 # Alpine's security updates the base tag does not carry yet, pinned like the Debian lines of
-# the app image: BusyBox (CVE-2026-140044) and OpenSSL (CVE-2026-107494, CVE-2026-124709).
+# the app image: BusyBox (CVE-2026-140044, fixed from r32 on Alpine 3.24) and OpenSSL
+# (CVE-2026-107494, CVE-2026-124709).
 # A later update removes the pinned version from the mirror; then raise or drop the line.
 # curl is not used (the health check uses busybox wget) and carries its own CVEs.
 # /internal-ca receives the public root of the internal authority (ADR 0112); /proxy-status the
@@ -43,7 +64,7 @@ FROM caddy:2.11.7-alpine
 # capability on the binary is removed: with cap_drop ALL and no-new-privileges the kernel
 # refuses to exec a binary that asks for a capability it cannot get.
 COPY --from=build /out/caddy /usr/bin/caddy
-RUN apk add --no-cache busybox=1.37.0-r34 ssl_client=1.37.0-r34 \
+RUN apk add --no-cache busybox=1.37.0-r35 ssl_client=1.37.0-r35 \
         libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 \
  && setcap -r /usr/bin/caddy \
  && apk del --no-cache curl libcurl brotli-libs \
@@ -52,6 +73,9 @@ RUN apk add --no-cache busybox=1.37.0-r34 ssl_client=1.37.0-r34 \
 COPY Caddyfile /etc/caddy/Caddyfile
 # The /idp route of the bundled identity provider (ADR 0126); imported only with IDP_UPSTREAM.
 COPY idp.caddy /etc/caddy/idp.caddy
+# The WAF's handler and its exclusions (ADR 0129 step 4); imported only when its mode is not off.
+COPY waf.caddy /etc/caddy/waf.caddy
+COPY waf-exclusions.conf /etc/caddy/waf-exclusions.conf
 COPY webhooks-site.caddy /etc/caddy/webhooks-site.caddy
 COPY --chmod=755 entrypoint.sh /usr/local/bin/entrypoint.sh
 USER 10001:10001

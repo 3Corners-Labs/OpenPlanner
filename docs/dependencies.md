@@ -15,6 +15,7 @@ Checked on 2026-10-23 against PyPI release history and GitHub activity (tzdata: 
 | uvicorn | ASGI server | BSD-3 | active | |
 | sqlalchemy | ORM, SQL | MIT | very active | Stack |
 | aiosqlite | Async SQLite driver | MIT | active (release 2025-12) | |
+| asyncpg | Async PostgreSQL driver, for the external database (ADR 0143) | Apache-2.0 | active (release 0.32.0) | The driver SQLAlchemy's asyncio PostgreSQL dialect uses; step 2. Reviewed 2026-12-20. |
 | alembic | Migrations | MIT | very active | Stack |
 | pydantic, pydantic-settings | Validation, settings | MIT | very active | Stack |
 | structlog | JSON logging | MIT / Apache-2.0 | active | Stack |
@@ -110,6 +111,7 @@ The widget itself has no runtime dependencies: vanilla JavaScript, no framework.
 | registry.k8s.io/kubectl (official image) | The cluster updater's `kubectl` (ADR 0114 point 12), mounted read-only as an image volume; the binary only, nothing of it runs in the application | Apache-2.0 | very active (Kubernetes SIG Release, a patch release every month) | Pinned by tag and digest in `deploy/helm/openplanner/values.yaml` (`updater.kubectl`), kept at the cluster's minor; Renovate's helm-values manager tracks it. Checked 2026-12-18 |
 | ghcr.io/sigstore/cosign/cosign (official image) | The cluster updater's signature check (ADR 0006, ADR 0114 point 12), mounted read-only as an image volume | Apache-2.0 | very active (OpenSSF) | Same as the host package below, here as the project's own image; pinned by tag and digest (`updater.cosign`), tracked by Renovate's helm-values manager. Checked 2026-12-18 |
 | caddy, caddy builder (official images) | TLS proxy with automatic ACME certificates and renewal (`--profile tls`) | Apache-2.0 | very active (release every few months, Go stdlib TLS) | ADR 0030; checked 2026-10-26. Own image in `deploy/proxy/` (Caddy rebuilt with current Go, see the Dockerfile), built, scanned, signed and attested in CI as `ghcr.io/<owner>/<repo>-proxy` (ADR 0064 step 2); hosts pull it, never build it |
+| coraza-caddy, Coraza, coraza-coreruleset (OWASP Core Rule Set) | The proxy's WAF (ADR 0129 step 4): the Caddy module, the engine and the rules, compiled into the proxy image by xcaddy; pinned in `deploy/proxy/waflog/go.mod` (Renovate `gomod`) | Apache-2.0 | very active (OWASP projects; CRS releases monthly, Coraza several a year) | checked 2026-12-20. Transitive: libinjection-go (BSD-3-Clause), mergefs (Apache-2.0), aho-corasick, gjson, match, pretty (MIT), ocsf-schema-golang (Apache-2.0), binaryregexp (BSD-3-Clause); through coraza-caddy also go-json, jsonschema, go-i18n (MIT), go-urlpattern, messageformat, makeplural (BSD), whatwg-url and mage (Apache-2.0). Only in the proxy image, never in `web` or `worker`; the own module `deploy/proxy/waflog` (the log encoder) is EUPL-1.2 like the rest of the repository |
 
 ## Host packages (installed by `scripts/install.sh`)
 

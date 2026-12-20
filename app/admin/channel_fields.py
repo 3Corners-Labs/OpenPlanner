@@ -11,7 +11,7 @@ from fastapi import Depends
 
 from app.admin.authz import AdminContext, RequirePermission
 from app.admin.forms import Field, FormData
-from app.domain.authorization import Permission
+from app.domain.authorization import Permission, Principal, Target, decide
 
 Manage = Annotated[
     AdminContext,
@@ -20,6 +20,18 @@ Manage = Annotated[
     ),
 ]
 """The permission of the organisation's *Koppelingen* page and of every form on it."""
+
+
+View = Annotated[
+    AdminContext, Depends(RequirePermission(Permission.INTEGRATIONS_VIEW, organisation_param="org"))
+]
+"""The permission of the organisation's *Koppelingen* page for who only reads it (ADR 0131 O2);
+the page itself shows its forms only to who also holds ``integrations.manage``."""
+
+
+def may_manage(principal: Principal, org: str) -> bool:
+    """Return whether ``principal`` holds ``integrations.manage`` for organisation ``org``."""
+    return decide(principal, Permission.INTEGRATIONS_MANAGE, Target.for_organisation(org)).allowed
 
 
 def integrations_url(org: str) -> str:

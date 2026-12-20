@@ -704,6 +704,15 @@ _OPERATIONS = (
         _FAILED,
     ),
     _e(
+        "i18n.global_texts_refresh_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The platform's own texts could not be reloaded: {error}.",
+        "The pages keep the platform texts they had; the organisation texts still load.",
+        _FAILED,
+    ),
+    _e(
         "instance.prepare_failed",
         _OPS,
         "warning",
@@ -1167,10 +1176,39 @@ _OPERATIONS = (
         "debug info warning error critical",
         "proxy_logger text written_at",
         "The proxy ({proxy_logger}) reported for security: {text}.",
-        "A security line of the bundled proxy (TLS handshakes, refused settings, from step 4 the "
-        "WAF), passed on masked: addresses as caller pseudonyms, no path or URL (ADR 0129 step 3).",
+        "A security line of the bundled proxy (TLS handshakes, refused settings, the WAF's own "
+        "lines that are no finding), passed on masked: addresses as caller pseudonyms, no path or "
+        "URL (ADR 0129 step 3).",
         "Many lines from one caller pseudonym: a scanner; a refused settings document: compare "
         "the proxy image with web's.",
+    ),
+    _e(
+        "proxy.waf.finding",
+        _SEC,
+        "debug info warning error critical",
+        "rule_id waf_action phase severity attack score part path_class client written_at",
+        "The WAF {waf_action} a request to {path_class}: rule {rule_id} ({attack}, {severity}) "
+        "from caller {client}.",
+        "A rule of the bundled proxy's WAF (OWASP Coraza with the Core Rule Set) matched a "
+        "request (ADR 0129 step 4): `warned` in detect mode, `blocked` in block mode. Only the "
+        "rule, its attack class and severity, the phase of a block, the anomaly score, the part "
+        "of the request (arguments, headers, cookies, uri, body; never its value), the class of "
+        "the path (never the path) and the caller pseudonym are kept, by the proxy's own encoder.",
+        "One finding: nothing. Many from one caller: `waf.burst` follows. A rule that keeps "
+        "matching ordinary use is a false positive: report it with the rule id.",
+    ),
+    _e(
+        "waf.burst",
+        _SEC,
+        "outcome",
+        "client",
+        "A caller had many WAF findings in a short time.",
+        "One caller pseudonym reached waf_burst_findings findings of the proxy's WAF within "
+        "waf_burst_minutes (ADR 0129 step 4): a scanner or an attack. Recorded at most once per "
+        "security event window for the same caller.",
+        "Find the caller: `python -m app.cli client-pseudonym ADDRESS` gives the pseudonym of a "
+        "suspect address from the edge's own logs. Block it at the edge, or raise the WAF mode "
+        "to block (Platform > Advanced settings > Proxy).",
     ),
     _e(
         "tls.volume.key_imported",

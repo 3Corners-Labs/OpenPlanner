@@ -111,10 +111,12 @@ def test_a_draft_smuggling_a_locked_or_out_of_reach_permission_is_refused() -> N
             ]
         )
     assert refused.value.code is ErrorCode.ROLE_INVALID
-    assert refused.value.violations == [
+    # ``integrations.manage`` also presumes ``integrations.view`` (ADR 0131 O2); the draft has none.
+    assert set(refused.value.violations) == {
         Violation(RoleRule.LOCKED, Permission.INTEGRATIONS_MANAGE),
+        Violation(RoleRule.REQUIREMENT, Permission.INTEGRATIONS_MANAGE),
         Violation(RoleRule.ABOVE_REACH, Permission.GROUP_CREATE),
-    ]
+    }
 
 
 def test_an_auditor_copy_with_personal_data_is_refused() -> None:
