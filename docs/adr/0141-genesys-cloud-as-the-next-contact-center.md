@@ -101,8 +101,8 @@ by step 2.
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR proposed | PRNUM | merged |
-| 1 | The kind `genesys_cloud` and its descriptor in `app/adapters/genesys_cloud.py`; no interaction kind and no skills declared; not registered, so no form, route or job reaches it; the connection form accepts only a registered kind | PRNUM | merged |
+| 0 | ADR proposed | #1058 | merged |
+| 1 | The kind `genesys_cloud` and its descriptor in `app/adapters/genesys_cloud.py`; no interaction kind and no skills declared; not registered, so no form, route or job reaches it; the connection form accepts only a registered kind | #1058 | merged |
 | 2 | The connection: client credentials against the region's login and API host, no refresh token, the check; needs a tenant | | planned |
 | 3 | Dispatch and end of a work item through the public API, recorded-payload test, registration of the descriptor; `ContactCenterDispatch.available` asks once whether an organisation has a connection instead of looping over every kind (it would otherwise evict a Webex dispatcher from the cache when it reaches this kind first); needs a tenant | | planned |
 | 4 | How a work item's status reaches OpenPlanner (point 6); needs a tenant | | planned |
