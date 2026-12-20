@@ -1919,7 +1919,7 @@ msgid "call.hint.meeting.rejected_400"
 msgstr "Webex refused the meeting; Webex's answer is shown above. Often this service's Webex host (Settings) is not a user with a Meetings licence in the Service App's Webex organisation, or the Service App may not schedule on that host's behalf. Press Check integration on the service: it schedules a probe meeting exactly as a booking does. A new or rescheduled booking tries again."
 
 msgid "call.hint.meeting.rejected_403"
-msgstr "Webex denied access: the Service App lacks the scope to schedule meetings or has not been authorised by an administrator of the Webex organisation. Fix that in Control Hub, then put a new refresh token in WEBEX_REFRESH_TOKEN."
+msgstr "Webex denied access: the Service App lacks the scope to schedule meetings, has not been authorised by an administrator of the Webex organisation, or may not schedule for this service's Webex host. Press Check integration on the service: it narrows the cause down and says what to change. A new or rescheduled booking tries again."
 
 msgid "call.hint.meeting.rejected_404"
 msgstr "Webex does not know this service's Webex host. Check the email address under Settings."
@@ -2318,13 +2318,13 @@ msgid "admin.integrations.step.group"
 msgstr "Per group: Check integration on the group's settings, with a probe meeting and a probe task from start to end."
 
 msgid "admin.integrations.step.organisation"
-msgstr "Per organisation: email, SMS, the contact center and the alerts to the team are on the organisation's Integrations tab, with steps of their own."
+msgstr "Per organisation: the Webex connection, the contact center, email, SMS and the alerts to the team are on the organisation's Integrations tab, with steps of their own. The overview Integrations per organisation shows their state."
 
 msgid "admin.org_integrations.title"
 msgstr "Integrations"
 
 msgid "admin.org_integrations.lead"
-msgstr "Every connection of this organisation to another platform: the mail server, the SMS service, the contact center and the alerts to the team. Secrets are stored encrypted and never shown."
+msgstr "Every connection of this organisation to another platform: the Webex connection, the mail server, the SMS service, the contact center and the alerts to the team. Secrets are stored encrypted and never shown."
 
 msgid "admin.org_integrations.step.email"
 msgstr "Email: save the mail server, send a test email and check the sender domain."
@@ -3059,12 +3059,6 @@ msgstr "Message texts"
 msgid "admin.done.texts_saved"
 msgstr "The texts have been saved. New messages use them straight away."
 
-msgid "admin.channels.title"
-msgstr "Message channels"
-
-msgid "admin.integrations.channels_lead"
-msgstr "Mail server and SMS service per organisation. Choose an organisation to configure them."
-
 msgid "admin.channels.email"
 msgstr "Email (SMTP)"
 
@@ -3085,9 +3079,6 @@ msgstr "Configured"
 
 msgid "admin.channels.not_configured"
 msgstr "Not configured"
-
-msgid "admin.channels.secret_missing"
-msgstr "Secret missing"
 
 msgid "admin.channels.changed"
 msgstr "Last changed: {at}"
@@ -5111,7 +5102,25 @@ msgid "admin.check.webex.host_unknown"
 msgstr "Webex does not know host {host} ({error}): {reason}"
 
 msgid "admin.check.webex.host_refused"
-msgstr "The Service App may not schedule on behalf of {host} ({error}): {reason}. Check the scopes and the authorisation in Control Hub."
+msgstr "The Service App may not schedule on behalf of {host} ({error}): {reason}. Which part is refused could not be told from Webex's answers. Try again later, or check the scopes and the authorisation in Control Hub and the host's Webex Meetings licence."
+
+msgid "admin.check.webex.refused.not_authorised"
+msgstr "Webex refuses the Service App itself, not this host ({error}): it may not read any meeting either. Its token is refused, the scopes meeting:admin_schedule_read and meeting:admin_schedule_write are missing from it, or no full administrator has authorised the app in Control Hub (Apps → Service Apps). Add the scopes, have the app authorised, generate new tokens and put the new refresh token in place (WEBEX_REFRESH_TOKEN, or the organisation's own Webex connection). Webex's answer: {reason}"
+
+msgid "admin.check.webex.refused.write_scope"
+msgstr "The Service App may read the meetings of {host} but not schedule one ({error}). Most likely its token lacks the scope meeting:admin_schedule_write. Add the scope to the Service App, have the app authorised again in Control Hub, generate new tokens and put the new refresh token in place; a token keeps the scopes it was made with. Webex's answer: {reason}"
+
+msgid "admin.check.webex.refused.host"
+msgstr "The Service App is authorised and reads meetings, but Webex refuses it for host {host} ({error}). Check three things in Control Hub: {host} is a user of the Webex organisation that authorised the Service App, that user has a Webex Meetings licence as host (not attendee), and the administrator who authorised the app is site administrator of that user's Meetings site. With the scope spark-admin:people_read on the Service App this check says which of the three it is. Webex's answer: {reason}"
+
+msgid "admin.check.webex.refused.host_not_in_organisation"
+msgstr "{host} is not a user of the Webex organisation that authorised the Service App ({error}); the app schedules only for users of its own organisation. Enter a user of that organisation as the Webex host under Settings, or add this address in Control Hub as a user with a Webex Meetings licence."
+
+msgid "admin.check.webex.refused.host_no_licence"
+msgstr "{host} is a user of the Webex organisation, but Webex lists no host account on a Meetings site for this user ({error}). Give the user a Webex Meetings licence with the host role (not attendee) in Control Hub under Users, or enter another host under Settings."
+
+msgid "admin.check.webex.refused.host_site"
+msgstr "{host} is a host on {sites}, but the Service App may not schedule there ({error}). Most likely the administrator who authorised the app is not site administrator of that Meetings site; that takes a full administrator who is also site administrator there. Have such an administrator authorise the app again in Control Hub (Apps → Service Apps), then generate new tokens and put the new refresh token in place."
 
 msgid "admin.check.webex.unreachable"
 msgstr "Webex could not be reached to schedule a probe meeting for host {host} ({error}). Try again later."
@@ -10441,6 +10450,9 @@ msgstr "No organisation has an identity provider of its own."
 msgid "admin.settings.claims.title"
 msgstr "Rights from the identity provider"
 
+msgid "admin.settings.claims.deprecated"
+msgstr "The claim mode {mode} is deprecated: it stops working in the release after the one that made entitlements the default, and the host then refuses to start. Have the identity provider send the entitlement claim and set OIDC_CLAIM_MODE to entitlements."
+
 msgid "admin.settings.claims.not_measured"
 msgstr "Not measured: the claim mode is {mode}. Set OIDC_CLAIM_MODE to shadow to compare the entitlement claim with the three claims."
 
@@ -11426,12 +11438,6 @@ msgstr "Refused (address limit)"
 
 msgid "admin.channels.cc_title"
 msgstr "Contact center"
-
-msgid "admin.channels.cc_connected"
-msgstr "Own connection"
-
-msgid "admin.channels.cc_not_connected"
-msgstr "Installation's connection"
 
 msgid "admin.channels.cc_lead"
 msgstr "This organisation's connection to its own contact center: the platform, the API address and the OAuth client. Tasks of this organisation's services go through this connection."
@@ -14790,6 +14796,24 @@ msgstr "The call had no address"
 msgid "admin.overview.widget.status.paused"
 msgstr "{count} address(es) paused"
 
+msgid "admin.integrations.overview"
+msgstr "Integrations per organisation"
+
+msgid "admin.integrations.overview_lead"
+msgstr "The state of each service per organisation. Through the installation (default): the organisation uses the installation's Service App or mail server until it has a connection of its own. Through the installation (for now): the installation's contact center, which a later version no longer offers. Choose an organisation to set up and test its integrations."
+
+msgid "admin.integrations.overview_none"
+msgstr "There is no organisation yet."
+
+msgid "admin.integrations.overview.fallback"
+msgstr "Through the installation (default)"
+
+msgid "admin.integrations.overview.installation"
+msgstr "Through the installation (for now)"
+
+msgid "admin.integrations.overview.webex"
+msgstr "Webex connection"
+
 msgid "admin.integrations.paused"
 msgstr "Paused addresses"
 
@@ -15537,9 +15561,6 @@ msgstr "Own connection"
 
 msgid "admin.webex.state.incomplete"
 msgstr "Incomplete"
-
-msgid "admin.webex.state.installation"
-msgstr "Through the installation (default)"
 
 msgid "admin.webex.state.unused"
 msgstr "Not used"

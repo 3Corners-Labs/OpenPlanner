@@ -309,6 +309,16 @@ async def test_an_unreachable_platform_is_reported_with_status_zero() -> None:
     assert [(r.status, r.error) for r in log.records] == [(0, "unreachable")]
 
 
+async def test_a_request_that_is_not_counted_is_logged_without_a_platform() -> None:
+    log = FakeRequestLog()
+    client = _reporting(_api(403, {"message": "no"}), log)
+
+    await client.request("GET", "https://webexapis.com/v1/people", ok=(200, 403), counted=False)
+    await client.request("GET", "https://webexapis.com/v1/people", ok=(200, 403))
+
+    assert [(r.status, r.platform) for r in log.records] == [(403, None), (403, "webex")]
+
+
 async def test_a_failing_request_log_never_fails_the_request() -> None:
     client = _reporting(_api(200), FakeRequestLog(RuntimeError("database locked")))
 
