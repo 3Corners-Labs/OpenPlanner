@@ -67,7 +67,14 @@ from app.domain.contact_center import (
     Registration,
     TaskKind,
 )
-from app.domain.contact_center_provisioning import GroupNeeds, Inventory, Wanted
+from app.domain.contact_center_provisioning import (
+    GroupNeeds,
+    Inventory,
+    ObjectKind,
+    ProvisionedObject,
+    ProvisioningValues,
+    Wanted,
+)
 from app.domain.contacts import ContactBlock
 from app.domain.diagnostic_mode import DiagnosticMode
 from app.domain.direct_queue import DirectCall
@@ -565,11 +572,36 @@ class ConnectionRegistrar(Protocol):
         ...
 
 
+class ProvisioningWriter(Protocol):
+    """Creates objects in one organisation's tenant (ADR 0132 step 2, *Apply*).
+
+    It only creates: nothing is changed or deleted. A token the platform refuses is refreshed
+    once and the call repeated.
+    """
+
+    async def create(
+        self,
+        item: Wanted,
+        ids: Mapping[tuple[ObjectKind, str], str],
+        values: ProvisioningValues,
+    ) -> str:
+        """Create ``item`` and return the platform's id.
+
+        ``ids`` holds the platform's id of every wanted object that is there, by kind and wanted
+        name; each of ``item.needs`` is in it.
+
+        Raises:
+            IntegrationError: When the platform refuses; ``reason`` is the platform's own,
+                without the webhook values an asset carries.
+        """
+        ...
+
+
 class ContactCenterProvisioning(Protocol):
     """What a platform needs for an organisation's groups, and what its tenant holds (ADR 0132).
 
-    Step 1 (*Plan*) only reads: ``inventory`` lists the tenant's configuration with the
-    organisation's own connection; nothing is created, changed or deleted.
+    *Plan* (step 1) only reads: ``inventory`` lists the tenant's configuration with the
+    organisation's own connection. *Apply* (step 2) creates through ``writer``.
     """
 
     def supports(self, kind: ContactCenterKind) -> bool:
@@ -584,6 +616,16 @@ class ContactCenterProvisioning(Protocol):
 
     async def inventory(self, organisation_id: int) -> Inventory | None:
         """Return what the organisation's tenant holds; ``None`` when no token can be had.
+
+        A refused token is refreshed once and the tenant read again.
+
+        Raises:
+            IntegrationError: When the tenant cannot be reached or refuses the token.
+        """
+        ...
+
+    async def writer(self, organisation_id: int, organisation: str) -> ProvisioningWriter | None:
+        """Return what creates objects in the organisation's tenant; ``None`` without tokens.
 
         Raises:
             IntegrationError: When the tenant cannot be reached or refuses the token.
@@ -980,6 +1022,23 @@ class ProxyVolume(Protocol):
 
     def read_report(self) -> str | None:
         """Return the proxy's report as written, or ``None`` when there is none."""
+        ...
+
+
+class ProxyLog(Protocol):
+    """The bundled proxy's own log lines on its volume, read only (ADR 0129 step 3).
+
+    The lines are the proxy's text, not ours: callers pass them through
+    ``app.domain.proxy_log.parse_lines``, which keeps four masked fields. Neither call raises:
+    a file that cannot be read gives no lines and is logged by the exception's type.
+    """
+
+    def read_new(self) -> list[str]:
+        """Return the whole lines written since the last call; none on the first call."""
+        ...
+
+    def tail(self, count: int) -> list[str]:
+        """Return the last ``count`` whole lines, oldest first."""
         ...
 
 
@@ -2902,6 +2961,31 @@ class Transaction(Protocol):
 
     async def delete_call_messages(self, booking_id: int) -> None:
         """Delete a booking's chat (its purge, ADR 0123 step 7b)."""
+        ...
+
+    async def provisioning_prefix(self, organisation_id: int) -> str | None:
+        """Return the prefix the organisation's contact-center objects carry; ``None``: not set.
+
+        The organisation id comes from ``authorize_organisation``, never from request input.
+        """
+        ...
+
+    async def provisioning_prefixes(self) -> dict[int, str]:
+        """Return every organisation's stored prefix by organisation id (the overlap check)."""
+        ...
+
+    async def save_provisioning_prefix(
+        self, organisation_id: int, prefix: str, now: datetime
+    ) -> None:
+        """Store the organisation's prefix (ADR 0132 point 2); locked transactions only."""
+        ...
+
+    async def provisioned_objects(self, organisation_id: int) -> list[ProvisionedObject]:
+        """Return what OpenPlanner made in the organisation's contact center, oldest first."""
+        ...
+
+    async def add_provisioned_object(self, organisation_id: int, item: ProvisionedObject) -> None:
+        """Record an object OpenPlanner made (ADR 0132 point 2); locked transactions only."""
         ...
 
     async def get_secret_sighting(self, platform: str) -> Sighting | None:

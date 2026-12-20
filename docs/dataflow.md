@@ -273,6 +273,7 @@ WxCC ──task event (task id, origin = booking reference, channelType)──> 
 worker ──HTTPS──> WxCC Task Messages v2: booking reference, kind=cancelled; then End Task v1 (task id only); also for a contact-center attempt the request watchdog expired or cancelled (ADR 0121 step 27)
 operator CLI <──HTTPS── WxCC configuration (wxcc-config-check): channel, asset, entry point, queue names and ids, schema keys, flow export; nothing stored, no personal data
 web <──HTTPS── WxCC configuration (ADR 0132 page Inrichting, the organisation's own Service App): names, channel types, business addresses and ids of skills, profiles, sites, teams, queues, channels, assets, entry points; no users, nothing stored, no personal data
+web ──HTTPS──> WxCC configuration (ADR 0132 step 2 Apply, the organisation's own Service App, only with CONTACT_CENTER_PROVISIONING_WRITE on): creates skills, a multimedia profile, a site, teams, queues, channels and assets named with the organisation's prefix; a conversation's asset carries the organisation's message address and its secret (never logged, never shown); no personal data → contact_center_objects (kind, name, platform id per object made), contact_center_provisioning (the prefix)
 operator CLI <──HTTPS── Webex webhooks (ownedBy=org), WxCC subscriptions (webhooks-list/-reset): ids, events, hostEmail filters, status, secret set or not, target without query → integration_reports
 operator CLI ──DELETE──> Webex webhooks, WxCC subscriptions (webhooks-reset --yes): ids of stale registrations only
 web ──HTTPS──> an organisation's own WxCC (ADR 0032 CC-4d, on saving its connection or a new secret): list subscriptions, delete those at its own address, create one with its address and secret; no personal data
@@ -668,6 +669,13 @@ visitor ──https──> proxy ──http, edge network──> web (X-Forwarde
    network), so X-Forwarded-For is the visitor's own address; web only compares it in memory
    (rate limits) and keeps nothing but its pseudonym (ADR 0053); the hop to web stays IPv4
    own proxy on another machine ──https (WEB_TLS_CERT_FILE/KEY_FILE)──> web (ADR 0091 point 3)
+proxy ──proxy.log on proxy-status (JSON, rolled at 1 MiB)──> worker, web (read-only): the proxy's
+   own lines, never a request (ADR 0129 step 3); of each only time, level, logger and message are
+   read, the message with addresses as caller pseudonyms (ADR 0053) and no path or URL, then
+   logged as proxy.line or proxy.security (stdout, log destinations) and shown on System status
+   (the file itself is the proxy's raw runtime log, unmasked as `docker compose logs proxy` is:
+   an error line of the reverse proxy can name a request's address and path; it stays on the
+   host's volume, rolled at 1 MiB with two old files, and leaves it only masked)
 worker ──TLS handshake, no request──> proxy (public name, port 443): reads the public certificate
        ──> certificate_checks (issuer, names, validity, finding; no personal data; ADR 0064)
 ```

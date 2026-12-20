@@ -15297,7 +15297,7 @@ msgid "admin.provisioning.title"
 msgstr "Inrichting"
 
 msgid "admin.provisioning.lead"
-msgstr "Wat de groepen van deze organisatie in het contactcenter nodig hebben, en wat er al staat. Met de knop Vergelijken leest de pagina het contactcenter, met de eigen Service App van de organisatie. Ze maakt, wijzigt en verwijdert niets."
+msgstr "Wat de groepen van deze organisatie in het contactcenter nodig hebben, en wat er al staat. Met de knop Vergelijken leest de pagina het contactcenter, met de eigen Service App van de organisatie. Toepassen maakt wat ontbreekt; het wijzigt en verwijdert niets."
 
 msgid "admin.provisioning.card_lead"
 msgstr "Bekijk wat de groepen van deze organisatie in het contactcenter nodig hebben, en wat er al staat."
@@ -15312,7 +15312,7 @@ msgid "admin.provisioning.prefix"
 msgstr "Prefix"
 
 msgid "admin.provisioning.prefix_hint"
-msgstr "Elk object dat OpenPlanner in het contactcenter maakt, begint met deze prefix. Voorlopig is dat de korte naam van de organisatie in hoofdletters."
+msgstr "Elk object dat OpenPlanner in het contactcenter maakt, begint met deze prefix. Kies haar op de kaart Contactcenter; zonder keuze is het de korte naam van de organisatie in hoofdletters, zonder -."
 
 msgid "admin.provisioning.not_compared"
 msgstr "Hieronder staat wat de groepen nodig hebben. Of het er al staat, is nog niet gevraagd: vergelijk het met het contactcenter."
@@ -15488,6 +15488,96 @@ msgstr "Seconden die de proxy neemt om een antwoord te schrijven (hooguit wat de
 msgid "settings.field.proxy_idle_timeout_seconds.label"
 msgstr "Seconden dat de proxy een stille verbinding openhoudt (hooguit wat de host toestaat)"
 
+msgid "admin.provisioning.prefix_fixed"
+msgstr "Vastgezet: OpenPlanner heeft al objecten met deze prefix gemaakt, en die dragen haar."
+
+msgid "admin.provisioning.prefix_rule"
+msgstr "2 tot 20 tekens: hoofdletters A-Z, cijfers en _ (geen -). Een prefix die die van een andere organisatie gelijk is of met _ voortzet, wordt geweigerd. Na de eerste keer Toepassen ligt ze vast."
+
+msgid "admin.provisioning.prefix_save"
+msgstr "Prefix opslaan"
+
+msgid "admin.provisioning.result"
+msgstr "Resultaat van Toepassen"
+
+msgid "admin.provisioning.column.kind"
+msgstr "Soort"
+
+msgid "admin.provisioning.column.outcome"
+msgstr "Uitkomst"
+
+msgid "admin.provisioning.apply_title"
+msgstr "Toepassen"
+
+msgid "admin.provisioning.apply_disabled"
+msgstr "Deze installatie maakt niets in een contactcenter: de schakelaar CONTACT_CENTER_PROVISIONING_WRITE staat uit. De pagina vergelijkt alleen; richt het contactcenter met de hand in."
+
+msgid "admin.provisioning.apply_lead"
+msgstr "Toepassen maakt de {count} ontbrekende objecten met de prefix {prefix}, in de volgorde van deze pagina. Het wijzigt en verwijdert niets dat er al staat. De ingangen (entry points) komen later, met hun flow. Daarna ligt de prefix vast."
+
+msgid "admin.provisioning.apply"
+msgstr "Toepassen"
+
+msgid "admin.provisioning.apply_nothing"
+msgstr "Er is niets te maken: elk object met de prefix staat er al, of zit in de weg."
+
+msgid "admin.provisioning.outcome.created"
+msgstr "Gemaakt"
+
+msgid "admin.provisioning.outcome.failed"
+msgstr "Geweigerd"
+
+msgid "admin.provisioning.outcome.blocked"
+msgstr "Overgeslagen"
+
+msgid "admin.provisioning.stop.disabled"
+msgstr "Er is niets gemaakt: deze installatie maakt niets in een contactcenter."
+
+msgid "admin.provisioning.stop.not_ready"
+msgstr "Er is niets gemaakt: het contactcenter kon niet helemaal gelezen worden, of OpenPlanner kan er niet inloggen. Vergelijk opnieuw."
+
+msgid "admin.provisioning.stop.changed"
+msgstr "Er is niets gemaakt: het contactcenter of de groepen zijn veranderd sinds de vergelijking. Hieronder staat de nieuwe; bekijk die en kies dan opnieuw Toepassen."
+
+msgid "admin.provisioning.stop.prefix_taken"
+msgstr "Er is niets gemaakt: de prefix overlapt die van een andere organisatie. Kies op de kaart Contactcenter een andere."
+
+msgid "admin.provisioning.stop.nothing"
+msgstr "Er is niets gemaakt: er ontbreekt niets met de prefix."
+
+msgid "admin.provisioning.stop.failed"
+msgstr "Het contactcenter weigerde een object; de objecten erna zijn niet geprobeerd. Wat gemaakt is, blijft vastgelegd. Los de reden op en kies opnieuw Toepassen."
+
+msgid "admin.done.provisioning_prefix_saved"
+msgstr "De prefix is opgeslagen."
+
+msgid "admin.done.provisioning_prefix_invalid"
+msgstr "Die prefix kan niet: gebruik 2 tot 20 tekens, alleen hoofdletters A-Z, cijfers en _."
+
+msgid "admin.done.provisioning_prefix_taken"
+msgstr "Die prefix kan niet: een andere organisatie heeft dezelfde, of een die ermee begint en met _ verdergaat."
+
+msgid "admin.done.provisioning_prefix_fixed"
+msgstr "De prefix ligt vast: OpenPlanner heeft er al objecten mee gemaakt."
+
+msgid "settings.topic.contact_center"
+msgstr "Contactcenter inrichten"
+
+msgid "settings.field.contact_center_queue_service_level_seconds.label"
+msgstr "Servicedrempel in seconden van een wachtrij die OpenPlanner maakt"
+
+msgid "settings.field.contact_center_queue_max_wait_seconds.label"
+msgstr "Langste wachttijd in seconden van een wachtrij die OpenPlanner maakt"
+
+msgid "settings.field.contact_center_agent_capacity_form.label"
+msgstr "Werkitems die een medewerker tegelijk behandelt"
+
+msgid "settings.field.contact_center_agent_capacity_conversation.label"
+msgstr "Gesprekken die een medewerker tegelijk behandelt"
+
+msgid "admin.provisioning.apply_not_ready"
+msgstr "Toepassen kan pas na een vergelijking die het hele contactcenter kon lezen. Vergelijk opnieuw; staat er Onbekend, geef de Service App dan cjp:config_read en de beheerrol voor Contact Center."
+
 msgid "admin.proxy.protocol.title"
 msgstr "PROXY-protocol"
 
@@ -15496,3 +15586,27 @@ msgstr "Load balancers op laag 4 die het adres van de bezoeker doorgeven met het
 
 msgid "admin.proxy.protocol.none"
 msgstr "De proxy leest geen PROXY-protocol."
+
+msgid "admin.settings.proxy_lines.title"
+msgstr "Laatste regels van de proxy"
+
+msgid "admin.settings.proxy_lines.intro"
+msgstr "De eigen logregels van de meegeleverde proxy (start, herladen, certificaten, weigeringen), nieuwste eerst. Adressen staan er als pseudoniem van de beller, paden en URL's zijn weggelaten. De worker geeft elke regel zo door aan de systeem- en beveiligingslogs en de logbestemmingen. Verzoeken logt de proxy niet."
+
+msgid "admin.settings.proxy_lines.at"
+msgstr "Tijd"
+
+msgid "admin.settings.proxy_lines.level"
+msgstr "Niveau"
+
+msgid "admin.settings.proxy_lines.logger"
+msgstr "Onderdeel"
+
+msgid "admin.settings.proxy_lines.message"
+msgstr "Melding"
+
+msgid "admin.settings.proxy_lines.none"
+msgstr "Nog geen regels van de proxy. Een proxy van vóór deze release, of zonder het volume proxy-status, schrijft ze niet."
+
+msgid "settings.field.proxy_log_lines_shown.label"
+msgstr "Aantal regels van de proxy op Systeemstatus"

@@ -1097,6 +1097,37 @@ _OPERATIONS = (
         "no report until then.",
     ),
     _e(
+        "proxy.log.unreadable",
+        _OPS,
+        "warning",
+        "error",
+        "The proxy's log lines could not be read: {error}.",
+        "The file proxy.log on the proxy-status volume is missing or not readable by web or the "
+        "worker (ADR 0129 step 3).",
+        "Check the volume proxy-status on web and worker (docker-compose.yml).",
+    ),
+    _e(
+        "proxy.line",
+        _SYS,
+        "debug info warning error critical",
+        "proxy_logger text written_at",
+        "The proxy ({proxy_logger}) wrote: {text}.",
+        "A line of the bundled proxy's own log (start, reload, certificates), passed on masked: "
+        "addresses as caller pseudonyms, no path or URL (ADR 0129 step 3). Never a request.",
+        "At warning or above: read the line; `docker compose logs proxy` has the rest.",
+    ),
+    _e(
+        "proxy.security",
+        _SEC,
+        "debug info warning error critical",
+        "proxy_logger text written_at",
+        "The proxy ({proxy_logger}) reported for security: {text}.",
+        "A security line of the bundled proxy (TLS handshakes, refused settings, from step 4 the "
+        "WAF), passed on masked: addresses as caller pseudonyms, no path or URL (ADR 0129 step 3).",
+        "Many lines from one caller pseudonym: a scanner; a refused settings document: compare "
+        "the proxy image with web's.",
+    ),
+    _e(
         "tls.volume.key_imported",
         _OPS,
         "info",

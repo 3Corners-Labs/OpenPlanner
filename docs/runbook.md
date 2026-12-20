@@ -192,6 +192,13 @@ Both lists together (a reverse proxy or WAF behind a layer-4 balancer): the prox
 header first and judges `X-Forwarded-For` against the header's address, so `PROXY_TRUSTED_NETWORKS`
 names the reverse proxy's own address, never the balancer's or a range that holds visitors.
 
+**The proxy's own lines (ADR 0129 step 3).** The proxy writes its lines (Caddy's runtime log
+and the entrypoint's) as JSON to `proxy.log` on `proxy-status`, rolled at 1 MiB with two old
+files kept. The worker reads the new ones each round and logs them masked as `proxy.line` or
+`proxy.security`; *System status* shows the latest. `docker compose logs proxy` still has them
+in clear, unmasked: that is the host's own view. No lines on System status: the worker or web
+lacks the volume (`docker compose up -d worker web`), or the proxy image predates step 3.
+
 **The proxy's settings in the portal (ADR 0129 step 2a).** *Advanced settings › Proxy* shows
 the proxy's own report: whether it runs with the portal's last settings, which networks it
 trusts and which timeouts it applies. The portal can only stop trusting an entry of
@@ -922,6 +929,18 @@ There is no login bypass, fallback IdP or local account. Diagnose and act from t
    lasts until it is lifted. Lifting from the host never reinstates appointments: moving,
    reinstating and cancelling wait until someone can log in to the portal (*Noodsluiting*).
    The notices are shown to participants and mailed: plain text, no names or other personal data.
+
+## Creating an organisation's contact-center setup (ADR 0132 step 2)
+
+The page *Inrichting* under an organisation's contact-center card compares what its groups need
+with what its tenant holds. Its button *Apply* creates what is missing, through the
+organisation's own Service App, only when the host allows it:
+`CONTACT_CENTER_PROVISIONING_WRITE=true` in `.env` (class B, off by default), then restart `web`.
+Off, the page only compares and says why. The Service App then needs `cjp:config_write` next to
+`cjp:config_read`; without it the first create is refused and the page shows the platform's
+reason. *Apply* never changes or deletes an object; it records what it made in
+`contact_center_objects`, so a later *Remove* (step 4) can only touch those. To stop all writing
+at once, set the switch back to `false` and restart `web`.
 
 ## Identity providers of organisations (ADR 0083)
 
