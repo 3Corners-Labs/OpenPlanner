@@ -21,6 +21,7 @@ from app.adapters.db.uow import SqlUnitOfWork
 from app.adapters.integrations import Integrations
 from app.config import Settings
 from app.domain.calls import EventKind
+from app.domain.instruction import InstructionKind
 from app.domain.scheduling import JoinClient
 from app.web.security_policy import CALL_CSP
 from tests.fakes.clock import FixedClock
@@ -28,6 +29,7 @@ from tests.fakes.integrations import FakeDispatcher, FakeVideo, webex_cc
 from tests.support.app_client import app_client
 from tests.support.call_page import Page, names_the_supplier, set_group
 from tests.support.domain import NOW
+from tests.support.instruction import store_instruction
 from tests.support.participant import SAME_ORIGIN, book, confirm_newest, open_link
 
 HOST = "host@example.nl"
@@ -237,3 +239,54 @@ async def test_the_test_calls_back_link_says_where_it_leads(site: Site) -> None:
         assert f'href="{site.base}/test">{back}</a>' in text
         assert "Back to your appointment" not in text
         assert "Terug naar uw afspraak" not in text
+
+
+async def test_without_an_instruction_the_page_shows_only_its_own_text(site: Site) -> None:
+    page = (await site.client.get(f"{site.base}/test/call?lang=nl")).text
+
+    assert "call-instruction" not in page
+    assert "<video" not in page.split('data-call-state="start"')[1].split("</section>")[0]
+
+
+async def test_a_complete_instruction_shows_the_video_with_captions_and_the_transcript(
+    site: Site, call_settings: Settings
+) -> None:
+    await store_instruction(call_settings.database_url)
+
+    nl = (await site.client.get(f"{site.base}/test/call?lang=nl")).text
+    start = nl.split('data-call-state="start"')[1].split("</section>")[0]
+
+    assert 'src="/o/demo/instruction/nl/video?v=' in start
+    assert "autoplay" not in start  # a video never starts by itself
+    assert " controls" in start
+    assert 'kind="captions" src="/o/demo/instruction/nl/captions?v=' in start
+    assert 'srclang="nl"' in start
+    assert " default>" in start  # the captions are on
+    assert "<p>Zet eerst uw camera aan.</p>" in start  # the same words as text
+    assert "<p>Zeg daarna iets tegen de microfoon.</p>" in start
+    assert not names_the_supplier(nl)
+    assert (await site.client.get(f"{site.base}/test/call?lang=nl")).headers[
+        "content-security-policy"
+    ] == CALL_CSP  # the same policy: the files are of our own origin
+
+
+async def test_the_instruction_is_shown_only_in_the_language_it_was_made_for(
+    site: Site, call_settings: Settings
+) -> None:
+    await store_instruction(call_settings.database_url, "nl")
+
+    english = (await site.client.get(f"{site.base}/test/call?lang=en")).text
+
+    assert "call-instruction" not in english  # the English page has its own text only
+
+
+async def test_a_video_without_captions_or_transcript_is_not_shown(
+    site: Site, call_settings: Settings
+) -> None:
+    kinds = (InstructionKind.VIDEO, InstructionKind.CAPTIONS)
+    await store_instruction(call_settings.database_url, "nl", kinds)
+
+    page = (await site.client.get(f"{site.base}/test/call?lang=nl")).text
+
+    assert "call-instruction" not in page
+    assert "/instruction/" not in page

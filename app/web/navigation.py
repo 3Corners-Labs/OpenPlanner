@@ -552,7 +552,7 @@ OBJECTS = (
                         "organisation.integrations",
                         "admin.tab.organisation_integrations",
                         f"{_ORGANISATION}/integrations",
-                        Permission.INTEGRATIONS_MANAGE,
+                        Permission.INTEGRATIONS_VIEW,
                         "settings",
                         (f"{_ORGANISATION}/integrations/contact-center/provisioning",),
                         wide_subpages=(
@@ -570,6 +570,13 @@ OBJECTS = (
                 Permission.BRANDING_MANAGE,
                 "palette",
                 subtabs=(
+                    Screen(
+                        "organisation.instruction",
+                        "admin.tab.instruction",
+                        f"{_ORGANISATION}/instruction",
+                        Permission.BRANDING_MANAGE,
+                        "video",
+                    ),
                     Screen(
                         "organisation.texts",
                         "admin.tab.texts",

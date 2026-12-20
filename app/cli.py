@@ -116,7 +116,7 @@ from app.adapters.db.backup import (
     read_provider_dump,
 )
 from app.adapters.db.demonstration_stack import IMMEDIATE_FORM, seed_demonstration_stack
-from app.adapters.db.engine import create_engine
+from app.adapters.db.engine import engine_for
 from app.adapters.db.gated_records import write_gated_records
 from app.adapters.db.maintenance import checkpoint_wal
 from app.adapters.db.reports import ReportStore
@@ -205,6 +205,7 @@ from app.domain.audit import Outcome
 from app.domain.authorization import Grant, Permission, Principal, Role, RoleCatalogue, Scope
 from app.domain.client_pseudonym import ClientPseudonyms
 from app.domain.closure_service import ClosureInput, ClosureService, GroupOutcome
+from app.domain.database_url import SQLITE, dialect
 from app.domain.default_flows_service import ensure_all_default_flows
 from app.domain.entitlements import ClaimMode, resolve
 from app.domain.errors import DomainError
@@ -249,7 +250,7 @@ from app.web.settings_doc import render_markdown as render_settings_doc
 
 async def _seed_demo(settings: Settings) -> str:
     """Seed the demo group and return a one-line report."""
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         created = await seed_demo(engine)
     finally:
@@ -267,7 +268,7 @@ async def _seed_closures(settings: Settings) -> tuple[str, bool]:
     """
     if settings.environment == "prod":
         return "seed-closures adds a made-up booking; it runs only outside production\n", False
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         await seed_demo(engine)
         now = SystemClock().now()
@@ -288,7 +289,7 @@ async def _seed_demonstration(settings: Settings) -> tuple[str, bool]:
     """
     if settings.environment == "prod":
         return "seed-demonstration writes example flows; it runs only outside production\n", False
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         await seed_demo(engine)
         await seed_demonstration_stack(engine, SystemClock().now())
@@ -308,7 +309,7 @@ async def _seed_gated_records(settings: Settings) -> tuple[str, bool]:
         return "seed-gated-records bypasses the rollback gate; it runs only outside production\n", (
             False
         )
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         await seed_demo(engine)
         records = await write_gated_records(
@@ -330,7 +331,7 @@ async def _seed_upgrade_fixture(settings: Settings, bookings: int) -> tuple[str,
             "seed --upgrade-fixture writes made-up data; it runs only outside production\n",
             False,
         )
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         async with SqlUnitOfWork(engine).read() as tx:
             if await tx.list_organisations(Scope(everything=True)):
@@ -377,7 +378,7 @@ async def _service_app(
     settings: Settings, transport: httpx.AsyncBaseTransport | None = None
 ) -> AsyncIterator[tuple[httpx.AsyncClient, WebexTokens | None]]:
     """Yield an HTTP client and the Service App's tokens (``None`` when not configured)."""
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         async with httpx.AsyncClient(timeout=15.0, transport=transport) as http:
             integrations = build_integrations(settings, engine, http, SystemClock())
@@ -388,7 +389,7 @@ async def _service_app(
 
 async def _groups(settings: Settings) -> list[Group]:
     """Return every group (operator commands see all organisations)."""
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         async with SqlUnitOfWork(engine).read() as tx:
             return [summary.group for summary in await tx.list_groups(Scope(everything=True))]
@@ -399,7 +400,7 @@ async def _groups(settings: Settings) -> list[Group]:
 @asynccontextmanager
 async def _reports(settings: Settings) -> AsyncIterator[ReportStore]:
     """Yield the store of check reports the admin portal shows."""
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         yield ReportStore(engine)
     finally:
@@ -592,7 +593,7 @@ async def _wxcc_sample_flow(
 @asynccontextmanager
 async def _updates(settings: Settings) -> AsyncIterator[UpdateService]:
     """Yield the update service on the configured database (no release lookups)."""
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         async with httpx.AsyncClient(timeout=15.0) as http:
             local = settings.model_copy(
@@ -617,7 +618,7 @@ async def _upgrade_path_check(
     Defaults are this image's ``APP_VERSION`` and ``MIN_UPGRADE_FROM``; the host updater
     passes the target image's instead, before it switches.
     """
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         last = await last_running_version(engine)
     finally:
@@ -696,7 +697,7 @@ def _maintenance_line(status: MaintenanceStatus) -> str:
 
 async def _maintenance(settings: Settings, action: str, reason: str, actor: str) -> str:
     """Switch maintenance on or off, or report it; return the resulting state as one line."""
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         uow, clock = SqlUnitOfWork(engine), SystemClock()
         service = MaintenanceService(
@@ -721,7 +722,7 @@ SESSION_REASONS = (EndReason.RESTORE, EndReason.SECRET_ROTATED, EndReason.CLI)
 
 async def _sessions_end_all(settings: Settings, reason: EndReason) -> str:
     """End every live admin session (ADR 0098 point 9c); return one line with the count."""
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         count = await AdminSessionService(SqlUnitOfWork(engine), SystemClock()).end_all(
             reason, CONFIG_ACTOR
@@ -737,7 +738,7 @@ async def _usage_backfill(settings: Settings) -> str:
     Safe to run again: a booking already done is not done twice. The worker runs it once by
     itself after the upgrade; this is for a host that wants to see it done or run it again.
     """
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         run = await UsageBackfill(
             SqlUnitOfWork(engine), SystemClock(), lambda: settings.reporting_enabled
@@ -758,7 +759,7 @@ async def _ensure_flows(settings: Settings) -> tuple[str, int, bool]:
     is for a host that wants to see it done, for example after a rollback window. An error is one
     line with its type name, never a traceback; exit code 1 also when a group could not be done.
     """
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         counts = await ensure_all_default_flows(SqlUnitOfWork(engine))
     except Exception as exc:  # one line with the type, not a traceback (no detail: it may hold PII)
@@ -788,6 +789,12 @@ async def _rekey(settings: Settings) -> tuple[str, int]:
         box = installation_box(settings)
     except RuntimeError as error:
         return f"{error}\n", 1
+    if dialect(settings.database_url) != SQLITE:
+        return (
+            "rekey works on a SQLite database for now; PostgreSQL follows with ADR 0143 step 5.\n"
+            "Nothing was changed.\n",
+            1,
+        )
     path = database_path(settings.database_url)
     try:
         counts = await asyncio.to_thread(rekey_database, path, box)
@@ -797,7 +804,7 @@ async def _rekey(settings: Settings) -> tuple[str, int]:
             "Set the previous key as SETTINGS_ENCRYPTION_KEY_PREVIOUS and run it again.\n",
             1,
         )
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         clock = SystemClock()
         await AdminService(SqlUnitOfWork(engine), clock).record(
@@ -832,7 +839,7 @@ async def _purge_overdue(settings: Settings, dry_run: bool = False) -> tuple[str
 
     Only counts and group slugs are printed. It fails when a booking could not be purged.
     """
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         uow = SqlUnitOfWork(engine)
         clock = SystemClock()
@@ -864,7 +871,7 @@ async def _tls_probe(
     Returns the check and the time it was made at. The thresholds are the environment's or the
     defaults; the worker applies the portal's.
     """
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         uow, clock = SqlUnitOfWork(engine), SystemClock()
         watch = TlsWatch(
@@ -918,7 +925,7 @@ async def _address_checks(
     """
     if not settings.public_address_check_enabled:
         return None
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         uow, clock = SqlUnitOfWork(engine), SystemClock()
         watch = AddressWatch(
@@ -1080,7 +1087,7 @@ async def _organisation_webhooks(
     settings: Settings, args: argparse.Namespace, transport: httpx.AsyncBaseTransport | None = None
 ) -> tuple[str, bool]:
     """Run ``webhooks-list`` or ``webhooks-reset --organisation`` (``app.cli_webhooks``)."""
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         async with httpx.AsyncClient(timeout=15.0, transport=transport) as http:
             built = build_integrations(settings, engine, http, SystemClock())
@@ -1257,7 +1264,7 @@ async def _idp_check(
     against the issuer pinned at registration, and the client authentication method. Prints
     the provider's switch and its domains with their state; never a secret or a key.
     """
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         uow = SqlUnitOfWork(engine, secret_box(settings))
         async with uow.read() as tx:
@@ -1312,7 +1319,7 @@ async def _idp_disable(settings: Settings, key: str) -> tuple[str, bool]:
     For when the portal cannot be reached. Audited as ``system:cli`` like the portal's switch;
     the provider's sessions end at their next request. Nothing is added or deleted.
     """
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         uow = SqlUnitOfWork(engine, secret_box(settings))
         clock = SystemClock()
@@ -1359,7 +1366,7 @@ async def _oidc_claims(settings: Settings, sample: object) -> tuple[str, bool]:
         claims = login_claims(sample, mapping, log_lockout=False)
     except IdentityError as exc:
         return f"refused: {exc.code}\n", False
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         uow = SqlUnitOfWork(engine, secret_box(settings))
         async with uow.read() as tx:
@@ -1384,7 +1391,7 @@ async def _oidc_claims(settings: Settings, sample: object) -> tuple[str, bool]:
 @asynccontextmanager
 async def _closures(settings: Settings) -> AsyncIterator[ClosureService]:
     """Yield the closure service wired as in the web process (same rules, mails, audit)."""
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         uow = SqlUnitOfWork(engine, secret_box(settings))
         clock = SystemClock()
@@ -1560,7 +1567,7 @@ async def _change_setting(settings: Settings, args: argparse.Namespace) -> tuple
     if args.key and spec is None:
         return "Unknown setting; `settings list` shows every variable.\n", 2
     environ = environment()
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     uow = SqlUnitOfWork(engine)
     clock = SystemClock()
     service = SettingsService(
@@ -1587,7 +1594,7 @@ async def _change_setting(settings: Settings, args: argparse.Namespace) -> tuple
 
 async def _portal_values(settings: Settings) -> tuple[PortalValues, str]:
     """Read the stored portal values; on failure return none and a note naming the error type."""
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     store = PlatformSettingsStore(SqlUnitOfWork(engine))
     try:
         await store.refresh()
@@ -1627,7 +1634,7 @@ async def _evidence(
     portal, note = await _portal_values(settings)
     environ = environment()
     live = effective(settings, environ, portal, now)
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     uow = SqlUnitOfWork(engine)
     everything = Scope(everything=True)
 

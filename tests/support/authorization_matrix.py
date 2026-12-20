@@ -566,6 +566,28 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
             303, 403, 403, 403, 403, 403, 403, 403, 403
         ),
     },
+    # ADR 0136 step 2: the instruction video of the test call; branding.manage, like the logo.
+    "GET /admin/organisations/{org}/instruction": {
+        "/admin/organisations/demo/instruction": statuses(
+            200, 403, 403, 403, 403, 403, 403, 403, 403
+        ),
+        "/admin/organisations/andere/instruction": statuses(
+            200, 403, 403, 403, 403, 403, 403, 403, 403
+        ),
+        "/admin/organisations/nope/instruction": statuses(
+            404, 403, 403, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/instruction/{locale_code}/{kind}": {
+        "/admin/organisations/demo/instruction/nl/video": statuses(
+            422, 403, 403, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/instruction/{locale_code}/{kind}/remove": {
+        "/admin/organisations/demo/instruction/nl/video/remove": statuses(
+            303, 403, 403, 403, 403, 403, 403, 403, 403
+        ),
+    },
     # Holiday calendars (ADR 0025): the superuser maintains them; organisation admins choose
     # them for their own organisation; group admins choose for their own groups (below).
     # ADR 0047 §4: the shared calendars are the superuser's (Platform → Holiday calendars);
@@ -713,13 +735,16 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
     "POST /admin/maintenance/off": {
         "/admin/maintenance/off": statuses(303, 403, 403, 403, 403, 403, 403, 403, 403),
     },
-    # Message channels (SMTP, SMS gateway) per organisation: secrets, so superuser only.
+    # Message channels (SMTP, SMS gateway) per organisation: the forms hold secrets, so the
+    # superuser's alone. ADR 0131 O2 (PO, 2026-12-20): the organisation's own admin, and the
+    # evaluation admin, read the same address as a state page without forms
+    # (``integrations.view``); the auditor and the group admin do not.
     "GET /admin/organisations/{org}/integrations": {
         "/admin/organisations/demo/integrations": statuses(
-            200, 403, 403, 403, 403, 403, 403, 403, 403
+            200, 200, 403, 403, 403, 403, 403, 200, 403
         ),
         "/admin/organisations/andere/integrations": statuses(
-            200, 403, 403, 403, 403, 403, 403, 403, 403
+            200, 403, 403, 200, 403, 403, 403, 403, 200
         ),
         "/admin/organisations/nope/integrations": statuses(
             404, 403, 403, 403, 403, 403, 403, 403, 403

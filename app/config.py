@@ -9,12 +9,13 @@ import re
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from limits.storage import SCHEMES  # type: ignore[attr-defined]  # exported at runtime, not typed
 from pydantic import (
     AliasChoices,
     Field,
+    PlainSerializer,
     SecretStr,
     ValidationInfo,
     field_validator,
@@ -28,6 +29,7 @@ from pydantic_settings import (
 )
 
 from app.domain.connection_health import HealthPolicy
+from app.domain.database_url import POSTGRESQL, DatabaseUrl, dialect, masked, tls_parameters
 from app.domain.event_schema import Envelope
 from app.domain.login_mapping import LOGIN_KEYS
 from app.domain.privacy_statement import valid_privacy_url
@@ -207,7 +209,21 @@ class Settings(BaseSettings):
         return (init_settings, _SecretFiles(settings_cls), env_settings, dotenv_settings)
 
     environment: Literal["dev", "test", "prod"] = "prod"
-    database_url: str = "sqlite+aiosqlite:///data/booking.db"
+    # The URL carries the password of an external database, so it is a secret (class A, also as
+    # DATABASE_URL_FILE; ADR 0143 point 10). ``DatabaseUrl`` is a ``str`` whose repr hides it.
+    database_url: Annotated[DatabaseUrl, PlainSerializer(masked, when_used="always")] = DatabaseUrl(
+        "sqlite+aiosqlite:///data/booking.db"
+    )
+    # ADR 0143 step 2 (class B): the CA that signs the database host's certificate (TLS is
+    # always on, host name checked, for a database on another machine); empty uses the system's.
+    database_ssl_root_cert: Path | None = None
+    # ADR 0143 step 2 (class B): connections kept open per process, tied to the database's limit.
+    database_pool_size: int = Field(default=10, ge=1, le=100)
+    # ADR 0143 step 2 (class C): how long a writer waits for the write lock, and how long a
+    # statement or an open transaction may run on PostgreSQL before the server ends it.
+    database_lock_timeout_ms: int = Field(default=5000, ge=1000, le=60000)
+    database_statement_timeout_s: int = Field(default=30, ge=5, le=300)
+    database_idle_in_transaction_timeout_s: int = Field(default=60, ge=10, le=600)
     log_level: LogLevel = "INFO"
 
     # How clock times are written everywhere (admin agenda, booking pages, messages):
@@ -262,6 +278,9 @@ class Settings(BaseSettings):
     # ADR 0092 (class C, platform): the largest unpacked size (WOFF2 totalSfntSize) of an
     # uploaded font; a family with many glyphs may need more. A fixed rule: at most 64 tables.
     max_font_unpacked_bytes: int = Field(default=2_000_000, ge=256_000, le=8_000_000)
+    # ADR 0136 step 2 (class C, platform): the largest instruction video an organisation may
+    # upload for the test call, in bytes; it is stored in the database and in every backup.
+    max_instruction_video_bytes: int = Field(default=20_000_000, ge=1_000_000, le=100_000_000)
     # ADR 0089, ADR 0099 (class C, platform): the largest configuration document the portal and the
     # API accept, in MB; fonts and closure images make up most of a document. The name stays.
     configuration_package_max_mb: int = Field(default=64, ge=1, le=512)
@@ -874,6 +893,21 @@ class Settings(BaseSettings):
             raise ValueError("rate_limit_storage_uri names an unknown store")
         return value
 
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _database_url_secret(cls, value: object) -> object:
+        """Keep the URL a ``DatabaseUrl`` (hidden repr) and refuse one that picks TLS itself."""
+        if isinstance(value, SecretStr):
+            value = value.get_secret_value()
+        if not isinstance(value, str):
+            return value
+        url = DatabaseUrl(value)
+        if tls_parameters(url):
+            raise ValueError(
+                "DATABASE_URL must not set ssl options; TLS follows the host (ADR 0143)"
+            )
+        return url
+
     @field_validator("tenancy_mode", mode="before")
     @classmethod
     def _empty_tenancy_is_single(cls, value: object) -> object:
@@ -962,6 +996,13 @@ class Settings(BaseSettings):
             if failed:
                 found.append(ProductionProblem(code, variable, message))
 
+        check(
+            dialect(self.database_url) == POSTGRESQL,
+            "database_postgresql",
+            "DATABASE_URL",
+            "PostgreSQL is not allowed in production until backup and retention by the database "
+            "service are built (ADR 0143 step 5)",
+        )
         check(
             self.simulator_enabled,
             "simulator_enabled",

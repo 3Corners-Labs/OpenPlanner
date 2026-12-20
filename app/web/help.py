@@ -251,7 +251,7 @@ TOPICS = (
             "/admin/organisations/{org}/integrations",
             "/admin/organisations/{org}/integrations/contact-center/provisioning",
         ),
-        Permission.INTEGRATIONS_MANAGE,
+        Permission.INTEGRATIONS_VIEW,
     ),
     # ADR 0085: the log destinations of the platform.
     HelpTopic(
@@ -276,6 +276,12 @@ TOPICS = (
         "organisation-settings",
         ("/admin/organisations/{org}/settings",),
         Permission.SETTINGS_ORGANISATION_MANAGE,
+    ),
+    # ADR 0136 step 2: the instruction video of the test call, next to the branding and the texts.
+    HelpTopic(
+        "organisation-instruction",
+        ("/admin/organisations/{org}/instruction",),
+        Permission.BRANDING_MANAGE,
     ),
     HelpTopic(
         "global-texts",

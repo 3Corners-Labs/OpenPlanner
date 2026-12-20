@@ -48,6 +48,7 @@ PERMISSION_LABELS: dict[Permission, str] = {
     Permission.CAPACITY_MANAGE: "authz.permission.capacity_manage",
     Permission.QUEUE_WORK: "authz.permission.queue_work",
     Permission.INTEGRATIONS_MANAGE: "authz.permission.integrations_manage",
+    Permission.INTEGRATIONS_VIEW: "authz.permission.integrations_view",
     Permission.BRANDING_MANAGE: "authz.permission.branding_manage",
     Permission.HOLIDAYS_MANAGE: "authz.permission.holidays_manage",
     Permission.HOLIDAYS_ASSIGN: "authz.permission.holidays_assign",

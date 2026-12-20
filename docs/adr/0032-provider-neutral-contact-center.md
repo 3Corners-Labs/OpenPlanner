@@ -4,7 +4,8 @@ Status: accepted for the organisation connection (2026-11-08, the product owner:
 per organisatie is inderdaad wat moet kunnen"; see *Amendment: the organisation connection*);
 accepted for the next platform (2026-12-19, the product owner: the first contact center after
 Webex Contact Center will be Genesys Cloud, possibly followed by Webex Calling Customer Assist;
-each gets its own ADR, CC-6; Genesys Cloud: ADR 0141). Renumbered from 0021 on
+each gets its own ADR, CC-6; Genesys Cloud: ADR 0141; Webex Calling Customer Assist: ADR
+0145). Renumbered from 0021 on
 2026-10-27: two ADRs were given number 0021 in parallel; ADR 0021 is "Ending the work item of a
 cancelled booking". Extends ADR 0007 and ADR 0018; it replaces their per-group mapping (ADR 0018
 point 1) with the model below. Partly built: steps CC-1 and CC-2 (domain, schema, port and
@@ -150,7 +151,7 @@ parameter) and the field shapes (an https host with at most a port; client id
 | CC-4d | Register the organisation's WxCC subscription at its own address with its own credentials on save, and again on rotating the secret: `ConnectionRegistrar`, `replace_wxcc` (the subscriptions at that address are replaced, so a new secret takes effect); the outcome is audited and shown | #633 | merged |
 | CC-4c | The group form rendered from the adapter's `ProviderDescriptor`: the routing inputs, their order, labels and hints (the routing value's label and hint now in the descriptor too) come from it, with no `if kind` in routes or templates; a new routing is for the only platform with an adapter until CC-6 | #634 | merged |
 | CC-5 | Docs: architecture, dataflow, webhooks, threat model, `scripts/diagrams/content.py`. Describes what CC-1 to CC-3 built (webhooks and threat model largely came with CC-3, #626); the organisation connection of CC-4 updates the same places when it lands | #627 | merged |
-| CC-6 | Second platform adapter: Genesys Cloud first (CC-0), then perhaps Webex Calling Customer Assist. Genesys Cloud has its own ADR, 0141, whose step 1 adds the kind and its descriptor without registering it; Webex Calling Customer Assist needs one too | ADR 0141 | follow-up |
+| CC-6 | Second platform adapter: Genesys Cloud first (CC-0), then perhaps Webex Calling Customer Assist. Genesys Cloud has its own ADR, 0141, whose step 1 adds the kind and its descriptor without registering it; Webex Calling Customer Assist needs one too. Deliberately later (2026-12-20, the product owner): this step, like dropping the old `wxcc_*` columns a minor after 0.7, does not block v0.7.0 | ADR 0141 | follow-up |
 
 ## Consequences
 

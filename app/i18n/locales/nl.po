@@ -1468,6 +1468,15 @@ msgstr "Deze tijden overlappen met een bestaand tijdblok op die dag."
 msgid "admin.form.error.override_conflict"
 msgstr "Voor deze datum bestaat al een afwijkende bezetting die hiermee botst."
 
+msgid "admin.done.zone_changed"
+msgstr "De tijdzone is opgeslagen. De weekblokken behouden hun lokale tijden en vallen daardoor op andere momenten dan eerder."
+
+msgid "admin.hours.week_zone"
+msgstr "De tijden zijn lokale tijden in {zone}."
+
+msgid "admin.hours.gap_notice"
+msgstr "Op {day} gaan de klokken in {zone} vooruit van {starts} naar {ends}. Deze blokken van die dag raken het uur dat niet bestaat: {blocks}. Een blok dat daarin eindigt, eindigt om {starts}; een blok dat daarin begint, begint om {ends}; een blok dat er helemaal in valt, vindt niet plaats."
+
 msgid "admin.hours.title"
 msgstr "Bezetting per week"
 
@@ -1665,6 +1674,18 @@ msgstr "Routeringswaarde voor het Genesys Cloud-werkitem"
 
 msgid "admin.field.genesys_routing_value_hint"
 msgstr "Genesys Cloud routeert hierop. Leeg: het webadres van de dienst."
+
+msgid "admin.contact_center.webex_calling_customer_assist"
+msgstr "Webex Calling Customer Assist"
+
+msgid "admin.field.webex_calling_destination"
+msgstr "Nummer van de Customer Assist-wachtrij"
+
+msgid "admin.field.webex_calling_destination_hint"
+msgstr "Het nummer dat de browser van de deelnemer belt, zoals ingeschakeld voor click-to-call in Control Hub."
+
+msgid "admin.field.webex_calling_routing_value"
+msgstr "Routeringswaarde (niet gebruikt door dit platform)"
 
 msgid "admin.field.contact_center_task_kind"
 msgstr "Soort taak in het contactcenter"
@@ -5024,6 +5045,15 @@ msgstr "Niet gevonden: geen geheim ingesteld, of het webhookadres bereikt OpenPl
 msgid "admin.integrations.outcome.network_refused"
 msgstr "Geweigerd om het netwerk: voor dit adres geldt een lijst met toegestane netwerken. Die bevat de reeksen van het platform, niet het adres van deze server, dus deze test kan daar niet slagen; de afleveringen van het platform zelf wel."
 
+msgid "admin.integrations.outcome.portal_refuses"
+msgstr "De naam van de portal serveert geen webhooks, zoals het hoort."
+
+msgid "admin.integrations.outcome.portal_serves"
+msgstr "De naam van de portal serveert nog steeds /webhooks/*: de webhookhost is niet de enige naam die webhooks aanneemt. Laat de naam van de portal ze met een 404 weigeren (de regel van de proxy, docs/install.md, of die van uw eigen proxy)."
+
+msgid "admin.integrations.delivery.seen"
+msgstr "De applicatie zag de aanroep komen van {address}. Een lijst met toegestane netwerken moet dit adres bevatten, of het adres van de keten ervoor, zodra die het doorgeeft."
+
 msgid "admin.integrations.outcome.rate_limited"
 msgstr "Te veel verzoeken; probeer het over een minuut opnieuw."
 
@@ -6583,6 +6613,9 @@ msgstr "D · organisatie"
 msgid "admin.settings.problem.simulator_enabled"
 msgstr "de simulator mag in productie niet aan staan."
 
+msgid "admin.settings.problem.database_postgresql"
+msgstr "PostgreSQL mag in productie niet voordat back-up en bewaartermijn door de databasedienst gebouwd zijn."
+
 msgid "admin.settings.problem.tenancy_shared_unfinished"
 msgstr "gedeelde modus voor meerdere verwerkingsverantwoordelijken mag in productie pas aan als elke stap van het ontwerp gebouwd is."
 
@@ -6735,6 +6768,15 @@ msgstr "Logniveau TRACE valt terug na hooguit (uren)"
 
 msgid "settings.field.sql_slow_ms.label"
 msgstr "Traceer een databaseopdracht trager dan (milliseconden)"
+
+msgid "settings.field.database_lock_timeout_ms.label"
+msgstr "Een schrijver wacht op het databaseslot hooguit (milliseconden)"
+
+msgid "settings.field.database_statement_timeout_s.label"
+msgstr "PostgreSQL beëindigt een opdracht die langer loopt dan (seconden)"
+
+msgid "settings.field.database_idle_in_transaction_timeout_s.label"
+msgstr "PostgreSQL beëindigt een transactie die niets doet gedurende (seconden)"
 
 msgid "settings.field.log_ship_batch_size.label"
 msgstr "Regels per levering aan een logbestemming (hooguit)"
@@ -9506,6 +9548,9 @@ msgstr "Wacht tot deze boekingen voorbij zijn en verwijder MANAGEMENT_TOKEN_KEY_
 
 msgid "settings.field.max_font_unpacked_bytes.label"
 msgstr "Grootste uitgepakte omvang van een geüpload lettertype (bytes)"
+
+msgid "settings.field.max_instruction_video_bytes.label"
+msgstr "Grootste instructievideo van het proefgesprek (bytes)"
 
 msgid "settings.field.text_import_max_mb.label"
 msgstr "Maximale grootte van een .po-bestand met teksten (MB)"
@@ -16453,3 +16498,93 @@ msgstr "Certificaatcontrole"
 
 msgid "log.event.staff.suspended_inactive"
 msgstr "Medewerker geschorst na lange afwezigheid"
+
+msgid "callpage.instruction.heading"
+msgstr "Kijk eerst: zo werkt het proefgesprek"
+
+msgid "callpage.instruction.captions"
+msgstr "Ondertiteling"
+
+msgid "callpage.instruction.transcript"
+msgstr "Lees de tekst van de video"
+
+msgid "admin.tab.instruction"
+msgstr "Instructievideo"
+
+msgid "admin.instruction.title"
+msgstr "Instructievideo van het proefgesprek"
+
+msgid "admin.instruction.page_lead"
+msgstr "Deelnemers kunnen vóór het proefgesprek een korte video bekijken die uitlegt hoe het werkt. Upload per taal de video, de ondertiteling (WebVTT) en een tekstversie. De video wordt alleen getoond als alle drie er zijn; tot die tijd lezen deelnemers dezelfde instructie als tekst. De bestanden blijven op ons eigen adres en er wordt niets van een andere site geladen."
+
+msgid "admin.instruction.complete"
+msgstr "Compleet: deelnemers in deze taal zien de video, met ondertiteling aan en de tekst eronder."
+
+msgid "admin.instruction.incomplete"
+msgstr "Nog niet zichtbaar. Nog nodig: {missing}. Deelnemers lezen de instructie als tekst."
+
+msgid "admin.instruction.stored"
+msgstr "Opgeslagen"
+
+msgid "admin.instruction.kind.video"
+msgstr "Video"
+
+msgid "admin.instruction.kind.captions"
+msgstr "Ondertiteling"
+
+msgid "admin.instruction.kind.transcript"
+msgstr "Tekst van de video"
+
+msgid "admin.instruction.hint.video"
+msgstr "Een MP4- of WebM-bestand van hoogstens {size}. De video start nooit vanzelf."
+
+msgid "admin.instruction.hint.captions"
+msgstr "Een WebVTT-bestand (.vtt) in UTF-8 van hoogstens {size}. De ondertiteling staat standaard aan."
+
+msgid "admin.instruction.hint.transcript"
+msgstr "Een tekstbestand (.txt) in UTF-8 van hoogstens {size}. Scheid alinea's met een lege regel."
+
+msgid "admin.instruction.upload"
+msgstr "{label} uploaden ({language})"
+
+msgid "admin.instruction.remove"
+msgstr "{label} verwijderen ({language})"
+
+msgid "admin.form.error.instruction_video"
+msgstr "Kies een MP4- of WebM-video van hoogstens {size}."
+
+msgid "admin.form.error.instruction_captions"
+msgstr "Kies een WebVTT-bestand in UTF-8 dat met WEBVTT begint, van hoogstens {size}."
+
+msgid "admin.form.error.instruction_transcript"
+msgstr "Kies een tekstbestand in UTF-8 van hoogstens {size}, zonder besturingstekens."
+
+msgid "admin.done.instruction_saved"
+msgstr "Het bestand is opgeslagen."
+
+msgid "admin.done.instruction_removed"
+msgstr "Het bestand is verwijderd."
+
+msgid "authz.permission.integrations_view"
+msgstr "Koppelingen van de organisatie bekijken"
+
+msgid "admin.org_integrations.view.lead"
+msgstr "De koppelingen die uw organisatie zelf heeft ingericht en wat ze gebruikt. U leest hier alleen de stand van zaken: wijzigen en testen doet de beheerder van de installatie. Geheimen worden versleuteld bewaard en nooit getoond."
+
+msgid "admin.org_integrations.view.used_by"
+msgstr "Wat deze koppeling gebruikt"
+
+msgid "admin.org_integrations.view.webex_lead"
+msgstr "Webex Meetings voor de diensten van uw organisatie, en het contactcenter wanneer dat met deze koppeling inlogt."
+
+msgid "admin.org_integrations.view.contact_center_lead"
+msgstr "De koppeling met het contactcenter waar boekingen als taak aankomen."
+
+msgid "admin.org_integrations.view.email_lead"
+msgstr "De mailserver waarmee berichten aan deelnemers worden verstuurd."
+
+msgid "admin.org_integrations.view.sms_lead"
+msgstr "De SMS-dienst voor berichten aan deelnemers."
+
+msgid "admin.org_integrations.view.alerts_lead"
+msgstr "De Webex-bot waarmee meldingen aan het team worden verstuurd."

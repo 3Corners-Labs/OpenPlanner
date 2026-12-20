@@ -5,10 +5,13 @@ Webex connection (``webex_routes``), the contact-center connection (``contact_ce
 and the alert targets (``alert_routes``), after a list of the steps to test them in. Its old
 address, ``/channels``, redirects here.
 
-Every route depends on exactly one ``RequirePermission(integrations.manage)`` (superuser
-only, HANDOVER §6); forms and changes are ``fresh``. Changes are POST forms with the Fetch
-Metadata check, answered with a redirect and a confirmation. Secrets are write-only: the
-password fields are always empty, a blank field keeps the stored secret (ADR 0008).
+Every route depends on exactly one ``RequirePermission``. The page itself asks for
+``integrations.view`` (ADR 0131 O2: the organisation admin reads the state of the connections
+it set up) and shows its forms only to who also holds ``integrations.manage``; every other route
+asks for ``integrations.manage`` (superuser only, HANDOVER §6). Forms and changes are ``fresh``.
+Changes are POST forms with the Fetch Metadata check, answered with a redirect and a
+confirmation. Secrets are write-only: the password fields are always empty, a blank field keeps
+the stored secret (ADR 0008).
 ``ChannelSettingsService`` authorises again, validates and audits.
 
 The test email goes through exactly the server the worker would use (the organisation's own,
@@ -19,7 +22,7 @@ The sender domain check (ADR 0073) looks up SPF, DKIM and DMARC of the sender in
 shows one verdict per record, explained in the admin's words; the records themselves are not
 shown. It is rate-limited like the test email, since it makes the server send DNS queries.
 
-    GET  /admin/organisations/{org}/integrations                   integrations.manage  forms
+    GET  /admin/organisations/{org}/integrations                   integrations.view    forms/state
     GET  /admin/organisations/{org}/channels                       integrations.manage  308 here
     POST /admin/organisations/{org}/channels/{rest}                integrations.manage  308 there
     POST /admin/organisations/{org}/integrations/email             integrations.manage  SMTP
@@ -40,8 +43,15 @@ from starlette.responses import HTMLResponse, RedirectResponse, Response
 from app.adapters.contact_centers import DESCRIPTORS
 from app.admin import forms
 from app.admin.alert_routes import alert_view
-from app.admin.authz import AdminContext
-from app.admin.channel_fields import Manage, integrations_url, secret_field, value_of
+from app.admin.authz import AdminContext, require_recent_login
+from app.admin.channel_fields import (
+    Manage,
+    View,
+    integrations_url,
+    may_manage,
+    secret_field,
+    value_of,
+)
 from app.admin.contact_center_routes import (
     CONNECTION_ANCHOR,
     SAVED_DONE,
@@ -50,6 +60,7 @@ from app.admin.contact_center_routes import (
 )
 from app.admin.forms import Field, FormData, moment_label
 from app.admin.integration_views import CONNECTION_STATE_LABELS, installation_of
+from app.admin.integrations_summary_view import summary_page
 from app.admin.pages import Locale, SameOrigin, organisation_header
 from app.admin.pages import page as _page
 from app.admin.webex_routes import WEBEX_ANCHOR, webex_service, webex_view
@@ -428,8 +439,16 @@ def _domain_view(report: DomainReport, _: BoundGettext) -> dict[str, object]:
 
 
 @router.get("/organisations/{org}/integrations", response_class=HTMLResponse)
-async def integrations(request: Request, locale: Locale, org: str, context: Manage) -> Response:
-    """Show the organisation's *Koppelingen*: the steps, mail, SMS, contact center and alerts."""
+async def integrations(request: Request, locale: Locale, org: str, context: View) -> Response:
+    """Show the organisation's *Koppelingen*: the steps, mail, SMS, contact center and alerts.
+
+    Who holds ``integrations.manage`` gets the forms (after a recent login, as every form of the
+    page asks). Who holds only ``integrations.view`` (ADR 0131 O2) gets the read-only page: the
+    state of each connection and what uses it, and nothing else.
+    """
+    if not may_manage(context.principal, org):
+        return await summary_page(request, locale, context, org)
+    require_recent_login(request)
     return await _form_page(request, locale, context, org, {})
 
 
