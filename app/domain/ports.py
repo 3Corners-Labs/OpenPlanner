@@ -20,6 +20,13 @@ from app.domain.api_clients import AccessToken, ApiClient, ApiSettings
 from app.domain.audit import AuditEntry, AuditEvent, AuditFilter, Category, Outcome
 from app.domain.authorization import CustomRole, Scope
 from app.domain.auto_rebooking import ShortfallWatch
+from app.domain.billing import (
+    BillingSubscription,
+    ChangeTiming,
+    CheckoutResult,
+    CheckoutStart,
+    FetchedSubscription,
+)
 from app.domain.booking import (
     Booking,
     BookingStatus,
@@ -1172,6 +1179,55 @@ class StaffDirectory(Protocol):
         self, user_id: str, actions: Collection[StaffAction], lifespan_seconds: int
     ) -> None:
         """Mail the person a link that asks for ``actions``, valid for ``lifespan_seconds``."""
+        ...
+
+
+class BillingProvider(Protocol):
+    """The external payment provider of a shared installation (ADR 0145 points 1 to 5).
+
+    The provider owns the buyer: checkout, customer portal, invoices, VAT and dunning mails.
+    OpenPlanner sends it only opaque references, the plans' price references and counts, and
+    reads back references, normalised states and dates; never a name, an address or an amount.
+    Every method raises ``IntegrationError`` with a code and no response body. Stripe is the
+    first adapter; another provider is another adapter behind this port.
+    """
+
+    async def start_checkout(
+        self, tenant: str, price: str, success_url: str, cancel_url: str
+    ) -> CheckoutStart:
+        """Open a hosted checkout of ``price`` for the opaque reference ``tenant``.
+
+        The provider asks the billing address and, where there is one, the VAT number itself;
+        nothing is pre-filled.
+        """
+        ...
+
+    async def fetch_checkout(self, reference: str) -> CheckoutResult:
+        """Return what the checkout ``reference`` led to."""
+        ...
+
+    async def fetch_subscription(self, reference: str) -> BillingSubscription:
+        """Return the subscription ``reference`` as the provider has it now."""
+        ...
+
+    async def list_subscriptions(self) -> Sequence[FetchedSubscription]:
+        """Return every subscription OpenPlanner made, for the reconciliation."""
+        ...
+
+    async def customer_portal(self, customer: str, return_url: str) -> str:
+        """Return a one-time link to the provider's customer portal; never stored or logged."""
+        ...
+
+    async def change_price(self, subscription: str, price: str, timing: ChangeTiming) -> None:
+        """Move the subscription to ``price``, at once (prorated) or at the period's end."""
+        ...
+
+    async def cancel_at_period_end(self, subscription: str) -> None:
+        """End the subscription when its paid period ends."""
+        ...
+
+    async def report_usage(self, customer: str, meter: str, count: int, at: datetime) -> None:
+        """Report ``count`` units of ``meter`` (text messages, point 21) for the customer."""
         ...
 
 

@@ -9546,6 +9546,12 @@ msgstr "Een flow die nog nooit actief is geweest kan niet worden gearchiveerd. E
 msgid "admin.form.error.configuration_pool_without_code"
 msgstr "Een capaciteitspool heeft geen code en kan daarom niet in een document worden benoemd. Archiveer de pool en voeg hem opnieuw toe in het portaal, dat hem een code geeft."
 
+msgid "admin.form.error.plan_change_same"
+msgstr "De organisatie heeft dit plan en deze termijn al."
+
+msgid "admin.form.error.plan_change_does_not_fit"
+msgstr "De organisatie heeft meer diensten of medewerkers dan dit plan toestaat. Verwijder er eerst een paar, of kies een groter plan."
+
 msgid "admin.settings.package.passphrase"
 msgstr "Wachtwoordzin"
 

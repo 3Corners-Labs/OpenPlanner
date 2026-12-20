@@ -64,6 +64,22 @@ class TenancyMode(StrEnum):
     """Several controllers, one tenant per organisation, under the conditions of ADR 0138."""
 
 
+class TenantState(StrEnum):
+    """The four states of a tenant (ADR 0138 point 18, fixed on purpose).
+
+    They are the contract between the tenancy and the billing of ADR 0145: billing derives
+    which one a tenant in billing mode ``psp`` is in, and ADR 0138 step 5 stores and applies it.
+    """
+
+    ACTIVE = "active"
+    RESTRICTED = "restricted"
+    """No new bookings, the portal read-only, booked appointments go ahead."""
+    SUSPENDED = "suspended"
+    """Logins refused, participant pages answer 404."""
+    TERMINATED = "terminated"
+    """Suspended, and erased after the grace period; a tenant never leaves it."""
+
+
 def hosting_allows_shared(country: str | None) -> bool:
     """Return whether an installation hosted in ``country`` may run in shared mode.
 

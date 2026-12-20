@@ -199,6 +199,10 @@ class ErrorCode(StrEnum):
     """ADR 0121 step 3a: more than one active flow is the default of the entry path."""
     CHANGE_REQUEST_NOT_FOUND = "change_request_not_found"
     """ADR 0023 step 2: no such request of this client, or nothing open to confirm."""
+    PLAN_CHANGE_SAME = "plan_change_same"
+    """ADR 0145 point 15: the plan and term asked for are the tenant's own."""
+    PLAN_CHANGE_DOES_NOT_FIT = "plan_change_does_not_fit"
+    """ADR 0145 point 15: the tenant uses more services or staff seats than the plan allows."""
 
 
 class DomainError(Exception):
