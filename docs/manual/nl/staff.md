@@ -6,8 +6,8 @@ wanneer de persoon voor het laatst heeft ingelogd, actief was en zich heeft afge
 
 Wie u ziet, hangt af van uw eigen rol:
 
-- **Organisatiebeheerder** en **Compliance en privacy**: medewerkers van uw eigen
-  organisaties en hun groepen.
+- **Organisatiebeheerder**, **Beheerder proefomgeving** en **Compliance en privacy**:
+  medewerkers van uw eigen organisaties en hun groepen.
 - **Groepsbeheerder**: medewerkers van uw eigen groepen.
 - **Superuser**: iedereen.
 

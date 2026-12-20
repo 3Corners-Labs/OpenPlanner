@@ -91,6 +91,7 @@ from app.web.authz_labels import PERMISSION_LABELS
 from app.web.charts import Datum
 from app.web.job_labels import JOB_TYPE_LABELS
 from app.web.locale import RequestLocale
+from app.web.organisation_settings import settings_of_organisation
 from app.web.security_policy import PageKind
 from app.web.templates import ENVIRONMENT_LABELS, FragmentResponse, render
 from app.web.update_labels import STATUS_LABELS
@@ -321,15 +322,6 @@ def _settings(request: Request) -> Settings:
     return settings
 
 
-def _organisation_settings(request: Request, organisation: str) -> Settings:
-    """Return one organisation's settings (its class D values over the platform's)."""
-    live = getattr(request.app.state, "live_settings", None)
-    if live is None:
-        return _settings(request)
-    found: Settings = live.for_organisation(live.organisation_id(organisation))
-    return found
-
-
 def _wait_state(_: BoundGettext, minutes: int, settings: Settings) -> tuple[str, str]:
     """Return how ``minutes`` of longest wait compares with the target and the warning (OV-7)."""
     if minutes > settings.queue_wait_warning_minutes:
@@ -366,7 +358,7 @@ async def _queue(request: Request, locale: RequestLocale, principal: Principal) 
             continue
         minutes = int(s.longest_wait.total_seconds() // 60)
         state, tone = _wait_state(
-            locale.gettext, minutes, _organisation_settings(request, s.summary.organisation_slug)
+            locale.gettext, minutes, settings_of_organisation(request, s.summary.organisation_slug)
         )
         rows.append(
             QueueRow(

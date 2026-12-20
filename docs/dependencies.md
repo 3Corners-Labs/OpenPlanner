@@ -131,3 +131,21 @@ engine (`docs/install.md`). Checked 2026-10-29.
 |---|---|---|
 | axllent/mailpit | Catch outgoing mail | MIT |
 | quay.io/keycloak/keycloak | OIDC provider standing in for PingFederate | Apache-2.0 |
+| ghcr.io/openbao/openbao | A secret store of our own for tests: KV version 2 and the Transit engine (ADR 0134 step 2b, ADR 0133 step 2b) | MPL-2.0 |
+
+**OpenBao** (`ghcr.io/openbao/openbao`, MPL-2.0) is the open-source fork of HashiCorp Vault (from its
+last MPL-licensed release), developed under the Linux Foundation (OpenSSF). It is here because the
+Vault KV v2 adapter and the resolver of ADR 0134 and the Transit adapter of ADR 0133 must be
+tested against a real store of the shape customers run: Vault or OpenBao. **Why a separate service
+and not a dependency:** it is a server, run in its own container under the compose profile
+`secret-store` (`deploy/secret-store/`) and on the test cluster
+(`deploy/kubernetes/transip-test/secret-store/`); no Python package, no client library (the adapters
+speak its HTTP API through `httpx`, ADR 0134 point 13), no line of it in the application image, and
+nothing of it in the production shape, so `scripts/check-licenses.sh` and the licence list of
+CLAUDE.md are untouched. MPL-2.0 is file-level copyleft and we neither modify nor link it; the
+image is used as published. **Maintenance
+check, 2026-12-20:** the registry lists 2.7.4 as the newest 2.x release, in a line of minor
+releases (2.6.x to 2.7.x) that continues; it speaks the Vault KV v2 and Transit API that the
+adapters need. Pinned by tag and digest in `docker-compose.yml` and in the cluster manifest, and
+moved together by Renovate (one group, `renovate.json`). The static seal and the one-node raft storage are
+test choices: a production store is the customer's own, and this image is never offered as one.

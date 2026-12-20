@@ -7,7 +7,7 @@ import pytest
 
 from app.domain.admin import AdminService
 from app.domain.booking import Booking, BookingKind, BookingStatus, MeetingRef
-from app.domain.calls import CallState, EventKind, MeetingStatus, apply_event, new_status
+from app.domain.calls import OWN_PAGE, CallState, EventKind, MeetingStatus, apply_event, new_status
 from app.domain.integration import EventOutcome, IntegrationService
 from app.domain.meeting_status_service import MeetingStatusService
 from app.domain.services import BookingService
@@ -167,6 +167,15 @@ async def test_a_trial_step_counts_once_per_booking(
         FactKind.TRIAL_FAILED,
         FactKind.TRIAL_FAILED,
     ]
+
+
+async def test_a_test_call_in_the_page_does_not_use_up_the_trial_join(
+    integration: IntegrationService, uow: InMemoryUnitOfWork
+) -> None:
+    await integration.record(1, EventKind.TRIAL_JOINED, detail=OWN_PAGE)
+    await integration.record(1, EventKind.TRIAL_JOINED)
+
+    assert _kinds(uow) == [FactKind.TRIAL_JOINED]
 
 
 async def test_an_event_without_a_fact_loads_no_booking(

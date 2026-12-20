@@ -254,14 +254,14 @@ class CapacityPoolQueries:
 
         A flow draws on the pool by its current or its draft revision. Flows of groups outside
         ``scope`` are not listed but counted in ``hidden``. A pool that does not exist or lies
-        outside ``scope`` has no flows. The definition is ``drawn_on_by_flows``, the twin of
-        ``app.domain.service_flows.draws_on_pool``.
+        outside ``scope`` has no flows. ``groups`` names their groups. The definition is
+        ``drawn_on_by_flows``, the twin of ``app.domain.service_flows.draws_on_pool``.
         """
         if await self._pool_row(scope, pool_id) is None:
             return PoolFlows()
         drawing = drawn_on_by_flows(pool_id)
-        found = await self._session.scalars(
-            select(ServiceFlowRow.id)
+        found = await self._session.execute(
+            select(ServiceFlowRow.id, ServiceFlowRow.group_id)
             .join(FlowRevisionRow, REVISION_IN_EFFECT)
             .join(GroupRow, GroupRow.id == ServiceFlowRow.group_id)
             .join(OrganisationRow, OrganisationRow.id == GroupRow.organisation_id)
@@ -269,14 +269,16 @@ class CapacityPoolQueries:
             .distinct()
             .order_by(ServiceFlowRow.id)
         )
-        seen = tuple(found)
+        rows = found.all()
+        seen = tuple(flow_id for flow_id, _ in rows)
+        groups = tuple(sorted({group_id for _, group_id in rows}))
         total = await self._session.scalar(
             select(func.count(func.distinct(ServiceFlowRow.id)))
             .select_from(ServiceFlowRow)
             .join(FlowRevisionRow, REVISION_IN_EFFECT)
             .where(*drawing)
         )
-        return PoolFlows(seen, (total or 0) - len(seen))
+        return PoolFlows(seen, (total or 0) - len(seen), groups)
 
     async def archive_capacity_pool(self, scope: Scope, pool_id: int, at: datetime) -> None:
         """Archive a pool; refused while a flow not archived draws on it, by current or draft.
