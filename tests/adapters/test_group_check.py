@@ -1128,7 +1128,7 @@ async def test_the_join_link_is_visited_through_the_guarded_client_not_the_plain
         provider_http=provider,
     )
 
-    await checker.check_group(GROUP, [GROUP])
+    await checker.check_group(GROUP, [GROUP], organisation="demo")
 
     assert [r.url.path for r in visited] == ["/j"]
     assert [r for r in _gets(platforms) if r.url.path == "/j"] == []
