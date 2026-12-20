@@ -19,7 +19,7 @@ it out of its ``repr``.
 import hashlib
 import hmac
 import unicodedata
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
@@ -59,6 +59,32 @@ def guest_check_passed(report: Mapping[str, object] | None) -> bool:
     fact existed holds none and does not count until the next check.
     """
     return report is not None and report.get(GUEST_FACT) is True
+
+
+@dataclass(frozen=True)
+class GuestCheck:
+    """The Service App check that counts for an organisation's guests, and what it found.
+
+    ADR 0123 point 17 with ADR 0131 point 4: the guests of an organisation's call page are minted
+    by the Service App its new meetings go through, so that app's check is the one a service of the
+    organisation needs before it may choose ``embedded``.
+
+    Attributes:
+        own: Whether it is the organisation's own connection's check (on the organisation's
+            *Koppelingen* tab); otherwise the installation's (on the platform's *Koppelingen*).
+        passed: Whether that check minted a guest token (``guest_check_passed``).
+    """
+
+    own: bool
+    passed: bool
+
+
+NO_GUEST_CHECK = GuestCheck(own=False, passed=False)
+"""What counts where nothing can say: the installation's check, which minted no guest."""
+
+GuestCheckOf = Callable[[int | None], Awaitable[GuestCheck]]
+"""The check that counts for an organisation (by id) and what it found (``GuestChecks.of``);
+``None`` is an organisation not stored yet, which has no connection of its own."""
 
 
 GuestKeys = Callable[[], Sequence[bytes]]
