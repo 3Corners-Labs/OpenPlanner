@@ -35,6 +35,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, Query, Request
 from starlette.responses import HTMLResponse, Response
 
+from app.adapters.tenant_audit import BOUNDARY_ACTION
 from app.admin.authz import AdminContext, RequirePermission, admin_service, can_function
 from app.admin.forms import (
     Option,
@@ -130,7 +131,6 @@ from app.domain.storage import (
     FREE_SPACE_LOW,
     STORAGE_EVENT,
 )
-from app.adapters.tenant_audit import BOUNDARY_ACTION
 from app.domain.webex_connection_service import MOVED_EVENT
 from app.i18n import BoundGettext
 from app.web.authz_labels import (

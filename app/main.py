@@ -54,6 +54,7 @@ from app.adapters.releases import update_service
 from app.adapters.senders import configured_senders, fallback_sender
 from app.adapters.signing_keys import EcSigningKeys
 from app.adapters.staff_addresses import StoredAddresses
+from app.adapters.tenant_audit import TenantAudit
 from app.adapters.vendored_files import STATIC_VENDOR, VendoredFile
 from app.admin.display_routes import router as display_router
 from app.admin.reviewed_documents import ReviewedDocuments
@@ -161,7 +162,6 @@ from app.domain.staff_directory_service import DirectorySettings, StaffDirectory
 from app.domain.staff_lifecycle import StaffLifecycleService
 from app.domain.staff_usage import StaffUsage
 from app.domain.system_log import SystemLog
-from app.adapters.tenant_audit import TenantAudit
 from app.domain.tls import public_address
 from app.domain.tls_check import CertificateStatus, TlsWatch
 from app.domain.tls_source import CertificateSourceService

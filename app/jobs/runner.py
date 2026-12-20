@@ -34,6 +34,7 @@ from typing import Protocol
 import structlog
 
 from app.adapters.db.jobs import ClaimedJob
+from app.adapters.tenant_audit import TenantAudit
 from app.domain import booking_changes
 from app.domain.audit import Outcome
 from app.domain.booking import Booking
@@ -72,7 +73,6 @@ from app.domain.purge import purge_booking
 from app.domain.request_dispatch import RequestDispatch
 from app.domain.request_work import RequestWork
 from app.domain.system_log import EventRetention, SystemLog
-from app.adapters.tenant_audit import TenantAudit
 from app.domain.tenant_context import tenant_scope
 from app.domain.tunable import value_of
 from app.i18n import DEFAULT_LOCALE
