@@ -713,13 +713,16 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
     "POST /admin/maintenance/off": {
         "/admin/maintenance/off": statuses(303, 403, 403, 403, 403, 403, 403, 403, 403),
     },
-    # Message channels (SMTP, SMS gateway) per organisation: secrets, so superuser only.
+    # Message channels (SMTP, SMS gateway) per organisation: the forms hold secrets, so the
+    # superuser's alone. ADR 0131 O2 (PO, 2026-12-20): the organisation's own admin, and the
+    # evaluation admin, read the same address as a state page without forms
+    # (``integrations.view``); the auditor and the group admin do not.
     "GET /admin/organisations/{org}/integrations": {
         "/admin/organisations/demo/integrations": statuses(
-            200, 403, 403, 403, 403, 403, 403, 403, 403
+            200, 200, 403, 403, 403, 403, 403, 200, 403
         ),
         "/admin/organisations/andere/integrations": statuses(
-            200, 403, 403, 403, 403, 403, 403, 403, 403
+            200, 403, 403, 200, 403, 403, 403, 403, 200
         ),
         "/admin/organisations/nope/integrations": statuses(
             404, 403, 403, 403, 403, 403, 403, 403, 403

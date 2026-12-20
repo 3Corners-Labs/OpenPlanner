@@ -120,6 +120,7 @@ from app.domain.integration import IntegrationService
 from app.domain.integration_check import IntegrationCheckService
 from app.domain.integration_health import IntegrationHealthService
 from app.domain.integration_overview import IntegrationOverviewService
+from app.domain.integrations_summary import IntegrationsSummaryService
 from app.domain.log_destination_service import LogDestinationService
 from app.domain.login_service import ClaimSettings, LoginService
 from app.domain.maintenance_service import MaintenanceService
@@ -893,6 +894,14 @@ def create_app(
             uow,
             app.state.contact_center_connections,
             app.state.webex_connections,
+            app.state.bot_tokens,
+        )
+        # ADR 0131 O2: the organisation admin's read-only page of the connections it set up.
+        app.state.integrations_summary_service = IntegrationsSummaryService(
+            uow,
+            app.state.admin_service,
+            app.state.webex_connections,
+            app.state.contact_center_connections,
             app.state.bot_tokens,
         )
         # ADR 0132 step 1: what the organisation's contact center needs and holds, read only.
