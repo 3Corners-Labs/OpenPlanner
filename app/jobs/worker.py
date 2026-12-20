@@ -46,7 +46,12 @@ from app.adapters.log_senders import build_sender
 from app.adapters.log_shipping import LogShipper, ship_settings
 from app.adapters.mail_dns import DnsTxtResolver
 from app.adapters.releases import update_service
-from app.adapters.senders import ConfiguredSenders, fallback_mail, fallback_sender
+from app.adapters.senders import (
+    ConfiguredSenders,
+    fallback_mail,
+    fallback_sender,
+    fallback_sender_address,
+)
 from app.adapters.staff_addresses import StoredAddresses
 from app.config import Settings, environment, loose_secret_files
 from app.domain.address_check import AddressWatch
@@ -482,7 +487,7 @@ async def run_worker(
         DnsTxtResolver(),
         SystemLog(uow, clock),
         interval=lambda: timedelta(hours=live.settings.mail_domain_recheck_hours),
-        fallback_sender=lambda: _fallback_address(live.settings),
+        fallback_sender=lambda: fallback_sender_address(live.settings),
     )
     log.info(
         "worker.started",
@@ -651,12 +656,6 @@ async def _watch_domains(watch: DomainWatch) -> None:
         await watch.run()
     except Exception as exc:  # e.g. schema not migrated yet
         log.warning("idp.domain_watch_failed", error=type(exc).__name__)
-
-
-def _fallback_address(settings: Settings) -> str | None:
-    """Return the installation's fallback sender address, or ``None`` without ``SMTP_HOST``."""
-    config = fallback_mail(settings)
-    return config.sender if config is not None else None
 
 
 async def _watch_mail_domains(watch: MailDomainWatch) -> None:

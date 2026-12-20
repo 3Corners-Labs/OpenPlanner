@@ -17,6 +17,7 @@ from app.adapters.senders import (
     SMS_GATEWAYS,
     ConfiguredSenders,
     fallback_mail,
+    fallback_sender_address,
     sms_config,
     smtp_config,
 )
@@ -150,6 +151,16 @@ def test_fallback_mail_logs_in_with_the_environment_credentials(
     assert (config.username, config.password) == ("planner@example.nl", test_pw)
     assert config.starttls
     assert not config.implicit_tls
+
+
+def test_the_fallback_sender_address_exists_only_with_a_mail_server(
+    mail_env: pytest.MonkeyPatch,
+) -> None:
+    mail_env.setenv("MAIL_FROM", "Planner <noreply@example.nl>")
+    assert fallback_sender_address(Settings(environment="dev")) == "Planner <noreply@example.nl>"
+
+    mail_env.delenv("SMTP_HOST")
+    assert fallback_sender_address(Settings(environment="dev")) is None
 
 
 @pytest.mark.parametrize(

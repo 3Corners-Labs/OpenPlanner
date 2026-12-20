@@ -71,6 +71,11 @@ class ConfiguredSenders:
         return SMS_GATEWAYS[config.provider](sms_config(config, secret or ""), self._http)
 
 
+def fallback_sender_address(settings: Settings) -> str | None:
+    """Return the fallback sender (``MAIL_FROM``), or ``None`` when ``SMTP_HOST`` is not set."""
+    return settings.mail_from if settings.smtp_host else None
+
+
 def fallback_mail(settings: Settings) -> SmtpConfig | None:
     """Return the platform's fallback SMTP server, or ``None`` when ``SMTP_HOST`` is not set.
 

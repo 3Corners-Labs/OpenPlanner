@@ -106,7 +106,6 @@ The superuser configures the SMTP server per organisation and can send a test em
 |---|---|---|---|---|---|
 | `reply_to_address` | D organisation (SMTP settings, *Channels*) | none | a valid address, at most 254 characters | `integrations.manage` | Optional; without it no `Reply-To` header |
 | `dkim_selector` | D organisation (SMTP settings, *Channels*) | none | DNS labels (letters, digits, inner hyphens, at most 63 each), at most 253 characters | `integrations.manage` | Optional; without it DKIM is *not checked* |
-
 | `mail_domain_recheck_hours` | C platform | 24 | 1–168 | `settings.platform.manage` | Hours between the worker's re-checks of each sender domain (point 6) |
 
 **Fixed on purpose:** the lookup lifetime of 5 seconds per record (three records, one
@@ -137,6 +136,10 @@ checked (SPF, DKIM, DMARC are the three every receiver evaluates).
   lacked: what each verdict means, what to ask the mail provider about alignment, and that
   `internet.nl` is the independent check.
 - `docs/dependencies.md` and `scripts/check-licenses.sh` record `dnspython` (decision 4).
+- The lookups of step 2 run one after the other in the worker's round, each pair at most three
+  lookups of 5 seconds; with a dead resolver and many senders the first round after an upgrade
+  can take minutes, which delays the watches after it and the heartbeat but not the jobs. A cap
+  per round or concurrent lookups is added when an installation shows the need.
 - Step 2 adds `MailDomainWatch` (`app/domain/mail_domain_watch.py`), the table
   `mail_domain_checks` (migration 0124, reversible: the downgrade drops it and the next round
   starts from a new baseline), the Transaction methods `get_mail_domain_checks`,

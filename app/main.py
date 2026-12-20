@@ -52,7 +52,12 @@ from app.adapters.log_shipping import LogShipper, LogTester, SenderFactory, ship
 from app.adapters.mail_dns import DnsTxtResolver
 from app.adapters.oidc import Guard, OidcConfig, OidcIdentityProvider, claim_mapping
 from app.adapters.releases import update_service
-from app.adapters.senders import ConfiguredSenders, fallback_mail, fallback_sender
+from app.adapters.senders import (
+    ConfiguredSenders,
+    fallback_mail,
+    fallback_sender,
+    fallback_sender_address,
+)
 from app.adapters.signing_keys import EcSigningKeys
 from app.adapters.staff_addresses import StoredAddresses
 from app.adapters.vendored_files import STATIC_VENDOR, VendoredFile
@@ -823,7 +828,7 @@ def create_app(
             app.state.admin_service,
             senders,
             txt_resolver,
-            lambda: live().mail_from if live().smtp_host else None,
+            lambda: fallback_sender_address(live()),
             production=settings.environment == "prod",
             plaintext_relay_allowed=settings.smtp_plaintext_relay_allowed,
         )

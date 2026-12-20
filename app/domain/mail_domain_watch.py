@@ -28,9 +28,9 @@ from app.domain.mail_domain import (
     MailDomainCheck,
     Verdict,
     check_domain,
-    sender_domain,
+    sender_target,
 )
-from app.domain.ports import Clock, MailDomainResolver, UnitOfWork
+from app.domain.ports import Clock, MailDomainResolver, Transaction, UnitOfWork
 from app.domain.system_log import SystemLog
 
 EVENT = "mail.domain_check"
@@ -97,10 +97,10 @@ class MailDomainWatch:
             domain, selector = target
             report = await check_domain(self._resolver, domain, selector or None)
             after = _merged(before, report, selector, self._clock.now())
-            async with self._uow.locked() as tx:
+            async with self._uow.locked() as tx:  # the verdicts and their event, or neither
                 await tx.save_mail_domain_check(after)
+                await self._report(tx, before, after)
             checked.append(after)
-            await self._report(before, after)
         stale = [key for key in stored if key not in targets]
         if stale:
             async with self._uow.locked() as tx:
@@ -113,32 +113,39 @@ class MailDomainWatch:
         async with self._uow.read() as tx:
             organisations = await tx.list_organisations(Scope(everything=True))
             settings = [await tx.get_channel_settings(o.id) for o in organisations]
-        targets: dict[_Target, None] = {}
-        for channels in settings:
-            for stored in channels:
-                if isinstance(stored.config, SmtpSettings):
-                    domain = sender_domain(stored.config.sender_address)
-                    targets[(domain, stored.config.dkim_selector or "")] = None
+        found = [
+            sender_target(stored.config.sender_address, stored.config.dkim_selector)
+            for channels in settings
+            for stored in channels
+            if isinstance(stored.config, SmtpSettings)
+        ]
         fallback = self._fallback_sender()
         if fallback:
-            targets[(sender_domain(fallback), "")] = None
-        return [target for target in targets if target[0]]
+            found.append(sender_target(fallback, None))
+        return list(dict.fromkeys(target for target in found if target is not None))
 
-    async def _report(self, before: MailDomainCheck | None, after: MailDomainCheck) -> None:
+    async def _report(
+        self, tx: Transaction, before: MailDomainCheck | None, after: MailDomainCheck
+    ) -> None:
         """Write one event per record that got worse, and one when the domain is clean again."""
         if before is None:
             return
         for (record, old), (_, new) in zip(before.verdicts, after.verdicts, strict=True):
             if is_worse(old, new):
-                await self._system_log.record(
+                await self._system_log.record_in(
+                    tx,
                     EVENT,
                     Outcome.FAILURE,
                     reason=new.value,
                     detail=f"domain:{after.domain},record:{record.value}",
                 )
         if before.finding in _PROBLEMS and after.finding in _CLEAN:
-            await self._system_log.record(
-                EVENT, Outcome.SUCCESS, reason=Verdict.OK.value, detail=f"domain:{after.domain}"
+            await self._system_log.record_in(
+                tx,
+                EVENT,
+                Outcome.SUCCESS,
+                reason=Verdict.OK.value,
+                detail=f"domain:{after.domain}",
             )
 
 

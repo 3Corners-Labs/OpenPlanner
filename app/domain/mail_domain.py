@@ -208,6 +208,16 @@ def sender_domain(address: str) -> str:
     return bare.rpartition("@")[2].lower().rstrip(".")
 
 
+def sender_target(address: str, selector: str | None) -> tuple[str, str] | None:
+    """Return the domain and DKIM selector a sender is checked as, or ``None`` without a domain.
+
+    The one rule of the check on demand and of the worker's re-check: the domain of the sender
+    address, lower case, and the selector (``""`` when none is set).
+    """
+    domain = sender_domain(address)
+    return (domain, selector or "") if domain else None
+
+
 async def check_domain(
     resolver: "MailDomainResolver", domain: str, selector: str | None
 ) -> DomainReport:
