@@ -69,6 +69,19 @@ def test_lines_still_unread_in_a_rolled_file_come_first(tmp_path: Path) -> None:
     assert source.read_new() == ["next"]
 
 
+def test_a_rolled_file_is_finished_also_past_one_read(tmp_path: Path) -> None:
+    append(tmp_path, "before\n")
+    source = FileProxyLog(tmp_path)
+    source.read_new()
+    backlog = [f"line {n:06d} " + "x" * 90 for n in range(READ_MAX // 50)]  # about 2 x READ_MAX
+    append(tmp_path, "".join(line + "\n" for line in backlog))
+
+    os.rename(tmp_path / LOG_NAME, tmp_path / "proxy-1.log")
+    append(tmp_path, "after the roll\n")
+
+    assert source.read_new() == [*backlog, "after the roll"]
+
+
 def test_a_line_longer_than_a_read_is_skipped_not_waited_for(tmp_path: Path) -> None:
     source = FileProxyLog(tmp_path)
     source.read_new()

@@ -69,8 +69,14 @@ class FileProxyLog:
         for rolled in self._path.parent.glob(f"{self._path.stem}-*{self._path.suffix}"):
             with rolled.open("rb") as file:
                 if os.fstat(file.fileno()).st_ino == self._inode:
+                    # To its end, READ_MAX at a time: the file is closed and at most the roll size.
+                    lines: list[str] = []
                     file.seek(self._offset)
-                    return self._take(file.read(READ_MAX))
+                    while chunk := file.read(READ_MAX):
+                        before = self._offset
+                        lines += self._take(chunk)
+                        file.seek(self._offset if self._offset > before else before + len(chunk))
+                    return lines
         return []
 
     def _take(self, chunk: bytes) -> list[str]:
