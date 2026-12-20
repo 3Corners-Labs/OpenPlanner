@@ -50,9 +50,11 @@ STARTED = "wallboard.session_started"
 REFUSED = "wallboard.session_refused"
 """Audit action of a request refused for its address; at most one per link and period."""
 REFUSAL_ALERT = "wallboard.refusal_alert"
-"""System event of the first refusal of a link, when it is for the address: someone should ask who
-runs the screen. A link refused for another reason first (used up, expired) has had its first
-refusal, so a later address refusal is the audit event ``REFUSED`` only (ADR 0117 point 20)."""
+"""System event of the first recorded refusal of a link, when it is for the address: someone should
+ask who runs the screen. The first request with a link records a refusal of any kind (used, expired,
+switched off), a screen's session only an address refusal; a link whose first request was refused
+has had its first recorded refusal, so a later address refusal is the audit event ``REFUSED``
+only (ADR 0117 point 20)."""
 
 
 @dataclass(frozen=True)
@@ -92,17 +94,18 @@ class WallboardLinkService:
         default_networks: The organisation's default ACL (``reporting_wallboard_link_networks``,
             class D), parsed; an empty tuple is any network.
         max_days: ``reporting_wallboard_link_max_days`` (class C), read each time.
+        system_log: Writes the one-off warning for the first refusal of a link (last argument).
     """
 
     def __init__(
         self,
         uow: WallboardLinkUnitOfWork,
         admin: AdminService,
-        system_log: SystemLog,
         clock: Clock,
         enabled: Callable[[int], bool],
         default_networks: Callable[[int], tuple[str, ...]],
         max_days: Callable[[], int],
+        system_log: SystemLog,
     ) -> None:
         """Store the collaborators."""
         self._uow = uow

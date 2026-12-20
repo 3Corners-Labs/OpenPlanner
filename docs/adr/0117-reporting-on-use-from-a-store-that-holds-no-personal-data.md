@@ -4,7 +4,7 @@ Status: accepted (2026-11-06, PR #558), requested by the product owner (open poi
 are merged (the domain, the store and the facts, rollup and retention, the reports with their charts, the
 *Team* view, export, machine API, digest, log lines, the wallboard and display links). One follow-up is
 not built and is listed under the build status: S2 (team utilisation, which needs a staffed-seconds
-fact).
+fact). It is deliberately left for later (decided 2026-12-20) and does not block v0.7.0.
 Extends
 ADR 0102 (what remains after a purge; step 4 is its first statistics table), ADR 0014
 (authorisation), ADR 0023 (machine API), ADR 0047 (admin structure), ADR 0042 (settings) and
