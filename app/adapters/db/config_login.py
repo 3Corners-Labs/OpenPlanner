@@ -28,13 +28,14 @@ from app.adapters.db.config_common import (
     row_or_refuse,
     seal,
 )
-from app.adapters.db.identity_providers import key_name, secret_name
+from app.adapters.db.identity_providers import key_name
 from app.adapters.db.models import (
     IdentityProviderDomainRow,
     IdentityProviderKeyRow,
     IdentityProviderRow,
     OrganisationRow,
 )
+from app.adapters.db.record_names import idp_secret_name
 from app.adapters.signing_keys import EcSigningKeys
 from app.domain import configuration_v1_names as names
 from app.domain.configuration_changes import Change, ChangeAction
@@ -104,7 +105,7 @@ async def read_identity_providers(
     for row, slug in rows:
         fields = {name: getattr(row, name) for name in _PROVIDER_FIELDS}
         fields["client_secret"] = opened(
-            box, secret_name(row.key), row.secret_nonce, row.secret_ciphertext
+            box, idp_secret_name(row.key), row.secret_nonce, row.secret_ciphertext
         )
         found.setdefault(slug, []).append(
             Entity(
@@ -142,7 +143,7 @@ def _write_client_secret(
     if value is None:
         row.secret_nonce = row.secret_ciphertext = None
         return
-    row.secret_nonce, row.secret_ciphertext = seal(box, secret_name(key), value)
+    row.secret_nonce, row.secret_ciphertext = seal(box, idp_secret_name(key), value)
 
 
 async def write_identity_provider(

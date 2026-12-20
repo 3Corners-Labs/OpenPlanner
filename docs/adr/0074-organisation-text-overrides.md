@@ -1,8 +1,9 @@
 # 0074. Organisation text overrides
 
-Status: accepted (2026-10-30), partly built (step 1; step 2 open). Builds the organisation layer promised by ADR 0004
-§4 and §7, ADR 0009 and ADR 0022 (which deferred the editor). The global (superuser) layer of
-ADR 0004 and the `.po` export and import stay unbuilt.
+Status: accepted (2026-10-30), built (step 1; the organisation layer). Builds the organisation layer promised by ADR 0004
+§4 and §7, ADR 0009 and ADR 0022 (which deferred the editor). The global (superuser) layer, the `.po`
+export and import and locales added in the portal are the same work as step 4 of ADR 0004 and are
+built there (product owner, 2026-12-19: still wanted; the two ADRs are one open step, kept in ADR 0004).
 Note (2026-11-01 review): §8's assumption is settled: the editor is at organisation → Overview
 → Texts (`app/web/navigation.py`).
 
@@ -77,7 +78,7 @@ on rows is needed.
 | Step | What | PR | State |
 |---|---|---|---|
 | 1 | Table, allow-list, cached `OverrideSource`, wiring in pages and messages, editor, manual, threat model | #168 | merged |
-| 2 | Global (superuser) layer, `.po` export and import, revision counter | | follow-up |
+| 2 | Global (superuser) layer, `.po` export and import, revision counter: moved to ADR 0004 step 4 (the revision counter is replaced by the 5 s re-read of point 5) | | superseded |
 
 ## Consequences
 

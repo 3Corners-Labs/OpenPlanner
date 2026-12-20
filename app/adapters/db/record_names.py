@@ -12,6 +12,7 @@ from app.domain.integration_check import (
     organisation_registrations_report,
     organisation_service_app_report,
 )
+from app.domain.secret_references import SecretField
 
 
 def bot_credential_name(organisation_id: int | None) -> str:
@@ -71,3 +72,40 @@ def organisation_reports(organisation_id: int) -> tuple[str, ...]:
 def channel_secret_name(organisation_id: int, channel: ChannelKind) -> str:
     """Return the record name a channel secret is sealed under."""
     return f"channel:{organisation_id}:{channel.value}"
+
+
+def idp_secret_name(key: str) -> str:
+    """Return the record name an identity provider's client secret is sealed under."""
+    return f"idp:{key}:secret"
+
+
+def log_destination_secret_name(destination_id: int) -> str:
+    """Return the record name a log destination's credential is sealed under."""
+    return f"logdest:{destination_id}:secret"
+
+
+def secret_record_name(field: SecretField, owner: int | str) -> str:
+    """Return the record name a secret field is sealed under, for the owner it belongs to.
+
+    The one tie between a field that may come from a secret store (ADR 0134 point 8) and the
+    record it replaces: the resolver of the store asks here, and a test checks every field.
+
+    Args:
+        field: The secret field.
+        owner: An organisation's id for a channel, the contact-center or the Webex connection;
+            the provider's key for an identity provider; the destination's id for a log
+            destination.
+    """
+    match field:
+        case SecretField.EMAIL_CHANNEL:
+            return channel_secret_name(int(owner), ChannelKind.EMAIL)
+        case SecretField.SMS_CHANNEL:
+            return channel_secret_name(int(owner), ChannelKind.SMS)
+        case SecretField.CONTACT_CENTER_CLIENT:
+            return contact_center_credential_name(int(owner))
+        case SecretField.WEBEX_CLIENT:
+            return webex_credential_name(int(owner))
+        case SecretField.IDP_CLIENT:
+            return idp_secret_name(str(owner))
+        case SecretField.LOG_DESTINATION:
+            return log_destination_secret_name(int(owner))

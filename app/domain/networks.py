@@ -16,9 +16,10 @@ Python, no framework: the web layer passes the address the server derived.
 """
 
 import ipaddress
+import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, urlsplit
 
 from app.domain.errors import DomainError, ErrorCode
 
@@ -115,6 +116,58 @@ def networks_of(text: str, *, maximum: int, field: str = NETWORKS_FIELD) -> tupl
             are more than ``maximum`` different ones.
     """
     return parse_networks(split_entries(text), maximum=maximum, field=field)
+
+
+MAX_HOST_LENGTH = 253
+_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+HOST_NAME = re.compile(rf"^(?=.{{1,{MAX_HOST_LENGTH}}}$){_LABEL}(?:\.{_LABEL})*$")
+"""A host name or IPv4 address: dot-separated labels of letters, digits and inner hyphens."""
+
+MAX_ORIGIN_LENGTH = 200
+"""The longest address of an outbound service an administrator may enter: an input rule."""
+
+
+def parse_https_origin(
+    address: str, *, allow_path: bool = False, max_length: int = MAX_ORIGIN_LENGTH
+) -> SplitResult:
+    """Split the address of an outbound service; refuse what parsers may read differently.
+
+    The one rule for "an ``https`` address an administrator typed" (ADR 0134): scheme ``https``,
+    a host name or IPv4 address (``HOST_NAME``), an optional numeric port, no credentials, no
+    query, no fragment (not even a bare ``?`` or ``#``), no square bracket (``urlsplit`` would
+    read the text between brackets as the host), and no white space, control character or
+    backslash anywhere, which ``urlsplit`` would silently drop or a client read otherwise.
+    Whether the host is public is
+    not decided here (``host_is_public``).
+
+    Args:
+        address: The text as typed.
+        allow_path: Whether a path is part of the address (an API base) or the address is
+            the origin alone.
+        max_length: The longest accepted address.
+
+    Raises:
+        ValueError: The address is not one. The callers choose their own error and field.
+    """
+    if len(address) > max_length or any(c.isspace() or not c.isprintable() for c in address):
+        raise ValueError("address")
+    if any(c in address for c in "\\?#[]") or not address.isascii():
+        raise ValueError("address")
+    parts = urlsplit(address)
+    host = parts.hostname
+    _ = parts.port
+    if (
+        parts.scheme != "https"
+        or not host
+        or not HOST_NAME.fullmatch(host)
+        or parts.username is not None
+        or parts.password is not None
+        or parts.query
+        or parts.fragment
+        or (not allow_path and parts.path not in ("", "/"))
+    ):
+        raise ValueError("address")
+    return parts
 
 
 def host_is_public(url: str) -> bool:

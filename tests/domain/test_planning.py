@@ -648,3 +648,60 @@ async def test_the_own_queue_stays_while_an_active_flow_dispatches_to_it(
         if stored.current is not None and not stored.current.legacy:
             uow.state.flows[flow_id] = replace(stored, state=FlowState.ARCHIVED)
     assert await planning.update_settings(SUPER, "demo", replace(away, horizon_days=10))
+
+
+# --- a contact-center group needs somewhere to dispatch to (ADR 0043 point 1) ----------------
+
+
+def _planning_with(uow: InMemoryUnitOfWork, available: bool) -> PlanningService:
+    async def contact_center_available(organisation_id: int) -> bool:
+        return available
+
+    clock = FixedClock(NOW)
+    return PlanningService(
+        uow, clock, AdminService(uow, clock), contact_center_available=contact_center_available
+    )
+
+
+async def test_switching_to_the_contact_center_needs_a_connection(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    """The choice is refused for an organisation with neither its own connection nor the
+    installation's; the group stays on its own queue and nothing is audited as changed."""
+    uow.state.groups[1] = replace(uow.state.groups[1], dispatch_kind=DispatchKind.OPENPLANNER_QUEUE)
+    current = settings_of(uow.state.groups[1])
+    away = replace(current, dispatch_kind=DispatchKind.CONTACT_CENTER)
+
+    with pytest.raises(DomainError, match="contact_center_unavailable: dispatch_kind"):
+        await _planning_with(uow, available=False).update_settings(SUPER, "demo", away)
+
+    assert uow.state.groups[1].dispatch_kind is DispatchKind.OPENPLANNER_QUEUE
+    assert await _planning_with(uow, available=True).update_settings(SUPER, "demo", away) == [
+        "dispatch_kind"
+    ]
+
+
+async def test_a_group_that_is_on_the_contact_center_already_stays_editable(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    """The default kind is the contact center: only the switch is checked, never a save of
+    other settings, or an organisation that has no connection could not edit its groups."""
+    current = settings_of(uow.state.groups[1])
+    assert current.dispatch_kind is DispatchKind.CONTACT_CENTER
+
+    changed = await _planning_with(uow, available=False).update_settings(
+        SUPER, "demo", replace(current, horizon_days=10)
+    )
+
+    assert changed == ["horizon_days"]
+
+
+async def test_leaving_the_contact_center_never_needs_a_connection(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    current = settings_of(uow.state.groups[1])
+    queue = replace(current, dispatch_kind=DispatchKind.OPENPLANNER_QUEUE)
+
+    assert await _planning_with(uow, available=False).update_settings(SUPER, "demo", queue) == [
+        "dispatch_kind"
+    ]

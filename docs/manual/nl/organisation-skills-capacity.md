@@ -60,6 +60,17 @@ wijziging geldt vanaf het volgende verzoek dat wordt opgepakt of gestart. Elke w
 scherm en op de pagina van een medewerker komt in de [auditlog](audit.md), met de codes van de
 vaardigheden en nooit met een naam.
 
+### Wat een persoon mag oppakken, en waarom
+
+Onder de vaardigheden staat op de pagina van de medewerker de tabel **Wat deze persoon mag
+oppakken**, per organisatie. Daarin staat elke flow die nu actief is, per dienst, met de
+vaardigheden die het werk vraagt en het antwoord **Ja**, of **Nee: mist** met de ontbrekende
+vaardigheden. Een onderwerp dat vaardigheden aan een flow toevoegt, heeft een eigen rij. De
+tabel gaat alleen over vaardigheden: ze zegt niet of de persoon de wachtrij van een dienst mag
+openen, want dat volgt uit de rechten. Een flow die nog een concept is of is gearchiveerd, staat
+er niet in. U ziet de tabel met het recht om medewerkers te bekijken; ze verandert mee met de
+vaardigheden die u toekent, bij het volgende openen van de pagina.
+
 ## Capaciteitspools
 
 Per pool toont de lijst de vaardigheden die iedere getelde medewerker heeft en de flows die

@@ -72,7 +72,10 @@ de melding van de provider zelf.
 Ziet u een gele melding dat de meegeleverde identiteitsprovider **niet volledig gekoppeld** is,
 dan draait Keycloak wel maar mist de server een instelling; de melding noemt welke. Dat lost
 de serverbeheerder op (runbook, *Bundled identity provider*); tot dan ontbreken de knoppen. De
-superuser ziet de stand ook op **Systeemstatus**, onder *Medewerkerbeheer*.
+superuser ziet de stand ook op **Systeemstatus**, onder *Medewerkerbeheer*. Elke beheerder die
+Systeemstatus leest ziet daarboven welke identiteitsprovider medewerkers aanmeldt
+(*Identiteitsprovider van het platform*); de superuser krijgt ook een verwijzing naar het runbook
+(*Opening the admin console*), omdat de beheerconsole van de provider zelf niet openbaar is.
 
 ## Filters
 
@@ -95,6 +98,16 @@ gewist en verdwijnt als de persoon wordt gewist.
 
 Klik op een naam. U ziet de toegang, de tijden en de recente activiteit uit de auditlog:
 logins, afmeldingen en wijzigingen, binnen uw eigen organisaties of groepen.
+
+## Wat een persoon mag oppakken
+
+De sectie **Wat deze persoon mag oppakken** op de pagina van een medewerker laat per organisatie
+zien bij welke actieve flows van de diensten die u mag zien de persoon werk kan oppakken, en zo
+niet, welke vaardigheden ontbreken. Achter een *Nee* staan altijd de ontbrekende vaardigheden;
+een onderwerp dat vaardigheden aan een flow toevoegt, heeft een eigen rij. De tabel gaat alleen
+over vaardigheden: of de persoon de wachtrij van een dienst mag openen, volgt uit de rechten.
+Vaardigheden geeft u op dezelfde pagina onder **Vaardigheden**; de volledige uitleg staat bij
+[Vaardigheden en capaciteit](organisation-skills-capacity.md).
 
 ## Tijden
 
