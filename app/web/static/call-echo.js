@@ -27,6 +27,7 @@
   var session = 0; // moves when a test starts or the check ends; an older answer is dropped
   var timer = 0;
   var recorder = null;
+  var destination = null; // where the recording is played into; made in the click, see prepare
   var supported = false;
 
   // One step shows at a time. Focus that was inside the block (the button just pressed goes away
@@ -58,6 +59,7 @@
       output.pause();
       output.srcObject = null;
     }
+    destination = null;
     show("idle");
   }
 
@@ -78,13 +80,20 @@
     return Promise.resolve(true);
   }
 
+  // In the participant's click: the audio element starts on a silent stream. A browser that wants a
+  // gesture for sound lets it play later, when the recording is fed into that stream seconds on.
+  function prepare() {
+    destination = app.sound.context().createMediaStreamDestination();
+    output.srcObject = destination.stream;
+    output.play().catch(function () {});
+  }
+
   // The recording, decoded and played through the page's audio context to the audio element, as the
   // test sound is.
   function play(bytes, mine) {
     var ctx = app.sound.context();
     return ctx.decodeAudioData(bytes).then(function (buffer) {
-      if (mine !== session) return;
-      var destination = ctx.createMediaStreamDestination();
+      if (mine !== session || !destination) return;
       var source = ctx.createBufferSource();
       source.buffer = buffer;
       source.connect(destination);
@@ -94,7 +103,6 @@
         app.say("say_echo_question");
         steps.question.querySelector("button").focus();
       };
-      output.srcObject = destination.stream;
       show("playing");
       app.say("say_echo_playing");
       return useSpeaker().then(function (chosen) {
@@ -139,6 +147,7 @@
       app.say("say_echo_nomic");
       return;
     }
+    prepare();
     var mine = session;
     var chunks = [];
     try {
