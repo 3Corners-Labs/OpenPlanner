@@ -35,7 +35,15 @@ from app.domain.staff import StaffFilter
 from app.domain.storage import FREE_SPACE_CRITICAL, STORAGE_EVENT
 from app.web.route_dependencies import dependants
 from app.web.widgets import OVERVIEW_PATH, WIDGETS
-from tests.support.admin_site import SAME_ORIGIN, AuditRow, Site, audit_events, post_form, site_uow
+from tests.support.admin_site import (
+    ORG_ADMIN,
+    SAME_ORIGIN,
+    AuditRow,
+    Site,
+    audit_events,
+    post_form,
+    site_uow,
+)
 from tests.support.downloads import AUDITED_DOWNLOADS, address
 from tests.support.privacy_sweep import (
     IMMEDIATE_ITEM,
@@ -462,6 +470,15 @@ async def test_no_marker_leaves_the_allowed_pages_and_every_template_is_swept(
         ("POST /admin/login ok", await post_form(site, "/admin/login", {"identifier": "super"})),
     ):
         assert not marker_leaks(response.text, set()), path
+
+    # ADR 0131 O2: the read-only *Koppelingen* of an organisation admin is a rendering only that
+    # role gets (the superuser sweep above gets the forms), so it is read as that role.
+    reader = site.browser()
+    async with reader.client:
+        await reader.login_as(ORG_ADMIN)
+        integrations = await reader.client.get("/admin/organisations/demo/integrations")
+    assert integrations.status_code == 200
+    assert not marker_leaks(integrations.text, set()), "read-only Koppelingen"
 
     never = sorted(TEMPLATE_NAMES - found.rendered)
     assert never == [], f"templates never rendered with the marker bookings: {never}"
