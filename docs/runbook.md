@@ -624,6 +624,7 @@ Moving docker01 from plain http to this took these steps, all without root, beca
    `internal-ca` and the `idp` service on the `edge` network.
 2. `proxy.env` with `TLS_DOMAIN`, `TLS_INTERNAL=true` and `IDP_UPSTREAM`: then `idp:8080`, since
    ADR 0125 step 2 the provider's fixed address `172.31.240.4:8080`, which the installer writes.
+   From step 3 the proxy refuses a name there.
 3. `docker-compose.override.yml`: `proxy` and `idp` under the profile the installer set
    (`profiles: !override [dev]`), the proxy image pinned by hand
    (`ghcr.io/3corners-labs/openplanner-proxy:<rc>`; the updater pins it only when
@@ -1241,8 +1242,10 @@ it is never in production, ADR 0125 point 5.) Before this step the hops used the
 `scripts/check-proxy.sh` (pass 4) shows it on a real Docker host.
 
 *Moving a host.* After a portal update, bring the checkout to the same release and run the
-installer (`docs/install.md`, *Upgrading*); until then the proxy finds web by its name as before
-and says so in its log. The installer writes `IDP_UPSTREAM` with the address, renders the
+installer (`docs/install.md`, *Upgrading*). Since step 3 the proxy no longer finds web by its
+name: without `WEB_UPSTREAM` from the checkout's `docker-compose.yml`, or with a name in it or in
+`IDP_UPSTREAM`, it refuses to start and says which, so bring the checkout to the release first
+when the update comes from the portal. The installer writes `IDP_UPSTREAM` with the address, renders the
 login, the directory and the database host again and replaces both client secrets
 (`KC_OPENPLANNER_CLIENT_SECRET`, `KC_DIRECTORY_CLIENT_SECRET`) unless the render script made them
 since this step (`KC_CLIENT_SECRETS_PINNED=true` in `secrets/keycloak.env`): whatever answered the

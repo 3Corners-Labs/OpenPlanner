@@ -154,11 +154,15 @@ def test_pass_three_puts_a_hostile_provider_behind_the_route() -> None:
     assert "the proxy passes the detour" in body
     assert body.index("the proxy passes the detour") < body.index("a detour reached the provider")
     assert re.search(
-        r"^start_idp_probe\nexport PROXY_INTERNAL=true PROXY_IDP_UPSTREAM=idp-probe:8080$",
+        r"^start_idp_probe\nexport PROXY_INTERNAL=true "
+        r'PROXY_IDP_UPSTREAM="\$idp_probe_address:8080"$',
         SCRIPT,
         re.M,
     )
     assert re.search(r"^idp_route_checks$", SCRIPT, re.MULTILINE)
+    # ADR 0125 step 3: the proxy refuses a name, so the probe has a fixed address of its own.
+    assert re.search(r"^idp_probe_address=\S+$", SCRIPT, re.MULTILINE)  # compose test: free
+    assert '--ip "$idp_probe_address"' in _body("start_idp_probe")
 
 
 def test_pass_five_runs_the_pinned_keycloak_as_compose_defines_it() -> None:
