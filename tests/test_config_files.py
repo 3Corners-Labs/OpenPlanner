@@ -153,6 +153,7 @@ def test_files_are_only_for_bootstrap_secrets() -> None:
         "oidc_client_secret",
         "keycloak_directory_client_secret",
         "rate_limit_storage_uri",
+        "database_url",
     }
 
 

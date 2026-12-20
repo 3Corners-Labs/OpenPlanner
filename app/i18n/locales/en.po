@@ -6583,6 +6583,9 @@ msgstr "D · organisation"
 msgid "admin.settings.problem.simulator_enabled"
 msgstr "the simulator is not allowed in production."
 
+msgid "admin.settings.problem.database_postgresql"
+msgstr "PostgreSQL is not allowed in production until backup and retention by the database service are built."
+
 msgid "admin.settings.problem.tenancy_shared_unfinished"
 msgstr "shared mode for several data controllers is not allowed in production until every step of its design is built."
 
@@ -6735,6 +6738,15 @@ msgstr "Log level TRACE falls back after at most (hours)"
 
 msgid "settings.field.sql_slow_ms.label"
 msgstr "Trace a database statement slower than (milliseconds)"
+
+msgid "settings.field.database_lock_timeout_ms.label"
+msgstr "A writer waits for the database lock at most (milliseconds)"
+
+msgid "settings.field.database_statement_timeout_s.label"
+msgstr "PostgreSQL ends a statement running longer than (seconds)"
+
+msgid "settings.field.database_idle_in_transaction_timeout_s.label"
+msgstr "PostgreSQL ends a transaction that does nothing for (seconds)"
 
 msgid "settings.field.log_ship_batch_size.label"
 msgstr "Lines per delivery to a log destination (at most)"
