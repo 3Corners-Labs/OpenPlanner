@@ -156,12 +156,12 @@ class PoolStaffingStore(ServiceFlowStore):
             ):
                 continue
             found += [
-                Commitment(("booking", b.id or 0), slot.start, until)
+                Commitment(("booking", b.id or 0), slot.start, until, group_id=slot.group_id)
                 for b in self.state.bookings.values()
                 if b.slot_id == slot.id and b.holds_place
             ]
             found += [
-                Commitment(("proposal", p.id or 0), slot.start, until)
+                Commitment(("proposal", p.id or 0), slot.start, until, group_id=slot.group_id)
                 for p in self.state.proposals.values()
                 if p.slot_id == slot.id
                 and p.is_open

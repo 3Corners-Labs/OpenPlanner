@@ -21,6 +21,8 @@ from app.domain.settings_registry import lookup
 from app.domain.web_transport import BUNDLED_IDP_UPSTREAM
 from tests.support.compose import compose_file
 
+WEB_ADDRESS = compose_file()["services"]["proxy"]["environment"]["WEB_UPSTREAM"]
+"""Web's fixed address and port on edge, as ``docker-compose.yml`` hands it to the proxy."""
 ENTRYPOINT = Path(__file__).parents[2] / "deploy/proxy/entrypoint.sh"
 SH = shutil.which("sh") or "/bin/sh"
 FAKE_CADDY = """#!/bin/sh
@@ -87,6 +89,7 @@ def run(bin_dir: Path, tmp_path: Path, run_seconds: int = 0, **env: str) -> Outc
         "TLS_PORTAL_DIR": str(portal),
         "TLS_PORTAL_POLL_SECONDS": "1",
         "PROXY_STATUS_DIR": str(status),
+        "WEB_UPSTREAM": WEB_ADDRESS,  # what docker-compose.yml always hands the proxy (ADR 0125)
         **env,
     }
     out, err = tmp_path / "stdout", tmp_path / "stderr"
@@ -306,8 +309,6 @@ def test_operator_files_win_over_the_internal_authority(bin_dir: Path, tmp_path:
 
 IDP_ADDRESS = BUNDLED_IDP_UPSTREAM
 """The bundled identity provider's fixed address and port (ADR 0125 step 2)."""
-WEB_ADDRESS = compose_file()["services"]["proxy"]["environment"]["WEB_UPSTREAM"]
-"""Web's fixed address and port on edge, as ``docker-compose.yml`` hands it to the proxy."""
 ACME = {"TLS_DOMAIN": "a.example.nl", "ACME_EMAIL": "ops@example.nl"}
 COMPOSE = {**ACME, "WEB_UPSTREAM": WEB_ADDRESS}
 """What the proxy gets from ``docker-compose.yml`` and an ACME ``proxy.env``."""
@@ -338,23 +339,35 @@ def test_everything_else_goes_to_web_at_the_address_compose_names(
     assert "warning" not in outcome.stderr
 
 
-def test_an_older_compose_file_falls_back_to_the_name_web_and_says_so(
-    bin_dir: Path, tmp_path: Path
+def test_a_compose_file_without_web_upstream_is_refused(bin_dir: Path, tmp_path: Path) -> None:
+    """ADR 0125 step 3: no fallback to the name web, a minor after the release of step 2."""
+    outcome = run(bin_dir, tmp_path, **ACME, WEB_UPSTREAM="")
+
+    assert outcome.returncode == 1
+    assert "WEB_UPSTREAM is required" in outcome.stderr
+    assert "docs/install.md" in outcome.stderr  # where the operator updates the checkout
+    assert outcome.logged == []
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("WEB_UPSTREAM", "web:8000"),
+        ("IDP_UPSTREAM", "idp:8080"),
+        ("IDP_UPSTREAM", "idp.example.nl:8080"),
+        ("WEB_UPSTREAM", "localhost:8000"),
+    ],
+)
+def test_a_name_in_an_upstream_is_refused_not_just_named(
+    bin_dir: Path, tmp_path: Path, name: str, value: str
 ) -> None:
-    """A portal update replaces the image before the checkout: the route must keep working."""
-    outcome = run(bin_dir, tmp_path, **ACME)
+    """ADR 0125 step 3: the host's DNS may answer a name while its container is down."""
+    outcome = run(bin_dir, tmp_path, **{**COMPOSE, name: value})
 
-    assert outcome.returncode == 0
-    assert outcome.web == ["run:web:8000"]
-    assert "WEB_UPSTREAM=web:8000 is a name" in outcome.stderr
-
-
-def test_a_name_in_idp_upstream_works_and_is_named(bin_dir: Path, tmp_path: Path) -> None:
-    """A proxy.env from before ADR 0125 step 2, until the installer writes the address."""
-    outcome = run(bin_dir, tmp_path, **COMPOSE, IDP_UPSTREAM="idp:8080")
-
-    assert outcome.idp == ["run:import /etc/caddy/idp.caddy"]  # which reads IDP_UPSTREAM
-    assert "IDP_UPSTREAM=idp:8080 is a name" in outcome.stderr
+    assert outcome.returncode == 1
+    assert f"{name}={value} is a name" in outcome.stderr
+    assert "ADR 0125" in outcome.stderr
+    assert outcome.logged == []
 
 
 @pytest.mark.parametrize("name", ["IDP_UPSTREAM", "WEB_UPSTREAM"])
@@ -362,6 +375,31 @@ def test_an_upstream_with_an_odd_character_is_refused(
     bin_dir: Path, tmp_path: Path, name: str
 ) -> None:
     outcome = run(bin_dir, tmp_path, **{**COMPOSE, name: f"{IDP_ADDRESS}; respond 200"})
+
+    assert outcome.returncode == 1
+    assert f"{name} must be host:port" in outcome.stderr
+    assert outcome.logged == []
+
+
+@pytest.mark.parametrize("name", ["IDP_UPSTREAM", "WEB_UPSTREAM"])
+@pytest.mark.parametrize(
+    "value",
+    ["10.0.0.5", "8000", "10.0.0.5:", ":8000", "10.0.0.9:8000:9000", "10.0.0.5:80.1", "10..0.5:80"]
+    + [
+        "1.2.3.4.5:8000",
+        "1.2.3:8000",
+        "1.2.3.4.:80",
+        ".1.2.3:80",
+        "1.2.3.4.5.6:80",
+        "10.0.0.5:http",
+        "10.0.0.5:80:90",
+    ],
+)
+def test_an_upstream_that_is_no_address_and_port_is_refused(
+    bin_dir: Path, tmp_path: Path, name: str, value: str
+) -> None:
+    """ADR 0125 step 3: a numeric host and a port, or Caddy fails later on a value that passed."""
+    outcome = run(bin_dir, tmp_path, **{**COMPOSE, name: value})
 
     assert outcome.returncode == 1
     assert f"{name} must be host:port" in outcome.stderr

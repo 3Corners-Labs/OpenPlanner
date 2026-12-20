@@ -28,7 +28,7 @@ from tests.support.admin_site import (
     Site,
     site_uow,
 )
-from tests.support.configuration_package import PACKAGE_PASSPHRASE
+from tests.support.configuration_fixtures import PACKAGE_PASSPHRASE
 from tests.support.downloads import DOWNLOAD_MODULES
 from tests.support.privacy_sweep import LOG_DESTINATION, Fixture, marker_leaks
 

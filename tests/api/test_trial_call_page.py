@@ -1,17 +1,15 @@
-"""The trial call on the call page (ADR 0123 point 9, step 6b) and its abuse cases.
+"""The test call in the call page (ADR 0136) and its abuse cases.
 
-For a service that uses the call page the trial call opens there: the trial meeting (no booking's
-own) is entered through the page, with a guest token the server hands out only while the trial
-call is open. Each case of the threat model's flow section for this step has a test here: a
-service that did not choose the page, the switch off, no session, another browser, a trial call
-that is not open, a cross-site post, the way around the page, and the words that never name the
-video platform. A service that did not choose the page keeps its trial call as before
-(``tests/api/test_trial_pages.py``).
+For a service that uses the call page the trial call is a test call in the page: no meeting, no
+token, no host, no count; the page shows the device check and the echo test. Each case of the
+threat model's flow section for this step has a test here: a service that did not choose the page,
+the switch off, no session, another browser, a test call that is not on offer, and the words that
+never name the video platform. A service that did not choose the page keeps its trial meeting as
+before (``tests/api/test_trial_pages.py``).
 """
 
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from datetime import timedelta
 from typing import Any
 
 import httpx
@@ -22,7 +20,6 @@ from app.adapters.db.models import BookingRow
 from app.adapters.db.uow import SqlUnitOfWork
 from app.adapters.integrations import Integrations
 from app.config import Settings
-from app.domain.call_page import OtherWayOffer
 from app.domain.calls import EventKind
 from app.domain.scheduling import JoinClient
 from app.web.security_policy import CALL_CSP
@@ -34,8 +31,6 @@ from tests.support.domain import NOW
 from tests.support.participant import SAME_ORIGIN, book, confirm_newest, open_link
 
 HOST = "host@example.nl"
-CROSS_SITE = {"origin": "https://elsewhere.example", "sec-fetch-site": "cross-site"}
-TRIAL_LINK = "https://site.webex.com/m/1"
 
 
 @dataclass
@@ -59,20 +54,12 @@ class Site:
         )
 
 
-async def _site(
-    settings: Settings, *, client: JoinClient, option: OtherWayOffer | None = None
-) -> AsyncIterator[Site]:
+async def _site(settings: Settings, *, client: JoinClient) -> AsyncIterator[Site]:
     clock, video = FixedClock(NOW), FakeVideo()
     async with app_client(
         settings, clock, Integrations(None, video, webex_cc(FakeDispatcher()))
     ) as http:
-        await set_group(
-            http,
-            "demo",
-            video_host_email=HOST,
-            join_client=client,
-            embedded_call_webex_option=option,
-        )
+        await set_group(http, "demo", video_host_email=HOST, join_client=client)
         assert (await book(http)).status_code == 303
         base = await open_link(http, await confirm_newest(http))
         yield Site(http, video, clock, base)
@@ -91,9 +78,9 @@ async def site(call_settings: Settings) -> AsyncIterator[Site]:
         yield each
 
 
-async def test_the_trial_call_opens_on_the_call_page_with_the_pages_policy(site: Site) -> None:
-    await site.open_trial()
-
+async def test_the_test_call_is_the_call_page_without_a_meeting_and_with_the_pages_policy(
+    site: Site,
+) -> None:
     page = await site.client.get(f"{site.base}/test/call")
 
     assert page.status_code == 200
@@ -101,40 +88,65 @@ async def test_the_trial_call_opens_on_the_call_page_with_the_pages_policy(site:
     assert page.headers["cache-control"] == "no-store"
     view = Page(page.text)
     root = view.element("data-call")
-    assert root.attrs["data-call-token-url"] == f"{site.base}/test/call/token"
-    assert root.attrs["data-call-staff-url"] == ""  # nobody waits in a trial call
+    assert root.attrs["data-call-token-url"] == ""  # nothing is joined from the test call
+    assert root.attrs["data-call-staff-url"] == ""
+    assert "data-call-sdk" not in root.attrs  # no file of the video platform, ever
     assert view.visible_headings() == ["Proefgesprek"]
-    assert "Open tot" in view.state("start").text()
+    assert "Wanneer" not in view.state("start").text()  # no appointment time
+    assert site.video.created == []
+    assert site.video.guests == []
     # The way back is the trial page, not the appointment's join page.
     assert f'href="{site.base}/test"' in page.text
     assert f'href="{site.base}/join"' not in page.text
 
 
-async def test_the_trial_page_leads_to_the_call_page_and_never_names_the_platform(
+async def test_the_test_call_shows_the_echo_test_where_the_appointment_shows_the_join_button(
     site: Site,
 ) -> None:
-    await site.open_trial()
+    page = (await site.client.get(f"{site.base}/test/call?lang=en")).text
 
+    assert 'data-call-echo-seconds="5"' in page
+    for step in ("idle", "recording", "playing", "question", "heard", "trouble", "unsupported"):
+        assert f'data-call-echo-step="{step}"' in page
+    assert "call-echo.js" in page
+    assert "Record and play back" in page
+    assert "Join the call" not in page  # the one button that joins is not shown
+    appointment = (await site.client.get(f"{site.base}/call?lang=en")).text
+    assert "data-call-echo" not in appointment
+    assert "call-echo.js" not in appointment
+
+
+async def test_the_echo_length_is_the_organisations_setting(call_settings: Settings) -> None:
+    longer = call_settings.model_copy(update={"test_call_echo_seconds": 8})
+    async for each in _site(longer, client=JoinClient.EMBEDDED):
+        page = (await each.client.get(f"{each.base}/test/call")).text
+
+        assert 'data-call-echo-seconds="8"' in page
+
+
+async def test_the_trial_page_leads_to_the_test_call_and_never_names_the_platform(
+    site: Site,
+) -> None:
     trial = await site.client.get(f"{site.base}/test?lang=en")
     page = await site.client.get(f"{site.base}/test/call?lang=en")
 
     assert f'href="{site.base}/test/call"' in trial.text
     assert f'href="{site.base}/test/go"' not in trial.text
+    assert 'method="post"' not in trial.text  # nothing to open
     assert not names_the_supplier(trial.text)
     assert not names_the_supplier(page.text)
     assert "nothing to install" in trial.text
     assert trial.headers["content-security-policy"] != CALL_CSP  # the trial page is no call page
 
 
-async def test_the_trial_meeting_is_created_without_the_platforms_chat(site: Site) -> None:
-    await site.open_trial()
+async def test_posting_to_the_trial_page_makes_no_meeting_for_such_a_service(site: Site) -> None:
+    response = await site.open_trial()
 
-    [request] = site.video.created
-    assert request.join_before_host is True
-    assert request.chat_enabled is False
+    assert response.status_code == 303
+    assert site.video.created == []
 
 
-async def test_a_trial_call_of_a_service_that_did_not_choose_the_page_keeps_the_chat(
+async def test_a_trial_call_of_a_service_that_did_not_choose_the_page_keeps_the_meeting(
     call_settings: Settings,
 ) -> None:
     async for each in _site(call_settings, client=JoinClient.BROWSER):
@@ -146,10 +158,8 @@ async def test_a_trial_call_of_a_service_that_did_not_choose_the_page_keeps_the_
         assert "Webex" in trial.text  # the words of a service that stays on the platform's page
 
 
-async def test_opening_the_page_is_recorded_on_the_timeline_without_the_link(site: Site) -> None:
-    await site.open_trial()
-
-    for _ in range(3):  # a reload loop adds no row: once per trial call
+async def test_opening_the_test_call_is_recorded_once_on_the_timeline(site: Site) -> None:
+    for _ in range(3):  # a reload loop adds no row: once per booking
         await site.client.get(f"{site.base}/test/call")
 
     app: Any = site.client._transport.app  # type: ignore[attr-defined]  # noqa: SLF001
@@ -158,169 +168,72 @@ async def test_opening_the_page_is_recorded_on_the_timeline_without_the_link(sit
     async with SqlUnitOfWork(app.state.engine).read() as tx:
         events = await tx.get_booking_events(booking_id)
     joined = [e for e in events if e.kind is EventKind.TRIAL_JOINED]
-    assert [e.detail for e in joined] == ["embedded"]
-    # A second trial call is a new one: its first opening is recorded again.
-    site.clock.advance(timedelta(minutes=31))
-    await site.open_trial()
-    await site.client.get(f"{site.base}/test/call")
-    await site.client.get(f"{site.base}/test/call")
-    async with SqlUnitOfWork(app.state.engine).read() as tx:
-        again = await tx.get_booking_events(booking_id)
-    assert [e.detail for e in again if e.kind is EventKind.TRIAL_JOINED] == ["embedded"] * 2
-    assert all(TRIAL_LINK not in (e.detail or "") for e in events)
+    assert [e.detail for e in joined] == ["own_page"]
 
 
-async def test_the_page_sends_the_participant_back_when_no_trial_call_is_open(
-    site: Site,
+async def test_the_page_sends_the_participant_back_when_the_test_call_is_off(
+    call_settings: Settings,
 ) -> None:
-    before = await site.client.get(f"{site.base}/test/call")
-    await site.open_trial()
-    site.clock.advance(timedelta(minutes=31))
-    after = await site.client.get(f"{site.base}/test/call")
+    async for each in _site(call_settings, client=JoinClient.EMBEDDED):
+        await set_group(each.client, "demo", trial_call_enabled=False)
 
-    for refused in (before, after):
-        assert refused.status_code == 303
-        assert refused.headers["location"] == f"{site.base}/test"
+        page = await each.client.get(f"{each.base}/test/call")
+
+        assert page.status_code == 303
+        assert page.headers["location"] == f"{each.base}/test"
 
 
-async def test_the_token_is_for_the_trial_meeting_only_while_it_is_open(site: Site) -> None:
-    await site.open_trial()
-
+async def test_there_is_no_token_route_for_the_test_call(site: Site) -> None:
     token = await site.client.post(f"{site.base}/test/call/token", headers=SAME_ORIGIN)
 
-    assert token.status_code == 200
-    body = token.json()
-    assert body["token"] == "guest-token-1"
-    assert body["link"] == TRIAL_LINK  # the trial meeting, no other
-    assert token.headers["cache-control"] == "no-store"
-    assert len(site.video.guests) == 1
-    site.clock.advance(timedelta(minutes=31))
-    closed = await site.client.post(f"{site.base}/test/call/token", headers=SAME_ORIGIN)
-    assert (closed.status_code, closed.json()) == (409, {"error": "not_open"})
-    assert len(site.video.guests) == 1  # a closed trial call mints nothing
-
-
-async def test_no_token_before_a_trial_call_is_opened(site: Site) -> None:
-    token = await site.client.post(f"{site.base}/test/call/token", headers=SAME_ORIGIN)
-
-    assert (token.status_code, token.json()) == (409, {"error": "not_open"})
+    assert token.status_code in (404, 405)
     assert site.video.guests == []
 
 
-async def test_without_the_participants_session_nothing_is_handed_out(site: Site) -> None:
-    await site.open_trial()
+async def test_without_the_participants_session_nothing_is_shown(site: Site) -> None:
     async with site.stranger() as stranger:
         page = await stranger.get(f"{site.base}/test/call")
-        token = await stranger.post(f"{site.base}/test/call/token", headers=SAME_ORIGIN)
 
-    assert page.status_code == token.status_code == 403
-    assert "guest-token" not in token.text
-    assert TRIAL_LINK not in token.text
-    assert site.video.guests == []
+    assert page.status_code == 403
+    assert "data-call-echo" not in page.text
 
 
-async def test_a_cross_site_post_for_a_trial_token_is_refused(site: Site) -> None:
-    await site.open_trial()
-
-    response = await site.client.post(f"{site.base}/test/call/token", headers=CROSS_SITE)
-
-    assert response.status_code in (400, 403)
-    assert site.video.guests == []
-
-
-async def test_a_service_that_did_not_choose_the_page_has_no_trial_call_page(
+async def test_a_service_that_did_not_choose_the_page_has_no_test_call_page(
     call_settings: Settings,
 ) -> None:
     async for each in _site(call_settings, client=JoinClient.CHOICE):
-        await each.open_trial()
         page = await each.client.get(f"{each.base}/test/call")
-        token = await each.client.post(f"{each.base}/test/call/token", headers=SAME_ORIGIN)
 
-        assert page.status_code == token.status_code == 404
-        assert each.video.guests == []
+        assert page.status_code == 404
 
 
-@pytest.mark.parametrize("route", ["get", "post"])
-async def test_the_switch_off_closes_the_trial_call_page_too(
-    demo_settings: Settings, route: str
-) -> None:
+async def test_the_switch_off_closes_the_test_call_page_too(demo_settings: Settings) -> None:
     off = demo_settings.model_copy(update={"embedded_call_enabled": False})
     async for each in _site(off, client=JoinClient.EMBEDDED):
-        await each.open_trial()
-        path = f"{each.base}/test/call" + ("/token" if route == "post" else "")
-        headers = SAME_ORIGIN if route == "post" else {}
-
-        response = await getattr(each.client, route)(path, headers=headers)
+        response = await each.client.get(f"{each.base}/test/call")
 
         assert response.status_code == 404
-        # With the switch off a held ``embedded`` is the redirect again: the trial page says so.
+        # With the switch off a held ``embedded`` is the redirect again: the trial is a meeting.
         trial = await each.client.get(f"{each.base}/test")
-        assert f'href="{each.base}/test/go"' in trial.text
+        assert 'method="post"' in trial.text
+        assert f'href="{each.base}/test/call"' not in trial.text
 
 
-async def test_the_way_around_the_page_is_closed_while_the_services_option_is_hidden(
-    site: Site,
-) -> None:
-    await site.open_trial()
-
+async def test_the_way_around_the_test_call_leads_to_the_test_call(site: Site) -> None:
     around = await site.client.get(f"{site.base}/test/go")
-    page = await site.client.get(f"{site.base}/test/call")
 
     assert around.headers["location"] == f"{site.base}/test/call"
-    assert "/test/go" not in page.text  # no link to the platform's address
 
 
-async def test_the_way_around_the_page_opens_when_the_services_option_allows_it(
-    call_settings: Settings,
-) -> None:
-    async for site in _site(call_settings, client=JoinClient.EMBEDDED, option=OtherWayOffer.ALWAYS):
-        await site.open_trial()
-
-        around = await site.client.get(f"{site.base}/test/go")
-        page = await site.client.get(f"{site.base}/test/call")
-
-        assert around.headers["location"].startswith(TRIAL_LINK)
-        assert f'href="{site.base}/test/go"' in page.text
-
-
-async def test_the_trial_and_the_appointment_share_one_guest(site: Site) -> None:
-    """One guest per booking (ADR 0123 point 7): the trial call mints the booking's own subject."""
-    await site.open_trial()
-    await site.client.post(f"{site.base}/test/call/token", headers=SAME_ORIGIN)
-    await site.client.post(f"{site.base}/test/call/token", headers=SAME_ORIGIN)
-
-    subjects = {subject for subject, _ in site.video.guests}
-
-    assert len(subjects) == 1
-    assert len(site.video.created) == 1  # the appointment's own meeting is not made here
-
-
-async def test_the_page_words_of_a_trial_call_never_send_the_participant_to_an_appointment(
-    site: Site,
-) -> None:
-    """The back link says where it leads (2.4.4) and the states a trial can end in are its own."""
-    await site.open_trial()
-
+async def test_the_test_calls_back_link_says_where_it_leads(site: Site) -> None:
+    """The back link says where it leads (2.4.4): the trial page, never the appointment."""
     english = (await site.client.get(f"{site.base}/test/call?lang=en")).text
     dutch = (await site.client.get(f"{site.base}/test/call?lang=nl")).text
 
-    for text, back, not_open, deleted in (
-        (
-            english,
-            "Back to the trial call page",
-            "The trial call is no longer open.",
-            "The data of this trial call is deleted together with the rest of your appointment",
-        ),
-        (
-            dutch,
-            "Terug naar de proefgesprekpagina",
-            "Het proefgesprek is niet meer geopend.",
-            "De gegevens van dit proefgesprek worden samen met de rest van uw afspraak verwijderd",
-        ),
+    for text, back in (
+        (english, "Back to the trial call page"),
+        (dutch, "Terug naar de proefgesprekpagina"),
     ):
-        assert text.count(f'href="{site.base}/test">{back}</a>') == 3  # left, ended, the foot
-        assert not_open in text
-        assert deleted in text
+        assert f'href="{site.base}/test">{back}</a>' in text
         assert "Back to your appointment" not in text
         assert "Terug naar uw afspraak" not in text
-        assert "Check the time of your appointment" not in text

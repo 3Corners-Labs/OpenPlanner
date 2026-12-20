@@ -225,6 +225,7 @@ SETTING_LABELS: dict[str, str] = {
     "embedded_call_chat_poll_seconds": "settings.field.embedded_call_chat_poll_seconds.label",
     "embedded_call_chat_per_minute": "settings.field.embedded_call_chat_per_minute.label",
     "embedded_call_chat_max_chars": "settings.field.embedded_call_chat_max_chars.label",
+    "test_call_echo_seconds": "settings.field.test_call_echo_seconds.label",
     "embedded_call_display_name": "settings.field.embedded_call_display_name.label",
     "embedded_call_staff_name": "settings.field.embedded_call_staff_name.label",
     "embedded_call_webex_option": "settings.field.embedded_call_webex_option.label",
@@ -277,6 +278,7 @@ CLASS_LABELS: dict[SettingClass, str] = {
 
 PROBLEM_LABELS: dict[str, str] = {
     "simulator_enabled": "admin.settings.problem.simulator_enabled",
+    "evaluation_signup_enabled": "admin.settings.problem.evaluation_signup_enabled",
     "management_token_key": "admin.settings.problem.management_token_key",  # nosec B105 - an i18n key
     "public_base_url": "admin.settings.problem.public_base_url",
     "session_secret": "admin.settings.problem.session_secret",  # nosec B105 - an i18n key
@@ -286,6 +288,7 @@ PROBLEM_LABELS: dict[str, str] = {
     "oidc_incomplete": "admin.settings.problem.oidc_incomplete",
     "update_channel": "admin.settings.problem.update_channel",
     "update_auto_apply": "admin.settings.problem.update_auto_apply",
+    "embedded_call_held": "admin.settings.problem.embedded_call_held",
 }
 """What production would refuse, by the code of ``Settings.production_problems``."""
 

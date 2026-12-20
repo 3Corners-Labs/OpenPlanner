@@ -13,6 +13,7 @@ ROLE_LABELS: dict[Role, str] = {
     Role.GROUP_ADMIN: "authz.role.group_admin",
     Role.AUDITOR: "authz.role.auditor",
     Role.AGENT: "authz.role.agent",
+    Role.EVALUATION_ADMIN: "authz.role.evaluation_admin",
 }
 
 LEVEL_LABELS: dict[Level, str] = {

@@ -19,8 +19,8 @@
 # WEB_UPSTREAM (address:port) is where everything else goes: web's fixed address on edge, set in
 # docker-compose.yml. IDP_UPSTREAM (address:port) adds the route /idp to the bundled identity
 # provider (ADR 0112) at its fixed address, written by the installer; what the route lets through
-# and keeps out is in idp.caddy (ADR 0126). A name works but is named in the log: this host's DNS
-# may answer it while its container is down (ADR 0125).
+# and keeps out is in idp.caddy (ADR 0126). A name is refused: this host's DNS may answer it
+# while its container is down (ADR 0125 step 3); neither is optional, there is no fallback.
 #
 # The proxy's settings from the portal (ADR 0129 step 2) arrive as a document web writes next to
 # the certificate pair (proxy-settings in /portal-certs): which of the host's trusted networks the
@@ -80,20 +80,38 @@ publish_root() {
   done
 }
 
-# upstream NAME VALUE: refuse anything but host:port, since the value goes into the Caddyfile,
-# and say so when it is a name rather than an address (ADR 0125 step 2).
+# upstream NAME VALUE: a numeric host and a port, four dotted numbers, a colon and a port (Caddy still refuses an
+# impossible address or port). A name is refused, not just
+# named: this host's DNS may answer it while its container is down, and what answers receives the
+# traffic (ADR 0125 step 3, after the warning of step 2). The value goes into the Caddyfile, so
+# anything else is refused too, and so is a value without a port, which Caddy would fail on later.
 upstream() {
   case $2 in
     '' | *[!A-Za-z0-9.:_-]*) fail "$1 must be host:port" ;;
-    *[!0-9.:]*) echo "warning: $1=$2 is a name, which this host's DNS may answer while its container is down; docker-compose.yml and scripts/install.sh give its fixed address (ADR 0125)" >&2 ;;
   esac
+  # The port first, so that a numeric host with a named port gets the right message: at most one
+  # colon, a host before it and digits after it.
+  case $2 in
+    :* | *: | *:*[!0-9]*) fail "$1 must be host:port" ;;
+  esac
+  upstream_host=${2%:*}
+  case $upstream_host in
+    *[!0-9.]*) fail "$1=$2 is a name, which this host's DNS may answer while its container is down; name its fixed address (docker-compose.yml, scripts/install.sh; ADR 0125)" ;;
+    .* | *. | *..*) fail "$1 must be host:port" ;;
+  esac
+  case $2 in
+    *:*) ;;
+    *) fail "$1 must be host:port" ;;
+  esac
+  upstream_dots=$(printf '%s' "$upstream_host" | tr -cd '.')
+  [ "${#upstream_dots}" -eq 3 ] || fail "$1 must be host:port"
 }
 
-# A docker-compose.yml from before ADR 0125 step 2 sets no WEB_UPSTREAM: this image then finds
-# web by its name as the earlier one did, until the checkout of this release is in place (a
-# portal update replaces the image before the operator updates the checkout; docs/install.md,
-# Upgrading). The fallback goes a minor later (ADR 0116: expand, then contract).
-WEB_UPSTREAM=${WEB_UPSTREAM:-web:8000}
+# docker-compose.yml gives the proxy web's fixed address (ADR 0125 step 2). A checkout from
+# before that sets none, and the image no longer finds web by its name (step 3, a minor after the
+# release that carried step 2; ADR 0116: expand, then contract): update the checkout first.
+[ -n "${WEB_UPSTREAM:-}" ] \
+  || fail "WEB_UPSTREAM is required: the checkout's docker-compose.yml is older than this image; update it (docs/install.md, Upgrading)"
 upstream WEB_UPSTREAM "$WEB_UPSTREAM"
 export WEB_UPSTREAM
 
