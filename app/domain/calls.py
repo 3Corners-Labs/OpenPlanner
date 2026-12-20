@@ -375,8 +375,10 @@ redirect are written by different processes, so the entry can carry an earlier t
 click. Fixed on purpose (ADR 0076 step 2): it covers clock and delivery skew, not a policy."""
 
 
-def trial_nobody_entered(events: Sequence[BookingEvent], now: datetime, limit: timedelta) -> bool:
-    """Return whether the trial link was followed ``limit`` ago and nobody entered since.
+def trial_unanswered_click(
+    events: Sequence[BookingEvent], now: datetime, limit: timedelta
+) -> datetime | None:
+    """Return when the trial link was followed, if nobody entered ``limit`` after it.
 
     The signal of ADR 0076 step 2: the participant pressed the link of the trial call
     (``trial_joined``, the latest click decides) and Webex has not reported them in the meeting
@@ -385,10 +387,13 @@ def trial_nobody_entered(events: Sequence[BookingEvent], now: datetime, limit: t
     nothing. Once the trial meeting is deleted after the click (``trial_deleted``) the signal
     is over: nobody can be waiting in it, and the timeline keeps the facts. Derived from the
     timeline at render, never stored.
+
+    Returns:
+        The time of the latest click while the signal holds, else ``None``.
     """
     clicks = [e.at for e in events if e.kind is EventKind.TRIAL_JOINED]
     if not clicks or now - max(clicks) < limit:
-        return False
+        return None
     click = max(clicks)
     earlier = [at for at in clicks if at < click]
     since = click - TRIAL_ENTRY_SLACK
@@ -404,7 +409,7 @@ def trial_nobody_entered(events: Sequence[BookingEvent], now: datetime, limit: t
             event.at >= since and not any(at <= event.at for at in earlier)
         )
 
-    return not any(answers(e) for e in events)
+    return None if any(answers(e) for e in events) else click
 
 
 @dataclass(frozen=True)

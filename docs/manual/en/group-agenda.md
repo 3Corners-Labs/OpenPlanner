@@ -60,6 +60,12 @@ center task goes wrong:
 - **Timeline**: what happened to the meeting and the task. Each event shows the version of
   OpenPlanner that wrote it, so on a test environment that updates often you can tell an error
   of an older version. *Version unknown* means it was written before OpenPlanner kept it.
+- **The whole journey**: one list of the booking's events, jobs and requests, in order of
+  time. A job stands at the moment it ran or is planned to run. *Problems only* keeps what went
+  wrong: a meeting, trial meeting or task that failed, a task that could not be ended, a booking
+  that fell back to the own queue, an integration error, a failed job (for example a message that
+  did not arrive), a refused or failed request, and the note that nobody entered the trial call.
+  Every step that went wrong carries the word *Problem*, not only a colour.
 - **Trial call, nobody entered**: a warning above the timeline. It shows when the participant
   followed the trial call's link and, after the wait set for the organisation (see its settings),
   Webex has reported nobody in the call, usually a guest in the lobby or on the question about the

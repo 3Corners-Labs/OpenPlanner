@@ -1,12 +1,16 @@
 """The signal *the link was followed, nobody entered the trial call* (ADR 0076 step 2)."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
-from app.domain.calls import BookingEvent, EventKind, trial_nobody_entered
+from app.domain.calls import BookingEvent, EventKind, trial_unanswered_click
 from tests.support.domain import NOW
 
 LIMIT = timedelta(minutes=3)
 FOLLOWED = NOW
+
+
+def _nobody_entered(events: list[BookingEvent], now: datetime, limit: timedelta) -> bool:
+    return trial_unanswered_click(events, now, limit) is not None
 
 
 def _event(kind: EventKind, after: timedelta = timedelta(0), detail: str = "") -> BookingEvent:
@@ -16,20 +20,20 @@ def _event(kind: EventKind, after: timedelta = timedelta(0), detail: str = "") -
 def test_no_signal_before_the_link_was_followed() -> None:
     events = [_event(EventKind.TRIAL_CREATED)]
 
-    assert not trial_nobody_entered(events, NOW + timedelta(hours=1), LIMIT)
+    assert not _nobody_entered(events, NOW + timedelta(hours=1), LIMIT)
 
 
 def test_no_signal_while_the_wait_is_not_over() -> None:
     events = [_event(EventKind.TRIAL_JOINED, detail="browser")]
 
-    assert not trial_nobody_entered(events, FOLLOWED + timedelta(minutes=2), LIMIT)
+    assert not _nobody_entered(events, FOLLOWED + timedelta(minutes=2), LIMIT)
 
 
 def test_signal_once_the_wait_is_over_without_an_entry() -> None:
     events = [_event(EventKind.TRIAL_JOINED, detail="browser")]
 
-    assert trial_nobody_entered(events, FOLLOWED + LIMIT, LIMIT)
-    assert trial_nobody_entered(events, FOLLOWED + timedelta(hours=1), LIMIT)
+    assert _nobody_entered(events, FOLLOWED + LIMIT, LIMIT)
+    assert _nobody_entered(events, FOLLOWED + timedelta(hours=1), LIMIT)
 
 
 def test_an_entry_after_the_click_clears_the_signal() -> None:
@@ -38,7 +42,7 @@ def test_an_entry_after_the_click_clears_the_signal() -> None:
         _event(EventKind.TRIAL_ENTERED, timedelta(minutes=5)),
     ]
 
-    assert not trial_nobody_entered(events, FOLLOWED + timedelta(hours=1), LIMIT)
+    assert not _nobody_entered(events, FOLLOWED + timedelta(hours=1), LIMIT)
 
 
 def test_an_entry_a_moment_before_the_click_is_recorded_counts_too() -> None:
@@ -48,7 +52,7 @@ def test_an_entry_a_moment_before_the_click_is_recorded_counts_too() -> None:
         _event(EventKind.TRIAL_JOINED, detail="browser"),
     ]
 
-    assert not trial_nobody_entered(events, FOLLOWED + timedelta(hours=1), LIMIT)
+    assert not _nobody_entered(events, FOLLOWED + timedelta(hours=1), LIMIT)
 
 
 def test_a_host_in_the_trial_call_is_not_the_participant() -> None:
@@ -57,7 +61,7 @@ def test_a_host_in_the_trial_call_is_not_the_participant() -> None:
         _event(EventKind.TRIAL_ENTERED, timedelta(minutes=1), detail="host"),
     ]
 
-    assert trial_nobody_entered(events, FOLLOWED + timedelta(hours=1), LIMIT)
+    assert _nobody_entered(events, FOLLOWED + timedelta(hours=1), LIMIT)
 
 
 def test_no_signal_once_the_trial_meeting_is_deleted() -> None:
@@ -67,7 +71,7 @@ def test_no_signal_once_the_trial_meeting_is_deleted() -> None:
         _event(EventKind.TRIAL_DELETED, timedelta(minutes=20)),
     ]
 
-    assert not trial_nobody_entered(events, FOLLOWED + timedelta(hours=1), LIMIT)
+    assert not _nobody_entered(events, FOLLOWED + timedelta(hours=1), LIMIT)
 
 
 def test_a_click_after_the_deletion_is_flagged_again() -> None:
@@ -77,7 +81,7 @@ def test_a_click_after_the_deletion_is_flagged_again() -> None:
         _event(EventKind.TRIAL_JOINED, timedelta(hours=2), detail="browser"),
     ]
 
-    assert trial_nobody_entered(events, FOLLOWED + timedelta(hours=3), LIMIT)
+    assert _nobody_entered(events, FOLLOWED + timedelta(hours=3), LIMIT)
 
 
 def test_the_latest_click_decides() -> None:
@@ -88,8 +92,8 @@ def test_the_latest_click_decides() -> None:
         _event(EventKind.TRIAL_JOINED, timedelta(minutes=30), detail="browser"),
     ]
 
-    assert trial_nobody_entered(events, FOLLOWED + timedelta(minutes=34), LIMIT)
-    assert not trial_nobody_entered(events, FOLLOWED + timedelta(minutes=32), LIMIT)
+    assert _nobody_entered(events, FOLLOWED + timedelta(minutes=34), LIMIT)
+    assert not _nobody_entered(events, FOLLOWED + timedelta(minutes=32), LIMIT)
 
 
 def test_an_entry_of_an_earlier_visit_does_not_answer_a_new_click() -> None:
@@ -100,7 +104,7 @@ def test_an_entry_of_an_earlier_visit_does_not_answer_a_new_click() -> None:
         _event(EventKind.TRIAL_JOINED, timedelta(seconds=30), detail="browser"),
     ]
 
-    assert trial_nobody_entered(events, NOW + timedelta(seconds=30) + LIMIT, LIMIT)
+    assert _nobody_entered(events, NOW + timedelta(seconds=30) + LIMIT, LIMIT)
 
 
 def test_an_entry_after_the_second_click_answers_it() -> None:
@@ -111,4 +115,16 @@ def test_an_entry_after_the_second_click_answers_it() -> None:
         _event(EventKind.TRIAL_ENTERED, timedelta(seconds=40)),
     ]
 
-    assert not trial_nobody_entered(events, NOW + timedelta(hours=1), LIMIT)
+    assert not _nobody_entered(events, NOW + timedelta(hours=1), LIMIT)
+
+
+def test_the_signal_names_the_click_it_holds_for() -> None:
+    events = [
+        _event(EventKind.TRIAL_JOINED, detail="browser"),
+        _event(EventKind.TRIAL_JOINED, timedelta(minutes=1), detail="browser"),
+    ]
+
+    assert trial_unanswered_click(events, NOW + timedelta(hours=1), LIMIT) == NOW + timedelta(
+        minutes=1
+    )
+    assert trial_unanswered_click(events, NOW + timedelta(minutes=2), LIMIT) is None
