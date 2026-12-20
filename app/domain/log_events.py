@@ -2385,6 +2385,20 @@ _AUDIT = (
         "nobody knows means the link leaked: revoke it on the wallboard page.",
     ),
     _e(
+        "wallboard.refusal_alert",
+        _SYS,
+        "outcome",
+        "reason",
+        "A display link was refused from an unexpected address for the first time: {reason}.",
+        "The first request of a display link from a network outside its list (`network`) or "
+        "from another address than the one it is pinned to (`pin`); written once per link, "
+        "next to the audit event `wallboard.session_refused` that follows every hour (ADR 0117 "
+        "point 20). The detail names the link; the address is not recorded and nothing was "
+        "changed.",
+        "Ask who runs the screen. A screen whose address changed needs a new link; an address "
+        "nobody knows means the link leaked: revoke it on the wallboard page.",
+    ),
+    _e(
         "staff.created",
         _AUD,
         "outcome",

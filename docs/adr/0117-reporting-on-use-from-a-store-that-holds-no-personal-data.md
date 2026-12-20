@@ -2,9 +2,9 @@
 
 Status: accepted (2026-11-06, PR #558), requested by the product owner (open point O16). Partly built: steps 1 to 14
 are merged (the domain, the store and the facts, rollup and retention, the reports with their charts, the
-*Team* view, export, machine API, digest, log lines, the wallboard and display links). Two follow-ups are
-not built and are listed under the build status: the alert on a refused display screen and S2 (team
-utilisation, which needs a staffed-seconds fact).
+*Team* view, export, machine API, digest, log lines, the wallboard and display links). One follow-up is
+not built and is listed under the build status: S2 (team utilisation, which needs a staffed-seconds
+fact).
 Extends
 ADR 0102 (what remains after a purge; step 4 is its first statistics table), ADR 0014
 (authorisation), ADR 0023 (machine API), ADR 0047 (admin structure), ADR 0042 (settings) and
@@ -462,9 +462,9 @@ organisation's settings sub-tab); the exact topic is fixed in `settings_registry
 | 14 | Display links: creation, hash, expiry, revocation, kiosk session, audit, manual and threat model | #711 | merged |
 
 **Open points after step 14 (not lost, each a follow-up):**
-- *Alert on a refused display screen* (point 20): a refusal for network or pin is one audit event per link and hour (`wallboard.session_refused`, reason only, no address), but the ADR's alert to the organisation admins is not built. `ALERT_RULES` alerts are a start and an end event; a refusal has no end, so it needs its own rule (for example an hourly count like `ActivityAlert`) and a decision on where it shows.
 - *S2 team utilisation* (step 7 notes): needs a staffed-seconds fact.
 - Built after step 14 (a follow-up PR, no new decision): the *copy button* of the shown-once link as the island `op-copy-link` (`app/web/static/copy-link.js`, entry in `docs/islands.md`, button rendered `hidden`, the field stays the fallback and the clipboard refusal selects the field), and the axe run on the screen of a display link (`e2e/tests/admin-wallboard.spec.ts` makes a link, opens its address in a second browser and checks `/display`). The specs run in CI only.
+- Built after step 14 (a follow-up PR; the assumptions are the product owner's to change): the *alert on a refused display screen* (point 20). The first refusal of a link for network or pin writes one system event `wallboard.refusal_alert` (`failure`, reason `network` or `pin`, detail `link:<id>`, at the link's organisation and group), next to the audit event `wallboard.session_refused` that follows every hour. It is a one-off warning like `planner.changes_alert` (`app/domain/activity_alert.py`), not an alert of ADR 0061: a refusal has no end, so a start-and-end alert would stay open forever. It shows in the audit log of whoever may read that organisation's, and is shipped with the other system events (ADR 0034); a banner or an e-mail to the organisation admins is not built. No new setting: the once-per-link rule is the threshold.
 
 **Build order (agreed with the product owner, 2026-11-08):** 1, 2, 4, 5, then 3, then 6 to 14. The
 *Volume* screen of step 5 needs only the booking facts of step 2, so the first visible screen comes

@@ -2852,6 +2852,9 @@ msgstr "Automatisch voorstel voor een nieuwe tijd"
 msgid "audit.event.contact_reveals_alert"
 msgstr "Veel verzoeken om contactgegevens door één persoon"
 
+msgid "audit.event.wallboard_refusal_alert"
+msgstr "Displaylink geweigerd vanaf een onverwacht adres"
+
 msgid "admin.audit.detail.planner_move"
 msgstr "afspraak verplaatst door een planner"
 
@@ -16066,6 +16069,9 @@ msgstr "Weergavescherm geopend"
 
 msgid "log.event.wallboard.session_refused"
 msgstr "Weergavescherm geweigerd"
+
+msgid "log.event.wallboard.refusal_alert"
+msgstr "Weergavescherm voor het eerst geweigerd"
 
 msgid "log.event.queue.not_picked_up"
 msgstr "Boeking niet opgepakt"
