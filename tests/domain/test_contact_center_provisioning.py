@@ -1,4 +1,7 @@
-"""Planning an organisation's contact center (ADR 0132 step 1): the model and the service."""
+"""Planning an organisation's contact center (ADR 0132 steps 1-2): the model, the prefix rules
+and what *Apply* takes from a plan."""
+
+from dataclasses import replace
 
 from app.domain.contact_center import (
     ContactCenterCapabilities,
@@ -8,15 +11,25 @@ from app.domain.contact_center import (
     TaskKind,
 )
 from app.domain.contact_center_provisioning import (
+    ApplyStop,
     Found,
     Inventory,
     ObjectKind,
     ObjectState,
+    PlanLine,
+    PlanProblem,
+    ProvisioningPlan,
     Wanted,
+    apply_stop,
     carries_prefix,
     compare,
     default_prefix,
+    plan_digest,
     plan_kinds,
+    prefixes_overlap,
+    ready_to_apply,
+    to_create,
+    valid_prefix,
 )
 
 WXCC = ContactCenterKind.WEBEX_CC
@@ -43,11 +56,50 @@ def wanted(kind: ObjectKind, name: str, match: str | None = None, detail: str = 
 # The model ------------------------------------------------------------------------------------
 
 
-def test_the_default_prefix_is_the_slug_in_upper_case_within_bounds() -> None:
+def test_the_default_prefix_is_the_slug_in_upper_case_without_hyphens_within_bounds() -> None:
     assert default_prefix("demo") == "DEMO"
-    assert default_prefix("een-heel-lange-organisatienaam") == "EEN-HEEL-LANGE-ORGAN"
-    assert default_prefix("abcdefghijklmnopqrs-t") == "ABCDEFGHIJKLMNOPQRS"
+    assert default_prefix("acme-demo") == "ACMEDEMO"
+    assert default_prefix("een-heel-lange-organisatienaam") == "EENHEELLANGEORGANISA"
+    assert default_prefix("abcdefghijklmnopqrs-t") == "ABCDEFGHIJKLMNOPQRST"
     assert default_prefix("a") == "AA"
+    assert default_prefix("-") == "OP"
+
+
+def test_every_default_prefix_is_a_valid_one() -> None:
+    for slug in ("demo", "acme-demo", "a", "-", "x-1", "een-heel-lange-organisatienaam"):
+        assert valid_prefix(default_prefix(slug)), slug
+
+
+def test_a_prefix_is_two_to_twenty_upper_case_letters_digits_and_underscores() -> None:
+    assert valid_prefix("DEMO")
+    assert valid_prefix("DEMO_2")
+    assert valid_prefix("A1")
+    assert valid_prefix("A" * 20)
+    assert not valid_prefix("A")
+    assert not valid_prefix("A" * 21)
+    assert not valid_prefix("demo")
+    assert not valid_prefix("ACME-DEMO")
+    assert not valid_prefix("ACME DEMO")
+    assert not valid_prefix("ÉÉN")
+    assert not valid_prefix("")
+
+
+def test_an_equal_prefix_overlaps() -> None:
+    assert prefixes_overlap("DEMO", "DEMO")
+
+
+def test_a_prefix_that_continues_another_with_an_underscore_overlaps_it() -> None:
+    assert prefixes_overlap("DEMO_X", "DEMO")
+
+
+def test_a_prefix_that_another_continues_with_an_underscore_overlaps_it() -> None:
+    assert prefixes_overlap("DEMO", "DEMO_X")
+
+
+def test_a_prefix_that_only_starts_with_another_does_not_overlap_it() -> None:
+    assert not prefixes_overlap("DEMOS", "DEMO")
+    assert not prefixes_overlap("DEMO", "DEMOS")
+    assert not prefixes_overlap("ACME", "DEMO")
 
 
 def test_a_name_carries_the_prefix_only_when_it_continues_it_with_a_separator() -> None:
@@ -137,3 +189,72 @@ def test_a_name_a_group_chose_without_the_prefix_is_marked() -> None:
 
     assert line.state is ObjectState.MISSING
     assert not line.carries_prefix
+
+
+# What Apply takes from a plan -------------------------------------------------------------------
+
+
+def line(
+    kind: ObjectKind, name: str, state: ObjectState, *, own: bool = True, found: str | None = None
+) -> PlanLine:
+    return PlanLine(kind, name, state, found, ("demo",), own)
+
+
+def test_apply_makes_the_missing_objects_with_the_prefix_but_no_entry_point() -> None:
+    plan = ProvisioningPlan(
+        "DEMO",
+        (
+            line(ObjectKind.SKILL, "DEMO_nl", ObjectState.MISSING),
+            line(ObjectKind.TEAM, "DEMO_demo", ObjectState.EXISTS, found="DEMO_demo"),
+            line(ObjectKind.QUEUE, "DEMO_q", ObjectState.IN_THE_WAY, found="DEMO_q"),
+            line(ObjectKind.CHANNEL, "eigen-kanaal", ObjectState.MISSING, own=False),
+            line(ObjectKind.ASSET, "DEMO_openplanner", ObjectState.MISSING),
+            line(ObjectKind.ENTRY_POINT, "DEMO_openplanner_workitem", ObjectState.MISSING),
+        ),
+    )
+    assert [made.name for made in to_create(plan)] == ["DEMO_nl", "DEMO_openplanner"]
+
+
+def test_apply_needs_a_plan_read_whole() -> None:
+    whole = ProvisioningPlan("DEMO", (line(ObjectKind.SKILL, "DEMO_nl", ObjectState.MISSING),))
+    assert ready_to_apply(whole)
+    assert not ready_to_apply(ProvisioningPlan("DEMO", whole.lines, compared=False))
+    assert not ready_to_apply(ProvisioningPlan("DEMO", problem=PlanProblem.UNREADABLE))
+    unknown = (*whole.lines, line(ObjectKind.SITE, "DEMO", ObjectState.UNKNOWN))
+    assert not ready_to_apply(ProvisioningPlan("DEMO", unknown))
+
+
+def test_the_digest_changes_with_what_the_plan_showed() -> None:
+    shown = ProvisioningPlan("DEMO", (line(ObjectKind.SKILL, "DEMO_nl", ObjectState.MISSING),))
+    assert plan_digest(shown) == plan_digest(ProvisioningPlan("DEMO", shown.lines))
+    made = ProvisioningPlan(
+        "DEMO", (line(ObjectKind.SKILL, "DEMO_nl", ObjectState.EXISTS, found="DEMO_nl"),)
+    )
+    assert plan_digest(made) != plan_digest(shown)
+    assert plan_digest(ProvisioningPlan("ACME", shown.lines)) != plan_digest(shown)
+    more = (*shown.lines, line(ObjectKind.SKILL, "DEMO_en", ObjectState.MISSING))
+    assert plan_digest(ProvisioningPlan("DEMO", more)) != plan_digest(shown)
+
+
+def test_the_digest_changes_with_what_apply_would_make_of_a_line() -> None:
+    queue = Wanted(ObjectKind.QUEUE, "DEMO_q", "demo_q", spec=(("routing", "LONGEST"),))
+    skills = replace(queue, spec=(("routing", "SKILLS_BASED"),))
+
+    before = ProvisioningPlan("DEMO", compare([queue], Inventory(()), "DEMO"))
+    after = ProvisioningPlan("DEMO", compare([skills], Inventory(()), "DEMO"))
+
+    assert before.lines == after.lines
+    assert plan_digest(before) != plan_digest(after)
+
+
+def test_one_rule_says_why_apply_would_make_nothing() -> None:
+    missing = ProvisioningPlan("DEMO", (line(ObjectKind.SKILL, "DEMO_nl", ObjectState.MISSING),))
+    made = ProvisioningPlan(
+        "DEMO", (line(ObjectKind.SKILL, "DEMO_nl", ObjectState.EXISTS, found="DEMO_nl"),)
+    )
+    unknown = ProvisioningPlan("DEMO", (line(ObjectKind.SKILL, "DEMO_nl", ObjectState.UNKNOWN),))
+
+    assert apply_stop(missing, writes_allowed=True) is None
+    assert apply_stop(missing, writes_allowed=False) is ApplyStop.DISABLED
+    assert apply_stop(unknown, writes_allowed=True) is ApplyStop.NOT_READY
+    assert apply_stop(made, writes_allowed=True) is ApplyStop.NOTHING

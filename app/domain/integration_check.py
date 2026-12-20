@@ -260,7 +260,11 @@ class IntegrationCheckService:
                 summary.group
                 for summary in await tx.list_groups(Scope(organisations=frozenset({organisation})))
             ]
-        found = await self._checker.check_group(group, peers) if self._checker else None
+        found = (
+            await self._checker.check_group(group, peers, organisation=organisation)
+            if self._checker
+            else None
+        )
         return found, previous
 
     async def _store(self, group: Group, findings: list[Finding]) -> GroupCheck:

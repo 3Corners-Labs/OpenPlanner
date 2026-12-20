@@ -1,10 +1,6 @@
 """Entitlements over HTTP (ADR 0049): the login, the mapping page, the IdP values; A3, A9–A14."""
 
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-
 import httpx
-import pytest
 
 from app.config import Settings
 from app.domain.audit import Outcome
@@ -29,27 +25,6 @@ MIXED = LoginClaims(
     "Mira Mixed",
     entitlements=frozenset({"openplanner:org_admin:demo", "openplanner:auditor:andere"}),
 )
-
-
-@asynccontextmanager
-async def mode_site(settings: Settings, admin_db: str, mode: str) -> AsyncIterator[Site]:
-    """The app with ``OIDC_CLAIM_MODE`` set to ``mode``."""
-    async with running_site(
-        settings.model_copy(update={"oidc_claim_mode": mode}), admin_db
-    ) as running:
-        yield running
-
-
-@pytest.fixture
-async def entitled(settings: Settings, admin_db: str) -> AsyncIterator[Site]:
-    async with mode_site(settings, admin_db, "entitlements") as running:
-        yield running
-
-
-@pytest.fixture
-async def shadow(settings: Settings, admin_db: str) -> AsyncIterator[Site]:
-    async with mode_site(settings, admin_db, "shadow") as running:
-        yield running
 
 
 async def events(site: Site) -> list[tuple[str, str, Outcome, str, str | None, str]]:

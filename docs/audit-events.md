@@ -32,7 +32,7 @@ In this order on the line and in the CSV export; the line adds `labels.*` and
 | `event_id` | `3f2b…` (32 hex) | unique per event; the same id as the row in `audit_events` |
 | `service.name` | `web` | `web` or `worker` |
 | `service.version` | `1.4.0` | `APP_VERSION`; empty in development |
-| `installation` | `acme-prod` | `INSTALLATION_NAME`; empty when not set |
+| `installation` | `acme-prod` | `INSTALLATION_NAME`; the installer writes the host's short name, *System status* warns while it is empty and a log destination exists |
 | `schema` | `openplanner.event/3` | name and version of this schema |
 | `labels.<name>` | `labels.from: "0.3.0"`, `labels.what: "update.request"` | on the line only: each `name:value` part of `detail` as its own field (dots and dashes in the name become `_`, digits become numbers), the bare flags together in `labels.what`, a repeated name with its values comma-separated |
 

@@ -5,17 +5,24 @@ Webex organisation of its own authorises one Service App there and enters it onc
 *Koppelingen*: the client id, the client secret and the refresh token its Webex administrator
 received, and optionally the Webex API host. The secrets are sealed and
 write-only (ADR 0008); the portal sees ``WebexConnection`` only, which says whether a secret is
-set. A contact center of kind ``webex_cc`` takes its tokens from this connection; Meetings follow
-in a later step of the ADR.
+set. A contact center of kind ``webex_cc`` takes its tokens from this connection, and the
+organisation's groups meet through it once it is complete.
+
+The connection also has an address of its own for the video platform's webhooks,
+``/webhooks/webex/{organisation}`` (point 7), signed with a secret the server makes and never
+shows; ``WebhookRegistration`` is what registering it came to (point 8).
 
 ``state_of`` is the one rule for what the card says about it (point 10), and
 ``signs_in_with_webex`` the one rule for whether a contact center signs in with it (points 2-3).
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
 
-from app.domain.contact_center import ContactCenterKind, check_service_app
+from app.domain.contact_center import ContactCenterKind, Registration, check_service_app
+from app.domain.scheduling import Group
 
 WEBEX_FIELD = "webex_connection."
 """Prefix of the field a refusal names: ``webex_connection.<field>``."""
@@ -31,12 +38,21 @@ class WebexConnection:
             default).
         has_client_secret: Whether a client secret is stored.
         has_refresh_token: Whether a refresh token is stored.
+        webhook_secret_at: When the secret of its webhook address was made (point 7); ``None``
+            before one exists.
+        has_previous_webhook_secret: Whether the secret before the last rotation is still held;
+            whether it still verifies is the clock's decision (ADR 0124 point 8).
+        inbound_enabled: Whether its address handles its events (the pause of ADR 0124 point
+            9); off: a verified event is answered 204 and dropped.
     """
 
     client_id: str
     api_base_url: str | None
     has_client_secret: bool
     has_refresh_token: bool
+    webhook_secret_at: datetime | None = None
+    has_previous_webhook_secret: bool = False
+    inbound_enabled: bool = True
 
     @property
     def complete(self) -> bool:
@@ -100,6 +116,40 @@ class WebexUsage:
         return self.via is MeetingsVia.INSTALLATION or (
             self.via is MeetingsVia.OWN and bool(self.groups)
         )
+
+
+REGISTRATION_ORDER = (
+    Registration.FAILED,
+    Registration.GONE,
+    Registration.REFUSED,
+    Registration.NOT_READY,
+    Registration.REPLACED,
+    Registration.REGISTERED,
+    Registration.UNTOUCHED,
+)
+"""The outcomes of a registration from the worst to the best: the card names the worst."""
+
+
+@dataclass(frozen=True)
+class WebhookRegistration:
+    """What registering an organisation's own webhooks came to (ADR 0131 point 8).
+
+    Attributes:
+        meetings: The video platform's webhooks, one set per host account of its groups, at its
+            own address. ``NOT_READY`` when there is nothing to register them with or for: no
+            complete connection, no secret, no host account.
+        contact_center: The subscription of its ``webex_cc`` connection; ``None`` when it has
+            none or the registration did not touch it (a rotation of the Webex secret).
+    """
+
+    meetings: Registration
+    contact_center: Registration | None = None
+
+    @property
+    def outcome(self) -> Registration:
+        """Return the worst of the two outcomes: the one the confirmation names."""
+        found = {self.meetings, *([self.contact_center] if self.contact_center else [])}
+        return next(o for o in REGISTRATION_ORDER if o in found)
 
 
 class MovePlan(StrEnum):
@@ -195,3 +245,13 @@ class WebexConnectionChange:
         """Return the names of the secrets this change replaces (for the audit, never values)."""
         sent = (("client_secret", self.client_secret), ("refresh_token", self.refresh_token))
         return tuple(name for name, value in sent if value)
+
+
+def meeting_hosts(groups: Iterable[Group]) -> tuple[str, ...]:
+    """Return the host accounts of the groups with video, each once, lower case and sorted.
+
+    Each needs its own set of the video platform's webhooks (``hostEmail`` filter, ADR 0131
+    point 8); the registration, its check and ``webhooks-reset --organisation`` go by this list.
+    """
+    found = (g.video_host_email for g in groups if g.video_enabled)
+    return tuple(sorted({h.strip().lower() for h in found if h and h.strip()}))

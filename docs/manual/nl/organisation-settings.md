@@ -41,6 +41,9 @@ bewaart alle onderwerpen samen.
   mijn groepen* op het overzicht zegt of de langste wachttijd binnen het doel blijft; komt die
   boven de grens, dan krijgen wie de wachtrij bedienen één melding, die verdwijnt als de
   wachttijd weer onder de grens is. Het doel mag niet boven de grens liggen.
+- **Wachttijd voor de melding bij het proefgesprek** (1 tot 30 minuten, standaard 3): hoe lang na
+  het volgen van de link van het proefgesprek de afspraak meldt dat niemand het gesprek is
+  binnengekomen. Zie *Verloop* bij de afspraak.
 - **Wijzigingsverzoeken door een bot (met afspraakcode)** en **Tijd om een wijzigingsverzoek te
   bevestigen** (10 tot 1440 minuten, standaard 60): of een bot van het contactcenter voor een
   beller mag vragen een afspraak te annuleren of te verplaatsen. De beller noemt daarvoor het

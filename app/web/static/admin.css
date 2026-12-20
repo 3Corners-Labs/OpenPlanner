@@ -2069,6 +2069,11 @@ fieldset.card {
   text-decoration: none;
 }
 
+/* A button that a script reveals is rendered `hidden`; the display rule above would otherwise show it. */
+.admin .button[hidden] {
+  display: none;
+}
+
 .admin .button:hover {
   border-color: var(--adm-accent-strong);
   background: var(--adm-accent-strong);

@@ -36,8 +36,9 @@ Each part goes through the connection the group's bookings use (ADR 0131 point 1
 probe meetings, the guest and the captions through the organisation's own Webex connection once
 it is complete, else the installation's Service App; the WxCC chain and the probe work item
 through the organisation's own contact-center connection, else the installation's
-(``CheckSides``). The webhooks part checks the installation's addresses; a group that uses an
-organisation's own connection is told that its own addresses are not checked here yet.
+(``CheckSides``). The webhooks part follows the same sides: the installation's addresses for
+what goes through the installation, the organisation's own addresses, platforms and secrets
+for what goes through its own connections (``WebhookSides``), each checked the same way.
 
 Besides the probe meetings and the probe work item nothing is created or deleted at the
 platforms, and the self-test events belong to no booking. A platform that refuses or cannot
@@ -57,11 +58,16 @@ from urllib.parse import parse_qsl, urlsplit
 import httpx
 
 from app.adapters.diagnostics import CheckResult
-from app.adapters.registrations import Expected, Listing, list_registrations
+from app.adapters.registrations import Listing
 from app.adapters.webex_auth import AuthorizedClient, WebexTokens
 from app.adapters.webex_meetings import WebexMeetings
-from app.adapters.webhook_checks import WebhookTargets
-from app.adapters.webhook_selftest import self_test
+from app.adapters.webhook_checks import (
+    WebhookSide,
+    WebhookTargets,
+    installation_side,
+    list_side,
+    send_test_events,
+)
 from app.adapters.wxcc import channel_and_address
 from app.adapters.wxcc_config import GroupRouting, check_group, fetch_config, region_check
 from app.domain.call_client import UsesCallPage, chosen_client
@@ -84,6 +90,7 @@ from app.domain.ports import (
     RequestRecord,
 )
 from app.domain.scheduling import Group, JoinClient
+from app.domain.webex_connection import meeting_hosts
 
 PROBE_TITLE = "OpenPlanner controle"
 """Title of the probe meeting; the host may see it for a second in the Webex calendar."""
@@ -122,6 +129,14 @@ class CheckSides(Protocol):
 
     async def wxcc_side(self, organisation_id: int) -> WxccSide | None:
         """Return the organisation's own contact-center side; ``None`` without one."""
+        ...
+
+
+class WebhookSides(Protocol):
+    """An organisation's own webhook addresses for the group check (ADR 0131 point 13)."""
+
+    async def side(self, organisation_id: int, organisation: str) -> WebhookSide | None:
+        """Return its own targets and clients; ``None`` without a connection of its own."""
         ...
 
 
@@ -178,6 +193,8 @@ class PlatformChecker:
         sleep: Waits between looks at the registry (tests pass one that does not wait).
         organisations: Each organisation's own sides (ADR 0131 point 13); ``None`` checks every
             group through the installation's.
+        webhooks: Each organisation's own webhook addresses (ADR 0131 point 13); ``None``: a
+            group on its organisation's own connection is told they were not checked.
     """
 
     def __init__(
@@ -194,12 +211,14 @@ class PlatformChecker:
         sleep: Sleep = asyncio.sleep,
         uses_page: UsesCallPage | None = None,
         organisations: CheckSides | None = None,
+        webhooks: WebhookSides | None = None,
     ) -> None:
         """Store the collaborators."""
         self._http = http
         self._tokens = tokens
         self._client = AuthorizedClient(http, tokens, request_log) if tokens else None
         self._organisations = organisations
+        self._webhooks = webhooks
         self._config = config
         self._clock = clock
         self._request_log = request_log
@@ -209,8 +228,14 @@ class PlatformChecker:
         self._sleep = sleep
         self._uses_page = uses_page or (lambda group: False)
 
-    async def check_group(self, group: Group, peers: Sequence[Group]) -> list[Finding] | None:
-        """Return the findings for ``group``, in the order of the chain; ``None`` unreached."""
+    async def check_group(
+        self, group: Group, peers: Sequence[Group], *, organisation: str
+    ) -> list[Finding] | None:
+        """Return the findings for ``group``, in the order of the chain; ``None`` unreached.
+
+        ``organisation`` is the slug of the group's organisation, which its own webhook
+        addresses are built from.
+        """
         sides = await self._sides(group.organisation_id)
         if sides.meetings is None and sides.wxcc is None:
             return None
@@ -220,7 +245,7 @@ class PlatformChecker:
             *await self._guest(group, sides.meetings),
             *await self._captions(group, link, sides.meetings),
             *await self._wxcc(group, peers, link, sides.wxcc, own=sides.own_wxcc),
-            *await self._webhooks(group, sides),
+            *await self._webhook_findings(group, sides, organisation),
         ]
 
     async def _sides(self, organisation_id: int) -> _Sides:
@@ -535,20 +560,48 @@ class PlatformChecker:
             findings.append(Finding(area, "wxcc.probe.left", CheckStatus.WARN, params))
         return findings
 
-    async def _webhooks(self, group: Group, sides: _Sides) -> list[Finding]:
+    async def _webhook_findings(
+        self, group: Group, sides: _Sides, organisation: str
+    ) -> list[Finding]:
         """Check this group's registrations and that signed events reach OpenPlanner.
 
-        The installation's addresses only: a group on an organisation's own connection is told
-        that its own addresses are not checked here (ADR 0131 step 4 adds that check). With only
-        its contact center its own, the installation's Webex side is still checked, without the
-        installation's contact-center registration and test event.
+        Through the sides its bookings use (ADR 0131 point 13): the installation's addresses for
+        what goes through the installation, its organisation's own for what goes through its own
+        connections; each scope is listed with its own clients and tested at its own addresses.
         """
-        later = Finding(CheckArea.WEBHOOKS, "webhooks.organisation_later", CheckStatus.WARN)
-        if sides.own_meetings or self._client is None:
-            return [later]
-        client, config = self._client, self._config
-        if sides.own_wxcc:
-            config = replace(config, wxcc_base_url=None, wxcc_secret=None)  # not its contact center
+        findings: list[Finding] = []
+        installation = self._installation_side(sides)
+        scopes = [installation] if installation is not None else []
+        if sides.own_meetings or sides.own_wxcc:
+            own = (
+                await self._webhooks.side(group.organisation_id, organisation)
+                if self._webhooks is not None
+                else None
+            )
+            if own is None:
+                findings.append(
+                    Finding(CheckArea.WEBHOOKS, "webhooks.organisation_unchecked", CheckStatus.WARN)
+                )
+            else:
+                scopes.append(_only(own, meetings=sides.own_meetings, wxcc=sides.own_wxcc))
+        for scope in scopes:
+            findings += await self._scope_findings(group, scope)
+        return findings
+
+    def _installation_side(self, sides: _Sides) -> WebhookSide | None:
+        """Return the installation's webhook side, without the parts that are the organisation's.
+
+        ``None`` without the installation's Service App, or when both parts are the
+        organisation's own.
+        """
+        if self._client is None or (sides.own_meetings and sides.own_wxcc):
+            return None
+        installation = installation_side(self._config, self._client)
+        return _only(installation, meetings=not sides.own_meetings, wxcc=not sides.own_wxcc)
+
+    async def _scope_findings(self, group: Group, side: WebhookSide) -> list[Finding]:
+        """List one scope's registrations for the group's host and test its addresses."""
+        config = side.targets
         base = config.base
         if not config.https:
             return [
@@ -556,20 +609,11 @@ class PlatformChecker:
                     CheckArea.WEBHOOKS, "webhooks.not_https", CheckStatus.FAIL, (("base", base),)
                 )
             ]
-        host = (group.video_host_email or "").strip().lower()
-        wxcc_target = config.wxcc_target
-        expected = Expected(config.webex_target, wxcc_target, (host,) if host else ())
-        listing = await list_registrations(
-            client, config.webex_base_url, config.wxcc_base_url, expected
-        )
-        findings = _registration_findings(listing, host, wxcc_target is not None)
-        deliveries = await self_test(
-            self._http,
-            base,
-            webex_secret=config.webex_secret,
-            wxcc_secret=config.wxcc_secret,
-            now=self._clock.now(),
-        )
+        hosts = meeting_hosts([group]) if side.webex else ()
+        listing = await list_side(side, hosts)
+        host = hosts[0] if hosts else ""
+        findings = _registration_findings(listing, host, config.wxcc_target is not None)
+        deliveries = await send_test_events(self._http, config, self._clock.now())
         if not deliveries:
             findings.append(Finding(CheckArea.WEBHOOKS, "webhooks.no_secret", CheckStatus.WARN))
         failed = [d for d in deliveries if not d.ok]
@@ -578,13 +622,31 @@ class PlatformChecker:
                 CheckArea.WEBHOOKS,
                 "webhooks.delivery_failed",
                 CheckStatus.FAIL,
-                (("endpoint", d.endpoint), ("outcome", d.outcome.value)),
+                (("endpoint", d.address), ("outcome", d.outcome.value)),
             )
             for d in failed
         ]
         if deliveries and not failed:
             findings.append(Finding(CheckArea.WEBHOOKS, "webhooks.delivery_ok", CheckStatus.OK))
-        return [*findings, later] if sides.own_wxcc else findings
+        return findings
+
+
+def _only(side: WebhookSide, *, meetings: bool, wxcc: bool) -> WebhookSide:
+    """Return ``side`` with only the parts the group's bookings use through it.
+
+    A part left out is neither listed nor tested: its registrations are another scope's.
+    """
+    targets = side.targets
+    if not meetings:
+        targets = replace(targets, webex_secret=None)
+    if not wxcc:
+        targets = replace(targets, wxcc_base_url=None, wxcc_secret=None)
+    return replace(
+        side,
+        targets=targets,
+        webex=side.webex if meetings else None,
+        wxcc=side.wxcc if wxcc else None,
+    )
 
 
 def _registration_findings(listing: Listing, host: str, wxcc_expected: bool) -> list[Finding]:

@@ -89,6 +89,18 @@ class WebhookSecrets:
         return self.previous_ends(overlap) if self.previous_counts(now, overlap) else None
 
 
+def shown_previous_until(
+    made: datetime | None, has_previous: bool, now: datetime, overlap: timedelta
+) -> datetime | None:
+    """Return until when a card says the previous secret verifies, without seeing a secret.
+
+    A connection's view says only when its secret was made and whether a previous one is
+    kept; this is ``previous_valid_until`` on that shape, the one rule of point 8.
+    """
+    shape = WebhookSecrets("", "-" if has_previous else None, made)
+    return shape.previous_valid_until(now, overlap)
+
+
 def rotated(secrets: WebhookSecrets | None, new: str, now: datetime) -> WebhookSecrets:
     """Return the secrets after ``new`` replaces the current one at ``now``.
 

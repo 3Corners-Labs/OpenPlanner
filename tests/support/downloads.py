@@ -9,6 +9,7 @@ DOWNLOAD_MODULES = {
     "admin/audit_routes.py",
     "admin/branding_routes.py",
     "admin/idp_mapping_routes.py",
+    "admin/proxy_routes.py",
     "admin/settings_routes.py",
     "admin/usage_routes.py",
 }

@@ -22,7 +22,9 @@ MESSAGE = OutboundMessage(
 
 
 async def test_sends_multipart_mail_with_attachment(smtp_server: FakeSmtpServer) -> None:
-    await SmtpMailSender(SmtpConfig("mailpit", 1025, "Team <noreply@example.nl>")).send(MESSAGE)
+    await SmtpMailSender(
+        SmtpConfig("mailpit", 1025, "Team <noreply@example.nl>", plaintext_allowed=True)
+    ).send(MESSAGE)
 
     smtp = smtp_server.connections[0]
     assert (smtp.host, smtp.port) == ("mailpit", 1025)
@@ -71,7 +73,13 @@ def test_every_message_is_marked_auto_submitted_and_reply_to_only_when_given_adr
 async def test_the_configured_reply_address_reaches_the_message(
     smtp_server: FakeSmtpServer,
 ) -> None:
-    config = SmtpConfig("mailpit", 1025, "noreply@example.nl", reply_to="afspraken@example.nl")
+    config = SmtpConfig(
+        "mailpit",
+        1025,
+        "noreply@example.nl",
+        reply_to="afspraken@example.nl",
+        plaintext_allowed=True,
+    )
 
     await SmtpMailSender(config).send(MESSAGE)
 
@@ -126,3 +134,26 @@ async def test_failures_are_reported_as_codes_without_details(
     assert error.value.__cause__ is None
     assert error.value.__suppress_context__  # the server's answer may name the recipient
     assert "ada@example.org" not in str(error.value)
+
+
+async def test_plain_mail_is_refused_when_the_host_does_not_allow_it_adr_0091(
+    smtp_server: FakeSmtpServer,
+) -> None:
+    config = SmtpConfig("relay", 25, "noreply@example.nl")  # the default refuses
+
+    with pytest.raises(IntegrationError) as error:
+        await SmtpMailSender(config).send(MESSAGE)
+
+    assert (error.value.code, error.value.retryable) == ("plaintext_refused", False)
+    assert smtp_server.connections == []  # nothing was opened, so nothing was sent in clear
+
+
+@pytest.mark.parametrize("tls", [{"starttls": True}, {"implicit_tls": True}])
+async def test_encrypted_mail_is_never_refused_adr_0091(
+    smtp_server: FakeSmtpServer, tls: dict[str, bool]
+) -> None:
+    config = SmtpConfig("smtp", 587, "noreply@example.nl", plaintext_allowed=False, **tls)
+
+    await SmtpMailSender(config).send(MESSAGE)
+
+    assert len(smtp_server.connections) == 1

@@ -118,7 +118,7 @@ checked (SPF, DKIM, DMARC are the three every receiver evaluates).
 | Step | What | PR | State |
 |---|---|---|---|
 | 1 | Headers, the two fields, the sender domain check on *Channels*, manual topic `channels`, `dnspython` | #166 | merged |
-| 2 | Periodic check in the worker with a system event (decision 6): `app/domain/mail_domain_watch.py` (`MailDomainWatch`), `app/adapters/db/mail_domain.py`, migration 0124 (`mail_domain_checks`), `mail_domain_recheck_hours`, system event `mail.domain_check`, manual, threat model | #985 | merged |
+| 2 | Periodic check in the worker with a system event (decision 6): `app/domain/mail_domain_watch.py` (`MailDomainWatch`), `app/adapters/db/mail_domain.py`, migration 0126 (`mail_domain_checks`), `mail_domain_recheck_hours`, system event `mail.domain_check`, manual, threat model | #985 | merged |
 
 (State as checked against the code on 2026-10-30; the overview of every ADR is `docs/adr-status.md`.)
 
@@ -141,7 +141,7 @@ checked (SPF, DKIM, DMARC are the three every receiver evaluates).
   can take minutes, which delays the watches after it and the heartbeat but not the jobs. A cap
   per round or concurrent lookups is added when an installation shows the need.
 - Step 2 adds `MailDomainWatch` (`app/domain/mail_domain_watch.py`), the table
-  `mail_domain_checks` (migration 0124, reversible: the downgrade drops it and the next round
+  `mail_domain_checks` (migration 0126, reversible: the downgrade drops it and the next round
   starts from a new baseline), the Transaction methods `get_mail_domain_checks`,
   `save_mail_domain_check` and `delete_mail_domain_check`, and the worker hook
   `_watch_mail_domains`. `docs/threat-model.md`, `docs/dataflow.md`, the runbook and the manual

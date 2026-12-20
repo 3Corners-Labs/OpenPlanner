@@ -278,7 +278,29 @@ async def test_successes_are_counted_per_actor_and_action_since_a_moment(
             await tx.add_audit_event(AuditEvent(at, actor, action, outcome, "", "demo", "demo"))
 
     async with uow.read() as tx:
-        count = await tx.count_audit_successes("g-1", "bookings.view", NOW - timedelta(hours=1))
+        count = await tx.count_audit_events(
+            "bookings.view", NOW - timedelta(hours=1), actor="g-1", outcome=Outcome.SUCCESS
+        )
+
+    assert count == 2
+
+
+async def test_events_are_counted_per_action_since_a_moment_unless_narrowed(
+    engine: AsyncEngine,
+) -> None:
+    uow = SqlUnitOfWork(engine)
+    async with uow.locked() as tx:
+        for minutes, action, outcome in (
+            (-90, "auth.entitlement_mismatch", Outcome.FAILURE),  # before the moment
+            (-30, "auth.entitlement_mismatch", Outcome.FAILURE),
+            (-5, "auth.entitlement_mismatch", Outcome.SUCCESS),  # the outcome does not matter
+            (-5, "bookings.view", Outcome.FAILURE),  # another action
+        ):
+            at = NOW + timedelta(minutes=minutes)
+            await tx.add_audit_event(AuditEvent(at, "g-1", action, outcome, ""))
+
+    async with uow.read() as tx:
+        count = await tx.count_audit_events("auth.entitlement_mismatch", NOW - timedelta(hours=1))
 
     assert count == 2
 

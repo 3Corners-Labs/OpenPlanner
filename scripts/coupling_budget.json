@@ -11,8 +11,8 @@
       "symbol": "Transaction",
       "path": "app/domain/ports.py",
       "kind": "afferent",
-      "ceiling": 65,
-      "reason": "The persistence port; a new user of it is a new adapter call, not a new dependency"
+      "ceiling": 66,
+      "reason": "The persistence port; a new user of it is a new adapter call, not a new dependency. 66: the sender domain watch of ADR 0073 step 2 (mail_domain_watch.py) is one more domain service on the port"
     },
     {
       "symbol": "create_app",

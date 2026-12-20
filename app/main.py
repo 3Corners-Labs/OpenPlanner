@@ -21,10 +21,6 @@ from app.adapters.certificate_pem import CryptographyPemReader
 from app.adapters.certificate_volume import FileCertificateVolume
 from app.adapters.clock import SystemClock
 from app.adapters.configuration_context import document_service
-from app.adapters.db.backup import database_path
-from app.adapters.db.configuration_package import (
-    SqliteConfigurationTransfer,
-)
 from app.adapters.db.engine import create_engine, set_slow_query_ms
 from app.adapters.db.identity_providers import ProviderCredentialStore
 from app.adapters.db.log_destinations import LogDestinationCredentialStore
@@ -51,8 +47,10 @@ from app.adapters.log_senders import build_sender
 from app.adapters.log_shipping import LogShipper, LogTester, SenderFactory, ship_settings
 from app.adapters.mail_dns import DnsTxtResolver
 from app.adapters.oidc import Guard, OidcConfig, OidcIdentityProvider, claim_mapping
+from app.adapters.proxy_log import FileProxyLog
+from app.adapters.proxy_volume import FileProxyVolume
 from app.adapters.releases import update_service
-from app.adapters.senders import ConfiguredSenders, fallback_mail, fallback_sender
+from app.adapters.senders import configured_senders, fallback_mail, fallback_sender
 from app.adapters.signing_keys import EcSigningKeys
 from app.adapters.staff_addresses import StoredAddresses
 from app.adapters.vendored_files import STATIC_VENDOR, VendoredFile
@@ -100,12 +98,13 @@ from app.domain.change_request_service import ChangePolicy, ChangeRequestService
 from app.domain.channel_service import ChannelSettingsService
 from app.domain.client_pseudonym import ClientPseudonyms
 from app.domain.closure_service import ClosureService
-from app.domain.configuration_service import ConfigurationPackageService
 from app.domain.contact_center_connection import ContactCenterConnectionService
 from app.domain.contact_center_dispatch import DispatcherChoice
+from app.domain.contact_center_provisioning import ProvisioningValues
 from app.domain.contact_center_provisioning_service import ContactCenterProvisioningService
 from app.domain.contact_service import ContactService
 from app.domain.csv_export import ExportLimits
+from app.domain.db_load_service import LoadService
 from app.domain.diagnostics import DiagnosticsService
 from app.domain.embedding_service import EmbeddingService
 from app.domain.entitlements import ClaimMode
@@ -142,6 +141,7 @@ from app.domain.ports import (
     SigningKeys,
     StaffDirectory,
 )
+from app.domain.proxy_settings_service import ProxySettingsService, chosen_values
 from app.domain.proxy_watch import ProxyHeaderWatch
 from app.domain.queue_service import QueueService
 from app.domain.readiness import ReadinessService
@@ -206,6 +206,54 @@ def _public_host(public_base_url: str) -> str | None:
     """Return the host an own certificate must cover: that of an ``https`` public address."""
     address = public_address(public_base_url)
     return address.host if address else None
+
+
+def _wire_bundled_proxy(
+    app: FastAPI,
+    settings: Settings,
+    uow: SqlUnitOfWork,
+    clock: Clock,
+    live: Callable[[], Settings],
+    certificate_probe: CertificateProbe | None,
+) -> None:
+    """Wire what the portal hands the bundled proxy over its volumes, and start the first sync.
+
+    ADR 0070: the certificate source, with the pair handed to the proxy through the shared volume
+    whenever the effective source changes. ADR 0129 step 2a: the proxy's settings from the portal
+    go to the proxy on the same volume; its report of what it applied comes back on its own.
+    """
+    app.state.certificate_source = CertificateSourceService(
+        uow,
+        clock,
+        app.state.admin_service,
+        app.state.settings_service,
+        CryptographyPemReader(),
+        FileCertificateVolume(settings.tls_portal_certificate_dir),
+        TlsWatch(
+            uow,
+            clock,
+            certificate_probe or internal_ca.certificate_probe(settings),
+            SystemLog(uow, clock),
+            public_base_url=settings.public_base_url,
+            interval=lambda: timedelta(hours=live().tls_check_interval_hours),
+            warn_within=lambda: timedelta(days=live().tls_expiry_warning_days),
+            repeat=lambda: timedelta(hours=live().tls_alert_repeat_hours),
+        ),
+        host=lambda: _public_host(settings.public_base_url),
+        bundled=lambda: settings.tls_proxy_bundled,
+        source=lambda: live().tls_certificate_source,
+    )
+    app.state.certificate_sync = asyncio.create_task(app.state.certificate_source.sync())
+    app.state.proxy_settings = ProxySettingsService(
+        app.state.admin_service,
+        app.state.settings_service,
+        FileProxyVolume(settings.tls_portal_certificate_dir, settings.proxy_status_dir),
+        bundled=lambda: settings.tls_proxy_bundled,
+        values=lambda: chosen_values(app.state.live_settings.states()),
+    )
+    app.state.proxy_settings.sync()
+    # ADR 0129 step 3: System status shows the proxy's latest lines, masked, from its volume.
+    app.state.proxy_log = FileProxyLog(settings.proxy_status_dir)
 
 
 def oidc_provider(
@@ -320,7 +368,11 @@ def create_app(
     token_key = management_token_key(settings)
     http = httpx.AsyncClient(timeout=10.0, transport=traced_transport(None))
     configure_clock(settings.time_format)
-    configure_rate_limits(RateLimits.from_settings(settings), enabled=settings.rate_limit_enabled)
+    configure_rate_limits(
+        RateLimits.from_settings(settings),
+        enabled=settings.rate_limit_enabled,
+        storage_uri=settings.rate_limit_storage_uri,
+    )
     # Machine API (ADR 0023): only mounted when the deployment switches it on.
     agent_api = create_agent_api() if settings.agent_api_enabled else None
 
@@ -356,6 +408,10 @@ def create_app(
             source = getattr(app.state, "certificate_source", None)
             if source is not None:
                 app.state.certificate_sync = asyncio.create_task(source.sync())
+            # ADR 0129 step 2: and so do the proxy's settings, within the floor of proxy.env.
+            proxy = getattr(app.state, "proxy_settings", None)
+            if proxy is not None:
+                proxy.sync()
             # ADR 0042 step 6b: so can the Webex Service App and the WxCC host.
             wired_with = getattr(app.state, "webex_fingerprint", None)
             if wired_with is not None and wired_with != webex_fingerprint(current):
@@ -448,6 +504,10 @@ def create_app(
         )
         shipping_stop = asyncio.Event()
         shipping = asyncio.create_task(shipper.run(shipping_stop))
+        # ADR 0036 point 4: this process's write-lock measurements into the hourly table.
+        app.state.load_service = LoadService(
+            uow, clock, "web", lambda: timedelta(days=live().load_retention_days)
+        )
         set_line_tap(shipper.offer)
         app.state.security_log = SecurityLog(
             uow,
@@ -629,17 +689,6 @@ def create_app(
             discovery=discovery_fetcher or GuardedDiscoveryFetcher(http, allow_private=lab),
             locked=app.state.live_settings.locked,
         )
-        # ADR 0099 point 14: a SQLite package (ADR 0089) is still read for one release,
-        # converted to a document and applied by the service above.
-        app.state.configuration_packages = ConfigurationPackageService(
-            SqliteConfigurationTransfer(
-                database_path(settings.database_url), secret_box(settings), now=clock.now
-            ),
-            app.state.configuration_documents,
-            clock,
-            app.state.admin_service,
-            max_bytes=lambda: live().configuration_package_max_mb * 1024 * 1024,
-        )
         app.state.reviewed_documents = ReviewedDocuments()
         app.state.certificate_status = CertificateStatus(uow)
         # ADR 0086: the round trip to the public address, the endpoint it asks and the watch on
@@ -654,30 +703,7 @@ def create_app(
         app.state.proxy_watch = ProxyHeaderWatch(
             clock, lambda: timedelta(hours=live().tls_alert_repeat_hours)
         )
-        # ADR 0070: the certificate source of the bundled proxy, with the pair handed to the
-        # proxy through the shared volume whenever the effective source changes.
-        app.state.certificate_source = CertificateSourceService(
-            uow,
-            clock,
-            app.state.admin_service,
-            app.state.settings_service,
-            CryptographyPemReader(),
-            FileCertificateVolume(settings.tls_portal_certificate_dir),
-            TlsWatch(
-                uow,
-                clock,
-                certificate_probe or internal_ca.certificate_probe(settings),
-                SystemLog(uow, clock),
-                public_base_url=settings.public_base_url,
-                interval=lambda: timedelta(hours=live().tls_check_interval_hours),
-                warn_within=lambda: timedelta(days=live().tls_expiry_warning_days),
-                repeat=lambda: timedelta(hours=live().tls_alert_repeat_hours),
-            ),
-            host=lambda: _public_host(settings.public_base_url),
-            bundled=lambda: settings.tls_proxy_bundled,
-            source=lambda: live().tls_certificate_source,
-        )
-        app.state.certificate_sync = asyncio.create_task(app.state.certificate_source.sync())
+        _wire_bundled_proxy(app, settings, uow, clock, live, certificate_probe)
         # ADR 0038: read on every admin change (and participant write), cached for a few seconds.
         app.state.maintenance_service = MaintenanceService(
             uow,
@@ -814,7 +840,7 @@ def create_app(
             lambda: timedelta(hours=live().diagnostic_mode_hours),
         )
         # Test emails go through exactly the senders the worker uses (ADR 0022).
-        senders = ConfiguredSenders(uow, http, lambda: fallback_mail(live()))
+        senders = configured_senders(uow, http, live)
         # The sender domain check looks up the fallback sender's domain when an organisation
         # has no SMTP settings of its own (ADR 0073).
         app.state.channel_service = ChannelSettingsService(
@@ -834,9 +860,8 @@ def create_app(
         # ADR 0131: each organisation's own Webex connection, which a webex_cc contact center
         # signs in with.
         app.state.webex_connections = webex_connections(app.state.engine, settings)
-        app.state.webex_connection_service = WebexConnectionService(
-            uow, clock, app.state.admin_service, app.state.webex_connections
-        )
+        # ADR 0131 point 8: Webhooks registreren also registers the contact center's address;
+        # its service is made below, so it is read when the button is pressed.
         app.state.contact_center_connection_service = ContactCenterConnectionService(
             uow,
             clock,
@@ -845,12 +870,23 @@ def create_app(
             lambda: app.state.integrations.organisations,
             app.state.webex_connections,
         )
+        app.state.webex_connection_service = WebexConnectionService(
+            uow,
+            clock,
+            app.state.admin_service,
+            app.state.webex_connections,
+            lambda: app.state.integrations.organisation_webhooks,
+            app.state.contact_center_connection_service.register,
+        )
         # ADR 0132 step 1: what the organisation's contact center needs and holds, read only.
         app.state.contact_center_provisioning_service = ContactCenterProvisioningService(
             uow,
             app.state.admin_service,
             app.state.contact_center_connections,
             lambda: app.state.integrations.provisioning,
+            clock,
+            lambda: live().contact_center_provisioning_write,
+            lambda organisation: _provisioning_values(per_organisation(organisation)),
         )
         app.state.alert_target_service = AlertTargetService(
             uow,
@@ -973,7 +1009,6 @@ def create_app(
                 "maintenance_service",
                 "security_log",
                 "client_pseudonyms",
-                "configuration_packages",  # ADR 0089 point 7: the same service as the portal
                 "configuration_documents",  # ADR 0099: the document service, same as the portal
                 "usage_api_service",  # ADR 0117 point 13: the hourly figures, scoped to the client
                 "change_request_service",  # ADR 0023 step 2
@@ -990,12 +1025,25 @@ def create_app(
             app.state.integration_service,
             enabled=settings.simulator_enabled and settings.environment != "prod",
         )
+        # Started last, so a failing start-up above never leaves it running.
+        load_stop = asyncio.Event()
+        load_flushing = asyncio.create_task(
+            app.state.load_service.run(
+                load_stop,
+                lambda exc: structlog.get_logger().warning(
+                    "db_load.flush_failed", error=type(exc).__name__
+                ),
+            )
+        )
         try:
             yield
         finally:
             set_line_tap(None)
             shipping_stop.set()
             await shipping
+            load_stop.set()
+            with suppress(Exception):  # measurements never keep the rest from closing
+                await load_flushing
             reloader.cancel()
             with suppress(asyncio.CancelledError):
                 await reloader
@@ -1068,3 +1116,13 @@ def create_app(
         app.mount(AGENT_API_PREFIX, agent_api)
     app.mount("/static", VersionedStaticFiles(ASSETS), name="static")
     return app
+
+
+def _provisioning_values(settings: Settings) -> ProvisioningValues:
+    """Return an organisation's settings for the objects *Apply* makes (ADR 0132 step 2)."""
+    return ProvisioningValues(
+        settings.contact_center_queue_service_level_seconds,
+        settings.contact_center_queue_max_wait_seconds,
+        settings.contact_center_agent_capacity_form,
+        settings.contact_center_agent_capacity_conversation,
+    )

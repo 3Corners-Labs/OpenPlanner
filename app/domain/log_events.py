@@ -274,6 +274,24 @@ _OPERATIONS = (
         "Compare the audit log in the portal with the log platform for the period.",
     ),
     _e(
+        "db_load.flush_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The write-lock measurements could not be saved: {error}.",
+        "A process could not write its hourly counts; it keeps them and tries again.",
+        "Check the database; the counts are not lost while the process runs.",
+    ),
+    _e(
+        "db_load.prune_failed",
+        _OPS,
+        "warning",
+        "error",
+        "Old write-lock measurements could not be deleted: {error}.",
+        "Housekeeping could not prune `db_load_hour`.",
+        "Check the database; the table only grows by one row per hour and process.",
+    ),
+    _e(
         "backups.prune_failed",
         _OPS,
         "warning",
@@ -1069,6 +1087,65 @@ _OPERATIONS = (
         "Check the address and the proxy.",
     ),
     _e(
+        "proxy.document.written",
+        _OPS,
+        "info",
+        "",
+        "The proxy's settings document was written to the certificate volume.",
+        "The portal's proxy settings changed; the proxy applies them within its poll interval "
+        "(ADR 0129 step 2a).",
+    ),
+    _e(
+        "proxy.document.write_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The proxy's settings document could not be written: {error}.",
+        "The portal-certs volume is missing or not writable by web.",
+        "Check the volume portal-certs (docker-compose.yml); the proxy keeps its last settings.",
+    ),
+    _e(
+        "proxy.report.unreadable",
+        _OPS,
+        "warning",
+        "error",
+        "The proxy's report could not be read: {error}.",
+        "The proxy-status volume is missing or not readable by web.",
+        "Check the volume proxy-status (docker-compose.yml); *Advanced settings › Proxy* shows "
+        "no report until then.",
+    ),
+    _e(
+        "proxy.log.unreadable",
+        _OPS,
+        "warning",
+        "error",
+        "The proxy's log lines could not be read: {error}.",
+        "The file proxy.log on the proxy-status volume is missing or not readable by web or the "
+        "worker (ADR 0129 step 3).",
+        "Check the volume proxy-status on web and worker (docker-compose.yml).",
+    ),
+    _e(
+        "proxy.line",
+        _SYS,
+        "debug info warning error critical",
+        "proxy_logger text written_at",
+        "The proxy ({proxy_logger}) wrote: {text}.",
+        "A line of the bundled proxy's own log (start, reload, certificates), passed on masked: "
+        "addresses as caller pseudonyms, no path or URL (ADR 0129 step 3). Never a request.",
+        "At warning or above: read the line; `docker compose logs proxy` has the rest.",
+    ),
+    _e(
+        "proxy.security",
+        _SEC,
+        "debug info warning error critical",
+        "proxy_logger text written_at",
+        "The proxy ({proxy_logger}) reported for security: {text}.",
+        "A security line of the bundled proxy (TLS handshakes, refused settings, from step 4 the "
+        "WAF), passed on masked: addresses as caller pseudonyms, no path or URL (ADR 0129 step 3).",
+        "Many lines from one caller pseudonym: a scanner; a refused settings document: compare "
+        "the proxy image with web's.",
+    ),
+    _e(
         "tls.volume.key_imported",
         _OPS,
         "info",
@@ -1398,6 +1475,16 @@ _OPERATIONS = (
         "secret in the environment is not used while that is so: an overlap that cannot be "
         "measured is never granted. The current secret is unaffected.",
         _CHECK_HOST,
+    ),
+    _e(
+        "webhook.organisation_registered",
+        _SYS,
+        "info",
+        "organisation webhooks refused",
+        "{webhooks} webhooks of {organisation} were registered or updated; {refused} refused.",
+        "The button Webhooks registreren, or a new webhook secret, registered the video "
+        "platform's webhooks at the organisation's own address (ADR 0131 point 8): one set per "
+        "host account. The host accounts are not logged, only their count.",
     ),
     _e(
         "webhook.previous_secrets_removed",
@@ -1754,10 +1841,11 @@ _AUDIT = (
         _AUD,
         "outcome",
         "",
-        "A login's entitlements do not match its organisation's provider.",
-        "An organisation's identity provider sent entitlements for another organisation "
-        "(ADR 0083).",
-        "Check the entitlement prefix and the provider's mapping.",
+        "In shadow mode a login's entitlement claim gave other rights than its three claims.",
+        "The identity provider's entitlement values differ from its role, organisation and "
+        "group claims (ADR 0049 point 13).",
+        "Compare both in the audit event's detail and correct the entitlement values at the "
+        "identity provider.",
     ),
     _e(
         "auth.entitlement_refused",

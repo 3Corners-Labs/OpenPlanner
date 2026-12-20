@@ -1,29 +1,10 @@
-"""Configuration packages (ADR 0089): what an installation's configuration is, and its rules.
+"""Which table is configuration and which is state (ADR 0099, from ADR 0089 point 2).
 
-A package is a copy of the database with every *state* table emptied and the secrets sealed
-again under a passphrase, an organisation's contact-center record without what a rotation
-left (the previous webhook secret, the registration outcome and, with a previous secret, the
-rotation time: ADR 0124 point 8, ``without_rotation_state`` in the adapter). This module is the
-one place that says which table is which, what a passphrase must be and which environment
-values travel with a package. The SQLite work is the adapter's
-(``app/adapters/db/configuration_package``); the rules of an export and an import are
-``ConfigurationPackageService`` (``app.domain.configuration_service``).
+A configuration document (ADR 0099) carries what an admin configured and nothing that
+happened. This module is the one place that says which table is which; a test fails when a
+table of the model is in neither set, so a new table is classified in the PR that adds it, and
+a configuration table needs its mapping in the format (``V1.tables()`` must equal the set).
 """
-
-from dataclasses import dataclass, field
-from datetime import datetime
-
-from app.domain.authorization import Permission
-
-FORMAT = 1
-"""The package format; a package of another format is refused."""
-
-MIN_PASSPHRASE_LENGTH = 16
-"""A passphrase protects every secret of the platform: a protection, never a setting."""
-
-
-VERSION_TABLE = "alembic_version"
-"""The schema revision, kept in the package so it can be checked (and later migrated)."""
 
 CONFIGURATION_TABLES = frozenset(
     {
@@ -74,7 +55,7 @@ CONFIGURATION_TABLES = frozenset(
         "subject_flows",
     }
 )
-"""The tables a package carries: everything an admin configured, nothing that happened."""
+"""The tables a document carries: everything an admin configured, nothing that happened."""
 
 STATE_TABLES = frozenset(
     {
@@ -89,6 +70,10 @@ STATE_TABLES = frozenset(
         "certificate_checks",
         "closure_notices",
         "closures",
+        # what this installation made at a platform, and the prefix it is fixed with: another
+        # installation made nothing there, so it starts with neither (ADR 0132 step 2)
+        "contact_center_objects",
+        "contact_center_provisioning",
         "diagnostic_modes",
         "instance",
         "integration_reports",
@@ -98,6 +83,7 @@ STATE_TABLES = frozenset(
         "change_requests",
         "log_destination_status",
         "mail_domain_checks",  # this host's latest DNS verdicts of its senders (ADR 0073)
+        "db_load_hour",  # this host's write-lock measurements (ADR 0036)
         "maintenance_state",
         "overview_layouts",
         "own_certificates",
@@ -130,45 +116,5 @@ STATE_TABLES = frozenset(
         "work_items",  # requests and their work: what happened, like bookings (ADR 0121 step 5)
     }
 )
-"""The tables a package empties: bookings and their personal data, the log, staff, and what
+"""The tables a document leaves out: bookings and their personal data, the log, staff, and what
 belongs to this host. A test fails when a table of the model is in neither set."""
-
-PERMISSION = Permission.SETTINGS_PLATFORM_MANAGE
-"""Reading a package is a change of the platform's configuration (point 6)."""
-
-IMPORT_DETAIL = "configuration.import"
-"""The audit detail of a package import; it adds its counts."""
-
-COUNTED_TABLES = ("organisations", "groups", "identity_providers", "api_clients")
-"""What a summary counts, in this order; the import's audit detail names the same."""
-
-
-@dataclass(frozen=True)
-class PackageSummary:
-    """What a package holds, as the screen, the CLI and the audit log say it.
-
-    Attributes:
-        format: The package format.
-        created_at: When it was exported.
-        installation: ``INSTALLATION_NAME`` of the source, or empty.
-        app_version: The source's release, or empty in development.
-        revision: The schema revision of the package.
-        counts: Rows per counted table (``COUNTED_TABLES``).
-        secrets: How many sealed values the package carries.
-        environment: The portable environment variables it carries, upper case.
-    """
-
-    format: int
-    created_at: datetime
-    installation: str
-    app_version: str
-    revision: str
-    counts: dict[str, int] = field(default_factory=dict)
-    secrets: int = 0
-    environment: tuple[str, ...] = ()
-
-    @property
-    def detail(self) -> str:
-        """The audit detail of an import: the counts as machine keys, never a value."""
-        counts = ",".join(f"{name}:{self.counts.get(name, 0)}" for name in COUNTED_TABLES)
-        return f"{IMPORT_DETAIL},{counts},secrets:{self.secrets}"
