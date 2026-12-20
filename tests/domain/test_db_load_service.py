@@ -107,3 +107,46 @@ async def test_busy_timeouts_are_summed(busy: bool) -> None:
     await service.flush()
 
     assert (await service.summary()).busy == int(busy)
+
+
+async def test_a_failing_error_handler_does_not_stop_the_loop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.domain.db_load_service.FLUSH_EVERY", timedelta(milliseconds=10))
+    service, _, _ = make()
+    calls: list[int] = []
+
+    async def failing_flush() -> int:
+        raise OSError("disk")
+
+    def broken(_: Exception) -> None:
+        calls.append(1)
+        raise RuntimeError("log stream")
+
+    monkeypatch.setattr(service, "flush", failing_flush)
+    stop = asyncio.Event()
+    task = asyncio.ensure_future(service.run(stop, broken))
+    await asyncio.sleep(0.05)
+    stop.set()
+    await task
+
+    assert len(calls) >= 2
+
+
+async def test_the_last_flush_follows_a_stop_that_came_during_one() -> None:
+    service, recorder, _ = make()
+    flushes: list[int] = []
+    stop = asyncio.Event()
+    real = service.flush
+
+    async def flush() -> int:
+        flushes.append(1)
+        stop.set()  # asked to stop while this one runs
+        return await real()
+
+    service.flush = flush  # type: ignore[method-assign]
+    task = asyncio.ensure_future(service.run(stop, lambda _: None))
+    await asyncio.sleep(0.01)
+    await task
+
+    assert len(flushes) >= 2

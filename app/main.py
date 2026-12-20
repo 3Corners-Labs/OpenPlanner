@@ -509,15 +509,6 @@ def create_app(
         app.state.load_service = LoadService(
             uow, clock, "web", lambda: timedelta(days=live().load_retention_days)
         )
-        load_stop = asyncio.Event()
-        load_flushing = asyncio.create_task(
-            app.state.load_service.run(
-                load_stop,
-                lambda exc: structlog.get_logger().warning(
-                    "db_load.flush_failed", error=type(exc).__name__
-                ),
-            )
-        )
         set_line_tap(shipper.offer)
         app.state.security_log = SecurityLog(
             uow,
@@ -1037,6 +1028,16 @@ def create_app(
             app.state.integration_service,
             enabled=settings.simulator_enabled and settings.environment != "prod",
         )
+        # Started last, so a failing start-up above never leaves it running.
+        load_stop = asyncio.Event()
+        load_flushing = asyncio.create_task(
+            app.state.load_service.run(
+                load_stop,
+                lambda exc: structlog.get_logger().warning(
+                    "db_load.flush_failed", error=type(exc).__name__
+                ),
+            )
+        )
         try:
             yield
         finally:
@@ -1044,7 +1045,8 @@ def create_app(
             shipping_stop.set()
             await shipping
             load_stop.set()
-            await load_flushing
+            with suppress(Exception):  # measurements never keep the rest from closing
+                await load_flushing
             reloader.cancel()
             with suppress(asyncio.CancelledError):
                 await reloader

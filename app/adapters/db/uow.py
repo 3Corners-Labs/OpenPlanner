@@ -2554,11 +2554,12 @@ async def locked_session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
     Raises:
         DomainError: ``database_busy`` if the write lock is not obtained in time.
     """
-    started = perf_counter()
+    started: float | None = None
     waited = 0.0
     busy = False
     try:
         async with engine.connect() as raw:
+            started = perf_counter()  # the pool's delay is not the lock's
             connection = await raw.execution_options(**{BEGIN_MODE_OPTION: "IMMEDIATE"})
             info = connection.sync_connection.info  # type: ignore[union-attr]
             info[LOCK_WAIT_INFO] = 0.0
@@ -2574,9 +2575,10 @@ async def locked_session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
                 finally:
                     waited = float(info.get(LOCK_WAIT_INFO, 0.0))
     finally:
-        total = perf_counter() - started
-        RECORDER.record(
-            wait_seconds=total if busy else waited,
-            held_seconds=max(total - waited, 0.0),
-            busy=busy,
-        )
+        if started is not None:
+            total = perf_counter() - started
+            RECORDER.record(
+                wait_seconds=total if busy else waited,
+                held_seconds=max(total - waited, 0.0),
+                busy=busy,
+            )

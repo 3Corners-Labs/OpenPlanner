@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from typing import ClassVar
 
 import pytest
+from limits.errors import ConfigurationError
 from limits.storage import MemoryStorage
 from pydantic import SecretStr, ValidationError
 
@@ -91,3 +92,12 @@ def test_the_uri_is_not_part_of_the_settings_repr() -> None:
     settings = Settings(environment="dev", rate_limit_storage_uri="sharedtest://user:pw@host")
 
     assert "pw@host" not in repr(settings)
+
+
+def test_a_store_that_cannot_be_built_changes_nothing_else() -> None:
+    configure_rate_limits(RateLimits(), enabled=True)
+
+    with pytest.raises(ConfigurationError, match="unknown storage scheme"):
+        configure_rate_limits(RateLimits(), enabled=False, storage_uri=SecretStr("nope://x"))
+
+    assert limiter.enabled is True

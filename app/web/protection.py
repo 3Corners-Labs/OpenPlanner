@@ -230,12 +230,12 @@ def configure_rate_limits(
     """
     address = storage_uri.get_secret_value() if storage_uri else MEMORY_STORAGE
     global _storage_uri  # noqa: PLW0603
-    limiter.enabled = enabled
-    _adopt(limits)
     if address != MEMORY_STORAGE or _storage_uri != MEMORY_STORAGE:
-        _use_storage(address)
+        _use_storage(address)  # first: a store that cannot be built changes nothing else
     else:
         limiter.reset()
+    limiter.enabled = enabled
+    _adopt(limits)
     _storage_uri = address
 
 

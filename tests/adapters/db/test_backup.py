@@ -140,3 +140,8 @@ def test_the_factory_picks_the_backup_of_the_database_in_the_url(tmp_path: Path)
 def test_another_database_has_no_backup_yet_and_says_so() -> None:
     with pytest.raises(ValueError, match="no backup"):
         database_backup("postgresql+asyncpg://db/booking")
+
+
+def test_an_in_memory_database_has_no_backup() -> None:
+    with pytest.raises(ValueError, match="no backup"):
+        database_backup("sqlite+aiosqlite:///:memory:")

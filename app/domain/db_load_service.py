@@ -76,7 +76,11 @@ class LoadService:
             return await tx.prune_load_cells(before)
 
     async def summary(self, window: timedelta = WINDOW) -> LoadSummary:
-        """Return the last ``window`` of both processes added up."""
+        """Return the last ``window`` of both processes added up, in whole hours.
+
+        The counts are hourly, so the oldest hour counted may start up to 59 minutes before
+        ``window`` ago; an hour is never split.
+        """
         since = hour_of(self._clock.now() - window)
         async with self._uow.read() as tx:
             return summarise(await tx.load_cells_since(since))
@@ -90,7 +94,13 @@ class LoadService:
         while not stop.is_set():
             with suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), FLUSH_EVERY.total_seconds())
-            try:
-                await self.flush()
-            except Exception as exc:  # measurements never stop a process
+            await self._flush_reporting(on_error)
+        await self._flush_reporting(on_error)  # whatever came in while the last one ran
+
+    async def _flush_reporting(self, on_error: Callable[[Exception], None]) -> None:
+        """Flush once; hand a failure to ``on_error``, and let neither it nor that raise."""
+        try:
+            await self.flush()
+        except Exception as exc:  # measurements never stop a process
+            with suppress(Exception):
                 on_error(exc)
