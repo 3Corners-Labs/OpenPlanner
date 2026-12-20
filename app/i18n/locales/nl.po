@@ -10289,6 +10289,21 @@ msgstr "{routing} geverifieerd, {failing} record verdwenen, {pending} wacht, {la
 msgid "admin.settings.org_idps.none"
 msgstr "Geen organisatie heeft een eigen identity provider."
 
+msgid "admin.settings.claims.title"
+msgstr "Rechten uit de identiteitsprovider"
+
+msgid "admin.settings.claims.not_measured"
+msgstr "Niet gemeten: de claimmodus is {mode}. Zet OIDC_CLAIM_MODE op shadow om de rechtenclaim naast de drie claims te leggen."
+
+msgid "admin.settings.claims.mismatches"
+msgstr "Afwijkingen in de afgelopen {days} dagen"
+
+msgid "admin.settings.claims.some"
+msgstr "Bij deze inlogs gaf de rechtenclaim andere rechten dan de drie claims. Zie het auditlogboek (auth.entitlement_mismatch) voor de waarden; schakel pas om als er een volle werkweek lang geen nieuwe afwijking is bijgekomen."
+
+msgid "admin.settings.claims.none"
+msgstr "Geen afwijkingen: de rechtenclaim geeft dezelfde rechten als de drie claims."
+
 msgid "admin.settings.tls.internal_ca"
 msgstr "Het certificaat komt van de interne certificaatautoriteit van de proxy (lab). Een browser vertrouwt het pas nadat u het rootcertificaat eenmalig op uw computer hebt geïnstalleerd."
 
@@ -11625,6 +11640,15 @@ msgstr "Geldig tot {date}."
 
 msgid "reports.display.created.back"
 msgstr "Terug naar het wallboard"
+
+msgid "reports.display.created.copy"
+msgstr "Kopieer adres"
+
+msgid "reports.display.created.copied"
+msgstr "Adres gekopieerd. Het wordt niet opnieuw getoond."
+
+msgid "reports.display.created.selected"
+msgstr "Adres geselecteerd. Druk op Ctrl+C of Cmd+C om het te kopiëren."
 
 msgid "reports.display.title"
 msgstr "Displaylinks"

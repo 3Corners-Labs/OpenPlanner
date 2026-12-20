@@ -10276,6 +10276,21 @@ msgstr "{routing} verified, {failing} record gone, {pending} waiting, {lapsed} l
 msgid "admin.settings.org_idps.none"
 msgstr "No organisation has an identity provider of its own."
 
+msgid "admin.settings.claims.title"
+msgstr "Rights from the identity provider"
+
+msgid "admin.settings.claims.not_measured"
+msgstr "Not measured: the claim mode is {mode}. Set OIDC_CLAIM_MODE to shadow to compare the entitlement claim with the three claims."
+
+msgid "admin.settings.claims.mismatches"
+msgstr "Differences in the last {days} days"
+
+msgid "admin.settings.claims.some"
+msgstr "For these logins the entitlement claim gave other rights than the three claims. See the audit log (auth.entitlement_mismatch) for the values; switch only when no new difference has appeared for a full working week."
+
+msgid "admin.settings.claims.none"
+msgstr "No differences: the entitlement claim gives the same rights as the three claims."
+
 msgid "admin.settings.tls.internal_ca"
 msgstr "The certificate comes from the proxy's internal certificate authority (lab). A browser trusts it only after you install the root certificate once on your computer."
 
@@ -11612,6 +11627,15 @@ msgstr "Valid until {date}."
 
 msgid "reports.display.created.back"
 msgstr "Back to the wallboard"
+
+msgid "reports.display.created.copy"
+msgstr "Copy address"
+
+msgid "reports.display.created.copied"
+msgstr "Address copied. It is not shown again."
+
+msgid "reports.display.created.selected"
+msgstr "Address selected. Press Ctrl+C or Cmd+C to copy it."
 
 msgid "reports.display.title"
 msgstr "Display links"
