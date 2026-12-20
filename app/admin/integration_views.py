@@ -14,12 +14,16 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from starlette.requests import Request
+
 from app.adapters.db.reports import StoredReport
+from app.adapters.integrations import Integrations
 from app.adapters.registrations import Reason, State, listing_from_report
 from app.adapters.service_app_check import results_from_report
 from app.adapters.webhook_selftest import Outcome, deliveries_from_report
 from app.domain.connection_health import HealthEntry, HealthState, InboundEvent, Platform
-from app.domain.integration_overview import OrganisationRow, Service, ServiceState
+from app.domain.integration_overview import Installation, OrganisationRow, Service
+from app.domain.webex_connection import ConnectionState
 
 STATE_LABELS: dict[State, tuple[str, str]] = {
     State.CURRENT: ("admin.integrations.state.current", "success"),
@@ -322,21 +326,37 @@ def worst_health(entries: tuple[HealthEntry, ...], platform: Platform) -> Health
     return max(states, key=lambda state: state.severity) if states else None
 
 
-SERVICE_STATE_LABELS: dict[ServiceState, tuple[str, str]] = {
-    ServiceState.OWN: ("admin.webex.state.own", "success"),
-    ServiceState.INCOMPLETE: ("admin.webex.state.incomplete", "warning"),
-    ServiceState.INSTALLATION: ("admin.webex.state.installation", ""),
-    ServiceState.FALLBACK: ("admin.integrations.overview.fallback", ""),
-    ServiceState.UNUSED: ("admin.webex.state.unused", ""),
+CONNECTION_STATE_LABELS: dict[ConnectionState, tuple[str, str]] = {
+    ConnectionState.OWN: ("admin.webex.state.own", "success"),
+    ConnectionState.INCOMPLETE: ("admin.webex.state.incomplete", "warning"),
+    ConnectionState.INSTALLATION: ("admin.webex.state.installation", ""),
+    ConnectionState.FALLBACK: ("admin.integrations.overview.fallback", ""),
+    ConnectionState.UNUSED: ("admin.webex.state.unused", ""),
 }
-"""Label key and chip tone per state of the overview; the words of the organisation's cards."""
+"""Label key and chip tone per state (ADR 0131 point 10): the organisation's cards and the
+platform's overview use this one table; the label is the signal, not the colour."""
+
+
+def installation_of(request: Request) -> Installation:
+    """Return what the installation itself has to fall back to, from the live wiring.
+
+    The one place that reads it for the cards and the overview: a Service App when the
+    installation has Webex tokens, a dispatcher of its own, and the fallback mail server.
+    """
+    wired: Integrations = request.app.state.integrations
+    return Installation(
+        service_app=wired.tokens is not None,
+        contact_center=bool(wired.dispatchers),
+        mail=bool(request.app.state.settings.smtp_host),
+    )
+
 
 SERVICE_LABELS: dict[Service, str] = {
     Service.WEBEX: "admin.integrations.overview.webex",
-    Service.CONTACT_CENTER: "admin.integrations.overview.contact_center",
+    Service.CONTACT_CENTER: "admin.channels.cc_title",
     Service.EMAIL: "admin.channels.email",
     Service.SMS: "admin.channels.sms",
-    Service.ALERT_BOT: "admin.integrations.overview.alert_bot",
+    Service.ALERT_BOT: "admin.alerts.bot.title",
 }
 """The column heading of each service, in the order of ``Service``."""
 
@@ -369,8 +389,8 @@ class OverviewView:
 def overview_view(rows: list[OrganisationRow], gettext: Callable[..., str]) -> OverviewView:
     """Return the overview with translated headings and labels, a column per ``Service``."""
 
-    def cell(state: ServiceState) -> StateCell:
-        key, tone = SERVICE_STATE_LABELS[state]
+    def cell(state: ConnectionState) -> StateCell:
+        key, tone = CONNECTION_STATE_LABELS[state]
         return StateCell(gettext(key), tone)
 
     return OverviewView(

@@ -22,6 +22,7 @@ from app.admin.authz import AdminContext
 from app.admin.channel_fields import Manage, integrations_url, secret_field, value_of
 from app.admin.delivery_status import delivery_view
 from app.admin.forms import Field, FormData, moment_label
+from app.admin.integration_views import CONNECTION_STATE_LABELS, installation_of
 from app.admin.pages import Locale, SameOrigin
 from app.admin.pages import page as _page
 from app.admin.source_findings import card_finding
@@ -274,9 +275,14 @@ async def connection_view(
         required=settings.webhook_source_networks_required,
         chain=proxy_chain(request),
     )
+    label, tone = CONNECTION_STATE_LABELS[
+        await service.state(context.principal, org, installation_of(request))
+    ]
     return {
         "available": service.available,
         "stored": stored is not None,
+        "state": _(label),
+        "tone": tone,
         "fields": _connection_fields(form, stored, _, signed_in),
         "signed_in": signed_in,
         "webhook": INBOUND[stored.kind].organisation_url(base, org) if stored else "",

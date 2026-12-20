@@ -48,7 +48,6 @@ async def test_nothing_is_configured_at_first(service: ChannelSettingsService) -
     overview = await service.overview(SUPER, "demo")
     assert overview.organisation.slug == "demo"
     assert overview.channels == {ChannelKind.EMAIL: None, ChannelKind.SMS: None}
-    assert [o.slug for o in await service.organisations(SUPER)] == ["demo"]
 
 
 async def test_saving_smtp_with_password_is_audited_without_values(
@@ -193,7 +192,6 @@ async def test_org_admin_may_not_configure_channels_handover_section_6(
     assert error.value.code is ErrorCode.NOT_PERMITTED
     assert uow.state.audit[-1].outcome is Outcome.DENIED
     assert uow.state.channel_settings == {}
-    assert await service.organisations(ORG_ADMIN) == []
 
 
 async def test_unknown_organisation(service: ChannelSettingsService) -> None:

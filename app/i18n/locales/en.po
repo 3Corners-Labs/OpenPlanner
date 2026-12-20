@@ -3077,9 +3077,6 @@ msgstr "Configured"
 msgid "admin.channels.not_configured"
 msgstr "Not configured"
 
-msgid "admin.channels.secret_missing"
-msgstr "Secret missing"
-
 msgid "admin.channels.changed"
 msgstr "Last changed: {at}"
 
@@ -11376,12 +11373,6 @@ msgstr "Refused (address limit)"
 msgid "admin.channels.cc_title"
 msgstr "Contact center"
 
-msgid "admin.channels.cc_connected"
-msgstr "Own connection"
-
-msgid "admin.channels.cc_not_connected"
-msgstr "Installation's connection"
-
 msgid "admin.channels.cc_lead"
 msgstr "This organisation's connection to its own contact center: the platform, the API address and the OAuth client. Tasks of this organisation's services go through this connection."
 
@@ -14726,12 +14717,6 @@ msgstr "Through the installation"
 
 msgid "admin.integrations.overview.webex"
 msgstr "Webex connection"
-
-msgid "admin.integrations.overview.contact_center"
-msgstr "Contact center"
-
-msgid "admin.integrations.overview.alert_bot"
-msgstr "Webex bot"
 
 msgid "admin.integrations.paused"
 msgstr "Paused addresses"

@@ -110,7 +110,7 @@ from app.admin.delivery_status import paused_addresses
 from app.admin.forms import Field, read_form
 from app.admin.idp_mapping_routes import reason_label
 from app.admin.idp_routes import JWKS_PATH
-from app.admin.integration_views import check_view, health_view, overview_view
+from app.admin.integration_views import check_view, health_view, installation_of, overview_view
 from app.admin.pages import (
     Locale,
     SameOrigin,
@@ -156,7 +156,7 @@ from app.domain.errors import DomainError
 from app.domain.identity import PLATFORM
 from app.domain.integration_check import SERVICE_APP_REPORT
 from app.domain.integration_health import IntegrationHealthService
-from app.domain.integration_overview import Installation, IntegrationOverviewService
+from app.domain.integration_overview import IntegrationOverviewService
 from app.domain.login_domains import EMAIL_DOMAIN_MISMATCH, EMAIL_NOT_VERIFIED
 from app.domain.login_service import (
     AMBIGUOUS_CLAIMS,
@@ -809,11 +809,7 @@ async def integrations(
     )
     groups = await admin_service(request).groups(context.principal)
     overview: IntegrationOverviewService = request.app.state.integration_overview_service
-    installation = Installation(
-        service_app=wired.tokens is not None,
-        contact_center=bool(wired.dispatchers),
-        mail=bool(settings.smtp_host),
-    )
+    installation = installation_of(request)
     reports = ReportStore(request.app.state.engine)
     checks = check_view(
         await reports.get(REGISTRATIONS_REPORT),

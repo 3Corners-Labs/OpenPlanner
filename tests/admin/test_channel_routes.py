@@ -71,6 +71,27 @@ async def test_integrations_page_links_every_organisation(site: Site) -> None:
     assert 'href="#organisations"' in page
 
 
+def _card_chip(page: str, anchor: str) -> str:
+    """Return the state word of the card ``anchor`` on the organisation's *Koppelingen*."""
+    card = page[page.index(f'id="{anchor}"') :]
+    found = re.search(r'<span class="chip[^"]*">([^<]+)</span>', card)
+    assert found is not None
+    return found.group(1)
+
+
+async def test_the_cards_and_the_platform_overview_say_the_same(site: Site) -> None:
+    """ADR 0131 points 10 and 12: one state per service, in the same words on both pages."""
+    await site.login_as(SUPER)
+    await _post(site, "email", SMTP)
+    card = (await site.client.get(PAGE)).text
+    overview = _overview_row((await site.client.get("/admin/integrations")).text, "demo")
+
+    assert [_card_chip(card, a) for a in ("webex", "contact-center", "email", "sms")] == (
+        overview[:4]
+    )
+    assert overview[2] == "Eigen verbinding"
+
+
 async def test_the_page_is_koppelingen_and_starts_with_the_order_of_testing(site: Site) -> None:
     """ADR 0131 points 9 and 11: one page, and each step links to the card that runs it."""
     await site.login_as(SUPER)
@@ -164,7 +185,7 @@ async def test_a_stored_password_reads_as_set_with_a_replace_control_not_an_empt
 
     assert behind_replace(after, "smtp_credential")
     assert not open_for_typing(after, "smtp_credential")
-    assert 'class="chip chip--success">Ingesteld</span>' in after
+    assert 'class="chip chip--success">Eigen verbinding</span>' in after
     assert "Geheim-wachtwoord-123" not in after
 
 

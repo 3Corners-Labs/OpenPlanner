@@ -15,14 +15,12 @@ from app.domain.integration_overview import (
     Installation,
     IntegrationOverviewService,
     Service,
-    ServiceState,
     bot_state,
     channel_state,
     contact_center_state,
-    webex_state,
 )
 from app.domain.scheduling import Organisation
-from app.domain.webex_connection import WebexConnection
+from app.domain.webex_connection import ConnectionState, WebexConnection, state_of
 from tests.fakes.integrations import (
     FakeBotTokens,
     FakeContactCenterConnections,
@@ -48,50 +46,50 @@ def _contact_center(*, secrets: bool) -> OrganisationConnection:
 @pytest.mark.parametrize(
     ("connection", "installation", "state"),
     [
-        (COMPLETE, NOTHING, ServiceState.OWN),
-        (HALF, EVERYTHING, ServiceState.INCOMPLETE),
-        (None, EVERYTHING, ServiceState.INSTALLATION),
-        (None, NOTHING, ServiceState.UNUSED),
+        (COMPLETE, NOTHING, ConnectionState.OWN),
+        (HALF, EVERYTHING, ConnectionState.INCOMPLETE),
+        (None, EVERYTHING, ConnectionState.INSTALLATION),
+        (None, NOTHING, ConnectionState.UNUSED),
     ],
 )
 def test_webex_reads_as_its_card_says(
-    connection: WebexConnection | None, installation: Installation, state: ServiceState
+    connection: WebexConnection | None, installation: Installation, state: ConnectionState
 ) -> None:
-    assert webex_state(connection, installation) is state
+    assert state_of(connection, installation.service_app) is state
 
 
 def test_a_contact_center_without_a_connection_falls_back_to_the_installations() -> None:
-    assert contact_center_state(None, None, EVERYTHING) is ServiceState.INSTALLATION
-    assert contact_center_state(None, COMPLETE, NOTHING) is ServiceState.UNUSED
+    assert contact_center_state(None, None, EVERYTHING) is ConnectionState.INSTALLATION
+    assert contact_center_state(None, COMPLETE, NOTHING) is ConnectionState.UNUSED
 
 
 def test_a_contact_center_is_its_own_with_the_webex_connection_or_both_secrets() -> None:
     """ADR 0131 point 2: a ``webex_cc`` one signs in with the complete Webex connection."""
     assert contact_center_state(_contact_center(secrets=False), COMPLETE, NOTHING) is (
-        ServiceState.OWN
+        ConnectionState.OWN
     )
-    assert contact_center_state(_contact_center(secrets=True), None, NOTHING) is ServiceState.OWN
+    assert contact_center_state(_contact_center(secrets=True), None, NOTHING) is ConnectionState.OWN
 
 
 def test_a_contact_center_that_cannot_sign_in_is_incomplete_not_the_installations() -> None:
     """Its tasks wait for it; they never go to the installation's tenant."""
     assert contact_center_state(_contact_center(secrets=False), HALF, EVERYTHING) is (
-        ServiceState.INCOMPLETE
+        ConnectionState.INCOMPLETE
     )
 
 
 def test_mail_falls_back_to_the_installations_server_and_sms_never_does() -> None:
-    assert channel_state(None, fallback=True) is ServiceState.FALLBACK
-    assert channel_state(None, fallback=False) is ServiceState.UNUSED
-    assert channel_state(ChannelSettings(SMTP, True, NOW), fallback=True) is ServiceState.OWN
+    assert channel_state(None, fallback=True) is ConnectionState.FALLBACK
+    assert channel_state(None, fallback=False) is ConnectionState.UNUSED
+    assert channel_state(ChannelSettings(SMTP, True, NOW), fallback=True) is ConnectionState.OWN
     assert channel_state(ChannelSettings(SMS, False, NOW), fallback=True) is (
-        ServiceState.INCOMPLETE
+        ConnectionState.INCOMPLETE
     )
 
 
 def test_the_alert_bot_is_the_organisations_own_or_unused() -> None:
-    assert bot_state(True) is ServiceState.OWN
-    assert bot_state(False) is ServiceState.UNUSED
+    assert bot_state(True) is ConnectionState.OWN
+    assert bot_state(False) is ConnectionState.UNUSED
 
 
 @pytest.fixture
@@ -120,13 +118,13 @@ async def test_one_row_per_organisation_with_every_service(uow: InMemoryUnitOfWo
     rows = await service.rows(DEMO_SUPERUSER, EVERYTHING)
 
     assert {row.organisation.slug: row.states for row in rows} == {
-        "demo": dict.fromkeys(Service, ServiceState.OWN) | {Service.SMS: ServiceState.UNUSED},
+        "demo": dict.fromkeys(Service, ConnectionState.OWN) | {Service.SMS: ConnectionState.UNUSED},
         "andere": {
-            Service.WEBEX: ServiceState.INSTALLATION,
-            Service.CONTACT_CENTER: ServiceState.INSTALLATION,
-            Service.EMAIL: ServiceState.FALLBACK,
-            Service.SMS: ServiceState.UNUSED,
-            Service.ALERT_BOT: ServiceState.UNUSED,
+            Service.WEBEX: ConnectionState.INSTALLATION,
+            Service.CONTACT_CENTER: ConnectionState.INSTALLATION,
+            Service.EMAIL: ConnectionState.FALLBACK,
+            Service.SMS: ConnectionState.UNUSED,
+            Service.ALERT_BOT: ConnectionState.UNUSED,
         },
     }
 
@@ -137,11 +135,11 @@ async def test_without_a_settings_key_only_the_installation_is_left(
     rows = await IntegrationOverviewService(uow, None, None, None).rows(DEMO_SUPERUSER, NOTHING)
 
     assert {row.organisation.slug: row.states for row in rows}["andere"] == {
-        Service.WEBEX: ServiceState.UNUSED,
-        Service.CONTACT_CENTER: ServiceState.UNUSED,
-        Service.EMAIL: ServiceState.UNUSED,
-        Service.SMS: ServiceState.UNUSED,
-        Service.ALERT_BOT: ServiceState.UNUSED,
+        Service.WEBEX: ConnectionState.UNUSED,
+        Service.CONTACT_CENTER: ConnectionState.UNUSED,
+        Service.EMAIL: ConnectionState.UNUSED,
+        Service.SMS: ConnectionState.UNUSED,
+        Service.ALERT_BOT: ConnectionState.UNUSED,
     }
 
 

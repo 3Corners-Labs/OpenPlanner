@@ -3077,9 +3077,6 @@ msgstr "Ingesteld"
 msgid "admin.channels.not_configured"
 msgstr "Niet ingesteld"
 
-msgid "admin.channels.secret_missing"
-msgstr "Geheim ontbreekt"
-
 msgid "admin.channels.changed"
 msgstr "Laatst gewijzigd: {at}"
 
@@ -11389,12 +11386,6 @@ msgstr "Geweigerd (limiet per adres)"
 msgid "admin.channels.cc_title"
 msgstr "Contactcenter"
 
-msgid "admin.channels.cc_connected"
-msgstr "Eigen koppeling"
-
-msgid "admin.channels.cc_not_connected"
-msgstr "Koppeling van de installatie"
-
 msgid "admin.channels.cc_lead"
 msgstr "De koppeling van deze organisatie met haar eigen contactcenter: het platform, het API-adres en de OAuth-client. Taken van de diensten van deze organisatie gaan via deze koppeling."
 
@@ -14739,12 +14730,6 @@ msgstr "Via de installatie"
 
 msgid "admin.integrations.overview.webex"
 msgstr "Webex-verbinding"
-
-msgid "admin.integrations.overview.contact_center"
-msgstr "Contactcenter"
-
-msgid "admin.integrations.overview.alert_bot"
-msgstr "Webex-bot"
 
 msgid "admin.integrations.paused"
 msgstr "Gepauzeerde adressen"

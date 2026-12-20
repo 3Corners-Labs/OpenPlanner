@@ -48,6 +48,7 @@ from app.admin.contact_center_routes import (
     connection_view,
 )
 from app.admin.forms import Field, FormData, moment_label
+from app.admin.integration_views import CONNECTION_STATE_LABELS, installation_of
 from app.admin.pages import Locale, SameOrigin, organisation_header
 from app.admin.pages import page as _page
 from app.admin.webex_routes import WEBEX_ANCHOR, webex_service, webex_view
@@ -63,6 +64,7 @@ from app.domain.channel_settings import (
 from app.domain.channels import ChannelKind
 from app.domain.contact_center import ConnectionChange, ContactCenterKind
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.integration_overview import channel_state
 from app.domain.mail_domain import DomainReport, Record, Verdict
 from app.domain.webex_connection import WebexConnectionChange
 from app.i18n import BoundGettext
@@ -313,16 +315,18 @@ def _test_failure(failure: str, _: BoundGettext) -> str:
     return _("admin.channels.test_failed.other")
 
 
-def _status(stored: ChannelSettings | None, locale: RequestLocale, tz: ZoneInfo) -> dict[str, str]:
-    """Return the status chip of a channel: label, tone and when it last changed."""
-    _ = locale.gettext
-    if stored is None:
-        return {"label": _("admin.channels.not_configured"), "tone": "", "changed": ""}
-    at: datetime = stored.updated_at
-    changed = moment_label(at, tz, locale.code)
-    if not stored.ready:
-        return {"label": _("admin.channels.secret_missing"), "tone": "warning", "changed": changed}
-    return {"label": _("admin.channels.ready"), "tone": "success", "changed": changed}
+def _status(
+    stored: ChannelSettings | None, locale: RequestLocale, tz: ZoneInfo, *, fallback: bool
+) -> dict[str, str]:
+    """Return the status chip of a channel: label, tone and when it last changed.
+
+    The state is ``channel_state``, in the words of every card and of the platform's overview
+    (ADR 0131 point 10); ``fallback``: the installation has a server for this channel.
+    """
+    label, tone = CONNECTION_STATE_LABELS[channel_state(stored, fallback=fallback)]
+    at: datetime | None = stored.updated_at if stored else None
+    changed = moment_label(at, tz, locale.code) if at else ""
+    return {"label": locale.gettext(label), "tone": tone, "changed": changed}
 
 
 async def _form_page(
@@ -348,6 +352,7 @@ async def _form_page(
     domain = domain or FormData({}, _)
     connection = connection or FormData({}, _)
     webex = webex or FormData({}, _)
+    installation = installation_of(request)
     stored_email = overview.channels[ChannelKind.EMAIL]
     stored_sms = overview.channels[ChannelKind.SMS]
     response = _page(
@@ -367,11 +372,11 @@ async def _form_page(
             ),
             "email_fields": _smtp_fields(email, stored_email, _),
             "sms_fields": _sms_fields(sms, stored_sms, _),
-            "email_status": _status(stored_email, locale, tz),
-            "sms_status": _status(stored_sms, locale, tz),
+            "email_status": _status(stored_email, locale, tz, fallback=installation.mail),
+            "sms_status": _status(stored_sms, locale, tz, fallback=False),
             "email_stored": stored_email is not None,
             "sms_stored": stored_sms is not None,
-            "fallback_mail": bool(request.app.state.settings.smtp_host),
+            "fallback_mail": installation.mail,
             "test_fields": _test_fields(test, _),
             "domain_error": domain.error_for(DOMAIN_FIELD),
             "domain_report": _domain_view(report, _) if report else None,

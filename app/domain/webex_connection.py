@@ -21,7 +21,12 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
-from app.domain.contact_center import ContactCenterKind, Registration, check_service_app
+from app.domain.contact_center import (
+    ContactCenterKind,
+    OrganisationConnection,
+    Registration,
+    check_service_app,
+)
 from app.domain.scheduling import Group
 
 WEBEX_FIELD = "webex_connection."
@@ -61,9 +66,11 @@ class WebexConnection:
 
 
 class ConnectionState(StrEnum):
-    """What the card says about the organisation's Webex connection (ADR 0131 point 10).
+    """What a card says about one of the organisation's connections (ADR 0131 point 10).
 
-    Always written as a label, never only shown by colour.
+    The Webex connection, the contact center and the mail and SMS channels, on the
+    organisation's *Koppelingen* and on the platform's overview (point 12). Always written as a
+    label, never only shown by colour.
     """
 
     OWN = "own"
@@ -72,8 +79,10 @@ class ConnectionState(StrEnum):
     """A connection is stored, but a secret is missing: no token can be had."""
     INSTALLATION = "installation"
     """No connection of its own: the installation's Service App is used, for one minor (point 4)."""
+    FALLBACK = "fallback"
+    """No connection of its own: the installation's mail server, which stays (no migration)."""
     UNUSED = "unused"
-    """No connection of its own and no Service App of the installation either."""
+    """No connection of its own and nothing of the installation's to fall back to."""
 
 
 class MeetingsVia(StrEnum):
@@ -173,6 +182,20 @@ def signs_in_with_webex(kind: ContactCenterKind, connection: WebexConnection | N
     rule the contact-center service, its card and the dispatcher follow.
     """
     return kind is ContactCenterKind.WEBEX_CC and connection is not None and connection.complete
+
+
+def contact_center_signs_in(stored: OrganisationConnection, webex: WebexConnection | None) -> bool:
+    """Whether the organisation's contact center can sign in, so that it gets a dispatcher.
+
+    The rule of ``app.adapters.organisation_dispatch``, which decides on the credentials
+    themselves: only a ``webex_cc`` connection is dispatched to, with the organisation's complete
+    Webex connection (``signs_in_with_webex``) or with both OAuth secrets of its own. Without
+    that its tasks wait; they never go to the installation's tenant.
+    """
+    return stored.kind is ContactCenterKind.WEBEX_CC and (
+        signs_in_with_webex(stored.kind, webex)
+        or (stored.has_client_secret and stored.has_refresh_token)
+    )
 
 
 def state_of(connection: WebexConnection | None, installation_configured: bool) -> ConnectionState:

@@ -3,17 +3,19 @@
 Point 12: the platform page is the installation and an overview. Per organisation it shows the
 state of each of its connections to an outside platform, in the four words of point 10, and a
 link to that organisation's *Koppelingen*; never an edit form (ADR 0047). The rules here are the
-ones the organisation's own cards and the adapters follow:
+ones the organisation's own cards show (the same functions, ``ConnectionState`` and one label
+table, ``app.admin.integration_views.CONNECTION_STATE_LABELS``) and the adapters follow:
 
-- **Webex** (Meetings): ``state_of``, as the organisation's Webex card says it.
-- **Contact center**: a connection of the organisation's own signs in with its Webex connection
-  (``signs_in_with_webex``) or with both OAuth secrets of its own; without both it gives no
-  dispatcher and its tasks wait (``app.adapters.organisation_dispatch``), so it is incomplete.
+- **Webex** (Meetings): ``state_of``.
+- **Contact center**: a connection of the organisation's own that can sign in
+  (``contact_center_signs_in``) is its own; one that cannot is incomplete, and its tasks wait.
   Without a connection the installation's dispatcher takes its tasks, for one minor (ADR 0032
   point 11).
 - **Email**: the organisation's SMTP server, or the installation's fallback server
   (``SMTP_HOST``), which is no migration window and so is a state of its own.
 - **SMS** and the **alert bot**: the organisation's own credentials only; nothing falls back.
+  The alert card keeps its own chip (*token ingesteld*), as it is shared with the platform's
+  own bot, where *eigen verbinding* would not fit; it says the same fact as ``bot_state``.
 
     rows   integrations.manage   the organisations in the reader's scope, each with its states
 
@@ -34,7 +36,7 @@ from app.domain.scheduling import Organisation
 from app.domain.webex_connection import (
     ConnectionState,
     WebexConnection,
-    signs_in_with_webex,
+    contact_center_signs_in,
     state_of,
 )
 
@@ -47,33 +49,6 @@ class Service(StrEnum):
     EMAIL = "email"
     SMS = "sms"
     ALERT_BOT = "alert_bot"
-
-
-class ServiceState(StrEnum):
-    """What the overview says about one service of one organisation (ADR 0131 point 10).
-
-    Always written as a label, never only shown by colour.
-    """
-
-    OWN = "own"
-    """The organisation's own connection, complete."""
-    INCOMPLETE = "incomplete"
-    """A connection of its own is stored, but it cannot be used yet."""
-    INSTALLATION = "installation"
-    """None of its own: the installation's, for one minor (ADR 0131 point 4, ADR 0032 point 11)."""
-    FALLBACK = "fallback"
-    """None of its own: the installation's mail server, which stays (no migration window)."""
-    UNUSED = "unused"
-    """None of its own and nothing of the installation's to fall back to."""
-
-
-_FROM_CONNECTION = {
-    ConnectionState.OWN: ServiceState.OWN,
-    ConnectionState.INCOMPLETE: ServiceState.INCOMPLETE,
-    ConnectionState.INSTALLATION: ServiceState.INSTALLATION,
-    ConnectionState.UNUSED: ServiceState.UNUSED,
-}
-"""The Webex card's state as the overview writes it: the same four words."""
 
 
 @dataclass(frozen=True)
@@ -96,19 +71,14 @@ class OrganisationRow:
     """One organisation on the overview, with the state of each service."""
 
     organisation: Organisation
-    states: dict[Service, ServiceState]
-
-
-def webex_state(connection: WebexConnection | None, installation: Installation) -> ServiceState:
-    """Return the state of the organisation's Webex connection, as its card says it."""
-    return _FROM_CONNECTION[state_of(connection, installation.service_app)]
+    states: dict[Service, ConnectionState]
 
 
 def contact_center_state(
     stored: OrganisationConnection | None,
     webex: WebexConnection | None,
     installation: Installation,
-) -> ServiceState:
+) -> ConnectionState:
     """Return the state of the organisation's contact center.
 
     Args:
@@ -117,24 +87,24 @@ def contact_center_state(
         installation: What the installation falls back to.
     """
     if stored is None:
-        return ServiceState.INSTALLATION if installation.contact_center else ServiceState.UNUSED
-    if signs_in_with_webex(stored.kind, webex) or (
-        stored.has_client_secret and stored.has_refresh_token
-    ):
-        return ServiceState.OWN
-    return ServiceState.INCOMPLETE
+        return (
+            ConnectionState.INSTALLATION if installation.contact_center else ConnectionState.UNUSED
+        )
+    if contact_center_signs_in(stored, webex):
+        return ConnectionState.OWN
+    return ConnectionState.INCOMPLETE
 
 
-def channel_state(stored: ChannelSettings | None, *, fallback: bool) -> ServiceState:
+def channel_state(stored: ChannelSettings | None, *, fallback: bool) -> ConnectionState:
     """Return the state of a message channel; ``fallback``: the installation has one for it."""
     if stored is not None:
-        return ServiceState.OWN if stored.ready else ServiceState.INCOMPLETE
-    return ServiceState.FALLBACK if fallback else ServiceState.UNUSED
+        return ConnectionState.OWN if stored.ready else ConnectionState.INCOMPLETE
+    return ConnectionState.FALLBACK if fallback else ConnectionState.UNUSED
 
 
-def bot_state(has_bot: bool) -> ServiceState:
+def bot_state(has_bot: bool) -> ConnectionState:
     """Return the state of the alert bot: the organisation's own token, or none."""
-    return ServiceState.OWN if has_bot else ServiceState.UNUSED
+    return ConnectionState.OWN if has_bot else ConnectionState.UNUSED
 
 
 class IntegrationOverviewService:
@@ -186,7 +156,7 @@ class IntegrationOverviewService:
         return OrganisationRow(
             organisation,
             {
-                Service.WEBEX: webex_state(webex, installation),
+                Service.WEBEX: state_of(webex, installation.service_app),
                 Service.CONTACT_CENTER: contact_center_state(stored, webex, installation),
                 Service.EMAIL: channel_state(
                     channels.get(ChannelKind.EMAIL), fallback=installation.mail

@@ -38,6 +38,7 @@ from app.domain.contact_center import (
     Registration,
 )
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.integration_overview import Installation, contact_center_state
 from app.domain.networks import NetworkList
 from app.domain.ports import (
     Clock,
@@ -46,7 +47,7 @@ from app.domain.ports import (
     UnitOfWork,
     WebexConnections,
 )
-from app.domain.webex_connection import WebexConnection, signs_in_with_webex
+from app.domain.webex_connection import ConnectionState, WebexConnection, signs_in_with_webex
 from app.domain.webhook_address import AddressState, WebhookTarget, find_target, set_pause
 
 PERMISSION = Permission.INTEGRATIONS_MANAGE
@@ -123,6 +124,21 @@ class ContactCenterConnectionService:
         if self._connections is None:
             return None
         return await self._connections.get(organisation_id)
+
+    async def state(
+        self, principal: Principal, organisation: str, installation: Installation
+    ) -> ConnectionState:
+        """Return the card's state of the connection (ADR 0131 point 10).
+
+        ``contact_center_state``, as the platform's overview says it (point 12).
+
+        Raises:
+            DomainError: ``not_permitted`` or ``organisation_not_found``.
+        """
+        organisation_id = await self._authorize(principal, organisation)
+        stored = await self._connections.get(organisation_id) if self._connections else None
+        webex = await self._webex.get(organisation_id) if self._webex else None
+        return contact_center_state(stored, webex, installation)
 
     async def signed_in_by_webex(self, principal: Principal, organisation: str) -> bool:
         """Return whether a ``webex_cc`` connection signs in with the organisation's Webex one.
