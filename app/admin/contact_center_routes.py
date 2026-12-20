@@ -88,6 +88,7 @@ STATE_TONES = {
     ObjectState.MISSING: "warning",
     ObjectState.IN_THE_WAY: "danger",
     ObjectState.UNKNOWN: "",
+    ObjectState.OUTDATED: "warning",
 }
 """The chip of each state on the page *Inrichting*; the state's word is always beside it."""
 OUTCOME_KEYS = {
@@ -129,6 +130,7 @@ STATE_KEYS = {
     ObjectState.MISSING: "admin.provisioning.state.missing",
     ObjectState.IN_THE_WAY: "admin.provisioning.state.in_the_way",
     ObjectState.UNKNOWN: "admin.provisioning.state.unknown",
+    ObjectState.OUTDATED: "admin.provisioning.state.outdated",
 }
 """The word of each state on the page *Inrichting*."""
 KIND_KEYS = {
@@ -139,6 +141,7 @@ KIND_KEYS = {
     ObjectKind.QUEUE: "admin.provisioning.kind.queue",
     ObjectKind.CHANNEL: "admin.provisioning.kind.channel",
     ObjectKind.ASSET: "admin.provisioning.kind.asset",
+    ObjectKind.FLOW: "admin.provisioning.kind.flow",
     ObjectKind.ENTRY_POINT: "admin.provisioning.kind.entry_point",
 }
 """The heading of each kind's table on the page *Inrichting*."""
@@ -541,11 +544,14 @@ def _plan_view(plan: ProvisioningPlan, _: BoundGettext) -> dict[str, object]:
         "compared": plan.compared,
         "can_compare": plan.problem not in (PlanProblem.NO_CONNECTION, PlanProblem.UNSUPPORTED),
         "summary": _(
-            "admin.provisioning.summary",
+            "admin.provisioning.summary_outdated"
+            if counts[ObjectState.OUTDATED]
+            else "admin.provisioning.summary",
             exists=counts[ObjectState.EXISTS],
             missing=counts[ObjectState.MISSING],
             in_the_way=counts[ObjectState.IN_THE_WAY],
             unknown=counts[ObjectState.UNKNOWN],
+            outdated=counts[ObjectState.OUTDATED],
         )
         if plan.lines and plan.compared
         else "",
@@ -570,4 +576,7 @@ def _line_view(line: PlanLine, _: BoundGettext) -> dict[str, object]:
         "found": line.found_name,
         "groups": line.groups,
         "carries_prefix": line.carries_prefix,
+        # A group's own flow is read and compared, never made (ADR 0132 point 6).
+        "own": line.organisation_makes,
+        "outdated": line.state is ObjectState.OUTDATED,
     }

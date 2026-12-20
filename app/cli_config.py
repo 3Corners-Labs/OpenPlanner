@@ -18,9 +18,11 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.adapters.clock import SystemClock
 from app.adapters.configuration_context import document_service
 from app.adapters.db.engine import engine_for
+from app.adapters.db.reports import ReportStore
 from app.adapters.db.uow import SqlUnitOfWork
 from app.adapters.discovery import GuardedDiscoveryFetcher
-from app.adapters.integrations import secret_box
+from app.adapters.guest_checks import GuestChecks
+from app.adapters.integrations import secret_box, webex_connections
 from app.config import Settings
 from app.domain.admin import AdminService
 from app.domain.configuration_document import Scope
@@ -99,6 +101,7 @@ def _service(
         AdminService(uow, clock),
         settings=lambda: settings,
         discovery=GuardedDiscoveryFetcher(http, allow_private=settings.environment != "prod"),
+        guest_check=GuestChecks(webex_connections(engine, settings), ReportStore(engine)).of,
     )
     return service, engine
 

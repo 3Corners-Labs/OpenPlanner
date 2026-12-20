@@ -319,6 +319,12 @@ opnieuw op **Koppeling controleren**.
 <!-- field: wxcc_flow -->
 ### De WxCC-flow van deze groep
 
+Laat **Eigen WxCC-flow** leeg en de groep gebruikt de flow van OpenPlanner, die **Toepassen**
+bij de contactcenterinrichting van de organisatie importeert en publiceert
+([Koppelingen](organisation-integrations.md), *Inrichting*); die heeft de drie onderdelen
+hieronder al. Vul hier alleen een flow in als de organisatie een eigen flow houdt: OpenPlanner
+start het entry point van de groep daarop en importeert, publiceert of wijzigt hem nooit.
+
 **Koppeling controleren** leest de flow achter het entry point van de asset en waarschuwt bij
 drie onderdelen die de beheerder van het contactcenter in Flow Designer toevoegt:
 
@@ -453,7 +459,9 @@ De derde keuze is alleen te kiezen als de beheerder van de installatie de gespre
 aangezet (de platforminstelling *embedded_call_enabled*; op een productie-installatie kan dat pas
 nadat de host heeft vastgelegd dat aan de voorwaarden voor productiegebruik is voldaan), en pas
 nadat de controle van de Service App op **Koppelingen** een gast bij het videoplatform heeft kunnen aanmaken (de gastrechten van de
-Service App). Dat is nodig voor het hele team: zonder die rechten kan geen deelnemer meedoen. Staat
+Service App). Heeft de organisatie een eigen, volledige Webex-koppeling, dan maakt die de gasten
+aan en telt de controle van die eigen Service App, op het tabblad **Koppelingen** van de
+organisatie; de controle van de installatie telt dan niet. Dat is nodig voor het hele team: zonder die rechten kan geen deelnemer meedoen. Staat
 de platforminstelling later uit, dan blijft uw keuze staan, maar de deelnemers van dit team worden
 dan voorlopig doorgestuurd naar Webex, direct in de browser. De teksten in de bevestiging, op de pagina voor het gesprek en op de proefgesprekpagina
 volgen deze keuze. Webex kan het gedrag van de directe browserlink zelf wijzigen; ziet de deelnemer

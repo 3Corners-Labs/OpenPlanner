@@ -1,4 +1,4 @@
-"""The page *Inrichting* of an organisation's contact-center connection (ADR 0132 steps 1-2)."""
+"""The page *Inrichting* of an organisation's contact-center connection (ADR 0132 steps 1-3)."""
 
 from dataclasses import replace
 
@@ -108,6 +108,36 @@ async def test_the_organisation_admin_is_refused(site: Site) -> None:
     refused = await site.client.post(PROVISIONING, headers=SAME_ORIGIN)
     assert refused.status_code == 403
     assert adapter.read == []
+
+
+OWN = Wanted(ObjectKind.FLOW, "Eigen flow", "eigen flow", "", ("balie",), foreign=True)
+OURS = Wanted(
+    ObjectKind.FLOW,
+    "DEMO_openplanner_flow",
+    "demo_openplanner_flow",
+    "OpenPlanner flow 1 b",
+    ("balie",),
+    family="OpenPlanner flow ",
+)
+OLD = Found(
+    ObjectKind.FLOW, "DEMO_openplanner_flow", "demo_openplanner_flow", "OpenPlanner flow 1 a", "f-1"
+)
+
+
+async def test_flows_show_the_groups_own_and_an_out_of_date_one_of_ours(site: Site) -> None:
+    await _connect(site)
+    _provisioning(site, FakeProvisioning(Inventory((*HELD.found, OLD)), (TEAM, OWN, OURS)))
+
+    page = await _compare(site)
+    english = await _compare(site, lang="en")
+
+    assert "Flows" in page
+    assert "Eigen flow van de groep" in page
+    assert "Verouderd" in page
+    assert "met de hand in Control Hub" in page
+    assert "1 aanwezig, 1 ontbreekt, 0 in de weg, 0 onbekend, 1 verouderd" in page
+    assert "own flow: OpenPlanner checks it" in english
+    assert "Out of date" in english
 
 
 async def test_the_page_answers_in_english(site: Site) -> None:

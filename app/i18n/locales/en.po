@@ -1255,6 +1255,12 @@ msgstr "The organisation's own page can be chosen once the Service App check on 
 msgid "admin.field.join_client_embedded_held_unchecked"
 msgstr "The latest Service App check could not create a guest. Participants of this group still get our page, but they may not get into the call. Restore the guest scopes of the Service App and run the check on Integrations again; or set the group to 'Straight into the browser' for now."
 
+msgid "admin.field.join_client_embedded_own_unchecked"
+msgstr "The organisation's own page can be chosen once the check of the organisation's own Service App, on the organisation's Integrations tab, has succeeded with the guest scopes."
+
+msgid "admin.field.join_client_embedded_own_held_unchecked"
+msgstr "The latest check of the organisation's own Service App could not create a guest. Participants of this group still get our page, but they may not get into the call. Restore the guest scopes of that Service App and run the check on the organisation's Integrations tab again; or set the group to 'Straight into the browser' for now."
+
 msgid "admin.field.embedded_call_webex_option"
 msgstr "Way into Webex next to our page"
 
@@ -1278,6 +1284,9 @@ msgstr "The call in the organisation's own page is switched off for this install
 
 msgid "admin.form.error.embedded_guest_check"
 msgstr "Not yet: run the Service App check on Integrations first; it must have created a guest at the video platform."
+
+msgid "admin.form.error.embedded_own_guest_check"
+msgstr "Not yet: run the check of the organisation's own Service App on the organisation's Integrations tab first; it must have created a guest at the video platform."
 
 msgid "admin.field.trial_call_minutes"
 msgstr "Trial call stays open (minutes)"
@@ -1629,6 +1638,12 @@ msgstr "WxCC business address"
 
 msgid "admin.field.wxcc_channel"
 msgstr "WxCC work item channel"
+
+msgid "admin.field.wxcc_flow"
+msgstr "WxCC flow of its own (optional)"
+
+msgid "admin.field.wxcc_flow_hint"
+msgstr "Leave empty to use OpenPlanner's flow, which Apply on the organisation's contact-center setup imports and publishes. Name a flow here only when the organisation keeps its own flow: OpenPlanner then checks it and never changes it."
 
 msgid "admin.field.wxcc_routing_value"
 msgstr "Routing value for the WxCC flow"
@@ -15712,6 +15727,9 @@ msgstr "State"
 msgid "admin.provisioning.summary"
 msgstr "{exists} present, {missing} missing, {in_the_way} in the way, {unknown} unknown"
 
+msgid "admin.provisioning.summary_outdated"
+msgstr "{exists} present, {missing} missing, {in_the_way} in the way, {unknown} unknown, {outdated} out of date"
+
 msgid "admin.provisioning.kind.skill"
 msgstr "Skills"
 
@@ -15733,6 +15751,9 @@ msgstr "Channels"
 msgid "admin.provisioning.kind.asset"
 msgstr "Assets"
 
+msgid "admin.provisioning.kind.flow"
+msgstr "Flows"
+
 msgid "admin.provisioning.kind.entry_point"
 msgstr "Entry points"
 
@@ -15748,6 +15769,9 @@ msgstr "In the way"
 msgid "admin.provisioning.state.unknown"
 msgstr "Unknown"
 
+msgid "admin.provisioning.state.outdated"
+msgstr "Out of date"
+
 msgid "admin.provisioning.column.name"
 msgstr "Name"
 
@@ -15762,6 +15786,12 @@ msgstr "Groups"
 
 msgid "admin.provisioning.hand_named"
 msgstr "Name from the group, without the prefix"
+
+msgid "admin.provisioning.own_flow"
+msgstr "The group's own flow: OpenPlanner checks it and never makes or changes it"
+
+msgid "admin.provisioning.outdated_hint"
+msgstr "Made by OpenPlanner for fewer groups or an earlier release. Apply does not replace it yet and makes no new entry point onto it: give a group that has no branch in it its branch and entry point by hand in Control Hub."
 
 msgid "admin.provisioning.problem.no_connection"
 msgstr "This organisation has no contact-center connection of its own. Set one up on the Contact center card first."

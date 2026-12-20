@@ -13,14 +13,19 @@ from app.domain.errors import DomainError, ErrorCode
 from app.domain.integration_check import (
     LOOK_EVERY,
     NOT_CONFIGURED,
+    SERVICE_APP_REPORT,
     CheckReport,
+    CountedCheck,
     IntegrationCheckService,
     IntegrationWatch,
     check_due,
+    counted_service_app,
+    organisation_service_app_report,
     report_for,
 )
 from app.domain.job_plan import JobType
 from app.domain.system_log import SystemLog
+from app.domain.webex_connection import WebexConnection
 from app.domain.worker_check import WorkerHeartbeat
 from tests.fakes.clock import FixedClock
 from tests.fakes.integrations import FakeChecker
@@ -333,3 +338,17 @@ async def test_the_system_check_skips_an_organisation_no_connection_reaches(
     assert _system_events(uow) == []
     shown = await service.run(ORG_ADMIN, "demo")  # the admin's own run says why
     assert _platform(shown) == (NOT_CONFIGURED,)
+
+
+def test_the_guests_check_is_the_one_of_the_service_app_that_mints_them() -> None:
+    """ADR 0123 point 17 with ADR 0131 point 4: the organisation's own once its meetings are."""
+    complete = WebexConnection("c", None, has_client_secret=True, has_refresh_token=True)
+    incomplete = replace(complete, has_refresh_token=False)
+    installation = CountedCheck(SERVICE_APP_REPORT, own=False)
+
+    assert counted_service_app(7, None) == installation
+    assert counted_service_app(7, incomplete) == installation
+    assert counted_service_app(7, complete) == CountedCheck(
+        organisation_service_app_report(7), own=True
+    )
+    assert counted_service_app(None, complete) == installation  # not stored yet
