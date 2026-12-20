@@ -20,7 +20,7 @@ from app.adapters.webex_auth import AuthorizedClient, ServiceAppConfig, WebexTok
 from app.adapters.webex_meetings import WebexMeetings
 from app.adapters.webhook_checks import WebhookSide, WebhookTargets, organisation_targets
 from app.adapters.webhook_registration import WEBEX_EVENTS
-from app.adapters.wxcc_config import parse_flow
+from app.adapters.wxcc_config import REGION_CHECK, parse_flow
 from app.domain.call_client import call_page_rule
 from app.domain.calls import EventKind
 from app.domain.checks import CheckArea, CheckStatus, Finding
@@ -182,7 +182,7 @@ def wxcc_ok(monkeypatch: pytest.MonkeyPatch) -> None:
 
     async def region(*_: object) -> tuple[CheckResult, str, str]:
         line = CheckResult(
-            "WxCC region", 200, True, "ok", code="region.ok", params=(("host", WXCC),)
+            REGION_CHECK, 200, True, "ok", code="region.ok", params=(("host", WXCC),)
         )
         return line, WXCC, "org-1"
 

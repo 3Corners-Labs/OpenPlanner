@@ -648,6 +648,15 @@ async def organisation_id(get: Get, base_url: str) -> str | None:
     return org if isinstance(org, str) else None
 
 
+def region_unreachable(error: IntegrationError) -> CheckResult:
+    """Return the region check's failed line for a WxCC host that could not be reached.
+
+    Only the error's code is used: the line names no host, setting or response.
+    """
+    hint = f"WxCC host {error.code}: check the contact center's API host and the network"
+    return CheckResult(REGION_CHECK, None, False, hint)
+
+
 async def region_check(
     http: httpx.AsyncClient, token: str, base_url: str
 ) -> tuple[CheckResult, str | None, str | None]:

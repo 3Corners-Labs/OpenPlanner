@@ -51,7 +51,7 @@ async def test_the_probes_run_and_the_region_check_follows_a_working_token() -> 
     results = await service_app_check(http, tokens, WEBEX, WXCC, CLOCK)
 
     assert results[0].name == "token refresh"
-    assert results[-1].name == "WxCC region"
+    assert results[-1].name == REGION_CHECK
     assert "/v2/tasks" in seen
 
 
@@ -84,7 +84,7 @@ async def test_an_unreachable_wxcc_host_fails_the_region_line() -> None:
 
     region = results[-1]
     assert (region.name, region.status, region.ok) == (REGION_CHECK, None, False)
-    assert "WXCC_API_BASE_URL" in region.hint
+    assert "contact center's API host" in region.hint
 
 
 async def test_the_guest_token_is_asked_for_only_when_the_embedded_call_is_on() -> None:

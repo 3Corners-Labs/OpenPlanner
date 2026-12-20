@@ -15,7 +15,7 @@ from app.adapters.db.reports import ReportStore
 from app.adapters.diagnostics import CheckResult, passed, probes, run_checks
 from app.adapters.vendored_files import STATIC_VENDOR, FileTrust, VendoredFile
 from app.adapters.webex_auth import WebexTokens
-from app.adapters.wxcc_config import REGION_CHECK, region_check
+from app.adapters.wxcc_config import region_check, region_unreachable
 from app.domain.guest_access import GUEST_FACT, GUEST_PROBE
 from app.domain.integration_check import SERVICE_APP_REPORT
 from app.domain.ports import Clock, IntegrationError
@@ -99,12 +99,7 @@ async def _region_line(http: httpx.AsyncClient, token: str, wxcc_base_url: str) 
     try:
         return (await region_check(http, token, wxcc_base_url))[0]
     except IntegrationError as error:
-        return CheckResult(
-            REGION_CHECK,
-            None,
-            False,
-            f"WxCC host {error.code}: check WXCC_API_BASE_URL and the network",
-        )
+        return region_unreachable(error)
 
 
 def _sdk_lines(embedded_call_enabled: bool, sdk: VendoredFile | None) -> list[CheckResult]:
