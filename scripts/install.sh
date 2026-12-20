@@ -109,6 +109,9 @@ KERNEL_IPV6=${KERNEL_IPV6:-/proc/sys/net/ipv6}
 VERSION_RE='^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}(-rc\.[0-9]{1,4})?$'
 RELEASE_RE='^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$'
 REPOSITORY_RE='^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
+# The member states of the European Union, as app.domain.tenancy.EU_MEMBER_STATES (a test keeps
+# them equal): a shared installation runs in one of them (ADR 0138 point 21).
+EU_MEMBER_STATES=' AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK '
 
 OS_RELEASE=$ROOT/etc/os-release
 # Docker's release key (https://docs.docker.com/engine/install/ubuntu/); a fixed trust anchor.
@@ -141,7 +144,9 @@ die() {
   (($# == 0)) || printf '%s\n' "$@" >&2
   exit 1
 }
-usage() { sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+# The header up to the end of its option list (the second empty comment line), so a new option
+# line is never cut off.
+usage() { awk 'NR > 1 && /^#$/ && ++blank == 2 { exit } NR > 1' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 compose() { docker compose --project-directory "$DIR" --env-file "$PIN_FILE" "$@"; }
 # A value from an env file, read as data (never sourced); the last occurrence wins, as in Compose.
 value() {
@@ -567,6 +572,9 @@ new_env() {
     || ask HOSTING_COUNTRY "Country this installation runs in (ISO code; shared needs the EU)" NL
   [[ -z ${HOSTING_COUNTRY:-} || $HOSTING_COUNTRY =~ ^[A-Za-z]{2}$ ]] \
     || die "HOSTING_COUNTRY must be a two-letter country code such as NL (ADR 0138)"
+  HOSTING_COUNTRY=$(printf '%s' "${HOSTING_COUNTRY:-}" | tr '[:lower:]' '[:upper:]')
+  [[ $TENANCY != shared || $EU_MEMBER_STATES == *" $HOSTING_COUNTRY "* ]] \
+    || die "HOSTING_COUNTRY=$HOSTING_COUNTRY: a shared installation runs in a member state of the European Union (ADR 0138)"
   ask UPDATE_CHECK_TOKEN "GitHub token with read access to $REPOSITORY (empty: public repository)" '' optional-secret
   {
     printf '# Written by scripts/install.sh (%s mode). Every setting: .env.example.\n' "$MODE"
