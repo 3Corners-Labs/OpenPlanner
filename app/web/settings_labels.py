@@ -173,6 +173,7 @@ SETTING_LABELS: dict[str, str] = {
     "data_migration_retry_minutes": "settings.field.data_migration_retry_minutes.label",
     "update_line": "settings.field.update_line.label",
     "update_window": "settings.field.update_window.label",
+    "release_notes_url": "settings.field.release_notes_url.label",
     "update_check_token": "settings.field.update_check_token.label",  # nosec B105 - an i18n key
     "time_format": "settings.field.time_format.label",
     "admin_timezone": "settings.field.admin_timezone.label",
