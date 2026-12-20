@@ -240,6 +240,8 @@ def test_the_guard_checks_the_data_again_when_asked_and_replaces_a_stale_row(
         with pytest.raises(RuntimeError, match="data_migration_pending: backfill_example"):
             refuse_while_pending("backfill_example", work_exists=work)
         refuse_while_pending("backfill_example")  # the recorded state alone still says done
+        with pytest.raises(ValueError, match="exactly one name"):
+            refuse_while_pending("backfill_example", "other", work_exists=work)
         register_step("backfill_example", work)  # downgrade and upgrade again: replaced
         state = connection.exec_driver_sql("SELECT state FROM data_migrations").fetchall()
         assert state == [("pending",)]

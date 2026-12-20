@@ -202,3 +202,43 @@ def test_percent_is_unknown_before_the_first_batch_and_never_100_while_pending()
     assert almost.percent == 99
     assert DataMigrationProgress("x", MigrationState.PENDING, total=0).percent == 100
     assert DataMigrationProgress("x", MigrationState.DONE).percent == 100
+
+
+async def test_the_first_registered_migration_goes_first_not_the_first_name(
+    clock: FixedClock,
+) -> None:
+    uow = pending("alpha", "beta")
+    beta, alpha = CountingMigration("beta", 5), CountingMigration("alpha", 5)
+
+    await runner(uow, [beta, alpha], clock).run_round()
+
+    assert (beta.limits, alpha.limits) == ([100], [])
+
+
+async def test_a_failure_keeps_the_progress_another_worker_saved_meanwhile(
+    clock: FixedClock,
+) -> None:
+    uow, step = InMemoryUnitOfWork(), CountingMigration("backfill_example", 500)
+    uow.state.data_migrations = [
+        DataMigrationProgress("backfill_example", MigrationState.PENDING, done=300, total=500)
+    ]
+    stale = DataMigrationProgress("backfill_example", MigrationState.PENDING)
+
+    saved = await runner(uow, [step], clock)._failed(  # noqa: SLF001
+        stale, RuntimeError("x"), NOW, NOW
+    )
+
+    assert saved is not None
+    assert (saved.state, saved.done, saved.total) == (MigrationState.FAILED, 300, 500)
+
+
+async def test_a_busy_database_while_saving_a_failure_is_no_exception(clock: FixedClock) -> None:
+    uow, step = pending("backfill_example"), CountingMigration("backfill_example", 5)
+
+    def busy() -> None:
+        raise DomainError(ErrorCode.DATABASE_BUSY)
+
+    uow.locked = busy  # type: ignore[method-assign,assignment]
+    due = row(uow, "backfill_example")
+
+    assert await runner(uow, [step], clock)._failed(due, RuntimeError("x"), NOW, NOW) is None  # noqa: SLF001

@@ -80,8 +80,8 @@ class DataMigrationRunner:
     async def run_round(self) -> DataMigrationProgress | None:
         """Run one batch of the first migration that is due; return the progress it saved.
 
-        ``None`` when nothing is due. A batch that raises is recorded as ``failed`` and returned,
-        never raised.
+        ``None`` when nothing is due or the write lock was taken. A batch that raises is recorded
+        as ``failed`` and returned, never raised.
         """
         if not self._migrations:
             return None
@@ -121,13 +121,32 @@ class DataMigrationRunner:
 
     async def _failed(
         self, due: DataMigrationProgress, exc: Exception, started: datetime, now: datetime
-    ) -> DataMigrationProgress:
-        """Record the failure of the last batch (which kept nothing) and return the row."""
-        saved = replace(
-            due, state=MigrationState.FAILED, error=_code(exc), started_at=started, updated_at=now
-        )
-        async with self._uow.locked() as tx:
-            await tx.save_data_migration(saved)
+    ) -> DataMigrationProgress | None:
+        """Record the failure of the last batch (which kept nothing) and return the row.
+
+        The row is read again under the lock, so progress another worker saved meanwhile is kept;
+        ``None`` when the row moved on, or the write lock was taken (the next round tries again).
+        """
+        try:
+            async with self._uow.locked() as tx:
+                current = next(
+                    (row for row in await tx.data_migration_progress() if row.name == due.name),
+                    None,
+                )
+                if current is None or not self._runnable(current, now):
+                    return None
+                saved = replace(
+                    current,
+                    state=MigrationState.FAILED,
+                    error=_code(exc),
+                    started_at=started,
+                    updated_at=now,
+                )
+                await tx.save_data_migration(saved)
+        except DomainError as busy:
+            if busy.code is ErrorCode.DATABASE_BUSY:
+                return None
+            raise
         return saved
 
     def _runnable(self, row: DataMigrationProgress, now: datetime) -> bool:
@@ -159,9 +178,11 @@ class DataMigrationRunner:
     def _due(
         self, rows: Sequence[DataMigrationProgress], now: datetime
     ) -> DataMigrationProgress | None:
-        """Return the first known row that is pending, or failed and past its wait."""
-        for row in rows:
-            if row.name in self._migrations and self._runnable(row, now):
+        """Return the row of the first registered migration that is pending, or failed and due."""
+        by_name = {row.name: row for row in rows}
+        for name in self._migrations:
+            row = by_name.get(name)
+            if row is not None and self._runnable(row, now):
                 return row
         return None
 

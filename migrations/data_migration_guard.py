@@ -71,13 +71,15 @@ def refuse_while_pending(*names: str, work_exists: str | None = None) -> None:
 
     Args:
         *names: The data migrations the contract step depends on.
-        work_exists: The step's own query again (as in ``register_step``): the contract step
-            then also refuses while a row is waiting, which catches rows written after the step
-            was marked done (a rollback to the previous image).
+        work_exists: The step's own query again (as in ``register_step``), only with exactly one
+            name: the contract step then also refuses while a row is waiting, which catches
+            rows written after the step was marked done (a rollback to the previous image).
 
     Raises:
         RuntimeError: Naming the first one that is not ``done``.
     """
+    if work_exists is not None and len(names) != 1:
+        raise ValueError("work_exists belongs to one step: give exactly one name")
     connection = op.get_bind()
     rows = connection.execute(sa.text("SELECT name FROM data_migrations WHERE state = 'done'"))
     done = {row[0] for row in rows}
@@ -85,4 +87,4 @@ def refuse_while_pending(*names: str, work_exists: str | None = None) -> None:
         if name not in done:
             raise RuntimeError(f"{PENDING_CODE}: {name}")
     if work_exists is not None and connection.execute(sa.text(work_exists)).first() is not None:
-        raise RuntimeError(f"{PENDING_CODE}: {names[0] if names else 'unknown'}")
+        raise RuntimeError(f"{PENDING_CODE}: {names[0]}")
