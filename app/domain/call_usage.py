@@ -15,7 +15,7 @@ from datetime import datetime
 
 from app.domain.booking import Booking
 from app.domain.call_facts import FIRST_ONLY, PRODUCES, call_facts, needs_load
-from app.domain.calls import CallStatus, EventKind
+from app.domain.calls import OWN_PAGE, CallStatus, EventKind
 from app.domain.direct_queue import QueuePhase, load_since, phase
 from app.domain.ports import Transaction
 from app.domain.scheduling import Group
@@ -56,7 +56,10 @@ async def record_call_event(
     load = await _direct_load(tx, group, at) if needs_load(kind, b) else None
     first = True
     if kind in FIRST_ONLY:
-        first = all(e.kind is not kind for e in await tx.get_booking_events(booking_id))
+        # A test call in our page (ADR 0133) joined no meeting: it neither makes a fact nor uses up the
+        # booking's one trial join.
+        events = await tx.get_booking_events(booking_id)
+        first = all(e.kind is not kind or e.detail == OWN_PAGE for e in events)
     facts = call_facts(kind, b, before, after, at, detail, load=load, first_of_kind=first)
     for fact in facts:
         await tx.record_usage(fact)

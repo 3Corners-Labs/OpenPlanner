@@ -61,11 +61,21 @@
     show("idle");
   }
 
-  // The speaker chosen in the check, if the browser allows choosing one.
+  // The speaker chosen in the check, if the browser allows choosing one. Answers whether it is in use:
+  // a speaker that was unplugged or refused would play the recording elsewhere than the participant chose.
   function useSpeaker() {
     var id = app.choice.speaker;
-    if (id && output.setSinkId) return output.setSinkId(id).catch(function () {});
-    return Promise.resolve();
+    if (id && output.setSinkId) {
+      return output.setSinkId(id).then(
+        function () {
+          return true;
+        },
+        function () {
+          return false;
+        }
+      );
+    }
+    return Promise.resolve(true);
   }
 
   // The recording, decoded and played through the page's audio context to the audio element, as the
@@ -87,8 +97,13 @@
       output.srcObject = destination.stream;
       show("playing");
       app.say("say_echo_playing");
-      return useSpeaker().then(function () {
+      return useSpeaker().then(function (chosen) {
         if (mine !== session) return;
+        if (!chosen) {
+          show("trouble");
+          app.say("say_echo_trouble");
+          return;
+        }
         source.start();
         return output.play().catch(function () {
           // The browser refused to play the recording: the question would ask about a sound that never came.
