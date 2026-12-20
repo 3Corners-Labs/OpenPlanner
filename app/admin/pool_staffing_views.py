@@ -5,6 +5,7 @@ blocks and exceptions themselves are shown by ``app.admin.staffing_views``, whic
 staffing tab uses as well.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -13,7 +14,8 @@ from app.admin.forms import Field, FormData
 from app.admin.timezones import DEFAULT_TIMEZONE, timezone_options
 from app.domain.capacity import MAX_WAITING
 from app.domain.pool_accounting import Shortfall
-from app.i18n.dates import format_clock, format_day_short
+from app.domain.pool_overlap import ServiceOverlap, ServiceShare
+from app.i18n.dates import format_clock, format_day_short, format_time_of_day, weekday_names
 from app.web.locale import RequestLocale
 
 TIMEZONE_FIELD = "timezone"
@@ -22,9 +24,13 @@ TIMEZONE_FIELD = "timezone"
 
 @dataclass(frozen=True)
 class ShortfallRow:
-    """One stretch where more places are held than people are counted, as a sentence."""
+    """One stretch where more places are held than people are counted, as a sentence.
+
+    ``holders`` says whose places they are, counts per service; empty when no booking holds one.
+    """
 
     text: str
+    holders: str = ""
 
 
 @dataclass(frozen=True)
@@ -49,12 +55,41 @@ def _when(item: Shortfall, zone: ZoneInfo, locale: str) -> str:
     return f"{start} – {_moment(item.end, zone, locale)}"
 
 
+def _service_name(services: Mapping[int, str], group_id: int, locale: RequestLocale) -> str:
+    """Return the name of a service, or a phrase for one the page may not name."""
+    return services.get(group_id) or locale.gettext("admin.pool_staffing.holder_unknown")
+
+
+def _holders(
+    shares: tuple[ServiceShare, ...], services: Mapping[int, str], locale: RequestLocale
+) -> str:
+    """Return who holds the places of a shortfall: ``Service A: 2, Service B: 1``."""
+    _ = locale.gettext
+    return ", ".join(
+        _(
+            "admin.pool_staffing.holder_item",
+            service=_("admin.pool_staffing.holder_without_appointment")
+            if share.group_id is None
+            else _service_name(services, share.group_id, locale),
+            count=share.count,
+        )
+        for share in shares
+    )
+
+
 def shortfall_list(
-    found: tuple[Shortfall, ...], total: int, zone_name: str, locale: RequestLocale
+    found: tuple[Shortfall, ...],
+    total: int,
+    zone_name: str,
+    locale: RequestLocale,
+    shares: tuple[tuple[ServiceShare, ...], ...],
+    services: Mapping[int, str],
 ) -> ShortfallList:
     """Turn the pool's listed shortfalls into sentences in the pool's time zone.
 
     ``total`` is how many there are in all; the page model carries only the first ones.
+    ``shares`` has one entry per listed shortfall, in the same order, and ``services`` names the
+    services in them.
     """
     _ = locale.gettext
     zone = ZoneInfo(zone_name)
@@ -65,11 +100,35 @@ def shortfall_list(
                 when=_when(item, zone, locale.code),
                 units=item.units,
                 load=item.load,
+            ),
+            _(
+                "admin.pool_staffing.shortfall_holders",
+                holders=_holders(held, services, locale),
             )
+            if held
+            else "",
         )
-        for item in found
+        for item, held in zip(found, shares, strict=True)
     ]
     return ShortfallList(tuple(rows), max(0, total - len(found)))
+
+
+def overlap_list(
+    found: tuple[ServiceOverlap, ...], services: Mapping[int, str], locale: RequestLocale
+) -> tuple[str, ...]:
+    """Turn the overlaps of services' own staffing with the pool into one sentence each."""
+    _ = locale.gettext
+    days = weekday_names(locale.code)
+    return tuple(
+        _(
+            "admin.pool_staffing.overlap_row",
+            service=_service_name(services, item.group_id, locale),
+            weekday=days[item.weekday],
+            opens=format_time_of_day(item.opens, locale.code),
+            closes=format_time_of_day(item.closes, locale.code),
+        )
+        for item in found
+    )
 
 
 def timezone_field(form: FormData, locale: RequestLocale, stored: str | None) -> Field:

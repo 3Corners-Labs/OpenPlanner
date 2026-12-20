@@ -272,6 +272,25 @@ async def test_a_shortfall_is_listed_with_the_words_that_appointments_stay(site:
     assert "Existing appointments stay; nothing is moved or cancelled." in english
 
 
+async def test_a_shortfall_names_who_holds_its_places_and_the_overlap_section_is_there(
+    site: Site,
+) -> None:
+    path = await staffed(site)
+    await post_form(site, f"{path}/staffing", {**BLOCK, "capacity": "1"})
+    await add_shortage(site, int(path.rsplit("/", 1)[1]))
+
+    page = (await site.client.get(f"{path}/staffing")).text
+    english = (await site.client.get(f"{path}/staffing", params={"lang": "en"})).text
+
+    assert re.search(r"Bezet door [^<]+: 2\.", page)
+    assert "Eigen bezetting van diensten op deze pool" in page
+    assert "Geen enkele dienst met een flow op deze pool" in page
+    assert "Telt u iemand hier en ook in de eigen bezetting van een dienst" in page
+    assert re.search(r"Held by [^<]+: 2\.", english)
+    assert "Own staffing of services on this pool" in english
+    assert "A pool counts people, not names." in english
+
+
 async def test_without_a_shortfall_the_page_says_so_and_raising_the_staffing_clears_one(
     site: Site,
 ) -> None:

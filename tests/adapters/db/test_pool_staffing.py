@@ -259,6 +259,7 @@ async def test_commitments_are_the_bookings_that_hold_a_place(world: World) -> N
         Commitment(("booking", kept.id), SLOT_0900, until),
         Commitment(("booking", pending.id), SLOT_0900, until),
     ]
+    assert [c.group_id for c in found] == [world.acme_group, world.acme_group]  # who holds it
 
 
 async def test_commitments_cover_the_whole_occupied_interval_and_touching_ones_do_not_count(
