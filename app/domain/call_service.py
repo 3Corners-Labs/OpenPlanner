@@ -144,14 +144,15 @@ class CallService:
     ) -> MeetingGap | None:
         """Return why ``booking`` has no meeting yet (ADR 0139 point 1), or ``None``.
 
-        The provider question is answered by the ``VideoChoice`` that makes the meeting, the
-        flow question by ``flow_has_video``, so the page reads what the worker acts on.
+        The provider question is answered by ``VideoChoice.for_booking``, as ``ensure_meeting``
+        asks it (a booking whose trial call went through a connection keeps that connection);
+        the flow question by ``flow_has_video``. So the page reads what the worker acts on.
         """
         return meeting_gap(
             booking,
             group,
             video_flow=await self.flow_has_video(booking),
-            provider=await self._video.for_new(group.organisation_id) is not None,
+            provider=await self._video.for_booking(booking, group.organisation_id) is not None,
             jobs=jobs,
         )
 
