@@ -11,6 +11,12 @@ aan het begin of eind; het scherm weigert een andere sleutel met een melding bij
 koppelingen van de installatie zelf (de Service App van Webex) staan op **Platform → Koppelingen**
 ([uitleg](integrations.md)).
 
+Elke kaart zegt met een woord hoe het met haar koppeling staat, met dezelfde woorden als het
+overzicht op **Platform → Koppelingen**: **Eigen verbinding**, **Onvolledig**, **Via de installatie
+(standaard)** (Webex en e-mail via de Service App of de mailserver van de installatie, die blijven),
+**Via de installatie (tijdelijk)** (het contactcenter, dat een volgende versie niet meer van de
+installatie leent) of **Niet gebruikt**. De kaart van de Webex-bot zegt alleen of er een token is.
+
 ## Zo test u de koppelingen
 
 Bovenaan het scherm staat de volgorde waarin u test; elke stap linkt naar de kaart die hem doet.

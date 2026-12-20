@@ -2,6 +2,7 @@
 
 import re
 import smtplib
+from dataclasses import replace
 
 import httpx
 import pytest
@@ -17,6 +18,7 @@ from app.admin.channel_routes import (
 )
 from app.domain.channel_settings import SmsProvider
 from app.domain.channels import ChannelKind
+from app.domain.contact_center import ContactCenterKind
 from app.domain.mail_domain import REASONS, Record, Verdict
 from tests.fakes.smtp import FakeSmtpServer
 from tests.support.admin_site import SAME_ORIGIN, SUPER, Site, audit_events, post_form
@@ -45,13 +47,72 @@ async def _post(site: Site, path: str, data: dict[str, str]) -> httpx.Response:
     return await post_form(site, f"{PAGE}/{path}", data)
 
 
+def _overview_row(page: str, slug: str) -> list[str]:
+    """Return the state words of one organisation's row on platform *Koppelingen*."""
+    card = page[page.index('id="organisations"') :]
+    card = card[: card.index("</section>")]
+    row = card[card.index(f'href="/admin/organisations/{slug}/integrations"') :]
+    row = row[: row.index("</tr>")]
+    return re.findall(r'<span class="chip[^"]*">([^<]+)</span>', row)
+
+
 async def test_integrations_page_links_every_organisation(site: Site) -> None:
+    """ADR 0131 point 12: a row per organisation, a state per service, a link and no form."""
     await site.login_as(SUPER)
     page = (await site.client.get("/admin/integrations")).text
 
     assert f'href="{PAGE}"' in page
     assert 'href="/admin/organisations/andere/integrations"' in page
-    assert "Niet ingesteld" in page
+    card = page[page.index('id="organisations"') :]
+    card = card[: card.index("</section>")]
+    for heading in ("Webex-verbinding", "Contactcenter", "E-mail (SMTP)", "Sms", "Webex-bot"):
+        assert f'<th scope="col">{heading}</th>' in card
+    assert len(_overview_row(page, "demo")) == 5
+    assert _overview_row(page, "demo")[3] == "Niet gebruikt"
+    assert "<form" not in card
+    assert 'href="#organisations"' in page
+
+
+def _card_chip(page: str, anchor: str) -> str:
+    """Return the state word of the card ``anchor`` on the organisation's *Koppelingen*."""
+    card = page[page.index(f'id="{anchor}"') :]
+    found = re.search(r'<span class="chip[^"]*">([^<]+)</span>', card)
+    assert found is not None
+    return found.group(1)
+
+
+async def test_the_cards_and_the_platform_overview_say_the_same(site: Site) -> None:
+    """ADR 0131 points 10 and 12: one state per service, in the same words on both pages."""
+    await site.login_as(SUPER)
+    await _post(site, "email", SMTP)
+    card = (await site.client.get(PAGE)).text
+    overview = _overview_row((await site.client.get("/admin/integrations")).text, "demo")
+
+    assert [_card_chip(card, a) for a in ("webex", "contact-center", "email", "sms")] == (
+        overview[:4]
+    )
+    assert overview[2] == "Eigen verbinding"
+
+
+@pytest.mark.parametrize("installation", [False, True])
+async def test_a_cards_fallback_sentence_follows_its_chip(site: Site, installation: bool) -> None:
+    """ADR 0131 point 10: "uses the installation's" only next to the chip that says so."""
+    app = site.app
+    settings, wired = app.state.settings, app.state.integrations
+    if installation:
+        app.state.settings = settings.model_copy(update={"smtp_host": "relay.demo.nl"})
+        app.state.integrations = replace(wired, dispatchers={ContactCenterKind.WEBEX_CC: object()})
+    await site.login_as(SUPER)
+    try:
+        page = (await site.client.get("/admin/organisations/andere/integrations")).text
+    finally:
+        app.state.settings, app.state.integrations = settings, wired
+    cc, mail = _card_chip(page, "contact-center"), _card_chip(page, "email")
+
+    assert cc == ("Via de installatie (tijdelijk)" if installation else "Niet gebruikt")
+    assert mail == ("Via de installatie (standaard)" if installation else "Niet gebruikt")
+    assert ("koppeling die voor de hele installatie" in page) is installation
+    assert ("de standaardserver uit de installatie" in page) is installation
 
 
 async def test_the_page_is_koppelingen_and_starts_with_the_order_of_testing(site: Site) -> None:
@@ -61,6 +122,7 @@ async def test_the_page_is_koppelingen_and_starts_with_the_order_of_testing(site
 
     assert "<title>Koppelingen · " in page
     assert "Zo test u de koppelingen" in page
+    assert "ander platform: de Webex-verbinding, de mailserver" in page  # the lead names every card
     for anchor in ("email", "sms", "contact-center", "alerts"):
         assert f'href="#{anchor}"' in page
         assert f'id="{anchor}"' in page
@@ -125,7 +187,7 @@ async def test_smtp_is_saved_and_the_password_never_shown(site: Site) -> None:
         (a, b, str(c), d) for a, b, c, d in await audit_events(site)
     ]
     listing = (await site.client.get("/admin/integrations")).text
-    assert "Ingesteld" in listing
+    assert _overview_row(listing, "demo")[2] == "Eigen verbinding"
 
     # A blank password keeps the stored one; nothing else changed.
     again = await _post(site, "email", {**SMTP, "smtp_credential": ""})
@@ -147,7 +209,7 @@ async def test_a_stored_password_reads_as_set_with_a_replace_control_not_an_empt
 
     assert behind_replace(after, "smtp_credential")
     assert not open_for_typing(after, "smtp_credential")
-    assert 'class="chip chip--success">Ingesteld</span>' in after
+    assert 'class="chip chip--success">Eigen verbinding</span>' in after
     assert "Geheim-wachtwoord-123" not in after
 
 

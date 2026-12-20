@@ -134,7 +134,8 @@ link: no participant data; its `task:new` and `task:ended` are kept as event kin
 `integration_reports` (row `wxcc_probe`), replaced by the next check. A request event (`integration.request`, ADR 0068) records each
 call to Webex and WxCC made for a booking as method, path without its query string, status,
 duration, the platform's tracking id and the version: never a body, a query or a header, so
-neither the host's address (a query parameter of `DELETE /meetings`) nor a participant's first name
+neither the host's address (a query parameter of `DELETE /meetings`, of the status reads and of
+the reads after a refused probe meeting, as Webex's API takes it) nor a participant's first name
 (the work item body) reaches it. Request events are kept `INTEGRATION_REQUEST_RETENTION_DAYS`
 (default 30). The definitions of
 custom fields (`group_form_fields`: keys, labels, options) are the organisation's questions,
@@ -285,6 +286,7 @@ participant ──GET /b/m/{public_ref}/test/go (cookie)──> OpenPlanner ─�
 Webex, WxCC ──signed webhooks──> OpenPlanner: meeting/participant/task events → booking_events, call_status
                 (Webex at /webhooks/webex; WxCC at /webhooks/contact-center/webex_cc or its alias /webhooks/wxcc, ADR 0032;
                  a task is looked up together with its platform)
+web, worker ──HTTPS GET /meetings?max=1[&hostEmail=], /people?email=──> Webex (group check, only after Webex refused the probe meeting with 401 or 403): the group's host address out; statuses back and, with the optional scope spark-admin:people_read, the host's account, of which only the meeting sites (siteUrls) are read in memory → the finding's code and the site names; the rest of the account is never stored or logged
 web ──HTTPS GET /meetings/{id}, /meetingParticipants?meetingId=──> Webex (ADR 0010, when an admin opens or polls the agenda and a status is older than MEETING_STATUS_REFRESH_SECONDS): meeting id and the group's host address out; state and participant list back, reduced in the adapter to state, count, host flag, first join and last leave → call_status. Participant names, addresses and IPs are processed in memory only, never stored or logged
 ```
 
