@@ -36,9 +36,13 @@ once. Every link that cannot be read is a warning that says so, never an OK.
 Assumptions not yet seen on a tenant (``docs/wxcc-tenant.md``, *Not yet seen*): that the asset
 listing shows ``webhookConfig.webhookUrl``; that a queue lists its teams under
 ``callDistributionGroups[].agentGroups[].teamId``; that a message step of a flow has "message" in
-its activity's name (the lab tenant's greeting was ``SendCustomMessage``); that a conversation
-counts against ``customMessaging`` of a multimedia profile; and the Search API's ``agentSession``
-query with its ``channelInfo.channelType``.
+its activity's type (the lab tenant's greeting was ``SendCustomMessage``); that a conversation
+counts against ``customMessaging`` of a multimedia profile; the Search API's ``agentSession``
+query with its ``channelInfo.channelType``; and that the tasks API checks the messaging feature
+(403) before it validates a body (400), so the feature probe tells the two apart. A field the
+listing does not show (a queue's distribution groups, the users' teams, a profile's count) is
+unread, a warning, never an empty value; so is a staff member whose profile is neither their
+own nor their team's (it may be the site's, which is not read).
 """
 
 import re
@@ -63,6 +67,7 @@ from app.adapters.wxcc_config import (
     chain_head,
     fetch_config,
     line_builder,
+    names_match,
     queues_reached,
     read_either_version,
     read_listing,
@@ -78,7 +83,7 @@ START_ACTIVITY = "NewContact"
 QUEUE_ACTIVITY = "queue-contact"
 """The activity names of a flow's start and of its Queue Contact (Flow Designer's export)."""
 MESSAGE_STEP = "message"
-"""What the name of a step that sends or awaits a message holds (``SendCustomMessage``)."""
+"""What the type of a step that sends or awaits a message holds (``SendCustomMessage``)."""
 SESSION_DEFAULT_DAYS = 7
 """Default of ``contact_center_check_session_days``."""
 USER_ATTRIBUTES = "id,teamIds,multimediaProfileId"
@@ -134,7 +139,8 @@ class ConversationConfig:
         wxcc: Channels, assets, the custom messaging entry points, queues and their flows.
         feature: The status of the feature probe, ``None`` when it could not be sent.
         teams: Every team.
-        profiles: The custom messaging capacity of each multimedia profile, by id.
+        profiles: The custom messaging capacity of each multimedia profile, by id; ``None``
+            for a profile that does not show it.
         staff: Every staff member, reduced to teams and profile.
         sessions: Per team id, how many of its sessions in the window were logged in to custom
             messaging; ``None`` for a team whose sessions could not be read.
@@ -143,7 +149,7 @@ class ConversationConfig:
     wxcc: WxccConfig
     feature: int | None
     teams: tuple[Team, ...] | None
-    profiles: Mapping[str, int] | None
+    profiles: Mapping[str, int | None] | None
     staff: tuple[Staff, ...] | None
     sessions: Mapping[str, int | None]
 
@@ -183,6 +189,9 @@ def check_conversation(
     lines += flow_lines
     if not queues:
         return lines
+    # A flow shared by several services reaches each one's queue; the service's own is the one
+    # named after its routing value (the naming rule of the work item's chain).
+    queues = [q for q in queues if names_match(group.routing_value, q.name)] or queues
     team_lines, teams = _teams(config, queues, result)
     lines += team_lines
     if teams:
@@ -264,11 +273,20 @@ def _teams(
 ) -> tuple[list[CheckResult], tuple[Team, ...]]:
     """Link 6: every queue the flow reaches is served by a team the tenant holds."""
     if config.teams is None:
-        return [result("team", False, "unread", required=False, code="team.unknown")], ()
+        names = ", ".join(q.name for q in queues)
+        line = result("team", False, "unread", required=False, code="team.unknown", queue=names)
+        return [line], ()
     by_id = {team.id: team for team in config.teams}
     out: list[CheckResult] = []
     serving: dict[str, Team] = {}
     for queue in queues:
+        if queue.teams is None:
+            out.append(
+                result(
+                    "team", False, "unread", required=False, code="team.unknown", queue=queue.name
+                )
+            )
+            continue
         teams = [by_id[i] for i in queue.teams if i in by_id]
         if not teams:
             out.append(result("team", False, "no team", code="team.missing", queue=queue.name))
@@ -290,8 +308,13 @@ def _staff(
     members = [s for s in config.staff if team_profile.keys() & set(s.teams)]
     if not members:
         return [result("staff", False, "no staff", code="staff.none", teams=names)]
-    capable = sum(1 for s in members if config.profiles.get(_profile_of(s, team_profile), 0) > 0)
+    capacities = [config.profiles.get(_profile_of(s, team_profile)) for s in members]
+    capable = sum(1 for count in capacities if count)
     if not capable:
+        if None in capacities:  # a profile not read: the site's, or one without a count
+            return [
+                result("staff", False, "unread", required=False, code="staff.unknown", teams=names)
+            ]
         return [result("staff", False, "no capacity", code="staff.no_capacity", teams=names)]
     out = [result("staff", True, code="staff.ok", teams=names, count=str(capable))]
     counts = [config.sessions.get(team.id) for team in teams]
@@ -302,6 +325,11 @@ def _staff(
         )
         return [*out, line]
     total = sum(count for count in counts if count is not None)
+    if not total and None in counts:  # some teams' sessions were not read
+        line = result(
+            "sessions", False, "unread", required=False, code="sessions.unknown", days=days
+        )
+        return [*out, line]
     if not total:
         line = result(
             "sessions", False, "none", required=False, code="sessions.none", teams=names, days=days
@@ -343,11 +371,11 @@ def flow_path(doc: Mapping[str, Any]) -> FlowPath:
     while todo:
         current = todo.popleft()
         activity = activities.get(current)
-        if current != start and _is_message_step(activity):
-            message_first = True
-            continue
         if _activity(activity) == QUEUE_ACTIVITY:
             strings.update(strings_in(activity))
+            continue
+        if current != start and MESSAGE_STEP in _activity(activity).casefold():
+            message_first = True
             continue
         for following in after.get(current, []):
             if following not in seen:
@@ -361,13 +389,6 @@ def _activity(activity: object) -> str:
     properties = activity.get("properties") if isinstance(activity, dict) else None
     name = properties.get("activityName") if isinstance(properties, dict) else None
     return name if isinstance(name, str) else ""
-
-
-def _is_message_step(activity: object) -> bool:
-    """Whether an activity sends or awaits a message, by its type's or its own name."""
-    own = activity.get("name") if isinstance(activity, dict) else None
-    names = (_activity(activity), own if isinstance(own, str) else "")
-    return any(MESSAGE_STEP in name.casefold() for name in names)
 
 
 async def read_conversation(
@@ -396,7 +417,9 @@ async def read_conversation(
     teams = await _optional(get, base, "/team")
     profiles = await _optional(get, base, "/multimedia-profile")
     known = {str(t.get("id")) for t in teams or []}
-    serving = {t for q in wxcc.queues if q.channel_type == MESSAGING for t in q.teams if t in known}
+    serving = {
+        t for q in wxcc.queues if q.channel_type == MESSAGING for t in q.teams or () if t in known
+    }
     start = now - timedelta(days=session_days)
     return ConversationConfig(
         wxcc=wxcc,
@@ -437,7 +460,7 @@ async def _staff_of(get: Get, base: str) -> tuple[Staff, ...] | None:
             items, complete = await read_listing(get, url, None, absent=UNREADABLE)
     except IntegrationError:
         return None
-    if items is None or not complete:
+    if items is None or not complete or not any("teamIds" in u for u in items):
         return None
     return tuple(
         Staff(
@@ -509,9 +532,9 @@ def _team(item: Mapping[str, Any]) -> Team:
     return Team(str(item.get("id")), _text(item, "name"), profile or None)
 
 
-def _count(value: object) -> int:
-    """Return a profile's capacity count; anything that is not a number is none."""
-    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+def _count(value: object) -> int | None:
+    """Return a profile's capacity count; ``None`` when it shows none."""
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 def _text(item: Mapping[str, Any], key: str) -> str:

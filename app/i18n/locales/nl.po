@@ -5360,7 +5360,7 @@ msgid "admin.check.wxcc.conversation.team.missing"
 msgstr "Queue {queue} wordt door geen enkel team bediend: geen medewerker krijgt het gesprek aangeboden."
 
 msgid "admin.check.wxcc.conversation.team.unknown"
-msgstr "De teams konden niet worden opgevraagd."
+msgstr "De teams die {queue} bedienen konden niet worden gelezen."
 
 msgid "admin.check.wxcc.conversation.staff.ok"
 msgstr "{count} medewerkers van {teams} kunnen een gesprek aannemen volgens hun multimediaprofiel."

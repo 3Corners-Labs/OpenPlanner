@@ -1229,7 +1229,11 @@ def conversation_chain(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 
 
 def _conversation_checker(
-    platforms: Platforms, *, page: bool = True, message_secret: str | None = WXCC_SECRET
+    platforms: Platforms,
+    *,
+    page: bool = True,
+    message_secret: str | None = WXCC_SECRET,
+    wxcc_secret: str | None = WXCC_SECRET,
 ) -> tuple[PlatformChecker, FakeDispatcher]:
     """The checker of a group on its organisation's own contact center, with its own addresses.
 
@@ -1244,7 +1248,7 @@ def _conversation_checker(
         WEBEX,
         WXCC,
         webex_secret=None,
-        wxcc_secret=WXCC_SECRET,
+        wxcc_secret=wxcc_secret,
         message_secret=message_secret,
     )
     checker = PlatformChecker(
@@ -1389,3 +1393,17 @@ async def test_a_conversation_on_the_installations_connection_has_no_message_add
 
     [call] = conversation_chain
     assert call["message_url"] is None
+
+
+@pytest.mark.usefixtures("wxcc_ok", "conversation_chain")
+async def test_without_an_expected_subscription_no_message_events_are_asked() -> None:
+    """Before the contact center's webhook secret is made no subscription is expected at all."""
+    platforms = Platforms()
+    _own_subscription(platforms, _subscriptions()[0]["eventTypes"])
+    checker, _ = _conversation_checker(platforms, wxcc_secret=None)
+
+    codes = _codes(
+        await checker.check_group(CONVERSATION, [CONVERSATION], organisation="demo") or []
+    )
+
+    assert "webhooks.wxcc_no_messages" not in codes

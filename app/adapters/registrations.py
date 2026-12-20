@@ -205,7 +205,7 @@ async def list_registrations(
             registrations += found
             if expected.wxcc_target and not any(r.state is State.CURRENT for r in found):
                 missing.append("wxcc task events")
-            elif expected.wxcc_messages:
+            elif expected.wxcc_target and expected.wxcc_messages:
                 lacking = _lacking_messages(items, found)
     return Listing(registrations, missing, errors, lacking)
 

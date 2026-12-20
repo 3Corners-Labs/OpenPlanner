@@ -339,3 +339,84 @@ def test_a_message_step_after_the_queue_is_no_message_first() -> None:
     ]
 
     assert not flow_path(doc).message_first
+
+
+async def test_a_flow_shared_by_several_services_is_judged_on_the_services_own_queue() -> None:
+    """The queue named after the routing value is the service's; another's team is not judged."""
+    tenant = conversation_tenant()
+    other = tenant.add(
+        "contact-service-queue",
+        name="acme_openplanner_loket",
+        channelType="CUSTOM_MESSAGING",
+        callDistributionGroups=[],
+    )
+    channel = tenant.objects["channel"][0]
+    own = tenant.objects["contact-service-queue"][0]
+    tenant.flows["fl-chat"] = sample_flow(
+        "acme_openplanner_chat_flow",
+        [Route("balie", QUEUE), Route("loket", other["name"])],
+        None,
+        {QUEUE: own["id"], other["name"]: other["id"]},
+        [(channel["id"], CHANNEL)],
+        TaskKind.CONVERSATION,
+    )
+
+    found = await lines(tenant)
+
+    assert _state(found["team.ok"]) == OK
+    assert "team.missing" not in found
+
+
+async def test_link_6_a_queue_listing_without_distribution_groups_is_unread_not_missing() -> None:
+    tenant = conversation_tenant()
+    del tenant.objects["contact-service-queue"][0]["callDistributionGroups"]
+
+    found = await lines(tenant)
+
+    assert _state(found["team.unknown"]) == WARN
+    assert "team.missing" not in found
+
+
+async def test_link_7_staff_without_an_own_or_team_profile_are_unread_not_incapable() -> None:
+    """Their profile may be the site's, which the check does not read."""
+    tenant = conversation_tenant()
+    tenant.objects["team"][0]["multiMediaProfileId"] = None
+
+    assert states(await lines(tenant))["staff.unknown"] == WARN
+
+
+async def test_link_7_a_users_listing_without_teams_is_unread() -> None:
+    tenant = conversation_tenant()
+    del tenant.objects["user"][0]["teamIds"]
+
+    assert states(await lines(tenant))["staff.unknown"] == WARN
+
+
+async def test_link_7_sessions_partly_unread_and_otherwise_none_are_unread() -> None:
+    """One team's sessions are read (none), the other's cannot be asked: not "none of them"."""
+    tenant = conversation_tenant()
+    second = tenant.add("team", name="acme_balie_2", multiMediaProfileId=None)
+    second["id"] = "not a safe id"  # never goes into a search query, so its sessions are unread
+    tenant.objects["contact-service-queue"][0]["callDistributionGroups"][0]["agentGroups"].append(
+        {"teamId": second["id"]}
+    )
+    tenant.sessions = {}
+
+    found = await lines(tenant)
+
+    assert _state(found["sessions.unknown"]) == WARN
+    assert "sessions.none" not in found
+
+
+def test_a_queue_step_with_message_in_its_name_is_a_queue() -> None:
+    doc = _greeting_first("q-1")
+    doc["process"]["activities"]["g"] = {
+        "name": "set_message_flag",
+        "properties": {"activityName": "set-variable"},
+    }
+    doc["process"]["activities"]["q"]["name"] = "QueueMessage"
+
+    path = flow_path(doc)
+
+    assert not path.message_first
+    assert "q-1" in path.queue_strings

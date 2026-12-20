@@ -82,13 +82,14 @@ class EntryPoint:
 class Queue:
     """A queue: name, channel type and the ids of the teams it hands contacts to (never agents).
 
-    ``teams`` is read for a messaging chain only (ADR 0123 step 7d); empty for a work item's.
+    ``teams`` is read for a messaging chain only (ADR 0123 step 7d): ``None`` when the listing
+    does not show the queue's distribution groups; empty for a work item's.
     """
 
     id: str
     name: str
     channel_type: str
-    teams: tuple[str, ...] = ()
+    teams: tuple[str, ...] | None = ()
 
 
 @dataclass(frozen=True)
@@ -603,7 +604,7 @@ async def fetch_config(
             str(q["id"]),
             str(q.get("name", "")),
             str(q.get("channelType", "")),
-            tuple(_team_ids(q.get("callDistributionGroups"))),
+            _team_ids(q),
         )
         for q in await _list(get, f"{base}/v2/contact-service-queue", attributes)
     ]
@@ -620,14 +621,19 @@ def _webhook_url(asset: Mapping[str, Any]) -> str | None:
     return url if isinstance(url, str) and url else None
 
 
-def _team_ids(groups: object) -> Iterator[str]:
-    """Yield the team ids of a queue's call distribution groups."""
-    for group in groups if isinstance(groups, list) else []:
+def _team_ids(queue: Mapping[str, Any]) -> tuple[str, ...] | None:
+    """Return the team ids of a queue's call distribution groups; ``None`` when not shown."""
+    groups = queue.get("callDistributionGroups")
+    if not isinstance(groups, list):
+        return None
+    teams = []
+    for group in groups:
         agents = group.get("agentGroups") if isinstance(group, dict) else None
         for agent_group in agents if isinstance(agents, list) else []:
             team = agent_group.get("teamId") if isinstance(agent_group, dict) else None
             if isinstance(team, str) and team:
-                yield team
+                teams.append(team)
+    return tuple(teams)
 
 
 def flows_address(base_url: str, org_id: str) -> str:

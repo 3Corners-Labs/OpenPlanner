@@ -5360,7 +5360,7 @@ msgid "admin.check.wxcc.conversation.team.missing"
 msgstr "Queue {queue} is served by no team: no staff member is offered the conversation."
 
 msgid "admin.check.wxcc.conversation.team.unknown"
-msgstr "The teams could not be listed."
+msgstr "The teams that serve {queue} could not be read."
 
 msgid "admin.check.wxcc.conversation.staff.ok"
 msgstr "{count} staff of {teams} can take a conversation in their multimedia profile."
