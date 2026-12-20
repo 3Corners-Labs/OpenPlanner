@@ -78,6 +78,21 @@ in `docs/adr-status.md`.
 This README describes version 0.6.0. What is built of each decision is in `docs/adr-status.md`;
 the release notes are in `CHANGELOG.md` and on the GitHub releases page.
 
+## Editions and support
+
+There is one edition: one codebase, one build, EUPL-1.2, free for everyone, patches included.
+Nothing in the application is switched on by a licence. What can be bought is work and risk, not
+features (ADR 0116):
+
+| | Included, for everyone | Agreed per installation |
+|---|---|---|
+| Releases | every release, signed, with an SBOM; patches too | managed updates in a hosted model, a tested upgrade path for a named installation |
+| Security fixes | the newest minor and the one before it (from 1.0.0); never behind a payment | an extended maintenance line: the same branch kept longer, with the backports |
+| Updates | one click in the portal or by itself, inside a window you set; offline from a signed bundle | a service level, a migration service, a move between models |
+
+The rules are in `SECURITY.md`; how an installation takes updates, the rings, backups per model and
+moving an installation are in `docs/runbook.md`.
+
 ## Quick start (demo)
 
 All you need is [Docker](https://docs.docker.com/get-docker/) (Docker Desktop on macOS and

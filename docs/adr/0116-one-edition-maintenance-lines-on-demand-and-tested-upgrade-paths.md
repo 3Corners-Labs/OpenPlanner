@@ -5,8 +5,8 @@ Status: accepted (2026-11-05, the product owner's approval of the proposal in th
 window `N-1` with public patch releases, the line mechanics now with one dry run, one edition
 with services sold). Partly built: step 1 (the decision texts, #533), step 2 (the rules in code, #534), step 3 (the
 upgrade fixture and matrix, #593), step 4 (maintenance lines, #596), step 5 (portal and updater, #607),
-step 6 (public patch images, #612), step 7 (the offline bundle, #1007; its proof on a disconnected VM, 7a, is open) and the admission policy of step 9 (`docs/kubernetes.md`,
-#536); steps 8 (see its own PR) and 9 are open. Amends ADR 0052
+step 6 (public patch images, #612), step 7 (the offline bundle, #1007; its proof on a disconnected VM, 7a, is open) and step 9 (docs and contracts, #1008, with the
+admission policy of `docs/kubernetes.md`, #536); step 8 (long data migrations) is in its own PR. Amends ADR 0052
 (point 6: a support window and maintenance lines; point 2: a migration raises MINOR), ADR 0108
 (point 1: every `vX.Y.Z` release is public), ADR 0067 (point 1: auto-apply in production
 inside a window) and ADR 0114 (point 11: the channel level `minor` is withdrawn in favour of a
@@ -166,7 +166,7 @@ not of the product); the 24 h of the updater's backup (ADR 0029); the ring order
 | 7 | Offline bundle: the `release-bundle` job (`main.yml`: the images pulled and verified, `docker save`, `SHA256SUMS` signed keyless with the release identity, `scripts/release_bundle.py`), `scripts/bundle-lib.sh` (announce, stage, verify, load), `install.sh --bundle` and `--update-source`, `UPDATE_SOURCE` in the host updater (announces the newest bundle by its signed head, loads and pins by tag, never pulls), `UPDATE_INDEX_URL` (class B) read by `ReleaseIndex` in the worker, runbook *Offline updates*, threat model and data flow. Built with `docker save` and no `oras` or `crane` (the images are verified before they are saved, and the signed sums cover the archive), so the image-level cosign bundles of the ADR text are not shipped; a registry mirror is filled by the operator | #1007 | merged |
 | 7a | Offline verification proven on a disconnected VM with a real release bundle (the ADR's own condition before it is promised); not done: step 7 was tested against fake `cosign`, `docker` and `tar` | | planned |
 | 8 | Background data migrations: the job kind, progress on `/admin/updates`, `data_migration_pending` | | planned |
-| 9 | Docs and contracts: runbook *Move an installation*, *Backups per model*, *Rings and windows*; `docs/dataflow.md`; editions and support table in the README and on the website; admission policy in `docs/kubernetes.md` | | planned |
+| 9 | Docs and contracts: runbook *Move an installation* and *Backups per model* (new), *Update rings* and *Line, window and upgrade path* (built with steps 4 and 5, which is where *Rings and windows* of the ADR text lives), `docs/dataflow.md` (backup copies by model), the editions and support table in the README and in the *Releases* section of the website (both locales), the admission policy in `docs/kubernetes.md` (9a) | #1008 | merged |
 | 9a | The admission policy of step 9: `docs/kubernetes.md` *Signed images only* (a `ClusterImagePolicy` for the production identity, not yet run on a cluster) | #536 | merged 2026-11-05 |
 
 ## Consequences

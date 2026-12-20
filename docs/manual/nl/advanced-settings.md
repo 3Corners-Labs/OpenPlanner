@@ -8,9 +8,11 @@ alleen.
 Geheime waarden, zoals wachtwoorden en sleutels, worden nooit getoond: alleen of ze zijn
 ingesteld.
 
-Het scherm heeft drie tabbladen onder de titel:
+Het scherm heeft vier tabbladen onder de titel:
 
 - **Systeemstatus**: de omgeving, het certificaat en de gegevensvelden;
+- **Proxy**: de meegeleverde HTTPS-proxy, de bron van het certificaat, de rand die de proxy
+  vertrouwt en de time-outs;
 - **Instellingen**: alle platforminstellingen per onderwerp, met bovenaan *Op deze pagina*, een
   lijst met links naar elk onderwerp, en de proef van de inlogkoppeling;
 - **Configuratiepakket** (alleen de superuser): exporteren en importeren.
@@ -122,6 +124,13 @@ ronde, bijvoorbeeld na het wisselen van de bron hieronder.
 De ondersteuning kan u om een schermafdruk van dit scherm vragen in plaats van de configuratie
 van de server.
 
+## Proxy
+
+Bij een kleine installatie is de meegeleverde HTTPS-proxy de beveiligingsschil van de
+installatie (ADR 0129). Dit tabblad bundelt wat het portaal daaraan mag instellen. De
+serverbeheerder zet de grenzen in `proxy.env`; het portaal kan alleen binnen die grenzen
+aanscherpen, nooit verruimen.
+
 ### Bron van het certificaat
 
 Bij een kleine installatie verzorgt de meegeleverde HTTPS-proxy het certificaat, en kiest de
@@ -132,7 +141,7 @@ superuser waar het vandaan komt:
 - **Eigen certificaat**: de proxy gebruikt het certificaat dat u hier plaatst, bijvoorbeeld een
   PKIoverheid-certificaat of een ander organisatiegevalideerd certificaat. De verlenging is dan
   uw zaak: plaats de nieuwe keten voordat de oude verloopt; de bevinding *verloopt binnenkort*
-  hierboven is de herinnering.
+  op *Systeemstatus* is de herinnering.
 
 De privésleutel van een eigen certificaat wordt op deze server gemaakt en verlaat die nooit:
 hij staat niet in de database, niet in een back-up daarvan, en wordt nooit getoond. Zo krijgt u
@@ -172,7 +181,42 @@ inlog nodig.
 Beheert de serverbeheerder het certificaat op de server zelf, dan is de instelling **vastgezet
 door de beheerder van de server** en zijn er geen formulieren. Eindigt HTTPS bij een eigen
 reverse proxy of load balancer, dan meldt het scherm dat de bron niet van toepassing is: het
-certificaat wordt daar beheerd, en het blok hierboven toont nog steeds wat bezoekers zien.
+certificaat wordt daar beheerd, en *Systeemstatus* toont nog steeds wat bezoekers zien.
+
+### Meegeleverde proxy
+
+Het blok **Meegeleverde proxy** toont wat de proxy zelf meldt: of hij draait met de laatste
+instellingen van het portaal, wanneer hij zijn rapport schreef, welke netwerken hij vertrouwt en
+welke time-outs hij toepast. Na een wijziging pakt de proxy die binnen ongeveer tien seconden
+op; tot die tijd zegt het blok dat, en na vernieuwen van de pagina ziet u het resultaat.
+
+- **De proxy weigerde de instellingen van het portaal (regel …)**: de proxy kon niet lezen wat
+  het portaal schreef, meestal omdat zijn image ouder is dan het portaal. Hij houdt de laatste
+  goede instellingen; vraag de serverbeheerder de proxy bij te werken.
+- **Caddy weigerde de nieuwe configuratie**: de laatste goede configuratie blijft gelden. Het
+  log van de proxy zegt waarom.
+- **Geen leesbaar rapport**: de proxy is van vóór deze release of kan zijn rapport niet
+  schrijven. Tot dan is de vertrouwde rand hier niet te wijzigen.
+
+**Vertrouwde rand.** De reverse proxies, WAF's en load balancers vóór de meegeleverde proxy,
+zoals de serverbeheerder ze noemt (`PROXY_TRUSTED_NETWORKS`). Van een aangevinkt netwerk neemt
+de proxy het adres van de bezoeker uit `X-Forwarded-For`. Vink een netwerk uit en sla op om het
+niet meer te vertrouwen, bijvoorbeeld als een rand uit gebruik gaat. Een nieuw netwerk kan alleen
+de serverbeheerder toevoegen. Vink alleen een rand uit die geen verkeer meer draagt: komen er
+nog bezoekers via binnen, dan komen ze allemaal binnen met het adres van die rand. Ze delen dan
+één rate limit en één pseudoniem, en webhooks via die rand kunnen worden geweigerd op hun
+bronnetwerken.
+
+**Time-outs.** De tabel toont de time-outs die de proxy toepast en de langste die de
+serverbeheerder toestaat. Onder het onderwerp *Proxy* hieronder kan de superuser ze verkorten:
+hoe lang een bezoeker mag doen over het versturen van de headers en de inhoud van een verzoek,
+hoe lang de proxy mag doen over het antwoord, en hoe lang een stille verbinding open blijft. Een
+waarde geldt alleen als die korter is dan die van de serverbeheerder.
+
+Houdt de serverbeheerder een deel in eigen hand (`PROXY_PORTAL_LOCKED`), dan staat dat er
+zonder formulier. Elke wijziging en elke weigering staat in het auditlog; voor een wijziging is
+een recente inlog nodig. Zonder de meegeleverde proxy (een eigen reverse proxy, of `--no-tls`)
+gelden deze instellingen niet, en dat zegt het tabblad.
 
 ## Platforminstellingen
 
