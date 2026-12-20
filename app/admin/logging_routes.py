@@ -4,8 +4,8 @@ Platform → Log destinations. Everyone with ``logging.view`` (superuser, audito
 destinations and the status each process reports; every change needs ``logging.manage``
 (locked to the superuser) and a fresh login. Changes are POST forms with the Fetch Metadata
 check. The credential is write-only: a stored one reads as set with a *Replace* control, a blank
-field keeps it (ADR 0008, ADR 0135). The page shows reasons and status codes, never a platform's own text
-and never an address with a secret in it (the domain refuses one).
+field keeps it (ADR 0008, ADR 0135). The page shows reasons and status codes, never a
+platform's own text and never an address with a secret in it (the domain refuses one).
 
 *Send test line* delivers one real line and shows the verdict at once; the verdict is audited.
 
