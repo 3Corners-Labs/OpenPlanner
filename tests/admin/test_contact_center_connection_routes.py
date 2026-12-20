@@ -586,11 +586,18 @@ async def test_a_paused_address_still_refuses_what_any_address_refuses(site: Sit
 
 
 async def test_a_platform_without_an_adapter_is_neither_offered_nor_saved(site: Site) -> None:
-    """A kind with a descriptor but no adapter (ADR 0141, ADR 0145 step 1) is not a choice."""
+    """A kind whose descriptor is not registered, for lack of an adapter, is not a choice.
+
+    Genesys Cloud and Webex Calling Customer Assist have a descriptor of their own (ADR 0141,
+    ADR 0145 step 1) but are not in the registry the form offers from.
+    """
     _registrar(site)
     await site.login_as(SUPER)
     unregistered = [kind for kind in ContactCenterKind if kind not in DESCRIPTORS]
-    assert unregistered
+    assert {
+        ContactCenterKind.GENESYS_CLOUD,
+        ContactCenterKind.WEBEX_CALLING_CUSTOMER_ASSIST,
+    } <= set(unregistered)
 
     page = (await site.client.get(PAGE)).text
     for kind in unregistered:
