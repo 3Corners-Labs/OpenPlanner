@@ -58,8 +58,8 @@ Step 1 adds none of these; each is written into the registry by the step named. 
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR proposed; `CLAUDE.md` and ADR 0002 amended | #TBD | merged |
-| 1 | One portable schema: `partial_where()` for every partial index, boolean predicates as `IS TRUE`, boolean defaults as `true` and `false`, and `tests/adapters/db/test_postgresql_schema.py` compiling every table and index for PostgreSQL | #TBD | merged |
+| 0 | ADR proposed; `CLAUDE.md` and ADR 0002 amended | #1037 | merged |
+| 1 | One portable schema: `partial_where()` for every partial index, boolean predicates as `IS TRUE`, boolean defaults as `true` and `false`, and `tests/adapters/db/test_postgresql_schema.py` compiling every table and index for PostgreSQL | #1037 | merged |
 | 2 | The driver and the dialect: `asyncpg`, engine, `locked()` and `read()` by URL, the advisory lock and the three timeouts, `DATABASE_URL` as a secret and TLS, the settings of point 10 and 3, the writer-outside-`locked()` test, the contract and race tests against a PostgreSQL service container in CI, the minimum threat model and data flow; `prod` refuses PostgreSQL until step 5 | | planned |
 | 3 | Migrations on both databases: `db-init` from the models at head, portable operations, up and down on both in CI, the `compare_metadata` test, one portable upsert helper, `sqlite_autoincrement` made portable | | planned |
 | 4 | More than one `web`: the process-local state audit, affinity in the bundled proxy and the chart, a two-replica test on the verify stack | | planned |
