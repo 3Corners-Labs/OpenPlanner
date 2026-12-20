@@ -1,5 +1,6 @@
 """Suspending, reinstating and erasing staff records (ADR 0046 step 2)."""
 
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import timedelta
 
@@ -14,6 +15,7 @@ from app.domain.staff import (
     ERASED_EVENT,
     ERASED_MANUALLY,
     REINSTATED_EVENT,
+    SUSPENDED_BY_INACTIVITY,
     SUSPENDED_EVENT,
     Membership,
     RefusedEntitlement,
@@ -262,4 +264,130 @@ async def test_the_retention_run_is_idempotent(
     events = len(uow.state.audit)
 
     assert await service.erase_inactive(RETENTION) == 0
+    assert len(uow.state.audit) == events
+
+
+# --- ADR 0046 point 9b: suspend before erasing --------------------------------------------
+
+HALF_YEAR = timedelta(days=180)
+
+
+def _periods(**by_organisation: timedelta | None) -> Callable[[str | None], timedelta | None]:
+    """The period each organisation (``platform`` for none) lets an absence last, or ``None``."""
+
+    def period(organisation: str | None) -> timedelta | None:
+        return by_organisation.get(organisation or "platform")
+
+    return period
+
+
+async def test_a_person_away_longer_than_the_period_is_suspended_by_the_system(
+    uow: InMemoryUnitOfWork, service: StaffLifecycleService, clock: FixedClock
+) -> None:
+    _person(uow, "away", last_login_days_ago=181)
+    _person(uow, "edge", last_login_days_ago=180)
+    _person(uow, "here", last_login_days_ago=10)
+    _session(uow, "away", "h-away")
+
+    suspended = await service.suspend_inactive(_periods(demo=HALF_YEAR))
+
+    assert suspended == 2  # "edge" is away exactly the period: that counts
+    states = {s: m.status for s, m in uow.state.staff.items()}
+    assert states == {
+        "away": StaffStatus.SUSPENDED,
+        "edge": StaffStatus.SUSPENDED,
+        "here": StaffStatus.ACTIVE,
+    }
+    assert uow.state.staff["away"].status_at == clock.now()
+    assert uow.state.admin_sessions[0].end_reason is EndReason.SUSPENDED
+    events = [(e.actor, e.action, e.reason, e.source, e.organisation) for e in uow.state.audit]
+    assert (
+        events
+        == [(SYSTEM_ACTOR, SUSPENDED_EVENT, SUSPENDED_BY_INACTIVITY, Source.SYSTEM, "demo")] * 2
+    )
+
+
+async def test_an_organisation_without_the_setting_never_suspends(
+    uow: InMemoryUnitOfWork, service: StaffLifecycleService
+) -> None:
+    _person(uow, "away", last_login_days_ago=400)
+
+    assert await service.suspend_inactive(_periods()) == 0
+    assert uow.state.staff["away"].status is StaffStatus.ACTIVE
+    assert uow.state.audit == []
+
+
+async def test_a_person_of_two_organisations_waits_for_the_longest_period(
+    uow: InMemoryUnitOfWork, service: StaffLifecycleService
+) -> None:
+    both = frozenset({DEMO, Membership("org_admin", "andere")})
+    _person(uow, "two", memberships=both, last_login_days_ago=200)
+    _person(uow, "mixed", memberships=both, last_login_days_ago=400)
+
+    suspended = await service.suspend_inactive(_periods(demo=HALF_YEAR, andere=timedelta(days=365)))
+
+    assert suspended == 1  # "two" has not yet been away as long as "andere" allows
+    assert uow.state.staff["two"].status is StaffStatus.ACTIVE
+    assert uow.state.staff["mixed"].status is StaffStatus.SUSPENDED
+    only_one = _periods(demo=HALF_YEAR)  # "andere" keeps the person: nobody overrules it
+    assert await service.suspend_inactive(only_one) == 0
+    assert {e.organisation for e in uow.state.audit} == {"demo", "andere"}
+
+
+async def test_a_superuser_is_never_suspended_by_the_system(
+    uow: InMemoryUnitOfWork, service: StaffLifecycleService
+) -> None:
+    _person(uow, "root", roles=frozenset({Role.SUPERUSER}), last_login_days_ago=900)
+
+    assert await service.suspend_inactive(_periods(demo=HALF_YEAR, platform=HALF_YEAR)) == 0
+    assert uow.state.staff["root"].status is StaffStatus.ACTIVE
+
+
+async def test_a_record_from_before_the_directory_is_left_alone(
+    uow: InMemoryUnitOfWork, service: StaffLifecycleService
+) -> None:
+    # Its roles are unknown, so it may be a superuser's: the next login records it first.
+    _person(uow, "old", last_login_days_ago=900, recorded=False)
+
+    assert await service.suspend_inactive(_periods(demo=HALF_YEAR)) == 0
+    assert uow.state.staff["old"].status is StaffStatus.ACTIVE
+
+
+async def test_a_person_without_organisation_follows_the_platform_value(
+    uow: InMemoryUnitOfWork, service: StaffLifecycleService
+) -> None:
+    _person(uow, "free", memberships=frozenset(), last_login_days_ago=300)
+
+    assert await service.suspend_inactive(_periods(platform=HALF_YEAR)) == 1
+    assert uow.state.staff["free"].status is StaffStatus.SUSPENDED
+    assert [e.organisation for e in uow.state.audit] == [None]
+
+
+async def test_a_reinstated_person_gets_a_fresh_period_to_log_in(
+    uow: InMemoryUnitOfWork, service: StaffLifecycleService, clock: FixedClock
+) -> None:
+    person = _person(uow, "back", last_login_days_ago=300)
+    await service.suspend_inactive(_periods(demo=HALF_YEAR))
+    await service.reinstate(ORG_ADMIN, person.id or 0)
+    events = len(uow.state.audit)
+
+    assert await service.suspend_inactive(_periods(demo=HALF_YEAR)) == 0  # not suspended again
+    assert uow.state.staff["back"].status is StaffStatus.ACTIVE
+    assert len(uow.state.audit) == events
+
+    clock.advance(HALF_YEAR)
+    assert await service.suspend_inactive(_periods(demo=HALF_YEAR)) == 1
+
+
+async def test_suspended_and_erased_people_are_left_alone_and_the_run_is_idempotent(
+    uow: InMemoryUnitOfWork, service: StaffLifecycleService
+) -> None:
+    _person(uow, "held", last_login_days_ago=300, status=StaffStatus.SUSPENDED)
+    _person(uow, "gone", last_login_days_ago=300, status=StaffStatus.ERASED)
+    _person(uow, "away", last_login_days_ago=300)
+
+    assert await service.suspend_inactive(_periods(demo=HALF_YEAR)) == 1
+    events = len(uow.state.audit)
+
+    assert await service.suspend_inactive(_periods(demo=HALF_YEAR)) == 0
     assert len(uow.state.audit) == events

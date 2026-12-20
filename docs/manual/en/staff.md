@@ -150,6 +150,28 @@ sets this in *Advanced settings*, 90 to 1825 days: *Erase staff data after*) is 
 worker, once a day, as a system event `staff.erased`. Someone who comes back before that
 moment is kept.
 
+### Suspend automatically after a long absence
+
+An organisation admin can switch **Suspend staff automatically after a long absence** off or on (the
+organisation's settings, *Staff*; on by default) and choose after how many days without a login,
+30 to 730 (default 180). The worker then suspends, once a day, everyone who has not logged in for
+that long, as a system event `staff.suspended` with the reason *inactive*, and ends their
+sessions. A person who belongs to several organisations is suspended only when all of them have
+switched this on and the longest period has passed. A superuser is never suspended this way.
+To get back in, the person asks an administrator with `staff.manage` to **lift the suspension**;
+they then have a fresh period to log in. Choose a period below *Erase staff data after*,
+otherwise the record is erased first.
+
+## Export the list for an access review
+
+Above the list, **Download as CSV (for an access review)** gives the list as it is shown now,
+with the same filters and only the people you may see. There is one row per role and place
+(organisation and group): name, email address, status, identity provider, first login, last login,
+last seen, whether the person is dormant, and the number of rights not recognised. A person
+without a place, such as a superuser, has one row without organisation. An erased person has no
+name or address. Every download is an audit event (`staff.exported`) with the number of people.
+If the list is too long for one file, narrow it with a filter.
+
 <!-- field: screen_name -->
 ## Screen name
 

@@ -6811,6 +6811,12 @@ msgstr "Show \"Appointments via OpenPlanner\" at the bottom"
 msgid "settings.field.staff_dormant_after_days.label"
 msgstr "Staff member dormant after (days)"
 
+msgid "settings.field.staff_auto_suspend_enabled.label"
+msgstr "Suspend staff automatically after a long absence"
+
+msgid "settings.field.staff_auto_suspend_after_days.label"
+msgstr "Suspend automatically after (days without a login)"
+
 msgid "settings.field.shortfall_horizon_days.label"
 msgstr "Shortfall look-ahead (days)"
 
@@ -15432,6 +15438,66 @@ msgstr "The connection lacks the client secret or the refresh token, so OpenPlan
 
 msgid "admin.provisioning.problem.unreadable"
 msgstr "The contact center could not be read ({error}). It needs cjp:config_read and the Contact Center admin role."
+
+msgid "admin.staff.export"
+msgstr "Download as CSV (for an access review)"
+
+msgid "admin.staff.export.refused.too_many"
+msgstr "There are too many staff members for one file. Narrow the list with a filter and try again."
+
+msgid "admin.staff.export.column.name"
+msgstr "Name"
+
+msgid "admin.staff.export.column.email"
+msgstr "Email address"
+
+msgid "admin.staff.export.column.status"
+msgstr "Status"
+
+msgid "admin.staff.export.column.provider"
+msgstr "Identity provider"
+
+msgid "admin.staff.export.column.role"
+msgstr "Role"
+
+msgid "admin.staff.export.column.organisation"
+msgstr "Organisation"
+
+msgid "admin.staff.export.column.group"
+msgstr "Group"
+
+msgid "admin.staff.export.column.first_login"
+msgstr "First login"
+
+msgid "admin.staff.export.column.last_login"
+msgstr "Last login"
+
+msgid "admin.staff.export.column.last_seen"
+msgstr "Last seen"
+
+msgid "admin.staff.export.column.dormant"
+msgstr "Dormant"
+
+msgid "admin.staff.export.column.unrecognised"
+msgstr "Rights not recognised (count)"
+
+msgid "admin.staff.export.status.active"
+msgstr "Active"
+
+msgid "admin.staff.export.status.suspended"
+msgstr "Suspended"
+
+msgid "admin.staff.export.status.erased"
+msgstr "Erased"
+
+msgid "admin.staff.export.yes"
+msgstr "Yes"
+
+msgid "admin.staff.export.no"
+msgstr "No"
+
+msgid "audit.event.staff_exported"
+msgstr "Staff list exported"
 
 msgid "admin.settings.tab.proxy"
 msgstr "Proxy"

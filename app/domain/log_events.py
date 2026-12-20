@@ -984,6 +984,15 @@ _OPERATIONS = (
         "Webex Connect took the message; `correlation_id` is its reference.",
     ),
     _e(
+        "staff.suspend_failed",
+        _OPS,
+        "warning",
+        "error",
+        "Staff away for too long could not be suspended: {error}.",
+        "Housekeeping could not suspend inactive staff (ADR 0046 point 9b).",
+        _FAILED,
+    ),
+    _e(
         "staff.erase_failed",
         _OPS,
         "warning",
@@ -2374,12 +2383,31 @@ _AUDIT = (
         _ADMIN_SEEN,
     ),
     _e(
+        "staff.suspended_inactive",
+        _AUD,
+        "info outcome",
+        "staff",
+        "Staff suspended after a long absence.",
+        "Housekeeping suspended staff away longer than their organisation allows "
+        "(ADR 0046 point 9b).",
+    ),
+    _e(
         "staff.erased",
         _AUD,
         "info outcome",
         "staff",
         "Staff erased after their retention.",
         "Suspended staff past their retention were erased (ADR 0046).",
+    ),
+    _e(
+        "staff.exported",
+        _AUD,
+        "outcome",
+        "",
+        "The staff list was exported as CSV.",
+        "`detail` holds `rows:<n>` of people; a refused export (too many) has reason "
+        "`too_many_rows` (ADR 0046 point 6).",
+        _ADMIN_SEEN,
     ),
     _e(
         "staff.membership_changed",
@@ -2415,7 +2443,9 @@ _AUDIT = (
         "outcome",
         "",
         "A staff member was suspended.",
-        "The person can no longer sign in; their sessions ended.",
+        "The person can no longer sign in; their sessions ended. The worker does it too, with "
+        "reason `inactive`, for a person away longer than the organisation allows "
+        "(ADR 0046 point 9b).",
         _ADMIN_SEEN,
     ),
     _e(

@@ -117,6 +117,9 @@ class Housekeeping:
             ``SWEEP_EVERY``.
         clean_sessions: Deletes the ended and expired admin sessions and returns the count;
             called once per ``SESSIONS_EVERY``.
+        suspend_staff: Suspends the people who stayed away longer than their organisation allows
+            and returns the count (ADR 0046 point 9b); called once per ``STAFF_EVERY``, before
+            the erasing.
         erase_staff: Erases the staff records past ``staff_retention_days`` and returns the
             count; called once per ``STAFF_EVERY``.
         prune_requests: Deletes the bots' change requests past
@@ -155,6 +158,7 @@ class Housekeeping:
         watch_requests: Callable[[], Awaitable[WatchResult]] | None = None,
         drop_secrets: Callable[[], Awaitable[int]] | None = None,
         release_suffixes: Callable[[], Awaitable[int]] | None = None,
+        suspend_staff: Callable[[], Awaitable[int]] | None = None,
         load: LoadService | None = None,
     ) -> None:
         """Store the collaborators; nothing has been logged, reclaimed or erased yet."""
@@ -173,6 +177,8 @@ class Housekeeping:
         self._requests_pruned_at: datetime | None = None
         self._rollup = rollup
         self._rolled_up_at: datetime | None = None
+        self._suspend_staff = suspend_staff
+        self._staff_suspended_at: datetime | None = None
         self._erase_staff = erase_staff
         self._staff_erased_at: datetime | None = None
         self._clean_sessions = clean_sessions
@@ -211,6 +217,7 @@ class Housekeeping:
         watch_requests: Callable[[], Awaitable[WatchResult]] | None = None,
         drop_secrets: Callable[[], Awaitable[int]] | None = None,
         release_suffixes: Callable[[], Awaitable[int]] | None = None,
+        suspend_staff: Callable[[], Awaitable[int]] | None = None,
         load: LoadService | None = None,
     ) -> "Housekeeping":
         """Return housekeeping that measures the SQLite file of ``database_url``."""
@@ -232,6 +239,7 @@ class Housekeeping:
             watch_requests,
             drop_secrets,
             release_suffixes,
+            suspend_staff,
             load,
         )
 
@@ -243,6 +251,7 @@ class Housekeeping:
         await self._erase_groups(now)
         await self._sweep_retention(now)
         await self._clean_admin_sessions(now)
+        await self._suspend_staff_records(now)
         await self._erase_staff_records(now)
         await self._prune_change_requests(now)
         await self._send_auto_proposals(now)
@@ -315,6 +324,21 @@ class Housekeeping:
         else:
             if deleted:
                 log.info("backups.pruned", backups=deleted)
+
+    async def _suspend_staff_records(self, now: datetime) -> None:
+        """Suspend staff who stayed away too long, at most once per ``STAFF_EVERY``."""
+        if self._suspend_staff is None:
+            return
+        if self._staff_suspended_at is not None and now - self._staff_suspended_at < STAFF_EVERY:
+            return
+        self._staff_suspended_at = now
+        try:
+            suspended = await self._suspend_staff()
+        except Exception as exc:  # never stop the loop over housekeeping
+            log.warning("staff.suspend_failed", error=type(exc).__name__)
+        else:
+            if suspended:
+                log.info("staff.suspended_inactive", staff=suspended)
 
     async def _erase_staff_records(self, now: datetime) -> None:
         """Erase staff records past their retention, at most once per ``STAFF_EVERY``."""

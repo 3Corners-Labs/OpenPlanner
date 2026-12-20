@@ -354,6 +354,10 @@ async def run_worker(
         fenced = await runner.requests.fence_round() if runner.requests else 0
         return replace(result, changed=result.changed + fenced)
 
+    async def suspend_staff() -> int:
+        """Suspend the staff who stayed away longer than their organisations allow (ADR 0046)."""
+        return await staff_lifecycle.suspend_inactive(partial(staff_absence_allowed, live))
+
     async def erase_staff() -> int:
         """Erase the staff records without a login for ``staff_retention_days`` (ADR 0046)."""
         return await staff_lifecycle.erase_inactive(
@@ -384,8 +388,9 @@ async def run_worker(
             lambda: timedelta(minutes=live.settings.webhook_secret_overlap_minutes),
             webex_connections(engine, settings),
         ).run,
-        directory_service.release_unused_suffixes,
-        LoadService(
+        release_suffixes=directory_service.release_unused_suffixes,
+        suspend_staff=suspend_staff,
+        load=LoadService(
             uow, clock, "worker", lambda: timedelta(days=live.settings.load_retention_days)
         ),
     )
@@ -556,6 +561,25 @@ async def run_worker(
         await http.aclose()
         await engine.dispose()
         log.info("worker.stopped")
+
+
+def staff_absence_allowed(live: LiveSettings, organisation: str | None) -> timedelta | None:
+    """Return how long an absence one organisation lets last, or ``None`` when it is off.
+
+    ``None`` as the organisation is the platform's own value, for a person without one; an
+    organisation the settings do not know falls back to the platform's value. The period never
+    reaches the platform retention (one day less at most), so a person is suspended before the
+    retention erases the record, whatever an organisation sets (ADR 0046 point 9b).
+    """
+    own = (
+        live.settings
+        if organisation is None
+        else live.for_organisation(live.organisation_id(organisation))
+    )
+    if not own.staff_auto_suspend_enabled:
+        return None
+    days = min(own.staff_auto_suspend_after_days, live.settings.staff_retention_days - 1)
+    return timedelta(days=days)
 
 
 def _apply(current: Settings) -> None:
