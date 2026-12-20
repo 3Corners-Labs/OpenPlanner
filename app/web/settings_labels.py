@@ -223,6 +223,7 @@ SETTING_LABELS: dict[str, str] = {
     "embedded_call_chat_poll_seconds": "settings.field.embedded_call_chat_poll_seconds.label",
     "embedded_call_chat_per_minute": "settings.field.embedded_call_chat_per_minute.label",
     "embedded_call_chat_max_chars": "settings.field.embedded_call_chat_max_chars.label",
+    "test_call_echo_seconds": "settings.field.test_call_echo_seconds.label",
     "embedded_call_display_name": "settings.field.embedded_call_display_name.label",
     "embedded_call_staff_name": "settings.field.embedded_call_staff_name.label",
     "embedded_call_webex_option": "settings.field.embedded_call_webex_option.label",
@@ -285,6 +286,7 @@ PROBLEM_LABELS: dict[str, str] = {
     "oidc_incomplete": "admin.settings.problem.oidc_incomplete",
     "update_channel": "admin.settings.problem.update_channel",
     "update_auto_apply": "admin.settings.problem.update_auto_apply",
+    "embedded_call_held": "admin.settings.problem.embedded_call_held",
 }
 """What production would refuse, by the code of ``Settings.production_problems``."""
 

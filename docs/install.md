@@ -353,7 +353,10 @@ candidate directly.
   checkout to the same tag and run the installer, which also reinstalls the updater (and, from
   ADR 0125 step 2, moves the hops on the host to their fixed addresses; a production host whose
   bundled login still names `idp` runs it before the portal update, since the new image refuses
-  that address at start):
+  that address at start; since ADR 0125 step 3 the same goes for every host, since the proxy
+  refuses to start without `WEB_UPSTREAM` from the checkout's `docker-compose.yml`, and with a name
+  in it or in `IDP_UPSTREAM`; update the checkout before the portal update from a release before
+  that step):
 
   ```sh
   cd ~/openplanner

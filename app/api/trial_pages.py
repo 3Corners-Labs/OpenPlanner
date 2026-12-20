@@ -1,17 +1,18 @@
-"""The participant's trial call on Webex (ADR 0071): ``/b/m/{ref}/test``.
+"""The participant's trial call (ADR 0071) and test call (ADR 0136): ``/b/m/{ref}/test``.
 
-Participants, often first-timers, can try camera, microphone, speakers and browser in a real Webex
-meeting on the group's site, well before the appointment. The page offers a button that opens
-the meeting; the meeting stays open for a few minutes and nobody from the team is waiting in
-it. Like the join page it never reloads by itself (WCAG 2.2.1).
+Participants, often first-timers, can try camera, microphone, speakers and browser well before the
+appointment. For a service whose participants join through the platform's own page this is a real
+meeting on the group's site: the page offers a button that opens it, it stays open for a few
+minutes and nobody from the team is waiting in it. For a service that uses the call page of our
+own the test call runs in that page, in the participant's browser, with no meeting: the page
+offers a link to it (``/b/m/{ref}/test/call``, ``app.api.call_pages``). Like the join page it
+never reloads by itself (WCAG 2.2.1).
 
-    GET  /b/m/{ref}/test       status page: what the trial call is, the button, or why not
-    POST /b/m/{ref}/test       open a trial call ─► 303 back to the status page
-    GET  /b/m/{ref}/test/go    record the click, 303 to the trial meeting (else back)
-
-For a service that uses the call page of our own (ADR 0123 point 9) the button leads to the trial
-call on that page (``/b/m/{ref}/test/call``, ``app.api.call_pages``); ``/test/go`` is then the
-way around it and leads to the platform only where the service's option allows (point 11).
+    GET  /b/m/{ref}/test       status page: what the call is, the button or link, or why not
+    POST /b/m/{ref}/test       open a trial call ─► 303 back to the status page (a service that
+                               uses the call page has no meeting: there is nothing to open)
+    GET  /b/m/{ref}/test/go    record the click, 303 to the trial meeting (else back); for a
+                               service that uses the call page, 303 to its test call
 """
 
 from typing import Annotated
@@ -22,7 +23,7 @@ from starlette.responses import HTMLResponse, RedirectResponse, Response
 from app.api.labels import slot_label
 from app.api.link_session import authorise
 from app.api.participant import participant_page
-from app.domain.call_client import allows_other_way, other_way_offer, redirect_client
+from app.domain.call_client import redirect_client
 from app.domain.trial_call_service import TrialCallService, TrialView
 from app.i18n.dates import format_clock
 from app.web.locale import RequestLocale, request_locale
@@ -89,14 +90,8 @@ async def trial_go(request: Request, public_ref: str) -> Response:
     """Send the participant into the open trial meeting, or back to the page when there is none."""
     ref = await authorise(request, public_ref)
     service = _service(request)
-    view = await service.view(ref)
-    if view.call_page:
-        # The call is in our page (ADR 0123 point 9); the platform's address answers only where
-        # the service's option allows it (point 11), as ``/join/go`` does for the appointment.
-        offer = other_way_offer(
-            view.group, follow(request, view.group.organisation_id).embedded_call_webex_option
-        )
-        if not allows_other_way(offer):
-            return RedirectResponse(f"/b/m/{public_ref}/test/call", status_code=303)
+    if (await service.view(ref)).call_page:
+        # The test call is in our page and has no meeting to go around it to (ADR 0136).
+        return RedirectResponse(f"/b/m/{public_ref}/test/call", status_code=303)
     link = await service.join_link(ref)
     return RedirectResponse(link or f"/b/m/{public_ref}/test", status_code=303)

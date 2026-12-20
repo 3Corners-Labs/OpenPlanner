@@ -501,31 +501,16 @@ msgid "trial.browser_choice"
 msgstr "Op een computer hoeft u niets te installeren: vraagt Webex om de app te openen, kies dan 'Deelnemen via deze browser'. Op een telefoon of tablet vraagt Webex om de Webex-app."
 
 msgid "trial.page.intro"
-msgstr "Een proefgesprek laat u vooraf zien of het videogesprek voor u werkt. Het is een echt gesprek, met dezelfde pagina en dezelfde verbinding als uw afspraak. U kunt controleren:"
+msgstr "Een proefgesprek laat u vooraf zien of het videogesprek voor u werkt, en u kunt uzelf horen. Het draait in deze pagina, zonder iemand aan de andere kant. U kunt controleren:"
 
 msgid "trial.page.alone"
-msgstr "U bent er alleen in. Niemand van het team komt erbij en niemand wacht op u. De pagina vraagt toestemming voor uw camera en microfoon, net als bij uw afspraak."
+msgstr "Niemand van het team komt erbij en niemand wacht op u. De pagina vraagt toestemming voor uw camera en microfoon, net als bij uw afspraak. Wat u zegt wordt nergens heen gestuurd en niet bewaard."
 
 msgid "trial.page.browser"
-msgstr "Het proefgesprek opent in deze browser; er is niets te installeren."
-
-msgid "trial.page.until"
-msgstr "Open tot"
+msgstr "Het proefgesprek draait in deze browser; er is niets te installeren."
 
 msgid "trial.page.back"
 msgstr "Terug naar de proefgesprekpagina"
-
-msgid "trial.page.not_open"
-msgstr "Het proefgesprek is niet meer geopend. Ga terug naar de proefgesprekpagina om een nieuw proefgesprek te openen."
-
-msgid "trial.page.left_body"
-msgstr "U kunt dit venster sluiten of teruggaan naar de proefgesprekpagina."
-
-msgid "trial.page.ended_body"
-msgstr "Bedankt voor het proefgesprek. U kunt dit venster sluiten of teruggaan naar de proefgesprekpagina."
-
-msgid "trial.page.ended_deleted"
-msgstr "De gegevens van dit proefgesprek worden samen met de rest van uw afspraak verwijderd, 24 uur na het einde ervan."
 
 msgid "trial.open_hint"
 msgstr "Het proefgesprek blijft {minutes} minuten open."
@@ -6559,6 +6544,9 @@ msgstr "het updatekanaal rc mag in productie niet gekozen zijn: productie volgt 
 msgid "admin.settings.problem.update_auto_apply"
 msgstr "automatische updates hebben in productie een updatevenster nodig: zonder venster start een superuser elke update."
 
+msgid "admin.settings.problem.embedded_call_held"
+msgstr "het gesprek in de eigen pagina staat aan, maar de host heeft met EMBEDDED_CALL_PRODUCTION_ALLOWED niet vastgelegd dat aan de voorwaarden voor productiegebruik is voldaan."
+
 msgid "authz.permission.settings_platform_view"
 msgstr "Systeemstatus en geavanceerde instellingen bekijken"
 
@@ -6957,6 +6945,9 @@ msgstr "Deze waarde past niet binnen de grenzen van het portaal."
 
 msgid "admin.form.error.setting_combination"
 msgstr "Deze waarde spreekt een andere instelling tegen (bijvoorbeeld kritieke opslag niet onder weinig opslag)."
+
+msgid "admin.form.error.embedded_call_production_hold"
+msgstr "In productie blijft deze schakelaar uit tot de host met EMBEDDED_CALL_PRODUCTION_ALLOWED vastlegt dat aan de voorwaarden voor productiegebruik is voldaan."
 
 msgid "admin.form.error.setting_expiry"
 msgstr "Geef het aantal uren op waarna het logniveau terugvalt: 1 tot en met 24."
@@ -14784,6 +14775,87 @@ msgstr "Het gesprek is in deze pagina nog niet beschikbaar"
 msgid "callpage.check.heading"
 msgstr "Controleer beeld en geluid"
 
+msgid "trial.page.open"
+msgstr "Proefgesprek starten"
+
+msgid "callpage.test.start_body"
+msgstr "Controleer uw camera, microfoon en luidsprekers vóór uw afspraak, en hoor uzelf. Er is niemand in dit gesprek. De echotest neemt uw stem alleen in uw browser op, en er wordt niets verstuurd of bewaard."
+
+msgid "callpage.test.check_body"
+msgstr "Kies uw apparaten en kijk naar de balk terwijl u praat. Probeer daarna de echotest hieronder."
+
+msgid "callpage.echo.heading"
+msgstr "Hoor uzelf"
+
+msgid "callpage.echo.body"
+msgstr "Druk op de knop en zeg een zin. De pagina neemt u {seconds} seconden op en speelt het daarna af. De opname blijft in uw browser en is weg zodra u deze pagina sluit."
+
+msgid "callpage.echo.start"
+msgstr "Opnemen en afspelen"
+
+msgid "callpage.echo.recording"
+msgstr "Aan het opnemen. Spreek nu, {seconds} seconden lang."
+
+msgid "callpage.echo.playing"
+msgstr "Uw opname wordt afgespeeld."
+
+msgid "callpage.echo.question"
+msgstr "Hoorde u uzelf goed?"
+
+msgid "callpage.echo.yes"
+msgstr "Ja, ik hoor mezelf"
+
+msgid "callpage.echo.no"
+msgstr "Nee, ik hoor niets of niet goed"
+
+msgid "callpage.echo.heard"
+msgstr "Goed: uw microfoon en uw luidsprekers werken."
+
+msgid "callpage.echo.again"
+msgstr "Opnieuw proberen"
+
+msgid "callpage.echo.trouble"
+msgstr "Controleer het volgende en probeer het dan opnieuw:"
+
+msgid "callpage.echo.trouble.choose"
+msgstr "Kies een andere microfoon of luidspreker in de lijsten hierboven."
+
+msgid "callpage.echo.trouble.volume"
+msgstr "Zet het volume van uw apparaat hoger en controleer dat het geluid niet uit staat."
+
+msgid "callpage.echo.trouble.headset"
+msgstr "Gebruik een headset, of ga dichter bij de microfoon zitten."
+
+msgid "callpage.echo.unsupported"
+msgstr "Uw browser kan hier geen opname afspelen. De balk hierboven laat nog wel zien of uw microfoon u opvangt."
+
+msgid "callpage.echo.nomic"
+msgstr "Er staat geen microfoon aan. Zet hem hierboven aan, of sta hem toe in uw browser, en probeer het dan opnieuw."
+
+msgid "callpage.say.echo_recording"
+msgstr "Aan het opnemen. Spreek nu."
+
+msgid "callpage.say.echo_playing"
+msgstr "Uw opname wordt afgespeeld."
+
+msgid "callpage.say.echo_question"
+msgstr "Hoorde u uzelf goed? Antwoord met een van de twee knoppen."
+
+msgid "callpage.say.echo_heard"
+msgstr "Goed, u hoort uzelf."
+
+msgid "callpage.say.echo_trouble"
+msgstr "U hoort niets of niet goed. Hieronder staat wat u kunt controleren."
+
+msgid "callpage.say.echo_unsupported"
+msgstr "Uw browser kan geen opname afspelen."
+
+msgid "callpage.say.echo_nomic"
+msgstr "Er staat geen microfoon aan."
+
+msgid "settings.field.test_call_echo_seconds.label"
+msgstr "Duur van de opname van de echotest in het proefgesprek (seconden)"
+
 msgid "callpage.check.body"
 msgstr "Ziet u uzelf en beweegt de balk als u praat? Dan kunt u deelnemen."
 
@@ -15907,3 +15979,177 @@ msgstr "Nog geen regels van de proxy. Een proxy van vóór deze release, of zond
 
 msgid "settings.field.proxy_log_lines_shown.label"
 msgstr "Aantal regels van de proxy op Systeemstatus"
+
+# ADR 0103 step 5: the portal's label of every registered event that is not a right,
+# an API scope or an older audit.event key.
+
+msgid "log.event.proxy.line"
+msgstr "Regel uit het proxy-log"
+
+msgid "log.event.proxy.security"
+msgstr "Beveiligingsmelding van de proxy"
+
+msgid "log.event.alert.delivery_failed"
+msgstr "Melding niet bezorgd"
+
+msgid "log.event.webhook.subscription_gap"
+msgstr "Hiaat in het webhook-abonnement"
+
+msgid "log.event.webhook.organisation_registered"
+msgstr "Webhooks geregistreerd"
+
+msgid "log.event.webhook.previous_secrets_removed"
+msgstr "Vorige webhook-geheimen verwijderd"
+
+msgid "log.event.webhook.previous_secrets_failed"
+msgstr "Vorige webhook-geheimen verwijderen mislukt"
+
+msgid "log.event.webhook.refusal_alert"
+msgstr "Veel geweigerde webhook-leveringen"
+
+msgid "log.event.agent_api.invalid_request"
+msgstr "Machine-API: ongeldig verzoek"
+
+msgid "log.event.agent_api.refused"
+msgstr "Machine-API: aanroeper geweigerd"
+
+msgid "log.event.idp.discovery_failed"
+msgstr "Ontdekken van identiteitsprovider mislukt"
+
+msgid "log.event.idp.discovery_refused"
+msgstr "Adres van identiteitsprovider geweigerd"
+
+msgid "log.event.oidc.discovery_failed"
+msgstr "Ontdekken van loginprovider mislukt"
+
+msgid "log.event.oidc.invalid_token"
+msgstr "Login: ID-token geweigerd"
+
+msgid "log.event.oidc.issuer_mismatch"
+msgstr "Login: issuer komt niet overeen"
+
+msgid "log.event.oidc.mfa_missing"
+msgstr "Login: geen tweede factor getoond"
+
+msgid "log.event.oidc.no_role"
+msgstr "Login: geen bekende rol"
+
+msgid "log.event.oidc.no_scope"
+msgstr "Login: rol zonder organisatie of groep"
+
+msgid "log.event.oidc.subject_refused"
+msgstr "Login: subject geweigerd"
+
+msgid "log.event.oidc.response_issuer_mismatch"
+msgstr "Login: antwoord van een andere issuer"
+
+msgid "log.event.oidc.token_exchange_failed"
+msgstr "Login: tokenuitwisseling mislukt"
+
+msgid "log.event.oidc.too_many_entitlements"
+msgstr "Login: te veel rechten (entitlements)"
+
+msgid "log.event.admin.login.mfa_missing"
+msgstr "Login geweigerd: geen tweede factor"
+
+msgid "log.event.settings.secret_file_readable"
+msgstr "Geheimbestand leesbaar voor anderen"
+
+msgid "log.event.widget.origin_refused"
+msgstr "Widget: herkomst geweigerd"
+
+msgid "log.event.booking_rows.rollup"
+msgstr "Oude boekingsrijen samengevoegd tot dagtellingen"
+
+msgid "log.event.closure.retention_notice"
+msgstr "Sluiting nadert de maximale bewaartermijn"
+
+msgid "log.event.group.erased"
+msgstr "Verwijderde groep gewist"
+
+msgid "log.event.idp.created"
+msgstr "Identiteitsprovider toegevoegd"
+
+msgid "log.event.idp.deleted"
+msgstr "Identiteitsprovider verwijderd"
+
+msgid "log.event.idp.disabled"
+msgstr "Identiteitsprovider uitgezet"
+
+msgid "log.event.idp.enabled"
+msgstr "Identiteitsprovider aangezet"
+
+msgid "log.event.idp.updated"
+msgstr "Identiteitsprovider gewijzigd"
+
+msgid "log.event.idp.key_rotated"
+msgstr "Geheim van identiteitsprovider vervangen"
+
+msgid "log.event.idp.test_login"
+msgstr "Testlogin via een identiteitsprovider"
+
+msgid "log.event.idp.domain_check"
+msgstr "Logindomein opnieuw gecontroleerd"
+
+msgid "log.event.idp.domain_claimed"
+msgstr "Logindomein geclaimd"
+
+msgid "log.event.idp.domain_failed"
+msgstr "Logindomein: TXT-record niet gevonden"
+
+msgid "log.event.idp.domain_removed"
+msgstr "Logindomein verwijderd"
+
+msgid "log.event.idp.domain_verified"
+msgstr "Logindomein geverifieerd"
+
+msgid "log.event.dispatch.fallback"
+msgstr "Terugval op de eigen wachtrij"
+
+msgid "log.event.integration.health"
+msgstr "Gezondheid van een koppeling gewijzigd"
+
+msgid "log.event.integration.webhooks_missing"
+msgstr "Taakstatussen die de webhooks niet brachten"
+
+msgid "log.event.logging.destination"
+msgstr "Logbestemming"
+
+msgid "log.event.public_address"
+msgstr "Controle van het openbare adres"
+
+msgid "log.event.chat.limit_reached"
+msgstr "Berichtenlimiet van een chat bereikt"
+
+msgid "log.event.contact_center.held_twice"
+msgstr "Boeking tegelijk bij een taak en de eigen wachtrij"
+
+msgid "log.event.retention.sweep"
+msgstr "Controle op bewaartermijnen"
+
+msgid "log.event.simulator.event"
+msgstr "Gesimuleerde provider-gebeurtenis afgespeeld"
+
+msgid "log.event.simulator.prepare"
+msgstr "Gesimuleerde boeking voorbereid"
+
+msgid "log.event.wallboard.session_started"
+msgstr "Weergavescherm geopend"
+
+msgid "log.event.wallboard.session_refused"
+msgstr "Weergavescherm geweigerd"
+
+msgid "log.event.queue.not_picked_up"
+msgstr "Boeking niet opgepakt"
+
+msgid "log.event.booking.details_corrected"
+msgstr "Deelnemer corrigeerde gegevens"
+
+msgid "log.event.system.version"
+msgstr "Draaiende versie gewijzigd"
+
+msgid "log.event.tls.certificate"
+msgstr "Certificaatcontrole"
+
+msgid "log.event.staff.suspended_inactive"
+msgstr "Medewerker geschorst na lange afwezigheid"

@@ -624,6 +624,7 @@ Moving docker01 from plain http to this took these steps, all without root, beca
    `internal-ca` and the `idp` service on the `edge` network.
 2. `proxy.env` with `TLS_DOMAIN`, `TLS_INTERNAL=true` and `IDP_UPSTREAM`: then `idp:8080`, since
    ADR 0125 step 2 the provider's fixed address `172.31.240.4:8080`, which the installer writes.
+   From step 3 the proxy refuses a name there.
 3. `docker-compose.override.yml`: `proxy` and `idp` under the profile the installer set
    (`profiles: !override [dev]`), the proxy image pinned by hand
    (`ghcr.io/3corners-labs/openplanner-proxy:<rc>`; the updater pins it only when
@@ -1241,8 +1242,10 @@ it is never in production, ADR 0125 point 5.) Before this step the hops used the
 `scripts/check-proxy.sh` (pass 4) shows it on a real Docker host.
 
 *Moving a host.* After a portal update, bring the checkout to the same release and run the
-installer (`docs/install.md`, *Upgrading*); until then the proxy finds web by its name as before
-and says so in its log. The installer writes `IDP_UPSTREAM` with the address, renders the
+installer (`docs/install.md`, *Upgrading*). Since step 3 the proxy no longer finds web by its
+name: without `WEB_UPSTREAM` from the checkout's `docker-compose.yml`, or with a name in it or in
+`IDP_UPSTREAM`, it refuses to start and says which, so bring the checkout to the release first
+when the update comes from the portal. The installer writes `IDP_UPSTREAM` with the address, renders the
 login, the directory and the database host again and replaces both client secrets
 (`KC_OPENPLANNER_CLIENT_SECRET`, `KC_DIRECTORY_CLIENT_SECRET`) unless the render script made them
 since this step (`KC_CLIENT_SECRETS_PINNED=true` in `secrets/keycloak.env`): whatever answered the
@@ -3672,6 +3675,20 @@ redirect.
 The SDK file is committed and in every image since ADR 0123 step 2b (the product owner's decision
 of 2026-12-19, point 18). `embedded_call_enabled` stays off on a production installation until the
 other conditions of point 18 are met.
+
+**Recording that point 18 is met (production only, ADR 0123 step 2c).** On a production
+installation the code holds the call page: with `EMBEDDED_CALL_ENABLED` on in the environment the
+web container does not start, the portal refuses to save the switch, and a value stored earlier
+is ignored (its row on *Advanced settings* flags it; every other portal value still applies). The host lifts the hold by
+setting `EMBEDDED_CALL_PRODUCTION_ALLOWED=true` in the environment of `web` and `worker` and
+restarting them, and only when the organisation has, in writing: whether a page may leave the
+supplier's name out; the DPIA updated for the call page; the contact center's retention and
+deletion of chat transcripts (before chat is used); the manual accessibility pass of step 8 in
+`docs/a11y-audit.md` (before a service hides the supplier's app); and either the supplier's way
+to deny messaging to guests, shown to hold on the lab tenant, or the organisation's written
+acceptance of that risk. Keep those documents with the change record of the host; the setting
+itself is the record that they exist. Removing the variable and restarting puts the hold back;
+a service that chose the page then falls back to the browser link, as when the switch is off.
 
 ## Troubleshooting with the audit log (ADR 0031)
 
