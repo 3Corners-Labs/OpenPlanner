@@ -46,6 +46,21 @@ async def test_a_booking_event_lands_on_the_bookings_group(uow: InMemoryUnitOfWo
     ]
 
 
+async def test_an_event_about_an_organisation_lands_on_that_organisation(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    await SystemLog(uow, FixedClock(NOW)).record(
+        "wallboard.refusal_alert", Outcome.FAILURE, organisation_slug="demo", reason="network"
+    )
+    await SystemLog(uow, FixedClock(NOW)).record(
+        "wallboard.refusal_alert", Outcome.FAILURE, group_slug="balie", organisation_slug="other"
+    )
+
+    organisation_level, group_level = uow.state.audit
+    assert (organisation_level.organisation, organisation_level.group) == ("demo", None)
+    assert (group_level.organisation, group_level.group) == ("demo", "balie")  # the group wins
+
+
 @pytest.mark.parametrize("booking_id", [None, 999])
 async def test_without_a_known_booking_the_event_is_global(
     uow: InMemoryUnitOfWork, booking_id: int | None

@@ -58,6 +58,19 @@ def settings_for(request: Request) -> Settings:
     return current
 
 
+def settings_of_organisation(request: Request, slug: str) -> Settings:
+    """Return one organisation's settings: its class D values over the platform's.
+
+    For a section that belongs to one organisation whoever looks at it: ``settings_for`` gives
+    a superuser or a multi-organisation admin the platform's values instead. An app built
+    without live settings (some tests) has only the platform's values to give.
+    """
+    live: LiveSettings | None = getattr(request.app.state, "live_settings", None)
+    if live is None:
+        return settings_for(request)
+    return live.for_organisation(live.organisation_id(slug))
+
+
 async def follow_group_from_path(request: Request) -> None:
     """Router dependency: follow the organisation of the path's group, if it exists.
 

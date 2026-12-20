@@ -121,8 +121,8 @@ De kaart zegt met een woord welke verbinding de organisatie gebruikt:
 - **Eigen verbinding**: de Service App is compleet opgeslagen.
 - **Onvolledig**: de client secret of het refresh token ontbreekt; de controle draait dan niet, en
   het contactcenter meldt zich nog met zijn eigen gegevens aan.
-- **Via de installatie (tijdelijk)**: geen eigen verbinding; de organisatie gebruikt de Service
-  App van de installatie. Dat kan nog één versie; daarna vervalt deze terugval.
+- **Via de installatie (standaard)**: geen eigen verbinding; de organisatie gebruikt de Service
+  App van de installatie. Een eigen verbinding vervangt die voor deze organisatie.
 - **Niet gebruikt**: geen eigen verbinding en geen Service App van de installatie.
 
 Onder **Wat deze verbinding gebruikt** staat wat er nu mee werkt. Het contactcenter van de soort
