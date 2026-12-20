@@ -71,6 +71,7 @@ async def take_write_lock(session: AsyncSession) -> float:
     await apply_limits(session)
     started = perf_counter()
     await session.execute(
-        text(f"SELECT pg_advisory_xact_lock({ADVISORY_NAMESPACE}, {ADVISORY_WRITE_KEY})")
+        text("SELECT pg_advisory_xact_lock(:namespace, :key)"),
+        {"namespace": ADVISORY_NAMESPACE, "key": ADVISORY_WRITE_KEY},
     )
     return perf_counter() - started
