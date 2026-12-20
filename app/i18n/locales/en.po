@@ -10420,6 +10420,9 @@ msgstr "No organisation has an identity provider of its own."
 msgid "admin.settings.claims.title"
 msgstr "Rights from the identity provider"
 
+msgid "admin.settings.claims.deprecated"
+msgstr "The claim mode {mode} is deprecated: it stops working in the release after the one that made entitlements the default, and the host then refuses to start. Have the identity provider send the entitlement claim and set OIDC_CLAIM_MODE to entitlements."
+
 msgid "admin.settings.claims.not_measured"
 msgstr "Not measured: the claim mode is {mode}. Set OIDC_CLAIM_MODE to shadow to compare the entitlement claim with the three claims."
 

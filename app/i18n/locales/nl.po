@@ -10433,6 +10433,9 @@ msgstr "Geen organisatie heeft een eigen identity provider."
 msgid "admin.settings.claims.title"
 msgstr "Rechten uit de identiteitsprovider"
 
+msgid "admin.settings.claims.deprecated"
+msgstr "De claimmodus {mode} vervalt: hij werkt niet meer in de release na die waarin entitlements de standaard werd, en de host start dan niet. Laat de identiteitsprovider de rechtenclaim sturen en zet OIDC_CLAIM_MODE op entitlements."
+
 msgid "admin.settings.claims.not_measured"
 msgstr "Niet gemeten: de claimmodus is {mode}. Zet OIDC_CLAIM_MODE op shadow om de rechtenclaim naast de drie claims te leggen."
 
