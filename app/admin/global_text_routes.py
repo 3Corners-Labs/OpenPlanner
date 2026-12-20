@@ -26,21 +26,20 @@ from starlette.responses import HTMLResponse, Response
 
 from app.admin.authz import AdminContext, RequirePermission
 from app.admin.forms import Field, FormData, done_message, raise_refusal, read_form, redirect_done
-from app.admin.pages import Locale, SameOrigin, page
+from app.admin.pages import Locale, SameOrigin, app_translator, checked_text_locale, page
 from app.admin.uploads import read_upload
 from app.domain.authorization import Permission
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.global_text_service import (
-    MAX_TEXT_LENGTH,
     SOURCE_LOCALE,
     GlobalTextService,
     LocaleSummary,
 )
-from app.i18n import Translator, load_catalogues, placeholders
+from app.domain.message_texts import MAX_BODY_LENGTH
+from app.i18n import load_catalogues, placeholders
 from app.i18n.po import parse_po, render_po
 from app.web.errors import FormError
 from app.web.locale import RequestLocale
-from app.web.protection import RejectedRequest
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
 
@@ -50,6 +49,8 @@ Change = Annotated[
 ]
 
 HOME = "/admin/settings/texts"
+MAX_KEY_SHOWN = 128
+"""A key from an uploaded file is shown in an error cut to the width of the key column."""
 PAGE_SIZE = 25
 """Texts per page of the editor; the catalogue has some five thousand, so the editor pages them.
 A layout size (one screen of fields), not a policy."""
@@ -103,12 +104,6 @@ def _service(request: Request) -> GlobalTextService:
     return service
 
 
-def _translator(request: Request) -> Translator:
-    """Return the application's translator."""
-    translator: Translator = request.app.state.translator
-    return translator
-
-
 def section_of(key: str) -> str:
     """Return the section of ``key``: its first word, or its first two under ``admin``."""
     words = key.split(".")
@@ -128,13 +123,6 @@ def _url(text_locale: str, section: str = "", page_number: int = 1, query: str =
     }
     base = f"{HOME}/{text_locale}"
     return f"{base}?{urlencode(params)}" if params else base
-
-
-def _text_locale(request: Request, value: str) -> str:
-    """Return ``value`` if texts can be written in it, else refuse with 404."""
-    if value not in _translator(request).locales:
-        raise RejectedRequest(404)
-    return value
 
 
 def _matching(
@@ -179,7 +167,7 @@ def _fields(
                 hint=" ".join(parts),
                 error=form.error_for(key),
                 required=False,
-                attributes={"maxlength": str(MAX_TEXT_LENGTH), "spellcheck": "true"}
+                attributes={"maxlength": str(MAX_BODY_LENGTH), "spellcheck": "true"}
                 | ({"rows": "4"} if multiline else {}),
             )
         )
@@ -204,7 +192,7 @@ async def _editor(
     shipped_all = load_catalogues()
     source, shipped = shipped_all[SOURCE_LOCALE], shipped_all.get(text_locale, {})
     summary = next(s for s in await service.summaries(context.principal) if s.locale == text_locale)
-    translator = _translator(request)
+    translator = app_translator(request)
     sections: dict[str, list[str]] = {}
     for key in source:
         sections.setdefault(section_of(key), []).append(key)
@@ -269,7 +257,7 @@ def _percent(summary: LocaleSummary) -> int:
 @router.get("/settings/texts", response_class=HTMLResponse)
 async def languages(request: Request, locale: Locale, context: Open) -> HTMLResponse:
     """Show the languages with how complete each is."""
-    translator = _translator(request)
+    translator = app_translator(request)
     views = [
         LanguageView(
             s.locale,
@@ -299,7 +287,7 @@ async def texts_in(
     request: Request, locale: Locale, text_locale: str, context: Open
 ) -> HTMLResponse:
     """Show the sections of one language, a search, or one page of texts."""
-    code = _text_locale(request, text_locale)
+    code = checked_text_locale(request, text_locale)
     params = request.query_params
     state = ListState.read(params.get("section", ""), params.get("page", "1"), params.get("q", ""))
     return await _editor(request, locale, context, code, FormData({}, locale.gettext), state=state)
@@ -310,16 +298,12 @@ async def save_texts(
     request: Request, locale: Locale, text_locale: str, _: SameOrigin, context: Change
 ) -> Response:
     """Save the texts on the page; an empty or unchanged shipped text keeps the shipped one."""
-    code = _text_locale(request, text_locale)
+    code = checked_text_locale(request, text_locale)
     form = await read_form(request, locale)
     source = load_catalogues()[SOURCE_LOCALE]
-    shipped = load_catalogues().get(code, {})
-    submitted: dict[str, str | None] = {}
-    for key in source:
-        if key not in form.values:
-            continue
-        value = form.values[key].replace("\r\n", "\n")
-        submitted[key] = None if not value.strip() or value.strip() == shipped.get(key) else value
+    submitted: dict[str, str | None] = {
+        key: form.values[key] for key in source if key in form.values
+    }
     state = ListState.read(form.text(_SECTION), form.text(_PAGE), form.text(_QUERY))
     try:
         await _service(request).save(context.principal, code, submitted)
@@ -329,7 +313,7 @@ async def save_texts(
             raise
         names = ", ".join(f"{{{name}}}" for name in sorted(placeholders(source[error.field])))
         message = locale.gettext(
-            "admin.global_texts.error.text", max=MAX_TEXT_LENGTH, names=names or "–"
+            "admin.global_texts.error.text", max=MAX_BODY_LENGTH, names=names or "–"
         )
         form.errors.append(FormError(error.field, message))
         return await _editor(request, locale, context, code, form, state=state, status=422)
@@ -341,7 +325,7 @@ async def export_texts(
     request: Request, text_locale: str, _: SameOrigin, context: Open
 ) -> Response:
     """Download the language as a ``.po`` file for a translator."""
-    code = _text_locale(request, text_locale)
+    code = checked_text_locale(request, text_locale)
     exported = await _service(request).export(context.principal, code)
     data = render_po(code, exported.source, exported.current, SOURCE_LOCALE)
     return Response(
@@ -359,23 +343,38 @@ async def import_texts(
     request: Request, locale: Locale, text_locale: str, _: SameOrigin, context: Change
 ) -> Response:
     """Store the entries of an uploaded ``.po`` file; one invalid entry refuses the whole file."""
-    code = _text_locale(request, text_locale)
+    code = checked_text_locale(request, text_locale)
     limit = _import_max_mb(request) * 1024 * 1024
     upload = await read_upload(request, "file", limit)
+    entries = _entries_of(upload.data, limit)
     problem: str | None = None
-    try:
-        if not upload.data or len(upload.data) > limit:
-            raise ValueError("size")
-        entries = parse_po(upload.data)
-        result = await _service(request).import_texts(context.principal, code, entries)
-    except ValueError:
+    if entries is None:
         problem = locale.gettext("admin.global_texts.import.error_file", max_mb=limit >> 20)
-    except DomainError as error:
-        raise_refusal(error)
-        if error.code is not ErrorCode.INVALID_CONFIGURATION:
-            raise
-        problem = locale.gettext("admin.global_texts.import.error_entry", entry=error.field or "")
+    else:
+        try:
+            result = await _service(request).import_texts(context.principal, code, entries)
+        except DomainError as error:
+            raise_refusal(error)
+            if error.code is not ErrorCode.INVALID_CONFIGURATION:
+                raise
+            problem = locale.gettext(
+                "admin.global_texts.import.error_entry", entry=(error.field or "")[:MAX_KEY_SHOWN]
+            )
     if problem is not None:
         form = FormData({}, locale.gettext)
         return await _editor(request, locale, context, code, form, import_error=problem, status=422)
     return redirect_done(_url(code), "texts_imported", result.changed + result.removed)
+
+
+def _entries_of(data: bytes, limit: int) -> dict[str, str] | None:
+    """Return the translated entries of an uploaded ``.po`` file, or ``None`` if it is no valid one.
+
+    A file that is empty, larger than ``limit``, not UTF-8 gettext or with a plural entry is
+    refused whole.
+    """
+    if not data or len(data) > limit:
+        return None
+    try:
+        return parse_po(data)
+    except ValueError:
+        return None

@@ -126,6 +126,8 @@ def test_parse_po_returns_the_translated_entries_of_an_uploaded_file() -> None:
     [
         b'garbage line\nmsgid "a"\nmsgstr "x"\n',
         b"\xff\xfe not a catalogue",
+        b'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=bogus\\n"\n\n'
+        b'msgid "a"\nmsgstr "x"\n',
         b'msgid "a"\nmsgid_plural "b"\nmsgstr[0] "x"\nmsgstr[1] "y"\n',
     ],
 )

@@ -23,17 +23,15 @@ from dataclasses import dataclass
 from app.domain.admin import AdminService, record_change, require
 from app.domain.authorization import Permission, Principal
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.message_texts import used_placeholders
+from app.domain.message_texts import MAX_BODY_LENGTH, check_text, used_placeholders
 from app.domain.ports import Clock, UnitOfWork
 
 _PERMISSION = Permission.TEXTS_GLOBAL_MANAGE
 SOURCE_LOCALE = "nl"
 """The shipped catalogue every other one is held to: the default locale (ADR 0004 §4)."""
 
-MAX_TEXT_LENGTH = 2000
-"""Longest text, as for a group's and an organisation's texts (ADR 0004 §8)."""
-
-_CONTROL_CHARACTERS = frozenset(chr(c) for c in range(32) if chr(c) != "\n") | {"\x7f"}
+_DETAIL_LENGTH = 255
+"""The width of the audit event's detail column."""
 
 
 @dataclass(frozen=True)
@@ -173,19 +171,8 @@ class GlobalTextService:
         await self._authorize(principal)
         self._check_locale(locale)
         wanted = self._clean_all(locale, texts)
-        async with self._uow.locked() as tx:
-            current = await tx.get_global_texts()
-            changed = [k for k, v in wanted.items() if current.get((locale, k)) != v]
-            for key in changed:
-                await tx.save_global_text(locale, key, wanted[key])
-            if changed:
-                detail = f"texts.{locale}:" + ",".join(changed)
-                await record_change(
-                    tx, self._clock.now(), principal, _PERMISSION, None, None, detail[:255]
-                )
-        if changed and self._on_change is not None:
-            self._on_change()
-        return changed
+        stored, removed = await self._apply(principal, locale, wanted, _save_detail)
+        return [key for key in wanted if key in stored or key in removed]
 
     async def import_texts(
         self, principal: Principal, locale: str, entries: Mapping[str, str]
@@ -202,25 +189,44 @@ class GlobalTextService:
         await self._authorize(principal)
         self._check_locale(locale)
         wanted = self._clean_all(locale, entries)
+        stored, removed = await self._apply(principal, locale, wanted, _import_detail)
+        return ImportResult(len(stored), len(removed), len(wanted) - len(stored) - len(removed))
+
+    async def _apply(
+        self,
+        principal: Principal,
+        locale: str,
+        wanted: Mapping[str, str | None],
+        detail: Callable[[str, list[str], list[str]], str],
+    ) -> tuple[list[str], list[str]]:
+        """Write what differs from the store, audit it and announce it; return what was done.
+
+        Returns:
+            The keys stored with a text and the keys whose global text was removed, in the order
+            of ``wanted``. Nothing is written or audited when nothing differs.
+        """
+        stored: list[str] = []
+        removed: list[str] = []
         async with self._uow.locked() as tx:
             current = await tx.get_global_texts()
-            stored = removed = 0
             for key, text in wanted.items():
                 if current.get((locale, key)) == text:
                     continue
                 await tx.save_global_text(locale, key, text)
-                if text is None:
-                    removed += 1
-                else:
-                    stored += 1
+                (removed if text is None else stored).append(key)
             if stored or removed:
-                detail = f"texts.{locale}:import,changed:{stored},removed:{removed}"
                 await record_change(
-                    tx, self._clock.now(), principal, _PERMISSION, None, None, detail
+                    tx,
+                    self._clock.now(),
+                    principal,
+                    _PERMISSION,
+                    None,
+                    None,
+                    detail(locale, stored, removed),
                 )
         if (stored or removed) and self._on_change is not None:
             self._on_change()
-        return ImportResult(stored, removed, len(wanted) - stored - removed)
+        return stored, removed
 
     def _clean_all(self, locale: str, texts: Mapping[str, str | None]) -> dict[str, str | None]:
         """Return the texts to store per key, ``None`` where the shipped text applies.
@@ -234,7 +240,7 @@ class GlobalTextService:
         for key, text in texts.items():
             if key not in source:
                 raise DomainError(ErrorCode.INVALID_CONFIGURATION, key)
-            cleaned = None if text is None else _clean(key, text, source[key])
+            cleaned = None if text is None or not text.strip() else _clean(key, text, source[key])
             wanted[key] = None if cleaned is None or cleaned == shipped.get(key) else cleaned
         return wanted
 
@@ -259,24 +265,38 @@ class GlobalTextService:
         require(await self._admin.authorize(principal, _PERMISSION))
 
 
+def _save_detail(locale: str, stored: list[str], removed: list[str]) -> str:
+    """Return the audit detail of a save: the locale and as many key names as fit the column.
+
+    Whole names only, so a cut never leaves half a key or an empty part (the detail convention
+    of ``event_schema.detail_problem``); the first key is always there.
+    """
+    keys = [*stored, *removed]
+    detail = f"texts.{locale}:{keys[0]}"
+    for key in keys[1:]:
+        if len(detail) + 1 + len(key) > _DETAIL_LENGTH:
+            break
+        detail += f",{key}"
+    return detail[:_DETAIL_LENGTH]
+
+
+def _import_detail(locale: str, stored: list[str], removed: list[str]) -> str:
+    """Return the audit detail of an import: the locale and the counts, never a text."""
+    return f"texts.{locale}:import,changed:{len(stored)},removed:{len(removed)}"
+
+
 def _clean(key: str, text: str, source: str) -> str:
     """Return the trimmed ``text`` of ``key`` if it may replace the Dutch ``source``.
 
-    Rules (ADR 0004 §8): not blank, within ``MAX_TEXT_LENGTH``, no control characters, a line
-    break only where the source text has one, and exactly the placeholders of the source.
+    The rules of every text (``check_text``, ADR 0004 §8) with the placeholders of ``source``,
+    one line unless the source has a line break, and one more: exactly the placeholders of the
+    source, so a template keeps receiving the values it asks for.
 
     Raises:
         DomainError: ``invalid_configuration`` with the key as field.
     """
-    cleaned = text.strip().replace("\r\n", "\n")
-    names = used_placeholders(cleaned)
-    if (
-        not cleaned
-        or len(cleaned) > MAX_TEXT_LENGTH
-        or any(char in _CONTROL_CHARACTERS for char in cleaned)
-        or ("\n" in cleaned and "\n" not in source)
-        or names is None
-        or names != used_placeholders(source)
-    ):
+    names = used_placeholders(source) or frozenset()
+    cleaned = check_text(key, text, names, MAX_BODY_LENGTH, single_line="\n" not in source)
+    if used_placeholders(cleaned) != names:
         raise DomainError(ErrorCode.INVALID_CONFIGURATION, key)
     return cleaned

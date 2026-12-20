@@ -5,6 +5,7 @@ import pytest
 from app.domain import audit
 from app.domain.admin import AdminService
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.event_schema import detail_problem
 from app.domain.global_text_service import GlobalTextService
 from tests.fakes import clock as fake_clock
 from tests.fakes.persistence import InMemoryUnitOfWork
@@ -140,10 +141,19 @@ async def test_unchanged_texts_are_neither_audited_nor_announced(
     assert (len(uow.state.audit), len(changed)) == (audits, announced)
 
 
+async def test_a_blank_text_brings_the_shipped_text_back(
+    service: GlobalTextService, uow: InMemoryUnitOfWork
+) -> None:
+    await service.save(SUPER, "nl", {"home.title": "Anders"})
+
+    assert await service.save(SUPER, "nl", {"home.title": "   "}) == ["home.title"]
+
+    assert uow.state.global_texts == {}
+
+
 @pytest.mark.parametrize(
     ("key", "text"),
     [
-        ("home.title", "   "),  # blank
         ("home.intro", "Praat met een {agent}"),  # a placeholder missing
         ("home.intro", "Praat op {date} met {agent} {ssn}"),  # a placeholder too many
         ("home.title", "Plan {"),  # a malformed brace
@@ -257,3 +267,21 @@ async def test_exporting_and_importing_again_changes_nothing(
     assert (result.changed, result.removed) == (0, 0)
     assert uow.state.global_texts == {("nl", "home.title"): "Plan een gesprek"}
     assert len(uow.state.audit) == audits
+
+
+async def test_the_audit_detail_of_a_large_save_names_whole_keys_within_the_column(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    keys = [f"admin.section.{n}.a_rather_long_key_name" for n in range(25)]
+    clock = fake_clock.FixedClock(NOW)
+    service = GlobalTextService(
+        uow, clock, AdminService(uow, clock), {"nl": dict.fromkeys(keys, "x")}
+    )
+
+    await service.save(SUPER, "nl", dict.fromkeys(keys, "y"))
+
+    detail = uow.state.audit[-1].detail
+    assert len(detail) <= 255
+    assert detail_problem(detail) is None
+    assert detail.startswith(f"texts.nl:{keys[0]},{keys[1]}")
+    assert all(part.removeprefix("texts.nl:") in keys for part in detail.split(","))

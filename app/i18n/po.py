@@ -59,7 +59,7 @@ def parse_po(data: bytes, name: str = "file") -> dict[str, str]:
     """
     try:
         catalogue = read_po(BytesIO(data), abort_invalid=True)
-    except (PoFileError, UnicodeDecodeError, IndexError) as exc:
+    except (PoFileError, UnicodeDecodeError, IndexError, LookupError) as exc:
         raise ValueError(f"{name}: not a gettext catalogue ({type(exc).__name__})") from exc
     messages: dict[str, str] = {}
     for message in catalogue:

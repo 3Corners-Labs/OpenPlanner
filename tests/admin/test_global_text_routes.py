@@ -1,7 +1,10 @@
 """The platform's own texts (ADR 0004 §7): who may open the screen, what is stored and shown."""
 
+import re
+
 import pytest
 
+from app.admin.global_text_routes import MAX_KEY_SHOWN, PAGE_SIZE
 from app.i18n import load_catalogues
 from app.i18n.po import parse_po
 from tests.support.admin_site import (
@@ -80,7 +83,7 @@ async def test_a_long_section_is_paged_and_the_pages_link_to_each_other(site: Si
     assert 'rel="next"' in first
     assert 'rel="prev"' not in first
     assert 'rel="prev"' in second
-    assert first.count("<textarea") + first.count('type="text" value') <= 25 + 3
+    assert len(re.findall(r'name="reports\.', first)) == PAGE_SIZE
 
 
 async def test_a_saved_text_shows_for_every_organisation_at_once(site: Site) -> None:
@@ -306,3 +309,20 @@ async def test_a_file_over_the_limit_is_refused(site: Site) -> None:
     )
 
     assert response.status_code in (413, 422)
+
+
+async def test_an_unknown_key_of_an_upload_is_shown_cut_to_the_width_of_the_key_column(
+    site: Site,
+) -> None:
+    await site.login_as(SUPER)
+    key = "k" * 3000
+
+    response = await site.client.post(
+        f"{TEXTS}/en/import",
+        files={"file": ("x.po", _po((key, "text")), "text/plain")},
+        headers=SAME_ORIGIN,
+    )
+
+    assert response.status_code == 422
+    assert "k" * MAX_KEY_SHOWN in response.text
+    assert "k" * (MAX_KEY_SHOWN + 1) not in response.text
