@@ -1,15 +1,21 @@
 /**
  * The rules of `live-region.js` themselves (ADR 0118 point 4, step 3), on a page of its own that
- * the test serves in place of the application: the real script, a fragment that the test answers,
- * and the clock in the test's hands. No login, no seed. The pages that use the script are checked
- * where they are: `islands.spec.ts` (gates) and the specs of the wallboard, the queue and the agenda.
+ * the test serves in place of the application: the real script (as the application serves it), a
+ * fragment that the test answers, and the clock in the test's hands. No login, no seed. The pages
+ * that use the script are checked where they are: `islands.spec.ts` (gates) and the specs of the
+ * wallboard, the queue and the agenda.
  */
-import { readFileSync } from 'node:fs';
-
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 const ORIGIN = 'http://live.test';
-const SCRIPT = readFileSync(new URL('../../app/web/static/live-region.js', import.meta.url), 'utf8');
+/** The script as the application under test serves it: the e2e container holds no checkout of `app/`. */
+let SCRIPT = '';
+
+test.beforeAll(async ({ request }) => {
+  const response = await request.get('/static/live-region.js');
+  expect(response.status()).toBe(200);
+  SCRIPT = await response.text();
+});
 
 function fragment(status: string, poll = true): string {
   const attrs = poll ? ' data-poll="/poll" data-poll-seconds="5"' : '';
