@@ -29,7 +29,7 @@ agent desktop). The kind is stored with the routing and, once a task exists, wit
 
 import re
 from collections.abc import Mapping
-from dataclasses import InitVar, dataclass, field
+from dataclasses import InitVar, dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
 from types import MappingProxyType
@@ -327,6 +327,19 @@ class ContactCenterRouting:
     def attribute(self, name: str) -> str | None:
         """Return attribute ``name``, or ``None`` when it is not set."""
         return self.attributes.get(name)
+
+    def with_attribute(self, name: str, value: str) -> "ContactCenterRouting | None":
+        """Return this routing with the empty attribute ``name`` set to ``value``.
+
+        ``None`` when the attribute is already set, unknown to the platform, or ``value`` is not
+        one it takes (ADR 0132 point 5: *Apply* fills only an empty field, never overwrites).
+        """
+        if self.attribute(name) or self.descriptor.spec(name) is None:
+            return None
+        try:
+            return replace(self, attributes={**self.attributes, name: value})
+        except DomainError:
+            return None
 
 
 def capabilities_of(routing: ContactCenterRouting | None) -> ContactCenterCapabilities | None:

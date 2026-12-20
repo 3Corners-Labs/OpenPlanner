@@ -923,6 +923,18 @@ There is no login bypass, fallback IdP or local account. Diagnose and act from t
    reinstating and cancelling wait until someone can log in to the portal (*Noodsluiting*).
    The notices are shown to participants and mailed: plain text, no names or other personal data.
 
+## Creating an organisation's contact-center setup (ADR 0132 step 2)
+
+The page *Inrichting* under an organisation's contact-center card compares what its groups need
+with what its tenant holds. Its button *Apply* creates what is missing, through the
+organisation's own Service App, only when the host allows it:
+`CONTACT_CENTER_PROVISIONING_WRITE=true` in `.env` (class B, off by default), then restart `web`.
+Off, the page only compares and says why. The Service App then needs `cjp:config_write` next to
+`cjp:config_read`; without it the first create is refused and the page shows the platform's
+reason. *Apply* never changes or deletes an object; it records what it made in
+`contact_center_objects`, so a later *Remove* (step 4) can only touch those. To stop all writing
+at once, set the switch back to `false` and restart `web`.
+
 ## Identity providers of organisations (ADR 0083)
 
 Organisations can bring their own identity provider; the superuser registers it on the

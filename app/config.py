@@ -578,6 +578,15 @@ class Settings(BaseSettings):
     # Rate limits on public endpoints (CLAUDE.md security baseline).
     rate_limit_enabled: bool = True
 
+    # ADR 0132 step 2 (class B): whether *Apply* may create objects in an organisation's contact
+    # center at all; off, the portal only plans. The objects' values are the organisation's
+    # (class D): a queue's service level and longest wait, an agent's capacity per task kind.
+    contact_center_provisioning_write: bool = False
+    contact_center_queue_service_level_seconds: int = Field(default=60, ge=1, le=3600)
+    contact_center_queue_max_wait_seconds: int = Field(default=3600, ge=60, le=86400)
+    contact_center_agent_capacity_form: int = Field(default=1, ge=1, le=5)
+    contact_center_agent_capacity_conversation: int = Field(default=1, ge=1, le=5)
+
     # ADR 0085 point 7 (class B, kill switch): off stops every log destination without deleting
     # its configuration, for an incident in which the platform's own traffic is the problem.
     log_shipping_enabled: bool = True

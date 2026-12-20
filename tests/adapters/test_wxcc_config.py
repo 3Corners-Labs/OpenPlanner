@@ -19,6 +19,7 @@ from app.adapters.wxcc_config import (
     GroupRouting,
     Queue,
     WxccConfig,
+    bearer,
     check_groups,
     fetch_config,
     find_region,
@@ -200,7 +201,7 @@ async def test_the_region_that_knows_the_organisation_is_found() -> None:
         }
     )
 
-    found = await find_region(http, "token", "https://api.wxcc-eu1.cisco.com", ORG)
+    found = await find_region(bearer(http, "token"), "https://api.wxcc-eu1.cisco.com", ORG)
 
     assert found == "https://api.wxcc-eu2.cisco.com"
 
@@ -210,7 +211,7 @@ async def test_the_configured_region_is_kept_when_it_knows_the_organisation() ->
         {"api.wxcc-eu2.cisco.com/organization/": lambda r: httpx.Response(200, json={"data": []})}
     )
 
-    found = await find_region(http, "token", "https://api.wxcc-eu2.cisco.com", ORG)
+    found = await find_region(bearer(http, "token"), "https://api.wxcc-eu2.cisco.com", ORG)
 
     assert found == "https://api.wxcc-eu2.cisco.com"
 
@@ -336,5 +337,5 @@ async def test_a_v2_answer_without_meta_or_data_is_read_as_one_page(
 
     http = httpx.AsyncClient(transport=httpx.MockTransport(answer))
 
-    assert await read_listing(http, "token", "https://api.example/x") == (items, True)
+    assert await read_listing(bearer(http, "token"), "https://api.example/x") == (items, True)
     assert len(asked) == 1

@@ -99,6 +99,7 @@ from app.domain.client_pseudonym import ClientPseudonyms
 from app.domain.closure_service import ClosureService
 from app.domain.contact_center_connection import ContactCenterConnectionService
 from app.domain.contact_center_dispatch import DispatcherChoice
+from app.domain.contact_center_provisioning import ProvisioningValues
 from app.domain.contact_center_provisioning_service import ContactCenterProvisioningService
 from app.domain.contact_service import ContactService
 from app.domain.csv_export import ExportLimits
@@ -871,6 +872,9 @@ def create_app(
             app.state.admin_service,
             app.state.contact_center_connections,
             lambda: app.state.integrations.provisioning,
+            clock,
+            lambda: live().contact_center_provisioning_write,
+            lambda organisation: _provisioning_values(per_organisation(organisation)),
         )
         app.state.alert_target_service = AlertTargetService(
             uow,
@@ -1087,3 +1091,13 @@ def create_app(
         app.mount(AGENT_API_PREFIX, agent_api)
     app.mount("/static", VersionedStaticFiles(ASSETS), name="static")
     return app
+
+
+def _provisioning_values(settings: Settings) -> ProvisioningValues:
+    """Return an organisation's settings for the objects *Apply* makes (ADR 0132 step 2)."""
+    return ProvisioningValues(
+        settings.contact_center_queue_service_level_seconds,
+        settings.contact_center_queue_max_wait_seconds,
+        settings.contact_center_agent_capacity_form,
+        settings.contact_center_agent_capacity_conversation,
+    )

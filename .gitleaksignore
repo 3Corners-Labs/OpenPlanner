@@ -19,3 +19,7 @@ d431514d569531900815a84ba87e759c6d3edad6:tests/admin/test_group_routes.py:generi
 # password-based encryption algorithm in the bundled crypto library). Without a commit, so it
 # holds for every commit that carries the file; the other rules still scan it.
 app/web/static/vendor/webex/meetings.min.js:generic-api-key:2
+# A made-up webhook secret in the test that proves a refusal's reason and the logs never hold it
+# (ADR 0132 step 2, PR #1015), reachable in history (commit 5cdc78a3); marked `gitleaks:allow`
+# on later commits.
+5cdc78a37d495f808e4439ba64999d8acc5c573e:tests/adapters/test_wxcc_provisioning_apply.py:generic-api-key:208
