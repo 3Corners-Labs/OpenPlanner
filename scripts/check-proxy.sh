@@ -291,6 +291,7 @@ proxy_protocol_check() { # ADR 0129 step 2b: from a named balancer the header na
   echo "$seen" | sed 's/^/  from a balancer with the PROXY protocol, to web: /'
   echo "$seen" | grep -qi '^x-forwarded-for: 203\.0\.113\.9$' \
     || fail "from a balancer with the PROXY protocol web does not get the header's address alone"
+  # not a pin: a documentation address (RFC 5737) that is not this host
   export PROXY_PROTOCOL_NETWORKS=192.0.2.250
   compose up -d --force-recreate --wait proxy
   wait_for_proxy
