@@ -263,7 +263,7 @@ bundle_announce_newest() {
     if [[ -n $newest ]]; then
       [[ $version != "$newest" && $(printf '%s\n%s\n' "$newest" "$version" | sort -V | tail -n 1) == "$version" ]] || break
     fi
-    size=$(wc -c <"$file" | tr -d ' ')
+    size=$(wc -c <"$file" 2>/dev/null | tr -d ' ') || continue  # gone or unreadable: next one
     [[ $(cat "$STATE_DIR/rejected-$version" 2>/dev/null || true) != "$size" ]] || continue
     if bundle_announce "$file" "$stage" "$CERT_IDENTITY_REGEXP" \
       && [[ $(bundle_value "$stage" VERSION) == "$version" ]]; then

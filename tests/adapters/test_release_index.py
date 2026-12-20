@@ -180,12 +180,20 @@ async def test_an_encoded_parent_segment_in_the_location_is_refused(tmp_path: Pa
 
 
 async def test_an_https_answer_is_read_up_to_the_cap_only() -> None:
-    handler = lambda request: httpx.Response(200, content=b"x" * 3_000_000)  # noqa: E731
+    reads: list[int] = []
+
+    async def chunks() -> AsyncIterator[bytes]:
+        for _ in range(100):
+            reads.append(1)
+            yield b"x" * 100_000
+
+    handler = lambda request: httpx.Response(200, content=chunks())  # noqa: E731
 
     with pytest.raises(IntegrationError) as refused:
         await ReleaseIndex(_http(handler), "https://mirror.example/i.json").listing()
 
     assert refused.value.code == "rejected"  # cut at the cap, no longer JSON
+    assert len(reads) < 20  # the cap is 10 chunks of 100 kB: the rest was never read
 
 
 async def test_an_index_file_with_a_byte_order_mark_is_read(tmp_path: Path) -> None:

@@ -916,3 +916,14 @@ def test_a_web_container_that_is_down_is_retried_not_rejected(host: Host, bundle
     host.run()
 
     assert (host.root / "state" / "announced-1.4.0").exists()
+
+
+def test_a_bundle_that_vanished_while_listing_does_not_stop_the_run(
+    host: Host, bundles: Path
+) -> None:
+    (bundles / "openplanner-bundle-9.0.0.tar").symlink_to(bundles / "gone.tar")  # dangling
+
+    result = host.run()
+
+    assert result.returncode == 0
+    assert (host.root / "state" / "announced-1.4.0").exists()

@@ -291,3 +291,9 @@ def test_a_title_with_by_and_a_name_in_it_keeps_its_words() -> None:
     body = "* docs: sort by @decorator by @alice in https://github.com/o/r/pull/40"
 
     assert plain_notes(body) == "docs: sort by @decorator (#40)"
+
+
+def test_the_author_suffix_of_a_bot_goes_too() -> None:
+    body = "* chore(deps): bump x by @dependabot[bot] in https://github.com/o/r/pull/12"
+
+    assert plain_notes(body) == "chore(deps): bump x (#12)"
