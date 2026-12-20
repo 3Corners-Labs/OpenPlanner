@@ -686,6 +686,15 @@ _OPERATIONS = (
         _FAILED,
     ),
     _e(
+        "i18n.global_texts_refresh_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The platform's own texts could not be reloaded: {error}.",
+        "The pages keep the platform texts they had; the organisation texts still load.",
+        _FAILED,
+    ),
+    _e(
         "instance.prepare_failed",
         _OPS,
         "warning",
