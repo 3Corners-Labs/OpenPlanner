@@ -276,7 +276,13 @@ def chain_head(
     else:
         out = [result("channel", True, code="channel.ok", channel=channel.name)]
 
-    asset = next((a for a in config.assets if a.business_address == group.business_address), None)
+    # An address may have an asset on more than one channel: the one on the group's channel is
+    # the group's; another is named only when the group's channel has none.
+    with_address = [a for a in config.assets if a.business_address == group.business_address]
+    asset = next(
+        (a for a in with_address if channel is not None and a.channel_id == channel.id),
+        with_address[0] if with_address else None,
+    )
     if asset is None:
         addresses = ", ".join(a.business_address for a in config.assets) or "none"
         out.append(
