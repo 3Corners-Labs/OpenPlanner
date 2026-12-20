@@ -3,7 +3,7 @@
 Status: accepted (2026-11-01), requested by the product owner after the question about MFA,
 step-up and four-eyes during ADR 0095. Refines ADR 0013 (OIDC) and ADR 0090 (bundled identity
 provider). Built: steps 1 and 3 in PR #357, step 2 (the reset flow that asks for the second
-factor, realm SMTP from ADR 0106 step 5) in PR #1100. Later on request, on purpose: self-service
+factor, realm SMTP from ADR 0106 step 5) in PR #1127. Later on request, on purpose: self-service
 limited to the domain suffix, step-up per action, four-eyes and an MFA step of OpenPlanner's own
 (points 5, 7 and 9); see *Build status*.
 
@@ -94,7 +94,7 @@ version: only MFA, configured at the IdP, requested and checked by OpenPlanner.
 | Step | What | PR | State |
 |---|---|---|---|
 | 3 | Per-provider MFA policy `off`/`record`/`require` and accepted values for organisation providers (point 5): migration 0082, Login sub-tab, security event, test login | #357 | merged |
-| 2 | *Forgot password* asks for the existing OTP or security key: flow `openplanner reset` in the realm template and `idp_reset_flow` in the installer for a realm made before it (point 7); realm SMTP came with ADR 0106 step 5 (#483) | #1100 | merged |
+| 2 | *Forgot password* asks for the existing OTP or security key: flow `openplanner reset` in the realm template and `idp_reset_flow` in the installer for a realm made before it (point 7); realm SMTP came with ADR 0106 step 5 (#483) | #1127 | merged |
 | 1 | `app/domain/mfa.py`, `acr_values` and the check in `app/adapters/oidc.py`, the two settings, login message, Keycloak realm flow, runbook, threat model, manual | #357 | merged |
 
 ## Consequences
