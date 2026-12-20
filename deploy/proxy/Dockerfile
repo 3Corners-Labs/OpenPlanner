@@ -54,7 +54,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 
 FROM caddy:2.11.9-alpine
 # Alpine's security updates the base tag does not carry yet, pinned like the Debian lines of
-# the app image: BusyBox (CVE-2026-140044, fixed in r32 on Alpine 3.24) and OpenSSL
+# the app image: BusyBox (CVE-2026-140044, fixed from r32 on Alpine 3.24) and OpenSSL
 # (CVE-2026-107494, CVE-2026-124709).
 # A later update removes the pinned version from the mirror; then raise or drop the line.
 # curl is not used (the health check uses busybox wget) and carries its own CVEs.
@@ -64,7 +64,7 @@ FROM caddy:2.11.9-alpine
 # capability on the binary is removed: with cap_drop ALL and no-new-privileges the kernel
 # refuses to exec a binary that asks for a capability it cannot get.
 COPY --from=build /out/caddy /usr/bin/caddy
-RUN apk add --no-cache busybox=1.37.0-r32 ssl_client=1.37.0-r32 \
+RUN apk add --no-cache busybox=1.37.0-r35 ssl_client=1.37.0-r35 \
         libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 \
  && setcap -r /usr/bin/caddy \
  && apk del --no-cache curl libcurl brotli-libs \
