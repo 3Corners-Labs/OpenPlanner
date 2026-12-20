@@ -761,3 +761,142 @@ def test_a_stop_that_is_no_version_is_refused(host: Host) -> None:
 
     assert reports(host)[-1] == cli("update-report", "7", "failed", "upgrade_path_required")
     assert not host.marker.exists()
+
+
+# ADR 0106 step 5c: the bundled provider's own PostgreSQL is part of the rollback copy.
+IDP_PROFILES = "OPENPLANNER_MODE=production\nCOMPOSE_PROFILES=idp,idp-db\n"
+PG_DUMP = (
+    "docker compose exec -T idp-db pg_dump --clean --if-exists --no-owner --no-privileges"
+    " -U keycloak keycloak"
+)
+RESTORE_IDP = "docker compose run --rm --no-deps -T web python -m app.cli restore-idp request-7"
+PSQL = (
+    "docker compose exec -T idp-db psql -q -v ON_ERROR_STOP=1 --single-transaction"
+    " -U keycloak keycloak"
+)
+
+
+def with_provider_database(host: Host) -> None:
+    """Pin as the installer does for a production host with the bundled provider on PostgreSQL."""
+    host.pin_file.write_text(IDP_PROFILES + f"OPENPLANNER_IMAGE={OLD}\n")
+    host.given("claim", "7 update 1.4.0 1.3.0\n")
+
+
+def test_an_update_keeps_the_providers_dump_next_to_the_backup(host: Host) -> None:
+    with_provider_database(host)
+
+    assert host.run().returncode == 0
+
+    assert host.index(cli("backup-db", "request-7")) < host.index(PG_DUMP)
+    assert host.index(PG_DUMP) < host.index(UP, pinned=NEW)
+    assert (host.fakes / "idp-dump-kept").read_text() == updater_host.IDP_DUMP
+    assert reports(host)[-1] == cli("update-report", "7", "succeeded")
+    assert PSQL not in host.commands()  # a healthy update restores nothing
+
+
+def test_a_rollback_puts_the_providers_dump_back_with_the_database(host: Host) -> None:
+    with_provider_database(host)
+    host.given("unhealthy", f"{NEW}\n")
+
+    host.run()
+
+    restore_db = "docker compose run --rm --no-deps -T web python -m app.cli restore-db request-7"
+    # The two halves of the pipeline `restore-idp | psql` start together, in either order.
+    pipeline = sorted([host.index(RESTORE_IDP), host.index(PSQL)])
+    order = [
+        host.index(restore_db),
+        host.index("docker compose stop idp"),
+        *pipeline,
+        host.index("docker compose up -d idp"),
+        host.index(END_SESSIONS),
+        host.index(UP, pinned=OLD),
+    ]
+    assert order == sorted(order)
+    assert (host.fakes / "idp-restored").read_text() == updater_host.IDP_DUMP
+    assert reports(host)[-1] == cli("update-report", "7", "rolled_back", "health_check_failed")
+
+
+def test_a_dump_that_fails_stops_the_update_before_anything_changes(host: Host) -> None:
+    with_provider_database(host)
+    host.given("fail", "idp-dump\n")
+
+    host.run()
+
+    assert host.pinned() == OLD
+    assert UP not in host.commands()
+    assert reports(host)[-1] == cli("update-report", "7", "failed", "backup_failed")
+    assert (
+        cli("maintenance", "off", "--reason", "update", "--by", "host-updater") in host.commands()
+    )
+    assert not (host.fakes / "idp-dump-kept").exists()
+
+
+def test_a_dump_the_application_cannot_keep_stops_the_update(host: Host) -> None:
+    with_provider_database(host)
+    host.given("fail", "backup-idp\n")
+
+    host.run()
+
+    assert host.pinned() == OLD
+    assert reports(host)[-1] == cli("update-report", "7", "failed", "backup_failed")
+
+
+def test_a_provider_that_cannot_be_put_back_fails_the_rollback_loudly(host: Host) -> None:
+    with_provider_database(host)
+    host.given("unhealthy", f"{NEW}\n")
+    host.given("fail", "idp-psql\n")
+
+    host.run()
+
+    assert reports(host)[-1] == cli("update-report", "7", "failed", "restore_failed")
+    # Nothing starts on accounts that do not match the data: no sessions ended, no old version up,
+    # and maintenance stays on for an operator.
+    assert END_SESSIONS not in host.commands()
+    assert "docker compose up -d idp" not in host.commands()
+    assert cli("maintenance", "off", "--reason", "update", "--by", "host-updater") not in (
+        host.commands()
+    )
+
+
+def test_a_version_from_before_the_command_updates_without_a_dump_and_says_so(
+    host: Host,
+) -> None:
+    with_provider_database(host)
+    host.given("fail", "backup-idp-command\n")
+    host.given("unhealthy", f"{NEW}\n")
+
+    result = host.run()
+
+    assert "cannot keep the identity provider's dump" in result.stderr
+    assert PG_DUMP not in host.commands()
+    assert PSQL not in host.commands()  # nothing to put back, and the portal comes back
+    assert reports(host)[-1] == cli("update-report", "7", "rolled_back", "health_check_failed")
+
+
+def test_an_installation_without_the_providers_database_dumps_nothing(host: Host) -> None:
+    host.pin_file.write_text("COMPOSE_PROFILES=idp,tls\n" + f"OPENPLANNER_IMAGE={OLD}\n")
+    host.given("claim", "7 update 1.4.0 1.3.0\n")
+    host.given("unhealthy", f"{NEW}\n")
+
+    host.run()
+
+    assert not any(
+        "idp-db" in c or "backup-idp" in c or "restore-idp" in c for c in host.commands()
+    )
+
+
+def test_a_restore_keeps_a_dump_of_the_provider_for_its_own_rollback(host: Host) -> None:
+    with_provider_database(host)
+    updated_pins = host.pin_file.read_text()
+    assert host.run().returncode == 0
+    assert host.pin_file.read_text() != updated_pins
+    host.given("claim", "8 restore 1.3.0 1.4.0\n")
+    host.given("unhealthy", f"{OLD}\n")
+
+    host.run()
+
+    assert host.commands().count(PG_DUMP) == 2  # the update's and the restore's
+    assert (
+        "docker compose run --rm --no-deps -T web python -m app.cli restore-idp request-8-restore"
+        in (host.commands())
+    )

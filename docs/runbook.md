@@ -1105,8 +1105,16 @@ docker compose --env-file .env.update exec -T idp-db pg_dump -U keycloak keycloa
 Restore into an empty `idp-db`: stop `idp`, `gunzip -c idp-<date>.sql.gz | docker compose
 --env-file .env.update exec -T idp-db psql -U keycloak keycloak`, start `idp`. The dump holds
 accounts and password hashes: keep it on the host's backup volume, never copy it off. The
-updater's own rollback copy covers the application's database only; the Keycloak dump is taken
-by you (a nightly job on the host) until the updater does it (ADR 0106 step 5c).
+updater takes this dump itself with every update and restore (ADR 0106 step 5c): it lies next to
+the application's rollback copy in `data/backups` as `request-<id>.sql.gz` (mode 600, deleted
+after 24 hours, counted with it on System status), and a rollback puts both back, stopping
+`idp` while it does. If the dump cannot be taken the update stops before anything changes
+(`backup_failed`); if the provider cannot be put back the rollback ends as `restore_failed` with
+maintenance on, and you restore by hand as above. A running version from before this step
+cannot keep the dump: the updater's log then says *this version cannot keep the identity
+provider's dump*, and that one update has no copy of the provider's accounts, so take the dump
+above first. For disaster recovery the nightly dump on the host stays your job: the rollback copy
+lives a day.
 
 **Data.** The named volume `idp-data` holds the staff accounts and their password hashes:
 back it up with the database volume, and treat it as personal data (`docs/dataflow.md`).

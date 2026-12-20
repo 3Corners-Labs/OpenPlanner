@@ -36,6 +36,7 @@ CONFIGURATION_TABLES = frozenset(
         "channel_settings",
         "closure_images",
         "closure_scenarios",
+        "retired_login_suffixes",
         "flow_revision_skills",
         "flow_revisions",
         "group_contact_center",

@@ -9889,6 +9889,15 @@ msgstr "Warning"
 msgid "admin.settings.backups.overdue"
 msgstr "The oldest back-up is older than {hours} hours and has not been deleted. Check that the worker is running and that the volume is writable: a back-up holds personal data."
 
+msgid "admin.settings.suffix.new_only"
+msgstr "A change applies to new accounts only: existing user names keep their suffix."
+
+msgid "admin.settings.suffix.carried"
+msgstr "Accounts with {suffix}: {count}. A replaced suffix keeps going to the platform login until no account carries it."
+
+msgid "admin.settings.suffix.unknown"
+msgstr "unknown"
+
 msgid "admin.logging.shipping_off"
 msgstr "Log shipping is switched off on the host (LOG_SHIPPING_ENABLED). No destination receives anything and no test line can be sent; the configuration is kept."
 

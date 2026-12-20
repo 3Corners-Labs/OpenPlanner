@@ -1,13 +1,23 @@
 """Operator commands of the host updater (ADR 0029, ADR 0048): claim, steps, report, backup
 and restore."""
 
+import io
 from pathlib import Path
 
 import pytest
 
 from app.adapters.db.engine import create_engine
 from app.adapters.db.uow import SqlUnitOfWork
-from app.cli import _backup, _restore, _update_claim, _update_progress, _update_report, main
+from app.cli import (
+    _backup,
+    _backup_idp,
+    _restore,
+    _restore_idp,
+    _update_claim,
+    _update_progress,
+    _update_report,
+    main,
+)
 from app.config import Settings
 from app.domain.admin import AdminService
 from app.domain.update_service import UpdateService
@@ -155,3 +165,44 @@ async def test_the_cluster_updater_reads_the_claim_and_its_reports_are_accepted(
     reporter = configured.model_copy(update={"app_version": "1.3.0" if unhealthy else "1.4.0"})
     status, reason = report[1], report[2] if len(report) > 2 else ""
     assert await _update_report(reporter, request_id, status, reason) == (f"{status}\n", 0)
+
+
+DUMP = b"-- PostgreSQL database dump\nSELECT 1;\n-- PostgreSQL database dump complete\n"
+
+
+def test_the_provider_dump_is_kept_and_given_back(configured: Settings) -> None:
+    # ADR 0106 step 5c: the updater pipes pg_dump in and psql out of these two commands.
+    assert _backup_idp(configured, "request-1", DUMP) == "provider dump written: request-1\n"
+    assert _restore_idp(configured, "request-1") == DUMP
+    assert _backup(configured, None, prune=True) == "old backups deleted: 0\n"
+
+
+def test_a_cut_off_provider_dump_is_refused(configured: Settings) -> None:
+    with pytest.raises(ValueError, match="complete"):
+        _backup_idp(configured, "request-1", b"-- PostgreSQL database dump\n")
+
+
+def test_main_writes_and_reads_the_provider_dump(
+    configured: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    capfdbinary: pytest.CaptureFixture[bytes],
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", configured.database_url)
+    monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(DUMP)))
+
+    assert main(["backup-idp", "request-2"]) == 0
+    capfdbinary.readouterr()
+    assert main(["restore-idp", "request-2"]) == 0
+
+    assert capfdbinary.readouterr().out == DUMP
+
+
+def test_main_refuses_a_missing_provider_dump(
+    configured: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", configured.database_url)
+
+    assert main(["restore-idp", "request-3"]) == 1
+    assert "no provider dump" in capsys.readouterr().err

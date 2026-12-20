@@ -1,5 +1,6 @@
 """SQLite backups for the host updater (ADR 0029): consistent copy, private, pruned, restorable."""
 
+import gzip
 import os
 import sqlite3
 import stat
@@ -12,9 +13,11 @@ from app.adapters.db.backup import (
     BACKUP_LIFETIME,
     backup_database,
     backup_directory,
+    backup_provider_dump,
     database_path,
     oldest_backup,
     prune_backups,
+    read_provider_dump,
     restore_database,
 )
 
@@ -102,3 +105,72 @@ def test_the_backup_directory_is_next_to_the_database() -> None:
     assert backup_directory("sqlite+aiosqlite:////srv/data/booking.db") == Path("/srv/data/backups")
     with pytest.raises(ValueError, match="SQLite"):
         backup_directory("postgresql+asyncpg://db/booking")
+
+
+DUMP = (
+    b"-- PostgreSQL database dump\n"
+    b"DROP TABLE IF EXISTS user_entity;\n"
+    b"-- PostgreSQL database dump complete\n"
+)
+
+
+def test_a_provider_dump_is_a_private_compressed_copy(tmp_path: Path) -> None:
+    target = backup_provider_dump(tmp_path / "backups", "request-7", DUMP)
+
+    assert target == tmp_path / "backups" / "request-7.sql.gz"
+    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+    assert stat.S_IMODE(target.parent.stat().st_mode) == 0o700
+    assert gzip.decompress(target.read_bytes()) == DUMP
+    assert read_provider_dump(tmp_path / "backups", "request-7") == DUMP
+
+
+@pytest.mark.parametrize("dump", [b"", b"-- PostgreSQL database dump\nDROP TABLE x;\n"])
+def test_a_dump_that_did_not_finish_is_refused(tmp_path: Path, dump: bytes) -> None:
+    with pytest.raises(ValueError, match="complete"):
+        backup_provider_dump(tmp_path / "backups", "request-7", dump)
+
+    assert not (tmp_path / "backups" / "request-7.sql.gz").exists()
+
+
+@pytest.mark.parametrize("name", ["../escape", "a/b", "", "x" * 65])
+def test_a_provider_dump_name_is_a_plain_word(tmp_path: Path, name: str) -> None:
+    with pytest.raises(ValueError, match="name"):
+        backup_provider_dump(tmp_path / "backups", name, DUMP)
+    with pytest.raises(ValueError, match="name"):
+        read_provider_dump(tmp_path / "backups", name)
+
+
+def test_reading_a_missing_provider_dump_fails(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        read_provider_dump(tmp_path / "backups", "request-8")
+
+
+def test_prune_deletes_old_provider_dumps_too(database: Path, tmp_path: Path) -> None:
+    directory = tmp_path / "backups"
+    old_db = backup_database(database, directory, "old")
+    old_dump = backup_provider_dump(directory, "old", DUMP)
+    new_dump = backup_provider_dump(directory, "new", DUMP)
+    stale = (NOW - BACKUP_LIFETIME - timedelta(minutes=1)).timestamp()
+    for path in (old_db, old_dump):
+        os.utime(path, (stale, stale))
+    os.utime(new_dump, (NOW.timestamp(), NOW.timestamp()))
+
+    assert prune_backups(directory, NOW) == 2
+    assert not old_db.exists()
+    assert not old_dump.exists()
+    assert new_dump.exists()
+
+
+def test_a_database_and_its_provider_dump_count_as_one_backup(
+    database: Path, tmp_path: Path
+) -> None:
+    directory = tmp_path / "backups"
+    backup_database(database, directory, "request-7")
+    dump = backup_provider_dump(directory, "request-7", DUMP)
+    written = NOW - timedelta(hours=30)
+    os.utime(dump, (written.timestamp(), written.timestamp()))
+
+    found = oldest_backup(directory)
+
+    assert found is not None
+    assert (found.count, found.oldest_since) == (1, written)

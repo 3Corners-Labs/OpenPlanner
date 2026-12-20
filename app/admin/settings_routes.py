@@ -55,6 +55,7 @@ change. The SQLite package is no longer exported. The passphrase is read from th
 never echoed, logged or stored.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated
@@ -104,7 +105,7 @@ from app.domain.settings_registry import (
     SettingClass,
     Topic,
 )
-from app.domain.settings_service import LOG_LEVEL, SettingsService, editable
+from app.domain.settings_service import LOG_LEVEL, LOGIN_SUFFIX, SettingsService, editable
 from app.domain.staff_directory import DirectoryState
 from app.domain.tls import Finding
 from app.domain.tls_check import CertificateStatus
@@ -178,6 +179,7 @@ class SettingRow:
     adoptable: bool = False
     adopted: bool = False
     boolean: bool = False
+    notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -683,7 +685,12 @@ async def render_tab(
     elif tab is Tab.VALUES:
         values |= {
             "sections": _sections(
-                states, locale, manage=manage, errors=errors, stored=_stored(live)
+                states,
+                locale,
+                manage=manage,
+                errors=errors,
+                stored=_stored(live),
+                notes={LOGIN_SUFFIX: await _suffix_notes(request, locale)},
             ),
             "max_hours": LOG_LEVEL_MAX_EXPIRY_HOURS,
             "trace_max_hours": current.trace_level_max_hours,
@@ -700,6 +707,20 @@ async def render_tab(
     response = _page(request, locale, tab.value, context.principal, values)
     response.status_code = status
     return response
+
+
+async def _suffix_notes(request: Request, locale: RequestLocale) -> tuple[str, ...]:
+    """Say what a changed platform suffix does and who still carries a replaced one.
+
+    ADR 0106 point 10: a change affects new accounts only, and a replaced suffix keeps routing
+    to the platform provider until no account carries it. Counts and suffixes, never a name.
+    """
+    _ = locale.gettext
+    notes = [_("admin.settings.suffix.new_only")]
+    for use in await request.app.state.staff_directory_service.retired_suffixes():
+        count = _("admin.settings.suffix.unknown") if use.accounts is None else use.accounts
+        notes.append(_("admin.settings.suffix.carried", suffix=use.suffix, count=count))
+    return tuple(notes)
 
 
 async def _rotation(request: Request) -> RotationStatus:
@@ -886,11 +907,12 @@ def _sections(
     manage: bool = False,
     errors: dict[str, str] | None = None,
     stored: frozenset[str] = frozenset(),
+    notes: Mapping[str, tuple[str, ...]] | None = None,
 ) -> list[TopicSection]:
     """Group the class C and D settings by topic, in the order the register declares.
 
     ``stored`` names the keys the portal holds a value for, so a locked one that was taken
-    over says which variable to remove.
+    over says which variable to remove; ``notes`` are lines a row shows under its value.
     """
     _ = locale.gettext
     errors = errors or {}
@@ -900,7 +922,12 @@ def _sections(
             continue
         by_topic.setdefault(state.spec.topic, []).append(
             setting_row_for(
-                state, locale, manage=manage, error=errors.get(state.spec.key), stored=stored
+                state,
+                locale,
+                manage=manage,
+                error=errors.get(state.spec.key),
+                stored=stored,
+                notes=(notes or {}).get(state.spec.key, ()),
             )
         )
     return topic_sections("platform.settings.values", by_topic, locale)
@@ -913,6 +940,7 @@ def setting_row_for(
     manage: bool,
     error: str | None = None,
     stored: frozenset[str] = frozenset(),
+    notes: tuple[str, ...] = (),
 ) -> SettingRow:
     """Build the row of one class C or D setting (Advanced settings and the Updates card)."""
     _ = locale.gettext
@@ -935,6 +963,7 @@ def setting_row_for(
         adoptable=manage and editable(state.spec) and state.locked and state.spec.key not in stored,
         adopted=state.locked and state.spec.key in stored,
         boolean=state.spec.kind is Kind.BOOL,
+        notes=notes,
     )
 
 

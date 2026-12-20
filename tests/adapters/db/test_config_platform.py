@@ -18,6 +18,7 @@ from app.adapters.db.models import (
     LogDestinationRow,
     LogDestinationStatusRow,
     PlatformSettingRow,
+    RetiredLoginSuffixRow,
     RoleRow,
 )
 from app.domain.configuration_changes import Change, ChangeAction, RuleContext, Usage
@@ -615,3 +616,29 @@ async def test_a_calendar_and_its_days_are_written_renamed_and_deleted(engine: A
         )
     assert missing.value.code is ErrorCode.HOLIDAY_CALENDAR_NOT_FOUND
     assert date.fromisoformat("2026-12-26").year == 2026
+
+
+async def test_a_document_that_replaces_the_login_suffix_remembers_the_old_one(
+    engine: AsyncEngine,
+) -> None:
+    # ADR 0106 point 10: every writer of the setting keeps the suffix accounts may still carry.
+    key = ("bundled_idp_login_suffix",)
+
+    async def put(action: ChangeAction, value: str | None = None) -> None:
+        values = None if value is None else {"value": value}
+        await apply(engine, BOX, change("platform_setting", key, action, values))
+
+    await put(ChangeAction.CREATE, "oud.internal")  # the default is replaced
+    assert await retired(engine) == ["openplanner.internal"]
+    await put(ChangeAction.UPDATE, "nieuw.internal")
+    assert await retired(engine) == ["openplanner.internal", "oud.internal"]
+    await put(ChangeAction.UPDATE, "oud.internal")  # an earlier one is current again
+    assert await retired(engine) == ["nieuw.internal", "openplanner.internal"]
+    await put(ChangeAction.DELETE)  # back to the default, which stops being retired
+    assert await retired(engine) == ["nieuw.internal", "oud.internal"]
+
+
+async def retired(engine: AsyncEngine) -> list[str]:
+    async with AsyncSession(engine) as session:
+        rows = await session.scalars(select(RetiredLoginSuffixRow.suffix))
+        return sorted(rows)

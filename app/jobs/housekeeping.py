@@ -90,6 +90,8 @@ STAFF_EVERY = timedelta(days=1)
 
 
 SECRETS_EVERY = timedelta(hours=1)
+
+SUFFIXES_EVERY = timedelta(hours=1)
 """How often the previous webhook secrets whose overlap ended are removed (ADR 0124 point 8): the
 rule is the clock at each delivery, so this only tidies, and an hour is plenty."""
 
@@ -128,6 +130,8 @@ class Housekeeping:
             ``WATCH_EVERY``.
         drop_secrets: Removes the previous webhook secrets whose overlap has ended and returns the
             count (ADR 0124 point 8); called once per ``SECRETS_EVERY``.
+        release_suffixes: Lets go of the replaced platform suffixes that no account carries any
+            more and returns the count (ADR 0106 point 10); called once per ``SUFFIXES_EVERY``.
     """
 
     def __init__(
@@ -148,8 +152,11 @@ class Housekeeping:
         auto_proposals: Callable[[], Awaitable[int]] | None = None,
         watch_requests: Callable[[], Awaitable[WatchResult]] | None = None,
         drop_secrets: Callable[[], Awaitable[int]] | None = None,
+        release_suffixes: Callable[[], Awaitable[int]] | None = None,
     ) -> None:
         """Store the collaborators; nothing has been logged, reclaimed or erased yet."""
+        self._release_suffixes = release_suffixes
+        self._suffixes_released_at: datetime | None = None
         self._drop_secrets = drop_secrets
         self._secrets_dropped_at: datetime | None = None
         self._watch_requests = watch_requests
@@ -197,6 +204,7 @@ class Housekeeping:
         auto_proposals: Callable[[], Awaitable[int]] | None = None,
         watch_requests: Callable[[], Awaitable[WatchResult]] | None = None,
         drop_secrets: Callable[[], Awaitable[int]] | None = None,
+        release_suffixes: Callable[[], Awaitable[int]] | None = None,
     ) -> "Housekeeping":
         """Return housekeeping that measures the SQLite file of ``database_url``."""
         return cls(
@@ -216,6 +224,7 @@ class Housekeeping:
             auto_proposals,
             watch_requests,
             drop_secrets,
+            release_suffixes,
         )
 
     async def run(self) -> None:
@@ -231,6 +240,7 @@ class Housekeeping:
         await self._send_auto_proposals(now)
         await self._watch_open_requests(now)
         await self._drop_previous_secrets(now)
+        await self._release_login_suffixes(now)
         self._prune_backups(now)
         await self._roll_up_bookings(now)
 
@@ -248,6 +258,22 @@ class Housekeeping:
         else:
             if removed:
                 log.info("webhook.previous_secrets_removed", connections=removed)
+
+    async def _release_login_suffixes(self, now: datetime) -> None:
+        """Let go of replaced platform suffixes nobody carries, once per ``SUFFIXES_EVERY``."""
+        if self._release_suffixes is None:
+            return
+        due = self._suffixes_released_at
+        if due is not None and now - due < SUFFIXES_EVERY:
+            return
+        self._suffixes_released_at = now
+        try:
+            released = await self._release_suffixes()
+        except Exception as exc:  # never stop the loop over housekeeping
+            log.warning("login.suffixes_release_failed", error=type(exc).__name__)
+        else:
+            if released:
+                log.info("login.suffixes_released", suffixes=released)
 
     def _prune_backups(self, now: datetime) -> None:
         """Delete update back-ups past their lifetime, at most once per ``BACKUPS_EVERY``."""

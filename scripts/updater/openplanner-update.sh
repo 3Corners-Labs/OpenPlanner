@@ -28,6 +28,13 @@
 # a proxy that does not become healthy rolls the update back like an unhealthy worker. An
 # installation without the proxy sees none of this.
 #
+# Where the installation bundles Keycloak on its own PostgreSQL (the profile idp-db in
+# .env.update, ADR 0106 point 4) the rollback copy has a second part: the `pg_dump` of that
+# database, kept next to the application's backup in the data volume (`backup-idp`) so it is
+# private, expires with it and shows on System status. A rollback puts both back: staff accounts
+# and their password hashes must match the application's data (ADR 0106 step 5c). A running
+# version from before the command cannot keep it: that one update goes on without, and says so.
+#
 # Maintenance mode (ADR 0038) keeps participants and admins from writing what a rollback would
 # lose. It is switched on before the backup, so a restored backup has it on as well. An update
 # or restore that ends as `failed` after the switch leaves it on: participants see the maintenance
@@ -71,9 +78,15 @@ tls_on() {
   [[ $(sed -n 's/^OPENPLANNER_TLS=//p' "$PIN_FILE") == 1 ]] \
     || sed -n 's/^COMPOSE_PROFILES=//p' "$PIN_FILE" | grep -qw tls
 }
+# Whether the bundled provider runs on its own PostgreSQL (ADR 0106 point 4): the installer
+# records the profile in the pin file. Its dump is part of the rollback copy.
+idp_db_on() { sed -n 's/^COMPOSE_PROFILES=//p' "$PIN_FILE" | tr ',' '\n' | grep -qx idp-db; }
 # The services an update or restore (re)starts: set in main, once the pin file is known.
 SERVICES=(web worker)
 PROXY=0
+IDP_DB=0
+# 1 once this request's rollback copy holds the provider's dump.
+IDP_KEPT=0
 # Everything that comes out of the container is data, never shell: it is checked against these
 # patterns before use, and the state file is read with sed, never sourced.
 VERSION_RE='^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}(-rc\.[0-9]{1,4})?$'
@@ -143,6 +156,28 @@ switch_to() { # switch_to IMAGE [PROXY_IMAGE]: pin and (re)start web, worker and
   compose up -d "${SERVICES[@]}"
 }
 
+keep_idp() { # keep_idp BACKUP: the provider's dump into the backup; fails when it cannot
+  IDP_KEPT=0
+  ((IDP_DB)) || return 0
+  # An unknown command makes argparse exit 2 even for --help: the running version predates it.
+  if ! app backup-idp --help >/dev/null 2>&1; then
+    log "this version cannot keep the identity provider's dump; this update has none (ADR 0106 step 5c)"
+    return 0
+  fi
+  compose exec -T idp-db pg_dump --clean --if-exists --no-owner --no-privileges \
+    -U keycloak keycloak | app backup-idp "$1" >/dev/null || return 1
+  IDP_KEPT=1
+}
+
+restore_idp() { # restore_idp BACKUP: put the provider's dump back (Keycloak stopped meanwhile)
+  ((IDP_KEPT)) || return 0
+  compose stop idp
+  offline python -m app.cli restore-idp "$1" \
+    | compose exec -T idp-db psql -q -v ON_ERROR_STOP=1 --single-transaction \
+      -U keycloak keycloak >/dev/null || return 1
+  compose up -d idp
+}
+
 end_sessions() { # a restored database may bring back sessions that ended after the backup
   # (ADR 0098 point 10). Never fails the script: a rollback must still bring the portal back,
   # and a version before ADR 0098 step 2 lacks the command; the log says so.
@@ -162,6 +197,7 @@ put_back() { # put_back BACKUP IMAGE [PROXY_IMAGE]: restore the backup, run the 
     pin "$image" "$proxy_image"
     offline python -m app.cli restore-db "$backup" || return 1
   fi
+  restore_idp "$backup" || return 1
   end_sessions
   switch_to "$image" "$proxy_image"
   healthy
@@ -243,7 +279,7 @@ do_update() { # do_update ID TARGET FROM
     return
   fi
   maintenance on update
-  if ! app backup-db "$backup" >/dev/null; then
+  if ! app backup-db "$backup" >/dev/null || ! keep_idp "$backup"; then
     report "$id" failed backup_failed
     maintenance off
     return
@@ -297,7 +333,7 @@ do_restore() { # do_restore ID TARGET
   fi
   step "$id" backing_up
   maintenance on restore
-  if ! app backup-db "$backup" >/dev/null; then
+  if ! app backup-db "$backup" >/dev/null || ! keep_idp "$backup"; then
     report "$id" failed backup_failed
     maintenance off
     return
@@ -344,6 +380,7 @@ main() {
     PROXY=1
     SERVICES+=(proxy)
   fi
+  if idp_db_on; then IDP_DB=1; fi
   app backup-db --prune >/dev/null || log "could not prune old backups"
   local claim id action target from
   claim=$(app update-claim) || { log "could not ask for requests"; exit 1; }

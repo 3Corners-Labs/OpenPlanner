@@ -36,6 +36,7 @@
     <span class="setting__current">{{ row.value }}</span>
     {% endif %}
     {{ error_message(row.error, "error-" ~ row.key) }}
+    {% for note in row.notes %}<p class="hint">{{ note }}</p>{% endfor %}
   </div>
   <div class="setting__state">
     <span class="setting__source">{{ row.source }}</span>

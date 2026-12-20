@@ -435,3 +435,73 @@ async def test_organisation_wide_grants_need_the_group_rights_they_carry(
     )
 
     assert refused is ErrorCode.STAFF_GRANT_REFUSED
+
+
+# The suffix that was replaced (ADR 0106 point 10).
+
+OLD_SUFFIX = "oud.internal"
+
+
+async def _retire(uow: InMemoryUnitOfWork, *suffixes: str) -> None:
+    async with uow.locked() as tx:
+        for suffix in suffixes:
+            await tx.retire_login_suffix(suffix, NOW)
+
+
+def _named(user_id: str, username: str) -> DirectoryUser:
+    return DirectoryUser(user_id, username, f"{user_id}@x.test", "A", "B")
+
+
+async def test_the_accounts_that_still_carry_a_retired_suffix_are_counted(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    directory = FakeStaffDirectory(
+        [
+            _named("kc-1", "jan@demo.oud.internal"),
+            _named("kc-2", "els@oud.internal"),
+            _named("kc-3", "kim@demo.openplanner.internal"),
+            _named("kc-4", "nina@example.test"),  # a legacy name: the e-mail address
+        ]
+    )
+    await _retire(uow, OLD_SUFFIX)
+
+    found = await service(uow, directory).retired_suffixes()
+
+    assert [(r.suffix, r.since, r.accounts) for r in found] == [(OLD_SUFFIX, NOW, 2)]
+
+
+async def test_without_a_working_directory_the_count_is_unknown_not_zero(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    await _retire(uow, OLD_SUFFIX)
+
+    assert [r.accounts for r in await service(uow, None).retired_suffixes()] == [None]
+    directory.fail = "unavailable"
+    assert [r.accounts for r in await service(uow, directory).retired_suffixes()] == [None]
+    assert await service(uow, directory).release_unused_suffixes() == 0
+    assert list(uow.state.retired_suffixes) == [OLD_SUFFIX]
+
+
+async def test_a_suffix_nobody_carries_any_more_is_released(uow: InMemoryUnitOfWork) -> None:
+    directory = FakeStaffDirectory([_named("kc-1", "jan@demo.oud.internal")])
+    await _retire(uow, OLD_SUFFIX, "ouder.internal")
+
+    released = await service(uow, directory).release_unused_suffixes()
+
+    assert released == 1
+    assert list(uow.state.retired_suffixes) == [OLD_SUFFIX]
+
+
+async def test_the_settings_of_the_directory_name_the_current_suffix(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    # A name under the current suffix is never counted against a retired parent of it.
+    settings = DirectorySettings(
+        enabled=True, prefix=P, invite_expiry_days=7, login_suffix="staff.oud.internal"
+    )
+    directory = FakeStaffDirectory([_named("kc-1", "jan@demo.staff.oud.internal")])
+    await _retire(uow, OLD_SUFFIX)
+
+    found = await service(uow, directory, settings).retired_suffixes()
+
+    assert [r.accounts for r in found] == [0]

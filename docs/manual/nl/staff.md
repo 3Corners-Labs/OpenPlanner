@@ -47,7 +47,9 @@ knoppen niet: daar wijzigt het IdP-team rechten.
   `-3`, enzovoort. De inlognaam is daarna niet te wijzigen; het e-mailadres blijft het adres
   voor de uitnodiging, de wachtwoordreset en agenda-uitnodigingen, en werkt ook om in te loggen.
   Het achtervoegsel stelt de superuser in (*Achtervoegsel van de inlognaam*); een wijziging
-  geldt alleen voor nieuwe accounts.
+  geldt alleen voor nieuwe accounts. Bestaande accounts houden hun achtervoegsel; bij de
+  instelling staat hoeveel accounts een vervangen achtervoegsel nog dragen. Dat achtervoegsel
+  blijft naar de login van het platform gaan tot er geen meer zijn, en wordt daarna vergeten.
 - **Uitgenodigd, nog niet ingelogd**: mensen die u heeft aangemaakt en die nog niet hebben
   ingelogd. U kunt de uitnodiging opnieuw sturen.
   De lijst en de pagina van een persoon tonen de **inlognaam** naast het **e-mailadres**: inloggen

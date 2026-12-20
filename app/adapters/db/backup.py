@@ -1,4 +1,4 @@
-"""SQLite backups for the host updater (ADR 0029).
+"""SQLite backups for the host updater (ADR 0029), and the dump of the bundled provider.
 
 The updater backs up the database before it changes anything, and puts the backup back when
 the new version does not become healthy. Backups hold personal data: they are written with
@@ -6,8 +6,14 @@ mode 600 next to the database (``data/backups``), never leave the data volume, a
 after ``BACKUP_LIFETIME`` by the updater and, as a second safety net, by the worker (ADR 0102).
 Both directions use SQLite's online backup API, so a copy is
 consistent even while the database is in WAL mode.
+
+Where the installation bundles Keycloak on its own PostgreSQL (``idp-db``, ADR 0106 point 4),
+the updater also keeps that database's ``pg_dump`` as ``NAME.sql.gz`` next to ``NAME.db``
+(ADR 0106 step 5c): the staff accounts and their password hashes roll back with the
+application's data, are private and expire in the same way, and count as one backup.
 """
 
+import gzip
 import re
 import sqlite3
 from contextlib import closing
@@ -20,6 +26,9 @@ from app.domain.backup_age import BACKUP_LIFETIME, BackupAge
 
 _NAME = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _SUFFIX = ".db"
+_DUMP_SUFFIX = ".sql.gz"
+_DUMP_COMPLETE = b"-- PostgreSQL database dump complete"
+"""The last comment ``pg_dump`` writes: a dump without it was cut short."""
 
 
 def database_path(database_url: str) -> Path:
@@ -43,11 +52,11 @@ def backup_directory(database_url: str) -> Path:
     return database_path(database_url).parent / "backups"
 
 
-def _backup_file(directory: Path, name: str) -> Path:
+def _backup_file(directory: Path, name: str, suffix: str = _SUFFIX) -> Path:
     """Return the path of backup ``name``; the name is a plain word, never a path."""
     if not _NAME.fullmatch(name):
         raise ValueError("backup name must be letters, digits, '-' or '_'")
-    return directory / f"{name}{_SUFFIX}"
+    return directory / f"{name}{suffix}"
 
 
 def _copy(source: Path, target: Path) -> None:
@@ -84,13 +93,49 @@ def restore_database(database: Path, directory: Path, name: str) -> None:
     _copy(source, database)
 
 
+def backup_provider_dump(directory: Path, name: str, dump: bytes) -> Path:
+    """Write the bundled provider's ``pg_dump`` as ``directory/name.sql.gz`` (mode 600).
+
+    Raises:
+        ValueError: If ``name`` is not a plain word, or ``dump`` is not a finished ``pg_dump``
+            (an empty or cut-off dump must never replace a rollback copy).
+    """
+    target = _backup_file(directory, name, _DUMP_SUFFIX)
+    if _DUMP_COMPLETE not in dump:
+        raise ValueError("the dump is not complete")
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    target.unlink(missing_ok=True)
+    target.touch(mode=0o600)
+    target.write_bytes(gzip.compress(dump))
+    target.chmod(0o600)
+    return target
+
+
+def read_provider_dump(directory: Path, name: str) -> bytes:
+    """Return the SQL of backup ``name``'s provider dump.
+
+    Raises:
+        ValueError: If ``name`` is not a plain word.
+        FileNotFoundError: If there is no such dump.
+    """
+    source = _backup_file(directory, name, _DUMP_SUFFIX)
+    if not source.is_file():
+        raise FileNotFoundError(source.name)
+    return gzip.decompress(source.read_bytes())
+
+
+def _files(directory: Path) -> list[Path]:
+    """Return every file of a backup: the database copy and the provider dump."""
+    return [*directory.glob(f"*{_SUFFIX}"), *directory.glob(f"*{_DUMP_SUFFIX}")]
+
+
 def prune_backups(directory: Path, now: datetime) -> int:
-    """Delete backups older than ``BACKUP_LIFETIME``; return how many were deleted."""
+    """Delete backups older than ``BACKUP_LIFETIME``; return how many files were deleted."""
     if not directory.is_dir():
         return 0
     cutoff = (now - BACKUP_LIFETIME).timestamp()
     deleted = 0
-    for backup in directory.glob(f"*{_SUFFIX}"):
+    for backup in _files(directory):
         if backup.stat().st_mtime < cutoff:
             backup.unlink()
             deleted += 1
@@ -98,10 +143,15 @@ def prune_backups(directory: Path, now: datetime) -> int:
 
 
 def oldest_backup(directory: Path) -> BackupAge | None:
-    """Return how many backups there are and when the oldest was written, or ``None``."""
+    """Return how many backups there are and when the oldest was written, or ``None``.
+
+    A database copy and the provider dump of the same name are one backup.
+    """
     if not directory.is_dir():
         return None
-    written = [b.stat().st_mtime for b in directory.glob(f"*{_SUFFIX}")]
-    if not written:
+    files = _files(directory)
+    if not files:
         return None
-    return BackupAge(len(written), datetime.fromtimestamp(min(written), tz=UTC))
+    names = {f.name.removesuffix(_DUMP_SUFFIX).removesuffix(_SUFFIX) for f in files}
+    oldest = min(f.stat().st_mtime for f in files)
+    return BackupAge(len(names), datetime.fromtimestamp(oldest, tz=UTC))

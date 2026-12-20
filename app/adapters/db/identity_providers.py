@@ -22,6 +22,7 @@ from app.adapters.db.models import (
     IdentityProviderKeyRow,
     IdentityProviderRow,
     OrganisationRow,
+    RetiredLoginSuffixRow,
 )
 from app.domain.authorization import Scope
 from app.domain.errors import DomainError, ErrorCode
@@ -32,7 +33,7 @@ from app.domain.identity_providers import (
     OrganisationProvider,
     SigningKey,
 )
-from app.domain.login_domains import DomainClaim, DomainState
+from app.domain.login_domains import DomainClaim, DomainState, RetiredSuffix
 from app.domain.mfa import MfaPolicy
 
 
@@ -229,6 +230,26 @@ class IdentityProviderQueries:
         """Remove one claim; ``False`` if there was none."""
         result = await self._session.execute(
             delete(IdentityProviderDomainRow).where(IdentityProviderDomainRow.id == claim_id)
+        )
+        return bool(getattr(result, "rowcount", 0))
+
+    async def retired_login_suffixes(self) -> list[RetiredSuffix]:
+        """Return the platform suffixes that were replaced and may still be carried."""
+        rows = await self._session.scalars(
+            select(RetiredLoginSuffixRow).order_by(RetiredLoginSuffixRow.retired_at)
+        )
+        return [RetiredSuffix(row.suffix, row.retired_at) for row in rows]
+
+    async def retire_login_suffix(self, suffix: str, since: datetime) -> None:
+        """Remember a replaced suffix; one already remembered keeps its first date."""
+        if await self._session.get(RetiredLoginSuffixRow, suffix) is None:
+            self._session.add(RetiredLoginSuffixRow(suffix=suffix, retired_at=since))
+            await self._session.flush()
+
+    async def forget_login_suffix(self, suffix: str) -> bool:
+        """Stop remembering ``suffix``; ``False`` if it was not remembered."""
+        result = await self._session.execute(
+            delete(RetiredLoginSuffixRow).where(RetiredLoginSuffixRow.suffix == suffix)
         )
         return bool(getattr(result, "rowcount", 0))
 

@@ -26,6 +26,7 @@ from app.adapters.db.models import (
     LogDestinationRow,
     LogDestinationStatusRow,
     PlatformSettingRow,
+    RetiredLoginSuffixRow,
     RoleRow,
 )
 from app.adapters.db.platform_settings import SECRET_PREFIX
@@ -45,8 +46,12 @@ from app.domain.configuration_v1_names import (
 from app.domain.configuration_v1_platform import SECRET_NAMES, WEBEX_SERVICE_APP, editable_setting
 from app.domain.configuration_values import Json, Secret, Value
 from app.domain.errors import ErrorCode
+from app.domain.login_domains import retiring
+from app.domain.settings_registry import BY_KEY
+from app.domain.settings_service import LOGIN_SUFFIX
 
 _API_SETTINGS_ID = 1
+LOGIN_SUFFIX_DEFAULT = str(BY_KEY[LOGIN_SUFFIX].default)
 _PERMISSIONS = frozenset(p.value for p in Permission)
 
 
@@ -227,16 +232,36 @@ def _json_scalar(value: Value, field: str) -> Json:
 async def _write_setting(session: AsyncSession, box: SecretBox | None, change: Change) -> None:
     """Store, change or reset (delete = the default) the portal value of a setting."""
     key = change.key[0]
+    old = await _stored_suffix(session) if key == LOGIN_SUFFIX else None
     if change.action is ChangeAction.DELETE:
         await session.execute(delete(PlatformSettingRow).where(PlatformSettingRow.key == key))
+        await _suffix_moved(session, key, old, LOGIN_SUFFIX_DEFAULT)
         return
+    value = _json_scalar(change.values["value"], "value")
     await session.merge(
-        PlatformSettingRow(
-            key=key,
-            value=json.dumps(_json_scalar(change.values["value"], "value")),
-            updated_at=_now(),
-            expires_at=None,
-        )
+        PlatformSettingRow(key=key, value=json.dumps(value), updated_at=_now(), expires_at=None)
+    )
+    await _suffix_moved(session, key, old, value)
+
+
+async def _stored_suffix(session: AsyncSession) -> object:
+    """Return the platform suffix the portal holds now: its stored value or the default."""
+    row = await session.get(PlatformSettingRow, LOGIN_SUFFIX)
+    return json.loads(row.value) if row is not None else LOGIN_SUFFIX_DEFAULT
+
+
+async def _suffix_moved(session: AsyncSession, key: str, old: object, new: object) -> None:
+    """Remember the platform suffix a document replaces (ADR 0106 point 10).
+
+    The same rule as ``SettingsService``, for the one writer that does not go through it.
+    """
+    if key != LOGIN_SUFFIX:
+        return
+    replaced = retiring(str(old), str(new))
+    if replaced is not None and await session.get(RetiredLoginSuffixRow, replaced) is None:
+        session.add(RetiredLoginSuffixRow(suffix=replaced, retired_at=_now()))
+    await session.execute(
+        delete(RetiredLoginSuffixRow).where(RetiredLoginSuffixRow.suffix == str(new))
     )
 
 
