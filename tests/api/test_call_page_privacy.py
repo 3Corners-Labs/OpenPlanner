@@ -13,12 +13,11 @@ from pydantic import ValidationError
 
 from app.config import Settings
 from tests.fakes.clock import FixedClock
-from tests.support.call_page import Page, embedded_app_client
+from tests.support.call_page import Page, embedded_app_client, names_the_supplier
 from tests.support.domain import NOW
 from tests.support.participant import booked, open_link
 
 PRIVACY = "https://voorbeeld.nl/privacy"
-SUPPLIER = ("webex", "cisco")
 
 
 @pytest.fixture
@@ -54,7 +53,7 @@ async def test_the_page_links_to_the_privacy_statement_in_a_new_tab_next_to_the_
         assert line in check
         assert link in check  # in a new tab, said in the link's text, with no opener or referrer
         assert page.references.count(PRIVACY) == 1
-        assert not any(name in text.lower() for name in SUPPLIER)  # the statement names it
+        assert not names_the_supplier(text)  # the statement names it
 
 
 async def test_without_an_address_the_line_stands_without_a_link(call_settings: Settings) -> None:

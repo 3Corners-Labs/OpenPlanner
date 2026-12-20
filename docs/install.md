@@ -153,7 +153,8 @@ system.
    ./scripts/install.sh --mode production
    ```
 
-   It asks for the host name, the operations mailbox, the identity provider (discovery URL,
+   It asks for the host name, the name of the installation in log lines (default: the host's short
+   name, ADR 0103), the operations mailbox, the identity provider (discovery URL,
    client secret), the SMTP fallback and, for a private repository, a GitHub token for the
    release check. Secrets are read without echo. It generates `MANAGEMENT_TOKEN_KEY`,
    `SESSION_SECRET` and `SETTINGS_ENCRYPTION_KEY` into `secrets/secrets.env`, apart from `.env`,

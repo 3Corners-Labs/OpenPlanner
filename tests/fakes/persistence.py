@@ -1566,14 +1566,21 @@ class InMemoryTransaction(ServiceRequestStore):
         for start in starts:
             self.state.watches.pop((group_id, start), None)
 
-    async def count_audit_successes(self, actor: str, action: str, since: datetime) -> int:
+    async def count_audit_events(
+        self,
+        action: str,
+        since: datetime,
+        *,
+        actor: str | None = None,
+        outcome: Outcome | None = None,
+    ) -> int:
         return sum(
             1
             for e in self.state.audit
-            if e.actor == actor
-            and e.action == action
-            and e.outcome is Outcome.SUCCESS
+            if e.action == action
             and e.at >= since
+            and (actor is None or e.actor == actor)
+            and (outcome is None or e.outcome is outcome)
         )
 
     async def get_closures(self, group_id: int, now: datetime) -> list[Closure]:

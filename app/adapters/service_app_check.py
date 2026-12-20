@@ -35,7 +35,8 @@ SDK_HINTS = {
     FileTrust.TRUSTED: "ok",
     FileTrust.NOT_PLACED: (
         "not placed: participants get the 'not available in this page' state after the device "
-        "check; place the file (docs/runbook.md, the call page's SDK) or switch "
+        "check; the image carries the file, so install the release image again "
+        "(docs/runbook.md, the call page's SDK) or switch "
         "EMBEDDED_CALL_ENABLED off"
     ),
     FileTrust.NO_CHECKSUM: (
@@ -44,7 +45,8 @@ SDK_HINTS = {
     ),
     FileTrust.DIFFERS: (
         "the file differs from the manifest's checksum: the call page does not offer it; "
-        "place the file the manifest names again (docs/runbook.md)"
+        "install the release image again, which carries the file the manifest names "
+        "(docs/runbook.md)"
     ),
 }
 """What an operator reads for each verdict on the SDK file (no path, no hash)."""

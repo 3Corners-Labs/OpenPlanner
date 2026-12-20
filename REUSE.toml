@@ -39,3 +39,14 @@ path = [".claude/skills/code-quality-review/**", ".claude/skills/pre-pr-review/*
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 3Corners Internetworking Services BV and the OpenPlanner contributors"
 SPDX-License-Identifier = "EUPL-1.2"
+
+# ADR 0123 point 3, step 2b: the call page's SDK, `umd/meetings.min.js` of the npm package `webex`
+# at the version of its manifest, unchanged. Its own licence, not EUPL-1.2: the package's LICENSE
+# file says "All contents are licensed under the Cisco EULA"; that text is
+# LICENSES/LicenseRef-Cisco-EULA.txt. Published here on the product owner's decision of 2026-12-19
+# (ADR 0123 point 18, docs/dependencies.md).
+[[annotations]]
+path = "app/web/static/vendor/webex/meetings.min.js"
+precedence = "override"
+SPDX-FileCopyrightText = "Cisco Systems, Inc."
+SPDX-License-Identifier = "LicenseRef-Cisco-EULA"
