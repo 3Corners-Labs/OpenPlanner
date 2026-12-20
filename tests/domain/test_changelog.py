@@ -1,10 +1,10 @@
-"""The shape of ``CHANGELOG.md``: split into sections, the running one found."""
+"""The shape of ``CHANGELOG.md``: split into sections, the unreleased one released."""
 
 from datetime import date
 
 import pytest
 
-from app.domain.changelog import UNRELEASED, Section, heading, release, section_of, split
+from app.domain.changelog import UNRELEASED, Section, heading, release, split, with_notes
 from app.domain.updates import Version
 
 TEXT = """# Changelog
@@ -88,35 +88,6 @@ def test_the_heading_is_what_split_reads() -> None:
     assert section.released == date(2026, 12, 19)
 
 
-@pytest.mark.parametrize(
-    ("running", "expected"),
-    [
-        ("0.6.0", "0.6.0"),
-        ("0.5.1", "0.5.1"),
-        ("0.6.0-rc.4", "0.6.0"),  # the release PR wrote the candidate's section
-        ("0.7.0-rc.2", None),  # before that: what merged after the last release
-    ],
-)
-def test_the_running_version_is_its_own_section(running: str, expected: str | None) -> None:
-    found = section_of(split(TEXT)[1], Version.parse(running))
-
-    assert found is not None
-    assert (str(found.version) if found.version else None) == expected
-
-
-@pytest.mark.parametrize("running", [None, Version(0, 4, 0), Version(0, 4, 0, 1)])
-def test_a_build_without_a_version_or_an_unlisted_release_has_no_section(
-    running: Version | None,
-) -> None:
-    assert section_of(split("## 0.6.0 (2026-11-14)\n")[1], running) is None
-
-
-def test_a_candidate_has_no_section_while_the_unreleased_one_is_empty() -> None:
-    sections = split(f"{UNRELEASED}\n\n## 0.6.0 (2026-11-14)\n")[1]
-
-    assert section_of(sections, Version(0, 7, 0, 1)) is None
-
-
 def test_release_turns_the_unreleased_section_into_the_release() -> None:
     text = (
         "# Changelog\n\n## Unreleased \n\n- New.\n\n"
@@ -128,7 +99,24 @@ def test_release_turns_the_unreleased_section_into_the_release() -> None:
     assert released.startswith("# Changelog\n\n## Unreleased\n\n## 0.7.0 (2026-12-19)\n\n- New.")
     assert released.count("## Unreleased") == 2  # the fresh one, and the line in the code block
     assert released.endswith("## 0.6.0 (2026-11-14)\n")
-    assert section_of(split(released)[1], Version(0, 7, 0)) is not None
+    assert split(released)[1][1].version == Version(0, 7, 0)
+
+
+def test_a_release_prepared_again_adds_to_its_section() -> None:
+    """A second release PR for the same version: one section, the new lines at its end."""
+    text = (
+        "# Changelog\n\n## Unreleased\n\n### Fixed\n\n- Late.\n\n"
+        "## 0.7.0 (2026-12-19)\n\n### New\n\n- First.\n\n## 0.6.0 (2026-11-14)\n\n- Old.\n"
+    )
+
+    released = release(text, "0.7.0", "2026-12-21")
+
+    assert released == (
+        "# Changelog\n\n## Unreleased\n\n"
+        "## 0.7.0 (2026-12-21)\n\n### New\n\n- First.\n\n### Fixed\n\n- Late.\n\n"
+        "## 0.6.0 (2026-11-14)\n\n- Old.\n"
+    )
+    assert [s.version for s in split(released)[1]] == [None, Version(0, 7, 0), Version(0, 6, 0)]
 
 
 def test_release_needs_an_unreleased_section() -> None:
@@ -157,3 +145,33 @@ def test_a_changelog_with_crlf_line_ends_is_split_the_same() -> None:
 
     assert _versions(sections) == [None, "0.6.0"]
     assert sections[1].released == date(2026, 11, 14)
+
+
+def test_the_notes_join_the_end_of_the_unreleased_section() -> None:
+    text = "# Changelog\n\n## Unreleased\n\nBy hand.\n\n## 0.6.0 (2026-11-14)\n\n- Old.\n"
+
+    noted = with_notes(text, "### New\n\n- A thing.")
+
+    assert noted == (
+        "# Changelog\n\n## Unreleased\n\nBy hand.\n\n### New\n\n- A thing.\n\n"
+        "## 0.6.0 (2026-11-14)\n\n- Old.\n"
+    )
+    assert release(noted, "0.7.0", "2026-12-23").startswith(
+        "# Changelog\n\n## Unreleased\n\n## 0.7.0 (2026-12-23)\n\n"
+        "By hand.\n\n### New\n\n- A thing.\n\n## 0.6.0"
+    )
+
+
+def test_an_empty_unreleased_section_takes_the_notes_as_its_whole_body() -> None:
+    noted = with_notes("## Unreleased\n\n## 0.6.0 (2026-11-14)\n", "### Fixed\n\n- A fault.")
+
+    assert noted == "## Unreleased\n\n### Fixed\n\n- A fault.\n\n## 0.6.0 (2026-11-14)\n"
+
+
+def test_without_notes_the_changelog_stays_as_it_is() -> None:
+    assert with_notes("anything, even without sections", "") == "anything, even without sections"
+
+
+def test_notes_need_an_unreleased_section() -> None:
+    with pytest.raises(ValueError, match="no `## Unreleased`"):
+        with_notes("## 0.6.0 (2026-11-14)\n", "### New\n\n- A thing.")

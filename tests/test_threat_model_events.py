@@ -65,6 +65,14 @@ CLASSES: dict[str, EventClass] = {
             "tests/api/test_webhooks.py::test_a_flood_of_forged_webhooks_is_one_security_event_per_source",
         ),
     ),
+    "waf": EventClass(
+        "security",
+        ("waf.burst", "proxy.waf.finding"),
+        (
+            "tests/jobs/test_proxy_log.py::test_a_waf_finding_is_logged_with_its_fields_and_the_caller_pseudonym",
+            "tests/jobs/test_proxy_log.py::test_many_findings_of_one_caller_raise_one_security_event",
+        ),
+    ),
     "provider_token": EventClass(
         "security",
         ("webex.token_refresh",),
@@ -127,6 +135,7 @@ PUBLIC, WEBHOOK, TOKEN, LOGIN = "public_refusal", "webhook", "provider_token", "
 OWN_FAILURE = "own_failure"
 ADDRESS = "address"
 DENIED, CHANGE, JOB = "denied", "change", "job"
+WAF = "waf"
 ADMIN = (DENIED, CHANGE)
 
 
@@ -151,7 +160,7 @@ FLOWS: dict[str, Flow] = {
         no_event="public read-only probes without a refusal path; a flood is limited at the "
         "reverse proxy (open decision O7)"
     ),
-    "## Flow: TLS termination (ADR 0030)": Flow((CHANGE, JOB)),
+    "## Flow: TLS termination (ADR 0030)": Flow((CHANGE, JOB, WAF)),
     "## Flow: public address and round trip (ADR 0086)": Flow((PUBLIC, ADDRESS)),
     "## Flow: public pages and language choice": Flow((PUBLIC,)),
     # The login callback is one of these routes; a forged one leaves an ``admin.login`` refusal.
@@ -256,6 +265,10 @@ FLOWS: dict[str, Flow] = {
     # Each object made or refused, and the prefix, are audited changes; a refusal the denial.
     "## Flow: the contact center's setup, made for its organisation (ADR 0132 step 2, *Apply*)": (
         Flow((DENIED, CHANGE))
+    ),
+    # A flow imported and published, or an entry point made, is an audited change of *Apply*.
+    "## Flow: flows and entry points made for its organisation (ADR 0132 step 3)": Flow(
+        (DENIED, CHANGE)
     ),
     "## Flow: updates from the admin portal (ADR 0029)": Flow((CHANGE,)),
     "## Flow: maintenance mode (ADR 0038)": Flow((CHANGE,)),

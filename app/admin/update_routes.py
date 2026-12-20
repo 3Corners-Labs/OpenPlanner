@@ -45,6 +45,7 @@ from app.domain.audit import AuditEntry
 from app.domain.authorization import Permission
 from app.domain.data_migrations import MigrationState
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.release_notes import heading_address
 from app.domain.settings_registry import Topic
 from app.domain.settings_service import SettingsService
 from app.domain.update_service import UpdateNotice, UpdateOverview, UpdateService
@@ -443,6 +444,7 @@ async def _overview(
     check = found.check
     live = _progress(request, locale, found) if found.open else None
     channel_card = await _channel_card(request, locale, context, refused_setting)
+    notes_page = request.app.state.settings.release_notes_url
     response = _page(
         request,
         locale,
@@ -456,10 +458,14 @@ async def _overview(
             "check_error": check.error if check else "",
             "check_minutes": int(found.interval.total_seconds() // 60),
             "history": _audit_history(request, locale, entries),
+            "available_notes_url": (
+                heading_address(notes_page, found.available.version) if found.available else ""
+            ),
             "offered": [
                 {
                     "version": str(item.version),
                     "url": item.url,
+                    "notes_url": heading_address(notes_page, item.version),
                     "candidate": item.version.is_candidate,
                     "published": (
                         admin_moment(request, locale, item.published_at)

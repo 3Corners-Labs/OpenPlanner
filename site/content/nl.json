@@ -695,7 +695,8 @@
       "Een langer venster is een uitgebreide onderhoudslijn, af te spreken per installatie.",
       "Updates lopen in een venster dat je zelf instelt, of offline vanuit één ondertekende bundel voor een installatie zonder internet.",
       "Wat te koop is, is werk en risico: beheerde updates, een geteste upgrade-route, een dienstverleningsniveau en een verhuizing tussen hostingmodellen."
-    ]
+    ],
+    "notes": "Release notes: wat is er nieuw en opgelost"
   },
   "footer": {
     "tagline": "Videoafspraken die in je contact center landen. Open source, privacy vanaf het ontwerp.",
@@ -709,6 +710,10 @@
       {
         "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/install.md",
         "label": "Installeren"
+      },
+      {
+        "href": "/release-notes/",
+        "label": "Release notes"
       },
       {
         "href": "https://github.com/3Corners-Labs/OpenPlanner/tree/main/docs/adr",
@@ -927,5 +932,32 @@
         ]
       }
     ]
+  },
+  "notes": {
+    "path": "/release-notes/",
+    "other_path": "/en/release-notes/",
+    "title": "Release notes",
+    "meta_title": "Release notes – OpenPlanner",
+    "description": "Wat er per versie en per release candidate van OpenPlanner nieuw, verbeterd en opgelost is, en waar je bij het bijwerken op let.",
+    "lead": "Wat er per versie nieuw, verbeterd en opgelost is, en waar je bij het bijwerken op let. Voor de release die in voorbereiding is staat elke release candidate er apart; na de release staan de notities bij de versie zelf.",
+    "contents": "Versies",
+    "waiting": "Samengevoegd, nog in geen release candidate",
+    "waiting_short": "Nog niet uitgebracht",
+    "empty": "Er zijn nog geen release notes.",
+    "fresh": "Deze pagina wordt bij elke minor- of major-release gebouwd. Release candidates en releases van daarna vraagt je browser bij GitHub op en zet ze bovenaan: geen cookie, geen account, geen opslag. Zonder JavaScript staat alles van daarna op GitHub.",
+    "back": "Naar de startpagina",
+    "labels": {
+      "kinds": {
+        "upgrade": "Let op bij het bijwerken",
+        "new": "Nieuw",
+        "improved": "Verbeterd",
+        "fixed": "Opgelost",
+        "security": "Beveiliging",
+        "known": "Bekende problemen"
+      },
+      "candidate": "release candidate",
+      "github": "Deze versie op GitHub",
+      "pull": "Pull request"
+    }
   }
 }

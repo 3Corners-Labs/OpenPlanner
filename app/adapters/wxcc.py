@@ -115,6 +115,10 @@ BUSINESS_ADDRESS = "business_address"
 """Routing attribute: the business address of the work item asset (ADR 0018)."""
 CHANNEL = "channel"
 """Routing attribute: the name of the work item channel."""
+FLOW = "flow"
+"""Routing attribute: the name of the group's own flow (ADR 0132 point 6, *own flow*); empty,
+the group is on OpenPlanner's flow, the default of a new group. Provisioning reads it; it is never
+sent with a task."""
 
 DESCRIPTOR = ProviderDescriptor(
     kind=ContactCenterKind.WEBEX_CC,
@@ -122,6 +126,7 @@ DESCRIPTOR = ProviderDescriptor(
     attributes=(
         AttributeSpec(BUSINESS_ADDRESS, 255, True, "admin.field.wxcc_business_address"),
         AttributeSpec(CHANNEL, 255, True, "admin.field.wxcc_channel"),
+        AttributeSpec(FLOW, 255, False, "admin.field.wxcc_flow", "admin.field.wxcc_flow_hint"),
     ),
     routing_value_max_length=512,
     routing_value_label_key="admin.field.wxcc_routing_value",

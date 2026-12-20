@@ -30,8 +30,13 @@ def report_text(
     locked: str = "",
     read_header: int = 10,
     protocol_networks: str = "",
+    waf_mode: str = "detect",
+    waf_floor: str = "detect",
 ) -> str:
-    """Return a report as the proxy's entrypoint writes it."""
+    """Return a report as the proxy's entrypoint writes it.
+
+    ``waf_mode=""`` writes the report of an image before step 4, without a WAF.
+    """
     return "\n".join(
         [
             "version=1",
@@ -52,6 +57,7 @@ def report_text(
             "write_timeout_max=60",
             "idle_timeout=120",
             "idle_timeout_max=120",
+            *([f"waf_mode={waf_mode}", f"waf_mode_floor={waf_floor}"] if waf_mode else []),
             "",
         ]
     )

@@ -204,7 +204,7 @@ rule that the stricter of claims and SCIM state applies.
 | 2c | Erase (point 9): `staff.erase` (superuser, locked), automatic after `staff_retention_days` in the worker's daily housekeeping, `staff.erased`, "erased staff member" in the audit log | #402 | merged |
 | 2d | CSV export of the listing for an access review (point 6, `staff.exported`): `app/admin/staff_export.py`, `GET /admin/staff/export.csv`, `AdminService.export_staff` | 983 | merged |
 | 2e | Suspend automatically before erasing (point 9b): `staff_auto_suspend_enabled` and `staff_auto_suspend_after_days` (class D), `StaffLifecycleService.suspend_inactive`, the worker's daily housekeeping | 983 | merged |
-| 3 | SCIM 2.0 (points 11 to 14); waits for the first confirmed source | | planned |
+| 3 | SCIM 2.0 (points 11 to 14); waits for the first confirmed source, and is deliberately later: it does not block v0.7.0 (product owner, 2026-12-20) | | planned |
 
 Settled while building step 2: the subject of an erased record stays, as the ADR says (point 9),
 so the audit log still resolves to "an erased person"; it is a pseudonym that goes with the

@@ -121,6 +121,9 @@ SETTING_LABELS: dict[str, str] = {
     "proxy_write_timeout_seconds": "settings.field.proxy_write_timeout_seconds.label",
     "proxy_idle_timeout_seconds": "settings.field.proxy_idle_timeout_seconds.label",
     "proxy_log_lines_shown": "settings.field.proxy_log_lines_shown.label",
+    "proxy_waf_mode": "settings.field.proxy_waf_mode.label",
+    "waf_burst_findings": "settings.field.waf_burst_findings.label",
+    "waf_burst_minutes": "settings.field.waf_burst_minutes.label",
     "webhook_secret_overlap_minutes": "settings.field.webhook_secret_overlap_minutes.label",
     "rate_limit_agent_calls": "settings.field.rate_limit_agent_calls.label",
     "admin_session_hours": "settings.field.admin_session_hours.label",
@@ -170,6 +173,7 @@ SETTING_LABELS: dict[str, str] = {
     "data_migration_retry_minutes": "settings.field.data_migration_retry_minutes.label",
     "update_line": "settings.field.update_line.label",
     "update_window": "settings.field.update_window.label",
+    "release_notes_url": "settings.field.release_notes_url.label",
     "update_check_token": "settings.field.update_check_token.label",  # nosec B105 - an i18n key
     "time_format": "settings.field.time_format.label",
     "admin_timezone": "settings.field.admin_timezone.label",
