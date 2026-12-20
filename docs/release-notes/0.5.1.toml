@@ -1,0 +1,27 @@
+version = "0.5.1"
+released = 2026-11-07
+
+[[note]]
+kind = "fixed"
+nl = "Een configuratie-import groter dan 1 MB werd door de meegeleverde proxy geweigerd en gaat nu door."
+en = "A configuration import larger than 1 MB was refused by the bundled proxy and now goes through."
+
+[[note]]
+kind = "fixed"
+nl = "Beheerders worden niet meer te vroeg uitgelogd door automatisch verversende schermen, en een sessie die de identity provider afwijst, wordt nu ook bij ons beëindigd."
+en = "Administrators are no longer logged out early by pages that refresh themselves, and a session that its identity provider rejects is now ended here too."
+
+[[note]]
+kind = "fixed"
+nl = "Een deelnemer kan een boeking niet meer verplaatsen naar een gearchiveerde groep, en lege tijdvakken zonder boekingen houden een gearchiveerde groep niet meer tegen bij het wissen van gegevens."
+en = "A participant can no longer reschedule a booking into an archived group, and empty slots without bookings no longer stop an archived group from being erased."
+
+[[note]]
+kind = "fixed"
+nl = "Rechten die bij een ander voorvoegsel horen tellen nu als buiten het eigen beheerbereik, en het doorsturen van logs herhaalt tijdelijke fouten die binnen een bulkantwoord worden gemeld."
+en = "Entitlements with a foreign prefix now count as outside the managing scope, and log shipping retries transient failures reported inside a bulk response."
+
+[[note]]
+kind = "security"
+nl = "De meegeleverde proxy gebruikt een bijgewerkte netwerkbibliotheek die een bekende kwetsbaarheid verhelpt."
+en = "The bundled proxy uses an updated network library that fixes a known vulnerability."

@@ -1,0 +1,17 @@
+{#- The foot of every page; `other_path` is this page in the other language. -#}
+<footer class="foot">
+  <div class="wrap foot__grid">
+    <div>
+      <a class="brand" href="{{ c.path }}"><span class="brand__mark">{{ mark }}</span><span class="brand__name">Open<b>Planner</b></span></a>
+      <p>{{ c.footer.tagline }}</p>
+    </div>
+    <ul class="foot__links">
+      {%- for l in c.footer.links %}
+      <li><a href="{{ l.href }}">{{ l.label }}</a></li>
+      {%- endfor %}
+      <li><a href="{{ other_path }}" lang="{{ c.other.lang }}" hreflang="{{ c.other.lang }}">{{ c.other.label }}</a></li>
+    </ul>
+    <p class="foot__legal">{{ c.footer.nocookies }}<br>{{ c.footer.license }}</p>
+    <p class="foot__disclaimer">{{ c.footer.disclaimer }}</p>
+  </div>
+</footer>

@@ -1,0 +1,31 @@
+[[note]]
+kind = "fixed"
+nl = "Op de pagina met displaylinks van een organisatie las het portal voor een superuser of beheerder van meerdere organisaties de instellingen van het platform. Het meldde dat displaylinks uit stonden en verborg het formulier, terwijl de organisatie ze aan had. Het toont nu de eigen instellingen van de organisatie."
+en = "On an organisation's display link page the portal read the platform's settings for a superuser or an administrator of several organisations. It said display links were off and hid the form while the organisation had them on. It now shows the organisation's own settings."
+pr = 1020
+since = "0.7.0-rc.87"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Bij een service met de embedded call start het proefgesprek niet meer als aparte vergadering maar in de pagina van OpenPlanner zelf, met een echotest: de deelnemer hoort de eigen opname terug en geeft aan of dat lukte. De opname blijft in het geheugen van de pagina. De duur is een organisatie-instelling (standaard 5 seconden, 3 tot 10)."
+en = "For a service with the embedded call, the trial call no longer starts as a separate meeting but in OpenPlanner's own page, with an echo test: the participant hears their own recording played back and says whether it worked. The recording stays in the page's memory. The duration is an organisation setting (5 seconds by default, 3 to 10)."
+pr = 978
+since = "0.7.0-rc.88"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "De bezettingspagina van een getelde capaciteitspool toont bij elk tekort welke services de plaatsen vasthouden, met aantallen per service. Per weekdag staan ook de services die op hetzelfde moment eigen weekplanning hebben, als waarschuwing voor dubbel tellen van dezelfde mensen. Er wordt niets geblokkeerd."
+en = "The staffing page of a counted capacity pool shows for each shortfall which services hold the places, with counts per service. It also lists, per weekday, the services that have their own weekly staffing at the same time, as a warning about counting the same people twice. Nothing is blocked."
+pr = 984
+since = "0.7.0-rc.92"
+date = 2026-12-20
+
+[[note]]
+kind = "security"
+nl = "Het installatiescript zet de tijdelijke map voor het configuratiedocument op rechten 700 in plaats van 755, zodat andere gebruikers op de host het bestand niet kunnen bereiken. Het bestand zelf blijft leesbaar voor de webgebruiker."
+en = "The installer sets the staging directory for the configuration document to mode 700 instead of 755, so other users on the host cannot reach the file. The file itself stays readable for the web user."
+pr = 1044
+since = "0.7.0-rc.93"
+date = 2026-12-20

@@ -1,0 +1,7 @@
+version = "0.2.0"
+released = 2026-10-28
+
+[[note]]
+kind = "new"
+nl = "Per organisatie stelt u tot zes alternatieve contactmogelijkheden in (telefoon, email, website, chat, adres) met labels en openingstijden in nl en en, met voorbeeldweergave. Het blok wordt gedeeld door sluitings- en onderhoudspagina's."
+en = "Per organisation you set up to six alternative contact options (phone, email, website, chat, address) with labels and opening hours in nl and en, with a preview. The block is shared by the closure and maintenance pages."
