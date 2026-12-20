@@ -144,7 +144,6 @@ DONE_MESSAGES: dict[str, str] = {
     "alert_refused": "admin.done.alert_refused",
     "fallback_ended": "admin.done.fallback_ended",
     "certificate_uploaded": "admin.done.certificate_uploaded",
-    "package_imported": "admin.done.package_imported",
     "configuration_applied": "admin.done.configuration_applied",
     "certificate_removed": "admin.done.certificate_removed",
     "certificate_checked": "admin.done.certificate_checked",
@@ -382,7 +381,6 @@ CODE_MESSAGES: dict[ErrorCode, str] = {
         "admin.form.error.configuration_plaintext_unconfirmed"
     ),
     ErrorCode.CONFIGURATION_PACKAGE_INVALID: "admin.form.error.configuration_package_invalid",
-    ErrorCode.CONFIGURATION_PACKAGE_VERSION: "admin.form.error.configuration_package_version",
     ErrorCode.CONFIGURATION_PACKAGE_TOO_LARGE: "admin.form.error.configuration_package_too_large",
     ErrorCode.CONFIGURATION_REVISION_PUBLISHED: (
         "admin.form.error.configuration_revision_published"

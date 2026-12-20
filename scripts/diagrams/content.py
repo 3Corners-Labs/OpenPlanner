@@ -215,7 +215,7 @@ BLOCKS = (
         "/api/agent/v1, client credentials",
         "/api/agent/v1 voor contactcenter-bots: client credentials, opake tokens van 10 minuten, "
         "scopes per client, IP-allowlist, standaard uit, geen persoonsgegevens; ook export en "
-        "import van het configuratiepakket.",
+        "toepassing van het configuratiedocument.",
         "api/agent/ · domain/api_access · api_clients",
         "0023 · 0089",
     ),
@@ -249,10 +249,11 @@ BLOCKS = (
         "SQLite WAL, Alembic, versleutelde secrets",
         "SQLite in WAL-modus op een gedeeld volume, Alembic-migraties (alleen web migreert), "
         "integratiesecrets AES-256-GCM versleuteld en alleen-schrijven, met sleutel-id en rotatie "
-        "zonder verlies; configuratiepakket voor export en import van alle instellingen.",
-        "adapters/db/ · crypto · db/credentials · db/sealed · db/configuration_package · "
+        "zonder verlies; configuratiedocument voor export, plan en toepassing van alle "
+        "instellingen.",
+        "adapters/db/ · crypto · db/credentials · db/sealed · db/configuration_document · "
         "migrations/",
-        "0008 · 0089 · 0094",
+        "0008 · 0094 · 0099",
     ),
     Block(
         "B14",
@@ -451,7 +452,6 @@ LAYERS = (
                 "UsageStore · UsageUnitOfWork",
                 "DigestStore · DigestUnitOfWork · StaffAddresses",
                 "WallboardLinkStore · WallboardLinkUnitOfWork",
-                "ConfigurationTransfer",
                 "MessageSender · SenderDirectory",
                 "AlertSender · AlertSenders · BotTokenStore",
                 "MailDomainResolver",
@@ -688,16 +688,15 @@ LANES = (
             "StaffAddresses",
             "WallboardLinkStore",
             "WallboardLinkUnitOfWork",
-            "ConfigurationTransfer",
         ),
         Family.PLATFORM,
         "B13 B12",
         "Database",
-        "db/uow · engine · models · jobs · configuration_package",
+        "db/uow · engine · models · jobs · configuration_document",
         "aiosqlite, WAL<br>BEGIN IMMEDIATE voor schrijven",
         "SQLite-volume",
         "gedeeld door web en worker",
-        "queries gefilterd op Scope; configuratiepakket onder een wachtwoordzin",
+        "queries gefilterd op Scope; configuratiedocument onder een wachtwoordzin",
         "domeinobjecten; PII alleen in bookings",
     ),
     Lane(
@@ -710,7 +709,7 @@ LANES = (
         "Contactcenter-bot",
         "WxCC AI Agent",
         "JSON zonder persoonsgegevens",
-        "vraagt vrije tijden per groep; configuratiepakket met een eigen scope",
+        "vraagt vrije tijden per groep; configuratiedocument met een eigen scope",
         port_note="geen poort (ingang)",
         incoming=True,
     ),

@@ -725,23 +725,19 @@ Not outbound but listed so the picture is complete: webhooks from Webex and WxCC
 inbound and are verified by signature or token (`docs/webhooks.md`); the container logs leave
 the host only if the host ships them (`docs/runbook.md`).
 
-## Configuration package (ADR 0089), read for one release
+## The SQLite package is gone (ADR 0089, ADR 0099 step 5)
 
-The SQLite package is no longer written (ADR 0099 step 4); an existing one is still read, and
-what it holds leaves the file only as a document that is planned and applied.
+The package of ADR 0089 (a SQLite file with the secrets sealed under a passphrase) is neither
+written nor read any more: no portal import form, no `PUT /api/agent/v1/configuration/package`,
+no `config show|env|import`, no package in the installer. The configuration leaves and enters an
+installation only as the JSON document of the next section.
 
-```
-superuser ──POST /admin/settings/package/import (file, passphrase)──> web ──verify, open with scrypt(passphrase), seal under SETTINGS_ENCRYPTION_KEY──> temporary copy (data/transfer, mode 600)
-web ──read the copy with the readers of the live database──> a replace document (platform scope) ──plan, apply with the admin's rights, one transaction──> configuration tables
-host ──python -m app.cli config show|import|env──> the same, actor system:cli; `env` writes OIDC_* to a file (mode 600)
-API client (scope configuration:transfer) ──PUT /api/agent/v1/configuration (X-Passphrase header, package body)──> the same service, actor the client id (ADR 0089 point 7)
-```
-
-Skills, capacity pools and flows with every revision are configuration and travel in a configuration document (ADR 0121 step 2b-ii): by natural key (a skill or a counted pool by code, a flow by its service and code, a revision by number), never by id, and without `published_by`. Which person holds which skill (`staff_skills`) is state like `staff` and is neither exported nor imported; a `replace` document archives a skill, pool or flow that something still refers to instead of deleting it, so no grant and no booking loses its reference. An import that removes a service or an organisation that nothing refers to removes their pools, flows and skills with it (the foreign keys cascade). A package holds no participant data: the state tables (`bookings` with every PII field,
-`slots`, `jobs`, `booking_events`, `call_status`, `audit_events`, `staff`, …) were emptied when
-it was exported, and the conversion reads configuration tables only. It holds every
-integration secret of the platform, sealed under the passphrase only. The temporary copy never
-outlives the request, and the converted document is not kept anywhere.
+Skills, capacity pools and flows with every revision are configuration and travel in a configuration document (ADR 0121 step 2b-ii): by natural key (a skill or a counted pool by code, a flow by its service and code, a revision by number), never by id, and without `published_by`. Which person holds which skill (`staff_skills`) is state like `staff` and is neither exported nor imported; a `replace` document archives a skill, pool or flow that something still refers to instead of deleting it, so no grant and no booking loses its reference. An import that removes a service or an organisation that nothing refers to removes their pools, flows and skills with it (the foreign keys cascade). A document holds no participant data: the state tables (`bookings` with every PII field,
+`slots`, `jobs`, `booking_events`, `call_status`, `audit_events`, `staff`, …) are not configuration and no document carries them
+(`app/domain/configuration_tables.py` classifies every table, and a test fails when one is in neither
+set). A document holds every integration secret of the platform only sealed under its passphrase, or,
+when the host allows it (ADR 0099 step 4a), in clear text on purpose; it is never kept anywhere by
+the server beyond the review window of the portal.
 
 ## Configuration document (ADR 0099)
 

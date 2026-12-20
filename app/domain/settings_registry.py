@@ -1524,7 +1524,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         64,
         _C,
         T.OPERATIONS,
-        "Largest configuration package (MB) the portal and the API accept for import (ADR 0089).",
+        "Largest configuration document (MB) the portal and the API accept (ADR 0089, ADR 0099).",
         minimum=1,
         maximum=512,
     ),
