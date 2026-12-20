@@ -380,6 +380,27 @@ async def test_invalid_settings_show_the_field_error(site: Site) -> None:
     assert 'id="slot_minutes" name="slot_minutes" type="number" value="7"' in response.text
 
 
+async def test_the_week_says_its_zone_and_announces_a_block_in_the_missing_hour(
+    site: Site,
+) -> None:
+    await site.login_as(GROUP_ADMIN)
+    quiet = (await site.client.get(f"{GROUP}/staffing?lang=en")).text
+    await post_form(
+        site,
+        f"{GROUP}/staffing",
+        {"weekday": "6", "opens": "01:00", "closes": "04:00", "capacity": "1"},
+    )
+
+    page = (await site.client.get(f"{GROUP}/staffing?lang=en")).text
+    overview = (await site.client.get(f"{GROUP}?lang=en")).text
+
+    assert "The times are local times in Europe/Amsterdam." in quiet
+    assert "go forward from" not in quiet
+    assert "the clocks in Europe/Amsterdam go forward from 02:00 to 03:00" in page
+    assert "touch the hour that does not exist: 01:00–04:00." in page
+    assert "go forward from" in overview  # the same card on the group's overview
+
+
 async def test_group_admin_adds_and_removes_opening_hours(site: Site) -> None:
     await site.login_as(GROUP_ADMIN)
 

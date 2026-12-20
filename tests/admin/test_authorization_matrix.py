@@ -338,6 +338,8 @@ PUBLIC_SCOPED = frozenset(
         "POST /g/{slug}/book",
         "POST /g/{slug}/direct",
         "GET /o/{slug}/font/{role}",
+        "GET /o/{slug}/instruction/{locale}/{kind}",
+        "HEAD /o/{slug}/instruction/{locale}/{kind}",
         "GET /o/{slug}/logo",
         "GET /o/{slug}/theme.css",
     }

@@ -1644,6 +1644,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=8_000_000,
     ),
     S(
+        "max_instruction_video_bytes",
+        K.INT,
+        20_000_000,
+        _C,
+        T.OPERATIONS,
+        "Largest instruction video of the test call, in bytes (ADR 0136).",
+        minimum=1_000_000,
+        maximum=100_000_000,
+    ),
+    S(
         "text_import_max_mb",
         K.INT,
         4,

@@ -1,6 +1,6 @@
 # 0122. Capacity of a shared pool: staffing and interval accounting
 
-Status: accepted, partly built; the rollback gate is open since #826 (2026-11-16), requested by the product owner. Extends ADR 0121 (step 3b); builds on ADR 0027 (staffing blocks), ADR 0072 (what a block offers), ADR 0116 (expand/contract) and ADR 0042 (settings).
+Status: accepted, built; the rollback gate is open since #826 (2026-11-16), requested by the product owner. Extends ADR 0121 (step 3b); builds on ADR 0027 (staffing blocks), ADR 0072 (what a block offers), ADR 0116 (expand/contract) and ADR 0042 (settings).
 
 The full design, with the algorithms, the worked examples and the plan of five pull requests, is [`docs/service-flows-capacity-design.md`](../service-flows-capacity-design.md); it is the build brief of this ADR, and [`docs/service-flows-handover.md`](../service-flows-handover.md) is the condensed brief of ADR 0121. The decisions below are the testable summary.
 
@@ -49,9 +49,9 @@ Configuration of one object, not a setting (like a service's `direct_call_max_co
 | 3 | Pool time zone and staffing in the configuration package | #759 | merged |
 | 4 | Pool staffing screens: time zone, weekly blocks, exceptions, shortfall list, double-counting notice | #760 | merged |
 | 4 | Double-counting overlap list (`app/domain/pool_overlap.py`: services with a flow on the pool and weekly staffing of their own at the same time, per weekday), the shortfall per service (`Commitment.group_id`, `shares_at`), the fixed notice in both languages and the manual topic. A reader of the page holds `capacity.manage` on the organisation, which sees every service of it, so no service is counted without being named | #984 | merged |
-| 4 | One staffing route factory shared by the service and the pool tabs (the flows of `pool_staffing_routes.py` and of `group_routes.py` / `planning.py` are duplicated) | | follow-up |
-| 4 | `_week.html` takes its base path from one variable for both tabs | | follow-up |
-| 4 | A zone change shown on the week card, and a notice for the daylight saving gap | | follow-up |
+| 4 | One staffing flow shared by the service and the pool tabs (`app/admin/staffing_flows.py`: add, change, split and remove of blocks and exceptions, with a home per tab; the service's routes move to `app/admin/group_staffing_routes.py`) | #1118 | merged |
+| 4 | `_week.html` takes its base path from one variable for both tabs (`staffing_base`, set with the zone and the notice by `app/admin/week_card.py`) | #1118 | merged |
+| 4 | A zone change shown on the week card, and a notice for the daylight saving gap (the card names the zone; saving another zone says the blocks keep their local times; `app/domain/dst_gap.py` finds the next missing hour and the blocks that touch it) | #1118 | merged |
 | 5 | Booking on a pool (dark), the reason that reads `ROLLBACK_SAFE`, concurrency test | #761 | merged |
 | 5 | Closing and reporting of pool bookings: `ended_slots` closes pool slots too, by the pool rule of `app/domain/slot_close.py` (outcome from the operator's explicit evidence, A27; not picked up when nobody claimed or started the work; no `slot.closed` or `slot.shortfall` of the service, as the places are the pool's) | #807 | merged |
 | 5 | Utilisation of a counted pool in the reports (C1 to C3 per pool rather than per service: unit-hours of the pool's own staffing, on the organisation's *Usage*, *Capacity* view, `app/domain/usage_report_pools.py`), and the outcome of work completed after its slot was closed (`booking.outcome` written at the completion, in the hour of the slot, `slot_close.late_completion`) | #897 | merged |

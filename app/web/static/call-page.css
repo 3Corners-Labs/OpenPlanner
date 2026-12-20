@@ -1047,3 +1047,21 @@ body:has([data-call-state="call"]:not([hidden])) .call-stage {
     outline: 3px solid Highlight;
   }
 }
+
+/* The organisation's instruction video of the test call (ADR 0136 step 2). */
+.call-instruction video {
+  display: block;
+  width: 100%;
+  max-width: 40rem;
+  height: auto;
+  border-radius: var(--booking-radius);
+}
+
+.call-instruction__text {
+  max-width: 40rem;
+  margin-block-start: var(--booking-space-l);
+}
+
+.call-instruction__text summary {
+  cursor: pointer;
+}
