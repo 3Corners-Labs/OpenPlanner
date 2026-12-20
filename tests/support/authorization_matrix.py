@@ -655,6 +655,33 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
             303, 403, 403, 403, 403, 403, 403
         ),
     },
+    # ADR 0131 points 7, 8 and 11: the connection's webhooks (integrations.manage). Without a
+    # connection the superuser is sent back to the card; the pause needs the state it asks for.
+    "POST /admin/organisations/{org}/integrations/webex/webhooks": {
+        "/admin/organisations/demo/integrations/webex/webhooks": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/integrations/webex/webhook-secret": {
+        "/admin/organisations/demo/integrations/webex/webhook-secret": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/integrations/webex/inbound": {
+        "/admin/organisations/demo/integrations/webex/inbound": statuses(
+            422, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/integrations/webex/registrations-check": {
+        "/admin/organisations/demo/integrations/webex/registrations-check": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/integrations/webex/delivery-test": {
+        "/admin/organisations/demo/integrations/webex/delivery-test": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
     # ADR 0032 point 9: the organisation's own contact-center connection (integrations.manage).
     "POST /admin/organisations/{org}/integrations/contact-center": {
         "/admin/organisations/demo/integrations/contact-center": statuses(

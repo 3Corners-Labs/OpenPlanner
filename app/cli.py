@@ -45,6 +45,8 @@ Host updater (ADR 0029; run inside the ``web`` container by ``scripts/updater``)
         maintenance mode of the whole installation (ADR 0038)
     ``python -m app.cli webhooks-list``  list every registration: current, stale or foreign
     ``python -m app.cli webhooks-reset [--yes] [--reregister]``  delete stale registrations
+    ``python -m app.cli webhooks-list|webhooks-reset --organisation SLUG [--yes]``  the same for
+        one organisation's own addresses (ADR 0131 point 8)
     ``python -m app.cli webhooks-health``  token expiry and a signed delivery self-test
 
 Settings (ADR 0042 §10; changes audited as ``system:cli``):
@@ -151,7 +153,6 @@ from app.adapters.outbound import (
 )
 from app.adapters.registrations import (
     Listing,
-    delete_stale,
     format_listing,
 )
 from app.adapters.releases import update_service
@@ -170,8 +171,9 @@ from app.adapters.webhook_checks import (
     WebhookTargets,
     can_list_registrations,
     check_registrations,
+    installation_side,
+    reset_stale,
     run_delivery_test,
-    video_hosts,
     webhook_targets,
 )
 from app.adapters.webhook_registration import (
@@ -189,6 +191,7 @@ from app.cli_config import add_arguments as add_document_arguments
 from app.cli_config import render_schema as render_config_schema
 from app.cli_config import run as run_document
 from app.cli_config import write_private as _write_private
+from app.cli_webhooks import organisation_command
 from app.config import Settings, environment
 from app.domain.address_check import AddressWatch
 from app.domain.admin import AdminService
@@ -229,6 +232,7 @@ from app.domain.update_policy import upgrade_stop
 from app.domain.update_service import UpdateService
 from app.domain.updates import OUTCOMES, REPORTED_STEPS, Version
 from app.domain.usage_backfill_service import UsageBackfill
+from app.domain.webex_connection import meeting_hosts
 from app.i18n import Translator, load_catalogues
 from app.keys import client_pseudonym_key, management_token_key
 from app.web import navigation
@@ -434,7 +438,7 @@ async def _register_webhooks(
             targets.webex_base_url,
             targets.webex_target,
             targets.webex_secret,
-            hosts=video_hosts(await _groups(settings)),
+            hosts=meeting_hosts(await _groups(settings)),
         )
         target, wxcc_base, wxcc_secret = (
             targets.wxcc_target,
@@ -1000,9 +1004,8 @@ async def _listing(
     """List and classify every registration and store the result for the admin portal."""
     async with _reports(settings) as reports:
         return await check_registrations(
-            client,
-            targets,
-            video_hosts(await _groups(settings)),
+            installation_side(targets, client),
+            meeting_hosts(await _groups(settings)),
             reports,
             SystemClock().now(),
         )
@@ -1024,6 +1027,19 @@ async def _webhooks_list(
     return header + format_listing(listing), ok
 
 
+async def _organisation_webhooks(
+    settings: Settings, args: argparse.Namespace, transport: httpx.AsyncBaseTransport | None = None
+) -> tuple[str, bool]:
+    """Run ``webhooks-list`` or ``webhooks-reset --organisation`` (``app.cli_webhooks``)."""
+    engine = create_engine(settings.database_url)
+    try:
+        async with httpx.AsyncClient(timeout=15.0, transport=transport) as http:
+            built = build_integrations(settings, engine, http, SystemClock())
+            return await organisation_command(engine, built.organisation_webhooks, args)
+    finally:
+        await engine.dispose()
+
+
 async def _webhooks_reset(
     settings: Settings,
     transport: httpx.AsyncBaseTransport | None = None,
@@ -1042,24 +1058,17 @@ async def _webhooks_reset(
     async with _service_app(settings, transport) as (http, tokens):
         if not can_list_registrations(tokens, targets):
             return NOT_CONFIGURED, False
-        client = AuthorizedClient(http, tokens)
-        listing = await _listing(settings, client, targets)
-        lines = [f"{len(listing.stale)} stale registration(s)."]
-        lines += [f"{e.platform} listing: refused ({e.code})" for e in listing.errors]
-        lines += await delete_stale(
-            client,
-            targets.webex_base_url,
-            targets.wxcc_base_url,
-            listing,
-            confirmed=confirmed,
-        )
-        if confirmed:
-            await _listing(settings, client, targets)
-    ok = not any(": refused" in line or ": failed" in line for line in lines)
-    if not confirmed:
-        lines.append("Dry run: nothing deleted. Run again with --yes to delete.")
-        if reregister:
-            lines.append("--reregister runs register-webhooks only together with --yes.")
+        side = installation_side(targets, AuthorizedClient(http, tokens))
+        async with _reports(settings) as reports:
+            lines, ok = await reset_stale(
+                side,
+                meeting_hosts(await _groups(settings)),
+                reports,
+                SystemClock().now(),
+                confirmed=confirmed,
+            )
+    if not confirmed and reregister:
+        lines.append("--reregister runs register-webhooks only together with --yes.")
     report = "".join(f"{line}\n" for line in lines)
     if confirmed and reregister:
         registered = await _register_webhooks(settings, transport)
@@ -1743,8 +1752,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--reason", choices=sorted(r.value for r in MaintenanceReason), default="other"
     )
     maintenance_cmd.add_argument("--by", choices=HOST_ACTORS, default=HOST_ACTORS[0])
-    commands.add_parser("webhooks-list", help="list registrations: current, stale or foreign")
+    listed = commands.add_parser(
+        "webhooks-list", help="list registrations: current, stale or foreign"
+    )
     reset = commands.add_parser("webhooks-reset", help="delete stale registrations (dry run)")
+    for scoped in (listed, reset):
+        scoped.add_argument("--organisation", help="only this organisation's own addresses")
     reset.add_argument("--yes", action="store_true", help="really delete them")
     reset.add_argument(
         "--reregister", action="store_true", help="with --yes: run register-webhooks afterwards"
@@ -1916,6 +1929,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "maintenance":
         sys.stdout.write(asyncio.run(_maintenance(Settings(), args.action, args.reason, args.by)))
         return 0
+    if args.command in ("webhooks-list", "webhooks-reset") and args.organisation:
+        return _write(asyncio.run(_organisation_webhooks(Settings(), args)))
     if args.command == "webhooks-list":
         return _write(asyncio.run(_webhooks_list(Settings())))
     if args.command == "webhooks-reset":

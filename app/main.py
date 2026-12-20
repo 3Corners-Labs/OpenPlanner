@@ -847,9 +847,8 @@ def create_app(
         # ADR 0131: each organisation's own Webex connection, which a webex_cc contact center
         # signs in with.
         app.state.webex_connections = webex_connections(app.state.engine, settings)
-        app.state.webex_connection_service = WebexConnectionService(
-            uow, clock, app.state.admin_service, app.state.webex_connections
-        )
+        # ADR 0131 point 8: Webhooks registreren also registers the contact center's address;
+        # its service is made below, so it is read when the button is pressed.
         app.state.contact_center_connection_service = ContactCenterConnectionService(
             uow,
             clock,
@@ -857,6 +856,14 @@ def create_app(
             app.state.contact_center_connections,
             lambda: app.state.integrations.organisations,
             app.state.webex_connections,
+        )
+        app.state.webex_connection_service = WebexConnectionService(
+            uow,
+            clock,
+            app.state.admin_service,
+            app.state.webex_connections,
+            lambda: app.state.integrations.organisation_webhooks,
+            app.state.contact_center_connection_service.register,
         )
         # ADR 0132 step 1: what the organisation's contact center needs and holds, read only.
         app.state.contact_center_provisioning_service = ContactCenterProvisioningService(

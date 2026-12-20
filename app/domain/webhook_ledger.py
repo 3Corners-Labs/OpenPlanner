@@ -71,6 +71,9 @@ class Delivered(StrEnum):
     """Verified at a paused address and dropped (point 9)."""
     UNKNOWN_WORK = "unknown_work"
     """Verified, about work this connection did not create (point 12); answered 204."""
+    TEST = "test"
+    """Verified, one of OpenPlanner's own test events at an organisation's address (ADR 0131
+    point 11); answered 204, never counted for the alert and never a real delivery."""
 
 
 class AlertGroup(StrEnum):
@@ -256,7 +259,8 @@ class WebhookLedger:
         if entry is None:
             return None
         self._count(entry, outcome.value)
-        entry.verified = True
+        # A test proves the chain, not that the platform delivers: it never arms the list alert.
+        entry.verified = entry.verified or outcome is not Delivered.TEST
         if outcome is Delivered.ACCEPTED:
             entry.last_accepted = now
         group = alert_group(outcome, organisational=key.organisation is not None)

@@ -1308,8 +1308,23 @@ organisation's contact center is `webex_cc`.
   hand.
 - The group check of a group in such an organisation runs its probe meetings with the
   organisation's tokens and its probe task through the organisation's contact center (else the
-  installation's). It does not check that organisation's webhook addresses yet (ADR 0131 step
-  4); it says so with a warning.
+  installation's), and checks the webhooks at the organisation's own addresses with its own
+  clients; when those cannot be checked it says so with a warning.
+- **Webhooks** (ADR 0131 step 4): the organisation's meetings are reported at its own address
+  `/webhooks/webex/{organisation}`, with a secret the server makes when the connection is saved
+  (sealed in `webex:{organisation id}`, never shown). On the card, **Webhooks registreren** creates
+  or updates one webhook set per host account of its groups with video at that address (and renews
+  the subscription of a `webex_cc` contact center at its own address, as a save does), with the
+  organisation's token; it never deletes a Webex webhook; webhooks that exist are given the current
+  secret in place. Register again after a group's host changes and after another Service App or API
+  host is saved (it gets a new secret without a previous one, so the old webhooks are refused until
+  they are updated). **Nieuw webhookgeheim maken** gives the new secret to those webhooks in place;
+  the previous one verifies for `webhook_secret_overlap_minutes` and housekeeping removes it after.
+  **Bezorgingen pauzeren** pauses the address as for a contact center (section *A paused
+  connection*). **Registraties controleren** and **Aflevering testen** run `webhooks-list` and
+  `webhooks-health` for that organisation (section 8). A meeting the installation's Service App made
+  keeps reporting at the installation's address `/webhooks/webex`; at the organisation's own address
+  it is unknown work.
 - At start-up the `web` process copies the OAuth fields of every `webex_cc` contact-center
   record without a Webex connection into one, with the tokens already issued, once, audited as
   `integration.moved`. A failure logs `webex.move_failed` and is tried again at the next start;
@@ -1730,7 +1745,23 @@ docker compose exec web python -m app.cli webhooks-list
 docker compose exec web python -m app.cli webhooks-reset            # dry run
 docker compose exec web python -m app.cli webhooks-reset --yes --reregister
 docker compose exec web python -m app.cli webhooks-health
+docker compose exec web python -m app.cli webhooks-list --organisation acme
+docker compose exec web python -m app.cli webhooks-reset --organisation acme          # dry run
+docker compose exec web python -m app.cli webhooks-reset --organisation acme --yes
 ```
+
+With `--organisation {slug}` (ADR 0131 point 8) `webhooks-list` and `webhooks-reset` work on that
+organisation's own registrations: listed with its own Webex connection (and its `webex_cc`
+contact center), compared with its own addresses `/webhooks/webex/{slug}` and
+`/webhooks/contact-center/webex_cc/{slug}`, and stored as its report on its **Koppelingen**. A
+registration of OpenPlanner at another organisation's address or the installation's is
+`FOREIGN` (reason *another OpenPlanner address*), listed with its full address and never
+deleted from that scope. `--reregister` is refused there: register in the portal with
+**Webhooks registreren**. Without a settings key, or for an organisation without a connection of
+its own, the command says so and does nothing. So run `webhooks-reset --organisation` before an
+organisation's Webex connection is removed: afterwards its webhooks stay at Webex, pointing at an
+address that answers 404 without reading the body, and only the Webex administrator can delete
+them.
 
 **`webhooks-list`** lists every org-owned Webex webhook (`ownedBy=org`) and every WxCC
 subscription on `WXCC_API_BASE_URL`. Per registration it shows the state, platform, event,
@@ -2788,6 +2819,56 @@ the portal and place its chain, or import the pair again (*Own certificate from 
 until then the proxy serves Let's Encrypt. The same holds for `proxy-data` (the ACME key and
 account): keep it with the host, or let Caddy obtain a certificate again.
 
+
+### Backups per model (ADR 0116 point 13)
+
+The updater's copy (24 hours, in the data volume) is the safety net of one switch, nothing more.
+Who keeps the backups of the installation depends on who runs it; the regime is in the contract.
+
+| Model | Who | What |
+|---|---|---|
+| Private (the customer's datacenter) | The customer | A timer on the host: `docker compose exec -T web python -m app.cli backup-db nightly`, then copy `/srv/data/backups/nightly.db` out of the data volume into the customer's own encrypted store within the 24 hours before the application deletes it (`docker compose cp web:/srv/data/backups/nightly.db DIR`). Retention and restore test as below |
+| Dedicated or shared, hosted by us | We | A nightly encrypted copy off the host, or a snapshot of the data volume; written into the hosting contract |
+
+Both: the retention of a copy is **no longer than the longest hold of personal data plus 24 hours**.
+The longest hold is a booking suspended by an emergency closure, at most `closure_max_retention_days`
+of the organisation (ADR 0102, `app/domain/retention.py`; at most 180 days) after the closure, so
+state the number in the contract. A restore from an older copy brings back personal data that was
+deleted since: after every restore run the order of *Restoring a copy by hand* (`purge-overdue`
+before the application is open again). Test a restore **every quarter** on a copy of the
+installation, with its date and outcome written down; the yearly test of the table above is the
+minimum for a private installation that has no contract. `portal-certs` and `proxy-data` are not in
+the copy, on purpose (see above).
+
+### Move an installation (ADR 0116 point 14)
+
+Between models (private, dedicated, shared), or to another host, the database file is the portable
+format of the full data; no second one exists. Configuration alone travels as the document of
+ADR 0099 (*Configuration document*).
+
+1. On the old installation: `maintenance on`, then `python -m app.cli backup-db move`. Copy
+   `/srv/data/backups/move.db` to the new host (it is deleted after 24 hours: copy it at once, over a
+   channel that is encrypted; it holds all personal data).
+2. Take the **bootstrap keys** of the old installation (`SETTINGS_ENCRYPTION_KEY`,
+   `MANAGEMENT_TOKEN_KEY`, `SESSION_SECRET`: *First install: the bootstrap keys*): without the same
+   settings key the stored integration secrets cannot be read, without the same management key
+   the links in participants' emails stop working. Take the class B environment (`.env`,
+   `proxy.env`, the public address) too, adjusted for the new host.
+3. On the new host: install the **same release** as the old one (`scripts/install.sh --version X.Y.Z`,
+   or `--bundle` offline), with those keys and that environment, stop `web` and `worker`, restore the
+   file (`python -m app.cli restore-db move`), then start them. Starting `web` runs
+   `alembic upgrade head` (docker-compose.yml), so the target may be a newer release of the same
+   line; a version that is more than the upgrade path allows is refused (`MIN_UPGRADE_FROM`, *Line,
+   window and upgrade path*).
+4. Run the order of *Restoring a copy by hand* from step 3: `purge-overdue`, `sessions end-all
+   --reason restore`, then check the retention overview and `/readyz`, and only then switch the
+   address (DNS) and take the old installation out of service. Keep the file `move.db` no longer than
+   needed and delete it on both hosts.
+5. The certificate pair, `portal-certs` and `proxy-data` stay with the old host: ask for a new one
+   on the new host (*Own certificate from the portal*).
+
+The move is offered as a service. What does not move is the old installation's audit log shipped to
+the log platform (it is already outside the installation, ADR 0034).
 
 ## Configuration document (ADR 0099)
 

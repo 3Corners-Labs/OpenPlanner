@@ -102,6 +102,7 @@ def test_every_outcome_is_counted_per_address_and_the_times_are_kept() -> None:
         "duplicate": 1,
         "paused": 1,
         "unknown_work": 1,
+        "test": 1,
         "invalid_signature": 2,
         "malformed": 1,
     }
@@ -472,3 +473,17 @@ def test_a_count_under_the_previous_secret_alone_is_no_delivery_and_ends_with_th
     assert (first.last_accepted, first.by_previous, first.outcomes) == (None, 1, {})
     assert after is not None
     assert after.by_previous == 0
+
+
+def test_a_test_delivery_is_counted_but_does_not_show_the_supplier_reaches_us() -> None:
+    """ADR 0131 point 11: our own test proves the address, never the platform's path to it."""
+    ledger, _ = _ledger(threshold=1)
+    ledger.delivered(ACME, Delivered.TEST)
+
+    ledger.refused(ACME, Refusal.NETWORK)
+    alert = ledger.refused(ACME, Refusal.NETWORK)
+
+    assert alert is None
+    view = ledger.view(ACME)
+    assert view is not None
+    assert view.outcomes["test"] == 1
