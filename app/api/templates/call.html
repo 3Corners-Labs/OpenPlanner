@@ -116,7 +116,7 @@
 </div>
 {%- endmacro %}
 
-{% block title %}{{ _("trial.title" if trial_until is not none else "call.title") }} – {{ group.name }}{% endblock %}
+{% block title %}{{ _("trial.title" if test_call else "call.title") }} – {{ group.name }}{% endblock %}
 {% block head_extra %}<link rel="stylesheet" href="{{ static_url('call-page.css') }}">{% endblock %}
 {% block content %}
 <div class="call" data-call data-call-token-url="{{ token_url }}" data-call-seconds="{{ connect_seconds }}" data-call-attempts="{{ connect_attempts }}" data-call-staff-url="{{ staff_url }}" data-call-poll-seconds="{{ poll_seconds }}"{% if chat_url %} data-call-chat-url="{{ chat_url }}" data-call-chat-max="{{ chat_max_chars }}"{% endif %}{% if sdk_src %} data-call-sdk="{{ sdk_src }}" data-call-sdk-integrity="{{ sdk_integrity }}"{% endif %}>
@@ -125,13 +125,13 @@
 
   <section class="call-state" aria-labelledby="call-start-heading" data-call-state="start">
     <p class="eyebrow">{{ group.name }}</p>
-    <h1 id="call-start-heading" tabindex="-1">{{ _("trial.title" if trial_until is not none else "call.title") }}</h1>
+    <h1 id="call-start-heading" tabindex="-1">{{ _("trial.title" if test_call else "call.title") }}</h1>
     <dl class="details">
-      {#- A trial call has no appointment time: it says until when it is open (ADR 0123 point 9). -#}
-      {% if trial_until is not none %}<dt>{{ _("trial.page.until") }}</dt><dd>{{ trial_until }}</dd>{% else %}<dt>{{ _("manage.when") }}</dt><dd>{{ slot_label }}</dd>{% endif %}
+      {#- The test call (ADR 0136) has no appointment time and no meeting: the page says which team it belongs to. -#}
+      {% if not test_call %}<dt>{{ _("manage.when") }}</dt><dd>{{ slot_label }}</dd>{% endif %}
       <dt>{{ _("manage.team") }}</dt><dd>{{ group.name }}</dd>
     </dl>
-    <p>{{ _("callpage.start.body") }}</p>
+    <p>{{ _("callpage.test.start_body" if test_call else "callpage.start.body") }}</p>
     <div class="notice notice--warning call-needs" data-call-needs>
       <p>{{ _("callpage.needs") }}</p>
       {% if other_way_failed and not other_way_before %}<p>{{ other_way() }}</p>{% endif %}
@@ -145,7 +145,7 @@
 
   <section class="call-state" aria-labelledby="call-check-heading" data-call-state="check" hidden>
     <h1 id="call-check-heading" tabindex="-1">{{ _("callpage.check.heading") }}</h1>
-    <p>{{ _("callpage.check.body") }}</p>
+    <p>{{ _("callpage.test.check_body" if test_call else "callpage.check.body") }}</p>
     {{ denied_panel("camera", _("callpage.denied.camera.heading"), _("callpage.denied.camera.step"), _("callpage.denied.camera.without")) }}
     {{ denied_panel("microphone", _("callpage.denied.microphone.heading"), _("callpage.denied.microphone.step"), _("callpage.denied.microphone.without")) }}
     {{ denied_panel("both", _("callpage.denied.both.heading"), _("callpage.denied.both.step"), _("callpage.denied.both.without")) }}
@@ -182,6 +182,52 @@
     <p class="hint" data-call-missing="camera" hidden>{{ _("callpage.check.no_camera") }}</p>
     <p class="hint" data-call-missing="microphone" hidden>{{ _("callpage.check.no_microphone") }}</p>
     <p data-call-recheck hidden><button type="button" class="button button--secondary" data-call-retry>{{ _("callpage.denied.retry") }}</button></p>
+    {% if test_call %}
+    {#- The echo test (ADR 0136 point 3): the microphone is recorded for a few seconds and played back, all in this browser; nothing is sent or kept. -#}
+    <div class="call-echo" role="group" aria-labelledby="call-echo-heading" data-call-echo data-call-echo-seconds="{{ echo_seconds }}" hidden>
+      <h2 id="call-echo-heading">{{ _("callpage.echo.heading") }}</h2>
+      <audio data-call-echo-audio></audio>
+      <div tabindex="-1" data-call-echo-step="idle">
+        <p>{{ _("callpage.echo.body", seconds=echo_seconds) }}</p>
+        <p><button type="button" class="button" data-call-echo-start>{{ _("callpage.echo.start") }}</button></p>
+      </div>
+      <div class="notice" tabindex="-1" data-call-echo-step="recording" hidden>
+        <p>{{ _("callpage.echo.recording", seconds=echo_seconds) }}</p>
+      </div>
+      <div class="notice" tabindex="-1" data-call-echo-step="playing" hidden>
+        <p>{{ _("callpage.echo.playing") }}</p>
+      </div>
+      <div tabindex="-1" data-call-echo-step="question" role="group" aria-labelledby="call-echo-question" hidden>
+        <p id="call-echo-question"><strong>{{ _("callpage.echo.question") }}</strong></p>
+        <p class="actions">
+          <button type="button" class="button" data-call-echo-yes>{{ _("callpage.echo.yes") }}</button>
+          <button type="button" class="button button--secondary" data-call-echo-no>{{ _("callpage.echo.no") }}</button>
+        </p>
+      </div>
+      <div class="notice notice--success" tabindex="-1" data-call-echo-step="heard" hidden>
+        <p>{{ _("callpage.echo.heard") }}</p>
+        <p><button type="button" class="button button--secondary" data-call-echo-again>{{ _("callpage.echo.again") }}</button></p>
+      </div>
+      <div class="notice notice--warning" tabindex="-1" data-call-echo-step="trouble" hidden>
+        <p>{{ _("callpage.echo.trouble") }}</p>
+        <ol>
+          <li>{{ _("callpage.echo.trouble.choose") }}</li>
+          <li>{{ _("callpage.echo.trouble.volume") }}</li>
+          <li>{{ _("callpage.echo.trouble.headset") }}</li>
+        </ol>
+        {{ contact("call-echo-contacts") }}
+        <p><button type="button" class="button button--secondary" data-call-echo-again>{{ _("callpage.echo.again") }}</button></p>
+      </div>
+      <div class="notice notice--warning" tabindex="-1" data-call-echo-step="unsupported" hidden>
+        <p>{{ _("callpage.echo.unsupported") }}</p>
+      </div>
+      <div class="notice notice--warning" tabindex="-1" data-call-echo-step="nomic" hidden>
+        <p>{{ _("callpage.echo.nomic") }}</p>
+      </div>
+    </div>
+    {#- Nothing joins from the test call, but the page's script wants its one button: it is never shown. -#}
+    <button type="button" data-call-join hidden></button>
+    {% else %}
     <p class="hint" id="call-external">{{ _("callpage.check.external") }}</p>
     {#- The organisation's privacy statement (ADR 0123 point 5): only an https address the server checked, in a new tab (leaving would lose the device check) and said so in the link's text, with no referrer and no opener. -#}
     {% if privacy_url %}<p class="hint"><a href="{{ privacy_url }}" target="_blank" rel="noopener noreferrer">{{ _("callpage.privacy.link") }}</a></p>{% endif %}
@@ -189,6 +235,7 @@
       <button type="button" class="button button--large" aria-describedby="call-external" data-call-join>{{ _("callpage.check.join") }}</button>
       {% if other_way_before %}{{ other_way() }}{% endif %}
     </p>
+    {% endif %}
   </section>
 
   <section class="call-state call-state--centred" aria-labelledby="call-connecting-heading" data-call-state="connecting" hidden>
@@ -240,7 +287,7 @@
       <p data-call-failure="generic" data-text="say_failed_generic" hidden>{{ _("callpage.failed.generic") }}</p>
       <p data-call-failure="media" data-text="say_failed_media" hidden>{{ _("callpage.failed.media") }}</p>
       <p data-call-failure="lost" data-text="say_failed_lost" hidden>{{ _("callpage.failed.lost") }}</p>
-      <p data-call-failure="not_open" data-text="say_failed_not_open" hidden>{{ _("trial.page.not_open" if trial_until is not none else "callpage.failed.not_open") }}</p>
+      <p data-call-failure="not_open" data-text="say_failed_not_open" hidden>{{ _("callpage.failed.not_open") }}</p>
       <p data-call-failure="rate_limited" data-text="say_failed_rate_limited" hidden>{{ _("callpage.failed.rate_limited") }}</p>
       <p data-call-failure="unavailable" data-text="say_failed_unavailable" hidden>{{ _("callpage.failed.unavailable") }}</p>
       {% if chat_url %}<p>{{ _("callpage.failed.chat") }}</p>{% endif %}
@@ -252,9 +299,8 @@
     <div data-call-failed-contacts>{{ contact("call-failed-contacts") }}</div>
   </section>
 
-  {{ over("left", _("callpage.left.heading"), _("trial.page.left_body" if trial_until is not none else "callpage.left.body")) }}
-  {#- A trial call says so in the states it can end in (ADR 0123 point 9): it has no appointment time and no "your appointment" to go back to. -#}
-  {{ over("ended", _("callpage.ended.heading"), _("trial.page.ended_body" if trial_until is not none else "callpage.ended.body"), _("trial.page.ended_deleted" if trial_until is not none else ("callpage.ended.deleted_chat" if chat_url else "callpage.ended.deleted"))) }}
+  {{ over("left", _("callpage.left.heading"), _("callpage.left.body")) }}
+  {{ over("ended", _("callpage.ended.heading"), _("callpage.ended.body"), _("callpage.ended.deleted_chat" if chat_url else "callpage.ended.deleted")) }}
 
   <section class="call-state" aria-labelledby="call-unavailable-heading" data-call-state="unavailable" hidden>
     <h1 id="call-unavailable-heading" tabindex="-1">{{ _("callpage.unavailable.heading") }}</h1>
@@ -332,6 +378,15 @@
     <span data-text="level_heard">{{ _("callpage.check.level_heard") }}</span>
     <span data-text="level_silent">{{ _("callpage.check.level_silent") }}</span>
     <span data-text="level_off">{{ _("callpage.check.level_off") }}</span>
+    {% if test_call %}
+    <span data-text="say_echo_recording">{{ _("callpage.say.echo_recording") }}</span>
+    <span data-text="say_echo_playing">{{ _("callpage.say.echo_playing") }}</span>
+    <span data-text="say_echo_question">{{ _("callpage.say.echo_question") }}</span>
+    <span data-text="say_echo_heard">{{ _("callpage.say.echo_heard") }}</span>
+    <span data-text="say_echo_trouble">{{ _("callpage.say.echo_trouble") }}</span>
+    <span data-text="say_echo_unsupported">{{ _("callpage.say.echo_unsupported") }}</span>
+    <span data-text="say_echo_nomic">{{ _("callpage.say.echo_nomic") }}</span>
+    {% endif %}
     <span data-text="say_checking">{{ _("callpage.say.checking") }}</span>
     <span data-text="say_ready">{{ _("callpage.say.ready") }}</span>
     <span data-text="say_no_devices">{{ _("callpage.say.no_devices") }}</span>
@@ -420,5 +475,6 @@
 <script src="{{ static_url('call-render.js') }}" defer></script>
 <script src="{{ static_url('call-events.js') }}" defer></script>
 {% if chat_url %}<script src="{{ static_url('call-chat.js') }}" defer></script>
+{% endif %}{% if test_call %}<script src="{{ static_url('call-echo.js') }}" defer></script>
 {% endif %}<script src="{{ static_url('call-poll.js') }}" defer></script>
 <script src="{{ static_url('call-page.js') }}" defer></script>{% endblock %}
