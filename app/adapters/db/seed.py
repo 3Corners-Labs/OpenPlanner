@@ -34,7 +34,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
 
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.adapters.db.models import (
     GroupRow,
@@ -46,7 +46,7 @@ from app.adapters.db.models import (
 )
 from app.adapters.db.seed_usage import usage_example_cells
 from app.adapters.db.service_flows import ensure_default_flows_in
-from app.adapters.db.uow import SqlUnitOfWork
+from app.adapters.db.uow import SqlUnitOfWork, locked_session
 from app.domain.authorization import Scope
 from app.domain.booking import Booking, BookingStatus, ChangeReason, Contact, Slot
 from app.domain.capacity import CapacityPool, PoolMode
@@ -297,7 +297,7 @@ async def _seed_form(engine: AsyncEngine) -> None:
 
 async def _seed_calendar(engine: AsyncEngine) -> None:
     """Create the empty demo holiday calendar unless it exists."""
-    async with AsyncSession(engine) as session, session.begin():
+    async with locked_session(engine) as session:
         existing = await session.scalar(
             select(HolidayCalendarRow.id).where(HolidayCalendarRow.slug == DEMO_CALENDAR_SLUG)
         )
@@ -807,7 +807,7 @@ async def _seed_group(
     ``DEMO_WIDGET_HOST`` (ADR 0035). With ``video_host`` the group offers video and the trial
     call on that host's behalf (ADR 0017, 0071). ``join_client`` is the group's way into the call.
     """
-    async with AsyncSession(engine) as session, session.begin():
+    async with locked_session(engine) as session:
         existing = await session.scalar(select(GroupRow.id).where(GroupRow.slug == slug))
         if existing is not None:
             return False
