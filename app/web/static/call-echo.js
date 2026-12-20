@@ -97,12 +97,18 @@
       var source = ctx.createBufferSource();
       source.buffer = buffer;
       source.connect(destination);
-      source.onended = function () {
-        if (mine !== session) return;
+      var finished = false;
+      function finish() {
+        if (finished || mine !== session) return;
+        finished = true;
         show("question");
         app.say("say_echo_question");
         steps.question.querySelector("button").focus();
-      };
+      }
+      source.onended = finish;
+      // A browser whose audio graph does not run (no sound device) never reports the end of the
+      // recording; the question then follows after the recording's length, so the page never waits for ever.
+      window.setTimeout(finish, (buffer.duration + 2) * 1000);
       show("playing");
       app.say("say_echo_playing");
       return useSpeaker().then(function (chosen) {
@@ -116,6 +122,7 @@
         return output.play().catch(function () {
           // The browser refused to play the recording: the question would ask about a sound that never came.
           if (mine !== session) return;
+          finished = true;
           source.onended = null;
           try {
             source.stop();
