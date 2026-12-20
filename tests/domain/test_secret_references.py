@@ -11,6 +11,7 @@ from app.domain.configuration_values import Secret
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.secret_references import (
     DEFAULT_ATTRIBUTE,
+    LOCAL_CONNECTION_NAME,
     PLATFORM_SCOPE,
     SecretField,
     SecretReference,
@@ -298,4 +299,47 @@ async def test_a_scope_or_object_that_is_not_allowed_is_refused_before_any_read(
         await read_references(
             store, connection(), "Acme", {SecretField.EMAIL_CHANNEL: ref("password")}
         )
+    assert store.reads == []
+
+
+def test_the_sealed_source_is_a_connection_of_its_own_kind_with_no_address() -> None:
+    local = StoreConnection.local()
+
+    assert local.name == LOCAL_CONNECTION_NAME
+    assert local.kind is SecretStoreKind.LOCAL
+    assert (local.address, local.mount, local.base_path) == ("", "", "")
+
+
+@pytest.mark.parametrize(
+    ("name", "address", "mount", "base_path", "field"),
+    [
+        ("vault-main", "https://vault.example.nl", "", "", "name"),
+        ("local", "https://vault.example.nl", "", "", "address"),
+        ("local", "", "secret", "", "mount"),
+        ("local", "", "", "openplanner/{scope}", "base_path"),
+        ("sealed", "", "", "", "name"),
+    ],
+)
+def test_a_sealed_source_carries_no_address_mount_or_path(
+    name: str, address: str, mount: str, base_path: str, field: str
+) -> None:
+    refused(lambda: StoreConnection(name, SecretStoreKind.LOCAL, address, mount, base_path), field)
+
+
+def test_the_name_of_the_sealed_source_is_reserved() -> None:
+    refused(lambda: connection(name=LOCAL_CONNECTION_NAME), "name")
+
+
+def test_a_sealed_source_has_no_path() -> None:
+    refused(lambda: StoreConnection.local().path_for("acme", "smtp"), "kind")
+
+
+async def test_a_sealed_source_is_not_read_through_the_store_port() -> None:
+    store = FakeSecretStore()
+    references = {SecretField.EMAIL_CHANNEL: SecretReference("local", "smtp", "password")}
+
+    with pytest.raises(DomainError) as caught:
+        await read_references(store, StoreConnection.local(), "acme", references)
+
+    assert caught.value.field == "kind"
     assert store.reads == []

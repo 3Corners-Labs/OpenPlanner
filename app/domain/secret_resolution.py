@@ -10,7 +10,6 @@ from collections import defaultdict
 from collections.abc import Mapping
 
 from app.domain.configuration_values import Secret
-from app.domain.errors import DomainError, ErrorCode
 from app.domain.ports import SecretStore
 from app.domain.secret_references import (
     SecretField,
@@ -44,15 +43,13 @@ async def read_references(
         For each field its secret, or the reason it could not be read.
 
     Raises:
-        DomainError: For a scope or an object name that is not allowed, or a reference that
-            names another connection. Nothing was read then.
+        DomainError: For a scope or an object name that is not allowed, a reference that
+            names another connection, or the sealed source, which the sealed readers serve and
+            not a store (``path_of`` refuses it). Nothing was read then.
     """
     groups: dict[tuple[str, int | None], list[SecretField]] = defaultdict(list)
     for field, reference in references.items():
-        if reference.connection != connection.name:
-            raise DomainError(ErrorCode.INVALID_CONFIGURATION, "connection")
-        path = connection.path_for(scope, reference.object_name)
-        groups[(path, reference.version)].append(field)
+        groups[(connection.path_of(scope, reference), reference.version)].append(field)
     answer: dict[SecretField, Secret | SecretStoreReason] = {}
     for (path, version), fields in groups.items():
         wanted = {references[field].attribute for field in fields}

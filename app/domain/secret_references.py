@@ -38,6 +38,10 @@ MAX_ATTRIBUTE_LENGTH = 64
 MAX_VERSION = 100_000
 """Input rules of what an administrator types (ADR 0134, fixed on purpose): not settings."""
 
+LOCAL_CONNECTION_NAME = "local"
+"""The name of the one source that is no store: the secret typed in the portal and sealed in the
+database (ADR 0008). It is reserved, so no connection to a store can take its place (ADR 0140)."""
+
 VALUE_ATTRIBUTE = "value"
 """The attribute a store of one-value objects returns that value under (ADR 0134 point 5)."""
 
@@ -47,8 +51,14 @@ _ATTRIBUTE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 
 
 class SecretStoreKind(StrEnum):
-    """The kinds of store there is an adapter for; a kind joins when its adapter is built."""
+    """The kinds of source of a secret; a kind of store joins when its adapter is built.
 
+    ``LOCAL`` is the sealed storage of ADR 0008 seen as a source of its own (ADR 0140): it has
+    no address and no path, and is read by the sealed readers, never through the ``SecretStore``
+    port.
+    """
+
+    LOCAL = "local"
     VAULT_KV2 = "vault_kv2"
 
 
@@ -77,6 +87,17 @@ DEFAULT_ATTRIBUTE: Mapping[SecretField, str] = {
     SecretField.LOG_DESTINATION: "token",
 }
 """The attribute each field is offered under, so the common case is typing the object name only."""
+
+DEFAULT_OBJECT: Mapping[SecretField, str] = {
+    SecretField.EMAIL_CHANNEL: "smtp",
+    SecretField.SMS_CHANNEL: "sms",
+    SecretField.CONTACT_CENTER_CLIENT: "contact-center",
+    SecretField.WEBEX_CLIENT: "webex",
+    SecretField.IDP_CLIENT: "identity-provider",
+    SecretField.LOG_DESTINATION: "log-destination",
+}
+"""The object each field is offered under, one object per field, so a store can be filled from the
+list of what is needed (ADR 0140) without anybody choosing a name."""
 
 
 class SecretStoreReason(StrEnum):
@@ -213,7 +234,10 @@ class StoreConnection:
 
     def __post_init__(self) -> None:
         """Refuse a connection whose parts could not be composed into a safe path."""
-        if not is_slug(self.name):
+        if self.kind is SecretStoreKind.LOCAL:
+            self._check_local()
+            return
+        if not is_slug(self.name) or self.name == LOCAL_CONNECTION_NAME:
             raise _invalid("name")
         try:
             parse_https_origin(self.address)
@@ -222,6 +246,22 @@ class StoreConnection:
         if not _SEGMENT.fullmatch(self.mount):
             raise _invalid("mount")
         check_base_path(self.base_path)
+
+    @classmethod
+    def local(cls) -> "StoreConnection":
+        """Return the sealed source of ADR 0008 as a connection (ADR 0140): no store behind it."""
+        return cls(LOCAL_CONNECTION_NAME, SecretStoreKind.LOCAL, "", "", "")
+
+    def _check_local(self) -> None:
+        """Refuse a sealed source that is named otherwise or points anywhere."""
+        for field, value in (
+            ("name", None if self.name == LOCAL_CONNECTION_NAME else self.name),
+            ("address", self.address or None),
+            ("mount", self.mount or None),
+            ("base_path", self.base_path or None),
+        ):
+            if value is not None:
+                raise _invalid(field)
 
     def path_for(self, scope: str, object_name: str) -> str:
         """Return the path of an object under the mount, composed from the base and the name.
@@ -236,11 +276,28 @@ class StoreConnection:
 
         Raises:
             DomainError: ``invalid_configuration`` for a scope or an object name that is not
-                allowed.
+                allowed, or for the field ``kind`` when the connection is the sealed source,
+                which has no path.
         """
+        if self.kind is SecretStoreKind.LOCAL:
+            raise _invalid("kind")
         check_scope(scope)
         check_object_name(object_name)
         return f"{self.base_path.replace(SCOPE_PLACEHOLDER, scope)}/{object_name}"
+
+    def path_of(self, scope: str, reference: "SecretReference") -> str:
+        """Return the path of a reference's object, refusing one that names another connection.
+
+        The one place a reference becomes a path, for the resolver and for the list of what a
+        store must hold (ADR 0140).
+
+        Raises:
+            DomainError: ``invalid_configuration`` for the field ``connection`` when the
+                reference names another connection, or what ``path_for`` raises.
+        """
+        if reference.connection != self.name:
+            raise _invalid("connection")
+        return self.path_for(scope, reference.object_name)
 
 
 @dataclass(frozen=True)
