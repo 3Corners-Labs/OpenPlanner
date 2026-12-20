@@ -20,14 +20,6 @@ from app.domain.proxy_log import ProxyLineKind, parse_lines
 
 log = structlog.get_logger()
 
-_LEVELS = {
-    "debug": logging.DEBUG,
-    "info": logging.INFO,
-    "warning": logging.WARNING,
-    "error": logging.ERROR,
-    "critical": logging.CRITICAL,
-}
-
 
 class ProxyLogForwarder:
     """Forwards the proxy's new lines to this process's log.
@@ -57,7 +49,7 @@ class ProxyLogForwarder:
             log.warning("proxy.log.unreadable", error=type(exc).__name__)
             return 0
         for line in lines:
-            level = _LEVELS[line.level]
+            level = logging.getLevelNamesMapping()[line.level.name]
             at = line.at.isoformat()
             if line.kind is ProxyLineKind.SECURITY:
                 log.log(

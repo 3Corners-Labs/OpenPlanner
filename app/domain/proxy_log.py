@@ -30,6 +30,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 
 from app.domain import networks
+from app.domain.audit import Level
 from app.domain.client_pseudonym import ClientPseudonyms
 
 LOG_NAME = "proxy.log"
@@ -53,15 +54,15 @@ _IPV4 = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(?::\d{1,5})?(?![\d.])")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
 
 _LEVELS = {
-    "debug": "debug",
-    "info": "info",
-    "warn": "warning",
-    "warning": "warning",
-    "error": "error",
-    "panic": "critical",
-    "fatal": "critical",
+    "debug": Level.DEBUG,
+    "info": Level.INFO,
+    "warn": Level.WARNING,
+    "warning": Level.WARNING,
+    "error": Level.ERROR,
+    "panic": Level.CRITICAL,
+    "fatal": Level.CRITICAL,
 }
-"""Caddy's levels (zap) and the entrypoint's, onto ``log_events.LEVELS``."""
+"""Caddy's levels (zap) and the entrypoint's, onto the log levels of ADR 0040."""
 
 SECURITY_LOGGERS = ("tls.handshake", "http.handlers.waf", "proxy.refused")
 """Loggers whose lines are security events, by prefix; the rest are system events."""
@@ -80,13 +81,13 @@ class ProxyLine:
 
     Attributes:
         at: When the proxy wrote it (UTC); the time of reading when the line had none.
-        level: Its level, one of ``log_events.LEVELS``.
+        level: Its level (ADR 0040).
         logger: The proxy's logger that wrote it, e.g. ``tls.obtain`` or ``entrypoint``.
         message: The masked message.
     """
 
     at: datetime
-    level: str
+    level: Level
     logger: str
     message: str
 
@@ -144,7 +145,7 @@ def parse_line(text: str, pseudonyms: ClientPseudonyms, now: datetime) -> ProxyL
         message = f"{message}: {error}"
     logger = found.get("logger")
     logger = logger if isinstance(logger, str) and _LOGGER.fullmatch(logger) else "caddy"
-    level = _LEVELS.get(str(found.get("level", "")).lower(), "info")
+    level = _LEVELS.get(str(found.get("level", "")).lower(), Level.INFO)
     return ProxyLine(_time(found.get("ts"), now), level, logger, mask(message, pseudonyms))
 
 

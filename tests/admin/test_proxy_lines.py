@@ -52,6 +52,7 @@ async def test_the_latest_lines_are_shown_newest_first_and_masked(
     assert "handshake from caller:" in text
     assert text.index("handshake from") < text.index("line 7") < text.index("line 4")
     assert "line 3" not in text  # five lines, as the setting says
+    assert 'chip--danger">Fout</span>' in text or 'chip--danger">Error</span>' in text
 
 
 async def test_without_lines_the_page_says_so(site: Site) -> None:

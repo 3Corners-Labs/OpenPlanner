@@ -38,6 +38,7 @@ CA_ROOT=${TLS_CA_ROOT:-/data/caddy/pki/authorities/local/root.crt}
 POLL=${TLS_PORTAL_POLL_SECONDS:-10}
 DOCUMENT="$PORTAL_DIR/proxy-settings" # the portal's proxy settings (ADR 0129 step 2)
 STATUS_DIR=${PROXY_STATUS_DIR:-/proxy-status} # where the report for the portal goes
+status_writable() { [ -d "$STATUS_DIR" ] && [ -w "$STATUS_DIR" ]; } # the report and proxy.log
 CADDYFILE=/etc/caddy/Caddyfile
 IDP_CADDYFILE=/etc/caddy/idp.caddy
 
@@ -304,7 +305,7 @@ render() {
 
 # report RESULT REASON: what the proxy runs with, and why not the portal's, for the portal.
 report() {
-  [ -d "$STATUS_DIR" ] && [ -w "$STATUS_DIR" ] || return 0
+  status_writable || return 0
   locks=""
   if locked networks; then locks="networks"; fi
   if locked timeouts; then locks="${locks:+$locks }timeouts"; fi
@@ -341,7 +342,7 @@ report() {
 # security logs. MESSAGE is this script's own text; control characters, quotes and backslashes
 # are taken out or escaped, so the line stays one JSON object.
 log_line() {
-  [ -d "$STATUS_DIR" ] && [ -w "$STATUS_DIR" ] || return 0
+  status_writable || return 0
   text=$(printf '%s' "$3" | tr -d '\000-\037' | sed 's/\\/\\\\/g; s/"/\\"/g')
   printf '{"level":"%s","ts":%s,"logger":"%s","msg":"%s"}\n' "$1" "$(date +%s)" "$2" "$text" \
     >>"$STATUS_DIR/proxy.log"
@@ -410,10 +411,10 @@ if [ -f "$DOCUMENT" ]; then
   fi
 fi
 use_good
-[ -d "$STATUS_DIR" ] && [ -w "$STATUS_DIR" ] \
+status_writable \
   || echo "warning: $STATUS_DIR is not writable by uid 10001; the portal sees no report (volume proxy-status, docker-compose.yml)" >&2
 # ADR 0129 step 3: Caddy's own lines also go, as JSON, to proxy.log on that volume.
-if [ -d "$STATUS_DIR" ] && [ -w "$STATUS_DIR" ]; then
+if status_writable; then
   PROXY_LOG_DIRECTIVE="log openplanner {
 		output file $STATUS_DIR/proxy.log {
 			roll_size 1MiB
