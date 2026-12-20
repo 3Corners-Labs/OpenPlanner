@@ -6583,6 +6583,9 @@ msgstr "D · organisatie"
 msgid "admin.settings.problem.simulator_enabled"
 msgstr "de simulator mag in productie niet aan staan."
 
+msgid "admin.settings.problem.database_postgresql"
+msgstr "PostgreSQL mag in productie niet voordat back-up en bewaartermijn door de databasedienst gebouwd zijn."
+
 msgid "admin.settings.problem.tenancy_shared_unfinished"
 msgstr "gedeelde modus voor meerdere verwerkingsverantwoordelijken mag in productie pas aan als elke stap van het ontwerp gebouwd is."
 
@@ -6735,6 +6738,15 @@ msgstr "Logniveau TRACE valt terug na hooguit (uren)"
 
 msgid "settings.field.sql_slow_ms.label"
 msgstr "Traceer een databaseopdracht trager dan (milliseconden)"
+
+msgid "settings.field.database_lock_timeout_ms.label"
+msgstr "Een schrijver wacht op het databaseslot hooguit (milliseconden)"
+
+msgid "settings.field.database_statement_timeout_s.label"
+msgstr "PostgreSQL beëindigt een opdracht die langer loopt dan (seconden)"
+
+msgid "settings.field.database_idle_in_transaction_timeout_s.label"
+msgstr "PostgreSQL beëindigt een transactie die niets doet gedurende (seconden)"
 
 msgid "settings.field.log_ship_batch_size.label"
 msgstr "Regels per levering aan een logbestemming (hooguit)"
@@ -9506,6 +9518,9 @@ msgstr "Wacht tot deze boekingen voorbij zijn en verwijder MANAGEMENT_TOKEN_KEY_
 
 msgid "settings.field.max_font_unpacked_bytes.label"
 msgstr "Grootste uitgepakte omvang van een geüpload lettertype (bytes)"
+
+msgid "settings.field.text_import_max_mb.label"
+msgstr "Maximale grootte van een .po-bestand met teksten (MB)"
 
 msgid "settings.field.configuration_package_max_mb.label"
 msgstr "Maximale grootte van een configuratiedocument (MB)"
@@ -16088,6 +16103,116 @@ msgstr "Load balancers op laag 4 die het adres van de bezoeker doorgeven met het
 msgid "admin.proxy.protocol.none"
 msgstr "De proxy leest geen PROXY-protocol."
 
+# ADR 0004 §7: the platform's own texts (Platform > Advanced settings > Texts).
+
+msgid "admin.settings.tab.texts"
+msgstr "Teksten"
+
+msgid "admin.global_texts.title"
+msgstr "Teksten van het platform"
+
+msgid "admin.global_texts.lead"
+msgstr "Hier past u de teksten van het hele platform aan, in elke taal, en voegt u vertalingen toe met een .po-bestand. Een organisatie kan een tekst voor haar eigen deelnemers nog altijd zelf aanpassen: die tekst gaat voor."
+
+msgid "admin.global_texts.languages"
+msgstr "Talen en hoe compleet ze zijn"
+
+msgid "admin.global_texts.language"
+msgstr "Taal"
+
+msgid "admin.global_texts.translated"
+msgstr "Vertaald"
+
+msgid "admin.global_texts.own"
+msgstr "Eigen teksten"
+
+msgid "admin.global_texts.actions"
+msgstr "Acties"
+
+msgid "admin.global_texts.complete"
+msgstr "{percent}% ({translated} van {total})"
+
+msgid "admin.global_texts.open"
+msgstr "Teksten openen"
+
+msgid "admin.global_texts.order"
+msgstr "De volgorde van de teksten: eerst de eigen tekst van een groep of organisatie, dan de tekst van het platform die u hier instelt, dan de tekst die met OpenPlanner wordt meegeleverd."
+
+msgid "admin.global_texts.back"
+msgstr "Terug naar de talen"
+
+msgid "admin.global_texts.po.title"
+msgstr "Vertalen met een .po-bestand"
+
+msgid "admin.global_texts.po.lead"
+msgstr "Download alle teksten van deze taal als .po-bestand voor een vertaler (Poedit, Weblate). Boven elke tekst staat de Nederlandse tekst. Upload het vertaalde bestand hieronder weer."
+
+msgid "admin.global_texts.po.export"
+msgstr ".po-bestand downloaden"
+
+msgid "admin.global_texts.po.import.title"
+msgstr ".po-bestand uploaden"
+
+msgid "admin.global_texts.po.import.hint"
+msgstr "Maximaal {max_mb} MB. Alleen vertaalde regels worden overgenomen, en een tekst die gelijk is aan de meegeleverde tekst blijft de meegeleverde tekst. Is één regel ongeldig, dan wordt er niets opgeslagen."
+
+msgid "admin.global_texts.po.import.file"
+msgstr ".po-bestand"
+
+msgid "admin.global_texts.po.import.button"
+msgstr "Uploaden en opslaan"
+
+msgid "admin.global_texts.import.error_file"
+msgstr "Dit bestand is geen geldig .po-bestand, is leeg of is groter dan {max_mb} MB. Er is niets opgeslagen."
+
+msgid "admin.global_texts.import.error_entry"
+msgstr "De tekst met sleutel {entry} is niet toegestaan: de sleutel bestaat niet, of de tekst is leeg, te lang of gebruikt andere {{plaatshouders}} dan de Nederlandse tekst. Er is niets opgeslagen."
+
+msgid "admin.global_texts.find.title"
+msgstr "Een tekst zoeken"
+
+msgid "admin.global_texts.find.label"
+msgstr "Zoek in sleutels en teksten"
+
+msgid "admin.global_texts.find.button"
+msgstr "Zoeken"
+
+msgid "admin.global_texts.sections"
+msgstr "Onderdelen"
+
+msgid "admin.global_texts.section_counts"
+msgstr "{count} teksten, {own} eigen"
+
+msgid "admin.global_texts.shown"
+msgstr "{count} teksten, pagina {page}"
+
+msgid "admin.global_texts.none"
+msgstr "Geen teksten gevonden."
+
+msgid "admin.global_texts.save_hint"
+msgstr "Sla uw wijzigingen op voordat u naar een andere pagina gaat. Een leeg veld, of de meegeleverde tekst, brengt de meegeleverde tekst terug."
+
+msgid "admin.global_texts.previous"
+msgstr "Vorige pagina"
+
+msgid "admin.global_texts.next"
+msgstr "Volgende pagina"
+
+msgid "admin.global_texts.custom"
+msgstr "Eigen tekst van het platform."
+
+msgid "admin.global_texts.dutch"
+msgstr "Nederlands: {source}"
+
+msgid "admin.global_texts.error.text"
+msgstr "Deze tekst mag niet leeg zijn, hooguit {max} tekens hebben en alleen deze plaatshouders gebruiken: {names}."
+
+msgid "admin.done.texts_imported"
+msgstr "Het bestand is opgeslagen: {count} teksten gewijzigd."
+
+msgid "authz.permission.texts_global_manage"
+msgstr "De teksten van het platform in elke taal aanpassen"
+
 msgid "admin.settings.proxy_lines.title"
 msgstr "Laatste regels van de proxy"
 
@@ -16358,3 +16483,27 @@ msgstr "per uur"
 
 msgid "admin.settings.bounds.per_day"
 msgstr "per dag"
+
+msgid "authz.permission.integrations_view"
+msgstr "Koppelingen van de organisatie bekijken"
+
+msgid "admin.org_integrations.view.lead"
+msgstr "De koppelingen die uw organisatie zelf heeft ingericht en wat ze gebruikt. U leest hier alleen de stand van zaken: wijzigen en testen doet de beheerder van de installatie. Geheimen worden versleuteld bewaard en nooit getoond."
+
+msgid "admin.org_integrations.view.used_by"
+msgstr "Wat deze koppeling gebruikt"
+
+msgid "admin.org_integrations.view.webex_lead"
+msgstr "Webex Meetings voor de diensten van uw organisatie, en het contactcenter wanneer dat met deze koppeling inlogt."
+
+msgid "admin.org_integrations.view.contact_center_lead"
+msgstr "De koppeling met het contactcenter waar boekingen als taak aankomen."
+
+msgid "admin.org_integrations.view.email_lead"
+msgstr "De mailserver waarmee berichten aan deelnemers worden verstuurd."
+
+msgid "admin.org_integrations.view.sms_lead"
+msgstr "De SMS-dienst voor berichten aan deelnemers."
+
+msgid "admin.org_integrations.view.alerts_lead"
+msgstr "De Webex-bot waarmee meldingen aan het team worden verstuurd."

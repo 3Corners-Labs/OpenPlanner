@@ -161,6 +161,11 @@ FLOWS: dict[str, Flow] = {
         "reverse proxy (open decision O7)"
     ),
     "## Flow: TLS termination (ADR 0030)": Flow((CHANGE, JOB, WAF)),
+    "## Flow: an external PostgreSQL database (ADR 0143 step 2)": Flow(
+        no_event="a configuration by the operator and an infrastructure failure, not a caller's "
+        "attack: a refused start-up or a busy lock leaves the existing `database_busy` answer and "
+        "the `database.unreachable` warning, and nobody outside can reach the database directly"
+    ),
     "## Flow: public address and round trip (ADR 0086)": Flow((PUBLIC, ADDRESS)),
     "## Flow: public pages and language choice": Flow((PUBLIC,)),
     # The login callback is one of these routes; a forged one leaves an ``admin.login`` refusal.
@@ -281,6 +286,7 @@ FLOWS: dict[str, Flow] = {
     "## Flow: personal data in the admin portal (ADR 0063)": Flow(ADMIN),
     "## Flow: organisation settings (ADR 0042 step 5)": Flow(ADMIN),
     "## Flow: organisation texts (ADR 0074)": Flow(ADMIN),
+    "## Flow: the platform's own texts and .po files (ADR 0004 §7)": Flow(ADMIN),
     "## Flow: secrets of class C and taking values over (ADR 0042 step 6, §12)": Flow(ADMIN),
     "## Flow: login mapping with a dry run (ADR 0042 step 7, §8)": Flow(ADMIN),
     "## Flow: log destinations (ADR 0085)": Flow(ADMIN),
