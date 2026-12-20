@@ -65,7 +65,7 @@ again.
 <!-- field: client_secret -->
 ### Client secret
 
-Only with a client secret. The field is always empty; leaving it empty keeps the stored secret.
+Only with a client secret. A stored secret shows **Set** and is never shown; **Replace** opens the input for a new one. Without a stored secret the input is open and the status reads **Not set**.
 
 <!-- field: scopes -->
 ### Scopes
