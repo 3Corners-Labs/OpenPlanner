@@ -1,4 +1,4 @@
-"""Webex Contact Center's side of *Apply* (ADR 0132 step 2): the objects made and their bodies.
+"""Webex Contact Center's side of *Apply* (ADR 0132 steps 2-3): the objects made and their bodies.
 
 The tenant is ``FakeTenant``, which takes and refuses bodies the way the test tenant did on
 2026-12-18 (``docs/wxcc-tenant.md``). Each test makes what a plan finds missing, in plan order,
@@ -120,7 +120,7 @@ def only(made: FakeTenant, resource: str, **match: Any) -> dict[str, Any]:
     return found[0]
 
 
-async def test_apply_makes_the_whole_chain_but_the_entry_points_with_its_references() -> None:
+async def test_apply_makes_the_whole_chain_with_its_references() -> None:
     organisation = Organisation(tenant())
     secret = await organisation.connect()
     made = organisation.tenant
@@ -158,7 +158,34 @@ async def test_apply_makes_the_whole_chain_but_the_entry_points_with_its_referen
         "webhookUrl": f"{HOOKS}/webhooks/contact-center/webex_cc/demo/messages",
         "webhookSecret": secret,
     }
-    assert made.objects.get("entry-point", []) == []
+    flows = {doc["name"]: (ident, doc) for ident, doc in made.flows.items()}
+    assert set(flows) == {"DEMO_openplanner_flow", "DEMO_openplanner_chat_flow"}
+    assert sorted(made.published) == sorted(ident for ident, _ in flows.values())
+    form_flow, form_doc = flows["DEMO_openplanner_flow"]
+    chat_flow, chat_doc = flows["DEMO_openplanner_chat_flow"]
+    assert form_doc["description"].startswith("OpenPlanner flow 1 ")
+    assert form_doc["associatedChannels"] == [
+        {"channelType": "workItem", "id": video["id"], "name": "DEMO-openplanner-video"}
+    ]
+    assert chat_doc["associatedChannels"][0]["channelType"] == "customMessaging"
+    queued = [
+        activity["properties"]
+        for activity in form_doc["process"]["activities"].values()
+        if activity["properties"].get("activityName") == "queue-contact"
+    ]
+    assert {q["destination"] for q in queued} == {balie["id"]}
+    chat_activities = {a["name"] for a in chat_doc["process"]["activities"].values()}
+    assert "ScreenPopMeeting" not in chat_activities
+    workitem = only(made, "entry-point", name="DEMO_openplanner_workitem")
+    assert (workitem["channelAssetId"], workitem["channelId"], workitem["flowId"]) == (
+        form["id"],
+        video["id"],
+        form_flow,
+    )
+    assert (workitem["channelType"], workitem["serviceLevelThreshold"]) == ("WORK_ITEM", 45)
+    assert "imiOrgType" not in workitem
+    chat_entry = only(made, "entry-point", name="DEMO_openplanner_chat")
+    assert (chat_entry["flowId"], chat_entry["imiOrgType"]) == (chat_flow, "MIXED_MODE")
     assert ids[(ObjectKind.SITE, "DEMO")] == site["id"]
     posts = [r for r in organisation.seen if r.method == "POST" and str(r.url) != OAUTH]
     channel_posts = [r for r in posts if r.url.path.endswith("/channel")]
@@ -167,15 +194,14 @@ async def test_apply_makes_the_whole_chain_but_the_entry_points_with_its_referen
     assert all(r.method in ("GET", "POST") for r in organisation.seen)
 
 
-async def test_after_apply_only_the_entry_points_are_missing() -> None:
+async def test_after_apply_everything_is_there_and_nothing_is_made_twice() -> None:
     organisation = Organisation(tenant())
     await organisation.connect()
 
     await organisation.apply()
     plan, _ = await organisation.plan()
 
-    missing = {x.kind for x in plan.lines if x.state is ObjectState.MISSING}
-    assert missing == {ObjectKind.ENTRY_POINT}
+    assert {x.state for x in plan.lines} == {ObjectState.EXISTS}
     assert to_create(plan) == []
 
 
@@ -254,13 +280,55 @@ async def test_a_create_without_an_id_in_the_answer_is_unexpected() -> None:
     assert refused.value.code == "unexpected_response"
 
 
-def test_an_entry_point_is_not_made_in_this_step() -> None:
-    entry = next(item for item in wanted("DEMO", GROUPS, []) if item.kind is ObjectKind.ENTRY_POINT)
+async def test_a_flow_the_organisation_owns_is_never_sent() -> None:
+    from app.adapters.webex_auth import AuthorizedClient
+
+    own = Wanted(ObjectKind.FLOW, "Eigen flow", "eigen flow", groups=("balie",), foreign=True)
+    sent: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(201, json={"id": "f-1"})
+
+    class Tokens:
+        async def access_token(self, *, refresh: bool = False) -> str:
+            return TOKEN
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    writer = WxccWriter(AuthorizedClient(http, Tokens()), "https://x/organization/o")
+
+    with pytest.raises(IntegrationError) as built:
+        payload(own, {}, VALUES)
+    with pytest.raises(IntegrationError) as created:
+        await writer.create(own, {}, VALUES)
+
+    assert built.value.code == created.value.code == "unsupported_kind"
+    assert sent == []
+
+
+async def test_a_flow_imported_but_not_published_is_an_ambiguous_refusal() -> None:
+    from app.adapters.webex_auth import AuthorizedClient
+
+    class Tokens:
+        async def access_token(self, *, refresh: bool = False) -> str:
+            return TOKEN
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith(":import"):
+            assert request.url.params["flowType"] == "FLOW"
+            return httpx.Response(201, json={"flow": {"id": "f-7"}})
+        return httpx.Response(400, json={"error": {"reason": "not valid"}})
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    writer = WxccWriter(AuthorizedClient(http, Tokens()), "https://x/organization/o")
+    flow = next(item for item in wanted("DEMO", GROUPS, []) if item.kind is ObjectKind.FLOW)
+    ids = {need: f"id-{number}" for number, need in enumerate(flow.needs)}
 
     with pytest.raises(IntegrationError) as refused:
-        payload(entry, {}, VALUES)
+        await writer.create(flow, ids, VALUES)
 
-    assert refused.value.code == "unsupported_kind"
+    assert (refused.value.code, refused.value.ambiguous) == ("rejected_400", True)
+    assert refused.value.reason == "not valid"
 
 
 async def test_a_refused_token_is_refreshed_once_for_the_reads_and_the_writes() -> None:

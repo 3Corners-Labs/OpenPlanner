@@ -1642,6 +1642,12 @@ msgstr "WxCC business address"
 msgid "admin.field.wxcc_channel"
 msgstr "WxCC work item channel"
 
+msgid "admin.field.wxcc_flow"
+msgstr "WxCC flow of its own (optional)"
+
+msgid "admin.field.wxcc_flow_hint"
+msgstr "Leave empty to use OpenPlanner's flow, which Apply on the organisation's contact-center setup imports and publishes. Name a flow here only when the organisation keeps its own flow: OpenPlanner then checks it and never changes it."
+
 msgid "admin.field.wxcc_routing_value"
 msgstr "Routing value for the WxCC flow"
 
@@ -15556,6 +15562,9 @@ msgstr "State"
 msgid "admin.provisioning.summary"
 msgstr "{exists} present, {missing} missing, {in_the_way} in the way, {unknown} unknown"
 
+msgid "admin.provisioning.summary_outdated"
+msgstr "{exists} present, {missing} missing, {in_the_way} in the way, {unknown} unknown, {outdated} out of date"
+
 msgid "admin.provisioning.kind.skill"
 msgstr "Skills"
 
@@ -15577,6 +15586,9 @@ msgstr "Channels"
 msgid "admin.provisioning.kind.asset"
 msgstr "Assets"
 
+msgid "admin.provisioning.kind.flow"
+msgstr "Flows"
+
 msgid "admin.provisioning.kind.entry_point"
 msgstr "Entry points"
 
@@ -15592,6 +15604,9 @@ msgstr "In the way"
 msgid "admin.provisioning.state.unknown"
 msgstr "Unknown"
 
+msgid "admin.provisioning.state.outdated"
+msgstr "Out of date"
+
 msgid "admin.provisioning.column.name"
 msgstr "Name"
 
@@ -15606,6 +15621,12 @@ msgstr "Groups"
 
 msgid "admin.provisioning.hand_named"
 msgstr "Name from the group, without the prefix"
+
+msgid "admin.provisioning.own_flow"
+msgstr "The group's own flow: OpenPlanner checks it and never makes or changes it"
+
+msgid "admin.provisioning.outdated_hint"
+msgstr "Made by OpenPlanner for fewer groups or an earlier release. Apply does not replace it yet and makes no new entry point onto it: give a group that has no branch in it its branch and entry point by hand in Control Hub."
 
 msgid "admin.provisioning.problem.no_connection"
 msgstr "This organisation has no contact-center connection of its own. Set one up on the Contact center card first."

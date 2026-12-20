@@ -1,7 +1,7 @@
-"""What an organisation's contact center needs, and what it holds (ADR 0132, step 1: *Plan*).
+"""What an organisation's contact center needs, and what it holds (ADR 0132 steps 1-3).
 
-The model, the comparison and the rules of *Apply* (step 2); ``contact_center_provisioning_service``
-runs them:
+The model, the comparison and the rules of *Apply* (steps 2 and 3);
+``contact_center_provisioning_service`` runs them:
 
     plan(org) ─► authorise integrations.manage ─► the organisation's own connection
               ─► its contact-center groups and its skills with a contact-center code
@@ -23,6 +23,10 @@ An object is matched on what makes it work, not on its name alone (``Wanted.matc
 the group's channel with the group's business address is the group's asset, whoever made it and
 whatever it is called (ADR 0132 point 5). A name that is taken by an object that does not match is
 *in the way*. A kind whose listing could not be read is *unknown*, never *missing*.
+
+A flow (step 3) is either the organisation's own, named on the group (``Wanted.foreign``: read and
+compared, never made), or OpenPlanner's, whose detail is the version it was made in: one of an
+earlier version is *out of date* (``Wanted.family``), not in the way.
 """
 
 import hashlib
@@ -57,6 +61,7 @@ class ObjectKind(StrEnum):
     QUEUE = "queue"
     CHANNEL = "channel"
     ASSET = "asset"
+    FLOW = "flow"
     ENTRY_POINT = "entry_point"
 
 
@@ -72,6 +77,10 @@ class ObjectState(StrEnum):
     its own groups ask two different objects under that name (``Wanted.conflict``)."""
     UNKNOWN = "unknown"
     """Its kind could not be read; nothing is said about it."""
+    OUTDATED = "outdated"
+    """It matches and OpenPlanner made it, in another version than the one wanted now (a flow
+    of an earlier release, or for fewer groups): it stays as it is, *Apply* neither replaces it
+    (ADR 0132 step 3b) nor makes a new object that refers to it."""
 
 
 class PlanProblem(StrEnum):
@@ -128,6 +137,10 @@ class Wanted:
             *Apply* makes it and the field is empty (ADR 0132 point 5); ``""``: none.
         conflict: Whether its groups ask two different things under this one name (a channel
             two kinds of task share): it is in the way of itself and never made.
+        foreign: Whether only the organisation makes it, whatever its name: a flow a group names
+            as its own (ADR 0132 point 6) is read and compared, never made.
+        family: The start of ``detail`` in every version OpenPlanner makes of it: a match whose
+            detail starts with it but differs is out of date, not in the way; ``""``: none.
     """
 
     kind: ObjectKind
@@ -139,10 +152,16 @@ class Wanted:
     spec: tuple[tuple[str, str], ...] = ()
     fills: str = ""
     conflict: bool = False
+    foreign: bool = False
+    family: str = ""
 
     def spec_value(self, key: str) -> str:
         """Return the value of ``key`` in ``spec``; ``""`` when it has none."""
-        return next((value for name, value in self.spec if name == key), "")
+        return next(iter(self.spec_values(key)), "")
+
+    def spec_values(self, key: str) -> list[str]:
+        """Return every value of ``key`` in ``spec``, in order (a flow's routes)."""
+        return [value for name, value in self.spec if name == key]
 
 
 @dataclass(frozen=True)
@@ -287,17 +306,22 @@ def _state(item: Wanted, inventory: Inventory, prefix: str) -> PlanLine:
     same_kind = [found for found in inventory.found if found.kind is item.kind]
     match = next((found for found in same_kind if found.match == item.match), None)
     if match is not None:
-        state = (
-            ObjectState.EXISTS
-            if not item.detail or match.detail == item.detail
-            else ObjectState.IN_THE_WAY
-        )
+        state = _matched(item, match)
         return PlanLine(item.kind, item.name, state, match.name, item.groups, own, match.ident)
     name = item.name.casefold()
     taken = next((found for found in same_kind if found.name.casefold() == name), None)
     if taken is not None:
         return PlanLine(item.kind, item.name, ObjectState.IN_THE_WAY, taken.name, item.groups, own)
     return PlanLine(item.kind, item.name, ObjectState.MISSING, None, item.groups, own)
+
+
+def _matched(item: Wanted, match: Found) -> ObjectState:
+    """Return the state of a wanted object that ``match`` matches: its detail decides."""
+    if not item.detail or match.detail == item.detail:
+        return ObjectState.EXISTS
+    if item.family and match.detail.startswith(item.family):
+        return ObjectState.OUTDATED
+    return ObjectState.IN_THE_WAY
 
 
 def plan_kinds(lines: Sequence[PlanLine]) -> list[tuple[ObjectKind, list[PlanLine]]]:
@@ -307,11 +331,6 @@ def plan_kinds(lines: Sequence[PlanLine]) -> list[tuple[ObjectKind, list[PlanLin
         for kind in ObjectKind
         if any(line.kind is kind for line in lines)
     ]
-
-
-APPLY_KINDS = frozenset(ObjectKind) - {ObjectKind.ENTRY_POINT}
-"""What *Apply* makes in step 2: everything but the entry points, which come with their flow in
-step 3 (ADR 0132, *Build status*)."""
 
 
 class ApplyOutcome(StrEnum):
@@ -432,20 +451,26 @@ def plan_digest(plan: ProvisioningPlan) -> str:
 def _shown(line: PlanLine) -> list[object]:
     """Return what the digest holds of one line."""
     item = line.wanted
-    made = [item.detail, item.groups, item.needs, item.spec, item.fills] if item else []
+    made = (
+        [item.detail, item.groups, item.needs, item.spec, item.fills, item.foreign, item.family]
+        if item
+        else []
+    )
     return [line.kind, line.name, line.state, line.found_name or "", *made]
 
 
 def to_create(plan: ProvisioningPlan) -> list[PlanLine]:
-    """Return the lines *Apply* makes, in order: missing, carrying the prefix, of ``APPLY_KINDS``.
+    """Return the lines *Apply* makes, in order: missing and carrying the prefix.
 
-    A name without the prefix (one a group chose) is the organisation's to make; an object in
-    the way is never touched.
+    A name without the prefix (one a group chose) is the organisation's to make, and so is a
+    flow a group names as its own (``Wanted.foreign``); an object in the way is never touched.
     """
     return [
         line
         for line in plan.lines
-        if line.state is ObjectState.MISSING and line.carries_prefix and line.kind in APPLY_KINDS
+        if line.state is ObjectState.MISSING
+        and line.carries_prefix
+        and not (line.wanted is not None and line.wanted.foreign)
     ]
 
 

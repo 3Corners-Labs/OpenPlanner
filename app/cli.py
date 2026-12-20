@@ -573,7 +573,7 @@ async def _wxcc_sample_flow(
     ids, found = await _wxcc_names(settings, channel, transport)
     if found is None:
         sys.stderr.write("channel not found in WxCC: link the flow to it in Flow Designer\n")
-    flow = sample_flow(f"openplanner_{group.slug}", routes, fallback, ids, found)
+    flow = sample_flow(f"openplanner_{group.slug}", routes, fallback, ids, [found] if found else [])
     unknown = sorted(({r.queue for r in routes} | {fallback}) - ids.keys())
     if unknown:
         sys.stderr.write(f"queue not found in WxCC, choose it in Flow Designer: {unknown}\n")

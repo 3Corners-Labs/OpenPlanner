@@ -11,8 +11,15 @@ published sample flows. It holds what the runbook asks of a flow (``docs/wxcc-sa
     Case openplannerGroup ─ <value> ─► Queue Contact <queue> ─► End Flow
                           └ default ─► Queue Contact <fallback queue> ─► End Flow
 
+A conversation (ADR 0123, a custom messaging task) queues at once, without the probe and the Screen
+Pop (``conversation=True``):
+
+    NewContact ─► Case openplannerGroup ─ <value> ─► Queue Contact <queue> ─► End Flow
+
 ``openplannerGroup`` is a flow variable that OpenPlanner fills through ``flowSettings``;
 ``kind`` and ``meetingLink`` come from the work item data in the start node's media payload.
+*Apply* imports this layout as OpenPlanner's flow (ADR 0132 step 3); ``wxcc-sample-flow`` prints
+it for an administrator who imports by hand.
 Set Contact Priority for direct calls is left to the admin: no export holds that activity's
 id. The flow carries routing values and queue names only, never participant data.
 """
@@ -57,6 +64,11 @@ EVENTS = (
     ),
 )
 """Event handlers every flow carries: (name, display name, specification id, icon)."""
+
+WORK_ITEM_CHANNEL = ("WORK_ITEM", "Work Item", "workItem")
+CUSTOM_MESSAGING_CHANNEL = ("CUSTOM_MESSAGING", "Custom Messaging", "customMessaging")
+"""A Queue Contact's channel type, its label, and the word ``associatedChannels`` uses. The
+messaging words follow the work item's; no flow of that kind has been exported yet."""
 
 # Layout of the canvas: a column per step (pixels).
 COLUMNS = (60, 330, 600, 900, 1170, 1470, 1740)
@@ -199,16 +211,19 @@ def _case(expression: str, values: Sequence[str]) -> dict[str, Any]:
     }
 
 
-def _queue(queue: str, queue_ids: Mapping[str, str]) -> dict[str, Any]:
-    """Return the properties of a Queue Contact on the Work Item queue ``queue``."""
+def _queue(
+    queue: str, queue_ids: Mapping[str, str], channel: tuple[str, str, str] = WORK_ITEM_CHANNEL
+) -> dict[str, Any]:
+    """Return the properties of a Queue Contact on ``queue``, of the channel type ``channel``."""
+    kind, label, _ = channel
     return {
         "activityId": "604b5eedf36fe105fe8dae31",
         "activityName": "queue-contact",
         "activityVersionNumber": 339,
         "activityType": "core",
-        "channelType": "WORK_ITEM",
-        "channelType:name": "Work Item",
-        "channelType_name": "Work Item",
+        "channelType": kind,
+        "channelType:name": label,
+        "channelType_name": label,
         "channelType:type": None,
         "channelType_type": None,
         "queueRadioGroup": "staticQueue",
@@ -311,7 +326,10 @@ def sample_flow(
     routes: Sequence[Route],
     fallback_queue: str,
     queue_ids: Mapping[str, str] | None = None,
-    channel: tuple[str, str] | None = None,
+    channels: Sequence[tuple[str, str]] = (),
+    *,
+    conversation: bool = False,
+    description: str = "OpenPlanner work items: probe, Screen Pop, queue per group",
 ) -> dict[str, Any]:
     """Return the sample flow for ``routes``, with ``fallback_queue`` on the default branch.
 
@@ -321,8 +339,12 @@ def sample_flow(
         fallback_queue: Queue of the default branch (a routing value without a branch).
         queue_ids: Id of each queue by name, from the organisation's configuration; a queue
             without an id is still shown by name and chosen again in Flow Designer.
-        channel: Id and name of the Work Item channel; the flow must name it, or Flow Designer
-            refuses its queues ("the channel type does not match what triggers the flow").
+        channels: Id and name of each channel that starts the flow; the flow must name them,
+            or Flow Designer refuses its queues ("the channel type does not match what triggers
+            the flow").
+        conversation: Whether the flow is for custom messaging tasks (ADR 0123): no probe, no
+            Screen Pop, queues of that channel type.
+        description: The flow's description; *Apply* writes its version in it (ADR 0132).
 
     Raises:
         ValueError: when a routing value occurs twice.
@@ -331,6 +353,7 @@ def sample_flow(
     if len(set(values)) != len(values):
         raise ValueError("duplicate routing value")
     ids = queue_ids or {}
+    channel = CUSTOM_MESSAGING_CHANNEL if conversation else WORK_ITEM_CHANNEL
     flow = _Flow()
     n = len(routes)
     flow.add(
@@ -348,6 +371,51 @@ def sample_flow(
         (COLUMNS[0], 40),
         ["out"],
     )
+    if not conversation:
+        _probe_and_screen_pop(flow)
+    flow.add(
+        "CaseGroup",
+        "enum-gateway",
+        "enum-gateway",
+        _case(f"{{{{{ROUTING_KEY}}}}}", values),
+        (COLUMNS[4], 40),
+        [*(str(i) for i in range(n)), "error", "default"],
+    )
+    for i, route in enumerate(routes):
+        flow.add(
+            f"Queue_{i}",
+            "action",
+            "action",
+            _queue(route.queue, ids, channel),
+            (COLUMNS[5], 40 + 140 * i),
+            ["default", "failure"],
+        )
+    flow.add(
+        "QueueDefault",
+        "action",
+        "action",
+        _queue(fallback_queue, ids, channel),
+        (COLUMNS[5], 40 + 140 * n),
+        ["default", "failure"],
+    )
+    flow.add("EndFlow", "end", "end", _end(), (COLUMNS[6], 40 + 70 * n), [])
+    if conversation:
+        flow.link("NewContact", "out", "CaseGroup")
+    else:
+        flow.link("NewContact", "out", "CaseKind")
+        flow.link("CaseKind", "0", "EndProbe")
+        flow.link("CaseKind", "default", "ScreenPopMeeting")
+        flow.link("ScreenPopMeeting", "default", "CaseGroup")
+    for i in range(n):
+        flow.link("CaseGroup", str(i), f"Queue_{i}")
+        flow.link(f"Queue_{i}", "default", "EndFlow")
+    flow.link("CaseGroup", "default", "QueueDefault")
+    flow.link("QueueDefault", "default", "EndFlow")
+    return _document(name, description, flow, [(*pair, channel[2]) for pair in channels])
+
+
+def _probe_and_screen_pop(flow: _Flow) -> None:
+    """Add a work item's first steps: the probe's own end (ADR 0082) and the Screen Pop."""
     flow.add(
         "CaseKind",
         "enum-gateway",
@@ -375,46 +443,17 @@ def sample_flow(
         (COLUMNS[3], 240),
         ["default"],
     )
-    flow.add(
-        "CaseGroup",
-        "enum-gateway",
-        "enum-gateway",
-        _case(f"{{{{{ROUTING_KEY}}}}}", values),
-        (COLUMNS[4], 40),
-        [*(str(i) for i in range(n)), "error", "default"],
-    )
-    for i, route in enumerate(routes):
-        flow.add(
-            f"Queue_{i}",
-            "action",
-            "action",
-            _queue(route.queue, ids),
-            (COLUMNS[5], 40 + 140 * i),
-            ["default", "failure"],
-        )
-    flow.add(
-        "QueueDefault",
-        "action",
-        "action",
-        _queue(fallback_queue, ids),
-        (COLUMNS[5], 40 + 140 * n),
-        ["default", "failure"],
-    )
-    flow.add("EndFlow", "end", "end", _end(), (COLUMNS[6], 40 + 70 * n), [])
-    flow.link("NewContact", "out", "CaseKind")
-    flow.link("CaseKind", "0", "EndProbe")
-    flow.link("CaseKind", "default", "ScreenPopMeeting")
-    flow.link("ScreenPopMeeting", "default", "CaseGroup")
-    for i in range(n):
-        flow.link("CaseGroup", str(i), f"Queue_{i}")
-        flow.link(f"Queue_{i}", "default", "EndFlow")
-    flow.link("CaseGroup", "default", "QueueDefault")
-    flow.link("QueueDefault", "default", "EndFlow")
+
+
+def _document(
+    name: str, description: str, flow: _Flow, channels: Sequence[tuple[str, str, str]]
+) -> dict[str, Any]:
+    """Return the flow document around ``flow``'s activities: variables, events, channels."""
     return {
         "version": 1,
         "flowType": "FLOW",
         "name": re.sub(r"\W", "_", name),
-        "description": "OpenPlanner work items: probe, Screen Pop, queue per group",
+        "description": description,
         "comment": "",
         "variables": [
             {
@@ -455,8 +494,8 @@ def sample_flow(
             {"name": "audioFile", "value": "", "type": "STRING", "group": "activityWait"},
             {"name": "delayTime", "value": "2000", "type": "INTEGER", "group": "activityWait"},
         ],
-        "associatedChannels": (
-            [{"channelType": "workItem", "id": channel[0], "name": channel[1]}] if channel else []
-        ),
+        "associatedChannels": [
+            {"channelType": word, "id": ident, "name": label} for ident, label, word in channels
+        ],
         "flowOutcome": None,
     }

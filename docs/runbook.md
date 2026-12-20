@@ -992,7 +992,7 @@ switch *staff_auto_suspend_enabled* off per organisation in the portal before up
 suspended person is reinstated on the staff page (*Staff*), by an administrator whose scope covers them, and gets a
 fresh period from that moment.
 
-## Creating an organisation's contact-center setup (ADR 0132 step 2)
+## Creating an organisation's contact-center setup (ADR 0132 steps 2 and 3)
 
 The page *Inrichting* under an organisation's contact-center card compares what its groups need
 with what its tenant holds. Its button *Apply* creates what is missing, through the
@@ -1003,6 +1003,15 @@ Off, the page only compares and says why. The Service App then needs `cjp:config
 reason. *Apply* never changes or deletes an object; it records what it made in
 `contact_center_objects`, so a later *Remove* (step 4) can only touch those. To stop all writing
 at once, set the switch back to `false` and restart `web`.
+
+Since step 3 *Apply* also imports OpenPlanner's flow for each task kind into the organisation's
+Flow Designer project, publishes it, and makes an entry point per asset that starts the group's
+flow. A group whose field *Eigen WxCC-flow* names a flow keeps that flow: OpenPlanner reads it by
+name and never imports, publishes or changes it; check its branches with **Check
+integration** on the group. When groups are added after the first *Apply*, OpenPlanner's flow shows as *out of
+date*: *Apply* does not yet publish a new version (step 3b) and makes no new entry point onto it,
+so give the new group its branch and entry point by hand in Control Hub. A flow that was imported
+but whose publish was refused is recorded; publish it in Flow Designer before the first task.
 
 ## Identity providers of organisations (ADR 0083)
 

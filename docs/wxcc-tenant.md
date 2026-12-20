@@ -358,6 +358,14 @@ policy (5000 characters, no attachments). They are constants in
   partial update with `teamIds`, `skillProfileId`, `multimediaProfileId`; emptying a profile
   with `null`), and a skills-based queue (`routingType` `SKILLS_BASED` with `queueRoutingType`
   `TEAM_BASED`, as in the reference's example).
+- *Apply*'s flows (ADR 0132 step 3): whether the API's `v2/flows:import` takes the document
+  `wxcc_sample_flow` writes (Flow Designer's own export format), whether `flows/{id}:publish`
+  publishes it as is, whether the flows listing answers under `/flows` or `/v2/flows`, and the
+  words of a custom messaging Queue Contact and of `associatedChannels` (`CUSTOM_MESSAGING`,
+  `customMessaging`, copied from the work item's). An entry point is made with its asset,
+  channel, flow and the service level, without `maximumActiveContacts`, which the tenant
+  refused on a work item queue; a custom messaging entry point gets `imiOrgType`. None of these
+  bodies has been sent to a tenant: a refusal shows the platform's reason on the page.
 - Whether an exported flow imports unchanged through the API, and which version label
   (`flowTagId`) an entry point made through the API gets: the executor sets the flow and
   leaves the label.

@@ -1642,6 +1642,12 @@ msgstr "WxCC business address"
 msgid "admin.field.wxcc_channel"
 msgstr "WxCC work item-kanaal"
 
+msgid "admin.field.wxcc_flow"
+msgstr "Eigen WxCC-flow (optioneel)"
+
+msgid "admin.field.wxcc_flow_hint"
+msgstr "Laat leeg voor de flow van OpenPlanner, die Toepassen bij de contactcenterinrichting van de organisatie importeert en publiceert. Vul hier alleen een flow in als de organisatie een eigen flow houdt: OpenPlanner controleert die dan en verandert hem nooit."
+
 msgid "admin.field.wxcc_routing_value"
 msgstr "Routeringswaarde voor de WxCC-flow"
 
@@ -15569,6 +15575,9 @@ msgstr "Stand"
 msgid "admin.provisioning.summary"
 msgstr "{exists} aanwezig, {missing} ontbreekt, {in_the_way} in de weg, {unknown} onbekend"
 
+msgid "admin.provisioning.summary_outdated"
+msgstr "{exists} aanwezig, {missing} ontbreekt, {in_the_way} in de weg, {unknown} onbekend, {outdated} verouderd"
+
 msgid "admin.provisioning.kind.skill"
 msgstr "Skills"
 
@@ -15590,6 +15599,9 @@ msgstr "Kanalen"
 msgid "admin.provisioning.kind.asset"
 msgstr "Assets"
 
+msgid "admin.provisioning.kind.flow"
+msgstr "Flows"
+
 msgid "admin.provisioning.kind.entry_point"
 msgstr "Entry points"
 
@@ -15605,6 +15617,9 @@ msgstr "In de weg"
 msgid "admin.provisioning.state.unknown"
 msgstr "Onbekend"
 
+msgid "admin.provisioning.state.outdated"
+msgstr "Verouderd"
+
 msgid "admin.provisioning.column.name"
 msgstr "Naam"
 
@@ -15619,6 +15634,12 @@ msgstr "Groepen"
 
 msgid "admin.provisioning.hand_named"
 msgstr "Naam uit de groep, zonder prefix"
+
+msgid "admin.provisioning.own_flow"
+msgstr "Eigen flow van de groep: OpenPlanner controleert die en maakt of wijzigt hem nooit"
+
+msgid "admin.provisioning.outdated_hint"
+msgstr "Door OpenPlanner gemaakt voor minder groepen of een eerdere release. Toepassen vervangt hem nog niet en maakt er geen nieuw entry point op: geef een groep zonder tak erin die tak en het entry point met de hand in Control Hub."
 
 msgid "admin.provisioning.problem.no_connection"
 msgstr "Deze organisatie heeft geen eigen contactcenterkoppeling. Leg die eerst vast op de kaart Contactcenter."

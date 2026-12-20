@@ -123,9 +123,41 @@ def test_a_routing_value_twice_is_refused() -> None:
 
 def test_the_flow_names_its_channel_and_a_valid_flow_name() -> None:
     # Flow Designer refused the queues without the channel, and a name with a hyphen (2026-11-02).
-    flow = sample_flow("openplanner_acme-groep1", ROUTES, "q", channel=("ch-9", "videoafspraak"))
+    flow = sample_flow("openplanner_acme-groep1", ROUTES, "q", channels=[("ch-9", "videoafspraak")])
 
     assert flow["associatedChannels"] == [
         {"channelType": "workItem", "id": "ch-9", "name": "videoafspraak"}
     ]
     assert flow["name"] == "openplanner_acme_groep1"
+
+
+def test_a_conversation_flow_queues_at_once_on_custom_messaging_queues() -> None:
+    flow = sample_flow(
+        "DEMO_openplanner_chat_flow",
+        ROUTES,
+        "ORG_fallback",
+        channels=[("ch-2", "chat")],
+        conversation=True,
+        description="OpenPlanner flow 1 abc",
+    )
+
+    names = {activity["name"] for activity in flow["process"]["activities"].values()}
+    assert "ScreenPopMeeting" not in names
+    assert "CaseKind" not in names
+    queues = [
+        a["properties"]
+        for a in flow["process"]["activities"].values()
+        if a["properties"].get("activityName") == "queue-contact"
+    ]
+    assert {q["channelType"] for q in queues} == {"CUSTOM_MESSAGING"}
+    starts = [
+        link
+        for link in flow["process"]["links"]
+        if flow["process"]["activities"][link["sourceActivityId"]]["name"] == "NewContact"
+    ]
+    (start,) = starts
+    assert flow["process"]["activities"][start["targetActivityId"]]["name"] == "CaseGroup"
+    assert flow["associatedChannels"] == [
+        {"channelType": "customMessaging", "id": "ch-2", "name": "chat"}
+    ]
+    assert flow["description"] == "OpenPlanner flow 1 abc"

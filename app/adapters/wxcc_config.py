@@ -531,14 +531,30 @@ async def fetch_config(
     return WxccConfig(tuple(channels), tuple(assets), tuple(entry_points), tuple(queues), flows)
 
 
-async def _flow(get: Get, base_url: str, org_id: str, flow_id: str) -> FlowSummary | None:
-    """Export the latest version of a flow; ``None`` when it cannot be read."""
-    url = f"{base_url.rstrip('/')}/{org_id}/project/{PROJECT_ID}/v2/flows/{flow_id}:export"
-    response = await get(url, {"version": "latest"})
+def flows_address(base_url: str, org_id: str) -> str:
+    """Return where an organisation's flows live: its project in Flow Designer's API.
+
+    The one place that builds it, for the check's export and provisioning's import (ADR 0132).
+    """
+    return f"{base_url.rstrip('/')}/{org_id}/project/{PROJECT_ID}"
+
+
+async def export_flow(get: Get, flows: str, flow_id: str) -> dict[str, Any] | None:
+    """Return the latest version of a flow's document; ``None`` when it cannot be read."""
+    response = await get(f"{flows}/v2/flows/{flow_id}:export", {"version": "latest"})
     if response.status_code != 200:
         return None
-    doc = response.json()
-    return parse_flow(doc) if isinstance(doc, dict) else None
+    try:
+        doc = response.json()
+    except ValueError:
+        return None
+    return doc if isinstance(doc, dict) else None
+
+
+async def _flow(get: Get, base_url: str, org_id: str, flow_id: str) -> FlowSummary | None:
+    """Export the latest version of a flow; ``None`` when it cannot be read."""
+    doc = await export_flow(get, flows_address(base_url, org_id), flow_id)
+    return parse_flow(doc) if doc is not None else None
 
 
 async def _list(get: Get, url: str, attributes: str | None) -> list[dict[str, Any]]:

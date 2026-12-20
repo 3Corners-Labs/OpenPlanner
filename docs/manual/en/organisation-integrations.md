@@ -328,7 +328,7 @@ these services, so staff answer in the contact center's desktop only.
 
 With a connection of its own, the card shows the link **View the setup**. That page sets what this
 organisation's groups need in the contact center beside what is already there: skills, multimedia
-profile, site, teams, queues, channels, assets and entry points. Opened, the page shows only what
+profile, site, teams, queues, channels, assets, flows and entry points. Opened, the page shows only what
 is needed. **Compare with the contact center** reads the contact center, with the organisation's
 own Service App, and shows for each object whether it is there. Comparing creates, changes and
 deletes nothing; **Apply** (below) makes what is missing.
@@ -339,7 +339,9 @@ What OpenPlanner needs follows from its own data:
 - a team and a queue for each group that passes appointments to the contact center (a work item
   queue, or for a conversation a custom messaging queue);
 - a channel per kind of task: the channel the group names, else a channel with the prefix;
-- an asset and an entry point per channel and business address.
+- an asset and an entry point per channel and business address;
+- a flow per kind of task: OpenPlanner's flow, with a branch per group to its queue, unless the
+  group names a flow of its own in *WxCC flow of its own* on its contact-center fields.
 
 Every name starts with the **prefix**. You choose it on the card, under **Prefix**: 2 to 20
 characters, only upper-case letters A-Z, digits and `_` (no `-`). Without a choice it is the
@@ -347,9 +349,11 @@ organisation's short name in upper case, without `-` (`acme-demo` becomes `ACMED
 equals another organisation's, continues it with `_` (`ACME_2` beside `ACME`) or is continued by it
 with `_` is refused: OpenPlanner would otherwise take the other's objects for its own. Once **Apply**
 has made an object, the prefix is fixed; the card then shows it without a form. A channel a group
-names itself keeps that name; the page marks it *Name from the group, without the prefix*.
+names itself keeps that name; the page marks it *Name from the group, without the prefix*. A
+flow a group names is marked *The group's own flow*: OpenPlanner reads it by name and never makes,
+imports or changes it.
 
-Each object shows one of four words:
+Each object shows one of five words:
 
 - **Present**: the contact center has an object that matches it. An asset counts as present when
   there is an asset on the group's channel with the group's business address, whatever it is
@@ -359,6 +363,9 @@ Each object shows one of four words:
   example a channel that is not a work item channel).
 - **Unknown**: the contact center did not let this part be read. It needs `cjp:config_read` and the
   Contact Center admin role.
+- **Out of date**: OpenPlanner's flow is there, made for fewer groups or by an earlier release.
+  Apply does not replace it yet and makes no new entry point onto it; give a group without its
+  branch that branch and its entry point by hand in Control Hub.
 
 A group without a business address needs no asset yet: you choose the address, on the group.
 
@@ -371,9 +378,11 @@ The Service App then needs `cjp:config_write` next to `cjp:config_read`; without
 contact center refuses the first object and the result shows its reason.
 
 Apply makes each object that is **Missing** and carries the prefix, in the order of the page:
-skills, multimedia profile, site, teams, queues, channels and assets. It changes and deletes
-nothing that exists, and leaves an object **In the way** and a name from the group alone. Entry
-points come later, with their flow. The values an object gets are under
+skills, multimedia profile, site, teams, queues, channels, assets, flows and entry points. It
+changes and deletes nothing that exists, and leaves an object **In the way**, a name from the group
+and a group's own flow alone. OpenPlanner's flow is imported into the organisation's Flow Designer
+and published; an entry point starts the flow of its groups, so groups that share a business
+address must choose the same flow. The values an object gets are under
 *Overview › Settings › Contact center setup*: a queue's service level threshold and longest wait,
 and how many work items and conversations an agent handles at once. The queue of a group with a
 service that requires skills with a contact-center code routes on skills; the others to the agent

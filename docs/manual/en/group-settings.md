@@ -349,6 +349,15 @@ was created but no *task:new* came back, look at the **Webhooks** part of the sa
 The name of the work item channel in Webex Contact Center, as the contact-centre administrator
 set it up ([Setting up the contact center](contact-center-setup.md), step 2).
 
+<!-- field: wxcc_flow -->
+### WxCC flow of its own (optional)
+
+Leave it empty and the group uses OpenPlanner's flow, which **Apply** on the organisation's
+contact-center setup imports and publishes ([Connections](organisation-integrations.md),
+*Setup*). Name a flow here only when the organisation keeps a flow of its own: OpenPlanner then
+starts the group's entry point on it, checks it with **Check integration**, and never imports,
+publishes or changes it.
+
 <!-- field: wxcc_routing_value -->
 ### Routing value for the WxCC flow
 
