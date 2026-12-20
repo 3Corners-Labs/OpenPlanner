@@ -195,6 +195,7 @@ async def test_a_platform_text_table_that_cannot_be_read_keeps_only_its_own_last
 
     uow.state.organisation_texts[1] = {("nl", "booked.text"): "Nieuw"}
     uow.state.global_texts = {("nl", "greeting"): "Nieuw globaal"}
+    uow.state.languages = {"de": Language("de", "Deutsch", True)}
 
     async def broken(self: object) -> dict[tuple[str, str], str]:
         raise RuntimeError("no such table")
@@ -205,6 +206,7 @@ async def test_a_platform_text_table_that_cannot_be_read_keeps_only_its_own_last
 
     assert source.get("nl", "booked.text", 1) == "Nieuw"  # the organisation layer still loads
     assert source.get("nl", "greeting", None) == "Oud"  # the platform layer keeps its last copy
+    assert dict(source.languages()) == {"de": "Deutsch"}  # the language list still loads
 
 
 async def test_a_save_announced_while_a_refresh_reads_is_read_again_at_once(
@@ -283,6 +285,7 @@ async def test_languages_that_cannot_be_read_keep_their_last_copy_and_the_other_
     source = _source(uow, ticker)
     await source.refresh()
     uow.state.organisation_texts[1] = {("nl", "booked.text"): "Nieuw"}
+    uow.state.global_texts = {("nl", "greeting"): "Nieuw globaal"}
 
     async def broken(self: object) -> list[Language]:
         raise RuntimeError("no such table")
@@ -292,4 +295,5 @@ async def test_languages_that_cannot_be_read_keep_their_last_copy_and_the_other_
     await source.refresh()  # does not raise
 
     assert source.get("nl", "booked.text", 1) == "Nieuw"
+    assert source.get("nl", "greeting", None) == "Nieuw globaal"  # its own table still loads
     assert dict(source.languages()) == {"de": "Deutsch"}

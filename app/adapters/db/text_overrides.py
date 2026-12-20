@@ -93,17 +93,21 @@ class CachedTextOverrides:
                 texts = await tx.get_all_organisation_texts()
                 group_terms = await tx.get_all_group_terms()
                 global_texts, languages = self._global, self._languages
-                try:  # the newest tables (migrations 0128, 0129): a failure here must not stop
-                    global_texts = await tx.get_global_texts()  # the other texts
+                try:  # the newest tables (migrations 0128, 0129): each keeps its own last copy
+                    global_texts = await tx.get_global_texts()  # when its read fails, and a
+                except Exception as exc:  # failure never stops the other texts (e.g. not migrated)
+                    log.warning("i18n.global_texts_refresh_failed", error=type(exc).__name__)
+                try:
                     languages = {
                         language.code: language.autonym
                         for language in await tx.get_languages()
                         if language.enabled
                     }
-                except Exception as exc:  # e.g. a table not migrated yet
+                except Exception as exc:
                     log.warning("i18n.global_texts_refresh_failed", error=type(exc).__name__)
-            # All four or none, and only when no save announced itself while the tables were
-            # read: those rows may be older than the save, and a newer read must not be replaced.
+            # Each table is replaced whole or kept, and only when no save announced itself while
+            # the tables were read: those rows may be older than the save, and a newer read must
+            # not be replaced.
             if seen == self._invalidations:
                 self._texts, self._group_terms, self._global = texts, group_terms, global_texts
                 self._languages = languages
