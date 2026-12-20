@@ -6,8 +6,10 @@ import re
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 
+from app.admin.help_routes import KIND_LABELS
 from app.admin.routes import PUBLIC_ADMIN_PATHS
 from app.config import Settings
+from app.domain.release_notes import Kind
 from app.main import create_app
 from app.web.help import topic_for_path
 from tests.support.admin_site import (
@@ -139,8 +141,47 @@ async def test_release_notes_mark_the_running_release(site: Site) -> None:
     page = response.text
     assert '<h2 id="release-0-6-0">0.6.0 <span class="chip">Draait hier</span></h2>' in page
     assert 'href="#release-0-6-0"' in page
-    assert '<div lang="en">' in page
+    assert page.count("Draait hier") == 2  # in the list of versions and at the heading
     assert 'href="/admin/help"' in page  # the help stays the active entry
+
+
+async def test_release_notes_are_in_the_admins_language_by_kind(site: Site) -> None:
+    """ADR 0144: the notes for readers, Dutch by default, with the older changelog below."""
+    set_settings(site, app_version="0.6.0")
+    await site.login_as(GROUP_ADMIN)
+
+    dutch = (await site.client.get("/admin/help/release-notes")).text
+    english = (await site.client.get("/admin/help/release-notes?lang=en")).text
+
+    section = dutch[dutch.index('<h2 id="release-0-6-0">') :]
+    section = section[: section.index("</section>")]
+    assert "<h3>Nieuw</h3>" in section
+    assert "<summary>Volledige changelog van deze versie (Engels)</summary>" in section
+    assert '<div lang="en">' in section
+    assert "<h3>New</h3>" in english
+    assert "<h3>Nieuw</h3>" not in english
+    assert 'href="https://openplanner.nl/release-notes/"' in dutch
+    assert "Alle versies, ook nieuwere dan deze installatie, op de website" in dutch
+
+
+async def test_release_notes_link_no_public_page_when_none_is_set(site: Site) -> None:
+    set_settings(site, app_version="0.6.0", release_notes_url=None)
+    await site.login_as(GROUP_ADMIN)
+
+    page = (await site.client.get("/admin/help/release-notes")).text
+
+    assert 'href="https://openplanner.nl/release-notes/' not in page
+    assert "op de website" not in page
+
+
+async def test_a_candidate_without_notes_of_its_own_says_so(site: Site) -> None:
+    set_settings(site, app_version="0.6.1-rc.9")
+    await site.login_as(GROUP_ADMIN)
+
+    page = (await site.client.get("/admin/help/release-notes")).text
+
+    assert "Deze releasekandidaat bracht zelf geen notities." in page
+    assert "<code>0.6.1-rc.9</code>" in page
 
 
 async def test_a_development_build_marks_no_release(site: Site) -> None:
@@ -151,6 +192,7 @@ async def test_a_development_build_marks_no_release(site: Site) -> None:
 
     assert "development build" in page
     assert "Runs here" not in page
+    assert "This release candidate brought no notes" not in page
 
 
 async def test_components_list_the_installed_packages_with_version_and_licence(site: Site) -> None:
@@ -184,3 +226,7 @@ async def test_the_transparency_pages_need_a_portal_login(site: Site) -> None:
         response = await site.client.get(path)
 
         assert response.status_code in {302, 303, 401}
+
+
+def test_every_kind_of_note_has_its_heading() -> None:
+    assert set(KIND_LABELS) == set(Kind)

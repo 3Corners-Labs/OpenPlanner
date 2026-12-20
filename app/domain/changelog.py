@@ -1,15 +1,17 @@
 """The shape of ``CHANGELOG.md``: one ``##`` section per release, newest first.
 
-This module is the one reader and writer of that shape. The release PR (``scripts/release_pr.py``)
-releases the unreleased section and merges the sections of a maintenance line; the portal's release
-notes (``app.web.release_notes``) show the sections. A release is ``## 0.6.0 (2026-11-14)`` (the
-date may be missing in old entries), and what merged after the last release is ``## Unreleased``.
-Any other ``##`` heading, and a ``##`` line inside a fenced code block, is part of the section above
-it, so splitting never drops text.
+This module is the one reader and writer of that shape. The release PR
+(``scripts/release_pr.py``) writes the release's notes into the unreleased section
+(``with_notes``, ADR 0144), releases it and merges the sections of a maintenance line; the
+portal's release notes (``app.web.release_notes``) show the sections of the releases from
+before those notes. A release is ``## 0.6.0 (2026-11-14)`` (the date may be missing in old
+entries), and what merged after the last release is ``## Unreleased``. Any other ``##``
+heading, and a ``##`` line inside a fenced code block, is part of the section above it, so
+splitting never drops text.
 """
 
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import date
 
 from app.domain.updates import Version
@@ -97,11 +99,19 @@ def split(text: str) -> tuple[str, tuple[Section, ...]]:
     return "".join(head), tuple(Section(v, d, "".join(body)) for v, d, body in sections)
 
 
+def _joined(title: str, *bodies: str) -> str:
+    """Return one section: its heading, then the bodies that have text, a blank line between."""
+    parts = [title, *(body.strip() for body in bodies if body.strip())]
+    return "\n\n".join(parts) + "\n\n"
+
+
 def release(text: str, version: str, released: str) -> str:
     """Return ``text`` with its unreleased section released as ``version`` on ``released``.
 
     The section's heading becomes ``heading(version, released)`` and a fresh, empty
-    ``## Unreleased`` goes above it.
+    ``## Unreleased`` goes above it. A release that has its section already, because it is
+    prepared a second time, keeps that section and gets what is unreleased now at its end,
+    under the new date.
 
     Raises:
         ValueError: The changelog has no unreleased section.
@@ -110,23 +120,35 @@ def release(text: str, version: str, released: str) -> str:
     for index, section in enumerate(sections):
         if section.version is None:
             body = section.text.partition("\n")[2]
-            done = f"{UNRELEASED}\n\n{heading(version, released)}\n{body}"
-            rest = "".join(s.text for s in sections[index + 1 :])
-            return head + "".join(s.text for s in sections[:index]) + done + rest
+            before = "".join(s.text for s in sections[:index])
+            later = sections[index + 1 :]
+            number = Version.parse_release(version)
+            if not any(s.version == number for s in later):
+                done = f"{UNRELEASED}\n\n{heading(version, released)}\n{body}"
+                return head + before + done + "".join(s.text for s in later)
+            rest = "".join(
+                _joined(heading(version, released), s.body, body) if s.version == number else s.text
+                for s in later
+            )
+            return f"{head}{before}{UNRELEASED}\n\n{rest}".rstrip("\n") + "\n"
     raise ValueError("CHANGELOG.md has no `## Unreleased` heading")
 
 
-def section_of(sections: tuple[Section, ...], running: Version | None) -> Section | None:
-    """Return the section that describes the running version, if the changelog has one.
+def with_notes(text: str, notes: str) -> str:
+    """Return ``text`` with ``notes`` at the end of its unreleased section (ADR 0144).
 
-    A release is its own section. A release candidate is the section of its number once the
-    release PR wrote it, and before that the unreleased section, when that says anything. A
-    build without a version has none.
+    ``notes`` is the section body the release notes give (``app.domain.release_notes``);
+    without notes the text stays as it is.
+
+    Raises:
+        ValueError: The changelog has no unreleased section.
     """
-    if running is None:
-        return None
-    number = replace(running, candidate=None)
-    own = next((s for s in sections if s.version == number), None)
-    if own is not None or not running.is_candidate:
-        return own
-    return next((s for s in sections if s.version is None and s.body), None)
+    if not notes:
+        return text
+    head, sections = split(text)
+    for index, section in enumerate(sections):
+        if section.version is None:
+            joined = f"{section.text.rstrip()}\n\n{notes}\n\n"
+            rest = "".join(s.text for s in sections[index + 1 :])
+            return head + "".join(s.text for s in sections[:index]) + joined + rest
+    raise ValueError("CHANGELOG.md has no `## Unreleased` heading")

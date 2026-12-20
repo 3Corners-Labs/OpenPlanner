@@ -19,7 +19,7 @@ from app.domain.retention_sweep import SweepResult
 from app.domain.storage import StorageLimits
 from app.jobs.housekeeping import Housekeeping
 from tests.fakes.clock import FixedClock
-from tests.fakes.persistence import InMemoryUnitOfWork, State
+from tests.fakes.persistence import BrokenUnitOfWork, InMemoryUnitOfWork, State
 from tests.fakes.storage import Disk
 from tests.support.database import migrated_database
 
@@ -73,13 +73,6 @@ async def test_a_degraded_volume_is_logged_on_change_then_hourly(engine: AsyncEn
         "free_space_critical",
         "",
     ]
-
-
-class BrokenUnitOfWork(InMemoryUnitOfWork):
-    """Fails every write, like a disk that is full."""
-
-    def locked(self):  # type: ignore[no-untyped-def]
-        raise OSError("disk full")
 
 
 async def test_the_log_does_not_depend_on_the_database(engine: AsyncEngine) -> None:

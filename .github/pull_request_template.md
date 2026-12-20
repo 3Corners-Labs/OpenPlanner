@@ -25,6 +25,7 @@
 - [ ] `make check` green
 - [ ] Label `ci:full` set if this touches authorisation, navigation, templates or the widget (ADR 0058)
 - [ ] Auto-merge enabled; if the *decision gate* is red, this PR changes a decision and waits for the product owner's label `po:approved` (ADR 0078)
+- [ ] Release note added in `docs/release-notes/unreleased/` (nl and en) for a `feat`, `fix`, `security` or `perf` change, or the line `Release note: none (reason)` in this description (ADR 0144)
 - [ ] Screenshots for UI changes
 - [ ] i18n checked (nl/en)
 - [ ] Manual updated for every admin screen this PR adds or changes (`docs/manual/`, ADR 0033)
