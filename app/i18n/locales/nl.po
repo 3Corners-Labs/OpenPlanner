@@ -14467,7 +14467,7 @@ msgid "trial.page.open"
 msgstr "Proefgesprek starten"
 
 msgid "callpage.test.start_body"
-msgstr "Controleer uw camera, microfoon en luidsprekers vóór uw afspraak, en hoor uzelf. Er is niemand in dit gesprek en er wordt niets opgenomen."
+msgstr "Controleer uw camera, microfoon en luidsprekers vóór uw afspraak, en hoor uzelf. Er is niemand in dit gesprek. De echotest neemt uw stem alleen in uw browser op, en er wordt niets verstuurd of bewaard."
 
 msgid "callpage.test.check_body"
 msgstr "Kies uw apparaten en kijk naar de balk terwijl u praat. Probeer daarna de echotest hieronder."

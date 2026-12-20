@@ -18,7 +18,7 @@ from datetime import datetime
 
 from app.domain.booking import Booking, TrialCall
 from app.domain.call_client import UsesCallPage, redirect_client
-from app.domain.calls import EventKind
+from app.domain.calls import OWN_PAGE, EventKind
 from app.domain.calls import join_link as client_link
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.integration import IntegrationService
@@ -42,9 +42,6 @@ from app.domain.trial_call import (
     trial_state,
 )
 from app.domain.video_choice import VideoChoice, joins
-
-OWN_PAGE = "own_page"
-"""The detail of the ``trial_joined`` event of a test call in the call page (ADR 0133)."""
 
 
 @dataclass(frozen=True)

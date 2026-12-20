@@ -67,6 +67,8 @@ Webex site rule, and can say more than the trial does.
 5. **What the booking records.** The participant opening the test call is one event on the
    booking's timeline (`trial_joined`, detail `own_page`), written once per booking, as today. No
    answer to the echo question is recorded: it is the participant's own check.
+   The event makes no usage fact: metric T1 counts trial meetings joined (ADR 0071, 0076), and
+   the test call joins none (`call_facts` skips detail `own_page`).
 6. **A service whose participants join through Webex's page keeps ADR 0071** unchanged: a
    separate Webex meeting, outside the meeting policy of ADR 0045 (that ADR leaves it out, so its
    fixed lobby and its site floor apply to appointments only). Where the site's floor keeps such a

@@ -499,6 +499,10 @@ class OpeningTextError(ValueError):
 MESSAGING_NOT_CONFIGURED = "messaging_not_configured"
 """``IntegrationError`` code: the platform refused a conversation because its messaging feature
 or channel is not set up for the organisation (a 403). Never a reason to send a form task."""
+OWN_PAGE = "own_page"
+"""The detail of the ``trial_joined`` event of a test call in the call page (ADR 0133): no meeting
+was joined, so it makes no trial fact."""
+
 CONVERSATION_OPEN = "conversation_open"
 """``IntegrationError`` code: the platform already holds an open conversation for this
 appointment's participant identifier and refused a second one (ADR 0123 point 8)."""

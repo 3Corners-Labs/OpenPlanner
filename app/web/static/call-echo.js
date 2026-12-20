@@ -90,7 +90,18 @@
       return useSpeaker().then(function () {
         if (mine !== session) return;
         source.start();
-        return output.play().catch(function () {});
+        return output.play().catch(function () {
+          // The browser refused to play the recording: the question would ask about a sound that never came.
+          if (mine !== session) return;
+          source.onended = null;
+          try {
+            source.stop();
+          } catch (ignored) {
+            // not started
+          }
+          show("trouble");
+          app.say("say_echo_trouble");
+        });
       });
     });
   }
@@ -174,7 +185,7 @@
     );
     startButton = block.querySelector("[data-call-echo-start]");
     output = block.querySelector("[data-call-echo-audio]");
-    supported = Boolean(window.MediaRecorder && window.AudioContext);
+    supported = Boolean(window.MediaRecorder && app.AudioContextClass);
     startButton.addEventListener("click", begin);
     block.querySelectorAll("[data-call-echo-again]").forEach(function (button) {
       button.addEventListener("click", begin);

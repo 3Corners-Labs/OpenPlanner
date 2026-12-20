@@ -14454,7 +14454,7 @@ msgid "trial.page.open"
 msgstr "Start the trial call"
 
 msgid "callpage.test.start_body"
-msgstr "Check your camera, microphone and speakers before your appointment, and hear yourself. Nobody is in this call and nothing is recorded."
+msgstr "Check your camera, microphone and speakers before your appointment, and hear yourself. Nobody is in this call. The echo test records your voice in your browser only, and nothing is sent or kept."
 
 msgid "callpage.test.check_body"
 msgstr "Choose your devices and look at the bar while you talk. Then try the echo test below."

@@ -29,6 +29,7 @@ from app.domain.booking_facts import BookingFacts, keyed
 from app.domain.calls import (
     CONVERSATION_OPEN,
     MESSAGING_NOT_CONFIGURED,
+    OWN_PAGE,
     CallState,
     CallStatus,
     EventKind,
@@ -162,6 +163,8 @@ def call_facts(
         return [keyed(FactKind.CALL_WAITING_LEFT, b, at, reason_code=reason, value_seconds=wait)]
     if kind in _FAILURES:
         return _failed(kind, b, before, at, detail)
+    if kind is EventKind.TRIAL_JOINED and detail == OWN_PAGE:
+        return []  # the test call in our page joins no meeting (ADR 0133): no trial fact
     if kind in FIRST_ONLY and not first_of_kind:
         return []
     if kind is EventKind.TRIAL_ENTERED and detail == _HOST:

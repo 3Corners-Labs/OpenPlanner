@@ -14,7 +14,7 @@ from app.domain.call_facts import (
     failure_code,
     needs_load,
 )
-from app.domain.calls import CallStatus, EventKind, apply_event, new_status
+from app.domain.calls import OWN_PAGE, CallStatus, EventKind, apply_event, new_status
 from app.domain.scheduling import DispatchKind
 from app.domain.usage import ActorClass, FactKind, hour_of
 
@@ -250,6 +250,12 @@ def test_trial_events_make_trial_facts(event: EventKind, fact_kind: FactKind) ->
     (fact,) = call_facts(event, _b(), status, status, T0)
 
     assert fact.kind is fact_kind
+
+
+def test_a_test_call_in_the_page_makes_no_trial_fact() -> None:
+    status = new_status(1)
+
+    assert call_facts(EventKind.TRIAL_JOINED, _b(), status, status, T0, OWN_PAGE) == []
 
 
 def test_a_trial_step_counts_once_per_booking_but_a_failure_every_time() -> None:
