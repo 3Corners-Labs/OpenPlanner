@@ -210,6 +210,11 @@ op; tot die tijd zegt het blok dat, en na vernieuwen van de pagina ziet u het re
 - **Geen leesbaar rapport**: de proxy is van vóór deze release of kan zijn rapport niet
   schrijven. Tot dan is de vertrouwde rand hier niet te wijzigen.
 
+**PROXY-protocol.** De load balancers op laag 4 die het adres van de bezoeker doorgeven met het
+PROXY-protocol (`PROXY_PROTOCOL_NETWORKS`). Van hen neemt de proxy het adres uit die header; een
+header van een ander adres weigert de verbinding. Deze lijst ziet u hier alleen: de
+serverbeheerder stelt hem in.
+
 **Vertrouwde rand.** De reverse proxies, WAF's en load balancers vóór de meegeleverde proxy,
 zoals de serverbeheerder ze noemt (`PROXY_TRUSTED_NETWORKS`). Van een aangevinkt netwerk neemt
 de proxy het adres van de bezoeker uit `X-Forwarded-For`. Vink een netwerk uit en sla op om het
@@ -303,26 +308,21 @@ document met verzegelde geheimen vraagt opnieuw om zijn wachtwoord. Een geheim m
 organisatie staat onder **Overzicht → Configuratie** van die organisatie. Elke toegepaste
 wijziging staat in het auditlog, zonder waarden, en u moet recent hebben ingelogd.
 
-**Als oud SQLite-pakket (nog één release gelezen).** Eerdere versies exporteerden de hele
-configuratie als SQLite-bestand. Die export is vervallen: gebruik hierboven **Document
-exporteren**. Een bestaand pakket kunt u nog één keer toepassen: kies het bestand in het
-SQLite-blok, vul de wachtwoordzin in en vink aan dat de configuratie van het platform wordt
-vervangen. Het pakket wordt omgezet in een document dat de configuratie van het platform
-vervangt, en dat document wordt net als elk ander gepland en toegepast, met uw rechten per
-wijziging. Wat in gebruik is, wordt nooit verwijderd: een team met afspraken, een actieve
-sluiting, een geaccepteerd tekort of API-toegang laat de hele import weigeren, met de reden op
-het scherm, en er wordt niets geschreven. Het pakket moet van dezelfde versie van OpenPlanner
-zijn. Medewerkers en het auditlog blijven. Na de import gelden de instellingen binnen tien
-seconden. De bootstrap-sleutels van de server (`SETTINGS_ENCRYPTION_KEY` en de andere twee)
-gaan nooit mee: elke installatie houdt haar eigen sleutels.
+**Het oude SQLite-pakket is vervallen.** Eerdere versies exporteerden de hele configuratie als
+SQLite-bestand, en de versies daarna konden er nog één lezen. Dat is voorbij: dit tabblad heeft
+geen SQLite-blok meer en geen release leest nog een pakket. Een pakket dat nog bestaat zet u één
+keer om op een installatie van release 0.6 (het draaiboek beschrijft hoe); exporteer het
+resultaat als document. De bootstrap-sleutels van de server (`SETTINGS_ENCRYPTION_KEY` en de
+andere twee) gaan nooit mee in een document: elke installatie houdt haar eigen sleutels. Na een
+toepassing gelden de instellingen binnen tien seconden.
 
-Elke toegepaste wijziging en elke import staat in het auditlog, zonder wachtwoordzin en zonder
-waarden. U moet kort geleden zijn ingelogd. Het grootste toegestane bestand is de
-platforminstelling *Maximale grootte van een configuratiepakket*.
+Elke toegepaste wijziging staat in het auditlog, zonder wachtwoordzin en zonder waarden. U moet
+kort geleden zijn ingelogd. Het grootste toegestane bestand is de platforminstelling *Maximale
+grootte van een configuratiedocument*.
 
 **Via de API.** Een pipeline kan hetzelfde doen zonder de portal: een API-client met het
 recht *Configuratiepakket exporteren en importeren* (`configuration:transfer`, te geven op
-**API-koppelingen**) haalt het pakket op en zet het neer met `GET` en `PUT
+**API-koppelingen**) haalt het document op en zet het neer met `GET` en `PUT
 /api/agent/v1/configuration`, de wachtwoordzin in een header. Dat recht geldt voor de hele
 installatie, ongeacht de organisatie en de teams van de client; geef het alleen aan een
 client voor het inrichten van installaties, nooit aan een bot. Dezelfde regels en hetzelfde

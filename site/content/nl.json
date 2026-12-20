@@ -864,11 +864,6 @@
         "adr": "0046",
         "title": "Medewerkers via SCIM",
         "text": "Medewerkers en rollen uit jullie directory, zonder ze in het portaal over te typen."
-      },
-      {
-        "adr": "0099",
-        "title": "Configuratie als document",
-        "text": "Een hele configuratie vergelijken en toepassen als één JSON-document, eerst met een plan van wat er verandert."
       }
     ],
     "all": "Al het openstaande werk op GitHub"

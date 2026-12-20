@@ -62,6 +62,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `TLS_PORTAL_POLL_SECONDS` | int | `10` | How often the proxy looks for a changed certificate from the portal (proxy.env, ADR 0072). |
 | `PROXY_STATUS_DIR` | path | `proxy-status` | The volume the bundled proxy writes its report to, read-only for web; what it applies of the portal's proxy settings, and why not (ADR 0129 step 2). |
 | `PROXY_TRUSTED_NETWORKS` | string | `""` | The reverse proxies, WAFs and load balancers in front of the bundled proxy (proxy.env, ADR 0129): addresses or CIDR ranges, at most 32, never a range of length 0. The widest trust there is: the portal can only stop trusting entries of it. |
+| `PROXY_PROTOCOL_NETWORKS` | string | `""` | The load balancers at layer 4 in front of the bundled proxy that send the PROXY protocol (proxy.env, ADR 0129 step 2b): addresses or CIDR ranges, at most 32, never a range of length 0. From them the visitor's address is the header's; a header from anyone else refuses the connection. Empty: no PROXY protocol is read. |
 | `PROXY_PORTAL_LOCKED` | string | `""` | What the host keeps to itself, so the proxy ignores the portal's value (proxy.env, ADR 0129 step 2): `networks`, `timeouts`, or `all`, space or comma separated. |
 | `PROXY_MAX_READ_HEADER_SECONDS` | int | `10` | The longest the proxy waits for a request's headers (proxy.env, ADR 0129 step 2); the portal can only shorten it. |
 | `PROXY_MAX_READ_BODY_SECONDS` | int | `30` | The longest the proxy takes to read a whole request (proxy.env, ADR 0129 step 2); the portal can only shorten it. |
@@ -152,7 +153,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `SECURITY_EVENT_MAX_SOURCES` | int | `1000` | 10–100000 | `settings.platform.manage` | Windows (kind of event × caller) a process keeps; beyond that, callers count as many (ADR 0053). |
 | `AUDIT_EXPORT_MAX_ROWS` | int | `100000` | 1000–1000000 | `settings.platform.manage` | Most rows one CSV export of the audit log may hold; more is refused (ADR 0040). |
 | `MAX_FONT_UNPACKED_BYTES` | int | `2000000` | 256000–8000000 | `settings.platform.manage` | Largest unpacked size (WOFF2 totalSfntSize) of an uploaded font, in bytes (ADR 0092). |
-| `CONFIGURATION_PACKAGE_MAX_MB` | int | `64` | 1–512 | `settings.platform.manage` | Largest configuration package (MB) the portal and the API accept for import (ADR 0089). |
+| `CONFIGURATION_PACKAGE_MAX_MB` | int | `64` | 1–512 | `settings.platform.manage` | Largest configuration document (MB) the portal and the API accept (ADR 0089, ADR 0099). |
 | `CONFIGURATION_APPLY_MAX_CHANGES` | int | `500` | 1–10000 | `settings.platform.manage` | Most changes one configuration document may apply; a larger plan is refused (ADR 0099). |
 | `CONFIGURATION_REVIEW_MINUTES` | int | `30` | 5–240 | `settings.platform.manage` | Minutes the portal keeps an uploaded configuration document after its plan (ADR 0099). |
 | `AUDIT_EXPORT_MAX_DAYS` | int | `366` | 1–3660 | `settings.platform.manage` | Most days one CSV export of the audit log may cover (ADR 0040). |

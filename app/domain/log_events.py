@@ -1436,6 +1436,16 @@ _OPERATIONS = (
         _CHECK_HOST,
     ),
     _e(
+        "webhook.organisation_registered",
+        _SYS,
+        "info",
+        "organisation webhooks refused",
+        "{webhooks} webhooks of {organisation} were registered or updated; {refused} refused.",
+        "The button Webhooks registreren, or a new webhook secret, registered the video "
+        "platform's webhooks at the organisation's own address (ADR 0131 point 8): one set per "
+        "host account. The host accounts are not logged, only their count.",
+    ),
+    _e(
         "webhook.previous_secrets_removed",
         _SYS,
         "info",

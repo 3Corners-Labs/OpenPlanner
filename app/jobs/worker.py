@@ -38,6 +38,7 @@ from app.adapters.integrations import (
     build_integrations,
     sealed_connections,
     secret_box,
+    webex_connections,
     webex_fingerprint,
 )
 from app.adapters.keycloak_directory import DirectoryAddresses, directory_from_settings
@@ -364,6 +365,7 @@ async def run_worker(
             clock,
             sealed_connections(engine, settings),
             lambda: timedelta(minutes=live.settings.webhook_secret_overlap_minutes),
+            webex_connections(engine, settings),
         ).run,
         LoadService(
             uow, clock, "worker", lambda: timedelta(days=live.settings.load_retention_days)

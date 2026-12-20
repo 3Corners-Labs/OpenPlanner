@@ -157,7 +157,6 @@ class ErrorCode(StrEnum):
     CONFIGURATION_PLAINTEXT_DISABLED = "configuration_plaintext_disabled"
     CONFIGURATION_PLAINTEXT_UNCONFIRMED = "configuration_plaintext_unconfirmed"
     CONFIGURATION_PACKAGE_INVALID = "configuration_package_invalid"
-    CONFIGURATION_PACKAGE_VERSION = "configuration_package_version"
     CONFIGURATION_PACKAGE_TOO_LARGE = "configuration_package_too_large"
     CONFIGURATION_FORMAT_UNSUPPORTED = "configuration_format_unsupported"
     """ADR 0099: the document's ``format`` is not a version this release reads."""

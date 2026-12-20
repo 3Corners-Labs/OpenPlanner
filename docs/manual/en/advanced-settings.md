@@ -198,6 +198,11 @@ says so, and refreshing the page shows the result.
 - **No readable report**: the proxy predates this release or cannot write its report. Until
   then the trusted edge cannot be changed here.
 
+**PROXY protocol.** The load balancers at layer 4 that hand the visitor's address on with the
+PROXY protocol (`PROXY_PROTOCOL_NETWORKS`). From them the proxy takes the address from that
+header; a header from any other address refuses the connection. This list is shown here only: the
+server operator sets it.
+
 **Trusted edge.** Reverse proxies, WAFs and load balancers in front of the bundled proxy, as the
 server operator names them (`PROXY_TRUSTED_NETWORKS`). From a ticked network the proxy takes
 the visitor's address out of `X-Forwarded-For`. Untick a network and save to stop trusting it,
@@ -289,25 +294,21 @@ any part fails. A document holding sealed secrets asks for its passphrase again.
 own document is on **Overview → Configuration** of that organisation. Every applied change is
 in the audit log, without values, and you must have logged in recently.
 
-**As an old SQLite package (read for one release).** Earlier versions exported the whole
-configuration as a SQLite file. That export is gone: use **Export document** above. A package
-that already exists can still be applied once: choose the file in the SQLite block, enter its
-passphrase and tick that the platform's configuration will be replaced. The package is
-converted into a document that replaces the platform's configuration, and that document is
-planned and applied like any other, with your rights per change. What is in use is never
-deleted: a team with bookings, an active closure, a shortfall acceptance or API access makes
-the whole import refuse, with the reason on the screen, and nothing is written. The package
-must be from the same version of OpenPlanner. Staff and the audit log stay. After the import
-the settings apply within ten seconds. The server's bootstrap keys (`SETTINGS_ENCRYPTION_KEY`
-and the other two) never travel: every installation keeps its own.
+**The old SQLite package is gone.** Earlier versions exported the whole configuration as a
+SQLite file, and the versions after them could still read one. That is over: this tab has no
+SQLite block any more and no release reads a package. A package that still exists is converted
+once on an installation of release 0.6 (the runbook says how); export the result as a document.
+The server's bootstrap keys (`SETTINGS_ENCRYPTION_KEY` and the other two) never travel in a
+document: every installation keeps its own. After an apply the settings take effect within ten
+seconds.
 
-Every applied change and every import is in the audit log, without the passphrase and without
-values. You must have logged in recently. The largest file allowed is the platform setting
-*Largest configuration package*.
+Every applied change is in the audit log, without the passphrase and without values. You must
+have logged in recently. The largest file allowed is the platform setting *Largest configuration
+document*.
 
 **Through the API.** A pipeline can do the same without the portal: an API client with the
 scope *Export and import the configuration package* (`configuration:transfer`, granted on
-**API clients**) fetches and places the package with `GET` and `PUT
+**API clients**) fetches and places the document with `GET` and `PUT
 /api/agent/v1/configuration`, the passphrase in a header. That scope covers the whole
 installation, whatever organisation and teams the client has; grant it only to a client that
 provisions installations, never to a bot. The same rules and the same audit log apply, with
