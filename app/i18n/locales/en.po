@@ -9611,6 +9611,12 @@ msgstr "A flow that has never been active cannot be archived. A booking still re
 msgid "admin.form.error.configuration_pool_without_code"
 msgstr "A capacity pool has no code, so it cannot be addressed in a document. Archive it and add it again in the portal, which gives it a code."
 
+msgid "admin.form.error.plan_change_same"
+msgstr "The organisation already has this plan and term."
+
+msgid "admin.form.error.plan_change_does_not_fit"
+msgstr "The organisation has more services or staff members than this plan allows. Remove some first, or choose a larger plan."
+
 msgid "admin.settings.package.passphrase"
 msgstr "Passphrase"
 
