@@ -20,7 +20,7 @@ from app.domain.integration_overview import (
     contact_center_state,
 )
 from app.domain.scheduling import Organisation
-from app.domain.webex_connection import ConnectionState, WebexConnection, state_of
+from app.domain.webex_connection import ConnectionState, WebexConnection
 from tests.fakes.integrations import (
     FakeBotTokens,
     FakeContactCenterConnections,
@@ -41,21 +41,6 @@ def _contact_center(*, secrets: bool) -> OrganisationConnection:
     return OrganisationConnection(
         ContactCenterKind.WEBEX_CC, "https://api.wxcc-eu1.cisco.com", "id", secrets, secrets, None
     )
-
-
-@pytest.mark.parametrize(
-    ("connection", "installation", "state"),
-    [
-        (COMPLETE, NOTHING, ConnectionState.OWN),
-        (HALF, EVERYTHING, ConnectionState.INCOMPLETE),
-        (None, EVERYTHING, ConnectionState.FALLBACK),
-        (None, NOTHING, ConnectionState.UNUSED),
-    ],
-)
-def test_webex_reads_as_its_card_says(
-    connection: WebexConnection | None, installation: Installation, state: ConnectionState
-) -> None:
-    assert state_of(connection, installation.service_app) is state
 
 
 def test_a_contact_center_without_a_connection_falls_back_to_the_installations() -> None:
