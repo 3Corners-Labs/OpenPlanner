@@ -1388,6 +1388,10 @@ class Transaction(Protocol):
         """Record the latest logout of ``subject``; unknown subjects are ignored."""
         ...
 
+    async def count_staff(self, scope: Scope, narrow: StaffFilter) -> int:
+        """Return how many people ``list_staff`` would return, without loading them."""
+        ...
+
     async def list_staff(self, scope: Scope, narrow: StaffFilter) -> list[StaffMember]:
         """Return the staff ``scope`` may see (``app.domain.staff.visible``), by name.
 

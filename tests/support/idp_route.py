@@ -68,9 +68,9 @@ def detour_pattern() -> str:
 
 
 def error_headers() -> dict[str, str]:
-    """Return the headers of every answer the proxy makes itself (``handle_errors``)."""
-    block = re.search(r"handle_errors \{\s*header \{(.*?)\n\t\t\}", CADDYFILE, re.DOTALL)
-    assert block, "no handle_errors header block in deploy/proxy/Caddyfile"
+    """Return the headers of every answer the proxy makes itself (the ``error_headers`` snippet)."""
+    block = re.search(r"\(error_headers\) \{\s*header \{(.*?)\n\t\}", CADDYFILE, re.DOTALL)
+    assert block, "no error_headers snippet in deploy/proxy/Caddyfile"
     found = {
         name: quoted or bare
         for name, quoted, bare in re.findall(

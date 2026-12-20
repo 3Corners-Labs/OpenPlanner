@@ -126,12 +126,13 @@ else
 fi
 export IDP_DIRECTIVE
 
-# edge_networks NAME VALUE: the edge's own addresses in the list NAME (ADR 0129), comma or space
-# separated, as one space-separated line: PROXY_TRUSTED_NETWORKS, the reverse proxies, WAFs and
-# load balancers in front whose X-Forwarded-For names the visitor, and PROXY_PROTOCOL_NETWORKS,
-# the load balancers at layer 4 that send the PROXY protocol. Only addresses and CIDR ranges, at
-# most 32, and never a range of length 0: trusting every address would let any visitor choose
-# theirs. Caddy itself refuses a malformed address.
+# edge_networks NAME VALUE: the addresses in the list NAME (ADR 0129), comma or space separated,
+# as one space-separated line: PROXY_TRUSTED_NETWORKS, the reverse proxies, WAFs and load
+# balancers in front whose X-Forwarded-For names the visitor, PROXY_PROTOCOL_NETWORKS, the load
+# balancers at layer 4 that send the PROXY protocol, and WEBHOOK_PROXY_NETWORKS (ADR 0124 point
+# 11), the sources a webhook may come from. Only addresses and CIDR ranges, at most 32, and never
+# a range of length 0: it matches every address, which would let any visitor choose theirs, or
+# make a list of nothing. Caddy itself refuses a malformed address.
 edge_networks() {
   ranges=$(printf '%s' "$2" | tr ',\t\n' '   ')
   count=0
@@ -142,8 +143,13 @@ edge_networks() {
     case $range in
       */*)
         prefix=${range##*/}
-        [ "$prefix" -gt 0 ] 2>/dev/null \
-          || fail "$1: $range trusts every address; name the edge's own addresses"
+        # A prefix length is digits, at most 3 and at most 128; anything else is no range at all.
+        case $prefix in
+          *[!0-9]* | ????*) fail "$1: $range is not an IP address or CIDR range" ;;
+        esac
+        [ "$prefix" -le 128 ] || fail "$1: $range is not an IP address or CIDR range"
+        [ "$prefix" -gt 0 ] \
+          || fail "$1: $range matches every address; name the networks you mean"
         ;;
     esac
     count=$((count + 1))
@@ -171,6 +177,58 @@ for range in $PROTOCOL_NETWORKS; do
   esac
   PROTOCOL_ALLOW="${PROTOCOL_ALLOW:+$PROTOCOL_ALLOW }$range"
 done
+
+# ADR 0124 point 11, the rule for /webhooks/* (the Caddyfile's webhook_rules). With
+# WEBHOOK_PROXY_NETWORKS only calls from those networks pass; the rest is refused with a 403
+# before the application sees them. It is the host's alone (class B): a protection is not
+# switched off from the portal, and the application keeps its own lists per connection.
+WEBHOOK_NETWORKS=$(edge_networks WEBHOOK_PROXY_NETWORKS "${WEBHOOK_PROXY_NETWORKS:-}")
+if [ -n "$WEBHOOK_NETWORKS" ]; then
+  echo "webhook calls admitted from: $WEBHOOK_NETWORKS only (ADR 0124)"
+  export WEBHOOK_NETWORKS
+elif [ -n "$(printf '%s' "${WEBHOOK_PROXY_NETWORKS:-}" | tr -d ' \t\n')" ]; then
+  fail "WEBHOOK_PROXY_NETWORKS: names no address; an empty list would admit every source"
+fi
+
+# webhook_host URL: the host of WEBHOOK_BASE_URL, which must be the application's setting of the
+# same name (proxy.env repeats it: the proxy never reads the application's). An https address
+# with a name and nothing else (no port, no user, no path): the host goes into the Caddyfile.
+webhook_host() {
+  case $1 in
+    https://*) ;;
+    *) fail "WEBHOOK_BASE_URL must be an https address (https://hooks.example.nl)" ;;
+  esac
+  rest=${1#https://}
+  host=${rest%%/*}
+  [ "$host" = "$rest" ] || [ "${rest#*/}" = "" ] \
+    || fail "WEBHOOK_BASE_URL must be a host name without a path"
+  case $host in
+    '' | .* | *. | *[!A-Za-z0-9.-]* | *..*) fail "WEBHOOK_BASE_URL needs a host name" ;;
+    *.*) ;;
+    *) fail "WEBHOOK_BASE_URL needs a host name with a dot" ;;
+  esac
+  printf '%s' "$host" | tr '[:upper:]' '[:lower:]'
+}
+
+# A host of its own (not the portal's name): it serves /webhooks/* and nothing else, and the
+# portal's name answers /webhooks/* with 404, so the portal can stay on an internal name while
+# only the webhook name faces the internet (ADR 0124 point 11). Otherwise the one name serves both.
+WEBHOOK_HOST=""
+if [ -n "${WEBHOOK_BASE_URL:-}" ]; then
+  WEBHOOK_HOST=$(webhook_host "$WEBHOOK_BASE_URL")
+  [ "$WEBHOOK_HOST" != "$(printf '%s' "$TLS_DOMAIN" | tr '[:upper:]' '[:lower:]')" ] || WEBHOOK_HOST=""
+fi
+if [ -n "$WEBHOOK_HOST" ]; then
+  echo "webhooks served on their own name $WEBHOOK_HOST; $TLS_DOMAIN answers /webhooks/* with 404 (ADR 0124)"
+  WEBHOOK_SITE_DIRECTIVE="import /etc/caddy/webhooks-site.caddy"
+  WEBHOOK_MAIN_RULE="error 404"
+  HTTP_SITE_ADDRESSES="http://$TLS_DOMAIN:8080, http://$WEBHOOK_HOST:8080"
+else
+  WEBHOOK_SITE_DIRECTIVE=""
+  WEBHOOK_MAIN_RULE="import webhook_rules"
+  HTTP_SITE_ADDRESSES="http://$TLS_DOMAIN:8080"
+fi
+export WEBHOOK_HOST WEBHOOK_SITE_DIRECTIVE WEBHOOK_MAIN_RULE HTTP_SITE_ADDRESSES
 
 # seconds VALUE MIN: whether VALUE is a whole number of seconds from MIN to 3600.
 seconds() {

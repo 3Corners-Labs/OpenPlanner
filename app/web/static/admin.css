@@ -1176,6 +1176,11 @@ fieldset.card {
   overflow-wrap: anywhere;
 }
 
+.admin .nowrap {
+  /* A variable name the reader copies into a contact-center flow is never split. */
+  white-space: nowrap;
+}
+
 .chip--accent {
   border-color: transparent;
   background: var(--adm-accent-soft);

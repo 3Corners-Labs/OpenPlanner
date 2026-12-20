@@ -10,6 +10,12 @@ in an HTTP header: only the letters A–Z, digits and punctuation, without a spa
 end; the screen refuses another key with a message at the field. The installation's own integrations
 (the Webex Service App) are on **Platform → Integrations** ([more](integrations.md)).
 
+Each card says in one word how its integration stands, in the same words as the overview on
+**Platform → Integrations**: **Own connection**, **Incomplete**, **Through the installation
+(default)** (Webex and email through the installation's Service App or mail server, which stay),
+**Through the installation (for now)** (the contact center, which a later version no longer
+borrows from the installation) or **Not used**. The Webex bot's card only says whether there is a token.
+
 ## How to test the integrations
 
 The top of the screen lists the order in which to test; each step links to the card that runs
@@ -408,6 +414,7 @@ the organisation, the group, the time and a link into the portal: never particip
 
 **Webex space**: create a bot in the Webex developer portal (only the right
 `spark:messages_write`), add the bot to the space, paste the bot's token under **Webex bot** and
-enter the space's id as the address. The token is stored encrypted and never shown again. Step by
+enter the space's id as the address. The token is stored encrypted and never shown again: it reads
+**Set**, and **Replace** opens the input for a new one. Step by
 step, with a group's fallback to its own queue: see
 [Setting up the contact center](contact-center-setup.md), steps 10 and 11.

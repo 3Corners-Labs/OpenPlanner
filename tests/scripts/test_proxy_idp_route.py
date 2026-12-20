@@ -265,8 +265,11 @@ def test_the_proxy_logs_no_request() -> None:
     assert https < CADDYFILE.index("handle_errors {") < CADDYFILE.index("\n}", https)
     # Headers, and a fixed status for a body over its limit that the WAF read (ADR 0129 step 4):
     # a handler in it that can fail makes Caddy log the first error at error level, and a static
-    # answer has nothing to fail on.
-    errors = re.search(r"handle_errors \{\s*header \{[^{}]*\}(.*?)\n\t\}", CADDYFILE, re.DOTALL)
+    # answer has nothing to fail on. The route imports the one snippet of headers, and so does the
+    # webhook host's (ADR 0124).
+    errors = re.search(
+        r"handle_errors \{\s*import error_headers\n(.*?)\n\t\}", CADDYFILE, re.DOTALL
+    )
     assert errors
     handlers = [
         line.strip()
@@ -277,6 +280,11 @@ def test_the_proxy_logs_no_request() -> None:
         '@body_too_large vars_regexp {http.error.message} "request body too large"',
         "respond @body_too_large 413",
     ]
+    assert re.search(r"\(error_headers\) \{\s*header \{[^{}]*\}\s*\}", CADDYFILE)
+    hooks = (REPO / "deploy/proxy/webhooks-site.caddy").read_text()
+    assert len(re.findall(r"^\s*handle_errors\b", hooks, re.MULTILINE)) == 1
+    assert re.search(r"handle_errors \{\s*import error_headers\s*\}", hooks)
+    assert not re.search(r"^\s*(log|debug)\b", hooks, re.MULTILINE)
 
 
 def test_the_provider_gets_the_visitors_address_alone_as_web_does() -> None:

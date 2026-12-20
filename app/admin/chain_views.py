@@ -8,7 +8,7 @@ never by colour alone, and never says that a set-up is wrong.
 
 from dataclasses import dataclass
 
-from app.admin.flow_views import DISPATCH_LABELS, INTAKE_LABELS, KIND_LABELS, STATE_LABELS
+from app.admin.flow_views import DISPATCH_LABELS, INTAKE_LABELS, STATE_LABELS
 from app.domain.chain import Chain, ChainFlow, ChainHint, ChainService, HintKind
 from app.domain.skills import Skill
 from app.web.locale import RequestLocale
@@ -44,7 +44,7 @@ class FlowRow:
         dispatch: Where the work goes, in words; empty while a draft leaves it open.
         contact_center: Whether the work goes to the contact center.
         sent: The contact-center codes of its skills, as sent.
-        interaction: The interaction kind, in words, when it is sent as a variable; else empty.
+        interaction: The value of ``openplannerInteraction`` when it is sent, else empty.
         subjects: The subjects it offers.
         hints: The open points, in words.
     """
@@ -119,7 +119,7 @@ def _flow_row(flow: ChainFlow, locale: RequestLocale) -> FlowRow:
         _(DISPATCH_LABELS[flow.dispatch]) if flow.dispatch else "",
         sends is not None,
         sends.skill_codes if sends else (),
-        _(KIND_LABELS[sends.interaction]) if sends and sends.interaction else "",
+        sends.interaction.value if sends and sends.interaction else "",
         tuple(
             SubjectRow(s.code, tuple(_skill(k, code) for k in s.extra), s.skill_codes)
             for s in flow.subjects

@@ -30,7 +30,9 @@ Production never starts with any of these.
 ### Rights from the identity provider
 
 In `legacy` and `shadow` mode (`OIDC_CLAIM_MODE`) the block *Rights from the identity provider*
-sits below the organisation providers. In `shadow` mode it shows how many logins in the last
+sits below the organisation providers and starts with a notice that both modes are deprecated
+(ADR 0142): they stop working in the release after the one that made `entitlements` the default (the host then
+refuses to start). In `shadow` mode it shows how many logins in the last
 days (the setting *Show unrecognised values for (days)*, 30 by default) got
 other rights from the entitlement claim than from the three claims. At 0 it says the
 entitlement claim gives the same rights; otherwise a warning appears and the block points to

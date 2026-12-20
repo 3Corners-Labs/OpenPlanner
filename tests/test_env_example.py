@@ -20,6 +20,8 @@ PROXY = {
     # ADR 0129: the edge in front, and the floors and locks of the portal's proxy settings.
     "proxy_trusted_networks",
     "proxy_protocol_networks",
+    # ADR 0124 point 11: the sources the proxy lets through to /webhooks/*.
+    "webhook_proxy_networks",
     "proxy_max_read_header_seconds",
     "proxy_max_read_body_seconds",
     "proxy_max_write_seconds",

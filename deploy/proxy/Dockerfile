@@ -76,6 +76,7 @@ COPY idp.caddy /etc/caddy/idp.caddy
 # The WAF's handler and its exclusions (ADR 0129 step 4); imported only when its mode is not off.
 COPY waf.caddy /etc/caddy/waf.caddy
 COPY waf-exclusions.conf /etc/caddy/waf-exclusions.conf
+COPY webhooks-site.caddy /etc/caddy/webhooks-site.caddy
 COPY --chmod=755 entrypoint.sh /usr/local/bin/entrypoint.sh
 USER 10001:10001
 EXPOSE 8080 8443

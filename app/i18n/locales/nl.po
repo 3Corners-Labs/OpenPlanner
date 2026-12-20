@@ -1919,7 +1919,7 @@ msgid "call.hint.meeting.rejected_400"
 msgstr "Webex weigerde de meeting; het antwoord van Webex staat hierboven. Vaak is de Webex-host van deze dienst (Instellingen) geen gebruiker met een Meetings-licentie in de Webex-organisatie van de Service App, of mag de Service App niet namens die host plannen. Druk bij de dienst op Koppeling controleren: die plant een proefmeeting zoals een afspraak dat doet. Een nieuwe of verplaatste afspraak probeert het opnieuw."
 
 msgid "call.hint.meeting.rejected_403"
-msgstr "Webex weigerde de toegang: de Service App mist de scope om meetings te plannen of is niet geautoriseerd door een beheerder van de Webex-organisatie. Pas dat aan in Control Hub en zet daarna een nieuw refresh-token in WEBEX_REFRESH_TOKEN."
+msgstr "Webex weigerde de toegang: de Service App mist de scope om meetings te plannen, is niet geautoriseerd door een beheerder van de Webex-organisatie, of mag niet plannen voor de Webex-host van deze dienst. Druk bij de dienst op Koppeling controleren: die zoekt de oorzaak verder uit en zegt wat er moet veranderen. Een nieuwe of verplaatste afspraak probeert het opnieuw."
 
 msgid "call.hint.meeting.rejected_404"
 msgstr "Webex kent de Webex-host van deze dienst niet. Controleer het e-mailadres onder Instellingen."
@@ -2318,13 +2318,13 @@ msgid "admin.integrations.step.group"
 msgstr "Per groep: Koppeling controleren op de instellingen van de groep, met een proefvergadering en een proeftaak van begin tot eind."
 
 msgid "admin.integrations.step.organisation"
-msgstr "Per organisatie: e-mail, sms, het contactcenter en de meldingen aan het team staan op het tabblad Koppelingen van de organisatie, met hun eigen stappen."
+msgstr "Per organisatie: de Webex-verbinding, het contactcenter, e-mail, sms en de meldingen aan het team staan op het tabblad Koppelingen van de organisatie, met hun eigen stappen. Het overzicht Koppelingen per organisatie toont hun stand."
 
 msgid "admin.org_integrations.title"
 msgstr "Koppelingen"
 
 msgid "admin.org_integrations.lead"
-msgstr "Elke koppeling van deze organisatie met een ander platform: de mailserver, de sms-dienst, het contactcenter en de meldingen aan het team. Geheimen worden versleuteld bewaard en nooit getoond."
+msgstr "Elke koppeling van deze organisatie met een ander platform: de Webex-verbinding, de mailserver, de sms-dienst, het contactcenter en de meldingen aan het team. Geheimen worden versleuteld bewaard en nooit getoond."
 
 msgid "admin.org_integrations.step.email"
 msgstr "E-mail: sla de mailserver op, verstuur een testmail en controleer het afzenderdomein."
@@ -3059,12 +3059,6 @@ msgstr "Berichtteksten"
 msgid "admin.done.texts_saved"
 msgstr "De teksten zijn opgeslagen. Nieuwe berichten gebruiken ze meteen."
 
-msgid "admin.channels.title"
-msgstr "Berichtkanalen"
-
-msgid "admin.integrations.channels_lead"
-msgstr "Mailserver en sms-dienst per organisatie. Kies een organisatie om ze in te stellen."
-
 msgid "admin.channels.email"
 msgstr "E-mail (SMTP)"
 
@@ -3085,9 +3079,6 @@ msgstr "Ingesteld"
 
 msgid "admin.channels.not_configured"
 msgstr "Niet ingesteld"
-
-msgid "admin.channels.secret_missing"
-msgstr "Geheim ontbreekt"
 
 msgid "admin.channels.changed"
 msgstr "Laatst gewijzigd: {at}"
@@ -5084,7 +5075,25 @@ msgid "admin.check.webex.host_unknown"
 msgstr "Webex kent host {host} niet ({error}): {reason}"
 
 msgid "admin.check.webex.host_refused"
-msgstr "De Service App mag niet plannen namens {host} ({error}): {reason}. Controleer de scopes en de autorisatie in Control Hub."
+msgstr "De Service App mag niet plannen namens {host} ({error}): {reason}. Welk deel geweigerd wordt, was uit de antwoorden van Webex niet op te maken. Probeer het later opnieuw, of controleer de scopes en de autorisatie in Control Hub en de Webex Meetings-licentie van de host."
+
+msgid "admin.check.webex.refused.not_authorised"
+msgstr "Webex weigert de Service App zelf, niet deze host ({error}): de app mag ook geen enkele meeting lezen. Het token wordt geweigerd, de scopes meeting:admin_schedule_read en meeting:admin_schedule_write ontbreken erin, of geen volledige beheerder heeft de app geautoriseerd in Control Hub (Apps → Service Apps). Voeg de scopes toe, laat de app autoriseren, genereer nieuwe tokens en zet het nieuwe refresh-token op zijn plek (WEBEX_REFRESH_TOKEN, of de eigen Webex-koppeling van de organisatie). Antwoord van Webex: {reason}"
+
+msgid "admin.check.webex.refused.write_scope"
+msgstr "De Service App mag de meetings van {host} lezen maar er geen plannen ({error}). Waarschijnlijk mist het token de scope meeting:admin_schedule_write. Voeg de scope toe aan de Service App, laat de app opnieuw autoriseren in Control Hub, genereer nieuwe tokens en zet het nieuwe refresh-token op zijn plek; een token houdt de scopes waarmee het is gemaakt. Antwoord van Webex: {reason}"
+
+msgid "admin.check.webex.refused.host"
+msgstr "De Service App is geautoriseerd en leest meetings, maar Webex weigert de app voor host {host} ({error}). Controleer drie dingen in Control Hub: {host} is een gebruiker van de Webex-organisatie die de Service App heeft geautoriseerd, die gebruiker heeft een Webex Meetings-licentie als host (niet als attendee), en de beheerder die de app autoriseerde is sitebeheerder van de Meetings-site van die gebruiker. Met de scope spark-admin:people_read op de Service App zegt deze controle welke van de drie het is. Antwoord van Webex: {reason}"
+
+msgid "admin.check.webex.refused.host_not_in_organisation"
+msgstr "{host} is geen gebruiker van de Webex-organisatie die de Service App heeft geautoriseerd ({error}); de app plant alleen voor gebruikers van de eigen organisatie. Vul bij Instellingen een gebruiker van die organisatie in als Webex-host, of voeg dit adres in Control Hub toe als gebruiker met een Webex Meetings-licentie."
+
+msgid "admin.check.webex.refused.host_no_licence"
+msgstr "{host} is een gebruiker van de Webex-organisatie, maar Webex noemt voor deze gebruiker geen host-account op een Meetings-site ({error}). Geef de gebruiker in Control Hub onder Users een Webex Meetings-licentie met de rol host (niet attendee), of vul bij Instellingen een andere host in."
+
+msgid "admin.check.webex.refused.host_site"
+msgstr "{host} is host op {sites}, maar de Service App mag daar niet plannen ({error}). Waarschijnlijk is de beheerder die de app autoriseerde geen sitebeheerder van die Meetings-site; daarvoor is een volledige beheerder nodig die daar ook sitebeheerder is. Laat zo'n beheerder de app opnieuw autoriseren in Control Hub (Apps → Service Apps), genereer daarna nieuwe tokens en zet het nieuwe refresh-token op zijn plek."
 
 msgid "admin.check.webex.unreachable"
 msgstr "Webex was niet bereikbaar om een proefmeeting voor host {host} te plannen ({error}). Probeer het later opnieuw."
@@ -6531,6 +6540,12 @@ msgstr "D · organisatie"
 
 msgid "admin.settings.problem.simulator_enabled"
 msgstr "de simulator mag in productie niet aan staan."
+
+msgid "admin.settings.problem.tenancy_shared_unfinished"
+msgstr "gedeelde modus voor meerdere verwerkingsverantwoordelijken mag in productie pas aan als elke stap van het ontwerp gebouwd is."
+
+msgid "admin.settings.problem.tenancy_hosting_country"
+msgstr "gedeelde modus vraagt een hostingland in de Europese Unie."
 
 msgid "admin.settings.problem.evaluation_signup_enabled"
 msgstr "de aanmelding van proeforganisaties mag in productie niet aan staan."
@@ -8950,7 +8965,7 @@ msgid "admin.idp.client_secret"
 msgstr "Client secret"
 
 msgid "admin.idp.client_secret_hint"
-msgstr "Alleen bij client secret. Wordt versleuteld opgeslagen en nooit getoond; leeg laten behoudt het opgeslagen secret."
+msgstr "Alleen bij client secret. Wordt versleuteld opgeslagen en nooit getoond; vervangen kan, teruglezen niet."
 
 msgid "admin.idp.scopes"
 msgstr "Scopes"
@@ -9202,7 +9217,7 @@ msgid "admin.logging.secret"
 msgstr "Token of sleutel"
 
 msgid "admin.logging.secret_hint"
-msgstr "Splunk HEC-token, Elastic API-sleutel of bearer-token. Alleen schrijven: het veld blijft leeg en een leeg veld behoudt de opgeslagen waarde. Syslog heeft er geen."
+msgstr "Splunk HEC-token, Elastic API-sleutel of bearer-token. Alleen schrijven: de waarde wordt nooit getoond, alleen vervangen. Syslog heeft er geen."
 
 msgid "admin.logging.secret_set"
 msgstr "Opgeslagen (niet getoond)"
@@ -10424,6 +10439,9 @@ msgstr "Geen organisatie heeft een eigen identity provider."
 msgid "admin.settings.claims.title"
 msgstr "Rechten uit de identiteitsprovider"
 
+msgid "admin.settings.claims.deprecated"
+msgstr "De claimmodus {mode} vervalt: hij werkt niet meer in de release na die waarin entitlements de standaard werd, en de host start dan niet. Laat de identiteitsprovider de rechtenclaim sturen en zet OIDC_CLAIM_MODE op entitlements."
+
 msgid "admin.settings.claims.not_measured"
 msgstr "Niet gemeten: de claimmodus is {mode}. Zet OIDC_CLAIM_MODE op shadow om de rechtenclaim naast de drie claims te leggen."
 
@@ -10891,12 +10909,6 @@ msgstr "Webex-bot"
 
 msgid "admin.alerts.bot.lead"
 msgstr "Meldingen naar een Webex-ruimte gaan via een eigen bot met alleen het recht om berichten te sturen."
-
-msgid "admin.alerts.bot.set"
-msgstr "Token ingesteld"
-
-msgid "admin.alerts.bot.not_set"
-msgstr "Geen token"
 
 msgid "admin.alerts.bot.token"
 msgstr "Token van de bot"
@@ -11409,12 +11421,6 @@ msgstr "Geweigerd (limiet per adres)"
 
 msgid "admin.channels.cc_title"
 msgstr "Contactcenter"
-
-msgid "admin.channels.cc_connected"
-msgstr "Eigen koppeling"
-
-msgid "admin.channels.cc_not_connected"
-msgstr "Koppeling van de installatie"
 
 msgid "admin.channels.cc_lead"
 msgstr "De koppeling van deze organisatie met haar eigen contactcenter: het platform, het API-adres en de OAuth-client. Taken van de diensten van deze organisatie gaan via deze koppeling."
@@ -14773,6 +14779,24 @@ msgstr "De aanroep had geen adres"
 msgid "admin.overview.widget.status.paused"
 msgstr "{count} adres(sen) gepauzeerd"
 
+msgid "admin.integrations.overview"
+msgstr "Koppelingen per organisatie"
+
+msgid "admin.integrations.overview_lead"
+msgstr "Per organisatie de stand van elke dienst. Via de installatie (standaard): de organisatie gebruikt de Service App of de mailserver van de installatie, tot ze een eigen verbinding heeft. Via de installatie (tijdelijk): het contactcenter van de installatie, dat een volgende versie niet meer biedt. Kies een organisatie om haar koppelingen in te stellen en te testen."
+
+msgid "admin.integrations.overview_none"
+msgstr "Er is nog geen organisatie."
+
+msgid "admin.integrations.overview.fallback"
+msgstr "Via de installatie (standaard)"
+
+msgid "admin.integrations.overview.installation"
+msgstr "Via de installatie (tijdelijk)"
+
+msgid "admin.integrations.overview.webex"
+msgstr "Webex-verbinding"
+
 msgid "admin.integrations.paused"
 msgstr "Gepauzeerde adressen"
 
@@ -15520,9 +15544,6 @@ msgstr "Eigen verbinding"
 
 msgid "admin.webex.state.incomplete"
 msgstr "Onvolledig"
-
-msgid "admin.webex.state.installation"
-msgstr "Via de installatie (standaard)"
 
 msgid "admin.webex.state.unused"
 msgstr "Niet gebruikt"

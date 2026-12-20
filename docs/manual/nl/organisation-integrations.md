@@ -11,6 +11,12 @@ aan het begin of eind; het scherm weigert een andere sleutel met een melding bij
 koppelingen van de installatie zelf (de Service App van Webex) staan op **Platform → Koppelingen**
 ([uitleg](integrations.md)).
 
+Elke kaart zegt met een woord hoe het met haar koppeling staat, met dezelfde woorden als het
+overzicht op **Platform → Koppelingen**: **Eigen verbinding**, **Onvolledig**, **Via de installatie
+(standaard)** (Webex en e-mail via de Service App of de mailserver van de installatie, die blijven),
+**Via de installatie (tijdelijk)** (het contactcenter, dat een volgende versie niet meer van de
+installatie leent) of **Niet gebruikt**. De kaart van de Webex-bot zegt alleen of er een token is.
+
 ## Zo test u de koppelingen
 
 Bovenaan het scherm staat de volgorde waarin u test; elke stap linkt naar de kaart die hem doet.
@@ -430,5 +436,5 @@ nooit gegevens van deelnemers.
 **Webex-ruimte**: maak in het Webex-ontwikkelaarsportaal een bot aan (alleen het recht
 `spark:messages_write`), voeg de bot toe aan de ruimte, plak het token van de bot bij
 **Webex-bot** en vul het id van de ruimte in als adres. Het token wordt versleuteld bewaard en
-nooit meer getoond. Stap voor stap, met de terugval van een groep naar de eigen wachtrij: zie
+nooit meer getoond: er staat **Ingesteld**, en **Vervangen** opent het veld voor een nieuw token. Stap voor stap, met de terugval van een groep naar de eigen wachtrij: zie
 [Contactcenter inrichten](contact-center-setup.md), stap 10 en 11.

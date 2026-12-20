@@ -19,7 +19,9 @@
 # (only the login passes, the portal's cookies stay out, nothing in an answer acts on the whole
 # origin) and in pass 5 against the Keycloak image docker-compose.yml pins (what a browser needs
 # loads, the admin console and realm master do not, the console works on the loopback, the staff
-# directory's calls work). Pass 4 shows that every hop on the host goes to a fixed address and
+# directory's calls work). Pass 6 puts the webhooks on a host of their own, with a list of networks
+# (ADR 0124 point 11: POST only, at most 64 KiB, nothing logged, the portal's name refuses them).
+# Pass 4 shows that every hop on the host goes to a fixed address and
 # fails closed while its container is down, even when an impostor answers the container's name as
 # the host's DNS could (ADR 0125 step 2).
 # Used by CI and by `make proxy-check`. Needs docker with compose v2, bash, curl and openssl.
@@ -68,6 +70,10 @@ chmod 644 "$certs/pebble.minica.pem"
 
 resolve="--resolve booking.test:18443:127.0.0.1"
 fail() { echo "proxy check failed: $1" >&2; compose logs proxy >&2; exit 1; }
+
+# The webhook rule of ADR 0124 point 11: the assertions for every pass and pass 6.
+# shellcheck source=scripts/check-proxy-webhooks.sh
+. scripts/check-proxy-webhooks.sh
 
 wait_for_proxy() {
   for _ in $(seq 1 30); do
@@ -501,6 +507,7 @@ edge_checks() { # redirect, machine paths, body limit, non-root, standards: the 
   forged_header_check
   proxy_log_check
   waf_check
+  webhook_rule_checks booking.test
 }
 
 # The provider of pass 3 (ADR 0126): it answers every request with 200 and the Cookie,
@@ -1013,6 +1020,8 @@ keycloak_checks
 compose stop idp >/dev/null 2>&1
 echo "pass 5 ok: the bundled Keycloak's login, assets and account console pass the route; its admin console, REST API and realm master do not; the console works on the loopback; the staff directory works on the internal network"
 unset PROXY_INTERNAL PROXY_IDP_UPSTREAM
+
+webhook_host_pass # pass 6 (scripts/check-proxy-webhooks.sh)
 
 # A half-configured own certificate must stop the container, never serve plain HTTP.
 export PROXY_CERT_FILE=/pebble/own.crt

@@ -28,6 +28,7 @@ from tests.support.admin_site import (
 )
 from tests.support.organisation_login import LOGIN, register
 from tests.support.organisation_providers import NEW_PROVIDER, organisation_claims
+from tests.support.secret_markup import behind_replace, open_for_typing
 
 
 @pytest.fixture
@@ -91,7 +92,8 @@ async def test_a_client_secret_is_write_only(superuser: Site) -> None:
     page = await superuser.client.get(page_url)
     assert "top-secret" not in page.text
     assert "Opgeslagen (wordt niet getoond)" in page.text
-    assert 'name="client_secret"' in page.text
+    assert behind_replace(page.text, "client_secret")  # set: behind Vervangen, not an empty field
+    assert not open_for_typing(page.text, "client_secret")
     assert "kid-" not in page.text
     missing = await superuser.client.post(
         LOGIN,
@@ -313,3 +315,13 @@ async def test_a_test_login_says_whether_a_second_factor_showed(superuser: Site)
     result = await superuser.client.get("/admin/callback", params={"code": "c", "state": "state-1"})
 
     assert "Tweede factor getoond" in result.text
+
+
+async def test_a_provider_without_a_stored_secret_shows_the_open_input(superuser: Site) -> None:
+    page_url = await register(superuser, key="org-k", client_auth="private_key_jwt")
+
+    page = await superuser.client.get(page_url)
+
+    assert open_for_typing(page.text, "client_secret")
+    assert not behind_replace(page.text, "client_secret")
+    assert "Niet ingesteld" in page.text
