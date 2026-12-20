@@ -384,7 +384,8 @@ def test_an_upstream_with_an_odd_character_is_refused(
 @pytest.mark.parametrize("name", ["IDP_UPSTREAM", "WEB_UPSTREAM"])
 @pytest.mark.parametrize(
     "value",
-    ["10.0.0.5", "8000", "10.0.0.5:", ":8000", "10.0.0.9:8000:9000", "10.0.0.5:80.1", "10..0.5:80"],
+    ["10.0.0.5", "8000", "10.0.0.5:", ":8000", "10.0.0.9:8000:9000", "10.0.0.5:80.1", "10..0.5:80"]
+    + ["1.2.3.4.5:8000", "1.2.3:8000", "1.2.3.4.:80", ".1.2.3:80", "1.2.3.4.5.6:80"],
 )
 def test_an_upstream_that_is_no_address_and_port_is_refused(
     bin_dir: Path, tmp_path: Path, name: str, value: str
