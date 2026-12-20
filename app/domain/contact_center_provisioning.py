@@ -245,7 +245,10 @@ class ProvisioningPlan:
         groups: The slugs of the contact-center groups the plan is for.
         compared: Whether the tenant was asked; ``False``: the wanted objects only, all unknown.
         recorded: How many objects OpenPlanner made for the organisation and recorded: what
-            *Remove* (step 4) would take away.
+            *Remove* (step 4) goes through. The page offers it before the tenant is read, so
+            this is not what it will delete: ``removals`` decides that on the tenant read when
+            it runs, keeping an object renamed since and forgetting one gone, and the result
+            says so per object.
     """
 
     prefix: str
