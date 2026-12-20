@@ -136,32 +136,29 @@ for (const reach of STATES) {
     test('keyboard: Tab reaches every visible control of the state and focus is never lost', async ({ page }) => {
       await reachState(page, reach);
       // The page moves focus to the new state's heading: it is never left on the document.
-      await expect(heading(page, reach.heading)).toBeFocused();
+      const title = heading(page, reach.heading);
+      await expect(title).toBeFocused();
       const wanted = await visibleControls(page);
       expect(wanted.length).toBeGreaterThan(0);
+      // From the heading forwards to the end of the page and backwards to its top: Tab does not
+      // wrap round reliably (Firefox leaves the page for a varying number of presses, helpers.ts).
+      // Each walk stops where focus leaves the page, so focus that falls to the document halfway
+      // leaves the controls after it unseen and fails the check.
       const seen = new Set<string>();
-      // Past the last control focus goes to the browser's own controls (the document has it then)
-      // and comes back at the top: that is one way round. More than one run on the document
-      // before every control was reached means focus was lost in the page.
-      let outside = 0;
-      let wasOutside = false;
-      for (let i = 0; i < 120 && wanted.some((w) => !seen.has(w)); i += 1) {
-        await page.keyboard.press('Tab');
-        const id = await page.evaluate(() => {
-          const el = document.activeElement;
-          if (!el || el === document.body) return '';
-          return `${el.tagName}|${el.getAttribute('href') ?? el.id ?? ''}|${el.textContent?.trim() ?? ''}`;
-        });
-        if (id === '') {
-          if (!wasOutside) outside += 1;
-          wasOutside = true;
-          continue;
+      for (const key of ['Tab', 'Shift+Tab']) {
+        await title.focus();
+        for (let i = 0; i < 60; i += 1) {
+          await page.keyboard.press(key);
+          const id = await page.evaluate(() => {
+            const el = document.activeElement;
+            if (!el || el === document.body) return '';
+            return `${el.tagName}|${el.getAttribute('href') ?? el.id ?? ''}|${el.textContent?.trim() ?? ''}`;
+          });
+          if (id === '' || seen.has(id)) break;
+          seen.add(id);
         }
-        wasOutside = false;
-        seen.add(id);
       }
       expect(wanted.filter((w) => !seen.has(w))).toEqual([]);
-      expect(outside, 'focus fell to the document more than once on the way round').toBeLessThanOrEqual(1);
     });
 
     test('no script is refused by the content security policy and the page throws nothing', async ({ page, browserName }) => {
