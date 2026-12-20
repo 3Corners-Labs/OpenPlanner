@@ -51,8 +51,8 @@ PER_PAGE = 100
 """Releases per request: the API's maximum, so a check needs the fewest requests."""
 PAGES = 10
 """Pages read per check at most: a politeness bound on the API (60 requests an hour without a
-token), not a tunable value; 1,000 releases is years of candidates, and past it the last page
-is logged (``updates.listing_capped``) and ``/releases/latest`` still supplies the release."""
+token), not a tunable value; 1,000 releases is years of candidates, and past it the ceiling is
+logged (``updates.listing_capped``) and ``/releases/latest`` is always asked for the release."""
 SUPPORT_FILE = "support.json"
 """The support index at the repository's root (ADR 0116 point 9)."""
 SUPPORT_CHARS = 20_000
@@ -80,20 +80,27 @@ class GitHubReleases:
     async def listing(self) -> list[ListedRelease]:
         """Return the ``LISTED`` highest versions, and the newest release among or after them.
 
-        Empty when there are none.
+        Empty when there are none. A failure on any page fails the whole check: a partial
+        listing could offer an older version as the newest, and the next check tries again
+        while the stored listing stays as it was.
 
         Raises:
             IntegrationError: ``unauthorized``, ``rate_limited``, ``server_error``,
                 ``rejected_<status>`` or ``unreachable``.
         """
-        ranked = sorted(await self._every_page(), key=lambda item: item.version, reverse=True)
+        found, capped = await self._every_page()
+        if capped or all(item.version.is_candidate for item in found.values()):
+            # Past the ceiling a newer release may sit on a page never read, and a candidate
+            # comes with every merge, so the pages read may hold no release at all; GitHub's
+            # latest release fills either gap.
+            for latest in await self._latest_release():
+                found.setdefault(latest.version, latest)
+        ranked = sorted(found.values(), key=lambda item: item.version, reverse=True)
         newest = ranked[:LISTED]
         if any(not item.version.is_candidate for item in newest):
             return newest
-        # A candidate comes with every merge, so the LISTED highest versions may hold no
-        # release at all and an installation on the release channel would never see one.
         release = next((item for item in ranked if not item.version.is_candidate), None)
-        return [*newest, release] if release else [*newest, *await self._latest_release()]
+        return [*newest, release] if release else newest
 
     async def support(self) -> tuple[SupportLine, ...] | None:
         """Return the lines of ``support.json`` on the default branch (ADR 0116 point 9).
@@ -114,14 +121,15 @@ class GitHubReleases:
             log.warning("updates.support_ignored", reason="not_a_support_index")
             return None
 
-    async def _every_page(self) -> list[ListedRelease]:
-        """Return the usable releases of every page, following ``Link: next`` up to ``PAGES``.
+    async def _every_page(self) -> tuple[dict[Version, ListedRelease], bool]:
+        """Return the usable releases of every page, and whether ``PAGES`` cut the read short.
 
-        A release published during the read shifts the pages, so a tag can come twice; it is
-        kept once, as the listing stores one row per version.
+        Follows ``Link: next`` up to ``PAGES``. A release published during the read shifts the
+        pages, so a tag can come twice; it is kept once, as the listing stores one row per
+        version.
 
         Raises:
-            IntegrationError: as ``listing`` does.
+            IntegrationError: as ``listing`` does, for any page.
         """
         found: dict[Version, ListedRelease] = {}
         for page in range(1, PAGES + 1):
@@ -140,7 +148,8 @@ class GitHubReleases:
                 break
         else:
             log.warning("updates.listing_capped", pages=PAGES)
-        return list(found.values())
+            return found, True
+        return found, False
 
     async def _latest_release(self) -> list[ListedRelease]:
         """Return GitHub's latest published release (never a pre-release), if there is one."""

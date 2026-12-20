@@ -340,6 +340,44 @@ async def test_no_more_than_the_page_ceiling_is_read() -> None:
     assert str(max(item.version for item in listing)) == f"1.5.0-rc.{PER_PAGE * (PAGES + 2)}"
 
 
+async def test_past_the_ceiling_the_latest_release_beats_an_older_one_read() -> None:
+    # The pages read hold v1.3.0; the newer v1.4.0 sits on a page past the ceiling.
+    older = {
+        **LATEST,
+        "html_url": "https://github.com/acme/openplanner/releases/tag/v1.3.0",
+        "tag_name": "v1.3.0",
+    }
+    items = [older, *(_candidate(n) for n in range(PER_PAGE * (PAGES + 1), 0, -1))]
+    seen: list[httpx.Request] = []
+    paged = _paged(items, seen)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/releases/latest"):
+            seen.append(request)
+            return httpx.Response(200, json=LATEST)
+        return paged(request)
+
+    listing = await _releases(handler).listing()
+
+    assert any(request.url.path.endswith("/releases/latest") for request in seen)
+    releases = [item for item in listing if not item.version.is_candidate]
+    assert releases == [RELEASE]
+
+
+async def test_a_failing_later_page_fails_the_whole_check() -> None:
+    # A partial listing could offer an older version as the newest; the next check retries.
+    first = [_candidate(n) for n in range(PER_PAGE, 0, -1)]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.params["page"] == "1":
+            return httpx.Response(200, json=first, headers={"Link": '<x?page=2>; rel="next"'})
+        return httpx.Response(502)
+
+    with pytest.raises(IntegrationError) as caught:
+        await _releases(handler).listing()
+    assert caught.value.code == "server_error"
+
+
 async def test_a_release_beyond_the_newest_candidates_is_kept_without_asking_latest() -> None:
     seen: list[httpx.Request] = []
     items = [LATEST, *(_candidate(n) for n in range(1, LISTED + 5))]

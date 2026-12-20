@@ -182,6 +182,13 @@ helm upgrade openplanner deploy/helm/openplanner -n openplanner -f openplanner.v
   --set image.tag=0.5.0
 ```
 
+With Helm 4, pass `--reset-then-reuse-values` instead of `--reuse-values` when you upgrade
+without the full values file: `--reuse-values` misses the defaults a newer chart adds, and the
+upgrade fails on a value it does not know (`.Values.openshift.enabled`, for one). Helm 4 applies
+server-side, which conflicts with the field manager `openplanner-updater` on the containers'
+`image`; add `--force-conflicts`. That is safe: the cluster updater writes the image with
+`kubectl patch` and keeps working afterwards.
+
 The pod is replaced (`Recreate`): a few minutes without service, as the database is migrated by
 the new version. Before a minor version, take a volume snapshot or copy of the database (below).
 Verify the signature of what you deploy (`docs/runbook.md`, *Verifying the image signature*; for
