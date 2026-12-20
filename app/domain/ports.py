@@ -1530,8 +1530,8 @@ class Transaction(Protocol):
 
     async def remove_instruction_file(
         self, organisation_id: int, locale: str, kind: InstructionKind
-    ) -> None:
-        """Remove the instruction file of ``kind`` in ``locale``; none is not an error."""
+    ) -> bool:
+        """Remove the instruction file of ``kind`` in ``locale``; ``False`` when there was none."""
         ...
 
     async def get_contact_block(self, organisation_id: int) -> ContactBlock | None:

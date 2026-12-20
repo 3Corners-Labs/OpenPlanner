@@ -132,12 +132,13 @@ class InstructionQueries:
 
     async def remove_instruction_file(
         self: _Transaction, organisation_id: int, locale: str, kind: InstructionKind
-    ) -> None:
-        """Remove the instruction file of ``kind`` in ``locale``; none is not an error."""
-        await self._session.execute(
+    ) -> bool:
+        """Remove the instruction file of ``kind`` in ``locale``; ``False`` when there was none."""
+        result = await self._session.execute(
             delete(OrganisationInstructionRow).where(
                 OrganisationInstructionRow.organisation_id == organisation_id,
                 OrganisationInstructionRow.locale == locale,
                 OrganisationInstructionRow.kind == kind,
             )
         )
+        return bool(getattr(result, "rowcount", 0))

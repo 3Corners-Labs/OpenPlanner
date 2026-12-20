@@ -109,8 +109,8 @@ class InstructionService:
             raise DomainError(ErrorCode.INVALID_CONFIGURATION, "locale")
         async with self._uow.locked() as tx:
             organisation = await organisation_by_slug(tx, slug)
-            await tx.remove_instruction_file(organisation.id, locale, kind)
-            await self._audit(tx, principal, slug, f"instruction.{locale}.{kind}.remove")
+            if await tx.remove_instruction_file(organisation.id, locale, kind):
+                await self._audit(tx, principal, slug, f"instruction.{locale}.{kind}.remove")
 
     async def _authorize(self, principal: Principal, slug: str) -> None:
         """Raise ``not_permitted`` unless the matrix grants ``branding.manage`` on ``slug``."""

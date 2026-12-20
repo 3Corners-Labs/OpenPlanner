@@ -97,6 +97,14 @@ async def test_removing_a_file_makes_the_language_incomplete_again(
     await service.remove_file(SUPER, "demo", "nl", InstructionKind.CAPTIONS)  # none is no error
 
 
+async def test_removing_a_file_that_was_never_uploaded_changes_nothing_and_is_not_audited(
+    service: InstructionService, uow: InMemoryUnitOfWork
+) -> None:
+    before = len(uow.state.audit)
+    await service.remove_file(SUPER, "demo", "en", InstructionKind.VIDEO)
+    assert len(uow.state.audit) == before
+
+
 async def test_a_change_is_audited_with_language_and_kind_never_the_content(
     service: InstructionService, uow: InMemoryUnitOfWork
 ) -> None:

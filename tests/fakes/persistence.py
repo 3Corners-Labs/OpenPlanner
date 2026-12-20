@@ -683,8 +683,8 @@ class InMemoryTransaction(ServiceRequestStore):
 
     async def remove_instruction_file(
         self, organisation_id: int, locale: str, kind: InstructionKind
-    ) -> None:
-        self.state.instruction.pop((organisation_id, locale, kind), None)
+    ) -> bool:
+        return self.state.instruction.pop((organisation_id, locale, kind), None) is not None
 
     async def get_contact_block(self, organisation_id: int) -> ContactBlock | None:
         return self.state.contact_blocks.get(organisation_id)

@@ -1,5 +1,6 @@
 """The instruction screen of the test call (ADR 0136 step 2): upload, remove, who may, audit."""
 
+from app.admin.instruction_routes import _size
 from tests.support.admin_site import OUTSIDER, SAME_ORIGIN, SUPER, Site, audit_log
 from tests.support.instruction import MP4, TRANSCRIPT, VTT
 
@@ -101,3 +102,9 @@ async def test_a_change_without_the_same_origin_header_is_refused(site: Site) ->
     )
 
     assert response.status_code == 403
+
+
+def test_a_limit_that_is_not_whole_megabytes_is_shown_exactly() -> None:
+    assert _size(20_000_000) == "20 MB"
+    assert _size(1_500_000) == "1500 kB"
+    assert _size(200_000) == "200 kB"
