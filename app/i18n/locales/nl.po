@@ -15508,3 +15508,12 @@ msgstr "Seconden die de proxy neemt om een antwoord te schrijven (hooguit wat de
 
 msgid "settings.field.proxy_idle_timeout_seconds.label"
 msgstr "Seconden dat de proxy een stille verbinding openhoudt (hooguit wat de host toestaat)"
+
+msgid "admin.proxy.protocol.title"
+msgstr "PROXY-protocol"
+
+msgid "admin.proxy.protocol.intro"
+msgstr "Load balancers op laag 4 die het adres van de bezoeker doorgeven met het PROXY-protocol (PROXY_PROTOCOL_NETWORKS in proxy.env). Van hen neemt de proxy het adres uit de header; een header van een ander adres weigert de verbinding. Alleen de serverbeheerder wijzigt deze lijst."
+
+msgid "admin.proxy.protocol.none"
+msgstr "De proxy leest geen PROXY-protocol."

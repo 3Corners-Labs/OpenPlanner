@@ -29,6 +29,11 @@
 		# entrypoint.sh renders the directive, without the entries the portal stopped trusting (ADR
 		# 0129 step 2); empty, nobody is trusted and the peer is the visitor.
 		{$TRUSTED_PROXIES_DIRECTIVE}
+		# The load balancers at layer 4 that hand the visitor's address on with the PROXY
+		# protocol (PROXY_PROTOCOL_NETWORKS, ADR 0129 step 2b): entrypoint.sh renders the
+		# proxy_protocol listener wrapper, before tls, with a refusal for a header from anyone
+		# else. Empty, no PROXY protocol is read.
+		{$PROXY_PROTOCOL_DIRECTIVE}
 	}
 }
 

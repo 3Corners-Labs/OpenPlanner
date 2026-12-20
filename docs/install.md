@@ -69,7 +69,16 @@ pseudonyms and webhook source networks see the visitor and not your edge. List o
 addresses: anything in a trusted range can claim any address. The value goes to `proxy.env`
 (`PROXY_TRUSTED_NETWORKS`); a later run keeps it, and `--trusted-proxies ''` removes it.
 
-The superuser can then narrow that list, never widen it, under *Advanced settings › Proxy*
+A load balancer at layer 4 (TCP passthrough) sends no `X-Forwarded-For`; when it speaks the
+PROXY protocol (v1 or v2), name its addresses with `--proxy-protocol '10.20.40.0/28'` (ADR 0129
+step 2b). The proxy then takes the visitor's address from the header of those peers only; a header
+from any other address refuses the connection, and a connection from the balancer without a header
+is served as the balancer. Same rules as above, in `PROXY_PROTOCOL_NETWORKS`; the portal shows the
+list and cannot change it. Switch the PROXY protocol on at the balancer and in `proxy.env` together.
+With an edge at layer 7 behind such a balancer, `--trusted-proxies` names that edge's own address
+as the header carries it, not the balancer's: the header's address is judged next.
+
+The superuser can then narrow the trusted networks, never widen them, under *Advanced settings › Proxy*
 (ADR 0129 step 2a): untick an edge and the proxy stops trusting it within
 `TLS_PORTAL_POLL_SECONDS`. The same page shortens the proxy's timeouts. `proxy.env` sets the
 longest each may be (`PROXY_MAX_READ_HEADER_SECONDS=10`, `PROXY_MAX_READ_BODY_SECONDS=30`,
