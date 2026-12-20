@@ -25,6 +25,7 @@ async function openTestCall(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Trial call' })).toBeVisible();
 }
 
+// The texts are read inside the group: the page also keeps hidden copies of them for the live region.
 const echo = (page: Page) => page.getByRole('group', { name: 'Hear yourself' });
 const start = (page: Page) => page.getByRole('button', { name: 'Record and play back' });
 
@@ -54,15 +55,15 @@ test('the echo test: record, play back, and say that you heard yourself', async 
   await expect(echo(page)).toBeVisible();
 
   await start(page).click();
-  await expect(page.getByText('Recording. Speak now, for 5 seconds.')).toBeVisible();
+  await expect(echo(page).getByText('Recording. Speak now, for 5 seconds.')).toBeVisible();
   // The recording is played back by the page's audio context and the question follows.
-  await expect(page.getByText('Did you hear yourself well?')).toBeVisible({ timeout: 30_000 });
+  await expect(echo(page).getByText('Did you hear yourself well?')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Yes, I hear myself' })).toBeFocused();
   expect(await statuses(page)).toContain('Playing your recording.');
   await expectNoAxeViolations(page);
 
   await page.getByRole('button', { name: 'Yes, I hear myself' }).click();
-  await expect(page.getByText('Good: your microphone and your speakers work.')).toBeVisible();
+  await expect(echo(page).getByText('Good: your microphone and your speakers work.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   expect(external).toEqual([]);
 });
@@ -72,15 +73,15 @@ test('"not well" says what to look at, and trying again starts over', async ({ p
   await openTestCall(page);
   await page.getByRole('button', { name: 'Test camera and microphone' }).click();
   await start(page).click();
-  await expect(page.getByText('Did you hear yourself well?')).toBeVisible({ timeout: 30_000 });
+  await expect(echo(page).getByText('Did you hear yourself well?')).toBeVisible({ timeout: 30_000 });
 
   await page.getByRole('button', { name: 'No, I hear nothing or not well' }).click();
-  await expect(page.getByText('Check the following, then try again:')).toBeVisible();
-  await expect(page.getByText('Use a headset, or move closer to the microphone.')).toBeVisible();
+  await expect(echo(page).getByText('Check the following, then try again:')).toBeVisible();
+  await expect(echo(page).getByText('Use a headset, or move closer to the microphone.')).toBeVisible();
   await expectNoAxeViolations(page);
 
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByText('Recording. Speak now, for 5 seconds.')).toBeVisible();
+  await expect(echo(page).getByText('Recording. Speak now, for 5 seconds.')).toBeVisible();
 });
 
 test('without a microphone the test says so and the page keeps working', async ({ page }) => {
@@ -90,6 +91,6 @@ test('without a microphone the test says so and the page keeps working', async (
   await expect(echo(page)).toBeVisible();
 
   await start(page).click();
-  await expect(page.getByText('No microphone is on.')).toBeVisible();
+  await expect(echo(page).getByText('No microphone is on.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Back to the trial call page' })).toBeVisible();
 });
