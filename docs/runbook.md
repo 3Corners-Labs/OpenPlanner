@@ -981,6 +981,16 @@ There is no login bypass, fallback IdP or local account. Diagnose and act from t
    reinstating and cancelling wait until someone can log in to the portal (*Noodsluiting*).
    The notices are shown to participants and mailed: plain text, no names or other personal data.
 
+### Staff who stayed away (ADR 0046 point 9b)
+
+The worker suspends a person who has not logged in for 180 days (class D, per organisation:
+*staff_auto_suspend_after_days*, 30 to 730), before the retention erases the record. The step
+is **on by default**, and the first daily run after an update that brings it suspends everyone
+who has already been away longer than that; a superuser is never suspended. If that is not wanted,
+switch *staff_auto_suspend_enabled* off per organisation in the portal before updating. A
+suspended person is reinstated on the staff page (*Staff*), by an administrator whose scope covers them, and gets a
+fresh period from that moment.
+
 ## Creating an organisation's contact-center setup (ADR 0132 step 2)
 
 The page *Inrichting* under an organisation's contact-center card compares what its groups need
