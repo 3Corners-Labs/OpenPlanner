@@ -115,19 +115,22 @@ class DataMigrationRunner:
         except DomainError as exc:
             if exc.code is ErrorCode.DATABASE_BUSY:
                 return None  # the write lock was taken: not the step's fault, next round
-            return await self._failed(due, exc, now)
+            return await self._failed(due, exc)
         except Exception as exc:  # a failing step must not stop the worker loop
-            return await self._failed(due, exc, now)
+            return await self._failed(due, exc)
 
     async def _failed(
-        self, due: DataMigrationProgress, exc: Exception, now: datetime
+        self, due: DataMigrationProgress, exc: Exception
     ) -> DataMigrationProgress | None:
         """Record the failure of the last batch (which kept nothing) and return the row.
 
         The row is read again under the lock, so progress another worker saved meanwhile is kept;
         ``None`` when the row moved on, or the failure could not be written (a busy write lock or
         any other error of the store): the batch kept nothing, so the next round tries it again.
+        The retry wait counts from this moment, not from the start of the round: a batch can
+        run for minutes before it fails.
         """
+        now = self._clock.now()
         try:
             async with self._uow.locked() as tx:
                 current = next(

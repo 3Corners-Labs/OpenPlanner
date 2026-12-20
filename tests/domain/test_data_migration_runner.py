@@ -225,7 +225,7 @@ async def test_a_failure_keeps_the_progress_another_worker_saved_meanwhile(
     stale = DataMigrationProgress("backfill_example", MigrationState.PENDING)
 
     saved = await runner(uow, [step], clock)._failed(  # noqa: SLF001
-        stale, RuntimeError("x"), NOW
+        stale, RuntimeError("x")
     )
 
     assert saved is not None
@@ -241,7 +241,7 @@ async def test_a_busy_database_while_saving_a_failure_is_no_exception(clock: Fix
     uow.locked = busy  # type: ignore[method-assign,assignment]
     due = row(uow, "backfill_example")
 
-    assert await runner(uow, [step], clock)._failed(due, RuntimeError("x"), NOW) is None  # noqa: SLF001
+    assert await runner(uow, [step], clock)._failed(due, RuntimeError("x")) is None  # noqa: SLF001
 
 
 async def test_any_error_while_saving_a_failure_is_no_exception(clock: FixedClock) -> None:
@@ -253,7 +253,7 @@ async def test_any_error_while_saving_a_failure_is_no_exception(clock: FixedCloc
     uow.locked = broken  # type: ignore[method-assign,assignment]
     due = row(uow, "backfill_example")
 
-    assert await runner(uow, [step], clock)._failed(due, RuntimeError("x"), NOW) is None  # noqa: SLF001
+    assert await runner(uow, [step], clock)._failed(due, RuntimeError("x")) is None  # noqa: SLF001
 
 
 async def test_the_first_batchs_moment_survives_a_worker_that_read_the_row_earlier(
@@ -272,3 +272,23 @@ async def test_the_first_batchs_moment_survives_a_worker_that_read_the_row_earli
 
     assert saved is not None
     assert saved.started_at == first
+
+
+async def test_the_retry_wait_counts_from_the_failure_not_from_the_round_start(
+    clock: FixedClock,
+) -> None:
+    uow, step = pending("backfill_example"), CountingMigration("backfill_example", 5)
+    run = runner(uow, [step], clock)
+
+    class SlowFailure(CountingMigration):
+        async def batch(self, tx: Transaction, limit: int) -> BatchOutcome:
+            clock.advance(timedelta(minutes=10))  # the batch runs for ten minutes, then fails
+            raise RuntimeError("x")
+
+    slow = SlowFailure("backfill_example", 5)
+    await runner(uow, [slow], clock).run_round()
+
+    assert row(uow, "backfill_example").updated_at == NOW + timedelta(minutes=10)
+    clock.advance(timedelta(minutes=14))  # 14 min after the failure: still waiting (15)
+    assert await run.run_round() is None
+    assert step.limits == []
