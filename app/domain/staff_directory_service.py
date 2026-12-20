@@ -170,7 +170,7 @@ class StaffDirectoryService:
             return None
         try:
             return [user.username for user in await self._directory.list_users()]
-        except DirectoryError:
+        except Exception:  # any failed listing means "unknown", never a count
             return None
 
     async def retired_suffixes(self) -> list[RetiredSuffixUse]:

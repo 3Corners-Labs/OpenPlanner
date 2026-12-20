@@ -482,6 +482,20 @@ async def test_without_a_working_directory_the_count_is_unknown_not_zero(
     assert list(uow.state.retired_suffixes) == [OLD_SUFFIX]
 
 
+async def test_an_unexpected_listing_error_is_an_unknown_count_and_releases_nothing(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    async def broken() -> list[DirectoryUser]:
+        raise ValueError("a response nobody expected")
+
+    directory.list_users = broken  # type: ignore[method-assign]
+    await _retire(uow, OLD_SUFFIX)
+
+    assert [r.accounts for r in await service(uow, directory).retired_suffixes()] == [None]
+    assert await service(uow, directory).release_unused_suffixes() == 0
+    assert list(uow.state.retired_suffixes) == [OLD_SUFFIX]
+
+
 async def test_a_suffix_nobody_carries_any_more_is_released(uow: InMemoryUnitOfWork) -> None:
     directory = FakeStaffDirectory([_named("kc-1", "jan@demo.oud.internal")])
     await _retire(uow, OLD_SUFFIX, "ouder.internal")

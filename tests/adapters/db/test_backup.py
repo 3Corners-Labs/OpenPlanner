@@ -192,6 +192,31 @@ def test_prune_deletes_old_provider_dumps_too(database: Path, tmp_path: Path) ->
     assert new_dump.exists()
 
 
+def test_prune_deletes_a_half_written_dump_a_killed_process_left(tmp_path: Path) -> None:
+    directory = tmp_path / "backups"
+    directory.mkdir()
+    leftover = directory / "request-9.sql.gz.part"
+    leftover.write_bytes(b"cut off")
+    stale = (NOW - BACKUP_LIFETIME - timedelta(minutes=1)).timestamp()
+    os.utime(leftover, (stale, stale))
+
+    assert prune_backups(directory, NOW) == 1
+    assert not leftover.exists()
+    assert oldest_backup(directory) is None
+
+
+def test_deflate_corruption_in_a_provider_dump_is_a_refusal_not_a_crash(tmp_path: Path) -> None:
+    directory = tmp_path / "backups"
+    path = backup_provider_dump(directory, "request-8", b"INSERT 1;\n" * 600 + DUMP)
+    raw = bytearray(path.read_bytes())
+    for i in range(20, 60):  # inside the deflate stream, the header stays valid
+        raw[i] ^= 0xFF
+    path.write_bytes(bytes(raw))
+
+    with pytest.raises(ValueError, match="damaged"):
+        read_provider_dump(directory, "request-8")
+
+
 def test_a_database_and_its_provider_dump_count_as_one_backup(
     database: Path, tmp_path: Path
 ) -> None:

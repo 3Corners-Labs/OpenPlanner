@@ -16,6 +16,7 @@ application's data, are private and expire in the same way, and count as one bac
 import gzip
 import re
 import sqlite3
+import zlib
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
@@ -130,7 +131,7 @@ def read_provider_dump(directory: Path, name: str) -> bytes:
         raise FileNotFoundError(source.name)
     try:
         return gzip.decompress(source.read_bytes())
-    except (EOFError, OSError) as error:  # BadGzipFile is an OSError
+    except (EOFError, OSError, zlib.error) as error:  # BadGzipFile is an OSError
         raise ValueError("the dump is damaged") from error
 
 
@@ -139,13 +140,18 @@ def _files(directory: Path) -> list[Path]:
     return [*directory.glob(f"*{_SUFFIX}"), *directory.glob(f"*{_DUMP_SUFFIX}")]
 
 
+def _leftovers(directory: Path) -> list[Path]:
+    """Return the half-written dumps a killed process left behind (they hold accounts too)."""
+    return list(directory.glob(f"*{_DUMP_SUFFIX}.part"))
+
+
 def prune_backups(directory: Path, now: datetime) -> int:
     """Delete backups older than ``BACKUP_LIFETIME``; return how many files were deleted."""
     if not directory.is_dir():
         return 0
     cutoff = (now - BACKUP_LIFETIME).timestamp()
     deleted = 0
-    for backup in _files(directory):
+    for backup in [*_files(directory), *_leftovers(directory)]:
         if backup.stat().st_mtime < cutoff:
             backup.unlink()
             deleted += 1

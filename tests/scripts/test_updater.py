@@ -849,10 +849,11 @@ def test_a_provider_that_cannot_be_put_back_fails_the_rollback_loudly(host: Host
     host.run()
 
     assert reports(host)[-1] == cli("update-report", "7", "failed", "restore_failed")
-    # Nothing starts on accounts that do not match the data: no sessions ended, no old version up,
-    # and maintenance stays on for an operator.
+    # The single-transaction load left the provider as it was, so it comes back up rather than
+    # staying stopped; nothing else starts on accounts that do not match the data: no sessions
+    # ended, no old version up, and maintenance stays on for an operator.
+    assert host.commands().count("docker compose up -d idp") == 1
     assert END_SESSIONS not in host.commands()
-    assert "docker compose up -d idp" not in host.commands()
     assert cli("maintenance", "off", "--reason", "update", "--by", "host-updater") not in (
         host.commands()
     )

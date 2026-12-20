@@ -174,7 +174,7 @@ restore_idp() { # restore_idp BACKUP: put the provider's dump back (Keycloak sto
   compose stop idp
   offline python -m app.cli restore-idp "$1" \
     | compose exec -T idp-db psql -q -v ON_ERROR_STOP=1 --single-transaction \
-      -U keycloak keycloak >/dev/null || return 1
+      -U keycloak keycloak >/dev/null || { compose up -d idp; return 1; }
   compose up -d idp
 }
 
