@@ -65,8 +65,8 @@ class FileCertificateVolume:
         key, request = new_key_and_request(host)
         try:
             self._directory.mkdir(parents=True, exist_ok=True)
-            _write(self._directory / PENDING_KEY_FILE, key, _PRIVATE)
-            _write(self._directory / PENDING_CSR_FILE, request, _PUBLIC)
+            write_atomically(self._directory / PENDING_KEY_FILE, key, _PRIVATE)
+            write_atomically(self._directory / PENDING_CSR_FILE, request, _PUBLIC)
         except OSError as exc:
             raise _unwritable(exc) from exc
         log.info("tls.volume.request_made")
@@ -85,7 +85,7 @@ class FileCertificateVolume:
         """Write an imported key as the served one and drop any pending request."""
         try:
             self._directory.mkdir(parents=True, exist_ok=True)
-            _write(self._directory / KEY_FILE, key_pem, _PRIVATE)
+            write_atomically(self._directory / KEY_FILE, key_pem, _PRIVATE)
             for name in (PENDING_KEY_FILE, PENDING_CSR_FILE):
                 (self._directory / name).unlink(missing_ok=True)
         except OSError as exc:
@@ -101,8 +101,8 @@ class FileCertificateVolume:
             if not (self._directory / KEY_FILE).is_file():
                 log.warning("tls.volume.no_key_to_serve_with")
                 return
-            _write(self._directory / CHAIN_FILE, chain_pem, _PUBLIC)
-            _write(serial, fingerprint + "\n", _PUBLIC)
+            write_atomically(self._directory / CHAIN_FILE, chain_pem, _PUBLIC)
+            write_atomically(serial, fingerprint + "\n", _PUBLIC)
         except OSError as exc:
             log.warning("tls.volume.publish_failed", error=type(exc).__name__)
             return
@@ -138,7 +138,7 @@ def _read_text(path: Path) -> str | None:
     return path.read_text() if path.is_file() else None
 
 
-def _write(target: Path, content: str, mode: int) -> None:
+def write_atomically(target: Path, content: str, mode: int) -> None:
     """Write ``content`` to ``target`` through a temporary file with ``mode``, then rename."""
     temporary = target.with_name(target.name + ".tmp")
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)

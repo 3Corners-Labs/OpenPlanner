@@ -23,6 +23,7 @@ from app.domain.availability import utc_bounds
 from app.domain.booking import Booking
 from app.domain.call_usage import record_call_event
 from app.domain.calls import (
+    TRIAL_HOST_DETAIL,
     TRIAL_MEETING_EVENTS,
     BookingEvent,
     BookingOverview,
@@ -177,6 +178,7 @@ class IntegrationService:
         event_key: str = "",
         scope: str,
         body_identity: str,
+        organisation_id: int | None = None,
     ) -> EventOutcome:
         """Record a meeting event once per event (``event_key``, else its body's identity).
 
@@ -190,6 +192,10 @@ class IntegrationService:
 
         The booking's trial call (ADR 0071) is a meeting of its own: its events are recorded
         as the trial kinds of ``TRIAL_MEETING_EVENTS`` and never change the call status.
+
+        With ``organisation_id`` (an organisation's own address, ADR 0131 point 7) only a meeting
+        that the organisation's own connection made for one of its bookings is known: a meeting
+        of another organisation, or one the installation's Service App made, is ``UNKNOWN``.
         """
         series = meeting_id.split("_I_", 1)[0]
         async with self._uow.locked() as tx:
@@ -197,12 +203,18 @@ class IntegrationService:
             trial = booking is None
             if booking is None:
                 booking = await tx.get_booking_by_trial_meeting(series)
+            if booking is not None and organisation_id is not None:
+                group = await tx.get_group_by_id(booking.group_id)
+                if booking.video_connection != organisation_id or (
+                    group is None or group.organisation_id != organisation_id
+                ):
+                    booking = None
             if booking is None or booking.id is None:
                 return EventOutcome.UNKNOWN
             if trial:
                 if kind not in TRIAL_MEETING_EVENTS:
                     return EventOutcome.IGNORED
-                detail = "host" if kind is EventKind.HOST_JOINED else detail
+                detail = TRIAL_HOST_DETAIL if kind is EventKind.HOST_JOINED else detail
                 kind = TRIAL_MEETING_EVENTS[kind]
             if not await claim_event(tx, WEBEX_SOURCE, event_key, scope, body_identity, at):
                 return EventOutcome.DUPLICATE

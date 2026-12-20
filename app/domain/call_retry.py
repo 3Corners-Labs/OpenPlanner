@@ -1,8 +1,8 @@
 """Planning a booking's meeting or work item job again from the booking page (ADR 0068).
 
 Whoever holds ``bookings.manage`` on the group may plan ``create_video_room`` or
-``dispatch_wxcc_task`` again for an active booking that still lacks the result. The pending
-job of that type, if any, is replaced, so a click never doubles a job; the new job runs
+``dispatch_contact_center_task`` again for an active booking that still lacks the result. The
+pending job of that type, if any, is replaced, so a click never doubles a job; the new job runs
 now (the meeting) or at the dispatch moment (the work item), pinned to the booking's start as
 every call job is. The retry is audited as a ``bookings.manage`` change with the job type and
 the booking id, so it counts toward the hourly alert on many changes by one person

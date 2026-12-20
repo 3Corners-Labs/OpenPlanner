@@ -1417,6 +1417,9 @@ msgstr "Vul een aantal minuten in van 0 tot 120."
 msgid "admin.form.error.phone_mode"
 msgstr "Kies of het telefoonnummer verborgen, optioneel of verplicht is."
 
+msgid "admin.form.error.contact_center_unavailable"
+msgstr "Deze organisatie heeft geen koppeling met een contactcenter. Leg die eerst vast onder Kanalen van de organisatie, of kies de eigen wachtrij van OpenPlanner."
+
 msgid "admin.form.error.own_queue_in_use"
 msgstr "Deze dienst houdt zijn eigen wachtrij zolang een actieve flow daarheen verdeelt. Archiveer die flow eerst, of laat hem naar het contactcenter verdelen."
 
@@ -2317,6 +2320,12 @@ msgstr "Contactcenter: sla de verbinding op. OpenPlanner registreert het webhook
 msgid "admin.org_integrations.step.alerts"
 msgstr "Meldingen aan het team: voeg een e-mailadres of Webex-ruimte toe en verstuur een testmelding."
 
+msgid "admin.org_integrations.step.registrations"
+msgstr "Webhooks: kies Webhooks registreren en daarna Registraties controleren."
+
+msgid "admin.org_integrations.step.delivery"
+msgstr "Aflevering: kies Aflevering testen; een ondertekende testgebeurtenis moet aankomen op de eigen adressen van de organisatie."
+
 
 msgid "admin.integrations.refresh_warning"
 msgstr "Het verversingstoken van de Webex Service App verloopt op {date}. Genereer tijdig een nieuw token (runbook)."
@@ -2376,6 +2385,9 @@ msgstr "Taak als geannuleerd gemarkeerd"
 
 msgid "call.event.waiting_left"
 msgstr "Deelnemer stopte met wachten"
+
+msgid "admin.booking.trial_nobody_entered"
+msgstr "Link van het proefgesprek gevolgd, niemand kwam binnen. Waarschijnlijk wacht de deelnemer in de lobby of ziet de deelnemer de vraag over de app. Zie het verloop hieronder."
 
 msgid "admin.booking.end_not_possible"
 msgstr "De afspraak is geannuleerd en de taak is via de v2-API als geannuleerd gemarkeerd (Soort: cancelled; zie de tijdlijn), maar WxCC liet OpenPlanner de taak niet beëindigen. Beëindig de taak in Agent Desktop als die nog openstaat."
@@ -3904,6 +3916,9 @@ msgstr "De mailserver weigert het afzenderadres. Gebruik een adres waarvandaan d
 msgid "admin.channels.test_failed.recipient_refused"
 msgstr "De mailserver weigert het adres waarnaar u het testbericht stuurt."
 
+msgid "admin.channels.test_failed.plaintext_refused"
+msgstr "De server is ingesteld zonder TLS en de host staat dat in productie niet toe. Kies STARTTLS of TLS, of vraag de host SMTP_PLAINTEXT_RELAY_ALLOWED te zetten voor een relay op een vertrouwd netwerk."
+
 msgid "admin.channels.test_failed.rejected"
 msgstr "De mailserver weigerde het bericht (code {status})."
 
@@ -4841,6 +4856,9 @@ msgstr "Niet van OpenPlanner"
 msgid "admin.integrations.reason.foreign"
 msgstr "Hoort bij een andere toepassing en blijft ongemoeid."
 
+msgid "admin.integrations.reason.other_address"
+msgstr "Een ander adres van OpenPlanner: dat van de installatie of van een andere organisatie. Blijft ongemoeid."
+
 msgid "admin.integrations.reason.other_target"
 msgstr "Verwijst naar een ander adres (oude tunnel of basis-URL)."
 
@@ -4924,6 +4942,9 @@ msgstr "Geaccepteerd terwijl de handtekening fout is: de controle staat uit."
 
 msgid "admin.integrations.outcome.not_found"
 msgstr "Niet gevonden: geen geheim ingesteld, of het webhookadres bereikt OpenPlanner niet."
+
+msgid "admin.integrations.outcome.network_refused"
+msgstr "Geweigerd om het netwerk: voor dit adres geldt een lijst met toegestane netwerken. Die bevat de reeksen van het platform, niet het adres van deze server, dus deze test kan daar niet slagen; de afleveringen van het platform zelf wel."
 
 msgid "admin.integrations.outcome.rate_limited"
 msgstr "Te veel verzoeken; probeer het over een minuut opnieuw."
@@ -5188,8 +5209,8 @@ msgstr "Proef-work item {task} kwam binnen (task:new); omdat de flow geen tak vo
 msgid "admin.check.wxcc.probe.left"
 msgstr "Proef-work item {task} kon niet worden beëindigd ({error}): beëindig het in Agent Desktop, of voeg de scope cjp:user toe."
 
-msgid "admin.check.webhooks.organisation_later"
-msgstr "Deze dienst gebruikt de eigen verbinding van de organisatie. De registraties en de bezorging op de eigen adressen van de organisatie worden hier nog niet gecontroleerd."
+msgid "admin.check.webhooks.organisation_unchecked"
+msgstr "Deze dienst gebruikt de eigen koppeling van de organisatie, maar de eigen webhookadressen konden hier niet worden gecontroleerd."
 
 msgid "admin.check.webhooks.not_https"
 msgstr "Het webhook-adres {base} is geen https-adres: Webex en Webex Contact Center kunnen niets afleveren."
@@ -9303,6 +9324,12 @@ msgstr "{count} mislukt"
 msgid "admin.settings.logging.open"
 msgstr "Logbestemmingen openen"
 
+msgid "admin.settings.logging.unnamed_chip"
+msgstr "Installatienaam ontbreekt"
+
+msgid "admin.settings.logging.unnamed"
+msgstr "Naam van deze installatie is leeg: een logplatform dat regels van meer installaties ontvangt, kan ze niet uit elkaar houden. Zet INSTALLATION_NAME in de omgeving van de web- en worker-containers (de installer schrijft de hostnaam in .env)."
+
 msgid "admin.settings.keys.title"
 msgstr "Sleutelrotatie"
 
@@ -9935,6 +9962,21 @@ msgstr "Niet gekoppeld: de ingebouwde identiteitsprovider draait, maar op de ser
 msgid "admin.settings.directory.absent"
 msgstr "Niet van toepassing: medewerkers worden bij de identiteitsprovider van de organisatie beheerd en hier alleen getoond."
 
+msgid "admin.settings.provider.title"
+msgstr "Identiteitsprovider van het platform"
+
+msgid "admin.settings.provider.bundled"
+msgstr "De meegeleverde identiteitsprovider (Keycloak) verzorgt de aanmelding van medewerkers."
+
+msgid "admin.settings.provider.own"
+msgstr "Een eigen identiteitsprovider op {host} verzorgt de aanmelding van medewerkers."
+
+msgid "admin.settings.provider.none"
+msgstr "Geen identiteitsprovider ingesteld: medewerkers kunnen niet aanmelden."
+
+msgid "admin.settings.provider.console"
+msgstr "De beheerconsole van de provider is niet openbaar. Open hem op de server of via een SSH-tunnel: zie het runbook, Opening the admin console."
+
 msgid "settings.field.bundled_idp_login_suffix.label"
 msgstr "Achtervoegsel van de inlognaam (ingebouwde identiteitsprovider)"
 
@@ -9967,6 +10009,9 @@ msgstr "Overzicht ververst zichzelf"
 
 msgid "settings.field.overview_poll_seconds.label"
 msgstr "Overzicht verversen (seconden)"
+
+msgid "settings.field.trial_entry_wait_minutes.label"
+msgstr "Wachttijd voor de melding dat niemand in het proefgesprek kwam (minuten)"
 
 msgid "settings.field.queue_wait_warning_minutes.label"
 msgstr "Melding bij wachttijd boven (minuten)"
@@ -10261,6 +10306,21 @@ msgstr "{routing} geverifieerd, {failing} record verdwenen, {pending} wacht, {la
 
 msgid "admin.settings.org_idps.none"
 msgstr "Geen organisatie heeft een eigen identity provider."
+
+msgid "admin.settings.claims.title"
+msgstr "Rechten uit de identiteitsprovider"
+
+msgid "admin.settings.claims.not_measured"
+msgstr "Niet gemeten: de claimmodus is {mode}. Zet OIDC_CLAIM_MODE op shadow om de rechtenclaim naast de drie claims te leggen."
+
+msgid "admin.settings.claims.mismatches"
+msgstr "Afwijkingen in de afgelopen {days} dagen"
+
+msgid "admin.settings.claims.some"
+msgstr "Bij deze inlogs gaf de rechtenclaim andere rechten dan de drie claims. Zie het auditlogboek (auth.entitlement_mismatch) voor de waarden; schakel pas om als er een volle werkweek lang geen nieuwe afwijking is bijgekomen."
+
+msgid "admin.settings.claims.none"
+msgstr "Geen afwijkingen: de rechtenclaim geeft dezelfde rechten als de drie claims."
 
 msgid "admin.settings.tls.internal_ca"
 msgstr "Het certificaat komt van de interne certificaatautoriteit van de proxy (lab). Een browser vertrouwt het pas nadat u het rootcertificaat eenmalig op uw computer hebt geïnstalleerd."
@@ -11598,6 +11658,15 @@ msgstr "Geldig tot {date}."
 
 msgid "reports.display.created.back"
 msgstr "Terug naar het wallboard"
+
+msgid "reports.display.created.copy"
+msgstr "Kopieer adres"
+
+msgid "reports.display.created.copied"
+msgstr "Adres gekopieerd. Het wordt niet opnieuw getoond."
+
+msgid "reports.display.created.selected"
+msgstr "Adres geselecteerd. Druk op Ctrl+C of Cmd+C om het te kopiëren."
 
 msgid "reports.display.title"
 msgstr "Displaylinks"
@@ -13117,6 +13186,39 @@ msgstr "Vaardigheden opslaan"
 msgid "admin.staff.skills.none"
 msgstr "Geen vaardigheden."
 
+msgid "admin.staff.pick_up.heading"
+msgstr "Wat deze persoon mag oppakken"
+
+msgid "admin.staff.pick_up.intro"
+msgstr "Per flow die nu actief is: of {name} het werk mag oppakken, en zo niet, welke vaardigheid ontbreekt. Dit gaat alleen over vaardigheden. Of {name} de wachtrij van een dienst mag openen, volgt uit de rechten."
+
+msgid "admin.staff.pick_up.service"
+msgstr "Dienst"
+
+msgid "admin.staff.pick_up.flow"
+msgstr "Flow"
+
+msgid "admin.staff.pick_up.needs"
+msgstr "Vraagt om"
+
+msgid "admin.staff.pick_up.verdict"
+msgstr "Mag oppakken"
+
+msgid "admin.staff.pick_up.subject"
+msgstr "onderwerp {subject}"
+
+msgid "admin.staff.pick_up.no_skills"
+msgstr "Geen vaardigheden"
+
+msgid "admin.staff.pick_up.may"
+msgstr "Ja"
+
+msgid "admin.staff.pick_up.may_not"
+msgstr "Nee: mist {skills}"
+
+msgid "admin.staff.pick_up.none"
+msgstr "Er is geen actieve flow in deze organisatie."
+
 msgid "admin.done.skill_created"
 msgstr "De vaardigheid is toegevoegd."
 
@@ -14362,6 +14464,9 @@ msgstr "Gecontroleerd, weggegooid tijdens de pauze"
 msgid "admin.delivery.outcome.unknown_work"
 msgstr "Gecontroleerd, over werk dat deze koppeling niet heeft aangemaakt"
 
+msgid "admin.delivery.outcome.test"
+msgstr "Gecontroleerd, een testgebeurtenis van OpenPlanner zelf"
+
 msgid "admin.delivery.reason.unknown_address"
 msgstr "Geweigerd: dat adres bestaat niet"
 
@@ -15146,6 +15251,27 @@ msgstr "De controle is niet gedaan: de Webex-verbinding mist de client secret of
 msgid "admin.done.webex_refused"
 msgstr "De Webex-verbinding is niet gewijzigd."
 
+msgid "admin.done.webex_webhooks_registered"
+msgstr "De webhooks zijn geregistreerd op de eigen adressen van de organisatie."
+
+msgid "admin.done.webex_webhooks_not_ready"
+msgstr "Er is nog niets geregistreerd: daarvoor zijn een volledige verbinding en ten minste één dienst met video en een hostaccount nodig."
+
+msgid "admin.done.webex_webhooks_replaced"
+msgstr "De webhooks zijn geregistreerd. Het contactcenter staat één abonnement per adres toe, dus het oude is vervangen: bezorgingen in de tussentijd kunnen gemist zijn."
+
+msgid "admin.done.webex_webhooks_gone"
+msgstr "De webhooks zijn geregistreerd, maar er is nu geen abonnement bij het contactcenter: het oude is verwijderd en het nieuwe is geweigerd. Er wordt niets bezorgd tot u opnieuw registreert; controleer de rechten van de Service App en druk op Webhooks registreren."
+
+msgid "admin.done.webex_webhooks_refused"
+msgstr "Het platform weigerde een registratie of was niet bereikbaar. Controleer de rechten van de Service App en probeer het opnieuw."
+
+msgid "admin.done.webex_secret_rotated"
+msgstr "Er is een nieuw webhookgeheim gemaakt en de webhooks van het videoplatform hebben het gekregen."
+
+msgid "admin.done.webex_secret_rotated_not_registered"
+msgstr "Er is een nieuw webhookgeheim gemaakt, maar de webhooks van het videoplatform hebben het niet gekregen. Het vorige geheim blijft geldig tijdens de overlap; kies Webhooks registreren zodra de oorzaak is opgelost."
+
 msgid "audit.event.integration_moved"
 msgstr "Koppeling overgezet naar de Webex-verbinding"
 
@@ -15160,6 +15286,33 @@ msgstr "Een andere client ID of host is een andere Service App: vul de client se
 
 msgid "admin.webex.used_by.nothing"
 msgstr "Nog niets."
+
+msgid "admin.webex.webhooks_title"
+msgstr "Webhooks"
+
+msgid "admin.webex.webhooks_lead"
+msgstr "Het videoplatform meldt de vergaderingen van deze organisatie op een eigen adres, ondertekend met een geheim dat OpenPlanner heeft gemaakt. Daar worden alleen vergaderingen opgezocht die deze verbinding heeft gemaakt."
+
+msgid "admin.webex.register_lead"
+msgstr "Registreert of werkt per hostaccount van de diensten met video van de organisatie één set webhooks bij, en het abonnement van het contactcenter. Er wordt niets verwijderd en geen registratie op een ander adres aangeraakt."
+
+msgid "admin.webex.register"
+msgstr "Webhooks registreren"
+
+msgid "admin.webex.register_incomplete"
+msgstr "Webhooks kunnen worden geregistreerd zodra de verbinding volledig is."
+
+msgid "admin.webex.pause_lead"
+msgstr "Pauzeren laat het adres ondertekende afleveringen beantwoorden zonder ze te verwerken; het platform houdt zijn webhooks."
+
+msgid "admin.webex.registrations_lead"
+msgstr "Toont wat er bij de platforms van de organisatie is geregistreerd. De eigen adressen zijn actueel of verouderd; die van een andere organisatie of van de installatie worden getoond en blijven ongemoeid."
+
+msgid "admin.webex.not_checked"
+msgstr "Nog niet gecontroleerd. Op de host: {command}"
+
+msgid "admin.webex.delivery_lead"
+msgstr "Stuurt naar elk eigen adres van de organisatie een ondertekende en een verkeerd ondertekende testgebeurtenis. De ondertekende moet aankomen, de andere moet worden geweigerd; geen van beide wijzigt een afspraak of geeft een melding."
 
 msgid "admin.provisioning.title"
 msgstr "Inrichting"
@@ -15262,3 +15415,105 @@ msgstr "De koppeling mist het client secret of de refresh token, dus OpenPlanner
 
 msgid "admin.provisioning.problem.unreadable"
 msgstr "Het contactcenter kon niet gelezen worden ({error}). Nodig zijn cjp:config_read en de beheerrol voor Contact Center."
+
+msgid "admin.settings.tab.proxy"
+msgstr "Proxy"
+
+msgid "admin.settings.tls.source.moved"
+msgstr "De bron van het certificaat en de instellingen van de meegeleverde proxy staan onder"
+
+msgid "admin.proxy.title"
+msgstr "Meegeleverde proxy"
+
+msgid "admin.proxy.not_applicable"
+msgstr "Deze installatie draait zonder de meegeleverde proxy (een eigen reverse proxy, of --no-tls). Deze instellingen gelden hier niet."
+
+msgid "admin.proxy.intro"
+msgstr "De proxy past de instellingen van het portaal toe binnen wat de host in proxy.env toestaat: het portaal kan vertrouwen alleen intrekken en time-outs alleen verkorten. Hieronder staat wat de proxy zelf meldt."
+
+msgid "admin.proxy.state"
+msgstr "Status"
+
+msgid "admin.proxy.finding.applied"
+msgstr "De proxy draait met de laatste instellingen van het portaal."
+
+msgid "admin.proxy.finding.none"
+msgstr "De proxy draait met de instellingen van de host; in het portaal is niets gekozen."
+
+msgid "admin.proxy.finding.refused"
+msgstr "De proxy weigerde de instellingen van het portaal (regel {reason}); de laatste goede blijven gelden."
+
+msgid "admin.proxy.finding.reload_failed"
+msgstr "Caddy weigerde de nieuwe configuratie; de laatste goede blijft gelden. Het log van de proxy-container zegt waarom."
+
+msgid "admin.proxy.finding.pending"
+msgstr "De proxy heeft de laatste wijziging nog niet opgepakt. Dat gebeurt binnen TLS_PORTAL_POLL_SECONDS (standaard 10 seconden); vernieuw de pagina daarna."
+
+msgid "admin.proxy.finding.no_report"
+msgstr "De proxy heeft geen leesbaar rapport geschreven. Draait er nog een proxy-image van vóór deze release, of ontbreekt de volume proxy-status? Tot dan zijn de vertrouwde netwerken hier niet te wijzigen."
+
+msgid "admin.proxy.written_at"
+msgstr "Rapport van de proxy"
+
+msgid "admin.proxy.networks.title"
+msgstr "Vertrouwde rand"
+
+msgid "admin.proxy.networks.intro"
+msgstr "De reverse proxies, WAF's en load balancers vóór de proxy die de host noemt (PROXY_TRUSTED_NETWORKS). Van een aangevinkt netwerk neemt de proxy het adres van de bezoeker uit X-Forwarded-For. Vink een netwerk uit om het niet meer te vertrouwen; een nieuw netwerk noemt de host in proxy.env."
+
+msgid "admin.proxy.networks.legend"
+msgstr "Netwerken die de proxy vertrouwt"
+
+msgid "admin.proxy.networks.none"
+msgstr "De host vertrouwt geen rand vóór de proxy: elke peer is de bezoeker."
+
+msgid "admin.proxy.networks.trusted"
+msgstr "vertrouwd"
+
+msgid "admin.proxy.networks.not_trusted"
+msgstr "niet vertrouwd"
+
+msgid "admin.proxy.locked"
+msgstr "De host houdt dit in eigen hand (PROXY_PORTAL_LOCKED in proxy.env, of een variabele in de omgeving van web); het portaal kan het hier niet wijzigen."
+
+msgid "admin.proxy.timeouts.title"
+msgstr "Time-outs die de proxy toepast"
+
+msgid "admin.proxy.timeouts.name"
+msgstr "Time-out"
+
+msgid "admin.proxy.timeouts.applied"
+msgstr "Toegepast (seconden)"
+
+msgid "admin.proxy.timeouts.host_max"
+msgstr "Hooguit volgens de host (seconden)"
+
+msgid "admin.form.error.proxy_not_reporting"
+msgstr "De proxy heeft geen rapport geschreven, dus welke netwerken de host vertrouwt is niet bekend. Controleer de proxy-container en de volume proxy-status."
+
+msgid "settings.topic.proxy"
+msgstr "Proxy: time-outs"
+
+msgid "settings.field.proxy_untrusted_networks.label"
+msgstr "Netwerken van de host die de proxy niet meer vertrouwt (zoals de host ze schreef)"
+
+msgid "settings.field.proxy_read_header_timeout_seconds.label"
+msgstr "Seconden die de proxy wacht op de headers van een verzoek (hooguit wat de host toestaat)"
+
+msgid "settings.field.proxy_read_body_timeout_seconds.label"
+msgstr "Seconden die de proxy neemt om een heel verzoek te lezen (hooguit wat de host toestaat)"
+
+msgid "settings.field.proxy_write_timeout_seconds.label"
+msgstr "Seconden die de proxy neemt om een antwoord te schrijven (hooguit wat de host toestaat)"
+
+msgid "settings.field.proxy_idle_timeout_seconds.label"
+msgstr "Seconden dat de proxy een stille verbinding openhoudt (hooguit wat de host toestaat)"
+
+msgid "admin.proxy.protocol.title"
+msgstr "PROXY-protocol"
+
+msgid "admin.proxy.protocol.intro"
+msgstr "Load balancers op laag 4 die het adres van de bezoeker doorgeven met het PROXY-protocol (PROXY_PROTOCOL_NETWORKS in proxy.env). Van hen neemt de proxy het adres uit de header; een header van een ander adres weigert de verbinding. Alleen de serverbeheerder wijzigt deze lijst."
+
+msgid "admin.proxy.protocol.none"
+msgstr "De proxy leest geen PROXY-protocol."

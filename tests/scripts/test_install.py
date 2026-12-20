@@ -453,6 +453,115 @@ def test_what_needs_a_person_is_reported_and_nothing_starts(host: Host) -> None:
     assert not host.ran(" up -d")
 
 
+def named_host(host: Host, name: str) -> None:
+    """Make ``hostname`` print ``name``, as a host with a long, dotted name does."""
+    (host.root / "bin" / "hostname").unlink()
+    wrapper = host.root / "bin" / "hostname"
+    wrapper.write_text(f"#!/bin/sh\necho '{name}'\n")
+    wrapper.chmod(0o755)
+
+
+def test_a_new_installation_is_named_after_its_host(host: Host) -> None:
+    # ADR 0103 point 11: a log platform that receives several installations tells them apart.
+    named_host(host, "docker01.lab.example.nl")
+
+    result = host.run("--mode", "production", "--non-interactive", **PRODUCTION)
+
+    assert result.returncode == 0, result.stderr
+    assert host.settings(".env")["INSTALLATION_NAME"] == "docker01"
+
+
+def test_the_operator_names_the_installation_and_the_name_must_fit_the_setting(
+    host: Host,
+) -> None:
+    named = host.run(
+        "--mode", "production", "--non-interactive", **PRODUCTION, INSTALLATION_NAME="a.b_c-1"
+    )
+    assert named.returncode == 0, named.stderr
+    assert host.settings(".env")["INSTALLATION_NAME"] == "a.b_c-1"
+
+    host.file(".env").unlink()
+    (host.fakes / "calls.jsonl").unlink()
+    refused = host.run(
+        "--mode", "production", "--non-interactive", **PRODUCTION, INSTALLATION_NAME="my host"
+    )
+    assert refused.returncode == 1
+    assert "INSTALLATION_NAME" in refused.stderr
+    assert not host.ran(" up -d")
+
+
+def test_an_installation_from_before_the_name_gets_one_and_never_loses_it(host: Host) -> None:
+    named_host(host, "docker01.lab.example.nl")
+    host.file(".env").write_text("ENVIRONMENT=test\nPUBLIC_BASE_URL=http://127.0.0.1:8000\n")
+
+    first = host.run("--mode", "lab", "--version", "1.4.0", "--non-interactive")
+
+    assert first.returncode == 0, first.stderr
+    assert host.settings(".env")["INSTALLATION_NAME"] == "docker01"
+    assert host.settings(".env")["PUBLIC_BASE_URL"] == "http://127.0.0.1:8000"
+
+    # The operator's own choice is kept by every later run, whatever the host is called.
+    host.file(".env").write_text(
+        host.file(".env")
+        .read_text()
+        .replace("INSTALLATION_NAME='docker01'", "INSTALLATION_NAME='prod-1'")
+    )
+    again = host.run("--mode", "lab", "--non-interactive")
+    assert again.returncode == 0, again.stderr
+    assert host.file(".env").read_text().count("INSTALLATION_NAME") == 1
+    assert host.settings(".env")["INSTALLATION_NAME"] == "prod-1"
+
+
+def test_a_name_from_the_configuration_package_is_not_overwritten(host: Host) -> None:
+    named_host(host, "docker01.lab.example.nl")
+    host.file(".env").write_text("ENVIRONMENT=test\nPUBLIC_BASE_URL=http://127.0.0.1:8000\n")
+    (host.checkout / "secrets").mkdir(exist_ok=True)
+    host.file("secrets/config.env").write_text("INSTALLATION_NAME='from-package'\n")
+
+    result = host.run("--mode", "lab", "--version", "1.4.0", "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    assert "INSTALLATION_NAME" not in host.file(".env").read_text()
+    assert host.settings("secrets/config.env")["INSTALLATION_NAME"] == "from-package"
+
+
+def test_an_empty_name_in_env_does_not_override_the_package(host: Host) -> None:
+    named_host(host, "docker01.lab.example.nl")
+    host.file(".env").write_text(
+        "ENVIRONMENT=test\nINSTALLATION_NAME=\nPUBLIC_BASE_URL=http://127.0.0.1:8000\n"
+    )
+    (host.checkout / "secrets").mkdir(exist_ok=True)
+    host.file("secrets/config.env").write_text("INSTALLATION_NAME='from-package'\n")
+
+    result = host.run("--mode", "lab", "--version", "1.4.0", "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    assert "docker01" not in host.file(".env").read_text()
+
+
+def test_a_new_installation_leaves_the_name_to_the_configuration_package(host: Host) -> None:
+    (host.checkout / "secrets").mkdir(exist_ok=True)
+    host.file("secrets/config.env").write_text("INSTALLATION_NAME='from-package'\n")
+
+    result = host.run("--mode", "production", "--non-interactive", **PRODUCTION)
+
+    assert result.returncode == 0, result.stderr
+    assert "INSTALLATION_NAME" not in host.file(".env").read_text()
+
+
+def test_an_empty_name_in_env_is_no_name(host: Host) -> None:
+    named_host(host, "docker01.lab.example.nl")
+    host.file(".env").write_text(
+        "ENVIRONMENT=test\nINSTALLATION_NAME=\nPUBLIC_BASE_URL=http://127.0.0.1:8000\n"
+    )
+
+    result = host.run("--mode", "lab", "--version", "1.4.0", "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    assert host.file(".env").read_text().count("INSTALLATION_NAME") == 1
+    assert host.settings(".env")["INSTALLATION_NAME"] == "docker01"
+
+
 def test_an_invalid_signature_changes_nothing(host: Host) -> None:
     host.given("fail", "cosign\n")
 
@@ -1649,25 +1758,58 @@ def test_a_passphrase_file_alone_is_refused(host: Host) -> None:
     assert "--configuration and --passphrase-file go together" in alone.stderr
 
 
-def test_trusted_proxies_are_written_kept_on_a_rerun_and_cleared(host: Host) -> None:
+@pytest.mark.parametrize(
+    ("flag", "variable"),
+    [
+        ("--trusted-proxies", "PROXY_TRUSTED_NETWORKS"),
+        ("--proxy-protocol", "PROXY_PROTOCOL_NETWORKS"),
+    ],
+)
+def test_an_edge_list_is_written_kept_on_a_rerun_and_cleared(
+    host: Host, flag: str, variable: str
+) -> None:
     """ADR 0129: the edge in front of the proxy goes to proxy.env; an empty list removes it."""
     args = ("--mode", "test", "--idp", "own", "--non-interactive")
 
-    first = host.run(*args, "--trusted-proxies", "10.20.0.0/16, 192.0.2.10", **PRODUCTION)
-    trusted = host.settings("proxy.env").get("PROXY_TRUSTED_NETWORKS")
+    first = host.run(*args, flag, "10.20.0.0/16, 192.0.2.10", **PRODUCTION)
+    written = host.settings("proxy.env").get(variable)
     rerun = host.run(*args, **PRODUCTION)
-    kept = host.settings("proxy.env").get("PROXY_TRUSTED_NETWORKS")
-    cleared = host.run(*args, "--trusted-proxies", "", **PRODUCTION)
+    kept = host.settings("proxy.env").get(variable)
+    cleared = host.run(*args, flag, "", **PRODUCTION)
 
     assert first.returncode == rerun.returncode == cleared.returncode == 0, cleared.stderr
-    assert trusted == kept == "10.20.0.0/16, 192.0.2.10"
-    assert "PROXY_TRUSTED_NETWORKS" not in host.settings("proxy.env")
+    assert written == kept == "10.20.0.0/16, 192.0.2.10"
+    assert variable not in host.settings("proxy.env")
 
 
-def test_trusted_proxies_refuse_anything_but_addresses(host: Host) -> None:
-    result = host.run(
-        "--mode", "test", "--non-interactive", "--trusted-proxies", "edge.example.nl", **PRODUCTION
-    )
+@pytest.mark.parametrize(
+    ("flag", "variable"),
+    [
+        ("--trusted-proxies", "PROXY_TRUSTED_NETWORKS"),
+        ("--proxy-protocol", "PROXY_PROTOCOL_NETWORKS"),
+    ],
+)
+def test_an_edge_list_refuses_anything_but_addresses(host: Host, flag: str, variable: str) -> None:
+    result = host.run("--mode", "test", "--non-interactive", flag, "edge.example.nl", **PRODUCTION)
 
     assert result.returncode != 0
-    assert "--trusted-proxies takes IP addresses and CIDR ranges" in result.stderr
+    assert f"{flag} takes IP addresses and CIDR ranges" in result.stderr
+    assert variable not in host.settings("proxy.env")
+
+
+def test_the_two_edge_lists_stand_apart(host: Host) -> None:
+    """ADR 0129 step 2b: each list keeps its own comment, once; clearing one keeps the other."""
+    args = ("--mode", "test", "--idp", "own", "--non-interactive")
+
+    first = host.run(
+        *args, "--proxy-protocol", "10.20.40.0/28", "--trusted-proxies", "192.0.2.10", **PRODUCTION
+    )
+    again = host.run(*args, "--proxy-protocol", "10.20.40.0/28", **PRODUCTION)
+    text = host.file("proxy.env").read_text()
+    cleared = host.run(*args, "--proxy-protocol", "", **PRODUCTION)
+
+    assert first.returncode == again.returncode == cleared.returncode == 0, cleared.stderr
+    assert text.count("send the PROXY protocol") == 1
+    assert text.count("in front of this proxy (ADR 0129)") == 1
+    assert "PROXY_PROTOCOL_NETWORKS" not in host.settings("proxy.env")
+    assert host.settings("proxy.env").get("PROXY_TRUSTED_NETWORKS") == "192.0.2.10"

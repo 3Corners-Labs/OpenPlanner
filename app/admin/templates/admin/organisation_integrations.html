@@ -3,6 +3,7 @@
 {% from "admin/_fields.html" import field, form_body with context %}
 {% from "admin/_test_steps.html" import test_steps with context %}
 {% from "admin/_probe_table.html" import check_report with context %}
+{% from "admin/_webhook_tables.html" import registrations_table, deliveries_table with context %}
 {% block title %}{{ _("admin.org_integrations.title") }} · {{ organisation.name }} – {{ _("admin.title") }}{% endblock %}
 {% block content %}
 {% include "admin/_organisation_header.html" %}
@@ -10,11 +11,14 @@
 <p>{{ _("admin.org_integrations.lead") }}</p>
 {% if done %}<div class="alert alert--success" role="status"><p>{{ done }}</p></div>{% endif %}
 {% include "_error_summary.html" %}
+{#- ADR 0131 point 11: the connection, its registrations and its delivery first, then the test messages, then each group. -#}
 {{ test_steps([
+  ("#webex", _("admin.org_integrations.step.webex")),
+  ("#webex-registrations-heading", _("admin.org_integrations.step.registrations")),
+  ("#webex-delivery-test-heading", _("admin.org_integrations.step.delivery")),
+  ("#contact-center", _("admin.org_integrations.step.contact_center")),
   ("#email", _("admin.org_integrations.step.email")),
   ("#sms", _("admin.org_integrations.step.sms")),
-  ("#webex", _("admin.org_integrations.step.webex")),
-  ("#contact-center", _("admin.org_integrations.step.contact_center")),
   ("#alerts", _("admin.org_integrations.step.alerts")),
   ("/admin/organisations/" ~ organisation.slug, _("admin.integrations.step.group")),
 ]) }}

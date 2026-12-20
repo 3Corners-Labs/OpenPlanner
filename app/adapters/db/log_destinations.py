@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.adapters.crypto import SecretBox
 from app.adapters.db.models import LogDestinationRow, LogDestinationStatusRow
+from app.adapters.db.record_names import log_destination_secret_name
 from app.domain.authorization import Scope
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.log_destinations import (
@@ -26,11 +27,6 @@ from app.domain.log_destinations import (
     categories_text,
     parse_categories,
 )
-
-
-def secret_name(destination_id: int) -> str:
-    """Return the record name a credential is sealed under (associated data)."""
-    return f"logdest:{destination_id}:secret"
 
 
 def _destination(row: LogDestinationRow) -> LogDestination:
@@ -219,7 +215,7 @@ class LogDestinationQueries:
         if secret is None or self._box is None:
             return
         row.secret_nonce, row.secret_ciphertext = self._box.seal(
-            secret_name(row.id), secret.encode()
+            log_destination_secret_name(row.id), secret.encode()
         )
 
 
@@ -279,7 +275,7 @@ class LogDestinationCredentialStore:
             return LogTarget(destination, None, unreadable=True)
         try:
             secret = self._box.open(
-                secret_name(row.id), row.secret_nonce, row.secret_ciphertext
+                log_destination_secret_name(row.id), row.secret_nonce, row.secret_ciphertext
             ).decode()
         except Exception:  # a wrong key or a tampered value; the reason stays out of the log
             return LogTarget(destination, None, unreadable=True)

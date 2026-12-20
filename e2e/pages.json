@@ -377,6 +377,15 @@
       ]
     },
     {
+      "name": "advanced settings: proxy",
+      "path": "/admin/settings/proxy",
+      "user": "super",
+      "locales": [
+        "nl",
+        "en"
+      ]
+    },
+    {
       "name": "advanced settings: settings",
       "path": "/admin/settings/values",
       "user": "super",

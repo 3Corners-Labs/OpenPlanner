@@ -30,6 +30,7 @@ from app.domain.connection_health import HealthPolicy
 from app.domain.event_schema import Envelope
 from app.domain.login_mapping import LOGIN_KEYS
 from app.domain.privacy_statement import valid_privacy_url
+from app.domain.proxy_settings import MAX_NETWORKS, valid_networks
 from app.domain.settings_registry import PHONE_REGIONS, REGISTRY, SettingClass
 from app.domain.source_networks import MAX_WEBHOOK_NETWORKS, valid_source_networks
 from app.domain.staff_directory import ADMIN_URL_PATTERN
@@ -374,6 +375,9 @@ class Settings(BaseSettings):
     overview_poll_seconds: int = Field(default=10, ge=5, le=60)
     # ADR 0096: the most widgets a personal overview layout may hold. Class C platform.
     overview_max_widgets: int = Field(default=12, ge=4, le=24)
+    # ADR 0076 step 2: how long after the trial link was followed the booking page flags that
+    # nobody entered the meeting. Class D organisation.
+    trial_entry_wait_minutes: int = Field(default=3, ge=1, le=30)
     # ADR 0061 OV-7: the longest wait in an own queue above which a warning alert is raised,
     # and the target the queue widget compares against. Class D organisation.
     queue_wait_warning_minutes: int = Field(default=8, ge=1, le=120)
@@ -699,6 +703,16 @@ class Settings(BaseSettings):
     tls_certificate_source: Literal["acme", "own"] = "acme"
     tls_proxy_bundled: bool = False
     tls_portal_certificate_dir: Path = Path("portal-certs")
+    # ADR 0129 step 2: the bundled proxy's settings from the portal (class C), which the proxy
+    # applies within the floor of the host's proxy.env, and the volume of its report (class B).
+    # The lower bounds are the proxy's own (deploy/proxy/entrypoint.sh): a value locked in web's
+    # environment below them would make the proxy refuse the whole document.
+    proxy_untrusted_networks: str = Field(default="", max_length=1600)
+    proxy_read_header_timeout_seconds: int = Field(default=10, ge=2, le=3600)
+    proxy_read_body_timeout_seconds: int = Field(default=30, ge=10, le=3600)
+    proxy_write_timeout_seconds: int = Field(default=60, ge=10, le=3600)
+    proxy_idle_timeout_seconds: int = Field(default=120, ge=10, le=3600)
+    proxy_status_dir: Path = Path("proxy-status")
     # Class C: the worker checks every group with a Webex host whose latest integration check
     # is older than this many hours, and records a system event on failure (ADR 0065 step 2).
     integration_check_interval_hours: int = Field(default=24, ge=1, le=168)
@@ -948,6 +962,15 @@ class Settings(BaseSettings):
         return bool(self.smtp_host) and not (self.smtp_starttls or self.smtp_implicit_tls)
 
     @property
+    def smtp_plaintext_allowed(self) -> bool:
+        """Whether mail without TLS may go out: outside production, or by the host's decision.
+
+        The one home of the rule of ADR 0091 point 4: in production only the host setting
+        ``SMTP_PLAINTEXT_RELAY_ALLOWED`` allows a relay without TLS.
+        """
+        return self.environment != "prod" or self.smtp_plaintext_relay_allowed
+
+    @property
     def smtp_implicit_tls(self) -> bool:
         """Whether the mail fallback opens a TLS connection: ``SMTP_TLS`` or port 465."""
         return self.smtp_tls or self.smtp_port == SMTPS_PORT
@@ -1019,6 +1042,16 @@ class Settings(BaseSettings):
             raise ValueError(
                 f"{str(info.field_name).upper()} must be at most {MAX_WEBHOOK_NETWORKS} networks,"
                 " none of which lets a whole address family in"
+            )
+        return value
+
+    @field_validator("proxy_untrusted_networks")
+    @classmethod
+    def _proxy_networks_are_networks(cls, value: str) -> str:
+        """Accept only a list of networks; the message names no value (ADR 0129 step 2)."""
+        if not valid_networks(value):
+            raise ValueError(
+                f"PROXY_UNTRUSTED_NETWORKS must be at most {MAX_NETWORKS} addresses or networks"
             )
         return value
 

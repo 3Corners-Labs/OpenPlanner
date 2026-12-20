@@ -9,8 +9,8 @@ from tests.support.admin_site import SUPER, Site
 
 PORTAL = [spec for spec in REGISTRY if spec.in_portal]
 
-SHOWN_APART = frozenset({"tls_certificate_source"})
-"""Portal settings with a block of their own instead of a row in their topic (ADR 0070)."""
+SHOWN_APART = frozenset({"tls_certificate_source", "proxy_untrusted_networks"})
+"""Portal settings with a block of their own instead of a row in their topic (ADR 0070, 0129)."""
 
 
 @pytest.mark.parametrize("spec", PORTAL, ids=lambda spec: spec.key)
@@ -54,6 +54,7 @@ async def test_each_screen_renders_the_sections_of_its_settings(site: Site) -> N
     await site.login_as(SUPER)
     pages = {
         "platform.settings.values": (await site.client.get("/admin/settings/values")).text,
+        "platform.settings.proxy": (await site.client.get("/admin/settings/proxy")).text,
         "organisation.settings": (await site.client.get("/admin/organisations/demo/settings")).text,
     }
 

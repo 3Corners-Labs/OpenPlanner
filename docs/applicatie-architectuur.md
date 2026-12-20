@@ -863,7 +863,7 @@ het schrijfslot, voert ze uit en doet daarna zijn bewakingswerk. Er zijn 30 taak
 
 | Soort werk | Taken (`JobType`) of bewaking | Regel |
 |---|---|---|
-| Gesprek | `create_video_room`, `delete_video_room`, `delete_trial_call`, `dispatch_contact_center_task` (opgeslagen als `dispatch_wxcc_task`), `end_wxcc_task` | Idempotent: een afspraak die haar meeting of taak al heeft, wordt overgeslagen; een werkitem wordt na een onduidelijke fout niet opnieuw aangemaakt. `end_wxcc_task` komt ook van de waakhond voor verzoeken |
+| Gesprek | `create_video_room`, `delete_video_room`, `delete_trial_call`, `dispatch_contact_center_task` (tot 0.7 opgeslagen als `dispatch_wxcc_task`; die waarde wordt nog gelezen), `end_wxcc_task` | Idempotent: een afspraak die haar meeting of taak al heeft, wordt overgeslagen; een werkitem wordt na een onduidelijke fout niet opnieuw aangemaakt. `end_wxcc_task` komt ook van de waakhond voor verzoeken |
 | Bevestigen en vervallen | `send_confirm_request`, `send_confirm_reminder`, `expire_unconfirmed`, `send_unconfirmed_lapsed` | Een afspraak die niet vóór `confirm_by` is bevestigd, vervalt en de deelnemer krijgt bericht (ADR 0056) |
 | Berichten aan de deelnemer | `send_confirmation`, `send_change`, `send_reminder`, `send_cancellation`, `send_refusal` | Tekstblokken uit de taalketen; kanaal uit de herinneringsregel; overslaan als het kanaal niet bereikbaar is; een geweigerde boeking krijgt uitleg (ADR 0066) |
 | Noodsluiting en herboeken | `send_suspension`, `send_closure_update`, `send_reinstatement`, `send_rebook_request`, `send_rebook_reminder`, `send_rebook_lapsed`, `lapse_rebook` | ADR 0024, 0044 |
@@ -1000,7 +1000,8 @@ Vaste eigenschappen van deze vorm:
   (`WEB_TLS_CERT_FILE`, ADR 0091). Staat de meegeleverde proxy zelf achter een eigen rand, dan
   noemt `PROXY_TRUSTED_NETWORKS` (`proxy.env`) de adressen van die rand: de proxy leest het adres
   van de bezoeker van rechts naar links uit `X-Forwarded-For` en geeft `web` en de provider één
-  adres (ADR 0129).
+  adres (ADR 0129). Een load balancer op laag 4 geeft het adres door met het PROXY-protocol; de
+  proxy leest het alleen van de adressen in `PROXY_PROTOCOL_NETWORKS` (ADR 0129, stap 2b).
 - Elke hop naar een andere container gaat naar een vast adres, nooit naar een naam (ADR 0125,
   stap 2): `web` op 172.31.240.3 en Keycloak op 172.31.240.4, beide op `edge`, en `idp-db` op
   172.31.240.18 op het interne netwerk `idp-store` (172.31.240.16/28), waaraan alleen Keycloak en
@@ -1890,10 +1891,10 @@ De stand volgt `docs/adr-status.md` in de stand van rc.27 van 0.7.0. "Deels" bet
 | Domein en afspraak | 0011 tokens, 0019 direct bellen, 0024 noodsluiting, 0025 feestdagen, 0026 plafond, 0027 bezettingsblokken, 0043 eigen wachtrij, 0044 planner, 0055 formuliervelden, 0056 bevestigen, 0057 herboeken, 0066 per e-mailadres, 0069 wijzigingstermijn, 0071 proefgesprek, 0072 direct bellen per blok, 0075 deelnamelink, 0076 reis van de deelnemer, 0084 wijzigbaar en verwijderbaar, 0121 diensten, flows en vaardigheden, 0122 capaciteit van een gedeelde pool | deels: 0027, 0043, 0072, 0075, 0076, 0121, 0122; de rest gebouwd |
 | Berichten en teksten | 0004 i18n, 0009 kanalen, 0022 kanalen per organisatie, 0028 sms-gateway, 0073 afleverbaarheid, 0074 organisatieteksten, 0077 terminologie | deels: 0004, 0073, 0074; de rest gebouwd |
 | Video en contactcenter | 0007 en 0018 werkitems, 0010 live status, 0017 Webex Meetings, 0021 beëindigen, 0032 neutraal contactcenter, 0045 Webex-site, 0065 reden van Webex, 0068 probleemoplossing, 0081 onderwerpen en routering, 0082 bewaking en terugval, 0123 gesprek in een eigen pagina, 0124 één poort voor webhooks | niet gebouwd: 0045; deels: 0032, 0123, 0124; de rest gebouwd |
-| Deelnemerspagina's en widget | 0016 zonder JavaScript, 0020 kalender en tokens, 0035 inbedding, 0037 sluitingspagina, 0041 huisstijl, 0060 productlogo, 0080 paginabreedte, 0093 link naar cookie, 0118 eilanden | deels: 0080, 0118; de rest gebouwd |
+| Deelnemerspagina's en widget | 0016 zonder JavaScript, 0020 kalender en tokens, 0035 inbedding, 0037 sluitingspagina, 0041 huisstijl, 0060 productlogo, 0080 paginabreedte, 0093 link naar cookie, 0118 eilanden | deels: 0118; de rest gebouwd |
 | Beheerportaal | 0014 matrix, 0015 verse login, 0033 handleiding, 0038 onderhoudsmodus, 0039 rollen en auditor, 0042 instellingen, 0047 structuur, 0061 overzicht, 0062 persoonlijke indeling, 0063 persoonsgegevens, 0096 widgets, 0101 subtabbladen, 0105 deelnemerstab | deels: 0042, 0047; 0062 vervangen door 0096; de rest gebouwd |
 | Identiteit | 0013 OIDC, 0046 medewerkersdirectory en SCIM, 0049 claim, 0083 provider per organisatie, 0090 meegeleverde provider, 0095 medewerkers in de provider, 0097 issuer, 0098 serversessies, 0100 tweede factor, 0106 standaard meegeleverd | deels: 0046, 0049, 0090, 0095, 0100, 0106; de rest gebouwd |
-| Privacy en beveiliging | 0008 secrets, 0023 machine-API, 0053 securityevents, 0091 versleutelde hops, 0092 uploads, 0094 cryptografie-inventaris, 0102 retentie, 0125 hops naar de meegeleverde provider, 0126 de route van de provider alleen voor het inloggen, 0129 de proxy als beveiligingsschil | deels: 0008, 0091, 0125 (stap 1 en 2 gebouwd, stap 3 volgt), 0126 (stap 1 gebouwd; stap 2 is de uitrol op de testhost), 0129 (stap 1 gebouwd, stap 2 tot en met 5 gepland); de rest gebouwd |
+| Privacy en beveiliging | 0008 secrets, 0023 machine-API, 0053 securityevents, 0091 versleutelde hops, 0092 uploads, 0094 cryptografie-inventaris, 0102 retentie, 0125 hops naar de meegeleverde provider, 0126 de route van de provider alleen voor het inloggen, 0129 de proxy als beveiligingsschil | deels: 0008, 0091, 0125 (stap 1 en 2 gebouwd, stap 3 volgt), 0126 (stap 1 gebouwd; stap 2 is de uitrol op de testhost), 0129 (stap 1, 2a en 2b gebouwd: de instellingen van de proxy op het subtabblad *Proxy* en het PROXY-protocol; stap 3 tot en met 5 gepland); de rest gebouwd |
 | Logging en rapportage | 0031 audit per niveau, 0034 events naar logplatform, 0040 schema en opslag, 0085 logbestemmingen, 0103 zelfbeschrijvende regels, 0117 rapportage zonder persoonsgegevens | deels: 0103, 0117; de rest gebouwd |
 | Levering en beheer | 0006 ondertekening, 0029 updates, 0030 HTTPS, 0048 live voortgang, 0050 installer, 0052 releases, 0059 kandidaten, 0064 HTTPS standaard, 0067 versiebeheer, 0070 certificaatbron, 0079 release als workflow, 0086 publiek adres, 0089 configuratiepakket, 0099 configuratie als JSON, 0108 publieke images, 0112 interne CA, 0114 Kubernetes, 0116 één editie en geteste upgradepaden | deels: 0067, 0089, 0099, 0114, 0116; de rest gebouwd |
 | Schaal | 0036 schaalgrenzen en naden | niet gebouwd (de triggers zijn beleid) |
@@ -2004,8 +2005,7 @@ Wat na `v0.7.0-rc.27` nog openstaat, zoals `docs/adr-status.md` en de ADR's het 
 - De webhookpoort: een regel voor de proxy, een contract voor een eigen proxy met een
   ondertekende proeflevering, en de uitgaande bewaker voor een getypt API-adres (ADR 0124, stap 5
   tot en met 7).
-- De proxy als beveiligingsschil (ADR 0129): instellingen en certificaat in het portaal met het
-  PROXY-protocol (stap 2), de logregels van de proxy via OpenPlanner (stap 3), een WAF met Coraza
+- De proxy als beveiligingsschil (ADR 0129): de logregels van de proxy via OpenPlanner (stap 3), een WAF met Coraza
   en de Core Rule Set (stap 4) en een publiek adres per organisatie (stap 5). ADR 0126, stap 2: de
   testhost neemt de release en zet de console op de loopback.
 - De proxy weigert een naam in `WEB_UPSTREAM` en `IDP_UPSTREAM` en schrapt de terugval op

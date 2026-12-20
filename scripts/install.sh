@@ -7,6 +7,7 @@
 #                        [--non-interactive] [--no-tls | --tls-domain HOST] [--own-certificate | --internal-ca]
 #                        [--idp bundled|own] [--acme-staging] [--no-updater] [--upgrade-docker] [--no-packages]
 #                        [--configuration FILE [--passphrase-file PATH]] [--trusted-proxies 'CIDR,...']
+#                        [--proxy-protocol 'CIDR,...']
 #
 #   0. host packages   Ubuntu/Debian: curl, flock, Compose plugin and cosign at their newest
 #                      version on every run; Docker Engine from Docker's own repository when
@@ -112,6 +113,7 @@ TLS='' OWN_CERT=0 INTERNAL_CA=0
 # ADR 0106 step 5: bundled | own; empty decides by the pin file, then the mode.
 IDP=''
 TRUSTED_PROXIES='' TRUSTED_SET=0 # --trusted-proxies: the edge in front of the proxy (ADR 0129)
+PROXY_PROTOCOL='' PROXY_PROTOCOL_SET=0 # --proxy-protocol: layer-4 load balancers (ADR 0129 step 2b)
 CERTS_DIR=$DIR/certs
 # --configuration FILE --passphrase-file PATH (ADR 0089 point 8, ADR 0099); PACKAGE_DIR is the
 # readable copy made for the containers, removed on exit. CONFIG_KIND is what FILE is, found by
@@ -152,6 +154,7 @@ parse_args() {
       --internal-ca) INTERNAL_CA=1 ;;
       --idp) IDP=${2:?--idp needs bundled or own} && shift ;;
       --trusted-proxies) TRUSTED_PROXIES=${2?--trusted-proxies needs a list (an empty one clears it)} TRUSTED_SET=1 && shift ;;
+      --proxy-protocol) PROXY_PROTOCOL=${2?--proxy-protocol needs a list (an empty one clears it)} PROXY_PROTOCOL_SET=1 && shift ;;
       --no-updater) UPDATER=0 ;;
       --no-packages) PACKAGES=0 ;;
       --upgrade-docker) UPGRADE_DOCKER=1 ;;
@@ -428,6 +431,20 @@ drop_lines() {
     || die "could not rewrite $1"
 }
 
+# edge_list FLAG VARIABLE VALUE DROP COMMENT ON OFF: write a list of the edge's addresses to
+# proxy.env (ADR 0129) under COMMENT, or remove it when VALUE is empty; DROP is the extended
+# regular expression of the comment lines an earlier run wrote. The proxy checks the list itself.
+edge_list() {
+  [[ $3 =~ ^[0-9A-Fa-f.:/,\ ]*$ ]] || die "$1 takes IP addresses and CIDR ranges, comma or space separated"
+  drop_lines "$PROXY_ENV" "^($4|$2=)"
+  if [[ -n ${3// /} ]]; then
+    { printf '# %s\n' "$5"; put "$2" "$3"; } >>"$PROXY_ENV"
+    log "$2 in $PROXY_ENV: $6 $3"
+  else
+    log "removed $2 from $PROXY_ENV: $7"
+  fi
+}
+
 # public_address HINT DEFAULT: with the HTTPS proxy the address follows the host name.
 public_address() {
   if ((TLS)); then
@@ -435,6 +452,45 @@ public_address() {
   else
     ask PUBLIC_BASE_URL "Public address of this installation${1:+ ($1)}" "$2"
   fi
+}
+
+# host_short_name: the host's name up to the first dot, cut down to what INSTALLATION_NAME
+# accepts ([A-Za-z0-9_.-], 64 characters); empty when nothing is left (ADR 0103 point 11).
+host_short_name() {
+  local name
+  name=$(hostname 2>/dev/null) || name=''
+  name=${name%%.*}
+  name=$(printf '%s' "$name" | tr -c 'A-Za-z0-9_.-' '-')
+  printf '%s' "${name:0:64}"
+}
+
+# ask_installation_name: the name from the environment, else the answer, else the host's short
+# name; it must fit the setting, or the application refuses to start (pattern of
+# INSTALLATION_NAME). The one place that decides the name, for a new .env and an old one.
+ask_installation_name() {
+  ask INSTALLATION_NAME "Name of this installation in every log line" "$(host_short_name)" optional
+  [[ $INSTALLATION_NAME =~ ^[A-Za-z0-9_.-]{0,64}$ ]] \
+    || die "INSTALLATION_NAME may hold letters, digits, '.', '_' and '-' only, 64 at most"
+}
+
+# name_installation: an installation from before ADR 0103 has no name, so every line it logs
+# says "installation": "" and a log platform cannot tell it from another. Add the host's name once;
+# a name that is there (in .env or the configuration package's file) is never touched.
+name_installation() {
+  # A name in .env is in use, and so is one in the configuration package's file: .env never
+  # gets a competing name, not even where it holds an empty INSTALLATION_NAME= line.
+  [[ -z $(value "$ENV_FILE" INSTALLATION_NAME) ]] || return 0
+  [[ -z $(value "$CONFIG_ENV" INSTALLATION_NAME) ]] || return 0
+  ask_installation_name
+  [[ -n $INSTALLATION_NAME ]] || return 0
+  # Only a key is added (or an empty one filled), so nothing is lost and no backup is needed.
+  # shellcheck disable=SC2016 # an awk program
+  write_private "$ENV_FILE" awk -v name="$INSTALLATION_NAME" '
+    /^INSTALLATION_NAME=/ { next }
+    { print }
+    END { printf "INSTALLATION_NAME=\047%s\047\n", name }' "$ENV_FILE" \
+    || die "could not rewrite $ENV_FILE; it is as it was"
+  log "INSTALLATION_NAME=$INSTALLATION_NAME written to $ENV_FILE, so a log platform can tell this installation apart"
 }
 
 new_env() {
@@ -477,6 +533,12 @@ new_env() {
     [[ -z $SMTP_USERNAME ]] || ask SMTP_PASSWORD "SMTP password" '' secret
     ask MAIL_FROM "Sender address" "OpenPlanner <noreply@${TLS_DOMAIN:-openplanner.invalid}>"
   fi
+  if [[ -n $(value "$CONFIG_ENV" INSTALLATION_NAME) ]]; then
+    log "the installation's name (INSTALLATION_NAME) comes from the configuration package; not asked"
+    INSTALLATION_NAME=''
+  else
+    ask_installation_name
+  fi
   ask UPDATE_CHECK_TOKEN "GitHub token with read access to $REPOSITORY (empty: public repository)" '' optional-secret
   {
     printf '# Written by scripts/install.sh (%s mode). Every setting: .env.example.\n' "$MODE"
@@ -497,6 +559,7 @@ new_env() {
     put SMTP_USERNAME "${SMTP_USERNAME:-}"
     put SMTP_PASSWORD "${SMTP_PASSWORD:-}"
     put MAIL_FROM "${MAIL_FROM:-}"
+    put INSTALLATION_NAME "$INSTALLATION_NAME"
     put UPDATE_REPOSITORY "$REPOSITORY"
     put UPDATE_CHECK_TOKEN "$UPDATE_CHECK_TOKEN"
     printf '# Webex and WxCC: docs/runbook.md, "Webex meetings and Webex Contact Center".\n'
@@ -754,6 +817,8 @@ settings() {
     fresh=1
   fi
   bootstrap_keys "$fresh"
+  # After the keys have moved: their backup must hold the .env as the operator left it.
+  ((fresh)) || name_installation
   check_env
   render_idp
   ((TLS)) || return 0
@@ -858,21 +923,16 @@ proxy_settings() {
   fi
   # ADR 0129: the reverse proxies, WAFs or load balancers in front of this proxy, whose
   # X-Forwarded-For names the visitor (read right to left by the proxy, which also checks the
-  # list). A rerun without --trusted-proxies keeps what is there; an empty list removes it.
-  if ((TRUSTED_SET)); then
-    [[ $TRUSTED_PROXIES =~ ^[0-9A-Fa-f.:/,\ ]*$ ]] \
-      || die "--trusted-proxies takes IP addresses and CIDR ranges, comma or space separated"
-    drop_lines "$PROXY_ENV" '^(# The reverse proxies, WAFs or load balancers in front|PROXY_TRUSTED_NETWORKS=)'
-    if [[ -n ${TRUSTED_PROXIES// /} ]]; then
-      {
-        printf '# The reverse proxies, WAFs or load balancers in front of this proxy (ADR 0129).\n'
-        put PROXY_TRUSTED_NETWORKS "$TRUSTED_PROXIES"
-      } >>"$PROXY_ENV"
-      log "PROXY_TRUSTED_NETWORKS in $PROXY_ENV: the visitor's address comes from $TRUSTED_PROXIES"
-    else
-      log "removed PROXY_TRUSTED_NETWORKS from $PROXY_ENV: no proxy in front is trusted"
-    fi
-  fi
+  # list), and (step 2b) the load balancers at layer 4 that hand the visitor's address on with
+  # the PROXY protocol. A rerun without the flag keeps what is there; an empty list removes it.
+  ((!TRUSTED_SET)) || edge_list --trusted-proxies PROXY_TRUSTED_NETWORKS "$TRUSTED_PROXIES" \
+    '# The reverse proxies, WAFs or load balancers in front' \
+    "The reverse proxies, WAFs or load balancers in front of this proxy (ADR 0129)." \
+    "the visitor's address comes from X-Forwarded-For of" "no proxy in front is trusted"
+  ((!PROXY_PROTOCOL_SET)) || edge_list --proxy-protocol PROXY_PROTOCOL_NETWORKS "$PROXY_PROTOCOL" \
+    '# The load balancers at layer 4 that send the PROXY protocol' \
+    "The load balancers at layer 4 that send the PROXY protocol (ADR 0129 step 2b)." \
+    "the visitor's address comes from the PROXY protocol header of" "no PROXY protocol is accepted"
   [[ -n $TLS_DOMAIN ]] || die "$PROXY_ENV needs TLS_DOMAIN"
   [[ -n $(value "$PROXY_ENV" ACME_EMAIL) || -n $(value "$PROXY_ENV" TLS_CERT_FILE) \
     || $(value "$PROXY_ENV" TLS_INTERNAL) == true ]] \

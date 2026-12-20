@@ -145,6 +145,8 @@ OPEN_ROUTES = frozenset(
         # ADR 0123 step 7b: the messages of a conversation; platform input like the events.
         "/webhooks/contact-center/{kind}/{org}/messages",
         "/webhooks/webex",
+        # ADR 0131 point 7: an organisation's own address for its meetings.
+        "/webhooks/webex/{org}",
         "/webhooks/wxcc",
     }
 )
