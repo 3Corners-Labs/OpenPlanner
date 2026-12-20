@@ -244,6 +244,14 @@ def test_the_smoke_test_shows_the_image_build_output_when_the_build_fails() -> N
     assert "exit 1" in start
 
 
+def test_the_smoke_test_gives_a_slow_docker_daemon_time_to_answer() -> None:
+    script = SMOKE.read_text()
+
+    assert "DOCKER_WAIT_SECONDS=${DOCKER_WAIT_SECONDS:-60}" in script
+    assert 'timeout "$DOCKER_WAIT_SECONDS" docker info' in script
+    assert "timeout 20 " not in script  # Docker Desktop answers `docker info` in 4 to 20 s
+
+
 def test_the_seal_key_and_the_certificate_sit_where_the_config_reads_them() -> None:
     config = (STORE / "openbao.hcl").read_text()
     projected = [
