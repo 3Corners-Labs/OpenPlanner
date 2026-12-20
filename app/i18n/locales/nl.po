@@ -338,6 +338,21 @@ msgstr "uu:mm"
 msgid "form.optional"
 msgstr "(optioneel)"
 
+msgid "form.secret.set"
+msgstr "Ingesteld"
+
+msgid "form.secret.not_set"
+msgstr "Niet ingesteld"
+
+msgid "form.secret.set_note"
+msgstr "Wordt nooit getoond."
+
+msgid "form.secret.replace"
+msgstr "Vervangen"
+
+msgid "form.secret.new"
+msgstr "Nieuw {label}"
+
 msgid "form.honeypot"
 msgstr "Laat dit veld leeg"
 
@@ -3109,9 +3124,6 @@ msgstr "Wachtwoord"
 
 msgid "admin.channels.smtp_password_hint"
 msgstr "Nodig als u een gebruikersnaam invult. Het wachtwoord wordt versleuteld opgeslagen en nooit meer getoond."
-
-msgid "admin.channels.secret_hint_set"
-msgstr "Er is een geheim opgeslagen. Laat dit veld leeg om het te houden, of vul een nieuw in om het te vervangen."
 
 msgid "admin.channels.sender_address"
 msgstr "Afzenderadres"
@@ -7215,9 +7227,6 @@ msgstr "Niet opgegeven"
 
 msgid "admin.booking.contact_deleted"
 msgstr "De persoonsgegevens van deze afspraak zijn verwijderd."
-
-msgid "admin.settings.secret_hint"
-msgstr "Leeg laten houdt de huidige waarde; die wordt nooit getoond."
 
 msgid "admin.settings.adopt"
 msgstr "Beheer dit voortaan hier"
@@ -15240,7 +15249,7 @@ msgid "admin.webex.client_secret"
 msgstr "Client secret"
 
 msgid "admin.webex.client_secret_hint"
-msgstr "Nodig bij een nieuwe verbinding en bij een andere client ID of host. Een leeg veld laat anders de bewaarde waarde staan."
+msgstr "Nodig bij een nieuwe verbinding en bij een andere client ID of host. Anders blijft de bewaarde waarde staan als u niets invult."
 
 msgid "admin.webex.refresh_token"
 msgstr "Refresh token"

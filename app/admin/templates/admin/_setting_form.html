@@ -2,15 +2,15 @@
     and notes. The form around the rows carries the topic's one Save button; Reset and Take over
     post to their own route through formaction, so a row needs no form of its own. -#}
 {% from "_error_message.html" import error_message %}
+{% from "admin/_fields.html" import secret_control, secret_state with context %}
 {% macro setting_row(row, action, reset_label, max_hours=24, trace_max_hours=4) -%}
 <div class="setting{% if row.error %} setting--error{% endif %}" id="setting-{{ row.key }}">
   <div class="setting__name">
-    {% if row.editable %}<label for="value-{{ row.key }}">{{ row.label }}</label>{% else %}<span>{{ row.label }}</span>{% endif %}
+    {% if row.editable and not row.secret_set %}<label for="value-{{ row.key }}">{{ row.label }}</label>{% else %}<span>{{ row.label }}</span>{% endif %}
     <code>{{ row.variable }}</code>
   </div>
   <div class="setting__value field{% if row.error %} field--error{% endif %}">
     {% if row.editable %}
-    {% set described = (("hint-" ~ row.key) if row.secret else "") ~ ((" error-" ~ row.key) if row.error else "") %}
     {% if row.choices %}
     <select id="value-{{ row.key }}" name="{{ row.key }}"{% if row.error %} aria-invalid="true" aria-describedby="error-{{ row.key }}"{% endif %}>
       {% for choice in row.choices %}<option value="{{ choice }}"{% if choice == row.input %} selected{% endif %}>{{ choice }}</option>{% endfor %}
@@ -21,8 +21,7 @@
       <option value="false"{% if row.input == "false" %} selected{% endif %}>{{ _("admin.settings.value.off") }}</option>
     </select>
     {% elif row.secret %}
-    <input id="value-{{ row.key }}" name="{{ row.key }}" type="password" autocomplete="new-password" value="" aria-describedby="{{ described | trim }}"{% if row.error %} aria-invalid="true"{% endif %}>
-    <p class="hint" id="hint-{{ row.key }}">{{ row.value }}. {{ _("admin.settings.secret_hint") }}</p>
+    {{ secret_control("value-" ~ row.key, row.key, row.label, row.secret_set, ("error-" ~ row.key) if row.error else "", row.error is not none) }}
     {% else %}
     <input id="value-{{ row.key }}" name="{{ row.key }}" type="text" value="{{ row.input }}"{% if row.error %} aria-invalid="true" aria-describedby="error-{{ row.key }}"{% endif %}>
     {% endif %}
@@ -33,7 +32,7 @@
     </div>
     {% endif %}
     {% else %}
-    <span class="setting__current">{{ row.value }}</span>
+    {% if row.secret %}{{ secret_state(row.secret_set) }}{% else %}<span class="setting__current">{{ row.value }}</span>{% endif %}
     {% endif %}
     {{ error_message(row.error, "error-" ~ row.key) }}
   </div>
