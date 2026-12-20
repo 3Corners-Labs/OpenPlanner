@@ -2016,8 +2016,9 @@ runs what sections 6–8 check, but for that one group:
   probe's requests are request events at the group's level, like the probe meeting's.
 - **A conversation task** (ADR 0123 step 7d): for a service whose task is a conversation (and
   while the call page is on) the work item's chain and its probe are replaced by the
-  conversation's chain; no probe task is sent, because it would reach a staff member. Each code is
-  `wxcc.conversation.<link>.<state>`; a link that cannot be read is a warning, never an OK:
+  conversation's chain, which walks the same head (channel, asset, entry point, flow export)
+  for custom messaging; no probe task is sent, because it would reach a staff member. Each code
+  is `wxcc.conversation.<link>.<state>`; a link that cannot be read is a warning, never an OK:
 
   | Code | Level | What to do |
   |---|---|---|
@@ -2025,13 +2026,21 @@ runs what sections 6–8 check, but for that one group:
   | `channel.ok` / `channel.missing` / `channel.wrong_type` | ok / error / error | the service's channel must be a custom messaging channel, not the work item's |
   | `asset.ok` / `asset.missing` / `asset.wrong_channel` | ok / error / error | an asset with the business address on that channel |
   | `entry.ok` / `entry.missing` / `entry.no_flow` / `entry.inactive` | ok / error | an active custom messaging entry point on the asset, with a flow |
-  | `address.ok` / `address.other` / `address.unknown` / `address.no_connection` / `address.unchecked` | ok / error / warning / error / warning | the asset's webhook address must be `{WEBHOOK_BASE_URL}/webhooks/contact-center/webex_cc/{org}/messages` (section *Chat messages of a conversation task*); it exists only on the organisation's own connection |
-  | `delivery.ok` / `delivery.failed` / `delivery.no_secret` | ok / error / error | a test message signed with the message secret arrives and a wrongly signed one is refused; make the secret on the card first |
-  | `subscription.ok` / `subscription.missing` / `subscription.no_messages` / `subscription.unknown` | ok / error / warning / warning | an active subscription at the organisation's address with `task-message:appended` and `task-message:append-failed`; *Register webhooks* registers the four task events only, so add the two message events to the subscription through the API until it does |
-  | `flow.ok` / `flow.messages_first` / `flow.no_queue` / `flow.wrong_queue` / `flow.not_exported` / `flow.unknown` | ok / error / error / error / error / warning | the published flow queues at once to a custom messaging queue: no greeting or wait for a first message before the queue |
+  | `address.ok` / `address.other` / `address.unknown` / `address.no_connection` | ok / error / warning / error | the asset's webhook address must be `{WEBHOOK_BASE_URL}/webhooks/contact-center/webex_cc/{org}/messages` (section *Chat messages of a conversation task*); it exists only on the organisation's own connection |
+  | `flow.not_exported` / `flow.messages_first` / `flow.unknown` | error / error / warning | the published flow queues at once: no greeting or wait for a first message before the queue |
+  | `queues.ok` / `queues.none` / `queues.wrong_type` | ok / error / error | the queue the flow reaches before any message step is a custom messaging queue |
   | `team.ok` / `team.missing` / `team.unknown` | ok / error / warning | the queue's distribution group names a team |
   | `staff.ok` / `staff.none` / `staff.no_capacity` / `staff.unknown` | ok / error / error / warning | a member of that team whose multimedia profile (own, else the team's) allows custom messaging |
   | `sessions.ok` / `sessions.none` / `sessions.unknown` | ok / warning / warning | a session of the team in the last `CONTACT_CENTER_CHECK_SESSION_DAYS` (platform setting, default 7, 1-30) logged in to custom messaging, read through the Search API |
+
+  The rest of the chain is in the webhooks part of the same check, for such a service only:
+  `webhooks.wxcc_no_messages` (warning) names the message events (`task-message:appended`,
+  `task-message:append-failed`) the current subscription lacks. *Register webhooks* registers
+  the four task events only, so add the two message events to the subscription through the API
+  until it does. `webhooks.no_message_secret` (error) means the organisation's message address
+  has no secret yet; make one on the card. With a secret the message address gets the signed
+  and wrongly signed test of the other addresses (`webhooks.delivery_ok` /
+  `webhooks.delivery_failed` naming `/webhooks/contact-center/webex_cc/{org}/messages`).
 - **Webhooks:** `WEBHOOK_BASE_URL` is https; this host's webhooks and the WxCC subscription
   exist on the current address; a signed self-test event arrives.
 - **Worker:** alive, version, claims the meeting jobs (group with a host) and the work item

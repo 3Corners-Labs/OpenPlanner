@@ -24,6 +24,7 @@ from app.adapters.wxcc_config import REGION_CHECK, parse_flow
 from app.domain.call_client import call_page_rule
 from app.domain.calls import EventKind
 from app.domain.checks import CheckArea, CheckStatus, Finding
+from app.domain.contact_center import TaskKind
 from app.domain.ports import IntegrationError
 from app.domain.scheduling import JoinClient
 from tests.fakes.clock import FixedClock
@@ -1199,3 +1200,192 @@ async def test_the_installations_registration_does_not_count_for_its_own_address
     codes = _codes(await checker.check_group(GROUP, [GROUP], organisation="demo") or [])
 
     assert codes.get("webhooks.webex_ok") is not CheckStatus.OK
+
+
+# --- a conversation task (ADR 0123 step 7d) -------------------------------------------------
+
+CONVERSATION = replace(
+    GROUP,
+    join_client=JoinClient.EMBEDDED,
+    contact_center=webex_routing(
+        "chat@example.video", "acme-chat", task_kind=TaskKind.CONVERSATION
+    ),
+)
+MESSAGES = f"{BASE}/webhooks/contact-center/webex_cc/demo/messages"
+CHAT_EVENTS = ["task-message:appended", "task-message:append-failed"]
+
+
+@pytest.fixture
+def conversation_chain(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """The conversation's chain answers one OK line; each call's arguments are kept."""
+    calls: list[dict[str, Any]] = []
+
+    async def lines(*args: object, **kwargs: Any) -> list[CheckResult]:
+        calls.append({"routing": args[4], **kwargs})
+        return [CheckResult("[balie] flow queues", None, True, "ok", code="conversation.queues.ok")]
+
+    monkeypatch.setattr(group_check, "conversation_lines", lines)
+    return calls
+
+
+def _conversation_checker(
+    platforms: Platforms, *, page: bool = True, message_secret: str | None = WXCC_SECRET
+) -> tuple[PlatformChecker, FakeDispatcher]:
+    """The checker of a group on its organisation's own contact center, with its own addresses.
+
+    The receiver checks the message address's signature under ``WXCC_SECRET``.
+    """
+    clock = FixedClock(NOW)
+    tokens, http = webex_client(platforms, clock)
+    dispatcher = FakeDispatcher()
+    own = organisation_targets(
+        BASE,
+        "demo",
+        WEBEX,
+        WXCC,
+        webex_secret=None,
+        wxcc_secret=WXCC_SECRET,
+        message_secret=message_secret,
+    )
+    checker = PlatformChecker(
+        http,
+        None,
+        CONFIG,
+        clock,
+        dispatcher=dispatcher,
+        probes=FakeProbes(),
+        probe_timeout=lambda: timedelta(0),
+        sleep=_no_sleep,
+        uses_page=call_page_rule(lambda: page),
+        organisations=FakeCheckSides({}, {1: group_check.WxccSide(tokens, WXCC, dispatcher)}),
+        webhooks=FakeWebhookSides(WebhookSide(own, None, AuthorizedClient(http, tokens))),
+    )
+    return checker, dispatcher
+
+
+def _own_subscription(platforms: Platforms, events: list[str]) -> None:
+    platforms.subscriptions = [
+        {
+            **_subscriptions()[0],
+            "destinationUrl": f"{BASE}/webhooks/contact-center/webex_cc/demo",
+            "eventTypes": events,
+        }
+    ]
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_a_conversation_walks_its_own_chain_and_sends_no_probe(
+    conversation_chain: list[dict[str, Any]],
+) -> None:
+    platforms = Platforms()
+    _own_subscription(platforms, [*_subscriptions()[0]["eventTypes"], *CHAT_EVENTS])
+    checker, dispatcher = _conversation_checker(platforms)
+
+    codes = _codes(
+        await checker.check_group(CONVERSATION, [CONVERSATION], organisation="demo") or []
+    )
+
+    assert codes["wxcc.conversation.queues.ok"] is CheckStatus.OK
+    assert not [c for c in codes if c.startswith(("wxcc.channel.", "wxcc.probe."))]
+    assert dispatcher.items == []
+    [call] = conversation_chain
+    assert call["message_url"] == MESSAGES
+    assert call["routing"].channel == "acme-chat"
+    assert call["session_days"] == 7
+    # Links 3 and 4 in the webhooks area: the subscription holds the message events and the
+    # message address takes the signed test message and refuses the wrongly signed one.
+    assert codes["webhooks.wxcc_ok"] is CheckStatus.OK
+    assert "webhooks.wxcc_no_messages" not in codes
+    assert codes["webhooks.delivery_ok"] is CheckStatus.OK
+    sent = [r for r in platforms.requests if str(r.url) == MESSAGES]
+    assert len(sent) == 2
+    assert json.loads(sent[0].content)["type"] == "task-message:append-failed"
+
+
+@pytest.mark.usefixtures("wxcc_ok", "conversation_chain")
+async def test_link_4_a_subscription_without_the_message_events_is_a_warning() -> None:
+    platforms = Platforms()
+    _own_subscription(platforms, _subscriptions()[0]["eventTypes"])
+    checker, _ = _conversation_checker(platforms)
+
+    found = await checker.check_group(CONVERSATION, [CONVERSATION], organisation="demo") or []
+
+    [lacking] = [f for f in found if f.code == "webhooks.wxcc_no_messages"]
+    assert lacking.status is CheckStatus.WARN
+    assert dict(lacking.params) == {"events": ", ".join(CHAT_EVENTS)}
+    assert _codes(found)["webhooks.wxcc_ok"] is CheckStatus.OK  # it does deliver task events
+
+
+@pytest.mark.usefixtures("wxcc_ok", "conversation_chain")
+async def test_link_3_a_message_address_that_refuses_the_signed_test_fails() -> None:
+    platforms = Platforms()
+    _own_subscription(platforms, [*_subscriptions()[0]["eventTypes"], *CHAT_EVENTS])
+    checker, _ = _conversation_checker(platforms, message_secret="another-secret-than-the-web's")
+
+    found = await checker.check_group(CONVERSATION, [CONVERSATION], organisation="demo") or []
+
+    failed = [f for f in found if f.code == "webhooks.delivery_failed"]
+    assert [dict(f.params) for f in failed] == [
+        {
+            "endpoint": "/webhooks/contact-center/webex_cc/demo/messages",
+            "outcome": "signature_refused",
+        }
+    ]
+
+
+@pytest.mark.usefixtures("wxcc_ok", "conversation_chain")
+async def test_link_3_without_a_message_secret_nothing_is_sent_to_it_and_it_fails() -> None:
+    platforms = Platforms()
+    checker, _ = _conversation_checker(platforms, message_secret=None)
+
+    codes = _codes(
+        await checker.check_group(CONVERSATION, [CONVERSATION], organisation="demo") or []
+    )
+
+    assert codes["webhooks.no_message_secret"] is CheckStatus.FAIL
+    assert not [r for r in platforms.requests if str(r.url) == MESSAGES]
+
+
+@pytest.mark.usefixtures("wxcc_ok", "conversation_chain")
+async def test_a_form_service_sends_nothing_to_the_message_address() -> None:
+    """A work item's check is unchanged: no message events asked, no test message sent."""
+    platforms = Platforms()
+    _own_subscription(platforms, _subscriptions()[0]["eventTypes"])
+    checker, dispatcher = _conversation_checker(platforms)
+    form = replace(CONVERSATION, contact_center=webex_routing("chat@example.video", "acme-chat"))
+
+    codes = _codes(await checker.check_group(form, [form], organisation="demo") or [])
+
+    assert "webhooks.wxcc_no_messages" not in codes
+    assert not [r for r in platforms.requests if str(r.url) == MESSAGES]
+    assert [item.kind for item in dispatcher.items] == ["probe"]
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_while_the_call_page_is_off_a_conversation_service_keeps_the_work_items_chain(
+    conversation_chain: list[dict[str, Any]],
+) -> None:
+    """``conversation`` is in force only with the call page: otherwise a work item is made."""
+    checker, dispatcher = _conversation_checker(Platforms(), page=False)
+
+    codes = _codes(
+        await checker.check_group(CONVERSATION, [CONVERSATION], organisation="demo") or []
+    )
+
+    assert conversation_chain == []
+    assert not [c for c in codes if c.startswith("wxcc.conversation.")]
+    assert [item.kind for item in dispatcher.items] == ["probe"]
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_a_conversation_on_the_installations_connection_has_no_message_address(
+    conversation_chain: list[dict[str, Any]],
+) -> None:
+    clock = FixedClock(NOW)
+    tokens, http = webex_client(Platforms(), clock)
+    checker = PlatformChecker(http, tokens, CONFIG, clock, uses_page=call_page_rule(lambda: True))
+
+    await checker.check_group(CONVERSATION, [CONVERSATION], organisation="demo")
+
+    [call] = conversation_chain
+    assert call["message_url"] is None

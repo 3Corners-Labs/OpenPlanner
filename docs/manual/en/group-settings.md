@@ -368,11 +368,11 @@ with OK, Warning or Error:
    asset and starts a flow (**Customer experience** > **Channels**).
 3. **The chat address.** The asset's webhook address is OpenPlanner's chat address of the
    organisation, `…/webhooks/contact-center/webex_cc/{organisation}/messages`, and that address
-   takes a message signed with its secret. Make the secret under *Chat messages* on the contact
+   takes a message signed with its secret (in the **Webhooks** part of the check). Make the secret under *Chat messages* on the contact
    center's card ([Connections](organisation-integrations.md)) and set the address and the secret
    on the asset. The address exists only on the organisation's own connection.
 4. **The event subscription.** An active subscription points at the organisation's own address and
-   includes `task-message:appended` and `task-message:append-failed`. Without them the
+   includes `task-message:appended` and `task-message:append-failed` (in the **Webhooks** part). Without them the
    participant's messages stay *Sent* and a message refused after the end is not noticed.
 5. **The flow.** The entry point's published flow reaches a *Custom messaging* queue without a
    message step first: no greeting, no wait for a first message. A message step that cannot reach

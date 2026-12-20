@@ -5278,6 +5278,12 @@ msgstr "Probe work item {task} arrived (task:new); as the flow has no branch for
 msgid "admin.check.wxcc.probe.left"
 msgstr "Probe work item {task} could not be ended ({error}): end it in Agent Desktop, or add the scope cjp:user."
 
+msgid "admin.check.webhooks.wxcc_no_messages"
+msgstr "The event subscription lacks {events}: the participant's messages stay Sent, and a message refused after the end is not noticed. Add them to the subscription."
+
+msgid "admin.check.webhooks.no_message_secret"
+msgstr "The chat address {address} has no secret yet: make one under Chat messages on the connection's card, and set the address and the secret on the asset."
+
 msgid "admin.check.wxcc.conversation.feature.ok"
 msgstr "The contact center has the messaging feature: it takes conversation tasks."
 
@@ -5329,31 +5335,7 @@ msgstr "The contact center does not show where asset {asset} delivers its messag
 msgid "admin.check.wxcc.conversation.address.no_connection"
 msgstr "A conversation needs the organisation's own contact-center connection: its chat address exists only there."
 
-msgid "admin.check.wxcc.conversation.address.unchecked"
-msgstr "The organisation's chat address could not be checked from here."
-
-msgid "admin.check.wxcc.conversation.delivery.ok"
-msgstr "A signed test message reached {address}, and a wrongly signed one was refused."
-
-msgid "admin.check.wxcc.conversation.delivery.failed"
-msgstr "Test message to {address}: {outcome}."
-
-msgid "admin.check.wxcc.conversation.delivery.no_secret"
-msgstr "The chat address has no secret yet: make one under Chat messages on the connection's card, and set the address {address} and the secret on the asset."
-
-msgid "admin.check.wxcc.conversation.subscription.ok"
-msgstr "The event subscription points at OpenPlanner and holds the message events."
-
-msgid "admin.check.wxcc.conversation.subscription.missing"
-msgstr "There is no active event subscription at {address}: OpenPlanner does not hear that a conversation was offered, accepted or ended."
-
-msgid "admin.check.wxcc.conversation.subscription.no_messages"
-msgstr "The event subscription lacks {events}: the participant's messages stay Sent, and a message refused after the end is not noticed."
-
-msgid "admin.check.wxcc.conversation.subscription.unknown"
-msgstr "The event subscriptions could not be listed."
-
-msgid "admin.check.wxcc.conversation.flow.ok"
+msgid "admin.check.wxcc.conversation.queues.ok"
 msgstr "The flow queues the conversation at once, in {queues}."
 
 msgid "admin.check.wxcc.conversation.flow.not_exported"
@@ -5365,10 +5347,10 @@ msgstr "The order of the steps in the flow of entry point {entry} could not be r
 msgid "admin.check.wxcc.conversation.flow.messages_first"
 msgstr "The flow of entry point {entry} sends or awaits a message before the queue: remove the greeting and the wait for a first message, so the conversation reaches the queue at once."
 
-msgid "admin.check.wxcc.conversation.flow.no_queue"
-msgstr "The flow of entry point {entry} reaches no known queue."
+msgid "admin.check.wxcc.conversation.queues.none"
+msgstr "The flow of a conversation reaches no known queue before a message step."
 
-msgid "admin.check.wxcc.conversation.flow.wrong_queue"
+msgid "admin.check.wxcc.conversation.queues.wrong_type"
 msgstr "These queues are not custom messaging queues: {queues}."
 
 msgid "admin.check.wxcc.conversation.team.ok"

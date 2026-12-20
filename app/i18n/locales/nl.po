@@ -5278,6 +5278,12 @@ msgstr "Proef-work item {task} kwam binnen (task:new); omdat de flow geen tak vo
 msgid "admin.check.wxcc.probe.left"
 msgstr "Proef-work item {task} kon niet worden beëindigd ({error}): beëindig het in Agent Desktop, of voeg de scope cjp:user toe."
 
+msgid "admin.check.webhooks.wxcc_no_messages"
+msgstr "Het abonnement op events mist {events}: berichten van de deelnemer blijven op Verzonden staan, en een bericht dat na het einde wordt geweigerd valt niet op. Voeg ze toe aan het abonnement."
+
+msgid "admin.check.webhooks.no_message_secret"
+msgstr "Het chatadres {address} heeft nog geen geheim: maak er een bij Chatberichten op de kaart van de koppeling, en zet het adres en het geheim op de asset."
+
 msgid "admin.check.wxcc.conversation.feature.ok"
 msgstr "Het contactcenter heeft de berichtenfunctie: het neemt gesprekstaken aan."
 
@@ -5329,31 +5335,7 @@ msgstr "Het contactcenter laat niet zien waar asset {asset} zijn berichten aflev
 msgid "admin.check.wxcc.conversation.address.no_connection"
 msgstr "Een gesprek heeft de eigen contactcenterkoppeling van de organisatie nodig: alleen daar bestaat het chatadres."
 
-msgid "admin.check.wxcc.conversation.address.unchecked"
-msgstr "Het chatadres van de organisatie kon hier niet worden gecontroleerd."
-
-msgid "admin.check.wxcc.conversation.delivery.ok"
-msgstr "Een ondertekend testbericht kwam aan op {address}, en een verkeerd ondertekend werd geweigerd."
-
-msgid "admin.check.wxcc.conversation.delivery.failed"
-msgstr "Testbericht naar {address}: {outcome}."
-
-msgid "admin.check.wxcc.conversation.delivery.no_secret"
-msgstr "Het chatadres heeft nog geen geheim: maak er een bij Chatberichten op de kaart van de koppeling, en zet het adres {address} en het geheim op de asset."
-
-msgid "admin.check.wxcc.conversation.subscription.ok"
-msgstr "Het abonnement op events wijst naar OpenPlanner en bevat de berichtevents."
-
-msgid "admin.check.wxcc.conversation.subscription.missing"
-msgstr "Er is geen actief abonnement op events op {address}: OpenPlanner hoort niet dat een gesprek is aangeboden, aangenomen of beëindigd."
-
-msgid "admin.check.wxcc.conversation.subscription.no_messages"
-msgstr "Het abonnement op events mist {events}: berichten van de deelnemer blijven op Verzonden staan, en een bericht dat na het einde wordt geweigerd valt niet op."
-
-msgid "admin.check.wxcc.conversation.subscription.unknown"
-msgstr "De abonnementen op events konden niet worden opgevraagd."
-
-msgid "admin.check.wxcc.conversation.flow.ok"
+msgid "admin.check.wxcc.conversation.queues.ok"
 msgstr "De flow zet het gesprek direct in de queue {queues}."
 
 msgid "admin.check.wxcc.conversation.flow.not_exported"
@@ -5365,10 +5347,10 @@ msgstr "De volgorde van de stappen in de flow van entry point {entry} kon niet w
 msgid "admin.check.wxcc.conversation.flow.messages_first"
 msgstr "De flow van entry point {entry} stuurt of wacht op een bericht vóór de queue: haal de begroeting en het wachten op een eerste bericht weg, zodat het gesprek direct in de queue komt."
 
-msgid "admin.check.wxcc.conversation.flow.no_queue"
-msgstr "De flow van entry point {entry} komt bij geen enkele bekende queue."
+msgid "admin.check.wxcc.conversation.queues.none"
+msgstr "De flow van een gesprek komt vóór een berichtstap bij geen enkele bekende queue."
 
-msgid "admin.check.wxcc.conversation.flow.wrong_queue"
+msgid "admin.check.wxcc.conversation.queues.wrong_type"
 msgstr "Deze queues zijn geen custom messaging-queues: {queues}."
 
 msgid "admin.check.wxcc.conversation.team.ok"

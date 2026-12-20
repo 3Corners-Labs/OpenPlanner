@@ -44,11 +44,11 @@ class FakeTenant:
     answer 403 under either version, by resource (``team``); ``garbled`` listings that answer
     200 with something that is not a listing.
 
-    For the group check's chain of a conversation (ADR 0123 step 7d) it also answers the event
-    subscriptions (``subscriptions``), a create of a task (``task_status``: what the platform
-    says to a body it cannot take, 400 with the messaging feature, 403 without; every body is
-    kept in ``tasks``) and the Search API's sessions of a team (``sessions`` by team id, in the
-    shape of ``agentSession``; ``search_status`` other than 200 refuses the search).
+    For the group check's chain of a conversation (ADR 0123 step 7d) it also answers a create of
+    a task (``task_status``: what the platform says to a body it cannot take, 400 with the
+    messaging feature, 403 without; every body is kept in ``tasks``) and the Search API's
+    sessions of a team (``sessions`` by team id, in the shape of ``agentSession``;
+    ``search_status`` other than 200 refuses the search).
     """
 
     def __init__(self) -> None:
@@ -63,7 +63,6 @@ class FakeTenant:
         self.unlisted: set[str] = set()
         self.forbidden: set[str] = set()
         self.garbled: set[str] = set()
-        self.subscriptions: list[dict[str, Any]] = []
         self.task_status = 400
         self.tasks: list[Any] = []
         self.sessions: dict[str, list[dict[str, Any]]] = {}
@@ -93,7 +92,7 @@ class FakeTenant:
         if request.headers.get("Authorization") != f"Bearer {TOKEN}":
             return httpx.Response(401)
         if path == "/v2/subscriptions":
-            return httpx.Response(200, json={"meta": {"orgId": ORG}, "data": self.subscriptions})
+            return httpx.Response(200, json={"meta": {"orgId": ORG}, "data": []})
         if path == "/v2/tasks" and request.method == "POST":
             self.tasks.append(_body(request))
             return httpx.Response(self.task_status, json={"error": {"key": self.task_status}})

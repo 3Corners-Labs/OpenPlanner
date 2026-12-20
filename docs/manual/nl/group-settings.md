@@ -377,11 +377,12 @@ Elke schakel is een regel met OK, Waarschuwing of Fout:
    bedient de asset en start een flow (**Customer experience** > **Channels**).
 3. **Het chatadres.** Het webhookadres van de asset is het chatadres van de organisatie bij
    OpenPlanner, `…/webhooks/contact-center/webex_cc/{organisatie}/messages`, en dat adres neemt een
-   bericht aan dat met zijn geheim is ondertekend. Maak het geheim bij *Chatberichten* op de kaart
+   bericht aan dat met zijn geheim is ondertekend (in het onderdeel **Webhooks** van de controle). Maak het geheim bij *Chatberichten* op de kaart
    van het contactcenter ([Koppelingen](organisation-integrations.md)) en zet het adres en het
    geheim op de asset. Het adres bestaat alleen bij de eigen koppeling van de organisatie.
 4. **Het abonnement op events.** Een actief abonnement wijst naar het eigen adres van de
-   organisatie en bevat `task-message:appended` en `task-message:append-failed`. Zonder die
+   organisatie en bevat `task-message:appended` en `task-message:append-failed` (in het onderdeel
+   **Webhooks**). Zonder die
    blijven berichten van de deelnemer op *Verzonden* staan en valt een bericht dat na het einde
    wordt geweigerd niet op.
 5. **De flow.** De gepubliceerde flow van het entry point komt bij een *Custom messaging*-queue
