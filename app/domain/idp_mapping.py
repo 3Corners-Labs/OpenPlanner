@@ -19,7 +19,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
-from app.domain.admin import AdminService, require
+from app.domain.admin import ENTITLEMENT_MISMATCH_EVENT, AdminService, require
 from app.domain.audit import AuditEvent, Outcome
 from app.domain.authorization import (
     REACH,
@@ -54,6 +54,22 @@ class MappingSettings:
     mode: ClaimMode
     claim: str
     prefix: str
+    window_days: int
+
+
+@dataclass(frozen=True)
+class ClaimComparison:
+    """What System status says about the claim mode and the shadow comparison (ADR 0049 point 13).
+
+    Attributes:
+        mode: The claim mode of this installation.
+        mismatches: Logins in the window whose three claims and entitlement claim gave different
+            grants; ``None`` unless the mode is ``shadow``, the only mode that compares.
+        window_days: How far back the count looks (``idp_mapping_refused_window_days``).
+    """
+
+    mode: ClaimMode
+    mismatches: int | None
     window_days: int
 
 
@@ -262,6 +278,24 @@ class IdpMappingService:
             entitlement_value(settings.prefix, Role.SUPERUSER.value) if scope.everything else None
         )
         return MappingOverview(settings, superuser, tuple(mapped), _refused_lines(refused), custom)
+
+    async def claim_comparison(self, principal: Principal) -> ClaimComparison:
+        """Return the claim mode and, in ``shadow`` mode, the mismatches of the window.
+
+        The count is installation-wide (the events are written at global level), so it takes the
+        right to read System status, not the mapping page's.
+
+        Raises:
+            DomainError: ``not_permitted``.
+        """
+        require(await self._admin.authorize_anywhere(principal, Permission.SETTINGS_PLATFORM_VIEW))
+        settings = self._settings()
+        if settings.mode is not ClaimMode.SHADOW:
+            return ClaimComparison(settings.mode, None, settings.window_days)
+        since = self._clock.now() - timedelta(days=settings.window_days)
+        async with self._uow.read() as tx:
+            count = await tx.count_audit_events(ENTITLEMENT_MISMATCH_EVENT, since)
+        return ClaimComparison(settings.mode, count, settings.window_days)
 
     async def export(self, principal: Principal) -> str:
         """Return the overview as text and audit the download (``idp_mapping.exported``).

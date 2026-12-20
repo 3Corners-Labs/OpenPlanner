@@ -68,7 +68,7 @@ from the rows below.
 | 0046 | Staff directory, SCIM | PARTIAL | step 1 #61; migration 0026; end sessions via ADR 0098 (#350, #381, #399); step 2: suspend and reinstate, `staff.erase`, retention by the worker (`staff_retention_days`), `app/domain/staff_lifecycle.py`, `app/admin/staff_status_routes.py`, migration 0086 (#402) | CSV export (step 2d), step 3 (SCIM) |
 | 0047 | Admin information architecture | BUILT | steps 1–6 (#62, #80, #219, #594, #600, #602): `web/navigation.py`, `docs/admin-map.md` (with *Settings topics*), the organisation page with tabs and sub-tabs, `organisation.view`, `/admin/groups`, the six group tabs with sub-tabs, the readiness checklist, active closures as an overview filter, search and count on the API clients and audit lists, every portal setting placed by topic | – (§5 `return` keys withdrawn by the product owner on 2026-12-19: the checklist and the tab row cover it) |
 | 0048 | Live update progress | BUILT | #63; migration 0027 | – |
-| 0049 | Role and scope in one claim | PARTIAL | steps 0–3 #179; `domain/entitlements.py`, `domain/login_service.py`, `domain/idp_mapping.py`, migration 0076, `admin/idp_mapping_routes.py`, `OIDC_CLAIM_MODE` | Step 4: mismatch count on System status, memberships by id, `entitlements` as default and removal of `legacy`/`shadow` (E4) |
+| 0049 | Role and scope in one claim | PARTIAL | steps 0–3 #179, 4a #990; `domain/entitlements.py`, `domain/login_service.py`, `domain/idp_mapping.py` (`claim_comparison`), migration 0076, `admin/idp_mapping_routes.py`, `OIDC_CLAIM_MODE`, mismatch count on System status | Step 4d: `entitlements` as default and removal of `legacy`/`shadow` (E4: after PingFederate sends the claim in production and `shadow` ran clean for a week). 4b (memberships by id) and 4c (`deleted` reason) are decided otherwise, see the ADR's deviations |
 | 0050 | Host installer | BUILT | #82; `scripts/install.sh`; extended by #139, #144 | – |
 | 0051 | Dependency currency | BUILT (repository side) | #94; `renovate.json`, `make pins`, `freshness.yml` | Unsure: the Renovate app installed, the required check on `main` (GitHub settings) |
 | 0052 | Releases and versioning | BUILT | #96; `release_plan.py`; v0.3.0 (#113) | – |
@@ -77,7 +77,7 @@ from the rows below.
 | 0055 | Booking form fields | BUILT | #114; migration 0053 | – |
 | 0056 | Participant confirms by email | BUILT | step 1 #115, step 2 #134 (migration 0058), step 3 #638 (agenda status, filter, confirm on behalf), step 3b #639 (planner moves or cancels a pending booking), step 4 #641 (participant corrects details) | – |
 | 0057 | Rebooking assistant | BUILT | step 1 #129 (`domain/rebooking.py`), step 2 #644 (held proposal, messages, participant pages, migration 0102), step 3 #673 (planner review, single and bulk, withdraw, confirm on behalf), step 4 #710 (automatic mode, migration 0107) | – |
-| 0058 | Fast PR lane, full queue lane | PARTIAL | #122, #124 | Decision 6 (cheaper matrix sweep); unsure: GitHub required check and the `ci:full` label |
+| 0058 | Fast PR lane, full queue lane | BUILT | #122, #124, step 2 #987 (seeded template database, one app per worker for the reads of the matrix); the label `ci:full` and the required check `authorisation matrix` are set on GitHub | – |
 | 0059 | Release candidates, update channels | BUILT | #131, #132, #140 | Points 4 and 6 amended by ADR 0067 |
 | 0060 | Product logo | BUILT | #135 (LG-1 to LG-3), #611 (LG-4 optional motion: `brand-motion.js`, CSS loop and settle) | – |
 | 0061 | Live overview with widgets | BUILT | #141, #150, #153, #161; steps 3 and 4 (#449): `app/domain/alerts.py` (alert rules, open streaks, `AlertService`), `app/domain/queue_wait.py` (`queue.wait`), `app/admin/alerts.py` (banner on every admin page, close per streak), widget *Alerts* with level filter and chart, live widgets through `live-region.js`, `alert-popups.js`, `OVERVIEW_*` (C) and `QUEUE_WAIT_*` (D), migration 0089 | – (pop-ups only on the overview, the one page with the live script; the banner covers every other page) |
@@ -185,7 +185,6 @@ from the rows below.
 
 ## Not decided by code
 
-- The Renovate app and the branch protection of `main` (ADR 0051), the required check
-  `authorisation matrix` and the label `ci:full` (ADR 0058): GitHub settings.
+- The Renovate app and the branch protection of `main` (ADR 0051): GitHub settings.
 - The lawyer's review of the CLA and making the repository public (ADR 0054), the client's
   security review of audit shipping (ADR 0034, AU-3): not code.

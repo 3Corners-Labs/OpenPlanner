@@ -180,7 +180,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `OIDC_ENTITLEMENT_CLAIM` | string | `openplanner_entitlements` | — | `settings.login.manage` | Claim holding the entitlements, one value per role and target (ADR 0049). |
 | `OIDC_ENTITLEMENT_PREFIX` | string | `openplanner` | — | `settings.login.manage` | Prefix of every entitlement value; separates installations that share one IdP. |
 | `OIDC_ENTITLEMENTS_MAX_VALUES` | int | `200` | 20–1000 | `settings.login.manage` | Values in the entitlement claim above which the login is refused (ADR 0049). |
-| `IDP_MAPPING_REFUSED_WINDOW_DAYS` | int | `30` | 7–365 | `settings.platform.manage` | How far back the identity provider mapping page lists refused values (ADR 0049). |
+| `IDP_MAPPING_REFUSED_WINDOW_DAYS` | int | `30` | 7–365 | `settings.platform.manage` | How far back the identity provider mapping page lists refused values and System status counts shadow mismatches (ADR 0049). |
 | `IDP_MAX_PER_ORGANISATION` | int | `2` | 1–5 | `settings.login.manage` | Identity providers an organisation may register (ADR 0083); two allows moving from one to the next without a gap. |
 | `IDP_DOMAIN_GRACE_DAYS` | int | `7` | 0–30 | `settings.login.manage` | Days a verified login domain keeps routing after its TXT record went missing; then it stops (ADR 0083 point 12). |
 | `IDP_DOMAIN_RECHECK_HOURS` | int | `24` | 1–168 | `settings.login.manage` | Hours between the worker's re-checks of the TXT record of each routing login domain (ADR 0083 point 12). |

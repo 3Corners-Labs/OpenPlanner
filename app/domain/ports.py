@@ -17,7 +17,7 @@ from app.domain.admin_sessions import AdminSession, EndReason
 from app.domain.agenda import ShortfallAcceptance
 from app.domain.alert_model import AlertTarget, DeliveryState, RenderedAlert
 from app.domain.api_clients import AccessToken, ApiClient, ApiSettings
-from app.domain.audit import AuditEntry, AuditEvent, AuditFilter, Category
+from app.domain.audit import AuditEntry, AuditEvent, AuditFilter, Category, Outcome
 from app.domain.authorization import CustomRole, Scope
 from app.domain.auto_rebooking import ShortfallWatch
 from app.domain.booking import (
@@ -2421,10 +2421,20 @@ class Transaction(Protocol):
         """Forget the group's watches of the slots starting at ``starts``."""
         ...
 
-    async def count_audit_successes(self, actor: str, action: str, since: datetime) -> int:
-        """Return how many successful events with ``action`` ``actor`` has had since then.
+    async def count_audit_events(
+        self,
+        action: str,
+        since: datetime,
+        *,
+        actor: str | None = None,
+        outcome: Outcome | None = None,
+    ) -> int:
+        """Return how many events with ``action`` happened since then.
 
-        A refusal or a failure never counts (``app.domain.activity_alert``).
+        ``actor`` and ``outcome`` narrow the count when given. The count is installation-wide
+        and takes no scope: the caller has checked the permission that allows it (a count of one
+        person's successes for ``app.domain.activity_alert``, the shadow mismatches of ADR 0049
+        for System status).
         """
         ...
 
