@@ -53,8 +53,8 @@ ADR merges together with its first build step (the decision gate refuses it othe
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR proposed | #NNN | merged |
-| 1 | The first build step, in the same PR as this ADR | #NNN | merged |
+| 0 | ADR proposed | #1016 | merged |
+| 1 | The first build step, in the same PR as this ADR | #1016 | merged |
 | 2 | The next step | | planned |
 
 ## Consequences

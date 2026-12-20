@@ -221,9 +221,8 @@ class IdentityProviderService:
             await organisation_by_slug(tx, slug)
             providers = await tx.list_identity_providers(_everything())
             claims = await tx.list_login_domains(_everything())
-        found = check_route(
-            address, providers, claims, self._login_suffix(), routing=self._routing()
-        )
+            suffixes = await self._suffixes(tx)
+        found = check_route(address, providers, claims, suffixes, routing=self._routing())
         mine = {p.key for p in providers if p.organisation == slug}
         if found.provider and found.provider not in mine:
             if found.reason is RouteReason.PROVIDER:
@@ -454,6 +453,14 @@ class IdentityProviderService:
 
     # --- helpers -------------------------------------------------------------------------
 
+    async def _suffixes(self, tx: Transaction) -> tuple[str, ...]:
+        """Return the current platform suffix and the retired ones accounts may still carry.
+
+        All of them are reserved and go to the platform provider (ADR 0106 points 9 and 10).
+        """
+        retired = await tx.retired_login_suffixes()
+        return (self._login_suffix(), *(r.suffix for r in retired))
+
     async def claim_domain(
         self, principal: Principal, slug: str, key: str, text: str
     ) -> DomainClaim:
@@ -470,7 +477,7 @@ class IdentityProviderService:
         async with self._uow.locked() as tx:
             provider = await _provider_of(tx, slug, key)
             claims = await tx.list_login_domains(_everything())
-            refusal = refusal_of_claim(domain, key, claims, self._login_suffix())
+            refusal = refusal_of_claim(domain, key, claims, await self._suffixes(tx))
             if refusal is not None:
                 raise DomainError(refusal, "domain")
             claim = await tx.add_login_domain(
@@ -566,9 +573,8 @@ class IdentityProviderService:
         async with self._uow.read() as tx:
             providers = await tx.list_identity_providers(_everything())
             claims = await tx.list_login_domains(_everything())
-        found = check_route(
-            identifier, providers, claims, self._login_suffix(), routing=self._routing()
-        )
+            suffixes = await self._suffixes(tx)
+        found = check_route(identifier, providers, claims, suffixes, routing=self._routing())
         if found.reason is not RouteReason.PROVIDER:
             return None
         return next((p for p in providers if p.key == found.target), None)

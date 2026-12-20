@@ -502,11 +502,12 @@ write identity numbers; there is no filter.
 
 A meeting for a booking of a service that uses the call page is created with the platform's own
 chat off (`enabledChat` and the two chat privileges); the request still carries only the group's
-name and times. The trial call of such a service opens on the call page: the trial meeting (made
-as before, also without chat) is entered through `GET /b/m/{ref}/test/call`, and the guest token
-for it comes from `POST /b/m/{ref}/test/call/token`, the same guest per booking and the same
-budget as the appointment's (point 7). Nothing new about the participant leaves: the subject and
-the first name or the organisation's word, as for the appointment. The group check adds one probe
+name and times. The trial call of such a service is, from ADR 0136, a test call in the call page
+(`GET /b/m/{ref}/test/call`): no meeting is made, no token is asked and nothing is sent to the
+video platform. Its echo test records the participant's microphone for a few seconds in the
+browser and plays it back; the recording stays in the page's memory and is never sent, stored or
+logged. A trial call of a service whose participants join through the platform's own page is
+unchanged (ADR 0071). The group check adds one probe
 meeting for such a group (title of the probe, no participant) that asks the site for closed
 captions and reads back whether it kept them; it is deleted at once. The organisation's privacy
 statement address (`privacy_statement_url`, class D) is an address the organisation chose; it is
@@ -515,8 +516,9 @@ by us (the participant's browser follows it in a new tab, without referrer).
 
 | Data item | Where | Source | Retention | Leaves the system |
 |---|---|---|---|---|
-| The trial meeting's guest link | `bookings.trial_join_url` (as before) | the video platform, when the trial call is opened | purged with the contact; the meeting is deleted minutes after it closes | to the participant's browser as the token endpoint's `link`; never in a log, event or job |
-| That the page was opened on a trial call | `booking_events` (`trial_joined`, detail `embedded`) | the page | with the timeline; no personal data | no |
+| The trial meeting's link (a service whose participants join through the platform's page) | `bookings.trial_join_url` (as before) | the video platform, when the trial call is opened | purged with the contact; the meeting is deleted minutes after it closes | to the participant's browser through the redirect of `/test/go`; never in a log, event or job |
+| That the test call in the page was opened | `booking_events` (`trial_joined`, detail `own_page`) | the page | with the timeline; no personal data, no answer of the echo test | no |
+| The echo test's recording | the page's memory only | the participant's microphone, in their browser | until the page asks again or closes | no: never sent, stored or logged (ADR 0136 point 3) |
 | The captions probe | nothing stored; the finding says ok, off, unknown or refused | the site's answer | replaced by the next check | probe meeting to the platform: the probe's title, the host, times |
 | The privacy statement address | organisation setting `privacy_statement_url` | the organisation admin | until changed; no personal data | to the participant's browser as a link |
 
@@ -631,6 +633,8 @@ superuser's browser ──GET /admin/updates/progress (every 5 s while open; ADR
 host updater ──docker exec python -m app.cli (claim, progress, report)──> web ──SQL──>
              update_requests (status, step), audit_events
              ──backup-db──> data/backups/request-<id>.db (copy of the whole database: PII)
+             ──pg_dump of idp-db | backup-idp──> data/backups/request-<id>.sql.gz (staff accounts
+               and password hashes of the bundled provider, production only; ADR 0106 point 13)
 cluster updater (Kubernetes, ADR 0114 point 12) ──kubectl exec python -m app.cli (the same
              commands)──> web; ──Kubernetes API──> the Deployment (image digest, replicas,
              annotations without data); a restore Job on the same volume puts the backup back
@@ -639,7 +643,8 @@ cluster updater (Kubernetes, ADR 0114 point 12) ──kubectl exec python -m app
 Nothing about participants leaves the system: the release lookup sends no data. The database
 backups the updater takes before every change contain the PII of `bookings`; they stay in the
 data volume with mode 600 and are deleted after 24 hours (`backup-db --prune` on every updater
-run and, as a second safety net, by the worker's hourly housekeeping). A backup that is put back is minutes old: purge jobs that ran after it are still pending
+run and, as a second safety net, by the worker's hourly housekeeping); where the bundled provider
+runs on `idp-db` the same holds for its dump (`request-<id>.sql.gz`: accounts and password hashes). A backup that is put back is minutes old: purge jobs that ran after it are still pending
 in it and run again on the next worker cycle.
 
 ## Maintenance mode (ADR 0038)
@@ -849,7 +854,7 @@ with data held elsewhere. The row itself is deleted `booking_row_retention_days`
 | `organisation_contacts`, `group_contacts` | phone numbers, email addresses and links of the organisation or the team: general contact points, not participants | until changed | an admin edits or removes them; deleted with the organisation or group (cascade) | as the live system |
 | `groups.video_host_email` | the address of the Webex host account of the group (a staff or functional address) | until changed | an admin; deleted with the group | as the live system |
 | `webhook_events` | none: provider, a digest of scope and event identity, time | 30 days (`WEBHOOK_MEMORY`) | the next webhook handled forgets the old keys | expires on its own |
-| `data/backups/*.db` (files, not a table) | a copy of the whole database, so every column above as it was at the update | 24 hours (`BACKUP_LIFETIME`, fixed); the volume must be encrypted (ADR 0102 point 7) | the updater (`backup-db --prune`) and, as a second safety net, the worker's hourly housekeeping; *System status* shows the oldest age and warns past 24 h plus 2 h | a copy that is put back is minutes old; `purge-overdue` still runs before the system is back |
+| `data/backups/*.db` and `*.sql.gz` (files, not a table) | a copy of the whole database, so every column above as it was at the update; next to it, in production with the bundled provider, the `pg_dump` of its database (staff accounts, password hashes; ADR 0106 point 13) | 24 hours (`BACKUP_LIFETIME`, fixed); the volume must be encrypted (ADR 0102 point 7) | the updater (`backup-db --prune`) and, as a second safety net, the worker's hourly housekeeping; *System status* shows the oldest age and warns past 24 h plus 2 h | a copy that is put back is minutes old; `purge-overdue` still runs before the system is back |
 | Disaster-recovery copies of the host (outside the application) | the same, as of the moment of the copy | the maximum age in the hosting agreement, consistent with the DPIA (reference: PII term plus 7 days) | the hosting party, with a record of destruction (ADR 0102 point 8; open point O7) | older than the live data: `purge-overdue` is mandatory before the system is back (runbook, *Backup and restore*) |
 
 Tables not listed hold no personal data: the organisation's own texts, colours, logo and font,

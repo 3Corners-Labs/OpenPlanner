@@ -116,8 +116,8 @@ The card says in a word which connection the organisation uses:
 - **Own connection**: the Service App is stored in full.
 - **Incomplete**: the client secret or the refresh token is missing; the check does not run, and
   the contact center still signs in with its own details.
-- **Through the installation (for now)**: no own connection; the organisation uses the
-  installation's Service App. That works for one more version; after that this fallback ends.
+- **Through the installation (default)**: no own connection; the organisation uses the
+  installation's Service App. An own connection replaces it for this organisation.
 - **Not used**: no own connection and no Service App of the installation.
 
 **What uses this connection** lists what works with it now. A contact center of the kind Webex

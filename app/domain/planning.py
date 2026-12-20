@@ -15,7 +15,6 @@ Existing bookings are never touched: their capacity is snapshotted on the slot. 
 slots would overlap and capacity could no longer be counted per slot.
 """
 
-from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, fields, replace
 from datetime import date, time, timedelta
 
@@ -24,6 +23,7 @@ from app.domain.authorization import Permission, Principal, Scope, scope_for
 from app.domain.availability import SlotTime, slots_on
 from app.domain.call_page import OtherWayOffer
 from app.domain.contact_center import ContactCenterRouting
+from app.domain.contact_center_dispatch import ContactCenterAvailable
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.holiday_service import effective_schedule
 from app.domain.lookups import group_by_slug
@@ -158,7 +158,7 @@ class PlanningService:
         uow: UnitOfWork,
         clock: Clock,
         admin: AdminService,
-        contact_center_available: Callable[[int], Awaitable[bool]] | None = None,
+        contact_center_available: ContactCenterAvailable | None = None,
     ) -> None:
         """Store the collaborators."""
         self._uow = uow

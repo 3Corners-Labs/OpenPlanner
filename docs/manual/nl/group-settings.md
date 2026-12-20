@@ -113,7 +113,9 @@ Webex Contact Center), dan kunt u de groep tijdelijk op de eigen wachtrij zetten
 Terug naar **Contactcenter** kiezen kan alleen als de organisatie een contactcenter heeft om naartoe
 te sturen: een eigen koppeling onder **Kanalen** van de organisatie, of de koppeling van de
 installatie. Anders weigert OpenPlanner de keuze en blijft de groep op de eigen wachtrij. Een groep
-die al op **Contactcenter** staat, blijft gewoon te wijzigen.
+die al op **Contactcenter** staat, blijft gewoon te wijzigen. Een configuratiepakket dat een groep
+naar **Contactcenter** terugzet, wordt in de portal en de API op dezelfde manier geweigerd; het
+hostcommando kent die controle niet.
 
 <!-- field: dispatch_fallback -->
 ### Terugval als het contactcenter uitvalt
@@ -406,26 +408,38 @@ controleren**. Het diagram en de details staan in `docs/wxcc-sample-flow.md`.
 <!-- field: trial_call_enabled -->
 ### Proefgesprek voor de deelnemer
 
-Met **Ja** kan de deelnemer vóór de afspraak in een echte Webex-meeting uitproberen of camera,
-microfoon, luidsprekers en browser werken. Dat is geen aparte test op onze pagina: het is
-dezelfde Webex-site en dezelfde Webex-omgeving als het gesprek zelf, zodat een probleem nu al
-zichtbaar wordt. De deelnemer zit er alleen in; er komt niemand van het team in en er wordt geen
+Met **Ja** kan de deelnemer vóór de afspraak uitproberen of camera, microfoon, luidsprekers en
+browser werken. De deelnemer zit er alleen in; er komt niemand van het team in en er wordt geen
 taak aangemaakt. De link staat in de bevestiging, de herinnering, op de afspraakpagina en op de
-pagina voor het gesprek. Het werkt alleen met een **Webex-host**. Het proefgesprek gebruikt de
-Webex-site van de host: die moet toestaan dat deelnemers vóór de host binnenkomen. Of dat zo is,
-ziet u bij **Koppeling controleren**.
+pagina voor het gesprek. Er zijn twee soorten, afhankelijk van hoe de deelnemers van het team in
+het gesprek komen (*Hoe de deelnemer in het gesprek komt*):
+
+- **In een eigen pagina van uw organisatie:** het proefgesprek draait in die pagina, in de browser
+  van de deelnemer, en maakt geen Webex-meeting. Het toont de apparaatcontrole en een
+  **echotest**: de deelnemer zegt een zin, hoort de opname terug en zegt of hij of zij zichzelf
+  goed hoorde. De opname blijft in de browser en is weg zodra de pagina sluit. Er is geen
+  Webex-host voor nodig en de twee instellingen hieronder gelden er niet. Hoe lang de opname duurt,
+  is de instelling van de organisatie *Duur van de opname van de echotest*.
+- **Via de eigen pagina van Webex:** een echte Webex-meeting, op dezelfde Webex-site als het
+  gesprek zelf. Het werkt alleen met een **Webex-host**. Het proefgesprek gebruikt de Webex-site
+  van de host: die moet toestaan dat deelnemers vóór de host binnenkomen. Of dat zo is, ziet u bij
+  **Koppeling controleren**.
 
 <!-- field: trial_call_minutes -->
 ### Proefgesprek blijft open (minuten)
 
 Hoe lang één proefgesprek openstaat, van 10 tot 60 minuten. Standaard 30. Daarna wordt de
-Webex-meeting verwijderd; de deelnemer kan een nieuw proefgesprek openen.
+Webex-meeting verwijderd; de deelnemer kan een nieuw proefgesprek openen. Geldt alleen voor een
+proefgesprek dat een Webex-meeting is, niet voor het testgesprek in de eigen pagina van de
+organisatie.
 
 <!-- field: trial_calls_per_booking -->
 ### Proefgesprekken per afspraak
 
 Hoe vaak één afspraak een proefgesprek mag openen, van 1 tot 5. Standaard 3. Elk proefgesprek is
-een meeting in Webex; met dit getal kan één afspraak er niet onbeperkt aanmaken.
+een meeting in Webex; met dit getal kan één afspraak er niet onbeperkt aanmaken. Geldt alleen voor
+een proefgesprek dat een Webex-meeting is, niet voor het testgesprek in de eigen pagina van de
+organisatie, dat er geen maakt en herhaald kan worden.
 
 <!-- field: join_client -->
 ### Hoe de deelnemer in het gesprek komt

@@ -9,6 +9,8 @@ dispatcher for its platform, the fallback of point 11 for one minor.
                             ─no──► the installation's dispatcher for the kind (or none)
 """
 
+from collections.abc import Awaitable, Callable
+
 from app.domain.contact_center import ContactCenterKind
 from app.domain.ports import (
     ContactCenterDispatcher,
@@ -16,6 +18,9 @@ from app.domain.ports import (
     IntegrationError,
     OrganisationDispatchers,
 )
+
+type ContactCenterAvailable = Callable[[int], Awaitable[bool]]
+"""Whether an organisation (by id) has a contact center a group may be switched to (ADR 0043)."""
 
 INCOMPLETE = "connection_incomplete"
 """The organisation's own connection cannot dispatch yet; retryable, so the task waits."""

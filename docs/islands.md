@@ -41,6 +41,12 @@ through every control, 320 px without sideways scroll (which is also 400 % zoom,
 colours with reduced motion and axe, and no content-security-policy or script error in the console
 (ADR 0118 point 10). A new island sets the flag on the pages that show it before it merges.
 
+Those gates see the page as the server rendered it. The call page has states that only its scripts
+reach after the click that joins; `e2e/tests/call-page-states.spec.ts` walks each of them against the
+test double of the video SDK (connecting, the lobby, the call, the call with the chat, the failure,
+left and ended) and runs the same gates there, without "scripts off" (ADR 0123 step 8a). A new state
+of the call page is added to its list.
+
 ## The call page, a third kind of page
 
 Besides the page without scripts and the island page there is one more kind (ADR 0123 point 2):
@@ -185,10 +191,10 @@ subresource integrity (entry below).
 
 ### `call-page.js`
 
-The call page's script is twelve files that share one object, `window.openplannerCall` (no build step,
+The call page's script is thirteen files that share one object, `window.openplannerCall` (no build step,
 each under 500 lines, each with a header that says what it owns and never does). The page loads them
 in this order: `call-status.js`, `call-sound.js`, `call-devices.js`, `call-connection.js`, `call-media.js`,
-`call-captions.js`, `call-remote.js`, `call-render.js`, `call-events.js`, `call-chat.js` (only for a booking that has a chat; the markup names it only then, and `call-page.js` supplies a chat that wants nothing otherwise) and `call-poll.js` only define, `call-page.js` starts them. A file needs nothing at load time that a later file
+`call-captions.js`, `call-remote.js`, `call-render.js`, `call-events.js`, `call-chat.js` (only for a booking that has a chat; the markup names it only then, and `call-page.js` supplies a chat that wants nothing otherwise) `call-echo.js` (only for the test call, ADR 0136; `call-page.js` supplies an echo that wants nothing otherwise) and `call-poll.js` only define, `call-page.js` starts them. A file needs nothing at load time that a later file
 makes (`call-devices.js` makes the store of chosen device ids, `app.choice`, which `call-media.js` uses;
 `call-connection.js` makes `app.call`, which `call-media.js`, `call-captions.js`, `call-remote.js` and `call-events.js` use; `call-render.js` makes `app.view`, which `call-page.js` uses; `call-poll.js` makes `app.poll`, which `call-page.js` uses and which reads `app.call.epoch` and asks `app.chat`); a call from one file
 to another at run time goes through `app` and may reach a file loaded later.
@@ -415,6 +421,16 @@ to another at run time goes through `app` and may reach a file loaded later.
   twelve files described under `call-page.js` (what it owns and never does is in its header), loaded before
   `call-poll.js` and only for a booking that has a chat (the markup names it only then), and started by `call-page.js`.
 - **Used by:** the call page only. **Size:** see `call-page.js`.
+
+### `call-echo.js`
+
+- **ADR:** 0136 point 3. The echo test of the test call: it records the microphone of the check for
+  `test_call_echo_seconds`, plays the recording back to the chosen speaker through the page's audio context
+  and asks whether the participant heard themself; one of the files described under `call-page.js` (what it
+  owns and never does is in its header), loaded before `call-poll.js` and only on the test call (the markup
+  names it only there), and started by `call-page.js`. The recording stays in memory: no request, no address,
+  nothing stored.
+- **Used by:** the test call only. **Size:** see `call-page.js`.
 
 ### `call-poll.js`
 
