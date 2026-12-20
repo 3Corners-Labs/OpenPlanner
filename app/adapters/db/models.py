@@ -169,7 +169,7 @@ class OrganisationFontRow(Base):
 
 
 class OrganisationInstructionRow(Base):
-    """One file of an organisation's test-call instruction (ADR 0136): video, captions, transcript."""
+    """One file of an organisation's instruction (ADR 0136): video, captions, transcript."""
 
     __tablename__ = "organisation_instruction"
 
