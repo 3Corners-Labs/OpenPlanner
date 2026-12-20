@@ -39,7 +39,7 @@ from app.domain.authorization import Permission, Principal, Scope, scope_for
 from app.domain.call_client import check_flow_task_kind
 from app.domain.call_page import OtherWayOffer
 from app.domain.capacity import CapacityPool, PoolMode
-from app.domain.contact_center import TaskKind, capabilities_of
+from app.domain.contact_center import TaskKind, capabilities_of, routing_task_kind
 from app.domain.errors import DomainError, ErrorCode, missing_object
 from app.domain.flow_readiness import (
     FlowActions,
@@ -772,6 +772,7 @@ async def _readiness_of(
         own_queue=group.has_own_queue,
         video_host=group.video_enabled,
         service_client=group.join_client,
+        routing_kind=routing_task_kind(group.contact_center),
     )
 
 

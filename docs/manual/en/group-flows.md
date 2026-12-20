@@ -152,7 +152,9 @@ Only for a video flow whose requests go to the contact center. *As the service* 
 on the service's contact-center settings. A *conversation* shows a chat beside the call, so it can
 be saved only when the participant gets the organisation's own page, chosen for this flow or for
 the service; otherwise the form refuses it with a sentence, and the checklist says so if the
-service's choice changes later. A request keeps the kind of the revision it was made under.
+service's choice changes later. The contact center is set up for the service's kind only, so the
+checklist refuses to activate a flow whose own kind is another one; choosing the service's own kind
+pins it for this flow. A request keeps the kind of the revision it was made under.
 
 <!-- field: collects_email -->
 #### Which data do you ask for?

@@ -61,7 +61,6 @@ from itertools import count
 from app.domain.call_client import (
     DEFAULT_JOIN_CLIENT,
     check_flow_task_kind,
-    newly_embedded,
 )
 from app.domain.capacity import (
     CapacityPool,
@@ -77,7 +76,14 @@ from app.domain.configuration_changes import (
     Refusal,
     Resolution,
 )
-from app.domain.configuration_checks import flag_of, int_of, strings_of, text_map, text_of
+from app.domain.configuration_checks import (
+    check_embedded_switch,
+    flag_of,
+    int_of,
+    strings_of,
+    text_map,
+    text_of,
+)
 from app.domain.configuration_tree import Address, Entity, path_of, walk
 from app.domain.configuration_v1_flows import revision_of
 from app.domain.configuration_v1_names import (
@@ -93,7 +99,9 @@ from app.domain.configuration_values import Value
 from app.domain.contact_center import (
     ContactCenterCapabilities,
     ProviderDescriptor,
+    TaskKind,
     capabilities_of,
+    routing_task_kind,
 )
 from app.domain.contact_center_codec import contact_center_from_json
 from app.domain.default_flows import check_legacy_shape
@@ -194,6 +202,8 @@ class _World:
         clients: The client of every group whose ``join_client`` is set, by slug; a group
             without it has the default client (ADR 0123 step 12: a flow's own conversation
             needs ``embedded``, its own or its service's).
+        routing_kinds: The task kind of every group's complete contact-center routing, by slug
+            (absent with ``carriers``): a flow's own task kind must be that one (ADR 0123 step 12).
     """
 
     organisations: Mapping[str, int]
@@ -208,6 +218,7 @@ class _World:
     own_queues: frozenset[str] = frozenset()
     video_hosts: frozenset[str] = frozenset()
     clients: Mapping[str, JoinClient] = field(default_factory=dict)
+    routing_kinds: Mapping[str, TaskKind] = field(default_factory=dict)
 
     def client(self, group: str) -> JoinClient:
         """Return the client of ``group``; the default client when it has none (or is unknown)."""
@@ -243,12 +254,17 @@ def _contact_code(value: object) -> str | None:
 
 def _carrier(
     value: object, descriptors: Mapping[str, ProviderDescriptor]
-) -> ContactCenterCapabilities | None:
-    """Return what a group's ``contact_center`` field routes to can carry; ``None`` if nothing."""
+) -> tuple[ContactCenterCapabilities, TaskKind] | None:
+    """Return what a group's ``contact_center`` field routes to can carry, and its task kind.
+
+    ``None`` if it routes nowhere (or cannot be read).
+    """
     try:
-        return capabilities_of(contact_center_from_json(value, descriptors))
+        routing = contact_center_from_json(value, descriptors)
     except DomainError:
         return None
+    carrier = capabilities_of(routing)
+    return (carrier, routing_task_kind(routing)) if carrier is not None else None
 
 
 def _read_world(root: Entity, descriptors: Mapping[str, ProviderDescriptor]) -> _World:
@@ -279,6 +295,7 @@ def _read_world(root: Entity, descriptors: Mapping[str, ProviderDescriptor]) -> 
     own_queues: set[str] = set()
     video_hosts: set[str] = set()
     clients: dict[str, JoinClient] = {}
+    routing_kinds: dict[str, TaskKind] = {}
     for address, group in walk(root, GROUP_KIND):
         groups[address[1]] = next(ids)
         group_organisation[address[1]] = address[0]
@@ -287,9 +304,8 @@ def _read_world(root: Entity, descriptors: Mapping[str, ProviderDescriptor]) -> 
         except DomainError:
             offered = ()
         subjects[address[1]] = frozenset(subject.code for subject in offered)
-        carrier = _carrier(group.fields.get("contact_center"), descriptors)
-        if carrier is not None:
-            carriers[address[1]] = carrier
+        if (read := _carrier(group.fields.get("contact_center"), descriptors)) is not None:
+            carriers[address[1]], routing_kinds[address[1]] = read
         if group.fields.get("dispatch_kind") == GroupDispatchKind.OPENPLANNER_QUEUE.value:
             own_queues.add(address[1])
         if group.fields.get("video_host_email"):
@@ -309,6 +325,7 @@ def _read_world(root: Entity, descriptors: Mapping[str, ProviderDescriptor]) -> 
         frozenset(own_queues),
         frozenset(video_hosts),
         clients,
+        routing_kinds,
     )
     pools: dict[tuple[str, str], CapacityPool] = {}
     legacy: dict[str, CapacityPool] = {}
@@ -734,9 +751,8 @@ def _check_call(run: _Run, address: Address, built: FlowRevision) -> None:
     check_flow_task_kind(run.world.client(address[1]), built)
     stored = run.stored(address)
     base = (stored.draft or stored.current) if stored is not None else None
-    switch = run.resolution.context.settings.get("embedded_call_enabled") is True
-    if newly_embedded(built.join_client, base) and not switch:
-        raise DomainError(ErrorCode.INVALID_CONFIGURATION, "join_client")
+    held = base.join_client if base is not None else None
+    check_embedded_switch(built.join_client, held, run.resolution.context)
 
 
 def _client(value: Value) -> JoinClient | None:
@@ -856,6 +872,7 @@ def _check_publication(run: _Run, address: Address, number: int, built: FlowRevi
                 own_queue=address[1] in run.world.own_queues,
                 video_host=address[1] in run.world.video_hosts,
                 service_client=run.world.client(address[1]),
+                routing_kind=run.world.routing_kinds.get(address[1], TaskKind.FORM),
             )
         )
 
@@ -888,6 +905,7 @@ def _check_state(run: _Run, address: Address, built: ServiceFlow) -> Iterator[Re
             own_queue=address[1] in run.world.own_queues,
             video_host=address[1] in run.world.video_hosts,
             service_client=run.world.client(address[1]),
+            routing_kind=run.world.routing_kinds.get(address[1], TaskKind.FORM),
         )
         if not can_activate(items):
             for item in items:

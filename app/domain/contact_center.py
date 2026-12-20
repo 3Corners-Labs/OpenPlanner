@@ -356,6 +356,11 @@ class ContactCenterRouting:
             return None
 
 
+def routing_task_kind(routing: ContactCenterRouting | None) -> TaskKind:
+    """Return the kind of task a service's routing makes; a form for a service without one."""
+    return routing.task_kind if routing is not None else TaskKind.FORM
+
+
 def capabilities_of(routing: ContactCenterRouting | None) -> ContactCenterCapabilities | None:
     """Return what the platform of a *complete* ``routing`` carries; ``None`` without one.
 

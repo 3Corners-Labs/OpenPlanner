@@ -128,12 +128,10 @@ def test_the_task_kind_is_the_flows_else_the_routings() -> None:
     assert task_kind_chosen(TaskKind.CONVERSATION, None) is TaskKind.CONVERSATION
 
 
-def test_embedded_is_new_only_when_the_base_did_not_hold_it() -> None:
-    held = video(join_client=JoinClient.EMBEDDED)
-
+def test_embedded_is_new_only_when_what_is_held_is_not_embedded() -> None:
     assert newly_embedded(JoinClient.EMBEDDED, None)
-    assert newly_embedded(JoinClient.EMBEDDED, video())
-    assert not newly_embedded(JoinClient.EMBEDDED, held)
+    assert newly_embedded(JoinClient.EMBEDDED, JoinClient.BROWSER)
+    assert not newly_embedded(JoinClient.EMBEDDED, JoinClient.EMBEDDED)
     assert not newly_embedded(JoinClient.BROWSER, None)
     assert not newly_embedded(None, None)
 
@@ -159,7 +157,9 @@ def test_a_flows_conversation_needs_the_call_page_its_own_or_its_services() -> N
 # --- readiness ----------------------------------------------------------------------------
 
 
-def _dispatch_reason(rev: FlowRevision, service: JoinClient) -> ReadinessReason | None:
+def _dispatch_reason(
+    rev: FlowRevision, service: JoinClient, routing_kind: TaskKind = TaskKind.CONVERSATION
+) -> ReadinessReason | None:
     carrier = webex_routing().descriptor.capabilities
     items = readiness(
         rev,
@@ -169,6 +169,7 @@ def _dispatch_reason(rev: FlowRevision, service: JoinClient) -> ReadinessReason 
         own_queue=False,
         video_host=True,
         service_client=service,
+        routing_kind=routing_kind,
     )
     return next(i for i in items if i.code is ReadinessCheck.DISPATCH).reason
 
@@ -184,6 +185,20 @@ def test_readiness_names_a_conversation_without_the_call_page() -> None:
         _dispatch_reason(replace(conversation, join_client=JoinClient.EMBEDDED), JoinClient.BROWSER)
         is None
     )
+
+
+def test_readiness_refuses_a_task_kind_the_contact_center_is_not_set_up_for() -> None:
+    """The channel, address and entry flow are the service's kind's (ADR 0132)."""
+    own = video(join_client=JoinClient.EMBEDDED, task_kind=TaskKind.CONVERSATION)
+
+    assert _dispatch_reason(own, JoinClient.BROWSER, TaskKind.FORM) is (
+        ReadinessReason.TASK_KIND_NOT_SET_UP
+    )
+    assert _dispatch_reason(own, JoinClient.BROWSER, TaskKind.CONVERSATION) is None
+    assert (
+        _dispatch_reason(video(task_kind=TaskKind.FORM), JoinClient.EMBEDDED, TaskKind.FORM) is None
+    )
+    assert _dispatch_reason(video(), JoinClient.BROWSER, TaskKind.FORM) is None  # as the service
 
 
 def test_readiness_names_a_task_kind_the_platform_cannot_take() -> None:

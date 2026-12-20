@@ -245,7 +245,8 @@ def refuse_new_embedded(
     ``embedded`` is no new choice.
     """
     blocker = offer.blocker
-    if newly_embedded(values.join_client, base) and blocker is not None:
+    held = base.join_client if base is not None else None
+    if newly_embedded(values.join_client, held) and blocker is not None:
         form.reject(CLIENT_FIELD, BLOCKER_MESSAGES[blocker])
 
 

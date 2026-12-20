@@ -14091,6 +14091,9 @@ msgstr "This flow makes a conversation in the contact center, but its participan
 msgid "admin.flows.reason.task_kind_not_carried"
 msgstr "This flow's kind of task is one the service's contact center cannot take. Choose another kind, or as the service."
 
+msgid "admin.flows.reason.task_kind_not_set_up"
+msgstr "This flow's kind of task is not the one the service's contact center is set up for. Choose as the service, or change the service's kind of task."
+
 msgid "admin.flows.summary.none"
 msgstr "Not set"
 

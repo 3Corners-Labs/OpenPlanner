@@ -14104,6 +14104,9 @@ msgstr "Deze flow maakt een gesprek met chat in het contactcenter, maar de deeln
 msgid "admin.flows.reason.task_kind_not_carried"
 msgstr "Het contactcenter van deze dienst kan dit soort taak niet aannemen. Kies een ander soort, of zoals de dienst."
 
+msgid "admin.flows.reason.task_kind_not_set_up"
+msgstr "Het contactcenter van deze dienst is ingericht voor een ander soort taak dan deze flow kiest. Kies zoals de dienst, of wijzig het soort taak van de dienst."
+
 msgid "admin.flows.summary.none"
 msgstr "Niet ingesteld"
 

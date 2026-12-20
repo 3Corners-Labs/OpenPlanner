@@ -20,6 +20,8 @@ from app.admin.call_client_input import (
     OPTION_FIELD,
     OPTION_LABELS,
     EmbeddedOffer,
+    lower_first,
+    offered_clients,
 )
 from app.admin.flow_inputs import AS_THE_SERVICE, TASK_FIELD
 from app.admin.flow_views import OptionView, SelectView
@@ -27,7 +29,7 @@ from app.admin.forms import FormData
 from app.admin.routing_inputs import TASK_KIND_LABELS
 from app.domain.call_client import other_way_offer
 from app.domain.call_page import OtherWayOffer
-from app.domain.contact_center import TaskKind
+from app.domain.contact_center import TaskKind, routing_task_kind
 from app.domain.flow_service import FlowDraftInput
 from app.domain.scheduling import Group, JoinClient
 from app.domain.service_flows import DispatchKind, FlowRevision, InteractionKind
@@ -52,11 +54,10 @@ class ServiceCall:
 
 def service_call(group: Group, organisation_option: OtherWayOffer) -> ServiceCall:
     """Return the service's values of the call, the ones a flow without its own follows."""
-    routing = group.contact_center
     return ServiceCall(
         group.join_client,
         other_way_offer(group, organisation_option.value),
-        routing.task_kind if routing is not None else TaskKind.FORM,
+        routing_task_kind(group.contact_center),
     )
 
 
@@ -97,10 +98,10 @@ def call_selects(
     _ = locale.gettext
 
     def follow(label: str) -> tuple[str, str]:
-        return AS_THE_SERVICE, _("admin.flows.as_service", value=label[:1].lower() + label[1:])
+        return AS_THE_SERVICE, _("admin.flows.as_service", value=lower_first(label))
 
-    held = JoinClient.EMBEDDED in (saved.join_client, values.join_client)
-    clients = [c for c in JoinClient if c is not JoinClient.EMBEDDED or offer.enabled or held]
+    shown = (saved.join_client, values.join_client)
+    clients = offered_clients(JoinClient.EMBEDDED if JoinClient.EMBEDDED in shown else None, offer)
     selects = [
         _select(
             CLIENT_FIELD,

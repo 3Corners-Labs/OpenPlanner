@@ -6,8 +6,10 @@ flow chooses the call page afresh only where its service could (the platform swi
 guest check of point 17), and a conversation of its own needs the call page.
 """
 
-from tests.admin.test_group_call_client import _check
 from tests.support.admin_site import ORG_ADMIN, SUPER, Site, set_settings
+from tests.support.call_choices import select_options as _options
+from tests.support.call_choices import selected_option as _selected
+from tests.support.call_choices import store_check as _check
 from tests.support.flow_pages import BASE, create, save
 
 CLIENT = "join_client"
@@ -18,16 +20,6 @@ AT_THE_CONTACT_CENTER = {
     "dispatch": "contact_center",
     "completion": "provider_event",
 }
-
-
-def _options(page: str, name: str) -> list[str]:
-    select = page.split(f'name="{name}"', 1)[1].split("</select>", 1)[0]
-    return [part.split('"', 1)[0] for part in select.split('<option value="')[1:]]
-
-
-def _selected(page: str, name: str) -> str:
-    select = page.split(f'name="{name}"', 1)[1].split("</select>", 1)[0]
-    return select.split(" selected", 1)[0].rsplit('<option value="', 1)[1].split('"', 1)[0]
 
 
 async def test_only_a_saved_video_flow_shows_the_choices_with_as_the_service_first(

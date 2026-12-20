@@ -16,7 +16,7 @@ for itself:
     other_way_offer(service, default, flow)         what the page shows next to the call
     allows_other_way(offer)                         whether the platform's address may answer
     embedded_blocker(...)                           why ``embedded`` cannot be chosen now
-    newly_embedded(flow, base)                      whether a flow's revision chooses it afresh
+    newly_embedded(chosen, held)                    whether a service or a flow chooses it afresh
     check_flow_task_kind(service_client, flow)      a flow's conversation needs the call page
 
 ``flow`` is always the booking's flow revision, ``None`` for a booking without a flow or one whose
@@ -197,18 +197,15 @@ def embedded_blocker(*, platform_enabled: bool, guest_check: GuestCheck) -> Embe
     return None
 
 
-def newly_embedded(chosen: JoinClient | None, base: FlowRevision | None) -> bool:
-    """Return whether a flow's own client ``chosen`` is ``embedded`` afresh (ADR 0123 step 12).
+def newly_embedded(chosen: JoinClient | None, held: JoinClient | None) -> bool:
+    """Return whether ``chosen`` is ``embedded`` afresh, where ``held`` is what is stored now.
 
-    ``chosen`` is the client the flow's new revision names of its own (``None``: as the
-    service), ``base`` the revision it was made from (the stored draft, else the published one;
-    ``None`` for a new flow or one a configuration document restores). As for a service, the
-    gate of point 17 applies to choosing ``embedded``, never to keeping it: a revision that
-    copies its base's ``embedded`` is no new choice.
+    The gate of point 17 (the platform switch and the guest check) applies to choosing
+    ``embedded``, never to keeping it. The one rule for a service (``held``: its stored client,
+    ``None`` for a new one) and for a flow's own client (ADR 0123 step 12; ``held``: the client
+    of the revision it was made from, ``None`` for a new or restored flow or "as the service").
     """
-    if chosen is not JoinClient.EMBEDDED:
-        return False
-    return base is None or base.join_client is not JoinClient.EMBEDDED
+    return chosen is JoinClient.EMBEDDED and held is not JoinClient.EMBEDDED
 
 
 def check_flow_task_kind(service_client: JoinClient, flow: FlowRevision) -> None:

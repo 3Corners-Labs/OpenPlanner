@@ -154,8 +154,10 @@ Alleen voor een videoflow waarvan de verzoeken naar het contactcenter gaan. *Zoa
 het soort taak bij de contactcenterinstellingen van de dienst. Een *gesprek* toont een chat naast
 het gesprek, dus het kan alleen worden opgeslagen als de deelnemer de eigen pagina van de
 organisatie krijgt, gekozen voor deze flow of voor de dienst; anders weigert het formulier het met
-een zin, en zegt het controlelijstje het als de keuze van de dienst later verandert. Een verzoek
-houdt het soort taak van de revisie waaronder het is gemaakt.
+een zin, en zegt het controlelijstje het als de keuze van de dienst later verandert. Het
+contactcenter is ingericht voor het soort taak van de dienst alleen, dus het controlelijstje
+weigert een flow te activeren die zelf een ander soort kiest; het soort van de dienst kiezen legt
+het vast voor deze flow. Een verzoek houdt het soort taak van de revisie waaronder het is gemaakt.
 
 <!-- field: collects_email -->
 #### Welke gegevens vraagt u?
