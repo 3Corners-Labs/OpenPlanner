@@ -20,6 +20,7 @@ import phonenumbers
 from app.domain.authorization import Permission
 from app.domain.call_page import OtherWayOffer
 from app.domain.guest_access import DisplayNameMode, StaffNameMode
+from app.domain.proxy_settings import PORTAL_WAF_MODES
 from app.domain.tenancy import TenancyMode
 
 
@@ -607,7 +608,19 @@ REGISTRY: tuple[SettingSpec, ...] = (
         _B,
         T.HOST,
         "What the host keeps to itself, so the proxy ignores the portal's value (proxy.env, ADR "
-        "0129 step 2): `networks`, `timeouts`, or `all`, space or comma separated.",
+        "0129 steps 2 and 4): `networks`, `timeouts`, `waf`, or `all`, space or comma separated.",
+        in_config=False,
+    ),
+    S(
+        "proxy_min_waf_mode",
+        K.ENUM,
+        "detect",
+        _B,
+        T.HOST,
+        "The WAF's mode the host requires at least (proxy.env, ADR 0129 step 4): "
+        "`off`, `detect` (findings logged, nothing refused) or `block`. The portal's "
+        "proxy_waf_mode can only raise it; `off` is the host's kill switch, never the portal's.",
+        choices=("off", "detect", "block"),
         in_config=False,
     ),
     S(
@@ -2763,6 +2776,40 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "PROXY_MAX_IDLE_SECONDS of the host (ADR 0129 step 2).",
         minimum=10,
         maximum=120,
+    ),
+    S(
+        "proxy_waf_mode",
+        K.ENUM,
+        "detect",
+        _C,
+        T.PROXY,
+        "The bundled proxy's WAF (OWASP Coraza with the Core Rule Set, ADR 0129 step 4): detect "
+        "logs its findings, block also refuses a request whose score reaches the threshold. It "
+        "applies at least the host's PROXY_MIN_WAF_MODE; the portal can raise it, never switch it "
+        "off.",
+        choices=PORTAL_WAF_MODES,
+    ),
+    S(
+        "waf_burst_findings",
+        K.INT,
+        30,
+        _C,
+        T.PROXY,
+        "WAF findings of one caller within waf_burst_minutes that raise a security event "
+        "(ADR 0129 step 4); the caller is named by its pseudonym, never its address.",
+        minimum=5,
+        maximum=1000,
+    ),
+    S(
+        "waf_burst_minutes",
+        K.INT,
+        5,
+        _C,
+        T.PROXY,
+        "The period in minutes over which the WAF findings of one caller are counted for "
+        "waf_burst_findings (ADR 0129 step 4).",
+        minimum=1,
+        maximum=60,
     ),
     S(
         "proxy_log_lines_shown",

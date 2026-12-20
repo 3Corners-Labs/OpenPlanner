@@ -14,6 +14,7 @@ IPv6 addresses count by their /64 prefix: one host owns a whole /64 and can rota
 
 import hashlib
 import hmac
+from collections.abc import Callable
 
 from app.domain import networks
 from app.domain.networks import UNKNOWN_CALLER
@@ -23,6 +24,28 @@ PSEUDONYM_HEX = 16
 
 MANY_CLIENTS = "many"
 """Client under which events count once ``SecurityLog`` tracks its maximum of callers."""
+
+
+def admit[K, V](table: dict[K, V], key: K, many: K, limit: int, expired: Callable[[V], bool]) -> K:
+    """Return the key a caller's entry goes under in a table of at most ``limit`` callers.
+
+    A caller already in the table keeps its key. A new one gets its own while there is room;
+    at the limit the expired entries are forgotten first, and if the table is still full the
+    caller counts together with the others under ``many``. So a flood from many addresses
+    costs bounded memory and still counts (``SecurityLog``, ``WafBurstWatch``).
+
+    Args:
+        table: The entries per key; expired entries are deleted from it.
+        key: The caller's own key.
+        many: The key of every caller beyond the limit.
+        limit: How many keys the table holds at most.
+        expired: Whether an entry may be forgotten.
+    """
+    if key in table or len(table) < limit:
+        return key
+    for old in [k for k, entry in table.items() if expired(entry)]:
+        del table[old]
+    return key if len(table) < limit else many
 
 
 class ClientPseudonyms:
