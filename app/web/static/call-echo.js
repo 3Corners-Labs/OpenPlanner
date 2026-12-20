@@ -114,6 +114,7 @@
       return useSpeaker().then(function (chosen) {
         if (mine !== session) return;
         if (!chosen) {
+          finished = true;
           show("trouble");
           app.say("say_echo_trouble");
           return;
