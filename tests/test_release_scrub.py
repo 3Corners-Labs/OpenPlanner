@@ -11,7 +11,7 @@ from pathlib import Path
 from tests.support.skill_scripts import needs_node, node
 
 SCRUB = Path(__file__).resolve().parents[1] / "e2e" / "release" / "scrub.mjs"
-TOKEN = "AbCdEfGhIjKlMnOpQrStUvWx12"
+TOKEN = "AbCdEfGhIjKlMnOpQrStUvWx12"  # gitleaks:allow (a made-up booking-link token)
 LOADER = '<script async src="https://www.googletagmanager.com/gtag/js?id=G-X"></script>'
 
 pytestmark = needs_node
