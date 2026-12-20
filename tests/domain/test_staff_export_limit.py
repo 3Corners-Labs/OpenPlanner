@@ -37,15 +37,20 @@ async def test_one_person_with_two_grants_is_two_rows_against_the_limit() -> Non
         await service.export_staff(SUPER, StaffFilter(), ExportLimits(max_rows=1))
 
 
-async def test_a_file_that_fits_is_returned_whole() -> None:
-    service = _service(
-        _person("a", Membership("org_admin", "demo")),
-        _person("b", Membership("auditor", "demo")),
+async def test_a_file_that_fits_is_returned_whole_from_one_snapshot() -> None:
+    uow = InMemoryUnitOfWork(
+        _state(
+            _person("a", Membership("org_admin", "demo")),
+            _person("b", Membership("auditor", "demo")),
+        )
     )
 
-    members = await service.export_staff(SUPER, StaffFilter(), ExportLimits(max_rows=2))
+    members = await AdminService(uow, FixedClock(NOW)).export_staff(
+        SUPER, StaffFilter(), ExportLimits(max_rows=2)
+    )
 
     assert [m.subject for m in members] == ["a", "b"]
+    assert uow.reads == 1  # the count and the people come from the same read
 
 
 async def test_more_people_than_rows_is_refused_before_anyone_is_loaded_and_audited(

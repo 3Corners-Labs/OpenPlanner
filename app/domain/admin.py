@@ -99,6 +99,11 @@ AUDIT_LOG_LIMIT = 100
 """How many of the newest events the audit page lists; the export reads more (ADR 0040)."""
 
 
+async def _staff_in_scope(tx: Transaction, scope: Scope, narrow: StaffFilter) -> list[StaffMember]:
+    """Return the staff of ``narrow`` ``scope`` may see, each with only the memberships in scope."""
+    return [m.within(scope) for m in await tx.list_staff(scope, narrow)]
+
+
 class AdminService:
     """Application service for the admin portal.
 
@@ -436,8 +441,7 @@ class AdminService:
         """Return the staff ``principal`` may see, each with only the memberships in scope."""
         scope = scope_for(principal, Permission.STAFF_VIEW)
         async with self._uow.read() as tx:
-            members = await tx.list_staff(scope, narrow or StaffFilter())
-        return [m.within(scope) for m in members]
+            return await _staff_in_scope(tx, scope, narrow or StaffFilter())
 
     async def staff_providers(self, principal: Principal) -> frozenset[str]:
         """Return the providers the people in ``principal``'s scope signed in through."""
@@ -456,17 +460,17 @@ class AdminService:
             ExportRefused: ``too_many_rows``; narrow the filter.
         """
         scope = scope_for(principal, Permission.STAFF_VIEW)
-        async with self._uow.read() as tx:
-            people = await tx.count_staff(scope, narrow)
-        if people <= limits.max_rows:  # every person is one row at least: more are refused unloaded
-            members = await self.staff(principal, narrow)
-            if sum(len(m.grants()) for m in members) <= limits.max_rows:  # one row per grant
-                await self._record_staff_export(
-                    principal, scope, narrow, Outcome.SUCCESS, len(members)
-                )
-                return members
-        await self._record_staff_export(principal, scope, narrow, Outcome.FAILURE, 0)
-        raise ExportRefused(ExportRefusal.TOO_MANY_ROWS)
+        fitting: list[StaffMember] | None = None
+        async with self._uow.read() as tx:  # one snapshot: the count and the people agree
+            if await tx.count_staff(scope, narrow) <= limits.max_rows:  # a person is a row at least
+                members = await _staff_in_scope(tx, scope, narrow)
+                if sum(len(m.grants()) for m in members) <= limits.max_rows:  # one row per grant
+                    fitting = members
+        if fitting is None:
+            await self._record_staff_export(principal, scope, narrow, Outcome.FAILURE, 0)
+            raise ExportRefused(ExportRefusal.TOO_MANY_ROWS)
+        await self._record_staff_export(principal, scope, narrow, Outcome.SUCCESS, len(fitting))
+        return fitting
 
     async def _record_staff_export(
         self, principal: Principal, scope: Scope, narrow: StaffFilter, outcome: Outcome, rows: int
