@@ -46,12 +46,7 @@ from app.adapters.log_senders import build_sender
 from app.adapters.log_shipping import LogShipper, ship_settings
 from app.adapters.mail_dns import DnsTxtResolver
 from app.adapters.releases import update_service
-from app.adapters.senders import (
-    ConfiguredSenders,
-    fallback_mail,
-    fallback_sender,
-    fallback_sender_address,
-)
+from app.adapters.senders import ConfiguredSenders, fallback_mail, fallback_sender
 from app.adapters.staff_addresses import StoredAddresses
 from app.config import Settings, environment, loose_secret_files
 from app.domain.address_check import AddressWatch
@@ -487,7 +482,7 @@ async def run_worker(
         DnsTxtResolver(),
         SystemLog(uow, clock),
         interval=lambda: timedelta(hours=live.settings.mail_domain_recheck_hours),
-        fallback_sender=lambda: fallback_sender_address(live.settings),
+        fallback_sender=lambda: config.sender if (config := fallback_mail(live.settings)) else None,
     )
     log.info(
         "worker.started",
