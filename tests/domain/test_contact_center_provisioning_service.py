@@ -590,30 +590,20 @@ async def test_an_object_in_the_way_is_never_referred_to(
     assert all(name != "DEMO_t" for _, name, _ in adapter.created)
 
 
-class _Lost(FakeProvisioning):
-    """Makes the object but answers as if the call timed out: the outcome is unknown."""
-
-    async def create(self, item, ids, values):  # type: ignore[no-untyped-def]
-        await super().create(item, ids, values)
-        self.held = Inventory(
-            (*self.held.found, Found(item.kind, item.name, item.name.casefold(), ident="late-1"))
-        )
-        raise IntegrationError("unreachable", retryable=True, ambiguous=True)
-
-
 async def test_an_object_made_despite_an_unknown_outcome_is_recorded_after_all(
     uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
 ) -> None:
-    adapter = _Lost(Inventory((Found(ObjectKind.TEAM, "DEMO_demo", "demo_demo"),)))
+    adapter = FakeProvisioning(Inventory((Found(ObjectKind.TEAM, "DEMO_demo", "demo_demo"),)))
+    adapter.lost.add("DEMO_intake")
     service = build(uow, connections, lambda: adapter)
 
     result = await service.apply(SUPER, "demo", await shown(service))
 
     assert result.stop is ApplyStop.FAILED
     assert [(line.name, line.outcome, line.platform_id) for line in result.lines] == [
-        ("DEMO_intake", ApplyOutcome.CREATED, "late-1")
+        ("DEMO_intake", ApplyOutcome.CREATED, "late-DEMO_intake")
     ]
-    assert [item.platform_id for item in uow.state.provisioned[1]] == ["late-1"]
+    assert [item.platform_id for item in uow.state.provisioned[1]] == ["late-DEMO_intake"]
 
 
 async def test_filling_a_group_is_audited_as_a_change_of_that_group(

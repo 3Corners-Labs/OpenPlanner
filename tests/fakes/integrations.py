@@ -33,6 +33,7 @@ from app.domain.contact_center import (
     TaskKind,
 )
 from app.domain.contact_center_provisioning import (
+    Found,
     GroupNeeds,
     Inventory,
     ObjectKind,
@@ -630,7 +631,8 @@ class FakeProvisioning:
     holds ``held``. ``failure`` makes ``inventory`` raise it; ``signed_in`` off answers ``None``;
     ``extra`` is wanted on top, whatever the groups. Its writer (step 2) records each create in
     ``created`` (kind, name and the ids it was given), answers ``id-<name>`` and refuses the
-    names in ``refuse`` with ``rejected_400``.
+    names in ``refuse`` with ``rejected_400``. A name in ``lost`` is made (the tenant holds it
+    with id ``late-<name>``) but answered as a timeout, so its outcome is unknown.
     """
 
     def __init__(self, held: Inventory | None = None, extra: tuple[Wanted, ...] = ()) -> None:
@@ -644,6 +646,7 @@ class FakeProvisioning:
         self.created: list[tuple[ObjectKind, str, dict[tuple[ObjectKind, str], str]]] = []
         self.values: list[ProvisioningValues] = []
         self.refuse: set[str] = set()
+        self.lost: set[str] = set()
 
     def supports(self, kind: ContactCenterKind) -> bool:
         return kind is ContactCenterKind.WEBEX_CC
@@ -685,4 +688,8 @@ class FakeProvisioning:
         self.values.append(values)
         if item.name in self.refuse:
             raise IntegrationError("rejected_400", retryable=False, reason="name taken")
+        if item.name in self.lost:
+            made = Found(item.kind, item.name, item.name.casefold(), ident=f"late-{item.name}")
+            self.held = Inventory((*self.held.found, made), self.held.unreadable)
+            raise IntegrationError("unreachable", retryable=True, ambiguous=True)
         return f"id-{item.name}"
