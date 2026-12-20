@@ -393,13 +393,6 @@ async def run_worker(
         uow, clock, lambda: timedelta(minutes=live.settings.reporting_rollup_interval_minutes)
     )
     updates = update_service(settings, uow, clock, http, live=lambda: live.settings)
-    data_migrations = DataMigrationRunner(
-        uow,
-        DATA_MIGRATIONS,
-        clock,
-        lambda: live.settings.data_migration_batch_rows,
-        lambda: timedelta(minutes=live.settings.data_migration_retry_minutes),
-    )
     maintenance = MaintenanceWatch(
         uow,
         clock,
@@ -531,7 +524,7 @@ async def run_worker(
                     await backfill_usage(backfill)  # ADR 0117: bounded, until complete
                     await close_slots(slot_closer)  # ADR 0117 step 3; logs, never raises
                     await roll_up_usage(usage)  # ADR 0117; logs a failure, never raises
-                    await _check_releases(updates, data_migrations)
+                    await _check_releases(updates, uow, clock, live)
                     await _watch_maintenance(maintenance)
                     await _watch_certificate(tls)
                     await _watch_address(address)
@@ -582,18 +575,29 @@ def _apply(current: Settings) -> None:
     configure_clock(current.time_format)
 
 
-async def _check_releases(updates: UpdateService, data_migrations: DataMigrationRunner) -> None:
+async def _check_releases(
+    updates: UpdateService, uow: UnitOfWork, clock: Clock, live: LiveSettings
+) -> None:
     """Look up the latest release when due, then run one batch of the data migrations.
 
     Both belong to the update path (ADR 0116 point 8); a failure of either is logged and never
-    stops the loop.
+    stops the loop. The runner keeps no state of its own (the progress is in the database), so it
+    is built for each round and reads the batch size and the retry wait as they are now.
     """
     try:
         if await updates.check_if_due():
             log.info("updates.checked", current=str(updates.current or "none"))
     except Exception as exc:  # e.g. schema not migrated yet
         log.warning("updates.check_failed", error=type(exc).__name__)
-    await _run_data_migrations(data_migrations)
+    await _run_data_migrations(
+        DataMigrationRunner(
+            uow,
+            DATA_MIGRATIONS,
+            clock,
+            lambda: live.settings.data_migration_batch_rows,
+            lambda: timedelta(minutes=live.settings.data_migration_retry_minutes),
+        )
+    )
 
 
 async def _run_data_migrations(runner: DataMigrationRunner) -> None:
