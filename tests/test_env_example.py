@@ -11,7 +11,21 @@ from app.config import FILE_SECRETS
 from app.domain.settings_registry import REGISTRY, SettingClass, lookup
 
 ROOT = Path(__file__).resolve().parents[1]
-PROXY = {"tls_domain", "acme_email", "acme_ca", "tls_cert_file", "tls_key_file"}
+PROXY = {
+    "tls_domain",
+    "acme_email",
+    "acme_ca",
+    "tls_cert_file",
+    "tls_key_file",
+    # ADR 0129: the edge in front, and the floors and locks of the portal's proxy settings.
+    "proxy_trusted_networks",
+    "proxy_protocol_networks",
+    "proxy_max_read_header_seconds",
+    "proxy_max_read_body_seconds",
+    "proxy_max_write_seconds",
+    "proxy_max_idle_seconds",
+    "proxy_portal_locked",
+}
 """Read by the proxy container only, from ``proxy.env``."""
 
 _ASSIGNMENT = re.compile(r"^#?\s*([A-Z][A-Z0-9_]*)=", re.MULTILINE)

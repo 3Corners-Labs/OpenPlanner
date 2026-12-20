@@ -11,34 +11,24 @@ from cryptography.hazmat.primitives import hashes, serialization
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.engine import create_engine
 from app.adapters.db.models import AuditEventRow, OwnCertificateRow
-from app.adapters.db.seed import seed_demo
 from app.config import Settings
 from app.domain.tls import Certificate, ProbeResult, Trust
-from app.main import create_app
-from tests.fakes.clock import FixedClock
-from tests.fakes.identity import FakeIdentityProvider
 from tests.fakes.tls import FakeCertificateProbe
 from tests.support.admin_site import AUDITOR, ORG_ADMIN, SAME_ORIGIN, SUPER, Site
-from tests.support.app_client import served
+from tests.support.bundled_proxy import HOST, bundled, bundled_site
 from tests.support.certificates import make_pair
 from tests.support.domain import NOW
 
-HOST = "afspraak.example.nl"
 URL = "/admin/settings"
+PAGE = f"{URL}/proxy"
+"""The certificate source is on the *Proxy* sub-tab (ADR 0129 step 2a); the check on the status."""
 
 
 @pytest.fixture
 def settings(settings: Settings, tmp_path: Path) -> Settings:
     """A small installation: the bundled proxy runs on a public https address."""
-    return settings.model_copy(
-        update={
-            "public_base_url": f"https://{HOST}",
-            "tls_proxy_bundled": True,
-            "tls_portal_certificate_dir": tmp_path / "portal-certs",
-        }
-    )
+    return bundled(settings, tmp_path)
 
 
 @pytest.fixture
@@ -55,15 +45,8 @@ def probe() -> FakeCertificateProbe:
 async def site(
     settings: Settings, admin_db: str, probe: FakeCertificateProbe
 ) -> AsyncIterator[Site]:
-    engine = create_engine(admin_db)
-    await seed_demo(engine)
-    await engine.dispose()
-    idp, clock = FakeIdentityProvider(), FixedClock(NOW)
-    app = create_app(
-        settings.model_copy(update={"database_url": admin_db}), clock, idp, certificate_probe=probe
-    )
-    async with served(app, f"https://{HOST}") as c:
-        yield Site(app, c, idp, clock)
+    async with bundled_site(settings, admin_db, probe) as running:
+        yield running
 
 
 def files(chain: bytes, key: bytes | None = None) -> dict[str, tuple[str, bytes, str]]:
@@ -117,14 +100,13 @@ async def test_the_block_offers_the_source_the_request_and_the_upload_to_the_sup
 ) -> None:
     await site.login_as(SUPER)
 
-    text = (await site.client.get(URL)).text
+    text = (await site.client.get(PAGE)).text
 
     assert "Bron van het certificaat" in text
     assert "Let&#39;s Encrypt (automatisch)" in text
     assert 'action="/admin/settings/tls_certificate_source"' in text
     assert 'action="/admin/settings/tls/csr"' in text
     assert 'action="/admin/settings/tls/certificate"' in text
-    assert 'action="/admin/settings/tls/check"' in text
     assert "Er is geen eigen certificaat geüpload." in text
     assert "openplanner.csr" not in text  # no request yet
     assert text.count("tls_certificate_source") < 6  # not also a row in the generic table
@@ -133,12 +115,12 @@ async def test_the_block_offers_the_source_the_request_and_the_upload_to_the_sup
 async def test_the_auditor_sees_the_block_without_forms(site: Site) -> None:
     await site.login_as(AUDITOR)
 
-    text = (await site.client.get(URL)).text
+    text = (await site.client.get(PAGE)).text
 
     assert "Bron van het certificaat" in text
     assert 'action="/admin/settings/tls/csr"' not in text
     assert 'action="/admin/settings/tls/certificate"' not in text
-    assert 'action="/admin/settings/tls/check"' not in text
+    assert 'action="/admin/settings/tls/check"' not in (await site.client.get(URL)).text
     assert (await site.client.get(f"{URL}/tls/csr.pem")).status_code == 403
 
 
@@ -185,7 +167,7 @@ async def test_the_default_path_request_issue_place_switch_and_back(
     assert chosen.status_code == 303
     assert (volume / "serial").read_text().strip() == row.fingerprint
     assert (volume / "fullchain.pem").read_text() == row.chain_pem
-    text = (await site.client.get(URL)).text
+    text = (await site.client.get(PAGE)).text
     assert "Eigen certificaat (geüpload)" in text
     assert "Dit certificaat is in gebruik" in text
 
@@ -194,7 +176,7 @@ async def test_the_default_path_request_issue_place_switch_and_back(
     assert back.status_code == 303
     assert not (volume / "serial").exists()
     assert (volume / "privkey.pem").exists()  # the key stays for the next chain
-    assert "Geüpload certificaat verwijderen" in (await site.client.get(URL)).text
+    assert "Geüpload certificaat verwijderen" in (await site.client.get(PAGE)).text
 
 
 async def test_migrating_an_existing_pair_puts_the_key_on_the_volume_only(
@@ -211,7 +193,7 @@ async def test_migrating_an_existing_pair_puts_the_key_on_the_volume_only(
     async with AsyncSession(app.state.engine) as session:
         row = (await session.scalars(select(OwnCertificateRow))).one()
     assert pair.key.decode() not in row.chain_pem
-    assert pair.key.decode() not in (await site.client.get(URL)).text
+    assert pair.key.decode() not in (await site.client.get(PAGE)).text
     details = await audit_details(site)
     assert any(d.startswith("tls.key.import,fingerprint:") for d in details)
     assert all(pair.key.decode() not in d for d in details)
@@ -225,7 +207,7 @@ async def test_a_restored_database_shows_the_key_missing_and_refuses_own(
     await upload(site, pair.chain, pair.key)
     (volume / "privkey.pem").unlink()  # the database came along, the volume did not
 
-    text = (await site.client.get(URL)).text
+    text = (await site.client.get(PAGE)).text
     chosen = await choose(site, "own")
 
     assert "Ontbreekt op deze server" in text
@@ -308,7 +290,7 @@ async def test_removing_is_refused_while_in_use_and_works_after_switching_back(
 
     assert removed.status_code == 303
     assert "done=certificate_removed" in removed.headers["location"]
-    assert "Er is geen eigen certificaat geüpload." in (await site.client.get(URL)).text
+    assert "Er is geen eigen certificaat geüpload." in (await site.client.get(PAGE)).text
     assert (volume / "privkey.pem").exists()
     assert any(
         d.startswith("tls.certificate.remove,fingerprint:") for d in await audit_details(site)
@@ -349,7 +331,7 @@ def lock_source(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_an_environment_lock_hides_the_forms_and_refuses_a_change(site: Site) -> None:
     await site.login_as(SUPER)
 
-    text = (await site.client.get(URL)).text
+    text = (await site.client.get(PAGE)).text
     chosen = await choose(site, "acme")
 
     assert "<code>TLS_CERTIFICATE_SOURCE</code>" in text

@@ -55,6 +55,7 @@ def test_no_link_carries_the_download_attribute() -> None:
         "/admin/audit/export.csv",
         "/admin/organisations/demo/branding/theme.css",
         "/admin/idp-mapping/export.txt",
+        "/admin/staff/export.csv",
         "/admin/groups/demo/usage/export.csv",
         "/admin/groups/demo/usage/export.csv?view=tidy",
     ],

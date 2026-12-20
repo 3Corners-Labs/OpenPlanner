@@ -162,7 +162,14 @@ flowchart TB
   fixed address on the `edge` network, the only address `web` accepts `X-Forwarded-For` from.
   It hands web one address, the visitor's: the peer, or behind an edge named in
   `PROXY_TRUSTED_NETWORKS` the first untrusted address of its `X-Forwarded-For`, read right to
-  left (ADR 0129, the proxy as the security shell).
+  left, or behind a load balancer at layer 4 named in `PROXY_PROTOCOL_NETWORKS` the address of
+  its PROXY protocol header (ADR 0129, the proxy as the security shell). The superuser narrows that list and
+  shortens the proxy's timeouts on *Advanced settings › Proxy*: `web` writes a validated
+  document to `portal-certs`, the proxy's watcher renders it within the floors and locks of
+  `proxy.env`, reloads, keeps the last good configuration when a reload fails, and writes its
+  report to the volume `proxy-status`, which `web` reads (ADR 0129 step 2a). Its own log lines
+  go there too (`proxy.log`); the worker passes them on masked as `proxy.line` and
+  `proxy.security`, and System status shows the latest (ADR 0129 step 3).
   `edge` is dual-stack, so Docker forwards visitors over IPv6 to the proxy with NAT and their
   own address reaches the rate limits; web listens on IPv4 only, so the proxy reaches it from
   that one trusted address.
@@ -171,7 +178,7 @@ flowchart TB
   it asks the public address for `/api/v1/instance` with a nonce it stored first, and judges the
   round trip (does the name reach this installation, over https, with the proxy trusted;
   ADR 0086), shown in the *Address and proxy* part above the certificate. The superuser
-  chooses the source there (ADR 0070): Let's Encrypt, or an own certificate whose key `web`
+  chooses the source on the *Proxy* sub-tab (ADR 0070, ADR 0129 step 2a): Let's Encrypt, or an own certificate whose key `web`
   makes in the `portal-certs` volume (a signing request for the CA; the chain comes back
   through the portal, the key never enters the database) and whose pair the entrypoint's
   watcher reloads Caddy with on change. Without the profile (`--no-tls`), a
@@ -347,7 +354,8 @@ same commit and rollback behaviour as the SQL one.
 | The readiness checklist of a flow and what may be done with it (ADR 0121; its own module since step 6b) | `app/domain/flow_readiness.py` |
 | Request work at the contact center: attempt, fence, reconciliation of an unknown outcome, adoption of a late task, platform events (ADR 0121 step 6b) | `app/domain/contact_center_attempts.py`, `app/domain/request_dispatch.py`, `app/jobs/calls.py`, `app/domain/integration.py` |
 | Immediate intake and check-in on the pool of appointments: admission, the participant's request page, immediate work in the own queue (ADR 0121 step 7) | `app/domain/immediate_intake.py`, `app/domain/immediate_requests.py`, `app/domain/request_queue.py`, `app/api/immediate_pages.py`, `app/admin/request_queue_routes.py` |
-| Updates from the admin portal: versions, requests, release check, banner, host updater (ADR 0029); live steps (ADR 0048) | `app/domain/updates.py`, `app/domain/update_service.py`, `app/adapters/releases.py`, `app/adapters/db/updates.py`, `app/adapters/db/backup.py`, `app/admin/update_routes.py`, `app/web/static/update-progress.js`, `app/cli.py`, `scripts/updater/` |
+| Updates from the admin portal: versions, requests, release check, banner, host updater (ADR 0029); live steps (ADR 0048); offline bundles (ADR 0116 point 11: the release index file `app/adapters/release_index.py`, the bundle builder `scripts/release_bundle.py`, the host side `scripts/bundle-lib.sh`) | `app/domain/updates.py`, `app/domain/update_service.py`, `app/adapters/releases.py`, `app/adapters/release_index.py`, `app/adapters/db/updates.py`, `app/adapters/db/backup.py`, `app/admin/update_routes.py`, `app/web/static/update-progress.js`, `app/cli.py`, `scripts/updater/` |
+| Long data migrations in batches after a schema step, progress on the updates page, the guard of a contract migration (ADR 0116 point 8) | `app/domain/data_migrations.py`, `app/domain/data_migration_runner.py`, `app/adapters/db/updates.py`, `migrations/data_migration_guard.py`, `app/jobs/worker.py` |
 | Installing and repairing a host: packages, settings files, pinned release, host updater (ADR 0050) | `scripts/install.sh`, `docs/install.md` |
 | Maintenance mode: switch, cache, refusals in `RequirePermission`, disabled buttons, participant and machine-API rules, alert (ADR 0038) | `app/domain/maintenance.py`, `app/domain/maintenance_service.py`, `app/adapters/db/maintenance_state.py`, `app/admin/maintenance_routes.py`, `app/admin/frozen_forms.py`, `app/api/maintenance.py`, `app/cli.py`, `scripts/updater/` |
 | Webex and WxCC adapters, encrypted tokens, webhooks (`/webhooks/webex`, `/webhooks/contact-center/{kind}`) | `app/adapters/webex_auth.py`, `webex_meetings.py`, `wxcc.py`, `webhooks.py`, `crypto.py`, `db/credentials.py`, `app/api/webhooks.py` |

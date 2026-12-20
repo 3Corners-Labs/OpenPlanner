@@ -264,6 +264,100 @@ chained_request() { # the visitor wrote 198.51.100.66 themselves; the edge added
     https://booking.test:18443/healthz
 }
 
+protocol_request() { # a load balancer at layer 4 hands on the visitor 203.0.113.9 (PROXY protocol v1)
+  # shellcheck disable=SC2086
+  curl -sk $resolve -o /dev/null --haproxy-protocol --haproxy-clientip 203.0.113.9 \
+    -H 'X-Forwarded-For: 198.51.100.66' https://booking.test:18443/healthz
+}
+
+protocol_plain() { # the same request without the PROXY protocol header, the visitor's own XFF
+  # shellcheck disable=SC2086
+  curl -sk $resolve -o /dev/null -H 'X-Forwarded-For: 198.51.100.66' https://booking.test:18443/healthz
+}
+
+protocol_refused() { # the PROXY protocol header from a peer that is not named: no answer at all
+  # The control first: without the header the proxy answers, so a failure below is the refusal
+  # and not a proxy that is down.
+  # shellcheck disable=SC2086
+  curl -sk $resolve -o /dev/null -f https://booking.test:18443/healthz \
+    || fail "the proxy does not answer a plain request, so the refusal could not be judged"
+  # shellcheck disable=SC2086
+  if curl -sk $resolve -o /dev/null --haproxy-protocol --haproxy-clientip 203.0.113.9 \
+    https://booking.test:18443/healthz; then
+    fail "a PROXY protocol header from a peer the host does not name was accepted"
+  fi
+}
+
+proxy_protocol_check() { # ADR 0129 step 2b: from a named balancer the header names the visitor
+  # This host plays the balancer, as in trusted_edge_check (whose $peer it takes): the proxy reads
+  # the PROXY protocol from exactly the address it sees this host as. A balancer that sends no header is served as
+  # itself (Caddy's policy for a named peer); X-Forwarded-For from it is not trusted. Then the
+  # header from a peer the host does not name is refused (fallback_policy reject), and the proxy
+  # is started again without the PROXY protocol.
+  export PROXY_PROTOCOL_NETWORKS="$1"
+  compose up -d --force-recreate --wait proxy
+  wait_for_proxy
+  seen="$(on_the_wire protocol_request)"
+  echo "$seen" | sed 's/^/  from a balancer with the PROXY protocol, to web: /'
+  forwarded_for="$(echo "$seen" | grep -i '^x-forwarded-for:' || true)"
+  [ "$(echo "$forwarded_for" | tr '[:upper:]' '[:lower:]')" = "x-forwarded-for: 203.0.113.9" ] \
+    || fail "from a balancer with the PROXY protocol web does not get the header's address alone: $forwarded_for"
+  seen="$(on_the_wire protocol_plain)"
+  echo "$seen" | sed 's/^/  from the same balancer without the header, to web: /'
+  forwarded_for="$(echo "$seen" | grep -i '^x-forwarded-for:' || true)"
+  [ "$(echo "$forwarded_for" | tr '[:upper:]' '[:lower:]')" = "x-forwarded-for: $1" ] \
+    || fail "a named balancer without the header is not served as itself (XFF trusted?): $forwarded_for"
+  # not a pin: a documentation address (RFC 5737) that is not this host
+  export PROXY_PROTOCOL_NETWORKS=192.0.2.250
+  compose up -d --force-recreate --wait proxy
+  wait_for_proxy
+  protocol_refused
+  echo "  a PROXY protocol header from a peer the host does not name: refused"
+  unset PROXY_PROTOCOL_NETWORKS
+  compose up -d --force-recreate --wait proxy
+  wait_for_proxy
+}
+
+proxy_document() { # proxy_document PYTHON_EXPRESSION: write the portal's proxy document as web does
+  compose exec -T web python -c "
+from pathlib import Path
+from app.adapters.proxy_volume import FileProxyVolume
+from app.domain.proxy_settings import render_document
+FileProxyVolume(Path('/srv/portal-certs'), Path('/srv/proxy-status')).write_document($1)"
+}
+
+proxy_report() { # proxy_report: the proxy's report, as web reads it from the proxy-status volume
+  compose exec -T web python -c "
+from pathlib import Path
+from app.adapters.proxy_volume import FileProxyVolume
+print(FileProxyVolume(Path('/srv/portal-certs'), Path('/srv/proxy-status')).read_report() or '')"
+}
+
+portal_narrows_the_edge() { # portal_narrows_the_edge PEER: ADR 0129 step 2a, through the volume
+  # The portal stops trusting the edge: within the poll interval the proxy reloads without it,
+  # so the visitor's forged address is replaced by the peer's again, and it reports so to web.
+  proxy_document "render_document({'proxy_untrusted_networks': '$1'})"
+  for _ in $(seq 1 20); do
+    proxy_report | grep -q '^trusted_networks=$' && break
+    sleep 1
+  done
+  report="$(proxy_report)"
+  echo "$report" | grep -q '^result=applied$' || fail "the proxy did not apply the portal's document ($report)"
+  echo "$report" | grep -q '^trusted_networks=$' || fail "the proxy still trusts the edge the portal dropped"
+  seen="$(on_the_wire trusted_request)"
+  echo "$seen" | sed 's/^/  after the portal dropped the edge, to web: /'
+  echo "$seen" | grep -qi "^x-forwarded-for: $1\$" \
+    || fail "after the portal dropped the edge, web did not get exactly the peer address"
+  # A document with Caddyfile syntax is refused and the last good configuration stays.
+  proxy_document "'version=1\\nserial=ab\\nuntrusted_networks=$1; respond 200\\n'"
+  for _ in $(seq 1 20); do
+    proxy_report | grep -q '^result=refused$' && break
+    sleep 1
+  done
+  proxy_report | grep -q '^reason=untrusted_networks$' || fail "the proxy did not refuse a tampered document"
+  proxy_document "render_document({})"
+}
+
 trusted_edge_check() { # ADR 0129: from a trusted edge, web gets the visitor's address and only it
   # This host plays the edge: the proxy trusts exactly the address it sees this host as, which the
   # forged request shows on the wire. The proxy is started again without it afterwards.
@@ -280,6 +374,7 @@ trusted_edge_check() { # ADR 0129: from a trusted edge, web gets the visitor's a
   echo "$seen" | sed 's/^/  a visitor who added an address, to web: /'
   echo "$seen" | grep -qi '^x-forwarded-for: 203\.0\.113\.7$' \
     || fail "a visitor who adds an address in front of the edge's chooses their own (not read right to left)"
+  portal_narrows_the_edge "$peer"
   unset PROXY_TRUSTED_NETWORKS
   compose up -d --force-recreate --wait proxy
   wait_for_proxy
@@ -319,6 +414,34 @@ ipv6_client_check() { # a visitor over IPv6 keeps their address (docker-compose.
     || fail "a visitor over IPv6 at $probe6 reaches web as $forwarded_for: Docker's userland proxy hides the address (edge network without IPv6, or ip6tables off)"
 }
 
+proxy_log_check() { # ADR 0129 step 3: the proxy's own lines on its volume, JSON, never a request
+  # A request whose path looks like a management link: it must not reach proxy.log in any form.
+  # shellcheck disable=SC2086
+  code="$(curl -sk $resolve -o /dev/null -w '%{http_code}' 'https://booking.test:18443/m/checkproxytoken0123' || true)"
+  [ -n "$code" ] && [ "$code" != "000" ] \
+    || fail "the probe for proxy.log did not reach the proxy, so the log could not be judged"
+  verdict="$(compose exec -T web python -c "
+import json
+from pathlib import Path
+from app.adapters.proxy_log import FileProxyLog
+lines = FileProxyLog(Path('/srv/proxy-status')).tail(500)
+if not lines:
+    print('none')
+elif any('checkproxytoken0123' in line for line in lines):
+    print('request')
+else:
+    try:
+        print(len([json.loads(line) for line in lines]))
+    except ValueError:
+        print('json')")"
+  case $verdict in
+    none) fail "the proxy wrote no lines to proxy.log on the proxy-status volume" ;;
+    request) fail "a request path reached the proxy's own log (ADR 0129: no access log)" ;;
+    json) fail "a line in proxy.log is no JSON object" ;;
+  esac
+  echo "  proxy.log: $verdict lines of JSON, no request in them"
+}
+
 edge_checks() { # redirect, machine paths, body limit, non-root, standards: the same in every pass
   redirect="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: booking.test' 'http://127.0.0.1:18080/g/x?a=1')"
   [ "$redirect" = "308 https://booking.test/g/x?a=1" ] || fail "port 80 does not redirect ($redirect)"
@@ -330,12 +453,13 @@ edge_checks() { # redirect, machine paths, body limit, non-root, standards: the 
   tls_version_checks
   hsts_checks
   forged_header_check
+  proxy_log_check
 }
 
 # The provider of pass 3 (ADR 0126): it answers every request with 200 and the Cookie,
 # X-Forwarded-For (ADR 0129) and X-Forwarded-Port headers it was given, sets every header an
 # answer must not get through to the browser, and prints each path it serves. It runs in web's
-# image on the edge network as idp-probe:8080.
+# image on the edge network at a fixed address (idp_probe_address), also known to web as idp-probe.
 idp_probe_code='
 import http.server, json
 FORGED = [
@@ -402,10 +526,16 @@ print("reachable" if asyncio.run(directory.reachable()) else "unreachable")
 # The headers the route drops, read from where they are written (deploy/proxy/idp.caddy).
 dropped_headers="$(sed -n 's/^[[:space:]]*header_down -\([^[:space:]]*\)$/\1/p' deploy/proxy/idp.caddy)"
 
-start_idp_probe() { # the provider of pass 3, on the edge network as idp-probe:8080
+# A fixed address below .8, which docker-compose.yml keeps for its own (.2 to .4) and this script
+# for Pebble (.5): the proxy refuses a name in IDP_UPSTREAM (ADR 0125 step 3).
+# not a pin: a fixed IPv4 address, not a version
+idp_probe_address=172.31.240.6
+
+start_idp_probe() { # the provider of pass 3, on the edge network at $idp_probe_address:8080
   image="$(docker inspect -f '{{.Config.Image}}' "$(compose ps -q web)")"
   docker rm -f "$project-idp-probe" >/dev/null 2>&1 || true
-  docker run -d --rm --name "$project-idp-probe" --network "${project}_edge" --network-alias idp-probe \
+  docker run -d --rm --name "$project-idp-probe" --network "${project}_edge" --ip "$idp_probe_address" \
+    --network-alias idp-probe \
     --entrypoint python "$image" -I -c "$idp_probe_code" >/dev/null
 }
 
@@ -679,9 +809,10 @@ issuer | grep -q 'Pebble' || fail "no certificate from the ACME CA ($(issuer))"
 edge_checks
 ipv6_client_check
 trusted_edge_check
+proxy_protocol_check "$peer"
 round_trip ok pebble
 tls_check untrusted Pebble
-echo "pass 1 ok: certificate obtained over ACME, redirect, body limit, non-root, TLS versions, HSTS, a visitor's IPv6 address, a trusted edge, round trip, tls-check"
+echo "pass 1 ok: certificate obtained over ACME, redirect, body limit, non-root, TLS versions, HSTS, a visitor's IPv6 address, a trusted edge, the PROXY protocol, round trip, tls-check"
 
 # A proxy address the app does not trust: the app must say so, not report ok (ADR 0086 point 2).
 # In a subshell: an assignment in front of a shell function would outlive the call.
@@ -744,7 +875,7 @@ echo "pass 2 ok: own certificate from files, redirect, body limit, non-root, TLS
 # leads to a probe that answers like a hostile provider.
 unset PROXY_CERT_FILE PROXY_KEY_FILE
 start_idp_probe
-export PROXY_INTERNAL=true PROXY_IDP_UPSTREAM=idp-probe:8080
+export PROXY_INTERNAL=true PROXY_IDP_UPSTREAM="$idp_probe_address:8080"
 compose up -d --force-recreate --wait proxy
 wait_for_proxy
 issuer | grep -q 'Caddy Local Authority' || fail "the internal authority did not issue the certificate ($(issuer))"

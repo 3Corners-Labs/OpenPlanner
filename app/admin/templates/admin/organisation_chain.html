@@ -1,0 +1,83 @@
+{#- How skills, pools and flows of an organisation fit together (ADR 0121 step 4d): read only, a sub-page of Skills and capacity. It states what is set up and what the contact center receives; it never says a set-up is wrong. A hint is words, never colour alone. -#}
+{% extends "admin/layout.html" %}
+{% block title %}{{ _("admin.chain.title") }} · {{ organisation.name }} – {{ _("admin.title") }}{% endblock %}
+{% block content %}
+{% include "admin/_organisation_header.html" %}
+<h2 class="section-title">{{ _("admin.chain.title") }}</h2>
+<p>{{ _("admin.chain.lead") }}</p>
+<p><a href="{{ skills_url }}">{{ _("admin.chain.back") }}</a></p>
+<section class="card" id="sent" aria-labelledby="sent-heading">
+  <h2 id="sent-heading">{{ _("admin.chain.sent.heading") }}</h2>
+  <p class="muted">{{ _("admin.chain.sent.lead") }}</p>
+  <dl>
+    <dt><code>openplannerGroup</code></dt><dd>{{ _("admin.chain.sent.group") }}</dd>
+    <dt><code>openplannerSkills</code></dt><dd>{{ _("admin.chain.sent.skills") }}</dd>
+    <dt><code>openplannerInteraction</code></dt><dd>{{ _("admin.chain.sent.interaction") }}</dd>
+    <dt>{{ _("admin.chain.sent.mapped_term") }}</dt><dd>{{ _("admin.chain.sent.mapped") }}</dd>
+  </dl>
+</section>
+{% for service in services %}
+<section class="card" id="service-{{ service.slug }}" aria-labelledby="service-{{ service.slug }}-heading">
+  <h2 id="service-{{ service.slug }}-heading">{{ service.name }}</h2>
+  {% if service.sends %}<p>{{ _("admin.chain.routing_value") }} <code>{{ service.routing_value }}</code></p>{% endif %}
+  {% if service.flows %}
+  <div class="table-scroll" role="region" aria-labelledby="service-{{ service.slug }}-heading" tabindex="0">
+  <table class="data-table">
+    <caption class="visually-hidden">{{ _("admin.chain.table", service=service.name) }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ _("admin.chain.col.flow") }}</th>
+        <th scope="col">{{ _("admin.chain.col.reached") }}</th>
+        <th scope="col">{{ _("admin.chain.col.pool") }}</th>
+        <th scope="col">{{ _("admin.chain.col.needs") }}</th>
+        <th scope="col">{{ _("admin.chain.col.goes_to") }}</th>
+        <th scope="col">{{ _("admin.chain.col.received") }}</th>
+        <th scope="col">{{ _("admin.chain.col.open") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for flow in service.flows %}
+      <tr>
+        <th scope="row">{{ flow.name }}<br><span class="muted"><code>{{ flow.code }}</code> · {{ flow.state }}</span></th>
+        <td>{{ flow.reached }}</td>
+        <td>{% if flow.pool %}{{ flow.pool }}{% else %}{{ _("admin.chain.none") }}{% endif %}</td>
+        <td>{% if flow.requires %}{{ flow.requires | join(", ") }}{% else %}{{ _("admin.chain.no_skills") }}{% endif %}
+          {% for subject in flow.subjects if subject.extra %}<br><span class="muted">{{ _("admin.chain.subject_adds", subject=subject.code, skills=subject.extra | join(", ")) }}</span>{% endfor %}</td>
+        <td>{{ flow.dispatch }}</td>
+        <td>
+          {% if flow.contact_center %}
+            <code>openplannerSkills</code>: {% if flow.sent %}<code>{{ flow.sent | join(",") }}</code>{% else %}{{ _("admin.chain.not_sent") }}{% endif %}
+            {% for subject in flow.subjects if subject.sent != flow.sent %}<br><span class="muted">{{ _("admin.chain.subject_sends", subject=subject.code) }} <code>{{ subject.sent | join(",") }}</code></span>{% endfor %}
+            {% if flow.interaction %}<br><code>openplannerInteraction</code>: {{ flow.interaction }}{% endif %}
+          {% else %}{{ _("admin.chain.own_queue") }}{% endif %}
+        </td>
+        <td>{% if flow.hints %}<ul>{% for hint in flow.hints %}<li>{{ hint }}</li>{% endfor %}</ul>{% else %}{{ _("admin.chain.nothing_open") }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty-state">{{ _("admin.chain.no_flows") }}</p>
+  {% endif %}
+  {% if service.mappings %}
+  <h3>{{ _("admin.chain.mappings") }}</h3>
+  <ul>
+    {% for mapping in service.mappings %}
+    <li><code>{{ mapping.name }}</code> ({{ mapping.source }}): {% for code, value in mapping.values %}<code>{{ code }}</code> → <code>{{ value }}</code>{% if not loop.last %}, {% endif %}{% else %}{{ _("admin.chain.no_values") }}{% endfor %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% else %}
+<p class="empty-state">{{ _("admin.chain.no_services") }}</p>
+{% endfor %}
+<section class="card" id="unused" aria-labelledby="unused-heading">
+  <h2 id="unused-heading">{{ _("admin.chain.unused.heading") }}</h2>
+  <p class="muted">{{ _("admin.chain.unused.lead") }}</p>
+  <h3>{{ _("admin.chain.unused.skills") }}</h3>
+  {% if free_skills %}<ul>{% for skill in free_skills %}<li>{{ skill }}</li>{% endfor %}</ul>{% else %}<p class="empty-state">{{ _("admin.chain.unused.none") }}</p>{% endif %}
+  <h3>{{ _("admin.chain.unused.pools") }}</h3>
+  {% if free_pools %}<ul>{% for pool in free_pools %}<li>{{ pool }}</li>{% endfor %}</ul>{% else %}<p class="empty-state">{{ _("admin.chain.unused.none") }}</p>{% endif %}
+</section>
+{% endblock %}

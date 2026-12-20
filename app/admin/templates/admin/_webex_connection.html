@@ -1,4 +1,5 @@
-{#- The organisation's own Webex connection (ADR 0131 points 1, 10): its state as a written label, what uses it (the contact center, the groups with video, and how many upcoming meetings another connection made, point 6), the Service App's client and write-only secrets, and its test, the Service App check with the organisation's tokens. Without one the organisation uses the installation's Service App, for one minor (point 4). -#}
+{#- The organisation's own Webex connection (ADR 0131 points 1, 10): its state as a written label, what uses it (the contact center, the groups with video, and how many upcoming meetings another connection made, point 6), the Service App's client and write-only secrets, its webhooks (point 7: the organisation's own address, its server-made secret, its pause, *Webhooks registreren*, the registration check and the delivery test), and its test, the Service App check with the organisation's tokens. Without one the organisation uses the installation's Service App, for one minor (point 4). -#}
+{% from "admin/_address_secret.html" import pause_form, rotate_form, secret_times with context %}
 {% set wx = webex %}
 <section class="card" id="webex" aria-labelledby="webex-heading">
   <div class="card__header">
@@ -31,6 +32,47 @@
   {% if wx.report.checked_at %}
   {{ check_report(wx.report, _("admin.webex.check_title")) }}
   {% endif %}
+  {% set hooks = wx.webhooks %}
+  <section id="webex-webhooks" aria-labelledby="webex-webhooks-heading">
+  <h3 id="webex-webhooks-heading">{{ _("admin.webex.webhooks_title") }}</h3>
+  <p>{{ _("admin.webex.webhooks_lead") }}</p>
+  <p><code>{{ hooks.address }}</code></p>
+  {{ secret_times(hooks.secret_made, hooks.previous_until, "webex") }}
+  {% if wx.complete and hooks.wired %}
+  <form method="post" action="{{ base }}/webex/webhooks" aria-describedby="webex-register-lead">
+    <p id="webex-register-lead">{{ _("admin.webex.register_lead") }}</p>
+    <button type="submit" class="button">{{ _("admin.webex.register") }}</button>
+  </form>
+  {% else %}
+  <p class="hint">{{ _("admin.webex.register_incomplete") }}</p>
+  {% endif %}
+  {{ rotate_form(base ~ "/webex/webhook-secret", "webex", hooks.overlap_minutes, hooks.previous_until) }}
+  {{ pause_form(base ~ "/webex/inbound", "webex-inbound-heading", "h4", hooks.paused, _("admin.webex.pause_lead")) }}
+  {% set delivery = hooks.delivery %}{% set delivery_id = "webex-delivery-heading" %}{% set delivery_tag = "h4" %}
+  {% include "admin/_delivery_status.html" %}
+  <h4 id="webex-registrations-heading">{{ _("admin.integrations.registrations") }}</h4>
+  <p>{{ _("admin.webex.registrations_lead") }}</p>
+  {% if hooks.wired %}
+  <form method="post" action="{{ base }}/webex/registrations-check" aria-labelledby="webex-registrations-heading">
+    <button type="submit" class="button button--secondary">{{ _("admin.integrations.registrations_button") }}</button>
+  </form>
+  {% endif %}
+  {% if hooks.checks and hooks.checks.listed_at %}
+  {{ registrations_table(hooks.checks, 5) }}
+  {% else %}
+  <p>{{ _("admin.webex.not_checked", command="python -m app.cli webhooks-list --organisation " ~ organisation.slug) }}</p>
+  {% endif %}
+  <h4 id="webex-delivery-test-heading">{{ _("admin.integrations.delivery") }}</h4>
+  <p>{{ _("admin.webex.delivery_lead") }}</p>
+  {% if hooks.wired %}
+  <form method="post" action="{{ base }}/webex/delivery-test" aria-labelledby="webex-delivery-test-heading">
+    <button type="submit" class="button button--secondary">{{ _("admin.integrations.delivery_button") }}</button>
+  </form>
+  {% endif %}
+  {% if hooks.checks and hooks.checks.tested_at %}
+  {{ deliveries_table(hooks.checks) }}
+  {% endif %}
+  </section>
   <form method="post" action="{{ base }}/webex/delete">
     <p>{{ _("admin.webex.remove_lead") }}</p>
     <button type="submit" class="button button--secondary">{{ _("admin.webex.remove") }}</button>

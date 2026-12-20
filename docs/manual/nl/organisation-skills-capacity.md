@@ -60,6 +60,17 @@ wijziging geldt vanaf het volgende verzoek dat wordt opgepakt of gestart. Elke w
 scherm en op de pagina van een medewerker komt in de [auditlog](audit.md), met de codes van de
 vaardigheden en nooit met een naam.
 
+### Wat een persoon mag oppakken, en waarom
+
+Onder de vaardigheden staat op de pagina van de medewerker de tabel **Wat deze persoon mag
+oppakken**, per organisatie. Daarin staat elke flow die nu actief is, per dienst, met de
+vaardigheden die het werk vraagt en het antwoord **Ja**, of **Nee: mist** met de ontbrekende
+vaardigheden. Een onderwerp dat vaardigheden aan een flow toevoegt, heeft een eigen rij. De
+tabel gaat alleen over vaardigheden: ze zegt niet of de persoon de wachtrij van een dienst mag
+openen, want dat volgt uit de rechten. Een flow die nog een concept is of is gearchiveerd, staat
+er niet in. U ziet de tabel met het recht om medewerkers te bekijken; ze verandert mee met de
+vaardigheden die u toekent, bij het volgende openen van de pagina.
+
 ## Capaciteitspools
 
 Per pool toont de lijst de vaardigheden die iedere getelde medewerker heeft en de flows die
@@ -112,3 +123,42 @@ Een flow die uit de pool put, mag alleen vaardigheden eisen die hier zijn aangev
 nog een flow put, in een concept of een gepubliceerde versie, kunt u niet archiveren: de pagina
 noemt dan de flows. Haal de pool eerst uit die flows. Een gearchiveerde pool is niet meer te
 wijzigen. Elke wijziging komt in de [auditlog](audit.md).
+
+## Hoe het samenhangt
+
+Vaardigheden, pools en flows staan op verschillende schermen: vaardigheden en pools hier, flows op
+het tabblad *Flows* van de dienst, de vaardigheden van een persoon op de personeelspagina.
+**Bekijk hoe het samenhangt** (bovenaan deze pagina) leest ze samen en wijzigt niets. Wie de
+organisatie mag lezen ziet de pagina, met de diensten die diegene mag zien.
+
+Per dienst één rij per flow: hoe een deelnemer de flow bereikt (afspraak, direct, of beide), de
+pool waaruit de flow put, de vaardigheden die nodig zijn (en wat een onderwerp erbij voegt), waar
+het werk heen gaat en wat het contact center dan ontvangt. De laatste kolom noemt **open punten**:
+een vaardigheid zonder contact-center-code terwijl de flow naar het contact center gaat, een pool
+die een benodigde vaardigheid niet garandeert, een flow zonder pool. Dat zijn dezelfde feiten die de
+gereedheidslijst van de flow beoordeelt als u de flow activeert; een ongebruikelijke opzet is geen
+open punt. Hoe uw organisatie, team of dienst de flows en koppelingen inricht, is uw eigen keuze.
+
+### Wat het contact center ontvangt
+
+Bij een flow die naar het contact center gaat, krijgt het platform flowvariabelen mee om op te
+routeren:
+
+- `openplannerGroup`: de routeringswaarde van de dienst (de slug als u er geen instelt). De flow
+  van het platform kiest er de wachtrij mee.
+- `openplannerSkills`: de contact-center-codes van de vaardigheden die de afspraak nodig heeft,
+  gesorteerd en kommagescheiden. Alle codes zijn tegelijk nodig. De variabele ontbreekt als er geen
+  vaardigheid nodig is, en een benodigde vaardigheid zonder code laat de doorsturing weigeren. Een
+  onderwerp dat vaardigheden toevoegt, stuurt die van de flow en de eigen samen mee.
+- `openplannerInteraction`: de soort contact, alleen bij een andere soort dan video.
+- De variabelen die de dienst koppelt aan zijn onderwerpen en aan de voorkeur voor taal en kanaal,
+  met de waarde per code.
+
+Wat het platform ermee doet, bijvoorbeeld een wachtrij of een team kiezen, stelt u in de eigen flow
+daar in. Een flow op de eigen wachtrij stuurt niets naar een contact center.
+
+### Niet gebruikt door een flow
+
+Onder de diensten staan vaardigheden en pools die geen enkele flow van de diensten die u ziet
+gebruikt. Dat is geen fout: ze kunnen klaarstaan voor later, of worden gebruikt door een dienst die
+u niet ziet.
