@@ -1,6 +1,7 @@
 """Alert targets on Koppelingen and on an organisation's Kanalen page (ADR 0082 point 9)."""
 
 from tests.support.admin_site import ORG_ADMIN, SAME_ORIGIN, SUPER, Site, audit_log
+from tests.support.secret_markup import behind_replace, open_for_typing
 
 
 async def _details(site: Site) -> list[str]:
@@ -72,3 +73,19 @@ async def test_a_bot_token_is_taken_as_typed_and_a_blank_one_changes_nothing(sit
     assert "done=unchanged" in blank.headers["location"]
     assert "done=alert_refused" in spaced.headers["location"]  # never trimmed into another
     assert "done=alert_bot_saved" in saved.headers["location"]
+
+
+async def test_the_bot_token_reads_as_set_behind_replace_and_as_open_when_unset(site: Site) -> None:
+    await site.login_as(SUPER)
+    page_url = "/admin/organisations/demo/integrations"
+    bot = f"{page_url}/alerts/bot"
+
+    unset = (await site.client.get(page_url)).text
+    await site.client.post(bot, data={"token": "A" * 40}, headers=SAME_ORIGIN)
+    stored = (await site.client.get(page_url)).text
+
+    assert open_for_typing(unset, "token")
+    assert not behind_replace(unset, "token")
+    assert behind_replace(stored, "token")
+    assert not open_for_typing(stored, "token")
+    assert "A" * 40 not in stored

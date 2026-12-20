@@ -512,6 +512,56 @@ def test_the_policy_can_admit_the_controller_pods_alone() -> None:
     assert peer["podSelector"]["matchLabels"] == {"app.kubernetes.io/name": "traefik"}
 
 
+# The ingress pinned as single addresses (ADR 0124 step 5b).
+
+PINNED = {"ingressAddresses": ["10.244.1.5", "fd00::5/128"]}
+
+
+def test_the_pinned_ingress_is_what_the_pod_trusts_and_lets_lists_be_required() -> None:
+    docs = _all(PINNED, forwardedAllowIps="", **REQUIRE_LISTS)
+    assert _env(docs)["web"]["FORWARDED_ALLOW_IPS"] == "10.244.1.5,fd00::5/128"
+
+
+def test_the_pinned_ingress_is_the_only_way_in_when_the_policy_is_on() -> None:
+    # No namespace labels are needed: the addresses are the peers, an ipBlock each.
+    docs = _docs(PINNED, forwardedAllowIps="", **POLICY_ON)
+    (rule,) = docs["NetworkPolicy"]["spec"]["ingress"]
+    assert rule["from"] == [
+        {"ipBlock": {"cidr": "10.244.1.5/32"}},
+        {"ipBlock": {"cidr": "fd00::5/128"}},
+    ]
+    assert rule["ports"] == [{"port": 8000, "protocol": "TCP"}]
+
+
+def test_without_pinned_addresses_the_policy_still_names_the_namespace() -> None:
+    (peer,) = _policy()["ingress"][0]["from"]
+    assert "ipBlock" not in peer
+    assert peer["namespaceSelector"]["matchLabels"] == {"kubernetes.io/metadata.name": "edge"}
+
+
+@pytest.mark.parametrize(
+    ("values", "overrides", "refusal"),
+    [
+        (PINNED, {}, "set one"),  # forwardedAllowIps is also set
+        ({"ingressAddresses": ["10.244.0.0/16"]}, {"forwardedAllowIps": ""}, "single addresses"),
+        ({"ingressAddresses": ["traefik"]}, {"forwardedAllowIps": ""}, "single addresses"),
+        ({"ingressAddresses": ["*"]}, {"forwardedAllowIps": ""}, "single addresses"),
+        (PINNED, {"forwardedAllowIps": "", "allowAnyForwarder": "true"}, "set one"),
+        (  # the policy's selectors would be ignored in silence
+            {**PINNED, "networkPolicy.ingressPodLabels": {"app": "traefik"}},
+            {"forwardedAllowIps": ""},
+            "set one way",
+        ),
+    ],
+)
+def test_the_ingress_is_named_one_way_and_as_single_addresses(
+    values: dict[str, object], overrides: dict[str, str], refusal: str
+) -> None:
+    result = _template(values, **overrides)
+    assert result.returncode != 0
+    assert refusal in result.stderr
+
+
 # The cluster updater (ADR 0114 point 12).
 
 UPDATER_ON = {"updater.enabled": "true"}

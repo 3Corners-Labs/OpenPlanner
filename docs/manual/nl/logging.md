@@ -52,8 +52,8 @@ het token heeft een eigen veld. Bij Splunk is het pad standaard `/services/colle
 ## Token of sleutel
 
 Het Splunk HEC-token, de Elastic API-sleutel of een bearer-token. Het wordt versleuteld
-opgeslagen, nooit meer getoond en nooit in een log of het auditlog geschreven. Laat het veld
-leeg om het opgeslagen token te behouden. Syslog heeft er geen. Ontbreekt de
+opgeslagen, nooit meer getoond en nooit in een log of het auditlog geschreven. Een opgeslagen token toont
+**Ingesteld**; **Vervangen** opent het veld voor een nieuw token. Syslog heeft er geen. Ontbreekt de
 instellingensleutel of is hij gewijzigd, dan meldt de pagina dat het opgeslagen token niet te
 openen is.
 
