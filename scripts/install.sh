@@ -6,6 +6,7 @@
 #   ./scripts/install.sh --mode production|test|lab [--version X.Y.Z] [--repository owner/name]
 #                        [--non-interactive] [--no-tls | --tls-domain HOST] [--own-certificate | --internal-ca]
 #                        [--idp bundled|own] [--acme-staging] [--no-updater] [--upgrade-docker] [--no-packages]
+#                        [--bundle FILE] [--update-source DIR]
 #                        [--configuration FILE [--passphrase-file PATH]] [--trusted-proxies 'CIDR,...']
 #
 #   0. host packages   Ubuntu/Debian: curl, flock, Compose plugin and cosign at their newest
@@ -46,6 +47,13 @@
 #                      and mode; with the HTTPS proxy the same for <image>-proxy:<version>
 #                      (ADR 0064 step 2: no host builds Caddy); without --version existing
 #                      pins stay
+#                      with --bundle FILE (ADR 0116 point 11, offline) the two images come from the
+#                      release bundle instead of the registry: its signature is verified with the
+#                      release workflow's identity against Sigstore's trusted root on this host, the
+#                      images are loaded, the release index goes to the worker (UPDATE_INDEX_URL),
+#                      and host packages are not touched (--no-packages is implied). With
+#                      --update-source DIR the host updater takes later releases from the bundles
+#                      in DIR (docs/runbook.md, Offline updates)
 #   5. start           docker compose --env-file .env.update up -d, wait for health
 #                      with --configuration: then the file is copied into web and applied
 #                      (every organisation, group, channel, provider and integration). A JSON
@@ -77,6 +85,8 @@ CONFIG_ENV=$DIR/secrets/config.env
 # down. The address lives in scripts/fixed-addresses.sh, with the render script's.
 # shellcheck source=scripts/fixed-addresses.sh
 . "$DIR/scripts/fixed-addresses.sh"
+# shellcheck source=scripts/bundle-lib.sh
+. "$DIR/scripts/bundle-lib.sh"
 BUNDLED_IDP_UPSTREAM=$BUNDLED_IDP_ADDRESS:$BUNDLED_IDP_PORT
 # Written once the bundled provider's old client secrets are dropped, removed once Keycloak has
 # the new ones (new_client_secrets, idp_client_secrets): a run that stops in between leaves it,
@@ -106,6 +116,9 @@ OS_RELEASE=$ROOT/etc/os-release
 DOCKER_KEY_FINGERPRINT=9DC858229FC7DD38854AE2D88D81803C0EBFCD88
 DOCKER_KEYRING=$ROOT/etc/apt/keyrings/docker.asc
 
+# --bundle FILE (ADR 0116 point 11): a release bundle; BUNDLE_STAGE is where it is unpacked.
+BUNDLE='' UPDATE_SOURCE='' BUNDLE_STAGE=$DIR/.bundle-stage
+INDEX_IN_WEB=/srv/data/release-index.json
 MODE='' VERSION='' REPOSITORY='' INTERACTIVE=1 ACME_STAGING=0 UPDATER=1 PACKAGES=1 UPGRADE_DOCKER=0
 # TLS: '' decides by the pin file, then the mode; 1 runs the HTTPS proxy, 0 leaves TLS to your own.
 TLS='' OWN_CERT=0 INTERNAL_CA=0
@@ -154,6 +167,8 @@ parse_args() {
       --trusted-proxies) TRUSTED_PROXIES=${2?--trusted-proxies needs a list (an empty one clears it)} TRUSTED_SET=1 && shift ;;
       --no-updater) UPDATER=0 ;;
       --no-packages) PACKAGES=0 ;;
+      --bundle) BUNDLE=${2:?--bundle needs the bundle file} PACKAGES=0 && shift ;;
+      --update-source) UPDATE_SOURCE=${2:?--update-source needs a directory} && shift ;;
       --upgrade-docker) UPGRADE_DOCKER=1 ;;
       --configuration) CONFIGURATION=${2:?--configuration needs a file} && shift ;;
       --passphrase-file) PASSPHRASE_FILE=${2:?--passphrase-file needs a path} && shift ;;
@@ -170,6 +185,9 @@ parse_args() {
     '') usage >&2 && die "--mode is required on the first run" ;;
     *) die "--mode must be production, test or lab, not '$MODE'" ;;
   esac
+  [[ -z $BUNDLE ]] || [[ -f $BUNDLE && -r $BUNDLE ]] || die "cannot read the bundle $BUNDLE"
+  [[ -z $UPDATE_SOURCE ]] || [[ -d $UPDATE_SOURCE && $UPDATE_SOURCE == /* && $UPDATE_SOURCE =~ ^[A-Za-z0-9._/-]+$ ]] \
+    || die "--update-source needs an absolute directory (letters, digits, . _ - /)"
   # ADR 0067: a release candidate may be pinned on a test or lab host; production runs releases.
   [[ -z $VERSION || $VERSION =~ $VERSION_RE ]] || die "--version must look like 1.2.3 (or 1.2.3-rc.4 outside production)"
   [[ -z $VERSION || $MODE != production || $VERSION =~ $RELEASE_RE ]] \
@@ -940,6 +958,38 @@ pull_verified() {
   printf -v "$1" '%s' "$ref"
 }
 
+# stage_bundle: unpack and verify --bundle, load its images, take its version (ADR 0116 point 11).
+stage_bundle() {
+  local code=0
+  log "verifying the bundle $BUNDLE (offline)"
+  bundle_stage "$BUNDLE" "$BUNDLE_STAGE" "$(identity_regexp)" "$VERSION" || code=$?
+  case $code in
+    0) ;;
+    2) die "$BUNDLE is not a usable release bundle${VERSION:+ for $VERSION}; nothing was changed" ;;
+    *) die "$BUNDLE is not signed by a release of $REPOSITORY (or a file was altered); nothing was changed" ;;
+  esac
+  VERSION=$(bundle_value "$BUNDLE_STAGE" VERSION)
+  [[ $MODE != production || $VERSION =~ $RELEASE_RE ]] || die "the bundle is $VERSION; production runs releases only"
+  bundle_load "$BUNDLE_STAGE" "$(image_name)" "$(proxy_image_name)" "$TLS" \
+    || die "could not load the images of $BUNDLE into docker"
+  log "signature verified and images loaded: $VERSION"
+}
+
+# After the start: the bundle's release index goes into the data volume, where the worker reads it
+# (UPDATE_INDEX_URL, written to .env before the start), so the portal knows this release.
+publish_bundle_index() {
+  [[ -n $BUNDLE ]] || return 0
+  compose cp "$BUNDLE_STAGE/index.json" "web:$INDEX_IN_WEB" \
+    || warn "could not copy the release index into the web container; the portal will not list this release"
+  rm -rf "$BUNDLE_STAGE"
+}
+
+# --bundle: the worker reads the release index from the data volume instead of GitHub.
+bundle_env() {
+  [[ -n $BUNDLE ]] || return 0
+  [[ -n $(value "$ENV_FILE" UPDATE_INDEX_URL) ]] || printf 'UPDATE_INDEX_URL=file://%s\n' "$INDEX_IN_WEB" >>"$ENV_FILE"
+}
+
 # The version baked into a pulled application image (APP_VERSION, ADR 0052), for an
 # installation whose proxy image is not pinned yet (from before ADR 0064 step 2).
 pinned_version() {
@@ -958,7 +1008,12 @@ pin_release() {
   if ((TLS)); then profiles=${profiles:+$profiles,}tls; fi
   current=$(value "$PIN_FILE" OPENPLANNER_IMAGE)
   proxy_current=$(value "$PIN_FILE" OPENPLANNER_PROXY_IMAGE)
-  if [[ -z $VERSION && -n $current ]]; then
+  if [[ -n $BUNDLE ]]; then
+    # Offline (ADR 0116 point 11): verified like a registry pull, then the same pins by tag.
+    stage_bundle
+    digest=$image:$VERSION
+    ((!TLS)) || proxy_digest=$(proxy_image_name):$VERSION
+  elif [[ -z $VERSION && -n $current ]]; then
     log "keeping the pinned release $current"
     digest=$current
   else
@@ -966,7 +1021,9 @@ pin_release() {
     pull_verified digest "$image" "$VERSION"
   fi
   # The proxy image at the same version (ADR 0064 step 2); a host never builds it.
-  if ((TLS)); then
+  if [[ -n $BUNDLE ]]; then
+    :
+  elif ((TLS)); then
     if [[ -n $VERSION ]]; then
       pull_verified proxy_digest "$(proxy_image_name)" "$VERSION"
     elif [[ -n $proxy_current ]]; then
@@ -1185,6 +1242,8 @@ install_updater() {
   local source=$DIR/scripts/updater docker_config=${DOCKER_CONFIG:-$HOME/.docker}/config.json
   log "installing the host updater (sudo)"
   root_install 755 "$source/openplanner-update.sh" "$ROOT/usr/local/sbin/openplanner-update"
+  # Next to the updater and owned by root, never sourced from the checkout, which the operator can write.
+  root_install 644 "$DIR/scripts/bundle-lib.sh" "$ROOT/usr/local/sbin/openplanner-bundle-lib.sh"
   root_install 644 "$source/openplanner-updater.service" "$UNIT_DIR/openplanner-updater.service"
   root_install 644 "$source/openplanner-updater.timer" "$UNIT_DIR/openplanner-updater.timer"
   root_file 600 "$ROOT/etc/openplanner/updater.env" <<EOF
@@ -1195,6 +1254,7 @@ UPDATE_PROXY_IMAGE=$(proxy_image_name)
 CERT_IDENTITY_REGEXP='$(identity_regexp)'
 HEALTH_TIMEOUT=$HEALTH_TIMEOUT
 READY_URL=$READY_URL
+${UPDATE_SOURCE:+UPDATE_SOURCE=file://$UPDATE_SOURCE}
 EOF
   # The unit hides /home (ProtectHome=yes); open this directory only, read-only elsewhere. HOME
   # holds the registry login and cosign's cache.
@@ -1235,7 +1295,9 @@ main() {
     pin_release
     [[ $CONFIG_KIND != document ]] || document_copy
   fi
+  bundle_env
   start
+  publish_bundle_index
   case $CONFIG_KIND in
     sqlite) import_package ;;
     document) apply_document ;;

@@ -27,6 +27,8 @@ Behaviour is set through files in ``FAKE_HOST_DIR``:
   for one without a tag; ``docker image ls`` lists them, ``docker rmi`` only records the call.
 - ``unhealthy``: one image reference per line; the worker (or, for a proxy image, the proxy)
   reports ``unhealthy`` while it is pinned.
+- ``load`` in ``fail``: ``docker load`` exits 1 (a release bundle's image archive, ADR 0116
+  point 11); otherwise it prints ``Loaded image ID: sha256:<hash of the archive>``.
 - ``cosign-version``: the installed cosign (default v3.1.4, the latest the fake GitHub offers).
 - ``installed``: Debian packages ``dpkg -s`` finds; ``upgradable``: ``apt list --upgradable``.
 - ``docker-key``: the fingerprint of Docker's release key (default the real one).
@@ -258,6 +260,10 @@ def _docker(args: list[str]) -> int:
         return _failing("pull") or (_is_proxy(args[-1]) and _failing("pull-proxy"))
     if args[0] == "rmi":
         return _failing("rmi")
+    if args[0] == "load":  # a release bundle's image archive (ADR 0116 point 11)
+        if _failing("load"):
+            return 1
+        print("Loaded image ID: sha256:" + hashlib.sha256(Path(args[-1]).read_bytes()).hexdigest())
     if args[:2] == ["image", "ls"]:
         if _failing("image-ls"):
             return 1
@@ -336,6 +342,8 @@ def main() -> int:
         return _curl(args)
     if tool in ("dpkg", "apt", "gpg"):
         return _packages(tool, args)
+    if tool == "sha256sum" and args[:1] == ["-c"]:
+        return 0  # a bundle's sums: the real check is tested with the real tool (test_bundle_lib)
     if tool == "sha256sum":
         print(f"{hashlib.sha256(Path(args[0]).read_bytes()).hexdigest()}  {args[0]}")
     if tool == "id":

@@ -645,3 +645,13 @@ def recent_outcome(history: Sequence[UpdateRequest], now: datetime) -> UpdateReq
     if latest is None or latest.finished_at is None or now >= latest.finished_at + OUTCOME_SHOWN:
         return None
     return latest
+
+
+def parse_moment(raw: object) -> datetime | None:
+    """Parse a release's publication time (RFC 3339, ``Z``); ``None`` when absent or odd."""
+    if not isinstance(raw, str):
+        return None
+    try:
+        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None

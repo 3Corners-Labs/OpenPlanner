@@ -11,18 +11,19 @@ The optional token is for a private repository and needs read access to its cont
 
 import re
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 import structlog
 
+from app.adapters.release_index import ReleaseIndex
 from app.adapters.webex_auth import http_failure
 from app.config import Settings
 from app.domain.admin import AdminService
 from app.domain.errors import DomainError
-from app.domain.ports import Clock, IntegrationError, UnitOfWork
+from app.domain.ports import Clock, IntegrationError, ReleaseSource, UnitOfWork
 from app.domain.update_policy import (
     ANY_TIME,
     UpdateWindow,
@@ -30,7 +31,14 @@ from app.domain.update_policy import (
     parse_window,
 )
 from app.domain.update_service import UpdateService
-from app.domain.updates import NOTES_CHARS, ListedRelease, SupportLine, UpdateChannel, Version
+from app.domain.updates import (
+    NOTES_CHARS,
+    ListedRelease,
+    SupportLine,
+    UpdateChannel,
+    Version,
+    parse_moment,
+)
 
 log = structlog.get_logger()
 
@@ -155,22 +163,12 @@ class GitHubReleases:
             return ListedRelease(
                 version,
                 page,
-                _moment(data.get("published_at")),
+                parse_moment(data.get("published_at")),
                 plain_notes(body if isinstance(body, str) else ""),
             )
         except DomainError:
             log.warning("updates.release_ignored", reason="foreign_page")
             return None
-
-
-def _moment(raw: object) -> datetime | None:
-    """Parse GitHub's ``published_at`` (RFC 3339, ``Z``); ``None`` when absent or odd."""
-    if not isinstance(raw, str):
-        return None
-    try:
-        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    except ValueError:
-        return None
 
 
 def plain_notes(body: str) -> str:
@@ -237,20 +235,20 @@ def update_service(
         except (ValueError, ZoneInfoNotFoundError):  # pragma: no cover - the settings check both
             return ANY_TIME
 
-    releases = (
-        GitHubReleases(
+    source: ReleaseSource | None = None
+    if lookup and settings.update_index_url:
+        source = ReleaseIndex(http, settings.update_index_url)
+    elif lookup and settings.update_repository:
+        source = GitHubReleases(
             http, settings.update_repository, token.get_secret_value() if token else None
         )
-        if settings.update_repository and lookup
-        else None
-    )
     return UpdateService(
         uow,
         clock,
         AdminService(uow, clock),
         current=running_version(settings),
-        releases=releases,
-        checking=settings.update_repository is not None,
+        releases=source,
+        checking=settings.update_repository is not None or bool(settings.update_index_url),
         channel=channel,
         auto_apply=lambda: current().update_auto_apply,
         interval=lambda: timedelta(minutes=current().update_check_minutes),

@@ -318,6 +318,8 @@ by hand afterwards, set the `OIDC_*` values in `.env`: Compose reads `config.env
 | `--acme-staging` | with the HTTPS proxy: the first `proxy.env` points at Let's Encrypt's staging CA |
 | `--upgrade-docker` | also upgrade Docker Engine (restarts every container on the host) |
 | `--no-packages` | leave the host's packages alone; only check them |
+| `--bundle FILE` | offline (ADR 0116 point 11): take the release from `openplanner-bundle-X.Y.Z.tar` instead of the registry; verified with the release workflow's identity against Sigstore's trusted root on this host, images loaded and pinned by tag, the release index copied to the worker; implies `--no-packages`. See the runbook, *Offline updates* |
+| `--update-source DIR` | the host updater takes later releases from the bundles in `DIR` (`UPDATE_SOURCE` in `updater.env`) and never pulls |
 | `--no-updater` | do not install the host updater (portal update requests then wait) |
 | `--configuration FILE [--passphrase-file PATH]` | install from a configuration document (JSON, ADR 0099: planned, then applied with the plan's hash once web is healthy; the passphrase only when it holds sealed secrets) or from an old SQLite package (ADR 0089: the login into `secrets/config.env`, the package converted and imported once web is healthy; the passphrase always); see *Installing from a configuration document*; `OPENPLANNER_CONFIGURATION` and `OPENPLANNER_PASSPHRASE_FILE` without a terminal |
 
