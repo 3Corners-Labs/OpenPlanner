@@ -79,7 +79,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `WEBEX_API_BASE_URL` | url | `https://webexapis.com/v1` | Webex API endpoint; changed only for test doubles. |
 | `SIMULATOR_ENABLED` | bool | `false` | Platform-event simulator on admin booking pages; refused in production. |
 | `TENANCY_MODE` | enum | `single` | One data controller (`single`) or several sharing the installation (`shared`, ADR 0138); production refuses `shared` while a condition of ADR 0138 is open. |
-| `HOSTING_COUNTRY` | string | `""` | ISO 3166-1 alpha-2 code of the country the installation runs in; `shared` needs a member state of the European Union (ADR 0138). |
+| `HOSTING_COUNTRY` | string | — | ISO 3166-1 alpha-2 code of the country the installation runs in; `shared` needs a member state of the European Union (ADR 0138). |
 | `AGENT_API_ENABLED` | bool | `false` | Machine API for contact-center bots; off means the routes do not exist (ADR 0023). |
 | `RATE_LIMIT_ENABLED` | bool | `true` | Off switch for every rate limit; never in the portal. |
 | `RATE_LIMIT_STORAGE_URI` | secret | — | Where the rate-limit counters live: empty or `memory://` (this process) or a shared store of the limits library, once more than one `web` process runs (ADR 0036). Tied to the host; its address may carry credentials, so it is a secret. |

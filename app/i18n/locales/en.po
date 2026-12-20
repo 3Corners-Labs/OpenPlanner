@@ -6515,7 +6515,7 @@ msgid "admin.settings.problem.simulator_enabled"
 msgstr "the simulator is not allowed in production."
 
 msgid "admin.settings.problem.tenancy_shared_unfinished"
-msgstr "shared mode for several data controllers is not allowed in production until ADR 0138 is built."
+msgstr "shared mode for several data controllers is not allowed in production until every step of its design is built."
 
 msgid "admin.settings.problem.tenancy_hosting_country"
 msgstr "shared mode needs a hosting country in the European Union."

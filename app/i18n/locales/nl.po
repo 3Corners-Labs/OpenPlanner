@@ -6515,7 +6515,7 @@ msgid "admin.settings.problem.simulator_enabled"
 msgstr "de simulator mag in productie niet aan staan."
 
 msgid "admin.settings.problem.tenancy_shared_unfinished"
-msgstr "gedeelde modus voor meerdere verwerkingsverantwoordelijken mag in productie pas aan als ADR 0138 gebouwd is."
+msgstr "gedeelde modus voor meerdere verwerkingsverantwoordelijken mag in productie pas aan als elke stap van het ontwerp gebouwd is."
 
 msgid "admin.settings.problem.tenancy_hosting_country"
 msgstr "gedeelde modus vraagt een hostingland in de Europese Unie."

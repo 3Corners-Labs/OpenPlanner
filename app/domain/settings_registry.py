@@ -719,7 +719,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
     S(
         "hosting_country",
         K.STRING,
-        "",
+        None,
         _B,
         T.HOST,
         "ISO 3166-1 alpha-2 code of the country the installation runs in; `shared` needs a "
