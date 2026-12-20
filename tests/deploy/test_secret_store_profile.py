@@ -378,10 +378,15 @@ exit 0
 """
 
 
-def _tools_dir(tmp_path: Path, *names: str) -> Path:
-    """A directory holding only the named real tools, to use as the whole of PATH."""
-    for tool in names:
+def _tools_dir(tmp_path: Path, *names: str, optional: tuple[str, ...] = ()) -> Path:
+    """A directory holding only the named real tools, to use as the whole of PATH.
+
+    A tool in `names` that the host lacks fails here, by name; one in `optional` may be missing
+    (the script copes without `timeout`, which macOS does not ship).
+    """
+    for tool in (*names, *optional):
         found = shutil.which(tool)
+        assert found or tool in optional, f"the test needs {tool} on the host"
         if found and not (tmp_path / tool).exists():
             (tmp_path / tool).symlink_to(found)
     return tmp_path
@@ -394,7 +399,7 @@ def _run_up_with_fake_docker(
     log = tmp_path / "build-args"
     (tmp_path / "docker").write_text(FAKE_DOCKER)
     (tmp_path / "docker").chmod(0o755)
-    path = _tools_dir(tmp_path, "sh", "dirname", "mktemp", "rm", "timeout", "curl")
+    path = _tools_dir(tmp_path, "sh", "dirname", "mktemp", "rm", "curl", optional=("timeout",))
     result = subprocess.run(  # noqa: S603
         [str(path / "sh"), str(SMOKE), "up"],
         env={
@@ -424,6 +429,17 @@ def test_the_build_gets_the_proxy_of_the_docker_daemon_with_a_scheme(tmp_path: P
     assert "HTTPS_PROXY=https://proxy.test:3129" in args  # a scheme the daemon reported is kept
     assert "NO_PROXY=*.local,localhost" in args  # a list, never a URL
     assert args.index("secret-store-tls") == len(args) - 1
+
+
+def test_a_proxy_on_the_hosts_loopback_address_is_not_passed_into_the_build(tmp_path: Path) -> None:
+    # Inside a build, 127.0.0.1 is the container itself: the proxy would only break the build.
+    result, args = _run_up_with_fake_docker(
+        tmp_path, "http://127.0.0.1:3128|localhost:3129|*.local"
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert not [arg for arg in args if arg.startswith(("HTTP_PROXY=", "HTTPS_PROXY="))]
+    assert "NO_PROXY=*.local" in args
 
 
 def test_the_build_has_no_proxy_arguments_when_the_daemon_has_none(tmp_path: Path) -> None:

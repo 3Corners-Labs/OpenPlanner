@@ -77,6 +77,15 @@ with_scheme() {
 	esac
 }
 
+# is_loopback ADDRESS: true for a proxy on the host's own loopback address, which a build container
+# cannot reach (inside it, 127.0.0.1 is the container itself).
+is_loopback() {
+	case ${1#*://} in
+	localhost | localhost:* | localhost/* | 127.* | "[::1]"* | ::1) return 0 ;;
+	*) return 1 ;;
+	esac
+}
+
 start() {
 	# The proxy the Docker daemon itself uses (Docker Desktop's proxy settings) goes into the build as
 	# build arguments. A build step does not inherit it, and where the only way out is that proxy (a
@@ -92,8 +101,8 @@ start() {
 	https_url=${rest%%|*}
 	no_proxy=${rest#*|}
 	set --
-	[ -z "$http_url" ] || set -- "$@" --build-arg "HTTP_PROXY=$(with_scheme "$http_url")"
-	[ -z "$https_url" ] || set -- "$@" --build-arg "HTTPS_PROXY=$(with_scheme "$https_url")"
+	[ -z "$http_url" ] || is_loopback "$http_url" || set -- "$@" --build-arg "HTTP_PROXY=$(with_scheme "$http_url")"
+	[ -z "$https_url" ] || is_loopback "$https_url" || set -- "$@" --build-arg "HTTPS_PROXY=$(with_scheme "$https_url")"
 	[ -z "$no_proxy" ] || set -- "$@" --build-arg "NO_PROXY=$no_proxy"
 	# Quiet when the build works; the whole build output when it does not.
 	if ! build_log=$(compose build "$@" secret-store-tls 2>&1); then
