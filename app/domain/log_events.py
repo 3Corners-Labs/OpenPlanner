@@ -1444,7 +1444,7 @@ _OPERATIONS = (
         _OPS,
         "info",
         "done finished step total",
-        "The data migration {step}: {done} of {total} rows.",
+        "The data migration {step}: {done} of {total} rows; finished: {finished}.",
         "A batch of a long data step (ADR 0116 point 8) was handled; `finished` says whether it "
         "was the last.",
     ),

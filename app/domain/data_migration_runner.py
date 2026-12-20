@@ -98,7 +98,6 @@ class DataMigrationRunner:
         self, due: DataMigrationProgress, now: datetime
     ) -> DataMigrationProgress | None:
         """Run one batch of ``due`` and save the outcome; ``None`` when the round is skipped."""
-        started = due.started_at or now
         try:
             async with self._uow.locked() as tx:
                 # Read again under the lock: another worker may have moved the row on.
@@ -109,23 +108,25 @@ class DataMigrationRunner:
                 if current is None or not self._runnable(current, now):
                     return None
                 outcome = await self._migrations[due.name].batch(tx, max(1, self._batch_rows()))
-                saved = self._after(current, outcome, started, now)
+                # The first batch's moment is the one the locked row holds, not this worker's.
+                saved = self._after(current, outcome, current.started_at or now, now)
                 await tx.save_data_migration(saved)
                 return saved
         except DomainError as exc:
             if exc.code is ErrorCode.DATABASE_BUSY:
                 return None  # the write lock was taken: not the step's fault, next round
-            return await self._failed(due, exc, started, now)
+            return await self._failed(due, exc, now)
         except Exception as exc:  # a failing step must not stop the worker loop
-            return await self._failed(due, exc, started, now)
+            return await self._failed(due, exc, now)
 
     async def _failed(
-        self, due: DataMigrationProgress, exc: Exception, started: datetime, now: datetime
+        self, due: DataMigrationProgress, exc: Exception, now: datetime
     ) -> DataMigrationProgress | None:
         """Record the failure of the last batch (which kept nothing) and return the row.
 
         The row is read again under the lock, so progress another worker saved meanwhile is kept;
-        ``None`` when the row moved on, or the write lock was taken (the next round tries again).
+        ``None`` when the row moved on, or the failure could not be written (a busy write lock or
+        any other error of the store): the batch kept nothing, so the next round tries it again.
         """
         try:
             async with self._uow.locked() as tx:
@@ -139,14 +140,12 @@ class DataMigrationRunner:
                     current,
                     state=MigrationState.FAILED,
                     error=_code(exc),
-                    started_at=started,
+                    started_at=current.started_at or now,
                     updated_at=now,
                 )
                 await tx.save_data_migration(saved)
-        except DomainError as busy:
-            if busy.code is ErrorCode.DATABASE_BUSY:
-                return None
-            raise
+        except Exception:  # noqa: BLE001  # recording a failure must not stop the worker loop either
+            return None
         return saved
 
     def _runnable(self, row: DataMigrationProgress, now: datetime) -> bool:
