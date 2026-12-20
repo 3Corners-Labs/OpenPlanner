@@ -63,37 +63,6 @@ change:
    `web` replicas behind the proxy; workers on any host; a shared rate-limit store; backups by
    the database service. The domain, the ports, the routes and the templates do not change.
 
-## Settings
-
-| Key | Class | Default | Bounds | Where |
-|---|---|---|---|---|
-| `RATE_LIMIT_STORAGE_URI` | B (secret, also as `_FILE`) | empty, meaning `memory://` | a scheme the limits library knows | `.env.example`; tied to the host: only the host knows the shared store; its address may carry credentials |
-| `LOAD_P95_WARN_MS` | C | 1000 | 100 to 10000 | System status, the p95 write time above which it warns (point 2) |
-| `LOAD_RETENTION_DAYS` | C | 30 | 7 to 365 | System status, how long the hourly measurements are kept |
-
-Hard-coded on purpose: the duration buckets of the measurement (a storage format: counts of one
-set of edges cannot be added to another), the quantile (95 %) and the period System status sums
-(24 hours), both from the triggers' wording, how often a process writes its counts (a minute: only
-how fresh System status is) and how often the worker prunes (six hours). A busy timeout warns at
-the first one: the trigger of point 2 is "any", not a rate. The percentile is read from the web
-process's writes only: the worker's job-queue polls are tens of thousands a day and would bury the
-writes people wait for.
-
-When a shared rate-limit store is configured and unreachable, slowapi raises on every limited
-endpoint (fail closed); whether to degrade to a process-local count instead is decided with the
-ADR of point 5, which also adds the flow (caller addresses in an external store) to
-`docs/dataflow.md` and `docs/threat-model.md`.
-
-## Consequences
-
-- The decision of 2026-10-23 stands; this ADR explains its limits and gives reviewers a
-  concrete answer to "does it scale?".
-- The three seams cost little and are testable now: the contract test for the write lock runs
-  against the SQL unit of work and the in-memory fake alike.
-- A client with a hard high-availability requirement today cannot be served by this shape; the
-  answer is to take the step in point 5 first, not to stretch one VM.
-- `docs/runbook.md` gets the triggers and where to read the measurements.
-
 ## Build status
 
 | Step | What | PR | State |

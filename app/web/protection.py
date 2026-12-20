@@ -22,6 +22,7 @@ from fastapi import Request
 from limits import parse
 from limits.storage import storage_from_string
 from limits.strategies import FixedWindowRateLimiter
+from pydantic import SecretStr
 from slowapi import Limiter
 
 from app.config import Settings
@@ -216,7 +217,7 @@ def _adopt(limits: RateLimits) -> None:
 
 
 def configure_rate_limits(
-    limits: RateLimits, *, enabled: bool, storage_uri: str = MEMORY_STORAGE
+    limits: RateLimits, *, enabled: bool, storage_uri: SecretStr | None = None
 ) -> None:
     """Apply the limits to the process-wide limiter, choose its storage and clear local counters.
 
@@ -227,14 +228,15 @@ def configure_rate_limits(
             default keeps them in this process; a shared store lets several ``web`` processes
             count together. A shared store is never cleared here: another process is using it.
     """
+    address = storage_uri.get_secret_value() if storage_uri else MEMORY_STORAGE
     global _storage_uri  # noqa: PLW0603
     limiter.enabled = enabled
     _adopt(limits)
-    if storage_uri != MEMORY_STORAGE or _storage_uri != MEMORY_STORAGE:
-        _use_storage(storage_uri)
+    if address != MEMORY_STORAGE or _storage_uri != MEMORY_STORAGE:
+        _use_storage(address)
     else:
         limiter.reset()
-    _storage_uri = storage_uri
+    _storage_uri = address
 
 
 def _use_storage(storage_uri: str) -> None:

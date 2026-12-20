@@ -658,7 +658,7 @@ async def render_tab(
             "address": await address_view(request, locale, current),
             "backups": backup_view(request, locale, current),
             "usage": await usage_view(request, locale, current),
-            "load": await load_view(request, locale, current),
+            "load": await load_view(request, locale, current.load_p95_warn_ms),
             "certificate": await _certificate(request, locale),
             "log_summary": await _log_summary(request, context, current),
             "identity": await identity_view(

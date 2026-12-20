@@ -195,13 +195,7 @@ from app.web.conversation_opening import conversation_opening
 from app.web.error_pages import register_error_pages
 from app.web.fallback_text import SpaceTexts
 from app.web.organisation_settings import ClockScopeMiddleware
-from app.web.protection import (
-    MEMORY_STORAGE,
-    RateLimits,
-    configure_rate_limits,
-    limiter,
-    set_rate_limits,
-)
+from app.web.protection import RateLimits, configure_rate_limits, limiter, set_rate_limits
 from app.web.proxy_headers import ProxyHeaderMiddleware
 from app.web.public_links import PublicRedirectMiddleware
 from app.web.static_assets import ASSETS, VersionedStaticFiles
@@ -330,11 +324,7 @@ def create_app(
     configure_rate_limits(
         RateLimits.from_settings(settings),
         enabled=settings.rate_limit_enabled,
-        storage_uri=(
-            settings.rate_limit_storage_uri.get_secret_value()
-            if settings.rate_limit_storage_uri
-            else MEMORY_STORAGE
-        ),
+        storage_uri=settings.rate_limit_storage_uri,
     )
     # Machine API (ADR 0023): only mounted when the deployment switches it on.
     agent_api = create_agent_api() if settings.agent_api_enabled else None

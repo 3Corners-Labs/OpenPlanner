@@ -10,7 +10,7 @@ from typing import ClassVar
 
 import pytest
 from limits.storage import MemoryStorage
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 
 from app.config import Settings
 from app.web.protection import RateLimits, configure_rate_limits, limiter, within_webhook_limit
@@ -50,11 +50,11 @@ def test_default_storage_is_memory() -> None:
 
 def test_two_limiters_on_one_storage_share_their_counts() -> None:
     limits = RateLimits(webhooks="2/minute")
-    configure_rate_limits(limits, enabled=True, storage_uri="sharedtest://")
+    configure_rate_limits(limits, enabled=True, storage_uri=SecretStr("sharedtest://"))
     assert within_webhook_limit("webex", "acme", "192.0.2.1")
     first_process = limiter.limiter.storage
 
-    configure_rate_limits(limits, enabled=True, storage_uri="sharedtest://")
+    configure_rate_limits(limits, enabled=True, storage_uri=SecretStr("sharedtest://"))
     second_process = limiter.limiter.storage
 
     assert first_process is not second_process
@@ -64,10 +64,10 @@ def test_two_limiters_on_one_storage_share_their_counts() -> None:
 
 def test_starting_a_process_does_not_clear_a_shared_store() -> None:
     limits = RateLimits(webhooks="1/minute")
-    configure_rate_limits(limits, enabled=True, storage_uri="sharedtest://")
+    configure_rate_limits(limits, enabled=True, storage_uri=SecretStr("sharedtest://"))
     assert within_webhook_limit("webex", "acme", "192.0.2.2")
 
-    configure_rate_limits(limits, enabled=True, storage_uri="sharedtest://")
+    configure_rate_limits(limits, enabled=True, storage_uri=SecretStr("sharedtest://"))
 
     assert not within_webhook_limit("webex", "acme", "192.0.2.2")
 

@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from fastapi import Request
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.config import Settings
 from app.domain.db_load import DURATION_EDGES_MS, LoadGrade, grade
 from app.domain.db_load_service import LoadService
 from app.web.locale import RequestLocale
@@ -39,7 +38,7 @@ class LoadView:
     warning: str
 
 
-async def load_view(request: Request, locale: RequestLocale, settings: Settings) -> LoadView:
+async def load_view(request: Request, locale: RequestLocale, p95_warn_ms: int) -> LoadView:
     """Describe the last 24 hours of writes; an unreadable database counts as none."""
     _ = locale.gettext
     service: LoadService = request.app.state.load_service
@@ -47,12 +46,12 @@ async def load_view(request: Request, locale: RequestLocale, settings: Settings)
         summary = await service.summary()
     except SQLAlchemyError:
         return LoadView(0, "", "", "", 0, _("admin.settings.load.unreadable"))
-    state = grade(summary, settings.load_p95_warn_ms)
+    state = grade(summary, p95_warn_ms)
     warning = ""
     if state is LoadGrade.BUSY:
         warning = _("admin.settings.load.busy_warning", count=summary.busy)
     elif state is LoadGrade.SLOW:
-        warning = _("admin.settings.load.slow_warning", ms=settings.load_p95_warn_ms)
+        warning = _("admin.settings.load.slow_warning", ms=p95_warn_ms)
     if summary.p95_ms is None and not summary.beyond_edges:
         p95 = ""
     elif summary.p95_ms is None:
