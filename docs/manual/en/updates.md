@@ -117,6 +117,21 @@ not found, the backup failed, the database could not be taken back, the new vers
 become healthy, or the requested version is not running afterwards. When the restore fails too,
 follow the runbook.
 
+## Data migrations
+
+Some updates change data in many rows, for example when a column is replaced by another. The
+update itself only prepares the change; the worker then finishes it in the background, in
+small batches, so the portal stays usable. While any such step is unfinished the card **Data
+migrations** is shown, with each step's name, its state (*Running*, or *Failed, tried again
+automatically*) and how many rows are done. A step that fails is tried again by itself after
+the setting *Minutes before a failed data migration is retried*; the setting *Rows per data
+migration batch* sets how much one batch handles. The card disappears when every step is done.
+
+A later update that depends on a step refuses to start while it is unfinished (the updater
+reports the update as failed and rolls back); wait until the card has gone, then request the
+update again. An installation that skips the version which introduced a step has no card for it
+yet: update through that version first.
+
 ## Restore the previous version
 
 After a successful update a card offers to go back to the version it replaced. Data entered
