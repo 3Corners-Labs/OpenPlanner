@@ -128,6 +128,7 @@ class ProxyView:
     timeouts: list[TimeoutRow]
     editable: bool
     error: str | None
+    protocol_networks: tuple[str, ...] = ()
 
 
 _FINDINGS = {
@@ -234,4 +235,5 @@ def proxy_view(
         [TimeoutRow(_(_LABEL_OF[t.name]), t.seconds, t.host_max) for t in report.timeouts],
         manage and state.networks_refusal is None and not env_locked and bool(report.host_networks),
         error,
+        report.protocol_networks,
     )

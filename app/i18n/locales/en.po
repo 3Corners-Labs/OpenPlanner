@@ -2320,6 +2320,12 @@ msgstr "Contact center: save the connection. OpenPlanner registers the webhook a
 msgid "admin.org_integrations.step.alerts"
 msgstr "Alerts to the team: add an email address or Webex space and send a test alert."
 
+msgid "admin.org_integrations.step.registrations"
+msgstr "Webhooks: choose Register webhooks, then Check registrations."
+
+msgid "admin.org_integrations.step.delivery"
+msgstr "Delivery: choose Test delivery; a signed test event must arrive at the organisation's own addresses."
+
 
 msgid "admin.integrations.refresh_warning"
 msgstr "The Webex Service App's refresh token expires on {date}. Generate a new one in time (runbook)."
@@ -4880,6 +4886,9 @@ msgstr "Not OpenPlanner's"
 msgid "admin.integrations.reason.foreign"
 msgstr "Belongs to another application and is left alone."
 
+msgid "admin.integrations.reason.other_address"
+msgstr "Another address of OpenPlanner: the installation's or another organisation's. Left alone."
+
 msgid "admin.integrations.reason.other_target"
 msgstr "Points at another address (old tunnel or base URL)."
 
@@ -4963,6 +4972,9 @@ msgstr "Accepted although the signature is wrong: verification is off."
 
 msgid "admin.integrations.outcome.not_found"
 msgstr "Not found: no secret configured, or the webhook address does not reach OpenPlanner."
+
+msgid "admin.integrations.outcome.network_refused"
+msgstr "Refused for the network: a list of allowed networks applies to this address. It holds the platform's ranges, not this server's address, so this test cannot pass there; the platform's own deliveries can."
 
 msgid "admin.integrations.outcome.rate_limited"
 msgstr "Too many requests; try again in a minute."
@@ -5227,8 +5239,8 @@ msgstr "Probe work item {task} arrived (task:new); as the flow has no branch for
 msgid "admin.check.wxcc.probe.left"
 msgstr "Probe work item {task} could not be ended ({error}): end it in Agent Desktop, or add the scope cjp:user."
 
-msgid "admin.check.webhooks.organisation_later"
-msgstr "This service uses the organisation's own connection. The registrations and delivery at the organisation's own addresses are not checked here yet."
+msgid "admin.check.webhooks.organisation_unchecked"
+msgstr "This service uses the organisation's own connection, but its own webhook addresses could not be checked from here."
 
 msgid "admin.check.webhooks.not_https"
 msgstr "The webhook address {base} is not https: Webex and Webex Contact Center cannot deliver."
@@ -9369,16 +9381,13 @@ msgid "settings.field.max_font_unpacked_bytes.label"
 msgstr "Largest unpacked size of an uploaded font (bytes)"
 
 msgid "settings.field.configuration_package_max_mb.label"
-msgstr "Largest configuration package (MB)"
+msgstr "Largest configuration document (MB)"
 
 msgid "settings.field.configuration_apply_max_changes.label"
 msgstr "Most changes in one configuration document"
 
 msgid "settings.field.configuration_review_minutes.label"
 msgstr "Minutes an uploaded configuration document is kept after its plan"
-
-msgid "admin.done.package_imported"
-msgstr "The configuration package was applied as a document: {count} organisation(s). The processes pick up the new settings within ten seconds."
 
 msgid "admin.form.error.configuration_passphrase_short"
 msgstr "The passphrase is too short, or the repetition differs. Use at least 16 characters."
@@ -9394,9 +9403,6 @@ msgstr "The passphrase does not fit this package."
 
 msgid "admin.form.error.configuration_package_invalid"
 msgstr "This file is not an OpenPlanner configuration package, or it is damaged."
-
-msgid "admin.form.error.configuration_package_version"
-msgstr "This package was made with another version of OpenPlanner. Export it again from an installation on this version."
 
 msgid "admin.form.error.configuration_package_too_large"
 msgstr "The package is larger than the largest configuration package allowed."
@@ -9443,35 +9449,11 @@ msgstr "A flow that has never been active cannot be archived. A booking still re
 msgid "admin.form.error.configuration_pool_without_code"
 msgstr "A capacity pool has no code, so it cannot be addressed in a document. Archive it and add it again in the portal, which gives it a code."
 
-msgid "admin.settings.package.title"
-msgstr "SQLite package (old format)"
-
-msgid "admin.settings.package.intro"
-msgstr "A SQLite package from an earlier version is still read for one release. It is converted into a document that replaces the platform's configuration and then planned and applied like any document, with your rights per change; whatever is in use (bookings, slots, API access) is never deleted. New packages are no longer made: export a document above."
-
-msgid "admin.settings.package.warning"
-msgstr "The package is not shown as a plan first: the changes follow from the plan computed now. Every change and every import is in the audit log."
-
 msgid "admin.settings.package.passphrase"
 msgstr "Passphrase"
 
 msgid "admin.settings.package.passphrase_repeat"
 msgstr "Passphrase (repeat)"
-
-msgid "admin.settings.package.import.title"
-msgstr "Import"
-
-msgid "admin.settings.package.import.intro"
-msgstr "At most {max_mb} MB; the package must be from this version of OpenPlanner. Staff and the audit log stay."
-
-msgid "admin.settings.package.import.file"
-msgstr "Package file (.sqlite)"
-
-msgid "admin.settings.package.import.confirm"
-msgstr "I understand that the platform's configuration will be replaced by the package's."
-
-msgid "admin.settings.package.import.button"
-msgstr "Apply package"
 
 msgid "admin.audit.detail.configuration_export"
 msgstr "Configuration package exported"
@@ -14475,6 +14457,9 @@ msgstr "Verified, dropped while paused"
 msgid "admin.delivery.outcome.unknown_work"
 msgstr "Verified, about work this connection did not create"
 
+msgid "admin.delivery.outcome.test"
+msgstr "Verified, one of OpenPlanner's own test events"
+
 msgid "admin.delivery.reason.unknown_address"
 msgstr "Refused: no such address"
 
@@ -15259,6 +15244,27 @@ msgstr "The check did not run: the Webex connection lacks the client secret or t
 msgid "admin.done.webex_refused"
 msgstr "The Webex connection was not changed."
 
+msgid "admin.done.webex_webhooks_registered"
+msgstr "The webhooks are registered at the organisation's own addresses."
+
+msgid "admin.done.webex_webhooks_not_ready"
+msgstr "Nothing was registered yet: a complete connection and at least one service with video and a host account are needed."
+
+msgid "admin.done.webex_webhooks_replaced"
+msgstr "The webhooks are registered. The contact center allows one subscription per address, so the old one was replaced: deliveries in the meantime may have been missed."
+
+msgid "admin.done.webex_webhooks_gone"
+msgstr "The webhooks are registered, but the contact center now has no subscription: the old one was deleted and the new one refused. Nothing is delivered until you register again; check the Service App's rights and press Register webhooks."
+
+msgid "admin.done.webex_webhooks_refused"
+msgstr "The platform refused a registration or could not be reached. Check the Service App's rights and try again."
+
+msgid "admin.done.webex_secret_rotated"
+msgstr "A new webhook secret was made and the video platform's webhooks were given it."
+
+msgid "admin.done.webex_secret_rotated_not_registered"
+msgstr "A new webhook secret was made, but the video platform's webhooks were not given it. The previous secret keeps verifying for the overlap; choose Register webhooks once the cause is solved."
+
 msgid "audit.event.integration_moved"
 msgstr "Integration moved to the Webex connection"
 
@@ -15273,6 +15279,33 @@ msgstr "Another client ID or host is another Service App: enter the client secre
 
 msgid "admin.webex.used_by.nothing"
 msgstr "Nothing yet."
+
+msgid "admin.webex.webhooks_title"
+msgstr "Webhooks"
+
+msgid "admin.webex.webhooks_lead"
+msgstr "The video platform reports this organisation's meetings at its own address, signed with a secret that OpenPlanner made. Only meetings this connection made are looked up there."
+
+msgid "admin.webex.register_lead"
+msgstr "Registers or updates one set of webhooks per host account of the organisation's services with video, and the contact center's subscription. Nothing is deleted, and no registration at another address is touched."
+
+msgid "admin.webex.register"
+msgstr "Register webhooks"
+
+msgid "admin.webex.register_incomplete"
+msgstr "Webhooks can be registered once the connection is complete."
+
+msgid "admin.webex.pause_lead"
+msgstr "Pausing makes the address answer verified deliveries without handling them; the platform keeps its webhooks."
+
+msgid "admin.webex.registrations_lead"
+msgstr "Lists what is registered at the organisation's platforms. Its own addresses are current or stale; another organisation's or the installation's are shown and left alone."
+
+msgid "admin.webex.not_checked"
+msgstr "Not checked yet. On the host: {command}"
+
+msgid "admin.webex.delivery_lead"
+msgstr "Sends a signed and a wrongly signed test event to each of the organisation's own addresses. The signed one must arrive, the other must be refused; neither changes a booking or raises an alert."
 
 msgid "admin.provisioning.title"
 msgstr "Setup"
@@ -15468,3 +15501,12 @@ msgstr "Seconds the proxy takes to write an answer (at most what the host allows
 
 msgid "settings.field.proxy_idle_timeout_seconds.label"
 msgstr "Seconds the proxy keeps an idle connection open (at most what the host allows)"
+
+msgid "admin.proxy.protocol.title"
+msgstr "PROXY protocol"
+
+msgid "admin.proxy.protocol.intro"
+msgstr "Load balancers at layer 4 that hand the visitor's address on with the PROXY protocol (PROXY_PROTOCOL_NETWORKS in proxy.env). From them the proxy takes the address from the header; a header from any other address refuses the connection. Only the server operator changes this list."
+
+msgid "admin.proxy.protocol.none"
+msgstr "The proxy reads no PROXY protocol."

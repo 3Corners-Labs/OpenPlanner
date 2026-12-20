@@ -180,6 +180,18 @@ exactly that one address. The proxy's log says at start which networks it trusts
 length 0, a name or more than 32 entries stop it. The edge must send `X-Forwarded-For` and
 `X-Forwarded-Proto`, and speak https to the bundled proxy.
 
+**Behind a load balancer at layer 4 (ADR 0129 step 2b).** A balancer that passes TCP through
+cannot add `X-Forwarded-For`. When it speaks the PROXY protocol, name its own addresses in
+`PROXY_PROTOCOL_NETWORKS` (`proxy.env`, or `--proxy-protocol` of the installer) and restart the
+proxy; the log names them at start. Switch the protocol on at the balancer at the same moment: a
+proxy that reads it accepts a connection from the balancer without a header (the visitor is then
+the balancer), but a proxy that does not read it fails every TLS handshake from a balancer that
+sends one. A header from an address that is not named refuses the connection. The list follows the
+rules of `PROXY_TRUSTED_NETWORKS` and is the host's alone; *Advanced settings › Proxy* shows it.
+Both lists together (a reverse proxy or WAF behind a layer-4 balancer): the proxy reads the PROXY
+header first and judges `X-Forwarded-For` against the header's address, so `PROXY_TRUSTED_NETWORKS`
+names the reverse proxy's own address, never the balancer's or a range that holds visitors.
+
 **The proxy's settings in the portal (ADR 0129 step 2a).** *Advanced settings › Proxy* shows
 the proxy's own report: whether it runs with the portal's last settings, which networks it
 trusts and which timeouts it applies. The portal can only stop trusting an entry of
@@ -1308,8 +1320,23 @@ organisation's contact center is `webex_cc`.
   hand.
 - The group check of a group in such an organisation runs its probe meetings with the
   organisation's tokens and its probe task through the organisation's contact center (else the
-  installation's). It does not check that organisation's webhook addresses yet (ADR 0131 step
-  4); it says so with a warning.
+  installation's), and checks the webhooks at the organisation's own addresses with its own
+  clients; when those cannot be checked it says so with a warning.
+- **Webhooks** (ADR 0131 step 4): the organisation's meetings are reported at its own address
+  `/webhooks/webex/{organisation}`, with a secret the server makes when the connection is saved
+  (sealed in `webex:{organisation id}`, never shown). On the card, **Webhooks registreren** creates
+  or updates one webhook set per host account of its groups with video at that address (and renews
+  the subscription of a `webex_cc` contact center at its own address, as a save does), with the
+  organisation's token; it never deletes a Webex webhook; webhooks that exist are given the current
+  secret in place. Register again after a group's host changes and after another Service App or API
+  host is saved (it gets a new secret without a previous one, so the old webhooks are refused until
+  they are updated). **Nieuw webhookgeheim maken** gives the new secret to those webhooks in place;
+  the previous one verifies for `webhook_secret_overlap_minutes` and housekeeping removes it after.
+  **Bezorgingen pauzeren** pauses the address as for a contact center (section *A paused
+  connection*). **Registraties controleren** and **Aflevering testen** run `webhooks-list` and
+  `webhooks-health` for that organisation (section 8). A meeting the installation's Service App made
+  keeps reporting at the installation's address `/webhooks/webex`; at the organisation's own address
+  it is unknown work.
 - At start-up the `web` process copies the OAuth fields of every `webex_cc` contact-center
   record without a Webex connection into one, with the tokens already issued, once, audited as
   `integration.moved`. A failure logs `webex.move_failed` and is tried again at the next start;
@@ -1730,7 +1757,23 @@ docker compose exec web python -m app.cli webhooks-list
 docker compose exec web python -m app.cli webhooks-reset            # dry run
 docker compose exec web python -m app.cli webhooks-reset --yes --reregister
 docker compose exec web python -m app.cli webhooks-health
+docker compose exec web python -m app.cli webhooks-list --organisation acme
+docker compose exec web python -m app.cli webhooks-reset --organisation acme          # dry run
+docker compose exec web python -m app.cli webhooks-reset --organisation acme --yes
 ```
+
+With `--organisation {slug}` (ADR 0131 point 8) `webhooks-list` and `webhooks-reset` work on that
+organisation's own registrations: listed with its own Webex connection (and its `webex_cc`
+contact center), compared with its own addresses `/webhooks/webex/{slug}` and
+`/webhooks/contact-center/webex_cc/{slug}`, and stored as its report on its **Koppelingen**. A
+registration of OpenPlanner at another organisation's address or the installation's is
+`FOREIGN` (reason *another OpenPlanner address*), listed with its full address and never
+deleted from that scope. `--reregister` is refused there: register in the portal with
+**Webhooks registreren**. Without a settings key, or for an organisation without a connection of
+its own, the command says so and does nothing. So run `webhooks-reset --organisation` before an
+organisation's Webex connection is removed: afterwards its webhooks stay at Webex, pointing at an
+address that answers 404 without reading the body, and only the Webex administrator can delete
+them.
 
 **`webhooks-list`** lists every org-owned Webex webhook (`ownedBy=org`) and every WxCC
 subscription on `WXCC_API_BASE_URL`. Per registration it shows the state, platform, event,
@@ -2887,51 +2930,35 @@ audit event (`configuration.export,secrets,plain`, with the outcome and never a 
 file as the secrets themselves: do not leave it in Downloads, a mailbox or git, and switch the
 setting off again when you are done.
 
-## Configuration package (ADR 0089)
+## The SQLite configuration package is gone (ADR 0089, ADR 0099 step 5)
 
-The SQLite package of ADR 0089 is **no longer written** (ADR 0099 step 4): export the
-configuration as a JSON document (*Configuration document* above; on the host
-`python -m app.cli config export --format json`). A package that already exists is still read
-for one release: it is opened with its passphrase, its secrets are sealed under this
-installation's key, and it is converted into a `replace` document of the platform that is
-planned and applied like any other (rights per change, the in-use rules, one write
-transaction, an audit event per change). On the host:
+The SQLite package of ADR 0089 is neither written (since ADR 0099 step 4) nor read (since step 5):
+the portal's import form, `PUT /api/agent/v1/configuration/package`, the host commands
+`config show`, `config env` and `config import`, and the installer's package route are removed. The
+configuration travels as a JSON document (*Configuration document* above). A package that still
+exists is converted once, on an installation of release 0.6:
 
 ```sh
 cd ~/openplanner
 printf '%s\n' 'the passphrase of the package' > secrets/package.passphrase
 chmod 600 secrets/package.passphrase
 docker compose --env-file .env.update cp ./config.sqlite web:/srv/data/config.sqlite
-docker compose --env-file .env.update exec web python -m app.cli config show /srv/data/config.sqlite --passphrase-file /dev/stdin < secrets/package.passphrase
 docker compose --env-file .env.update exec web python -m app.cli config import /srv/data/config.sqlite --passphrase-file /dev/stdin < secrets/package.passphrase
+docker compose --env-file .env.update exec web python -m app.cli config export /srv/data/config.json --passphrase-file /dev/stdin < secrets/package.passphrase
 ```
 
-`config env PACKAGE --passphrase-file PATH --out FILE` writes the package's `OIDC_*` variables
-(the login) as an env file, for a `.env` that is not yet filled in (`--out -` prints them,
-for the installer's one-off container). An import is no longer refused because the installation
-is in use; the document's own rules decide: what is in use (a group with bookings, an active
-closure, a shortfall acceptance, API access) is never deleted and refuses the whole import, and
-a package of another version of OpenPlanner is refused (use a document instead). Where it creates or moves an identity provider it needs the
-provider to answer its discovery address, because the issuer is
-fetched, not stored. Delete the package and the passphrase file when done: together they are
-every secret of the platform. Both commands are audited as `system:cli`.
+Then copy `config.json` out of the container and delete the package, the document's copy in the
+container and the passphrase file: together they are every secret of the platform. The package's
+login (`OIDC_*`) is not part of a document: the installer asks for the identity provider, or uses
+the bundled one. A host whose earlier installer wrote `secrets/config.env` keeps it: Compose and
+the installer still read it, and a value in `.env` wins.
 
-A new host does all of this in one go: `./scripts/install.sh --mode production
---configuration PACKAGE --passphrase-file PATH` (ADR 0089 point 8; `docs/install.md`,
-*Installing from a SQLite configuration package*). It writes the login to `secrets/config.env`,
-which Compose reads before `.env` (a value in `.env` wins), leaves the identity provider's
-questions out, and imports the package once web is healthy (converted to a replacing document
-and applied by the rules of the portal, ADR 0099 point 14). Running it again with the two
-options writes `config.env` again and imports again; a run without them leaves `config.env`
-as it is. Removing `config.env` and running the installer again asks the login questions as
-before.
-
-The same command installs from a JSON document: `./scripts/install.sh --mode production
+A new host installs from a document in one go: `./scripts/install.sh --mode production
 --configuration DOCUMENT.json` (add `--passphrase-file PATH` when it holds sealed secrets;
 `docs/install.md`, *Installing from a configuration document*). The installer plans it in the
 web container, prints the plan and its hash, and applies it with `--plan-hash` once web is
-healthy; a plan with a refusal stops it with nothing applied. A document carries no login, so
-the identity provider is asked for as usual.
+healthy; a plan with a refusal stops it with nothing applied. Given a SQLite package it stops at
+once, before anything is written.
 
 ## Guardrail drift (ADR 0109)
 

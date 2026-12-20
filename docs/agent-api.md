@@ -94,8 +94,8 @@ Every refusal is `{"error": "<code>"}`; it never repeats input.
 | 403 | `configuration_plaintext_disabled` | An export in clear text (`X-Plain-Secrets`) while the host has not allowed it |
 | 404 | `group_not_found`, `not_found`, `change_request_not_found` | Unknown team or path, or not a change request of this client |
 | 409 | `slot_unavailable` | The requested new time is not free |
-| 409 | `configuration_plan_stale`, `configuration_package_version` | The plan is not the one named by `X-Plan-Hash`, or a plan that deletes came without it; a SQLite package is of another schema revision |
-| 413 | `configuration_package_too_large` | Above the platform setting *Largest configuration package* |
+| 409 | `configuration_plan_stale` | The plan is not the one named by `X-Plan-Hash`, or a plan that deletes came without it |
+| 413 | `configuration_package_too_large` | Above the platform setting *Largest configuration document* |
 | 422 | `invalid_request`, `invalid_range` | Bad dates or language |
 | 422 | `invalid_contact`, `invalid_appointment_code`, `change_requests_disabled` | A change request with no valid phone number or code, or for an organisation that has not switched change requests on |
 | 422 | `configuration_passphrase_short`, `configuration_passphrase_wrong`, `configuration_package_invalid`, `invalid_configuration`, `configuration_out_of_scope`, `configuration_too_many_changes` | The passphrase is under 16 characters or wrong; the body is not a package or a valid document, or names another scope; the plan holds too many changes |
@@ -165,13 +165,10 @@ A plan above the platform setting *Most changes in one configuration document* i
 with `422 configuration_too_many_changes`.
 
 `PUT /api/agent/v1/configuration` stays for pipelines that already use it: it is `POST …/apply`
-(the document's own `mode`, `X-Plan-Hash` for a plan that deletes). An old SQLite package of ADR
-0089 goes to `PUT /api/agent/v1/configuration/package` (`X-Passphrase` required), for one more
-release: it is converted to a document in `replace` mode and applied, and the answer is the old
-summary (counts only). The call is the confirmation, so what the package leaves out is deleted
-unless something refers to it. A package from another schema revision is refused with `409
-configuration_package_version`, one with a different table layout, a trigger or a view with `422
-configuration_package_invalid`.
+(the document's own `mode`, `X-Plan-Hash` for a plan that deletes). The SQLite package of ADR
+0089 is no longer read: `PUT /api/agent/v1/configuration/package` and the code
+`configuration_package_version` are gone (ADR 0099 step 5). Convert a package that still exists
+on an installation of release 0.6 (`config import`, then `config export`), and send the document.
 
 **What the scope allows.** `configuration:transfer` is not bound by per-object rights: its
 client can change anything a superuser can configure, including API clients, identity providers,

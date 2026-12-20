@@ -2,8 +2,9 @@
 
 from pydantic import SecretStr
 
-from app.adapters.webhook_checks import WebhookTargets, video_hosts, webhook_targets
+from app.adapters.webhook_checks import WebhookTargets, webhook_targets
 from app.config import Settings
+from app.domain.webex_connection import meeting_hosts
 from tests.support.domain import make_group
 
 
@@ -50,10 +51,11 @@ def test_an_http_base_cannot_be_delivered_to() -> None:
     assert not targets.https
 
 
-def test_video_hosts_skips_groups_without_a_host() -> None:
+def test_the_hosts_are_one_per_account_and_skip_groups_without_one() -> None:
     groups = [
         make_group(id=1, slug="a", video_host_email="host@example.nl"),
         make_group(id=2, slug="b", video_host_email=None),
+        make_group(id=3, slug="c", video_host_email="host@example.nl"),
     ]
 
-    assert video_hosts(groups) == ["host@example.nl"]
+    assert meeting_hosts(groups) == ("host@example.nl",)
