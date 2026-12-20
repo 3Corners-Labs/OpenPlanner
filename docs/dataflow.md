@@ -669,6 +669,9 @@ proxy ──proxy.log on proxy-status (JSON, rolled at 1 MiB)──> worker, web
    own lines, never a request (ADR 0129 step 3); of each only time, level, logger and message are
    read, the message with addresses as caller pseudonyms (ADR 0053) and no path or URL, then
    logged as proxy.line or proxy.security (stdout, log destinations) and shown on System status
+   (the file itself is the proxy's raw runtime log, unmasked as `docker compose logs proxy` is:
+   an error line of the reverse proxy can name a request's address and path; it stays on the
+   host's volume, rolled at 1 MiB with two old files, and leaves it only masked)
 worker ──TLS handshake, no request──> proxy (public name, port 443): reads the public certificate
        ──> certificate_checks (issuer, names, validity, finding; no personal data; ADR 0064)
 ```

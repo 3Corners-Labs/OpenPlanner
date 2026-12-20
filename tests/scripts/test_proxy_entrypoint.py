@@ -799,6 +799,23 @@ def test_the_entrypoint_writes_its_own_lines_as_json(bin_dir: Path, tmp_path: Pa
     assert isinstance(line["ts"], int)
 
 
+def test_the_entrypoints_log_line_escapes_quotes_backslashes_and_control_characters(
+    tmp_path: Path,
+) -> None:
+    source = ENTRYPOINT.read_text()
+    start = source.index("log_line() {")
+    function = source[start : source.index("\n}\n", start) + 3]
+    script = (
+        f'STATUS_DIR="{tmp_path}"\nstatus_writable() {{ true; }}\n{function}'
+        'log_line warn proxy.refused "$(printf \'a "quoted" \\\\ back\\tslash\\001\')"\n'
+    )
+
+    subprocess.run([SH, "-c", script], check=True, timeout=10)  # noqa: S603 - our own function
+
+    (line,) = [json.loads(text) for text in (tmp_path / "proxy.log").read_text().splitlines()]
+    assert line["msg"] == 'a "quoted" \\ backslash'
+
+
 def test_a_start_without_a_document_is_one_line(bin_dir: Path, tmp_path: Path) -> None:
     run(bin_dir, tmp_path, **COMPOSE)
 

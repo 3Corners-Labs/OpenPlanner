@@ -13,9 +13,9 @@ four things are kept, and the message is masked first:
 * the time (``ts``), the level (``level``, mapped onto ``LEVELS``) and the logger, a dotted
   name of at most 64 characters from a closed alphabet;
 * the message (``msg``, with ``error`` after it when present), where an IP address becomes the
-  caller pseudonym of ADR 0053, a URL becomes ``<url>``, anything that starts with ``/`` becomes
-  ``<path>``, and any run of 20 or more letters, digits, ``-`` or ``_`` becomes ``<token>`` (so no
-  token survives, also not in a path written without its slash, like ``host/m/<token>``);
+  caller pseudonym of ADR 0053, a URL becomes ``<url>``, everything from a ``/`` (or ``%2F``) to the
+  next space becomes ``<path>``, also inside a word (``host/m/x``, ``map[uri:/m/x]``), and any run
+  of 20 or more letters, digits, ``-`` or ``_`` becomes ``<token>``, so no token survives;
   control characters go and the text is cut at ``MESSAGE_MAX`` characters.
 
 Every other field (request, headers, uri, remote address) is dropped unread. A line that is no
@@ -44,13 +44,13 @@ LINE_MAX = 16 * 1024
 
 _LOGGER = re.compile(r"[a-z0-9_.\-]{1,64}")
 _URL = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*://\S*")
-_PATH = re.compile(r"(?<![\w.\]])/\S*")
+_PATH = re.compile(r"(?:/|%2[Ff])\S*")
 _TOKEN = re.compile(r"[A-Za-z0-9_\-]{20,}")
 _IPV6 = re.compile(
     r"\[?((?:[0-9A-Fa-f]{0,4}:){2,7}(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9A-Fa-f]{1,4})?)"
     r"(?:%[\w.]+)?\]?(?::\d{1,5})?"
 )
-_IPV4 = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(?::\d{1,5})?(?![\d.])")
+_IPV4 = re.compile(r"(?<!\d)(?<!\d\.)(\d{1,3}(?:\.\d{1,3}){3})(?::\d{1,5})?(?!\d|\.\d)")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
 
 _LEVELS = {
@@ -64,7 +64,7 @@ _LEVELS = {
 }
 """Caddy's levels (zap) and the entrypoint's, onto the log levels of ADR 0040."""
 
-SECURITY_LOGGERS = ("tls.handshake", "http.handlers.waf", "proxy.refused")
+SECURITY_LOGGERS = ("tls.handshake", "http.stdlib", "http.handlers.waf", "proxy.refused")
 """Loggers whose lines are security events, by prefix; the rest are system events."""
 
 

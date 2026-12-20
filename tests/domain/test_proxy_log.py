@@ -35,14 +35,23 @@ def caller(address: str) -> str:
         ("::ffff:203.0.113.9 came", f"{caller('203.0.113.9')} came"),  # one caller, two spellings
         ("GET /m/0123456789abcdef failed", "GET <path> failed"),  # no token in a path survives
         ("uri=/m/x and path:/m/y", "uri=<path> and path:<path>"),
+        ("for booking.test/m/x refused", "for booking.test<path> refused"),  # inside a word
         (
-            "for booking.test/m/AbCdEf0123456789-_xyzQ refused",
-            "for booking.test/m/<token> refused",
-        ),  # a path without its own slash: the token still goes
+            "map[uri:/m/x] and [::1]/m/y and ../m/z",
+            f"map[uri:<path> and {caller('::1')}<path> and ..<path>",
+        ),
+        ("asked %2Fm%2Fx here", "asked <path> here"),  # an encoded path too
+        (
+            "from 203.0.113.9:8443/m/x",
+            f"from {caller('203.0.113.9')}<path>",
+        ),  # the address before the path
+        ("connection from 203.0.113.9.", f"connection from {caller('203.0.113.9')}."),
+        ("version 1.2.3.4.5 is no address", "version 1.2.3.4.5 is no address"),
         ("key aBcDeF0123456789ghij0 seen", "key <token> seen"),
         ("see https://acme.example/dir?token=x now", "see <url> now"),
         ("line\nbreak\x07bell", "line break bell"),
-        ("at 12:30:45 on 2.11.7, ratio 1/2", "at 12:30:45 on 2.11.7, ratio 1/2"),  # no address
+        ("at 12:30:45 on 2.11.7", "at 12:30:45 on 2.11.7"),  # a time and a version: no address
+        ("ratio 1/2", "ratio 1<path>"),  # strict: every slash starts a path
     ],
 )
 def test_a_message_keeps_no_address_path_or_url_in_clear(text: str, masked: str) -> None:
@@ -86,6 +95,7 @@ def test_of_a_caddy_line_only_time_level_logger_and_the_masked_message_are_kept(
         ("tls.handshake", ProxyLineKind.SECURITY),
         ("proxy.refused", ProxyLineKind.SECURITY),
         ("http.handlers.waf", ProxyLineKind.SECURITY),
+        ("http.stdlib", ProxyLineKind.SECURITY),  # Go's "TLS handshake error from ..."
         ("tls.obtain", ProxyLineKind.SYSTEM),
         ("entrypoint", ProxyLineKind.SYSTEM),
     ],
