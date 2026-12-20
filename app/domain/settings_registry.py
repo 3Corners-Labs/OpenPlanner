@@ -1928,11 +1928,12 @@ REGISTRY: tuple[SettingSpec, ...] = (
     S(
         "oidc_claim_mode",
         K.ENUM,
-        "legacy",
+        "entitlements",
         _B,
         T.LOGIN,
-        "Where rights come from: legacy (three claims), shadow (compare), entitlements "
-        "(ADR 0049); moving back to legacy weakens a protection, so env only.",
+        "Where rights come from: entitlements (one claim, the default), shadow (compare) or "
+        "legacy (three claims, the rollback; ADR 0049); moving back to legacy weakens a "
+        "protection, so env only.",
         choices=CLAIM_MODES,
     ),
     S(

@@ -1498,8 +1498,9 @@ klasse A en B alleen in de omgeving.
 Niet gelezen worden een UPN-claim, groepen uit een directory en het access token. De scopes zijn
 `openid profile email` (`OIDC_SCOPES`, A).
 
-**Rol en bereik.** `OIDC_CLAIM_MODE` (B) kiest waar rechten vandaan komen: `legacy` (de drie
-claims hierboven, standaard), `shadow` (vergelijkt beide en meldt verschillen) of `entitlements`.
+**Rol en bereik.** `OIDC_CLAIM_MODE` (B) kiest waar rechten vandaan komen: `entitlements` (één claim,
+standaard sinds ADR 0049 stap 4d), `shadow` (de drie claims hierboven beslissen, beide worden
+vergeleken en verschillen gemeld) of `legacy` (de drie claims, de terugval).
 Een provider van een organisatie werkt altijd in de entitlementmodus en alleen binnen die
 organisatie. Een entitlement heeft de vorm `<voorvoegsel>:<rol>[:<organisatie>[/<dienst>]]`. De
 organisatie en de dienst zijn de sleutels aan de kant van de IdP (`idp_key`), die beginnen als
