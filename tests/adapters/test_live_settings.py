@@ -258,3 +258,40 @@ async def test_a_refused_stored_value_plays_no_part_while_the_environment_sets_t
     live = await _with_stored("garbage", {VIDEO_SOURCES.upper(): "8.8.8.0/24"})
 
     assert not live.portal_ignored(VIDEO_SOURCES)
+
+
+def _production_base(*, allowed: bool = False) -> Settings:
+    return Settings(
+        environment="prod",
+        management_token_key="m" * 40,  # type: ignore[arg-type]
+        session_secret="s" * 40,  # type: ignore[arg-type]
+        public_base_url="https://afspraak.example.nl",
+        embedded_call_production_allowed=allowed,
+    )
+
+
+def _production(environ: dict[str, str]) -> LiveSettings:
+    base = _production_base(allowed=bool(environ))
+    return LiveSettings(base, environ, PlatformSettingsStore(InMemoryUnitOfWork()), FixedClock())
+
+
+async def test_the_portal_cannot_switch_the_call_page_on_in_production_alone() -> None:
+    """ADR 0123 point 18: saving the switch in production needs the host's recorded exception."""
+    held = _production({})
+    assert held.combination_problem({"embedded_call_enabled": True}) is not None
+    assert held.combination_problem({"embedded_call_enabled": False}) is None
+
+    recorded = _production({"EMBEDDED_CALL_PRODUCTION_ALLOWED": "true"})
+    assert recorded.combination_problem({"embedded_call_enabled": True}) is None
+
+
+async def test_a_stored_switch_does_not_apply_in_production_without_the_exception() -> None:
+    uow = InMemoryUnitOfWork()
+    uow.state.settings_version = 1
+    uow.state.platform_settings = {"embedded_call_enabled": True}
+    live = LiveSettings(_production_base(), {}, PlatformSettingsStore(uow), FixedClock())
+
+    await live.refresh()
+
+    assert live.refused
+    assert not live.settings.embedded_call_enabled

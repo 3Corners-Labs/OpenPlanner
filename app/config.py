@@ -157,6 +157,12 @@ class _SecretFiles(PydanticBaseSettingsSource):
         return values
 
 
+CALL_PAGE_HELD = (
+    "EMBEDDED_CALL_ENABLED needs EMBEDDED_CALL_PRODUCTION_ALLOWED in production (ADR 0123 point 18)"
+)
+"""The hold of ADR 0123 point 18, in the start-up check's words."""
+
+
 @dataclass(frozen=True)
 class ProductionProblem:
     """One reason production refuses to start, with a stable code for the portal's text.
@@ -481,6 +487,10 @@ class Settings(BaseSettings):
     # conditions of its point 18 are met; the connect values are how long and how often the page
     # tries before it says it cannot connect. Class C, platform.
     embedded_call_enabled: bool = False
+    # Class B (ADR 0123 point 18): the host's record that the conditions of point 18 are met (the
+    # supplier's answers, the DPIA, the accessibility pass, the guest's messaging risk). In
+    # production the switch above stays off without it, from the environment or the portal.
+    embedded_call_production_allowed: bool = False
     embedded_call_connect_seconds: int = Field(default=30, ge=10, le=90)
     embedded_call_connect_attempts: int = Field(default=3, ge=1, le=5)
     # ADR 0123 point 6: guest tokens one booking may ask for in an hour (step 4a). Class C.
@@ -808,6 +818,8 @@ class Settings(BaseSettings):
             and not (self.smtp_starttls or self.smtp_implicit_tls)
         ):
             return "SMTP_USERNAME needs SMTP_STARTTLS or SMTP_TLS"
+        if self.environment == "prod" and self.call_page_held:
+            return CALL_PAGE_HELD
         return None
 
     @field_validator("rate_limit_storage_uri")
@@ -917,6 +929,12 @@ class Settings(BaseSettings):
             "SESSION_SECRET",
             "SESSION_SECRET is required in production",
         )
+        check(
+            self.call_page_held,
+            "embedded_call_held",
+            "EMBEDDED_CALL_PRODUCTION_ALLOWED",
+            CALL_PAGE_HELD,
+        )
         for name in type(self).model_fields:
             value = getattr(self, name)
             check(
@@ -991,6 +1009,15 @@ class Settings(BaseSettings):
     def smtp_fallback_plaintext(self) -> bool:
         """Whether the mail fallback (``SMTP_HOST``) would send without TLS (ADR 0091)."""
         return bool(self.smtp_host) and not (self.smtp_starttls or self.smtp_implicit_tls)
+
+    @property
+    def call_page_held(self) -> bool:
+        """Whether the call page is switched on without the host's record of ADR 0123 point 18.
+
+        Production refuses it, at start and when the portal saves it; elsewhere *System status*
+        lists it with what production refuses.
+        """
+        return self.embedded_call_enabled and not self.embedded_call_production_allowed
 
     @property
     def smtp_plaintext_allowed(self) -> bool:

@@ -2677,6 +2677,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "ADR 0123 point 18 are met.",
     ),
     S(
+        "embedded_call_production_allowed",
+        K.BOOL,
+        False,
+        _B,
+        T.WEBEX,
+        "The host's record that the conditions of ADR 0123 point 18 are met; in production "
+        "EMBEDDED_CALL_ENABLED stays off without it, and saving it in the portal is refused. "
+        "Never in the portal.",
+    ),
+    S(
         "embedded_call_connect_seconds",
         K.INT,
         30,

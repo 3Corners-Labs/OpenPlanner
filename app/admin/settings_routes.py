@@ -78,7 +78,7 @@ from app.admin.usage_view import usage_view
 from app.config import Settings
 from app.domain.authorization import Permission
 from app.domain.configuration_document import Scope
-from app.domain.errors import DomainError
+from app.domain.errors import DomainError, ErrorCode
 from app.domain.identity_provider_service import IdentityProviderService
 from app.domain.key_rotation import RotationStatus
 from app.domain.log_destination_service import LogDestinationService
@@ -469,6 +469,23 @@ def _anchor(key: str) -> str:
     return f"setting-{key}" if key in BY_KEY else ""
 
 
+COMBINATION_MESSAGES: dict[str, str] = {
+    "embedded_call_enabled": "admin.form.error.embedded_call_production_hold",
+}
+"""A refused combination that has its own words, by the key that was saved (ADR 0123 point 18)."""
+
+
+def refusal_message(key: str, error: DomainError) -> str:
+    """Return the message key for a refused change of ``key``, shown at its row.
+
+    A combination the rules refuse names its own rule where it has one, so the superuser reads
+    what to do instead of the general sentence.
+    """
+    if error.code is ErrorCode.SETTING_COMBINATION and key in COMBINATION_MESSAGES:
+        return COMBINATION_MESSAGES[key]
+    return CODE_MESSAGES.get(error.code, "error.invalid_request")
+
+
 async def render_tab(
     request: Request,
     locale: RequestLocale,
@@ -487,7 +504,7 @@ async def render_tab(
     errors = {}
     if refusal is not None:
         key, error = refusal
-        errors[key] = _(CODE_MESSAGES.get(error.code, "error.invalid_request"))
+        errors[key] = _(refusal_message(key, error))
     values: dict[str, object] = {
         "refused": live.refused,
         "done": done_message(request, locale.gettext),

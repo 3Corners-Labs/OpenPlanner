@@ -6511,6 +6511,9 @@ msgstr "the rc update channel is not allowed in production: production follows r
 msgid "admin.settings.problem.update_auto_apply"
 msgstr "automatic updates need an update window in production: without one, a superuser starts every update."
 
+msgid "admin.settings.problem.embedded_call_held"
+msgstr "the call in the organisation's own page is on, but the host has not recorded with EMBEDDED_CALL_PRODUCTION_ALLOWED that the conditions for production use are met."
+
 msgid "authz.permission.settings_platform_view"
 msgstr "View system status and advanced settings"
 
@@ -6897,6 +6900,9 @@ msgstr "This value is outside the portal bounds."
 
 msgid "admin.form.error.setting_combination"
 msgstr "This value contradicts another setting (for example critical storage not below low storage)."
+
+msgid "admin.form.error.embedded_call_production_hold"
+msgstr "In production this switch stays off until the host records with EMBEDDED_CALL_PRODUCTION_ALLOWED that the conditions for production use are met."
 
 msgid "admin.form.error.setting_expiry"
 msgstr "Enter the hours after which the log level falls back: 1 to 24."

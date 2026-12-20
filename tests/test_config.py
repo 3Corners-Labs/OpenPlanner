@@ -328,3 +328,22 @@ def test_a_proxy_timeout_below_the_proxys_minimum_is_refused(key: str) -> None:
     with pytest.raises(ValidationError):
         Settings(environment="dev", **{key: minimum - 1})
     assert getattr(Settings(environment="dev", **{key: minimum}), key) == minimum
+
+
+def test_production_holds_the_call_page_until_the_host_records_point_18() -> None:
+    """ADR 0123 point 18: the switch stays off in production until the host records its conditions."""
+    with pytest.raises(ValidationError, match="EMBEDDED_CALL_PRODUCTION_ALLOWED"):
+        Settings(**PRODUCTION, embedded_call_enabled=True)  # type: ignore[arg-type]
+
+    recorded = Settings(
+        **PRODUCTION,  # type: ignore[arg-type]
+        embedded_call_enabled=True,
+        embedded_call_production_allowed=True,
+    )
+    assert recorded.embedded_call_enabled
+    lab = Settings(environment="test", embedded_call_enabled=True)
+    assert lab.embedded_call_enabled
+    # System status of a test installation lists it with what production refuses.
+    assert "embedded_call_held" in {p.code for p in lab.production_problems()}
+    assert recorded.production_problems() == []
+    assert not Settings(**PRODUCTION).embedded_call_production_allowed  # type: ignore[arg-type]
