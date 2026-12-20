@@ -2624,6 +2624,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=120,
     ),
     S(
+        "proxy_log_lines_shown",
+        K.INT,
+        20,
+        _C,
+        T.PROXY,
+        "How many of the bundled proxy's latest log lines System status shows, masked "
+        "(ADR 0129 step 3); the worker passes every line to the logs whatever this says.",
+        minimum=5,
+        maximum=100,
+    ),
+    S(
         "embedded_call_enabled",
         K.BOOL,
         False,

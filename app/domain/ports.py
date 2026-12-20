@@ -1025,6 +1025,23 @@ class ProxyVolume(Protocol):
         ...
 
 
+class ProxyLog(Protocol):
+    """The bundled proxy's own log lines on its volume, read only (ADR 0129 step 3).
+
+    The lines are the proxy's text, not ours: callers pass them through
+    ``app.domain.proxy_log.parse_lines``, which keeps four masked fields. Neither call raises:
+    a file that cannot be read gives no lines and is logged by the exception's type.
+    """
+
+    def read_new(self) -> list[str]:
+        """Return the whole lines written since the last call; none on the first call."""
+        ...
+
+    def tail(self, count: int) -> list[str]:
+        """Return the last ``count`` whole lines, oldest first."""
+        ...
+
+
 class IdentityProvider(Protocol):
     """The admin portal's identity provider (OIDC; PingFederate in production, ADR 0013)."""
 

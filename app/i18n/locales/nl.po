@@ -15577,3 +15577,27 @@ msgstr "Load balancers op laag 4 die het adres van de bezoeker doorgeven met het
 
 msgid "admin.proxy.protocol.none"
 msgstr "De proxy leest geen PROXY-protocol."
+
+msgid "admin.settings.proxy_lines.title"
+msgstr "Laatste regels van de proxy"
+
+msgid "admin.settings.proxy_lines.intro"
+msgstr "De eigen logregels van de meegeleverde proxy (start, herladen, certificaten, weigeringen), nieuwste eerst. Adressen staan er als pseudoniem van de beller, paden en URL's zijn weggelaten. De worker geeft elke regel zo door aan de systeem- en beveiligingslogs en de logbestemmingen. Verzoeken logt de proxy niet."
+
+msgid "admin.settings.proxy_lines.at"
+msgstr "Tijd"
+
+msgid "admin.settings.proxy_lines.level"
+msgstr "Niveau"
+
+msgid "admin.settings.proxy_lines.logger"
+msgstr "Onderdeel"
+
+msgid "admin.settings.proxy_lines.message"
+msgstr "Melding"
+
+msgid "admin.settings.proxy_lines.none"
+msgstr "Nog geen regels van de proxy. Een proxy van vóór deze release, of zonder het volume proxy-status, schrijft ze niet."
+
+msgid "settings.field.proxy_log_lines_shown.label"
+msgstr "Aantal regels van de proxy op Systeemstatus"

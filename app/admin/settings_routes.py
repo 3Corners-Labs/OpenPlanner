@@ -71,7 +71,7 @@ from app.admin.forms import CODE_MESSAGES, done_message, raise_refusal, read_for
 from app.admin.identity_view import identity_view
 from app.admin.pages import Locale, SameOrigin, admin_moment
 from app.admin.pages import page as _page
-from app.admin.proxy_view import certificate_source, proxy_view, source_view
+from app.admin.proxy_view import certificate_source, proxy_lines, proxy_view, source_view
 from app.admin.session import save_login_trial
 from app.admin.usage_view import usage_view
 from app.config import Settings
@@ -86,7 +86,7 @@ from app.domain.login_domains import DomainState
 from app.domain.login_mapping import LOGIN_KEYS, validate_mapping
 from app.domain.own_certificate import SOURCE_KEY, SOURCES
 from app.domain.privacy import DATA_FIELDS, ENTITY, Classification
-from app.domain.proxy_settings import NETWORKS_KEY
+from app.domain.proxy_settings import NETWORKS_KEY, TIMEOUTS
 from app.domain.settings_registry import (
     BY_KEY,
     LOG_LEVEL_MAX_EXPIRY_HOURS,
@@ -500,6 +500,7 @@ async def render_tab(
         values |= {
             "environment_label": _(ENVIRONMENT_LABELS[current.environment]),
             "address": await address_view(request, locale, current),
+            "proxy_lines": proxy_lines(request, locale, current.proxy_log_lines_shown),
             "backups": backup_view(request, locale, current),
             "usage": await usage_view(request, locale, current),
             "certificate": await _certificate(request, locale),
@@ -533,10 +534,11 @@ async def render_tab(
             "data_fields": data_field_rows(locale),
         }
     elif tab in TOPIC_TABS.values():
-        editable = manage
+        held: frozenset[str] = frozenset()
         if tab is Tab.PROXY:
             proxy = proxy_view(request, locale, states, manage=manage, errors=errors)
-            editable = manage and not proxy.timeouts_locked  # the host keeps them (proxy.env)
+            if proxy.timeouts_locked:  # the host keeps them (proxy.env); the other rows stay
+                held = frozenset(TIMEOUTS)
             values |= {
                 "source": await source_view(request, locale, states, manage=manage, errors=errors),
                 "proxy": proxy,
@@ -545,14 +547,14 @@ async def render_tab(
             values["login_form"] = _login_form(context, current, live, errors, locale)
         screen_key = next(key for key, shown in TOPIC_TABS.items() if shown is tab)
         values |= {
-            "sections_manage": editable,
             "sections": _sections(
                 states,
                 locale,
-                manage=editable,
+                manage=manage,
                 errors=errors,
                 stored=_stored(live),
                 screen_key=screen_key,
+                held=held,
             ),
             "max_hours": LOG_LEVEL_MAX_EXPIRY_HOURS,
             "trace_max_hours": current.trace_level_max_hours,
@@ -694,11 +696,14 @@ def _sections(
     errors: dict[str, str] | None = None,
     stored: frozenset[str] = frozenset(),
     screen_key: str,
+    held: frozenset[str] = frozenset(),
 ) -> list[TopicSection]:
     """Group the class C and D settings by topic, in the order the register declares.
 
     ``stored`` names the keys the portal holds a value for, so a locked one that was taken
     over says which variable to remove. ``screen_key`` names the screen whose topics are shown.
+    ``held`` names keys the host keeps outside the portal (``PROXY_PORTAL_LOCKED``, ADR 0129):
+    their rows are shown without a field.
     """
     _ = locale.gettext
     errors = errors or {}
@@ -708,7 +713,11 @@ def _sections(
             continue
         by_topic.setdefault(state.spec.topic, []).append(
             setting_row_for(
-                state, locale, manage=manage, error=errors.get(state.spec.key), stored=stored
+                state,
+                locale,
+                manage=manage and state.spec.key not in held,
+                error=errors.get(state.spec.key),
+                stored=stored,
             )
         )
     return topic_sections(screen_key, by_topic, locale)
