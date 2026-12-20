@@ -4,12 +4,19 @@
 each one a state:
 
 - ``current``: points at ``WEBHOOK_BASE_URL``, for a resource and host account OpenPlanner uses.
-- ``stale``: OpenPlanner's (target path ``/webhooks/webex``, ``/webhooks/wxcc`` or
-  ``/webhooks/contact-center/webex_cc``, or named "OpenPlanner ...") but no longer right:
-  another address (an old tunnel), no ``hostEmail`` filter, a host account no group uses, an
-  event OpenPlanner does not use, inactive, or a duplicate. Only stale registrations are ever
-  deleted.
-- ``foreign``: someone else's; shown with the target's origin only and never touched.
+- ``stale``: this scope's (its own address under any base, or named "OpenPlanner ..." at an
+  address OpenPlanner does not have) but no longer right: another base (an old tunnel), no
+  ``hostEmail`` filter, a host account no group uses, an event OpenPlanner does not use,
+  inactive, or a duplicate. Only stale registrations are ever deleted.
+- ``foreign``: someone else's, shown with the target's origin only; or OpenPlanner's own at
+  another of its addresses (``other_address``: the installation's, or another organisation's,
+  ADR 0131 point 8), shown in full. Neither is ever touched.
+
+The scope is the installation (``/webhooks/webex``, ``/webhooks/wxcc`` and
+``/webhooks/contact-center/webex_cc``) or one organisation (``/webhooks/webex/{organisation}``
+and ``/webhooks/contact-center/webex_cc/{organisation}``): ``Expected`` names its own paths, so
+cleaning up one scope never deletes a registration of another, also when they share a platform
+tenant.
 
 Webex is always listed with ``ownedBy=org``: without it Webex hides org-owned webhooks.
 Of a registration only selected fields are kept: id, resource and event, filter, status,
@@ -32,7 +39,12 @@ import httpx
 
 from app.adapters.webex_auth import AuthorizedClient
 from app.adapters.webhook_registration import WEBEX_EVENTS, WXCC_EVENT_TYPES
-from app.adapters.webhooks import WXCC_INBOUND
+from app.adapters.webhooks import (
+    CONTACT_CENTER_ADDRESSES,
+    WEBEX_ADDRESSES,
+    WEBEX_PATH,
+    WXCC_INBOUND,
+)
 from app.domain.ports import IntegrationError
 
 MAX_PAGES = 10
@@ -53,6 +65,7 @@ class Reason(StrEnum):
 
     NONE = ""
     FOREIGN = "foreign"
+    OTHER_ADDRESS = "other_address"
     OTHER_TARGET = "other_target"
     UNFILTERED = "unfiltered"
     UNKNOWN_HOST = "unknown_host"
@@ -64,6 +77,8 @@ class Reason(StrEnum):
 REASON_TEXT = {
     Reason.NONE: "",
     Reason.FOREIGN: "not OpenPlanner's: left alone",
+    Reason.OTHER_ADDRESS: "another OpenPlanner address (the installation's or another "
+    "organisation's): left alone",
     Reason.OTHER_TARGET: "points at another address (old tunnel or base URL), not WEBHOOK_BASE_URL",
     Reason.UNFILTERED: "no hostEmail filter: reports every meeting of the organisation",
     Reason.UNKNOWN_HOST: "host account that no group uses",
@@ -76,11 +91,21 @@ REASON_TEXT = {
 
 @dataclass(frozen=True)
 class Expected:
-    """What the current configuration registers: targets and the groups' host accounts."""
+    """What the current configuration registers: targets, host accounts and the scope's paths.
+
+    Attributes:
+        webex_target: Where the video platform's webhooks must point.
+        wxcc_target: Where the contact center's subscription must point; ``None`` unwired.
+        hosts: The groups' host accounts; each needs its own set of webhooks.
+        webex_path: The scope's own address of the video platform.
+        wxcc_paths: The scope's own addresses of the contact center.
+    """
 
     webex_target: str
     wxcc_target: str | None
     hosts: tuple[str, ...]
+    webex_path: str = WEBEX_PATH
+    wxcc_paths: tuple[str, ...] = WXCC_INBOUND.paths
 
 
 @dataclass(frozen=True)
@@ -131,28 +156,40 @@ class Listing:
 
 
 async def list_registrations(
-    client: AuthorizedClient, webex_base_url: str, wxcc_base_url: str | None, expected: Expected
+    client: AuthorizedClient | None,
+    webex_base_url: str,
+    wxcc_base_url: str | None,
+    expected: Expected,
+    *,
+    wxcc_client: AuthorizedClient | None = None,
 ) -> Listing:
-    """List and classify Webex webhooks and (with a WxCC host) WxCC subscriptions."""
+    """List and classify Webex webhooks and (with a WxCC host) WxCC subscriptions.
+
+    ``client`` lists the video platform (``None``: it is not listed) and, unless
+    ``wxcc_client`` is given, the contact center too: an organisation's contact center may
+    sign in with a Service App of its own (ADR 0032 point 9).
+    """
     hosts = sorted({h.strip().lower() for h in expected.hosts if h.strip()})
     registrations: list[Registration] = []
     missing: list[str] = []
     errors: list[ListingError] = []
-    try:
-        items = await _webex_items(client, webex_base_url)
-    except IntegrationError as error:
-        errors.append(ListingError("webex", error.code))
-    else:
-        found = _classify_webex(items, expected.webex_target, hosts)
-        registrations += found
-        missing += _missing_webex(found, hosts)
-    if wxcc_base_url:
+    if client is not None:
         try:
-            listed = await client.request("GET", f"{wxcc_base_url.rstrip('/')}/v2/subscriptions")
+            items = await _webex_items(client, webex_base_url)
+        except IntegrationError as error:
+            errors.append(ListingError("webex", error.code))
+        else:
+            found = _classify_webex(items, expected, hosts)
+            registrations += found
+            missing += _missing_webex(found, hosts)
+    lister = wxcc_client or client
+    if wxcc_base_url and lister is not None:
+        try:
+            listed = await lister.request("GET", f"{wxcc_base_url.rstrip('/')}/v2/subscriptions")
         except IntegrationError as error:
             errors.append(ListingError("wxcc", error.code))
         else:
-            found = _classify_wxcc(_items(listed.json(), "data"), expected.wxcc_target)
+            found = _classify_wxcc(_items(listed.json(), "data"), expected)
             registrations += found
             if expected.wxcc_target and not any(r.state is State.CURRENT for r in found):
                 missing.append("wxcc task events")
@@ -185,10 +222,28 @@ def _items(body: Any, key: str) -> list[dict[str, Any]]:
     return [i for i in found if isinstance(i, dict)] if isinstance(found, list) else []
 
 
+def _scope_reason(
+    item: dict[str, Any], url: str, own: tuple[str, ...], addresses: re.Pattern[str]
+) -> Reason | None:
+    """Return ``None`` for a registration of this scope, else why it is not this scope's.
+
+    The scope's own address under any base is its own (an old base is stale, not foreign).
+    Another of OpenPlanner's addresses is never this scope's, whatever its name says; a
+    registration named "OpenPlanner ..." at an address OpenPlanner does not have is.
+    """
+    address = _address(url)
+    if address in own:
+        return None
+    if addresses.fullmatch(address):
+        return Reason.OTHER_ADDRESS
+    return None if _named(item) else Reason.FOREIGN
+
+
 def _classify_webex(
-    items: Iterable[dict[str, Any]], target: str, hosts: list[str]
+    items: Iterable[dict[str, Any]], expected: Expected, hosts: list[str]
 ) -> list[Registration]:
     """Give each Webex webhook its state."""
+    target = expected.webex_target
     filters = {f"hostemail={h}" for h in hosts}
     events = {f"{r}/{e}" for r, e in WEBEX_EVENTS}
     seen: set[tuple[str, str]] = set()
@@ -198,9 +253,9 @@ def _classify_webex(
         url = str(item.get("targetUrl") or "")
         host_filter = str(item.get("filter") or "")
         status = str(item.get("status") or "")
-        ours = _path(url).endswith("/webhooks/webex") or _named(item)
-        if not ours:
-            reason = Reason.FOREIGN
+        outside = _scope_reason(item, url, (expected.webex_path,), WEBEX_ADDRESSES)
+        if outside is not None:
+            reason = outside
         elif url != target:
             reason = Reason.OTHER_TARGET
         elif not host_filter:
@@ -220,8 +275,9 @@ def _classify_webex(
     return found
 
 
-def _classify_wxcc(items: Iterable[dict[str, Any]], target: str | None) -> list[Registration]:
+def _classify_wxcc(items: Iterable[dict[str, Any]], expected: Expected) -> list[Registration]:
     """Give each WxCC subscription its state."""
+    target = expected.wxcc_target
     found = []
     current = False
     for item in items:
@@ -229,9 +285,10 @@ def _classify_wxcc(items: Iterable[dict[str, Any]], target: str | None) -> list[
         types = item.get("eventTypes")
         event_types = [str(t) for t in types] if isinstance(types, list) else []
         status = str(item.get("status") or "")
-        ours = _path(url).endswith(WXCC_INBOUND.paths) or _named(item)
-        if not ours:
-            reason = Reason.FOREIGN
+        outside = _scope_reason(item, url, expected.wxcc_paths, CONTACT_CENTER_ADDRESSES)
+        ours = outside is None
+        if outside is not None:
+            reason = outside
         elif url != target:
             reason = Reason.OTHER_TARGET
         elif not set(WXCC_EVENT_TYPES) <= set(event_types):
@@ -256,12 +313,15 @@ def _registration(
     status: str,
     reason: Reason,
 ) -> Registration:
-    """Build a registration from the selected fields; the secret becomes a flag."""
+    """Build a registration from the selected fields; the secret becomes a flag.
+
+    A registration at another of OpenPlanner's addresses is shown in full: the address is ours.
+    """
     foreign = reason is Reason.FOREIGN
     if reason is Reason.NONE:
         state = State.CURRENT
     else:
-        state = State.FOREIGN if foreign else State.STALE
+        state = State.FOREIGN if reason in (Reason.FOREIGN, Reason.OTHER_ADDRESS) else State.STALE
     return Registration(
         platform=platform,
         id=str(item.get("id") or ""),
@@ -285,6 +345,17 @@ def _path(url: str) -> str:
     return urlsplit(url).path.rstrip("/")
 
 
+def _address(url: str) -> str:
+    """Return the part of ``url``'s path from ``/webhooks/`` on, the same under any base.
+
+    ``https://old-tunnel/base/webhooks/webex`` and ``https://h/webhooks/webex`` are the same
+    address of OpenPlanner; a path without ``/webhooks/`` is returned whole.
+    """
+    path = _path(url)
+    at = path.find("/webhooks/")
+    return path[at:] if at >= 0 else path
+
+
 def _shown(url: str, *, origin_only: bool) -> str:
     """Return ``url`` without credentials, query and fragment (only the origin if asked)."""
     parts = urlsplit(url)
@@ -305,46 +376,68 @@ def _missing_webex(found: list[Registration], hosts: list[str]) -> list[str]:
     ]
 
 
+@dataclass(frozen=True)
+class Deleted:
+    """What deleting one stale registration came to.
+
+    Attributes:
+        line: The report line.
+        done: False when the platform refused it or could not be reached; a dry run, a
+            skipped id and one already gone are done.
+    """
+
+    line: str
+    done: bool = True
+
+
 async def delete_stale(
-    client: AuthorizedClient,
+    client: AuthorizedClient | None,
     webex_base_url: str,
     wxcc_base_url: str | None,
     listing: Listing,
     *,
     confirmed: bool,
-) -> list[str]:
-    """Delete every stale registration (only with ``confirmed``); one report line each."""
-    lines = []
+    wxcc_client: AuthorizedClient | None = None,
+) -> list[Deleted]:
+    """Delete every stale registration (only with ``confirmed``); one result each.
+
+    ``client`` deletes at the video platform and, unless ``wxcc_client`` is given, at the
+    contact center: each with the client it was listed with (``list_registrations``).
+    """
+    lines: list[Deleted] = []
     for item in listing.stale:
         name = f"{item.platform} {item.label}"
         if not API_ID.fullmatch(item.id):
-            lines.append(f"skipped {name}: id is not a valid API id")
+            lines.append(Deleted(f"skipped {name}: id is not a valid API id"))
             continue
         if not confirmed:
-            lines.append(f"would delete {name} {item.id} ({REASON_TEXT[item.reason]})")
+            lines.append(Deleted(f"would delete {name} {item.id} ({REASON_TEXT[item.reason]})"))
             continue
+        deleter = client if item.platform == "webex" else wxcc_client or client
         if item.platform == "webex":
             url = f"{webex_base_url.rstrip('/')}/webhooks/{item.id}"
         elif wxcc_base_url:
             url = f"{wxcc_base_url.rstrip('/')}/v2/subscriptions/{item.id}"
         else:  # pragma: no cover - WxCC entries are only listed with a WxCC host
             continue
-        lines.append(await _delete(client, url, name, item))
+        if deleter is None:  # pragma: no cover - an entry is only listed with its client
+            continue
+        lines.append(await _delete(deleter, url, name, item))
     return lines
 
 
-async def _delete(client: AuthorizedClient, url: str, name: str, item: Registration) -> str:
+async def _delete(client: AuthorizedClient, url: str, name: str, item: Registration) -> Deleted:
     """Delete one registration; return what happened."""
     try:
         await client.request("DELETE", url)
     except IntegrationError as error:
         if error.code == "rejected_404":
-            return f"{name} {item.id}: already gone"
+            return Deleted(f"{name} {item.id}: already gone")
         if error.retryable:
-            return f"{name} {item.id}: failed ({error.code}): try again later"
+            return Deleted(f"{name} {item.id}: failed ({error.code}): try again later", False)
         hint = _refusal_hint(item.platform) if error.code == "rejected_403" else "see runbook"
-        return f"{name} {item.id}: refused ({error.code}): {hint}"
-    return f"deleted {name} {item.id}"
+        return Deleted(f"{name} {item.id}: refused ({error.code}): {hint}", False)
+    return Deleted(f"deleted {name} {item.id}")
 
 
 def _refusal_hint(platform: str) -> str:

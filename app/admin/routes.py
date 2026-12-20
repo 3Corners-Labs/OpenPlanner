@@ -88,6 +88,7 @@ from app.admin import (
     usage_routes,
     wallboard_routes,
     webex_routes,
+    webex_webhook_routes,
 )
 from app.admin.alert_routes import alert_view
 from app.admin.authz import (
@@ -926,6 +927,7 @@ def register_admin(app: FastAPI) -> None:
         logging_routes.router,
         contact_center_routes.router,
         webex_routes.router,
+        webex_webhook_routes.router,
         channel_routes.router,
         message_routes.router,
         organisation_routes.router,

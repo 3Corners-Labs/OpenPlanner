@@ -251,6 +251,15 @@ new one; OpenPlanner still registers at `/webhooks/wxcc` and recognises a subscr
 address as its own. Both addresses are the installation's, so they share the remembered events:
 an event delivered to both is recorded once. An organisation's own address remembers its events
 apart (see *Replays*).
+
+An organisation with its own Webex connection (ADR 0131 point 7) is called by the video platform
+at `<WEBHOOK_BASE_URL>/webhooks/webex/{org}`, verified with a secret the server made for that
+connection (sealed in its record `webex:{org}`, never typed or shown). An event there is looked
+up only among the meetings the organisation's own connection made for its own bookings
+(`bookings.video_connection`); a meeting of the installation or of another organisation is
+`unknown_work` there. An organisation without a connection or without that secret answers `404`.
+`/webhooks/webex` stays the installation's address, for the organisations that still use its
+Service App (ADR 0131 point 4).
 `WEBHOOK_BASE_URL` is optional and defaults to `PUBLIC_BASE_URL`; it exists so that an https
 tunnel or staging host can receive webhooks while the admin login (OIDC redirect) and the
 links in messages stay on `PUBLIC_BASE_URL`. It must be https in production, and
@@ -270,6 +279,21 @@ Operator commands (runbook, section 8) that call these APIs with the Service App
 Ids from a listing must match `[A-Za-z0-9_=-]{1,256}` before they go into a DELETE path.
 Only `STALE` registrations are deleted, never `CURRENT` or `FOREIGN` ones.
 
+**Per organisation** (ADR 0131 point 8): `webhooks-list --organisation {slug}` and
+`webhooks-reset --organisation {slug}` make the same calls with the organisation's own tokens
+(its Webex connection, and its `webex_cc` contact center for the subscriptions) and compare with
+its own addresses, `/webhooks/webex/{slug}` and `/webhooks/contact-center/webex_cc/{slug}`. A
+registration of OpenPlanner at any other OpenPlanner address, another organisation's or the
+installation's, is `FOREIGN` with the reason `other_address`: it is listed with its full address,
+so organisations sharing a platform tenant can see each other's, and it is never deleted from
+this scope. `--reregister` is refused there: an organisation registers in the portal
+(*Webhooks registreren*, which creates and updates the video platform's webhooks and never
+deletes one; a `webex_cc` subscription is renewed at the organisation's own address as a save
+does, the new one made before the old one is removed). The listing is stored as
+the organisation's report, shown on its *Koppelingen*. The portal's *Registraties controleren*
+and *Aflevering testen* on the Webex card run the same code (`app/adapters/webhook_checks.py`
+with `organisation_targets`).
+
 **Delivery self-test** (`webhooks-health`): no Webex or WxCC call. OpenPlanner posts to its
 own endpoints through `WEBHOOK_BASE_URL`, without a bearer token:
 
@@ -285,6 +309,12 @@ POST /webhooks/wxcc    X-WebexCC-Signature: <hex HMAC-SHA256>   X-WebexCC-Timest
 Each is sent once signed with the configured secret (expected `204`) and once with a random
 wrong key (expected `401`). The ids match no meeting or task, so the endpoint acknowledges
 them as unknown: nothing is recorded and no replay key is stored.
+
+For an organisation (*Aflevering testen* on its card) the same events go to its own addresses,
+signed with their own secrets. There the gate recognises a verified test (step 9 below) and
+records it as `test`. A `403` is reported as `network_refused`: the address has a list of source
+networks and this server's own address is not on it; the test reports that and never bypasses
+the list.
 
 ## The gate every inbound webhook passes (ADR 0124)
 
@@ -304,8 +334,9 @@ and the first that fails refuses:
 | 6 | The signed time, where the platform signs one (WxCC), is within 300 seconds | `stale` | 401 |
 | 7 | The body is a JSON object | `malformed` | 400 |
 | 8 | The limits (below) | `rate` | 429 with `Retry-After` |
-| 9 | The address is not paused (below): a verified event at a paused address is dropped | | 204 |
-| 10 | The event was not seen before (*Replays*, below), asked by the domain after the gate; a replay is acknowledged | | 204 |
+| 9 | A test (ADR 0131 point 11): at an organisation's address, a verified event whose meeting or task id starts with `openplanner-selftest-` is answered and recorded in the ledger as `test`, never as unknown work, and never reaches the route. The same id unsigned was refused at step 5 like any other call | | 204 |
+| 10 | The address is not paused (below): a verified event at a paused address is dropped | | 204 |
+| 11 | The event was not seen before (*Replays*, below), asked by the domain after the gate; a replay is acknowledged | | 204 |
 
 The limits come after the checks, so a call that cannot sign never uses up the budget of the
 authentic ones. Both buckets have the value of `rate_limit_webhook_per_minute` (class C, default
@@ -337,7 +368,7 @@ proxy's connection limits are the ceiling.
 passer-by produces them by definition); their trace is the security event, held back when
 repeated. Every other reason also logs `webhook.rejected` once per call.
 
-Every refusal answers with an **empty body**, never the HTML error page. Step 7 runs before step 10
+Every refusal answers with an **empty body**, never the HTML error page. Step 7 runs before step 11
 in the code, because the event's identifier comes from the parsed body.
 
 ### Replays (ADR 0124 point 7)
@@ -409,6 +440,7 @@ default, comma or line separated). Which list governs an address:
 | Address | List |
 |---|---|
 | `/webhooks/webex` | the installation's video default |
+| `/webhooks/webex/{org}` (ADR 0131) | the installation's video default: the platform's networks are the same for every organisation |
 | `/webhooks/contact-center/{kind}` and `/webhooks/wxcc` (installation-wide) | the installation's contact-center default |
 | `/webhooks/contact-center/{kind}/{org}` | the connection's own list if it has one (it *replaces* the default), else the contact-center default |
 
@@ -626,6 +658,7 @@ from the platform.
 | Platform | The secret of its subscription | Done |
 |---|---|---|
 | Video platform (`/webhooks/webex`) | Changed in place: `PUT /webhooks/{id}` with the new secret (`update_webex_secrets`) | `register-webhooks --update-secret` |
+| Video platform, an organisation's connection (`/webhooks/webex/{org}`, ADR 0131) | Changed in place, as above, with the organisation's own token and only for the webhooks at its own address | *Nieuw webhookgeheim maken* on the Webex card |
 | Webex Contact Center, an organisation's connection | Kept by the subscription, so renewed: the new subscription is made **before** the old one is removed, then the old ones at the address (and only those, ids checked) are deleted. For a moment an event is delivered twice, once under each secret, and the replay memory recognises the second. A refusal of the new subscription leaves the old one alone and is `refused`, except a 409 (Conflict), which can mean that WxCC allows one subscription per address (no recorded answer exists, so nothing else is read as a duplicate; a 404, 405, 415 or a refusal of rights or validation deletes nothing): the address is listed again, and only when the old subscription still holds it are the old ones removed and the new one made; that opens a gap (`replaced`). **Once anything has been deleted on that path the outcome is `gone` unless the new subscription exists**: a failed later delete, or a refused or failed create (a 429, a 5xx), is `gone`, with its system event and card line, and the platform's status is only a code in the log line `webhook.renewal_interrupted`. An outage before anything was changed removes nothing | The card's button |
 | Webex Contact Center, the installation's own subscription | As above | `register-webhooks --update-secret` |
 

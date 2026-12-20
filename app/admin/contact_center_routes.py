@@ -39,11 +39,10 @@ from app.domain.errors import DomainError
 from app.domain.networks import NetworkList
 from app.domain.source_networks import MAX_WEBHOOK_NETWORKS
 from app.domain.webhook_ledger import AddressKey
-from app.domain.webhook_secrets import WebhookSecrets
+from app.domain.webhook_secrets import shown_previous_until
 from app.domain.webhook_sources import source_list_that_applies
 from app.i18n import BoundGettext
 from app.web.locale import RequestLocale
-from app.web.protection import RejectedRequest
 from app.web.webhook_ledger import ledger_view
 from app.web.webhook_sources import contact_center_networks, proxy_chain
 
@@ -62,8 +61,6 @@ SAVED_DONE = {
     Registration.FAILED: "contact_center_not_registered",
 }
 """The confirmation after saving, by what registering the address came to (CC-4d)."""
-INBOUND_STATES = {"on": True, "off": False}
-"""The state a button of the pause form asks for, by its value."""
 ROTATED_DONE = {
     Registration.REGISTERED: "webhook_secret_rotated",
     Registration.NOT_READY: "webhook_secret_rotated",
@@ -218,14 +215,14 @@ async def connection_view(
     base = settings.webhook_base
     made = stored.webhook_secret_at if stored else None
     overlap = timedelta(minutes=settings.webhook_secret_overlap_minutes)
-    # The card never sees a secret: the placeholders stand in so that the one rule answers.
-    shape = WebhookSecrets("", "-" if stored and stored.has_previous_webhook_secret else None, made)
-    until = shape.previous_valid_until(request.app.state.clock.now(), overlap)
-    messages_made = stored.message_secret_at if stored else None
-    message_shape = WebhookSecrets(
-        "", "-" if stored and stored.has_previous_message_secret else None, messages_made
+    now = request.app.state.clock.now()
+    until = shown_previous_until(
+        made, bool(stored and stored.has_previous_webhook_secret), now, overlap
     )
-    message_until = message_shape.previous_valid_until(request.app.state.clock.now(), overlap)
+    messages_made = stored.message_secret_at if stored else None
+    message_until = shown_previous_until(
+        messages_made, bool(stored and stored.has_previous_message_secret), now, overlap
+    )
     own = stored.allowed_networks if stored else NetworkList()
     sources = card_finding(
         _,
@@ -317,10 +314,7 @@ async def set_contact_center_inbound(
     The button's value says which state is wanted (``off`` or ``on``), so a stale page that
     presses *Pause* twice pauses twice and never toggles. Nothing is registered at the platform.
     """
-    wanted = (await forms.read_form(request, locale)).values.get("inbound")
-    if wanted not in INBOUND_STATES:
-        raise RejectedRequest(422)
-    enabled = INBOUND_STATES[wanted]
+    enabled = await forms.wanted_inbound(request, locale)
     try:
         await connection_service(request).set_inbound(context.principal, org, enabled=enabled)
     except DomainError as error:
