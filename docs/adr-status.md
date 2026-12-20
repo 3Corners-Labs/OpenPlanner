@@ -55,7 +55,7 @@ from the rows below.
 | 0033 | Context-sensitive help | BUILT | #43, #613; 39 topics nl/en, every admin page route documented (`NOT_YET_DOCUMENTED` empty); `(i)` markers on 18 topics | – |
 | 0034 | Audit events to a log platform | BUILT | #72; `adapters/event_sink.py` | – (the client's security review AU-3 is not code) |
 | 0035 | Embedding | BUILT | #83, #85, #86, #87; migration 0037 | – |
-| 0036 | Scaling envelope | BUILT | #1013: `rate_limit_storage_uri` (`app/web/protection.py`), the lock contract test (`tests/adapters/db/test_booking_lock_contract.py`), `DatabaseBackup` (`app/adapters/db/backup.py`), the write-lock measurements (`app/domain/db_load.py`, `app/domain/db_load_service.py`, `db_load_hour` migration 0124) and *Database load* on System status (`app/admin/load_view.py`), the runbook's triggers | Point 5, the step beyond one VM (an external database, more than one `web`), is by design a later ADR (backlog SC-6) |
+| 0036 | Scaling envelope | BUILT | #1013: `rate_limit_storage_uri` (`app/web/protection.py`), the lock contract test (`tests/adapters/db/test_booking_lock_contract.py`), `DatabaseBackup` (`app/adapters/db/backup.py`), the write-lock measurements (`app/domain/db_load.py`, `app/domain/db_load_service.py`, `db_load_hour` migration 0125) and *Database load* on System status (`app/admin/load_view.py`), the runbook's triggers | Point 5, the step beyond one VM (an external database, more than one `web`), is by design a later ADR (backlog SC-6) |
 | 0037 | Closure page, scenarios, image | BUILT | #50, #55, #60, #74, #75, #76 | – |
 | 0038 | Maintenance mode | BUILT | #65 to #69; migration 0029 | – |
 | 0039 | Adjustable roles, auditor | BUILT | #45, #48, #71; migration 0030 | – |

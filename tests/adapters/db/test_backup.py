@@ -145,3 +145,8 @@ def test_another_database_has_no_backup_yet_and_says_so() -> None:
 def test_an_in_memory_database_has_no_backup() -> None:
     with pytest.raises(ValueError, match="in-memory"):
         database_backup("sqlite+aiosqlite:///:memory:")
+
+
+def test_a_bare_sqlite_url_is_an_in_memory_database_too() -> None:
+    with pytest.raises(ValueError, match="in-memory"):
+        database_backup("sqlite://")

@@ -164,11 +164,10 @@ def database_backup(database_url: str) -> DatabaseBackup:
     Raises:
         ValueError: If there is no backup implementation for that kind of database yet.
     """
+    url = make_url(database_url)
+    if url.get_backend_name() == "sqlite" and url.database in (None, "", ":memory:"):
+        raise ValueError("no backup for an in-memory database: it has no file to copy")
     try:
-        path = database_path(database_url)
-        directory = backup_directory(database_url)
+        return SqliteBackup(database_path(database_url), backup_directory(database_url))
     except ValueError:
         raise ValueError("no backup for this kind of database yet (ADR 0036)") from None
-    if str(path) == ":memory:":
-        raise ValueError("no backup for an in-memory database: it has no file to copy")
-    return SqliteBackup(path, directory)

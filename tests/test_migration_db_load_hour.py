@@ -1,4 +1,4 @@
-"""Migration 0124 (ADR 0036 point 4): the table of write-transaction counts per hour.
+"""Migration 0125 (ADR 0036 point 4): the table of write-transaction counts per hour.
 
 Expand only: upgrading adds one empty table and touches nothing else; downgrading drops it.
 """
@@ -21,11 +21,11 @@ def _tables(path: Path) -> set[str]:
 def test_upgrading_adds_one_empty_table_and_downgrading_removes_it(
     alembic_config: Config, tmp_path: Path
 ) -> None:
-    command.upgrade(alembic_config, "0123")
+    command.upgrade(alembic_config, "0124")
     path = tmp_path / "migrate.db"
     before = _tables(path)
 
-    command.upgrade(alembic_config, "0124")
+    command.upgrade(alembic_config, "0125")
 
     assert _tables(path) - before == {"db_load_hour"}
     with closing(sqlite3.connect(path)) as database:
@@ -34,5 +34,5 @@ def test_upgrading_adds_one_empty_table_and_downgrading_removes_it(
             "hour", "service", "writes", "busy", "wait_ms_total", "wait_ms_max", "buckets",
         ]  # fmt: skip
         assert database.execute("SELECT count(*) FROM db_load_hour").fetchone() == (0,)
-    command.downgrade(alembic_config, "0123")
+    command.downgrade(alembic_config, "0124")
     assert _tables(path) == before

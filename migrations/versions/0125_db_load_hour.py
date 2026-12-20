@@ -11,7 +11,7 @@ or writes it, so it keeps working on this schema and a restore into it loses not
 
 Downgrade drops the table. Nothing depends on it: the measurements start again.
 
-Revision ID: 0124
+Revision ID: 0125
 Revises: 0123
 """
 
@@ -22,8 +22,8 @@ from alembic import op
 
 from app.adapters.db.types import UTCDateTime
 
-revision: str = "0124"
-down_revision: str | None = "0123"
+revision: str = "0125"
+down_revision: str | None = "0124"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

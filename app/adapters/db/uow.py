@@ -2560,6 +2560,7 @@ async def locked_session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
     waited = 0.0
     busy = False
     began = False
+    finished: float | None = None
     try:
         async with engine.connect() as raw:
             started = perf_counter()  # the pool's delay is not the lock's
@@ -2577,10 +2578,11 @@ async def locked_session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
                         raise DomainError(ErrorCode.DATABASE_BUSY) from exc
                     raise
                 finally:
+                    finished = perf_counter()  # the lock is released; closing is not its time
                     waited = float(info.get(LOCK_WAIT_INFO, 0.0))
     finally:
         if started is not None and (began or busy):  # a failed start never held the lock
-            total = perf_counter() - started
+            total = (finished if finished is not None else perf_counter()) - started
             RECORDER.record(
                 wait_seconds=total if busy else waited,
                 held_seconds=max(total - waited, 0.0),
