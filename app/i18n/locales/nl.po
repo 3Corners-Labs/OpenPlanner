@@ -1666,6 +1666,18 @@ msgstr "Routeringswaarde voor het Genesys Cloud-werkitem"
 msgid "admin.field.genesys_routing_value_hint"
 msgstr "Genesys Cloud routeert hierop. Leeg: het webadres van de dienst."
 
+msgid "admin.contact_center.webex_calling_customer_assist"
+msgstr "Webex Calling Customer Assist"
+
+msgid "admin.field.webex_calling_destination"
+msgstr "Nummer van de Customer Assist-wachtrij"
+
+msgid "admin.field.webex_calling_destination_hint"
+msgstr "Het nummer dat de browser van de deelnemer belt, zoals ingeschakeld voor click-to-call in Control Hub."
+
+msgid "admin.field.webex_calling_routing_value"
+msgstr "Routeringswaarde (niet gebruikt door dit platform)"
+
 msgid "admin.field.contact_center_task_kind"
 msgstr "Soort taak in het contactcenter"
 
@@ -5023,6 +5035,15 @@ msgstr "Niet gevonden: geen geheim ingesteld, of het webhookadres bereikt OpenPl
 
 msgid "admin.integrations.outcome.network_refused"
 msgstr "Geweigerd om het netwerk: voor dit adres geldt een lijst met toegestane netwerken. Die bevat de reeksen van het platform, niet het adres van deze server, dus deze test kan daar niet slagen; de afleveringen van het platform zelf wel."
+
+msgid "admin.integrations.outcome.portal_refuses"
+msgstr "De naam van de portal serveert geen webhooks, zoals het hoort."
+
+msgid "admin.integrations.outcome.portal_serves"
+msgstr "De naam van de portal serveert nog steeds /webhooks/*: de webhookhost is niet de enige naam die webhooks aanneemt. Laat de naam van de portal ze met een 404 weigeren (de regel van de proxy, docs/install.md, of die van uw eigen proxy)."
+
+msgid "admin.integrations.delivery.seen"
+msgstr "De applicatie zag de aanroep komen van {address}. Een lijst met toegestane netwerken moet dit adres bevatten, of het adres van de keten ervoor, zodra die het doorgeeft."
 
 msgid "admin.integrations.outcome.rate_limited"
 msgstr "Te veel verzoeken; probeer het over een minuut opnieuw."

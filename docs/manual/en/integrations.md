@@ -126,6 +126,12 @@ does not reach OpenPlanner, a tunnel or proxy error, or an address that cannot b
 The button **Test delivery** sends the events again; on the command line `python -m app.cli
 webhooks-health` does the same. Without a webhook secret the address is disabled and there is
 nothing to test: the **Webhooks** card then names the variable to set in the environment.
+A delivered signed test event also shows the address the application saw the call come from:
+read it before you rely on a list of allowed networks, because the list must hold the address the
+chain in front of the application keeps (`docs/runbook.md`, *Webhooks behind your own proxy or
+ingress*). When the webhooks have a name of their own, one more line asks the portal's name for
+the video platform's address with a wrong signature: it must not serve webhooks, and a failure
+there means the portal's name still takes them.
 When the webhook address is not https, this card shows a warning: Webex and WxCC only call
 public https addresses, so they do not deliver there, even when the test passes.
 
