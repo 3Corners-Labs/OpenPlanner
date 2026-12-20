@@ -13021,6 +13021,123 @@ msgstr "Vaardigheden en capaciteit"
 msgid "admin.skills_capacity.lead"
 msgstr "Vaardigheden bepalen wie een verzoek mag oppakken; capaciteitspools bepalen waaruit de tijd komt. Beide beheert u hier."
 
+msgid "admin.skills_capacity.see_chain"
+msgstr "Bekijk hoe het samenhangt"
+
+msgid "admin.chain.title"
+msgstr "Hoe het samenhangt"
+
+msgid "admin.chain.lead"
+msgstr "Per dienst: welke flows er zijn, uit welke pool ze putten, welke vaardigheden ze vragen en wat het contact center ontvangt. Dit overzicht toont wat is ingericht en schrijft geen opzet voor."
+
+msgid "admin.chain.back"
+msgstr "Terug naar vaardigheden en capaciteit"
+
+msgid "admin.chain.sent.heading"
+msgstr "Wat een contact center ontvangt"
+
+msgid "admin.chain.sent.lead"
+msgstr "Bij een flow die naar het contact center gaat, krijgt het platform deze flowvariabelen mee om verder te routeren. Wat het platform ermee doet, bepaalt de organisatie in de eigen flow daar."
+
+msgid "admin.chain.sent.group"
+msgstr "De routeringswaarde van de dienst: waarmee de flow van het platform de wachtrij kiest."
+
+msgid "admin.chain.sent.skills"
+msgstr "De contact-center-codes van de vaardigheden die de afspraak vraagt, gesorteerd en kommagescheiden. Alle codes zijn tegelijk nodig (en, niet of). Afwezig als er geen vaardigheid nodig is."
+
+msgid "admin.chain.sent.interaction"
+msgstr "De soort contact (telefoon, op locatie, geen). Alleen bij een andere soort dan video."
+
+msgid "admin.chain.sent.mapped_term"
+msgstr "Gekoppelde variabelen"
+
+msgid "admin.chain.sent.mapped"
+msgstr "De variabelen die de dienst zelf koppelt aan onderwerpen en voorkeuren (taal, kanaal), met de waarde per code."
+
+msgid "admin.chain.routing_value"
+msgstr "Routeringswaarde (openplannerGroup):"
+
+msgid "admin.chain.table"
+msgstr "Flows van {service}"
+
+msgid "admin.chain.col.flow"
+msgstr "Flow"
+
+msgid "admin.chain.col.reached"
+msgstr "Bereikbaar via"
+
+msgid "admin.chain.col.pool"
+msgstr "Pool"
+
+msgid "admin.chain.col.needs"
+msgstr "Vraagt om"
+
+msgid "admin.chain.col.goes_to"
+msgstr "Gaat naar"
+
+msgid "admin.chain.col.received"
+msgstr "Wat het contact center ontvangt"
+
+msgid "admin.chain.col.open"
+msgstr "Open punten"
+
+msgid "admin.chain.none"
+msgstr "Geen"
+
+msgid "admin.chain.no_skills"
+msgstr "Geen vaardigheden"
+
+msgid "admin.chain.subject_adds"
+msgstr "Onderwerp {subject} voegt toe: {skills}"
+
+msgid "admin.chain.subject_sends"
+msgstr "Onderwerp {subject}:"
+
+msgid "admin.chain.not_sent"
+msgstr "niet meegestuurd"
+
+msgid "admin.chain.own_queue"
+msgstr "Niets: het werk blijft in de eigen wachtrij"
+
+msgid "admin.chain.nothing_open"
+msgstr "Niets open"
+
+msgid "admin.chain.no_flows"
+msgstr "Deze dienst heeft nog geen flow."
+
+msgid "admin.chain.mappings"
+msgstr "Gekoppelde variabelen"
+
+msgid "admin.chain.no_values"
+msgstr "geen waarden"
+
+msgid "admin.chain.no_services"
+msgstr "U ziet geen diensten van deze organisatie."
+
+msgid "admin.chain.unused.heading"
+msgstr "Niet gebruikt door een flow"
+
+msgid "admin.chain.unused.lead"
+msgstr "Dit is geen fout: een vaardigheid of pool kan klaarstaan voor later, of voor een flow van een dienst die u niet ziet."
+
+msgid "admin.chain.unused.skills"
+msgstr "Vaardigheden"
+
+msgid "admin.chain.unused.pools"
+msgstr "Pools"
+
+msgid "admin.chain.unused.none"
+msgstr "Geen"
+
+msgid "admin.chain.hint.skill_unmapped"
+msgstr "Vaardigheid {skill} heeft geen contact-center-code."
+
+msgid "admin.chain.hint.pool_lacks_skill"
+msgstr "De pool garandeert {skill} niet."
+
+msgid "admin.chain.hint.no_pool"
+msgstr "De flow heeft geen pool."
+
 msgid "admin.skills_capacity.back"
 msgstr "Terug naar vaardigheden en capaciteit"
 

@@ -7,6 +7,7 @@
 {% include "admin/_organisation_header.html" %}
 <h2 class="section-title">{{ _("admin.tab.skills_capacity") }}</h2>
 <p>{{ _("admin.skills_capacity.lead") }}</p>
+<p><a href="/admin/organisations/{{ organisation.slug }}/skills/chain">{{ _("admin.skills_capacity.see_chain") }}</a></p>
 {% if done %}<div class="alert alert--success" role="status"><p>{{ done }}</p></div>{% endif %}
 {% include "_error_summary.html" %}
 <section class="card" id="{{ skills_anchor }}" aria-labelledby="skills-heading">
