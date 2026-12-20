@@ -687,6 +687,9 @@ class Settings(BaseSettings):
     # production only with a window set.
     update_line: str = ""
     update_window: str = ""
+    # ADR 0142 (class C): where the release notes for readers are. The updates page links
+    # every offered version to its heading there. Empty: no link, the release on GitHub only.
+    release_notes_url: str | None = "https://openplanner.nl/release-notes/"
     # ADR 0116 point 6 (class B, build: baked into the image next to APP_VERSION): a database
     # last run by an older version must upgrade through this stop first. It applies only to
     # images at or above it, so images before 1.0.0 know no stop.

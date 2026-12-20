@@ -4357,6 +4357,9 @@ msgstr "De boekingspagina's zijn tijdens de update enkele seconden niet bereikba
 msgid "admin.updates.release_notes"
 msgstr "Wat is er nieuw (release notes)"
 
+msgid "admin.updates.release_page"
+msgstr "Deze versie op GitHub"
+
 msgid "admin.updates.choose_lead"
 msgstr "Kies hieronder welke versie je installeert; de nieuwste staat bovenaan. Terug naar een oudere versie kan alleen via Vorige versie terugzetten."
 
@@ -4725,10 +4728,10 @@ msgid "help.releases.title"
 msgstr "Release notes"
 
 msgid "help.releases.lead"
-msgstr "Wat er in elke versie van OpenPlanner is veranderd, tot en met de versie die hier draait."
+msgstr "Wat er per versie nieuw, verbeterd en opgelost is, tot en met de versie die hier draait."
 
 msgid "help.releases.english"
-msgstr "De release notes worden in het Engels geschreven en staan hieronder in het Engels."
+msgstr "De changelog van oudere versies is in het Engels geschreven."
 
 msgid "help.releases.versions"
 msgstr "Versies"
@@ -4743,13 +4746,37 @@ msgid "help.releases.released"
 msgstr "Uitgebracht op {date}"
 
 msgid "help.releases.candidate"
-msgstr "Dit is een releasekandidaat. Wat er sinds de laatste release is veranderd, staat hier zodra de release is geschreven."
+msgstr "Deze releasekandidaat bracht zelf geen notities. Wat de eerdere kandidaten brachten, staat hieronder."
 
 msgid "help.releases.none"
 msgstr "Bij deze versie zijn geen notities geschreven."
 
 msgid "help.releases.missing"
 msgstr "Deze installatie bevat geen release notes."
+
+msgid "help.releases.kind.upgrade"
+msgstr "Let op bij het bijwerken"
+
+msgid "help.releases.kind.new"
+msgstr "Nieuw"
+
+msgid "help.releases.kind.improved"
+msgstr "Verbeterd"
+
+msgid "help.releases.kind.fixed"
+msgstr "Opgelost"
+
+msgid "help.releases.kind.security"
+msgstr "Beveiliging"
+
+msgid "help.releases.kind.known"
+msgstr "Bekende problemen"
+
+msgid "help.releases.changelog"
+msgstr "Volledige changelog van deze versie (Engels)"
+
+msgid "help.releases.public"
+msgstr "Alle versies, ook nieuwere dan deze installatie, op de website"
 
 msgid "help.components.title"
 msgstr "Open-sourcecomponenten"
@@ -6849,6 +6876,9 @@ msgstr "Alleen één minorversie volgen (X.Y)"
 
 msgid "settings.field.update_window.label"
 msgstr "Venster voor automatische updates"
+
+msgid "settings.field.release_notes_url.label"
+msgstr "Adres van de publieke release notes"
 
 msgid "settings.field.time_format.label"
 msgstr "Tijdnotatie"

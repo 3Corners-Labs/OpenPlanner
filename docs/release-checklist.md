@@ -33,7 +33,10 @@ copy the checklist into the release PR's conversation or an issue titled `Releas
 
 ## B. Documentation (same PR as the release, or earlier)
 
-- [ ] `CHANGELOG.md`: `## Unreleased` reads as release notes; nothing is listed that is not built.
+- [ ] Release notes (ADR 0142): `docs/release-notes/X.Y.Z.toml` in the release PR reads well in
+      Dutch and English, every *upgrade* note says what to do, nothing is listed that is not
+      built. `CHANGELOG.md` is written from it by the release PR; correct the notes file, not
+      the changelog.
 - [ ] `README.md`: opening, *What it does today*, *On the roadmap*, *Status*, quick start.
 - [ ] `docs/try-it.md`, `docs/install.md`, `docs/runbook.md`: version numbers in examples
       (`git clone --branch vX.Y.Z`), steps still true. Run `./scripts/try.sh reset && ./scripts/try.sh`

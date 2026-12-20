@@ -160,6 +160,18 @@ their own (two Alembic heads, two ADRs with one number) cannot both land. The qu
 the full lane, so a pull request that was green on the fast lane can still be sent back from
 there.
 
+## Release notes
+
+A pull request that changes what an installation does (title `feat`, `fix`, `security` or
+`perf`) adds one file `docs/release-notes/unreleased/<name>.toml` with a note in Dutch and
+English for the person who runs or uses an installation; `docs/release-notes/README.md` says
+how to write one. A change nobody outside the repository notices says
+`Release note: none (reason)` in the description instead. CI checks it
+(`python -m scripts.release_notes check`). The notes appear per release candidate on
+`openplanner.nl/release-notes/` and in the portal under *Help → Release notes*; the release
+pull request gathers them into the release's file and writes `CHANGELOG.md` from them
+(ADR 0142). Do not edit `CHANGELOG.md` by hand.
+
 ## Releases
 
 A merge to `main` is no release. Releases follow ADR 0052 and run as the `release` workflow

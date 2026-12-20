@@ -184,6 +184,7 @@ from the rows below.
   roadmap rows for the widget, audit shipping, maintenance mode, roles and logging are done.
   `docs/HANDOVER.md` no longer says the build has not started. `docs/backlog-admin-portal-refresh.md`
   has a Status column like the other backlogs.
+| 0142 | Release notes for readers, per version and per release candidate | BUILT | steps 0 and 1 in the PR that adds it (#PRNUM): `app/domain/release_notes.py`, `app/adapters/release_notes.py`, `scripts/release_notes.py` (`check`, `stamps`, `announce`) with the step `release notes` in `ci.yml`, the notes gathered by `scripts/release_pr.py prepare`, the candidate's and release's text in `main.yml`, `site/templates/release-notes.html` built by `scripts/build_site.py` with its live part in `site/static/site.js`, `app/web/release_notes.py` and `app/admin/templates/admin/help_release_notes.html`, the links on `app/admin/templates/admin/updates.html`, the setting `release_notes_url`, `docs/release-notes/` (0.1.0 to 0.6.0, rc.14 to rc.86); `tests/domain/test_release_notes.py`, `tests/scripts/test_release_notes.py`, `tests/scripts/test_build_site.py`, `tests/admin/test_help_routes.py` | – (the public page appears with the website's next deploy, at 0.7.0, ADR 0113) |
 
 ## Not decided by code
 

@@ -109,6 +109,14 @@ jobs:
           else
             echo "::notice::no release candidate: a later merge is already a candidate, or the last release tag is not published yet"
           fi
+      # ADR 0142: which candidate first carried each unreleased release note, read from the
+      # tags; the image ships the file (docs/release-notes/stamps.json) for the help's page.
+      - name: stamp the release notes with their candidates
+        if: steps.candidate.outputs.version != ''
+        env:
+          VERSION: ${{ steps.candidate.outputs.version }}
+        # CI read every file before the merge; a failure here must not hold a candidate back.
+        run: python3 -m scripts.release_notes stamps --next "$VERSION" || echo "::warning::the release notes were not stamped; the image shows them without their candidates"
       - id: publish
         if: steps.candidate.outputs.version != ''
         uses: ./.github/actions/publish-image
@@ -160,8 +168,15 @@ jobs:
           # The checkout's own header carries GITHUB_TOKEN; empty it so the app's token is used.
           git -c "http.https://github.com/.extraheader=" \
             push "https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/v$VERSION"
+          # ADR 0142: the candidate's text opens with its release notes for readers, which the
+          # website reads; without notes it is GitHub's list of pull requests alone.
+          # The tag is pushed: a failure here must not leave it without its pre-release.
+          python3 -m scripts.release_notes announce --version "$VERSION" > "$RUNNER_TEMP/notes.md" \
+            || { echo "::warning::no release notes in the text of v$VERSION"; : > "$RUNNER_TEMP/notes.md"; }
+          notes=()
+          [ ! -s "$RUNNER_TEMP/notes.md" ] || notes=(--notes-file "$RUNNER_TEMP/notes.md")
           gh release create "v$VERSION" sbom.cdx.json sbom-proxy.cdx.json --prerelease --verify-tag \
-            --generate-notes --title "v$VERSION (release candidate)"
+            --generate-notes "${notes[@]}" --title "v$VERSION (release candidate)"
 
   publish:
     name: build, push and sign the release (application and proxy images)
@@ -268,6 +283,12 @@ jobs:
           # ADR 0116: a patch from a line is never GitHub's latest release.
           LATEST: ${{ steps.where.outputs.latest }}
         run: |
+          # ADR 0142: the release's text opens with its release notes for readers, above the
+          # verify commands.
+          python3 -m scripts.release_notes announce --version "$VERSION" > announcement.md \
+            || { echo "::warning::no release notes in the text of $GITHUB_REF_NAME"; : > announcement.md; }
+          [ ! -s release-notes.md ] || cat release-notes.md >> announcement.md
+          mv announcement.md release-notes.md
           notes=()
           [ ! -s release-notes.md ] || notes=(--notes-file release-notes.md)
           gh release create "$GITHUB_REF_NAME" --latest="$LATEST" sbom.cdx.json sbom-proxy.cdx.json \
@@ -381,6 +402,8 @@ jobs:
       publish: ${{ steps.minor.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # the release notes page reads each note's candidate from the tags
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: ${{ env.UV_VERSION }}

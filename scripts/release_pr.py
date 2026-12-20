@@ -10,9 +10,11 @@ number is here and tested in ``tests/scripts/test_release_pr.py``:
   ``key=value`` lines for ``$GITHUB_OUTPUT``.
 - ``prepare --version X.Y.Z --body FILE [--base release/X.Y]``: sets the version in
   ``pyproject.toml`` and ``uv.lock``, the version and the date in ``publiccode.yml`` (ADR 0054),
-  moves *Unreleased* in ``CHANGELOG.md`` under ``## X.Y.Z (date)``, takes over the released
-  sections of every maintenance line on ``origin`` that ``main`` lacks, and writes the pull
-  request body, the PR template filled in, to ``FILE``.
+  gathers the unreleased release notes into ``docs/release-notes/X.Y.Z.toml`` and writes them
+  into *Unreleased* in ``CHANGELOG.md`` (ADR 0142), moves *Unreleased* under
+  ``## X.Y.Z (date)``, takes over the released sections and the release notes files of every
+  maintenance line on ``origin`` that ``main`` lacks, and writes the pull request body, the PR
+  template filled in, to ``FILE``.
 - ``tag-check --version X.Y.Z [--ref release/X.Y]``: finds the squash-merged release PR on
   ``origin/main`` (or on the version's own line), checks that
   ``pyproject.toml`` at that commit says the version and that the tag does not exist yet, and
@@ -33,6 +35,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from app.domain import changelog
+from scripts import release_notes
 from scripts.adr_tables import overview_rows
 from scripts.release_plan import (
     MAIN,
@@ -323,6 +326,9 @@ def _prepare(args: argparse.Namespace) -> None:
     parse_version(version)
     previous = last_release()
     subjects = [message.splitlines()[0] for message in messages_since(previous)]
+    target = Target.from_ref(args.base)
+    notes = release_notes.freeze(version, date)
+    _take_line_notes(target)
     for name, edit in (
         ("pyproject.toml", bump_pyproject),
         ("uv.lock", bump_lock),
@@ -330,7 +336,8 @@ def _prepare(args: argparse.Namespace) -> None:
         (
             "CHANGELOG.md",
             lambda text, v: merge_changelogs(
-                release_changelog(text, v, date), _line_changelogs(Target.from_ref(args.base))
+                release_changelog(changelog.with_notes(text, notes), v, date),
+                _line_changelogs(target),
             ),
         ),
     ):
@@ -346,16 +353,31 @@ def _prepare(args: argparse.Namespace) -> None:
     sys.stdout.write(f"prepared v{version} ({date}); body in {args.body}\n")
 
 
-def _line_changelogs(target: Target) -> list[str]:
-    """Return ``CHANGELOG.md`` of every maintenance line on ``origin`` (ADR 0116 point 3).
+def _line_refs(target: Target) -> list[str]:
+    """Return the maintenance lines on ``origin`` (ADR 0116 point 3), for a release on ``main``.
 
-    Only for a release on ``main``: a line's file already holds its own sections and takes no
-    other line's.
+    A release on a line takes nothing from another line: its files already hold its own.
     """
     if target.line is not None:
         return []
     refs = git("for-each-ref", "--format=%(refname:short)", "refs/remotes/origin/release/")
-    return [git("show", f"{ref}:CHANGELOG.md") for ref in refs.split() if Target.from_ref(ref).line]
+    return [ref for ref in refs.split() if Target.from_ref(ref).line]
+
+
+def _line_changelogs(target: Target) -> list[str]:
+    """Return ``CHANGELOG.md`` of every maintenance line on ``origin``."""
+    return [git("show", f"{ref}:CHANGELOG.md") for ref in _line_refs(target)]
+
+
+def _take_line_notes(target: Target) -> None:
+    """Copy the release notes files of the lines' releases that ``main`` lacks (ADR 0142)."""
+    folder = release_notes.NOTES.as_posix()
+    for ref in _line_refs(target):
+        for name in git("ls-tree", "--name-only", ref, f"{folder}/").splitlines():
+            path = Path(name)
+            if path.suffix == ".toml" and not path.exists():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(git("show", f"{ref}:{name}"), encoding="utf-8")
 
 
 def _tag_check(args: argparse.Namespace) -> None:

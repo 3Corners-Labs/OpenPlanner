@@ -387,3 +387,90 @@ def test_the_next_release_on_main_takes_over_the_lines_changelog(
     changelog = (released / "CHANGELOG.md").read_text()
     assert "- A thing.\n\n## 0.3.1 (2026-11-09)\n\n- The security fix.\n\n## 0.3.0" in changelog
     assert changelog.index("## 0.3.1") < changelog.index("## 0.3.0")
+
+
+# The release notes of ADR 0142: gathered by the release, written into the changelog.
+
+NOTE = '[[note]]\nkind = "fixed"\nnl = "De lijst klopt weer."\nen = "The list is right again."\n'
+LINE_NOTES = (
+    'version = "0.3.1"\nreleased = 2026-11-09\n\n'
+    '[[note]]\nkind = "security"\nnl = "Strenger."\nen = "Stricter."\n'
+)
+
+
+def _noted(git: Git, repo: Path) -> None:
+    """Merge one pull request that brings a release note."""
+    folder = repo / "docs" / "release-notes" / "unreleased"
+    folder.mkdir(parents=True)
+    (folder / "the-list.toml").write_text(NOTE)
+    commit_all(git, "fix: the list (#31)")
+
+
+def test_prepare_gathers_the_notes_into_the_release_and_the_changelog(
+    git: Git, released: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _noted(git, released)
+
+    code = main(["prepare", "--version", "0.4.0", "--body", "body.md", "--date", "2026-11-02"])
+
+    assert code == 0, capsys.readouterr().err
+    notes = released / "docs" / "release-notes"
+    assert list((notes / "unreleased").glob("*.toml")) == []
+    frozen = (notes / "0.4.0.toml").read_text()
+    assert 'version = "0.4.0"\nreleased = 2026-11-02\n' in frozen
+    assert 'en = "The list is right again."' in frozen
+    assert "pr = 31" in frozen, "the pull request that brought the note stays with it"
+    changelog = (released / "CHANGELOG.md").read_text()
+    section = changelog.split("## 0.4.0 (2026-11-02)")[1].split("## 0.3.0")[0]
+    assert "### Fixed\n\n- The list is right again. (#31)" in section
+    assert "### Fixed" not in changelog.split("## 0.4.0")[0], "Unreleased starts empty again"
+
+
+def test_the_next_release_on_main_takes_over_the_lines_notes(
+    git: Git, released: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cut_line(git, released, "0.3", "v0.3.0")
+    notes = released / "docs" / "release-notes"
+    notes.mkdir(parents=True)
+    (notes / "0.3.1.toml").write_text(LINE_NOTES)
+    (notes / "README.md").write_text("The line's guide.\n")
+    commit_all(git, "chore(release): v0.3.1 (#23)")
+    git("update-ref", "refs/remotes/origin/release/0.3", "HEAD")
+    git("switch", "-q", "main")
+
+    code = main(["prepare", "--version", "0.4.0", "--body", "body.md", "--date", "2026-11-20"])
+
+    assert code == 0, capsys.readouterr().err
+    assert (notes / "0.3.1.toml").read_text() == LINE_NOTES
+    assert not (notes / "README.md").exists(), "only the notes of a release come over"
+
+
+def test_a_release_on_a_line_takes_nothing_from_another_line(
+    git: Git, released: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cut_line(git, released, "0.3", "v0.3.0")
+    notes = released / "docs" / "release-notes"
+    notes.mkdir(parents=True)
+    (notes / "0.3.1.toml").write_text(LINE_NOTES)
+    commit_all(git, "chore(release): v0.3.1 (#23)")
+    git("update-ref", "refs/remotes/origin/release/0.3", "HEAD")
+    git("update-ref", "refs/remotes/origin/release/0.2", "HEAD")
+    (notes / "0.3.1.toml").unlink()
+    commit_all(git, "fix: something on the line")
+
+    code = main(
+        [
+            "prepare",
+            "--version",
+            "0.3.2",
+            "--base",
+            "release/0.3",
+            "--body",
+            "body.md",
+            "--date",
+            "2026-11-21",
+        ]
+    )
+
+    assert code == 0, capsys.readouterr().err
+    assert not (notes / "0.3.1.toml").exists()

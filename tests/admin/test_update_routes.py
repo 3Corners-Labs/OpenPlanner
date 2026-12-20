@@ -22,7 +22,7 @@ from app.domain.updates import (
     Version,
 )
 from app.web.static_assets import ASSETS
-from tests.support.admin_site import ORG_ADMIN, SAME_ORIGIN, SUPER, Site
+from tests.support.admin_site import ORG_ADMIN, SAME_ORIGIN, SUPER, Site, set_settings
 from tests.support.domain import NOW
 
 RELEASE = Release(Version(1, 4, 0), "https://github.com/acme/openplanner/releases/tag/v1.4.0")
@@ -604,3 +604,31 @@ async def test_posting_a_locked_channel_is_refused(site: Site) -> None:
         CHANNEL_POST, data={"update_channel": "rc"}, headers=SAME_ORIGIN
     )
     assert refused.status_code == 409
+
+
+@pytest.mark.usefixtures("listed")
+async def test_every_offered_version_links_to_its_notes_on_the_public_page(site: Site) -> None:
+    """ADR 0142: the notes for readers are one click away, next to the release on GitHub."""
+    await site.login_as(SUPER)
+
+    page = (await site.client.get("/admin/updates")).text
+
+    assert 'href="https://openplanner.nl/release-notes/#v1.4.0"' in page
+    assert 'href="https://openplanner.nl/release-notes/#v1.3.1"' in page
+    assert "Wat is er nieuw (release notes)" in page
+    assert page.count("Deze versie op GitHub") == 2
+    assert f'href="{RELEASE.url}"' in page
+
+
+@pytest.mark.usefixtures("released")
+async def test_without_a_public_page_the_release_on_github_is_the_only_link(site: Site) -> None:
+    await site.login_as(SUPER)
+    with_page = (await site.client.get("/admin/updates")).text
+    set_settings(site, release_notes_url=None)
+
+    without = (await site.client.get("/admin/updates")).text
+
+    assert 'href="https://openplanner.nl/release-notes/#v1.4.0"' in with_page
+    assert "openplanner.nl/release-notes" not in without
+    assert "Deze versie op GitHub" not in without
+    assert f'href="{RELEASE.url}"' in without

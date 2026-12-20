@@ -4357,6 +4357,9 @@ msgstr "The booking pages are unavailable for a few seconds during the update. C
 msgid "admin.updates.release_notes"
 msgstr "What is new (release notes)"
 
+msgid "admin.updates.release_page"
+msgstr "This version on GitHub"
+
 msgid "admin.updates.choose_lead"
 msgstr "Choose below which version to install; the newest is first. Going back to an older version is only possible with Restore the previous version."
 
@@ -4725,10 +4728,10 @@ msgid "help.releases.title"
 msgstr "Release notes"
 
 msgid "help.releases.lead"
-msgstr "What changed in each version of OpenPlanner, up to the version that runs here."
+msgstr "What is new, improved and fixed per version, up to the version that runs here."
 
 msgid "help.releases.english"
-msgstr "The release notes are written in English."
+msgstr "The changelog of older versions is written in English."
 
 msgid "help.releases.versions"
 msgstr "Versions"
@@ -4743,13 +4746,37 @@ msgid "help.releases.released"
 msgstr "Released on {date}"
 
 msgid "help.releases.candidate"
-msgstr "This is a release candidate. What changed since the last release is listed here once the release is written."
+msgstr "This release candidate brought no notes of its own. What the earlier candidates brought is below."
 
 msgid "help.releases.none"
 msgstr "No notes were written for this version."
 
 msgid "help.releases.missing"
 msgstr "This installation contains no release notes."
+
+msgid "help.releases.kind.upgrade"
+msgstr "Before you update"
+
+msgid "help.releases.kind.new"
+msgstr "New"
+
+msgid "help.releases.kind.improved"
+msgstr "Improved"
+
+msgid "help.releases.kind.fixed"
+msgstr "Fixed"
+
+msgid "help.releases.kind.security"
+msgstr "Security"
+
+msgid "help.releases.kind.known"
+msgstr "Known issues"
+
+msgid "help.releases.changelog"
+msgstr "Full changelog of this version (English)"
+
+msgid "help.releases.public"
+msgstr "All versions, also newer than this installation, on the website"
 
 msgid "help.components.title"
 msgstr "Open-source components"
@@ -6849,6 +6876,9 @@ msgstr "Follow one minor only (X.Y)"
 
 msgid "settings.field.update_window.label"
 msgstr "Window for automatic updates"
+
+msgid "settings.field.release_notes_url.label"
+msgstr "Address of the public release notes"
 
 msgid "settings.field.time_format.label"
 msgstr "Time format"

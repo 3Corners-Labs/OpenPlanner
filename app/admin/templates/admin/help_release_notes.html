@@ -1,25 +1,46 @@
 {% extends "admin/layout.html" %}
 {% from "admin/_page_header.html" import page_header with context %}
+{% from "admin/_icons.html" import icon %}
 {% block title %}{{ _("help.releases.title") }} · {{ _("help.title") }} – {{ _("admin.title") }}{% endblock %}
 {% block content %}
 {{ page_header('/admin/help', _("help.title"), _("help.releases.title"), _("help.releases.title"), _("help.releases.lead")) }}
 {% include "admin/_help_running.html" %}
 {% if candidate_without_notes %}<p class="hint">{{ _("help.releases.candidate") }}</p>{% endif %}
+{% if public_page %}<p><a href="{{ public_page }}">{{ icon("external") }}<span>{{ _("help.releases.public") }}</span></a></p>{% endif %}
 {% if releases %}
-{% if locale != "en" %}<p class="hint">{{ _("help.releases.english") }}</p>{% endif %}
 <nav class="card" aria-labelledby="releases-toc">
   <h2 id="releases-toc">{{ _("help.releases.versions") }}</h2>
   <ul class="help-topics">
     {% for r in releases %}
-    <li><a href="#{{ r.notes.anchor }}">{{ r.notes.section.version or _("help.releases.unreleased") }}</a>{% if r.running %} <span class="chip">{{ _("help.releases.running") }}</span>{% endif %}</li>
+    <li><a href="#{{ r.notes.anchor }}">{{ r.notes.entry.version or _("help.releases.unreleased") }}</a>{% if r.running %} <span class="chip">{{ _("help.releases.running") }}</span>{% endif %}</li>
     {% endfor %}
   </ul>
 </nav>
 {% for r in releases %}
 <section class="card manual" aria-labelledby="{{ r.notes.anchor }}">
-  <h2 id="{{ r.notes.anchor }}">{{ r.notes.section.version or _("help.releases.unreleased") }}{% if r.running %} <span class="chip">{{ _("help.releases.running") }}</span>{% endif %}</h2>
+  <h2 id="{{ r.notes.anchor }}">{{ r.notes.entry.version or _("help.releases.unreleased") }}{% if r.running %} <span class="chip">{{ _("help.releases.running") }}</span>{% endif %}</h2>
   {% if r.released %}<p class="hint">{{ _("help.releases.released", date=r.released) }}</p>{% endif %}
-  {% if r.notes.html %}<div lang="en">{{ r.notes.html }}</div>{% else %}<p>{{ _("help.releases.none") }}</p>{% endif %}
+  {% for heading, texts in r.groups %}
+  <h3>{{ heading }}</h3>
+  <ul>
+    {% for text in texts %}
+    <li>{{ text }}</li>
+    {% endfor %}
+  </ul>
+  {% endfor %}
+  {# The hand-written changelog below a disclosure where the notes above it, or the
+     candidates below it, say the same for the reader (ADR 0142). #}
+  {% if r.notes.changelog and (r.groups or r.notes.entry.version is none) %}
+  <details>
+    <summary>{{ _("help.releases.changelog") }}</summary>
+    <div lang="en">{{ r.notes.changelog }}</div>
+  </details>
+  {% elif r.notes.changelog %}
+  {% if locale != "en" %}<p class="hint">{{ _("help.releases.english") }}</p>{% endif %}
+  <div lang="en">{{ r.notes.changelog }}</div>
+  {% elif not r.groups %}
+  <p>{{ _("help.releases.none") }}</p>
+  {% endif %}
 </section>
 {% endfor %}
 {% else %}
