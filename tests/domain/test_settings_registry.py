@@ -13,7 +13,9 @@ from app.domain.settings_registry import (
     SettingClass,
     bounds_text,
     lookup,
+    numeric_bounds,
     parse_rate,
+    rate_period,
     within_bounds,
 )
 
@@ -164,3 +166,11 @@ def test_label_and_hint_keys() -> None:
     assert spec.label_key == "settings.field.mail_from.label"
     assert spec.hint_key == "settings.field.mail_from.hint"
     assert spec.env == "MAIL_FROM"
+
+
+def test_numeric_bounds_and_rate_period_are_the_parts_of_bounds_text() -> None:
+    assert numeric_bounds(BY_KEY["rate_limit_bookings"]) == "1–30"
+    assert numeric_bounds(BY_KEY["database_max_mb"]) == "≥ 100"
+    assert numeric_bounds(BY_KEY["mail_from"]) == ""
+    assert rate_period(BY_KEY["rate_limit_bookings"]) == "hour"
+    assert rate_period(BY_KEY["worker_poll_seconds"]) is None

@@ -261,13 +261,26 @@ def bounds_text(spec: SettingSpec) -> str:
         return ", ".join(spec.choices)
     if spec.kind is Kind.URL and spec.https_only:
         return "https only"
+    text = numeric_bounds(spec)
+    if not text:
+        return ""
+    period = rate_period(spec)
+    text += f" per {period}" if period else ""
+    return f"empty or {text}" if spec.optional else text
+
+
+def numeric_bounds(spec: SettingSpec) -> str:
+    """Write the numeric portal bounds (``1–8``, ``≥ 100``); ``""`` when there are none."""
     if spec.minimum is None and spec.maximum is None:
         return ""
-    period = parse_rate(str(spec.default)) if spec.kind is Kind.RATE else None
     low, high = _number(spec.minimum), _number(spec.maximum)
-    text = f"{low}–{high}" if spec.maximum is not None else f"≥ {low}"
-    text += f" per {period[1]}" if period else ""
-    return f"empty or {text}" if spec.optional else text
+    return f"{low}–{high}" if spec.maximum is not None else f"≥ {low}"
+
+
+def rate_period(spec: SettingSpec) -> str | None:
+    """Return the period of a rate setting (``hour``), ``None`` for any other kind."""
+    parsed = parse_rate(str(spec.default)) if spec.kind is Kind.RATE else None
+    return parsed[1] if parsed else None
 
 
 def _number(value: float | None) -> str:

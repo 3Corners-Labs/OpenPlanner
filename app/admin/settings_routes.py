@@ -95,7 +95,10 @@ from app.domain.settings_registry import (
     LOG_LEVEL_MAX_EXPIRY_HOURS,
     Kind,
     SettingClass,
+    SettingSpec,
     Topic,
+    numeric_bounds,
+    rate_period,
 )
 from app.domain.settings_service import LOG_LEVEL, LOGIN_SUFFIX, SettingsService, editable
 from app.domain.tls import Finding
@@ -179,6 +182,7 @@ class SettingRow:
     adopted: bool = False
     boolean: bool = False
     notes: tuple[str, ...] = ()
+    bounds: str = ""
 
 
 @dataclass(frozen=True)
@@ -765,7 +769,33 @@ def setting_row_for(
         adopted=state.locked and state.spec.key in stored,
         boolean=state.spec.kind is Kind.BOOL,
         notes=notes,
+        bounds=_bounds(state.spec, locale),
     )
+
+
+RATE_PERIODS = {
+    "second": "admin.settings.bounds.per_second",
+    "minute": "admin.settings.bounds.per_minute",
+    "hour": "admin.settings.bounds.per_hour",
+    "day": "admin.settings.bounds.per_day",
+}
+"""Catalogue key of the unit a rate's bounds are counted in."""
+
+
+def _bounds(spec: SettingSpec, locale: RequestLocale) -> str:
+    """Write the portal bounds of a setting in the locale's words; ``""`` when it has none."""
+    _ = locale.gettext
+    if spec.choices:
+        return ", ".join(spec.choices)
+    if spec.kind is Kind.URL and spec.https_only:
+        return _("admin.settings.bounds.https_only")
+    text = numeric_bounds(spec)
+    if not text:
+        return ""
+    period = rate_period(spec)
+    if period:
+        text += " " + _(RATE_PERIODS[period])
+    return _("admin.settings.bounds.optional", bounds=text) if spec.optional else text
 
 
 def _value(state: SettingState, locale: RequestLocale) -> str:

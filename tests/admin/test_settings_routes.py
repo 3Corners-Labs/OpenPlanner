@@ -814,3 +814,57 @@ async def test_the_internal_root_is_offered_only_when_the_proxy_published_it(
     assert after.status_code == 200
     assert after.headers["content-type"].startswith("application/x-x509-ca-cert")
     assert "BEGIN CERTIFICATE" in after.text
+
+
+DETAILS = re.compile(r'<details class="more setting__details".*?</details>', re.S)
+
+
+def _row(page: str, key: str) -> str:
+    """Return the markup of one setting row, from its id to the next row."""
+    return next(part for part in page.split('id="setting-') if part.startswith(f'{key}"'))
+
+
+async def test_a_row_keeps_source_and_bounds_behind_technical_details(site: Site) -> None:
+    await site.login_as(SUPER)
+    page = (await site.client.get("/admin/settings/values")).text
+
+    row = _row(page, "admin_session_hours")
+    (details,) = DETAILS.findall(row)
+    visible = DETAILS.sub("", row)
+
+    assert "Technische gegevens" in details
+    assert "Standaardwaarde" in details  # the source
+    assert "Standaardwaarde" not in visible
+    assert "1–8" in details  # the portal bounds
+    assert "<code>ADMIN_SESSION_HOURS</code>" in visible  # the name stays visible
+    assert "Sessieduur beheerportaal" in visible
+
+
+async def test_bounds_are_written_in_words_of_the_locale(site: Site) -> None:
+    await site.login_as(SUPER)
+    page = (await site.client.get("/admin/settings/values?lang=en")).text
+
+    (details,) = DETAILS.findall(_row(page, "rate_limit_bookings"))
+
+    assert "Technical details" in details
+    assert "1–30 per hour" in details
+
+
+async def test_an_ignored_portal_value_stays_visible_next_to_the_details(site: Site) -> None:
+    await _store(site, rate_limit_bookings='"99/hour"')
+    await site.login_as(SUPER)
+    page = (await site.client.get("/admin/settings/values")).text
+
+    visible = DETAILS.sub("", _row(page, "rate_limit_bookings"))
+
+    assert "Opgeslagen waarde voldoet niet aan de regels en wordt genegeerd" in visible
+
+
+@pytest.mark.usefixtures("lock_session_hours")
+async def test_a_lock_stays_visible_next_to_the_details(site: Site) -> None:
+    await site.login_as(SUPER)
+    page = (await site.client.get("/admin/settings/values")).text
+
+    visible = DETAILS.sub("", _row(page, "admin_session_hours"))
+
+    assert "Vastgezet door de beheerder van de server" in visible

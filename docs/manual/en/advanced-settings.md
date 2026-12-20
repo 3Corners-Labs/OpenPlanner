@@ -233,8 +233,12 @@ settings do not apply, and the tab says so.
 
 ## Platform settings
 
-Below System status, every setting of the platform is listed by topic, with its current value
-and its source:
+Below System status, every setting of the platform is listed by topic, with its label, the
+name of its variable and its current value. Under **Technical details** at each row you find the
+source and the bounds the portal accepts (for example *1–30 per hour*). The details are closed by
+default and work without a script. The lock by the server operator, a value outside the bounds and
+a value the portal ignores stay in view, because they ask for an action or explain why a field
+cannot be changed. The source is one of:
 
 - **Default**: the value the software ships with.
 - **Admin portal**: a value set in the portal.
