@@ -2315,7 +2315,7 @@ msgid "admin.integrations.step.group"
 msgstr "Per group: Check integration on the group's settings, with a probe meeting and a probe task from start to end."
 
 msgid "admin.integrations.step.organisation"
-msgstr "Per organisation: email, SMS, the contact center and the alerts to the team are on the organisation's Integrations tab, with steps of their own."
+msgstr "Per organisation: the Webex connection, the contact center, email, SMS and the alerts to the team are on the organisation's Integrations tab, with steps of their own. The overview Integrations per organisation shows their state."
 
 msgid "admin.org_integrations.title"
 msgstr "Integrations"
@@ -3055,12 +3055,6 @@ msgstr "Message texts"
 
 msgid "admin.done.texts_saved"
 msgstr "The texts have been saved. New messages use them straight away."
-
-msgid "admin.channels.title"
-msgstr "Message channels"
-
-msgid "admin.integrations.channels_lead"
-msgstr "Mail server and SMS service per organisation. Choose an organisation to configure them."
 
 msgid "admin.channels.email"
 msgstr "Email (SMTP)"
@@ -14717,6 +14711,27 @@ msgstr "The call had no address"
 
 msgid "admin.overview.widget.status.paused"
 msgstr "{count} address(es) paused"
+
+msgid "admin.integrations.overview"
+msgstr "Integrations per organisation"
+
+msgid "admin.integrations.overview_lead"
+msgstr "The state of each service per organisation. Through the installation (for now): the organisation still uses the installation's Service App or contact center, which a later version no longer offers. Choose an organisation to set up and test its integrations."
+
+msgid "admin.integrations.overview_none"
+msgstr "There is no organisation yet."
+
+msgid "admin.integrations.overview.fallback"
+msgstr "Through the installation"
+
+msgid "admin.integrations.overview.webex"
+msgstr "Webex connection"
+
+msgid "admin.integrations.overview.contact_center"
+msgstr "Contact center"
+
+msgid "admin.integrations.overview.alert_bot"
+msgstr "Webex bot"
 
 msgid "admin.integrations.paused"
 msgstr "Paused addresses"

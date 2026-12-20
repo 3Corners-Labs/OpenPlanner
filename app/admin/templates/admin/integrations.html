@@ -15,7 +15,7 @@
   ("#registrations", _("admin.integrations.step.registrations")),
   ("#delivery", _("admin.integrations.step.delivery")),
   ("#groups", _("admin.integrations.step.group")),
-  ("#channels", _("admin.integrations.step.organisation")),
+  ("#organisations", _("admin.integrations.step.organisation")),
 ]) }}
 {% if view.refresh_expiring_soon %}
 <div class="alert alert--error" role="alert"><p>{{ _("admin.integrations.refresh_warning", date=view.refresh_expires) }}</p></div>
@@ -29,27 +29,31 @@
     <div><dt>{{ _("admin.integrations.wxcc") }}</dt><dd>{% if view.wxcc %}<span class="chip chip--success">{{ _("admin.group.connected") }}</span>{% else %}<span class="chip">{{ _("admin.group.not_connected") }}</span>{% endif %}</dd></div>
   </dl>
 </section>
-<section class="card" id="channels" aria-labelledby="channels-heading">
+<section class="card" id="organisations" aria-labelledby="organisations-heading">
   <div class="card__header">
-    <h2 id="channels-heading">{{ _("admin.channels.title") }}</h2>
-    <p class="card__lead">{{ _("admin.integrations.channels_lead") }}</p>
+    <h2 id="organisations-heading">{{ _("admin.integrations.overview") }}</h2>
+    <p class="card__lead">{{ _("admin.integrations.overview_lead") }}</p>
   </div>
-  <div class="table-scroll">
+  {% if overview.rows %}
+  <div class="table-scroll" role="region" aria-labelledby="organisations-heading" tabindex="0">
   <table class="data-table">
-    <caption class="visually-hidden">{{ _("admin.channels.title") }}</caption>
-    <thead><tr><th scope="col">{{ _("admin.field.organisation") }}</th><th scope="col">{{ _("admin.channels.email") }}</th><th scope="col">{{ _("admin.channels.sms") }}</th></tr></thead>
+    <caption class="visually-hidden">{{ _("admin.integrations.overview") }}</caption>
+    <thead><tr><th scope="col">{{ _("admin.field.organisation") }}</th>{% for service in overview.services %}<th scope="col">{{ service }}</th>{% endfor %}</tr></thead>
     <tbody>
-      {% for overview in channels %}
+      {% for row in overview.rows %}
       <tr>
-        <th scope="row"><a href="/admin/organisations/{{ overview.organisation.slug }}/integrations">{{ overview.organisation.name }}</a></th>
-        {% for channel in overview.channels.values() %}
-        <td>{% if channel and channel.ready %}<span class="chip chip--success">{{ _("admin.channels.ready") }}</span>{% elif channel %}<span class="chip chip--warning">{{ _("admin.channels.secret_missing") }}</span>{% else %}<span class="chip">{{ _("admin.channels.not_configured") }}</span>{% endif %}</td>
+        <th scope="row"><a href="/admin/organisations/{{ row.slug }}/integrations">{{ row.name }}</a></th>
+        {% for cell in row.cells %}
+        <td><span class="chip{% if cell.tone %} chip--{{ cell.tone }}{% endif %}">{{ cell.label }}</span></td>
         {% endfor %}
       </tr>
       {% endfor %}
     </tbody>
   </table>
   </div>
+  {% else %}
+  <p class="empty-state">{{ _("admin.integrations.overview_none") }}</p>
+  {% endif %}
 </section>
 <section class="card" id="service-app" aria-labelledby="service-app-heading">
   <div class="card__header">

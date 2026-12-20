@@ -20,11 +20,26 @@ Loopt het verversingstoken bijna af, dan staat bovenaan het scherm een waarschuw
 datum. Maak vóór die datum een nieuw token, zoals het runbook beschrijft; anders kunnen er
 geen meetings en werkitems meer worden aangemaakt.
 
-## Kanalen
+## Koppelingen per organisatie
 
-Een tabel met één rij per organisatie toont of e-mail en sms **Ingesteld**, **Geheim ontbreekt** of
-**Niet ingesteld** zijn. De naam van de organisatie leidt naar haar scherm **Koppelingen**, waar u ze
-wijzigt (zie [Koppelingen van de organisatie](organisation-integrations.md)).
+Een tabel met één rij per organisatie toont de stand van elke dienst: de **Webex-verbinding**
+(Meetings), het **contactcenter**, **e-mail**, **sms** en de **Webex-bot** voor meldingen. De
+stand staat er altijd in woorden:
+
+- **Eigen verbinding**: de organisatie gebruikt haar eigen gegevens, en die zijn compleet.
+- **Onvolledig**: er zijn eigen gegevens opgeslagen, maar er ontbreekt iets, zoals een geheim. Het
+  contactcenter zet dan geen taken klaar bij de installatie: ze wachten tot de verbinding compleet
+  is.
+- **Via de installatie (tijdelijk)**: de organisatie heeft geen eigen Webex-verbinding of geen
+  eigen contactcenter en gebruikt die van de installatie. Een volgende versie biedt dat niet meer;
+  richt de eigen verbinding in voordat u bijwerkt.
+- **Via de installatie**: de organisatie heeft geen eigen mailserver en mailt via die van de
+  installatie. Dat blijft zo.
+- **Niet gebruikt**: geen eigen gegevens en niets van de installatie om op terug te vallen.
+
+De naam van de organisatie leidt naar haar scherm **Koppelingen**, waar u alles instelt en test
+(zie [Koppelingen van de organisatie](organisation-integrations.md)). Op dit scherm wijzigt u
+niets van een organisatie.
 
 ## Service App controleren
 

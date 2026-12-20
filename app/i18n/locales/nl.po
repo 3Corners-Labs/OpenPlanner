@@ -2315,7 +2315,7 @@ msgid "admin.integrations.step.group"
 msgstr "Per groep: Koppeling controleren op de instellingen van de groep, met een proefvergadering en een proeftaak van begin tot eind."
 
 msgid "admin.integrations.step.organisation"
-msgstr "Per organisatie: e-mail, sms, het contactcenter en de meldingen aan het team staan op het tabblad Koppelingen van de organisatie, met hun eigen stappen."
+msgstr "Per organisatie: de Webex-verbinding, het contactcenter, e-mail, sms en de meldingen aan het team staan op het tabblad Koppelingen van de organisatie, met hun eigen stappen. Het overzicht Koppelingen per organisatie toont hun stand."
 
 msgid "admin.org_integrations.title"
 msgstr "Koppelingen"
@@ -3055,12 +3055,6 @@ msgstr "Berichtteksten"
 
 msgid "admin.done.texts_saved"
 msgstr "De teksten zijn opgeslagen. Nieuwe berichten gebruiken ze meteen."
-
-msgid "admin.channels.title"
-msgstr "Berichtkanalen"
-
-msgid "admin.integrations.channels_lead"
-msgstr "Mailserver en sms-dienst per organisatie. Kies een organisatie om ze in te stellen."
 
 msgid "admin.channels.email"
 msgstr "E-mail (SMTP)"
@@ -14730,6 +14724,27 @@ msgstr "De aanroep had geen adres"
 
 msgid "admin.overview.widget.status.paused"
 msgstr "{count} adres(sen) gepauzeerd"
+
+msgid "admin.integrations.overview"
+msgstr "Koppelingen per organisatie"
+
+msgid "admin.integrations.overview_lead"
+msgstr "Per organisatie de stand van elke dienst. Via de installatie (tijdelijk): de organisatie gebruikt nog de Service App of het contactcenter van de installatie, en een volgende versie biedt dat niet meer. Kies een organisatie om haar koppelingen in te stellen en te testen."
+
+msgid "admin.integrations.overview_none"
+msgstr "Er is nog geen organisatie."
+
+msgid "admin.integrations.overview.fallback"
+msgstr "Via de installatie"
+
+msgid "admin.integrations.overview.webex"
+msgstr "Webex-verbinding"
+
+msgid "admin.integrations.overview.contact_center"
+msgstr "Contactcenter"
+
+msgid "admin.integrations.overview.alert_bot"
+msgstr "Webex-bot"
 
 msgid "admin.integrations.paused"
 msgstr "Gepauzeerde adressen"

@@ -3,8 +3,8 @@
 Status: accepted (2026-12-19), requested by the product owner in the conversation of
 2026-12-19, who also decided open point O1 as recommended (point 4). Partly built: steps 0 and 1
 in the pull request that adds this ADR (ADR 0119), step 2 (the Webex connection) in #944,
-step 3 (Meetings per organisation) in #950, step 4 (webhooks per organisation) in #1010;
-steps 5 and 6 are planned; see *Build status*.
+step 3 (Meetings per organisation) in #950, step 4 (webhooks per organisation) in #1010,
+step 5 (the overview on platform *Koppelingen*) in #STEP5; step 6 is planned; see *Build status*.
 
 This ADR extends:
 - ADR 0032, the organisation's contact-center connection (points 9 to 13);
@@ -222,7 +222,7 @@ That causes four problems:
 | 2 | The Webex connection: record, form, Service App check with the organisation's tokens; `webex_cc` reads its OAuth fields from it (expand, point 3). The card's *what uses it* names the contact center; the groups follow with Meetings in step 3 | #944 | merged |
 | 3 | Meetings per organisation: the video provider per organisation, the booking's connection column (migration), the group check per organisation. The card names the groups whose meetings use the connection and counts the upcoming meetings the other connection made (point 6; tasks have no such column, point 5). Until step 4 the group check tells a group on its organisation's own connection that its own webhook addresses are not checked yet | #950 | merged |
 | 4 | Webhooks per organisation: `/webhooks/webex/{organisation}` through the gate, its secret and rotation, *Webhooks registreren* per organisation, the registration check and the delivery test per organisation with the gate's rules for a test (point 11), `webhooks-reset --organisation`. Also the address's pause (point 7, as for the contact center) and the group check of the organisation's own addresses (point 13). As built, *Webhooks registreren* never deletes a Webex webhook, but it renews a `webex_cc` subscription as *Opslaan* does (ADR 0124 point 8): WxCC keeps a subscription's secret, so the new one is made at the organisation's own address before the old one there is removed; nothing at another address is touched | #1010 | merged |
-| 5 | Platform *Koppelingen*: the overview row per organisation; runbook | | planned |
+| 5 | Platform *Koppelingen*: the overview row per organisation; runbook. As built, the row has five columns (the Webex connection, the contact center, email, SMS, the alert bot) in the four words of point 10; an organisation that mails through the installation's server reads *via de installatie* without *(tijdelijk)*, as that fallback is no migration window. It replaces the card *Berichtkanalen*, which showed email and SMS only | #STEP5 | merged |
 | 6 | Contract in minor N+1: the contact-center record stops carrying OAuth fields; the installation's fallback ends (if O1 confirms point 4) | | planned |
 
 ## Consequences

@@ -5,7 +5,9 @@
 rows with translated labels. The catalogue keys are written out literally so the catalogue test
 can check them. Cleaning up stays on the command line (runbook, *Webex meetings and Webex
 Contact Center* step 8): the page offers no destructive action. The health card
-shows the connection health and each platform's last verified webhook (ADR 0082).
+shows the connection health and each platform's last verified webhook (ADR 0082). The overview
+gives each organisation one row with the state of each of its services, in words (ADR 0131
+point 12).
 """
 
 from collections.abc import Callable, Mapping
@@ -17,6 +19,7 @@ from app.adapters.registrations import Reason, State, listing_from_report
 from app.adapters.service_app_check import results_from_report
 from app.adapters.webhook_selftest import Outcome, deliveries_from_report
 from app.domain.connection_health import HealthEntry, HealthState, InboundEvent, Platform
+from app.domain.integration_overview import OrganisationRow, Service, ServiceState
 
 STATE_LABELS: dict[State, tuple[str, str]] = {
     State.CURRENT: ("admin.integrations.state.current", "success"),
@@ -317,3 +320,67 @@ def worst_health(entries: tuple[HealthEntry, ...], platform: Platform) -> Health
     """Return the worst state of ``platform`` over every organisation, ``None`` without any."""
     states = [e.state for e in entries if e.platform is platform]
     return max(states, key=lambda state: state.severity) if states else None
+
+
+SERVICE_STATE_LABELS: dict[ServiceState, tuple[str, str]] = {
+    ServiceState.OWN: ("admin.webex.state.own", "success"),
+    ServiceState.INCOMPLETE: ("admin.webex.state.incomplete", "warning"),
+    ServiceState.INSTALLATION: ("admin.webex.state.installation", ""),
+    ServiceState.FALLBACK: ("admin.integrations.overview.fallback", ""),
+    ServiceState.UNUSED: ("admin.webex.state.unused", ""),
+}
+"""Label key and chip tone per state of the overview; the words of the organisation's cards."""
+
+SERVICE_LABELS: dict[Service, str] = {
+    Service.WEBEX: "admin.integrations.overview.webex",
+    Service.CONTACT_CENTER: "admin.integrations.overview.contact_center",
+    Service.EMAIL: "admin.channels.email",
+    Service.SMS: "admin.channels.sms",
+    Service.ALERT_BOT: "admin.integrations.overview.alert_bot",
+}
+"""The column heading of each service, in the order of ``Service``."""
+
+
+@dataclass(frozen=True)
+class StateCell:
+    """One service's state in the overview: its words and the chip's tone."""
+
+    label: str
+    tone: str
+
+
+@dataclass(frozen=True)
+class OverviewRow:
+    """One organisation in the overview: its name, its slug for the link, a cell per service."""
+
+    name: str
+    slug: str
+    cells: list[StateCell]
+
+
+@dataclass(frozen=True)
+class OverviewView:
+    """The overview card of platform *Koppelingen* (ADR 0131 point 12)."""
+
+    services: list[str]
+    rows: list[OverviewRow]
+
+
+def overview_view(rows: list[OrganisationRow], gettext: Callable[..., str]) -> OverviewView:
+    """Return the overview with translated headings and labels, a column per ``Service``."""
+
+    def cell(state: ServiceState) -> StateCell:
+        key, tone = SERVICE_STATE_LABELS[state]
+        return StateCell(gettext(key), tone)
+
+    return OverviewView(
+        [gettext(SERVICE_LABELS[service]) for service in Service],
+        [
+            OverviewRow(
+                row.organisation.name,
+                row.organisation.slug,
+                [cell(row.states[service]) for service in Service],
+            )
+            for row in rows
+        ],
+    )

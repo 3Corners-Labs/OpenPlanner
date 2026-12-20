@@ -45,13 +45,30 @@ async def _post(site: Site, path: str, data: dict[str, str]) -> httpx.Response:
     return await post_form(site, f"{PAGE}/{path}", data)
 
 
+def _overview_row(page: str, slug: str) -> list[str]:
+    """Return the state words of one organisation's row on platform *Koppelingen*."""
+    card = page[page.index('id="organisations"') :]
+    card = card[: card.index("</section>")]
+    row = card[card.index(f'href="/admin/organisations/{slug}/integrations"') :]
+    row = row[: row.index("</tr>")]
+    return re.findall(r'<span class="chip[^"]*">([^<]+)</span>', row)
+
+
 async def test_integrations_page_links_every_organisation(site: Site) -> None:
+    """ADR 0131 point 12: a row per organisation, a state per service, a link and no form."""
     await site.login_as(SUPER)
     page = (await site.client.get("/admin/integrations")).text
 
     assert f'href="{PAGE}"' in page
     assert 'href="/admin/organisations/andere/integrations"' in page
-    assert "Niet ingesteld" in page
+    card = page[page.index('id="organisations"') :]
+    card = card[: card.index("</section>")]
+    for heading in ("Webex-verbinding", "Contactcenter", "E-mail (SMTP)", "Sms", "Webex-bot"):
+        assert f'<th scope="col">{heading}</th>' in card
+    assert len(_overview_row(page, "demo")) == 5
+    assert _overview_row(page, "demo")[3] == "Niet gebruikt"
+    assert "<form" not in card
+    assert 'href="#organisations"' in page
 
 
 async def test_the_page_is_koppelingen_and_starts_with_the_order_of_testing(site: Site) -> None:
@@ -125,7 +142,7 @@ async def test_smtp_is_saved_and_the_password_never_shown(site: Site) -> None:
         (a, b, str(c), d) for a, b, c, d in await audit_events(site)
     ]
     listing = (await site.client.get("/admin/integrations")).text
-    assert "Ingesteld" in listing
+    assert _overview_row(listing, "demo")[2] == "Eigen verbinding"
 
     # A blank password keeps the stored one; nothing else changed.
     again = await _post(site, "email", {**SMTP, "smtp_credential": ""})
