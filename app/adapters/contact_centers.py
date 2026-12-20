@@ -22,7 +22,8 @@ from app.domain.contact_center import (
 )
 
 DESCRIPTORS: Mapping[ContactCenterKind, ProviderDescriptor] = {WEBEX_CC.kind: WEBEX_CC}
-"""Every platform OpenPlanner has an adapter for, by kind."""
+"""Every platform OpenPlanner can dispatch to, by kind: one with a descriptor but no dispatcher yet
+(Genesys Cloud, ADR 0141 step 1) is not listed, so no form offers it."""
 
 INBOUND: Mapping[ContactCenterKind, ContactCenterWebhook] = {WXCC_INBOUND.kind: WXCC_INBOUND}
 """How each platform's webhooks are checked and read (ADR 0032 point 6), by kind."""
