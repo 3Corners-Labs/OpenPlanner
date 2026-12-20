@@ -14,6 +14,7 @@ from app.adapters.db.uow import SqlUnitOfWork
 from app.domain.authorization import Scope
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.identity_providers import KEY_OVERLAP, ClientAuth, OrganisationProvider
+from app.domain.login_domains import RetiredSuffix
 from tests.fakes.identity_providers import DISCOVERY_URL, ISSUER, FakeSigningKeys
 from tests.support.domain import NOW
 
@@ -177,3 +178,24 @@ async def test_an_unknown_organisation_is_a_lookup_error(uow: SqlUnitOfWork) -> 
     with pytest.raises(LookupError):
         async with uow.locked() as tx:
             await tx.add_identity_provider(provider(organisation="nope"), None)
+
+
+async def test_a_retired_suffix_is_kept_once_and_forgotten(uow: SqlUnitOfWork) -> None:
+    # ADR 0106 point 10: the suffix that was replaced stays until no account carries it.
+    async with uow.locked() as tx:
+        await tx.retire_login_suffix("oud.internal", NOW)
+        await tx.retire_login_suffix("oud.internal", NOW + timedelta(days=1))  # not again
+        await tx.retire_login_suffix("ouder.internal", NOW + timedelta(days=2))
+
+    async with uow.read() as tx:
+        listed = await tx.retired_login_suffixes()
+
+    assert listed == [
+        RetiredSuffix("oud.internal", NOW),
+        RetiredSuffix("ouder.internal", NOW + timedelta(days=2)),
+    ]
+    async with uow.locked() as tx:
+        assert await tx.forget_login_suffix("oud.internal") is True
+        assert await tx.forget_login_suffix("oud.internal") is False
+    async with uow.read() as tx:
+        assert [r.suffix for r in await tx.retired_login_suffixes()] == ["ouder.internal"]

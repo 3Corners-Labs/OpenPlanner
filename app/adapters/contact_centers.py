@@ -3,7 +3,9 @@
 Each platform adapter defines its ``ProviderDescriptor``; this module is the one list of them,
 used wherever a group's ``ContactCenterRouting`` is built (the database adapter, the admin form),
 and of their inbound webhooks (``INBOUND``, read by ``/webhooks/contact-center/{kind}``).
-Adding a platform adds its descriptor here; domain, jobs and templates stay as they are.
+Registering a platform adds its descriptor here; domain, jobs and templates stay as they are. A
+descriptor whose adapter cannot dispatch yet stays out of the registry (Genesys Cloud, ADR 0141
+step 1), so no form offers the platform and no route answers for it.
 
 The attributes are stored as one JSON object of strings (``group_contact_center.attributes``);
 ``attributes_json`` and ``attributes_from_json`` are the two directions.
@@ -22,7 +24,8 @@ from app.domain.contact_center import (
 )
 
 DESCRIPTORS: Mapping[ContactCenterKind, ProviderDescriptor] = {WEBEX_CC.kind: WEBEX_CC}
-"""Every platform OpenPlanner has an adapter for, by kind."""
+"""Every platform OpenPlanner can dispatch to, by kind: one with a descriptor but no dispatcher yet
+(Genesys Cloud, ADR 0141 step 1) is not listed, so no form offers it."""
 
 INBOUND: Mapping[ContactCenterKind, ContactCenterWebhook] = {WXCC_INBOUND.kind: WXCC_INBOUND}
 """How each platform's webhooks are checked and read (ADR 0032 point 6), by kind."""

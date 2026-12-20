@@ -51,7 +51,9 @@ IdP team changes rights there.
   `-3` and so on. The user name cannot be changed afterwards; the email address remains the
   address for the invitation, the password reset and calendar invitations, and also works to
   log in. The superuser sets the suffix (*User name suffix*); a change applies to new accounts
-  only.
+  only. Existing accounts keep their suffix, and the settings row lists how many accounts still
+  carry each replaced suffix; it keeps going to the platform login until none does, and is then
+  forgotten.
 - **Invited, not logged in yet**: people you created who have not logged in. You can resend the
   invitation.
   The list and a person's page show the **user name** next to the **e-mail address**: either

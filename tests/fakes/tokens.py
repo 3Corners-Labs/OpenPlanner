@@ -11,6 +11,7 @@ from typing import Any
 import httpx
 
 from app.adapters.webex_auth import AuthorizedClient, ServiceAppConfig, WebexTokens
+from app.domain.ports import RequestLog
 from tests.fakes.clock import FixedClock
 
 ACCESS_TOKEN = "access-token-value-never-printed"  # noqa: S105 - test value
@@ -64,10 +65,14 @@ def webex_tokens(
 
 def authorized_client(
     handler: Callable[[httpx.Request], httpx.Response],
+    request_log: RequestLog | None = None,
 ) -> AuthorizedClient:
-    """Return a client on ``webex_tokens``: its API calls carry the bearer and go to ``handler``."""
+    """Return a client on ``webex_tokens``: its API calls carry the bearer and go to ``handler``.
+
+    With ``request_log`` every request it makes is reported there.
+    """
     tokens, http = webex_tokens(handler, FixedClock(datetime(2026, 1, 1, 8, 0, tzinfo=UTC)))
-    return AuthorizedClient(http, tokens)
+    return AuthorizedClient(http, tokens, request_log)
 
 
 REVOKED_REFRESH_TOKEN = "refresh-token-value-never-printed"  # noqa: S105 - test value

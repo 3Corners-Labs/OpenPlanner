@@ -26,7 +26,9 @@
   // Made in the click of the begin button too, so the browser lets the meter and the sound sound.
   function context() {
     audioContext = audioContext || new app.AudioContextClass();
-    if (audioContext.state === "suspended") audioContext.resume();
+    // The check may close the context before a resume settles (joining does): Firefox then
+    // rejects the resume, which is no fault, so it is not left unhandled.
+    if (audioContext.state === "suspended") audioContext.resume().catch(function () {});
     return audioContext;
   }
 
