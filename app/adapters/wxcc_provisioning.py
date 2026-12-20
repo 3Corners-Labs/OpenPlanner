@@ -1,4 +1,4 @@
-"""Webex Contact Center's side of provisioning (ADR 0132 steps 1-2): needs, holdings, making.
+"""Webex Contact Center's side of provisioning (ADR 0132 steps 1-3): needs, holdings, making.
 
 ``wanted`` turns an organisation's contact-center groups and skill codes into the objects they
 need in its tenant, named with the organisation's prefix as the test environment proved them on a
@@ -10,11 +10,22 @@ tenant (``docs/wxcc-tenant.md``):
                                                         conversation, ADR 0123 point 8)
     channel per task kind   the group's channel, else {P}-openplanner-video / {P}-openplanner-chat
     asset per channel and business address             {P}_openplanner, {P}_openplanner_chat
+    OpenPlanner's flow per task kind                   {P}_openplanner_flow,
+                                                       {P}_openplanner_chat_flow
     entry point per asset   {P}_openplanner_workitem, {P}_openplanner_chat
 
 An asset is matched on its channel and business address, and an entry point on the asset it
 serves, so a chain an administrator made by hand counts as there (ADR 0132 point 5). A group
 without a business address needs no asset yet: the address is the group's to choose.
+
+A group's flow (ADR 0132 point 6, step 3) is its own when its field ``flow`` names one: read and
+compared by name, never made (``Wanted.foreign``). Otherwise, the default of a new group, it is
+OpenPlanner's flow for its task kind: the layout of ``wxcc_sample_flow`` with a branch per group
+of that kind to its queue, imported and published by *Apply*. Its description carries the layout's
+version and a digest of its branches and channels (``FLOW_FAMILY``), so a flow of an earlier
+release or for fewer groups is *out of date*, and one of that name OpenPlanner did not make is in
+the way: *Apply* never imports over a flow. An entry point needs its asset, its channel and its
+flow; groups that share an asset but name different flows are in its way.
 
 ``read_inventory`` lists the tenant's configuration (``cjp:config_read``) in the organisation's
 region and keeps names, channel types, business addresses and ids only: no user, no secret, no
@@ -27,9 +38,10 @@ platform refuses once and repeats the call (step 2). The bodies are those the te
 2026-12-18 (``docs/wxcc-tenant.md``, *Not yet seen*); the values a description does not hold come
 from the organisation's settings (``ProvisioningValues``). Each object names what it refers to in
 ``Wanted.needs`` and the rest it needs in ``Wanted.spec``, so the order of ``ObjectKind`` is the
-order of making. Entry points come with their flow (step 3) and are not made here.
+order of making. A flow is imported into the organisation's project and then published (step 3).
 """
 
+import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
@@ -38,14 +50,17 @@ from typing import Any
 import httpx
 
 from app.adapters.webex_auth import AuthorizedClient
-from app.adapters.wxcc import CHANNEL, REQUIRED_FIELDS, WORK_ITEM_FIELDS, wxcc_mapping
+from app.adapters.wxcc import CHANNEL, FLOW, REQUIRED_FIELDS, WORK_ITEM_FIELDS, wxcc_mapping
 from app.adapters.wxcc_config import (
     WORK_ITEM,
     Get,
+    export_flow,
     find_region,
+    flows_address,
     organisation_id,
     read_either_version,
 )
+from app.adapters.wxcc_sample_flow import Route, sample_flow
 from app.domain.call_chat import INBOUND_TEXT_CAP
 from app.domain.contact_center import TaskKind
 from app.domain.contact_center_provisioning import (
@@ -64,6 +79,14 @@ CHANNEL_SUFFIX = {TaskKind.FORM: "video", TaskKind.CONVERSATION: "chat"}
 """The last part of the name of the channel a task kind gets when a group names none."""
 ASSET_SUFFIX = {TaskKind.FORM: "", TaskKind.CONVERSATION: "_chat"}
 ENTRY_POINT_SUFFIX = {TaskKind.FORM: "_workitem", TaskKind.CONVERSATION: ""}
+FLOW_SUFFIX = {TaskKind.FORM: "_openplanner_flow", TaskKind.CONVERSATION: "_openplanner_chat_flow"}
+"""The end of the name of OpenPlanner's flow of each task kind, after the prefix."""
+FLOW_FAMILY = "OpenPlanner flow "
+"""How the description of every flow OpenPlanner made starts; the layout's version and the digest
+of its branches follow (``Wanted.family``)."""
+FLOW_LAYOUT = "1"
+"""The version of OpenPlanner's flow layout: a release that changes ``wxcc_sample_flow`` raises it,
+so the flows made before are out of date (ADR 0132 point 6)."""
 LISTINGS = {
     ObjectKind.SKILL: "/skill",
     ObjectKind.MULTIMEDIA_PROFILE: "/multimedia-profile",
@@ -83,8 +106,10 @@ CREATE = {
     ObjectKind.QUEUE: "/v2/contact-service-queue",
     ObjectKind.CHANNEL: "/channel",
     ObjectKind.ASSET: "/asset",
+    ObjectKind.ENTRY_POINT: "/entry-point",
 }
-"""Where each kind *Apply* makes is created, as the reference and the test tenant name it."""
+"""Where each configuration object *Apply* makes is created, as the reference and the test tenant
+name it; a flow is imported into Flow Designer's project instead (``WxccWriter._import``)."""
 SKILL_TYPE = "BOOLEAN"
 """A skill of the catalogue is held or not. Upper case: the reference lists ``Boolean``, the
 test tenant refused it on 2026-12-18 and named its own words, which start with ``BO``."""
@@ -115,9 +140,10 @@ MAX_MESSAGE_CHARACTERS = INBOUND_TEXT_CAP
 """A messaging channel's longest message: the most the chat beside the call keeps of one
 (ADR 0123), so a staff member's message is never cut on its way to the participant."""
 ROUTING, SKILLS_BASED, LONGEST_AVAILABLE = "routing", "SKILLS_BASED", "LONGEST_AVAILABLE_AGENT"
-ADDRESS, TASK = "address", "task_kind"
+ADDRESS, TASK, ROUTE, VIA = "address", "task_kind", "route", "channel"
 """The keys of ``Wanted.spec`` this adapter writes and reads: a queue's routing, an asset's
-business address and task kind."""
+business address, the task kind of an asset, flow or entry point, a flow's branches (a routing
+value and its queue, one per line) and the channels that start it."""
 UNREADABLE = frozenset({403, 404})
 """Answers that leave one kind unread rather than stopping the plan."""
 ACTIVE, INACTIVE = "active", "inactive"
@@ -132,7 +158,8 @@ def wanted(
     """Return the objects ``groups`` and ``skill_codes`` need, named with ``prefix``.
 
     Groups are taken in the order of their slugs, so a second asset is ``_2`` whatever order
-    they come in.
+    they come in, and the branches of OpenPlanner's flow keep their order. An object comes after
+    the objects it needs.
     """
     groups = sorted(groups, key=lambda group: group.slug)
     out = [_named(ObjectKind.SKILL, f"{prefix}_{code}") for code in skill_codes]
@@ -156,7 +183,7 @@ def wanted(
     out += [
         _named(
             ObjectKind.QUEUE,
-            f"{prefix}_openplanner_{group.slug}",
+            _queue_name(prefix, group.slug),
             (group.slug,),
             CHANNEL_TYPES[group.task_kind],
             needs=((ObjectKind.TEAM, f"{prefix}_{group.slug}"),),
@@ -195,20 +222,56 @@ def _channel_wanted(channel: str, kinds: Mapping[TaskKind, list[str]]) -> Wanted
     return _named(ObjectKind.CHANNEL, channel, slugs, CHANNEL_TYPES[kind], fills=CHANNEL)
 
 
+def _channel_of(prefix: str, group: GroupNeeds) -> str:
+    """Return the channel a group's tasks arrive on: its own, else the one made for its kind."""
+    mapping = wxcc_mapping(group.routing)
+    return (mapping.channel if mapping else None) or (
+        f"{prefix}-openplanner-{CHANNEL_SUFFIX[group.task_kind]}"
+    )
+
+
+def _queue_name(prefix: str, slug: str) -> str:
+    """Return the name of the queue made for group ``slug``."""
+    return f"{prefix}_openplanner_{slug}"
+
+
+def _our_flow(prefix: str, kind: TaskKind) -> str:
+    """Return the name of OpenPlanner's flow of task kind ``kind``."""
+    return f"{prefix}{FLOW_SUFFIX[kind]}"
+
+
+def _flow_of(prefix: str, group: GroupNeeds) -> str:
+    """Return the name of the flow a group's entry point starts (ADR 0132 point 6).
+
+    The group's own flow when it names one, else OpenPlanner's of its task kind. A field that
+    names OpenPlanner's flow of either kind (case ignored) names that flow, so one name never
+    stands for two objects.
+    """
+    own = group.routing.attribute(FLOW)
+    if not own:
+        return _our_flow(prefix, group.task_kind)
+    ours = {_our_flow(prefix, kind).casefold(): _our_flow(prefix, kind) for kind in TaskKind}
+    return ours.get(own.casefold(), own)
+
+
 def _chains(prefix: str, groups: Sequence[GroupNeeds]) -> list[Wanted]:
-    """Return the channels, assets and entry points: one per channel and business address."""
+    """Return the channels, assets, flows and entry points: one per channel and business address."""
     channels: dict[str, dict[TaskKind, list[str]]] = {}
     assets: dict[tuple[str, str, TaskKind], list[str]] = {}
     for group in groups:
-        mapping = wxcc_mapping(group.routing)
-        channel = (mapping.channel if mapping else None) or (
-            f"{prefix}-openplanner-{CHANNEL_SUFFIX[group.task_kind]}"
-        )
+        channel = _channel_of(prefix, group)
         channels.setdefault(channel, {}).setdefault(group.task_kind, []).append(group.slug)
+        mapping = wxcc_mapping(group.routing)
         address = mapping.business_address if mapping else None
         if address:
             assets.setdefault((channel, address, group.task_kind), []).append(group.slug)
-    out = [_channel_wanted(channel, kinds) for channel, kinds in channels.items()]
+    flows = {group.slug: _flow_of(prefix, group) for group in groups}
+    others = {
+        kind: {_our_flow(prefix, k) for k in TaskKind} - {_our_flow(prefix, kind)}
+        for kind in TaskKind
+    }
+    made: list[Wanted] = []
+    entries: list[Wanted] = []
     taken: dict[str, int] = {}
     for (channel, address, kind), slugs in assets.items():
         base = f"{prefix}_openplanner{ASSET_SUFFIX[kind]}"
@@ -216,7 +279,8 @@ def _chains(prefix: str, groups: Sequence[GroupNeeds]) -> list[Wanted]:
         name = base if taken[base] == 1 else f"{base}_{taken[base]}"
         key = _asset_key(channel, address)
         members = tuple(sorted(slugs))
-        out += [
+        chosen = sorted({flows[slug] for slug in members})
+        made.append(
             Wanted(
                 ObjectKind.ASSET,
                 name,
@@ -225,12 +289,90 @@ def _chains(prefix: str, groups: Sequence[GroupNeeds]) -> list[Wanted]:
                 members,
                 ((ObjectKind.CHANNEL, channel),),
                 ((ADDRESS, address), (TASK, kind.value)),
-            ),
+            )
+        )
+        entries.append(
             Wanted(
-                ObjectKind.ENTRY_POINT, f"{name}{ENTRY_POINT_SUFFIX[kind]}", key, ACTIVE, members
-            ),
-        ]
+                ObjectKind.ENTRY_POINT,
+                f"{name}{ENTRY_POINT_SUFFIX[kind]}",
+                key,
+                ACTIVE,
+                members,
+                (
+                    (ObjectKind.CHANNEL, channel),
+                    (ObjectKind.ASSET, name),
+                    *((ObjectKind.FLOW, flow) for flow in chosen),
+                ),
+                ((TASK, kind.value),),
+                # One entry point starts one flow: groups that share it must choose the same,
+                # and OpenPlanner's flow of the other task kind has no branch for them.
+                conflict=len(chosen) > 1 or bool(others[kind] & set(chosen)),
+            )
+        )
+    return [
+        *(_channel_wanted(channel, kinds) for channel, kinds in channels.items()),
+        *made,
+        *_flows(prefix, groups, flows, entries),
+        *entries,
+    ]
+
+
+def _flows(
+    prefix: str, groups: Sequence[GroupNeeds], flows: Mapping[str, str], entries: Sequence[Wanted]
+) -> list[Wanted]:
+    """Return the flows ``entries`` start: a group's own, read only, and OpenPlanner's per kind.
+
+    OpenPlanner's flow of a kind has a branch for every group of that kind on it, with an
+    entry point or not yet.
+    """
+    used = {name for entry in entries for kind, name in entry.needs if kind is ObjectKind.FLOW}
+    ours = {_our_flow(prefix, kind): kind for kind in TaskKind}
+    out = []
+    for name in sorted(used):
+        on = [group for group in groups if flows[group.slug] == name]
+        kind = ours.get(name)
+        if kind is None:
+            slugs = tuple(group.slug for group in on)
+            out.append(Wanted(ObjectKind.FLOW, name, name.casefold(), "", slugs, foreign=True))
+            continue
+        members = [group for group in on if group.task_kind is kind]
+        if members:
+            out.append(_openplanner_flow(prefix, name, kind, members))
     return out
+
+
+def _openplanner_flow(
+    prefix: str, name: str, kind: TaskKind, members: Sequence[GroupNeeds]
+) -> Wanted:
+    """Return OpenPlanner's flow of ``kind``: a branch per group to its queue, by routing value.
+
+    Every group of the kind on OpenPlanner's flow has its branch, with an asset or not yet, so
+    a group that gets its address later finds the flow unchanged. Two groups with one routing
+    value cannot both have a branch: the flow is in its own way.
+    """
+    routes = [
+        (group.routing.value_for(group.slug), _queue_name(prefix, group.slug)) for group in members
+    ]
+    channels = sorted({_channel_of(prefix, group) for group in members})
+    digest = hashlib.sha256(json.dumps([kind.value, routes, channels]).encode()).hexdigest()
+    return Wanted(
+        ObjectKind.FLOW,
+        name,
+        name.casefold(),
+        f"{FLOW_FAMILY}{FLOW_LAYOUT} {digest[:12]}",
+        tuple(group.slug for group in members),
+        (
+            *((ObjectKind.QUEUE, queue) for _, queue in routes),
+            *((ObjectKind.CHANNEL, channel) for channel in channels),
+        ),
+        (
+            (TASK, kind.value),
+            *((ROUTE, f"{value}\n{queue}") for value, queue in routes),
+            *((VIA, channel) for channel in channels),
+        ),
+        conflict=len({value for value, _ in routes}) < len(routes),
+        family=FLOW_FAMILY,
+    )
 
 
 def _asset_key(channel: str, address: str) -> str:
@@ -272,12 +414,21 @@ async def configuration_base(get: Get, base_url: str) -> str:
     return f"{host.rstrip('/')}/organization/{org}"
 
 
+def flows_base(base: str) -> str:
+    """Return where the organisation's flows live, from its configuration address."""
+    host, org = base.rsplit("/organization/", 1)
+    return flows_address(host, org)
+
+
 async def read_inventory(get: Get, base_url: str) -> Inventory:
     """Return what the tenant behind ``token`` holds, of the kinds provisioning knows.
 
     A kind is unreadable when its listing is refused or longer than the reader reads, and so is
     a kind matched through it: assets when the channels are unreadable (an asset's key names its
-    channel), entry points when the assets are. Unknown is never called missing.
+    channel), entry points when the assets are. Unknown is never called missing. Flows are
+    listed in the organisation's project; of a flow named like OpenPlanner's the latest version
+    is exported for its description (``FLOW_FAMILY``), and one that cannot be leaves the flows
+    unread.
 
     Raises:
         IntegrationError: those of ``configuration_base``, ``rejected_<status>`` for a refused
@@ -296,7 +447,29 @@ async def read_inventory(get: Get, base_url: str) -> Inventory:
         if through in unreadable:
             unreadable.add(kind)
             listed.pop(kind, None)
-    return Inventory(tuple(_found(listed)), frozenset(unreadable))
+    flows = await _read_flows(get, flows_base(base))
+    if flows is None:
+        unreadable.add(ObjectKind.FLOW)
+    return Inventory((*_found(listed), *(flows or ())), frozenset(unreadable))
+
+
+async def _read_flows(get: Get, flows: str) -> list[Found] | None:
+    """Return the organisation's flows, OpenPlanner's with their version; ``None`` when unread."""
+    items, complete = await read_either_version(get, flows, "/flows", UNREADABLE)
+    if items is None or not complete:
+        return None
+    out = []
+    for item in items:
+        name, ident = _text(item, "name"), str(item.get("id") or "")
+        detail = ""
+        if name.casefold().endswith(tuple(suffix.casefold() for suffix in FLOW_SUFFIX.values())):
+            doc = await export_flow(get, flows, ident)
+            if doc is None:
+                return None
+            description = _text(doc, "description")
+            detail = description if description.startswith(FLOW_FAMILY) else ""
+        out.append(Found(ObjectKind.FLOW, name, name.casefold(), detail, ident))
+    return out
 
 
 def _found(listed: dict[ObjectKind, list[dict[str, Any]]]) -> list[Found]:
@@ -351,7 +524,7 @@ def payload(
 
     Raises:
         IntegrationError: ``message_address_missing`` for a conversation's asset without a
-            message address, ``unsupported_kind`` for an entry point (step 3).
+            message address, ``unsupported_kind`` for a flow the organisation owns.
     """
     need = {kind: ids[(kind, name)] for kind, name in item.needs}
     match item.kind:
@@ -398,7 +571,48 @@ def payload(
             return _channel(item)
         case ObjectKind.ASSET:
             return _asset(item, need[ObjectKind.CHANNEL], webhook)
+        case ObjectKind.FLOW if not item.foreign:
+            return _flow(item, ids)
+        case ObjectKind.ENTRY_POINT:
+            return _entry_point(item, need, values)
     raise IntegrationError("unsupported_kind", retryable=False)
+
+
+def _flow(item: Wanted, ids: Mapping[tuple[ObjectKind, str], str]) -> dict[str, Any]:
+    """Return OpenPlanner's flow document: the sample flow's layout over the groups' queues.
+
+    The default branch ends the flow: a task of a group without a branch in it (a flow that is
+    out of date) then reaches no other group's queue and team.
+    """
+    routes = [Route(*route.split("\n", 1)) for route in item.spec_values(ROUTE)]
+    queues = {name: ids[(kind, name)] for kind, name in item.needs if kind is ObjectKind.QUEUE}
+    channels = [(ids[(ObjectKind.CHANNEL, name)], name) for name in item.spec_values(VIA)]
+    return sample_flow(item.name, routes, None, queues, channels, _task_kind(item), item.detail)
+
+
+def _task_kind(item: Wanted) -> TaskKind:
+    """Return the task kind an asset, flow or entry point is for (its ``TASK`` spec)."""
+    return TaskKind(item.spec_value(TASK) or TaskKind.FORM.value)
+
+
+def _entry_point(
+    item: Wanted, need: Mapping[ObjectKind, str], values: ProvisioningValues
+) -> dict[str, Any]:
+    """Return an entry point's body: inbound, on its asset and channel, starting its flow."""
+    kind = _task_kind(item)
+    body: dict[str, Any] = {
+        "name": item.name,
+        "entryPointType": "INBOUND",
+        "channelType": CHANNEL_TYPES[kind],
+        "active": True,
+        "serviceLevelThreshold": values.service_level_seconds,
+        "channelId": need[ObjectKind.CHANNEL],
+        "channelAssetId": need[ObjectKind.ASSET],
+        "flowId": need[ObjectKind.FLOW],
+    }
+    if kind is TaskKind.CONVERSATION:
+        body["imiOrgType"] = DIGITAL_ORG_TYPE
+    return body
 
 
 def _queue(item: Wanted, team: str, values: ProvisioningValues) -> dict[str, Any]:
@@ -440,14 +654,14 @@ def _channel(item: Wanted) -> dict[str, Any]:
 
 def _asset(item: Wanted, channel: str, webhook: tuple[str, str] | None) -> dict[str, Any]:
     """Return an asset's body: the work item schema of ADR 0018, or a conversation's webhook."""
-    conversation = item.spec_value(TASK) == TaskKind.CONVERSATION.value
+    kind = _task_kind(item)
     body: dict[str, Any] = {
         "name": item.name,
-        "channelType": CHANNEL_TYPES[TaskKind.CONVERSATION if conversation else TaskKind.FORM],
+        "channelType": CHANNEL_TYPES[kind],
         "channelId": channel,
         "businessAddress": item.spec_value(ADDRESS),
     }
-    if not conversation:
+    if kind is TaskKind.FORM:
         body["dataSchema"] = [
             {
                 "fieldKey": key,
@@ -479,6 +693,7 @@ class WxccWriter:
         """Store the client and where it writes."""
         self._client = client
         self._base = base
+        self._flows = flows_base(base)
         self._webhook = webhook
 
     async def create(
@@ -496,10 +711,12 @@ class WxccWriter:
             IntegrationError: The platform's refusal, or ``unexpected_response`` when its answer
                 names no id.
         """
+        body = payload(item, ids, values, self._webhook)
+        if item.kind is ObjectKind.FLOW:
+            return await self._import(item, body)
         path = CREATE.get(item.kind)
         if path is None:
             raise IntegrationError("unsupported_kind", retryable=False)
-        body = payload(item, ids, values, self._webhook)
         form = (
             {"logoFileInfo": (None, json.dumps(body), "application/json")}
             if item.kind is ObjectKind.CHANNEL
@@ -515,9 +732,46 @@ class WxccWriter:
         )
         return _made_id(response)
 
+    async def _import(self, item: Wanted, document: dict[str, Any]) -> str:
+        """Import OpenPlanner's flow into the organisation's project and publish it.
 
-def _made_id(response: httpx.Response) -> str:
+        A refused publish leaves an imported flow behind: the refusal is ambiguous, so *Apply*
+        reads the tenant again and records the flow it finds (ADR 0132 point 2).
+
+        Raises:
+            IntegrationError: The platform's refusal; ``ambiguous`` when only the publish was.
+        """
+        kind = {"flowType": "FLOW"}
+        response = await self._client.request(
+            "POST",
+            f"{self._flows}/v2/flows:import",
+            params=kind,
+            json=document,
+            explain=True,
+        )
+        ident = _made_id(response, within="flow")
+        try:
+            await self._client.request(
+                "POST",
+                f"{self._flows}/flows/{ident}:publish",
+                params=kind,
+                json={"comment": item.detail},
+                explain=True,
+            )
+        except IntegrationError as error:
+            raise IntegrationError(
+                error.code, retryable=error.retryable, reason=error.reason, ambiguous=True
+            ) from error
+        return ident
+
+
+def _made_id(response: httpx.Response, within: str | None = None) -> str:
     """Return the id of what a create answered: its body's ``id`` or the last part of ``Location``.
+
+    Args:
+        response: The platform's answer to the create.
+        within: The key an answer wraps the object in, if any (a flow's import answers
+            ``{"flow": {"id": ...}}``); an answer without it is read as the object itself.
 
     Raises:
         IntegrationError: ``unexpected_response`` when neither names one.
@@ -526,7 +780,8 @@ def _made_id(response: httpx.Response) -> str:
         body = response.json() if response.content else None
     except ValueError:
         body = None
-    ident: object = body.get("id") if isinstance(body, dict) else None
+    made = body.get(within, body) if within and isinstance(body, dict) else body
+    ident: object = made.get("id") if isinstance(made, dict) else None
     if isinstance(ident, str | int) and str(ident):
         return str(ident)
     location = str(response.headers.get("location", "")).rstrip("/")

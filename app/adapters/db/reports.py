@@ -18,8 +18,16 @@ from app.adapters.db.models import IntegrationReportRow
 from app.adapters.db.record_names import HEALTH_REPORT as HEALTH_REPORT
 from app.adapters.db.record_names import REGISTRATIONS_REPORT as REGISTRATIONS_REPORT
 from app.adapters.db.record_names import organisation_report as organisation_report
-from app.adapters.db.report_findings import guest_token_minted, report_object
 from app.adapters.db.uow import locked_session
+
+
+def report_object(raw: str) -> dict[str, Any]:
+    """Return a stored report's text as an object; anything else reads as an empty report."""
+    try:
+        body = json.loads(raw)
+    except ValueError:
+        return {}
+    return body if isinstance(body, dict) else {}
 
 
 @dataclass(frozen=True)
@@ -48,11 +56,6 @@ class ReportStore:
         if row is None:
             return None
         return StoredReport(report_object(row.body), row.checked_at)
-
-    async def guest_check_passed(self) -> bool:
-        """Return whether the latest service-app check minted a guest token."""
-        async with AsyncSession(self._engine) as session:
-            return await guest_token_minted(session)
 
     async def put(self, name: str, body: dict[str, Any], now: datetime) -> None:
         """Create or replace the report ``name``."""

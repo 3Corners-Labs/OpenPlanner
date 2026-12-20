@@ -36,6 +36,8 @@ REGIONS = ("eu1", "eu2", "us1", "ca1", "anz1", "jp1", "sg1")
 WORK_ITEM = "WORK_ITEM"
 PAGE_SIZE = 100
 MAX_PAGES = 20
+REGION_CHECK = "WxCC region"
+"""The name of the region check's line in the Service App check."""
 
 Result = Callable[..., CheckResult]
 """Builds one group's check line: ``result(name, ok, hint="ok", *, required=True)``."""
@@ -532,14 +534,30 @@ async def fetch_config(
     return WxccConfig(tuple(channels), tuple(assets), tuple(entry_points), tuple(queues), flows)
 
 
-async def _flow(get: Get, base_url: str, org_id: str, flow_id: str) -> FlowSummary | None:
-    """Export the latest version of a flow; ``None`` when it cannot be read."""
-    url = f"{base_url.rstrip('/')}/{org_id}/project/{PROJECT_ID}/v2/flows/{flow_id}:export"
-    response = await get(url, {"version": "latest"})
+def flows_address(base_url: str, org_id: str) -> str:
+    """Return where an organisation's flows live: its project in Flow Designer's API.
+
+    The one place that builds it, for the check's export and provisioning's import (ADR 0132).
+    """
+    return f"{base_url.rstrip('/')}/{org_id}/project/{PROJECT_ID}"
+
+
+async def export_flow(get: Get, flows: str, flow_id: str) -> dict[str, Any] | None:
+    """Return the latest version of a flow's document; ``None`` when it cannot be read."""
+    response = await get(f"{flows}/v2/flows/{flow_id}:export", {"version": "latest"})
     if response.status_code != 200:
         return None
-    doc = response.json()
-    return parse_flow(doc) if isinstance(doc, dict) else None
+    try:
+        doc = response.json()
+    except ValueError:
+        return None
+    return doc if isinstance(doc, dict) else None
+
+
+async def _flow(get: Get, base_url: str, org_id: str, flow_id: str) -> FlowSummary | None:
+    """Export the latest version of a flow; ``None`` when it cannot be read."""
+    doc = await export_flow(get, flows_address(base_url, org_id), flow_id)
+    return parse_flow(doc) if doc is not None else None
 
 
 async def _list(get: Get, url: str, attributes: str | None) -> list[dict[str, Any]]:
@@ -647,6 +665,15 @@ async def organisation_id(get: Get, base_url: str) -> str | None:
     return org if isinstance(org, str) else None
 
 
+def region_unreachable(error: IntegrationError) -> CheckResult:
+    """Return the region check's failed line for a WxCC host that could not be reached.
+
+    Only the error's code is used: the line names no host, setting or response.
+    """
+    hint = f"WxCC host {error.code}: check the contact center's API host and the network"
+    return CheckResult(REGION_CHECK, None, False, hint)
+
+
 async def region_check(
     http: httpx.AsyncClient, token: str, base_url: str
 ) -> tuple[CheckResult, str | None, str | None]:
@@ -660,7 +687,7 @@ async def region_check(
     if org is None:
         return (
             CheckResult(
-                "WxCC region",
+                REGION_CHECK,
                 None,
                 False,
                 "organisation id unknown: GET /v2/subscriptions failed (cjp:config_read)",
@@ -673,7 +700,7 @@ async def region_check(
     configured = base_url.rstrip("/")
     if found == configured:
         ok = CheckResult(
-            "WxCC region",
+            REGION_CHECK,
             200,
             True,
             f"ok ({configured})",
@@ -684,12 +711,12 @@ async def region_check(
     if found:
         hint = f"the organisation's configuration lives at {found}: set WXCC_API_BASE_URL={found}"
         wrong = CheckResult(
-            "WxCC region", 404, False, hint, code="region.wrong", params=(("host", found),)
+            REGION_CHECK, 404, False, hint, code="region.wrong", params=(("host", found),)
         )
         return wrong, found, org
     return (
         CheckResult(
-            "WxCC region",
+            REGION_CHECK,
             None,
             False,
             "no region's configuration service knows "

@@ -12,11 +12,12 @@ from app.adapters.integrations import Integrations
 from app.adapters.webhooks import sign_webex
 from app.config import Settings
 from app.domain.checks import CheckArea, CheckStatus, Finding
+from app.domain.integration_check import SERVICE_APP_REPORT
 from app.main import create_app
 from tests.fakes.clock import FixedClock
 from tests.fakes.identity import FakeIdentityProvider
 from tests.fakes.integrations import FakeChecker, FakeVideo
-from tests.fakes.tokens import ACCESS_TOKEN, webex_client
+from tests.fakes.tokens import ACCESS_TOKEN, REVOKED_SECRETS, revoked_tokens, webex_client
 from tests.support.admin_site import (
     ORG_ADMIN,
     SAME_ORIGIN,
@@ -218,6 +219,40 @@ async def test_the_service_app_check_needs_the_integrations_permission(site: Sit
     response = await site.client.post("/admin/integrations/service-app-check", headers=SAME_ORIGIN)
 
     assert response.status_code == 403
+
+
+async def test_revoked_tokens_show_a_failed_check_instead_of_an_error(
+    settings: Settings, admin_db: str
+) -> None:
+    # Re-authorised in Control Hub: the cached token answers 401, the refresh is refused.
+    tokens, http = revoked_tokens(FixedClock(NOW))
+    try:
+        async with running_site(
+            settings, admin_db, Integrations(tokens=tokens, video=FakeVideo())
+        ) as site:
+            site.app.state.http = http
+            await site.login_as(SUPER)
+
+            response = await site.client.post(
+                "/admin/integrations/service-app-check", headers=SAME_ORIGIN
+            )
+
+            assert response.status_code == 303
+            assert response.headers["location"] == "/admin/integrations?done=checked#service-app"
+            page = (await site.client.get(response.headers["location"])).text
+            assert "Een verplichte aanroep mislukt" in page
+            assert "generate new tokens for the Service App" in page
+            assert ("sub-super", "integration.service_app_check", "failure", "failed") in [
+                (a, b, str(c), d) for a, b, c, d in await audit_events(site)
+            ]
+    finally:
+        await http.aclose()
+    report = await stored_report(admin_db, SERVICE_APP_REPORT)
+    assert report is not None
+    assert report.body["passed"] is False
+    for secret in REVOKED_SECRETS:
+        assert secret not in str(report.body)
+        assert secret not in page
 
 
 # --- The registration check and the delivery test on Koppelingen ------------------------------
