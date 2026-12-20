@@ -92,6 +92,14 @@ Alternatives considered:
    the weekly and daily jobs, and every threshold in CLAUDE.md. Only *when* a gate runs
    changes, not *whether*.
 
+## Build status
+
+| Step | What | PR | State |
+|---|---|---|---|
+| 1 | Two lanes in `ci.yml`, the `matrix` marker, the job `authorisation matrix`, `make fast`, `make matrix`, `make check`; the label `ci:full` and the required check in the ruleset of `main` (GitHub settings, checked 2026-12-19) | #122 | merged |
+| 1b | Catalogues parsed once per process; the maintenance sweep trimmed to ADR 0038 | #124 | merged |
+| 2 | Point 6: the demo data is seeded once into a template database (`tests/support/database.py`, `seeded_database`; the `admin_db` fixture copies it) and the reads of the sweep (GET, and the anonymous sweep) share one app per worker, each case in a browser of its own. The cases and their expected statuses are unchanged; the 1,920 reads pass. The matrix job's time against the 3-minute target is read from the merge queue run of this PR, not measured here | #987 | merged |
+
 ## Settings
 
 None. This decision changes CI configuration (`.github/workflows/ci.yml`, `Makefile`,
@@ -120,11 +128,3 @@ time.
   stay. The product owner changes that setting. The label `ci:full` has to be
   created once in the repository.
 - No dependency is added.
-
-## Build status
-
-| Step | What | PR | State |
-|---|---|---|---|
-| 1 | Two lanes in `ci.yml`, the `matrix` marker, the job `authorisation matrix`, `make fast`, `make matrix`, `make check`; the label `ci:full` and the required check in the ruleset of `main` (GitHub settings, checked 2026-12-19) | #122 | merged |
-| 1b | Catalogues parsed once per process; the maintenance sweep trimmed to ADR 0038 | #124 | merged |
-| 2 | Point 6: the demo data is seeded once into a template database (`tests/support/database.py`, `seeded_database`; the `admin_db` fixture copies it) and the reads of the sweep (GET, and the anonymous sweep) share one app per worker, each case in a browser of its own. The cases and their expected statuses are unchanged; the 1,920 reads pass. The matrix job's time against the 3-minute target is read from the merge queue run of this PR, not measured here | #987 | merged |
