@@ -2,12 +2,15 @@
 # Sourced by scripts/check-proxy.sh (it defines compose, fail, resolve, status_of and peer): what
 # the bundled proxy does with /webhooks/* (ADR 0124 point 11). webhook_rule_checks runs in every
 # pass; webhook_host_pass is pass 6, the webhooks on a host of their own with a list of networks.
-# A refusal of the proxy is told from the application's by its answer's headers: only the proxy
-# sends the deny-by-default policy `default-src 'none'`. A path no connection owns keeps the
-# application out of the way: it would answer 404 and never read a body.
+# An answer the proxy made itself is told from one it passed on by its headers: it says
+# `Server: Caddy` and has no `Via`, while what reverse_proxy hands on carries the upstream's Server
+# and `Via: 1.0 Caddy`. (The security headers cannot tell them apart: the application sends the
+# same ones, tied by a test.) Its answers carry the deny-by-default headers of the portal's own. A path no connection owns
+# keeps the application out of the way.
 
-proxy_answered() { # proxy_answered HEAD: whether the answer is one the proxy made itself
-  echo "$1" | grep -qi "^content-security-policy: default-src 'none'"
+proxy_answered() { # proxy_answered HEAD: whether the answer is the proxy's own, with its headers
+  echo "$1" | grep -qi '^server: Caddy' && ! echo "$1" | grep -qi '^via:' \
+    && echo "$1" | grep -qi "^content-security-policy: default-src 'none'"
 }
 
 in_logs() { # in_logs MARKER: how many lines of the proxy's two logs hold MARKER (ADR 0129 step 3)
@@ -90,8 +93,8 @@ webhook_host_pass() { # pass 6: booking.test is the portal's name, hooks.booking
   wait_for_proxy
   wait_for_hooks
   head="$(hooks_head -X POST -d '{}' https://hooks.booking.test:18443/webhooks/webex)"
-  ! proxy_answered "$head" || fail "a call from inside WEBHOOK_PROXY_NETWORKS is refused by the proxy"
   [ -n "$(echo "$head" | head -n 1)" ] || fail "a call from inside WEBHOOK_PROXY_NETWORKS got no answer"
+  ! proxy_answered "$head" || fail "a call from inside WEBHOOK_PROXY_NETWORKS is answered by the proxy, not passed on"
   webhook_rule_checks hooks.booking.test
   unset PROXY_WEBHOOK_BASE_URL PROXY_WEBHOOK_NETWORKS
   echo "pass 6 ok: webhooks on a host of their own: the portal's name refuses them and cannot be asked for over the webhook name, the webhook host serves nothing else, calls from outside the list are refused before the application, POST only, 64 KiB, no body in a log"
