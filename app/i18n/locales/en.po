@@ -1468,6 +1468,15 @@ msgstr "These times overlap an existing block on that day."
 msgid "admin.form.error.override_conflict"
 msgstr "This date already has a staffing exception that conflicts with this one."
 
+msgid "admin.done.zone_changed"
+msgstr "The time zone has been saved. The weekly blocks keep their local times, so they now take place at other moments than before."
+
+msgid "admin.hours.week_zone"
+msgstr "The times are local times in {zone}."
+
+msgid "admin.hours.gap_notice"
+msgstr "On {day} the clocks in {zone} go forward from {starts} to {ends}. These blocks of that day touch the hour that does not exist: {blocks}. A block that ends in it ends at {starts}, a block that starts in it starts at {ends}, and a block entirely in it does not take place."
+
 msgid "admin.hours.title"
 msgstr "Weekly staffing"
 

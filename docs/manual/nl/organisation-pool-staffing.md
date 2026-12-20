@@ -23,6 +23,14 @@ De tijdblokken van een pool gelden in de eigen tijdzone van de pool, ook als de 
 pool putten in een andere zone werken. Zomer- en wintertijd volgen uit de zone. Kies eerst de
 zone: de wekelijkse tijdblokken en uitzonderingen van een pool kunt u pas daarna invoeren.
 
+De weekkaart zegt in welke zone de tijden gelden. Een tijdblok is een lokale tijd: als u een
+andere zone opslaat, behouden de tijdblokken hun lokale tijden en vallen ze dus op andere
+momenten dan eerder; de bevestiging zegt dat. Op de dag dat de klokken vooruit gaan, bestaat
+een uur lokale tijd niet. Raakt een tijdblok van die dag dat uur, dan staat boven de week een
+melding met de dag en de tijdblokken: een blok dat in het ontbrekende uur eindigt, eindigt op de
+overgang, een blok dat erin begint, begint als het uur voorbij is, en een blok dat er helemaal
+in valt, vindt niet plaats.
+
 ## Tekorten vooruit
 
 Als er in de pool meer plekken bezet zijn dan er mensen geteld worden, toont de pagina die
