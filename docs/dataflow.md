@@ -809,6 +809,24 @@ It holds business addresses (a group's video host and invitation address, alert 
 contact blocks). The uploaded document lives in the web process's memory until it is applied,
 discarded or lapsed; it is written nowhere, and the passphrase is kept nowhere.
 
+## An external database (ADR 0143 step 2)
+
+With `DATABASE_URL=postgresql+asyncpg:...` every personal field listed under *Stored personal data*
+lives in a PostgreSQL database run by someone else, over the network. Nothing else changes in
+what is stored or sent. What is new:
+
+- **The database service is a processor.** It holds the tables, its write-ahead log, its backups,
+  any read replica and any logical dump. The 24-hour purge deletes fields from the live tables; the
+  copies in those places hold the old values until they expire, so the operator keeps the service's
+  backup and recovery retention at or below the bound the portal states (ADR 0143 point 11, built
+  in step 5), and a restore runs the purges again before the application serves.
+- **Until step 5 production refuses a PostgreSQL URL** (`ENVIRONMENT=prod`), so no personal data
+  of a real participant reaches an external database before that retention is in place.
+- **The connection** carries the personal fields in both directions: TLS 1.2 or higher with the
+  certificate and host name checked for any host but this machine, never switched off.
+- **The URL and its password** are bootstrap secrets (class A): in the environment or a file, never
+  in the database itself, the portal or a log line.
+
 ## Residual data after a purge (WP-A3, PI-08)
 
 A purge sets the personal columns of a booking to NULL. SQLite would leave the old values in the

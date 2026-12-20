@@ -847,6 +847,7 @@ async def test_a_connection_that_goes_away_before_the_write_stops_the_switch() -
     assert not result.applied
     assert [r.code for r in result.plan.refusals] == [ErrorCode.CONTACT_CENTER_UNAVAILABLE]
     assert unit.state.applied_configuration == []
+    assert [e.reason for e in unit.state.audit] == [ErrorCode.CONTACT_CENTER_UNAVAILABLE.value]
 
 
 FLOW_TO_EMBEDDED = {

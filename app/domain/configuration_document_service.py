@@ -433,7 +433,10 @@ class ConfigurationDocumentService:
             await self._record_refusal(actor, document, problem)
             raise DomainError(problem)
         if not result.applied:
-            await self._record_refusal(actor, document, ErrorCode.INVALID_CONFIGURATION)
+            refusals = result.plan.refusals
+            await self._record_refusal(
+                actor, document, refusals[0].code if refusals else ErrorCode.INVALID_CONFIGURATION
+            )
         return result
 
     # --- internals -----------------------------------------------------------------------
