@@ -130,6 +130,26 @@ outgoing call, slow statement and page render for an hour, without personal data
 expected volume (peak 20 bookings/min) this indicates a stuck transaction or a slow disk, not
 load: check for long-running admin exports or a full volume.
 
+### Scaling: when one server is no longer enough (ADR 0036)
+
+The installation is one host with one SQLite file. ADR 0036 names when that stops being enough;
+raise the ADR for the step beyond one host (an external database and more than one `web`) when
+one of these holds:
+
+| Trigger | Where to read it |
+|---|---|
+| Sustained load above 2,000 bookings per working day, or p95 web write time above 1 s | *Database load* on **System status**: *Slowest 5 % of writes take*. The portal warns above `LOAD_P95_WARN_MS` (class C, default 1000). Bookings per day: the *Reports* screen |
+| `database is locked` errors in production | *Database load*: *Writes that gave up waiting* (any count above 0 warns); `database_busy` in the log |
+| An availability need above one host with a tested restore (recovery under 15 minutes, or outside office hours) | A decision with the client, not a measurement |
+| A client that hosts on its own managed database or on a platform without a persistent single-host volume | A decision with the client, not a measurement |
+
+The figures are the write transactions of `web` and `worker` together, per hour, kept for
+`LOAD_RETENTION_DAYS` (class C, default 30). Counts and milliseconds only. Until the step is
+taken, scale the one host up first (CPU, memory, faster disk). Settings that are ready for it:
+`RATE_LIMIT_STORAGE_URI` (class B, default `memory://`) puts the rate-limit counters in a store
+that several `web` processes share, and backups go through one interface
+(`app/adapters/db/backup.py`, `database_backup`), which another database implements.
+
 ## Production settings
 
 **Which environment am I in?** `ENVIRONMENT` decides, and it defaults to `prod`, so a forgotten

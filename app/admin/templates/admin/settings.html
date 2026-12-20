@@ -78,6 +78,20 @@
   {% else %}
   <p>{{ _("admin.settings.usage.off") }}</p>
   {% endif %}
+  <h3 id="load-heading">{{ _("admin.settings.load.title") }}</h3>
+  <p>{{ _("admin.settings.load.intro") }}</p>
+  {% if load.warning %}<p role="alert"><span class="chip chip--warning">{{ _("admin.settings.load.chip") }}</span> {{ load.warning }}</p>{% endif %}
+  {% if load.writes %}
+  <dl class="facts" aria-labelledby="load-heading">
+    <div><dt>{{ _("admin.settings.load.writes") }}</dt><dd>{{ load.writes }}</dd></div>
+    {% if load.p95 %}<div><dt>{{ _("admin.settings.load.p95") }}</dt><dd>{{ load.p95 }}</dd></div>{% endif %}
+    <div><dt>{{ _("admin.settings.load.wait_mean") }}</dt><dd>{{ load.wait_mean }}</dd></div>
+    <div><dt>{{ _("admin.settings.load.wait_max") }}</dt><dd>{{ load.wait_max }}</dd></div>
+    <div><dt>{{ _("admin.settings.load.busy") }}</dt><dd>{{ load.busy }}</dd></div>
+  </dl>
+  {% else %}
+  <p>{{ _("admin.settings.load.none") }}</p>
+  {% endif %}
   <h3 id="address-heading">{{ _("admin.settings.address.title") }}</h3>
   <p>{{ _("admin.settings.address.intro") }}</p>
   {% if address.hop_warning %}<p><span class="chip chip--warning">{{ _("admin.overview.widget.status.proxy") }}</span> {{ address.hop_warning }}</p>{% endif %}

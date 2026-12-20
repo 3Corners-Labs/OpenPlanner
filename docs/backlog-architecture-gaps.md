@@ -53,9 +53,9 @@ ADR 0040 part 2 replaced the field list of 0034 with `openplanner.event/1` befor
 
 | ID | Item | Size | Done when | Status |
 |---|---|---|---|---|
-| SC-1 | Rate-limit storage as a setting (`RATE_LIMIT_STORAGE_URI`, default `memory://`) | S | Test with two limiter instances on one shared storage | Not started (ADR 0036 proposed) |
-| SC-2 | Contract test for the write lock: concurrent bookings of the last place never both succeed, against the SQL unit of work and the fake | S | Test names the guarantee, not SQLite | Not started (ADR 0036 proposed) |
-| SC-3 | Backup and restore behind one interface in `app/adapters/db/backup.py` | S | Updater (ADR 0029) unchanged in behaviour; its tests green | Not started (ADR 0036 proposed) |
-| SC-4 | Measurements: booking transaction duration, lock wait, busy-timeout count in the logs (no PII) | S | Visible in the log platform next to AU-1 | Not started (ADR 0036 proposed) |
-| SC-5 | Runbook: the triggers of ADR 0036 and where to read the measurements | S | Operations team knows when to raise the scaling ADR | Not started (ADR 0036 proposed) |
-| SC-6 | Only when a trigger fires: ADR for Postgres and multiple `web` replicas, then the adapter work | L | Separate decision; not planned | Not planned |
+| SC-1 | Rate-limit storage as a setting (`RATE_LIMIT_STORAGE_URI`, default `memory://`) | S | Test with two limiter instances on one shared storage | Built (ADR 0036 build PR) |
+| SC-2 | Contract test for the write lock: concurrent bookings of the last place never both succeed, against the SQL unit of work and the fake | S | Test names the guarantee, not SQLite | Built (ADR 0036 build PR) |
+| SC-3 | Backup and restore behind one interface in `app/adapters/db/backup.py` | S | Updater (ADR 0029) unchanged in behaviour; its tests green | Built (ADR 0036 build PR) |
+| SC-4 | Measurements: write transaction duration, lock wait, busy-timeout count, hourly in the database and shown on System status (no PII) | M | Visible on System status for web and worker together | Built (ADR 0036 build PR) |
+| SC-5 | Runbook: the triggers of ADR 0036 and where to read the measurements | S | Operations team knows when to raise the scaling ADR | Built (ADR 0036 build PR) |
+| SC-6 | ADR for an external database and multiple `web` replicas, then the adapter work (the product owner expects an external database, 2026-12-19) | L | Separate decision, its own ADR; merges with its first build step (ADR 0119) | Not started |

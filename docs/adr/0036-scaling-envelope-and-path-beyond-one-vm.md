@@ -1,9 +1,12 @@
 # 0036. Scaling envelope, and the path beyond one VM
 
-Status: proposed (2026-10-27). Confirms the decision of 2026-10-23 (SQLite, no Postgres) for
-now and states when and how it would be revisited. Not built yet; see `docs/adr-status.md` for what is built.
+Status: accepted (2026-12-19). Confirms the decision of 2026-10-23 (SQLite, no Postgres) for
+now and states when and how it would be revisited. Points 1 to 4 are built (see *Build status*);
+point 5 is by design not decided here: it becomes its own ADR when a trigger of point 2 holds. On
+2026-12-19 the product owner said an external database instead of the embedded one is expected;
+that ADR is the next one to write (backlog SC-6) and merges with its first build step (ADR 0119).
 Note (2026-11-01 review): §1 restates the decision in force (ADR 0002, CLAUDE.md: SQLite, no
-Postgres) and §2 only names triggers; §3–4 are not built.
+Postgres) and §2 only names triggers.
 
 ## Context
 
@@ -60,6 +63,27 @@ change:
    `web` replicas behind the proxy; workers on any host; a shared rate-limit store; backups by
    the database service. The domain, the ports, the routes and the templates do not change.
 
+## Settings
+
+| Key | Class | Default | Bounds | Where |
+|---|---|---|---|---|
+| `RATE_LIMIT_STORAGE_URI` | B (secret, also as `_FILE`) | empty, meaning `memory://` | a scheme the limits library knows | `.env.example`; tied to the host: only the host knows the shared store; its address may carry credentials |
+| `LOAD_P95_WARN_MS` | C | 1000 | 100 to 10000 | System status, the p95 write time above which it warns (point 2) |
+| `LOAD_RETENTION_DAYS` | C | 30 | 7 to 365 | System status, how long the hourly measurements are kept |
+
+Hard-coded on purpose: the duration buckets of the measurement (a storage format: counts of one
+set of edges cannot be added to another), the quantile (95 %) and the period System status sums
+(24 hours), both from the triggers' wording, how often a process writes its counts (a minute: only
+how fresh System status is) and how often the worker prunes (six hours). A busy timeout warns at
+the first one: the trigger of point 2 is "any", not a rate. The percentile is read from the web
+process's writes only: the worker's job-queue polls are tens of thousands a day and would bury the
+writes people wait for.
+
+When a shared rate-limit store is configured and unreachable, slowapi raises on every limited
+endpoint (fail closed); whether to degrade to a process-local count instead is decided with the
+ADR of point 5, which also adds the flow (caller addresses in an external store) to
+`docs/dataflow.md` and `docs/threat-model.md`.
+
 ## Consequences
 
 - The decision of 2026-10-23 stands; this ADR explains its limits and gives reviewers a
@@ -69,3 +93,18 @@ change:
 - A client with a hard high-availability requirement today cannot be served by this shape; the
   answer is to take the step in point 5 first, not to stretch one VM.
 - `docs/runbook.md` gets the triggers and where to read the measurements.
+
+## Build status
+
+| Step | What | PR | State |
+|---|---|---|---|
+| 1 | Stay on one VM with SQLite: policy, in force (ADR 0002, CLAUDE.md) | #TBD | merged |
+| 2 | The triggers named, and where to read them: the runbook section *Scaling: when one server is no longer enough* | #TBD | merged |
+| 3a | The rate limiter's storage as a setting: `rate_limit_storage_uri` (`app/config.py`, class B), `configure_rate_limits(storage_uri=)` in `app/web/protection.py`; a shared store is never cleared at start. Only `memory://` runs without more: a networked store needs its client package, added with the ADR of point 5 | #TBD | merged |
+| 3b | The write lock only through the unit of work, and a contract test that names the guarantee, not SQLite: `tests/adapters/db/test_booking_lock_contract.py` (three concurrent bookings of the last place, on separate connections of the SQL adapter and on the fake) | #TBD | merged |
+| 3c | Backup and restore behind one interface: `DatabaseBackup`, `SqliteBackup` and `database_backup(url)` in `app/adapters/db/backup.py`, used by the CLI, the worker and System status | #TBD | merged |
+| 4 | Measure: every write transaction records its lock wait, hold time and busy timeout (`locked_session` in `app/adapters/db/uow.py`, `app/domain/db_load.py`), flushed each minute by web and worker (`app/domain/db_load_service.py`) into `db_load_hour` (migration 0124, reversible), shown as *Database load* on System status (`app/admin/load_view.py`) with `load_p95_warn_ms` and `load_retention_days` (class C) | #TBD | merged |
+
+Point 5 has no step here: it is not decided by this ADR. The step beyond one VM (an external
+database and more than one `web`, backlog SC-6) is its own ADR, written when a trigger of point 2
+holds; the product owner expects that on 2026-12-19.

@@ -10,8 +10,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from structlog.testing import capture_logs
 
+from app.adapters.db.backup import SqliteBackup
 from app.adapters.db.engine import create_engine
 from app.domain.backup_age import BACKUP_LIFETIME
+from app.domain.db_load import LoadRecorder
+from app.domain.db_load_service import LoadService
 from app.domain.retention_sweep import SweepResult
 from app.domain.storage import StorageLimits
 from app.jobs.housekeeping import Housekeeping
@@ -387,7 +390,12 @@ def _backup_at(directory: Path, name: str, written: datetime) -> Path:
 
 def _with_backups(setup: Setup, engine: AsyncEngine, directory: Path) -> None:
     setup.housekeeping = Housekeeping(
-        engine, setup.uow, setup.clock, StorageLimits(), setup.disk, backups=directory
+        engine,
+        setup.uow,
+        setup.clock,
+        StorageLimits(),
+        setup.disk,
+        backups=SqliteBackup(directory.parent / "booking.db", directory),
     )
 
 
@@ -435,10 +443,10 @@ async def test_a_backup_that_cannot_be_deleted_is_logged_and_never_stops_houseke
     setup = Setup(engine)
     _with_backups(setup, engine, tmp_path / "backups")
 
-    def refuse(_directory: Path, _now: datetime) -> int:
+    def refuse(_self: SqliteBackup, _now: datetime) -> int:
         raise PermissionError("read-only volume")
 
-    monkeypatch.setattr("app.jobs.housekeeping.prune_backups", refuse)
+    monkeypatch.setattr(SqliteBackup, "prune", refuse)
 
     with capture_logs() as logs:
         await setup.housekeeping.run()
@@ -464,3 +472,28 @@ async def test_housekeeping_for_a_database_prunes_the_backups_next_to_it(
     await housekeeping.run()
 
     assert not old.exists()
+
+
+# --- the write-lock measurements (ADR 0036 point 4) ---------------------------------------------
+
+
+async def test_the_worker_flushes_its_measurements_once_a_minute(
+    engine: AsyncEngine,
+) -> None:
+    setup = Setup(engine)
+    recorder = LoadRecorder(setup.clock.now)
+    load = LoadService(setup.uow, setup.clock, "worker", lambda: timedelta(days=30), recorder)
+    housekeeping = Housekeeping(
+        engine, setup.uow, setup.clock, StorageLimits(), setup.disk, load=load
+    )
+    recorder.record(wait_seconds=0.0, held_seconds=0.02, busy=False)
+
+    await housekeeping.run()
+    recorder.record(wait_seconds=0.0, held_seconds=0.02, busy=False)
+    setup.clock.advance(timedelta(seconds=30))
+    await housekeeping.run()
+    assert (await load.summary()).writes == 1
+
+    setup.clock.advance(timedelta(seconds=40))
+    await housekeeping.run()
+    assert (await load.summary()).writes == 2

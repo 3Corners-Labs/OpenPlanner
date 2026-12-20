@@ -103,12 +103,7 @@ from app.adapters.bootstrap import (
     write_secrets,
 )
 from app.adapters.clock import SystemClock
-from app.adapters.db.backup import (
-    backup_database,
-    database_path,
-    prune_backups,
-    restore_database,
-)
+from app.adapters.db.backup import database_backup, database_path
 from app.adapters.db.configuration_package import (
     environment_values,
 )
@@ -982,28 +977,21 @@ def _tls_lines(check: CertificateCheck, now: datetime) -> str:
     return "".join(f"{name:<12}{value}\n" for name, value in rows)
 
 
-def _backup_dir(settings: Settings) -> tuple[Path, Path]:
-    """Return the database file and its backup directory (``data/backups``)."""
-    database = database_path(settings.database_url)
-    return database, database.parent / "backups"
-
-
 def _backup(settings: Settings, name: str | None, *, prune: bool) -> str:
     """Back up the database as ``name`` (if given) and delete expired backups (if asked)."""
-    database, directory = _backup_dir(settings)
+    backups = database_backup(settings.database_url)
     lines = []
     if name is not None:
-        backup_database(database, directory, name)
+        backups.backup(name)
         lines.append(f"backup written: {name}\n")
     if prune:
-        lines.append(f"old backups deleted: {prune_backups(directory, datetime.now(UTC))}\n")
+        lines.append(f"old backups deleted: {backups.prune(datetime.now(UTC))}\n")
     return "".join(lines)
 
 
 def _restore(settings: Settings, name: str) -> str:
     """Put backup ``name`` back; the web and worker containers must be stopped."""
-    database, directory = _backup_dir(settings)
-    restore_database(database, directory, name)
+    database_backup(settings.database_url).restore(name)
     return f"restored {name}\n"
 
 

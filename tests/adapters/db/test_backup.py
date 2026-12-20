@@ -10,8 +10,11 @@ import pytest
 
 from app.adapters.db.backup import (
     BACKUP_LIFETIME,
+    DatabaseBackup,
+    SqliteBackup,
     backup_database,
     backup_directory,
+    database_backup,
     database_path,
     oldest_backup,
     prune_backups,
@@ -102,3 +105,38 @@ def test_the_backup_directory_is_next_to_the_database() -> None:
     assert backup_directory("sqlite+aiosqlite:////srv/data/booking.db") == Path("/srv/data/backups")
     with pytest.raises(ValueError, match="SQLite"):
         backup_directory("postgresql+asyncpg://db/booking")
+
+
+# --- one interface for every database (ADR 0036 point 3) ---------------------------------------
+
+
+def test_the_sqlite_backup_is_a_database_backup(database: Path, tmp_path: Path) -> None:
+    backup: DatabaseBackup = SqliteBackup(database, tmp_path / "backups")
+
+    backup.backup("request-9")
+    with sqlite3.connect(database) as db:
+        db.execute("UPDATE t SET v = 'after'")
+    backup.restore("request-9")
+
+    assert rows(database) == ["before"]
+
+
+def test_the_interface_prunes_and_reports_the_oldest(database: Path, tmp_path: Path) -> None:
+    backup = SqliteBackup(database, tmp_path / "backups")
+    backup.backup("request-1")
+    assert backup.oldest() is not None
+    assert backup.oldest().count == 1  # type: ignore[union-attr]
+    assert backup.prune(datetime.now(UTC) + BACKUP_LIFETIME + timedelta(days=1)) == 1
+    assert backup.oldest() is None
+
+
+def test_the_factory_picks_the_backup_of_the_database_in_the_url(tmp_path: Path) -> None:
+    backup = database_backup(f"sqlite+aiosqlite:///{tmp_path}/data/booking.db")
+
+    assert isinstance(backup, SqliteBackup)
+    assert backup.directory == tmp_path / "data" / "backups"
+
+
+def test_another_database_has_no_backup_yet_and_says_so() -> None:
+    with pytest.raises(ValueError, match="no backup"):
+        database_backup("postgresql+asyncpg://db/booking")

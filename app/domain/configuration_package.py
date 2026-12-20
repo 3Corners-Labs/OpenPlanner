@@ -97,6 +97,7 @@ STATE_TABLES = frozenset(
         "reschedule_proposals",
         "change_requests",
         "log_destination_status",
+        "db_load_hour",  # this host's write-lock measurements (ADR 0036)
         "maintenance_state",
         "overview_layouts",
         "own_certificates",

@@ -71,6 +71,7 @@ from app.admin.authz import AdminContext, RequirePermission, can_function
 from app.admin.backup_view import backup_view
 from app.admin.configuration_view import DOCUMENT_KEY, document_block
 from app.admin.forms import CODE_MESSAGES, done_message, raise_refusal, read_form, redirect_done
+from app.admin.load_view import load_view
 from app.admin.pages import Locale, SameOrigin, admin_moment
 from app.admin.pages import page as _page
 from app.admin.session import save_login_trial
@@ -658,6 +659,7 @@ async def render_tab(
             "address": await address_view(request, locale, current),
             "backups": backup_view(request, locale, current),
             "usage": await usage_view(request, locale, current),
+            "load": await load_view(request, locale, current),
             "certificate": await _certificate(request, locale),
             "log_summary": await _log_summary(request, context),
             "directory": await _directory_status(request, locale),

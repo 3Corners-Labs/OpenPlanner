@@ -6637,6 +6637,12 @@ msgstr "Maximaal aantal websites per organisatie"
 msgid "settings.field.storage_low_free_percent.label"
 msgstr "Weinig vrije ruimte onder (%)"
 
+msgid "settings.field.load_p95_warn_ms.label"
+msgstr "Trage schrijfactie boven (ms)"
+
+msgid "settings.field.load_retention_days.label"
+msgstr "Schrijfmetingen bewaren (dagen)"
+
 msgid "settings.field.storage_critical_free_percent.label"
 msgstr "Kritiek weinig vrije ruimte onder (%)"
 
@@ -9877,6 +9883,51 @@ msgstr "De gebruiksgegevens konden niet uit de database worden gelezen."
 
 msgid "admin.settings.usage.off"
 msgstr "Gebruiksrapportage staat uit: er worden geen feiten vastgelegd."
+
+msgid "admin.settings.load.title"
+msgstr "Databasedrukte"
+
+msgid "admin.settings.load.intro"
+msgstr "Elke schrijfactie naar de database wacht op het schrijfslot, één voor één. Dit is wat de afgelopen 24 uur kostten, voor de web en de worker samen. Het laat zien wanneer één server niet meer genoeg is."
+
+msgid "admin.settings.load.writes"
+msgstr "Schrijfacties"
+
+msgid "admin.settings.load.p95"
+msgstr "Traagste 5 % van de webschrijfacties duurt"
+
+msgid "admin.settings.load.p95.value"
+msgstr "tot {ms} ms"
+
+msgid "admin.settings.load.p95.beyond"
+msgstr "meer dan {ms} ms"
+
+msgid "admin.settings.load.wait_mean"
+msgstr "Gemiddelde wachttijd op het slot"
+
+msgid "admin.settings.load.wait_max"
+msgstr "Langste wachttijd op het slot"
+
+msgid "admin.settings.load.ms"
+msgstr "{ms} ms"
+
+msgid "admin.settings.load.busy"
+msgstr "Schrijfacties die het wachten opgaven"
+
+msgid "admin.settings.load.none"
+msgstr "Nog geen schrijfacties gemeten."
+
+msgid "admin.settings.load.chip"
+msgstr "Let op"
+
+msgid "admin.settings.load.busy_warning"
+msgstr "{count} schrijfacties gaven in de afgelopen 24 uur het wachten op het databaseslot op. De database is te druk voor één server: zie de schaaltriggers in het runbook."
+
+msgid "admin.settings.load.slow_warning"
+msgstr "De traagste 5 % van de webschrijfacties duurt langer dan {ms} ms. Houdt dit aan, dan is één server niet meer genoeg: zie de schaaltriggers in het runbook."
+
+msgid "admin.settings.load.unreadable"
+msgstr "De metingen konden niet uit de database worden gelezen."
 
 msgid "admin.settings.backups.title"
 msgstr "Back-ups van updates"
