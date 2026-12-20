@@ -2212,6 +2212,28 @@ REGISTRY: tuple[SettingSpec, ...] = (
         minimum=15,
         maximum=1440,
     ),
+    S(
+        "data_migration_batch_rows",
+        K.INT,
+        500,
+        _C,
+        T.UPDATES,
+        "Rows a long data migration handles in one batch under the write lock (ADR 0116 point "
+        "8); a smaller batch holds the lock for a shorter time and takes more rounds.",
+        minimum=50,
+        maximum=10000,
+    ),
+    S(
+        "data_migration_retry_minutes",
+        K.INT,
+        15,
+        _C,
+        T.UPDATES,
+        "Minutes a failed data migration waits before the worker tries its next batch again "
+        "(ADR 0116 point 8).",
+        minimum=1,
+        maximum=1440,
+    ),
     # D. Organisation: the value per organisation; the superuser's or the environment's value
     # is the default for organisations without one.
     S(

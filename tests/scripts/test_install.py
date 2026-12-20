@@ -528,7 +528,7 @@ def test_a_name_from_the_configuration_package_is_not_overwritten(host: Host) ->
     assert host.settings("secrets/config.env")["INSTALLATION_NAME"] == "from-package"
 
 
-def test_an_empty_name_in_env_does_not_override_the_package(host: Host) -> None:
+def test_an_empty_name_in_env_gives_way_to_the_package(host: Host) -> None:
     named_host(host, "docker01.lab.example.nl")
     host.file(".env").write_text(
         "ENVIRONMENT=test\nINSTALLATION_NAME=\nPUBLIC_BASE_URL=http://127.0.0.1:8000\n"
@@ -539,7 +539,8 @@ def test_an_empty_name_in_env_does_not_override_the_package(host: Host) -> None:
     result = host.run("--mode", "lab", "--version", "1.4.0", "--non-interactive")
 
     assert result.returncode == 0, result.stderr
-    assert "docker01" not in host.file(".env").read_text()
+    assert "INSTALLATION_NAME" not in host.file(".env").read_text()
+    assert host.settings("secrets/config.env")["INSTALLATION_NAME"] == "from-package"
 
 
 def test_a_new_installation_leaves_the_name_to_the_configuration_package(host: Host) -> None:

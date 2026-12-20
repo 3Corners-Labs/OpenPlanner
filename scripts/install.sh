@@ -494,7 +494,12 @@ name_installation() {
   # A name in .env is in use, and so is one in the configuration package's file: .env never
   # gets a competing name, not even where it holds an empty INSTALLATION_NAME= line.
   [[ -z $(value "$ENV_FILE" INSTALLATION_NAME) ]] || return 0
-  [[ -z $(value "$CONFIG_ENV" INSTALLATION_NAME) ]] || return 0
+  if [[ -n $(value "$CONFIG_ENV" INSTALLATION_NAME) ]]; then
+    # An empty line in .env would win over the package's name: drop it, so the package's applies.
+    ! grep -q '^INSTALLATION_NAME=' "$ENV_FILE" || write_private "$ENV_FILE" \
+      sed '/^INSTALLATION_NAME=/d' "$ENV_FILE" || die "could not rewrite $ENV_FILE; it is as it was"
+    return 0
+  fi
   ask_installation_name
   [[ -n $INSTALLATION_NAME ]] || return 0
   # Only a key is added (or an empty one filled), so nothing is lost and no backup is needed.

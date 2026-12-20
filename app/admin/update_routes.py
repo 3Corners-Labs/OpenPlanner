@@ -43,6 +43,7 @@ from app.admin.return_to import safe_next
 from app.admin.settings_routes import SettingRow, input_value, setting_row_for
 from app.domain.audit import AuditEntry
 from app.domain.authorization import Permission
+from app.domain.data_migrations import MigrationState
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.settings_registry import Topic
 from app.domain.settings_service import SettingsService
@@ -501,6 +502,7 @@ async def _overview(
                 error=form.error_for("apply_after") if form else None,
                 required=False,
             ),
+            "data_migrations": _data_migrations(locale, found),
             "support_label": SUPPORT_LABELS[found.support.status] if found.support else "",
             "waits_until": (
                 admin_moment(request, locale, found.open.apply_after)
@@ -515,6 +517,38 @@ async def _overview(
     elif form is not None and form.errors:
         response.status_code = 422
     return response
+
+
+def _data_migrations(locale: RequestLocale, found: UpdateOverview) -> list[dict[str, object]]:
+    """Return the unfinished data migrations as the page shows them (ADR 0116 point 8)."""
+    _ = locale.gettext
+    rows: list[dict[str, object]] = []
+    for step in found.data_migrations:
+        failed = step.state is MigrationState.FAILED
+        rows.append(
+            {
+                "name": step.name,
+                "failed": failed,
+                "error": step.error,
+                "percent": step.percent,
+                "state_label": _(
+                    "admin.updates.data.state.failed"
+                    if failed
+                    else "admin.updates.data.state.pending"
+                ),
+                "count": (
+                    _(
+                        "admin.updates.data.count",
+                        done=step.done,
+                        total=step.total,
+                        percent=step.percent,
+                    )
+                    if step.total
+                    else _("admin.updates.data.count_unknown", done=step.done)
+                ),
+            }
+        )
+    return rows
 
 
 SUPPORT_LABELS: dict[LineStatus, str] = {
