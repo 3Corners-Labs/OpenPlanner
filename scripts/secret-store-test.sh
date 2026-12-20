@@ -10,6 +10,8 @@
 #   scripts/secret-store-test.sh check      check a running store
 #   scripts/secret-store-test.sh down       remove the project and its volumes
 #
+# The image build gets the proxy of the Docker daemon as build arguments, when the daemon has one.
+#
 # Environment: SECRET_STORE_PORT (host port on the loopback, default 18200), DOCKER_WAIT_SECONDS
 # (how long `docker info` may take before the run is skipped, default 60: Docker Desktop can need
 # 20 s and more), KEEP=1 (do not remove
@@ -67,9 +69,34 @@ refuse_a_second_run() {
 	fi
 }
 
+# with_scheme ADDRESS: Docker reports a proxy without a scheme; the tools in the build want one.
+with_scheme() {
+	case $1 in
+	*://*) printf '%s\n' "$1" ;;
+	*) printf 'http://%s\n' "$1" ;;
+	esac
+}
+
 start() {
-	# Quiet when it works; the whole build output when it does not.
-	if ! build_log=$(compose build secret-store-tls 2>&1); then
+	# The proxy the Docker daemon itself uses (Docker Desktop's proxy settings) goes into the build as
+	# build arguments. A build step does not inherit it, and where the only way out is that proxy (a
+	# host behind a filtering network) `uv sync` in the Dockerfile times out on its first download.
+	# The script itself prints none of the values (Docker shows a proxy password as xxxxx, so a proxy
+	# that needs one fails with an authentication error). A proxy on the host's own loopback address
+	# does not work from inside a build. With no proxy on the daemon the build stays as it was. The
+	# arguments live in the positional parameters, which keeps a value such as `*.local` from being
+	# split or expanded by the shell.
+	proxies=$(docker info --format '{{.HTTPProxy}}|{{.HTTPSProxy}}|{{.NoProxy}}' 2>/dev/null || true)
+	http_url=${proxies%%|*}
+	rest=${proxies#*|}
+	https_url=${rest%%|*}
+	no_proxy=${rest#*|}
+	set --
+	[ -z "$http_url" ] || set -- "$@" --build-arg "HTTP_PROXY=$(with_scheme "$http_url")"
+	[ -z "$https_url" ] || set -- "$@" --build-arg "HTTPS_PROXY=$(with_scheme "$https_url")"
+	[ -z "$no_proxy" ] || set -- "$@" --build-arg "NO_PROXY=$no_proxy"
+	# Quiet when the build works; the whole build output when it does not.
+	if ! build_log=$(compose build "$@" secret-store-tls 2>&1); then
 		printf '%s\n' "$build_log" >&2
 		echo "secret-store-test: the image build failed (output above)" >&2
 		exit 1

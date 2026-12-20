@@ -234,14 +234,12 @@ def test_the_smoke_test_refuses_to_start_next_to_a_run_that_is_still_up() -> Non
     assert len(guarded) == 2  # the `up` action and the default `all` run
 
 
-def test_the_smoke_test_shows_the_image_build_output_when_the_build_fails() -> None:
-    script = SMOKE.read_text()
-    start = script[script.index("start() {") :].split("\n}\n")[0]
+def test_the_smoke_test_shows_the_image_build_output_when_the_build_fails(tmp_path: Path) -> None:
+    result, _ = _run_up_with_fake_docker(tmp_path, build_rc=3)
 
-    assert "build secret-store-tls >/dev/null" not in script  # a failed build is never silent
-    assert "if ! build_log=$(compose build secret-store-tls 2>&1)" in start
-    assert "printf '%s\\n' \"$build_log\" >&2" in start
-    assert "exit 1" in start
+    assert result.returncode == 1
+    assert "the build blew up" in result.stderr  # a failed build is never silent
+    assert "the image build failed" in result.stderr
 
 
 def test_the_smoke_test_gives_a_slow_docker_daemon_time_to_answer() -> None:
@@ -348,14 +346,11 @@ def test_every_object_the_cluster_manifest_needs_from_outside_is_in_its_readme()
 
 
 def test_the_smoke_test_skips_cleanly_without_docker(tmp_path: Path) -> None:
-    for tool in ("sh", "dirname", "mktemp", "rm"):
-        found = shutil.which(tool)
-        assert found
-        (tmp_path / tool).symlink_to(found)
+    path = _tools_dir(tmp_path, "sh", "dirname", "mktemp", "rm")
 
     result = subprocess.run(  # noqa: S603
-        [str(tmp_path / "sh"), str(SMOKE)],
-        env={"PATH": str(tmp_path), "TMPDIR": os.environ.get("TMPDIR", str(tmp_path))},
+        [str(path / "sh"), str(SMOKE)],
+        env={"PATH": str(path), "TMPDIR": os.environ.get("TMPDIR", str(tmp_path))},
         capture_output=True,
         text=True,
         check=False,
@@ -363,6 +358,81 @@ def test_the_smoke_test_skips_cleanly_without_docker(tmp_path: Path) -> None:
 
     assert result.returncode == 0
     assert "skipped" in result.stdout
+
+
+FAKE_DOCKER = """#!/bin/sh
+# `docker info` answers FAKE_INFO (the three proxy fields); `compose build` records its arguments in
+# FAKE_LOG and exits with FAKE_BUILD_RC; every other call succeeds.
+case "$1" in
+info) echo "$FAKE_INFO" ;;
+compose)
+	case " $* " in
+	*" build "*)
+		printf '%s\\n' "$@" > "$FAKE_LOG"
+		[ "${FAKE_BUILD_RC:-0}" = 0 ] || { echo "the build blew up"; exit "$FAKE_BUILD_RC"; }
+		;;
+	esac
+	;;
+esac
+exit 0
+"""
+
+
+def _tools_dir(tmp_path: Path, *names: str) -> Path:
+    """A directory holding only the named real tools, to use as the whole of PATH."""
+    for tool in names:
+        found = shutil.which(tool)
+        if found and not (tmp_path / tool).exists():
+            (tmp_path / tool).symlink_to(found)
+    return tmp_path
+
+
+def _run_up_with_fake_docker(
+    tmp_path: Path, info: str = "||", build_rc: int = 0
+) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+    """Runs the script's `up` with a fake `docker`; returns the run and the build's arguments."""
+    log = tmp_path / "build-args"
+    (tmp_path / "docker").write_text(FAKE_DOCKER)
+    (tmp_path / "docker").chmod(0o755)
+    path = _tools_dir(tmp_path, "sh", "dirname", "mktemp", "rm", "timeout", "curl")
+    result = subprocess.run(  # noqa: S603
+        [str(path / "sh"), str(SMOKE), "up"],
+        env={
+            "PATH": str(path),
+            "TMPDIR": str(tmp_path),
+            "FAKE_INFO": info,
+            "FAKE_LOG": str(log),
+            "FAKE_BUILD_RC": str(build_rc),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result, log.read_text().split() if log.exists() else []
+
+
+def test_the_build_gets_the_proxy_of_the_docker_daemon_with_a_scheme(tmp_path: Path) -> None:
+    # A build step does not inherit Docker Desktop's proxy: on a host that reaches the internet
+    # only through it, `uv sync` timed out on its first wheel, run after run.
+    result, args = _run_up_with_fake_docker(
+        tmp_path, "proxy.test:3128|https://proxy.test:3129|*.local,localhost"
+    )
+
+    assert result.returncode == 0, result.stderr
+
+    assert "HTTP_PROXY=http://proxy.test:3128" in args
+    assert "HTTPS_PROXY=https://proxy.test:3129" in args  # a scheme the daemon reported is kept
+    assert "NO_PROXY=*.local,localhost" in args  # a list, never a URL
+    assert args.index("secret-store-tls") == len(args) - 1
+
+
+def test_the_build_has_no_proxy_arguments_when_the_daemon_has_none(tmp_path: Path) -> None:
+    result, args = _run_up_with_fake_docker(tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    assert "secret-store-tls" in args
+    assert not [arg for arg in args if arg.endswith("_PROXY") or "PROXY=" in arg]
+    assert "--build-arg" not in args
 
 
 @pytest.mark.skipif(
