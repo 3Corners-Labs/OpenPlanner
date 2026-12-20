@@ -4,6 +4,9 @@
     reinstate(principal, id) ── rules ──► status active ── audit
     erase(principal, id)     ── superuser, suspended only ──► name, roles, memberships gone
                                                               ── end sessions ── audit
+    suspend_inactive(period_of) ── worker, daily ──► active people away longer than their
+                                                  organisations allow, idempotent ── end sessions
+                                                  ── audit (system)
     erase_inactive(period)   ── worker, daily ──► everyone without a login for ``period``,
                                                   idempotent ── end sessions ── audit (system)
 
@@ -20,6 +23,7 @@ per organisation the person belongs to inside the actor's scope, so the administ
 organisation see it in their own log (ADR 0031); a person without a membership gets a global one.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -33,6 +37,7 @@ from app.domain.staff import (
     ERASED_EVENT,
     ERASED_MANUALLY,
     REINSTATED_EVENT,
+    SUSPENDED_BY_INACTIVITY,
     SUSPENDED_EVENT,
     StaffFilter,
     StaffMember,
@@ -171,6 +176,46 @@ class StaffLifecycleService:
                 )  # fmt: skip
         return len(due)
 
+    async def suspend_inactive(self, period_of: Callable[[str | None], timedelta | None]) -> int:
+        """Suspend the active people who stayed away longer than their organisations allow.
+
+        ``period_of`` returns one organisation's allowed absence (``None`` for the platform, the
+        value for a person with no organisation), or ``None`` when that organisation has not
+        switched the step on. A person is suspended when every one of their organisations has
+        switched it on and the longest of those periods has passed, so nobody is blocked for an
+        organisation that wants to keep them. A superuser is never suspended here: there is no
+        other way back in (ADR 0046 point 9b). The period runs from the later of the last login
+        and the last status change, so a person an administrator reinstated gets a fresh period
+        to log in. Idempotent: a suspended record is not touched again.
+
+        Returns:
+            How many people were suspended.
+        """
+        now = self._clock.now()
+        everything = Scope(everything=True)
+        async with self._uow.read() as tx:
+            due = [
+                m
+                for m in await tx.list_staff(everything, StaffFilter())
+                if _suspendable(m) and _away(m, now, period_of)
+            ]
+        suspended = 0
+        for member in due:
+            async with self._uow.locked() as tx:
+                current = await tx.get_staff(member.subject)
+                if current is None or not (
+                    _suspendable(current) and _away(current, now, period_of)
+                ):
+                    continue
+                await tx.set_staff_status(current.subject, StaffStatus.SUSPENDED, now)
+                ended = await tx.end_admin_sessions_of(current.subject, EndReason.SUSPENDED, now)
+                await self._audit(
+                    tx, SYSTEM_ACTOR, SUSPENDED_EVENT, current, everything, now, ended,
+                    SUSPENDED_BY_INACTIVITY, system=True,
+                )  # fmt: skip
+                suspended += 1
+        return suspended
+
     @staticmethod
     async def _find(
         tx: Transaction,
@@ -272,3 +317,28 @@ class StaffLifecycleService:
 def _erasable(member: StaffMember) -> bool:
     """Whether a record still holds something to erase."""
     return member.status is not StaffStatus.ERASED
+
+
+def _suspendable(member: StaffMember) -> bool:
+    """Whether the worker may suspend ``member``: active, recorded, and not a superuser.
+
+    A record carried over from before ADR 0046 (``recorded`` false) has unknown roles, so it
+    may hold a superuser's: it is left alone until the person's next login records it.
+    """
+    return (
+        member.status is StaffStatus.ACTIVE
+        and member.recorded
+        and Role.SUPERUSER not in member.roles
+    )
+
+
+def _away(
+    member: StaffMember, now: datetime, period_of: Callable[[str | None], timedelta | None]
+) -> bool:
+    """Whether ``member`` has stayed away as long as every one of their organisations allows."""
+    places: list[str | None] = [*member.organisations] or [None]
+    periods = [period_of(organisation) for organisation in places]
+    if any(period is None for period in periods):
+        return False
+    since = max(member.last_login_at, member.status_at or member.last_login_at)
+    return now - since >= max(p for p in periods if p is not None)

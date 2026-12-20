@@ -2,6 +2,7 @@
 
 from app.domain.audit_export import EXPORT_EVENT
 from app.domain.idp_mapping import EXPORTED_EVENT
+from app.domain.staff import EXPORTED_EVENT as STAFF_EXPORT_EVENT
 from app.domain.usage_export_service import EXPORT_EVENT as REPORT_EXPORT_EVENT
 
 DOWNLOAD_MODULES = {
@@ -12,6 +13,7 @@ DOWNLOAD_MODULES = {
     "admin/idp_mapping_routes.py",
     "admin/proxy_routes.py",
     "admin/settings_routes.py",
+    "admin/staff_routes.py",
     "admin/usage_routes.py",
 }
 """Every module that sets a ``content-disposition`` header; a new download is added here."""
@@ -19,6 +21,7 @@ DOWNLOAD_MODULES = {
 AUDITED_DOWNLOADS = {
     "/admin/audit/export.csv": EXPORT_EVENT,
     "/admin/idp-mapping/export.txt": EXPORTED_EVENT,
+    "/admin/staff/export.csv": STAFF_EXPORT_EVENT,
     "/admin/organisations/{org}/usage/export.csv": REPORT_EXPORT_EVENT,
     "/admin/groups/{slug}/usage/export.csv": REPORT_EXPORT_EVENT,
 }

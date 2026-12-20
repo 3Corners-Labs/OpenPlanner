@@ -50,6 +50,7 @@ EXPORTS = {
     "admin/idp_mapping_routes.py": "the claim mapping text, swept as a page",
     "admin/proxy_routes.py": "the CSR (public, ADR 0129 step 2a moved it here), swept as a page",
     "admin/settings_routes.py": "the internal CA certificate (public), swept as a page",
+    "admin/staff_routes.py": "the staff list CSV: staff names, never a participant marker",
     "admin/usage_routes.py": "the usage report CSVs: counts and codes, swept below",
 }
 
