@@ -255,7 +255,13 @@ def test_the_proxy_logs_no_request() -> None:
     assert not re.search(r"^\s*handle_errors\b", ROUTE, re.MULTILINE)
     assert https < CADDYFILE.index("handle_errors {") < CADDYFILE.index("\n}", https)
     # Headers only: a handler in it that can fail makes Caddy log the first error at error level.
-    assert re.search(r"handle_errors \{\s*header \{[^{}]*\}\s*\}", CADDYFILE)
+    # The route imports the one snippet of headers, and so does the webhook host's (ADR 0124).
+    assert re.search(r"handle_errors \{\s*import error_headers\s*\}", CADDYFILE)
+    assert re.search(r"\(error_headers\) \{\s*header \{[^{}]*\}\s*\}", CADDYFILE)
+    hooks = (REPO / "deploy/proxy/webhooks-site.caddy").read_text()
+    assert len(re.findall(r"^\s*handle_errors\b", hooks, re.MULTILINE)) == 1
+    assert re.search(r"handle_errors \{\s*import error_headers\s*\}", hooks)
+    assert not re.search(r"^\s*(log|debug)\b", hooks, re.MULTILINE)
 
 
 def test_the_provider_gets_the_visitors_address_alone_as_web_does() -> None:

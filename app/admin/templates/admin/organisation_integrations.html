@@ -25,7 +25,7 @@
 <form class="card" id="email" method="post" action="{{ base }}/email" novalidate aria-labelledby="email-heading">
   <div class="card__header">
     <h2 id="email-heading">{{ _("admin.channels.email") }} <span class="chip{% if email_status.tone %} chip--{{ email_status.tone }}{% endif %}">{{ email_status.label }}</span></h2>
-    <p class="card__lead">{{ _("admin.channels.email_lead") }}{% if not email_stored and fallback_mail %} {{ _("admin.channels.fallback_mail") }}{% endif %}</p>
+    <p class="card__lead">{{ _("admin.channels.email_lead") }}{% if email_status.fallback %} {{ _("admin.channels.fallback_mail") }}{% endif %}</p>
     {% if email_status.changed %}<p class="hint">{{ _("admin.channels.changed", at=email_status.changed) }}</p>{% endif %}
   </div>
   {{ form_body(email_fields, _("admin.save")) }}
@@ -36,7 +36,7 @@
   <button type="submit" class="button button--secondary">{{ _("admin.channels.remove_email") }}</button>
 </form>
 {% endif %}
-{% if email_stored or fallback_mail %}
+{% if email_stored or email_status.fallback %}
 <form class="card" method="post" action="{{ base }}/email/test" novalidate aria-labelledby="test-heading">
   <div class="card__header">
     <h2 id="test-heading">{{ _("admin.channels.test_heading") }}</h2>

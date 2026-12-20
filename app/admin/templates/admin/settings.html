@@ -47,6 +47,7 @@
   {% endif %}
   {% if claims.mode.value != "entitlements" %}
   <h3 id="claims-heading">{{ _("admin.settings.claims.title") }}</h3>
+  <p><span class="chip chip--accent">{{ _("admin.settings.directory.chip") }}</span> {{ _("admin.settings.claims.deprecated", mode=claims.mode.value) }}</p>
   {% if claims.mismatches is none %}
   <p>{{ _("admin.settings.claims.not_measured", mode=claims.mode.value) }}</p>
   {% else %}

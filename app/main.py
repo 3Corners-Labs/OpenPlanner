@@ -118,6 +118,7 @@ from app.domain.idp_mapping import IdpMappingService, MappingSettings
 from app.domain.integration import IntegrationService
 from app.domain.integration_check import IntegrationCheckService
 from app.domain.integration_health import IntegrationHealthService
+from app.domain.integration_overview import IntegrationOverviewService
 from app.domain.log_destination_service import LogDestinationService
 from app.domain.login_service import ClaimSettings, LoginService
 from app.domain.maintenance_service import MaintenanceService
@@ -884,6 +885,13 @@ def create_app(
             app.state.webex_connections,
             lambda: app.state.integrations.organisation_webhooks,
             app.state.contact_center_connection_service.register,
+        )
+        # ADR 0131 point 12: platform Koppelingen's row per organisation, read only.
+        app.state.integration_overview_service = IntegrationOverviewService(
+            uow,
+            app.state.contact_center_connections,
+            app.state.webex_connections,
+            app.state.bot_tokens,
         )
         # ADR 0132 step 1: what the organisation's contact center needs and holds, read only.
         app.state.contact_center_provisioning_service = ContactCenterProvisioningService(

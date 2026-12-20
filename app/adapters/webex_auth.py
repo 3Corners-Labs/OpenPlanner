@@ -242,6 +242,7 @@ class AuthorizedClient:
         explain: bool = False,
         files: dict[str, tuple[None, str, str]] | None = None,
         scrub: Sequence[str] = (),
+        counted: bool = True,
     ) -> httpx.Response:
         """Send the request and return the response if its status is in ``ok``.
 
@@ -252,12 +253,19 @@ class AuthorizedClient:
         ``explain`` logs Webex's error message on a refusal; pass it only for requests that
         carry no participant data, since Webex may echo submitted values.
 
+        ``counted=False`` keeps the request out of the connection's health (ADR 0082 point 7):
+        it is still on the request log, but as a request that counts for no platform. For a
+        question whose refusal is the answer, such as the reads after a refused meeting,
+        which would otherwise count as healthy or as failed requests of a connection whose
+        state they do not show.
+
         Raises:
             IntegrationError: ``unauthorized``, ``rejected`` (4xx; not retryable),
                 ``rate_limited``, ``server_error`` or ``unreachable`` (retryable).
         """
         parsed = httpx.URL(url)
-        path, platform = parsed.path, platform_of_host(parsed.host)
+        path = parsed.path
+        platform = platform_of_host(parsed.host) if counted else None
         for attempt in (0, 1):
             token = await self._tokens.access_token(refresh=attempt == 1)
             started = time.monotonic()
