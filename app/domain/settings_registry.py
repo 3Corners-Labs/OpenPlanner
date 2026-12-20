@@ -2129,6 +2129,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         optional=True,
     ),
     S(
+        "update_index_url",
+        K.STRING,
+        None,
+        _B,
+        T.UPDATES,
+        "Where a host without GitHub reads the release index of its bundle (ADR 0116 point 11): "
+        "an `https://` address or a `file:///` path on the worker's volume. Empty: the releases "
+        "of `UPDATE_REPOSITORY`. Tied to the host's network, so not in the portal.",
+        optional=True,
+    ),
+    S(
         "update_check_token",
         K.SECRET,
         None,
@@ -2238,6 +2249,26 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Days without a login after which a person is marked dormant in the staff list (ADR 0046).",
         minimum=14,
         maximum=365,
+    ),
+    S(
+        "staff_auto_suspend_enabled",
+        K.BOOL,
+        True,
+        _D,
+        T.STAFF,
+        "Whether the portal suspends a person of this organisation who has not logged in for the "
+        "period below, before their record is erased (ADR 0046 point 9b). On by default.",
+    ),
+    S(
+        "staff_auto_suspend_after_days",
+        K.INT,
+        180,
+        _D,
+        T.STAFF,
+        "Days without a login after which a person is suspended automatically; keep it below the "
+        "retention of staff records (ADR 0046 point 9b).",
+        minimum=30,
+        maximum=730,
     ),
     S(
         "shortfall_horizon_days",
