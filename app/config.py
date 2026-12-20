@@ -511,6 +511,11 @@ class Settings(BaseSettings):
     # Without a login for this many days, a person is marked dormant in the staff list
     # (class D, organisation; one value for every organisation until the portal stores it).
     staff_dormant_after_days: int = Field(default=90, ge=14, le=365)
+    # ADR 0046 point 9b: suspend a person who has not logged in for this many days, before the
+    # retention erases the record (class D, organisation). On unless an organisation switches
+    # it off.
+    staff_auto_suspend_enabled: bool = True
+    staff_auto_suspend_after_days: int = Field(default=180, ge=30, le=730)
     admin_timezone: str = "Europe/Amsterdam"
     oidc_discovery_url: str | None = None
     # The issuer the discovery document and every ID token must carry, compared exactly. Empty:

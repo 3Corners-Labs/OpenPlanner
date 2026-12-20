@@ -82,3 +82,72 @@ async def test_a_failing_staff_erase_never_stops_housekeeping(engine: AsyncEngin
         await housekeeping.run()
 
     assert [e["event"] for e in logs if e["event"].startswith("staff.")] == ["staff.erase_failed"]
+
+
+class StaffSuspender:
+    """Counts how often housekeeping asked to suspend staff; fails on demand."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+        self.fail = False
+
+    async def __call__(self) -> int:
+        self.calls += 1
+        if self.fail:
+            raise RuntimeError("database locked")
+        return 1
+
+
+async def test_staff_are_suspended_once_a_day_before_they_are_erased(engine: AsyncEngine) -> None:
+    clock, order = FixedClock(NOW), []
+
+    async def suspend() -> int:
+        order.append("suspend")
+        return 1
+
+    async def erase() -> int:
+        order.append("erase")
+        return 0
+
+    housekeeping = Housekeeping(
+        engine,
+        InMemoryUnitOfWork(State()),
+        clock,
+        StorageLimits(),
+        Disk(),
+        erase_staff=erase,
+        suspend_staff=suspend,
+    )
+
+    with capture_logs() as logs:
+        await housekeeping.run()
+        clock.advance(timedelta(hours=23))
+        await housekeeping.run()
+        clock.advance(timedelta(hours=1))
+        await housekeeping.run()
+
+    assert order == ["suspend", "erase", "suspend", "erase"]
+    assert [e["staff"] for e in logs if e["event"] == "staff.suspended_inactive"] == [1, 1]
+
+
+async def test_a_failing_staff_suspend_never_stops_housekeeping(engine: AsyncEngine) -> None:
+    clock, suspender, eraser = FixedClock(NOW), StaffSuspender(), StaffEraser()
+    suspender.fail = True
+    housekeeping = Housekeeping(
+        engine,
+        InMemoryUnitOfWork(State()),
+        clock,
+        StorageLimits(),
+        Disk(),
+        erase_staff=eraser,
+        suspend_staff=suspender,
+    )
+
+    with capture_logs() as logs:
+        await housekeeping.run()
+
+    assert [e["event"] for e in logs if e["event"].startswith("staff.")] == [
+        "staff.suspend_failed",
+        "staff.erased",
+    ]
+    assert eraser.calls == 1

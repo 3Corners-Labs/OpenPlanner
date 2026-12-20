@@ -35,6 +35,10 @@ SUSPENDED_EVENT = "staff.suspended"
 REINSTATED_EVENT = "staff.reinstated"
 """Audit event of an administrator lifting a suspension."""
 
+SUSPENDED_BY_INACTIVITY = "inactive"
+"""Reason of ``staff.suspended`` when the worker suspended a person who stayed away too long
+(ADR 0046 point 9b)."""
+
 ERASED_EVENT = "staff.erased"
 """Audit event of a person's data being erased, by the superuser or after the retention period."""
 
@@ -181,6 +185,20 @@ class StaffMember:
         return sorted(
             m.group for m in self.memberships if m.organisation == organisation and m.group
         )
+
+    def grants(self) -> list[tuple[str, str, str]]:
+        """Return ``(role, organisation, group)`` per grant, sorted, for the access review export.
+
+        A membership is one grant. A role with no place is one only when it has none by nature
+        (the superuser's) or when the record is one from before the directory (``recorded`` is
+        false: its roles are all it has). Any other role stays out, so a viewer whose scope
+        narrowed the memberships never learns of a role held elsewhere. A person with nothing
+        left is one empty row, so nobody drops out of the file.
+        """
+        grants = {(m.role, m.organisation, m.group or "") for m in self.memberships}
+        placeless = set(self.roles) if not self.recorded else {Role.SUPERUSER} & self.roles
+        grants |= {(role.value, "", "") for role in placeless}
+        return sorted(grants) or [("", "", "")]
 
     def erased(self, at: datetime) -> "StaffMember":
         """Return the record with every personal and access detail removed (ADR 0046 point 9).
@@ -342,3 +360,7 @@ def change_events(old: StaffMember | None, new: StaffMember) -> list[AuditEvent]
     if not contexts:
         return [event(None, None)]
     return [event(m.organisation, m.group) for m in contexts]
+
+
+EXPORTED_EVENT = "staff.exported"
+"""Audit event of the staff list being downloaded as CSV for an access review (ADR 0046 point 6)."""
