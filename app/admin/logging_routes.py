@@ -3,8 +3,8 @@
 Platform → Log destinations. Everyone with ``logging.view`` (superuser, auditor) sees the
 destinations and the status each process reports; every change needs ``logging.manage``
 (locked to the superuser) and a fresh login. Changes are POST forms with the Fetch Metadata
-check. The credential is write-only: its field is always empty and a blank field keeps the
-stored one (ADR 0008). The page shows reasons and status codes, never a platform's own text
+check. The credential is write-only: a stored one reads as set with a *Replace* control, a blank
+field keeps it (ADR 0008, ADR 0135). The page shows reasons and status codes, never a platform's own text
 and never an address with a secret in it (the domain refuses one).
 
 *Send test line* delivers one real line and shows the verdict at once; the verdict is audited.
@@ -26,6 +26,7 @@ from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from app.admin.authz import AdminContext, RequirePermission
+from app.admin.channel_fields import secret_field
 from app.admin.forms import (
     Field,
     FormData,
@@ -231,14 +232,13 @@ def _fields(
             hint=_("admin.logging.address_hint"),
             attributes={"maxlength": "500", "autocomplete": "off"},
         ),
-        Field(
+        secret_field(
             "secret",
             _("admin.logging.secret"),
-            kind="secret",
-            hint=_("admin.logging.secret_hint"),
+            _("admin.logging.secret_hint"),
+            form,
+            is_set=bool(current and current.secret_set),
             required=False,
-            secret_set=bool(current and current.secret_set),
-            attributes={"maxlength": "512", "autocomplete": "new-password"},
         ),
         Field(
             "index",
