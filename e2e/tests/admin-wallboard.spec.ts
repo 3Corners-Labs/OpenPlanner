@@ -102,6 +102,7 @@ test('pausing stops the asking and says so, resuming asks again', async ({ page 
 
 test.describe('a display link and its screen (ADR 0117 point 20)', () => {
   const ORG = '/admin/organisations/demo';
+  test.describe.configure({ timeout: 150_000 });
 
   /** Switch the organisation's display links on and make one through the form; returns the page that shows its address. */
   async function makeLink(page: Page): Promise<string> {
@@ -113,7 +114,11 @@ test.describe('a display link and its screen (ADR 0117 point 20)', () => {
       maxRedirects: 0,
     });
     expect(switched.status()).toBe(303);
-    await page.goto(`${ORG}/usage?view=wallboard`);
+    // The web process follows a stored value on its next reload of the portal values, not at once.
+    await expect(async () => {
+      await page.goto(`${ORG}/usage?view=wallboard`);
+      await expect(page.locator('#link-name')).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 90_000, intervals: [3_000] });
     await page.locator('#link-name').fill('e2e screen');
     await page.getByRole('button', { name: /Link maken|Make link/ }).click();
     return page.locator('#display-link').inputValue();
