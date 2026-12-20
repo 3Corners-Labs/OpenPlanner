@@ -61,7 +61,7 @@ from the rows below.
 | 0039 | Adjustable roles, auditor | BUILT | #45, #48, #71; migration 0030 | – |
 | 0040 | Event schema, storage limits | BUILT | #47, #70, #79, #84; migrations 0034, 0035 | – |
 | 0041 | Extended branding | BUILT | #49; migration 0023 | – |
-| 0042 | Settings layers, env lock | PARTIAL | steps 1–5, 6a, 6b-1, 7, 8 (#77 … #126); step 6b-2 for the organisation with ADR 0032 CC-4a (#630): the webhook secret is generated and rotated per organisation | The Webex/WxCC block used by dispatch moves to the organisation with ADR 0032 CC-4b; the installation-wide WxCC settings are dropped a minor later |
+| 0042 | Settings layers, env lock | PARTIAL | steps 1–5, 6a, 6b-1, 7, 8 (#77 … #126); step 6b-2 for the organisation with ADR 0032 CC-4a (#630): the webhook secret is generated and rotated per organisation | The installation-wide `WEBEX_*` and `WXCC_*` settings are dropped a minor after ADR 0032 CC-4b (#631), with ADR 0131 step 6; deliberately later, not blocking v0.7.0 |
 | 0043 | Own queue per group | BUILT | #88, #89, #90; refresh with ADR 0072 (#155); step 4 (#628): lobby join time (migration 0101), system event `queue.not_picked_up`, count on the overview; step 5 (#957): a switch to `contact_center` needs an organisation connection or the installation's dispatcher (`DispatcherChoice.available`) | – (the `BookingDispatcher` port was replaced by message jobs, see the ADR's *Acceptance*) |
 | 0044 | Planner agenda | BUILT | #81, #92, #98; migrations 0045, 0046; contact details on the booking page on request, audited (§2): #648; alert on many requests for contact details (§2): #676 | – |
 | 0045 | Dedicated Webex site, meeting policy | NOT BUILT | none | Everything |
