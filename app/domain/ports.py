@@ -872,6 +872,24 @@ class CertificateVolume(Protocol):
         ...
 
 
+class ProxyVolume(Protocol):
+    """The two files the portal and the bundled proxy exchange (ADR 0129 step 2).
+
+    Web writes the proxy's settings document next to the certificate pair (``portal-certs``);
+    the proxy writes its report on a volume of its own (``proxy-status``) that web only reads.
+    Neither call raises: a volume that cannot be written or read is logged by the exception's
+    type, the proxy keeps what it had, and the page says it has no report.
+    """
+
+    def write_document(self, text: str) -> None:
+        """Replace the settings document, through a temporary name and a rename."""
+        ...
+
+    def read_report(self) -> str | None:
+        """Return the proxy's report as written, or ``None`` when there is none."""
+        ...
+
+
 class ConfigurationTransfer(Protocol):
     """Reads configuration packages (ADR 0089), SQLite files, for one release (ADR 0099).
 

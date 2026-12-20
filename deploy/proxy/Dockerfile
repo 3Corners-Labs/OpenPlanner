@@ -37,7 +37,8 @@ FROM caddy:2.11.7-alpine
 # the app image: BusyBox (CVE-2026-140044) and OpenSSL (CVE-2026-107494, CVE-2026-124709).
 # A later update removes the pinned version from the mirror; then raise or drop the line.
 # curl is not used (the health check uses busybox wget) and carries its own CVEs.
-# /internal-ca receives the public root of the internal authority (ADR 0112).
+# /internal-ca receives the public root of the internal authority (ADR 0112); /proxy-status the
+# proxy's report of the portal's settings it applied, which web reads (ADR 0129 step 2).
 # Caddy runs as uid 10001 on unprivileged ports (8080/8443, published as 80/443). The file
 # capability on the binary is removed: with cap_drop ALL and no-new-privileges the kernel
 # refuses to exec a binary that asks for a capability it cannot get.
@@ -46,8 +47,8 @@ RUN apk add --no-cache busybox=1.37.0-r34 ssl_client=1.37.0-r34 \
         libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 \
  && setcap -r /usr/bin/caddy \
  && apk del --no-cache curl libcurl brotli-libs \
- && mkdir -p /internal-ca \
- && chown -R 10001:10001 /data /config /internal-ca
+ && mkdir -p /internal-ca /proxy-status \
+ && chown -R 10001:10001 /data /config /internal-ca /proxy-status
 COPY Caddyfile /etc/caddy/Caddyfile
 # The /idp route of the bundled identity provider (ADR 0126); imported only with IDP_UPSTREAM.
 COPY idp.caddy /etc/caddy/idp.caddy

@@ -264,6 +264,46 @@ chained_request() { # the visitor wrote 198.51.100.66 themselves; the edge added
     https://booking.test:18443/healthz
 }
 
+proxy_document() { # proxy_document PYTHON_EXPRESSION: write the portal's proxy document as web does
+  compose exec -T web python -c "
+from pathlib import Path
+from app.adapters.proxy_volume import FileProxyVolume
+from app.domain.proxy_settings import render_document
+FileProxyVolume(Path('/srv/portal-certs'), Path('/srv/proxy-status')).write_document($1)"
+}
+
+proxy_report() { # proxy_report: the proxy's report, as web reads it from the proxy-status volume
+  compose exec -T web python -c "
+from pathlib import Path
+from app.adapters.proxy_volume import FileProxyVolume
+print(FileProxyVolume(Path('/srv/portal-certs'), Path('/srv/proxy-status')).read_report() or '')"
+}
+
+portal_narrows_the_edge() { # portal_narrows_the_edge PEER: ADR 0129 step 2a, through the volume
+  # The portal stops trusting the edge: within the poll interval the proxy reloads without it,
+  # so the visitor's forged address is replaced by the peer's again, and it reports so to web.
+  proxy_document "render_document({'proxy_untrusted_networks': '$1'})"
+  for _ in $(seq 1 20); do
+    proxy_report | grep -q '^trusted_networks=$' && break
+    sleep 1
+  done
+  report="$(proxy_report)"
+  echo "$report" | grep -q '^result=applied$' || fail "the proxy did not apply the portal's document ($report)"
+  echo "$report" | grep -q '^trusted_networks=$' || fail "the proxy still trusts the edge the portal dropped"
+  seen="$(on_the_wire trusted_request)"
+  echo "$seen" | sed 's/^/  after the portal dropped the edge, to web: /'
+  echo "$seen" | grep -qi "^x-forwarded-for: $1\$" \
+    || fail "after the portal dropped the edge, web still gets an address the edge named"
+  # A document with Caddyfile syntax is refused and the last good configuration stays.
+  proxy_document "'version=1\\nserial=ab\\nuntrusted_networks=$1; respond 200\\n'"
+  for _ in $(seq 1 20); do
+    proxy_report | grep -q '^result=refused$' && break
+    sleep 1
+  done
+  proxy_report | grep -q '^reason=untrusted_networks$' || fail "the proxy did not refuse a tampered document"
+  proxy_document "render_document({})"
+}
+
 trusted_edge_check() { # ADR 0129: from a trusted edge, web gets the visitor's address and only it
   # This host plays the edge: the proxy trusts exactly the address it sees this host as, which the
   # forged request shows on the wire. The proxy is started again without it afterwards.
@@ -280,6 +320,7 @@ trusted_edge_check() { # ADR 0129: from a trusted edge, web gets the visitor's a
   echo "$seen" | sed 's/^/  a visitor who added an address, to web: /'
   echo "$seen" | grep -qi '^x-forwarded-for: 203\.0\.113\.7$' \
     || fail "a visitor who adds an address in front of the edge's chooses their own (not read right to left)"
+  portal_narrows_the_edge "$peer"
   unset PROXY_TRUSTED_NETWORKS
   compose up -d --force-recreate --wait proxy
   wait_for_proxy
