@@ -110,7 +110,7 @@ from app.admin.delivery_status import paused_addresses
 from app.admin.forms import Field, read_form
 from app.admin.idp_mapping_routes import reason_label
 from app.admin.idp_routes import JWKS_PATH
-from app.admin.integration_views import check_view, health_view
+from app.admin.integration_views import check_view, health_view, installation_of, overview_view
 from app.admin.pages import (
     Locale,
     SameOrigin,
@@ -156,6 +156,7 @@ from app.domain.errors import DomainError
 from app.domain.identity import PLATFORM
 from app.domain.integration_check import SERVICE_APP_REPORT
 from app.domain.integration_health import IntegrationHealthService
+from app.domain.integration_overview import IntegrationOverviewService
 from app.domain.login_domains import EMAIL_DOMAIN_MISMATCH, EMAIL_NOT_VERIFIED
 from app.domain.login_service import (
     AMBIGUOUS_CLAIMS,
@@ -781,6 +782,8 @@ async def integrations(
 
     The last ``webhooks-list`` and ``webhooks-health`` results are shown, from the command line
     or from the buttons of ``check_routes``; cleaning up registrations stays on the command line.
+    Each organisation gets one row with the state of each of its services and a link to its own
+    *Koppelingen*, never a form (ADR 0131 point 12).
     """
     settings = request.app.state.settings
     wired: Integrations = request.app.state.integrations
@@ -805,11 +808,8 @@ async def integrations(
         https=targets.https,
     )
     groups = await admin_service(request).groups(context.principal)
-    service = channel_routes.channel_service(request)
-    channels = [
-        await service.overview(context.principal, organisation.slug)
-        for organisation in await service.organisations(context.principal)
-    ]
+    overview: IntegrationOverviewService = request.app.state.integration_overview_service
+    installation = installation_of(request)
     reports = ReportStore(request.app.state.engine)
     checks = check_view(
         await reports.get(REGISTRATIONS_REPORT),
@@ -837,7 +837,9 @@ async def integrations(
         {
             "view": view,
             "groups": groups,
-            "channels": channels,
+            "overview": overview_view(
+                await overview.rows(context.principal, installation), locale.gettext
+            ),
             "checks": checks,
             "health": connections,
             "alerts": await alert_view(request, locale.gettext, context.principal, None),

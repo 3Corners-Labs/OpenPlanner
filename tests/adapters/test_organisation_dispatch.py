@@ -3,6 +3,7 @@
 import json
 
 import httpx
+import pytest
 
 from app.adapters.contact_center_connections import SealedConnections
 from app.adapters.organisation_dispatch import OrganisationWxcc, ServiceAppSignIn
@@ -10,7 +11,7 @@ from app.adapters.webex_connections import SealedWebexConnections
 from app.domain.calls import TaskState
 from app.domain.contact_center import ConnectionChange, ContactCenterKind, Registration
 from app.domain.ports import IntegrationError, VideoProvider
-from app.domain.webex_connection import WebexConnectionChange
+from app.domain.webex_connection import WebexConnectionChange, contact_center_signs_in
 from tests.fakes.clock import FixedClock
 from tests.fakes.integrations import FakeReports, FakeSecrets
 from tests.support.domain import NOW
@@ -354,3 +355,30 @@ async def test_the_check_uses_the_organisations_contact_center_also_before_it_ca
     assert (waiting.wxcc_base_url, waiting.dispatcher) == (OWN.api_base_url, None)
     assert ready is not None
     assert ready.dispatcher is not None
+
+
+@pytest.mark.parametrize(
+    ("client_secret", "refresh_token"), [("secret", "refresh"), ("secret", None), (None, None)]
+)
+@pytest.mark.parametrize("webex_app", ["complete", "incomplete", "none"])
+async def test_the_overview_says_own_exactly_when_a_dispatcher_is_built(
+    client_secret: str | None, refresh_token: str | None, webex_app: str
+) -> None:
+    """ADR 0131 point 12: ``contact_center_signs_in`` is the dispatcher's rule, on its views."""
+    secrets, seen = FakeSecrets(), []  # type: list[httpx.Request]
+    organisations, connections, webex = _with_webex(secrets, seen)
+    host = "https://api.wxcc-eu2.cisco.com"
+    await connections.save(
+        1, ConnectionChange(WXCC, host, "own-client", client_secret, refresh_token), NOW
+    )
+    if webex_app == "complete":
+        await webex.save(1, WEBEX_APP, NOW)
+    elif webex_app == "incomplete":
+        secrets.values["webex:1"] = {"client_id": "webex-client", "client_secret": "w-secret"}
+    stored = await connections.get(1)
+    assert stored is not None
+
+    own = await organisations.own(1, WXCC)
+
+    built = own is not None and own.dispatcher is not None
+    assert built is contact_center_signs_in(stored, await webex.get(1))

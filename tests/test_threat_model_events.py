@@ -257,6 +257,10 @@ FLOWS: dict[str, Flow] = {
     "## Flow: the contact center's setup, made for its organisation (ADR 0132 step 2, *Apply*)": (
         Flow((DENIED, CHANGE))
     ),
+    # A flow imported and published, or an entry point made, is an audited change of *Apply*.
+    "## Flow: flows and entry points made for its organisation (ADR 0132 step 3)": Flow(
+        (DENIED, CHANGE)
+    ),
     "## Flow: updates from the admin portal (ADR 0029)": Flow((CHANGE,)),
     "## Flow: maintenance mode (ADR 0038)": Flow((CHANGE,)),
     "## Flow: build supply chain and dependency updates (ADR 0051)": Flow(

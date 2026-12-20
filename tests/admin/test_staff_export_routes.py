@@ -3,12 +3,16 @@
 import csv
 import io
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from zoneinfo import ZoneInfo
 
+import pytest
+
+from app.adapters.db.staff import StaffQueries
 from app.admin.staff_export import header, rows
-from app.domain.authorization import Role
+from app.domain.authorization import Role, Scope
 from app.domain.csv_export import to_csv
-from app.domain.staff import EXPORTED_EVENT, StaffMember
+from app.domain.staff import EXPORTED_EVENT, StaffFilter, StaffMember
 from app.i18n import BoundGettext, Translator, load_catalogues
 from tests.support.admin_site import (
     AUDITOR,
@@ -149,3 +153,45 @@ async def test_an_export_with_more_rows_than_the_limit_is_refused_and_audited(si
     assert "refused=too_many_rows" in response.headers["location"]
     failures = [row for row in await audit_rows(site) if row[1] == EXPORTED_EVENT]
     assert [(row[2], row[3]) for row in failures] == [("failure", "too_many_rows")]
+
+
+def _count_directory_loads(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Count every full load of the staff directory (``list_staff``) from now on."""
+    loads: list[int] = []
+    original = StaffQueries.list_staff
+
+    async def counting(self: Any, scope: Scope, narrow: StaffFilter) -> list[StaffMember]:
+        loads.append(1)
+        return await original(self, scope, narrow)
+
+    monkeypatch.setattr(StaffQueries, "list_staff", counting)
+    return loads
+
+
+async def test_an_export_loads_the_directory_once(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The list needs every provider for its filter; the file does not, so no second load.
+    await site.login_as(SUPER)
+    loads = _count_directory_loads(monkeypatch)
+
+    response = await site.client.get(URL)
+
+    assert response.status_code == 200
+    assert len(loads) == 1
+
+
+async def test_a_refused_export_loads_no_directory_when_the_people_alone_exceed_the_limit(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Every person is at least one row, so more people than rows is refused before loading.
+    for principal in (GROUP_ADMIN, ORG_ADMIN, SUPER):
+        await site.login_as(principal)
+    live = site.app.state.live_settings
+    live.settings = live.settings.model_copy(update={"audit_export_max_rows": 1})
+    loads = _count_directory_loads(monkeypatch)
+
+    response = await site.client.get(URL, follow_redirects=False)
+
+    assert "refused=too_many_rows" in response.headers["location"]
+    assert loads == []

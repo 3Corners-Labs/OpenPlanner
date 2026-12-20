@@ -15,6 +15,7 @@ stores the tokens encrypted (ADR 0008). Scopes:
 |---|---|
 | `meeting:admin_schedule_write`, `meeting:admin_schedule_read` | create and delete meetings on behalf of the group's host |
 | `meeting:admin_participants_read` | live status (participants) |
+| `spark-admin:people_read` | optional: the host's account after a refused meeting (the group check, below) |
 | read scope of `meetings` and `meetingParticipants` at admin level (org-owned webhooks; exact scope names to be confirmed when registering) | live status events |
 | `cjp:task_write`, `cjp:task_read` | Create Task v2, Task Messages |
 | `cjp:user` | optional, secondary: End Task v1 for cancelled bookings (ADR 0021); without it the task stays marked cancelled through v2 |
@@ -43,6 +44,28 @@ stores the tokens encrypted (ADR 0008). Scopes:
 The title never contains the participant's name. OpenPlanner keeps `id` (as `video_room_id`) and
 `webLink` (as `guest_join_url` and `host_join_url`; one link, the role follows the signed-in
 account). Cancelling deletes the meeting: `DELETE /v1/meetings/{id}?hostEmail=…`.
+
+**After a refused probe meeting** (401 or 403 in the group check only, never for a booking):
+Webex words a missing scope, a missing authorisation and a host it may not act for the same,
+and a token's scopes cannot be read (verified 2026-12-20 against the Integrations and Service
+Apps guides: the token answer has no `scope`, and there is no introspection). The check
+therefore asks up to three reads, each only when the one before it was answered clearly. They
+are sent uncounted: they are on the request log, but count for no connection's health.
+
+| Read | Answer | Cause (`app.domain.scheduling_refusal`) |
+|---|---|---|
+| `GET /v1/meetings?max=1` | 401, 403 | the Service App itself: scopes or authorisation |
+| `GET /v1/meetings?max=1&hostEmail=…` | 200 | only writing fails: `meeting:admin_schedule_write`, unless the account says otherwise |
+| | 400, 403, 404 | the host |
+| `GET /v1/people?email=…&max=1` (needs `spark-admin:people_read`), after either answer about the host | no item | the host is no user of the organisation |
+| | an item without a host entry in `siteUrls` | no host account on a Meetings site |
+| | an item with a host entry (`site#host`) | after a refused host read: the authorising administrator is no site administrator there |
+| | 403 (no scope) | what the host read said, without more |
+
+Of the person only `siteUrls` is read; nothing of the answer is stored or logged. The
+meaning of the host read and of `siteUrls` follows the Meetings and People references; it has
+not yet been recorded against a real refusal, so the account wins over a host read that
+worked, and the findings word a cause as most likely.
 
 ## Outbound: WxCC work item
 
@@ -338,6 +361,17 @@ and the first that fails refuses:
 | 10 | The address is not paused (below): a verified event at a paused address is dropped | | 204 |
 | 11 | The event was not seen before (*Replays*, below), asked by the domain after the gate; a replay is acknowledged | | 204 |
 
+**In front of the gate, the bundled proxy (ADR 0124 point 11).** The bundled proxy gives
+`/webhooks/*` a rule of its own that runs before any of this and never sees a secret: `POST` only
+(405 for anything else), at most 64 KiB (413), the body read within the proxy's read-body timeout,
+and, with `WEBHOOK_PROXY_NETWORKS` in `proxy.env`, only from those sources (403). Its answers carry
+the proxy's own deny-by-default headers and no body, and the proxy keeps no access log, so a
+delivery's path and body are never written. With `WEBHOOK_BASE_URL` naming a host other than the
+portal's, the proxy serves `/webhooks/*` on that name alone and the portal's name answers
+`/webhooks/*` with 404 (`docs/install.md`, *Webhooks*). Behind another proxy or ingress the same
+rules are the operator's to apply (the Kubernetes guide); `make proxy-check` asserts them for the
+bundled one (`scripts/check-proxy-webhooks.sh`: pass 6 and `webhook_rule_checks`).
+
 The limits come after the checks, so a call that cannot sign never uses up the budget of the
 authentic ones. Both buckets have the value of `rate_limit_webhook_per_minute` (class C, default
 600, 60 to 6000) and the key platform, organisation (or `-` for an address of the installation)
@@ -502,8 +536,8 @@ the list:
 
 1. *A proxy trusted by a network instead of a single address*, such as a Kubernetes ingress whose
    pods change: `FORWARDED_ALLOW_IPS` is then wider than a single host. (The Helm chart's
-   `forwardedAllowIps` takes the ingress pods; pin them as single addresses to use a list, or
-   keep the list at the ingress, on the chart's webhook host: `docs/kubernetes.md`, *A test
+   `forwardedAllowIps` takes the ingress pods; pin them as single addresses with the chart's
+   `ingressAddresses` to use a list, or keep the list at the ingress, on the chart's webhook host: `docs/kubernetes.md`, *A test
    cluster on TransIP with public webhooks*. The chart refuses
    `WEBHOOK_SOURCE_NETWORKS_REQUIRED` behind wider trust.)
 2. *A content delivery network in front of the proxy*: the caller the proxy sees is the network's

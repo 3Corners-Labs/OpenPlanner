@@ -508,7 +508,10 @@ Day to day:
   .env.update up -d` keeps the proxy in the stack. No host builds the proxy: `deploy/proxy/`
   is built only in CI (and by `make proxy-check`).
 - **Webhooks**: with a public domain, `WEBHOOK_BASE_URL` can stay empty; Webex and WxCC use
-  `PUBLIC_BASE_URL`.
+  `PUBLIC_BASE_URL`. A name of its own (`WEBHOOK_BASE_URL` in `.env` and `proxy.env`) keeps the
+  portal on an internal name; `WEBHOOK_PROXY_NETWORKS` in `proxy.env` admits only some sources to
+  `/webhooks/*`; the proxy answers anything but `POST` with 405 and a body over 64 KiB with 413
+  (`docs/install.md`, *Webhooks*, ADR 0124 point 11).
 - `web` stays reachable on `127.0.0.1:8000` of the host itself, without the proxy's limits;
   keep shell access to the host restricted.
 - `make proxy-check` (also in CI) runs the whole flow against Pebble, Let's Encrypt's test CA,
@@ -903,7 +906,9 @@ docker compose exec web python -m app.cli oidc-check --claims /tmp/sample-claims
 
 It prints the mode, every grant and every refused value with its reason.
 
-**Switching over.** `OIDC_CLAIM_MODE` (environment, restart `web`):
+**Switching over.** `OIDC_CLAIM_MODE` (environment, restart `web`). `legacy` and `shadow` are
+deprecated (ADR 0142): System status says so, and they stop working in the release after the
+one that made `entitlements` the default (a host still on them is refused at start from then on):
 
 1. `legacy` (the rollback, and the default before ADR 0049 step 4d): the three claims decide.
    A login whose claims are ambiguous (two roles of one reach while that reach's claim names
@@ -1000,7 +1005,7 @@ switch *staff_auto_suspend_enabled* off per organisation in the portal before up
 suspended person is reinstated on the staff page (*Staff*), by an administrator whose scope covers them, and gets a
 fresh period from that moment.
 
-## Creating an organisation's contact-center setup (ADR 0132 step 2)
+## Creating an organisation's contact-center setup (ADR 0132 steps 2 and 3)
 
 The page *Inrichting* under an organisation's contact-center card compares what its groups need
 with what its tenant holds. Its button *Apply* creates what is missing, through the
@@ -1011,6 +1016,18 @@ Off, the page only compares and says why. The Service App then needs `cjp:config
 reason. *Apply* never changes or deletes an object; it records what it made in
 `contact_center_objects`, so a later *Remove* (step 4) can only touch those. To stop all writing
 at once, set the switch back to `false` and restart `web`.
+
+Since step 3 *Apply* also imports OpenPlanner's flow for each task kind into the organisation's
+Flow Designer project, publishes it, and makes an entry point per asset that starts the group's
+flow. A group whose field *Eigen WxCC-flow* names a flow keeps that flow: OpenPlanner reads it by
+name and never imports, publishes or changes it; check its branches with **Check integration**
+on the group. When groups are added after the first *Apply*, OpenPlanner's flow shows as *out of
+date*: *Apply* does not yet publish a new version (step 3b) and makes no new entry point onto it,
+so give the new group its branch (and entry point) by hand in Control Hub. Until then a task of
+the new group ends in the flow's default branch, which ends the flow: it reaches no queue, not
+another group's either, and shows as not taken. A flow that was imported but whose publish was
+refused is recorded as made and shows as *present*, so the next *Apply* makes its entry point:
+publish it in Flow Designer before the first task.
 
 ## Identity providers of organisations (ADR 0083)
 
@@ -1359,6 +1376,7 @@ on the server (secrets, tokens, CLI commands) and the detail behind the checks.
    | `meeting:admin_schedule_write` | create and delete meetings on behalf of the group's host | no meetings |
    | `meeting:admin_schedule_read` | `GET /meetings`, org-owned `meetings` webhooks | no live meeting status |
    | `meeting:admin_participants_read` | org-owned `meetingParticipants` webhooks | no participant counts (`register-webhooks`: `meetingParticipants/…: refused (rejected_403)`) |
+   | `spark-admin:people_read` (optional) | after a refused meeting only: `GET /people?email=<host>`, to read whether the host is a user of the organisation and on which Meetings site it is a host | *Koppeling controleren* says the host is refused, not whether the user, the licence or the site is the cause |
    | `cjp:task_write` | Create Task v2 (work items), Task Messages (mark cancelled) | no work items |
    | `cjp:task_read` | task access the Work Items guide lists with `cjp:task_write` | – |
    | `cjp:user` (optional) | End Task v1 for cancelled bookings, after the v2 mark (ADR 0021) | cancelled tasks are marked cancelled (v2) but stay open until an agent ends them |
@@ -1436,6 +1454,16 @@ organisation's contact center is `webex_cc`.
   `webhooks-health` for that organisation (section 8). A meeting the installation's Service App made
   keeps reporting at the installation's address `/webhooks/webex`; at the organisation's own address
   it is unknown work.
+- **Which organisation uses which connection** (ADR 0131 step 5): platform *Koppelingen*, card
+  *Koppelingen per organisatie*, has one row per organisation with the state of its Webex
+  connection, contact center, email, SMS and alert bot, in words. *Via de installatie (tijdelijk)*
+  marks an organisation whose tasks still go through the installation's dispatcher (ADR 0032
+  point 11): set up its own contact center before the minor that drops that fallback, or its
+  groups lose their tasks then. *Via de installatie (standaard)* is the installation's Service App
+  or mail server, which stays (ADR 0131 point 4 as decided on 2026-12-20). *Onvolledig* is a connection
+  that is stored but cannot sign in; a contact center in that state holds its tasks instead of
+  sending them to the installation's tenant. The row links to the organisation's own page; the
+  platform page edits nothing of an organisation.
 - At start-up the `web` process copies the OAuth fields of every `webex_cc` contact-center
   record without a Webex connection into one, with the tokens already issued, once, audited as
   `integration.moved`. A failure logs `webex.move_failed` and is tried again at the next start;

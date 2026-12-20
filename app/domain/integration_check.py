@@ -37,6 +37,7 @@ from app.domain.ports import Clock, IntegrationChecker, UnitOfWork
 from app.domain.scheduling import Group
 from app.domain.system_log import SystemLog
 from app.domain.tunable import value_of
+from app.domain.webex_connection import WebexConnection, meets_through_own
 from app.domain.worker_check import worker_findings
 
 _PERMISSION = Permission.GROUP_EDIT
@@ -51,6 +52,35 @@ SERVICE_APP_REPORT = "service_app_check"
 def organisation_service_app_report(organisation_id: int) -> str:
     """Return the name of the report of an organisation's own Service App check (ADR 0131)."""
     return f"{SERVICE_APP_REPORT}:{organisation_id}"
+
+
+@dataclass(frozen=True)
+class CountedCheck:
+    """The Service App check that counts for an organisation's guests (``counted_service_app``).
+
+    Attributes:
+        report: The name of its stored report.
+        own: Whether it is the organisation's own connection's check; otherwise the
+            installation's.
+    """
+
+    report: str
+    own: bool
+
+
+def counted_service_app(
+    organisation_id: int | None, connection: WebexConnection | None
+) -> CountedCheck:
+    """Return the Service App check that counts for the organisation's guests, decided once.
+
+    ADR 0123 point 17 with ADR 0131 point 4: the check of the Service App that mints the guests of
+    the organisation's call page. That is its own connection's check once its new meetings go
+    through it (``meets_through_own``, the rule ``VideoChoice.for_new`` follows), and the
+    installation's otherwise; an organisation not stored yet (``None``) has no connection.
+    """
+    if organisation_id is not None and meets_through_own(connection):
+        return CountedCheck(organisation_service_app_report(organisation_id), own=True)
+    return CountedCheck(SERVICE_APP_REPORT, own=False)
 
 
 SERVICE_APP_CHECK_EVENT = "integration.service_app_check"

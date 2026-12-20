@@ -1,4 +1,4 @@
-{#- What the organisation's contact center needs and what it holds (ADR 0132 step 1, *Plan*), one table per kind of object; the tenant is asked only by the button (a POST). *Apply* (step 2) creates what is missing, on the plan shown (its digest goes with the form), and the page then says what came of it. -#}
+{#- What the organisation's contact center needs and what it holds (ADR 0132 step 1, *Plan*), one table per kind of object; the tenant is asked only by the button (a POST). *Apply* (steps 2 and 3) creates what is missing, flows and entry points included, on the plan shown (its digest goes with the form), and the page then says what came of it. A group's own flow is marked; an out-of-date flow of OpenPlanner's says what it means. -#}
 {% extends "admin/layout.html" %}
 {% block title %}{{ _("admin.provisioning.title") }} – {{ _("admin.title") }}{% endblock %}
 {% block content %}
@@ -87,8 +87,8 @@
     <tbody>
       {% for line in kind.lines %}
       <tr>
-        <td><code>{{ line.name }}</code>{% if not line.carries_prefix %}<br><span class="hint">{{ _("admin.provisioning.hand_named") }}</span>{% endif %}</td>
-        <td><span class="chip{% if line.tone %} chip--{{ line.tone }}{% endif %}">{{ line.state }}</span></td>
+        <td><code>{{ line.name }}</code>{% if line.own %}<br><span class="hint">{{ _("admin.provisioning.own_flow") }}</span>{% elif not line.carries_prefix %}<br><span class="hint">{{ _("admin.provisioning.hand_named") }}</span>{% endif %}</td>
+        <td><span class="chip{% if line.tone %} chip--{{ line.tone }}{% endif %}">{{ line.state }}</span>{% if line.outdated %}<br><span class="hint">{{ _("admin.provisioning.outdated_hint") }}</span>{% endif %}</td>
         <td>{% if line.found %}<code>{{ line.found }}</code>{% else %}–{% endif %}</td>
         <td>{{ line.groups | join(", ") if line.groups else "–" }}</td>
       </tr>

@@ -315,7 +315,7 @@ async def staff_list(
     service = admin_service(request)
     now = request.app.state.clock.now()
     in_scope = await service.groups(context.principal, Permission.STAFF_VIEW)
-    providers = frozenset(m.provider for m in await service.staff(context.principal, StaffFilter()))
+    providers = await service.staff_providers(context.principal)
     narrow = _narrow(
         organisation,
         group,
@@ -421,7 +421,10 @@ async def staff_export(
     settings = settings_for(request)
     now = request.app.state.clock.now()
     in_scope = await service.groups(context.principal, Permission.STAFF_VIEW)
-    providers = frozenset(m.provider for m in await service.staff(context.principal, StaffFilter()))
+    # The file has no provider filter to draw, so they are read only when the request names one.
+    providers = (
+        await service.staff_providers(context.principal) if provider is not None else frozenset()
+    )
     dormant_before = now - _dormant_after(request)
     narrow = _narrow(
         organisation,
