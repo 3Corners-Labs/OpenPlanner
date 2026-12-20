@@ -104,6 +104,7 @@ STATE_TABLES = frozenset(
         "staff_skills",  # who holds which skill: per person, like ``staff`` (ADR 0121 2b-ii)
         "wallboard_links",
         "staff_refused_entitlements",
+        "data_migrations",
         "update_requests",
         "usage_backfill",
         "usage_events",

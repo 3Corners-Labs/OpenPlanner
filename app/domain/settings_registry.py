@@ -2138,6 +2138,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         optional=True,
     ),
     S(
+        "update_index_url",
+        K.STRING,
+        None,
+        _B,
+        T.UPDATES,
+        "Where a host without GitHub reads the release index of its bundle (ADR 0116 point 11): "
+        "an `https://` address or a `file:///` path on the worker's volume. Empty: the releases "
+        "of `UPDATE_REPOSITORY`. Tied to the host's network, so not in the portal.",
+        optional=True,
+    ),
+    S(
         "update_check_token",
         K.SECRET,
         None,
@@ -2208,6 +2219,28 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "the application ends it as failed (`updater_stalled`), so it stops blocking later "
         "updates.",
         minimum=15,
+        maximum=1440,
+    ),
+    S(
+        "data_migration_batch_rows",
+        K.INT,
+        500,
+        _C,
+        T.UPDATES,
+        "Rows a long data migration handles in one batch under the write lock (ADR 0116 point "
+        "8); a smaller batch holds the lock for a shorter time and takes more rounds.",
+        minimum=50,
+        maximum=10000,
+    ),
+    S(
+        "data_migration_retry_minutes",
+        K.INT,
+        15,
+        _C,
+        T.UPDATES,
+        "Minutes a failed data migration waits before the worker tries its next batch again "
+        "(ADR 0116 point 8).",
+        minimum=1,
         maximum=1440,
     ),
     # D. Organisation: the value per organisation; the superuser's or the environment's value

@@ -189,6 +189,10 @@ class JobStatus(StrEnum):
     FAILED = "failed"
 
 
+OPEN_STATUSES = frozenset({JobStatus.PENDING, JobStatus.RUNNING})
+"""A job that has not finished: planned or running."""
+
+
 @dataclass(frozen=True)
 class JobSummary:
     """One stored job as the booking page shows it (ADR 0068): ids and codes only."""

@@ -1618,6 +1618,17 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
         "/admin/organisations/andere/skills": statuses(200, 403, 403, 200, 403, 403, 403, 403, 200),
         "/admin/organisations/nope/skills": statuses(404, 403, 403, 403, 403, 403, 403, 403, 403),
     },
+    "GET /admin/organisations/{org}/skills/chain": {
+        "/admin/organisations/demo/skills/chain": statuses(
+            200, 200, 403, 403, 200, 403, 403, 200, 403
+        ),
+        "/admin/organisations/andere/skills/chain": statuses(
+            200, 403, 403, 200, 403, 403, 403, 403, 200
+        ),
+        "/admin/organisations/nope/skills/chain": statuses(
+            404, 403, 403, 403, 403, 403, 403, 403, 403
+        ),
+    },
     "POST /admin/organisations/{org}/skills": {
         "/admin/organisations/demo/skills": statuses(422, 422, 403, 403, 403, 403, 403, 422, 403),
         "/admin/organisations/andere/skills": statuses(422, 403, 403, 422, 403, 403, 403, 403, 422),

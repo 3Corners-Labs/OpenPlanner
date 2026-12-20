@@ -664,6 +664,10 @@ class Settings(BaseSettings):
     app_image_digest: str = Field(default="", pattern=r"^(sha256:[0-9a-f]{64})?$")
     update_repository: str | None = None
     update_check_token: SecretStr | None = None
+    # ADR 0116 point 11 (class B, tied to the host's network): where a host without GitHub reads
+    # the release index of the bundle it was given: an https address or a file on the worker's
+    # volume (``file:///app/data/release-index.json``). Empty: the releases of UPDATE_REPOSITORY.
+    update_index_url: str | None = None
     # ADR 0059, 0065: UPDATE_CHANNEL (class C) says whether release candidates are offered too;
     # UPDATE_AUTO_APPLY (C) lets the worker request an update itself. The superuser sets both
     # in the portal; here they are the code defaults and, when set, the environment lock.
@@ -689,6 +693,10 @@ class Settings(BaseSettings):
     # host restart) otherwise blocks every later request for ever. An update takes minutes;
     # the updater's own health wait is 5 minutes.
     update_stalled_minutes: int = Field(default=120, ge=15, le=1440)
+    # Long data migrations (ADR 0116 point 8, class C): rows per batch under the write lock, and
+    # how long a failed step waits before the worker tries it again.
+    data_migration_batch_rows: int = Field(default=500, ge=50, le=10000)
+    data_migration_retry_minutes: int = Field(default=15, ge=1, le=1440)
 
     # Maintenance mode (ADR 0038). MAINTENANCE_MODE (class B, deployment: needed while the
     # database is unavailable or being restored) switches it on from the environment; the
@@ -1044,6 +1052,18 @@ class Settings(BaseSettings):
         ):
             raise ValueError("UPDATE_REPOSITORY must be owner/name")
         return value
+
+    @field_validator("update_index_url")
+    @classmethod
+    def _index_is_https_or_a_file(cls, value: str | None) -> str | None:
+        """Accept an https address or an absolute ``file:///`` path without ``..``."""
+        if not value:
+            return None
+        if value.startswith("https://") and len(value) > len("https://"):
+            return value
+        if value.startswith("file:///") and ".." not in value.split("/"):
+            return value
+        raise ValueError("UPDATE_INDEX_URL must be an https:// address or a file:/// path")
 
     @field_validator("keycloak_admin_url")
     @classmethod

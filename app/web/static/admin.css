@@ -2367,6 +2367,11 @@ fieldset.card {
   background: var(--adm-accent-soft);
 }
 
+.alert--warning {
+  border-color: var(--adm-warning);
+  background: var(--adm-warning-soft);
+}
+
 /* Update banner (ADR 0029): colour follows the kind; the text always says it too. */
 .update-banner {
   align-items: flex-start;
