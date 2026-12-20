@@ -18,8 +18,8 @@ from tests.support.flow_seed import add_flow, add_subjects
 from tests.support.skill_seed import add_pool, add_skill
 
 DEMO, OTHER = "/admin/groups/demo/flows", "/admin/groups/andere-team/flows"
-MANAGES_DEMO = {"superuser", "org_admin (demo)"}
-MANAGES_ANDERE = {"superuser", "org_admin (andere)"}
+MANAGES_DEMO = {"superuser", "org_admin (demo)", "evaluation_admin (demo)"}
+MANAGES_ANDERE = {"superuser", "org_admin (andere)", "evaluation_admin (andere)"}
 SUFFIXES = (
     "",
     "/prepare",

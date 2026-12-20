@@ -113,7 +113,9 @@ Webex Contact Center), dan kunt u de groep tijdelijk op de eigen wachtrij zetten
 Terug naar **Contactcenter** kiezen kan alleen als de organisatie een contactcenter heeft om naartoe
 te sturen: een eigen koppeling onder **Kanalen** van de organisatie, of de koppeling van de
 installatie. Anders weigert OpenPlanner de keuze en blijft de groep op de eigen wachtrij. Een groep
-die al op **Contactcenter** staat, blijft gewoon te wijzigen.
+die al op **Contactcenter** staat, blijft gewoon te wijzigen. Een configuratiepakket dat een groep
+naar **Contactcenter** terugzet, wordt in de portal en de API op dezelfde manier geweigerd; het
+hostcommando kent die controle niet.
 
 <!-- field: dispatch_fallback -->
 ### Terugval als het contactcenter uitvalt

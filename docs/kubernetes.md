@@ -167,6 +167,14 @@ A pod that mounts the manager directly (the Secrets Store CSI driver, the Vault 
 injector), a key service that holds the settings key, and the secrets an organisation's
 administrator types in the portal are ADR 0133 (steps 2 to 4) and ADR 0134.
 
+To try any of this against a real store, the repository has one of its own for tests: OpenBao as
+a separate service, on a developer's machine as the compose profile `secret-store`
+(`deploy/secret-store/README.md`) and on the TransIP test cluster (`deploy/kubernetes/transip-test/
+README.md`, *A test store for secrets*). Its policies, in `deploy/secret-store/policies/`, are the
+policy text for a real store: the application reads under `openplanner/` only, the bootstrap
+secrets live under `openplanner-bootstrap/`, the pod may only decrypt with the settings key and
+the operator may wrap and rewrap it.
+
 ## Upgrade
 
 ```sh

@@ -39,7 +39,7 @@ _ACTIONS = {
     StaffAction.VERIFY_EMAIL: "VERIFY_EMAIL",
 }
 _PAGE = 500
-"""How many people one listing asks for; a test installation has a handful."""
+"""How many people one request of a listing asks for."""
 _TIMEOUT = 10.0
 _TOKEN_MARGIN = 10.0
 
@@ -130,9 +130,18 @@ class KeycloakDirectory:
         return True
 
     async def list_users(self) -> list[DirectoryUser]:
-        """Return the people of the realm."""
-        response = await self._call("GET", "/users", params={"max": _PAGE})
-        return [_user(item) for item in response.json()]
+        """Return every person of the realm, page by page.
+
+        A release of a replaced login suffix (ADR 0106 point 10) rests on this being the whole
+        realm, so a full page asks for the next one.
+        """
+        users: list[DirectoryUser] = []
+        while True:
+            response = await self._call("GET", "/users", params={"max": _PAGE, "first": len(users)})
+            page = response.json()
+            users.extend(_user(item) for item in page)
+            if len(page) < _PAGE:
+                return users
 
     async def get_user(self, user_id: str) -> DirectoryUser | None:
         """Return one person, or ``None`` when the provider does not know the id."""

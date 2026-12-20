@@ -86,4 +86,10 @@ def test_the_two_names_of_the_one_listener_cannot_be_asked_for_over_each_others_
     """ADR 0124 point 11: with a webhook host of its own beside the portal on port 443, a request
     must carry the name its handshake asked for (421 otherwise), or the portal would be served to
     whoever reaches the webhook name."""
-    assert re.search(r"^\t\tstrict_sni_host$", CADDYFILE, re.MULTILINE)
+    options = re.match(r"\{\n(.*?)^\}$", CADDYFILE[CADDYFILE.index("\n{\n") + 1 :], re.S | re.M)
+    assert options, "the Caddyfile has no global options block"
+    servers = re.search(r"^\tservers \{\n(.*?)^\t\}$", options.group(1), re.S | re.M)
+    assert servers, "the global options have no servers block"
+    # The block is the portal's listener and the webhook host's alike: one setting for both.
+    assert re.search(r"^\t\tstrict_sni_host$", servers.group(1), re.MULTILINE)
+    assert "strict_sni_host" not in (REPO / "deploy/proxy/webhooks-site.caddy").read_text()

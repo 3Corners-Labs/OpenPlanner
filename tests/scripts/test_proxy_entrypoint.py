@@ -400,6 +400,31 @@ def test_an_upstream_with_an_odd_character_is_refused(
     assert outcome.logged == []
 
 
+@pytest.mark.parametrize("name", ["IDP_UPSTREAM", "WEB_UPSTREAM"])
+@pytest.mark.parametrize(
+    "value",
+    ["10.0.0.5", "8000", "10.0.0.5:", ":8000", "10.0.0.9:8000:9000", "10.0.0.5:80.1", "10..0.5:80"]
+    + [
+        "1.2.3.4.5:8000",
+        "1.2.3:8000",
+        "1.2.3.4.:80",
+        ".1.2.3:80",
+        "1.2.3.4.5.6:80",
+        "10.0.0.5:http",
+        "10.0.0.5:80:90",
+    ],
+)
+def test_an_upstream_that_is_no_address_and_port_is_refused(
+    bin_dir: Path, tmp_path: Path, name: str, value: str
+) -> None:
+    """ADR 0125 step 3: a numeric host and a port, or Caddy fails later on a value that passed."""
+    outcome = run(bin_dir, tmp_path, **{**COMPOSE, name: value})
+
+    assert outcome.returncode == 1
+    assert f"{name} must be host:port" in outcome.stderr
+    assert outcome.logged == []
+
+
 def test_no_upstream_is_trusted_by_default(bin_dir: Path, tmp_path: Path) -> None:
     """ADR 0129: without PROXY_TRUSTED_NETWORKS the peer is the visitor, as before."""
     outcome = run(bin_dir, tmp_path, **COMPOSE)
@@ -912,6 +937,9 @@ def test_webhook_networks_become_one_refusal_before_the_application(
         ("192.0.2.20 }\nimport /etc/passwd", "is not an IP address or CIDR range"),
         (" ".join(f"192.0.2.{n}" for n in range(1, 34)), "at most 32 entries, 33 given"),
         (",", "names no address"),
+        ("10.0.0.0/abc", "is not an IP address or CIDR range"),
+        ("10.0.0.0/1000", "is not an IP address or CIDR range"),
+        ("10.0.0.0/129", "is not an IP address or CIDR range"),
     ],
 )
 def test_webhook_networks_follow_the_rules_of_every_list_of_the_edge(

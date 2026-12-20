@@ -32,6 +32,7 @@ from app.domain.scheduling import (
     Offer,
     ScheduleOverride,
     ScheduleRule,
+    TimeWindow,
     validate_schedule,
     windows_on,
 )
@@ -230,6 +231,15 @@ def _utc(day: date, local: time, zone: ZoneInfo, *, ends: bool = False) -> datet
     return instant
 
 
+def window_span(day: date, window: TimeWindow, zone: ZoneInfo) -> tuple[datetime, datetime]:
+    """Return the UTC start and end of ``window`` on local ``day`` in ``zone``.
+
+    The same reading of a block as ``supply_between`` (see the module notes on DST), for a
+    caller that holds a block of another schedule, such as a service's own staffing.
+    """
+    return _utc(day, window.opens, zone), _utc(day, window.closes, zone, ends=True)
+
+
 def supply_between(
     staffing: PoolStaffing,
     closed_days: Collection[date],
@@ -262,8 +272,7 @@ def supply_between(
     for offset in range((last - first).days + 1):
         day = first + timedelta(days=offset)
         for window in windows_on(day, staffing.rules, overrides):
-            start = _utc(day, window.opens, zone)
-            end = _utc(day, window.closes, zone, ends=True)
+            start, end = window_span(day, window, zone)
             if window.staffed and start < end and start < upper and lower < end:
                 segments.append(Segment(start, end, window.capacity, window.offer))
     return Supply(tuple(sorted(segments, key=lambda s: s.start)))

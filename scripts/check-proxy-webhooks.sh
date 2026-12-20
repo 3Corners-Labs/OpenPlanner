@@ -8,9 +8,12 @@
 # same ones, tied by a test.) Its answers carry the deny-by-default headers of the portal's own. A path no connection owns
 # keeps the application out of the way.
 
-proxy_answered() { # proxy_answered HEAD: whether the answer is the proxy's own, with its headers
-  echo "$1" | grep -qi '^server: Caddy' && ! echo "$1" | grep -qi '^via:' \
-    && echo "$1" | grep -qi "^content-security-policy: default-src 'none'"
+made_by_proxy() { # made_by_proxy HEAD: whether the answer is the proxy's own, not passed on
+  echo "$1" | grep -qi '^server: Caddy' && ! echo "$1" | grep -qi '^via:'
+}
+
+proxy_answered() { # proxy_answered HEAD: the proxy's own answer, with the deny-by-default headers
+  made_by_proxy "$1" && echo "$1" | grep -qi "^content-security-policy: default-src 'none'"
 }
 
 in_logs() { # in_logs MARKER: how many lines of the proxy's two logs hold MARKER (ADR 0129 step 3)
@@ -79,14 +82,17 @@ webhook_host_pass() { # pass 6: booking.test is the portal's name, hooks.booking
   # the webhook name's handshake, nor the webhooks by the reverse (strict_sni_host).
   head="$(hooks_head -H 'Host: booking.test:18443' https://hooks.booking.test:18443/admin/login)"
   echo "$head" | head -n 1 | grep -q ' 421' || fail "the portal's name is served over the webhook name's handshake"
+  made_by_proxy "$head" || fail "the 421 for the portal's name over the webhook handshake is not the proxy's"
   head="$(head_of -H 'Host: hooks.booking.test:18443' https://booking.test:18443/webhooks/webex)"
   echo "$head" | head -n 1 | grep -q ' 421' || fail "the webhook name is served over the portal's handshake"
+  made_by_proxy "$head" || fail "the 421 for the webhook name over the portal's handshake is not the proxy's"
   head="$(head_of -X POST -d '{}' https://booking.test:18443/webhooks/webex)"
   echo "$head" | head -n 1 | grep -q ' 404' || fail "the portal's name still serves /webhooks/* beside a host of its own"
   proxy_answered "$head" || fail "the portal's 404 for /webhooks/* is not the proxy's"
   [ "$(status_of https://booking.test:18443/healthz)" = "200" ] || fail "the portal's name no longer serves the portal"
   head="$(curl -s -D - -o /dev/null -X POST -H 'Host: hooks.booking.test' http://127.0.0.1:18080/webhooks/webex | tr -d '\r')"
   echo "$head" | head -n 1 | grep -q ' 403' || fail "port 80 of the webhook host does not refuse /webhooks/* with 403"
+  made_by_proxy "$head" || fail "the 403 on port 80 of the webhook host is not the proxy's"
   ! echo "$head" | grep -qi '^location:' || fail "port 80 of the webhook host answers with a Location header"
   export PROXY_WEBHOOK_NETWORKS="$peer"
   compose up -d --force-recreate --wait proxy

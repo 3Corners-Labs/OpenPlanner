@@ -3,10 +3,11 @@
 Status: accepted (2026-11-02, `po:approved` on #425), requested by the product owner. Amends ADR 0090 point 1 (the
 bundled Keycloak becomes the default in every installer mode, production included), ADR 0095
 (the user name of a staff member it creates) and ADR 0083 points 11 and 13 (a reserved domain
-that always routes to the platform provider). Partly built: steps 1 to 4 merged (#425, #429,
-#430, #443 with ADR 0083 step 3 in #448 and #453); step 6 live on docker01 since 2026-11-02;
-step 5 open. Found on docker01: the rendered realm has no mail server, so the Staff screen's
-invitations need one set by hand until the installer does it (runbook).
+that always routes to the platform provider). Built: steps 1 to 4 (#425, #429, #430, #443
+with ADR 0083 step 3 in #448 and #453), the installer in step 5 (5a #483, 5b #484), the updater's
+rollback copy of the provider's database (5c, #991), docker01 on the bundled provider since
+2026-11-02 (step 6) and the replaced suffix of point 10 (step 7, #991). The realm's mail
+server, missing on docker01 on 2026-11-02, is written by the installer since step 5a.
 
 ## Context
 
@@ -144,5 +145,6 @@ identifiers and DNS labels, which is a format rule, not a preference.
 | 4 | Reserved suffix in the login routing and the provider registration; login label (points 9, 10) | #443, #453 | merged |
 | 5a | Installer: `--idp bundled\|own`, default `bundled` in `test` and `lab`; renders the realm, hands the login over in `secrets/keycloak-app.env`, `IDP_UPSTREAM`, profiles `idp` and `mailpit`, the realm's mail server (points 1 and 12, ADR 0112 point 6) | #483 | merged |
 | 5b | Production: Keycloak `start` with `idp-db` (PostgreSQL, profile `idp-db`, `render-keycloak-realm.sh --database postgres`), `KC_PROXY_HEADERS`, `ADMIN_MFA_REQUIRED=true`, the runbook's `pg_dump` and restore; the installer's default becomes `bundled` in every mode, a production host with its own login stays on `own` (point 4) | #484 | merged |
-| 5c | The updater takes the `pg_dump` of `idp-db` with its rollback copy; the backup check of ADR 0102 step 3 includes it | | planned |
+| 5c | The updater takes the `pg_dump` of `idp-db` with its rollback copy and puts it back with a rollback: `backup-idp` and `restore-idp` in `app/cli.py`, `NAME.sql.gz` next to `NAME.db` in `data/backups` (mode 600, 24 h like the copy, counted with it on System status), `scripts/updater/openplanner-update.sh`; a failed dump stops the update, a provider that cannot be put back fails the rollback, a version from before the command updates without a dump and says so; no new setting (the 24 h life is `BACKUP_LIFETIME`, fixed) | #991 | merged |
 | 6 | docker01 moved to the bundled provider (point 12): realm rendered, `idp` under the `dev` profile on port 8780, the old lab realm off, mail to Mailpit; users to re-invite; render-script mode fix in this PR | #455 | merged |
+| 7 | Point 10: a replaced suffix is remembered by every writer of the setting (portal, host CLI, adopting an environment value, a configuration document) in `retired_login_suffixes` (migration 0127), stays reserved and routed to the platform provider, is counted on the setting's row (*unknown* when the directory is silent, never 0) and forgotten by the worker's hourly housekeeping once no account carries it; no new setting (the hourly timer is fixed, a platform domain name is no personal data) | #991 | merged |
