@@ -15498,7 +15498,7 @@ msgid "admin.webex.state.incomplete"
 msgstr "Onvolledig"
 
 msgid "admin.webex.state.installation"
-msgstr "Via de installatie (tijdelijk)"
+msgstr "Via de installatie (standaard)"
 
 msgid "admin.webex.state.unused"
 msgstr "Niet gebruikt"
