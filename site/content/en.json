@@ -687,7 +687,15 @@
     "prerelease": "release candidate",
     "built": "This page was built from commit {commit}.",
     "no_data": "The release list is read from GitHub on every build; this local build has none.",
-    "fresh": "When this page loads, your browser asks GitHub for the current release list and for nothing else: no cookie, no account, no storage. The list built into the page is what you see when GitHub does not answer."
+    "fresh": "When this page loads, your browser asks GitHub for the current release list and for nothing else: no cookie, no account, no storage. The list built into the page is what you see when GitHub does not answer.",
+    "support_title": "One edition, support that you can plan",
+    "support": [
+      "One edition: one build, EUPL-1.2, free for everyone. Nothing is switched on by a licence.",
+      "Security fixes cover the newest minor release and the one before it, from 1.0.0, and are never behind a payment.",
+      "A longer window is an extended maintenance line, agreed per installation.",
+      "Updates run in a window you set, or offline from one signed bundle for an installation without internet.",
+      "What can be bought is work and risk: managed updates, a tested upgrade path, a service level and a move between hosting models."
+    ]
   },
   "footer": {
     "tagline": "Video appointments that land in your contact center. Open source, privacy by default.",
