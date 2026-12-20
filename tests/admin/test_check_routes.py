@@ -270,6 +270,8 @@ def _webex(seen: list[httpx.Request]) -> Callable[[httpx.Request], httpx.Respons
         seen.append(request)
         if request.url.path == "/v1/webhooks":
             return httpx.Response(200, json={"items": []})
+        if request.url.host != "hooks.example.nl":
+            return httpx.Response(404)  # the portal's name does not serve webhooks (ADR 0124)
         signed = sign_webex(request.content, WEBEX_SECRET)["X-Spark-Signature"]
         return httpx.Response(204 if request.headers.get("X-Spark-Signature") == signed else 401)
 
@@ -376,10 +378,16 @@ async def test_the_delivery_test_posts_to_the_own_address_and_keeps_the_outcomes
 
     assert response.headers["location"] == "/admin/integrations?done=checked#delivery"
     posted = [r for r in seen if r.method == "POST"]
-    assert [str(r.url) for r in posted] == [f"{HOOKS}/webhooks/webex"] * 2
+    # Both events to the webhook host; the portal's name, which is another one, is asked as well.
+    assert [str(r.url) for r in posted] == [
+        f"{HOOKS}/webhooks/webex",
+        f"{HOOKS}/webhooks/webex",
+        f"{settings.public_base_url.rstrip('/')}/webhooks/webex",
+    ]
     assert not any("authorization" in r.headers for r in posted)
     assert await stored_report(admin_db, HEALTH_REPORT) is not None
     assert "<code>/webhooks/webex</code>" in page
+    assert f"<code>{settings.public_base_url.rstrip('/')}/webhooks/webex</code>" in page
     assert ("sub-super", "integration.delivery_test", "success", "passed") in [
         (a, b, str(c), d) for a, b, c, d in events
     ]

@@ -4,7 +4,8 @@ Status: accepted for the organisation connection (2026-11-08, the product owner:
 per organisatie is inderdaad wat moet kunnen"; see *Amendment: the organisation connection*);
 accepted for the next platform (2026-12-19, the product owner: the first contact center after
 Webex Contact Center will be Genesys Cloud, possibly followed by Webex Calling Customer Assist;
-each gets its own ADR, CC-6; Genesys Cloud: ADR 0141). Renumbered from 0021 on
+each gets its own ADR, CC-6; Genesys Cloud: ADR 0141; Webex Calling Customer Assist: ADR
+0145). Renumbered from 0021 on
 2026-10-27: two ADRs were given number 0021 in parallel; ADR 0021 is "Ending the work item of a
 cancelled booking". Extends ADR 0007 and ADR 0018; it replaces their per-group mapping (ADR 0018
 point 1) with the model below. Partly built: steps CC-1 and CC-2 (domain, schema, port and

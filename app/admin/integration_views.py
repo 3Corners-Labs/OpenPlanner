@@ -57,6 +57,8 @@ OUTCOME_LABELS: dict[Outcome, str] = {
     Outcome.UNSIGNED_ACCEPTED: "admin.integrations.outcome.unsigned_accepted",
     Outcome.NOT_FOUND: "admin.integrations.outcome.not_found",
     Outcome.NETWORK_REFUSED: "admin.integrations.outcome.network_refused",
+    Outcome.PORTAL_REFUSES: "admin.integrations.outcome.portal_refuses",
+    Outcome.PORTAL_SERVES: "admin.integrations.outcome.portal_serves",
     Outcome.RATE_LIMITED: "admin.integrations.outcome.rate_limited",
     Outcome.PROXY_ERROR: "admin.integrations.outcome.proxy_error",
     Outcome.UNREACHABLE: "admin.integrations.outcome.unreachable",
@@ -88,6 +90,8 @@ class DeliveryRow:
     status: str
     outcome: str
     ok: bool
+    seen: str = ""
+    """What the application says it saw the call come from, worded; empty without one."""
 
 
 @dataclass(frozen=True)
@@ -205,6 +209,7 @@ def check_view(
                 status=str(d.status or "–"),
                 outcome=_(OUTCOME_LABELS[d.outcome]),
                 ok=d.ok,
+                seen=_("admin.integrations.delivery.seen", address=d.seen) if d.seen else "",
             )
             for d in deliveries
         ],

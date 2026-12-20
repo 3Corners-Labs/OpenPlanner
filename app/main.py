@@ -384,7 +384,7 @@ def create_app(
     agent_api = create_agent_api() if settings.agent_api_enabled else None
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def serving(app: FastAPI) -> AsyncIterator[None]:
         set_service("web")
         configure_logging(settings.log_level, envelope=settings.event_envelope)
         warn_loose_secret_files(loose_secret_files(environment()))
@@ -575,7 +575,6 @@ def create_app(
         app.state.wallboard_link_service = WallboardLinkService(
             uow,
             app.state.admin_service,
-            SystemLog(uow, clock),
             clock,
             lambda organisation: (
                 per_organisation(organisation).reporting_wallboard_display_links_enabled
@@ -584,6 +583,7 @@ def create_app(
                 per_organisation(organisation).reporting_wallboard_link_networks
             ),
             lambda: live().reporting_wallboard_link_max_days,
+            SystemLog(uow, clock),
         )
         app.state.digest_admin = DigestAdmin(
             uow,
@@ -1089,9 +1089,17 @@ def create_app(
             reloader.cancel()
             with suppress(asyncio.CancelledError):
                 await reloader
+            await app.state.engine.dispose()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        """Run the app, and close both outbound clients however the start or the run ends."""
+        try:
+            async with serving(app):
+                yield
+        finally:
             await http.aclose()
             await provider_http.aclose()
-            await app.state.engine.dispose()
 
     # Swagger UI and ReDoc load scripts from a CDN; only the JSON spec is served.
     app = FastAPI(title="OpenPlanner", lifespan=lifespan, docs_url=None, redoc_url=None)
