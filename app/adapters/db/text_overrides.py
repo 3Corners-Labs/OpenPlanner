@@ -104,7 +104,7 @@ class CachedTextOverrides:
                         if language.enabled
                     }
                 except Exception as exc:
-                    log.warning("i18n.global_texts_refresh_failed", error=type(exc).__name__)
+                    log.warning("i18n.languages_refresh_failed", error=type(exc).__name__)
             # Each table is replaced whole or kept, and only when no save announced itself while
             # the tables were read: those rows may be older than the save, and a newer read must
             # not be replaced.

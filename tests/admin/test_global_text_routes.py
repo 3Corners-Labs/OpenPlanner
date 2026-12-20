@@ -236,7 +236,9 @@ async def test_a_change_needs_a_recent_login(site: Site) -> None:
     ):
         response = await site.client.post(path, data={"code": "de"}, headers=SAME_ORIGIN)
         assert response.status_code == 303, path
+        assert response.headers["location"].startswith("/admin/login"), path
     assert (await site.client.get(TEXTS)).status_code == 200  # reading needs no fresh login
+    assert "/admin/settings/texts/de" not in (await site.client.get(TEXTS)).text  # none added
 
 
 async def test_a_change_is_audited_with_the_keys_and_never_the_text(site: Site) -> None:
