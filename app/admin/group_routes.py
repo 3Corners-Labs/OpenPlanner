@@ -27,8 +27,8 @@ The domain (``PlanningService``) authorises again, validates and audits.
     POST /admin/groups/{slug}/exceptions/{id}/delete schedule.manage remove an exception
 
 The staffing pages lived at ``/hours`` before ADR 0027; the old GET paths redirect
-permanently so bookmarks keep working. Python names still say "hours" and "rule" until the
-rename of phase C.
+permanently so bookmarks keep working. Python names still say "hours" and "rule": ADR 0027
+dropped the rename of phase C on purpose.
 
 The group's holiday tab (``/admin/groups/{slug}/holidays``) lives in ``holiday_routes``.
 """

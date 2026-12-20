@@ -32,6 +32,8 @@ class ErrorCode(StrEnum):
     ORGANISATION_NOT_FOUND = "organisation_not_found"
     SLUG_TAKEN = "slug_taken"
     GROUP_HAS_FUTURE_BOOKINGS = "group_has_future_bookings"
+    CONTACT_CENTER_UNAVAILABLE = "contact_center_unavailable"
+    """A group would switch to the contact center, but its organisation has none (ADR 0043)."""
     OWN_QUEUE_IN_USE = "own_queue_in_use"
     """The service would leave its own queue while an active flow dispatches to it (ADR 0121)."""
     GROUP_ARCHIVED = "group_archived"

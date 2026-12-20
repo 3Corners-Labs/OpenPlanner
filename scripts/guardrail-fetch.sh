@@ -127,8 +127,18 @@ section actions gh api "repos/$repo/actions/permissions"
 # The Actions event policies that apply to the repository, the organisation's and the
 # enterprise's included (ADR 0120). GitHub serves them only to Administration: write, so the
 # audit app's read fails and the section stays unread; an administrator's login reads them.
-section actions_policies gh api "repos/$repo/actions/policies?has_parents=true&per_page=100" \
-  --jq '.policies'
+# The list leaves each policy's `conditions` and `rules` null (read on 2026-12-19), so every
+# policy is read again from the address the list gives for it (`_links.self.href`), the
+# organisation's and the enterprise's included.
+policies() {
+  local list href
+  list=$(gh api "repos/$repo/actions/policies?has_parents=true&per_page=100" --jq '.policies') \
+    || return 1
+  for href in $(jq -r '.[]._links.self.href' <<<"$list"); do
+    gh api "${href#https://api.github.com/}" || return 1
+  done | jq -s '.'
+}
+section actions_policies policies
 section gate_runs gate_runs
 section environments environments
 section collaborators collaborators

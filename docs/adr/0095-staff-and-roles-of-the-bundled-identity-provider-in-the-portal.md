@@ -2,8 +2,11 @@
 
 Status: accepted (2026-11-01, `po:approved` on #310), requested by the product owner. Extends
 ADR 0090 (bundled identity provider), ADR 0013 (OIDC admin login), ADR 0049 (entitlements) and
-ADR 0083 (identity providers per organisation). Partly built: steps 1–4 merged (#361); System
-status, the console link, data flow and the end-to-end run (step 5) open; see *Build status*.
+ADR 0083 (identity providers per organisation). Built: steps 1–4 merged (#361); step 5 merged
+(#959, with the System status directory check of ADR 0106 step 2, #429): System status names the
+platform's provider and the directory state, data flow and the end-to-end run. Point 4's console
+link is dropped: ADR 0126 made the console reachable on the host's loopback only, so
+System status points the superuser to the runbook instead of a link; see *Build status*.
 Amended on 2026-11-01 (re-evaluation): point 3's `staff.manage` is the permission ADR 0046
 already defines (suspend, end sessions), extended here with create, change and disable for the
 bundled provider; it is not a second permission of the same name. This ADR amends ADR 0046 U1
@@ -72,7 +75,7 @@ portal and, where it is OpenPlanner's own, integrated.
 | 2 | Permissions `staff.manage`, `staff.reset_password`; matrix, `docs/authorization.md` | #361 | merged |
 | 3 | Staff screen actions (invite, add and remove a role, disable, password reset), manual topic nl/en, audit events | #361 | merged |
 | 4 | Threat model (service-account secret, privilege escalation by claims) | #361 | merged |
-| 5 | System status shows the platform's provider and the directory state (point 6); the console link for the superuser (point 4); data flow; e2e against the template realm | | planned |
+| 5 | System status shows the platform's provider and the directory state (point 6; the directory state was built as ADR 0106 step 2, #429); the superuser's pointer to the runbook in place of the console link (point 4, ADR 0126); data flow; e2e spec `admin-system-status-provider.spec.ts` | #959 | merged |
 
 ## Consequences
 
