@@ -189,7 +189,7 @@ afnemers en geen sectorwoorden, zodat het product voor elke organisatie bruikbaa
 | Live overzicht met meldingen, auditlog, retentie-overzicht, probleemoplossing per afspraak; meldingen buiten het portaal per e-mail of in een Webex-ruimte | beheerder, auditor | B7, B9, B10 |
 | Vrije tijden en wijzigingsverzoeken door een contactcenter-bot via de machine-API; de configuratie als JSON-document via dezelfde API | bot, provisioningpijplijn | B11, B13 |
 | Medewerkers en rollen beheren in de meegeleverde identity provider; per organisatie een eigen identity provider | superuser, organisatiebeheerder | B17 |
-| Logbestemmingen, updates vanuit het portaal, onderhoudsmodus, configuratiepakket en configuratiedocument | superuser | B13, B16 |
+| Logbestemmingen, updates vanuit het portaal, onderhoudsmodus en configuratiedocument | superuser | B13, B16 |
 
 ### 2.2 Wat buiten de applicatie valt
 
@@ -588,7 +588,7 @@ rapportage, diensten en flows en de webhookpoort staan er nog niet op (R-11).
 | Platform | B13 | Opslag | SQLite in WAL-modus op één volume, Alembic-migraties (alleen `web` migreert), secrets AES-256-GCM verzegeld en alleen-schrijven, sleutelrotatie zonder verlies, configuratie als JSON-document | gebouwd; configuratiedocument deels (ADR 0099) |
 | Platform | B14 | Taal en huisstijl | Nederlands standaard, Engels verplicht; taalkeuze via `?lang=`, cookie, browser, organisatie; teksten per organisatie en dienst; huisstijl per organisatie via tokens met contrastcontrole | gebouwd |
 | Platform | B15 | Rand en beveiliging | Caddy met automatisch vernieuwde certificaten of eigen certificaat, strikte responsheaders, CSRF via Fetch Metadata, rate limits, honeypot, uitgaande bewaker, één poort voor inkomende webhooks | gebouwd; webhookpoort deels (ADR 0124); proxy als beveiligingsschil deels (ADR 0126, 0129) |
-| Platform | B16 | Updates en levering | Ondertekende images met SBOM, releasekandidaten, versiekeuze in het portaal, host-updater met back-up en terugdraaien, configuratiepakket, onderhoudslijnen | gebouwd; onderdelen deels (ADR 0067, 0089, 0116), updates op Kubernetes niet (ADR 0114) |
+| Platform | B16 | Updates en levering | Ondertekende images met SBOM, releasekandidaten, versiekeuze in het portaal, host-updater met back-up en terugdraaien, configuratiedocument, onderhoudslijnen | gebouwd; onderdelen deels (ADR 0067, 0089, 0116), updates op Kubernetes niet (ADR 0114) |
 | Platform | (geen nummer) | Logging en health | JSON-regels in één eventschema, PII-masker, trace-id per verzoek en taak, logbestemmingen, `/healthz`, `/readyz`, heartbeat van de worker | gebouwd |
 
 ### 5.2 Niveau 2: lagen en pakketten
@@ -653,7 +653,7 @@ map*) is de volledige lijst. Elke module heeft een docstring die haar verantwoor
 | B11 | `api_clients`, `api_access`, `usage_api_service` | `db/api_clients` | `api/agent/` (token, `RequireScope`, routes, rapportage, wijzigingsverzoeken, configuratie), `admin/api_routes` |
 | B17 | `identity`, `identity_providers`, `identity_provider_service`, `idp_setup`, `login_domains`, `login_domain_watch`, `admin_sessions`, `mfa`, `staff_directory`, `user_names` | `oidc`, `idp_registry`, `discovery`, `outbound`, `signing_keys`, `keycloak_directory`, `db/identity_providers`, `db/admin_sessions` | `admin/routes` (login, callback), `admin/session`, `idp_routes`, `session_routes`, `staff_directory_routes` |
 | B12 | `job_plan`, `tasks`, `system_log` | `db/jobs`, `heartbeat` | `jobs/worker`, `jobs/runner`, `jobs/housekeeping`, `jobs/flows`, `jobs/healthcheck` |
-| B13 | `configuration_package`, `configuration_document`, `configuration_plan`, `configuration_v1`, `key_rotation`, `storage` | `db/engine`, `db/models`, `crypto`, `db/sealed`, `db/backup`, `db/configuration_document`, `configuration_json`, `configuration_seal`, `migrations/` | `app/cli` (`init`, `rekey`, `config`), `admin/configuration_routes` |
+| B13 | `configuration_tables`, `configuration_document`, `configuration_plan`, `configuration_v1`, `key_rotation`, `storage` | `db/engine`, `db/models`, `crypto`, `db/sealed`, `db/backup`, `db/configuration_document`, `configuration_json`, `configuration_seal`, `migrations/` | `app/cli` (`init`, `rekey`, `config`), `admin/configuration_routes` |
 | B14 | `branding`, `theme`, `text_overrides`, `agent_term`, `role_names` | `db/text_overrides` | `app/i18n/`, `web/locale`, `web/branding`, `api/brand_assets`, `admin/branding_routes` |
 | B15 | `proxy_watch`, `public_address`, `address_check`, `tls`, `tls_check`, `own_certificate`, `web_transport`, `security_log`, `client_pseudonym`, `networks`, `source_networks` | `tls_probe`, `instance_probe`, `certificate_pem`, `certificate_volume`, `internal_ca`, `db/certificate`, `db/public_address` | `api/security_headers`, `web/protection`, `web/proxy_headers`, `web/security_policy`, `api/instance`, `deploy/proxy/` (`Caddyfile`, `idp.caddy`, `entrypoint.sh`) |
 | B16 | `updates`, `update_service`, `update_policy`, `maintenance`, `backup_age` | `releases`, `db/updates`, `db/maintenance_state`, `bootstrap` | `admin/update_routes`, `maintenance_routes`, `settings_routes`, `app/cli`, `scripts/updater/`, `scripts/install.sh` |
@@ -690,7 +690,7 @@ flowchart LR
         usage["db.usage: feiten en uurtellingen"]
     end
     subgraph fakes [tests/fakes]
-        f["persistence · messaging · integrations · identity ·<br/>identity_providers · staff_directory · log_destinations ·<br/>clock · dns · tls · instance · tokens · updater_host ·<br/>event_sink · releases · configuration_package ·<br/>usage · digest · wallboard_links"]
+        f["persistence · messaging · integrations · identity ·<br/>identity_providers · staff_directory · log_destinations ·<br/>clock · dns · tls · instance · tokens · updater_host ·<br/>event_sink · releases · configuration_document ·<br/>usage · digest · wallboard_links"]
     end
     uow -.implementeert.-> ports
     smtp -.-> ports
@@ -726,7 +726,6 @@ flowchart LR
 | `CertificateProbe`, `InstanceProbe` | TLS-handshake met het publieke adres; de rondgang naar `/api/v1/instance` | `tls_probe.py`, `instance_probe.py` | `tls`, `instance` |
 | `MailDomainResolver` | TXT-records opzoeken | `mail_dns.py` | `dns` |
 | `PemReader`, `CertificateVolume` | Geüploade certificaatketen en sleutel lezen; de map die de proxy leest | `certificate_pem.py`, `certificate_volume.py` | `tls` |
-| `ConfigurationTransfer` | Configuratiepakketten lezen en schrijven | `db/configuration_package.py` | `configuration_package` |
 | `UsageStore`, `UsageUnitOfWork` | Gebruiksfeiten en uurtellingen voor rapportage (ADR 0117) | `db/usage.py` en verwante modules | `usage` |
 | `DigestStore`, `DigestUnitOfWork`, `StaffAddresses` | Samenvattingen per e-mail en het adres van de ontvanger | `db/report_digest.py`, `staff_addresses.py` | `digest` |
 | `WallboardLinkStore`, `WallboardLinkUnitOfWork` | Weergavelinks van het wallboard | `db/wallboard_links.py` | `wallboard_links` |
@@ -1082,10 +1081,10 @@ CI faalt bij een verschil.
 Volgorde van kracht voor C en D: standaardwaarde uit de code, dan de portaalwaarde, dan een
 vergrendeling vanuit de omgeving (de variabele wint en het portaal toont de instelling
 alleen-lezen). Secrets zijn alleen-schrijven. Een beveiliging gaat nooit uit via klasse C of D.
-Een **configuratiepakket** (ADR 0089) exporteert en importeert alle instellingen en teksten van
-een installatie onder een wachtwoordzin, met de secrets opnieuw verzegeld; de bootstrapsleutels
-reizen nooit mee. Het **configuratiedocument** (ADR 0099) beschrijft dezelfde configuratie als
-JSON met een plan en een toepassing, via het portaal, de CLI, de machine-API en de installer.
+Het **configuratiedocument** (ADR 0099) beschrijft alle instellingen en teksten van een
+installatie als JSON, met de secrets onder een wachtwoordzin verzegeld, met een plan en een
+toepassing, via het portaal, de CLI, de machine-API en de installer; de bootstrapsleutels reizen
+nooit mee. Het SQLite-configuratiepakket van ADR 0089 is vervallen (ADR 0099 stap 5).
 
 ### 7.6 Beheer en observatie
 
@@ -1651,7 +1650,7 @@ bestandspagina's verdwijnen. Wat blijft, is een rij zonder gegevens met status e
 | Verzoeken aan providers (request log) | nee; geen body, query of headers | 30 dagen | `INTEGRATION_REQUEST_RETENTION_DAYS` (C, 1-365) |
 | Replay-sleutels van webhooks | nee; de body wordt nooit bewaard | 30 dagen | vast |
 | Berichten van de chat (`call_messages`) | ja: de tekst | Met de verwijdering van de afspraak; een bericht overleeft zijn afspraak niet | vast |
-| Eerste zicht op webhooksecrets | nee; alleen een vingerafdruk | Tot het secret wisselt; leeg na een configuratiepakket | vast |
+| Eerste zicht op webhooksecrets | nee; alleen een vingerafdruk | Tot het secret wisselt; leeg na een configuratiedocument | vast |
 | Beheersessies | subject en claims van de login | Tot het einde van de sessie; elk uur opgeruimd | zie 8.5 |
 | Medewerkers | naam, schermnaam, e-mail, rollen | Tot 365 dagen na de laatste login; het subject blijft voor het auditlog | `STAFF_RETENTION_DAYS` (C, 90-1825) |
 | Deelnemerslinksessies | nee; alleen een hash | 24 uur inactief | `PARTICIPANT_LINK_SESSION_HOURS` (C, 20-168) |
@@ -1823,7 +1822,7 @@ detectief (D) of correctief (C). Elke rij heeft een thuis in de code of de CI en
 | Gegevens | Contactgegevens van een deelnemer alleen na een klik per afspraak, elke keer vastgelegd, een melding bij veel opvragingen per uur | P, D | `participant_contact` | ADR 0044 |
 | Gegevens | Rapportage zonder persoonsgegevens: een eigen opslag, cellen onder de drempel onderdrukt (standaard vijf, nooit lager dan drie), elke export een auditevent met hash | P, D | `usage`, `usage_suppress`, `csv_export` | ADR 0117 |
 | Gegevens | Uitgaand contactcenterbericht uit één module met een test op de payload | P | `adapters/wxcc.py` | ADR 0018, 0081 |
-| Gegevens | Private TLS-sleutel nooit in de database; bootstrapsleutels nooit in back-up, configuratiepakket of configuratiedocument | P | `certificate_volume`, `docs/cryptography.md` | ADR 0070, 0089, 0099 |
+| Gegevens | Private TLS-sleutel nooit in de database; bootstrapsleutels nooit in back-up of configuratiedocument | P | `certificate_volume`, `docs/cryptography.md` | ADR 0070, 0089, 0099 |
 | Observatie | Eén eventschema, trace-id per verzoek en taak, audit na commit, logbestemmingen met tellers, securityevents ontdubbeld | D | `event_schema`, `event_sink`, `log_shipping` | ADR 0034, 0040, 0085, 0103 |
 | Observatie | Opslagbewaking, heartbeat, health, meldingen in het portaal en daarbuiten | D | `storage`, `heartbeat`, `alerts` | ADR 0040, 0061, 0082 |
 | Levering | Images ondertekend met cosign (sleutelloos), SBOM geattesteerd, host-updater verifieert vóór elke start, controle van het upgradepad, pin op digest, automatisch terugdraaien | P, C | CI, `scripts/updater/` | ADR 0006, 0029, 0116 |

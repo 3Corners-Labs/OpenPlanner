@@ -1,7 +1,5 @@
 """The machine API over HTTP (ADR 0023): token endpoint, routes, errors, docs, switches."""
 
-from pathlib import Path
-
 import httpx
 import pytest
 from sqlalchemy import select
@@ -16,7 +14,6 @@ from app.domain.services import BookingService
 from app.web.route_dependencies import guards
 from tests.support.agent_api import BASE, FORM, OPEN_ROUTES, SUPER, TRANSFER, Agent, agent_api
 from tests.support.configuration_package import PASSPHRASE
-from tests.support.legacy_package import package_of
 from tests.support.routes import all_routes
 
 
@@ -249,7 +246,6 @@ async def test_docs_exist_only_while_published(agent: Agent) -> None:
         "/configuration",
         "/configuration/plan",
         "/configuration/apply",
-        "/configuration/package",
     }
     assert spec.json()["servers"] == [{"url": BASE}]
     schemes = spec.json()["components"]["securitySchemes"]
@@ -568,58 +564,17 @@ async def test_a_document_is_refused_by_code_never_echoing_the_file(
     )
 
 
-def _legacy_package(agent: Agent, tmp_path: Path) -> bytes:
-    """A SQLite package of the installation, as ADR 0089 exported it."""
-    settings = agent.app.state.settings
-    return package_of(settings, agent.app.state.clock.now(), PASSPHRASE, tmp_path)
+async def test_the_sqlite_package_route_is_gone(agent: Agent) -> None:
+    """ADR 0099 step 5: a package of ADR 0089 is no longer read, by any route."""
+    headers = await agent.bearer(await agent.register(**TRANSFER))
 
-
-async def test_a_sqlite_package_is_still_read_as_a_replacing_document(
-    agent: Agent, tmp_path: Path
-) -> None:
-    issued = await agent.register(**TRANSFER)
-    headers = await agent.bearer(issued)
-    package = _legacy_package(agent, tmp_path)
-
-    imported = await agent.client.put(
+    refused = await agent.client.put(
         f"{BASE}/configuration/package",
         headers={**headers, "x-passphrase": PASSPHRASE},
-        content=package,
+        content=b"SQLite format 3\x00",
     )
 
-    assert imported.status_code == 200, imported.text
-    body = imported.json()
-    assert set(body) == {
-        "installation",
-        "app_version",
-        "created_at",
-        "revision",
-        "counts",
-        "secrets",
-    }
-    assert body["counts"]["organisations"] == 2
-    rows = await _audit(agent)
-    details = [e.detail for e in rows if e.detail.startswith("configuration.import")]
-    assert details
-    assert details[-1].startswith("configuration.import,organisations:2,")
-    assert all(PASSPHRASE not in e.detail + e.reason for e in rows)
-
-
-async def test_a_sqlite_package_is_refused_by_code(agent: Agent, tmp_path: Path) -> None:
-    token = await agent.bearer(await agent.register(**TRANSFER))
-    package = _legacy_package(agent, tmp_path)
-    url = f"{BASE}/configuration/package"
-
-    wrong = await agent.client.put(
-        url, headers={**token, "x-passphrase": "not the passphrase"}, content=package
-    )
-    missing = await agent.client.put(url, headers=token, content=package)
-
-    assert (wrong.status_code, wrong.json()) == (422, {"error": "configuration_passphrase_wrong"})
-    assert (missing.status_code, missing.json()) == (
-        422,
-        {"error": "configuration_passphrase_short"},
-    )
+    assert refused.status_code in (404, 405)
 
 
 async def test_put_applies_a_document_exactly_as_apply_does(agent: Agent) -> None:
@@ -645,16 +600,3 @@ async def test_put_of_a_deleting_document_needs_the_reviewed_hash_like_apply(
 
     assert without.status_code in (409, 422)
     assert without.status_code != 200
-
-
-async def test_the_package_route_does_not_take_a_json_document(agent: Agent) -> None:
-    headers = await agent.bearer(await agent.register(**TRANSFER))
-
-    refused = await agent.client.put(
-        f"{BASE}/configuration/package",
-        headers={**headers, "x-passphrase": PASSPHRASE},
-        json=await _document(agent, headers),
-    )
-
-    assert refused.status_code == 422
-    assert refused.json() == {"error": "configuration_package_invalid"}

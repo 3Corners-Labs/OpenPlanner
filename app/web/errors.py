@@ -133,7 +133,7 @@ ERROR_KEYS: dict[ErrorCode, str] = {
     ErrorCode.TLS_SOURCE_NOT_APPLICABLE: "admin.form.error.tls_source_not_applicable",
     ErrorCode.TLS_KEY_MISSING: "admin.form.error.tls_key_missing",
     ErrorCode.TLS_VOLUME_UNWRITABLE: "admin.form.error.tls_volume_unwritable",
-    # ADR 0089: the configuration package.
+    # ADR 0089, ADR 0099: the configuration document (codes keep their old names).
     ErrorCode.CONFIGURATION_PASSPHRASE_SHORT: "admin.form.error.configuration_passphrase_short",
     ErrorCode.CONFIGURATION_PASSPHRASE_WRONG: "admin.form.error.configuration_passphrase_wrong",
     ErrorCode.CONFIGURATION_PLAINTEXT_DISABLED: "admin.form.error.configuration_plaintext_disabled",
@@ -141,7 +141,6 @@ ERROR_KEYS: dict[ErrorCode, str] = {
         "admin.form.error.configuration_plaintext_unconfirmed"
     ),
     ErrorCode.CONFIGURATION_PACKAGE_INVALID: "admin.form.error.configuration_package_invalid",
-    ErrorCode.CONFIGURATION_PACKAGE_VERSION: "admin.form.error.configuration_package_version",
     ErrorCode.CONFIGURATION_PACKAGE_TOO_LARGE: "admin.form.error.configuration_package_too_large",
     # ADR 0099: the configuration document.
     ErrorCode.CONFIGURATION_FORMAT_UNSUPPORTED: "admin.form.error.configuration_format_unsupported",

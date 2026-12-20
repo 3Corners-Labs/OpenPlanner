@@ -2,14 +2,18 @@
 
 Status: accepted (2026-11-08), build ordered by the product owner in the conversation of
 2026-11-08 ("je mag alle stappen bouwen, testen, mergen en fixen", with `po:approved` for the
-pull requests). Partly built: steps 1 (the domain: format `v1`, strict reading, planner, rules, natural
-keys), 2 (the adapter, the host commands and the JSON Schema), 3 (the portal) and 4 (the API,
-the installer and the retirement of the SQLite export) are built; step 5, the removal of the
-SQLite import after one release, is not; see *Build status*. Supersedes ADR 0089 points 1
-(the package is a SQLite file) and 5 (import only into an installation not in use) once step 4
-is built; ADR 0089 points 2–4 and 6–8 carry over as amended below. Extends ADR 0008 (secrets at
+pull requests). Built: steps 1 (the domain: format `v1`, strict reading, planner, rules, natural
+keys), 2 (the adapter, the host commands and the JSON Schema), 3 (the portal), 4 (the API,
+the installer and the retirement of the SQLite export) and 5 (the removal of the SQLite import,
+one release after step 4 shipped in v0.6.0); see *Build status*. Supersedes ADR 0089 points 1
+(the package is a SQLite file) and 5 (import only into an installation not in use); ADR 0089
+points 2–4 and 6–8 carry over as amended below. Extends ADR 0008 (secrets at
 rest), ADR 0014 (authorisation) and ADR 0042 (settings classes). Amended by the section
 *Amendments from building step 1*, *step 3* and *step 4* and by *secrets in clear text* below.
+Step 5 removed the converter, the portal import form, `PUT …/configuration/package`, `config
+show|env|import`, the installer's package route and the code `configuration_package_version`;
+what kept its name (`configuration_package_max_mb`, the codes `configuration_package_invalid` and
+`configuration_package_too_large`, the tab *Configuration package*) is renamed later, if at all.
 
 ## Context
 
@@ -381,7 +385,7 @@ portal); the requirement of a plan hash for deletions in the portal.
 | 3 | Portal: *Configuration* on *Advanced settings* (upload → plan table → apply) and the organisation sub-tab *Configuration*; per-change permission checks; export by rights; manual topics nl/en; setting `configuration_review_minutes` | #642 | merged |
 | 4 | API `plan`/`apply`, `PUT` mapped to apply; installer applies a document; SQLite export removed, SQLite import converted for one release; `docs/agent-api.md`, `docs/install.md` | #645 | merged |
 | 4a | Secrets in clear text: `{"plain": …}` read always, written only with the host switch, the permission and a confirmation; portal choice, `config export --plain-secrets`, `X-Plain-Secrets`; amendment above | #694 | merged |
-| 5 | SQLite import removed after the release that converts it | | planned |
+| 5 | SQLite import removed after the release that converts it | #PRNUMBER | merged |
 
 ## Consequences
 
