@@ -38,6 +38,7 @@ from app.adapters.integrations import (
     build_integrations,
     sealed_connections,
     secret_box,
+    webex_connections,
     webex_fingerprint,
 )
 from app.adapters.keycloak_directory import DirectoryAddresses, directory_from_settings
@@ -57,6 +58,7 @@ from app.domain.alerts import QUEUE_WAIT_EVENT, RECOVERY_EVENT, open_conditions
 from app.domain.booking_rollup_service import BookingRowRollup
 from app.domain.call_client import call_page_rule
 from app.domain.change_request_service import prune_change_requests
+from app.domain.db_load_service import LoadService
 from app.domain.diagnostics import DiagnosticsService
 from app.domain.event_context import set_service, trace_scope
 from app.domain.fallback import FallbackService
@@ -96,9 +98,11 @@ from app.i18n.dates import configure_clock
 from app.jobs.flows import repair_default_flows
 from app.jobs.housekeeping import Housekeeping
 from app.jobs.messages import MessageComposer
+from app.jobs.proxy_log import ProxyLogForwarder
 from app.jobs.runner import JobRunner
 from app.jobs.usage import backfill_usage, close_slots, roll_up_usage
 from app.keys import (
+    client_pseudonym_key,
     guest_pseudonym_keys,
     management_token_key,
     management_token_key_previous,
@@ -335,6 +339,10 @@ async def run_worker(
         fenced = await runner.requests.fence_round() if runner.requests else 0
         return replace(result, changed=result.changed + fenced)
 
+    async def suspend_staff() -> int:
+        """Suspend the staff who stayed away longer than their organisations allow (ADR 0046)."""
+        return await staff_lifecycle.suspend_inactive(partial(staff_absence_allowed, live))
+
     async def erase_staff() -> int:
         """Erase the staff records without a login for ``staff_retention_days`` (ADR 0046)."""
         return await staff_lifecycle.erase_inactive(
@@ -363,7 +371,12 @@ async def run_worker(
             clock,
             sealed_connections(engine, settings),
             lambda: timedelta(minutes=live.settings.webhook_secret_overlap_minutes),
+            webex_connections(engine, settings),
         ).run,
+        suspend_staff=suspend_staff,
+        load=LoadService(
+            uow, clock, "worker", lambda: timedelta(days=live.settings.load_retention_days)
+        ),
     )
     # ADR 0117: usage facts into the hourly table, and the retention of both.
     usage = UsageRollup(
@@ -394,6 +407,10 @@ async def run_worker(
         interval=lambda: timedelta(hours=live.settings.tls_check_interval_hours),
         warn_within=lambda: timedelta(days=live.settings.tls_expiry_warning_days),
         repeat=lambda: timedelta(hours=live.settings.tls_alert_repeat_hours),
+    )
+    # ADR 0129 step 3: the bundled proxy's own lines, masked, into this process's log.
+    proxy_lines = ProxyLogForwarder.on_volume(
+        settings.proxy_status_dir, client_pseudonym_key(settings), clock
     )
     # ADR 0086: the round trip to the public address, on the certificate's cycle.
     address = AddressWatch(
@@ -518,6 +535,7 @@ async def run_worker(
                     await _watch_unpicked(unpicked)
                     await _watch_recovery(recovery)
                 settings.worker_heartbeat_path.write_text(clock.now().isoformat())
+            proxy_lines.run()  # reads a file, not the database; logs a failure, never raises
             with suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), timeout=live.settings.worker_poll_seconds)
     finally:
@@ -527,6 +545,25 @@ async def run_worker(
         await http.aclose()
         await engine.dispose()
         log.info("worker.stopped")
+
+
+def staff_absence_allowed(live: LiveSettings, organisation: str | None) -> timedelta | None:
+    """Return how long an absence one organisation lets last, or ``None`` when it is off.
+
+    ``None`` as the organisation is the platform's own value, for a person without one; an
+    organisation the settings do not know falls back to the platform's value. The period never
+    reaches the platform retention (one day less at most), so a person is suspended before the
+    retention erases the record, whatever an organisation sets (ADR 0046 point 9b).
+    """
+    own = (
+        live.settings
+        if organisation is None
+        else live.for_organisation(live.organisation_id(organisation))
+    )
+    if not own.staff_auto_suspend_enabled:
+        return None
+    days = min(own.staff_auto_suspend_after_days, live.settings.staff_retention_days - 1)
+    return timedelta(days=days)
 
 
 def _apply(current: Settings) -> None:

@@ -191,6 +191,7 @@ EVENT_LABELS: dict[str, str] = {
     staff.SUSPENDED_EVENT: "audit.event.staff_suspended",
     staff.REINSTATED_EVENT: "audit.event.staff_reinstated",
     staff.ERASED_EVENT: "audit.event.staff_erased",
+    staff.EXPORTED_EVENT: "audit.event.staff_exported",
     staff.SCREEN_NAME_EVENT: "audit.event.staff_screen_name_changed",
     # Admin sessions (ADR 0098): the system ended one, a person ended theirs, an administrator
     # ended a person's, or all were ended at once.
@@ -230,7 +231,8 @@ EVENT_LABELS: dict[str, str] = {
 """Readable label per event key that is not a permission."""
 
 DETAIL_LABELS: dict[str, str] = {
-    # ADR 0089: the configuration package, exported or imported.
+    # ADR 0089: the configuration package, exported or imported (an import is no longer made,
+    # but earlier events keep their label).
     "configuration.export": "admin.audit.detail.configuration_export",
     "configuration.import": "admin.audit.detail.configuration_import",
     # ADR 0068: a meeting or work item job planned again from the booking page.

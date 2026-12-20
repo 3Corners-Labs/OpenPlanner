@@ -117,6 +117,12 @@ WRITABLE_IN_MAINTENANCE = frozenset(
         "POST /admin/organisations/{org}/integrations/webex",
         "POST /admin/organisations/{org}/integrations/webex/check",
         "POST /admin/organisations/{org}/integrations/webex/delete",
+        # ADR 0131 points 7, 8 and 11: its webhooks, their secret, pause and checks.
+        "POST /admin/organisations/{org}/integrations/webex/webhooks",
+        "POST /admin/organisations/{org}/integrations/webex/webhook-secret",
+        "POST /admin/organisations/{org}/integrations/webex/inbound",
+        "POST /admin/organisations/{org}/integrations/webex/registrations-check",
+        "POST /admin/organisations/{org}/integrations/webex/delivery-test",
         # ADR 0032 point 9: the organisation's contact-center connection, integrations.manage.
         "POST /admin/organisations/{org}/integrations/contact-center",
         "POST /admin/organisations/{org}/integrations/contact-center/webhook-secret",
@@ -125,6 +131,9 @@ WRITABLE_IN_MAINTENANCE = frozenset(
         "POST /admin/organisations/{org}/integrations/contact-center/delete",
         # ADR 0132 step 1: comparing with the tenant reads only, under integrations.manage.
         "POST /admin/organisations/{org}/integrations/contact-center/provisioning",
+        # ADR 0132 step 2: Apply and the prefix, the same right as the rest of the card.
+        "POST /admin/organisations/{org}/integrations/contact-center/provisioning/apply",
+        "POST /admin/organisations/{org}/integrations/contact-center/prefix",
         # ADR 0131 point 9: only sends a form from the old address on to the routes above.
         "POST /admin/organisations/{org}/channels/{rest:path}",
     }
@@ -256,6 +265,8 @@ PUBLIC_SCOPED = frozenset(
         "POST /webhooks/contact-center/{kind}/{org}",
         # ADR 0124 point 15: the same, with the secret of the message address.
         "POST /webhooks/contact-center/{kind}/{org}/messages",
+        # ADR 0131 point 7: the video platform calls it, verified by the connection's own secret.
+        "POST /webhooks/webex/{org}",
         "GET /g/{slug}",
         "GET /g/{slug}/book",
         "GET /g/{slug}/booked",
@@ -269,7 +280,14 @@ PUBLIC_SCOPED = frozenset(
         "GET /o/{slug}/theme.css",
     }
 )
-QUERY_SCOPED = frozenset({"GET /admin/audit", "GET /admin/audit/export.csv", "GET /admin/staff"})
+QUERY_SCOPED = frozenset(
+    {
+        "GET /admin/audit",
+        "GET /admin/audit/export.csv",
+        "GET /admin/staff",
+        "GET /admin/staff/export.csv",
+    }
+)
 """Admin lists whose scope comes from the principal; ``group`` or ``organisation`` in the query
 only narrows. ``test_privacy_sweep_exports`` proves a narrowing cannot widen."""
 

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from fastapi import Request
 
-from app.adapters.db.backup import backup_directory, oldest_backup
+from app.adapters.db.backup import database_backup
 from app.admin.pages import admin_moment
 from app.config import Settings
 from app.domain.backup_age import BACKUP_GRACE, BACKUP_LIFETIME, BackupGrade, backup_grade
@@ -35,7 +35,7 @@ def backup_view(request: Request, locale: RequestLocale, settings: Settings) -> 
     _ = locale.gettext
     now = request.app.state.clock.now()
     try:
-        found = oldest_backup(backup_directory(settings.database_url))
+        found = database_backup(settings.database_url).oldest()
     except (OSError, ValueError):
         found = None
     if found is None:

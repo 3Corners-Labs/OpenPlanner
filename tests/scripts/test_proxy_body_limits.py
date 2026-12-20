@@ -13,11 +13,17 @@ from app.config import AGENT_API_PREFIX, Settings
 REPO = Path(__file__).parents[2]
 CADDYFILE = (REPO / "deploy/proxy/Caddyfile").read_text()
 UNITS = {"KB": 1000, "MB": 1000**2, "KiB": 1024, "MiB": 1024**2}
-IMPORT_PATHS = ("/admin/settings/package/import", f"{AGENT_API_PREFIX}/configuration")
+IMPORT_PATHS = (
+    "/admin/settings/configuration/plan",
+    "/admin/organisations/acme/configuration/plan",
+    f"{AGENT_API_PREFIX}/configuration",
+    f"{AGENT_API_PREFIX}/configuration/plan",
+    f"{AGENT_API_PREFIX}/configuration/apply",
+)
 
 
 def _ceiling() -> int:
-    """Return the largest package the settings allow, in bytes."""
+    """Return the largest document the settings allow, in bytes."""
     field = Settings.model_fields["configuration_package_max_mb"]
     upper = next(m.le for m in field.metadata if hasattr(m, "le"))
     return int(upper) * 1024 * 1024
@@ -43,7 +49,7 @@ def _limit(path: str) -> int | None:
     return min(sizes) if sizes else None
 
 
-def test_both_import_paths_take_a_package_of_the_settings_ceiling() -> None:
+def test_every_document_upload_path_takes_a_document_of_the_settings_ceiling() -> None:
     for path in IMPORT_PATHS:
         limit = _limit(path)
         assert limit is not None

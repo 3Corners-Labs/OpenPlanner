@@ -130,6 +130,57 @@ outgoing call, slow statement and page render for an hour, without personal data
 expected volume (peak 20 bookings/min) this indicates a stuck transaction or a slow disk, not
 load: check for long-running admin exports or a full volume.
 
+### Scaling: when one server is no longer enough (ADR 0036)
+
+The installation is one host with one SQLite file. ADR 0036 names when that stops being enough;
+raise the ADR for the step beyond one host (an external database and more than one `web`) when
+one of these holds:
+
+| Trigger | Where to read it |
+|---|---|
+| Sustained load above 2,000 bookings per working day, or p95 web write time above 1 s | *Database load* on **System status**: *Slowest 5 % of writes take*. The portal warns above `LOAD_P95_WARN_MS` (class C, default 1000). Bookings per day: the *Reports* screen |
+| `database is locked` errors in production | *Database load*: *Writes that gave up waiting* (any count above 0 warns); `database_busy` in the log |
+| An availability need above one host with a tested restore (recovery under 15 minutes, or outside office hours) | A decision with the client, not a measurement |
+| A client that hosts on its own managed database or on a platform without a persistent single-host volume | A decision with the client, not a measurement |
+
+The figures are the write transactions of `web` and `worker` together, per hour, kept for
+`LOAD_RETENTION_DAYS` (class C, default 30). Counts and milliseconds only. Until the step is
+taken, scale the one host up first (CPU, memory, faster disk). Settings that are ready for it:
+`RATE_LIMIT_STORAGE_URI` (class B, default `memory://`) puts the rate-limit counters in a store
+that several `web` processes share, and backups go through one interface
+(`app/adapters/db/backup.py`, `database_backup`), which another database implements.
+
+#### Settings of this section (ADR 0036)
+
+| Key | Class | Default | Bounds | Where |
+|---|---|---|---|---|
+| `RATE_LIMIT_STORAGE_URI` | B (secret, also as `_FILE`) | empty, meaning `memory://` | a scheme the limits library knows | `.env.example`; tied to the host: only the host knows the shared store; its address may carry credentials |
+| `LOAD_P95_WARN_MS` | C | 1000 | 100 to 10000 | System status, the p95 write time above which it warns (point 2) |
+| `LOAD_RETENTION_DAYS` | C | 30 | 7 to 365 | System status, how long the hourly measurements are kept |
+
+Hard-coded on purpose: the duration buckets of the measurement (a storage format: counts of one
+set of edges cannot be added to another), the quantile (95 %) and the period System status sums
+(24 hours), both from the triggers' wording, how often a process writes its counts (a minute: only
+how fresh System status is) and how often the worker prunes (six hours). A busy timeout warns at
+the first one: the trigger of point 2 is "any", not a rate. The percentile is read from the web
+process's writes only: the worker's job-queue polls are tens of thousands a day and would bury the
+writes people wait for.
+
+When a shared rate-limit store is configured and unreachable, slowapi raises on every limited
+endpoint (fail closed); whether to degrade to a process-local count instead is decided with the
+ADR of point 5, which also adds the flow (caller addresses in an external store) to
+`docs/dataflow.md` and `docs/threat-model.md`.
+
+## Consequences
+
+- The decision of 2026-10-23 stands; this ADR explains its limits and gives reviewers a
+  concrete answer to "does it scale?".
+- The three seams cost little and are testable now: the contract test for the write lock runs
+  against the SQL unit of work and the in-memory fake alike.
+- A client with a hard high-availability requirement today cannot be served by this shape; the
+  answer is to take the step in point 5 first, not to stretch one VM.
+- `docs/runbook.md` gets the triggers and where to read the measurements.
+
 ## Production settings
 
 **Which environment am I in?** `ENVIRONMENT` decides, and it defaults to `prod`, so a forgotten
@@ -179,6 +230,42 @@ from the edge's `X-Forwarded-For`, read right to left (`trusted_proxies_strict`)
 exactly that one address. The proxy's log says at start which networks it trusts; a range of
 length 0, a name or more than 32 entries stop it. The edge must send `X-Forwarded-For` and
 `X-Forwarded-Proto`, and speak https to the bundled proxy.
+
+**Behind a load balancer at layer 4 (ADR 0129 step 2b).** A balancer that passes TCP through
+cannot add `X-Forwarded-For`. When it speaks the PROXY protocol, name its own addresses in
+`PROXY_PROTOCOL_NETWORKS` (`proxy.env`, or `--proxy-protocol` of the installer) and restart the
+proxy; the log names them at start. Switch the protocol on at the balancer at the same moment: a
+proxy that reads it accepts a connection from the balancer without a header (the visitor is then
+the balancer), but a proxy that does not read it fails every TLS handshake from a balancer that
+sends one. A header from an address that is not named refuses the connection. The list follows the
+rules of `PROXY_TRUSTED_NETWORKS` and is the host's alone; *Advanced settings › Proxy* shows it.
+Both lists together (a reverse proxy or WAF behind a layer-4 balancer): the proxy reads the PROXY
+header first and judges `X-Forwarded-For` against the header's address, so `PROXY_TRUSTED_NETWORKS`
+names the reverse proxy's own address, never the balancer's or a range that holds visitors.
+
+**The proxy's own lines (ADR 0129 step 3).** The proxy writes its lines (Caddy's runtime log
+and the entrypoint's) as JSON to `proxy.log` on `proxy-status`, rolled at 1 MiB with two old
+files kept. The worker reads the new ones each round and logs them masked as `proxy.line` or
+`proxy.security`; *System status* shows the latest. `docker compose logs proxy` still has them
+in clear, unmasked: that is the host's own view. No lines on System status: the worker or web
+lacks the volume (`docker compose up -d worker web`), or the proxy image predates step 3.
+
+**The proxy's settings in the portal (ADR 0129 step 2a).** *Advanced settings › Proxy* shows
+the proxy's own report: whether it runs with the portal's last settings, which networks it
+trusts and which timeouts it applies. The portal can only stop trusting an entry of
+`PROXY_TRUSTED_NETWORKS` and shorten a timeout below the host's `PROXY_MAX_*_SECONDS`.
+`web` writes the document `proxy-settings` to `portal-certs`; the proxy's watcher reads it every
+`TLS_PORTAL_POLL_SECONDS` and reloads Caddy.
+
+- *The proxy refused the settings (line …)*: a document this image cannot read, usually a proxy
+  image older than web. The proxy keeps its last good configuration; update the proxy image.
+- *Caddy refused the new configuration*: the reload failed and the last good configuration
+  stays; `docker compose logs proxy` says why.
+- *No readable report*: the proxy image predates step 2a or the volume `proxy-status` is
+  missing (`docker compose up -d proxy web` creates it). Until then the networks cannot be
+  changed in the portal.
+- To take a part out of the portal's hands, set `PROXY_PORTAL_LOCKED=networks`, `timeouts` or
+  `all` in `proxy.env` and restart the proxy; the portal then shows it read-only.
 
 *Advanced settings* → *System status* → **Address and proxy** shows what the installation
 believes about its own address: the shape (bundled proxy, own reverse proxy, no proxy), the
@@ -894,6 +981,28 @@ There is no login bypass, fallback IdP or local account. Diagnose and act from t
    reinstating and cancelling wait until someone can log in to the portal (*Noodsluiting*).
    The notices are shown to participants and mailed: plain text, no names or other personal data.
 
+### Staff who stayed away (ADR 0046 point 9b)
+
+The worker suspends a person who has not logged in for 180 days (class D, per organisation:
+*staff_auto_suspend_after_days*, 30 to 730), before the retention erases the record. The step
+is **on by default**, and the first daily run after an update that brings it suspends everyone
+who has already been away longer than that; a superuser is never suspended. If that is not wanted,
+switch *staff_auto_suspend_enabled* off per organisation in the portal before updating. A
+suspended person is reinstated on the staff page (*Staff*), by an administrator whose scope covers them, and gets a
+fresh period from that moment.
+
+## Creating an organisation's contact-center setup (ADR 0132 step 2)
+
+The page *Inrichting* under an organisation's contact-center card compares what its groups need
+with what its tenant holds. Its button *Apply* creates what is missing, through the
+organisation's own Service App, only when the host allows it:
+`CONTACT_CENTER_PROVISIONING_WRITE=true` in `.env` (class B, off by default), then restart `web`.
+Off, the page only compares and says why. The Service App then needs `cjp:config_write` next to
+`cjp:config_read`; without it the first create is refused and the page shows the platform's
+reason. *Apply* never changes or deletes an object; it records what it made in
+`contact_center_objects`, so a later *Remove* (step 4) can only touch those. To stop all writing
+at once, set the switch back to `false` and restart `web`.
+
 ## Identity providers of organisations (ADR 0083)
 
 Organisations can bring their own identity provider; the superuser registers it on the
@@ -1291,8 +1400,23 @@ organisation's contact center is `webex_cc`.
   hand.
 - The group check of a group in such an organisation runs its probe meetings with the
   organisation's tokens and its probe task through the organisation's contact center (else the
-  installation's). It does not check that organisation's webhook addresses yet (ADR 0131 step
-  4); it says so with a warning.
+  installation's), and checks the webhooks at the organisation's own addresses with its own
+  clients; when those cannot be checked it says so with a warning.
+- **Webhooks** (ADR 0131 step 4): the organisation's meetings are reported at its own address
+  `/webhooks/webex/{organisation}`, with a secret the server makes when the connection is saved
+  (sealed in `webex:{organisation id}`, never shown). On the card, **Webhooks registreren** creates
+  or updates one webhook set per host account of its groups with video at that address (and renews
+  the subscription of a `webex_cc` contact center at its own address, as a save does), with the
+  organisation's token; it never deletes a Webex webhook; webhooks that exist are given the current
+  secret in place. Register again after a group's host changes and after another Service App or API
+  host is saved (it gets a new secret without a previous one, so the old webhooks are refused until
+  they are updated). **Nieuw webhookgeheim maken** gives the new secret to those webhooks in place;
+  the previous one verifies for `webhook_secret_overlap_minutes` and housekeeping removes it after.
+  **Bezorgingen pauzeren** pauses the address as for a contact center (section *A paused
+  connection*). **Registraties controleren** and **Aflevering testen** run `webhooks-list` and
+  `webhooks-health` for that organisation (section 8). A meeting the installation's Service App made
+  keeps reporting at the installation's address `/webhooks/webex`; at the organisation's own address
+  it is unknown work.
 - At start-up the `web` process copies the OAuth fields of every `webex_cc` contact-center
   record without a Webex connection into one, with the tokens already issued, once, audited as
   `integration.moved`. A failure logs `webex.move_failed` and is tried again at the next start;
@@ -1713,7 +1837,23 @@ docker compose exec web python -m app.cli webhooks-list
 docker compose exec web python -m app.cli webhooks-reset            # dry run
 docker compose exec web python -m app.cli webhooks-reset --yes --reregister
 docker compose exec web python -m app.cli webhooks-health
+docker compose exec web python -m app.cli webhooks-list --organisation acme
+docker compose exec web python -m app.cli webhooks-reset --organisation acme          # dry run
+docker compose exec web python -m app.cli webhooks-reset --organisation acme --yes
 ```
+
+With `--organisation {slug}` (ADR 0131 point 8) `webhooks-list` and `webhooks-reset` work on that
+organisation's own registrations: listed with its own Webex connection (and its `webex_cc`
+contact center), compared with its own addresses `/webhooks/webex/{slug}` and
+`/webhooks/contact-center/webex_cc/{slug}`, and stored as its report on its **Koppelingen**. A
+registration of OpenPlanner at another organisation's address or the installation's is
+`FOREIGN` (reason *another OpenPlanner address*), listed with its full address and never
+deleted from that scope. `--reregister` is refused there: register in the portal with
+**Webhooks registreren**. Without a settings key, or for an organisation without a connection of
+its own, the command says so and does nothing. So run `webhooks-reset --organisation` before an
+organisation's Webex connection is removed: afterwards its webhooks stay at Webex, pointing at an
+address that answers 404 without reading the body, and only the Webex administrator can delete
+them.
 
 **`webhooks-list`** lists every org-owned Webex webhook (`ownedBy=org`) and every WxCC
 subscription on `WXCC_API_BASE_URL`. Per registration it shows the state, platform, event,
@@ -2772,6 +2912,56 @@ until then the proxy serves Let's Encrypt. The same holds for `proxy-data` (the 
 account): keep it with the host, or let Caddy obtain a certificate again.
 
 
+### Backups per model (ADR 0116 point 13)
+
+The updater's copy (24 hours, in the data volume) is the safety net of one switch, nothing more.
+Who keeps the backups of the installation depends on who runs it; the regime is in the contract.
+
+| Model | Who | What |
+|---|---|---|
+| Private (the customer's datacenter) | The customer | A timer on the host: `docker compose exec -T web python -m app.cli backup-db nightly`, then copy `/srv/data/backups/nightly.db` out of the data volume into the customer's own encrypted store within the 24 hours before the application deletes it (`docker compose cp web:/srv/data/backups/nightly.db DIR`). Retention and restore test as below |
+| Dedicated or shared, hosted by us | We | A nightly encrypted copy off the host, or a snapshot of the data volume; written into the hosting contract |
+
+Both: the retention of a copy is **no longer than the longest hold of personal data plus 24 hours**.
+The longest hold is a booking suspended by an emergency closure, at most `closure_max_retention_days`
+of the organisation (ADR 0102, `app/domain/retention.py`; at most 180 days) after the closure, so
+state the number in the contract. A restore from an older copy brings back personal data that was
+deleted since: after every restore run the order of *Restoring a copy by hand* (`purge-overdue`
+before the application is open again). Test a restore **every quarter** on a copy of the
+installation, with its date and outcome written down; the yearly test of the table above is the
+minimum for a private installation that has no contract. `portal-certs` and `proxy-data` are not in
+the copy, on purpose (see above).
+
+### Move an installation (ADR 0116 point 14)
+
+Between models (private, dedicated, shared), or to another host, the database file is the portable
+format of the full data; no second one exists. Configuration alone travels as the document of
+ADR 0099 (*Configuration document*).
+
+1. On the old installation: `maintenance on`, then `python -m app.cli backup-db move`. Copy
+   `/srv/data/backups/move.db` to the new host (it is deleted after 24 hours: copy it at once, over a
+   channel that is encrypted; it holds all personal data).
+2. Take the **bootstrap keys** of the old installation (`SETTINGS_ENCRYPTION_KEY`,
+   `MANAGEMENT_TOKEN_KEY`, `SESSION_SECRET`: *First install: the bootstrap keys*): without the same
+   settings key the stored integration secrets cannot be read, without the same management key
+   the links in participants' emails stop working. Take the class B environment (`.env`,
+   `proxy.env`, the public address) too, adjusted for the new host.
+3. On the new host: install the **same release** as the old one (`scripts/install.sh --version X.Y.Z`,
+   or `--bundle` offline), with those keys and that environment, stop `web` and `worker`, restore the
+   file (`python -m app.cli restore-db move`), then start them. Starting `web` runs
+   `alembic upgrade head` (docker-compose.yml), so the target may be a newer release of the same
+   line; a version that is more than the upgrade path allows is refused (`MIN_UPGRADE_FROM`, *Line,
+   window and upgrade path*).
+4. Run the order of *Restoring a copy by hand* from step 3: `purge-overdue`, `sessions end-all
+   --reason restore`, then check the retention overview and `/readyz`, and only then switch the
+   address (DNS) and take the old installation out of service. Keep the file `move.db` no longer than
+   needed and delete it on both hosts.
+5. The certificate pair, `portal-certs` and `proxy-data` stay with the old host: ask for a new one
+   on the new host (*Own certificate from the portal*).
+
+The move is offered as a service. What does not move is the old installation's audit log shipped to
+the log platform (it is already outside the installation, ADR 0034).
+
 ## Configuration document (ADR 0099)
 
 The readable successor of the package below: a JSON file (`docs/configuration-document.md`) that
@@ -2807,51 +2997,35 @@ audit event (`configuration.export,secrets,plain`, with the outcome and never a 
 file as the secrets themselves: do not leave it in Downloads, a mailbox or git, and switch the
 setting off again when you are done.
 
-## Configuration package (ADR 0089)
+## The SQLite configuration package is gone (ADR 0089, ADR 0099 step 5)
 
-The SQLite package of ADR 0089 is **no longer written** (ADR 0099 step 4): export the
-configuration as a JSON document (*Configuration document* above; on the host
-`python -m app.cli config export --format json`). A package that already exists is still read
-for one release: it is opened with its passphrase, its secrets are sealed under this
-installation's key, and it is converted into a `replace` document of the platform that is
-planned and applied like any other (rights per change, the in-use rules, one write
-transaction, an audit event per change). On the host:
+The SQLite package of ADR 0089 is neither written (since ADR 0099 step 4) nor read (since step 5):
+the portal's import form, `PUT /api/agent/v1/configuration/package`, the host commands
+`config show`, `config env` and `config import`, and the installer's package route are removed. The
+configuration travels as a JSON document (*Configuration document* above). A package that still
+exists is converted once, on an installation of release 0.6:
 
 ```sh
 cd ~/openplanner
 printf '%s\n' 'the passphrase of the package' > secrets/package.passphrase
 chmod 600 secrets/package.passphrase
 docker compose --env-file .env.update cp ./config.sqlite web:/srv/data/config.sqlite
-docker compose --env-file .env.update exec web python -m app.cli config show /srv/data/config.sqlite --passphrase-file /dev/stdin < secrets/package.passphrase
 docker compose --env-file .env.update exec web python -m app.cli config import /srv/data/config.sqlite --passphrase-file /dev/stdin < secrets/package.passphrase
+docker compose --env-file .env.update exec web python -m app.cli config export /srv/data/config.json --passphrase-file /dev/stdin < secrets/package.passphrase
 ```
 
-`config env PACKAGE --passphrase-file PATH --out FILE` writes the package's `OIDC_*` variables
-(the login) as an env file, for a `.env` that is not yet filled in (`--out -` prints them,
-for the installer's one-off container). An import is no longer refused because the installation
-is in use; the document's own rules decide: what is in use (a group with bookings, an active
-closure, a shortfall acceptance, API access) is never deleted and refuses the whole import, and
-a package of another version of OpenPlanner is refused (use a document instead). Where it creates or moves an identity provider it needs the
-provider to answer its discovery address, because the issuer is
-fetched, not stored. Delete the package and the passphrase file when done: together they are
-every secret of the platform. Both commands are audited as `system:cli`.
+Then copy `config.json` out of the container and delete the package, the document's copy in the
+container and the passphrase file: together they are every secret of the platform. The package's
+login (`OIDC_*`) is not part of a document: the installer asks for the identity provider, or uses
+the bundled one. A host whose earlier installer wrote `secrets/config.env` keeps it: Compose and
+the installer still read it, and a value in `.env` wins.
 
-A new host does all of this in one go: `./scripts/install.sh --mode production
---configuration PACKAGE --passphrase-file PATH` (ADR 0089 point 8; `docs/install.md`,
-*Installing from a SQLite configuration package*). It writes the login to `secrets/config.env`,
-which Compose reads before `.env` (a value in `.env` wins), leaves the identity provider's
-questions out, and imports the package once web is healthy (converted to a replacing document
-and applied by the rules of the portal, ADR 0099 point 14). Running it again with the two
-options writes `config.env` again and imports again; a run without them leaves `config.env`
-as it is. Removing `config.env` and running the installer again asks the login questions as
-before.
-
-The same command installs from a JSON document: `./scripts/install.sh --mode production
+A new host installs from a document in one go: `./scripts/install.sh --mode production
 --configuration DOCUMENT.json` (add `--passphrase-file PATH` when it holds sealed secrets;
 `docs/install.md`, *Installing from a configuration document*). The installer plans it in the
 web container, prints the plan and its hash, and applies it with `--plan-hash` once web is
-healthy; a plan with a refusal stops it with nothing applied. A document carries no login, so
-the identity provider is asked for as usual.
+healthy; a plan with a refusal stops it with nothing applied. Given a SQLite package it stops at
+once, before anything is written.
 
 ## Guardrail drift (ADR 0109)
 
@@ -3525,7 +3699,7 @@ Every line on stdout is one JSON object in the field names of `openplanner.event
 | `message` | a readable sentence, e.g. `Disk space is low: 6% free, database 1 MB (free_space_low).` |
 | `labels.<name>` | the action's own fields, e.g. `labels.free_percent` |
 | `service.name`, `service.version` | `web` or `worker`, and `APP_VERSION` |
-| `installation` | `INSTALLATION_NAME`, when set |
+| `installation` | `INSTALLATION_NAME` (the installer writes the host's short name; *System status* warns while it is empty and a log destination exists) |
 | `trace.id` | one id per HTTP request or worker job; the audit events it writes carry the same id |
 | `organisation`, `group` | slugs of the tenant the request or job is about, once known |
 

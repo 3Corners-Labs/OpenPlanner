@@ -146,3 +146,16 @@ def test_a_query_by_type_matches_every_value_that_type_is_stored_under() -> None
         "purge_pii",
     ]
     assert stored_job_values([]) == []
+
+
+def test_with_attribute_fills_only_an_empty_known_field_with_a_value_the_platform_takes() -> None:
+    empty = ContactCenterRouting(DESCRIPTOR, None, {})
+    named = ContactCenterRouting(DESCRIPTOR, None, {"skill": "eigen"})
+
+    filled = empty.with_attribute("skill", "nieuw")
+
+    assert filled is not None
+    assert filled.attribute("skill") == "nieuw"
+    assert named.with_attribute("skill", "nieuw") is None
+    assert empty.with_attribute("onbekend", "x") is None
+    assert empty.with_attribute("skill", "te-lang") is None

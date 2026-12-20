@@ -7,6 +7,7 @@ from app.adapters.live_settings import LiveSettings, keep_current
 from app.config import Settings
 from app.domain.platform_settings import PlatformSettingsStore
 from app.domain.scheduling import Organisation
+from app.jobs.worker import staff_absence_allowed
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import InMemoryUnitOfWork
 
@@ -179,6 +180,8 @@ async def test_the_organisation_states_show_the_source() -> None:
         "admin_timezone",
         "product_footer",
         "staff_dormant_after_days",
+        "staff_auto_suspend_enabled",
+        "staff_auto_suspend_after_days",
         "shortfall_horizon_days",
         "treatment_buffer_minutes",
         "assignment_start_lease_minutes",
@@ -216,6 +219,10 @@ async def test_the_organisation_states_show_the_source() -> None:
         "reporting_wallboard_link_pin_default",
         "reporting_digest_send_hour",
         "reporting_digest_include_numbers",
+        "contact_center_queue_service_level_seconds",
+        "contact_center_queue_max_wait_seconds",
+        "contact_center_agent_capacity_form",
+        "contact_center_agent_capacity_conversation",
     }
     assert (states["time_format"].source, states["time_format"].shown) == ("organisation", "12h")
     assert states["admin_timezone"].source == "default"
@@ -255,3 +262,27 @@ async def test_a_refused_stored_value_plays_no_part_while_the_environment_sets_t
     live = await _with_stored("garbage", {VIDEO_SOURCES.upper(): "8.8.8.0/24"})
 
     assert not live.portal_ignored(VIDEO_SOURCES)
+
+
+async def test_the_worker_reads_the_absence_an_organisation_allows() -> None:
+    live = await _with_organisations({7: {"staff_auto_suspend_after_days": 60}})
+
+    assert staff_absence_allowed(live, "demo") == timedelta(days=60)
+    assert staff_absence_allowed(live, "andere") == timedelta(days=180)  # the platform's
+    assert staff_absence_allowed(live, None) == timedelta(days=180)
+    assert staff_absence_allowed(live, "unknown") == timedelta(days=180)
+
+
+async def test_an_organisation_that_switches_the_suspension_off_has_no_period() -> None:
+    live = await _with_organisations({7: {"staff_auto_suspend_enabled": False}})
+
+    assert staff_absence_allowed(live, "demo") is None
+    assert staff_absence_allowed(live, "andere") == timedelta(days=180)
+
+
+async def test_the_absence_period_stays_below_the_retention_so_suspension_comes_first() -> None:
+    live = await _with_organisations({7: {"staff_auto_suspend_after_days": 730}})
+
+    assert live.settings.staff_retention_days == 365
+    assert staff_absence_allowed(live, "demo") == timedelta(days=364)
+    assert staff_absence_allowed(live, "andere") == timedelta(days=180)

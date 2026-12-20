@@ -61,6 +61,10 @@ SETTING_LABELS: dict[str, str] = {
     "reporting_staff_view_enabled": "settings.field.reporting_staff_view_enabled.label",
     "reporting_wallboard_refresh_seconds": "settings.field.reporting_wallboard_refresh_seconds.label",  # noqa: E501
     "reporting_wallboard_wait_alert_minutes": "settings.field.reporting_wallboard_wait_alert_minutes.label",  # noqa: E501
+    "contact_center_queue_service_level_seconds": "settings.field.contact_center_queue_service_level_seconds.label",  # noqa: E501
+    "contact_center_queue_max_wait_seconds": "settings.field.contact_center_queue_max_wait_seconds.label",  # noqa: E501
+    "contact_center_agent_capacity_form": "settings.field.contact_center_agent_capacity_form.label",  # noqa: E501
+    "contact_center_agent_capacity_conversation": "settings.field.contact_center_agent_capacity_conversation.label",  # noqa: E501
     "reporting_wallboard_display_links_enabled": "settings.field.reporting_wallboard_display_links_enabled.label",  # noqa: E501
     "reporting_wallboard_link_networks": "settings.field.reporting_wallboard_link_networks.label",
     "reporting_wallboard_link_pin_default": "settings.field.reporting_wallboard_link_pin_default.label",  # noqa: E501
@@ -94,6 +98,8 @@ SETTING_LABELS: dict[str, str] = {
     "configuration_apply_max_changes": "settings.field.configuration_apply_max_changes.label",
     "configuration_review_minutes": "settings.field.configuration_review_minutes.label",
     "embedding_max_origins": "settings.field.embedding_max_origins.label",
+    "load_p95_warn_ms": "settings.field.load_p95_warn_ms.label",
+    "load_retention_days": "settings.field.load_retention_days.label",
     "storage_low_free_percent": "settings.field.storage_low_free_percent.label",
     "storage_critical_free_percent": "settings.field.storage_critical_free_percent.label",
     "database_max_mb": "settings.field.database_max_mb.label",
@@ -107,6 +113,12 @@ SETTING_LABELS: dict[str, str] = {
         "settings.field.webhook_source_networks_contact_center.label"
     ),
     "webhook_refusal_alert_count": "settings.field.webhook_refusal_alert_count.label",
+    "proxy_untrusted_networks": "settings.field.proxy_untrusted_networks.label",
+    "proxy_read_header_timeout_seconds": "settings.field.proxy_read_header_timeout_seconds.label",
+    "proxy_read_body_timeout_seconds": "settings.field.proxy_read_body_timeout_seconds.label",
+    "proxy_write_timeout_seconds": "settings.field.proxy_write_timeout_seconds.label",
+    "proxy_idle_timeout_seconds": "settings.field.proxy_idle_timeout_seconds.label",
+    "proxy_log_lines_shown": "settings.field.proxy_log_lines_shown.label",
     "webhook_secret_overlap_minutes": "settings.field.webhook_secret_overlap_minutes.label",
     "rate_limit_agent_calls": "settings.field.rate_limit_agent_calls.label",
     "admin_session_hours": "settings.field.admin_session_hours.label",
@@ -159,6 +171,8 @@ SETTING_LABELS: dict[str, str] = {
     "admin_timezone": "settings.field.admin_timezone.label",
     "product_footer": "settings.field.product_footer.label",
     "staff_dormant_after_days": "settings.field.staff_dormant_after_days.label",
+    "staff_auto_suspend_enabled": "settings.field.staff_auto_suspend_enabled.label",
+    "staff_auto_suspend_after_days": "settings.field.staff_auto_suspend_after_days.label",
     "shortfall_horizon_days": "settings.field.shortfall_horizon_days.label",
     "treatment_buffer_minutes": "settings.field.treatment_buffer_minutes.label",
     "assignment_start_lease_minutes": "settings.field.assignment_start_lease_minutes.label",
@@ -236,6 +250,8 @@ TOPIC_LABELS: dict[Topic, str] = {
     Topic.BOOKING_FORM: "settings.topic.booking_form",
     Topic.CONFIRMATION: "settings.topic.confirmation",
     Topic.PARTICIPANT_LINK: "settings.topic.participant_link",
+    Topic.PROXY: "settings.topic.proxy",
+    Topic.CONTACT_CENTER: "settings.topic.contact_center",
 }
 """The heading of every topic."""
 

@@ -1,9 +1,10 @@
 """The organisation's own contact-center connection on its *Koppelingen* (ADR 0032 points 9–10).
 
-The card's form, its view (the webhook address and when the secret was made) and the two
-actions without a form: rotating the webhook secret and removing the connection. The page
-*Inrichting* (ADR 0132 step 1) shows what the organisation's contact center needs and holds; it
-only reads. Saving the form
+The card's form, its view (the webhook address and when the secret was made) and the actions
+without a form: rotating the webhook secret, removing the connection and choosing the prefix of
+provisioning (ADR 0132 point 2). The page *Inrichting* (ADR 0132 steps 1-2) shows what the
+organisation's contact center needs and holds, and its button *Apply* creates what is missing
+when the installation allows it. Saving the form
 re-renders the whole page with its errors, so that route lives with the page in
 ``channel_routes``. Every route depends on ``integrations.manage`` for the organisation, which
 ADR 0039 keeps for the superuser; the secrets are write-only and never rendered.
@@ -27,23 +28,32 @@ from app.admin.source_findings import card_finding
 from app.domain.contact_center import ContactCenterKind, OrganisationConnection, Registration
 from app.domain.contact_center_connection import ContactCenterConnectionService
 from app.domain.contact_center_provisioning import (
+    ApplyLine,
+    ApplyOutcome,
+    ApplyResult,
+    ApplyStop,
     ObjectKind,
     ObjectState,
     PlanLine,
     PlanProblem,
     ProvisioningPlan,
+    apply_stop,
+    plan_digest,
     plan_kinds,
+    to_create,
 )
-from app.domain.contact_center_provisioning_service import ContactCenterProvisioningService
+from app.domain.contact_center_provisioning_service import (
+    ContactCenterProvisioningService,
+    PrefixOutcome,
+)
 from app.domain.errors import DomainError
 from app.domain.networks import NetworkList
 from app.domain.source_networks import MAX_WEBHOOK_NETWORKS
 from app.domain.webhook_ledger import AddressKey
-from app.domain.webhook_secrets import WebhookSecrets
+from app.domain.webhook_secrets import shown_previous_until
 from app.domain.webhook_sources import source_list_that_applies
 from app.i18n import BoundGettext
 from app.web.locale import RequestLocale
-from app.web.protection import RejectedRequest
 from app.web.webhook_ledger import ledger_view
 from app.web.webhook_sources import contact_center_networks, proxy_chain
 
@@ -62,8 +72,6 @@ SAVED_DONE = {
     Registration.FAILED: "contact_center_not_registered",
 }
 """The confirmation after saving, by what registering the address came to (CC-4d)."""
-INBOUND_STATES = {"on": True, "off": False}
-"""The state a button of the pause form asks for, by its value."""
 ROTATED_DONE = {
     Registration.REGISTERED: "webhook_secret_rotated",
     Registration.NOT_READY: "webhook_secret_rotated",
@@ -80,6 +88,40 @@ STATE_TONES = {
     ObjectState.UNKNOWN: "",
 }
 """The chip of each state on the page *Inrichting*; the state's word is always beside it."""
+OUTCOME_KEYS = {
+    ApplyOutcome.CREATED: "admin.provisioning.outcome.created",
+    ApplyOutcome.FAILED: "admin.provisioning.outcome.failed",
+    ApplyOutcome.BLOCKED: "admin.provisioning.outcome.blocked",
+}
+OUTCOME_TONES = {
+    ApplyOutcome.CREATED: "success",
+    ApplyOutcome.FAILED: "danger",
+    ApplyOutcome.BLOCKED: "warning",
+}
+"""The word and the chip of what *Apply* did with an object (ADR 0132 step 2)."""
+STOP_KEYS = {
+    ApplyStop.DISABLED: "admin.provisioning.stop.disabled",
+    ApplyStop.NOT_READY: "admin.provisioning.stop.not_ready",
+    ApplyStop.CHANGED: "admin.provisioning.stop.changed",
+    ApplyStop.PREFIX_TAKEN: "admin.provisioning.stop.prefix_taken",
+    ApplyStop.NOTHING: "admin.provisioning.stop.nothing",
+    ApplyStop.FAILED: "admin.provisioning.stop.failed",
+}
+"""Why *Apply* made nothing or stopped early."""
+OFFER_KEYS = {
+    ApplyStop.DISABLED: "admin.provisioning.apply_disabled",
+    ApplyStop.NOT_READY: "admin.provisioning.apply_not_ready",
+    ApplyStop.NOTHING: "admin.provisioning.apply_nothing",
+}
+"""Why the page offers no *Apply* button, from the same rule the service applies
+(``apply_stop``)."""
+PREFIX_DONE = {
+    PrefixOutcome.SAVED: "provisioning_prefix_saved",
+    PrefixOutcome.INVALID: "provisioning_prefix_invalid",
+    PrefixOutcome.TAKEN: "provisioning_prefix_taken",
+    PrefixOutcome.FIXED: "provisioning_prefix_fixed",
+}
+"""The confirmation on the card after choosing a prefix."""
 STATE_KEYS = {
     ObjectState.EXISTS: "admin.provisioning.state.exists",
     ObjectState.MISSING: "admin.provisioning.state.missing",
@@ -126,7 +168,6 @@ def _connection_fields(
     With ``signed_in`` the contact center signs in with the organisation's Webex connection
     (ADR 0131 point 2), and the OAuth inputs are not asked.
     """
-    secret_hint = _("admin.channels.secret_hint_set")
     fields = [
         Field(
             "cc_kind",
@@ -176,19 +217,17 @@ def _connection_fields(
         secret_field(
             "cc_client_secret",
             _("admin.channels.cc_client_secret"),
-            secret_hint
-            if stored and stored.has_client_secret
-            else _("admin.channels.cc_client_secret_hint"),
+            _("admin.channels.cc_client_secret_hint"),
             form,
-            required=not (stored and stored.has_client_secret),
+            is_set=bool(stored and stored.has_client_secret),
+            required=True,
         ),
         secret_field(
             "cc_refresh_token",
             _("admin.channels.cc_refresh_token"),
-            secret_hint
-            if stored and stored.has_refresh_token
-            else _("admin.channels.cc_refresh_token_hint"),
+            _("admin.channels.cc_refresh_token_hint"),
             form,
+            is_set=bool(stored and stored.has_refresh_token),
             required=False,
         ),
     ]
@@ -218,14 +257,15 @@ async def connection_view(
     base = settings.webhook_base
     made = stored.webhook_secret_at if stored else None
     overlap = timedelta(minutes=settings.webhook_secret_overlap_minutes)
-    # The card never sees a secret: the placeholders stand in so that the one rule answers.
-    shape = WebhookSecrets("", "-" if stored and stored.has_previous_webhook_secret else None, made)
-    until = shape.previous_valid_until(request.app.state.clock.now(), overlap)
-    messages_made = stored.message_secret_at if stored else None
-    message_shape = WebhookSecrets(
-        "", "-" if stored and stored.has_previous_message_secret else None, messages_made
+    now = request.app.state.clock.now()
+    until = shown_previous_until(
+        made, bool(stored and stored.has_previous_webhook_secret), now, overlap
     )
-    message_until = message_shape.previous_valid_until(request.app.state.clock.now(), overlap)
+    messages_made = stored.message_secret_at if stored else None
+    message_until = shown_previous_until(
+        messages_made, bool(stored and stored.has_previous_message_secret), now, overlap
+    )
+    prefix = await provisioning_service(request).prefix(context.principal, org) if stored else None
     own = stored.allowed_networks if stored else NetworkList()
     sources = card_finding(
         _,
@@ -255,6 +295,8 @@ async def connection_view(
         "registration": stored.registration.value if stored and stored.registration else "",
         "sources": sources,
         "paused": stored is not None and not stored.inbound_enabled,
+        "prefix": prefix.prefix if prefix else "",
+        "prefix_fixed": prefix.fixed if prefix else False,
         "delivery": delivery_view(
             _,
             ledger_view(request, AddressKey(INBOUND[stored.kind].source, org)),
@@ -317,10 +359,7 @@ async def set_contact_center_inbound(
     The button's value says which state is wanted (``off`` or ``on``), so a stale page that
     presses *Pause* twice pauses twice and never toggles. Nothing is registered at the platform.
     """
-    wanted = (await forms.read_form(request, locale)).values.get("inbound")
-    if wanted not in INBOUND_STATES:
-        raise RejectedRequest(422)
-    enabled = INBOUND_STATES[wanted]
+    enabled = await forms.wanted_inbound(request, locale)
     try:
         await connection_service(request).set_inbound(context.principal, org, enabled=enabled)
     except DomainError as error:
@@ -354,6 +393,51 @@ async def provisioning(request: Request, locale: Locale, org: str, context: Mana
     return await _provisioning_page(request, locale, org, context, compare_tenant=False)
 
 
+@router.post("/organisations/{org}/integrations/contact-center/prefix")
+async def set_provisioning_prefix(
+    request: Request, org: str, _: SameOrigin, context: Manage
+) -> Response:
+    """Choose the prefix of the organisation's contact-center objects (ADR 0132 point 2).
+
+    Refused, with the reason on the card, when it is malformed, overlaps another organisation's
+    or is fixed because *Apply* made an object with it.
+    """
+    form = await request.form()
+    typed = form.get("prefix")
+    try:
+        outcome = await provisioning_service(request).set_prefix(
+            context.principal, org, typed if isinstance(typed, str) else ""
+        )
+    except DomainError as error:
+        forms.raise_refusal(error)
+        raise
+    return _back(org, PREFIX_DONE[outcome])
+
+
+@router.post(
+    "/organisations/{org}/integrations/contact-center/provisioning/apply",
+    response_class=HTMLResponse,
+)
+async def apply_provisioning(
+    request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
+) -> Response:
+    """Create what the plan shown as missing (ADR 0132 step 2) and show what came of it.
+
+    The form carries the digest of the plan that was shown; a tenant that changed since makes
+    nothing and shows the new plan. Nothing is stored in the browser.
+    """
+    form = await request.form()
+    shown = form.get("plan")
+    try:
+        result = await provisioning_service(request).apply(
+            context.principal, org, shown if isinstance(shown, str) else ""
+        )
+    except DomainError as error:
+        forms.raise_refusal(error)
+        raise
+    return _rendered(request, locale, org, context, result.plan, result)
+
+
 @router.post(
     "/organisations/{org}/integrations/contact-center/provisioning", response_class=HTMLResponse
 )
@@ -373,25 +457,73 @@ async def _provisioning_page(
     request: Request, locale: Locale, org: str, context: Manage, *, compare_tenant: bool
 ) -> Response:
     """Plan the organisation's contact center and render the page *Inrichting*."""
-    service: ContactCenterProvisioningService = (
-        request.app.state.contact_center_provisioning_service
-    )
     try:
-        plan = await service.plan(context.principal, org, compare_tenant=compare_tenant)
+        plan = await provisioning_service(request).plan(
+            context.principal, org, compare_tenant=compare_tenant
+        )
     except DomainError as error:
         forms.raise_refusal(error)
         raise
+    return _rendered(request, locale, org, context, plan)
+
+
+def provisioning_service(request: Request) -> ContactCenterProvisioningService:
+    """Return the application's provisioning service (ADR 0132)."""
+    service: ContactCenterProvisioningService = (
+        request.app.state.contact_center_provisioning_service
+    )
+    return service
+
+
+def _rendered(
+    request: Request,
+    locale: Locale,
+    org: str,
+    context: Manage,
+    plan: ProvisioningPlan,
+    result: ApplyResult | None = None,
+) -> Response:
+    """Render the page *Inrichting* with ``plan`` and, after *Apply*, what came of it."""
+    _ = locale.gettext
+    url = f"{integrations_url(org)}/contact-center/provisioning"
+    stop = apply_stop(plan, provisioning_service(request).writes_allowed)
     return _page(
         request,
         locale,
         "admin/contact_center_provisioning.html",
         context.principal,
         {
-            **_plan_view(plan, locale.gettext),
+            **_plan_view(plan, _),
             "back_url": integrations_url(org),
-            "compare_url": f"{integrations_url(org)}/contact-center/provisioning",
+            "compare_url": url,
+            "apply_url": f"{url}/apply",
+            "digest": plan_digest(plan),
+            "apply_offer": _(OFFER_KEYS[stop]) if stop is not None else "",
+            "to_create": len(to_create(plan)),
+            "result": _result_view(result, _) if result is not None else None,
         },
     )
+
+
+def _result_view(result: ApplyResult, _: BoundGettext) -> dict[str, object]:
+    """Return what *Apply* did: why it stopped, if it did, and a line per object."""
+    return {
+        "stop": _(STOP_KEYS[result.stop]) if result.stop else "",
+        "failed": result.stop is ApplyStop.FAILED,
+        "lines": [_apply_line(line, _) for line in result.lines],
+    }
+
+
+def _apply_line(line: ApplyLine, _: BoundGettext) -> dict[str, object]:
+    """Return one object *Apply* took: kind, name, outcome and, after a refusal, the reason."""
+    return {
+        "kind": _(KIND_KEYS[line.kind]),
+        "name": line.name,
+        "outcome": _(OUTCOME_KEYS[line.outcome]),
+        "tone": OUTCOME_TONES[line.outcome],
+        "error": line.error,
+        "reason": line.reason,
+    }
 
 
 def _plan_view(plan: ProvisioningPlan, _: BoundGettext) -> dict[str, object]:

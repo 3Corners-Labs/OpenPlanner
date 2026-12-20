@@ -4,11 +4,13 @@ This screen shows how the installation is configured and where each value comes 
 with **Advanced settings** in the menu. The superuser and the Compliance and privacy role can
 view it. The superuser can change some of the settings; the auditor only reads.
 
-Secret values, such as passwords and keys, are never shown: only whether they are set.
+Secret values, such as passwords and keys, are never shown: only whether they are set. A stored secret shows **Set** with a **Replace** disclosure; a missing one shows **Not set** and the input.
 
-The screen has three tabs under its title:
+The screen has four tabs under its title:
 
 - **System status**: the environment, the certificate and the data fields;
+- **Proxy**: the bundled HTTPS proxy, its certificate source, the edge it trusts and its
+  timeouts;
 - **Settings**: every platform setting by topic, with *On this page* at the top, a list of links
   to each topic, and the trial of the login mapping;
 - **Configuration package** (the superuser only): export and import.
@@ -58,6 +60,17 @@ a warning appears: neither deleter has worked, so check that the worker runs and
 volume is writable. File names are never shown. Back-ups for disaster recovery are a matter of
 the hosting party, not of this screen (runbook, *Backup and restore*).
 
+### Database load
+
+Every write to the database waits for the write lock, one at a time. The block adds up the last
+24 hours for the web and the worker together: how many writes there were, how long the slowest
+5 % of the web's writes took, the average and the longest wait for the lock, and how many writes gave up waiting. A
+warning appears when one write gave up waiting, or when the slowest 5 % take longer than the
+limit *Slow write above (ms)* (1000 ms by default). Both are triggers for the step beyond one
+server (runbook, *Scaling*): they mean the installation outgrows one host with one database file.
+The figures are counts and milliseconds; no booking or person is named. The hourly figures are
+kept for the number of days of *Keep write measurements (days)* (30 by default).
+
 ### Address and proxy
 
 Above the certificate is what the installation knows about its own address. Every link in an
@@ -91,6 +104,13 @@ visitor. Every finding that is not *fine* is also a system event `public_address
 log, repeated while it lasts (setting *Repeat the certificate report every*). In the Overview
 widget System status one row *Proxy* then points here.
 
+**Latest lines of the proxy** (with the bundled proxy, ADR 0129 step 3) lists the proxy's own
+log lines, newest first: start, reload, certificates and refusals, never a request. An address is
+shown as a caller pseudonym, the same one the security log uses, and paths and URLs are left out,
+so no link or token can appear. The worker passes every line, masked the same way, to the system
+and security logs and to the log destinations. *Advanced settings › Proxy* sets how many lines
+this page shows.
+
 ### Certificate of the public address
 
 Below the environment is the certificate visitors reach the installation with: the address,
@@ -116,6 +136,12 @@ round, for example after changing the source below.
 
 Support may ask for a screenshot of this screen instead of the server's configuration.
 
+## Proxy
+
+On a small installation the bundled HTTPS proxy is the installation's security shell
+(ADR 0129). This tab gathers what the portal may set on it. The server operator sets the limits
+in `proxy.env`; the portal can only tighten within them, never loosen them.
+
 ### Certificate source
 
 On a small installation the bundled HTTPS proxy serves the certificate, and the superuser
@@ -125,7 +151,7 @@ chooses where it comes from:
   renews it; nothing to do.
 - **Own certificate**: the proxy serves the certificate placed here, for example a PKIoverheid
   or other organisation-validated certificate. Renewal is then yours: place the new chain
-  before the old one expires; the finding *expiring soon* above is the reminder.
+  before the old one expires; the finding *expiring soon* on *System status* is the reminder.
 
 The private key of an own certificate is made on this server and never leaves it: it is not in
 the database, not in a backup of it, and never shown. To get an own certificate:
@@ -162,7 +188,46 @@ fingerprint and expiry date, never a key. You need a recent login for any of the
 When the server operator manages the certificate on the server itself, the setting is **locked
 by the server operator** and there are no forms. When HTTPS ends at a reverse proxy or load
 balancer of your own, the screen says the source does not apply: the certificate is managed
-there, and the block above still shows what visitors see.
+there, and *System status* still shows what visitors see.
+
+### Bundled proxy
+
+The block **Bundled proxy** shows what the proxy itself reports: whether it runs with the
+portal's last settings, when it wrote its report, the networks it trusts and the timeouts it
+applies. After a change the proxy picks it up within about ten seconds; until then the block
+says so, and refreshing the page shows the result.
+
+- **The proxy refused the portal's settings (line …)**: the proxy could not read what the
+  portal wrote, usually because its image is older than the portal. It keeps the last good
+  settings; ask the server operator to update the proxy.
+- **Caddy refused the new configuration**: the last good configuration stays. The proxy's log
+  says why.
+- **No readable report**: the proxy predates this release or cannot write its report. Until
+  then the trusted edge cannot be changed here.
+
+**PROXY protocol.** The load balancers at layer 4 that hand the visitor's address on with the
+PROXY protocol (`PROXY_PROTOCOL_NETWORKS`). From them the proxy takes the address from that
+header; a header from any other address refuses the connection. This list is shown here only: the
+server operator sets it.
+
+**Trusted edge.** Reverse proxies, WAFs and load balancers in front of the bundled proxy, as the
+server operator names them (`PROXY_TRUSTED_NETWORKS`). From a ticked network the proxy takes
+the visitor's address out of `X-Forwarded-For`. Untick a network and save to stop trusting it,
+for example when an edge is taken out of service. A new network can only be added by the server
+operator. Untick only an edge that no longer carries traffic: while visitors still come through
+it, they all arrive with the edge's address, so they share one rate limit and one caller
+pseudonym, and webhooks sent through it may be refused by their source networks.
+
+**Timeouts.** The table shows the timeouts the proxy applies and the longest the server operator
+allows. Under the topic *Proxy* below the superuser can shorten them: how long a visitor may
+take to send the request headers and the body, how long the proxy may take to write the answer,
+and how long an idle connection stays open. A value is used only when it is shorter than the
+operator's.
+
+When the server operator keeps a part to themselves (`PROXY_PORTAL_LOCKED`), it is shown
+without a form. Every change and every refusal is recorded in the audit log; you need a recent
+login to make one. Without the bundled proxy (a reverse proxy of your own, or `--no-tls`) these
+settings do not apply, and the tab says so.
 
 ## Platform settings
 
@@ -236,25 +301,21 @@ any part fails. A document holding sealed secrets asks for its passphrase again.
 own document is on **Overview → Configuration** of that organisation. Every applied change is
 in the audit log, without values, and you must have logged in recently.
 
-**As an old SQLite package (read for one release).** Earlier versions exported the whole
-configuration as a SQLite file. That export is gone: use **Export document** above. A package
-that already exists can still be applied once: choose the file in the SQLite block, enter its
-passphrase and tick that the platform's configuration will be replaced. The package is
-converted into a document that replaces the platform's configuration, and that document is
-planned and applied like any other, with your rights per change. What is in use is never
-deleted: a team with bookings, an active closure, a shortfall acceptance or API access makes
-the whole import refuse, with the reason on the screen, and nothing is written. The package
-must be from the same version of OpenPlanner. Staff and the audit log stay. After the import
-the settings apply within ten seconds. The server's bootstrap keys (`SETTINGS_ENCRYPTION_KEY`
-and the other two) never travel: every installation keeps its own.
+**The old SQLite package is gone.** Earlier versions exported the whole configuration as a
+SQLite file, and the versions after them could still read one. That is over: this tab has no
+SQLite block any more and no release reads a package. A package that still exists is converted
+once on an installation of release 0.6 (the runbook says how); export the result as a document.
+The server's bootstrap keys (`SETTINGS_ENCRYPTION_KEY` and the other two) never travel in a
+document: every installation keeps its own. After an apply the settings take effect within ten
+seconds.
 
-Every applied change and every import is in the audit log, without the passphrase and without
-values. You must have logged in recently. The largest file allowed is the platform setting
-*Largest configuration package*.
+Every applied change is in the audit log, without the passphrase and without values. You must
+have logged in recently. The largest file allowed is the platform setting *Largest configuration
+document*.
 
 **Through the API.** A pipeline can do the same without the portal: an API client with the
 scope *Export and import the configuration package* (`configuration:transfer`, granted on
-**API clients**) fetches and places the package with `GET` and `PUT
+**API clients**) fetches and places the document with `GET` and `PUT
 /api/agent/v1/configuration`, the passphrase in a header. That scope covers the whole
 installation, whatever organisation and teams the client has; grant it only to a client that
 provisions installations, never to a bot. The same rules and the same audit log apply, with

@@ -258,10 +258,15 @@ TOPICS = (
         ("/admin/logging", "/admin/logging/new", "/admin/logging/{destination_id}"),
         Permission.LOGGING_VIEW,
     ),
-    # ADR 0101: one topic for the three sub-tabs of Advanced settings.
+    # ADR 0101: one topic for the sub-tabs of Advanced settings (Proxy: ADR 0129 step 2a).
     HelpTopic(
         "advanced-settings",
-        ("/admin/settings", "/admin/settings/values", "/admin/settings/package"),
+        (
+            "/admin/settings",
+            "/admin/settings/proxy",
+            "/admin/settings/values",
+            "/admin/settings/package",
+        ),
         Permission.SETTINGS_PLATFORM_VIEW,
     ),
     # ADR 0063: the Data fields card on Advanced settings; no route of its own.

@@ -51,8 +51,6 @@ from app.domain.channels import ChannelKind, ReminderRule
 from app.domain.checks import Finding, GroupCheck
 from app.domain.closure import Closure
 from app.domain.configuration_changes import Change, ConfigurationSnapshot
-from app.domain.configuration_document import Document
-from app.domain.configuration_package import PackageSummary
 from app.domain.configuration_values import Secret
 from app.domain.connection_health import (
     HealthEntry,
@@ -69,8 +67,16 @@ from app.domain.contact_center import (
     Registration,
     TaskKind,
 )
-from app.domain.contact_center_provisioning import GroupNeeds, Inventory, Wanted
+from app.domain.contact_center_provisioning import (
+    GroupNeeds,
+    Inventory,
+    ObjectKind,
+    ProvisionedObject,
+    ProvisioningValues,
+    Wanted,
+)
 from app.domain.contacts import ContactBlock
+from app.domain.db_load import LoadCell
 from app.domain.diagnostic_mode import DiagnosticMode
 from app.domain.direct_queue import DirectCall
 from app.domain.embedding import AllowedOrigins
@@ -137,7 +143,11 @@ from app.domain.usage_report_pools import PoolInputs
 from app.domain.usage_rollup import UsageBatch, UsagePruned, UsageState
 from app.domain.usage_staff import StaffCell
 from app.domain.wallboard_link import WallboardLink
-from app.domain.webex_connection import MovePlan, WebexConnection, WebexConnectionChange
+from app.domain.webex_connection import (
+    MovePlan,
+    WebexConnection,
+    WebexConnectionChange,
+)
 from app.domain.webhook_secrets import Sighting, WebhookSecrets
 from app.domain.worker_check import WorkerHeartbeat
 
@@ -441,8 +451,13 @@ class VideoProvider(Protocol):
 class IntegrationChecker(Protocol):
     """Checks a group's integration chain at the platforms (read-only; verify button)."""
 
-    async def check_group(self, group: Group, peers: Sequence[Group]) -> list[Finding] | None:
+    async def check_group(
+        self, group: Group, peers: Sequence[Group], *, organisation: str
+    ) -> list[Finding] | None:
         """Return the findings for ``group``; ``peers`` are its organisation's groups.
+
+        ``organisation`` is the slug of the group's organisation: its own webhook addresses are
+        built from it (ADR 0131 point 13).
 
         ``None`` when no connection reaches the group's organisation: neither the installation's
         Service App nor the organisation's own Webex or contact-center connection (ADR 0131
@@ -558,11 +573,36 @@ class ConnectionRegistrar(Protocol):
         ...
 
 
+class ProvisioningWriter(Protocol):
+    """Creates objects in one organisation's tenant (ADR 0132 step 2, *Apply*).
+
+    It only creates: nothing is changed or deleted. A token the platform refuses is refreshed
+    once and the call repeated.
+    """
+
+    async def create(
+        self,
+        item: Wanted,
+        ids: Mapping[tuple[ObjectKind, str], str],
+        values: ProvisioningValues,
+    ) -> str:
+        """Create ``item`` and return the platform's id.
+
+        ``ids`` holds the platform's id of every wanted object that is there, by kind and wanted
+        name; each of ``item.needs`` is in it.
+
+        Raises:
+            IntegrationError: When the platform refuses; ``reason`` is the platform's own,
+                without the webhook values an asset carries.
+        """
+        ...
+
+
 class ContactCenterProvisioning(Protocol):
     """What a platform needs for an organisation's groups, and what its tenant holds (ADR 0132).
 
-    Step 1 (*Plan*) only reads: ``inventory`` lists the tenant's configuration with the
-    organisation's own connection; nothing is created, changed or deleted.
+    *Plan* (step 1) only reads: ``inventory`` lists the tenant's configuration with the
+    organisation's own connection. *Apply* (step 2) creates through ``writer``.
     """
 
     def supports(self, kind: ContactCenterKind) -> bool:
@@ -577,6 +617,16 @@ class ContactCenterProvisioning(Protocol):
 
     async def inventory(self, organisation_id: int) -> Inventory | None:
         """Return what the organisation's tenant holds; ``None`` when no token can be had.
+
+        A refused token is refreshed once and the tenant read again.
+
+        Raises:
+            IntegrationError: When the tenant cannot be reached or refuses the token.
+        """
+        ...
+
+    async def writer(self, organisation_id: int, organisation: str) -> ProvisioningWriter | None:
+        """Return what creates objects in the organisation's tenant; ``None`` without tokens.
 
         Raises:
             IntegrationError: When the tenant cannot be reached or refuses the token.
@@ -617,7 +667,8 @@ class WebexConnections(Protocol):
     """The organisations' own Webex connections, sealed and write-only (ADR 0131 point 1).
 
     The domain sees only ``WebexConnection``: never a secret. The secrets and the access tokens
-    are read by the adapters that sign in with them.
+    are read by the adapters that sign in with them; the secret of the connection's webhook
+    address (point 7) is made inside the adapter and read only by the gate and the registrar.
     """
 
     async def get(self, organisation_id: int) -> WebexConnection | None:
@@ -643,6 +694,59 @@ class WebexConnections(Protocol):
 
         Every step writes only what is missing, so a run that stops half-way is finished by the
         next; the contact-center record keeps its copy for one minor.
+        """
+        ...
+
+    async def webhook_secrets(self, organisation_id: int) -> WebhookSecrets | None:
+        """Return the secrets the organisation's webhook address verifies under, or ``None``.
+
+        For the gate only (point 7): ``None`` without a connection or before its secret is made.
+        """
+        ...
+
+    async def ensure_webhook_secret(self, organisation_id: int, now: datetime) -> bool:
+        """Make the webhook secret of a connection that has none; ``False`` without a connection.
+
+        A connection made by the start-up move, or saved before its address existed, has none.
+        """
+        ...
+
+    async def rotate_webhook_secret(self, organisation_id: int, now: datetime) -> bool:
+        """Replace the webhook secret; the one before keeps verifying for the overlap.
+
+        ``False`` without a connection. As for the contact center (ADR 0124 point 8,
+        ``app.domain.webhook_secrets.rotated`` is the rule).
+        """
+        ...
+
+    async def set_inbound_enabled(self, organisation_id: int, enabled: bool, now: datetime) -> None:
+        """Pause or resume the connection's address (ADR 0124 point 9); nothing else changes."""
+        ...
+
+    async def drop_expired_previous(
+        self, organisation_ids: Sequence[int], now: datetime, overlap: timedelta
+    ) -> int:
+        """Remove the previous secrets whose overlap has ended at ``now``; return how many went."""
+        ...
+
+
+class OrganisationWebhooks(Protocol):
+    """Registers an organisation's own webhooks at the video platform (ADR 0131 point 8).
+
+    It creates and updates registrations at the organisation's own address only, with its own
+    connection: it never deletes one and never touches a registration at another address.
+    """
+
+    async def register_meetings(
+        self, organisation_id: int, organisation: str, hosts: Sequence[str]
+    ) -> Registration:
+        """Register the video platform's webhooks of ``hosts`` at the organisation's address.
+
+        The missing ones are made and the existing ones given the current secret in place, so
+        a registration also heals webhooks that still sign with an older secret. Returns
+        ``NOT_READY`` when there is nothing to register with or for (no complete connection, no
+        secret, no host account), ``REFUSED`` when the platform refused one, ``FAILED`` when it
+        could not be reached.
         """
         ...
 
@@ -904,30 +1008,38 @@ class CertificateVolume(Protocol):
         ...
 
 
-class ConfigurationTransfer(Protocol):
-    """Reads configuration packages (ADR 0089), SQLite files, for one release (ADR 0099).
+class ProxyVolume(Protocol):
+    """The two files the portal and the bundled proxy exchange (ADR 0129 step 2).
 
-    The adapter opens a package with its passphrase, seals its secrets under the
-    installation's key and returns it as a document. It never logs or returns a passphrase or
-    an opened value outside the document's secrets.
+    Web writes the proxy's settings document next to the certificate pair (``portal-certs``);
+    the proxy writes its report on a volume of its own (``proxy-status``) that web only reads.
+    Neither call raises: a volume that cannot be written or read is logged by the exception's
+    type, the proxy keeps what it had, and the page says it has no report.
     """
 
-    async def inspect(self, package: bytes, passphrase: str) -> PackageSummary:
-        """Return what ``package`` holds, once ``passphrase`` opens it.
-
-        Raises:
-            DomainError: ``configuration_package_invalid`` for anything that is not a package
-                of the known format; ``configuration_passphrase_wrong``.
-        """
+    def write_document(self, text: str) -> None:
+        """Replace the settings document, through a temporary name and a rename."""
         ...
 
-    async def to_document(self, package: bytes, passphrase: str) -> tuple[Document, PackageSummary]:
-        """Return the package as a ``replace`` document of the platform, and its summary.
+    def read_report(self) -> str | None:
+        """Return the proxy's report as written, or ``None`` when there is none."""
+        ...
 
-        Raises:
-            DomainError: The codes of ``inspect``; ``configuration_package_version`` when the
-                schema revisions differ; ``integration_not_ready`` without a settings key.
-        """
+
+class ProxyLog(Protocol):
+    """The bundled proxy's own log lines on its volume, read only (ADR 0129 step 3).
+
+    The lines are the proxy's text, not ours: callers pass them through
+    ``app.domain.proxy_log.parse_lines``, which keeps four masked fields. Neither call raises:
+    a file that cannot be read gives no lines and is logged by the exception's type.
+    """
+
+    def read_new(self) -> list[str]:
+        """Return the whole lines written since the last call; none on the first call."""
+        ...
+
+    def tail(self, count: int) -> list[str]:
+        """Return the last ``count`` whole lines, oldest first."""
         ...
 
 
@@ -2840,6 +2952,31 @@ class Transaction(Protocol):
         """Delete a booking's chat (its purge, ADR 0123 step 7b)."""
         ...
 
+    async def provisioning_prefix(self, organisation_id: int) -> str | None:
+        """Return the prefix the organisation's contact-center objects carry; ``None``: not set.
+
+        The organisation id comes from ``authorize_organisation``, never from request input.
+        """
+        ...
+
+    async def provisioning_prefixes(self) -> dict[int, str]:
+        """Return every organisation's stored prefix by organisation id (the overlap check)."""
+        ...
+
+    async def save_provisioning_prefix(
+        self, organisation_id: int, prefix: str, now: datetime
+    ) -> None:
+        """Store the organisation's prefix (ADR 0132 point 2); locked transactions only."""
+        ...
+
+    async def provisioned_objects(self, organisation_id: int) -> list[ProvisionedObject]:
+        """Return what OpenPlanner made in the organisation's contact center, oldest first."""
+        ...
+
+    async def add_provisioned_object(self, organisation_id: int, item: ProvisionedObject) -> None:
+        """Record an object OpenPlanner made (ADR 0132 point 2); locked transactions only."""
+        ...
+
     async def get_secret_sighting(self, platform: str) -> Sighting | None:
         """Return when the installation's webhook secret of ``platform`` was first seen.
 
@@ -2853,6 +2990,18 @@ class Transaction(Protocol):
 
     async def delete_address_check(self, kind: AddressKind) -> None:
         """Forget the stored round trip of ``kind`` (the address was unset)."""
+        ...
+
+    async def add_load_cells(self, cells: Sequence[LoadCell]) -> None:
+        """Add the write-transaction counts of an hour and process to its stored row (ADR 0036)."""
+        ...
+
+    async def load_cells_since(self, since: datetime) -> list[LoadCell]:
+        """Return the stored hourly counts from ``since`` on, oldest first (ADR 0036)."""
+        ...
+
+    async def prune_load_cells(self, before: datetime) -> int:
+        """Delete the hourly counts before ``before`` and return how many rows went."""
         ...
 
     async def get_own_certificate(self) -> OwnCertificate | None:
