@@ -8959,7 +8959,7 @@ msgid "admin.idp.client_secret"
 msgstr "Client secret"
 
 msgid "admin.idp.client_secret_hint"
-msgstr "Alleen bij client secret. Wordt versleuteld opgeslagen en nooit getoond; leeg laten behoudt het opgeslagen secret."
+msgstr "Alleen bij client secret. Wordt versleuteld opgeslagen en nooit getoond; vervangen kan, teruglezen niet."
 
 msgid "admin.idp.scopes"
 msgstr "Scopes"
@@ -9211,7 +9211,7 @@ msgid "admin.logging.secret"
 msgstr "Token of sleutel"
 
 msgid "admin.logging.secret_hint"
-msgstr "Splunk HEC-token, Elastic API-sleutel of bearer-token. Alleen schrijven: het veld blijft leeg en een leeg veld behoudt de opgeslagen waarde. Syslog heeft er geen."
+msgstr "Splunk HEC-token, Elastic API-sleutel of bearer-token. Alleen schrijven: de waarde wordt nooit getoond, alleen vervangen. Syslog heeft er geen."
 
 msgid "admin.logging.secret_set"
 msgstr "Opgeslagen (niet getoond)"
@@ -10903,12 +10903,6 @@ msgstr "Webex-bot"
 
 msgid "admin.alerts.bot.lead"
 msgstr "Meldingen naar een Webex-ruimte gaan via een eigen bot met alleen het recht om berichten te sturen."
-
-msgid "admin.alerts.bot.set"
-msgstr "Token ingesteld"
-
-msgid "admin.alerts.bot.not_set"
-msgstr "Geen token"
 
 msgid "admin.alerts.bot.token"
 msgstr "Token van de bot"

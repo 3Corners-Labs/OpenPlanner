@@ -8946,7 +8946,7 @@ msgid "admin.idp.client_secret"
 msgstr "Client secret"
 
 msgid "admin.idp.client_secret_hint"
-msgstr "Only with a client secret. Stored encrypted and never shown; leaving it empty keeps the stored secret."
+msgstr "Only with a client secret. Stored encrypted and never shown; it can be replaced, not read back."
 
 msgid "admin.idp.scopes"
 msgstr "Scopes"
@@ -9198,7 +9198,7 @@ msgid "admin.logging.secret"
 msgstr "Token or key"
 
 msgid "admin.logging.secret_hint"
-msgstr "Splunk HEC token, Elastic API key or bearer token. Write-only: the field stays empty, and an empty field keeps the stored one. Syslog takes none."
+msgstr "Splunk HEC token, Elastic API key or bearer token. Write-only: the value is never shown, only replaced. Syslog takes none."
 
 msgid "admin.logging.secret_set"
 msgstr "Stored (not shown)"
@@ -10890,12 +10890,6 @@ msgstr "Webex bot"
 
 msgid "admin.alerts.bot.lead"
 msgstr "Alerts to a Webex space go through a bot of your own that may only send messages."
-
-msgid "admin.alerts.bot.set"
-msgstr "Token set"
-
-msgid "admin.alerts.bot.not_set"
-msgstr "No token"
 
 msgid "admin.alerts.bot.token"
 msgstr "Bot token"
