@@ -12,18 +12,13 @@ Nothing here holds personal data: a subscription is references, a state and date
 point 4). The provider itself is behind ``BillingProvider`` in ``app.domain.ports``.
 """
 
-import calendar
-import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.staff import StaffStatus
+from app.domain.routing import SUBJECT_CODE
 from app.domain.tenancy import TenantState
-
-PLAN_CODE = re.compile(r"[a-z][a-z0-9-]{1,31}")
-"""A plan's stable code: lower case, digits and hyphens, 2 to 32 characters."""
 
 
 class Term(StrEnum):
@@ -77,7 +72,7 @@ class PlanLimits:
 
     Attributes:
         services: Services of the tenant (priced).
-        staff_seats: Staff seats of the tenant (priced, ``counts_as_seat``).
+        staff_seats: Staff seats of the tenant (priced, ADR 0145 point 8).
         bookings_per_day: Fair-use limit.
         emails_per_day: Fair-use limit.
         sms_per_day: Fair-use limit.
@@ -97,7 +92,7 @@ class Plan:
     """One fixed bundle of the plan table (ADR 0145 points 6 and 7).
 
     Attributes:
-        code: Stable code, ``PLAN_CODE``.
+        code: Stable code, of the grammar every code shares (``routing.SUBJECT_CODE``).
         limits: The quotas the plan sets.
         price_year: The provider's price reference for a yearly term.
         price_month: The provider's price reference for a monthly term.
@@ -109,13 +104,13 @@ class Plan:
     price_month: str
 
     def __post_init__(self) -> None:
-        """Refuse a code outside ``PLAN_CODE``.
+        """Refuse a code outside the shared grammar of codes.
 
         Raises:
-            DomainError: ``invalid_range`` on the field ``code``.
+            DomainError: ``invalid_configuration`` on the field ``plan_code``.
         """
-        if not PLAN_CODE.fullmatch(self.code):
-            raise DomainError(ErrorCode.INVALID_RANGE, "code")
+        if not SUBJECT_CODE.fullmatch(self.code):
+            raise DomainError(ErrorCode.INVALID_CONFIGURATION, "plan_code")
 
     def price(self, term: Term) -> str:
         """Return the provider's price reference of this plan for ``term``."""
@@ -128,7 +123,7 @@ class Use:
 
     Attributes:
         services: Its services.
-        staff_seats: Its staff seats (``counts_as_seat``).
+        staff_seats: Its staff seats (ADR 0145 point 8).
     """
 
     services: int
@@ -138,21 +133,6 @@ class Use:
 def fits(limits: PlanLimits, use: Use) -> bool:
     """Return whether ``use`` stays within the priced quotas of ``limits``."""
     return use.services <= limits.services and use.staff_seats <= limits.staff_seats
-
-
-def counts_as_seat(status: StaffStatus, grants_in_organisation: int, support_access: bool) -> bool:
-    """Return whether one staff record takes a seat of its tenant (ADR 0145 point 8).
-
-    A seat is an active staff record with at least one grant in the organisation. The
-    operator's support access (ADR 0138 point 12) takes none: the tenant does not pay for
-    being helped.
-
-    Args:
-        status: The record's status (ADR 0046).
-        grants_in_organisation: How many grants the record holds in the organisation.
-        support_access: Whether the rights come from a support grant only.
-    """
-    return status is StaffStatus.ACTIVE and grants_in_organisation > 0 and not support_access
 
 
 class ChangeTiming(StrEnum):
@@ -200,46 +180,17 @@ def plan_change(
 class DunningPeriods:
     """The timeline from the first failed payment, in days (ADR 0145 point 14).
 
+    A plain value: the rules that combine the periods (reminders ascending and before the
+    restriction, the suspension at least a week after it) belong with the settings, in
+    ``Settings.cross_field_problem``, which also checks the portal's values (ADR 0042 §4).
+
     Attributes:
-        reminders: The days on which a reminder goes out, ascending.
         restrict_after: The day the tenant becomes ``restricted``.
         suspend_after: The day the tenant becomes ``suspended``.
-        sync_stale_hours: Beyond this age of the last successful sync, nothing changes.
     """
 
-    reminders: tuple[int, ...]
     restrict_after: int
     suspend_after: int
-    sync_stale_hours: int
-
-    def __post_init__(self) -> None:
-        """Refuse a timeline out of order.
-
-        Raises:
-            DomainError: ``invalid_range`` on the field of the first period out of order:
-                reminders must ascend and come before the restriction, which must come at
-                least seven days before the suspension.
-        """
-        days = (0, *self.reminders, self.restrict_after)
-        if any(later <= earlier for earlier, later in zip(days, days[1:], strict=False)):
-            raise DomainError(ErrorCode.INVALID_RANGE, "billing_reminder_days")
-        if self.suspend_after < self.restrict_after + 7:
-            raise DomainError(ErrorCode.INVALID_RANGE, "billing_suspend_after_days")
-
-    def restricted_on(self, unpaid_since: datetime) -> datetime:
-        """Return the moment a tenant unpaid since ``unpaid_since`` becomes ``restricted``."""
-        return unpaid_since + timedelta(days=self.restrict_after)
-
-    def reminder_due(
-        self, unpaid_since: datetime, now: datetime, sent: frozenset[int]
-    ) -> int | None:
-        """Return the latest reminder day that has passed and was not sent, if any.
-
-        One reminder at most per run: a tenant that was not reached for a while gets the
-        latest one, not every one it missed.
-        """
-        passed = [d for d in self.reminders if now >= unpaid_since + timedelta(days=d)]
-        return passed[-1] if passed and passed[-1] not in sent else None
 
 
 @dataclass(frozen=True)
@@ -261,6 +212,33 @@ class BillingSubscription:
     unpaid_since: datetime | None = None
     ends_at_period_end: bool = False
 
+    def __post_init__(self) -> None:
+        """Refuse ``unpaid_since`` that does not match the status.
+
+        An unpaid subscription without it could never start the timeline, and a paid or ended
+        one with it is an adapter's mistake; neither may pass for a paid tenant.
+
+        Raises:
+            DomainError: ``invalid_configuration`` on the field ``unpaid_since``.
+        """
+        unpaid = self.status in (SubscriptionStatus.PENDING, SubscriptionStatus.PAST_DUE)
+        if unpaid is (self.unpaid_since is None):
+            raise DomainError(ErrorCode.INVALID_CONFIGURATION, "unpaid_since")
+
+
+STRICTNESS: tuple[TenantState, ...] = (
+    TenantState.ACTIVE,
+    TenantState.RESTRICTED,
+    TenantState.SUSPENDED,
+    TenantState.TERMINATED,
+)
+"""The four states from the least to the most restricted."""
+
+
+def stricter(first: TenantState, second: TenantState) -> TenantState:
+    """Return the more restricted of two states."""
+    return max(first, second, key=STRICTNESS.index)
+
 
 def tenant_state(
     *,
@@ -269,14 +247,17 @@ def tenant_state(
     subscription: BillingSubscription,
     periods: DunningPeriods,
     synced_at: datetime,
+    stale_after: timedelta,
     now: datetime,
+    held: TenantState = TenantState.ACTIVE,
 ) -> TenantState:
     """Return the state a tenant is in, from what was fetched (ADR 0145 points 11 to 16).
 
     The state stays as it is for a tenant on contract, after a stale sync (an outage of the
     provider never restricts a tenant) and once it is terminated. An ended subscription
     terminates it; a paid one makes it active; an unpaid one follows the timeline. Nothing
-    leads to ``terminated`` but the customer's own notice.
+    leads to ``terminated`` but the customer's own notice. A state the superuser set by hand
+    (``held``) is never loosened by a payment: the result is at least as restricted.
 
     Args:
         mode: The tenant's billing mode.
@@ -284,15 +265,24 @@ def tenant_state(
         subscription: What the provider said, fetched at ``synced_at``.
         periods: The dunning timeline.
         synced_at: When the subscription was last fetched successfully.
+        stale_after: ``billing_sync_stale_hours``: an older sync changes nothing (point 12).
         now: The current time.
+        held: The state the superuser set by hand (ADR 0138 point 18), if any.
     """
-    stale = now - synced_at > timedelta(hours=periods.sync_stale_hours)
+    stale = now - synced_at > stale_after
     if mode is BillingMode.CONTRACT or stale or current is TenantState.TERMINATED:
         return current
+    return stricter(_from_payment(subscription, periods, now), held)
+
+
+def _from_payment(
+    subscription: BillingSubscription, periods: DunningPeriods, now: datetime
+) -> TenantState:
+    """Return the state that the payment alone leads to (ADR 0145 points 14 and 16)."""
     if subscription.status is SubscriptionStatus.ENDED:
         return TenantState.TERMINATED
     unpaid_since = subscription.unpaid_since
-    if subscription.status is SubscriptionStatus.ACTIVE or unpaid_since is None:
+    if unpaid_since is None:  # paid: ``BillingSubscription`` holds the date for unpaid only
         return TenantState.ACTIVE
     unpaid = now - unpaid_since
     if unpaid >= timedelta(days=periods.suspend_after):
@@ -300,42 +290,6 @@ def tenant_state(
     if unpaid >= timedelta(days=periods.restrict_after):
         return TenantState.RESTRICTED
     return TenantState.ACTIVE
-
-
-def add_months(moment: datetime, months: int) -> datetime:
-    """Return ``moment`` moved ``months`` calendar months on, on the same day where it exists.
-
-    A day past the end of the target month becomes its last day (31 January plus one month is
-    28 or 29 February; 29 February plus a year is 28 February).
-    """
-    index = moment.month - 1 + months
-    year, month = moment.year + index // 12, index % 12 + 1
-    return moment.replace(
-        year=year, month=month, day=min(moment.day, calendar.monthrange(year, month)[1])
-    )
-
-
-def new_price_from(
-    period_end: datetime, term: Term, set_at: datetime, notice_days: int
-) -> datetime:
-    """Return the renewal from which a plan's new price applies to a tenant (ADR 0145 point 15).
-
-    That is the tenant's first renewal at least ``notice_days`` after the superuser set the
-    price: the current period always runs out at the old price. Renewals are counted from the
-    current period's end, each a whole term on, so a period that ends on the 31st does not
-    drift to an earlier day.
-
-    Args:
-        period_end: The end of the tenant's current period.
-        term: Its term.
-        set_at: When the new price was set.
-        notice_days: ``billing_price_notice_days``.
-    """
-    step = 12 if term is Term.YEAR else 1
-    earliest, periods = set_at + timedelta(days=notice_days), 0
-    while (renewal := add_months(period_end, periods * step)) < earliest:
-        periods += 1
-    return renewal
 
 
 @dataclass(frozen=True)
@@ -352,18 +306,27 @@ class CheckoutStart:
 
 
 @dataclass(frozen=True)
+class PaidCheckout:
+    """The references a paid checkout made at the provider.
+
+    Attributes:
+        customer: The provider's customer reference.
+        subscription: The provider's subscription reference.
+    """
+
+    customer: str
+    subscription: str
+
+
+@dataclass(frozen=True)
 class CheckoutResult:
     """What a checkout led to, as fetched from the provider.
 
     Attributes:
-        paid: Whether the first payment was made.
-        customer: The provider's customer reference, once paid.
-        subscription: The provider's subscription reference, once paid.
+        paid: The references it made once the first payment was made; ``None`` before.
     """
 
-    paid: bool
-    customer: str = ""
-    subscription: str = ""
+    paid: PaidCheckout | None = None
 
 
 @dataclass(frozen=True)

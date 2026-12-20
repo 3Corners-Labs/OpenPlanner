@@ -15,6 +15,7 @@ from app.domain.billing import (
     CheckoutResult,
     CheckoutStart,
     FetchedSubscription,
+    PaidCheckout,
     SubscriptionStatus,
 )
 from app.domain.ports import IntegrationError
@@ -39,7 +40,7 @@ class FakeBillingProvider:
     ) -> CheckoutStart:
         self._up()
         reference = f"cs_{len(self.checkouts) + 1}"
-        self.checkouts[reference] = (tenant, price, CheckoutResult(paid=False))
+        self.checkouts[reference] = (tenant, price, CheckoutResult())
         return CheckoutStart(f"https://checkout.invalid/{reference}", reference)
 
     def pay(self, reference: str, period_end: datetime) -> str:
@@ -47,7 +48,11 @@ class FakeBillingProvider:
         tenant, price, _ = self.checkouts[reference]
         subscription = f"sub_{len(self.subscriptions) + 1}"
         customer = f"cus_{len(self.subscriptions) + 1}"
-        self.checkouts[reference] = (tenant, price, CheckoutResult(True, customer, subscription))
+        self.checkouts[reference] = (
+            tenant,
+            price,
+            CheckoutResult(PaidCheckout(customer, subscription)),
+        )
         self.subscriptions[subscription] = (
             tenant,
             BillingSubscription(SubscriptionStatus.ACTIVE, price, period_end),

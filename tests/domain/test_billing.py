@@ -15,23 +15,18 @@ from app.domain.billing import (
     SubscriptionStatus,
     Term,
     Use,
-    add_months,
-    counts_as_seat,
     fits,
-    new_price_from,
     plan_change,
     tenant_state,
 )
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.ports import BillingProvider
-from app.domain.staff import StaffStatus
+from app.domain.ports import BillingProvider, IntegrationError
 from app.domain.tenancy import TenantState
 from tests.fakes.billing import FakeBillingProvider
 
 NOW = datetime(2027, 3, 1, 9, tzinfo=UTC)
-PERIODS = DunningPeriods(
-    reminders=(7, 14), restrict_after=21, suspend_after=51, sync_stale_hours=48
-)
+PERIODS = DunningPeriods(restrict_after=21, suspend_after=51)
+STALE = timedelta(hours=48)
 
 
 def plan(code: str, services: int, seats: int) -> Plan:
@@ -65,6 +60,7 @@ def state(
         subscription=subscription,
         periods=PERIODS,
         synced_at=NOW - timedelta(hours=synced_hours_ago),
+        stale_after=STALE,
         now=NOW,
     )
 
@@ -123,43 +119,46 @@ def test_the_state_is_the_same_however_often_it_is_derived() -> None:
     assert state(unpaid(25), current=first) is first
 
 
-def test_the_timeline_refuses_periods_out_of_order() -> None:
-    with pytest.raises(DomainError) as reminders:
-        DunningPeriods((14, 7), 21, 51, 48)
-    assert (reminders.value.code, reminders.value.field) == (
-        ErrorCode.INVALID_RANGE,
-        "billing_reminder_days",
+@pytest.mark.parametrize("held", [TenantState.RESTRICTED, TenantState.SUSPENDED])
+def test_a_payment_never_loosens_what_the_superuser_set(held: TenantState) -> None:
+    """A tenant the superuser restricted or suspended by hand stays so when it pays."""
+    paid = BillingSubscription(SubscriptionStatus.ACTIVE, "team-y", NOW + timedelta(days=365))
+    derived = tenant_state(
+        mode=BillingMode.PSP,
+        current=held,
+        subscription=paid,
+        periods=PERIODS,
+        synced_at=NOW,
+        stale_after=STALE,
+        now=NOW,
+        held=held,
     )
-    with pytest.raises(DomainError, match="billing_reminder_days"):
-        DunningPeriods((7, 21), 21, 51, 48)
-    with pytest.raises(DomainError, match="billing_suspend_after_days"):
-        DunningPeriods((7, 14), 21, 27, 48)
-    assert DunningPeriods((), 21, 28, 48).suspend_after == 28
+    assert derived is held
+    late = tenant_state(
+        mode=BillingMode.PSP,
+        current=TenantState.RESTRICTED,
+        subscription=unpaid(60),
+        periods=PERIODS,
+        synced_at=NOW,
+        stale_after=STALE,
+        now=NOW,
+        held=TenantState.RESTRICTED,
+    )
+    assert late is TenantState.SUSPENDED
 
 
-def test_the_restriction_date_and_the_reminder_due() -> None:
-    since = NOW - timedelta(days=15)
-    assert PERIODS.restricted_on(since) == since + timedelta(days=21)
-    assert PERIODS.reminder_due(since, NOW, frozenset()) == 14
-    assert PERIODS.reminder_due(since, NOW, frozenset({14})) is None
-    assert PERIODS.reminder_due(NOW - timedelta(days=3), NOW, frozenset()) is None
+@pytest.mark.parametrize("status", [SubscriptionStatus.PENDING, SubscriptionStatus.PAST_DUE])
+def test_an_unpaid_subscription_names_since_when(status: SubscriptionStatus) -> None:
+    """Without the moment it became unpaid the timeline would never start."""
+    with pytest.raises(DomainError, match="unpaid_since"):
+        BillingSubscription(status, "team-y", NOW)
 
 
-@pytest.mark.parametrize(
-    ("status", "grants", "support", "seat"),
-    [
-        (StaffStatus.ACTIVE, 1, False, True),
-        (StaffStatus.ACTIVE, 0, False, False),
-        (StaffStatus.ACTIVE, 1, True, False),
-        (StaffStatus.SUSPENDED, 2, False, False),
-        (StaffStatus.ERASED, 1, False, False),
-    ],
-)
-def test_what_takes_a_staff_seat(
-    status: StaffStatus, grants: int, support: bool, seat: bool
-) -> None:
-    """Point 8: an active record with a grant in the tenant; never the operator's support."""
-    assert counts_as_seat(status, grants, support) is seat
+@pytest.mark.parametrize("status", [SubscriptionStatus.ACTIVE, SubscriptionStatus.ENDED])
+def test_a_paid_or_ended_subscription_has_no_unpaid_date(status: SubscriptionStatus) -> None:
+    """An adapter that mixes the two up is caught, not read as a paid tenant."""
+    with pytest.raises(DomainError, match="unpaid_since"):
+        BillingSubscription(status, "team-y", NOW, NOW - timedelta(days=3))
 
 
 def test_use_fits_a_plan_on_both_priced_quotas() -> None:
@@ -195,32 +194,18 @@ def test_a_change_must_change_something_and_fit() -> None:
     assert too_big.value.code is ErrorCode.PLAN_CHANGE_DOES_NOT_FIT
 
 
-@pytest.mark.parametrize("code", ["", "a", "Team", "team plan", "-team", "x" * 33])
-def test_a_plan_code_is_stable_and_plain(code: str) -> None:
-    with pytest.raises(DomainError, match="code"):
+@pytest.mark.parametrize("code", ["", "Team", "team plan", "-team", "x" * 41])
+def test_a_plan_code_is_a_code_like_every_other(code: str) -> None:
+    with pytest.raises(DomainError) as refused:
         plan(code, 1, 1)
+    assert (refused.value.code, refused.value.field) == (
+        ErrorCode.INVALID_CONFIGURATION,
+        "plan_code",
+    )
 
 
 def test_a_plan_names_its_price_per_term() -> None:
     assert (TEAM.price(Term.YEAR), TEAM.price(Term.MONTH)) == ("team-y", "team-m")
-
-
-def test_months_keep_their_day_where_it_exists() -> None:
-    assert add_months(datetime(2027, 1, 31, tzinfo=UTC), 1) == datetime(2027, 2, 28, tzinfo=UTC)
-    assert add_months(datetime(2028, 2, 29, tzinfo=UTC), 12) == datetime(2029, 2, 28, tzinfo=UTC)
-    assert add_months(datetime(2027, 11, 15, tzinfo=UTC), 3) == datetime(2028, 2, 15, tzinfo=UTC)
-
-
-def test_a_new_price_waits_for_the_first_renewal_after_the_notice() -> None:
-    """Point 15: the current period runs out at the old price, and the notice is respected."""
-    end = datetime(2027, 1, 31, tzinfo=UTC)
-    assert new_price_from(end, Term.MONTH, end - timedelta(days=40), 30) == end
-    assert new_price_from(end, Term.MONTH, end - timedelta(days=10), 30) == datetime(
-        2027, 2, 28, tzinfo=UTC
-    )
-    assert new_price_from(end, Term.YEAR, end - timedelta(days=10), 30) == datetime(
-        2028, 1, 31, tzinfo=UTC
-    )
 
 
 def test_the_accepted_events_are_a_closed_list() -> None:
@@ -234,14 +219,16 @@ def test_the_accepted_events_are_a_closed_list() -> None:
 
 async def test_the_fake_provider_is_a_billing_provider() -> None:
     """The fake later steps test with keeps the port's contract: references in, states out."""
-    provider: BillingProvider = FakeBillingProvider()
-    fake = provider if isinstance(provider, FakeBillingProvider) else None
-    assert fake is not None
+    fake = FakeBillingProvider()
+    provider: BillingProvider = fake
     start = await provider.start_checkout(
         "t-1", "team-y", "https://a.invalid/ok", "https://a.invalid/no"
     )
-    assert not (await provider.fetch_checkout(start.reference)).paid
+    assert (await provider.fetch_checkout(start.reference)).paid is None
     reference = fake.pay(start.reference, NOW + timedelta(days=365))
+    paid = (await provider.fetch_checkout(start.reference)).paid
+    assert paid is not None
+    assert paid.subscription == reference
     assert (await provider.fetch_subscription(reference)).status is SubscriptionStatus.ACTIVE
     await provider.change_price(reference, "large-y", ChangeTiming.NOW)
     await provider.cancel_at_period_end(reference)
@@ -250,5 +237,5 @@ async def test_the_fake_provider_is_a_billing_provider() -> None:
         (s.tenant, s.subscription.price, s.subscription.ends_at_period_end) for s in listed
     ] == [("t-1", "large-y", True)]
     fake.down = True
-    with pytest.raises(Exception, match="unreachable"):
+    with pytest.raises(IntegrationError, match="unreachable"):
         await provider.fetch_subscription(reference)
