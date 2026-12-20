@@ -29,10 +29,10 @@ login, kept only when the provider says it is verified. The usage digest (*Repor
 to it. It is replaced or cleared at every login and deleted when the person is erased.
 
 When you change the address at the bundled identity provider (*Change e-mail address*, below),
-this address follows at the first login after the staff member confirmed the new address. A
-login before that leaves it empty until the confirmation; the usage digest is not sent to the
-unconfirmed address in that time. The audit log holds the change with the admin and the staff
-member's identifier, without an address.
+the address here is emptied at once: the old address is no longer used. The new address appears
+at the first login after the staff member confirmed it. Until then the staff member does not
+get the usage digest. The audit log holds the change with the admin and the staff member's
+identifier, without an address.
 
 ## Rights not recognised
 
@@ -74,8 +74,8 @@ IdP team changes rights there.
   the invitation again at the new address: this is how you repair a typing error in an
   invitation. Someone who is disabled gets no e-mail. The user name does not change. If the
   e-mail did not arrive, enter the current address again: while it is not confirmed, the link
-  is sent again. An address that is someone else's, or that is a colleague's user name, is
-  refused.
+  is sent again. An address that is someone else's, that is a colleague's user name or that
+  ends in a user name suffix is refused.
 
 What you may do:
 

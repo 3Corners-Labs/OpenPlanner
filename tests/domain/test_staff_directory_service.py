@@ -1,5 +1,7 @@
 """Managing staff in the bundled identity provider through the portal (ADR 0095)."""
 
+from dataclasses import replace
+
 import pytest
 
 from app.domain.admin import AdminService
@@ -689,57 +691,72 @@ async def test_a_person_is_only_the_one_whose_id_was_asked_for(
     assert lenient.mails == []
 
 
-async def test_an_address_that_is_a_colleagues_user_name_is_in_use(
+async def test_an_address_that_is_or_can_become_a_user_name_is_refused(
     uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
 ) -> None:
-    """The provider logs in by address too: the address would answer the colleague's login."""
-    directory.users["kc-els"] = DirectoryUser(
-        "kc-els", "els@demo.openplanner.internal", "els@x.test", "E", "L"
-    )
+    """The provider logs in by address too: the address would answer a colleague's login."""
+    await _retire(uow, OLD_SUFFIX)
+    # An account of before ADR 0106: its user name is an address, here no longer its own.
     directory.users["kc-old"] = DirectoryUser(
         "kc-old", "old@x.test", "now@x.test", "O", "L", True, frozenset({f"{P}:agent:demo/demo"})
     )
+    agent = [Grant("agent", "demo", "demo")]
 
-    with pytest.raises(DomainError) as caught:
-        await service(uow, directory).set_email(
-            ORG_ADMIN, "kc-mine", "Els@demo.openplanner.internal"
-        )
+    async def refusal(address: str) -> tuple[ErrorCode, str | None]:
+        with pytest.raises(DomainError) as caught:
+            await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", address)
+        return caught.value.code, caught.value.field
+
+    assert await refusal("Old@x.test") == (ErrorCode.STAFF_ADDRESS_IN_USE, "email")
+    for reserved in ("els@andere.openplanner.internal", f"els@demo.{OLD_SUFFIX}"):
+        assert await refusal(reserved) == (ErrorCode.INVALID_CONFIGURATION, "email")
+        new = NewStaffMember(reserved, "N", "N")
+        invited = await code_of(service(uow, directory).invite(ORG_ADMIN, new, agent))
+        assert invited is ErrorCode.INVALID_CONFIGURATION
     own = await service(uow, directory).set_email(ORG_ADMIN, "kc-old", "old@x.test")
-    invited = await code_of(
-        service(uow, directory).invite(
-            ORG_ADMIN,
-            NewStaffMember("els@demo.openplanner.internal", "N", "N"),
-            [Grant("agent", "demo", "demo")],
-        )
-    )
-
-    assert (caught.value.code, caught.value.field) == (ErrorCode.STAFF_ADDRESS_IN_USE, "email")
     assert own is AddressChange.CHANGED
-    assert invited is ErrorCode.STAFF_ADDRESS_IN_USE
 
 
 async def test_a_user_name_that_someone_holds_as_address_is_not_handed_out(
     uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
 ) -> None:
     """The provider looks at addresses first: the name would answer that person's login."""
-    await service(uow, directory).set_email(
-        ORG_ADMIN, "kc-mine", "nina.nieuw@demo.openplanner.internal"
+    # Set at the provider itself: the portal refuses such an address.
+    directory.users["kc-mine"] = replace(
+        directory.users["kc-mine"], email="nina.nieuw@demo.openplanner.internal"
     )
-    new = NewStaffMember("nina@example.test", "Nina", "Nieuw")
+    agent = [Grant("agent", "demo", "demo")]
 
-    await service(uow, directory).invite(ORG_ADMIN, new, [Grant("agent", "demo", "demo")])
+    await service(uow, directory).invite(
+        ORG_ADMIN, NewStaffMember("nina@example.test", "Nina", "Nieuw"), agent
+    )
     typed = await code_of(
         service(uow, directory).invite(
-            ORG_ADMIN,
-            NewStaffMember("n2@example.test", "N", "N"),
-            [Grant("agent", "demo", "demo")],
-            local_part="nina.nieuw",
+            ORG_ADMIN, NewStaffMember("n2@example.test", "N", "N"), agent, local_part="nina.nieuw"
         )
     )
 
     [invited] = [u for u in directory.users.values() if u.email == "nina@example.test"]
     assert invited.username == "nina.nieuw-2@demo.openplanner.internal"
     assert typed is ErrorCode.STAFF_USER_NAME_IN_USE
+
+
+async def test_the_address_the_last_login_stored_is_emptied_with_the_change(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    """The digest must not keep going to the old address until the next login."""
+    logged_in(uow, "kc-mine")
+    uow.state.staff["kc-mine"] = replace(
+        uow.state.staff["kc-mine"], email="kc-mine@x.test", email_at=NOW
+    )
+
+    await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "KC-mine@x.test")
+    kept = uow.state.staff["kc-mine"].email
+    await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "new@x.test")
+
+    member = uow.state.staff["kc-mine"]
+    assert kept == "kc-mine@x.test"
+    assert (member.email, member.email_at) == (None, None)
 
 
 async def test_a_refused_disabling_is_audited_like_a_refused_address(
@@ -749,7 +766,7 @@ async def test_a_refused_disabling_is_audited_like_a_refused_address(
 
     assert code is ErrorCode.NOT_PERMITTED
     assert [(e.actor, e.outcome.value, e.organisation, e.detail) for e in uow.state.audit] == [
-        ("o-1", "denied", "demo", "directory.disabled")
+        ("o-1", "denied", "demo", "directory.disabled:kc-both")
     ]
 
 

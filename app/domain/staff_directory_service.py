@@ -37,7 +37,7 @@ from app.domain.authorization import (
 from app.domain.entitlements import Directory, parse_entitlements
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.form_fields import normalise_email
-from app.domain.login_domains import accounts_carrying
+from app.domain.login_domains import accounts_carrying, domain_of, on_suffix
 from app.domain.ports import Clock, StaffDirectory, UnitOfWork
 from app.domain.staff_directory import (
     AddressChange,
@@ -75,7 +75,7 @@ _ERRORS = {
 
 _EMAIL_CHANGED = "directory.email_changed"
 _LINK_SENT = "directory.email_link_sent"
-"""Audit details of an address change; the provider's id of the person follows, never a name."""
+"""Audit details of an address change; ``_about`` adds the provider's id of the person."""
 
 _ERROR_FIELDS = {"conflict": "email"}
 """The input a provider failure is about: a conflict is the address someone else has."""
@@ -314,7 +314,7 @@ class StaffDirectoryService:
             raise DomainError(ErrorCode.STAFF_USER_NAME_INVALID, "user_name")
         scope = scope_for(principal, Permission.STAFF_MANAGE)
         self._refuse_wishes(principal, scope, grants)
-        new = replace(new, email=await _free_address(directory, new.email))
+        new = replace(new, email=await self._free_address(directory, new.email))
         settings = self._settings()
         places = await self._directory_of_places()
         values = _planned([], grants, scope, settings.prefix, places)
@@ -400,17 +400,55 @@ class StaffDirectoryService:
                 return AddressChange.UNCHANGED
             await self._mail_link(directory, subject)
             await self._change(
-                principal, Permission.STAFF_MANAGE, person.grants, f"{_LINK_SENT}:{subject}"
+                principal, Permission.STAFF_MANAGE, person.grants, _about(_LINK_SENT, person)
             )
             return AddressChange.LINK_SENT
-        address = await _free_address(directory, email, user.username)
+        address = await self._free_address(directory, email, user.username)
         await _guard(directory.set_email(subject, address))
+        await self._forget_stored_address(subject)
         await self._change(
-            principal, Permission.STAFF_MANAGE, person.grants, f"{_EMAIL_CHANGED}:{subject}"
+            principal, Permission.STAFF_MANAGE, person.grants, _about(_EMAIL_CHANGED, person)
         )
         if user.enabled:
             await self._mail_link(directory, subject)
         return AddressChange.CHANGED
+
+    async def _forget_stored_address(self, subject: str) -> None:
+        """Empty the address the person's last login stored (ADR 0117 step 10b).
+
+        It is the old address: the digest must not keep going there. The next login after the
+        person confirmed the new address stores that one.
+        """
+        async with self._uow.locked() as tx:
+            member = await tx.get_staff(subject)
+            if member is not None and member.email:
+                await tx.save_staff(replace(member, email=None, email_at=None))
+
+    async def _free_address(
+        self, directory: StaffDirectory, email: str, own_user_name: str = ""
+    ) -> str:
+        """Return ``email`` trimmed, when it is an address that is nobody's user name.
+
+        The provider also logs a person in by their address, so an address equal to a
+        colleague's user name would answer that colleague's login, now or after a later
+        invitation. Refused are therefore an address under a login suffix (the current one or
+        a replaced one: those names receive no mail) and an address that is someone else's
+        user name (accounts of before ADR 0106 have their address as name; names are lower
+        case at the provider).
+
+        Raises:
+            DomainError: ``invalid_configuration`` or ``staff_address_in_use``, naming ``email``.
+        """
+        address = normalise_email(email, "email", ErrorCode.INVALID_CONFIGURATION)
+        if address.casefold() == own_user_name.casefold():
+            return address
+        async with self._uow.read() as tx:
+            retired = [r.suffix for r in await tx.retired_login_suffixes()]
+        if on_suffix(domain_of(address), (self._settings().login_suffix, *retired)):
+            raise DomainError(ErrorCode.INVALID_CONFIGURATION, "email")
+        if await _guard(directory.user_name_taken(address.lower())):
+            raise DomainError(ErrorCode.STAFF_ADDRESS_IN_USE, "email")
+        return address
 
     async def _mail_link(self, directory: StaffDirectory, subject: str) -> None:
         """Mail the link that confirms an address; the invitation for who never logged in."""
@@ -463,7 +501,7 @@ class StaffDirectoryService:
         directory = await self._ready(principal, Permission.STAFF_MANAGE)
         person = await self._find(principal, directory, Permission.STAFF_MANAGE, subject)
         if not may_set_address(principal, person):
-            await self._refuse(principal, person, f"{_EMAIL_CHANGED}:{subject}")
+            await self._refuse(principal, person, _EMAIL_CHANGED)
         return directory, person
 
     async def _refuse(self, principal: Principal, person: ManagedPerson, detail: str) -> None:
@@ -478,7 +516,7 @@ class StaffDirectoryService:
             Outcome.DENIED,
             Reason.OUT_OF_SCOPE.value,
             _organisation_of(person.grants),
-            detail=detail,
+            detail=_about(detail, person),
         )
         raise DomainError(ErrorCode.NOT_PERMITTED)
 
@@ -499,6 +537,11 @@ class StaffDirectoryService:
             await record_change(
                 tx, self._clock.now(), principal, permission, _organisation_of(grants), None, detail
             )
+
+
+def _about(detail: str, person: ManagedPerson) -> str:
+    """Return an audit detail that says whose account it is: the provider's id, never a name."""
+    return f"{detail}:{person.user.id}"
 
 
 def _organisation_of(grants: Collection[Grant]) -> str | None:
@@ -554,23 +597,6 @@ async def _free_user_name(
         ):
             return name
     raise DomainError(ErrorCode.STAFF_USER_NAME_IN_USE, "user_name")
-
-
-async def _free_address(directory: StaffDirectory, email: str, own_user_name: str = "") -> str:
-    """Return ``email`` trimmed, when it is an address that is nobody else's user name.
-
-    The provider also logs a person in by their address, so an address equal to a colleague's
-    user name would answer that colleague's login. User names are lower case at the provider.
-
-    Raises:
-        DomainError: ``invalid_configuration`` or ``staff_address_in_use``, naming ``email``.
-    """
-    address = normalise_email(email, "email", ErrorCode.INVALID_CONFIGURATION)
-    if address.casefold() != own_user_name.casefold() and await _guard(
-        directory.user_name_taken(address.lower())
-    ):
-        raise DomainError(ErrorCode.STAFF_ADDRESS_IN_USE, "email")
-    return address
 
 
 async def _guard[T](call: Awaitable[T]) -> T:

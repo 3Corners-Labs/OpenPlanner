@@ -64,8 +64,8 @@ knoppen niet: daar wijzigt het IdP-team rechten.
   ingelogd, krijgt de uitnodiging opnieuw op het nieuwe adres: zo herstelt u een typfout in een
   uitnodiging. Wie is uitgeschakeld, krijgt geen e-mail. De inlognaam verandert niet. Is de
   e-mail niet aangekomen, vul dan het huidige adres opnieuw in: zolang het niet is bevestigd,
-  wordt de link opnieuw verstuurd. Een adres dat al van iemand anders is, of dat de inlognaam
-  van een collega is, wordt geweigerd.
+  wordt de link opnieuw verstuurd. Een adres dat al van iemand anders is, dat de inlognaam
+  van een collega is of dat op een achtervoegsel van de inlognaam eindigt, wordt geweigerd.
 
 Wat u mag:
 
@@ -110,10 +110,10 @@ gebruiksoverzicht-mail (*Rapporten*) gaat ernaartoe. Het wordt bij elke login ve
 gewist en verdwijnt als de persoon wordt gewist.
 
 Wijzigt u het adres bij de meegeleverde identiteitsprovider (*E-mailadres wijzigen*, hierboven),
-dan volgt dit adres bij de eerstvolgende login nadat de medewerker het nieuwe adres heeft
-bevestigd. Logt de medewerker eerder in, dan is het hier leeg tot de bevestiging; de
-gebruiksoverzicht-mail gaat in die tijd niet naar het onbevestigde adres. In het auditlog
-staat de wijziging met de beheerder en de kenmerkcode van de medewerker, zonder adres.
+dan is het adres hier meteen leeg: het oude adres wordt niet langer gebruikt. Het nieuwe adres
+verschijnt bij de eerstvolgende login nadat de medewerker het heeft bevestigd. Tot dan krijgt
+de medewerker de gebruiksoverzicht-mail niet. In het auditlog staat de wijziging met de
+beheerder en de kenmerkcode van de medewerker, zonder adres.
 
 ## De pagina van een medewerker
 

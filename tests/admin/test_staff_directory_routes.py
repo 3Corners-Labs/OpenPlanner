@@ -311,9 +311,9 @@ async def test_the_address_of_someone_who_also_works_elsewhere_is_not_offered(
     assert (form.status_code, change.status_code) == (403, 403)
     assert managed.directory.users["kc-both"].email == "both@example.test"
     denied = [row for row in await audit_rows(managed) if row[2] == "denied"]
-    assert [(row[0], row[5]) for row in denied] == [
-        (ORG_ADMIN.subject, "directory.email_changed"),
-        (ORG_ADMIN.subject, "directory.email_changed"),
+    assert [(row[0], row[4], row[5]) for row in denied] == [
+        (ORG_ADMIN.subject, "demo", "directory.email_changed:kc-both"),
+        (ORG_ADMIN.subject, "demo", "directory.email_changed:kc-both"),
     ]
 
 
