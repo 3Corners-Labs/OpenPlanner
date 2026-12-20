@@ -1,15 +1,17 @@
 """What a store must hold for an installation, as a list a person can fill it from (ADR 0140).
 
 A customer's own secret store is written by the customer's team, never by us (ADR 0134). To do
-that they need to know which objects and attributes the installation reads. This module composes
-that list from the same references and the same path rule the resolver uses, so the list and the
-reading cannot disagree, and offers the default references a field has when nobody chose.
+that they need to know which objects and attributes the installation reads. ``required_secrets``
+is the one place a reference becomes a path, an attribute and a version: the reading of
+``app.domain.secret_resolution`` groups its answer, so the list and the reading cannot disagree.
+It also offers the default references a field has when nobody chose.
 Pure Python: no framework, no HTTP.
 """
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
+from app.domain.errors import DomainError, ErrorCode
 from app.domain.secret_references import (
     DEFAULT_ATTRIBUTE,
     DEFAULT_OBJECT,
@@ -70,13 +72,13 @@ def required_secrets(
 
     Raises:
         DomainError: ``invalid_configuration`` for a scope or object name that is not allowed
-            (the connection's own path rule), a reference that names another connection, or the
-            sealed source, which has no store behind it.
+            (the connection's own path rule), or for the field ``connection`` when a reference
+            names another connection.
     """
-    listed = [
-        RequiredSecret(
-            field, connection.path_of(scope, reference), reference.attribute, reference.version
-        )
-        for field, reference in references.items()
-    ]
+    listed = []
+    for field, reference in references.items():
+        if reference.connection != connection.name:
+            raise DomainError(ErrorCode.INVALID_CONFIGURATION, "connection")
+        path = connection.path_for(scope, reference.object_name)
+        listed.append(RequiredSecret(field, path, reference.attribute, reference.version))
     return tuple(sorted(listed, key=lambda item: (item.path, item.attribute, item.field.value)))
