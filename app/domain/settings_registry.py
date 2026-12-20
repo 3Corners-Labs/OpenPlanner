@@ -2503,7 +2503,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         _D,
         T.DISPLAY,
         "How long the echo test of the test call records the participant's microphone before "
-        "it plays the recording back, in seconds (ADR 0133).",
+        "it plays the recording back, in seconds (ADR 0136).",
         minimum=3,
         maximum=10,
     ),

@@ -1,4 +1,4 @@
-"""The participant's trial call (ADR 0071) and test call (ADR 0133): ``/b/m/{ref}/test``.
+"""The participant's trial call (ADR 0071) and test call (ADR 0136): ``/b/m/{ref}/test``.
 
 Participants, often first-timers, can try camera, microphone, speakers and browser well before the
 appointment. For a service whose participants join through the platform's own page this is a real
@@ -91,7 +91,7 @@ async def trial_go(request: Request, public_ref: str) -> Response:
     ref = await authorise(request, public_ref)
     service = _service(request)
     if (await service.view(ref)).call_page:
-        # The test call is in our page and has no meeting to go around it to (ADR 0133).
+        # The test call is in our page and has no meeting to go around it to (ADR 0136).
         return RedirectResponse(f"/b/m/{public_ref}/test/call", status_code=303)
     link = await service.join_link(ref)
     return RedirectResponse(link or f"/b/m/{public_ref}/test", status_code=303)

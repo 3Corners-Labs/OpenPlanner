@@ -486,7 +486,7 @@ class Settings(BaseSettings):
     # platform) and the longest one (class D, organisation).
     embedded_call_chat_per_minute: int = Field(default=20, ge=5, le=60)
     embedded_call_chat_max_chars: int = Field(default=1000, ge=200, le=4000)
-    # ADR 0133: how long the echo test of the test call records the microphone, in seconds
+    # ADR 0136: how long the echo test of the test call records the microphone, in seconds
     # (class D, organisation).
     test_call_echo_seconds: int = Field(default=5, ge=3, le=10)
     # ADR 0046, staff directory. An admin's "last seen" is written at most once per this many
@@ -952,6 +952,15 @@ class Settings(BaseSettings):
     def smtp_fallback_plaintext(self) -> bool:
         """Whether the mail fallback (``SMTP_HOST``) would send without TLS (ADR 0091)."""
         return bool(self.smtp_host) and not (self.smtp_starttls or self.smtp_implicit_tls)
+
+    @property
+    def smtp_plaintext_allowed(self) -> bool:
+        """Whether mail without TLS may go out: outside production, or by the host's decision.
+
+        The one home of the rule of ADR 0091 point 4: in production only the host setting
+        ``SMTP_PLAINTEXT_RELAY_ALLOWED`` allows a relay without TLS.
+        """
+        return self.environment != "prod" or self.smtp_plaintext_relay_allowed
 
     @property
     def smtp_implicit_tls(self) -> bool:

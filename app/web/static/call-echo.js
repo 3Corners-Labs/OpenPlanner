@@ -1,5 +1,5 @@
 /*
- * The echo test of the test call (ADR 0133 point 3).
+ * The echo test of the test call (ADR 0136 point 3).
  *
  * Owns: one block of the device check, shown only on the test call's page. The participant presses a
  * button, the microphone of the check is recorded for the seconds the markup names, the recording is

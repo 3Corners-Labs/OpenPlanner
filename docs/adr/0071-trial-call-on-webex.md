@@ -1,6 +1,6 @@
 # 0071. A trial call on Webex ahead of the appointment
 
-Amended by ADR 0133 (2026-12-19): for a service that uses the call page of our own the trial call
+Amended by ADR 0136 (2026-12-19): for a service that uses the call page of our own the trial call
 is a test call in that page and makes no Webex meeting; this ADR stands for a service whose
 participants join through the platform's own page.
 

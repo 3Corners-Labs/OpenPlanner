@@ -72,7 +72,7 @@ BOOKING_ROUTES = frozenset(
         "/b/m/{public_ref}/reschedule",
         "/b/m/{public_ref}/test",
         "/b/m/{public_ref}/test/go",
-        # ADR 0133: the test call on the call page closes with the rest of the trial call (ADR
+        # ADR 0136: the test call on the call page closes with the rest of the trial call (ADR
         # 0071 closes it because it schedules a meeting). Unlike the appointment's own call routes
         # below, which stay open, the test call is no confirmed appointment taking place: opening
         # it records an event on the booking.

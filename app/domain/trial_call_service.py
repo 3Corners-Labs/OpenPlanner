@@ -4,7 +4,7 @@
     open   ─► AVAILABLE: schedule the meeting at Webex ─► locked tx: store, count, plan the
               delete job ─► record ``trial_created``; ACTIVE: reuse; anything else: unchanged
     join   ─► the link of an ACTIVE trial call, recorded as ``trial_joined``
-    enter  ─► for a service that uses the call page (ADR 0133): the test call has no meeting;
+    enter  ─► for a service that uses the call page (ADR 0136): the test call has no meeting;
               opening it in our page is recorded once as ``trial_joined`` (detail ``own_page``)
 
 The meeting is scheduled outside the write lock (a slow Webex must not hold the database). If
@@ -50,7 +50,7 @@ class TrialView:
 
     ``failed`` is set when this very request tried to open one and Webex refused or could not
     be reached. ``calls_left`` counts the trial calls the booking may still open. ``call_page``
-    says that the booking's service uses the call page of our own (ADR 0133): its test call
+    says that the booking's service uses the call page of our own (ADR 0136): its test call
     runs in this browser and has no meeting, so ``expires_at`` and ``calls_left`` do not apply
     and its button leads to the call page.
     """
@@ -108,7 +108,7 @@ class TrialCallService:
     async def open(self, management_token: str | PublicRef) -> TrialView:
         """Open a trial call when the booking may have one, else return its state unchanged.
 
-        A service that uses the call page makes no meeting (ADR 0133): there is nothing to open.
+        A service that uses the call page makes no meeting (ADR 0136): there is nothing to open.
 
         Raises:
             DomainError: ``booking_not_found``.
@@ -193,7 +193,7 @@ class TrialCallService:
     async def enter_test_call(self, management_token: str | PublicRef) -> TrialView | None:
         """Record, once per booking, that the participant opened the test call in the page.
 
-        For a service that uses the call page only (ADR 0133). The event is written the first
+        For a service that uses the call page only (ADR 0136). The event is written the first
         time and carries no content, so a reload adds no row. ``None`` when the test call is not
         on offer or the service does not use the page: the caller sends the participant back to
         the trial page.
@@ -221,7 +221,7 @@ class TrialCallService:
 
     def _view(self, booking: Booking, group: Group, *, can_open: bool = True) -> TrialView:
         """Return the page's view of ``booking`` now; ``can_open`` from ``_can_open``."""
-        if self._uses_page(group):  # the test call of ADR 0133: no meeting, no count
+        if self._uses_page(group):  # the test call of ADR 0136: no meeting, no count
             state = page_test_state(booking, group, self._clock.now())
             return TrialView(group, booking, state, call_page=True)
         state = trial_state(booking, group, self._clock.now())

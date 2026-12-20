@@ -173,7 +173,7 @@ async def test_purge_jobs_are_not_touched() -> None:
 
 
 def test_the_test_call_on_the_call_page_closes_with_the_trial_call() -> None:
-    """ADR 0038 and ADR 0133: unlike the appointment's call routes (a confirmed appointment
+    """ADR 0038 and ADR 0136: unlike the appointment's call routes (a confirmed appointment
     takes place during maintenance), the test call is no appointment: opening it writes an
     event on the booking, so it closes like ``/test`` and ``/test/go``."""
     trial = {"/b/m/{public_ref}/test/call"}

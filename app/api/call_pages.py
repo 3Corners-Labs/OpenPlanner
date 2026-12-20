@@ -119,7 +119,7 @@ NO_STORE = {"cache-control": "no-store"}
 """A token, or the answer that there is none, is never kept by a browser or a proxy."""
 
 
-# The address the test call gives for every route of a real call: it joins nothing (ADR 0133).
+# The address the test call gives for every route of a real call: it joins nothing (ADR 0136).
 NOTHING_TO_JOIN = ""
 
 
@@ -141,7 +141,7 @@ async def _page_context(
 ) -> dict[str, object]:
     """Return what ``call.html`` needs for the appointment's page or the test call's page.
 
-    The two pages are one template (ADR 0133). The test call has no meeting: no token, no staff
+    The two pages are one template (ADR 0136). The test call has no meeting: no token, no staff
     address, no SDK file and no way into the platform, and it shows the echo test in the place of
     the button that joins. ``back_text`` is the catalogue key of the back link's words, which
     must say where it leads. Everything the browser may see is decided here.
@@ -319,7 +319,7 @@ async def _trial_view(request: Request, public_ref: str) -> tuple[TrialView, Pub
 @router.get("/b/m/{public_ref}/test/call", response_class=HTMLResponse)
 @limiter.limit(read_limit)
 async def trial_call_page(request: Request, public_ref: str) -> Response:
-    """Show the test call of the participant's booking, in the call page (ADR 0133).
+    """Show the test call of the participant's booking, in the call page (ADR 0136).
 
     The page makes no meeting and asks for no token: it is the call page's start state and device
     check with the echo test in the place of the button that joins.

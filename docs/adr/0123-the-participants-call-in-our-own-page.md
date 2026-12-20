@@ -14,7 +14,7 @@ Meetings API), ADR 0071 (trial call) and ADR 0075 (`join_client` gets a third va
 separate ADR that ADR 0045 (*Later*) and ADR 0075 (*Consequences*, issue #162) point to. Amends
 ADR 0118 §2 and §5 to §7 by naming a third kind of page next to islands and the widget, and the
 stack and security-header lines of `CLAUDE.md`. Point 9 (the trial call on the same page, joining a
-trial meeting) is amended by ADR 0133 (2026-12-19): the trial call is a test call in the page and
+trial meeting) is amended by ADR 0136 (2026-12-19): the trial call is a test call in the page and
 makes no meeting; the trial token route and the trial call's join are gone.
 
 ## Context

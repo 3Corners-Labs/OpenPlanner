@@ -91,6 +91,7 @@ TEST_FAILURES: dict[str, str] = {
     "unauthorized": "admin.channels.test_failed.unauthorized",
     "sender_refused": "admin.channels.test_failed.sender_refused",
     "recipient_refused": "admin.channels.test_failed.recipient_refused",
+    "plaintext_refused": "admin.channels.test_failed.plaintext_refused",
 }
 """Explanation per failure code of a test email; ``rejected_<status>`` and others are generic."""
 

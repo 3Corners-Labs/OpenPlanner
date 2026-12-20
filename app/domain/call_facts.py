@@ -162,7 +162,7 @@ def call_facts(
     if kind in _FAILURES:
         return _failed(kind, b, before, at, detail)
     if kind is EventKind.TRIAL_JOINED and detail == OWN_PAGE:
-        return []  # the test call in our page joins no meeting (ADR 0133): no trial fact
+        return []  # the test call in our page joins no meeting (ADR 0136): no trial fact
     if kind in FIRST_ONLY and not first_of_kind:
         return []
     if kind is EventKind.TRIAL_ENTERED and detail == TRIAL_HOST_DETAIL:

@@ -1,7 +1,7 @@
 """The trial call: a real Webex meeting the participant opens ahead of the appointment (ADR 0071).
 
 A service that uses the call page of our own has no such meeting: its test call runs in the page,
-in the participant's browser (ADR 0133), and ``page_test_state`` says whether it is on offer.
+in the participant's browser (ADR 0136), and ``page_test_state`` says whether it is on offer.
 
 A first-time caller wants to know that camera, microphone, speakers and browser work, on the
 same Webex site and with the same client as the appointment, not in a lookalike. So the trial
@@ -72,7 +72,7 @@ def trial_state(booking: Booking, group: Group, now: datetime) -> TrialState:
 
 
 def page_test_state(booking: Booking, group: Group, now: datetime) -> TrialState:
-    """Return whether the booking's test call in the call page is on offer at ``now`` (ADR 0133).
+    """Return whether the booking's test call in the call page is on offer at ``now`` (ADR 0136).
 
     The rules of ``trial_state`` without a meeting: there is no open call to reuse and no count,
     so the state is ``AVAILABLE`` or one of the refusals.

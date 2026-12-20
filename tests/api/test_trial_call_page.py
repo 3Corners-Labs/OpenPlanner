@@ -1,4 +1,4 @@
-"""The test call in the call page (ADR 0133) and its abuse cases.
+"""The test call in the call page (ADR 0136) and its abuse cases.
 
 For a service that uses the call page the trial call is a test call in the page: no meeting, no
 token, no host, no count; the page shows the device check and the echo test. Each case of the

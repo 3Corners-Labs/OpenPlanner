@@ -127,7 +127,7 @@
     <p class="eyebrow">{{ group.name }}</p>
     <h1 id="call-start-heading" tabindex="-1">{{ _("trial.title" if test_call else "call.title") }}</h1>
     <dl class="details">
-      {#- The test call (ADR 0133) has no appointment time and no meeting: the page says which team it belongs to. -#}
+      {#- The test call (ADR 0136) has no appointment time and no meeting: the page says which team it belongs to. -#}
       {% if not test_call %}<dt>{{ _("manage.when") }}</dt><dd>{{ slot_label }}</dd>{% endif %}
       <dt>{{ _("manage.team") }}</dt><dd>{{ group.name }}</dd>
     </dl>
@@ -183,7 +183,7 @@
     <p class="hint" data-call-missing="microphone" hidden>{{ _("callpage.check.no_microphone") }}</p>
     <p data-call-recheck hidden><button type="button" class="button button--secondary" data-call-retry>{{ _("callpage.denied.retry") }}</button></p>
     {% if test_call %}
-    {#- The echo test (ADR 0133 point 3): the microphone is recorded for a few seconds and played back, all in this browser; nothing is sent or kept. -#}
+    {#- The echo test (ADR 0136 point 3): the microphone is recorded for a few seconds and played back, all in this browser; nothing is sent or kept. -#}
     <div class="call-echo" role="group" aria-labelledby="call-echo-heading" data-call-echo data-call-echo-seconds="{{ echo_seconds }}" hidden>
       <h2 id="call-echo-heading">{{ _("callpage.echo.heading") }}</h2>
       <audio data-call-echo-audio></audio>

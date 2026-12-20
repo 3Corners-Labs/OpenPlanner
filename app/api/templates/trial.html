@@ -11,7 +11,7 @@
 <div class="notice notice--warning" role="alert"><p>{{ _("trial.failed") }}</p></div>
 {% endif %}
 {% if state == "available" or state == "active" %}
-{#- For a service that uses the call page (ADR 0133) the test call runs on it, with no meeting, in words that never name the video platform. -#}
+{#- For a service that uses the call page (ADR 0136) the test call runs on it, with no meeting, in words that never name the video platform. -#}
 <p>{{ _("trial.page.intro" if call_page else "trial.intro") }}</p>
 <ul>
   <li>{{ _("trial.check.camera") }}</li>

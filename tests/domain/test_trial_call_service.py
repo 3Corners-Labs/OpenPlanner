@@ -273,7 +273,7 @@ async def test_a_second_trial_removes_the_expired_one_and_binds_its_own_cleanup(
     assert [j.pinned_start for j in cleanup] == [first.expires_at, second.expires_at]
 
 
-# --- the test call in the call page (ADR 0133) ------------------------------------------------
+# --- the test call in the call page (ADR 0136) ------------------------------------------------
 
 
 def _with_page(setup: Setup, *, enabled: bool = True) -> Setup:

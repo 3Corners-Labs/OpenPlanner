@@ -56,7 +56,7 @@ async def record_call_event(
     load = await _direct_load(tx, group, at) if needs_load(kind, b) else None
     first = True
     if kind in FIRST_ONLY:
-        # A test call in our page (ADR 0133) joined no meeting: it makes no fact and does not use
+        # A test call in our page (ADR 0136) joined no meeting: it makes no fact and does not use
         # up the booking's one trial join.
         events = await tx.get_booking_events(booking_id)
         first = all(e.kind is not kind or e.detail == OWN_PAGE for e in events)

@@ -15,7 +15,7 @@
  * call-captions.js the captions, call-remote.js the other side's picture, sound and screen,
  * call-render.js how the call's parts look, call-events.js what the meeting tells the page,
  * call-chat.js the chat beside the call (step 7c), call-echo.js the echo test of the test call
- * (ADR 0133, loaded only there), call-poll.js the one poll of our own server for who the
+ * (ADR 0136, loaded only there), call-poll.js the one poll of our own server for who the
  * participant talks to and for what is new in the chat. They only define;
  * this file, loaded last, starts them.
  *
@@ -341,7 +341,7 @@
     };
   }
 
-  // Only the test call has the echo test (ADR 0133): any other page has a block that wants nothing.
+  // Only the test call has the echo test (ADR 0136): any other page has a block that wants nothing.
   if (!app.echo) {
     app.echo = {
       init: function () {},

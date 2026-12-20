@@ -10,7 +10,7 @@ exists (`app/domain/settings_registry.py`). To be resolved before acceptance.
 Note (2026-12-19 inventory, decided by the product owner): the trial is a separate Webex meeting
 and is **outside** this meeting policy (`TRIAL_OPTIONS` stays an exception of ADR 0071, not of
 `MeetingPolicy`); for a service that uses the call page the trial is replaced by a test call in
-our own page that makes no meeting (ADR 0133), so the floor's fixed lobby no longer clashes with
+our own page that makes no meeting (ADR 0136), so the floor's fixed lobby no longer clashes with
 it. An organisation has **one** Webex Meetings site (point 1 stands), so `webex_site_url` is a
 setting of the organisation's Webex connection (ADR 0131), not of a group; only
 `video_template_id` stays per group. The conflict above is resolved; the rest of this ADR is
