@@ -1,7 +1,8 @@
 /* openplanner.nl (ADR 0087): progressive enhancement only. Without this file the page is
    complete. It adds the interactive booking demo, the stepping of the animated tour, the
-   reveal of sections on scroll, and the live release list. It sets no cookie and uses no
-   storage; its one request is the public release list from api.github.com (ADR 0110). */
+   reveal of sections on scroll, the live release list and, on the release notes page, the
+   notes of what was published after the page was built (ADR 0144). It sets no cookie and uses
+   no storage; its one request is the public release list from api.github.com (ADR 0110). */
 (function () {
   "use strict";
   var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -71,22 +72,23 @@
   }
 
   /* ---- The live release list (ADR 0110) ----------------------------------- */
+  var REPO = "https://github.com/3Corners-Labs/OpenPlanner";
+  var API = "https://api.github.com/repos/3Corners-Labs/OpenPlanner/releases";
+  var PAGE = REPO + "/releases/";
+  var ask = function (path) {
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, 8000);
+    return fetch(API + path, {
+      credentials: "omit", referrerPolicy: "no-referrer", signal: ctl.signal,
+      headers: { Accept: "application/vnd.github+json" }
+    }).then(function (r) { clearTimeout(timer); return r.ok ? r.json() : Promise.reject(); });
+  };
+  var pick = function (item) {
+    return item && !item.draft && item.published_at && typeof item.tag_name === "string" &&
+      typeof item.html_url === "string" && item.html_url.indexOf(PAGE) === 0;
+  };
   var releases = document.querySelector("[data-releases]");
   if (releases && window.fetch) {
-    var API = "https://api.github.com/repos/3Corners-Labs/OpenPlanner/releases";
-    var PAGE = "https://github.com/3Corners-Labs/OpenPlanner/releases/";
-    var ask = function (path) {
-      var ctl = new AbortController();
-      var timer = setTimeout(function () { ctl.abort(); }, 8000);
-      return fetch(API + path, {
-        credentials: "omit", referrerPolicy: "no-referrer", signal: ctl.signal,
-        headers: { Accept: "application/vnd.github+json" }
-      }).then(function (r) { clearTimeout(timer); return r.ok ? r.json() : Promise.reject(); });
-    };
-    var pick = function (item) {
-      return item && !item.draft && item.published_at && typeof item.tag_name === "string" &&
-        typeof item.html_url === "string" && item.html_url.indexOf(PAGE) === 0;
-    };
     var link = function (r) {
       var a = document.createElement("a");
       a.href = r.url;
@@ -115,9 +117,11 @@
       .then(function (got) {
         var seen = {};
         var all = (got[0] || []).concat(got[1] ? [got[1]] : []).filter(pick).map(function (i) {
-          return { tag: i.tag_name, date: String(i.published_at).slice(0, 10), url: i.html_url, pre: !!i.prerelease };
+          var at = String(i.published_at);
+          return { tag: i.tag_name, at: at, date: at.slice(0, 10), url: i.html_url, pre: !!i.prerelease };
         }).filter(function (r) { return seen[r.tag] ? false : (seen[r.tag] = true); });
-        all.sort(function (a, b) { return (b.date + b.tag).localeCompare(a.date + a.tag); });
+        // By the moment of publication: several candidates a day, and rc.99 is not after rc.104.
+        all.sort(function (a, b) { return b.at < a.at ? -1 : (b.at > a.at ? 1 : 0); });
         if (!all.length) { return; }
         fill(releases.querySelector('[data-release="latest"]'), all.filter(function (r) { return !r.pre; })[0]);
         fill(releases.querySelector('[data-release="candidate"]'), all.filter(function (r) { return r.pre; })[0]);
@@ -145,6 +149,188 @@
         }
       })
       .catch(function () { /* the list built into the page stays */ });
+  }
+
+  /* ---- Release notes published after the page was built (ADR 0144) -------- */
+  /* A release's text on GitHub opens with its notes as JSON in a comment
+     (app/domain/release_notes.py, `announcement`). A version the page does not show yet
+     is added from it, in its place by version, with text nodes only. */
+  var notes = document.querySelector("[data-notes]");
+  if (notes && window.fetch) {
+    var labels = JSON.parse(notes.getAttribute("data-labels"));
+    var toc = document.querySelector("[data-notes-toc]");
+    var lang = document.documentElement.lang === "nl" ? "nl" : "en";
+    var BLOCK = /<!-- openplanner-release-notes\/1 (\{.*\}) -->/;
+    var VERSION = /^v(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:-rc\.(\d{1,4}))?$/;
+    var DAY = /^\d{4}-\d{2}-\d{2}$/;
+    var added = [];
+    // The other language's page opens at the version the reader is at.
+    var other = document.querySelector("a.lang");
+    if (other) {
+      other.addEventListener("click", function () {
+        if (VERSION.test(window.location.hash.slice(1))) {
+          other.href = other.getAttribute("href").split("#")[0] + window.location.hash;
+        }
+      });
+    }
+    // Sort key of a version: a release sorts above every candidate of its number.
+    var rank = function (tag) {
+      var m = VERSION.exec(tag);
+      return m ? [+m[1], +m[2], +m[3], m[4] ? 0 : 1, m[4] ? +m[4] : 0] : null;
+    };
+    var above = function (a, b) {
+      for (var i = 0; i < a.length; i++) { if (a[i] !== b[i]) { return a[i] > b[i]; } }
+      return false;
+    };
+    var read = function (body) {
+      var m = BLOCK.exec(typeof body === "string" ? body : "");
+      if (!m) { return []; }
+      try {
+        return (JSON.parse(m[1]).notes || []).filter(function (n) {
+          return n && Object.prototype.hasOwnProperty.call(labels.kinds, n.kind) &&
+            typeof n.nl === "string" && typeof n.en === "string";
+        });
+      } catch (e) { return []; }
+    };
+    var el = function (name, text, cls) {
+      var node = document.createElement(name);
+      if (text) { node.textContent = text; }
+      if (cls) { node.className = cls; }
+      return node;
+    };
+    var anchor = function (href, text) {
+      var a = el("a", text);
+      a.href = href;
+      return a;
+    };
+    var entry = function (r) {
+      var id = r.tag;
+      var label = r.tag.slice(1);
+      var box = el("article", "", "entry");
+      box.id = id;
+      box.setAttribute("data-version", label);
+      box.setAttribute("aria-labelledby", id + "-title");
+      var h = el("h2");
+      h.id = id + "-title";
+      h.appendChild(anchor("#" + id, label));
+      if (r.pre) { h.appendChild(document.createTextNode(" ")); h.appendChild(el("span", labels.candidate, "tag")); }
+      var meta = el("p", "", "entry__meta");
+      if (r.date) {
+        var t = el("time", r.date);
+        t.setAttribute("datetime", r.date);
+        meta.appendChild(t);
+        meta.appendChild(document.createTextNode(" \u00b7 "));
+      }
+      meta.appendChild(anchor(r.url, labels.github));
+      box.appendChild(h);
+      box.appendChild(meta);
+      Object.keys(labels.kinds).forEach(function (kind) {
+        var mine = r.notes.filter(function (n) { return n.kind === kind; });
+        if (!mine.length) { return; }
+        box.appendChild(el("h3", labels.kinds[kind], "entry__kind entry__kind--" + kind));
+        var ul = el("ul");
+        mine.forEach(function (n) {
+          var li = el("li", n[lang]);
+          if (typeof n.pr === "number" && n.pr > 0 && n.pr % 1 === 0) {
+            var pr = anchor(REPO + "/pull/" + n.pr, "#" + n.pr);
+            pr.className = "entry__pr";
+            pr.setAttribute("aria-label", labels.pull + " " + n.pr);
+            li.appendChild(document.createTextNode(" "));
+            li.appendChild(pr);
+          }
+          ul.appendChild(li);
+        });
+        box.appendChild(ul);
+      });
+      return box;
+    };
+    // Before the first version on the page that is lower; after everything otherwise.
+    var place = function (list, node, key, keyOf) {
+      var later = null;
+      Array.prototype.some.call(list.children, function (child) {
+        var other = keyOf(child);
+        if (other && above(key, other)) { later = child; return true; }
+        return false;
+      });
+      list.insertBefore(node, later);
+    };
+    // A candidate of a version that is released has no heading of its own: its notes are
+    // with the release. A link to it (the portal's, from before the release) goes there.
+    var released = function (tag) {
+      var m = VERSION.exec(tag);
+      return m && m[4] ? "v" + m[1] + "." + m[2] + "." + m[3] : "";
+    };
+    var landed = false;
+    var land = function () {
+      var wanted = window.location.hash.slice(1);
+      if (landed || !VERSION.test(wanted)) { return; }
+      var target = document.getElementById(wanted) ||
+        (released(wanted) ? document.getElementById(released(wanted)) : null);
+      if (target && (added.indexOf(target.id) !== -1 || target.id !== wanted)) {
+        landed = true;
+        target.scrollIntoView();
+      }
+    };
+    // The candidates the build still listed of a version that is released by now.
+    var retire = function (tag) {
+      Array.prototype.slice.call(notes.querySelectorAll("article[data-version]")).forEach(function (box) {
+        if (released("v" + box.getAttribute("data-version")) !== tag) { return; }
+        var item = toc && toc.querySelector('a[href="#' + box.id + '"]');
+        if (item) { toc.removeChild(item.parentNode); }
+        notes.removeChild(box);
+      });
+    };
+    land();
+    // The newest version the build listed: what it showed as waiting is in the first
+    // candidate or release after it, and in no older one.
+    var built = notes.querySelector("article[data-version]");
+    var newest = built ? rank("v" + built.getAttribute("data-version")) : null;
+    ask("?per_page=100").then(function (got) {
+      var picked = (got || []).filter(pick);
+      var out = {};
+      picked.forEach(function (i) { if (!i.prerelease) { out[i.tag_name] = true; } });
+      picked.forEach(function (i) {
+        var key = rank(i.tag_name);
+        var found = read(i.body);
+        if (!key || !found.length || document.getElementById(i.tag_name)) { return; }
+        var base = i.prerelease ? released(i.tag_name) : "";
+        if (base && (out[base] || document.getElementById(base))) { return; }
+        // The address is built here, not taken from the answer: the tag passed VERSION.
+        var day = String(i.published_at).slice(0, 10);
+        var r = {
+          tag: i.tag_name,
+          date: DAY.test(day) ? day : "",
+          url: REPO + "/releases/tag/" + i.tag_name,
+          pre: !!i.prerelease,
+          notes: found
+        };
+        // What the build still listed as waiting is in a version by now: every merge gets
+        // the next candidate, so a version newer than the build's newest carries it.
+        if (!newest || above(key, newest)) {
+          [".notice", "#unreleased"].forEach(function (stale) {
+            var node = notes.querySelector(stale);
+            if (node) { notes.removeChild(node); }
+          });
+          var waiting = toc && toc.querySelector('a[href="#unreleased"]');
+          if (waiting) { toc.removeChild(waiting.parentNode); }
+        }
+        added.push(r.tag);
+        if (!r.pre) { retire(r.tag); }
+        place(notes, entry(r), key, function (child) {
+          return child.getAttribute("data-version") ? rank("v" + child.getAttribute("data-version")) : null;
+        });
+        if (toc) {
+          var li = el("li");
+          li.appendChild(anchor("#" + r.tag, r.tag.slice(1)));
+          place(toc, li, key, function (child) {
+            var a = child.querySelector("a");
+            return a ? rank(a.getAttribute("href").slice(1)) : null;
+          });
+        }
+      });
+      // A link from the portal names a version: go to it when it was added just now.
+      land();
+    }).catch(function () { /* the notes built into the page stay */ });
   }
 
   /* ---- The interactive booking demo ------------------------------------- */
