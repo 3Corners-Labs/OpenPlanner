@@ -21,13 +21,23 @@ setting could keep it (``lapsed``), and by ``drop_expired_previous`` for the per
 knows the live overlap.
 """
 
-import secrets as random
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from app.adapters.db.credentials import Secrets
 from app.adapters.db.record_names import contact_center_credential_name, organisation_tokens_name
+from app.adapters.webhook_secret_record import (
+    INBOUND_KEY,
+    PREVIOUS_KEY,
+    drop_previous,
+    inbound_of,
+    new_webhook_secret,
+    rotate_secret,
+    secrets_of,
+    tidied_webhook_secret,
+    time_of,
+)
 from app.domain.contact_center import (
     ConnectionChange,
     ContactCenterKind,
@@ -38,13 +48,6 @@ from app.domain.networks import NetworkList
 from app.domain.source_networks import read_stored_networks
 from app.domain.webhook_secrets import OVERLAP_MAX, WebhookSecrets, rotated, settled
 
-WEBHOOK_SECRET_BYTES = 32
-"""Random bytes of a generated webhook secret: 43 URL-safe characters (WxCC wants 32–256)."""
-
-
-PREVIOUS_KEY = "previous_webhook_secret"
-"""The field of the sealed record that holds the secret before the last rotation."""
-
 MESSAGE_KEY = "message_secret"
 MESSAGE_PREVIOUS_KEY = "previous_message_secret"
 MESSAGE_AT_KEY = "message_secret_at"
@@ -52,11 +55,6 @@ MESSAGE_AT_KEY = "message_secret_at"
 15): the current secret, the one before its last replacement and when the current one was made.
 It is the platform's own secret for that address (the administrator pastes it into the console),
 shown once when it is made; the webhook secret of the subscription never leaves the server."""
-
-
-def new_webhook_secret() -> str:
-    """Return a fresh webhook secret (URL-safe, never typed or shown)."""
-    return random.token_urlsafe(WEBHOOK_SECRET_BYTES)
 
 
 def _registration_of(value: object) -> Registration | None:
@@ -67,23 +65,6 @@ def _registration_of(value: object) -> Registration | None:
         return None
 
 
-def _time_of(value: object) -> datetime | None:
-    """Return a stored ISO time, or ``None`` for anything else."""
-    return datetime.fromisoformat(value) if isinstance(value, str) else None
-
-
-def secrets_of(record: dict[str, object]) -> WebhookSecrets | None:
-    """Return the webhook secrets a sealed record holds, or ``None`` without a current one."""
-    current, previous = record.get("webhook_secret"), record.get(PREVIOUS_KEY)
-    if not isinstance(current, str) or not current:
-        return None
-    return WebhookSecrets(
-        current,
-        previous if isinstance(previous, str) and previous else None,
-        _time_of(record.get("webhook_secret_at")),
-    )
-
-
 def message_secrets_of(record: dict[str, object]) -> WebhookSecrets | None:
     """Return the secrets of the message address a sealed record holds, or ``None`` without one."""
     current, previous = record.get(MESSAGE_KEY), record.get(MESSAGE_PREVIOUS_KEY)
@@ -92,26 +73,13 @@ def message_secrets_of(record: dict[str, object]) -> WebhookSecrets | None:
     return WebhookSecrets(
         current,
         previous if isinstance(previous, str) and previous else None,
-        _time_of(record.get(MESSAGE_AT_KEY)),
+        time_of(record.get(MESSAGE_AT_KEY)),
     )
-
-
-def _write_secrets(record: dict[str, object], secrets: WebhookSecrets) -> None:
-    """Put ``secrets`` into ``record``; a missing previous secret leaves no field behind."""
-    record["webhook_secret"] = secrets.current
-    record["webhook_secret_at"] = secrets.rotated_at.isoformat() if secrets.rotated_at else None
-    if secrets.previous is None:
-        record.pop(PREVIOUS_KEY, None)
-    else:
-        record[PREVIOUS_KEY] = secrets.previous
 
 
 def _tidied(record: dict[str, object], now: datetime) -> dict[str, object]:
     """Drop a previous secret that no setting could keep alive any more, at a write."""
-    held = secrets_of(record)
-    if held is not None and held.previous is not None:
-        if settled(held, now, OVERLAP_MAX).previous is None:
-            record.pop(PREVIOUS_KEY, None)
+    tidied_webhook_secret(record, now)
     messages = message_secrets_of(record)
     if messages is not None and messages.previous is not None:
         if settled(messages, now, OVERLAP_MAX).previous is None:
@@ -159,7 +127,7 @@ class SealedConnections:
         if record is None:
             return None
         rotated = record.get("webhook_secret_at")
-        message_made = _time_of(record.get(MESSAGE_AT_KEY))
+        message_made = time_of(record.get(MESSAGE_AT_KEY))
         networks = (
             read_stored_networks(record["allowed_networks"])
             if "allowed_networks" in record
@@ -174,7 +142,7 @@ class SealedConnections:
             webhook_secret_at=datetime.fromisoformat(rotated) if isinstance(rotated, str) else None,
             has_previous_webhook_secret=bool(record.get(PREVIOUS_KEY)),
             allowed_networks=networks,
-            inbound_enabled=record.get("inbound_enabled") is not False,
+            inbound_enabled=inbound_of(record),
             registration=_registration_of(record.get("registration")),
             message_secret_at=message_made,
             has_previous_message_secret=bool(record.get(MESSAGE_PREVIOUS_KEY)),
@@ -190,7 +158,7 @@ class SealedConnections:
         return {
             names[name]: ContactCenterKind(str(record["kind"]))
             for name, record in records.items()
-            if record.get("inbound_enabled") is False
+            if not inbound_of(record)
         }
 
     async def _change(
@@ -264,7 +232,7 @@ class SealedConnections:
             if record is None:
                 return None
             _tidied(record, now)
-            record["inbound_enabled"] = enabled
+            record[INBOUND_KEY] = enabled
             return record
 
         await self._change(organisation_id, apply, now)
@@ -300,10 +268,7 @@ class SealedConnections:
         """
 
         def apply(record: dict[str, object] | None) -> dict[str, object] | None:
-            if record is None:
-                return None
-            _write_secrets(record, rotated(secrets_of(record), new_webhook_secret(), now))
-            return record
+            return rotate_secret(record, now) if record is not None else None
 
         await self._change(organisation_id, apply, now)
 
@@ -349,39 +314,8 @@ class SealedConnections:
                 (secrets_of, PREVIOUS_KEY),
                 (message_secrets_of, MESSAGE_PREVIOUS_KEY),
             ):
-                removed += await self._drop_previous(name, record, read, key, now, overlap)
+                removed += await drop_previous(self._store, name, record, read, key, now, overlap)
         return removed
-
-    async def _drop_previous(
-        self,
-        name: str,
-        record: dict[str, object],
-        read: Callable[[dict[str, object]], WebhookSecrets | None],
-        key: str,
-        now: datetime,
-        overlap: timedelta,
-    ) -> int:
-        """Remove the previous secret ``key`` of one stored record if its overlap has ended."""
-        held = read(record)
-        if held is None or held.previous is None:
-            return 0
-        if settled(held, now, overlap).previous is not None:
-            return 0
-        dropped = False
-
-        def apply(current: dict[str, object] | None) -> dict[str, object] | None:
-            nonlocal dropped
-            found = read(current) if current else None
-            if current is None or found is None or found.previous is None:
-                return None
-            if settled(found, now, overlap).previous is not None:
-                return None  # rotated again in the meantime: its overlap is running
-            current.pop(key, None)
-            dropped = True
-            return current
-
-        await self._store.update(name, apply, now)
-        return int(dropped)
 
     async def delete(self, organisation_id: int) -> None:
         """Remove the organisation's connection, its secrets and the access tokens it was given."""

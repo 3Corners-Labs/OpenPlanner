@@ -122,6 +122,14 @@ DONE_MESSAGES: dict[str, str] = {
     "checked": "admin.done.checked",
     "webex_not_ready": "admin.done.webex_not_ready",
     "webex_refused": "admin.done.webex_refused",
+    # ADR 0131 points 7 and 8: the organisation's own webhooks.
+    "webex_webhooks_registered": "admin.done.webex_webhooks_registered",
+    "webex_webhooks_replaced": "admin.done.webex_webhooks_replaced",
+    "webex_webhooks_gone": "admin.done.webex_webhooks_gone",
+    "webex_webhooks_not_ready": "admin.done.webex_webhooks_not_ready",
+    "webex_webhooks_refused": "admin.done.webex_webhooks_refused",
+    "webex_secret_rotated": "admin.done.webex_secret_rotated",
+    "webex_secret_rotated_not_registered": "admin.done.webex_secret_rotated_not_registered",
     # ADR 0082 point 9: alert targets, the test alert and the bot token.
     "alert_target_added": "admin.done.alert_target_added",
     "alert_target_removed": "admin.done.alert_target_removed",
@@ -751,6 +759,24 @@ def redirect_refused(url: str, code: str) -> RedirectResponse:
     """
     separator = "&" if "?" in url else "?"
     return RedirectResponse(f"{url}{separator}{urlencode({'refused': code})}", status_code=303)
+
+
+INBOUND_STATES = {"on": True, "off": False}
+"""The state a button of a pause form asks for, by its value (ADR 0124 point 9)."""
+
+
+async def wanted_inbound(request: Request, locale: RequestLocale) -> bool:
+    """Return the state a pause form's button asks for: the state, never a toggle.
+
+    So a stale page that presses the same button twice does the same thing twice.
+
+    Raises:
+        RejectedRequest: 422 for any other value.
+    """
+    wanted = (await read_form(request, locale)).values.get("inbound")
+    if wanted not in INBOUND_STATES:
+        raise RejectedRequest(422)
+    return INBOUND_STATES[wanted]
 
 
 async def read_form(request: Request, locale: RequestLocale) -> FormData:

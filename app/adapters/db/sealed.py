@@ -59,22 +59,23 @@ re-sealed value opens again on the other side under the same associated data."""
 
 
 ROTATION_FIELDS = ("previous_webhook_secret", "registration")
-"""The fields of an organisation's sealed contact-center record that say what a rotation left
+"""The fields of an organisation's sealed connection record that say what a rotation left
 (ADR 0124 point 8): the secret on its way out and what the last registration came to."""
-CONTACT_CENTER_PREFIX = "contact-center:"
-"""The record name of an organisation's contact-center connection (``record_names``)."""
+ADDRESS_RECORD_PREFIXES = ("contact-center:", "webex:")
+"""The record names of an organisation's connections with a webhook address of their own: its
+contact center's and its Webex connection's (``record_names``, ADR 0131 point 7)."""
 
 
 def without_rotation_state(name: str, plaintext: bytes) -> bytes:
     """Return a sealed record's plaintext without what a rotation left, for a package's copy.
 
     A package never holds a secret that is on its way out: from an organisation's contact-center
-    record go the previous webhook secret and the registration outcome, and, when there was a
-    previous secret, the time of the rotation too (the overlap was counted from it; the current
-    secret's own time is kept when nothing was rotated). Any other record, and one that is not
-    a JSON object, is returned as it was.
+    and Webex records go the previous webhook secret and the registration outcome, and, when
+    there was a previous secret, the time of the rotation too (the overlap was counted from it;
+    the current secret's own time is kept when nothing was rotated). Any other record, and one
+    that is not a JSON object, is returned as it was.
     """
-    if not name.startswith(CONTACT_CENTER_PREFIX):
+    if not name.startswith(ADDRESS_RECORD_PREFIXES):
         return plaintext
     try:
         record = json.loads(plaintext)

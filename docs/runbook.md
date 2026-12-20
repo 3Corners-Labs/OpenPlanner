@@ -1289,8 +1289,23 @@ organisation's contact center is `webex_cc`.
   hand.
 - The group check of a group in such an organisation runs its probe meetings with the
   organisation's tokens and its probe task through the organisation's contact center (else the
-  installation's). It does not check that organisation's webhook addresses yet (ADR 0131 step
-  4); it says so with a warning.
+  installation's), and checks the webhooks at the organisation's own addresses with its own
+  clients; when those cannot be checked it says so with a warning.
+- **Webhooks** (ADR 0131 step 4): the organisation's meetings are reported at its own address
+  `/webhooks/webex/{organisation}`, with a secret the server makes when the connection is saved
+  (sealed in `webex:{organisation id}`, never shown). On the card, **Webhooks registreren** creates
+  or updates one webhook set per host account of its groups with video at that address (and renews
+  the subscription of a `webex_cc` contact center at its own address, as a save does), with the
+  organisation's token; it never deletes a Webex webhook; webhooks that exist are given the current
+  secret in place. Register again after a group's host changes and after another Service App or API
+  host is saved (it gets a new secret without a previous one, so the old webhooks are refused until
+  they are updated). **Nieuw webhookgeheim maken** gives the new secret to those webhooks in place;
+  the previous one verifies for `webhook_secret_overlap_minutes` and housekeeping removes it after.
+  **Bezorgingen pauzeren** pauses the address as for a contact center (section *A paused
+  connection*). **Registraties controleren** and **Aflevering testen** run `webhooks-list` and
+  `webhooks-health` for that organisation (section 8). A meeting the installation's Service App made
+  keeps reporting at the installation's address `/webhooks/webex`; at the organisation's own address
+  it is unknown work.
 - At start-up the `web` process copies the OAuth fields of every `webex_cc` contact-center
   record without a Webex connection into one, with the tokens already issued, once, audited as
   `integration.moved`. A failure logs `webex.move_failed` and is tried again at the next start;
@@ -1711,7 +1726,23 @@ docker compose exec web python -m app.cli webhooks-list
 docker compose exec web python -m app.cli webhooks-reset            # dry run
 docker compose exec web python -m app.cli webhooks-reset --yes --reregister
 docker compose exec web python -m app.cli webhooks-health
+docker compose exec web python -m app.cli webhooks-list --organisation acme
+docker compose exec web python -m app.cli webhooks-reset --organisation acme          # dry run
+docker compose exec web python -m app.cli webhooks-reset --organisation acme --yes
 ```
+
+With `--organisation {slug}` (ADR 0131 point 8) `webhooks-list` and `webhooks-reset` work on that
+organisation's own registrations: listed with its own Webex connection (and its `webex_cc`
+contact center), compared with its own addresses `/webhooks/webex/{slug}` and
+`/webhooks/contact-center/webex_cc/{slug}`, and stored as its report on its **Koppelingen**. A
+registration of OpenPlanner at another organisation's address or the installation's is
+`FOREIGN` (reason *another OpenPlanner address*), listed with its full address and never
+deleted from that scope. `--reregister` is refused there: register in the portal with
+**Webhooks registreren**. Without a settings key, or for an organisation without a connection of
+its own, the command says so and does nothing. So run `webhooks-reset --organisation` before an
+organisation's Webex connection is removed: afterwards its webhooks stay at Webex, pointing at an
+address that answers 404 without reading the body, and only the Webex administrator can delete
+them.
 
 **`webhooks-list`** lists every org-owned Webex webhook (`ownedBy=org`) and every WxCC
 subscription on `WXCC_API_BASE_URL`. Per registration it shows the state, platform, event,

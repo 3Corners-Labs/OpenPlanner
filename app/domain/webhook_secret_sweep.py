@@ -7,14 +7,15 @@ holding a secret that is of no use any more, with the live overlap
 (``webhook_secret_overlap_minutes``) as its measure. The write path of the record removes one
 too, once no setting could keep it.
 
-    worker housekeeping (hourly) ─► ``run`` ─► every organisation's connection ─► drop the ones past
+    worker housekeeping (hourly) ─► ``run`` ─► every organisation's contact-center connection and
+                                  Webex connection (ADR 0131 point 7) ─► drop the ones past
 """
 
 from collections.abc import Callable
 from datetime import timedelta
 
 from app.domain.authorization import Scope
-from app.domain.ports import Clock, ContactCenterConnections, UnitOfWork
+from app.domain.ports import Clock, ContactCenterConnections, UnitOfWork, WebexConnections
 
 
 class PreviousSecretSweep:
@@ -25,6 +26,8 @@ class PreviousSecretSweep:
         clock: Current time.
         connections: The sealed connections; ``None`` without a settings key (nothing is sealed).
         overlap: The live overlap (``webhook_secret_overlap_minutes``), read at each run.
+        webex: The organisations' Webex connections, whose webhook address has a secret of its
+            own (ADR 0131 point 7); ``None``: none are swept.
     """
 
     def __init__(
@@ -33,12 +36,14 @@ class PreviousSecretSweep:
         clock: Clock,
         connections: ContactCenterConnections | None,
         overlap: Callable[[], timedelta],
+        webex: WebexConnections | None = None,
     ) -> None:
         """Store the collaborators."""
         self._uow = uow
         self._clock = clock
         self._connections = connections
         self._overlap = overlap
+        self._webex = webex
 
     async def run(self) -> int:
         """Remove the previous secrets that have ended; return how many were removed.
@@ -46,10 +51,10 @@ class PreviousSecretSweep:
         No permission is asked and nothing is audited per record: the caller is the worker, the
         record keeps its current secret, and the rotation that made the previous one was audited.
         """
-        if self._connections is None:
+        stores = [s for s in (self._connections, self._webex) if s is not None]
+        if not stores:
             return 0
         async with self._uow.read() as tx:
             organisations = await tx.list_organisations(Scope(everything=True))
-        return await self._connections.drop_expired_previous(
-            [o.id for o in organisations], self._clock.now(), self._overlap()
-        )
+        ids, now, overlap = [o.id for o in organisations], self._clock.now(), self._overlap()
+        return sum([await s.drop_expired_previous(ids, now, overlap) for s in stores])
