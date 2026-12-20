@@ -264,6 +264,60 @@ chained_request() { # the visitor wrote 198.51.100.66 themselves; the edge added
     https://booking.test:18443/healthz
 }
 
+protocol_request() { # a load balancer at layer 4 hands on the visitor 203.0.113.9 (PROXY protocol v1)
+  # shellcheck disable=SC2086
+  curl -sk $resolve -o /dev/null --haproxy-protocol --haproxy-clientip 203.0.113.9 \
+    -H 'X-Forwarded-For: 198.51.100.66' https://booking.test:18443/healthz
+}
+
+protocol_plain() { # the same request without the PROXY protocol header, the visitor's own XFF
+  # shellcheck disable=SC2086
+  curl -sk $resolve -o /dev/null -H 'X-Forwarded-For: 198.51.100.66' https://booking.test:18443/healthz
+}
+
+protocol_refused() { # the PROXY protocol header from a peer that is not named: no answer at all
+  # The control first: without the header the proxy answers, so a failure below is the refusal
+  # and not a proxy that is down.
+  # shellcheck disable=SC2086
+  curl -sk $resolve -o /dev/null -f https://booking.test:18443/healthz \
+    || fail "the proxy does not answer a plain request, so the refusal could not be judged"
+  # shellcheck disable=SC2086
+  if curl -sk $resolve -o /dev/null --haproxy-protocol --haproxy-clientip 203.0.113.9 \
+    https://booking.test:18443/healthz; then
+    fail "a PROXY protocol header from a peer the host does not name was accepted"
+  fi
+}
+
+proxy_protocol_check() { # ADR 0129 step 2b: from a named balancer the header names the visitor
+  # This host plays the balancer, as in trusted_edge_check (whose $peer it takes): the proxy reads
+  # the PROXY protocol from exactly the address it sees this host as. A balancer that sends no header is served as
+  # itself (Caddy's policy for a named peer); X-Forwarded-For from it is not trusted. Then the
+  # header from a peer the host does not name is refused (fallback_policy reject), and the proxy
+  # is started again without the PROXY protocol.
+  export PROXY_PROTOCOL_NETWORKS="$1"
+  compose up -d --force-recreate --wait proxy
+  wait_for_proxy
+  seen="$(on_the_wire protocol_request)"
+  echo "$seen" | sed 's/^/  from a balancer with the PROXY protocol, to web: /'
+  forwarded_for="$(echo "$seen" | grep -i '^x-forwarded-for:' || true)"
+  [ "$(echo "$forwarded_for" | tr '[:upper:]' '[:lower:]')" = "x-forwarded-for: 203.0.113.9" ] \
+    || fail "from a balancer with the PROXY protocol web does not get the header's address alone: $forwarded_for"
+  seen="$(on_the_wire protocol_plain)"
+  echo "$seen" | sed 's/^/  from the same balancer without the header, to web: /'
+  forwarded_for="$(echo "$seen" | grep -i '^x-forwarded-for:' || true)"
+  [ "$(echo "$forwarded_for" | tr '[:upper:]' '[:lower:]')" = "x-forwarded-for: $1" ] \
+    || fail "a named balancer without the header is not served as itself (XFF trusted?): $forwarded_for"
+  # not a pin: a documentation address (RFC 5737) that is not this host
+  export PROXY_PROTOCOL_NETWORKS=192.0.2.250
+  compose up -d --force-recreate --wait proxy
+  wait_for_proxy
+  protocol_refused
+  echo "  a PROXY protocol header from a peer the host does not name: refused"
+  unset PROXY_PROTOCOL_NETWORKS
+  compose up -d --force-recreate --wait proxy
+  wait_for_proxy
+}
+
 proxy_document() { # proxy_document PYTHON_EXPRESSION: write the portal's proxy document as web does
   compose exec -T web python -c "
 from pathlib import Path
@@ -720,9 +774,10 @@ issuer | grep -q 'Pebble' || fail "no certificate from the ACME CA ($(issuer))"
 edge_checks
 ipv6_client_check
 trusted_edge_check
+proxy_protocol_check "$peer"
 round_trip ok pebble
 tls_check untrusted Pebble
-echo "pass 1 ok: certificate obtained over ACME, redirect, body limit, non-root, TLS versions, HSTS, a visitor's IPv6 address, a trusted edge, round trip, tls-check"
+echo "pass 1 ok: certificate obtained over ACME, redirect, body limit, non-root, TLS versions, HSTS, a visitor's IPv6 address, a trusted edge, the PROXY protocol, round trip, tls-check"
 
 # A proxy address the app does not trust: the app must say so, not report ok (ADR 0086 point 2).
 # In a subshell: an assignment in front of a shell function would outlive the call.

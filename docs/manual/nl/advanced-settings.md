@@ -198,6 +198,11 @@ op; tot die tijd zegt het blok dat, en na vernieuwen van de pagina ziet u het re
 - **Geen leesbaar rapport**: de proxy is van vóór deze release of kan zijn rapport niet
   schrijven. Tot dan is de vertrouwde rand hier niet te wijzigen.
 
+**PROXY-protocol.** De load balancers op laag 4 die het adres van de bezoeker doorgeven met het
+PROXY-protocol (`PROXY_PROTOCOL_NETWORKS`). Van hen neemt de proxy het adres uit die header; een
+header van een ander adres weigert de verbinding. Deze lijst ziet u hier alleen: de
+serverbeheerder stelt hem in.
+
 **Vertrouwde rand.** De reverse proxies, WAF's en load balancers vóór de meegeleverde proxy,
 zoals de serverbeheerder ze noemt (`PROXY_TRUSTED_NETWORKS`). Van een aangevinkt netwerk neemt
 de proxy het adres van de bezoeker uit `X-Forwarded-For`. Vink een netwerk uit en sla op om het

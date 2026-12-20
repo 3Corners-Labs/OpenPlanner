@@ -162,7 +162,8 @@ flowchart TB
   fixed address on the `edge` network, the only address `web` accepts `X-Forwarded-For` from.
   It hands web one address, the visitor's: the peer, or behind an edge named in
   `PROXY_TRUSTED_NETWORKS` the first untrusted address of its `X-Forwarded-For`, read right to
-  left (ADR 0129, the proxy as the security shell). The superuser narrows that list and
+  left, or behind a load balancer at layer 4 named in `PROXY_PROTOCOL_NETWORKS` the address of
+  its PROXY protocol header (ADR 0129, the proxy as the security shell). The superuser narrows that list and
   shortens the proxy's timeouts on *Advanced settings › Proxy*: `web` writes a validated
   document to `portal-certs`, the proxy's watcher renders it within the floors and locks of
   `proxy.env`, reloads, keeps the last good configuration when a reload fails, and writes its
