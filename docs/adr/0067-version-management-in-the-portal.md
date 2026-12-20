@@ -3,7 +3,7 @@
 Status: accepted (2026-10-30), requested by the product owner. Amends ADR 0059 (points 4 and
 6: the channel and auto-apply move from class B to class C; the updater's identity follows the
 installer mode) and ADR 0029 (a chosen version instead of "the latest"; the history comes from
-the audit log). Extends ADR 0031 and 0040 (audit filter by subject) and ADR 0048. Partly built; see `docs/adr-status.md` for what is built.
+the audit log). Extends ADR 0031 and 0040 (audit filter by subject) and ADR 0048. Built: steps 1–3 and 5 in #145, #146, #148 and #170, step 4 checked on docker01 on 2026-12-20; see *Build status*.
 Note (2026-11-05): ADR 0116 point 9 lets auto-apply be used in production when an
 `update_window` is set, and adds `update_line` and `update_window` next to the settings here.
 
@@ -106,7 +106,7 @@ trust decision of the host team, never a portal setting.
 | 1 | `update_channel` and `update_auto_apply` class C, read live by web and worker; production rule in `usable`; installer identity by mode, `--channel` removed; settings docs | #145 | merged 2026-10-30 |
 | 2 | `running_versions` and `system.version` at start-up; history from the audit log with *By*; audit filter *subject*; "changed outside the portal" notice | #146 | merged 2026-10-30 |
 | 3 | `release_listing` with notes; version picker and "Install this version"; `request_update(target)` | #148 | merged 2026-10-30 |
-| 4 | docker01: channel switched in the portal, a chosen candidate installed, history shows who | | planned |
+| 4 | docker01: channel switched in the portal, a chosen candidate installed, history shows who | #1055 | merged 2026-12-20 (checked by hand by the product owner; this PR records it) |
 | 5 | `update_check_minutes` (class C) and "Check now" (point 7); migration 0073 | #170 | merged 2026-10-30 |
 
 ## Consequences
