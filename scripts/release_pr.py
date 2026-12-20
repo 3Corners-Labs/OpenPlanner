@@ -231,7 +231,7 @@ def hotspot_section(
     if not before:
         summary = f"Not measured at {previous}: growth cannot be told."
     else:
-        summary = f"Grown since {previous}: {', '.join(grown) or 'none'}."
+        summary = f"Grown since {previous}, of the symbols listed: {', '.join(grown) or 'none'}."
     return "\n".join(lines) + f"\n\n{summary}\n\n"
 
 

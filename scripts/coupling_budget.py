@@ -46,8 +46,11 @@ Kind = Literal["afferent", "efferent"]
 
 KINDS: tuple[Kind, ...] = ("afferent", "efferent")
 
-Measures = dict[tuple[Kind, str, str], int]
-"""``(kind, path, symbol)`` to the value, ``path`` relative to the root (``app/config.py``)."""
+MeasureKey = tuple[Kind, str, str]
+"""``(kind, path, symbol)``, ``path`` relative to the root (``app/config.py``)."""
+
+Measures = dict[MeasureKey, int]
+"""Each symbol's measure to its value."""
 
 
 @dataclass(frozen=True)
@@ -97,28 +100,71 @@ def _module(path: str) -> str:
     return path.removesuffix(".py").removesuffix("/__init__").replace("/", ".")
 
 
-def _reached(tree: ast.AST, defined: Mapping[str, Mapping[str, str]]) -> set[tuple[str, str]]:
-    """Return the ``(module, name)`` symbols of ``defined`` that a tree's imports reach.
+def _absolute(module: str, node: ast.ImportFrom, is_package: bool) -> str | None:
+    """Return the module an ``ImportFrom`` names, resolving a relative one from ``module``.
 
-    ``from app.config import Settings`` reaches ``Settings`` directly; ``from app.domain import
-    errors`` or ``import app.domain.errors`` reaches every symbol of that module the tree reads
-    as an attribute (``errors.DomainError``).
+    ``module`` is the importing file's own module; for a package's ``__init__`` it is the
+    package, which is where a relative import starts from.
     """
+    if not node.level:
+        return node.module
+    parts = module.split(".")
+    base = parts if is_package else parts[:-1]
+    if node.level - 1:
+        base = base[: -(node.level - 1)]
+    return ".".join([*base, node.module] if node.module else base) or None
+
+
+def _dotted(node: ast.expr) -> str | None:
+    """Return ``a.b.c`` for a chain of names and attributes, ``None`` for anything else."""
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        head = _dotted(node.value)
+        return f"{head}.{node.attr}" if head else None
+    return None
+
+
+def _reached(
+    tree: ast.AST, path: str, defined: Mapping[str, Mapping[str, str]]
+) -> set[tuple[str, str]]:
+    """Return the ``(module, name)`` symbols of ``defined`` that a file's imports reach.
+
+    ``from app.config import Settings`` (or a relative ``from .config import Settings``) reaches
+    ``Settings`` directly. ``from app.domain import errors`` or ``import app.domain.errors``
+    reaches a symbol of that module only where the file reads it from that module
+    (``errors.DomainError``, ``app.domain.errors.DomainError``); an attribute of another object
+    with the same name does not count.
+    """
+    own = _module(path)
+    package = path.endswith("/__init__.py")
     reached: set[tuple[str, str]] = set()
-    modules: set[str] = set()
-    attributes: set[str] = set()
+    bound: dict[str, str] = {}
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module and not node.level:
-            for alias in node.names:
-                if alias.name in defined.get(node.module, {}):
-                    reached.add((node.module, alias.name))
-                modules.add(f"{node.module}.{alias.name}")
+        if isinstance(node, ast.ImportFrom):
+            module = _absolute(own, node, package)
+            for alias in node.names if module else ():
+                if alias.name in defined.get(module, {}):
+                    reached.add((module, alias.name))
+                bound[alias.asname or alias.name] = f"{module}.{alias.name}"
         elif isinstance(node, ast.Import):
-            modules.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.Attribute):
-            attributes.add(node.attr)
-    for module in modules & defined.keys():
-        reached.update((module, name) for name in attributes & defined[module].keys())
+            for alias in node.names:
+                if alias.asname:
+                    bound[alias.asname] = alias.name
+                else:
+                    bound.setdefault(alias.name.split(".")[0], alias.name.split(".")[0])
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Attribute):
+            continue
+        chain = _dotted(node.value)
+        if chain is None:
+            continue
+        head, _, rest = chain.partition(".")
+        if head not in bound:
+            continue
+        module = ".".join(filter(None, (bound[head], rest)))
+        if node.attr in defined.get(module, {}):
+            reached.add((module, node.attr))
     return reached
 
 
@@ -161,7 +207,7 @@ def measures(root: Path) -> Measures:
         defined.setdefault(_module(path), {})[node.name] = path
     users: dict[tuple[str, str], int] = {}
     for path, tree in trees.items():
-        for module, name in _reached(tree, defined):
+        for module, name in _reached(tree, path, defined):
             if defined[module][name] != path:
                 users[module, name] = users.get((module, name), 0) + 1
     found: Measures = {}
@@ -171,9 +217,7 @@ def measures(root: Path) -> Measures:
     return found
 
 
-def hotspots(
-    found: Mapping[tuple[Kind, str, str], int], top: int = 10
-) -> dict[Kind, list[Hotspot]]:
+def hotspots(found: Mapping[MeasureKey, int], top: int = 10) -> dict[Kind, list[Hotspot]]:
     """Return the ``top`` symbols of each measure, highest first.
 
     Args:

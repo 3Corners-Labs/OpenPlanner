@@ -514,7 +514,7 @@ def test_the_hotspot_section_lists_both_measures_and_names_what_grew() -> None:
     assert "| afferent | `DomainError` | `app/domain/errors.py` | 30 | 30 |" in section
     assert "| afferent | `Clock` | `app/domain/ports.py` | 12 | – |" in section
     assert "| efferent | `create_app` | `app/main.py` | 200 | 180 |" in section
-    assert "Grown since v0.6.0: `create_app` (efferent, +20)." in section
+    assert "Grown since v0.6.0, of the symbols listed: `create_app` (efferent, +20)." in section
 
 
 def test_without_a_measure_at_the_last_release_growth_is_not_claimed() -> None:
