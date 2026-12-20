@@ -17,7 +17,8 @@ number is here and tested in ``tests/scripts/test_release_pr.py``:
   template filled in, to ``FILE``.
 - ``tag-check --version X.Y.Z [--ref release/X.Y]``: finds the squash-merged release PR on
   ``origin/main`` (or on the version's own line), checks that
-  ``pyproject.toml`` at that commit says the version and that the tag does not exist yet, and
+  ``pyproject.toml`` at that commit says the version, that no release note is left waiting
+  there (ADR 0144) and that the tag does not exist yet, and
   prints ``commit=``, ``number=`` and the tag ``message=`` (who dispatched, when) for the tag
   step (ADR 0052 points 3 and 4).
 
@@ -270,8 +271,9 @@ def release_commit(version: str, branch: str = "origin/main") -> tuple[str, str]
     """Return the merge commit and PR number of ``chore(release): vX.Y.Z`` on ``branch``.
 
     Raises:
-        ValueError: The release PR is not merged on ``branch``, or ``pyproject.toml`` at that
-            commit says another version.
+        ValueError: The release PR is not merged on ``branch``, ``pyproject.toml`` at that
+            commit says another version, or release notes are still waiting there (a change
+            merged while the release PR was open; ADR 0144).
     """
     pattern = re.compile(rf"^chore\(release\): v{re.escape(version)} \(#(\d+)\)$")
     for line in git("log", branch, "--first-parent", "--format=%H %s").splitlines():
@@ -283,6 +285,13 @@ def release_commit(version: str, branch: str = "origin/main") -> tuple[str, str]
     project = _PYPROJECT_VERSION.search(git("show", f"{sha}:pyproject.toml"))
     if not project or project.group(0) != f'version = "{version}"':
         raise ValueError(f"pyproject.toml at {sha[:12]} does not say {version}")
+    left = release_notes.waiting(sha)
+    if left:
+        raise ValueError(
+            f"{len(left)} release note file(s) merged while the release PR was open are still "
+            f"in {release_notes.NOTES / release_notes.UNRELEASED}/ at {sha[:12]}: run the "
+            f"release PR step for {version} again, merge it, then tag"
+        )
     return sha, found.group(1)
 
 

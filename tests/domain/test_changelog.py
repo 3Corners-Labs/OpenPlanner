@@ -102,6 +102,23 @@ def test_release_turns_the_unreleased_section_into_the_release() -> None:
     assert split(released)[1][1].version == Version(0, 7, 0)
 
 
+def test_a_release_prepared_again_adds_to_its_section() -> None:
+    """A second release PR for the same version: one section, the new lines at its end."""
+    text = (
+        "# Changelog\n\n## Unreleased\n\n### Fixed\n\n- Late.\n\n"
+        "## 0.7.0 (2026-12-19)\n\n### New\n\n- First.\n\n## 0.6.0 (2026-11-14)\n\n- Old.\n"
+    )
+
+    released = release(text, "0.7.0", "2026-12-21")
+
+    assert released == (
+        "# Changelog\n\n## Unreleased\n\n"
+        "## 0.7.0 (2026-12-21)\n\n### New\n\n- First.\n\n### Fixed\n\n- Late.\n\n"
+        "## 0.6.0 (2026-11-14)\n\n- Old.\n"
+    )
+    assert [s.version for s in split(released)[1]] == [None, Version(0, 7, 0), Version(0, 6, 0)]
+
+
 def test_release_needs_an_unreleased_section() -> None:
     with pytest.raises(ValueError, match="no `## Unreleased`"):
         release("# Changelog\n\n## 0.6.0 (2026-11-14)\n", "0.7.0", "2026-12-19")

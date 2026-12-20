@@ -42,8 +42,9 @@ nothing and reads only GitHub (ADR 0087, ADR 0110) and is deployed at minor rele
    round). The list is closed (`app.domain.release_notes.Kind`); a seventh kind is a change to
    this ADR.
 3. **The rule is checked.** CI refuses a pull request whose title is `feat`, `fix`, `security`
-   or `perf` (any scope except `deps`) when it adds or changes no note, unless its description
-   says `Release note: none (reason)`. The step reads the title and the description as they
+   or `perf` (any scope except `deps`) when it adds no note file, unless its description
+   says `Release note: none (reason)`. Only a new file counts, because a file is filed under
+   the candidate that first carried it (point 5). The step reads the title and the description as they
    are at that moment, so a run started again sees a reason that was added after a failure.
    The merge queue reads the files only: it has no title to judge. Every file is parsed strictly in the same job: an
    unknown key, a missing language, a text over 400 characters or a wrong file name fails.
@@ -54,17 +55,25 @@ nothing and reads only GitHub (ADR 0087, ADR 0110) and is deployed at minor rele
    release's section in `CHANGELOG.md`. The changelog stays, generated from the notes from
    0.7.0 on; nobody writes in it by hand any more. A release on `main` takes over the notes
    files of the maintenance lines' releases, as it takes over their changelog sections.
+   A change that merges while the release pull request is open leaves its note behind in
+   `unreleased/`: the tag step (`tag-check`) refuses a release commit that still has such
+   files, and the release pull request is prepared again. A release that is prepared a second
+   time keeps the notes its file has and gets the new ones after them, in its file and in its
+   changelog section.
 5. **The candidate that first carried a note comes from git, not from the author.** Which
    candidate a note belongs to is the first tag at or after the commit that added its file
    (`scripts/release_notes.py stamps`). Nobody numbers anything by hand, and a pull request
-   that waits a day in the queue is still filed under the right candidate. The image carries
+   that waits a day in the queue is still filed under the right candidate. A merge without a
+   tag of its own belongs to the next candidate, also when that candidate's commit adds no
+   file. The image carries
    the result as `docs/release-notes/stamps.json`, written in its build; the website computes
    it in its own build.
 6. **The candidate says it on GitHub.** The pre-release of a candidate opens with its notes:
    a comment block `<!-- openplanner-release-notes/1 {…} -->` with both languages for
    programs, and the English lines for readers. A release's text opens the same way. The steps
-   that write it never fail a release: without notes the text is what it was, and a block over
-   60,000 characters is left out, because GitHub refuses a release text over 125,000.
+   that write it never fail a release: without notes the text is what it was, a block over
+   60,000 characters is left out and the reader's lines stop at 30,000 with a last line that
+   counts the rest, because GitHub refuses a release text over 125,000.
 7. **A public page.** `https://openplanner.nl/release-notes/` (Dutch) and
    `/en/release-notes/` list every release and every candidate of the release in the making,
    newest first, each with its date, its notes by kind, a heading that can be linked to
@@ -72,7 +81,10 @@ nothing and reads only GitHub (ADR 0087, ADR 0110) and is deployed at minor rele
    `scripts/build_site.py`. Because the website is deployed at minor releases only, the page's
    script adds the candidates and releases that were published after the build, from the
    comment blocks of point 6, through the one request to the GitHub API that the site already
-   makes (ADR 0110). It inserts text nodes only and builds every link itself. Without scripts
+   makes (ADR 0110). It inserts text nodes only and builds every link itself. A candidate of
+   a version that is released gets no heading: its notes are with the release, the candidates
+   the build still listed of it are taken away when the release arrives, and a link to such a
+   candidate (the portal's, from before the release) goes to the release. Without scripts
    the page shows what the build knew. One request returns the newest hundred releases: in a
    cycle with more candidates than that since the last deploy, the oldest of them appear with
    the next deploy.
@@ -85,7 +97,7 @@ nothing and reads only GitHub (ADR 0087, ADR 0110) and is deployed at minor rele
    address of the page is a setting; without it only the GitHub link is shown. The English
    reader lines of point 6 also arrive in the notes that the screen already shows.
 10. **History is filled once.** The releases 0.1.0 to 0.6.0 get a notes file written from their
-    changelog sections, and the candidates of 0.7.0 so far (rc.14 to rc.86) get notes with
+    changelog sections, and the candidates of 0.7.0 so far (rc.14 to rc.104) get notes with
     their candidate and date written in the file (`since`, `date`, `pr`), because git cannot
     place a file that was added afterwards. Their hand-written changelog text stays.
 
@@ -126,7 +138,7 @@ nothing and reads only GitHub (ADR 0087, ADR 0110) and is deployed at minor rele
 | Step | What | PR | State |
 |---|---|---|---|
 | 0 | ADR accepted | #PRNUM | merged |
-| 1 | `app/domain/release_notes.py`, `app/adapters/release_notes.py`, `scripts/release_notes.py` (`check`, `stamps`, `announce`), the CI rule, the release pull request gathering the notes, the candidate's and the release's text, the public page with its live part, *Help → Release notes*, the links on *Version management*, the setting `release_notes_url`, the notes of 0.1.0 to 0.6.0 and of rc.14 to rc.86, the manual topics | #PRNUM | merged |
+| 1 | `app/domain/release_notes.py`, `app/adapters/release_notes.py`, `scripts/release_notes.py` (`check`, `stamps`, `announce`), the CI rule, the release pull request gathering the notes, the candidate's and the release's text, the public page with its live part, *Help → Release notes*, the links on *Version management*, the setting `release_notes_url`, the notes of 0.1.0 to 0.6.0 and of rc.14 to rc.104, the manual topics | #PRNUM | merged |
 
 The public page appears with the first deploy of the website after this merge: the release of
 0.7.0 (ADR 0113), or a deploy by hand before it.

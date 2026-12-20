@@ -194,6 +194,22 @@ def test_the_release_commit_is_the_squash_merged_release_pr(git: Git, released: 
     assert release_commit("0.4.0", "main") == (sha, "12")
 
 
+def test_a_release_commit_with_notes_left_waiting_is_not_tagged(git: Git, released: Path) -> None:
+    """ADR 0144: a note that merged while the release PR was open must not stay behind."""
+    note = released / "docs/release-notes/unreleased/late.toml"
+    note.parent.mkdir(parents=True)
+    note.write_text('[[note]]\nkind = "fixed"\nnl = "Laat."\nen = "Late."\n')
+    commit_all(git, "fix: late (#11)")
+    _merge_release(git, released, "0.4.0", PYPROJECT.replace("0.3.0", "0.4.0"), 12)
+
+    with pytest.raises(ValueError, match="1 release note file.*run the release PR step"):
+        release_commit("0.4.0", "main")
+
+    note.unlink()
+    sha = _merge_release(git, released, "0.4.0", PYPROJECT.replace("0.3.0", "0.4.0"), 13)
+    assert release_commit("0.4.0", "main") == (sha, "13")
+
+
 def test_a_release_pr_that_is_not_merged_or_says_another_version_is_refused(
     git: Git, released: Path
 ) -> None:

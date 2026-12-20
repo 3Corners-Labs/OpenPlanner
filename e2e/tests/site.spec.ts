@@ -52,6 +52,24 @@ const RELEASES = [
     prerelease: false,
     draft: false,
   },
+  // A release with its notes, and one of its candidates: after the release the notes are with the
+  // version itself, so the candidate gets no heading and a link to it goes to the release.
+  {
+    tag_name: 'v8.9.0',
+    html_url: 'https://github.com/3Corners-Labs/OpenPlanner/releases/tag/v8.9.0',
+    published_at: '2029-12-01T10:00:00Z',
+    prerelease: false,
+    draft: false,
+    body: '<!-- openplanner-release-notes/1 {"notes":[{"kind":"new","nl":"Iets nieuws.","en":"Something new.","pr":70}]} -->\n',
+  },
+  {
+    tag_name: 'v8.9.0-rc.2',
+    html_url: 'https://github.com/3Corners-Labs/OpenPlanner/releases/tag/v8.9.0-rc.2',
+    published_at: '2029-11-30T10:00:00Z',
+    prerelease: true,
+    draft: false,
+    body: '<!-- openplanner-release-notes/1 {"notes":[{"kind":"new","nl":"Iets nieuws.","en":"Something new.","pr":70}]} -->\n',
+  },
 ];
 
 // A page of this size under three browsers and axe is slow on a loaded machine; the walks press real keys.
@@ -292,6 +310,15 @@ for (const site of SITE_NOTES_PAGES) {
     test('a link to a version that was added just now lands on it', async ({ page }) => {
       await page.goto(`${SITE_URL}${site.path}#${LIVE}`, { waitUntil: 'networkidle' });
       await expect(liveEntry(page)).toBeInViewport();
+    });
+
+    test('a candidate of a released version has no heading, and a link to it lands on the release', async ({ page }) => {
+      await page.goto(`${SITE_URL}${site.path}#v8.9.0-rc.2`, { waitUntil: 'networkidle' });
+      await expect(page.locator('article[id="v8.9.0-rc.2"]')).toHaveCount(0);
+      await expect(page.locator('[data-notes-toc] a[href="#v8.9.0-rc.2"]')).toHaveCount(0);
+      const release = page.locator('article[id="v8.9.0"]');
+      await expect(release.locator('li')).toContainText(site.locale === 'nl' ? 'Iets nieuws.' : 'Something new.');
+      await expect(release).toBeInViewport();
     });
 
     test('keyboard: the skip link comes first, the list of versions leads to a version', async ({ page }) => {

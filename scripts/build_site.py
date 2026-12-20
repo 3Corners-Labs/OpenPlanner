@@ -71,6 +71,19 @@ def parse_releases(raw: list[dict[str, Any]]) -> Releases:
     Returns:
         The latest stable release, the latest pre-release and the first five entries.
     """
+    # Newest first by the moment of publication: several candidates come out on one day, and
+    # their tags do not sort as text (rc.99 against rc.104).
+    published = sorted(
+        (
+            item
+            for item in raw
+            if not item.get("draft")
+            and item.get("published_at")
+            and str(item["html_url"]).startswith(REPOSITORY + "/releases/")
+        ),
+        key=lambda item: str(item["published_at"]),
+        reverse=True,
+    )
     releases = [
         Release(
             tag=str(item["tag_name"]),
@@ -78,13 +91,9 @@ def parse_releases(raw: list[dict[str, Any]]) -> Releases:
             url=str(item["html_url"]),
             prerelease=bool(item.get("prerelease")),
         )
-        for item in raw
-        if not item.get("draft")
-        and item.get("published_at")
-        and str(item["html_url"]).startswith(REPOSITORY + "/releases/")
+        for item in published
     ]
     releases = list({r.tag: r for r in releases}.values())
-    releases.sort(key=lambda r: (r.date, r.tag), reverse=True)
     latest = next((r for r in releases if not r.prerelease), None)
     candidate = next((r for r in releases if r.prerelease), None)
     return Releases(latest=latest, candidate=candidate, recent=releases[:RECENT])

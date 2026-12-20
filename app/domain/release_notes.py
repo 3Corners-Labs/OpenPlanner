@@ -46,6 +46,10 @@ MAX_BLOCK = 60_000
 """Most characters of that block: GitHub refuses a release text over 125,000 characters, and
 the block shares it with the reader's lines and GitHub's own list of pull requests."""
 
+MAX_LINES = 30_000
+"""Most characters of the reader's lines in that text; what does not fit is counted in a last
+line. Together with ``MAX_BLOCK`` this leaves GitHub's own list a quarter of the text."""
+
 _FRAGMENT = re.compile(r"[a-z0-9][a-z0-9-]{0,79}\.toml")
 _FILE_KEYS = frozenset({"version", "released", "note"})
 _NOTE_KEYS = frozenset({"kind", "nl", "en", "pr", "since", "date"})
@@ -226,7 +230,7 @@ def _note(raw: object, where: str) -> Note:
     if unknown:
         raise NoteError(f"{where} has an unknown key: {', '.join(unknown)}")
     kind = raw.get("kind")
-    if kind not in set(Kind):
+    if not isinstance(kind, str) or kind not in set(Kind):
         raise NoteError(f"{where}: kind must be one of {', '.join(Kind)}")
     pr = raw.get("pr")
     if pr is not None and (isinstance(pr, bool) or not isinstance(pr, int) or pr < 1):
@@ -442,8 +446,9 @@ def announcement(notes: Sequence[Note]) -> str:
     A reader sees the English lines. The comment above them carries every note in both
     languages as JSON, which the public website reads to show a release it was not built
     with; ``<``, ``>`` and ``&`` are escaped, so no text can close the comment. A block over
-    ``MAX_BLOCK`` is left out, because the release must not fail on its text: the website
-    then shows that version from its next build.
+    ``MAX_BLOCK`` is left out and the lines stop at ``MAX_LINES`` (a last line counts the
+    rest), because the release must not fail on its text: the website then shows that
+    version from its next build.
     """
     if not notes:
         return ""
@@ -458,5 +463,13 @@ def announcement(notes: Sequence[Note]) -> str:
         for kind, group in Entry(None, None, tuple(notes)).groups
         for note in group
     ]
+    shown: list[str] = []
+    size = 0
+    for line in lines:
+        size += len(line) + 1
+        if size > MAX_LINES:
+            shown.append(f"- and {len(lines) - len(shown)} more, in `docs/release-notes/`")
+            break
+        shown.append(line)
     block = f"<!-- {FORMAT} {packed} -->\n" if len(packed) <= MAX_BLOCK else ""
-    return f"{block}## Release notes\n\n" + "\n".join(lines) + "\n"
+    return f"{block}## Release notes\n\n" + "\n".join(shown) + "\n"

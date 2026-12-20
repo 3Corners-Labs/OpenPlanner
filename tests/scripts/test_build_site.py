@@ -105,6 +105,27 @@ def test_parse_releases_picks_latest_candidate_and_recent_and_skips_drafts_and_f
     assert releases.latest.date == "2026-10-20"
 
 
+def test_candidates_of_one_day_are_ordered_by_their_moment_not_by_their_tag() -> None:
+    """Several candidates come out on one day; as text rc.99 would sort above rc.104."""
+
+    def item(number: int, at: str) -> dict[str, object]:
+        tag = f"v0.7.0-rc.{number}"
+        url = f"https://github.com/3Corners-Labs/OpenPlanner/releases/tag/{tag}"
+        return {"tag_name": tag, "html_url": url, "published_at": at, "prerelease": True}
+
+    releases = parse_releases(
+        [
+            item(99, "2026-12-20T09:00:00Z"),
+            item(104, "2026-12-20T17:00:00Z"),
+            item(100, "2026-12-20T11:00:00Z"),
+        ]
+    )
+
+    assert releases.candidate is not None
+    assert releases.candidate.tag == "v0.7.0-rc.104"
+    assert [r.tag for r in releases.recent] == ["v0.7.0-rc.104", "v0.7.0-rc.100", "v0.7.0-rc.99"]
+
+
 def test_both_locales_have_the_same_keys() -> None:
     def keys(value: object, prefix: str = "") -> set[str]:
         if isinstance(value, dict):

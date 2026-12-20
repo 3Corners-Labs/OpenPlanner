@@ -117,9 +117,11 @@
       .then(function (got) {
         var seen = {};
         var all = (got[0] || []).concat(got[1] ? [got[1]] : []).filter(pick).map(function (i) {
-          return { tag: i.tag_name, date: String(i.published_at).slice(0, 10), url: i.html_url, pre: !!i.prerelease };
+          var at = String(i.published_at);
+          return { tag: i.tag_name, at: at, date: at.slice(0, 10), url: i.html_url, pre: !!i.prerelease };
         }).filter(function (r) { return seen[r.tag] ? false : (seen[r.tag] = true); });
-        all.sort(function (a, b) { return (b.date + b.tag).localeCompare(a.date + a.tag); });
+        // By the moment of publication: several candidates a day, and rc.99 is not after rc.104.
+        all.sort(function (a, b) { return b.at < a.at ? -1 : (b.at > a.at ? 1 : 0); });
         if (!all.length) { return; }
         fill(releases.querySelector('[data-release="latest"]'), all.filter(function (r) { return !r.pre; })[0]);
         fill(releases.querySelector('[data-release="candidate"]'), all.filter(function (r) { return r.pre; })[0]);
@@ -252,11 +254,43 @@
       });
       list.insertBefore(node, later);
     };
+    // A candidate of a version that is released has no heading of its own: its notes are
+    // with the release. A link to it (the portal's, from before the release) goes there.
+    var released = function (tag) {
+      var m = VERSION.exec(tag);
+      return m && m[4] ? "v" + m[1] + "." + m[2] + "." + m[3] : "";
+    };
+    var landed = false;
+    var land = function () {
+      var wanted = window.location.hash.slice(1);
+      if (landed || !VERSION.test(wanted)) { return; }
+      var target = document.getElementById(wanted) ||
+        (released(wanted) ? document.getElementById(released(wanted)) : null);
+      if (target && (added.indexOf(target.id) !== -1 || target.id !== wanted)) {
+        landed = true;
+        target.scrollIntoView();
+      }
+    };
+    // The candidates the build still listed of a version that is released by now.
+    var retire = function (tag) {
+      Array.prototype.slice.call(notes.querySelectorAll("article[data-version]")).forEach(function (box) {
+        if (released("v" + box.getAttribute("data-version")) !== tag) { return; }
+        var item = toc && toc.querySelector('a[href="#' + box.id + '"]');
+        if (item) { toc.removeChild(item.parentNode); }
+        notes.removeChild(box);
+      });
+    };
+    land();
     ask("?per_page=100").then(function (got) {
-      (got || []).filter(pick).forEach(function (i) {
+      var picked = (got || []).filter(pick);
+      var out = {};
+      picked.forEach(function (i) { if (!i.prerelease) { out[i.tag_name] = true; } });
+      picked.forEach(function (i) {
         var key = rank(i.tag_name);
         var found = read(i.body);
         if (!key || !found.length || document.getElementById(i.tag_name)) { return; }
+        var base = i.prerelease ? released(i.tag_name) : "";
+        if (base && (out[base] || document.getElementById(base))) { return; }
         // The address is built here, not taken from the answer: the tag passed VERSION.
         var day = String(i.published_at).slice(0, 10);
         var r = {
@@ -274,6 +308,7 @@
         var waiting = toc && toc.querySelector('a[href="#unreleased"]');
         if (waiting) { toc.removeChild(waiting.parentNode); }
         added.push(r.tag);
+        if (!r.pre) { retire(r.tag); }
         place(notes, entry(r), key, function (child) {
           return child.getAttribute("data-version") ? rank("v" + child.getAttribute("data-version")) : null;
         });
@@ -287,8 +322,7 @@
         }
       });
       // A link from the portal names a version: go to it when it was added just now.
-      var wanted = window.location.hash.slice(1);
-      if (added.indexOf(wanted) !== -1) { document.getElementById(wanted).scrollIntoView(); }
+      land();
     }).catch(function () { /* the notes built into the page stay */ });
   }
 

@@ -2370,10 +2370,16 @@ nothing reads a verdict there.
 *Run workflow* on `main` with `step = tag` and `version = X.Y.Z`. The job:
 
 1. finds the merged `chore(release): vX.Y.Z (#NN)` on `main`, checks that `pyproject.toml` at
-   that commit says `X.Y.Z` and that the tag does not exist yet;
+   that commit says `X.Y.Z`, that no release note is left in `docs/release-notes/unreleased/`
+   there and that the tag does not exist yet;
 2. sets the annotated tag `vX.Y.Z` on that commit with the message
    `vX.Y.Z: tagged on the instruction of <your login> on <date>` and pushes it; `main.yml`
    takes over.
+
+If the job says that release notes are still waiting, a change with a note merged while the
+release PR was open (ADR 0144). Run step 2 again for the same version: the new release PR adds
+those notes to `docs/release-notes/X.Y.Z.toml` and to the release's changelog section. Merge
+it, then run this step again; the tag goes on the newest release commit.
 
 Before a minor or major release (`vX.Y.0`), the site goes live with the tag (ADR 0113), so read
 the README's opening and *What it does today* against `site/content/{nl,en}.json` (hero,

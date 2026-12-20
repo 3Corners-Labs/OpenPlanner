@@ -9,6 +9,7 @@ import pytest
 from app.domain.release_notes import (
     FORMAT,
     HEADINGS,
+    MAX_BLOCK,
     MAX_NOTES,
     MAX_TEXT,
     Entry,
@@ -120,6 +121,7 @@ def test_a_date_may_be_written_as_text() -> None:
             "note 1: kind must be one of upgrade, new",
         ),
         ('[[note]]\nnl = "a"\nen = "b"\n', "kind must be one of"),
+        ('[[note]]\nkind = ["new"]\nnl = "a"\nen = "b"\n', "kind must be one of"),
         ('[[note]]\nkind = "fixed"\nen = "b"\n', "note 1: nl is missing"),
         ('[[note]]\nkind = "fixed"\nnl = "a"\nen = "  "\n', "note 1: en is missing"),
         ('[[note]]\nkind = "fixed"\nnl = 4\nen = "b"\n', "note 1: nl is missing"),
@@ -453,4 +455,8 @@ def test_an_announcement_too_long_for_github_leaves_the_data_out() -> None:
 
     assert text.startswith("## Release notes\n\n- **Fixed:** eee")
     assert "<!--" not in text
-    assert text.count("\n- **Fixed:**") == 100
+    # The reader's lines stop at their own limit too; the last line counts what is left out.
+    shown = text.count("\n- **Fixed:**")
+    assert 0 < shown < 100
+    assert text.endswith(f"\n- and {100 - shown} more, in `docs/release-notes/`\n")
+    assert len(text) < MAX_BLOCK

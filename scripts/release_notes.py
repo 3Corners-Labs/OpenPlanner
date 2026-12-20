@@ -6,7 +6,7 @@ shape: ``app.domain.release_notes``). This script is what the workflows and the 
 - ``check [--base REF (--pull FILE | --title TITLE)]``: every file is readable; with a base
   and a title also the rule of ADR 0144: a pull request that changes what an installation
   does (``feat``, ``fix``, ``security``, ``perf``; not a dependency update, scope ``deps``)
-  adds or changes a note, or says in its description ``Release note: none (reason)``.
+  adds a note file, or says in its description ``Release note: none (reason)``.
   ``--pull`` is the pull request as GitHub's API gives it now (``title``, ``body``), so a
   run that is started again reads a description that was changed after the first one.
 - ``stamps --out FILE [--next X.Y.Z-rc.N]``: which release candidate first carried each
@@ -16,7 +16,8 @@ shape: ``app.domain.release_notes``). This script is what the workflows and the 
   the notes in the form the public website reads; empty when the version has no notes.
 
 ``freeze`` is the release's step (``scripts/release_pr.py prepare``): it gathers the unreleased
-files into ``docs/release-notes/X.Y.Z.toml`` and removes them. Nothing here pushes or tags.
+files into ``docs/release-notes/X.Y.Z.toml`` and removes them; ``waiting`` is what its tag
+step asks, so that no release is tagged with notes left behind. Nothing here pushes or tags.
 """
 
 import argparse
@@ -58,9 +59,13 @@ def waived(description: str) -> bool:
 
 
 def changed_notes(base: str) -> list[str]:
-    """Return the unreleased files added or changed from ``base`` to ``HEAD``."""
+    """Return the unreleased files added from ``base`` to ``HEAD``.
+
+    Only a new file counts: a file belongs to the candidate that first carried it, so a note
+    appended to an older file would be filed under that older candidate.
+    """
     folder = (NOTES / UNRELEASED).as_posix()
-    names = git("diff", "--name-only", "--diff-filter=AM", f"{base}...HEAD", "--", folder)
+    names = git("diff", "--name-only", "--diff-filter=A", f"{base}...HEAD", "--", folder)
     return [name for name in names.splitlines() if name.endswith(".toml")]
 
 
@@ -69,7 +74,9 @@ def stamps_from(log: str, coming: Version | None) -> dict[str, Stamp]:
 
     Args:
         log: Newest commit first, one record per commit: a NUL, then the commit day, the
-            decorations and the subject separated by tabs, then the files the commit added.
+            decorations and the subject separated by tabs, then the files the commit touched
+            as ``git log --name-status`` gives them (``A<tab>path`` for an added file). Every
+            commit is in it, also one that adds nothing: its tag still counts.
         coming: The candidate being built from the newest commit, which has no tag yet.
 
     Returns:
@@ -79,7 +86,7 @@ def stamps_from(log: str, coming: Version | None) -> dict[str, Stamp]:
     found: dict[str, Stamp] = {}
     version, day = coming, None
     for record in log.split("\0")[1:]:
-        head, _, added = record.partition("\n")
+        head, _, touched = record.partition("\n")
         committed, decorations, subject = (head.split("\t") + ["", ""])[:3]
         if day is None:
             day = date.fromisoformat(committed)
@@ -88,8 +95,9 @@ def stamps_from(log: str, coming: Version | None) -> dict[str, Stamp]:
             version, day = tagged[0], date.fromisoformat(committed)
         pull = _PULL.search(subject)
         prefix = f"{(NOTES / UNRELEASED).as_posix()}/"
-        for path in added.splitlines():
-            if version is None or day is None:
+        for line in touched.splitlines():
+            status, _, path = line.partition("\t")
+            if version is None or day is None or status != "A":
                 continue
             if path.startswith(prefix) and path.endswith(".toml"):
                 number = int(pull.group(1)) if pull else None
@@ -107,8 +115,7 @@ def stamps(coming: Version | None = None) -> dict[str, Stamp]:
         "log",
         "--first-parent",
         "--no-renames",
-        "--diff-filter=A",
-        "--name-only",
+        "--name-status",
         "--format=%x00%cs%x09%D%x09%s",
         commits,
     )
@@ -118,9 +125,13 @@ def stamps(coming: Version | None = None) -> dict[str, Stamp]:
 def freeze(version: str, released: str) -> str:
     """Gather the unreleased notes into the file of release ``version`` and remove their files.
 
+    A release that is prepared a second time, because a change merged while its pull request
+    was open, keeps the notes its file already has and gets the new ones after them.
+
     Returns:
-        The notes as the body of the release's ``CHANGELOG.md`` section; empty when nothing
-        was written since the last release, and then no file is made.
+        The notes gathered now as the body of the release's ``CHANGELOG.md`` section; empty
+        when nothing was written since the last release (or since the release was prepared
+        before), and then no file is made or changed.
     """
     number = Version.parse_release(version)
     # What merged after the last candidate ships first in the release itself.
@@ -128,11 +139,24 @@ def freeze(version: str, released: str) -> str:
     if not notes:
         return ""
     ordered = sorted(notes, key=lambda note: (note.since is None, note.since))
-    file = Notes(number, date.fromisoformat(released), tuple(ordered))
-    (NOTES / f"{version}.toml").write_text(release_notes.dump(file), encoding="utf-8")
-    for path in (NOTES / UNRELEASED).glob("*.toml"):
-        path.unlink()
+    path = NOTES / f"{version}.toml"
+    earlier = release_notes.parse(path.read_text(encoding="utf-8")).notes if path.exists() else ()
+    file = Notes(number, date.fromisoformat(released), (*earlier, *ordered))
+    path.write_text(release_notes.dump(file), encoding="utf-8")
+    for fragment in (NOTES / UNRELEASED).glob("*.toml"):
+        fragment.unlink()
     return release_notes.changelog(ordered)
+
+
+def waiting(commit: str) -> list[str]:
+    """Return the unreleased note files in the tree of ``commit``.
+
+    A release's commit has none: its pull request gathered them. One that has some took a
+    change in while the pull request was open; the release is prepared again before its tag.
+    """
+    folder = (NOTES / UNRELEASED).as_posix()
+    names = git("ls-tree", "-r", "--name-only", commit, "--", folder)
+    return [name for name in names.splitlines() if name.endswith(".toml")]
 
 
 def notes_of(version: Version) -> tuple[Note, ...]:

@@ -99,11 +99,19 @@ def split(text: str) -> tuple[str, tuple[Section, ...]]:
     return "".join(head), tuple(Section(v, d, "".join(body)) for v, d, body in sections)
 
 
+def _joined(title: str, *bodies: str) -> str:
+    """Return one section: its heading, then the bodies that have text, a blank line between."""
+    parts = [title, *(body.strip() for body in bodies if body.strip())]
+    return "\n\n".join(parts) + "\n\n"
+
+
 def release(text: str, version: str, released: str) -> str:
     """Return ``text`` with its unreleased section released as ``version`` on ``released``.
 
     The section's heading becomes ``heading(version, released)`` and a fresh, empty
-    ``## Unreleased`` goes above it.
+    ``## Unreleased`` goes above it. A release that has its section already, because it is
+    prepared a second time, keeps that section and gets what is unreleased now at its end,
+    under the new date.
 
     Raises:
         ValueError: The changelog has no unreleased section.
@@ -112,9 +120,17 @@ def release(text: str, version: str, released: str) -> str:
     for index, section in enumerate(sections):
         if section.version is None:
             body = section.text.partition("\n")[2]
-            done = f"{UNRELEASED}\n\n{heading(version, released)}\n{body}"
-            rest = "".join(s.text for s in sections[index + 1 :])
-            return head + "".join(s.text for s in sections[:index]) + done + rest
+            before = "".join(s.text for s in sections[:index])
+            later = sections[index + 1 :]
+            number = Version.parse_release(version)
+            if not any(s.version == number for s in later):
+                done = f"{UNRELEASED}\n\n{heading(version, released)}\n{body}"
+                return head + before + done + "".join(s.text for s in later)
+            rest = "".join(
+                _joined(heading(version, released), s.body, body) if s.version == number else s.text
+                for s in later
+            )
+            return f"{head}{before}{UNRELEASED}\n\n{rest}".rstrip("\n") + "\n"
     raise ValueError("CHANGELOG.md has no `## Unreleased` heading")
 
 

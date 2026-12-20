@@ -17,6 +17,7 @@ from scripts.release_notes import (
     notes_of,
     stamps,
     stamps_from,
+    waiting,
     waived,
 )
 from tests.support.git_repository import Git, commit_all
@@ -136,12 +137,18 @@ def test_the_check_reads_every_file_and_holds_the_rule(
     assert "::error::broken.toml: unknown key: kind" in capsys.readouterr().err
 
 
-def test_a_changed_note_counts_and_another_file_does_not(cycle: Path, git: Git) -> None:
+def test_a_new_note_file_counts_and_a_reworded_or_other_file_does_not(
+    cycle: Path, git: Git
+) -> None:
+    """A file is filed under the candidate that first carried it, so only a new file counts."""
     _write(cycle, "first.toml", _note("new", "First, reworded."))
     (cycle / NOTES / "README.md").write_text("# notes\n")
     commit_all(git, "fix: reword")
+    assert changed_notes("HEAD^1") == []
 
-    assert changed_notes("HEAD^1") == ["docs/release-notes/unreleased/first.toml"]
+    _write(cycle, "fourth.toml", _note("fixed", "Fourth."))
+    commit_all(git, "fix: the fourth")
+    assert changed_notes("HEAD^1") == ["docs/release-notes/unreleased/fourth.toml"]
 
 
 # The candidates, from git.
@@ -162,6 +169,25 @@ def test_what_merged_after_the_last_tag_belongs_to_the_candidate_being_built(cyc
     assert len(found) == 3
 
 
+def test_a_tag_on_a_commit_that_adds_no_file_still_counts(git: Git, tmp_path: Path) -> None:
+    """Most candidates are tagged on a merge that only changes files: the tag still counts."""
+    (tmp_path / "CHANGELOG.md").write_text("# Changelog\n")
+    commit_all(git, "chore(release): v0.6.0 (#10)")
+    git("tag", "-a", "v0.6.0", "-m", "v0.6.0")
+    _write(tmp_path, "first.toml", _note())
+    commit_all(git, "fix: the first (#11)")
+    (tmp_path / "CHANGELOG.md").write_text("# Changelog\n\nReworded.\n")
+    commit_all(git, "docs: reword (#12)")
+    git("tag", "-a", "v0.7.0-rc.1", "-m", "candidate")
+    (tmp_path / "CHANGELOG.md").write_text("# Changelog\n\nReworded again.\n")
+    commit_all(git, "docs: reword again (#13)")
+    git("tag", "-a", "v0.7.0-rc.2", "-m", "candidate")
+
+    assert stamps() == {"first.toml": Stamp(Version(0, 7, 0, 1), date.today(), 11)}
+    assert [note.en for note in notes_of(Version(0, 7, 0, 1))] == ["Fixed."]
+    assert notes_of(Version(0, 7, 0, 2)) == ()
+
+
 def test_a_repository_without_a_release_reads_its_whole_history(git: Git, tmp_path: Path) -> None:
     _write(tmp_path, "first.toml", _note())
     commit_all(git, "feat: the first (#1)")
@@ -173,11 +199,12 @@ def test_a_repository_without_a_release_reads_its_whole_history(git: Git, tmp_pa
 def test_the_log_is_read_newest_first() -> None:
     log = (
         "\0"
-        + "2026-12-22\tHEAD -> main\tfeat: newest (#5)\n\ndocs/release-notes/unreleased/e.toml\n"
+        + "2026-12-22\tHEAD -> main\tfeat: newest (#5)\n\nA\tdocs/release-notes/unreleased/e.toml\n"
         "\0" + "2026-12-21\ttag: v0.7.0-rc.3, tag: v0.7.0-rc.2, origin/x\tfix: d (#4)\n\n"
-        "docs/release-notes/unreleased/d.toml\napp/x.py\ndocs/release-notes/0.6.0.toml\n"
-        "\0" + "2026-12-20\t\tfeat: c\n\ndocs/release-notes/unreleased/c.toml\n"
-        "docs/release-notes/unreleased/README.md\n"
+        "A\tdocs/release-notes/unreleased/d.toml\nA\tapp/x.py\nA\tdocs/release-notes/0.6.0.toml\n"
+        "M\tdocs/release-notes/unreleased/b.toml\nD\tdocs/release-notes/unreleased/a.toml\n"
+        "\0" + "2026-12-20\t\tfeat: c\n\nA\tdocs/release-notes/unreleased/c.toml\n"
+        "A\tdocs/release-notes/unreleased/README.md\n"
         "\0" + "2026-12-19\ttag: nightly, tag: v0.7.0-rc.1\tfeat: b (#2)\n"
     )
 
@@ -251,6 +278,27 @@ def test_a_release_gathers_the_unreleased_files_into_its_own(cycle: Path) -> Non
     )
     # The release's own notes are now what the release announces.
     assert [note.en for note in notes_of(Version(0, 7, 0))] == ["First.", "Second.", "Third."]
+
+
+def test_a_release_prepared_again_keeps_its_notes_and_adds_the_new_ones(
+    cycle: Path, git: Git
+) -> None:
+    """A change that merges while the release PR is open is gathered by preparing it again."""
+    freeze("0.7.0", "2026-12-23")
+    commit_all(git, "chore(release): v0.7.0 (#20)")
+    assert waiting("HEAD") == []
+    _write(cycle, "late.toml", _note("fixed", "Late."))
+    commit_all(git, "fix: late (#21)")
+    assert waiting("HEAD") == ["docs/release-notes/unreleased/late.toml"]
+
+    body = freeze("0.7.0", "2026-12-24")
+
+    text = (cycle / NOTES / "0.7.0.toml").read_text()
+    assert text.startswith('version = "0.7.0"\nreleased = 2026-12-24\n')
+    assert text.index("First.") < text.index("Third.") < text.index("Late.")
+    assert 'en = "Late."\npr = 21\nsince = "0.7.0"' in text
+    assert body == "### Fixed\n\n- Late. (#21)"
+    assert list((cycle / UNRELEASED).iterdir()) == []
 
 
 def test_a_release_without_notes_writes_no_file(git: Git, tmp_path: Path) -> None:
