@@ -63,6 +63,8 @@ class Role(StrEnum):
     AUDITOR = "auditor"
     AGENT = "agent"
     """ADR 0043: works the own queue of its groups (NL: medewerker)."""
+    EVALUATION_ADMIN = "evaluation_admin"
+    """ADR 0135: the administrator of an evaluation organisation on a demo installation."""
 
 
 class Reach(StrEnum):
@@ -464,12 +466,30 @@ MATRIX: dict[Role, frozenset[Permission]] = {
     Role.AGENT: EVERY_ADMIN | {Permission.GROUP_VIEW, Permission.QUEUE_WORK},
 }
 
+EVALUATION_WITHHELD = frozenset(
+    {
+        # Of no use with the bundled provider; a changed IdP value locks the own staff out.
+        Permission.IDP_MAPPING_VIEW,
+        Permission.IDP_MAPPING_MANAGE,
+        # There is no provider of the organisation's own to see.
+        Permission.IDENTITY_PROVIDERS_VIEW,
+        # The components of the whole installation.
+        Permission.SOFTWARE_VIEW,
+        # A link that opens a screen without a login, on a public installation.
+        Permission.REPORTS_WALLBOARD_LINK_MANAGE,
+    }
+)
+"""ADR 0135 point 9: what an organisation admin holds and an evaluation admin does not."""
+
+MATRIX[Role.EVALUATION_ADMIN] = MATRIX[Role.ORG_ADMIN] - EVALUATION_WITHHELD
+
 REACH: dict[Role, Reach] = {
     Role.SUPERUSER: Reach.EVERYTHING,
     Role.ORG_ADMIN: Reach.ORGANISATIONS,
     Role.GROUP_ADMIN: Reach.GROUPS,
     Role.AUDITOR: Reach.ORGANISATIONS,
     Role.AGENT: Reach.GROUPS,
+    Role.EVALUATION_ADMIN: Reach.ORGANISATIONS,
 }
 
 TEMPLATES: tuple[Role, ...] = (Role.ORG_ADMIN, Role.GROUP_ADMIN, Role.AUDITOR)

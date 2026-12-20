@@ -53,6 +53,20 @@ AUDITOR = principal(
 AGENT = principal(
     "sub-agent", "Mo Medewerker", frozenset({Role.AGENT}), frozenset(), frozenset({"demo"})
 )
+EVALUATION_ADMIN = principal(
+    "sub-evaluation",
+    "Eva Evaluatie",
+    frozenset({Role.EVALUATION_ADMIN}),
+    frozenset({"demo"}),
+    frozenset(),
+)
+EVALUATION_OUTSIDER = principal(
+    "sub-evaluation-outsider",
+    "Erik Elders",
+    frozenset({Role.EVALUATION_ADMIN}),
+    frozenset({"andere"}),
+    frozenset(),
+)
 NO_ROLE = principal("sub-none", "Nina None", frozenset(), frozenset({"demo"}), frozenset({"demo"}))
 
 SAME_ORIGIN = {"sec-fetch-site": "same-origin"}

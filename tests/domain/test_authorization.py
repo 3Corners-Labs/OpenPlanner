@@ -6,6 +6,7 @@ import pytest
 
 from app.domain.authorization import (
     API_SCOPES,
+    EVALUATION_WITHHELD,
     LEVELS,
     LOCKED_PERMISSIONS,
     MAINTENANCE_WRITABLE,
@@ -210,7 +211,35 @@ def test_every_role_has_a_reach_and_only_the_superuser_reaches_everything() -> N
         Role.GROUP_ADMIN: Reach.GROUPS,
         Role.AUDITOR: Reach.ORGANISATIONS,
         Role.AGENT: Reach.GROUPS,
+        Role.EVALUATION_ADMIN: Reach.ORGANISATIONS,
     }
+
+
+def test_an_evaluation_admin_holds_what_an_organisation_admin_holds_except_five() -> None:
+    """ADR 0135 point 9: the withheld permissions are named, the rest follows the org admin."""
+    assert {
+        Permission.IDP_MAPPING_VIEW,
+        Permission.IDP_MAPPING_MANAGE,
+        Permission.IDENTITY_PROVIDERS_VIEW,
+        Permission.SOFTWARE_VIEW,
+        Permission.REPORTS_WALLBOARD_LINK_MANAGE,
+    } == EVALUATION_WITHHELD
+    assert EVALUATION_WITHHELD <= MATRIX[Role.ORG_ADMIN]
+    assert MATRIX[Role.EVALUATION_ADMIN] == MATRIX[Role.ORG_ADMIN] - EVALUATION_WITHHELD
+    assert not MATRIX[Role.EVALUATION_ADMIN] & LOCKED_PERMISSIONS
+
+
+def test_an_evaluation_admin_acts_only_in_the_own_organisation() -> None:
+    """ADR 0135 point 10: isolation is the scope of the role, nothing else."""
+    evaluator = principal(
+        "e", "Evaluator", frozenset({Role.EVALUATION_ADMIN}), frozenset({"demo"}), frozenset()
+    )
+
+    assert decide(evaluator, Permission.GROUP_EDIT, OWN_GROUP).allowed
+    assert not decide(evaluator, Permission.GROUP_EDIT, OTHER_GROUP).allowed
+    assert not decide(evaluator, Permission.STAFF_MANAGE, OTHER_ORG).allowed
+    assert not decide(evaluator, Permission.IDP_MAPPING_VIEW, OWN_ORG).allowed
+    assert not decide(evaluator, Permission.ORGANISATION_MANAGE, Target.everything()).allowed
 
 
 def test_every_permission_has_a_level() -> None:

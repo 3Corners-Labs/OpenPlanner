@@ -940,6 +940,9 @@ msgstr "Compliance and privacy (read-only)"
 msgid "authz.role.agent"
 msgstr "{Agent}"
 
+msgid "authz.role.evaluation_admin"
+msgstr "Evaluation admin"
+
 msgid "authz.level.global"
 msgstr "Portal"
 
@@ -6465,6 +6468,9 @@ msgstr "D · organisation"
 
 msgid "admin.settings.problem.simulator_enabled"
 msgstr "the simulator is not allowed in production."
+
+msgid "admin.settings.problem.evaluation_signup_enabled"
+msgstr "the sign-up of evaluation organisations is not allowed in production."
 
 msgid "admin.settings.problem.management_token_key"
 msgstr "MANAGEMENT_TOKEN_KEY is required in production."

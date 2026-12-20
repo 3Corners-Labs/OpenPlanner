@@ -81,6 +81,9 @@ def test_production_is_the_default_and_refuses_development_defaults(
 
     with pytest.raises(ValueError, match="SIMULATOR_ENABLED"):
         Settings(**production, simulator_enabled=True)  # type: ignore[arg-type]
+    # ADR 0135 point 2: the sign-up of evaluation organisations never opens in production.
+    with pytest.raises(ValueError, match="EVALUATION_SIGNUP_ENABLED"):
+        Settings(**production, evaluation_signup_enabled=True)  # type: ignore[arg-type]
     # ADR 0059: production follows releases, on a superuser's click.
     with pytest.raises(ValueError, match="UPDATE_CHANNEL"):
         Settings(**production, update_channel="rc")  # type: ignore[arg-type]
@@ -160,6 +163,23 @@ def test_the_simulator_is_off_unless_switched_on(monkeypatch: pytest.MonkeyPatch
     assert not Settings(environment="dev").simulator_enabled
     monkeypatch.setenv("SIMULATOR_ENABLED", "true")
     assert Settings(environment="test").simulator_enabled
+
+
+def test_the_evaluation_sign_up_is_off_unless_switched_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ADR 0135 point 2: a demo installation opens the sign-up; nothing else does."""
+    monkeypatch.delenv("EVALUATION_SIGNUP_ENABLED", raising=False)
+    assert not Settings(environment="test").evaluation_signup_enabled
+    monkeypatch.setenv("EVALUATION_SIGNUP_ENABLED", "true")
+    assert Settings(environment="test").evaluation_signup_enabled
+
+
+def test_a_test_installation_names_the_open_sign_up_as_a_production_problem() -> None:
+    """ADR 0135 point 2: System status says production would refuse the switch."""
+    problems = Settings(environment="test", evaluation_signup_enabled=True).production_problems()
+
+    found = [p for p in problems if p.code == "evaluation_signup_enabled"]
+    assert [p.variable for p in found] == ["EVALUATION_SIGNUP_ENABLED"]
+    assert found[0].message == "EVALUATION_SIGNUP_ENABLED is not allowed in production (ADR 0135)"
 
 
 def test_production_webex_needs_secrets_and_the_encryption_key() -> None:

@@ -19,6 +19,7 @@ of a built-in role and within its bounds. They appear as extra columns in the ma
 | Organisation admin | own organisations and their groups | manages groups, planning, texts, reminders and bookings |
 | Group admin | own groups | manages the planning, texts and bookings of the own team |
 | Compliance and privacy (read-only) | own organisations and their groups | checks: reads the audit log, retention and the group settings, sees no personal data and cannot change anything |
+| Evaluation admin | own evaluation organisation | only on a demo installation: what an organisation admin does, without the IdP mapping, the identity providers, the installed software and wallboard links |
 
 The **Compliance and privacy** role is meant for, for example, the data protection officer,
 the CISO or an auditor. In the audit log this role sees a booking's number, but not the

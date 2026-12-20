@@ -5,6 +5,7 @@ from app.domain.entitlements import Directory, GroupRef, OrganisationRef
 from app.domain.staff_directory import (
     DirectoryRefusal,
     ProviderKind,
+    exceeds_own_rights,
     plan_entitlements,
     provider_kind,
     refusal_of,
@@ -38,6 +39,17 @@ def test_an_organisation_admin_may_not_grant_in_another_organisation() -> None:
         refusal_of(ORG_SCOPE, Grant("agent", "andere", "elders"), superuser=False)
         is DirectoryRefusal.OUT_OF_SCOPE
     )
+
+
+def test_an_evaluation_admin_never_grants_an_organisation_admin() -> None:
+    """ADR 0135 point 12: invitations stay inside the evaluation admin's own rights."""
+    evaluator = Principal("e", "E", frozenset({Grant("evaluation_admin", "demo")}))
+
+    assert exceeds_own_rights(evaluator, Grant("org_admin", "demo"))
+    assert not exceeds_own_rights(evaluator, Grant("evaluation_admin", "demo"))
+    assert not exceeds_own_rights(evaluator, Grant("group_admin", "demo", "team"))
+    assert not exceeds_own_rights(evaluator, Grant("agent", "demo", "team"))
+    assert not exceeds_own_rights(ORG_ADMIN, Grant("evaluation_admin", "demo"))
 
 
 def test_only_the_superuser_may_grant_the_superuser_role() -> None:

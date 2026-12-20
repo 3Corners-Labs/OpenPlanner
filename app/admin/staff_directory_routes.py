@@ -60,7 +60,7 @@ _REQUIRED = {
     "last_name": "admin.staff.invite.error.last_name",
 }
 """The inputs an invitation needs, with the message when one is missing."""
-_GRANTABLE = (Role.ORG_ADMIN, Role.GROUP_ADMIN, Role.AUDITOR, Role.AGENT)
+_GRANTABLE = (Role.ORG_ADMIN, Role.GROUP_ADMIN, Role.AUDITOR, Role.AGENT, Role.EVALUATION_ADMIN)
 """Roles an admin may hand out; the superuser role is added for the superuser."""
 
 

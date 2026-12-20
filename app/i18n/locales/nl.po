@@ -940,6 +940,9 @@ msgstr "Compliance en privacy (alleen lezen)"
 msgid "authz.role.agent"
 msgstr "{Agent}"
 
+msgid "authz.role.evaluation_admin"
+msgstr "Beheerder proefomgeving"
+
 msgid "authz.level.global"
 msgstr "Portaal"
 
@@ -6465,6 +6468,9 @@ msgstr "D · organisatie"
 
 msgid "admin.settings.problem.simulator_enabled"
 msgstr "de simulator mag in productie niet aan staan."
+
+msgid "admin.settings.problem.evaluation_signup_enabled"
+msgstr "de aanmelding van proeforganisaties mag in productie niet aan staan."
 
 msgid "admin.settings.problem.management_token_key"
 msgstr "MANAGEMENT_TOKEN_KEY is in productie verplicht."

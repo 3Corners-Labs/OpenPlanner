@@ -254,6 +254,14 @@ inside one controller on one installation stay allowed. Organisations of differe
 never share an installation. The shared items below are therefore accepted as shared **within one
 controller**, and are not accepted across controllers.
 
+**Exception for a demo installation (ADR 0135, product owner, 20 December 2026).** An
+installation with `EVALUATION_SIGNUP_ENABLED` on is one controller too: its operator. People
+outside the operator who sign up there get an evaluation organisation as guests under terms of
+use, with test data only and no real participants. The switch is refused in production
+(`ENVIRONMENT=prod`), so an installation with real participants never takes guests. Whoever
+evaluates on such an installation shares every item below with the other guests; the terms of
+use say so.
+
 ```mermaid
 flowchart TB
     subgraph install [One installation = one data controller]
@@ -879,6 +887,29 @@ outside: the code (anyone). It is a code of the grammar of a subject code, not p
 | Tampering | An invalid flow silently becomes the default and books something else | An explicit code that does not resolve is refused (page 422, widget `422 flow_not_available`) and nothing is stored: no slot, no booking | `tests/api/test_flow_entry_paths.py::test_a_booking_post_with_a_flow_that_does_not_resolve_books_nothing`, `tests/domain/test_services_flow.py::test_an_explicit_flow_that_does_not_resolve_is_refused_and_nothing_is_stored` |
 | Tampering | An archived, draft or wrong-path flow (a direct flow on the appointment page) is booked | `resolve_explicit` takes only an active flow that offers the entry path | `tests/domain/test_flow_resolution.py::test_an_archived_or_draft_flow_is_refused`, `test_a_flow_that_does_not_offer_the_path_is_refused` |
 | Information disclosure | The flow of a booking tells something personal | Only the numeric flow id and revision are stored on the booking; both are no personal data and not in a log, an event or an external payload | `tests/adapters/db/test_booking_flow.py` |
+
+## Flow: evaluation sign-up on a demo installation (ADR 0135)
+
+Public, on an installation with `EVALUATION_SIGNUP_ENABLED` on: `GET` and `POST /aanmelden` and
+the confirmation link (step 2), which creates an evaluation organisation, its template and its
+first staff member (step 3). Inputs from outside: name, e-mail address, organisation name, the
+confirmation token. Admin: the role `evaluation_admin` (step 1), which holds what an
+organisation admin holds except the IdP mapping, the organisation's identity providers, the
+installed software and the wallboard links. Each row names the step of ADR 0135 that brings its
+test; a row without a test yet says *planned*.
+
+| STRIDE | Threat | Mitigation | Test |
+|---|---|---|---|
+| Elevation | The sign-up is opened on an installation with real participants | `EVALUATION_SIGNUP_ENABLED` is class B, off by default, and refused at start-up with `ENVIRONMENT=prod`; never a portal setting | `tests/test_config.py::test_a_test_installation_names_the_open_sign_up_as_a_production_problem`, `test_production_webex_needs_secrets_and_the_encryption_key` |
+| Information disclosure | An evaluation admin reads or changes another organisation | Only the `Scope` of the role; the matrix sweep has an evaluation admin of the own and of another organisation for every admin route | `tests/admin/test_authorization_matrix.py` (columns `evaluation_admin (demo)`, `evaluation_admin (andere)`), `tests/domain/test_authorization.py::test_an_evaluation_admin_acts_only_in_the_own_organisation` |
+| Elevation | An evaluation admin invites a colleague as organisation admin, escaping the limits of the evaluation | A grant may give nothing the inviting admin does not hold (`exceeds_own_rights`, ADR 0095) | `tests/domain/test_staff_directory.py::test_an_evaluation_admin_never_grants_an_organisation_admin` |
+| Elevation | An evaluation admin changes the IdP values and locks the organisation out, or hands out a wallboard link without a login | The role does not hold `idp_mapping.*`, `identity_providers.view`, `software.view` or `reports.wallboard.link.manage` | `tests/domain/test_authorization.py::test_an_evaluation_admin_holds_what_an_organisation_admin_holds_except_five` |
+| Denial of service | Bots sign up in bulk, squat names or exhaust the shared Webex organisation | Limits per address, per e-mail domain and for the whole installation through the common limiter (`request.rate_limited`); honeypot; a pending sign-up expires; caps per organisation on groups, bookings and e-mails | planned, steps 2 and 5 |
+| Information disclosure | The page tells whether an address or a name is already in use | One answer for every submission; a slug collision gets a suffix | planned, step 2 |
+| Spoofing | An evaluation organisation is named after a real company to deceive | A blocklist (class C) and the reserved words; the superuser suspends at once | planned, step 3 |
+| Spoofing | An evaluator books with someone else's address and own text: phishing from the platform's sender | A booking in an evaluation organisation may only use the address of one of its own staff accounts; a cap on e-mails a day | planned, step 5 |
+| Tampering | A suspended or expired evaluation organisation keeps working | Logins refused through the existing suspension, sessions ended in the same transaction, participant pages 404 | planned, step 6 |
+| Information disclosure | Personal data of the pending sign-up outlives its purpose | Its own table, on the list of the privacy module, deleted at confirmation or expiry; never in a URL, a job payload or an audit event | planned, step 2 |
 
 ## Flow: embedded booking (ADR 0035, EM-2)
 

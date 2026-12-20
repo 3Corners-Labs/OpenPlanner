@@ -171,6 +171,8 @@ DEFAULT_LAYOUTS: dict[Role, tuple[str, ...]] = {
     # The auditor cares about changes and status; the agent about the queue (ADR 0061).
     Role.AUDITOR: ("changes", "status", "alerts", "rights"),
     Role.AGENT: ("queue", "bookings-today", "alerts", "rights"),
+    # ADR 0135: an evaluation admin tries the service as an organisation admin would.
+    Role.EVALUATION_ADMIN: ("alerts", "bookings-today", "queue", "changes", "tasks", "rights"),
 }
 """The default layout per built-in role: widget keys in order (ADR 0096 §1 starts from it)."""
 
