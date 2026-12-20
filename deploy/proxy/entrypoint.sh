@@ -88,17 +88,20 @@ publish_root() {
 upstream() {
   case $2 in
     '' | *[!A-Za-z0-9.:_-]*) fail "$1 must be host:port" ;;
-    *[!0-9.:]*) fail "$1=$2 is a name, which this host's DNS may answer while its container is down; name its fixed address (docker-compose.yml, scripts/install.sh; ADR 0125)" ;;
   esac
-  # Only digits, dots and one colon can be left: a host of four dotted numbers, then a port.
+  # The port first, so that a numeric host with a named port gets the right message: at most one
+  # colon, a host before it and digits after it.
   case $2 in
-    *:*:* | *:*.* | :* | *:) fail "$1 must be host:port" ;;
-    *:*) ;;
-    *) fail "$1 must be host:port" ;;
+    :* | *: | *:*[!0-9]*) fail "$1 must be host:port" ;;
   esac
   upstream_host=${2%:*}
   case $upstream_host in
+    *[!0-9.]*) fail "$1=$2 is a name, which this host's DNS may answer while its container is down; name its fixed address (docker-compose.yml, scripts/install.sh; ADR 0125)" ;;
     .* | *. | *..*) fail "$1 must be host:port" ;;
+  esac
+  case $2 in
+    *:*) ;;
+    *) fail "$1 must be host:port" ;;
   esac
   upstream_dots=$(printf '%s' "$upstream_host" | tr -cd '.')
   [ "${#upstream_dots}" -eq 3 ] || fail "$1 must be host:port"
