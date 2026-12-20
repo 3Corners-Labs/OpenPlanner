@@ -49,7 +49,7 @@ staat er één keer per soort fout, niet bij elke verversing.
 Werkt uw browser zonder scripts of staat JavaScript uit, dan staat de agenda er zoals hij
 laadde en ververst de link **Vernieuwen** hem.
 
-**Pauzeer verversen** zet het vragen van de pagina stil tot u **Hervat verversen** kiest, en de pagina zegt dat in woorden zolang hij gepauzeerd is. Kon de pagina drie keer achter elkaar niet worden bijgewerkt, dan staat er in woorden dat wat u ziet verouderd kan zijn, en wordt dat één keer voorgelezen.
+**Pauzeer verversen** zet het vragen van de pagina stil tot u **Hervat verversen** kiest, en de pagina zegt dat in woorden zolang het verversen stilstaat. Kon de pagina drie keer achter elkaar niet worden bijgewerkt, dan staat er in woorden dat wat u ziet verouderd kan zijn, en wordt dat één keer voorgelezen.
 
 ## Een afspraak uitzoeken
 

@@ -52,15 +52,24 @@ async function serve(page: Page, answer: (route: Route, asked: number) => Promis
 
 const ok = (body: string) => (route: Route) => route.fulfill({ status: 200, contentType: 'text/html', body });
 
-/** Let the script ask once more: the clock moves past its interval, then the answer is waited for. */
-async function tick(page: Page, seconds = 5): Promise<void> {
-  await page.clock.runFor(seconds * 1000 + 100);
+/**
+ * Let the script ask until it has asked `count` times in all, and its answer is dealt with. The
+ * script schedules the next ask only after an answer came (in real time), so the clock is moved a
+ * step at a time until the number is reached, never in one jump that could pass a timer not set yet.
+ */
+async function askUntil(page: Page, asked: () => number, count: number): Promise<void> {
+  for (let i = 0; i < 100 && asked() < count; i += 1) {
+    await page.clock.runFor(5100);
+    await page.waitForTimeout(30);
+  }
+  expect(asked()).toBeGreaterThanOrEqual(count);
+  await page.waitForTimeout(100); // the answer of the last ask is handled
 }
 
 test('a sentence is announced when it changes and not again while it stays', async ({ page }) => {
   const { asked } = await serve(page, (route, n) => ok(fragment(n === 1 ? 'Two' : 'Three'))(route));
   const announce = page.locator('[data-live-announce]');
-  await tick(page);
+  await askUntil(page, asked, 1);
   await expect(announce).toHaveText('Two');
   await page.evaluate(() => {
     const w = window as unknown as { writes: number };
@@ -70,10 +79,9 @@ test('a sentence is announced when it changes and not again while it stays', asy
       characterData: true,
     });
   });
-  await tick(page);
+  await askUntil(page, asked, 2);
   await expect(announce).toHaveText('Three');
-  await tick(page); // the same sentence once more
-  await expect.poll(asked).toBeGreaterThanOrEqual(3);
+  await askUntil(page, asked, 3); // the same sentence once more
   // "Three" was written once, and the third answer (also "Three") wrote nothing.
   expect(await page.evaluate(() => (window as unknown as { writes: number }).writes)).toBe(1);
 });
@@ -81,13 +89,14 @@ test('a sentence is announced when it changes and not again while it stays', asy
 test('the fragment is busy while the request is out and not after', async ({ page }) => {
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => (release = resolve));
-  await serve(page, async (route) => {
+  const { asked } = await serve(page, async (route) => {
     await held;
     await route.fulfill({ status: 204, body: '' });
   });
   const live = page.locator('[data-live-fragment]');
   await expect(live).not.toHaveAttribute('aria-busy', 'true');
-  await tick(page);
+  await page.clock.runFor(5100);
+  await expect.poll(asked).toBe(1);
   await expect(live).toHaveAttribute('aria-busy', 'true');
   release();
   await expect(live).not.toHaveAttribute('aria-busy', 'true');
@@ -95,37 +104,54 @@ test('the fragment is busy while the request is out and not after', async ({ pag
 
 test('three failed requests in a row mark the region stale once, and a good answer ends it', async ({ page }) => {
   let failing = true;
-  await serve(page, (route) => (failing ? route.fulfill({ status: 500, body: '' }) : ok(fragment('Back'))(route)));
+  const { asked } = await serve(page, (route) =>
+    failing ? route.fulfill({ status: 500, body: '' }) : ok(fragment('Back'))(route),
+  );
   const region = page.locator('[data-live]');
   const announce = page.locator('[data-live-announce]');
-  await tick(page);
-  await tick(page);
+  await askUntil(page, asked, 2);
   await expect(region).not.toHaveAttribute('data-stale', '');
-  await tick(page);
+  await askUntil(page, asked, 3);
   await expect(region).toHaveAttribute('data-stale', '');
   await expect(announce).toHaveText('Out of date');
   await announce.evaluate((el) => (el.textContent = 'read')); // a fourth failure must not write it again
-  await tick(page);
+  await askUntil(page, asked, 4);
   await expect(announce).toHaveText('read');
   failing = false;
-  await tick(page);
+  await askUntil(page, asked, 5);
   await expect(region).not.toHaveAttribute('data-stale', '');
+  await expect(announce).toHaveText('Back'); // the warning does not stay in the polite element
+});
+
+test('an unchanged answer after old data ends it and says what the page shows now', async ({ page }) => {
+  let failing = true;
+  const { asked } = await serve(page, (route) =>
+    failing ? route.fulfill({ status: 500, body: '' }) : route.fulfill({ status: 204, body: '' }),
+  );
+  const region = page.locator('[data-live]');
+  const announce = page.locator('[data-live-announce]');
+  await askUntil(page, asked, 3);
+  await expect(announce).toHaveText('Out of date');
+  failing = false;
+  await askUntil(page, asked, 4);
+  await expect(region).not.toHaveAttribute('data-stale', '');
+  await expect(announce).toHaveText('One'); // the status sentence of the fragment on the page
 });
 
 test('a region that names its own count goes stale at that count', async ({ page }) => {
-  await serve(page, (route) => route.fulfill({ status: 500, body: '' }));
+  const { asked } = await serve(page, (route) => route.fulfill({ status: 500, body: '' }));
   await page.evaluate(() => document.querySelector('[data-live]')!.setAttribute('data-stale-after', '1'));
-  // The count is read at each failure, so it applies from the next ask on.
-  await tick(page);
+  await askUntil(page, asked, 1);
   await expect(page.locator('[data-live]')).toHaveAttribute('data-stale', '');
 });
 
 test('a withdrawn right stops the asking and marks the region stale at once', async ({ page }) => {
   const { asked } = await serve(page, (route) => route.fulfill({ status: 403, body: '' }));
-  await tick(page);
+  await askUntil(page, asked, 1);
   await expect(page.locator('[data-live]')).toHaveAttribute('data-stale', '');
   const before = asked();
-  await tick(page, 20);
+  await page.clock.runFor(30_000);
+  await page.waitForTimeout(100);
   expect(asked()).toBe(before);
 });
 
@@ -133,26 +159,38 @@ test('the pause button appears with the script, stops the asking and resumes it'
   const { asked } = await serve(page, (route) => route.fulfill({ status: 204, body: '' }));
   const pause = page.locator('[data-live-pause]');
   await expect(pause).toBeVisible();
-  await tick(page);
-  await expect.poll(asked).toBe(1);
+  await askUntil(page, asked, 1);
 
   await pause.click();
   await expect(pause).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-live]')).toHaveAttribute('data-paused', '');
-  await tick(page, 20);
+  await page.clock.runFor(30_000);
+  await page.waitForTimeout(100);
   expect(asked()).toBe(1);
 
   await pause.click();
   await expect(pause).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('[data-live]')).not.toHaveAttribute('data-paused', '');
-  await expect.poll(asked).toBeGreaterThan(1);
+  await expect.poll(asked).toBe(2);
+});
+
+test('pausing and resuming within one interval asks once, not twice', async ({ page }) => {
+  const { asked } = await serve(page, (route) => route.fulfill({ status: 204, body: '' }));
+  const pause = page.locator('[data-live-pause]');
+  await askUntil(page, asked, 1);
+  await pause.click();
+  await pause.click(); // the interval that was running when it was paused has not passed yet
+  await expect.poll(asked).toBe(2);
+  await page.clock.runFor(4000); // the old timer would fire here
+  await page.waitForTimeout(150);
+  expect(asked()).toBe(2);
 });
 
 test('a final state, with no address to ask, has no pause button', async ({ page }) => {
-  await serve(page, ok(fragment('Done', false)));
+  const { asked } = await serve(page, ok(fragment('Done', false)));
   const pause = page.locator('[data-live-pause]');
   await expect(pause).toBeVisible();
-  await tick(page);
+  await askUntil(page, asked, 1);
   await expect(pause).toBeHidden();
 });
 
@@ -167,7 +205,7 @@ test('the pause button never shows on a region that never asks', async ({ page }
 });
 
 test('focus inside a replaced fragment moves to the heading, not to the page', async ({ page }) => {
-  await serve(page, ok(fragment('Two')));
+  const { asked } = await serve(page, ok(fragment('Two')));
   await page.evaluate(() => {
     const link = document.createElement('a');
     link.href = '#x';
@@ -176,6 +214,6 @@ test('focus inside a replaced fragment moves to the heading, not to the page', a
     document.querySelector('[data-live-fragment]')!.appendChild(link);
     link.focus();
   });
-  await tick(page);
+  await askUntil(page, asked, 1);
   await expect(page.locator('#heading')).toBeFocused();
 });

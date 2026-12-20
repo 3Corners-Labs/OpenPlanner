@@ -12,7 +12,7 @@ superuser het verversen heeft uitgezet (*Overzicht ververst zichzelf*), ziet u d
 moment van laden en laadt **Vernieuwen** de pagina opnieuw. Hoe vaak het overzicht ververst, stelt
 de superuser in (*Overzicht verversen*, 5 tot 60 seconden).
 
-**Pauzeer verversen** zet het vragen van elke widget stil tot u **Hervat verversen** kiest, en de widget zegt dat in woorden zolang hij gepauzeerd is. Kon de pagina drie keer achter elkaar niet worden bijgewerkt, dan staat er in woorden dat wat u ziet verouderd kan zijn, en wordt dat één keer voorgelezen.
+**Pauzeer verversen** zet het vragen van elke widget stil tot u **Hervat verversen** kiest, en de widget zegt dat in woorden zolang het verversen stilstaat. Kon de pagina drie keer achter elkaar niet worden bijgewerkt, dan staat er in woorden dat wat u ziet verouderd kan zijn, en wordt dat één keer voorgelezen.
 
 Het overzicht toont nooit persoonsgegevens van deelnemers: alleen aantallen, groepsnamen en
 tijden.

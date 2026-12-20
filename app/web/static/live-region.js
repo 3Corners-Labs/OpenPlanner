@@ -115,6 +115,20 @@
       }
     }
 
+    function recover() {
+      // The old-data sentence was read out and the region is current again: say what it shows now,
+      // so the polite element does not keep the warning (ADR 0118 point 4).
+      if (!region.hasAttribute("data-stale")) {
+        return;
+      }
+      region.removeAttribute("data-stale");
+      var target = announceTarget(region);
+      var status = fragmentOf(region) ? fragmentOf(region).querySelector("[data-live-status]") : null;
+      if (target) {
+        target.textContent = status ? status.textContent.trim() : "";
+      }
+    }
+
     function failed() {
       failures += 1;
       if (failures >= staleLimit(region)) {
@@ -144,6 +158,9 @@
 
     function later() {
       window.clearTimeout(timer);
+      if (paused) {
+        return;
+      }
       timer = window.setTimeout(ask, secondsOf(fragmentOf(region)) * 1000);
     }
 
@@ -158,7 +175,7 @@
       }
       if (response.status === 204) {
         failures = 0; // unchanged is a good answer
-        region.removeAttribute("data-stale");
+        recover();
         return true;
       }
       if (response.status !== 200) {
@@ -167,15 +184,15 @@
       }
       return response.text().then(function (html) {
         failures = 0;
-        region.removeAttribute("data-stale");
         var fresh = replaceFragment(region, html);
+        recover();
         return !fresh || fresh.hasAttribute("data-poll"); // a final state is not asked again
       });
     }
 
     function ask() {
+      window.clearTimeout(timer);
       if (paused) {
-        later();
         return;
       }
       var fragment = fragmentOf(region);
@@ -215,6 +232,7 @@
         paused = !paused;
         button.setAttribute("aria-pressed", paused ? "true" : "false");
         if (paused) {
+          window.clearTimeout(timer); // nothing is asked while paused; a resume starts one ask
           region.setAttribute("data-paused", "");
         } else {
           region.removeAttribute("data-paused");

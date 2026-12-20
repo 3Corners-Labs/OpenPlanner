@@ -16485,7 +16485,7 @@ msgid "live.resume"
 msgstr "Hervat verversen"
 
 msgid "live.paused"
-msgstr "Verversen staat gepauzeerd. Wat u ziet kan verouderd zijn."
+msgstr "Verversen is stilgezet. Wat u ziet kan verouderd zijn."
 
 msgid "live.stale"
 msgstr "Deze pagina kon een tijd niet worden bijgewerkt. Wat u ziet kan verouderd zijn."
