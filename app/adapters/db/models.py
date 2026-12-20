@@ -61,7 +61,7 @@ from sqlalchemy.engine.default import DefaultExecutionContext
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.adapters.db.base import Base
-from app.adapters.db.types import UTCDateTime
+from app.adapters.db.types import UTCDateTime, partial_where
 
 __all__ = [
     "ApiAccessTokenRow",
@@ -597,7 +597,7 @@ class SlotRow(Base):
             "group_id",
             "start",
             unique=True,
-            sqlite_where=text("kind = 'scheduled' AND capacity_pool_id IS NULL"),
+            **partial_where("kind = 'scheduled' AND capacity_pool_id IS NULL"),
         ),
         Index(
             "uq_slots_pool",
@@ -606,7 +606,7 @@ class SlotRow(Base):
             "start",
             "occupied_until",
             unique=True,
-            sqlite_where=text("capacity_pool_id IS NOT NULL"),
+            **partial_where("capacity_pool_id IS NOT NULL"),
         ),
         # The commitments of a pool in a window (ADR 0122).
         Index("ix_slots_pool_start", "capacity_pool_id", "start"),
@@ -808,14 +808,14 @@ class ClosureScenarioRow(Base):
             "organisation_id",
             "name",
             unique=True,
-            sqlite_where=text("group_id IS NULL"),
+            **partial_where("group_id IS NULL"),
         ),
         Index(
             "uq_closure_scenarios_group_name",
             "group_id",
             "name",
             unique=True,
-            sqlite_where=text("group_id IS NOT NULL"),
+            **partial_where("group_id IS NOT NULL"),
         ),
     )
 
@@ -1830,14 +1830,14 @@ class AlertTargetRow(Base):
             "kind",
             "address",
             unique=True,
-            sqlite_where=text("organisation_id IS NOT NULL"),
+            **partial_where("organisation_id IS NOT NULL"),
         ),
         Index(
             "uq_alert_targets_platform_address",
             "kind",
             "address",
             unique=True,
-            sqlite_where=text("organisation_id IS NULL"),
+            **partial_where("organisation_id IS NULL"),
         ),
     )
 
@@ -2019,7 +2019,7 @@ class SkillRow(Base):
             "organisation_id",
             "contact_center_code",
             unique=True,
-            sqlite_where=text("contact_center_code IS NOT NULL"),
+            **partial_where("contact_center_code IS NOT NULL"),
         ),
     )
 
@@ -2076,7 +2076,7 @@ class CapacityPoolRow(Base):
             "organisation_id",
             "code",
             unique=True,
-            sqlite_where=text("code IS NOT NULL"),
+            **partial_where("code IS NOT NULL"),
         ),
     )
 
@@ -2123,13 +2123,13 @@ class ServiceFlowRow(Base):
             "uq_service_flows_default_appointment",
             "group_id",
             unique=True,
-            sqlite_where=text("default_appointment = 1 AND state = 'active'"),
+            **partial_where("default_appointment IS TRUE AND state = 'active'"),
         ),
         Index(
             "uq_service_flows_default_on_demand",
             "group_id",
             unique=True,
-            sqlite_where=text("default_on_demand = 1 AND state = 'active'"),
+            **partial_where("default_on_demand IS TRUE AND state = 'active'"),
         ),
     )
 
@@ -2311,7 +2311,7 @@ class ServiceRequestRow(Base):
             "group_id",
             "intake_key_hash",
             unique=True,
-            sqlite_where=text("intake_key_hash IS NOT NULL"),
+            **partial_where("intake_key_hash IS NOT NULL"),
         ),
     )
 
@@ -2351,13 +2351,13 @@ class WorkItemRow(Base):
             "uq_work_items_active",
             "request_id",
             unique=True,
-            sqlite_where=text(ACTIVE_WORK_ITEM),
+            **partial_where(ACTIVE_WORK_ITEM),
         ),
         Index(
             "ix_work_items_pool_open",
             "pool_id",
             "started_at",
-            sqlite_where=text("ended_at IS NULL AND pool_id IS NOT NULL"),
+            **partial_where("ended_at IS NULL AND pool_id IS NOT NULL"),
         ),
     )
 
