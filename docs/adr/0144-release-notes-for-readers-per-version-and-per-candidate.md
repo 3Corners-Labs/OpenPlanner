@@ -137,8 +137,8 @@ nothing and reads only GitHub (ADR 0087, ADR 0110) and is deployed at minor rele
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR accepted | #PRNUM | merged |
-| 1 | `app/domain/release_notes.py`, `app/adapters/release_notes.py`, `scripts/release_notes.py` (`check`, `stamps`, `announce`), the CI rule, the release pull request gathering the notes, the candidate's and the release's text, the public page with its live part, *Help → Release notes*, the links on *Version management*, the setting `release_notes_url`, the notes of 0.1.0 to 0.6.0 and of rc.14 to rc.104, the manual topics | #PRNUM | merged |
+| 0 | ADR accepted | #1096 | merged |
+| 1 | `app/domain/release_notes.py`, `app/adapters/release_notes.py`, `scripts/release_notes.py` (`check`, `stamps`, `announce`), the CI rule, the release pull request gathering the notes, the candidate's and the release's text, the public page with its live part, *Help → Release notes*, the links on *Version management*, the setting `release_notes_url`, the notes of 0.1.0 to 0.6.0 and of rc.14 to rc.104, the manual topics | #1096 | merged |
 
 The public page appears with the first deploy of the website after this merge: the release of
 0.7.0 (ADR 0113), or a deploy by hand before it.
