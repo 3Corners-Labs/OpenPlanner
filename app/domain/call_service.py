@@ -156,6 +156,14 @@ class CallService:
             jobs=jobs,
         )
 
+    async def can_make_meetings(self, group: Group) -> bool:
+        """Return whether a new meeting could be made for ``group``'s organisation now.
+
+        True with the organisation's own complete Webex connection or the installation's Service
+        App (``VideoChoice.for_new``), the question a new booking asks (ADR 0139 point 5).
+        """
+        return await self._video.for_new(group.organisation_id) is not None
+
     async def flow_has_video(self, booking: Booking) -> bool:
         """Return whether ``booking`` is a video call by its flow (ADR 0121 row 36)."""
         async with self._uow.read() as tx:

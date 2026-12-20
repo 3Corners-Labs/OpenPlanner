@@ -118,5 +118,6 @@ the scopes below. There is no superuser equivalent for machines.
 |---|---|
 | Read free times (`availability:read`) | Service |
 | Read the hourly usage figures (`reports:read`) | Service |
+| Read whether a group can take video appointments (`readiness:read`) | Service |
 | Export and import the configuration package (whole installation) (`configuration:transfer`) | Portal |
 | Ask to cancel or move (with phone number and appointment code; the participant confirms) (`bookings:request_change`) | Service |

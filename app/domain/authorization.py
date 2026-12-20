@@ -658,6 +658,8 @@ class ApiScope(StrEnum):
     AVAILABILITY_READ = "availability:read"
     # ADR 0117 point 13: hourly usage figures (counts, no personal data) of the client's groups.
     REPORTS_READ = "reports:read"
+    # ADR 0139 point 6: whether a group can take video bookings, in codes (no personal data).
+    READINESS_READ = "readiness:read"
     # ADR 0089 point 7, ADR 0099 step 4: export, plan and apply the configuration of the whole
     # installation. The client is not bound by the matrix, which makes the scope a superuser's.
     CONFIGURATION_TRANSFER = "configuration:transfer"
@@ -669,6 +671,7 @@ class ApiScope(StrEnum):
 API_SCOPES: dict[ApiScope, Level] = {
     ApiScope.AVAILABILITY_READ: Level.GROUP,
     ApiScope.REPORTS_READ: Level.GROUP,
+    ApiScope.READINESS_READ: Level.GROUP,
     ApiScope.CONFIGURATION_TRANSFER: Level.GLOBAL,
     ApiScope.BOOKINGS_REQUEST_CHANGE: Level.GROUP,
 }
