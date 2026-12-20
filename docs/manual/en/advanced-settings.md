@@ -226,6 +226,22 @@ take to send the request headers and the body, how long the proxy may take to wr
 and how long an idle connection stays open. A value is used only when it is shorter than the
 operator's.
 
+**Web application firewall (WAF).** The proxy checks every request with OWASP Coraza and the
+OWASP Core Rule Set at paranoia level 1. In *detect* mode a finding is only logged; in *block*
+mode a request that reaches the anomaly threshold is also refused with 403. The page shows the
+mode the proxy runs and the server operator's minimum (`PROXY_MIN_WAF_MODE`). Under the topic
+*Proxy* the superuser can raise detect to block, never switch the WAF off: that is the server
+operator's alone. Webhooks and the configuration package are not inspected (they are signed or
+sealed); the text fields of the portal and the passwords at login are not read either, so a
+note in the portal cannot trip a rule. A finding goes to the security log with the rule, its
+attack class, the class of the path (booking page, portal, login, …) and the caller as a
+pseudonym, never the path, the query or what was sent. When one caller has
+`waf_burst_findings` findings within `waf_burst_minutes`, the audit log gets the security event
+*Many WAF findings from one caller*. One request gives several findings (one per matching
+rule, and the anomaly evaluation that adds them up and, in block mode, refuses), so the
+threshold counts findings, not requests. A rule that keeps refusing ordinary use is a false
+positive: report its rule id.
+
 When the server operator keeps a part to themselves (`PROXY_PORTAL_LOCKED`), it is shown
 without a form. Every change and every refusal is recorded in the audit log; you need a recent
 login to make one. Without the bundled proxy (a reverse proxy of your own, or `--no-tls`) these

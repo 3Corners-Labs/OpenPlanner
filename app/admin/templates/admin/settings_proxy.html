@@ -60,6 +60,10 @@
   {% else %}
   <p>{{ _("admin.proxy.protocol.none") }}</p>
   {% endif %}
+  <h3 id="proxy-waf-heading">{{ _("admin.proxy.waf.title") }}</h3>
+  <p class="hint">{{ _("admin.proxy.waf.intro") }}</p>
+  {% if proxy.waf_locked %}<p>{{ _("admin.proxy.locked") }}</p>{% endif %}
+  <p>{{ proxy.waf or _("admin.proxy.waf.none") }}</p>
   <h3 id="proxy-timeouts-heading">{{ _("admin.proxy.timeouts.title") }}</h3>
   {% if proxy.timeouts_locked %}<p>{{ _("admin.proxy.locked") }}</p>{% endif %}
   <div class="table-scroll" role="region" aria-labelledby="proxy-timeouts-heading" tabindex="0">

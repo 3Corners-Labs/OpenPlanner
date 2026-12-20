@@ -58,7 +58,13 @@ already requested.
 
 ## Updating
 
-When a newer version is available, a card says so with its release notes. Two things to know:
+When a newer version is available, a card says so with its release notes. Under each version
+**What is new (release notes)** opens the public page at that version: what is new, improved
+and fixed, and under *Before you update* what you must do first. Read that part before you
+update. **This version on GitHub** opens the release itself. What the version that runs here
+brought is under *Help → Release notes*, without leaving the portal. The address of the public
+page is the setting *Address of the public release notes* (Advanced settings, topic Updates);
+when it is empty only the link to GitHub is shown. Two things to know:
 
 - The booking pages are unavailable for a few seconds during the update. Choose a quiet moment.
 - An update or restore switches maintenance mode on before the backup is made and off again
