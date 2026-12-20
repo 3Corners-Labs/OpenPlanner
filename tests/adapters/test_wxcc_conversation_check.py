@@ -420,3 +420,10 @@ def test_a_queue_step_with_message_in_its_name_is_a_queue() -> None:
 
     assert not path.message_first
     assert "q-1" in path.queue_strings
+
+
+async def test_link_7_an_empty_users_listing_is_no_staff_not_unread() -> None:
+    tenant = conversation_tenant()
+    tenant.objects["user"] = []
+
+    assert states(await lines(tenant))["staff.none"] == FAIL

@@ -460,7 +460,7 @@ async def _staff_of(get: Get, base: str) -> tuple[Staff, ...] | None:
             items, complete = await read_listing(get, url, None, absent=UNREADABLE)
     except IntegrationError:
         return None
-    if items is None or not complete or not any("teamIds" in u for u in items):
+    if items is None or not complete or (items and not any("teamIds" in u for u in items)):
         return None
     return tuple(
         Staff(
