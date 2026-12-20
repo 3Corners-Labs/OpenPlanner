@@ -1765,7 +1765,10 @@ REGISTRY: tuple[SettingSpec, ...] = (
         30,
         _C,
         T.STAFF,
-        "How far back the identity provider mapping page lists refused values (ADR 0049).",
+        (
+            "How far back the identity provider mapping page lists refused values and System "
+            "status counts shadow mismatches (ADR 0049)."
+        ),
         minimum=7,
         maximum=365,
     ),
