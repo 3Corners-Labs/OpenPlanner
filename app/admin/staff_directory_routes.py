@@ -118,11 +118,7 @@ def _place_label(grant: Grant, names: dict[str, str], whole: str) -> str:
 
 
 def manage_view(
-    request: Request,
-    locale: RequestLocale,
-    context: AdminContext,
-    person: ManagedPerson,
-    groups: list[GroupSummary],
+    locale: RequestLocale, person: ManagedPerson, groups: list[GroupSummary]
 ) -> ManageView:
     """Translate a managed person for the templates."""
     _ = locale.gettext

@@ -54,22 +54,25 @@ What stays, and why, so the next sweep need not judge it again:
 | Used outside `app/` (`enable_incremental_vacuum` by `migrations/env.py`, `changelog.with_notes` by `scripts/release_pr.py`) | a caller the vulture run on `app/` does not see |
 | Building blocks of a step still open (`read_references`, `suggested_references`, `secret_record_name`, `VALUE_ATTRIBUTE` of ADR 0134 and 0140; `contact_of`, `stored_flow` of ADR 0121; `StartCheck.may_start` of ADR 0122) | the step that calls them is not built yet; the next sweep checks them again |
 | `booking_totals` on the `Transaction` port | the two rollup tests observe through it; replacing it means reading the table in both tests, a change of its own |
+| `LiveSettings.organisation_combination_problem` | not dead but not wired: `SettingsService` has the hook `organisation_combination` for it, and without it a class D value is checked against the environment's class C values instead of the live ones; wiring it is a fix of its own |
 
 ### First sweep (2026-12-20, ADR 0127 step 2)
 
-613 candidates: 312 routes and validators, 217 class attributes (columns, fields, enum members),
-84 others. Deleted, with their tests where they had one: `stale_count`, `grants_of`,
-`roles_with`, `check_oidc` (the tests call `inspect_oidc`), `organisation_combination_problem`,
+613 candidates: 312 routes and validators, 217 class attributes (columns, fields, enum members), 84
+others. Deleted, with their tests where they had one: `stale_count` and the `count_stale` it left
+without a caller, `grants_of`, `roles_with`, `check_oidc` (the tests call `inspect_oidc`),
 `Closure.is_visible`, `activation_revision`, `privacy.is_pii` and `privacy.fields_of` (the tests
-read `PII_FIELDS` and `DATA_FIELDS`), `nonce_matches` (the probe takes the nonce by its hash in
-one `UPDATE`), `SettingSpec.manual_topic` with its two topic constants, `bucket_label`,
-`fragment_path` (the tests read `Widget.path`), `GroupRouting.asks_subject`, `ManageView.can_reset`,
-the update history's `_history`, `RequestView` and `ACTION_LABELS` with their two catalogue keys,
-the constants `ADD_PATH`, `INVITE_URL`, `PROGRESS_URL`, `MAX_CLAIM_LENGTH`, `PLATFORM_VIEW`,
-`STAFF_METRICS` and the four audit event names of `staff_directory` (the directory audits through
-`record_change` with the permission). The graph was right on every symbol checked; it was the
-text search that found `BUCKET_LABELS` still in use by the report, behind a name the first search
-had cut off.
+read `PII_FIELDS` and `DATA_FIELDS`), `nonce_matches` (the probe takes the nonce by its hash in one
+`UPDATE`), `SettingSpec.manual_topic` with its two topic constants, `bucket_label`, `fragment_path`
+(the tests read `Widget.path`), `GroupRouting.asks_subject`, `ManageView.can_reset` (and the two
+parameters of `manage_view` it left unread), the update history's `_history`, `RequestView` and
+`ACTION_LABELS` with their two catalogue keys, the constants `ADD_PATH`, `INVITE_URL`,
+`PROGRESS_URL`, `MAX_CLAIM_LENGTH`, `PLATFORM_VIEW`, `STAFF_METRICS` and the four audit event names
+of `staff_directory` (the directory audits through `record_change` with the permission). Three
+deletions were put to `graphify_callers` and it agreed; the text search decided the rest. A vulture
+run at 60% after the deletions is the check for what they leave behind (`count_stale`). Two near
+misses for the next sweep: `BUCKET_LABELS` looked unused behind a search cut short, and `OneTarget`
+is used only as a string annotation, which vulture does not see.
 
 ## Where the graph does not help
 

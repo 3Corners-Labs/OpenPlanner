@@ -157,6 +157,17 @@ class LiveSettings:
             own.closure_max_retention_days, own.closure_max_notice_days
         )
 
+    def organisation_combination_problem(
+        self, organisation_id: int, proposed: Mapping[str, object]
+    ) -> str | None:
+        """Return the cross-field rule one organisation's proposed values would break, if any."""
+        update = {
+            spec.key: proposed[spec.key]
+            for spec in ORGANISATION_SPECS
+            if spec.key in proposed and usable(spec, proposed[spec.key])
+        }
+        return self.settings.model_copy(update=update).cross_field_problem()
+
     def organisation_states(self, organisation_id: int) -> list[SettingState]:
         """Return the class D settings of one organisation with value and source."""
         platform = {s.spec.key: s for s in self.states() if s.spec in ORGANISATION_SPECS}

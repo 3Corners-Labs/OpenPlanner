@@ -166,6 +166,8 @@ async def test_organisation_values_that_break_a_rule_together_do_not_apply() -> 
     live = await _with_organisations({7: {"planner_rebook_reminder_days": 20}})  # lapse 14
 
     assert live.for_organisation(7).planner_rebook_reminder_days == 3
+    assert live.organisation_combination_problem(7, {"planner_rebook_reminder_days": 20})
+    assert live.organisation_combination_problem(7, {"planner_rebook_reminder_days": 2}) is None
 
 
 async def test_the_organisation_states_show_the_source() -> None:

@@ -17,26 +17,24 @@ def _tree(tmp_path: Path) -> Path:
         encoding="utf-8",
     )
     (app / "one.py").write_text("from app.core import Thing\n", encoding="utf-8")
-    (app / "two.py").write_text("x = core.Thing\n", encoding="utf-8")
+    (app / "two.py").write_text("from app import core\n\nx = core.Thing\n", encoding="utf-8")
     (app / "three.py").write_text("y = 1\n", encoding="utf-8")
     return tmp_path
 
 
-def _entry(symbol: str, kind: str, ceiling: int, path: str = "app/core.py") -> cb.Entry:
+def _entry(symbol: str, kind: cb.Kind, ceiling: int, path: str = "app/core.py") -> cb.Entry:
     return cb.Entry(symbol, path, kind, ceiling, "test")
 
 
-def test_afferent_counts_files_that_name_the_symbol_but_not_the_defining_one(
+def test_afferent_counts_files_that_import_the_symbol_but_not_the_defining_one(
     tmp_path: Path,
 ) -> None:
-    root = _tree(tmp_path)
-    assert cb.afferent(root, _entry("Thing", "afferent", 9)) == 2
+    assert cb.measures(_tree(tmp_path))["afferent", "app/core.py", "Thing"] == 2
 
 
 def test_efferent_counts_different_names_called_in_the_body(tmp_path: Path) -> None:
-    root = _tree(tmp_path)
     # a, c (the attribute of b.c), d and e; a called twice counts once.
-    assert cb.efferent(root, _entry("wire", "efferent", 9)) == 4
+    assert cb.measures(_tree(tmp_path))["efferent", "app/core.py", "wire"] == 4
 
 
 def test_a_measure_over_its_ceiling_fails(tmp_path: Path) -> None:
@@ -146,11 +144,3 @@ def test_the_hotspots_are_the_highest_of_each_measure_in_a_stable_order() -> Non
 
 def test_without_an_app_tree_nothing_is_measured(tmp_path: Path) -> None:
     assert cb.measures(tmp_path) == {}
-
-
-def test_the_repository_measure_agrees_with_the_budget_for_an_imported_port() -> None:
-    root = Path(__file__).resolve().parents[2]
-    found = cb.measures(root)
-    entry = next(e for e in cb.load() if e.symbol == "Transaction")
-
-    assert found["afferent", entry.path, entry.symbol] <= entry.ceiling

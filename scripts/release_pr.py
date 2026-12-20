@@ -29,13 +29,12 @@ adds its findings to the release PR by hand.
 """
 
 import argparse
-import io
 import re
-import subprocess  # noqa: S404 - git's CalledProcessError, and git archive for the hotspots
+import subprocess  # noqa: S404 - only for git's CalledProcessError
 import sys
 import tarfile
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -196,9 +195,7 @@ def adr_progress(before: str, after: str, previous: str) -> str:
 
 
 def hotspot_section(
-    now: Mapping[tuple[str, str, str], int],
-    before: Mapping[tuple[str, str, str], int],
-    previous: str,
+    now: coupling_budget.Measures, before: coupling_budget.Measures, previous: str
 ) -> str:
     """Return the release PR's hotspot section: the most coupled symbols, and what grew.
 
@@ -211,15 +208,16 @@ def hotspot_section(
         A Markdown section with the ten symbols of each measure and their value at the last
         release; the input of a refactor decision (ADR 0127 point 5). It decides nothing.
     """
-    ranked = coupling_budget.hotspots(dict(now))
+    ranked = coupling_budget.hotspots(now)
     grown: list[str] = []
     lines = [
         "## Coupling hotspots\n",
         "The ten public symbols of `app/` that the most files import (afferent) and the ten "
         "whose body calls the most names (efferent), measured on this commit as "
         f"`scripts/coupling_budget.py` measures, next to the value at {previous} "
-        "(ADR 0127 point 5). The input for a refactor decision; nothing here fails, and "
-        "`make coupling` holds the ceilings.\n",
+        "(ADR 0127 point 5); a symbol that moved to another file shows no earlier value. The "
+        "input for a refactor decision; nothing here fails, and `make coupling` holds the "
+        "ceilings.\n",
         f"| Measure | Symbol | File | Now | At {previous} |",
         "|---|---|---|---|---|",
     ]
@@ -237,7 +235,7 @@ def hotspot_section(
     return "\n".join(lines) + f"\n\n{summary}\n\n"
 
 
-def measures_at(ref: str) -> dict[tuple[str, str, str], int]:
+def measures_at(ref: str) -> coupling_budget.Measures:
     """Measure the coupling of ``app/`` as it was at a git ref, without checking it out.
 
     Args:
@@ -247,16 +245,13 @@ def measures_at(ref: str) -> dict[tuple[str, str, str], int]:
         The result of :func:`scripts.coupling_budget.measures` on that tree; empty when the
         ref has no ``app/`` or cannot be read.
     """
-    try:
-        archive = subprocess.run(  # noqa: S603 - fixed argument list, no shell
-            ["git", "archive", "--format=tar", ref, "--", "app"],  # noqa: S607 - git from PATH
-            check=True,
-            capture_output=True,
-        ).stdout
-    except subprocess.CalledProcessError:
-        return {}
     with tempfile.TemporaryDirectory() as folder:
-        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        archive = Path(folder) / "app.tar"
+        try:
+            git("archive", "--format=tar", "-o", str(archive), ref, "--", "app")
+        except subprocess.CalledProcessError:
+            return {}
+        with tarfile.open(archive) as tar:
             tar.extractall(folder, filter="data")
         return coupling_budget.measures(Path(folder))
 
