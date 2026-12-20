@@ -139,6 +139,7 @@ OPEN_ROUTES = frozenset(
         "/o/{slug}/theme.css",
         "/o/{slug}/logo",
         "/o/{slug}/font/{role}",
+        "/o/{slug}/instruction/{locale}/{kind}",
         "/webhooks/contact-center/{kind}",
         "/webhooks/contact-center/{kind}/{org}",
         # ADR 0123 step 7b: the messages of a conversation; platform input like the events.

@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.crypto import SecretBox
 from app.adapters.db.config_common import Writer, find_organisation_id, invalid
 from app.adapters.db.contact_json import contacts_block, contacts_json
+from app.adapters.db.instruction import instruction_row
 from app.adapters.db.models import (
     ApiClientRow,
     GroupRow,
@@ -508,16 +509,7 @@ async def _write_instruction(session: AsyncSession, box: SecretBox | None, chang
         return
     binary = _binary(change)
     file = InstructionFile(locale, kind, binary.media_type, binary.data)
-    session.add(
-        OrganisationInstructionRow(
-            organisation_id=organisation_id,
-            locale=locale,
-            kind=kind,
-            media_type=file.media_type,
-            digest=file.digest,
-            data=file.data,
-        )
-    )
+    session.add(instruction_row(organisation_id, file))
 
 
 WRITERS: dict[str, Writer] = {

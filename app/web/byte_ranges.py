@@ -7,12 +7,13 @@ several, or one the server does not understand, gets the whole file, which the s
 """
 
 import re
+from collections.abc import Awaitable, Callable
 from typing import Literal
 
 from starlette.requests import Request
 from starlette.responses import Response
 
-_RANGE = re.compile(r"^bytes=(\d*)-(\d*)$")
+_RANGE = re.compile(r"^bytes=(\d{0,18})-(\d{0,18})$")
 
 
 def byte_range(header: str | None, size: int) -> tuple[int, int] | Literal[False] | None:
@@ -36,20 +37,27 @@ def byte_range(header: str | None, size: int) -> tuple[int, int] | Literal[False
     return first, last
 
 
-def ranged_response(
-    request: Request, data: bytes, media_type: str, headers: dict[str, str]
+async def ranged_response(
+    request: Request,
+    size: int,
+    media_type: str,
+    headers: dict[str, str],
+    read: Callable[[int, int], Awaitable[bytes]],
 ) -> Response:
-    """Return ``data`` whole, or as ``206`` for the range the request asks, with ``headers``."""
-    size = len(data)
+    """Answer for a file of ``size`` bytes: whole, or ``206`` for the range the request asks.
+
+    ``read(first, last)`` returns bytes ``first`` to ``last`` (inclusive) of the file, so a store
+    that can read a part of a file never has to load all of it for one range.
+    """
     base = {**headers, "accept-ranges": "bytes"}
     requested = byte_range(request.headers.get("range"), size)
     if requested is False:
         return Response(status_code=416, headers={**base, "content-range": f"bytes */{size}"})
     if requested is None:
-        return Response(data, media_type=media_type, headers=base)
+        return Response(await read(0, size - 1), media_type=media_type, headers=base)
     first, last = requested
     return Response(
-        data[first : last + 1],
+        await read(first, last),
         status_code=206,
         media_type=media_type,
         headers={**base, "content-range": f"bytes {first}-{last}/{size}"},

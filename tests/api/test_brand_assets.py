@@ -217,3 +217,20 @@ async def test_the_video_answers_a_range_request_the_way_browsers_need(
     assert part.headers["content-range"] == f"bytes 4-11/{len(MP4)}"
     assert part.headers["accept-ranges"] == "bytes"
     assert outside.status_code == 416
+
+
+async def test_a_head_request_and_an_absurd_range_header_are_answered_not_failed(
+    site: httpx.AsyncClient, demo_settings: Settings
+) -> None:
+    await store_instruction(demo_settings.database_url)
+
+    head = await site.head("/o/demo/instruction/nl/video")
+    absurd = await site.get(
+        "/o/demo/instruction/nl/video", headers={"range": "bytes=" + "9" * 5000 + "-"}
+    )
+
+    assert head.status_code == 200
+    assert head.content == b""
+    assert head.headers["accept-ranges"] == "bytes"
+    assert absurd.status_code == 200  # the header is not understood: the whole file
+    assert absurd.content == MP4

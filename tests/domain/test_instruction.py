@@ -91,7 +91,7 @@ def test_a_file_names_itself_by_a_digest_of_its_content() -> None:
     assert first.digest != second.digest
     assert len(first.digest) == 16
     assert first.ref == InstructionRef(
-        "nl", InstructionKind.CAPTIONS, first.media_type, first.digest
+        "nl", InstructionKind.CAPTIONS, first.media_type, first.digest, len(VTT)
     )
 
 

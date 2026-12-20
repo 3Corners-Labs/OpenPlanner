@@ -59,14 +59,21 @@ async def font(request: Request, slug: str, role: str) -> Response:
     return Response(found.data, media_type="font/woff2", headers={"cache-control": CACHE})
 
 
-@router.get("/o/{slug}/instruction/{locale}/{kind}")
+@router.api_route("/o/{slug}/instruction/{locale}/{kind}", methods=["GET", "HEAD"])
 @limiter.limit(asset_limit)
 async def instruction(request: Request, slug: str, locale: str, kind: str) -> Response:
     """Serve one file of the organisation's instruction, or 404 (also for an unknown name)."""
     if kind not in set(InstructionKind):
         return Response(status_code=404)
     service: InstructionService = request.app.state.instruction_service
-    found = await service.file(slug, locale, InstructionKind(kind))
-    if found is None:
+    which = InstructionKind(kind)
+    found = await service.ref(slug, locale, which)
+    if found is None or found.size == 0:
         return Response(status_code=404)
-    return ranged_response(request, found.data, found.media_type, {"cache-control": CACHE})
+
+    async def read(first: int, last: int) -> bytes:
+        return await service.read_range(slug, locale, which, first, last)
+
+    return await ranged_response(
+        request, found.size, found.media_type, {"cache-control": CACHE}, read
+    )

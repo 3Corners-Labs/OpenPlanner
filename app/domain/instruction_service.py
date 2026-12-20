@@ -18,6 +18,7 @@ from app.domain.instruction import (
     Instruction,
     InstructionFile,
     InstructionKind,
+    InstructionRef,
 )
 from app.domain.organisations import organisation_by_slug
 from app.domain.ports import Clock, Transaction, UnitOfWork
@@ -65,6 +66,18 @@ class InstructionService:
         """Return one file of the instruction of the organisation with ``slug``, if it has it."""
         async with self._uow.read() as tx:
             return await tx.get_instruction_file(slug, locale, kind)
+
+    async def ref(self, slug: str, locale: str, kind: InstructionKind) -> InstructionRef | None:
+        """Return type, digest and size of one file of the instruction, if it is stored."""
+        async with self._uow.read() as tx:
+            return await tx.get_instruction_ref(slug, locale, kind)
+
+    async def read_range(
+        self, slug: str, locale: str, kind: InstructionKind, first: int, last: int
+    ) -> bytes:
+        """Return bytes ``first`` to ``last`` (inclusive) of one file of the instruction."""
+        async with self._uow.read() as tx:
+            return await tx.read_instruction_range(slug, locale, kind, first, last)
 
     async def set_file(
         self, principal: Principal, slug: str, locale: str, kind: InstructionKind, data: bytes

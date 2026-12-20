@@ -37,8 +37,14 @@ def test_the_header_is_read_as_one_range_or_not_at_all(
     assert byte_range(header, len(DATA)) == expected
 
 
-def test_a_range_is_answered_with_206_and_its_bytes() -> None:
-    response = ranged_response(_request("bytes=10-19"), DATA, "video/mp4", {"cache-control": "x"})
+async def _read(first: int, last: int) -> bytes:
+    return DATA[first : last + 1]
+
+
+async def test_a_range_is_answered_with_206_and_its_bytes() -> None:
+    response = await ranged_response(
+        _request("bytes=10-19"), len(DATA), "video/mp4", {"cache-control": "x"}, _read
+    )
     assert response.status_code == 206
     assert response.body == DATA[10:20]
     assert response.headers["content-range"] == "bytes 10-19/100"
@@ -46,14 +52,18 @@ def test_a_range_is_answered_with_206_and_its_bytes() -> None:
     assert response.headers["cache-control"] == "x"
 
 
-def test_without_a_range_the_whole_file_comes_and_ranges_are_offered() -> None:
-    response = ranged_response(_request(None), DATA, "video/mp4", {})
+async def test_without_a_range_the_whole_file_comes_and_ranges_are_offered() -> None:
+    response = await ranged_response(_request(None), len(DATA), "video/mp4", {}, _read)
     assert response.status_code == 200
     assert response.body == DATA
     assert response.headers["accept-ranges"] == "bytes"
 
 
-def test_a_range_outside_the_file_is_416_with_the_size() -> None:
-    response = ranged_response(_request("bytes=200-"), DATA, "video/mp4", {})
+async def test_a_range_outside_the_file_is_416_with_the_size() -> None:
+    response = await ranged_response(_request("bytes=200-"), len(DATA), "video/mp4", {}, _read)
     assert response.status_code == 416
     assert response.headers["content-range"] == "bytes */100"
+
+
+def test_a_header_with_absurdly_many_digits_is_ignored_not_an_error() -> None:
+    assert byte_range("bytes=" + "9" * 5000 + "-", len(DATA)) is None

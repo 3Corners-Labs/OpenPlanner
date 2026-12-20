@@ -9,10 +9,10 @@ from app.domain.errors import DomainError, ErrorCode
 from app.domain.instruction import InstructionKind
 from app.domain.instruction_service import InstructionService
 from app.domain.scheduling import Organisation
-from tests.domain.test_instruction import MP4, VTT
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import InMemoryUnitOfWork, State
 from tests.support.domain import NOW, make_group
+from tests.support.instruction import MP4, VTT
 from tests.support.principals import principal
 
 SUPER = principal("s-1", "S", frozenset({Role.SUPERUSER}), frozenset(), frozenset())

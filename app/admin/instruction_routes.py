@@ -26,12 +26,7 @@ from app.admin.pages import page as _page
 from app.admin.uploads import read_upload
 from app.domain.authorization import Permission
 from app.domain.errors import DomainError
-from app.domain.instruction import (
-    MAX_CAPTIONS_BYTES,
-    MAX_TRANSCRIPT_BYTES,
-    Instruction,
-    InstructionKind,
-)
+from app.domain.instruction import Instruction, InstructionKind, max_bytes
 from app.domain.instruction_service import InstructionService
 from app.web.branding import branding_service
 from app.web.errors import FormError
@@ -108,9 +103,7 @@ def _url(org: str) -> str:
 
 def _limit(service: InstructionService, kind: InstructionKind) -> int:
     """Return the largest file of ``kind`` in bytes."""
-    if kind is InstructionKind.VIDEO:
-        return service.max_video_bytes
-    return MAX_CAPTIONS_BYTES if kind is InstructionKind.CAPTIONS else MAX_TRANSCRIPT_BYTES
+    return max_bytes(kind, service.max_video_bytes)
 
 
 def _size(limit: int) -> str:

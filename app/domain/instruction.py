@@ -43,12 +43,13 @@ class InstructionKind(StrEnum):
 
 @dataclass(frozen=True)
 class InstructionRef:
-    """What a page needs to show a stored file: its type and a content digest for caching."""
+    """What a page needs to show a stored file: its type, a content digest for caching, its size."""
 
     locale: str
     kind: InstructionKind
     media_type: str
     digest: str
+    size: int = 0
 
 
 @dataclass(frozen=True)
@@ -88,8 +89,7 @@ class InstructionFile:
             if media_type is None or len(data) > max_video_bytes:
                 raise _invalid(field)
             return cls(locale, kind, media_type, data)
-        limit = MAX_CAPTIONS_BYTES if kind is InstructionKind.CAPTIONS else MAX_TRANSCRIPT_BYTES
-        text = _utf8(data, limit)
+        text = _utf8(data, max_bytes(kind, max_video_bytes))
         if text is None or not text.strip():
             raise _invalid(field)
         if kind is InstructionKind.CAPTIONS:
@@ -106,7 +106,7 @@ class InstructionFile:
     @property
     def ref(self) -> InstructionRef:
         """The reference a page uses to name this file."""
-        return InstructionRef(self.locale, self.kind, self.media_type, self.digest)
+        return InstructionRef(self.locale, self.kind, self.media_type, self.digest, len(self.data))
 
     @property
     def text(self) -> str:
@@ -139,6 +139,13 @@ class Instruction:
     def missing(self) -> tuple[InstructionKind, ...]:
         """The kinds that are not stored yet, in the order of ``InstructionKind``."""
         return tuple(kind for kind in InstructionKind if self.ref(kind) is None)
+
+
+def max_bytes(kind: InstructionKind, max_video_bytes: int) -> int:
+    """Return the largest file of ``kind``; a video is held to ``max_video_bytes``."""
+    if kind is InstructionKind.VIDEO:
+        return max_video_bytes
+    return MAX_CAPTIONS_BYTES if kind is InstructionKind.CAPTIONS else MAX_TRANSCRIPT_BYTES
 
 
 def recognise_video(data: bytes) -> str | None:

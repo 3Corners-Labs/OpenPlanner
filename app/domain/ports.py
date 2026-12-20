@@ -1504,6 +1504,18 @@ class Transaction(Protocol):
         """Return the organisation's instruction file of ``kind`` in ``locale`` (ADR 0136)."""
         ...
 
+    async def get_instruction_ref(
+        self, organisation_slug: str, locale: str, kind: InstructionKind
+    ) -> InstructionRef | None:
+        """Return the type, digest and size of one instruction file without its bytes."""
+        ...
+
+    async def read_instruction_range(
+        self, organisation_slug: str, locale: str, kind: InstructionKind, first: int, last: int
+    ) -> bytes:
+        """Return bytes ``first`` to ``last`` (inclusive) of one instruction file."""
+        ...
+
     async def list_instruction(self, organisation_slug: str) -> tuple[InstructionRef, ...]:
         """Return the references of the organisation's instruction files, by language and kind."""
         ...

@@ -652,6 +652,18 @@ class InMemoryTransaction(ServiceRequestStore):
         organisation = await self.get_organisation(organisation_slug)
         return self.state.instruction.get((organisation.id, locale, kind)) if organisation else None
 
+    async def get_instruction_ref(
+        self, organisation_slug: str, locale: str, kind: InstructionKind
+    ) -> InstructionRef | None:
+        file = await self.get_instruction_file(organisation_slug, locale, kind)
+        return file.ref if file else None
+
+    async def read_instruction_range(
+        self, organisation_slug: str, locale: str, kind: InstructionKind, first: int, last: int
+    ) -> bytes:
+        file = await self.get_instruction_file(organisation_slug, locale, kind)
+        return file.data[first : last + 1] if file else b""
+
     async def list_instruction(self, organisation_slug: str) -> tuple[InstructionRef, ...]:
         organisation = await self.get_organisation(organisation_slug)
         if organisation is None:
