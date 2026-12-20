@@ -228,7 +228,12 @@ async def test_a_change_needs_a_recent_login(site: Site) -> None:
     await site.client.get(TEXTS)
     site.clock.advance(timedelta(minutes=31))
 
-    for path in (*WRITES, f"{TEXTS}/languages", f"{TEXTS}/languages/de/enable"):
+    for path in (  # the export reads, so it needs no fresh login
+        f"{TEXTS}/nl",
+        f"{TEXTS}/nl/import",
+        f"{TEXTS}/languages",
+        f"{TEXTS}/languages/de/enable",
+    ):
         response = await site.client.post(path, data={"code": "de"}, headers=SAME_ORIGIN)
         assert response.status_code == 303, path
     assert (await site.client.get(TEXTS)).status_code == 200  # reading needs no fresh login
