@@ -88,7 +88,7 @@ class CachedTextOverrides:
                 texts = await tx.get_all_organisation_texts()
                 group_terms = await tx.get_all_group_terms()
                 global_texts = self._global
-                try:  # the platform layer is the newest table (migration 0127): its failure
+                try:  # the platform layer is the newest table (migration 0128): its failure
                     global_texts = await tx.get_global_texts()  # must not stop the other texts
                 except Exception as exc:  # e.g. a table not migrated yet
                     log.warning("i18n.global_texts_refresh_failed", error=type(exc).__name__)
