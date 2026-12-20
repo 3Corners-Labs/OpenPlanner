@@ -29,6 +29,7 @@ def report_text(
     trusted_networks: str = "10.20.30.0/28 192.0.2.10",
     locked: str = "",
     read_header: int = 10,
+    protocol_networks: str = "",
 ) -> str:
     """Return a report as the proxy's entrypoint writes it."""
     return "\n".join(
@@ -42,6 +43,7 @@ def report_text(
             f"host_networks={host_networks}",
             f"trusted_networks={trusted_networks}",
             f"locked={locked}",
+            f"proxy_protocol_networks={protocol_networks}",
             f"read_header_timeout={read_header}",
             "read_header_timeout_max=10",
             "read_body_timeout=30",

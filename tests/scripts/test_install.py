@@ -1664,10 +1664,41 @@ def test_trusted_proxies_are_written_kept_on_a_rerun_and_cleared(host: Host) -> 
     assert "PROXY_TRUSTED_NETWORKS" not in host.settings("proxy.env")
 
 
-def test_trusted_proxies_refuse_anything_but_addresses(host: Host) -> None:
-    result = host.run(
-        "--mode", "test", "--non-interactive", "--trusted-proxies", "edge.example.nl", **PRODUCTION
-    )
+@pytest.mark.parametrize(
+    ("flag", "variable"),
+    [
+        ("--trusted-proxies", "PROXY_TRUSTED_NETWORKS"),
+        ("--proxy-protocol", "PROXY_PROTOCOL_NETWORKS"),
+    ],
+)
+def test_an_edge_list_refuses_anything_but_addresses(host: Host, flag: str, variable: str) -> None:
+    result = host.run("--mode", "test", "--non-interactive", flag, "edge.example.nl", **PRODUCTION)
 
     assert result.returncode != 0
-    assert "--trusted-proxies takes IP addresses and CIDR ranges" in result.stderr
+    assert f"{flag} takes IP addresses and CIDR ranges" in result.stderr
+    assert variable not in host.settings("proxy.env")
+
+
+def test_the_proxy_protocol_balancers_are_written_kept_and_cleared(host: Host) -> None:
+    """ADR 0129 step 2b: next to the trusted proxies, each under its own comment, once."""
+    args = ("--mode", "test", "--idp", "own", "--non-interactive")
+
+    first = host.run(
+        *args,
+        "--proxy-protocol",
+        "10.20.40.0/28",
+        "--trusted-proxies",
+        "192.0.2.10",
+        **PRODUCTION,
+    )
+    again = host.run(*args, "--proxy-protocol", "10.20.40.0/28", **PRODUCTION)
+    written = host.settings("proxy.env")
+    text = host.file("proxy.env").read_text()
+    cleared = host.run(*args, "--proxy-protocol", "", **PRODUCTION)
+
+    assert first.returncode == again.returncode == cleared.returncode == 0, cleared.stderr
+    assert written.get("PROXY_PROTOCOL_NETWORKS") == "10.20.40.0/28"
+    assert written.get("PROXY_TRUSTED_NETWORKS") == "192.0.2.10"  # the other list stays
+    assert text.count("send the PROXY protocol") == 1  # the comment is not repeated
+    assert "PROXY_PROTOCOL_NETWORKS" not in host.settings("proxy.env")
+    assert host.settings("proxy.env").get("PROXY_TRUSTED_NETWORKS") == "192.0.2.10"

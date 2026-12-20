@@ -174,6 +174,11 @@ says so, and refreshing the page shows the result.
 - **No readable report**: the proxy predates this release or cannot write its report. Until
   then the trusted edge cannot be changed here.
 
+**PROXY protocol.** The load balancers at layer 4 that hand the visitor's address on with the
+PROXY protocol (`PROXY_PROTOCOL_NETWORKS`). From them the proxy takes the address from that
+header; a header from any other address refuses the connection. This list is shown here only: the
+server operator sets it.
+
 **Trusted edge.** Reverse proxies, WAFs and load balancers in front of the bundled proxy, as the
 server operator names them (`PROXY_TRUSTED_NETWORKS`). From a ticked network the proxy takes
 the visitor's address out of `X-Forwarded-For`. Untick a network and save to stop trusting it,

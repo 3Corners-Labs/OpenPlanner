@@ -7,6 +7,7 @@
 #                        [--non-interactive] [--no-tls | --tls-domain HOST] [--own-certificate | --internal-ca]
 #                        [--idp bundled|own] [--acme-staging] [--no-updater] [--upgrade-docker] [--no-packages]
 #                        [--configuration FILE [--passphrase-file PATH]] [--trusted-proxies 'CIDR,...']
+#                        [--proxy-protocol 'CIDR,...']
 #
 #   0. host packages   Ubuntu/Debian: curl, flock, Compose plugin and cosign at their newest
 #                      version on every run; Docker Engine from Docker's own repository when
@@ -112,6 +113,7 @@ TLS='' OWN_CERT=0 INTERNAL_CA=0
 # ADR 0106 step 5: bundled | own; empty decides by the pin file, then the mode.
 IDP=''
 TRUSTED_PROXIES='' TRUSTED_SET=0 # --trusted-proxies: the edge in front of the proxy (ADR 0129)
+PROXY_PROTOCOL='' PROXY_PROTOCOL_SET=0 # --proxy-protocol: layer-4 load balancers (ADR 0129 step 2b)
 CERTS_DIR=$DIR/certs
 # --configuration FILE --passphrase-file PATH (ADR 0089 point 8, ADR 0099); PACKAGE_DIR is the
 # readable copy made for the containers, removed on exit. CONFIG_KIND is what FILE is, found by
@@ -152,6 +154,7 @@ parse_args() {
       --internal-ca) INTERNAL_CA=1 ;;
       --idp) IDP=${2:?--idp needs bundled or own} && shift ;;
       --trusted-proxies) TRUSTED_PROXIES=${2?--trusted-proxies needs a list (an empty one clears it)} TRUSTED_SET=1 && shift ;;
+      --proxy-protocol) PROXY_PROTOCOL=${2?--proxy-protocol needs a list (an empty one clears it)} PROXY_PROTOCOL_SET=1 && shift ;;
       --no-updater) UPDATER=0 ;;
       --no-packages) PACKAGES=0 ;;
       --upgrade-docker) UPGRADE_DOCKER=1 ;;
@@ -422,6 +425,19 @@ write_private() {
 # drop_lines FILE PATTERN: rewrite FILE without the lines that match the extended regular
 # expression PATTERN (write_private); the run stops if that fails, with FILE as it was. The
 # pattern reaches awk through its environment, where no backslash in it is rewritten.
+# edge_list FLAG VARIABLE VALUE COMMENT ON OFF: write a list of the edge's addresses to proxy.env
+# (ADR 0129), or remove it when VALUE is empty. The proxy checks the list itself at start.
+edge_list() {
+  [[ $3 =~ ^[0-9A-Fa-f.:/,\ ]*$ ]] || die "$1 takes IP addresses and CIDR ranges, comma or space separated"
+  drop_lines "$PROXY_ENV" "^(# ${4%% (*}|$2=)" # the comment up to its "(ADR", no regex in it
+  if [[ -n ${3// /} ]]; then
+    { printf '# %s\n' "$4"; put "$2" "$3"; } >>"$PROXY_ENV"
+    log "$2 in $PROXY_ENV: $5 $3"
+  else
+    log "removed $2 from $PROXY_ENV: $6"
+  fi
+}
+
 drop_lines() {
   # shellcheck disable=SC2016 # an awk program
   write_private "$1" env DROP_PATTERN="$2" awk '$0 !~ ENVIRON["DROP_PATTERN"]' "$1" \
@@ -858,21 +874,14 @@ proxy_settings() {
   fi
   # ADR 0129: the reverse proxies, WAFs or load balancers in front of this proxy, whose
   # X-Forwarded-For names the visitor (read right to left by the proxy, which also checks the
-  # list). A rerun without --trusted-proxies keeps what is there; an empty list removes it.
-  if ((TRUSTED_SET)); then
-    [[ $TRUSTED_PROXIES =~ ^[0-9A-Fa-f.:/,\ ]*$ ]] \
-      || die "--trusted-proxies takes IP addresses and CIDR ranges, comma or space separated"
-    drop_lines "$PROXY_ENV" '^(# The reverse proxies, WAFs or load balancers in front|PROXY_TRUSTED_NETWORKS=)'
-    if [[ -n ${TRUSTED_PROXIES// /} ]]; then
-      {
-        printf '# The reverse proxies, WAFs or load balancers in front of this proxy (ADR 0129).\n'
-        put PROXY_TRUSTED_NETWORKS "$TRUSTED_PROXIES"
-      } >>"$PROXY_ENV"
-      log "PROXY_TRUSTED_NETWORKS in $PROXY_ENV: the visitor's address comes from $TRUSTED_PROXIES"
-    else
-      log "removed PROXY_TRUSTED_NETWORKS from $PROXY_ENV: no proxy in front is trusted"
-    fi
-  fi
+  # list), and (step 2b) the load balancers at layer 4 that hand the visitor's address on with
+  # the PROXY protocol. A rerun without the flag keeps what is there; an empty list removes it.
+  ((!TRUSTED_SET)) || edge_list --trusted-proxies PROXY_TRUSTED_NETWORKS "$TRUSTED_PROXIES" \
+    "The reverse proxies, WAFs or load balancers in front of this proxy (ADR 0129)." \
+    "the visitor's address comes from X-Forwarded-For of" "no proxy in front is trusted"
+  ((!PROXY_PROTOCOL_SET)) || edge_list --proxy-protocol PROXY_PROTOCOL_NETWORKS "$PROXY_PROTOCOL" \
+    "The load balancers at layer 4 that send the PROXY protocol (ADR 0129 step 2b)." \
+    "the visitor's address comes from the PROXY protocol header of" "no PROXY protocol is accepted"
   [[ -n $TLS_DOMAIN ]] || die "$PROXY_ENV needs TLS_DOMAIN"
   [[ -n $(value "$PROXY_ENV" ACME_EMAIL) || -n $(value "$PROXY_ENV" TLS_CERT_FILE) \
     || $(value "$PROXY_ENV" TLS_INTERNAL) == true ]] \

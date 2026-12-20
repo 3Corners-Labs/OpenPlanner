@@ -180,6 +180,15 @@ exactly that one address. The proxy's log says at start which networks it trusts
 length 0, a name or more than 32 entries stop it. The edge must send `X-Forwarded-For` and
 `X-Forwarded-Proto`, and speak https to the bundled proxy.
 
+**Behind a load balancer at layer 4 (ADR 0129 step 2b).** A balancer that passes TCP through
+cannot add `X-Forwarded-For`. When it speaks the PROXY protocol, name its own addresses in
+`PROXY_PROTOCOL_NETWORKS` (`proxy.env`, or `--proxy-protocol` of the installer) and restart the
+proxy; the log names them at start. Switch the protocol on at the balancer at the same moment: a
+proxy that reads it accepts a connection from the balancer without a header (the visitor is then
+the balancer), but a proxy that does not read it fails every TLS handshake from a balancer that
+sends one. A header from an address that is not named refuses the connection. The list follows the
+rules of `PROXY_TRUSTED_NETWORKS` and is the host's alone; *Advanced settings › Proxy* shows it.
+
 **The proxy's settings in the portal (ADR 0129 step 2a).** *Advanced settings › Proxy* shows
 the proxy's own report: whether it runs with the portal's last settings, which networks it
 trusts and which timeouts it applies. The portal can only stop trusting an entry of

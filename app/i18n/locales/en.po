@@ -15369,3 +15369,12 @@ msgstr "Seconds the proxy takes to write an answer (at most what the host allows
 
 msgid "settings.field.proxy_idle_timeout_seconds.label"
 msgstr "Seconds the proxy keeps an idle connection open (at most what the host allows)"
+
+msgid "admin.proxy.protocol.title"
+msgstr "PROXY protocol"
+
+msgid "admin.proxy.protocol.intro"
+msgstr "Load balancers at layer 4 that hand the visitor's address on with the PROXY protocol (PROXY_PROTOCOL_NETWORKS in proxy.env). From them the proxy takes the address from the header; a header from any other address refuses the connection. Only the server operator changes this list."
+
+msgid "admin.proxy.protocol.none"
+msgstr "The proxy reads no PROXY protocol."

@@ -564,6 +564,18 @@ REGISTRY: tuple[SettingSpec, ...] = (
         in_config=False,
     ),
     S(
+        "proxy_protocol_networks",
+        K.STRING,
+        "",
+        _B,
+        T.HOST,
+        "The load balancers at layer 4 in front of the bundled proxy that send the PROXY protocol "
+        "(proxy.env, ADR 0129 step 2b): addresses or CIDR ranges, at most 32, never a range of "
+        "length 0. From them the visitor's address is the header's; a header from anyone else "
+        "refuses the connection. Empty: no PROXY protocol is read.",
+        in_config=False,
+    ),
+    S(
         "proxy_portal_locked",
         K.STRING,
         "",

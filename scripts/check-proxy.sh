@@ -264,6 +264,43 @@ chained_request() { # the visitor wrote 198.51.100.66 themselves; the edge added
     https://booking.test:18443/healthz
 }
 
+protocol_request() { # a load balancer at layer 4 hands on the visitor 203.0.113.9 (PROXY protocol v1)
+  # shellcheck disable=SC2086
+  curl -sk $resolve -o /dev/null --haproxy-protocol --haproxy-clientip 203.0.113.9 \
+    -H 'X-Forwarded-For: 198.51.100.66' https://booking.test:18443/healthz
+}
+
+protocol_refused() { # the PROXY protocol header from a peer that is not named: no answer at all
+  # shellcheck disable=SC2086
+  if curl -sk $resolve -o /dev/null --haproxy-protocol --haproxy-clientip 203.0.113.9 \
+    https://booking.test:18443/healthz; then
+    fail "a PROXY protocol header from a peer the host does not name was accepted"
+  fi
+}
+
+proxy_protocol_check() { # ADR 0129 step 2b: from a named balancer the header names the visitor
+  # This host plays the balancer, as in trusted_edge_check: the proxy reads the PROXY protocol
+  # from exactly the address it sees this host as. A balancer that sends no header is served as
+  # itself (Caddy's policy for a named peer); X-Forwarded-For from it is not trusted. Then the
+  # header from a peer the host does not name is refused (fallback_policy reject), and the proxy
+  # is started again without the PROXY protocol.
+  export PROXY_PROTOCOL_NETWORKS="$1"
+  compose up -d --force-recreate --wait proxy
+  wait_for_proxy
+  seen="$(on_the_wire protocol_request)"
+  echo "$seen" | sed 's/^/  from a balancer with the PROXY protocol, to web: /'
+  echo "$seen" | grep -qi '^x-forwarded-for: 203\.0\.113\.9$' \
+    || fail "from a balancer with the PROXY protocol web does not get the header's address alone"
+  export PROXY_PROTOCOL_NETWORKS=192.0.2.250
+  compose up -d --force-recreate --wait proxy
+  wait_for_proxy
+  protocol_refused
+  echo "  a PROXY protocol header from a peer the host does not name: refused"
+  unset PROXY_PROTOCOL_NETWORKS
+  compose up -d --force-recreate --wait proxy
+  wait_for_proxy
+}
+
 proxy_document() { # proxy_document PYTHON_EXPRESSION: write the portal's proxy document as web does
   compose exec -T web python -c "
 from pathlib import Path
@@ -322,8 +359,7 @@ trusted_edge_check() { # ADR 0129: from a trusted edge, web gets the visitor's a
     || fail "a visitor who adds an address in front of the edge's chooses their own (not read right to left)"
   portal_narrows_the_edge "$peer"
   unset PROXY_TRUSTED_NETWORKS
-  compose up -d --force-recreate --wait proxy
-  wait_for_proxy
+  proxy_protocol_check "$peer"
 }
 
 # One request to the proxy from the address given as the first argument, port 18444. Only the
