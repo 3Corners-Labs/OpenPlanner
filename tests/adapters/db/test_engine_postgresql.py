@@ -52,7 +52,6 @@ def test_a_local_host_needs_no_tls_and_the_pool_is_bounded(
     assert arguments["isolation_level"] == "READ COMMITTED"
     settings = arguments["connect_args"]["server_settings"]
     assert {name: settings[name] for name in KEEPALIVE_SETTINGS} == KEEPALIVE_SETTINGS
-    assert settings["statement_timeout"] == str(database_limits().statement_timeout_s * 1000)
 
 
 def test_a_remote_host_is_reached_over_tls_with_the_certificate_and_name_checked(

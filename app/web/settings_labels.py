@@ -280,6 +280,7 @@ CLASS_LABELS: dict[SettingClass, str] = {
 
 PROBLEM_LABELS: dict[str, str] = {
     "simulator_enabled": "admin.settings.problem.simulator_enabled",
+    "database_postgresql": "admin.settings.problem.database_postgresql",
     "management_token_key": "admin.settings.problem.management_token_key",  # nosec B105 - an i18n key
     "public_base_url": "admin.settings.problem.public_base_url",
     "session_secret": "admin.settings.problem.session_secret",  # nosec B105 - an i18n key

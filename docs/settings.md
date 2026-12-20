@@ -99,8 +99,8 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 
 | Variable | Kind | Default | Portal bounds | Permission | Note |
 |---|---|---|---|---|---|
-| `DATABASE_LOCK_TIMEOUT_MS` | int | `5000` | 1000–60000 | `settings.platform.manage` | How long a writer waits for the write lock before the request is refused as busy (milliseconds). On SQLite it applies to connections opened after the change (ADR 0141). |
-| `DATABASE_STATEMENT_TIMEOUT_S` | int | `30` | 5–300 | `settings.platform.manage` | PostgreSQL only: a statement running longer than this is ended by the server, so one stuck query cannot hold the write lock for everyone (ADR 0141). |
+| `DATABASE_LOCK_TIMEOUT_MS` | int | `5000` | 1000–60000 | `settings.platform.manage` | How long a writer waits for the write lock before the request is refused as busy (milliseconds). A change reaches a writer at once on PostgreSQL and every connection opened after it on SQLite (ADR 0141). |
+| `DATABASE_STATEMENT_TIMEOUT_S` | int | `30` | 5–300 | `settings.platform.manage` | PostgreSQL only: a statement running longer than this is ended by the server, so one stuck query cannot hold the write lock for everyone. A change is live (ADR 0141). |
 | `DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_S` | int | `60` | 10–600 | `settings.platform.manage` | PostgreSQL only: a transaction that does nothing for this long is ended by the server, so a hung process releases the write lock (ADR 0141). |
 | `LOG_LEVEL` | enum | `INFO` | TRACE, DEBUG, INFO, WARNING, ERROR, CRITICAL | `settings.platform.manage` | Log level; set in the portal it expires after at most 24 hours (TRACE: after at most TRACE_LEVEL_MAX_HOURS). |
 | `TRACE_LEVEL_MAX_HOURS` | int | `4` | 1–24 | `settings.platform.manage` | Hours after which LOG_LEVEL=TRACE set in the portal falls back (ADR 0085). |

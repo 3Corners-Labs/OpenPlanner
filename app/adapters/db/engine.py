@@ -176,8 +176,14 @@ def _first_table(statement: Any) -> str:
     return str(name) if name is not None else ""
 
 
-def _sqlite_connect(busy_timeout_ms: int, dbapi_connection: Any, _record: Any) -> None:
-    """Disable implicit transactions and apply auto-vacuum, WAL, foreign keys, lock timeout."""
+def _sqlite_connect(busy_timeout_ms: int | None, dbapi_connection: Any, _record: Any) -> None:
+    """Disable implicit transactions and apply auto-vacuum, WAL, foreign keys, lock timeout.
+
+    ``busy_timeout_ms`` of ``None`` is the lock timeout in force when the connection opens, so a
+    change of ``DATABASE_LOCK_TIMEOUT_MS`` reaches every connection opened after it.
+    """
+    if busy_timeout_ms is None:
+        busy_timeout_ms = database_limits().lock_timeout_ms
     dbapi_connection.isolation_level = None
     cursor = dbapi_connection.cursor()
     # Takes effect only before the first table exists; existing files are converted once.
@@ -215,14 +221,11 @@ def _tls_context(root_cert: Path | None) -> ssl.SSLContext:
 
 
 def _postgresql_arguments(url: str, root_cert: Path | None) -> dict[str, Any]:
-    """Return the driver arguments of a PostgreSQL engine: keepalives, limits, TLS."""
-    limits = database_limits()
-    server_settings = {
-        "application_name": "openplanner",
-        "statement_timeout": str(limits.statement_timeout_s * 1000),
-        "idle_in_transaction_session_timeout": str(limits.idle_in_transaction_timeout_s * 1000),
-        **KEEPALIVE_SETTINGS,
-    }
+    """Return the driver arguments of a PostgreSQL engine: keepalives and TLS.
+
+    The timeouts are set per transaction (``write_lock.apply_limits``), so they are live.
+    """
+    server_settings = {"application_name": "openplanner", **KEEPALIVE_SETTINGS}
     arguments: dict[str, Any] = {
         "server_settings": server_settings,
         "timeout": CONNECT_TIMEOUT_SECONDS,
@@ -276,8 +279,7 @@ def create_engine(
     event.listen(engine.sync_engine, "before_cursor_execute", _before_execute)
     event.listen(engine.sync_engine, "after_cursor_execute", _after_execute)
     if engine.dialect.name == SQLITE:
-        wait = database_limits().lock_timeout_ms if busy_timeout_ms is None else busy_timeout_ms
-        event.listen(engine.sync_engine, "connect", partial(_sqlite_connect, wait))
+        event.listen(engine.sync_engine, "connect", partial(_sqlite_connect, busy_timeout_ms))
         event.listen(engine.sync_engine, "begin", _sqlite_begin)
     return engine
 

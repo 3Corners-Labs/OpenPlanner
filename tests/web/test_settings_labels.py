@@ -27,6 +27,7 @@ def test_every_topic_source_and_class_has_a_label() -> None:
 def test_every_production_problem_has_a_label() -> None:
     everything_wrong = Settings(
         environment="dev",
+        database_url="postgresql+asyncpg://openplanner:pw@db.example.nl/openplanner",
         simulator_enabled=True,
         update_channel="rc",  # ADR 0067: production follows releases
         update_auto_apply=True,

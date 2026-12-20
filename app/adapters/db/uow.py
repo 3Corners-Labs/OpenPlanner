@@ -148,7 +148,12 @@ from app.adapters.db.usage_rollup import UsageRollupQueries
 from app.adapters.db.usage_slots import UsageSlotQueries
 from app.adapters.db.usage_staff import UsageStaffQueries
 from app.adapters.db.wallboard_links import WallboardLinkQueries
-from app.adapters.db.write_lock import is_lock_timeout, is_postgresql, take_write_lock
+from app.adapters.db.write_lock import (
+    apply_limits,
+    is_lock_timeout,
+    is_postgresql,
+    take_write_lock,
+)
 from app.domain.agenda import ShortfallAcceptance
 from app.domain.agent_term import TERM_KEYS
 from app.domain.audit import (
@@ -2524,6 +2529,7 @@ class SqlUnitOfWork:
                             "postgresql_readonly": True,
                         }
                     )
+                    await apply_limits(session)
                 tx = SqlTransaction(session, self._box, self._usage_enabled)
                 yield tx
         self._emit(tx)

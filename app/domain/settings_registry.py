@@ -336,7 +336,8 @@ REGISTRY: tuple[SettingSpec, ...] = (
         _C,
         T.STORAGE,
         "How long a writer waits for the write lock before the request is refused as busy "
-        "(milliseconds). On SQLite it applies to connections opened after the change (ADR 0141).",
+        "(milliseconds). A change reaches a writer at once on PostgreSQL and every connection "
+        "opened after it on SQLite (ADR 0141).",
         minimum=1000,
         maximum=60_000,
     ),
@@ -347,7 +348,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         _C,
         T.STORAGE,
         "PostgreSQL only: a statement running longer than this is ended by the server, so one "
-        "stuck query cannot hold the write lock for everyone (ADR 0141).",
+        "stuck query cannot hold the write lock for everyone. A change is live (ADR 0141).",
         minimum=5,
         maximum=300,
     ),

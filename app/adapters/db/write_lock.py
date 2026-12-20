@@ -39,26 +39,35 @@ def is_postgresql(engine: AsyncEngine) -> bool:
     return engine.dialect.name == POSTGRESQL
 
 
-async def take_write_lock(session: AsyncSession) -> float:
-    """Take the PostgreSQL write lock for this transaction; return how long it waited (seconds).
+async def apply_limits(session: AsyncSession) -> None:
+    """Set the limits in force for this transaction only (``DATABASE_*`` settings, live).
 
-    One statement sets the transaction's limits (live values of ``DATABASE_*`` settings, local to
-    this transaction) and then waits for the advisory lock, which the end of the transaction
-    releases, commit or rollback alike. ``lock_timeout`` bounds the wait.
+    Writers and readers alike, so a change in the portal reaches both at once.
     """
     limits = database_limits()
-    started = perf_counter()
     await session.execute(
         text(
             "SELECT set_config('lock_timeout', :lock, true), "
             "set_config('statement_timeout', :statement, true), "
-            "set_config('idle_in_transaction_session_timeout', :idle, true), "
-            f"pg_advisory_xact_lock({ADVISORY_NAMESPACE}, {ADVISORY_WRITE_KEY})"
+            "set_config('idle_in_transaction_session_timeout', :idle, true)"
         ),
         {
             "lock": str(limits.lock_timeout_ms),
             "statement": str(limits.statement_timeout_s * 1000),
             "idle": str(limits.idle_in_transaction_timeout_s * 1000),
         },
+    )
+
+
+async def take_write_lock(session: AsyncSession) -> float:
+    """Take the PostgreSQL write lock for this transaction; return how long it waited (seconds).
+
+    The transaction's limits are set first; ``lock_timeout`` then bounds the wait for the
+    advisory lock, which the end of the transaction releases, commit or rollback alike.
+    """
+    await apply_limits(session)
+    started = perf_counter()
+    await session.execute(
+        text(f"SELECT pg_advisory_xact_lock({ADVISORY_NAMESPACE}, {ADVISORY_WRITE_KEY})")
     )
     return perf_counter() - started
