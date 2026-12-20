@@ -335,7 +335,9 @@ async def test_the_status_of_the_booking_is_read_again_inside_the_lock(setup: Se
     async with SqlUnitOfWork(setup.engine).locked() as tx:
         await tx.save_booking(replace(stale, status=BookingStatus.CANCELLED))
 
-    outcome = await setup.service.send(stale, group, WORDS, ID, max_chars=1000, per_minute=20)
+    outcome = await setup.service.send(
+        stale, group, WORDS, ID, flow=None, max_chars=1000, per_minute=20
+    )
 
     assert outcome is ChatRefusal.CLOSED  # the route's copy said confirmed
     assert setup.dispatcher.appended == []

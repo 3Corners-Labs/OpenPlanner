@@ -1318,7 +1318,8 @@ three revision fields.
 | A crafted post or document sets a value that is not offered, or sets the choices on a flow that is not a video call | The revision refuses each of the three on any other kind and on a legacy flow (`invalid_configuration` naming the field), a task kind without the contact center too; the selects accept their values only; the columns carry checks | `tests/domain/test_flow_call_choices.py::test_the_choices_of_the_call_are_a_video_flows_alone`, `::test_the_import_takes_an_option_of_its_own_and_refuses_an_unknown_kind`, `tests/test_migration_flow_call_choices.py::test_the_checks_accept_only_the_values_of_the_service` |
 
 What an attack on this flow leaves in the log: a saved draft is the flow's audit event with codes
-only, as before; a refused form is a field error with no audit event. Not covered, said plainly:
+only, as before; a denial for a manager of another group is the authorisation event; a refused
+form is a field error with no audit event. Not covered, said plainly:
 the group check mints its guest for groups that hold `embedded` on the service only, so a flow that
 holds it on a service that does not has no daily guest finding of its own (the check that counts
 for the organisation still stops new choices).
