@@ -311,6 +311,12 @@ refuse those work items. Remove fields of your own or set them to Required No. S
 <!-- field: wxcc_flow -->
 ### The WxCC flow for this group
 
+Leave **WxCC flow of its own** empty and the group uses OpenPlanner's flow, which **Apply** on
+the organisation's contact-center setup imports and publishes
+([Connections](organisation-integrations.md), *Setup*); it already has the three parts below.
+Name a flow here only when the organisation keeps a flow of its own: OpenPlanner then starts the
+group's entry point on it and never imports, publishes or changes it.
+
 **Check integration** reads the flow behind the asset's entry point and warns about three parts
 the contact-centre administrator adds in Flow Designer:
 

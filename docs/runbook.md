@@ -508,7 +508,10 @@ Day to day:
   .env.update up -d` keeps the proxy in the stack. No host builds the proxy: `deploy/proxy/`
   is built only in CI (and by `make proxy-check`).
 - **Webhooks**: with a public domain, `WEBHOOK_BASE_URL` can stay empty; Webex and WxCC use
-  `PUBLIC_BASE_URL`.
+  `PUBLIC_BASE_URL`. A name of its own (`WEBHOOK_BASE_URL` in `.env` and `proxy.env`) keeps the
+  portal on an internal name; `WEBHOOK_PROXY_NETWORKS` in `proxy.env` admits only some sources to
+  `/webhooks/*`; the proxy answers anything but `POST` with 405 and a body over 64 KiB with 413
+  (`docs/install.md`, *Webhooks*, ADR 0124 point 11).
 - `web` stays reachable on `127.0.0.1:8000` of the host itself, without the proxy's limits;
   keep shell access to the host restricted.
 - `make proxy-check` (also in CI) runs the whole flow against Pebble, Let's Encrypt's test CA,
@@ -1002,7 +1005,7 @@ switch *staff_auto_suspend_enabled* off per organisation in the portal before up
 suspended person is reinstated on the staff page (*Staff*), by an administrator whose scope covers them, and gets a
 fresh period from that moment.
 
-## Creating an organisation's contact-center setup (ADR 0132 step 2)
+## Creating an organisation's contact-center setup (ADR 0132 steps 2 and 3)
 
 The page *Inrichting* under an organisation's contact-center card compares what its groups need
 with what its tenant holds. Its button *Apply* creates what is missing, through the
@@ -1013,6 +1016,18 @@ Off, the page only compares and says why. The Service App then needs `cjp:config
 reason. *Apply* never changes or deletes an object; it records what it made in
 `contact_center_objects`, so a later *Remove* (step 4) can only touch those. To stop all writing
 at once, set the switch back to `false` and restart `web`.
+
+Since step 3 *Apply* also imports OpenPlanner's flow for each task kind into the organisation's
+Flow Designer project, publishes it, and makes an entry point per asset that starts the group's
+flow. A group whose field *Eigen WxCC-flow* names a flow keeps that flow: OpenPlanner reads it by
+name and never imports, publishes or changes it; check its branches with **Check integration**
+on the group. When groups are added after the first *Apply*, OpenPlanner's flow shows as *out of
+date*: *Apply* does not yet publish a new version (step 3b) and makes no new entry point onto it,
+so give the new group its branch (and entry point) by hand in Control Hub. Until then a task of
+the new group ends in the flow's default branch, which ends the flow: it reaches no queue, not
+another group's either, and shows as not taken. A flow that was imported but whose publish was
+refused is recorded as made and shows as *present*, so the next *Apply* makes its entry point:
+publish it in Flow Designer before the first task.
 
 ## Identity providers of organisations (ADR 0083)
 

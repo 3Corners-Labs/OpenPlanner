@@ -319,6 +319,12 @@ opnieuw op **Koppeling controleren**.
 <!-- field: wxcc_flow -->
 ### De WxCC-flow van deze groep
 
+Laat **Eigen WxCC-flow** leeg en de groep gebruikt de flow van OpenPlanner, die **Toepassen**
+bij de contactcenterinrichting van de organisatie importeert en publiceert
+([Koppelingen](organisation-integrations.md), *Inrichting*); die heeft de drie onderdelen
+hieronder al. Vul hier alleen een flow in als de organisatie een eigen flow houdt: OpenPlanner
+start het entry point van de groep daarop en importeert, publiceert of wijzigt hem nooit.
+
 **Koppeling controleren** leest de flow achter het entry point van de asset en waarschuwt bij
 drie onderdelen die de beheerder van het contactcenter in Flow Designer toevoegt:
 

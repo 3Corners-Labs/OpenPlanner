@@ -367,7 +367,7 @@ voor deze diensten uit, dus medewerkers antwoorden alleen in het bureaublad van 
 
 Met een eigen koppeling toont de kaart de link **Inrichting bekijken**. Die pagina zet naast elkaar
 wat de groepen van deze organisatie in het contactcenter nodig hebben en wat er al staat: skills,
-multimediaprofiel, site, teams, wachtrijen, kanalen, assets en entry points. Bij openen toont de
+multimediaprofiel, site, teams, wachtrijen, kanalen, assets, flows en entry points. Bij openen toont de
 pagina alleen wat nodig is. **Vergelijken met het contactcenter** leest het contactcenter, met de
 eigen Service App van de organisatie, en toont per object of het er staat. Vergelijken maakt,
 wijzigt en verwijdert niets; **Toepassen** (hieronder) maakt wat ontbreekt.
@@ -378,7 +378,9 @@ Wat OpenPlanner nodig vindt, volgt uit de eigen gegevens:
 - een team en een wachtrij per groep die afspraken naar het contactcenter doorzet (een work
   item-wachtrij, of voor een gesprek een wachtrij voor custom messaging);
 - een kanaal per soort taak: het kanaal dat de groep noemt, anders een kanaal met de prefix;
-- een asset en een entry point per kanaal en business address.
+- een asset en een entry point per kanaal en business address;
+- een flow per soort taak: de flow van OpenPlanner, met een tak per groep naar haar wachtrij,
+  tenzij de groep bij haar contactcentervelden in *Eigen WxCC-flow* een eigen flow noemt.
 
 Elke naam begint met de **prefix**. U kiest die op de kaart, onder **Prefix**: 2 tot 20 tekens,
 alleen hoofdletters A-Z, cijfers en `_` (geen `-`). Zonder keuze is het de korte naam van de
@@ -387,9 +389,10 @@ die van een andere organisatie, die met `_` voortzet (`ACME_2` naast `ACME`) of 
 wordt voortgezet, wordt geweigerd: anders zou OpenPlanner objecten van de ander voor eigen houden.
 Zodra **Toepassen** een object heeft gemaakt, ligt de prefix vast; de kaart toont hem dan zonder
 formulier. Een kanaal dat een groep zelf noemt, houdt die naam; de pagina markeert het als *Naam
-uit de groep, zonder prefix*.
+uit de groep, zonder prefix*. Een flow die een groep noemt, markeert de pagina als *Eigen flow van
+de groep*: OpenPlanner leest die op naam en maakt, importeert of wijzigt hem nooit.
 
-Per object staat er een van vier woorden:
+Per object staat er een van vijf woorden:
 
 - **Aanwezig**: het contactcenter heeft een object dat ermee overeenkomt. Een asset telt als
   aanwezig als er een asset is op het kanaal van de groep met het business address van de groep,
@@ -400,6 +403,9 @@ Per object staat er een van vier woorden:
   (bijvoorbeeld een kanaal dat geen work item-kanaal is).
 - **Onbekend**: het contactcenter gaf dit deel niet vrij. Nodig zijn `cjp:config_read` en de
   beheerrol voor Contact Center.
+- **Verouderd**: de flow van OpenPlanner staat er, maar gemaakt voor minder groepen of door een
+  eerdere release. Toepassen vervangt hem nog niet en maakt er geen nieuw entry point op; geef een
+  groep zonder tak die tak en haar entry point met de hand in Control Hub.
 
 Een groep zonder business address heeft nog geen asset nodig: het adres kiest u zelf, op de groep.
 
@@ -412,9 +418,11 @@ De Service App heeft dan naast `cjp:config_read` ook `cjp:config_write` nodig; z
 weigert het contactcenter het eerste object en staat de reden in het resultaat.
 
 Toepassen maakt elk object dat **Ontbreekt** en de prefix draagt, in de volgorde van de pagina:
-skills, multimediaprofiel, site, teams, wachtrijen, kanalen en assets. Het wijzigt en verwijdert
-niets dat er staat, en raakt een object **In de weg** of een naam uit de groep niet aan. Entry points
-komen later, samen met hun flow. De waarden die een object meekrijgt, staan onder
+skills, multimediaprofiel, site, teams, wachtrijen, kanalen, assets, flows en entry points. Het
+wijzigt en verwijdert niets dat er staat, en raakt een object **In de weg**, een naam uit de groep
+of een eigen flow van een groep niet aan. De flow van OpenPlanner wordt in Flow Designer van de
+organisatie geïmporteerd en gepubliceerd; een entry point start de flow van zijn groepen, dus
+groepen met hetzelfde business address kiezen dezelfde flow. De waarden die een object meekrijgt, staan onder
 *Overzicht › Instellingen › Contactcenter inrichten*: de servicedrempel en de langste wachttijd van
 een wachtrij, en hoeveel werkitems en gesprekken een medewerker tegelijk behandelt. Een wachtrij
 van een groep met een dienst die vaardigheden met een contactcentercode vraagt, verdeelt op skills;

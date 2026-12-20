@@ -619,3 +619,38 @@ async def test_filling_a_group_is_audited_as_a_change_of_that_group(
 
     filled = [event for event in uow.state.audit if event.detail.endswith(".fill,field:channel")]
     assert len(filled) == 1
+
+
+async def test_no_entry_point_is_made_onto_an_out_of_date_flow(
+    uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
+) -> None:
+    # A group without its branch in the old flow would reach another group's queue.
+    flow = Wanted(
+        ObjectKind.FLOW, "DEMO_flow", "demo_flow", "OpenPlanner 2", ("demo",), family="OpenPlanner "
+    )
+    entry = Wanted(
+        ObjectKind.ENTRY_POINT,
+        "DEMO_ep",
+        "demo_ep",
+        "",
+        ("demo",),
+        ((ObjectKind.FLOW, "DEMO_flow"),),
+    )
+    held = Inventory(
+        (
+            Found(ObjectKind.TEAM, "DEMO_demo", "demo_demo"),
+            Found(ObjectKind.FLOW, "DEMO_flow", "demo_flow", "OpenPlanner 1", ident="f-1"),
+        )
+    )
+    adapter = FakeProvisioning(held, extra=(flow, entry))
+    service = build(uow, connections, lambda: adapter)
+
+    plan = await service.plan(SUPER, "demo")
+    result = await service.apply(SUPER, "demo", plan_digest(plan))
+
+    states = {line.name: line.state for line in plan.lines}
+    assert states["DEMO_flow"] is ObjectState.OUTDATED
+    outcomes = {line.name: line.outcome for line in result.lines}
+    assert outcomes["DEMO_ep"] is ApplyOutcome.BLOCKED
+    assert "DEMO_flow" not in outcomes
+    assert all(name not in ("DEMO_ep", "DEMO_flow") for _, name, _ in adapter.created)
