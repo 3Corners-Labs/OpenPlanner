@@ -185,6 +185,9 @@ def test_bounds_text_takes_the_words_of_the_caller() -> None:
 def test_every_period_a_rate_accepts_has_words_and_the_words_hash() -> None:
     words = BoundsWords()
 
+    assert all(parse_rate(f"1/{p}") == (1, p) for p in RATE_PERIODS)
+    assert parse_rate("1/week") is None
+
     assert [words.period(p) for p in RATE_PERIODS] == [
         "per second",
         "per minute",

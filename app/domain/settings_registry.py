@@ -131,7 +131,8 @@ TRACE_LEVEL_MAX_HOURS = "trace_level_max_hours"
 RATE_PERIODS = ("second", "minute", "hour", "day")
 """The periods a rate may be counted in."""
 
-_RATE = re.compile(rf"^\s*(\d+)\s*(?:/|per)\s*({'|'.join(RATE_PERIODS)})s?\s*$")
+_RATE = re.compile(r"^\s*(\d+)\s*(?:/|per)\s*(second|minute|hour|day)s?\s*$")
+"""A rate; the pattern stays a literal (a test checks its periods against ``RATE_PERIODS``)."""
 
 
 @dataclass(frozen=True)
