@@ -665,6 +665,10 @@ visitor ──https──> proxy ──http, edge network──> web (X-Forwarde
    network), so X-Forwarded-For is the visitor's own address; web only compares it in memory
    (rate limits) and keeps nothing but its pseudonym (ADR 0053); the hop to web stays IPv4
    own proxy on another machine ──https (WEB_TLS_CERT_FILE/KEY_FILE)──> web (ADR 0091 point 3)
+proxy ──proxy.log on proxy-status (JSON, rolled at 1 MiB)──> worker, web (read-only): the proxy's
+   own lines, never a request (ADR 0129 step 3); of each only time, level, logger and message are
+   read, the message with addresses as caller pseudonyms (ADR 0053) and no path or URL, then
+   logged as proxy.line or proxy.security (stdout, log destinations) and shown on System status
 worker ──TLS handshake, no request──> proxy (public name, port 443): reads the public certificate
        ──> certificate_checks (issuer, names, validity, finding; no personal data; ADR 0064)
 ```

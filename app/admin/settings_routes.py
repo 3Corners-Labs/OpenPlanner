@@ -74,7 +74,7 @@ from app.admin.forms import CODE_MESSAGES, done_message, raise_refusal, read_for
 from app.admin.identity_view import identity_view
 from app.admin.pages import Locale, SameOrigin, admin_moment
 from app.admin.pages import page as _page
-from app.admin.proxy_view import certificate_source, proxy_view, source_view
+from app.admin.proxy_view import certificate_source, proxy_lines, proxy_view, source_view
 from app.admin.session import save_login_trial
 from app.admin.uploads import read_uploads
 from app.admin.usage_view import usage_view
@@ -555,6 +555,7 @@ async def render_tab(
         values |= {
             "environment_label": _(ENVIRONMENT_LABELS[current.environment]),
             "address": await address_view(request, locale, current),
+            "proxy_lines": proxy_lines(request, locale, current.proxy_log_lines_shown),
             "backups": backup_view(request, locale, current),
             "usage": await usage_view(request, locale, current),
             "certificate": await _certificate(request, locale),

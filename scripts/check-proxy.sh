@@ -397,6 +397,32 @@ ipv6_client_check() { # a visitor over IPv6 keeps their address (docker-compose.
     || fail "a visitor over IPv6 at $probe6 reaches web as $forwarded_for: Docker's userland proxy hides the address (edge network without IPv6, or ip6tables off)"
 }
 
+proxy_log_check() { # ADR 0129 step 3: the proxy's own lines on its volume, JSON, never a request
+  # A request whose path looks like a management link: it must not reach proxy.log in any form.
+  # shellcheck disable=SC2086
+  curl -sk $resolve -o /dev/null 'https://booking.test:18443/m/checkproxytoken0123' || true
+  verdict="$(compose exec -T web python -c "
+import json
+from pathlib import Path
+from app.adapters.proxy_log import FileProxyLog
+lines = FileProxyLog(Path('/srv/proxy-status')).tail(500)
+if not lines:
+    print('none')
+elif any('checkproxytoken0123' in line for line in lines):
+    print('request')
+else:
+    try:
+        print(len([json.loads(line) for line in lines]))
+    except ValueError:
+        print('json')")"
+  case $verdict in
+    none) fail "the proxy wrote no lines to proxy.log on the proxy-status volume" ;;
+    request) fail "a request path reached the proxy's own log (ADR 0129: no access log)" ;;
+    json) fail "a line in proxy.log is no JSON object" ;;
+  esac
+  echo "  proxy.log: $verdict lines of JSON, no request in them"
+}
+
 edge_checks() { # redirect, machine paths, body limit, non-root, standards: the same in every pass
   redirect="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: booking.test' 'http://127.0.0.1:18080/g/x?a=1')"
   [ "$redirect" = "308 https://booking.test/g/x?a=1" ] || fail "port 80 does not redirect ($redirect)"
@@ -408,6 +434,7 @@ edge_checks() { # redirect, machine paths, body limit, non-root, standards: the 
   tls_version_checks
   hsts_checks
   forged_header_check
+  proxy_log_check
 }
 
 # The provider of pass 3 (ADR 0126): it answers every request with 200 and the Cookie,

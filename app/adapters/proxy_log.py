@@ -1,0 +1,86 @@
+"""``ProxyLog`` on the proxy's volume: ``<proxy-status>/proxy.log`` (ADR 0129 step 3).
+
+Caddy writes the file (its ``log openplanner``, JSON, rolled at 1 MiB) and the proxy's entrypoint
+appends its own lines; web and the worker mount the volume read-only. The worker keeps where it
+stopped: the file's inode and offset. A new inode (Caddy rolled the file) or a shorter file starts
+again at 0; at most ``READ_MAX`` bytes are read per call, and a part line waits for its newline.
+The first call starts at the end, so a restarted worker does not pass the history on again.
+
+No call raises: a file that cannot be read is logged by the exception's type, never a line.
+"""
+
+from pathlib import Path
+
+import structlog
+
+from app.domain.proxy_log import LINE_MAX, LOG_NAME
+
+log = structlog.get_logger()
+
+READ_MAX = 256 * 1024
+"""The most bytes read per call: a guard, a busy proxy writes far less between two rounds."""
+
+
+class FileProxyLog:
+    """The proxy's log file in ``status_dir``.
+
+    Args:
+        status_dir: The proxy's volume, read-only here (``PROXY_STATUS_DIR``).
+    """
+
+    def __init__(self, status_dir: Path) -> None:
+        """Store the path; nothing is read until the first call."""
+        self._path = status_dir / LOG_NAME
+        self._inode: int | None = None
+        self._offset = 0
+        self._started = False
+
+    def read_new(self) -> list[str]:
+        """Return the whole lines written since the last call; none on the first call."""
+        try:
+            if not self._path.is_file():
+                self._started, self._inode, self._offset = True, None, 0
+                return []
+            stat = self._path.stat()
+            if not self._started:
+                self._started, self._inode, self._offset = True, stat.st_ino, stat.st_size
+                return []
+            if stat.st_ino != self._inode or stat.st_size < self._offset:
+                self._inode, self._offset = stat.st_ino, 0
+            if stat.st_size == self._offset:
+                return []
+            with self._path.open("rb") as file:
+                file.seek(self._offset)
+                chunk = file.read(READ_MAX)
+        except OSError as exc:
+            log.warning("proxy.log.unreadable", error=type(exc).__name__)
+            return []
+        end = chunk.rfind(b"\n")
+        if end < 0:
+            if len(chunk) >= READ_MAX:  # one line longer than READ_MAX: not the proxy's, skipped
+                self._offset += len(chunk)
+            return []
+        self._offset += end + 1
+        return _lines(chunk[:end])
+
+    def tail(self, count: int) -> list[str]:
+        """Return the last ``count`` whole lines, oldest first."""
+        try:
+            if not self._path.is_file():
+                return []
+            size = self._path.stat().st_size
+            with self._path.open("rb") as file:
+                file.seek(max(0, size - (count + 1) * LINE_MAX))
+                chunk = file.read()
+        except OSError as exc:
+            log.warning("proxy.log.unreadable", error=type(exc).__name__)
+            return []
+        lines = _lines(chunk[: chunk.rfind(b"\n")] if b"\n" in chunk else b"")
+        if size > len(chunk) and lines:
+            lines = lines[1:]  # the first may be cut at its start
+        return lines[-count:] if count > 0 else []
+
+
+def _lines(data: bytes) -> list[str]:
+    """Return the non-empty lines of ``data``, decoded (invalid bytes replaced)."""
+    return [line for line in data.decode("utf-8", errors="replace").split("\n") if line.strip()]

@@ -192,6 +192,13 @@ Both lists together (a reverse proxy or WAF behind a layer-4 balancer): the prox
 header first and judges `X-Forwarded-For` against the header's address, so `PROXY_TRUSTED_NETWORKS`
 names the reverse proxy's own address, never the balancer's or a range that holds visitors.
 
+**The proxy's own lines (ADR 0129 step 3).** The proxy writes its lines (Caddy's runtime log
+and the entrypoint's) as JSON to `proxy.log` on `proxy-status`, rolled at 1 MiB with two old
+files kept. The worker reads the new ones each round and logs them masked as `proxy.line` or
+`proxy.security`; *System status* shows the latest. `docker compose logs proxy` still has them
+in clear, unmasked: that is the host's own view. No lines on System status: the worker or web
+lacks the volume (`docker compose up -d worker web`), or the proxy image predates step 3.
+
 **The proxy's settings in the portal (ADR 0129 step 2a).** *Advanced settings › Proxy* shows
 the proxy's own report: whether it runs with the portal's last settings, which networks it
 trusts and which timeouts it applies. The portal can only stop trusting an entry of

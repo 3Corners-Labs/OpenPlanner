@@ -712,6 +712,8 @@ class Settings(BaseSettings):
     proxy_read_body_timeout_seconds: int = Field(default=30, ge=10, le=3600)
     proxy_write_timeout_seconds: int = Field(default=60, ge=10, le=3600)
     proxy_idle_timeout_seconds: int = Field(default=120, ge=10, le=3600)
+    # Class C: the proxy's latest log lines on System status (ADR 0129 step 3).
+    proxy_log_lines_shown: int = Field(default=20, ge=5, le=100)
     proxy_status_dir: Path = Path("proxy-status")
     # Class C: the worker checks every group with a Webex host whose latest integration check
     # is older than this many hours, and records a system event on failure (ADR 0065 step 2).

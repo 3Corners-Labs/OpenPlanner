@@ -15378,3 +15378,27 @@ msgstr "Load balancers at layer 4 that hand the visitor's address on with the PR
 
 msgid "admin.proxy.protocol.none"
 msgstr "The proxy reads no PROXY protocol."
+
+msgid "admin.settings.proxy_lines.title"
+msgstr "Latest lines of the proxy"
+
+msgid "admin.settings.proxy_lines.intro"
+msgstr "The bundled proxy's own log lines (start, reload, certificates, refusals), newest first. Addresses appear as caller pseudonyms; paths and URLs are left out. The worker passes every line on like this to the system and security logs and the log destinations. The proxy logs no requests."
+
+msgid "admin.settings.proxy_lines.at"
+msgstr "Time"
+
+msgid "admin.settings.proxy_lines.level"
+msgstr "Level"
+
+msgid "admin.settings.proxy_lines.logger"
+msgstr "Part"
+
+msgid "admin.settings.proxy_lines.message"
+msgstr "Message"
+
+msgid "admin.settings.proxy_lines.none"
+msgstr "No lines from the proxy yet. A proxy from before this release, or one without the volume proxy-status, does not write them."
+
+msgid "settings.field.proxy_log_lines_shown.label"
+msgstr "Number of the proxy's lines on System status"

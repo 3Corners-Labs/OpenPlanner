@@ -80,6 +80,13 @@ visitor. Every finding that is not *fine* is also a system event `public_address
 log, repeated while it lasts (setting *Repeat the certificate report every*). In the Overview
 widget System status one row *Proxy* then points here.
 
+**Latest lines of the proxy** (with the bundled proxy, ADR 0129 step 3) lists the proxy's own
+log lines, newest first: start, reload, certificates and refusals, never a request. An address is
+shown as a caller pseudonym, the same one the security log uses, and paths and URLs are left out,
+so no link or token can appear. The worker passes every line, masked the same way, to the system
+and security logs and to the log destinations. *Advanced settings › Proxy* sets how many lines
+this page shows.
+
 ### Certificate of the public address
 
 Below the environment is the certificate visitors reach the installation with: the address,

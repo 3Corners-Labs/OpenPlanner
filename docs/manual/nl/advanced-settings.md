@@ -83,6 +83,14 @@ bezoeker. Elke bevinding die niet *in orde* is, komt ook in het auditlog als sys
 herhalen elke*). In de Overzicht-widget Systeemstatus staat dan één rij *Proxy* die hierheen
 verwijst.
 
+**Laatste regels van de proxy** (met de meegeleverde proxy, ADR 0129 stap 3) toont de eigen
+logregels van de proxy, nieuwste eerst: starten, herladen, certificaten en weigeringen, nooit een
+verzoek. Een adres staat er als pseudoniem van de beller, hetzelfde dat de beveiligingslog
+gebruikt, en paden en URL's zijn weggelaten, zodat er geen link of token in kan staan. De worker
+geeft elke regel, op dezelfde manier gemaskeerd, door aan de systeem- en beveiligingslogs en aan
+de logbestemmingen. Onder *Geavanceerde instellingen › Proxy* stelt u in hoeveel regels deze
+pagina toont.
+
 ### Certificaat van het publieke adres
 
 Onder de omgeving staat het certificaat waarmee bezoekers de installatie bereiken: het adres,

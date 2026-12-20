@@ -465,7 +465,7 @@ LAYERS = (
                 "IdentityProvider · StaffDirectory",
                 "DiscoveryFetcher · SigningKeys",
                 "CertificateProbe · InstanceProbe",
-                "PemReader · CertificateVolume · ProxyVolume",
+                "PemReader · CertificateVolume · ProxyVolume · ProxyLog",
                 "EventSink · LogDestinationSender",
                 "ReleaseSource",
                 "Clock",
@@ -712,11 +712,12 @@ LANES = (
         incoming=True,
     ),
     Lane(
-        ("CertificateVolume", "PemReader", "ProxyVolume"),
+        ("CertificateVolume", "PemReader", "ProxyVolume", "ProxyLog"),
         Family.PLATFORM,
         "B15",
         "Certificaten",
-        "certificate_volume · certificate_pem · internal_ca · proxy_volume · deploy/proxy (Caddy)",
+        "certificate_volume · certificate_pem · internal_ca · proxy_volume · proxy_log · "
+        "deploy/proxy (Caddy)",
         "ACME HTTP-01 door Caddy<br>eigen proxy.env, geen app-secrets",
         "Let's Encrypt",
         "of eigen certificaat (CSR), interne CA voor labs",

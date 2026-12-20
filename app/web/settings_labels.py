@@ -112,6 +112,7 @@ SETTING_LABELS: dict[str, str] = {
     "proxy_read_body_timeout_seconds": "settings.field.proxy_read_body_timeout_seconds.label",
     "proxy_write_timeout_seconds": "settings.field.proxy_write_timeout_seconds.label",
     "proxy_idle_timeout_seconds": "settings.field.proxy_idle_timeout_seconds.label",
+    "proxy_log_lines_shown": "settings.field.proxy_log_lines_shown.label",
     "webhook_secret_overlap_minutes": "settings.field.webhook_secret_overlap_minutes.label",
     "rate_limit_agent_calls": "settings.field.rate_limit_agent_calls.label",
     "admin_session_hours": "settings.field.admin_session_hours.label",

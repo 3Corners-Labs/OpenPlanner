@@ -328,6 +328,23 @@ report() {
     echo "idle_timeout=$R_IDLE"
     echo "idle_timeout_max=$MAX_IDLE"
   } >"$STATUS_DIR/state.tmp" && mv "$STATUS_DIR/state.tmp" "$STATUS_DIR/state"
+  case $1 in
+    applied) log_line info entrypoint "the proxy settings from the portal were applied" ;;
+    refused) log_line warn proxy.refused "the proxy settings from the portal were refused ($2); the last good ones stay" ;;
+    reload_failed) log_line error entrypoint "Caddy refused the new configuration; the last good one stays" ;;
+    *) log_line info entrypoint "the proxy started with the host's settings" ;;
+  esac
+}
+
+# log_line LEVEL LOGGER MESSAGE: one JSON line in proxy.log on the proxy's volume, next to
+# Caddy's own (ADR 0129 step 3); OpenPlanner's worker forwards it, masked, to the system and
+# security logs. MESSAGE is this script's own text; control characters, quotes and backslashes
+# are taken out or escaped, so the line stays one JSON object.
+log_line() {
+  [ -d "$STATUS_DIR" ] && [ -w "$STATUS_DIR" ] || return 0
+  text=$(printf '%s' "$3" | tr -d '\000-\037' | sed 's/\\/\\\\/g; s/"/\\"/g')
+  printf '{"level":"%s","ts":%s,"logger":"%s","msg":"%s"}\n' "$1" "$(date +%s)" "$2" "$text" \
+    >>"$STATUS_DIR/proxy.log"
 }
 
 # watch CERT: every POLL seconds, reload Caddy when the portal's document or (unless CERT is -)
@@ -395,6 +412,21 @@ fi
 use_good
 [ -d "$STATUS_DIR" ] && [ -w "$STATUS_DIR" ] \
   || echo "warning: $STATUS_DIR is not writable by uid 10001; the portal sees no report (volume proxy-status, docker-compose.yml)" >&2
+# ADR 0129 step 3: Caddy's own lines also go, as JSON, to proxy.log on that volume.
+if [ -d "$STATUS_DIR" ] && [ -w "$STATUS_DIR" ]; then
+  PROXY_LOG_DIRECTIVE="log openplanner {
+		output file $STATUS_DIR/proxy.log {
+			roll_size 1MiB
+			roll_keep 2
+		}
+		format json
+		level INFO
+		exclude http.log.access
+	}"
+else
+  PROXY_LOG_DIRECTIVE=""
+fi
+export PROXY_LOG_DIRECTIVE
 report "$RESULT" "$REASON"
 
 if [ -n "${TLS_CERT_FILE:-}" ] || [ -n "${TLS_KEY_FILE:-}" ]; then

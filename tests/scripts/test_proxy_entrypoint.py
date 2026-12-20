@@ -5,6 +5,7 @@ and ``reload`` with the ``TLS_DIRECTIVE`` it was given, so the shell logic is te
 Docker. The real proxy is exercised by ``scripts/check-proxy.sh`` in CI.
 """
 
+import json
 import os
 import shutil
 import subprocess
@@ -29,6 +30,7 @@ echo "$1:${IDP_DIRECTIVE-unset}" >> "$CADDY_LOG.idp"
 echo "$1:${WEB_UPSTREAM-unset}" >> "$CADDY_LOG.web"
 echo "$1:${TRUSTED_PROXIES_DIRECTIVE-unset}" >> "$CADDY_LOG.trusted"
 echo "$1:${PROXY_PROTOCOL_DIRECTIVE-unset}" >> "$CADDY_LOG.protocol"
+printf '%s\n' "$1:${PROXY_LOG_DIRECTIVE-unset}" | head -n 2 >> "$CADDY_LOG.logdir"
 echo "$1:${READ_HEADER_TIMEOUT-} ${READ_BODY_TIMEOUT-} ${WRITE_TIMEOUT-} ${IDLE_TIMEOUT-}" \
   >> "$CADDY_LOG.timeouts"
 if [ "$1" = run ]; then sleep "${CADDY_RUN_SECONDS:-0}"; fi
@@ -754,3 +756,52 @@ def test_proxy_protocol_networks_follow_the_trusted_networks_rules(
     assert "PROXY_PROTOCOL_NETWORKS: " in outcome.stderr
     assert refusal in outcome.stderr
     assert outcome.logged == []
+
+
+# ADR 0129 step 3: the proxy's own lines, as JSON, on its volume for OpenPlanner's worker.
+
+
+def proxy_log(tmp_path: Path) -> list[dict[str, object]]:
+    path = tmp_path / "proxy-status" / "proxy.log"
+    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+
+def test_caddy_logs_to_the_volume_when_it_is_writable(bin_dir: Path, tmp_path: Path) -> None:
+    outcome = run(bin_dir, tmp_path, **COMPOSE)
+
+    assert outcome.returncode == 0, outcome.stderr
+    rendered = (tmp_path / "caddy.log.logdir").read_text().splitlines()
+    assert rendered[0] == "run:log openplanner {"
+    assert f"output file {tmp_path / 'proxy-status'}/proxy.log {{" in rendered[1]
+
+
+def test_without_a_writable_volume_caddy_starts_without_the_file_log(
+    bin_dir: Path, tmp_path: Path
+) -> None:
+    outcome = run(bin_dir, tmp_path, **COMPOSE, PROXY_STATUS_DIR=str(tmp_path / "missing"))
+
+    assert outcome.returncode == 0, outcome.stderr
+    assert (tmp_path / "caddy.log.logdir").read_text().splitlines()[0] == "run:"
+
+
+def test_the_entrypoint_writes_its_own_lines_as_json(bin_dir: Path, tmp_path: Path) -> None:
+    portal = tmp_path / "portal-certs"
+    portal.mkdir()
+    (portal / DOCUMENT_NAME).write_text('version=1\nserial=ab\nread_header_timeout=5 "x\\\n')
+
+    outcome = run(bin_dir, tmp_path, **COMPOSE)
+
+    assert outcome.returncode == 0, outcome.stderr
+    (line,) = proxy_log(tmp_path)  # one JSON object, quotes and backslashes escaped
+    assert line["logger"] == "proxy.refused"
+    assert line["level"] == "warn"
+    assert str(line["msg"]).startswith("the proxy settings from the portal were refused (")
+    assert isinstance(line["ts"], int)
+
+
+def test_a_start_without_a_document_is_one_line(bin_dir: Path, tmp_path: Path) -> None:
+    run(bin_dir, tmp_path, **COMPOSE)
+
+    assert [(line["logger"], line["msg"]) for line in proxy_log(tmp_path)] == [
+        ("entrypoint", "the proxy started with the host's settings")
+    ]

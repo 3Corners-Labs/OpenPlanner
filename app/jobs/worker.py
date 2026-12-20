@@ -96,9 +96,11 @@ from app.i18n.dates import configure_clock
 from app.jobs.flows import repair_default_flows
 from app.jobs.housekeeping import Housekeeping
 from app.jobs.messages import MessageComposer
+from app.jobs.proxy_log import ProxyLogForwarder
 from app.jobs.runner import JobRunner
 from app.jobs.usage import backfill_usage, close_slots, roll_up_usage
 from app.keys import (
+    client_pseudonym_key,
     guest_pseudonym_keys,
     management_token_key,
     management_token_key_previous,
@@ -395,6 +397,10 @@ async def run_worker(
         warn_within=lambda: timedelta(days=live.settings.tls_expiry_warning_days),
         repeat=lambda: timedelta(hours=live.settings.tls_alert_repeat_hours),
     )
+    # ADR 0129 step 3: the bundled proxy's own lines, masked, into this process's log.
+    proxy_lines = ProxyLogForwarder.on_volume(
+        settings.proxy_status_dir, client_pseudonym_key(settings), clock
+    )
     # ADR 0086: the round trip to the public address, on the certificate's cycle.
     address = AddressWatch(
         uow,
@@ -517,6 +523,7 @@ async def run_worker(
                     await _watch_waits(waits)
                     await _watch_unpicked(unpicked)
                     await _watch_recovery(recovery)
+                    proxy_lines.run()  # logs a failure, never raises
                 settings.worker_heartbeat_path.write_text(clock.now().isoformat())
             with suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), timeout=live.settings.worker_poll_seconds)
