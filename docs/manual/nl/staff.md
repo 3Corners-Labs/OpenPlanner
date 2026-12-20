@@ -74,7 +74,10 @@ de melding van de provider zelf.
 Ziet u een gele melding dat de meegeleverde identiteitsprovider **niet volledig gekoppeld** is,
 dan draait Keycloak wel maar mist de server een instelling; de melding noemt welke. Dat lost
 de serverbeheerder op (runbook, *Bundled identity provider*); tot dan ontbreken de knoppen. De
-superuser ziet de stand ook op **Systeemstatus**, onder *Medewerkerbeheer*.
+superuser ziet de stand ook op **Systeemstatus**, onder *Medewerkerbeheer*. Elke beheerder die
+Systeemstatus leest ziet daarboven welke identiteitsprovider medewerkers aanmeldt
+(*Identiteitsprovider van het platform*); de superuser krijgt ook een verwijzing naar het runbook
+(*Opening the admin console*), omdat de beheerconsole van de provider zelf niet openbaar is.
 
 ## Filters
 

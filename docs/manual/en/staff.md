@@ -78,7 +78,10 @@ the provider's own message.
 A yellow notice that the bundled identity provider is **not fully connected** means Keycloak
 runs but the server lacks a setting; the notice names which. The server administrator fixes it
 (runbook, *Bundled identity provider*); until then the buttons are missing. The superuser also
-sees the state on **System status**, under *Staff management*.
+sees the state on **System status**, under *Staff management*. Every administrator who reads
+System status sees above it whose identity provider signs staff in (*Identity provider of the
+platform*); the superuser also gets a pointer to the runbook (*Opening the admin console*),
+because the provider's own admin console is not published.
 
 ## Filters
 

@@ -23,6 +23,7 @@ from app.domain.availability import utc_bounds
 from app.domain.booking import Booking
 from app.domain.call_usage import record_call_event
 from app.domain.calls import (
+    TRIAL_HOST_DETAIL,
     TRIAL_MEETING_EVENTS,
     BookingEvent,
     BookingOverview,
@@ -202,7 +203,7 @@ class IntegrationService:
             if trial:
                 if kind not in TRIAL_MEETING_EVENTS:
                     return EventOutcome.IGNORED
-                detail = "host" if kind is EventKind.HOST_JOINED else detail
+                detail = TRIAL_HOST_DETAIL if kind is EventKind.HOST_JOINED else detail
                 kind = TRIAL_MEETING_EVENTS[kind]
             if not await claim_event(tx, WEBEX_SOURCE, event_key, scope, body_identity, at):
                 return EventOutcome.DUPLICATE

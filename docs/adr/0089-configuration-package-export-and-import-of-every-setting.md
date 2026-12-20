@@ -1,9 +1,10 @@
 # 0089. A configuration package: export and import of every setting, for a fast new installation
 
-Status: proposed (2026-11-01), requested by the product owner. Extends ADR 0008 (secrets at
-rest), ADR 0042 (settings classes) and ADR 0050 (host installer). Partly built; see *Build
-status*. Points 1 and 5 are superseded by ADR 0099 (a JSON document with plan and apply)
-once its step 4 is built.
+Status: accepted (2026-11-01), requested by the product owner. Extends ADR 0008 (secrets at
+rest), ADR 0042 (settings classes) and ADR 0050 (host installer). Built (steps 0 to 4; step 5
+dropped), see *Build status*. Points 1 and 5 are superseded by ADR 0099 (a JSON document with
+plan and apply, step 4 shipped in v0.6.0); the remaining work, removing the SQLite import,
+is ADR 0099 step 5.
 
 ## Context
 
@@ -132,7 +133,7 @@ to its record). The classification of tables is code, checked by a test, not a s
 | 2 | The block *Configuration package* on *Advanced settings*: export with a passphrase, import with a passphrase and a confirmation; manual topic | #298 | merged |
 | 3 | Machine API: scope `configuration:transfer`, `GET`/`PUT /api/agent/v1/configuration`, `docs/agent-api.md` | #301 | merged |
 | 4 | Installer: `--configuration FILE --passphrase-file PATH`, `secrets/config.env` in `docker-compose.yml`, `docs/install.md` | #302 | merged |
-| 5 | A package of an older schema revision is migrated forward on import | | follow-up: dropped, replaced by ADR 0099 |
+| 5 | A package of an older schema revision is migrated forward on import | | superseded by ADR 0099 (dropped here; its step 5 removes the SQLite import) |
 
 ## Consequences
 
