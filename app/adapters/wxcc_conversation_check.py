@@ -6,9 +6,8 @@ integrations too easy to get almost right (point 17). The group check walks this
 a service instead of the work item's, with the same head (``wxcc_config.chain_head``) under the
 code prefix ``conversation.``:
 
-    1 feature       the organisation has the messaging feature: a create of a conversation that
-                    can never be valid (``{"channelType": "customMessaging"}``) is refused for its
-                    body (400 or 422), not for the feature (403)
+    1 feature       the organisation has the messaging feature: the API offers no read of it,
+                    so this link always says it was not read and points to Control Hub
     2 chain         the service's channel is a custom messaging channel; an asset on it has the
                     business address; an active custom messaging entry point serves the asset
                     and starts a flow (``chain_head``)
@@ -24,9 +23,10 @@ The rest of link 3 (the message address takes a delivery signed with its secret)
 (the event subscription holds the message events) are the group check's webhooks area, which
 lists the subscription and tests the addresses already (``group_check._scope_findings``).
 
-Read only, and nothing a staff member sees is made: the feature probe names no entry point and
-is refused by its body. No probe task is sent for a conversation (a work item's probe is ended
-by its flow; a conversation's flow has no such branch and it would reach a staff member).
+Read only: every call is a GET, apart from the Search API's query of the sessions, a GraphQL
+read that the API takes as a POST; nothing is created, changed or deleted in the tenant. No
+probe task is sent for a conversation (a work item's probe is ended by its flow; a
+conversation's flow has no such branch and it would reach a staff member).
 
 What is kept is names, ids, channel types, counts and the asset's webhook address; never the
 asset's webhook secret, a staff member's name, address or identifier, or a session's agent. The
@@ -38,8 +38,7 @@ listing shows ``webhookConfig.webhookUrl``; that a queue lists its teams under
 ``callDistributionGroups[].agentGroups[].teamId``; that a message step of a flow has "message" in
 its activity's type (the lab tenant's greeting was ``SendCustomMessage``); that a conversation
 counts against ``customMessaging`` of a multimedia profile; the Search API's ``agentSession``
-query with its ``channelInfo.channelType``; and that the tasks API checks the messaging feature
-(403) before it validates a body (400), so the feature probe tells the two apart. A field the
+query with its ``channelInfo.channelType``. A field the
 listing does not show (a queue's distribution groups, the users' teams, a profile's count) is
 unread, a warning, never an empty value; so is a staff member whose profile is neither their
 own nor their team's (it may be the site's, which is not read).
@@ -137,7 +136,6 @@ class ConversationConfig:
 
     Attributes:
         wxcc: Channels, assets, the custom messaging entry points, queues and their flows.
-        feature: The status of the feature probe, ``None`` when it could not be sent.
         teams: Every team.
         profiles: The custom messaging capacity of each multimedia profile, by id; ``None``
             for a profile that does not show it.
@@ -147,7 +145,6 @@ class ConversationConfig:
     """
 
     wxcc: WxccConfig
-    feature: int | None
     teams: tuple[Team, ...] | None
     profiles: Mapping[str, int | None] | None
     staff: tuple[Staff, ...] | None
@@ -169,7 +166,7 @@ def check_conversation(
         session_days: The window of the sessions looked at (``contact_center_check_session_days``).
     """
     result = line_builder(group.slug, PREFIX)
-    lines = [_feature(config.feature, result)]
+    lines = [_feature(result)]
     head = chain_head(group, config.wxcc, MESSAGING, result)
     lines += head.lines
     if message_url is None:
@@ -199,20 +196,14 @@ def check_conversation(
     return lines
 
 
-def _feature(status: int | None, result: Result) -> CheckResult:
-    """Link 1: a conversation that can never be valid is refused for its body, not the feature."""
-    if status in (400, 422):
-        return result("messaging feature", True, code="feature.ok")
-    if status == 403:
-        return result("messaging feature", False, "refused (403)", code="feature.off")
-    shown = str(status) if status is not None else "-"
+def _feature(result: Result) -> CheckResult:
+    """Link 1: the messaging feature, which no read API shows; checked in Control Hub."""
     return result(
         "messaging feature",
         False,
-        f"answer {shown}",
+        "not read: check it in Control Hub",
         required=False,
         code="feature.unknown",
-        status=shown,
     )
 
 
@@ -397,7 +388,6 @@ async def read_conversation(
     host: str,
     org: str,
     *,
-    wxcc_base_url: str,
     now: datetime,
     session_days: int,
 ) -> ConversationConfig:
@@ -423,7 +413,6 @@ async def read_conversation(
     start = now - timedelta(days=session_days)
     return ConversationConfig(
         wxcc=wxcc,
-        feature=await _feature_probe(http, token, wxcc_base_url),
         teams=None if teams is None else tuple(_team(t) for t in teams),
         profiles=None
         if profiles is None
@@ -471,29 +460,13 @@ async def _staff_of(get: Get, base: str) -> tuple[Staff, ...] | None:
     )
 
 
-async def _feature_probe(http: httpx.AsyncClient, token: str, wxcc_base_url: str) -> int | None:
-    """Send a conversation create that can never be valid; return its status (link 1).
-
-    It names no entry point, no address and no participant, so the platform cannot make a task
-    of it: it refuses the body (400, 422) when the feature is on, the feature (403) when not.
-    """
-    try:
-        response = await http.post(
-            f"{wxcc_base_url.rstrip('/')}/v2/tasks",
-            json={"channelType": CONVERSATION_CHANNEL_TYPE},
-            headers={"Authorization": f"Bearer {token}"},
-        )
-    except httpx.HTTPError:
-        return None
-    return response.status_code
-
-
 async def _sessions(
     http: httpx.AsyncClient, token: str, host: str, team: str, start: datetime, end: datetime
 ) -> int | None:
     """Return how many of ``team``'s sessions in the window were logged in to custom messaging.
 
-    One query of the Search API, for the channel types of the sessions only (no agent, no name).
+    One query of the Search API, for the channel types of the sessions only (no agent, no name);
+    a GraphQL read, which the API takes as a POST.
     ``None`` when the API refuses, cannot be reached or answers in another shape.
     """
     if not SAFE_ID.fullmatch(team):
@@ -550,7 +523,6 @@ async def conversation_lines(
     org: str,
     group: GroupRouting,
     *,
-    wxcc_base_url: str,
     message_url: str | None,
     now: datetime,
     session_days: int,
@@ -560,7 +532,5 @@ async def conversation_lines(
     Raises:
         IntegrationError: When a needed listing is refused (``read_conversation``).
     """
-    config = await read_conversation(
-        http, token, host, org, wxcc_base_url=wxcc_base_url, now=now, session_days=session_days
-    )
+    config = await read_conversation(http, token, host, org, now=now, session_days=session_days)
     return check_conversation(group, config, message_url, session_days)

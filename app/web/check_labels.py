@@ -83,8 +83,6 @@ FINDING_LABELS: dict[str, str] = {
     # ADR 0123 step 7d: the chain of a conversation task.
     "webhooks.wxcc_no_messages": "admin.check.webhooks.wxcc_no_messages",
     "webhooks.no_message_secret": "admin.check.webhooks.no_message_secret",
-    "wxcc.conversation.feature.ok": "admin.check.wxcc.conversation.feature.ok",
-    "wxcc.conversation.feature.off": "admin.check.wxcc.conversation.feature.off",
     "wxcc.conversation.feature.unknown": "admin.check.wxcc.conversation.feature.unknown",
     "wxcc.conversation.channel.ok": "admin.check.wxcc.conversation.channel.ok",
     "wxcc.conversation.channel.missing": "admin.check.wxcc.conversation.channel.missing",
@@ -165,7 +163,6 @@ FINDING_HELP: dict[str, tuple[str, str]] = {
     "wxcc.probe.no_events": ("group-settings", "wxcc_events"),
     "webhooks.wxcc_no_messages": ("group-settings", "wxcc_conversation"),
     "webhooks.no_message_secret": ("group-settings", "wxcc_conversation"),
-    "wxcc.conversation.feature.off": ("group-settings", "wxcc_conversation"),
     "wxcc.conversation.feature.unknown": ("group-settings", "wxcc_conversation"),
     "wxcc.conversation.channel.missing": ("group-settings", "wxcc_conversation"),
     "wxcc.conversation.channel.wrong_type": ("group-settings", "wxcc_conversation"),

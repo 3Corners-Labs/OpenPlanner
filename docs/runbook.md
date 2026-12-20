@@ -2099,7 +2099,7 @@ runs what sections 6–8 check, but for that one group:
 
   | Code | Level | What to do |
   |---|---|---|
-  | `feature.ok` / `feature.off` / `feature.unknown` | ok / error / warning | a create that can never be valid is refused for its body (on) or with 403 (the messaging feature `wxcc_digital_byoc` is off, or no `cjp:task_write`): ask the supplier to switch the feature on |
+  | `feature.unknown` | warning, always | the API has no read of the messaging feature and the check never writes: look in Control Hub (Contact Center > Digital settings shows the custom channels); if they are not there, ask the supplier to switch the feature (`wxcc_digital_byoc`) on |
   | `channel.ok` / `channel.missing` / `channel.wrong_type` | ok / error / error | the service's channel must be a custom messaging channel, not the work item's |
   | `asset.ok` / `asset.missing` / `asset.wrong_channel` | ok / error / error | an asset with the business address on that channel |
   | `entry.ok` / `entry.missing` / `entry.no_flow` / `entry.inactive` | ok / error | an active custom messaging entry point on the asset, with a flow |

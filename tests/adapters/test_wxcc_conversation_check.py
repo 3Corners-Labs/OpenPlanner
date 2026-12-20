@@ -94,7 +94,6 @@ async def lines(tenant: FakeTenant, message_url: str | None = MESSAGE_URL) -> di
             HOST,
             ORG,
             ROUTING,
-            wxcc_base_url=HOST,
             message_url=message_url,
             now=NOW,
             session_days=7,
@@ -113,7 +112,7 @@ async def test_a_complete_chain_reports_every_link_ok_and_makes_nothing() -> Non
     found = await lines(tenant)
 
     assert states(found) == {
-        "feature.ok": OK,
+        "feature.unknown": WARN,
         "channel.ok": OK,
         "asset.ok": OK,
         "entry.ok": OK,
@@ -124,26 +123,28 @@ async def test_a_complete_chain_reports_every_link_ok_and_makes_nothing() -> Non
         "sessions.ok": OK,
     }
     assert dict(found["team.ok"].params) == {"queue": QUEUE, "teams": "acme_balie"}
-    # Read only: the one create is a body no platform can take, and nothing was written.
-    assert tenant.tasks == [{"channelType": "customMessaging"}]
     assert tenant.writes == []
 
 
-async def test_link_1_a_contact_center_without_the_messaging_feature_fails() -> None:
+async def test_the_check_sends_nothing_but_reads_to_the_tenant() -> None:
+    """No POST, PUT, PATCH or DELETE; the Search API's GraphQL read is the one POST."""
     tenant = conversation_tenant()
-    tenant.task_status = 403
 
-    assert states(await lines(tenant))["feature.off"] == FAIL
+    await lines(tenant)
+
+    others = [(m, p) for m, p, _ in tenant.requests if m != "GET"]
+    assert others == [("POST", "/search")]
+    searches = [body for m, _, body in tenant.requests if m == "POST"]
+    assert all(str(body["query"]).startswith("{agentSession(") for body in searches)
+    assert not any("mutation" in str(body) for body in searches)
 
 
-async def test_link_1_an_answer_that_says_nothing_is_a_warning_not_an_ok() -> None:
-    tenant = conversation_tenant()
-    tenant.task_status = 500
-
-    found = await lines(tenant)
+async def test_link_1_the_messaging_feature_is_never_read_and_points_to_control_hub() -> None:
+    """No read API shows the feature, and the check never writes: always a warning."""
+    found = await lines(conversation_tenant())
 
     assert _state(found["feature.unknown"]) == WARN
-    assert dict(found["feature.unknown"].params) == {"status": "500"}
+    assert "Control Hub" in found["feature.unknown"].hint
 
 
 async def test_link_2_a_work_item_channel_fails() -> None:
@@ -312,9 +313,7 @@ async def test_link_7_an_unreadable_staff_listing_is_a_warning() -> None:
 async def test_staff_are_kept_by_their_teams_and_profile_only() -> None:
     tenant = conversation_tenant()
     async with httpx.AsyncClient(transport=tenant.transport()) as http:
-        config = await read_conversation(
-            http, TOKEN, HOST, ORG, wxcc_base_url=HOST, now=NOW, session_days=7
-        )
+        config = await read_conversation(http, TOKEN, HOST, ORG, now=NOW, session_days=7)
 
     assert config.staff == (Staff((tenant.objects["team"][0]["id"],), None),)
     assert "never-read" not in repr(config)

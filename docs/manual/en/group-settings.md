@@ -359,9 +359,10 @@ the installation), **Check integration** walks the conversation's own chain inst
 item's, and sends no probe: a test conversation would reach a staff member. Each link is a line
 with OK, Warning or Error:
 
-1. **The messaging feature.** OpenPlanner asks the contact center for a conversation it can never
-   accept. Refused for its content means the feature is on; refused for the feature (403) means the
-   supplier still has to switch the messaging feature on for the organisation.
+1. **The messaging feature.** The contact center's API does not show whether the feature is on,
+   and the check only reads, so this line is always a warning that says it was not read. Check it
+   in Control Hub: **Contact Center** > **Digital settings** must show the custom channels; if it
+   does not, the supplier still has to switch the messaging feature on for the organisation.
 2. **Channel, asset and entry point.** The service's channel is a *Custom messaging* channel
    (Control Hub > Contact Center > **Digital settings** > **Custom Channels**), an asset on it has
    the service's business address (**Assets**), and an active entry point of that type serves the

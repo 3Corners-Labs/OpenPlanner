@@ -31,7 +31,8 @@ For one group it walks the chain a call depends on and turns every link into a `
               in one go. The flow's ``probe`` branch ends it; without that branch OpenPlanner
               ends it itself (End Task) and warns. A service whose task is a conversation
               (ADR 0123 point 17, step 7d) gets the chain of ``wxcc_conversation_check``
-              instead, with the same head: feature, channel, asset, entry point, the asset's
+              instead, with the same head: feature (not readable: a warning that points to
+              Control Hub), channel, asset, entry point, the asset's
               message address, a flow that queues before any message, the queue's team and its
               staff's capacity and sessions. No probe task is sent for it: nothing a staff
               member sees is made
@@ -553,13 +554,13 @@ class PlatformChecker:
         async def walk(
             token: str, base: str, host: str, org: str, routing: GroupRouting
         ) -> list[CheckResult]:
+            del base  # the conversation's chain reads the configuration and search APIs only
             return await conversation_lines(
                 self._http,
                 token,
                 host,
                 org,
                 routing,
-                wxcc_base_url=base,
                 message_url=message if own else None,
                 now=self._clock.now(),
                 session_days=self._session_days(),

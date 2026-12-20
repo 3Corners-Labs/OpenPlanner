@@ -5332,14 +5332,8 @@ msgstr "Het abonnement op events mist {events}: berichten van de deelnemer blijv
 msgid "admin.check.webhooks.no_message_secret"
 msgstr "Het chatadres {address} heeft nog geen geheim: maak er een bij Chatberichten op de kaart van de koppeling, en zet het adres en het geheim op de asset."
 
-msgid "admin.check.wxcc.conversation.feature.ok"
-msgstr "Het contactcenter heeft de berichtenfunctie: het neemt gesprekstaken aan."
-
-msgid "admin.check.wxcc.conversation.feature.off"
-msgstr "Het contactcenter weigert gesprekstaken (403): de berichtenfunctie (wxcc_digital_byoc) staat niet aan voor de organisatie, of de Service App mag geen taken maken (cjp:task_write). Vraag de leverancier de functie aan te zetten."
-
 msgid "admin.check.wxcc.conversation.feature.unknown"
-msgstr "Of het contactcenter de berichtenfunctie heeft, viel niet vast te stellen (antwoord {status})."
+msgstr "Of het contactcenter de berichtenfunctie heeft, is via zijn API niet te lezen. Controleer het in Control Hub: Contact Center > Digital settings moet de custom channels tonen; staat het er niet, vraag de leverancier dan de berichtenfunctie aan te zetten voor de organisatie."
 
 msgid "admin.check.wxcc.conversation.channel.ok"
 msgstr "Custom messaging-kanaal {channel} bestaat."

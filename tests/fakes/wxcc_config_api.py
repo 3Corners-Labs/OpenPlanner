@@ -35,7 +35,7 @@ class FakeTenant:
 
     ``objects`` holds the configuration per resource (``skill``, ``team``, ...), ``flows`` the
     flow documents by id, ``writes`` every call that was not a GET as ``(method, path, body)``,
-    ``calls`` how many calls arrived at all.
+    ``calls`` how many calls arrived at all, ``requests`` every call as ``(method, path, body)``.
     ``refuse`` names writes that answer 400, as ``(method, resource)``; the answer repeats the
     request, as an API may. ``page_size`` caps a page of a listing, whatever was asked. ``host``,
     when set, is the one regional host that knows the organisation: every other host answers
@@ -44,10 +44,8 @@ class FakeTenant:
     answer 403 under either version, by resource (``team``); ``garbled`` listings that answer
     200 with something that is not a listing.
 
-    For the group check's chain of a conversation (ADR 0123 step 7d) it also answers a create of
-    a task (``task_status``: what the platform says to a body it cannot take, 400 with the
-    messaging feature, 403 without; every body is kept in ``tasks``) and the Search API's
-    sessions of a team (``sessions`` by team id, in the shape of ``agentSession``;
+    For the group check's chain of a conversation (ADR 0123 step 7d) it also answers the Search
+    API's sessions of a team (``sessions`` by team id, in the shape of ``agentSession``;
     ``search_status`` other than 200 refuses the search).
     """
 
@@ -57,14 +55,13 @@ class FakeTenant:
         self.published: list[str] = []
         self.writes: list[tuple[str, str, Any]] = []
         self.calls = 0
+        self.requests: list[tuple[str, str, Any]] = []
         self.refuse: set[tuple[str, str]] = set()
         self.page_size = 100
         self.host: str | None = None
         self.unlisted: set[str] = set()
         self.forbidden: set[str] = set()
         self.garbled: set[str] = set()
-        self.task_status = 400
-        self.tasks: list[Any] = []
         self.sessions: dict[str, list[dict[str, Any]]] = {}
         self.search_status = 200
 
@@ -89,13 +86,11 @@ class FakeTenant:
     def _handle(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
         self.calls += 1
+        self.requests.append((request.method, path, _body(request)))
         if request.headers.get("Authorization") != f"Bearer {TOKEN}":
             return httpx.Response(401)
         if path == "/v2/subscriptions":
             return httpx.Response(200, json={"meta": {"orgId": ORG}, "data": []})
-        if path == "/v2/tasks" and request.method == "POST":
-            self.tasks.append(_body(request))
-            return httpx.Response(self.task_status, json={"error": {"key": self.task_status}})
         if self.host is not None and request.url.host != self.host:
             return httpx.Response(404)
         if path == "/search" and request.method == "POST":

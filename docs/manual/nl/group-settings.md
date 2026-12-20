@@ -368,9 +368,11 @@ voor de installatie), dan loopt **Koppeling controleren** de eigen keten van het
 die van het work item, en verstuurt geen proef: een proefgesprek zou bij een medewerker uitkomen.
 Elke schakel is een regel met OK, Waarschuwing of Fout:
 
-1. **De berichtenfunctie.** OpenPlanner vraagt het contactcenter om een gesprek dat het nooit kan
-   aannemen. Geweigerd om de inhoud betekent dat de functie aan staat; geweigerd om de functie
-   (403) betekent dat de leverancier de berichtenfunctie nog moet aanzetten voor de organisatie.
+1. **De berichtenfunctie.** De API van het contactcenter laat niet zien of de functie aan staat,
+   en de controle leest alleen, dus deze regel is altijd een waarschuwing dat hij niet gelezen
+   is. Controleer het in Control Hub: **Contact Center** > **Digital settings** moet de custom
+   channels tonen; staat het er niet, dan moet de leverancier de berichtenfunctie nog aanzetten
+   voor de organisatie.
 2. **Kanaal, asset en entry point.** Het kanaal van de dienst is een *Custom messaging*-kanaal
    (Control Hub > Contact Center > **Digital settings** > **Custom Channels**), een asset daarop
    heeft het business address van de dienst (**Assets**), en een actief entry point van dat type

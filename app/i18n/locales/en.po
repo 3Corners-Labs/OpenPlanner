@@ -5332,14 +5332,8 @@ msgstr "The event subscription lacks {events}: the participant's messages stay S
 msgid "admin.check.webhooks.no_message_secret"
 msgstr "The chat address {address} has no secret yet: make one under Chat messages on the connection's card, and set the address and the secret on the asset."
 
-msgid "admin.check.wxcc.conversation.feature.ok"
-msgstr "The contact center has the messaging feature: it takes conversation tasks."
-
-msgid "admin.check.wxcc.conversation.feature.off"
-msgstr "The contact center refuses conversation tasks (403): the messaging feature (wxcc_digital_byoc) is not switched on for the organisation, or the Service App may not create tasks (cjp:task_write). Ask the supplier to switch the feature on."
-
 msgid "admin.check.wxcc.conversation.feature.unknown"
-msgstr "Whether the contact center has the messaging feature could not be told (answer {status})."
+msgstr "Whether the contact center has the messaging feature cannot be read through its API. Check it in Control Hub: Contact Center > Digital settings must show the custom channels; if it does not, ask the supplier to switch the messaging feature on for the organisation."
 
 msgid "admin.check.wxcc.conversation.channel.ok"
 msgstr "Custom messaging channel {channel} exists."
