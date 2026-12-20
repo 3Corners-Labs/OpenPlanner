@@ -1,4 +1,4 @@
-"""The schema declares itself for PostgreSQL as well as for SQLite (ADR 0141 step 1).
+"""The schema declares itself for PostgreSQL as well as for SQLite (ADR 0143 step 1).
 
 No server is needed: the DDL of every table and index is compiled for the PostgreSQL dialect.
 What cannot be written for it fails here, in the pull request that adds it, not on the day an

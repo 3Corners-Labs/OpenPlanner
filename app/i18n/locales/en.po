@@ -1636,6 +1636,21 @@ msgstr "Routing value for the WxCC flow"
 msgid "admin.field.wxcc_routing_value_hint"
 msgstr "The flow chooses the queue with it. Empty: the service's web address."
 
+msgid "admin.contact_center.genesys_cloud"
+msgstr "Genesys Cloud"
+
+msgid "admin.field.genesys_worktype"
+msgstr "Genesys Cloud work type id"
+
+msgid "admin.field.genesys_workbin"
+msgstr "Genesys Cloud workbin id"
+
+msgid "admin.field.genesys_routing_value"
+msgstr "Routing value for the Genesys Cloud work item"
+
+msgid "admin.field.genesys_routing_value_hint"
+msgstr "Genesys Cloud routes on it. Empty: the service's web address."
+
 msgid "admin.field.contact_center_task_kind"
 msgstr "Kind of contact-center task"
 
@@ -15485,7 +15500,7 @@ msgid "admin.webex.state.incomplete"
 msgstr "Incomplete"
 
 msgid "admin.webex.state.installation"
-msgstr "Through the installation (for now)"
+msgstr "Through the installation (default)"
 
 msgid "admin.webex.state.unused"
 msgstr "Not used"
@@ -16152,6 +16167,9 @@ msgstr "Display screen opened"
 
 msgid "log.event.wallboard.session_refused"
 msgstr "Display screen refused"
+
+msgid "log.event.wallboard.refusal_alert"
+msgstr "Display screen refused for the first time"
 
 msgid "log.event.queue.not_picked_up"
 msgstr "Booking not picked up"

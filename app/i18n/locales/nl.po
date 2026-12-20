@@ -1636,6 +1636,21 @@ msgstr "Routeringswaarde voor de WxCC-flow"
 msgid "admin.field.wxcc_routing_value_hint"
 msgstr "De flow kiest hiermee de wachtrij. Leeg: het webadres van de dienst."
 
+msgid "admin.contact_center.genesys_cloud"
+msgstr "Genesys Cloud"
+
+msgid "admin.field.genesys_worktype"
+msgstr "Genesys Cloud-worktype-id"
+
+msgid "admin.field.genesys_workbin"
+msgstr "Genesys Cloud-workbin-id"
+
+msgid "admin.field.genesys_routing_value"
+msgstr "Routeringswaarde voor het Genesys Cloud-werkitem"
+
+msgid "admin.field.genesys_routing_value_hint"
+msgstr "Genesys Cloud routeert hierop. Leeg: het webadres van de dienst."
+
 msgid "admin.field.contact_center_task_kind"
 msgstr "Soort taak in het contactcenter"
 
@@ -15498,7 +15513,7 @@ msgid "admin.webex.state.incomplete"
 msgstr "Onvolledig"
 
 msgid "admin.webex.state.installation"
-msgstr "Via de installatie (tijdelijk)"
+msgstr "Via de installatie (standaard)"
 
 msgid "admin.webex.state.unused"
 msgstr "Niet gebruikt"
@@ -16165,6 +16180,9 @@ msgstr "Weergavescherm geopend"
 
 msgid "log.event.wallboard.session_refused"
 msgstr "Weergavescherm geweigerd"
+
+msgid "log.event.wallboard.refusal_alert"
+msgstr "Weergavescherm voor het eerst geweigerd"
 
 msgid "log.event.queue.not_picked_up"
 msgstr "Boeking niet opgepakt"
