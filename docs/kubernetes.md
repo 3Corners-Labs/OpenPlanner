@@ -578,6 +578,12 @@ platform ──https:443──► TransIP HA-IP ──TCP + PROXY protocol──
   cluster itself is the caller: its outbound address, or a pod address when the cluster routes a
   call to its own load balancer internally. It is refused at `contact-center-sources` (403); add
   that address there for the test, or read the 403 as the edge's answer, not the application's.
+  A group's integration check sends the same deliveries (`webhooks.delivery_failed` with
+  `network_refused`). For the test cluster the address is `185.10.48.182`, its one node's
+  `EXTERNAL-IP` (`kubectl get nodes -o wide`; the same address a pod's outbound call shows), and it
+  is in `manifests/middlewares.yaml` since 2026-12-20. The HA-IP is published as a host name, so
+  the cluster does not short-circuit the call to its own load balancer and the edge sees the
+  node's address. A new or replaced node has an address of its own; add it to the list.
 - Confirm that the contact center's subscription deliveries arrive from the listed addresses:
   Cisco names them for flow requests and external webhooks. A task event that never reaches the
   booking's timeline while the subscription reports failures means the list is too narrow; take
