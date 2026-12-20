@@ -71,5 +71,6 @@ LOG_EVENT_LABELS: dict[str, str] = {
     "booking.details_corrected": "log.event.booking.details_corrected",
     "system.version": "log.event.system.version",
     "tls.certificate": "log.event.tls.certificate",
+    "staff.suspended_inactive": "log.event.staff.suspended_inactive",
 }
 """Catalogue key of the label per registered action that no older home labels."""

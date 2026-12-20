@@ -15898,3 +15898,6 @@ msgstr "Draaiende versie gewijzigd"
 
 msgid "log.event.tls.certificate"
 msgstr "Certificaatcontrole"
+
+msgid "log.event.staff.suspended_inactive"
+msgstr "Medewerker geschorst na lange afwezigheid"
