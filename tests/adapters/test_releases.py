@@ -6,10 +6,17 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 
-from app.adapters.releases import GitHubReleases, plain_notes, running_version, update_service
+from app.adapters.releases import GitHubReleases, running_version, update_service
 from app.config import Settings
 from app.domain.ports import IntegrationError
-from app.domain.updates import NOTES_CHARS, LineStatus, ListedRelease, SupportLine, Version
+from app.domain.updates import (
+    NOTES_CHARS,
+    LineStatus,
+    ListedRelease,
+    SupportLine,
+    Version,
+    plain_notes,
+)
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import InMemoryUnitOfWork
 from tests.support.domain import DEMO_SUPERUSER
@@ -278,3 +285,15 @@ async def test_no_support_index_is_none_and_a_failure_is_an_integration_error() 
     assert await _releases(lambda _: httpx.Response(200, text="not json")).support() is None
     with pytest.raises(IntegrationError):
         await _releases(lambda _: httpx.Response(500)).support()
+
+
+def test_a_title_with_by_and_a_name_in_it_keeps_its_words() -> None:
+    body = "* docs: sort by @decorator by @alice in https://github.com/o/r/pull/40"
+
+    assert plain_notes(body) == "docs: sort by @decorator (#40)"
+
+
+def test_the_author_suffix_of_a_bot_goes_too() -> None:
+    body = "* chore(deps): bump x by @dependabot[bot] in https://github.com/o/r/pull/12"
+
+    assert plain_notes(body) == "chore(deps): bump x (#12)"

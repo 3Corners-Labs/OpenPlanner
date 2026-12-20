@@ -172,6 +172,7 @@ class SettingRow:
     expires: bool = False
     error: str | None = None
     secret: bool = False
+    secret_set: bool = False
     adoptable: bool = False
     adopted: bool = False
     boolean: bool = False
@@ -751,6 +752,7 @@ def setting_row_for(
         expires=state.spec.key == LOG_LEVEL,
         error=error,
         secret=state.spec.secret,
+        secret_set=state.spec.secret and state.is_set,
         adoptable=manage and editable(state.spec) and state.locked and state.spec.key not in stored,
         adopted=state.locked and state.spec.key in stored,
         boolean=state.spec.kind is Kind.BOOL,

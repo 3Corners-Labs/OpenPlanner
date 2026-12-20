@@ -338,6 +338,21 @@ msgstr "hh:mm"
 msgid "form.optional"
 msgstr "(optional)"
 
+msgid "form.secret.set"
+msgstr "Set"
+
+msgid "form.secret.not_set"
+msgstr "Not set"
+
+msgid "form.secret.set_note"
+msgstr "Never shown."
+
+msgid "form.secret.replace"
+msgstr "Replace"
+
+msgid "form.secret.new"
+msgstr "New {label}"
+
 msgid "form.honeypot"
 msgstr "Leave this field empty"
 
@@ -3109,9 +3124,6 @@ msgstr "Password"
 
 msgid "admin.channels.smtp_password_hint"
 msgstr "Needed when you enter a username. The password is stored encrypted and never shown again."
-
-msgid "admin.channels.secret_hint_set"
-msgstr "A secret is stored. Leave this field empty to keep it, or enter a new one to replace it."
 
 msgid "admin.channels.sender_address"
 msgstr "Sender address"
@@ -7221,9 +7233,6 @@ msgstr "Not given"
 
 msgid "admin.booking.contact_deleted"
 msgstr "The personal data of this booking have been deleted."
-
-msgid "admin.settings.secret_hint"
-msgstr "Leave empty to keep the current value; it is never shown."
 
 msgid "admin.settings.adopt"
 msgstr "Manage this here from now on"
@@ -15233,7 +15242,7 @@ msgid "admin.webex.client_secret"
 msgstr "Client secret"
 
 msgid "admin.webex.client_secret_hint"
-msgstr "Needed for a new connection and for another client ID or host. Otherwise an empty field keeps the stored value."
+msgstr "Needed for a new connection and for another client ID or host. Otherwise the stored value stays when you leave this empty."
 
 msgid "admin.webex.refresh_token"
 msgstr "Refresh token"

@@ -168,7 +168,6 @@ def _connection_fields(
     With ``signed_in`` the contact center signs in with the organisation's Webex connection
     (ADR 0131 point 2), and the OAuth inputs are not asked.
     """
-    secret_hint = _("admin.channels.secret_hint_set")
     fields = [
         Field(
             "cc_kind",
@@ -218,19 +217,17 @@ def _connection_fields(
         secret_field(
             "cc_client_secret",
             _("admin.channels.cc_client_secret"),
-            secret_hint
-            if stored and stored.has_client_secret
-            else _("admin.channels.cc_client_secret_hint"),
+            _("admin.channels.cc_client_secret_hint"),
             form,
-            required=not (stored and stored.has_client_secret),
+            is_set=bool(stored and stored.has_client_secret),
+            required=True,
         ),
         secret_field(
             "cc_refresh_token",
             _("admin.channels.cc_refresh_token"),
-            secret_hint
-            if stored and stored.has_refresh_token
-            else _("admin.channels.cc_refresh_token_hint"),
+            _("admin.channels.cc_refresh_token_hint"),
             form,
+            is_set=bool(stored and stored.has_refresh_token),
             required=False,
         ),
     ]

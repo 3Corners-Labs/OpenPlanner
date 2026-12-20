@@ -2129,6 +2129,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         optional=True,
     ),
     S(
+        "update_index_url",
+        K.STRING,
+        None,
+        _B,
+        T.UPDATES,
+        "Where a host without GitHub reads the release index of its bundle (ADR 0116 point 11): "
+        "an `https://` address or a `file:///` path on the worker's volume. Empty: the releases "
+        "of `UPDATE_REPOSITORY`. Tied to the host's network, so not in the portal.",
+        optional=True,
+    ),
+    S(
         "update_check_token",
         K.SECRET,
         None,

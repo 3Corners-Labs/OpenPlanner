@@ -497,7 +497,7 @@ async def run_worker(
         fallback_mail=fallback_mail(settings) is not None,
         video_enabled=wired.video is not None,
         dispatch_enabled=wired.dispatch_configured,
-        release_check=settings.update_repository is not None,
+        release_check=settings.update_repository is not None or bool(settings.update_index_url),
     )
     await repair_default_flows(uow)  # ADR 0121 step 2e: groups an older image created
     try:
