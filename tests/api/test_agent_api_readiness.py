@@ -1,10 +1,12 @@
 """Whether a group can take video appointments, read through the machine API (ADR 0139)."""
 
 from dataclasses import replace
+from datetime import timedelta
 
 import pytest
 
 from app.adapters.db.uow import SqlUnitOfWork
+from app.api.agent.schemas import ReadinessResponse
 from app.config import Settings
 from app.domain.call_service import CallService
 from app.domain.checks import CheckArea, CheckStatus, Finding, GroupCheck
@@ -22,6 +24,15 @@ HOST_DOWN = Finding(
     (("host", "secret-host@example.org"),),
 )
 HOST_OK = Finding(CheckArea.WEBEX, "webex.host.ok", CheckStatus.OK)
+
+
+def _with_a_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Let the demo app make meetings; ``CallService.can_make_meetings`` has its own test."""
+
+    async def provider(self: CallService, group: object) -> bool:
+        return True
+
+    monkeypatch.setattr(CallService, "can_make_meetings", provider)
 
 
 async def _headers(agent: Agent) -> dict[str, str]:
@@ -68,11 +79,8 @@ async def test_a_group_without_a_host_is_not_applicable(agent: Agent) -> None:
 async def test_a_group_with_a_provider_a_check_and_a_worker_is_ready(
     agent: Agent, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def provider(self: CallService, group: object) -> bool:
-        return True
-
-    monkeypatch.setattr(CallService, "can_make_meetings", provider)
-    await _store(agent, GroupCheck(0, NOW.replace(hour=NOW.hour - 1), (HOST_OK,)), worker=True)
+    _with_a_provider(monkeypatch)
+    await _store(agent, GroupCheck(0, NOW - timedelta(hours=1), (HOST_OK,)), worker=True)
 
     response = await agent.client.get(URL, headers=await _headers(agent))
 
@@ -84,10 +92,7 @@ async def test_a_group_with_a_provider_a_check_and_a_worker_is_ready(
 async def test_a_failed_link_is_named_by_code_and_never_by_its_names(
     agent: Agent, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def provider(self: CallService, group: object) -> bool:
-        return True
-
-    monkeypatch.setattr(CallService, "can_make_meetings", provider)
+    _with_a_provider(monkeypatch)
     await _store(agent, GroupCheck(0, NOW, (HOST_DOWN,)), worker=True)
 
     response = await agent.client.get(URL, headers=await _headers(agent))
@@ -147,3 +152,12 @@ async def test_calls_are_limited_per_client(settings: Settings, database_url: st
         headers = await _headers(agent)
         statuses = [(await agent.client.get(URL, headers=headers)).status_code for _ in range(3)]
         assert statuses == [200, 200, 429]
+
+
+def test_the_contract_lists_the_values_the_docs_promise() -> None:
+    schema = ReadinessResponse.model_json_schema()
+    defs = schema["$defs"]
+
+    assert defs["Verdict"]["enum"] == ["ready", "not_ready", "unverified", "not_applicable"]
+    assert defs["CheckArea"]["enum"] == ["platform", "webex", "wxcc", "webhooks", "worker"]
+    assert defs["CheckStatus"]["enum"] == ["ok", "skipped", "warn", "fail"]

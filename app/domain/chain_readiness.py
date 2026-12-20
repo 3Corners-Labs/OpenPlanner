@@ -22,6 +22,14 @@ from app.domain.checks import CheckArea, CheckStatus, Finding, GroupCheck
 from app.domain.meeting_gap import MeetingGap, meeting_blocker
 from app.domain.scheduling import Group
 
+VIDEO_AREAS = frozenset({CheckArea.PLATFORM, CheckArea.WEBEX})
+"""The links of a connection check that decide whether a meeting can be made. A fault of the
+contact-center routing or of its webhooks stops a task, not a video booking, so it is not a
+reason here (the group check and its readiness checklist still show it)."""
+
+NOT_VIDEO_CODES = frozenset({"worker.no_dispatch_jobs"})
+"""Worker findings about the contact-center jobs, left out for the same reason."""
+
 CHECK_NEVER_RUN = "check_never_run"
 """The reason of a group that has no connection check yet: the worker makes the first one."""
 
@@ -92,8 +100,9 @@ def chain_readiness(
 ) -> ChainReadiness:
     """Return whether ``group`` can take video bookings.
 
-    The worker is read live (``worker``), so the findings of the worker that were stored with
-    the group's check are left out: a worker that came back must not stay a failure until the
+    Only the links of a video booking count (``VIDEO_AREAS``, ``NOT_VIDEO_CODES``). The worker
+    is read live (``worker``), so the findings of the worker that were stored with the group's
+    check are left out: a worker that came back must not stay a failure until the
     next check, nor one that died a success.
 
     Args:
@@ -105,15 +114,17 @@ def chain_readiness(
     """
     checked_at = check.checked_at if check else None
     age = now - checked_at if checked_at else None
-    if meeting_blocker(group, video_flow=True, provider=provider) is MeetingGap.NO_VIDEO_HOST:
+    blocker = meeting_blocker(group, video_flow=True, provider=provider)
+    if blocker is MeetingGap.NO_VIDEO_HOST:
         return ChainReadiness(Verdict.NOT_APPLICABLE, (), checked_at, age)
     reasons: list[Reason] = []
-    if not provider:
-        reasons.append(Reason(MeetingGap.NO_PROVIDER.value, CheckArea.PLATFORM, CheckStatus.FAIL))
+    if blocker is MeetingGap.NO_PROVIDER:
+        reasons.append(Reason(blocker.value, CheckArea.PLATFORM, CheckStatus.FAIL))
     if check is None:
         reasons.append(Reason(CHECK_NEVER_RUN, CheckArea.PLATFORM, CheckStatus.WARN))
-    stored = [f for f in (check.findings if check else ()) if f.area is not CheckArea.WORKER]
-    for finding in (*stored, *worker):
+    stored = [f for f in (check.findings if check else ()) if f.area in VIDEO_AREAS]
+    live = [f for f in worker if f.code not in NOT_VIDEO_CODES]
+    for finding in (*stored, *live):
         if finding.status in (CheckStatus.FAIL, CheckStatus.WARN):
             reasons.append(_reason(finding))
     reasons.sort(key=lambda r: r.status is not CheckStatus.FAIL)  # failures first, order kept

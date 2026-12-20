@@ -63,8 +63,11 @@ why, because:
    next check). It reuses the findings of `app.domain.checks` and `worker_check` and the rule
    `meeting_blocker`; it adds none of its own (ADR 0005). The answer is a verdict (`ready`,
    `not_ready`, `unverified` for a group never checked, `not_applicable` for a group without a
-   host) and reasons: a code, an area and a status, never the names inside a finding. A failure
-   makes it `not_ready`; a warning is listed and does not. The age of the check is given in
+   host) and reasons: a code, an area and a status, never the names inside a finding. Only the links
+   of a video booking count (the platform and Webex links of the check, the worker's
+   `create_video_room` and queue findings): a fault of the contact-center routing, its webhooks
+   or its dispatch jobs stops a task, not a meeting, and is left out (the checklist of ADR 0047
+   still shows it). A failure makes it `not_ready`; a warning is listed and does not. The age of the check is given in
    minutes, so a caller can apply its own freshness limit; step 3 adds the platform's.
 6. It is served read-only at `GET /api/agent/v1/groups/{slug}/readiness`, in the machine API of
    ADR 0023 (the one that already has tokens, per-client limits and per-group scopes), under a

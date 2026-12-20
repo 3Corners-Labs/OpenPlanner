@@ -109,7 +109,7 @@ Authorization: Bearer opa_…
 | `verdict` | Meaning |
 |---|---|
 | `ready` | Nothing blocks a video appointment (warnings may be listed) |
-| `not_ready` | A link failed; `reasons` names it, failures first |
+| `not_ready` | A link of the video chain failed; `reasons` names it, failures first. A fault of the contact-center routing or its webhooks does not count: it stops a task, not a video appointment |
 | `unverified` | Nothing failed, but the team was never checked: the worker makes the first check |
 | `not_applicable` | The team has no Webex host and takes no video appointments |
 

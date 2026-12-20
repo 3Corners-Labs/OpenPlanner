@@ -9,7 +9,10 @@ from tests.support.domain import NOW, make_group
 
 WEBEX_OK = Finding(CheckArea.WEBEX, "webex.host.ok", CheckStatus.OK)
 WEBEX_DOWN = Finding(CheckArea.WEBEX, "webex.host.not_found", CheckStatus.FAIL, (("host", "h"),))
-WXCC_WARN = Finding(CheckArea.WXCC, "wxcc.queue.missing", CheckStatus.WARN)
+WEBEX_WARN = Finding(CheckArea.WEBEX, "webex.version.old", CheckStatus.WARN)
+WXCC_DOWN = Finding(CheckArea.WXCC, "wxcc.queue.missing", CheckStatus.FAIL)
+WEBHOOK_DOWN = Finding(CheckArea.WEBHOOKS, "webhooks.unreachable", CheckStatus.FAIL)
+WORKER_NO_DISPATCH = Finding(CheckArea.WORKER, "worker.no_dispatch_jobs", CheckStatus.FAIL)
 WORKER_OK = Finding(CheckArea.WORKER, "worker.alive", CheckStatus.OK)
 WORKER_GONE = Finding(CheckArea.WORKER, "worker.stale", CheckStatus.FAIL, (("minutes", "9"),))
 WORKER_FAILED_JOBS = Finding(CheckArea.WORKER, "worker.failed_jobs", CheckStatus.WARN)
@@ -79,10 +82,19 @@ def test_a_failed_check_is_not_ready_and_names_the_failing_link() -> None:
 
 
 def test_a_warning_is_listed_but_does_not_block() -> None:
-    readiness = _readiness(check=_check(WEBEX_OK, WXCC_WARN))
+    readiness = _readiness(check=_check(WEBEX_OK, WEBEX_WARN))
 
     assert readiness.verdict is Verdict.READY
-    assert _codes(readiness) == ["wxcc.queue.missing"]
+    assert _codes(readiness) == ["webex.version.old"]
+
+
+def test_a_contact_center_fault_does_not_stop_video_bookings() -> None:
+    readiness = _readiness(
+        check=_check(WEBEX_OK, WXCC_DOWN, WEBHOOK_DOWN), worker=(WORKER_OK, WORKER_NO_DISPATCH)
+    )
+
+    assert readiness.verdict is Verdict.READY
+    assert readiness.reasons == ()
 
 
 def test_the_live_worker_replaces_the_one_stored_with_the_check() -> None:
