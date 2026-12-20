@@ -1855,6 +1855,14 @@ class Transaction(Protocol):
         """Return every organisation's texts by ``(organisation id, locale, key)``."""
         ...
 
+    async def get_global_texts(self) -> dict[tuple[str, str], str]:
+        """Return the platform's own texts by ``(locale, key)`` (ADR 0004 §4)."""
+        ...
+
+    async def save_global_text(self, locale: str, key: str, text: str | None) -> None:
+        """Store the platform's text of a key in a locale; ``None`` removes it."""
+        ...
+
     async def get_all_group_terms(self) -> dict[tuple[int, str, str], str]:
         """Return every group's own agent term words by ``(group id, locale, key)`` (ADR 0077)."""
         ...

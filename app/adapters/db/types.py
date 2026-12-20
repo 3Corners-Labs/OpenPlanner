@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import DateTime, Dialect
+from sqlalchemy import DateTime, Dialect, text
 from sqlalchemy.types import TypeDecorator
 
 
@@ -36,3 +36,21 @@ class UTCDateTime(TypeDecorator[datetime]):
 def plain(value: object) -> object:
     """Return an enum member as its value, anything else as it is (for typed cut columns)."""
     return getattr(value, "value", value)
+
+
+def partial_where(predicate: str) -> dict[str, Any]:
+    """Return the keyword arguments that make an index partial on every supported database.
+
+    SQLite and PostgreSQL both build a partial index from a ``WHERE`` predicate, under a
+    different keyword (ADR 0143). Writing the predicate once, through this function, keeps the
+    two from drifting apart.
+
+    Args:
+        predicate: A ``WHERE`` condition both databases read the same way: column names,
+            ``IS [NOT] NULL``, ``IS TRUE`` for a boolean, string literals and ``IN (...)``.
+            No ``= 1`` for a boolean: PostgreSQL compares booleans with booleans only.
+
+    Returns:
+        ``{"sqlite_where": ..., "postgresql_where": ...}``, to splat into ``Index(...)``.
+    """
+    return {"sqlite_where": text(predicate), "postgresql_where": text(predicate)}

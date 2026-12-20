@@ -163,6 +163,34 @@ async def test_organisation_texts_store_replace_delete_and_list_all(engine: Asyn
         assert await tx.get_organisation_texts(org) == {("en", "booked.text"): "Second"}
 
 
+async def test_global_texts_store_replace_delete_and_survive_no_organisation(
+    engine: AsyncEngine,
+) -> None:
+    uow = SqlUnitOfWork(engine)
+    async with uow.locked() as tx:
+        await tx.save_global_text("nl", "booked.text", "Eerste")
+        await tx.save_global_text("nl", "booked.text", "Tweede")
+        await tx.save_global_text("de", "booked.text", "Zweite")
+    async with uow.locked() as tx:
+        assert await tx.get_global_texts() == {
+            ("nl", "booked.text"): "Tweede",
+            ("de", "booked.text"): "Zweite",
+        }
+        await tx.save_global_text("nl", "booked.text", None)
+        await tx.save_global_text("nl", "never.stored", None)  # removing nothing is fine
+        assert await tx.get_global_texts() == {("de", "booked.text"): "Zweite"}
+
+
+def test_every_shipped_key_fits_the_key_column_of_the_global_texts() -> None:
+    from app.adapters.db.models import GlobalTextRow
+    from app.i18n import load_catalogues
+
+    width = GlobalTextRow.__table__.c.key.type.length  # type: ignore[attr-defined]
+    longest = max(len(key) for key in load_catalogues()["nl"])
+
+    assert longest <= width
+
+
 async def test_a_reminder_rule_is_changed_in_place(engine: AsyncEngine) -> None:
     """ADR 0084 step 5: channel and offset are replaced; another group's rule is out of reach."""
     await seed_demo(engine)

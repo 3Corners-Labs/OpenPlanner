@@ -9,12 +9,13 @@ import re
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from limits.storage import SCHEMES  # type: ignore[attr-defined]  # exported at runtime, not typed
 from pydantic import (
     AliasChoices,
     Field,
+    PlainSerializer,
     SecretStr,
     ValidationInfo,
     field_validator,
@@ -28,6 +29,7 @@ from pydantic_settings import (
 )
 
 from app.domain.connection_health import HealthPolicy
+from app.domain.database_url import POSTGRESQL, DatabaseUrl, dialect, masked, tls_parameters
 from app.domain.event_schema import Envelope
 from app.domain.login_mapping import LOGIN_KEYS
 from app.domain.privacy_statement import valid_privacy_url
@@ -207,7 +209,21 @@ class Settings(BaseSettings):
         return (init_settings, _SecretFiles(settings_cls), env_settings, dotenv_settings)
 
     environment: Literal["dev", "test", "prod"] = "prod"
-    database_url: str = "sqlite+aiosqlite:///data/booking.db"
+    # The URL carries the password of an external database, so it is a secret (class A, also as
+    # DATABASE_URL_FILE; ADR 0143 point 10). ``DatabaseUrl`` is a ``str`` whose repr hides it.
+    database_url: Annotated[DatabaseUrl, PlainSerializer(masked, when_used="always")] = DatabaseUrl(
+        "sqlite+aiosqlite:///data/booking.db"
+    )
+    # ADR 0143 step 2 (class B): the CA that signs the database host's certificate (TLS is
+    # always on, host name checked, for a database on another machine); empty uses the system's.
+    database_ssl_root_cert: Path | None = None
+    # ADR 0143 step 2 (class B): connections kept open per process, tied to the database's limit.
+    database_pool_size: int = Field(default=10, ge=1, le=100)
+    # ADR 0143 step 2 (class C): how long a writer waits for the write lock, and how long a
+    # statement or an open transaction may run on PostgreSQL before the server ends it.
+    database_lock_timeout_ms: int = Field(default=5000, ge=1000, le=60000)
+    database_statement_timeout_s: int = Field(default=30, ge=5, le=300)
+    database_idle_in_transaction_timeout_s: int = Field(default=60, ge=10, le=600)
     log_level: LogLevel = "INFO"
 
     # How clock times are written everywhere (admin agenda, booking pages, messages):
@@ -265,6 +281,9 @@ class Settings(BaseSettings):
     # ADR 0089, ADR 0099 (class C, platform): the largest configuration document the portal and the
     # API accept, in MB; fonts and closure images make up most of a document. The name stays.
     configuration_package_max_mb: int = Field(default=64, ge=1, le=512)
+    # ADR 0004 §7 (class C, platform): the largest ``.po`` file the portal accepts as the texts of
+    # one language, in MB; the shipped Dutch catalogue is about 0.5 MB with its source comments.
+    text_import_max_mb: int = Field(default=4, ge=1, le=16)
     # ADR 0099 (class C, platform): an apply whose plan holds more changes is refused, a guard
     # against a mistaken `replace` document.
     configuration_apply_max_changes: int = Field(default=500, ge=1, le=10_000)
@@ -702,6 +721,9 @@ class Settings(BaseSettings):
     # production only with a window set.
     update_line: str = ""
     update_window: str = ""
+    # ADR 0144 (class C): where the release notes for readers are. The updates page links
+    # every offered version to its heading there. Empty: no link, the release on GitHub only.
+    release_notes_url: str | None = "https://openplanner.nl/release-notes/"
     # ADR 0116 point 6 (class B, build: baked into the image next to APP_VERSION): a database
     # last run by an older version must upgrade through this stop first. It applies only to
     # images at or above it, so images before 1.0.0 know no stop.
@@ -768,6 +790,13 @@ class Settings(BaseSettings):
     proxy_read_body_timeout_seconds: int = Field(default=30, ge=10, le=3600)
     proxy_write_timeout_seconds: int = Field(default=60, ge=10, le=3600)
     proxy_idle_timeout_seconds: int = Field(default=120, ge=10, le=3600)
+    # Class C: the WAF's mode above the host's floor PROXY_MIN_WAF_MODE (ADR 0129 step 4); the
+    # portal can only raise it, so off is no choice here.
+    proxy_waf_mode: Literal["detect", "block"] = "detect"
+    # Class C: a security event when one caller has more WAF findings than this within the
+    # period (ADR 0129 step 4).
+    waf_burst_findings: int = Field(default=30, ge=5, le=1000)
+    waf_burst_minutes: int = Field(default=5, ge=1, le=60)
     # Class C: the proxy's latest log lines on System status (ADR 0129 step 3).
     proxy_log_lines_shown: int = Field(default=20, ge=5, le=100)
     proxy_status_dir: Path = Path("proxy-status")
@@ -861,6 +890,21 @@ class Settings(BaseSettings):
             raise ValueError("rate_limit_storage_uri names an unknown store")
         return value
 
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _database_url_secret(cls, value: object) -> object:
+        """Keep the URL a ``DatabaseUrl`` (hidden repr) and refuse one that picks TLS itself."""
+        if isinstance(value, SecretStr):
+            value = value.get_secret_value()
+        if not isinstance(value, str):
+            return value
+        url = DatabaseUrl(value)
+        if tls_parameters(url):
+            raise ValueError(
+                "DATABASE_URL must not set ssl options; TLS follows the host (ADR 0143)"
+            )
+        return url
+
     @field_validator("tenancy_mode", mode="before")
     @classmethod
     def _empty_tenancy_is_single(cls, value: object) -> object:
@@ -949,6 +993,13 @@ class Settings(BaseSettings):
             if failed:
                 found.append(ProductionProblem(code, variable, message))
 
+        check(
+            dialect(self.database_url) == POSTGRESQL,
+            "database_postgresql",
+            "DATABASE_URL",
+            "PostgreSQL is not allowed in production until backup and retention by the database "
+            "service are built (ADR 0143 step 5)",
+        )
         check(
             self.simulator_enabled,
             "simulator_enabled",
