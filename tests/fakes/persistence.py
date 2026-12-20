@@ -2045,6 +2045,7 @@ class InMemoryTransaction(ServiceRequestStore):
             snapshot,
             version=self.state.settings_version,
             usage=replace(snapshot.usage, locked_settings=locked_settings),
+            retired_suffixes=tuple(self.state.retired_suffixes),
         )
 
     async def apply_configuration(self, changes: Sequence[Change]) -> int:

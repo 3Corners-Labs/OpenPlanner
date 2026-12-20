@@ -419,6 +419,7 @@ class ConfigurationDocumentService:
                 now=self._clock.now(),
                 settings={**context.settings, **portal},
                 guest_check_passed=snapshot.usage.guest_check_passed,
+                retired_suffixes=snapshot.retired_suffixes,
             ),
             settings_version=snapshot.version,
             max_changes=self._max_changes(),

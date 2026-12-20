@@ -106,6 +106,31 @@ def _claim_values(claim: DomainClaim) -> dict[str, object]:
     }
 
 
+class SessionSuffixLedger:
+    """The table of replaced platform suffixes (ADR 0106 point 10) on a session.
+
+    Shared by the transaction and by the one writer that works on a bare session
+    (the configuration document), so that both follow ``record_suffix_move``.
+    """
+
+    def __init__(self, session: AsyncSession) -> None:
+        """Keep the session the rows are read and written on."""
+        self._session = session
+
+    async def retire_login_suffix(self, suffix: str, since: datetime) -> None:
+        """Remember a replaced suffix; one already remembered keeps its first date."""
+        if await self._session.get(RetiredLoginSuffixRow, suffix) is None:
+            self._session.add(RetiredLoginSuffixRow(suffix=suffix, retired_at=since))
+            await self._session.flush()
+
+    async def forget_login_suffix(self, suffix: str) -> bool:
+        """Stop remembering ``suffix``; ``False`` if it was not remembered."""
+        result = await self._session.execute(
+            delete(RetiredLoginSuffixRow).where(RetiredLoginSuffixRow.suffix == suffix)
+        )
+        return bool(getattr(result, "rowcount", 0))
+
+
 class IdentityProviderQueries:
     """The identity providers' part of ``SqlTransaction``; needs ``_session`` and ``_box``."""
 
@@ -242,16 +267,11 @@ class IdentityProviderQueries:
 
     async def retire_login_suffix(self, suffix: str, since: datetime) -> None:
         """Remember a replaced suffix; one already remembered keeps its first date."""
-        if await self._session.get(RetiredLoginSuffixRow, suffix) is None:
-            self._session.add(RetiredLoginSuffixRow(suffix=suffix, retired_at=since))
-            await self._session.flush()
+        await SessionSuffixLedger(self._session).retire_login_suffix(suffix, since)
 
     async def forget_login_suffix(self, suffix: str) -> bool:
         """Stop remembering ``suffix``; ``False`` if it was not remembered."""
-        result = await self._session.execute(
-            delete(RetiredLoginSuffixRow).where(RetiredLoginSuffixRow.suffix == suffix)
-        )
-        return bool(getattr(result, "rowcount", 0))
+        return await SessionSuffixLedger(self._session).forget_login_suffix(suffix)
 
     async def get_signing_keys(self, provider_key: str) -> list[SigningKey]:
         """Return the provider's keys, newest first."""

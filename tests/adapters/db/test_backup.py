@@ -132,6 +132,37 @@ def test_a_dump_that_did_not_finish_is_refused(tmp_path: Path, dump: bytes) -> N
     assert not (tmp_path / "backups" / "request-7.sql.gz").exists()
 
 
+def test_the_completion_line_must_end_the_dump_not_open_it(tmp_path: Path) -> None:
+    dump = b"-- PostgreSQL database dump complete\n" + b"INSERT INTO x VALUES (1);\n" * 200
+
+    with pytest.raises(ValueError, match="complete"):
+        backup_provider_dump(tmp_path / "backups", "request-7", dump)
+
+
+def test_a_closing_meta_command_after_the_completion_line_is_fine(tmp_path: Path) -> None:
+    # Newer pg_dump versions end with a \\unrestrict line.
+    dump = DUMP + b"\n\\unrestrict " + b"k" * 64 + b"\n"
+
+    backup_provider_dump(tmp_path / "backups", "request-7", dump)
+
+    assert read_provider_dump(tmp_path / "backups", "request-7") == dump
+
+
+def test_a_damaged_provider_dump_is_a_refusal_and_a_replaced_one_leaves_no_part_file(
+    tmp_path: Path,
+) -> None:
+    directory = tmp_path / "backups"
+    path = backup_provider_dump(directory, "request-7", DUMP)
+    path.write_bytes(path.read_bytes()[:20])
+
+    with pytest.raises(ValueError, match="damaged"):
+        read_provider_dump(directory, "request-7")
+
+    backup_provider_dump(directory, "request-7", DUMP)
+    assert read_provider_dump(directory, "request-7") == DUMP
+    assert [p.name for p in directory.iterdir()] == ["request-7.sql.gz"]
+
+
 @pytest.mark.parametrize("name", ["../escape", "a/b", "", "x" * 65])
 def test_a_provider_dump_name_is_a_plain_word(tmp_path: Path, name: str) -> None:
     with pytest.raises(ValueError, match="name"):

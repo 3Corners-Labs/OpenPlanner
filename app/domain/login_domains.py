@@ -14,7 +14,7 @@ a domain a provider claims, and an address on it always goes to the platform pro
 
 A changed suffix affects new accounts only (point 10): the suffix that was replaced is kept as a
 ``RetiredSuffix`` and stays reserved and routed to the platform provider, next to the current
-one, until no account carries it any more (``unused_suffixes``).
+one, until no account carries it any more (``accounts_carrying`` counts them).
 """
 
 import re
@@ -22,7 +22,7 @@ from collections.abc import Collection, Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.identity import PLATFORM
@@ -227,6 +227,30 @@ def retiring(old: str, new: str) -> str | None:
     return old if old and old != new else None
 
 
+class SuffixLedger(Protocol):
+    """Where replaced platform suffixes are remembered; a transaction or a session adapter."""
+
+    async def retire_login_suffix(self, suffix: str, since: datetime) -> None:
+        """Remember a replaced suffix."""
+        ...
+
+    async def forget_login_suffix(self, suffix: str) -> bool:
+        """Stop remembering ``suffix``; ``False`` if it was not remembered."""
+        ...
+
+
+async def record_suffix_move(ledger: SuffixLedger, old: str, new: str, now: datetime) -> None:
+    """Remember the suffix a change replaces and forget one that is current again (point 10).
+
+    The one rule for every writer of ``bundled_idp_login_suffix``: the portal, the host CLI,
+    taking over an environment value and a configuration document.
+    """
+    replaced = retiring(old, new)
+    if replaced is not None:
+        await ledger.retire_login_suffix(replaced, now)
+    await ledger.forget_login_suffix(new)
+
+
 def accounts_carrying(user_names: Iterable[str], suffix: str, current: str) -> int:
     """Count the accounts whose user name is on ``suffix`` and not on the ``current`` one."""
     count = 0
@@ -235,13 +259,6 @@ def accounts_carrying(user_names: Iterable[str], suffix: str, current: str) -> i
         if domain and covers(suffix, domain) and not covers(current, domain):
             count += 1
     return count
-
-
-def unused_suffixes(
-    retired: Iterable[RetiredSuffix], user_names: Collection[str], current: str
-) -> list[str]:
-    """Return the retired suffixes that no account carries any more (point 10)."""
-    return [r.suffix for r in retired if accounts_carrying(user_names, r.suffix, current) == 0]
 
 
 def domain_of(address: str) -> str:

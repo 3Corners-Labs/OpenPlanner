@@ -90,30 +90,7 @@ and a staff member managed in the bundled provider must not land at that provide
    en).
 10. **Changing the suffix affects new accounts only.** Existing user names stay as they are;
     the setting's page says so and lists how many accounts carry the old suffix. Both suffixes
-    keep routing to the platform provider until no account carries the old one. Built as step 7:
-    every write of the setting (the portal, the host CLI, taking over an environment value, a
-    configuration document) remembers the suffix it replaces in the table
-    `retired_login_suffixes` (migration 0124; a domain name of the platform, no personal
-    data) and forgets one that is current again. A retired suffix stays reserved (no
-    organisation provider claims it or a subdomain of it, point 9) and goes to the platform
-    provider in the e-mail-first login, next to the current one. The row of the setting shows
-    the note and, per retired suffix, the number of accounts whose user name is on it (not on
-    the current suffix); *unknown* when the provider's directory does not answer, never 0. The
-    worker's hourly housekeeping asks the provider and forgets a suffix that no account carries;
-    a provider that cannot answer frees nothing.
-13. **The updater's rollback copy includes the provider's database.** Where the installation
-    runs the bundled provider on `idp-db` (profile `idp-db` in `.env.update`, point 4) the
-    updater keeps, next to the application's backup of an update or a restore, the `pg_dump`
-    of that database (`python -m app.cli backup-idp NAME`, read from standard input, refused
-    when it does not end with pg_dump's completion line). The dump is `NAME.sql.gz` in
-    `data/backups`: mode 600, deleted after 24 hours with the other copy (`BACKUP_LIFETIME`),
-    counted with it as one backup on System status. A failed dump stops the update before
-    anything changes, like a failed backup. A rollback puts both back before the old version
-    starts: `restore-idp NAME` into `psql` inside `idp-db` with Keycloak stopped, and a
-    provider that cannot be put back fails the rollback (`restore_failed`, maintenance stays
-    on) rather than bring the old version up on accounts that do not match its data. A running
-    version from before `backup-idp` cannot keep it: that one update goes on without, and the
-    updater's log says so.
+    keep routing to the platform provider until no account carries the old one.
 11. **A user name is personal data.** It contains the staff member's name: it never appears in
     a log line, an audit event, a URL or an error message, like the e-mail address (ADR 0095
     point 3 already keeps names and addresses out of audit events). The structlog processor in
@@ -141,10 +118,7 @@ answered here.
 
 **Fixed on purpose:** the user name rule of point 6 (character set, 64 characters, the collision
 counter) and the `idp_key` as the organisation label: they keep user names valid as e-mail-like
-identifiers and DNS labels, which is a format rule, not a preference. Also fixed: the 24-hour
-life of the provider's dump and the hourly release of retired suffixes (points 10 and 13); the
-first is the restore window of an update, the second a timer of the worker, and switching
-either off is never a setting (ADR 0042). This step adds no setting.
+identifiers and DNS labels, which is a format rule, not a preference.
 
 ## Consequences
 
@@ -171,6 +145,6 @@ either off is never a setting (ADR 0042). This step adds no setting.
 | 4 | Reserved suffix in the login routing and the provider registration; login label (points 9, 10) | #443, #453 | merged |
 | 5a | Installer: `--idp bundled\|own`, default `bundled` in `test` and `lab`; renders the realm, hands the login over in `secrets/keycloak-app.env`, `IDP_UPSTREAM`, profiles `idp` and `mailpit`, the realm's mail server (points 1 and 12, ADR 0112 point 6) | #483 | merged |
 | 5b | Production: Keycloak `start` with `idp-db` (PostgreSQL, profile `idp-db`, `render-keycloak-realm.sh --database postgres`), `KC_PROXY_HEADERS`, `ADMIN_MFA_REQUIRED=true`, the runbook's `pg_dump` and restore; the installer's default becomes `bundled` in every mode, a production host with its own login stays on `own` (point 4) | #484 | merged |
-| 5c | The updater takes the `pg_dump` of `idp-db` with its rollback copy and puts it back with a rollback (point 13): `backup-idp` and `restore-idp` in `app/cli.py`, `app/adapters/db/backup.py`, `scripts/updater/openplanner-update.sh`; the backup check of ADR 0102 step 3 counts it | #PRNUM | merged |
+| 5c | The updater takes the `pg_dump` of `idp-db` with its rollback copy and puts it back with a rollback: `backup-idp` and `restore-idp` in `app/cli.py`, `NAME.sql.gz` next to `NAME.db` in `data/backups` (mode 600, 24 h like the copy, counted with it on System status), `scripts/updater/openplanner-update.sh`; a failed dump stops the update, a provider that cannot be put back fails the rollback, a version from before the command updates without a dump and says so; no new setting (the 24 h life is `BACKUP_LIFETIME`, fixed) | #PRNUM | merged |
 | 6 | docker01 moved to the bundled provider (point 12): realm rendered, `idp` under the `dev` profile on port 8780, the old lab realm off, mail to Mailpit; users to re-invite; render-script mode fix in this PR | #455 | merged |
-| 7 | A replaced suffix keeps routing and is counted (point 10): `retired_login_suffixes` (migration 0124), `RetiredSuffix` and multi-suffix routing in `app/domain/login_domains.py`, the note and count on the setting's row, the worker's hourly release (`StaffDirectoryService.release_unused_suffixes`) | #PRNUM | merged |
+| 7 | Point 10: a replaced suffix is remembered by every writer of the setting (portal, host CLI, adopting an environment value, a configuration document) in `retired_login_suffixes` (migration 0124), stays reserved and routed to the platform provider, is counted on the setting's row (*unknown* when the directory is silent, never 0) and forgotten by the worker's hourly housekeeping once no account carries it; no new setting (the hourly timer is fixed, a platform domain name is no personal data) | #PRNUM | merged |

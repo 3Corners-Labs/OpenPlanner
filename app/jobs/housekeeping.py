@@ -90,10 +90,12 @@ STAFF_EVERY = timedelta(days=1)
 
 
 SECRETS_EVERY = timedelta(hours=1)
-
-SUFFIXES_EVERY = timedelta(hours=1)
 """How often the previous webhook secrets whose overlap ended are removed (ADR 0124 point 8): the
 rule is the clock at each delivery, so this only tidies, and an hour is plenty."""
+
+SUFFIXES_EVERY = timedelta(hours=1)
+"""How often replaced platform suffixes that no account carries are forgotten (ADR 0106 point 10):
+a fixed timer of the worker, not a setting; the answer comes from the provider's directory."""
 
 BACKUPS_EVERY = timedelta(hours=1)
 """How often update back-ups past their lifetime are deleted (the lifetime is fixed, ADR 0102)."""
@@ -273,7 +275,7 @@ class Housekeeping:
             log.warning("login.suffixes_release_failed", error=type(exc).__name__)
         else:
             if released:
-                log.info("login.suffixes_released", suffixes=released)
+                log.info("login.suffixes_released", count=released)
 
     def _prune_backups(self, now: datetime) -> None:
         """Delete update back-ups past their lifetime, at most once per ``BACKUPS_EVERY``."""

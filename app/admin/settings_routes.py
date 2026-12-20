@@ -73,6 +73,7 @@ from app.admin.backup_view import backup_view
 from app.admin.configuration_view import DOCUMENT_KEY, document_block
 from app.admin.forms import CODE_MESSAGES, done_message, raise_refusal, read_form, redirect_done
 from app.admin.identity_view import identity_view
+from app.admin.login_suffix_notes import suffix_notes
 from app.admin.pages import Locale, SameOrigin, admin_moment
 from app.admin.pages import page as _page
 from app.admin.session import save_login_trial
@@ -695,7 +696,7 @@ async def render_tab(
                 manage=manage,
                 errors=errors,
                 stored=_stored(live),
-                notes={LOGIN_SUFFIX: await _suffix_notes(request, locale)},
+                notes={LOGIN_SUFFIX: await suffix_notes(request, locale)},
             ),
             "max_hours": LOG_LEVEL_MAX_EXPIRY_HOURS,
             "trace_max_hours": current.trace_level_max_hours,
@@ -712,20 +713,6 @@ async def render_tab(
     response = _page(request, locale, tab.value, context.principal, values)
     response.status_code = status
     return response
-
-
-async def _suffix_notes(request: Request, locale: RequestLocale) -> tuple[str, ...]:
-    """Say what a changed platform suffix does and who still carries a replaced one.
-
-    ADR 0106 point 10: a change affects new accounts only, and a replaced suffix keeps routing
-    to the platform provider until no account carries it. Counts and suffixes, never a name.
-    """
-    _ = locale.gettext
-    notes = [_("admin.settings.suffix.new_only")]
-    for use in await request.app.state.staff_directory_service.retired_suffixes():
-        count = _("admin.settings.suffix.unknown") if use.accounts is None else use.accounts
-        notes.append(_("admin.settings.suffix.carried", suffix=use.suffix, count=count))
-    return tuple(notes)
 
 
 async def _rotation(request: Request) -> RotationStatus:

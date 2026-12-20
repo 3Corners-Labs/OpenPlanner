@@ -10,7 +10,6 @@ from app.domain.login_domains import (
     MAX_DOMAINS_PER_PROVIDER,
     DomainClaim,
     DomainState,
-    RetiredSuffix,
     accounts_carrying,
     checked,
     covers,
@@ -24,7 +23,6 @@ from app.domain.login_domains import (
     retiring,
     route,
     suffix_conflicts,
-    unused_suffixes,
 )
 from tests.fakes.dns import FakeTxtResolver
 from tests.support.domain import NOW
@@ -243,11 +241,3 @@ def test_an_account_under_the_current_suffix_never_carries_a_parent_suffix() -> 
     names = ["jan@demo.staff.openplanner.internal", "els@demo.openplanner.internal"]
 
     assert accounts_carrying(names, "openplanner.internal", "staff.openplanner.internal") == 1
-
-
-def test_a_suffix_nobody_carries_any_more_is_released() -> None:
-    retired = [RetiredSuffix(OLD, NOW), RetiredSuffix("ouder.internal", NOW)]
-    names = ["jan@demo.oud.internal", "kim@demo.openplanner.internal"]
-
-    assert unused_suffixes(retired, names, SUFFIX) == ["ouder.internal"]
-    assert unused_suffixes(retired, [], SUFFIX) == [OLD, "ouder.internal"]

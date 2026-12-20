@@ -1204,8 +1204,8 @@ _OPERATIONS = (
         "login.suffixes_released",
         _OPS,
         "info",
-        "suffixes",
-        "The platform login suffixes {suffixes} that no account carries any more are forgotten.",
+        "count",
+        "{count} replaced platform login suffixes that no account carries any more are forgotten.",
         "The worker found no account on a replaced platform suffix and stopped routing it "
         "(ADR 0106 point 10).",
     ),

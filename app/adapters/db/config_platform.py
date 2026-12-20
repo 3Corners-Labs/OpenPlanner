@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.crypto import SecretBox
 from app.adapters.db.config_common import Writer, invalid, need_box, opened, row_or_refuse
+from app.adapters.db.identity_providers import SessionSuffixLedger
 from app.adapters.db.log_destinations import secret_name as log_secret_name
 from app.adapters.db.models import (
     ApiSettingsRow,
@@ -26,7 +27,6 @@ from app.adapters.db.models import (
     LogDestinationRow,
     LogDestinationStatusRow,
     PlatformSettingRow,
-    RetiredLoginSuffixRow,
     RoleRow,
 )
 from app.adapters.db.platform_settings import SECRET_PREFIX
@@ -46,7 +46,7 @@ from app.domain.configuration_v1_names import (
 from app.domain.configuration_v1_platform import SECRET_NAMES, WEBEX_SERVICE_APP, editable_setting
 from app.domain.configuration_values import Json, Secret, Value
 from app.domain.errors import ErrorCode
-from app.domain.login_domains import retiring
+from app.domain.login_domains import record_suffix_move
 from app.domain.settings_registry import BY_KEY
 from app.domain.settings_service import LOGIN_SUFFIX
 
@@ -257,12 +257,7 @@ async def _suffix_moved(session: AsyncSession, key: str, old: object, new: objec
     """
     if key != LOGIN_SUFFIX:
         return
-    replaced = retiring(str(old), str(new))
-    if replaced is not None and await session.get(RetiredLoginSuffixRow, replaced) is None:
-        session.add(RetiredLoginSuffixRow(suffix=replaced, retired_at=_now()))
-    await session.execute(
-        delete(RetiredLoginSuffixRow).where(RetiredLoginSuffixRow.suffix == str(new))
-    )
+    await record_suffix_move(SessionSuffixLedger(session), str(old), str(new), _now())
 
 
 def _credential_name(key: str) -> str:

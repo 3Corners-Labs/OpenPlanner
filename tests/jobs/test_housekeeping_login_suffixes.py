@@ -67,7 +67,7 @@ async def test_suffixes_are_released_once_an_hour(engine: AsyncEngine) -> None:
         await housekeeping.run()
 
     assert releaser.calls == 2
-    assert [e["suffixes"] for e in logs if e["event"] == "login.suffixes_released"] == [1, 1]
+    assert [e["count"] for e in logs if e["event"] == "login.suffixes_released"] == [1, 1]
 
 
 async def test_a_failure_is_logged_by_its_type_only_and_the_loop_goes_on(

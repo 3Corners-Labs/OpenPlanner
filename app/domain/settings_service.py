@@ -24,7 +24,7 @@ from app.domain.admin import AdminService, require
 from app.domain.audit import AuditEvent, Outcome
 from app.domain.authorization import Permission, Principal, Role, Scope, scope_for
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.login_domains import retiring, suffix_conflicts
+from app.domain.login_domains import record_suffix_move, suffix_conflicts
 from app.domain.login_mapping import LOGIN_KEYS, validate_mapping
 from app.domain.organisations import organisation_by_slug
 from app.domain.platform_settings import usable
@@ -586,10 +586,7 @@ async def _suffix_moved(tx: Transaction, key: str, old: object, new: object, now
     """
     if key != LOGIN_SUFFIX:
         return
-    replaced = retiring(str(old), str(new))
-    if replaced is not None:
-        await tx.retire_login_suffix(replaced, now)
-    await tx.forget_login_suffix(str(new))
+    await record_suffix_move(tx, str(old), str(new), now)
 
 
 async def _audit(

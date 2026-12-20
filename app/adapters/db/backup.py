@@ -29,6 +29,8 @@ _SUFFIX = ".db"
 _DUMP_SUFFIX = ".sql.gz"
 _DUMP_COMPLETE = b"-- PostgreSQL database dump complete"
 """The last comment ``pg_dump`` writes: a dump without it was cut short."""
+_DUMP_TAIL = 1024
+"""How far from the end that comment must be: newer ``pg_dump`` adds a closing meta-command."""
 
 
 def database_path(database_url: str) -> Path:
@@ -101,12 +103,17 @@ def backup_provider_dump(directory: Path, name: str, dump: bytes) -> Path:
             (an empty or cut-off dump must never replace a rollback copy).
     """
     target = _backup_file(directory, name, _DUMP_SUFFIX)
-    if _DUMP_COMPLETE not in dump:
+    if _DUMP_COMPLETE not in dump[-_DUMP_TAIL:]:
         raise ValueError("the dump is not complete")
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    target.unlink(missing_ok=True)
-    target.touch(mode=0o600)
-    target.write_bytes(gzip.compress(dump))
+    partial = target.with_name(target.name + ".part")
+    partial.unlink(missing_ok=True)
+    partial.touch(mode=0o600)
+    try:
+        partial.write_bytes(gzip.compress(dump))
+        partial.replace(target)
+    finally:
+        partial.unlink(missing_ok=True)
     target.chmod(0o600)
     return target
 
@@ -115,13 +122,16 @@ def read_provider_dump(directory: Path, name: str) -> bytes:
     """Return the SQL of backup ``name``'s provider dump.
 
     Raises:
-        ValueError: If ``name`` is not a plain word.
+        ValueError: If ``name`` is not a plain word or the file is damaged.
         FileNotFoundError: If there is no such dump.
     """
     source = _backup_file(directory, name, _DUMP_SUFFIX)
     if not source.is_file():
         raise FileNotFoundError(source.name)
-    return gzip.decompress(source.read_bytes())
+    try:
+        return gzip.decompress(source.read_bytes())
+    except (EOFError, OSError) as error:  # BadGzipFile is an OSError
+        raise ValueError("the dump is damaged") from error
 
 
 def _files(directory: Path) -> list[Path]:
