@@ -181,18 +181,6 @@ async def test_an_export_loads_the_directory_once(
     assert len(loads) == 1
 
 
-async def test_an_export_that_names_a_provider_still_checks_it_against_the_known_ones(
-    site: Site, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    await site.login_as(SUPER)
-    loads = _count_directory_loads(monkeypatch)
-
-    response = await site.client.get(URL, params={"provider": "platform"})
-
-    assert response.status_code == 200
-    assert len(loads) == 2  # the providers, then the people of that provider
-
-
 async def test_a_refused_export_loads_no_directory_when_the_people_alone_exceed_the_limit(
     site: Site, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -391,7 +391,7 @@ class InMemoryTransaction(ServiceRequestStore):
             self.state.staff[subject] = replace(self.state.staff[subject], last_logout_at=at)
 
     async def count_staff(self, scope: Scope, narrow: StaffFilter) -> int:
-        return len(await self.list_staff(scope, narrow))
+        return sum(1 for m in self.state.staff.values() if visible(m, scope) and narrow.matches(m))
 
     async def list_staff(self, scope: Scope, narrow: StaffFilter) -> list[StaffMember]:
         found = [m for m in self.state.staff.values() if visible(m, scope) and narrow.matches(m)]

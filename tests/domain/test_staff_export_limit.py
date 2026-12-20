@@ -3,11 +3,12 @@
 import pytest
 
 from app.domain.admin import AdminService
-from app.domain.authorization import Role
+from app.domain.audit import Outcome
+from app.domain.authorization import Role, Scope
 from app.domain.csv_export import ExportLimits, ExportRefused
-from app.domain.staff import Membership, StaffFilter, StaffMember
+from app.domain.staff import EXPORTED_EVENT, Membership, StaffFilter, StaffMember
 from tests.fakes.clock import FixedClock
-from tests.fakes.persistence import InMemoryUnitOfWork
+from tests.fakes.persistence import InMemoryTransaction, InMemoryUnitOfWork, State
 from tests.support.admin import SUPER, two_organisations
 from tests.support.domain import NOW
 
@@ -17,10 +18,14 @@ def _person(subject: str, *memberships: Membership) -> StaffMember:
     return StaffMember(subject, subject, roles, frozenset(memberships), NOW, NOW, NOW)
 
 
-def _service(*people: StaffMember) -> AdminService:
+def _state(*people: StaffMember) -> State:
     state = two_organisations()
     state.staff = {p.subject: p for p in people}
-    return AdminService(InMemoryUnitOfWork(state), FixedClock(NOW))
+    return state
+
+
+def _service(*people: StaffMember) -> AdminService:
+    return AdminService(InMemoryUnitOfWork(_state(*people)), FixedClock(NOW))
 
 
 async def test_one_person_with_two_grants_is_two_rows_against_the_limit() -> None:
@@ -43,20 +48,32 @@ async def test_a_file_that_fits_is_returned_whole() -> None:
     assert [m.subject for m in members] == ["a", "b"]
 
 
-async def test_more_people_than_rows_is_refused_before_anyone_is_loaded() -> None:
-    service = _service(
-        _person("a", Membership("org_admin", "demo")),
-        _person("b", Membership("auditor", "demo")),
+async def test_more_people_than_rows_is_refused_before_anyone_is_loaded_and_audited(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    uow = InMemoryUnitOfWork(
+        _state(
+            _person("a", Membership("org_admin", "demo")),
+            _person("b", Membership("auditor", "demo")),
+        )
     )
     loads: list[int] = []
+    original = InMemoryTransaction.list_staff
 
-    async def no_load(*_: object) -> list[StaffMember]:
+    async def counting(
+        self: InMemoryTransaction, scope: Scope, narrow: StaffFilter
+    ) -> list[StaffMember]:
         loads.append(1)
-        return []
+        return await original(self, scope, narrow)
 
-    service.staff = no_load  # type: ignore[method-assign]
+    monkeypatch.setattr(InMemoryTransaction, "list_staff", counting)
 
     with pytest.raises(ExportRefused):
-        await service.export_staff(SUPER, StaffFilter(), ExportLimits(max_rows=1))
+        await AdminService(uow, FixedClock(NOW)).export_staff(
+            SUPER, StaffFilter(), ExportLimits(max_rows=1)
+        )
 
     assert loads == []
+    assert [(e.action, e.outcome, e.reason) for e in uow.state.audit] == [
+        (EXPORTED_EVENT, Outcome.FAILURE, "too_many_rows")
+    ]

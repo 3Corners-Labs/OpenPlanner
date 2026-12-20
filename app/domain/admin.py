@@ -439,6 +439,10 @@ class AdminService:
             members = await tx.list_staff(scope, narrow or StaffFilter())
         return [m.within(scope) for m in members]
 
+    async def staff_providers(self, principal: Principal) -> frozenset[str]:
+        """Return the providers the people in ``principal``'s scope signed in through."""
+        return frozenset(m.provider for m in await self.staff(principal))
+
     async def export_staff(
         self, principal: Principal, narrow: StaffFilter, limits: ExportLimits
     ) -> list[StaffMember]:
@@ -454,13 +458,15 @@ class AdminService:
         scope = scope_for(principal, Permission.STAFF_VIEW)
         async with self._uow.read() as tx:
             people = await tx.count_staff(scope, narrow)
-        members = [] if people > limits.max_rows else await self.staff(principal, narrow)
-        # Every person is at least one row, so more people than rows is refused unloaded.
-        if people > limits.max_rows or sum(len(m.grants()) for m in members) > limits.max_rows:
-            await self._record_staff_export(principal, scope, narrow, Outcome.FAILURE, 0)
-            raise ExportRefused(ExportRefusal.TOO_MANY_ROWS)
-        await self._record_staff_export(principal, scope, narrow, Outcome.SUCCESS, len(members))
-        return members
+        if people <= limits.max_rows:  # every person is one row at least: more are refused unloaded
+            members = await self.staff(principal, narrow)
+            if sum(len(m.grants()) for m in members) <= limits.max_rows:  # one row per grant
+                await self._record_staff_export(
+                    principal, scope, narrow, Outcome.SUCCESS, len(members)
+                )
+                return members
+        await self._record_staff_export(principal, scope, narrow, Outcome.FAILURE, 0)
+        raise ExportRefused(ExportRefusal.TOO_MANY_ROWS)
 
     async def _record_staff_export(
         self, principal: Principal, scope: Scope, narrow: StaffFilter, outcome: Outcome, rows: int
