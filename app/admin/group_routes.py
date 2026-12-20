@@ -67,6 +67,7 @@ from app.admin.routing_inputs import (
 from app.admin.shortfalls import group_shortfalls
 from app.admin.staffing_views import (
     exception_views,
+    group_staffing_path,
 )
 from app.admin.task_kind_input import routing_with_task_kind, with_task_kind_field
 from app.admin.timezones import DEFAULT_TIMEZONE, timezone_options
@@ -465,7 +466,7 @@ async def group(
             **week_card(
                 request,
                 locale,
-                base=f"/admin/groups/{slug}/staffing",
+                base=group_staffing_path(slug),
                 zone=summary.group.tz,
                 rules=schedule.rules,
                 overrides=schedule.overrides,

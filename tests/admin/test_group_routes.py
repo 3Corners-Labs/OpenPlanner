@@ -397,7 +397,7 @@ async def test_the_week_says_its_zone_and_announces_a_block_in_the_missing_hour(
     assert "The times are local times in Europe/Amsterdam." in quiet
     assert "go forward from" not in quiet
     assert "the clocks in Europe/Amsterdam go forward from 02:00 to 03:00" in page
-    assert "01:00–04:00" in page.split("go forward from")[1].split("</p>")[0]
+    assert "touch the hour that does not exist: 01:00–04:00." in page
     assert "go forward from" in overview  # the same card on the group's overview
 
 

@@ -485,7 +485,7 @@ async def _block_page(
     except DomainError as error:
         raise_unknown(error)
     expected = form.text("expected") or item.version
-    if not form.values:
+    if not form.values and not form.errors:
         form = FormData(rule_values(item.rule), _)
     if conflict is not None:
         form, expected, status = FormData(rule_values(item.rule), _), item.version, 409
@@ -700,7 +700,7 @@ async def _exception_page(
     except DomainError as error:
         raise_unknown(error)
     expected = form.text("expected") or item.version
-    if not form.values:
+    if not form.values and not form.errors:
         form = FormData(override_values(item.override), _)
     if conflict is not None:
         form, expected, status = FormData(override_values(item.override), _), item.version, 409

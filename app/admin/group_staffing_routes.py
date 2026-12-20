@@ -45,6 +45,8 @@ from app.admin.staffing_views import (
     block_description,
     exception_fields,
     exception_views,
+    group_exceptions_path,
+    group_staffing_path,
     hours_fields,
     override_values,
     read_override,
@@ -60,16 +62,6 @@ from app.domain.scheduling import ScheduleOverride, ScheduleRule
 from app.web.locale import RequestLocale
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
-
-
-def _staffing_path(slug: str) -> str:
-    """Return the path of the group's staffing page (``/hours`` before ADR 0027)."""
-    return f"/admin/groups/{slug}/staffing"
-
-
-def _exceptions_path(slug: str) -> str:
-    """Return the path of the group's exceptions page."""
-    return f"/admin/groups/{slug}/exceptions"
 
 
 def _subjects(form: FormData, context: AdminContext) -> SubjectReader:
@@ -102,7 +94,7 @@ async def _hours_response(
             **week_card(
                 request,
                 locale,
-                base=_staffing_path(group.slug),
+                base=group_staffing_path(group.slug),
                 zone=group.tz,
                 rules=schedule.rules,
                 overrides=schedule.overrides,
@@ -243,12 +235,12 @@ class _GroupHome:
     @property
     def staffing_path(self) -> str:
         """Return the address of the group's staffing page."""
-        return _staffing_path(self._slug)
+        return group_staffing_path(self._slug)
 
     @property
     def exceptions_path(self) -> str:
         """Return the address of the group's exceptions page."""
-        return _exceptions_path(self._slug)
+        return group_exceptions_path(self._slug)
 
     def new_form(self) -> FormData:
         """Return an empty form with the page's translator."""
@@ -264,9 +256,9 @@ class _GroupHome:
 
     def refuse(self, form: FormData, error: DomainError) -> None:
         """Add the form error of a refusal; a block or exception the group lacks raises it."""
-        raise_refusal(error)
         if error.code is ErrorCode.SCHEDULE_ITEM_NOT_FOUND:
-            raise error
+            self.fail(error)
+        raise_refusal(error)
         form.refusal(error)
 
     def fail(self, error: DomainError) -> NoReturn:
@@ -329,7 +321,7 @@ class _GroupHome:
         self, rule_id: int, form: FormData, status: int, conflict: DomainError | None
     ) -> HTMLResponse:
         """Render the change form of a block, pre-filled with its values when the form is empty."""
-        if not form.values:
+        if not form.values and not form.errors:
             rule = await self._stored_rule(rule_id)
             form = FormData(_rule_form_values(rule), self.locale.gettext)
         return _edit_hours_response(self.request, self.locale, self.context, rule_id, form, status)
@@ -349,7 +341,7 @@ class _GroupHome:
         self, override_id: int, form: FormData, status: int, conflict: DomainError | None
     ) -> HTMLResponse:
         """Render the change form of an exception, pre-filled when the form is empty."""
-        if not form.values:
+        if not form.values and not form.errors:
             try:
                 override = await self._service.override(
                     self.context.principal, self._slug, override_id
@@ -443,13 +435,13 @@ async def old_hours(request: Request, slug: str, context: OldStaffingPath) -> Re
     """Redirect permanently to the staffing page, keeping only a valid ``?weekday=``."""
     weekday = request.query_params.get("weekday", "")
     query = f"?weekday={weekday}" if weekday in WEEKDAYS else ""
-    return RedirectResponse(_staffing_path(slug) + query, status_code=301)
+    return RedirectResponse(group_staffing_path(slug) + query, status_code=301)
 
 
 @router.get("/groups/{slug}/hours/{rule_id}")
 async def old_edit_hours(slug: str, rule_id: int, context: OldStaffingPath) -> Response:
     """Redirect permanently to the change form of the block at its staffing path."""
-    return RedirectResponse(f"{_staffing_path(slug)}/{rule_id}", status_code=301)
+    return RedirectResponse(f"{group_staffing_path(slug)}/{rule_id}", status_code=301)
 
 
 # --- exceptions ------------------------------------------------------------------------------

@@ -24,6 +24,17 @@ from app.i18n import BoundGettext
 from app.i18n.dates import format_day, format_day_short, format_time_of_day, weekday_names
 from app.web.locale import RequestLocale
 
+
+def group_staffing_path(slug: str) -> str:
+    """Return the address of a service's staffing page (``/hours`` before ADR 0027)."""
+    return f"/admin/groups/{slug}/staffing"
+
+
+def group_exceptions_path(slug: str) -> str:
+    """Return the address of a service's exceptions page."""
+    return f"/admin/groups/{slug}/exceptions"
+
+
 WEEKDAYS = frozenset(str(i) for i in range(7))
 """The values of the weekday select: 0 (Monday) to 6."""
 

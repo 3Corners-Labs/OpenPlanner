@@ -24,7 +24,7 @@ from app.i18n.dates import format_day, format_time_of_day
 from app.web.locale import RequestLocale
 
 
-def gap_notice(
+def _gap_notice(
     request: Request,
     locale: RequestLocale,
     zone: ZoneInfo,
@@ -68,5 +68,5 @@ def week_card(
         "week": week(rules, locale, version),
         "staffing_base": base,
         "week_zone": zone.key if zone else None,
-        "gap_notice": gap_notice(request, locale, zone, rules, overrides) if zone else None,
+        "gap_notice": _gap_notice(request, locale, zone, rules, overrides) if zone else None,
     }

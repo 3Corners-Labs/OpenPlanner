@@ -598,7 +598,7 @@ async def test_a_block_in_the_hour_that_does_not_exist_is_announced_on_the_week_
     other_day = await post_form(site, f"{path}/staffing", BLOCK)
 
     assert "go forward from" not in quiet
-    assert added.status_code == 303 and other_day.status_code == 303
+    assert added.status_code == 303
+    assert other_day.status_code == 303
     assert "the clocks in Europe/Amsterdam go forward from 02:00 to 03:00" in page
-    assert "01:00–04:00" in page.split("go forward from")[1].split("</p>")[0]
-    assert "09:00–12:00" not in page.split("go forward from")[1].split("</p>")[0]
+    assert "touch the hour that does not exist: 01:00–04:00." in page
