@@ -480,7 +480,7 @@ name_installation() {
   if [[ -n $(value "$CONFIG_ENV" INSTALLATION_NAME) ]]; then
     # An empty line in .env would win over the package's name: drop it, so the package's applies.
     ! grep -q '^INSTALLATION_NAME=' "$ENV_FILE" || write_private "$ENV_FILE" \
-      awk '$0 !~ /^INSTALLATION_NAME=/' "$ENV_FILE" || die "could not rewrite $ENV_FILE; it is as it was"
+      sed '/^INSTALLATION_NAME=/d' "$ENV_FILE" || die "could not rewrite $ENV_FILE; it is as it was"
     return 0
   fi
   ask_installation_name
