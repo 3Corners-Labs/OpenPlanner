@@ -112,6 +112,7 @@ from app.domain.event_context import set_service
 from app.domain.fallback import FallbackService
 from app.domain.flow_service import FlowService
 from app.domain.form_service import FormService
+from app.domain.global_text_service import GlobalTextService
 from app.domain.holiday_service import HolidayService
 from app.domain.identity_provider_service import IdentityProviderService
 from app.domain.idp_mapping import IdpMappingService, MappingSettings
@@ -955,6 +956,15 @@ def create_app(
                 }
                 for code in app.state.translator.locales
             },
+            on_change=text_overrides.invalidate,
+        )
+        # ADR 0004 §7: the platform's own texts; the shipped catalogues are the source and the
+        # rule for every text (the placeholders of the Dutch one).
+        app.state.global_text_service = GlobalTextService(
+            uow,
+            clock,
+            app.state.admin_service,
+            load_catalogues(),
             on_change=text_overrides.invalidate,
         )
         app.state.messaging_service = MessagingService(

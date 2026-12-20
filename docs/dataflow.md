@@ -73,7 +73,7 @@ provider (ADR 0028) adds a processor: add its row to the table above in the same
 ## Channel settings and message texts (ADR 0022)
 
 SMTP and SMS settings per organisation are organisation data; their password and SMS API key
-are sealed with AES-256-GCM (ADR 0008). Group texts are text blocks without personal data. Organisation texts (ADR 0074, table `organisation_texts`) are the same kind of plain text, shown to every participant of the organisation's groups on pages and in messages; they never hold personal data and leave the system only inside those messages.
+are sealed with AES-256-GCM (ADR 0008). Group texts are text blocks without personal data. Organisation texts (ADR 0074, table `organisation_texts`) are the same kind of plain text, shown to every participant of the organisation's groups on pages and in messages; they never hold personal data and leave the system only inside those messages. The platform's own texts (ADR 0004 §7, table `global_texts`, edited by the superuser or uploaded as a `.po` file) are the same kind of plain text for every organisation and hold no personal data either.
 Neither leaves the system except as part of the messages above.
 
 ```
@@ -697,7 +697,11 @@ proxy ──proxy.log on proxy-status (JSON, rolled at 1 MiB)──> worker, web
    logged as proxy.line or proxy.security (stdout, log destinations) and shown on System status
    (the file itself is the proxy's raw runtime log, unmasked as `docker compose logs proxy` is:
    an error line of the reverse proxy can name a request's address and path; it stays on the
-   host's volume, rolled at 1 MiB with two old files, and leaves it only masked)
+   host's volume, rolled at 1 MiB with two old files, and leaves it only masked); a WAF finding
+   (ADR 0129 step 4) is reduced in the proxy by its own log encoder to rule, action, severity,
+   attack class, phase, score, request part, path class and address, never the path, query,
+   headers or body, and logged by the worker as proxy.waf.finding with the caller pseudonym;
+   many findings of one caller become the security event waf.burst in audit_events
 worker ──TLS handshake, no request──> proxy (public name, port 443): reads the public certificate
        ──> certificate_checks (issuer, names, validity, finding; no personal data; ADR 0064)
 ```
@@ -743,6 +747,7 @@ and must be https (or the named secure transport) in production.
 | Log destinations | web, worker → syslog, Splunk, Elastic or an HTTP collector (ADR 0085) | `syslog+tls` or `https`; `syslog+tcp`, `syslog+udp` and `http` only outside production | Required: production refuses clear-text transports when saving | C (superuser, portal; credentials sealed) | no | Masked log lines and audit, system and security events: no PII fields (ADR 0034, 0040) |
 | ACME | proxy → the ACME CA (Let's Encrypt) and CA → proxy challenge on 80/443 | HTTPS (ACME); HTTP-01 on 80 | Required towards the CA | B (`ACME_CA`, `ACME_EMAIL` in `proxy.env`) | no | Domain name, operator email address, public key |
 | Public website (hosted at TransIP, ADR 0113) release list | visitor's browser → `api.github.com` (`openplanner.nl`, ADR 0110) | HTTPS | Not required (a copy is built into the page) | Fixed in `site/static/site.js` and the page's CSP | no | The visitor's IP address reaches GitHub; nothing about participants, no cookie |
+| Public website release notes (`/release-notes/`, ADR 0144) | visitor's browser → `api.github.com`, the same request; the page shows the release notes block of the releases published after its build, as text | HTTPS | Not required (the notes known at the build are in the page) | Fixed in `site/static/site.js` and the page's CSP | no | The visitor's IP address reaches GitHub; the text shown is public product text from the repository's own releases, nothing about participants or installations |
 | Release channel | worker → `api.github.com` (release list, and `support.json` through the contents API, ADR 0116); host updater, or the cluster updater on Kubernetes (ADR 0114 point 12) → GHCR and GitHub (images, signatures; cosign verifies keyless against Sigstore) | HTTPS | Required | Repository: C (`UPDATE_REPOSITORY`); the hosts are fixed in the code and the updater | no | Nothing about participants; optional read-only token |
 | Certificate probe | worker → the public address, port 443 | TLS handshake, no request | Is the TLS check itself | B (`PUBLIC_BASE_URL`) | no | Nothing; reads the public certificate (ADR 0064) |
 | Public address round trip | worker, and `address-check` → `PUBLIC_BASE_URL` and, when set, `WEBHOOK_BASE_URL`: `GET /api/v1/instance?probe={nonce}` | HTTPS | Required: the address must be https in production; the certificate is verified against the host's CA bundle | B (`PUBLIC_BASE_URL`, `WEBHOOK_BASE_URL`); kill switch `PUBLIC_ADDRESS_CHECK_ENABLED` (B) | no | Nothing about participants: a random nonce out, the instance id (a random UUID), the scheme seen and whether the forwarded headers were honoured back; no address in the answer (ADR 0086) |

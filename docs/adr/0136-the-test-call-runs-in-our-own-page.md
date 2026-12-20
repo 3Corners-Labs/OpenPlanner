@@ -134,5 +134,5 @@ without its captions and transcript is not shown; the ceilings of the captions a
   `docs/dataflow.md` and `docs/threat-model.md` are updated in steps 1 and 2.
 - **Manual:** the participant-facing text is in the page; the admin manual topic of the group's
   trial settings says which settings apply to which kind of service.
-- **Migration:** step 1 none; step 2 adds the table `organisation_instruction` (migration 0128,
+- **Migration:** step 1 none; step 2 adds the table `organisation_instruction` (migration 0129,
   reversible).

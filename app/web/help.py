@@ -284,6 +284,11 @@ TOPICS = (
         Permission.BRANDING_MANAGE,
     ),
     HelpTopic(
+        "global-texts",
+        ("/admin/settings/texts", "/admin/settings/texts/{text_locale}"),
+        Permission.TEXTS_GLOBAL_MANAGE,
+    ),
+    HelpTopic(
         "organisation-texts",
         ("/admin/organisations/{org}/texts", "/admin/organisations/{org}/texts/{text_locale}"),
         Permission.TEXTS_ORGANISATION_MANAGE,

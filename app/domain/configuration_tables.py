@@ -76,6 +76,9 @@ STATE_TABLES = frozenset(
         "contact_center_objects",
         "contact_center_provisioning",
         "diagnostic_modes",
+        # The platform's own texts are configuration, but the package has no kind for them yet
+        # (ADR 0004 step 4c); until then the ``.po`` export is how they move.
+        "global_texts",
         "instance",
         "integration_reports",
         "alert_deliveries",

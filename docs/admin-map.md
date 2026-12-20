@@ -44,6 +44,7 @@ forms and reading; a sub-page is `standard` unless the register lists it as wide
 | Advanced settings › Proxy | `/admin/settings/proxy` | `settings.platform.view` | standard | – |
 | Advanced settings › Settings | `/admin/settings/values` | `settings.platform.view` | standard | – |
 | Advanced settings › Configuration package | `/admin/settings/package` | `settings.platform.manage` | standard | – |
+| Advanced settings › Texts | `/admin/settings/texts` | `texts.global.manage` | standard | `/admin/settings/texts/{text_locale}` |
 
 ## Top bar
 

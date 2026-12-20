@@ -100,8 +100,15 @@ The superuser can then narrow the trusted networks, never widen them, under *Adv
 `TLS_PORTAL_POLL_SECONDS`. The same page shortens the proxy's timeouts. `proxy.env` sets the
 longest each may be (`PROXY_MAX_READ_HEADER_SECONDS=10`, `PROXY_MAX_READ_BODY_SECONDS=30`,
 `PROXY_MAX_WRITE_SECONDS=60`, `PROXY_MAX_IDLE_SECONDS=120`, whole seconds up to 3600) and can
-keep a part to the host with `PROXY_PORTAL_LOCKED=networks`, `timeouts` or `all`. The proxy
-reports what it applies on the volume `proxy-status`, which `web` reads.
+keep a part to the host with `PROXY_PORTAL_LOCKED=networks`, `timeouts`, `waf` or `all`. The
+proxy reports what it applies on the volume `proxy-status`, which `web` reads.
+
+The proxy's WAF (OWASP Coraza with the Core Rule Set, ADR 0129 step 4) runs in *detect* mode
+by default: findings are logged, nothing is refused. `PROXY_MIN_WAF_MODE=block` makes it refuse
+from the start; the superuser can raise detect to block in the portal, never lower it.
+`PROXY_MIN_WAF_MODE=off` with `PROXY_PORTAL_LOCKED=waf` (or `all`) switches it off (without the
+lock a mode chosen in the portal, detect or block, still applies), and only `proxy.env` can do
+that.
 
 ## The identity provider (ADR 0106 step 5)
 

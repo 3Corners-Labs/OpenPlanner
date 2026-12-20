@@ -9,8 +9,8 @@ or writes it, so it keeps working on this schema and a restore into it loses not
 
 Downgrade drops the table: the instruction is uploaded again.
 
-Revision ID: 0128
-Revises: 0127
+Revision ID: 0129
+Revises: 0128
 """
 
 from collections.abc import Sequence
@@ -18,8 +18,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0128"
-down_revision: str | None = "0127"
+revision: str = "0129"
+down_revision: str | None = "0128"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

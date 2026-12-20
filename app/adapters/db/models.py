@@ -81,6 +81,7 @@ __all__ = [
     "ChannelSettingsRow",
     "GroupTextRow",
     "OrganisationTextRow",
+    "GlobalTextRow",
     "AuditEventRow",
     "Base",
     "BookingRow",
@@ -584,6 +585,16 @@ class OrganisationTextRow(Base):
     )
     locale: Mapped[str] = mapped_column(String(8), primary_key=True)
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    text: Mapped[str] = mapped_column(String(2000))
+
+
+class GlobalTextRow(Base):
+    """The platform's own text of one catalogue key in one locale (ADR 0004 §4, §7)."""
+
+    __tablename__ = "global_texts"
+
+    locale: Mapped[str] = mapped_column(String(8), primary_key=True)
+    key: Mapped[str] = mapped_column(String(128), primary_key=True)
     text: Mapped[str] = mapped_column(String(2000))
 
 

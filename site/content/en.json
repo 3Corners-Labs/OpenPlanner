@@ -695,7 +695,8 @@
       "A longer window is an extended maintenance line, agreed per installation.",
       "Updates run in a window you set, or offline from one signed bundle for an installation without internet.",
       "What can be bought is work and risk: managed updates, a tested upgrade path, a service level and a move between hosting models."
-    ]
+    ],
+    "notes": "Release notes: what is new and fixed"
   },
   "footer": {
     "tagline": "Video appointments that land in your contact center. Open source, privacy by default.",
@@ -709,6 +710,10 @@
       {
         "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/install.md",
         "label": "Install"
+      },
+      {
+        "href": "/en/release-notes/",
+        "label": "Release notes"
       },
       {
         "href": "https://github.com/3Corners-Labs/OpenPlanner/tree/main/docs/adr",
@@ -927,5 +932,32 @@
         ]
       }
     ]
+  },
+  "notes": {
+    "path": "/en/release-notes/",
+    "other_path": "/release-notes/",
+    "title": "Release notes",
+    "meta_title": "Release notes – OpenPlanner",
+    "description": "What is new, improved and fixed in every version and every release candidate of OpenPlanner, and what to mind when you update.",
+    "lead": "What is new, improved and fixed per version, and what to mind when you update. For the release in preparation every release candidate is listed on its own; after the release the notes are with the version itself.",
+    "contents": "Versions",
+    "waiting": "Merged, in no release candidate yet",
+    "waiting_short": "Not released yet",
+    "empty": "There are no release notes yet.",
+    "fresh": "This page is built at every minor or major release. Your browser asks GitHub for the release candidates and releases published since and puts them at the top: no cookie, no account, no storage. Without JavaScript, everything since is on GitHub.",
+    "back": "To the home page",
+    "labels": {
+      "kinds": {
+        "upgrade": "Before you update",
+        "new": "New",
+        "improved": "Improved",
+        "fixed": "Fixed",
+        "security": "Security",
+        "known": "Known issues"
+      },
+      "candidate": "release candidate",
+      "github": "This version on GitHub",
+      "pull": "Pull request"
+    }
   }
 }
