@@ -28,6 +28,13 @@ van de groep (zie [Groepsinstellingen](group-settings.md)); deelnemers boeken ee
 dag zonder tijdblokken heeft geen bezetting: u ziet *Geen bezetting* en niemand kan die dag
 boeken.
 
+De kaart zegt in welke tijdzone de tijden gelden (die van de groep zelf, zie
+[Groepsinstellingen](group-settings.md)). Op de dag dat de klokken vooruit gaan, bestaat een uur
+lokale tijd niet. Raakt een tijdblok van die dag dat uur, dan staat boven de week een melding met
+de dag en de tijdblokken: een blok dat in het ontbrekende uur eindigt, eindigt op de overgang,
+een blok dat erin begint, begint als het uur voorbij is, en een blok dat er helemaal in valt,
+vindt niet plaats.
+
 Met **Toevoegen** onder een dag voegt u daar een tijdblok toe, of gebruik het formulier
 **Tijdblok toevoegen** onder de week. Bij elk tijdblok staan **Wijzigen**, **Splitsen** en
 **Verwijderen**.

@@ -17,8 +17,8 @@ COLUMNS = ("join_client", "embedded_call_webex_option", "task_kind")
 
 @pytest.fixture
 def old_database(alembic_config: Config, tmp_path: Path) -> Path:
-    """Return a database at 0128 with one service and one stored revision of its flow."""
-    command.upgrade(alembic_config, "0128")
+    """Return a database at 0129 with one service and one stored revision of its flow."""
+    command.upgrade(alembic_config, "0129")
     path = tmp_path / "migrate.db"
     with closing(sqlite3.connect(path)) as database:
         database.execute(
@@ -82,7 +82,7 @@ def test_the_downgrade_drops_the_columns_and_goes_up_again(
         database.execute("UPDATE flow_revisions SET join_client = 'embedded'")
         database.commit()
 
-    command.downgrade(alembic_config, "0128")
+    command.downgrade(alembic_config, "0129")
 
     assert not set(COLUMNS) & set(_columns(old_database))
     with closing(sqlite3.connect(old_database)) as database:

@@ -23,7 +23,7 @@ Downgrade drops the three columns; a flow's own choices are lost and every flow 
 service again.
 
 Revision ID: 0131
-Revises: 0128
+Revises: 0129
 """
 
 from collections.abc import Sequence
@@ -32,7 +32,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0131"
-down_revision: str | None = "0128"
+down_revision: str | None = "0129"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

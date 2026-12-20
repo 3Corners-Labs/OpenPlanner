@@ -566,6 +566,28 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
             303, 403, 403, 403, 403, 403, 403, 403, 403
         ),
     },
+    # ADR 0136 step 2: the instruction video of the test call; branding.manage, like the logo.
+    "GET /admin/organisations/{org}/instruction": {
+        "/admin/organisations/demo/instruction": statuses(
+            200, 403, 403, 403, 403, 403, 403, 403, 403
+        ),
+        "/admin/organisations/andere/instruction": statuses(
+            200, 403, 403, 403, 403, 403, 403, 403, 403
+        ),
+        "/admin/organisations/nope/instruction": statuses(
+            404, 403, 403, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/instruction/{locale_code}/{kind}": {
+        "/admin/organisations/demo/instruction/nl/video": statuses(
+            422, 403, 403, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/instruction/{locale_code}/{kind}/remove": {
+        "/admin/organisations/demo/instruction/nl/video/remove": statuses(
+            303, 403, 403, 403, 403, 403, 403, 403, 403
+        ),
+    },
     # Holiday calendars (ADR 0025): the superuser maintains them; organisation admins choose
     # them for their own organisation; group admins choose for their own groups (below).
     # ADR 0047 §4: the shared calendars are the superuser's (Platform → Holiday calendars);

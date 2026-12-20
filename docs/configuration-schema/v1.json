@@ -1888,6 +1888,12 @@
           ],
           "description": "What the identity provider calls the organisation; none is the slug."
         },
+        "instruction": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/organisation_instruction"
+          }
+        },
         "logo": {
           "$ref": "#/$defs/organisation_logo"
         },
@@ -2040,6 +2046,44 @@
         "role"
       ],
       "description": "An uploaded WOFF2 font of the organisation, one per role."
+    },
+    "organisation_instruction": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "enum": [
+            "upsert",
+            "create",
+            "update",
+            "delete"
+          ],
+          "default": "upsert"
+        },
+        "data": {
+          "$ref": "#/$defs/binary"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "video",
+            "captions",
+            "transcript"
+          ]
+        },
+        "locale": {
+          "type": "string",
+          "enum": [
+            "nl",
+            "en"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "locale",
+        "kind"
+      ],
+      "description": "A file of the instruction of the test call: its video, its captions (WebVTT) or its transcript, one per language and kind."
     },
     "organisation_logo": {
       "type": "object",

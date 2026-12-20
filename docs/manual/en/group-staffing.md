@@ -26,6 +26,12 @@ have agents are divided together into slots of the group's call duration (see
 [Group settings](group-settings.md)); participants book a slot. A day without blocks has no
 staff: you see *No staff* and nobody can book that day.
 
+The card says which time zone the times are read in (the group's own, see
+[Group settings](group-settings.md)). On the day the clocks go forward an hour of local time does
+not exist. When a block of that day touches it, a note above the week names the day and the
+blocks: a block that ends in the missing hour ends at the change, a block that starts in it
+starts when the hour is over, and a block that lies wholly in it does not take place.
+
 Use **Add** under a day to add a block there, or the form **Add a block** below the week. **Change**,
 **Split** and **Remove** are next to each block.
 
