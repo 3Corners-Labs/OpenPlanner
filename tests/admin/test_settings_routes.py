@@ -868,3 +868,16 @@ async def test_a_lock_stays_visible_next_to_the_details(site: Site) -> None:
     visible = DETAILS.sub("", _row(page, "admin_session_hours"))
 
     assert "Vastgezet door de beheerder van de server" in visible
+
+
+async def test_bounds_of_a_choice_an_https_address_and_an_optional_number(site: Site) -> None:
+    await site.login_as(SUPER)
+    page = (await site.client.get("/admin/settings/values")).text
+
+    (choice,) = DETAILS.findall(_row(page, "log_level"))
+    (https,) = DETAILS.findall(_row(page, "wxcc_api_base_url"))
+    (optional,) = DETAILS.findall(_row(page, "database_max_mb"))
+
+    assert "TRACE, DEBUG, INFO, WARNING, ERROR, CRITICAL" in choice
+    assert "Alleen https" in https
+    assert "leeg of ≥ 100" in optional

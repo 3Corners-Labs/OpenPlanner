@@ -12,7 +12,8 @@ reported as outside the portal bounds (decided by the product owner on 2026-10-2
 """
 
 import re
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 import phonenumbers
@@ -127,7 +128,10 @@ TRACE_LEVEL = "TRACE"
 TRACE_LEVEL_MAX_HOURS = "trace_level_max_hours"
 """Key of that cap."""
 
-_RATE = re.compile(r"^\s*(\d+)\s*(?:/|per)\s*(second|minute|hour|day)s?\s*$")
+RATE_PERIODS = ("second", "minute", "hour", "day")
+"""The periods a rate may be counted in."""
+
+_RATE = re.compile(rf"^\s*(\d+)\s*(?:/|per)\s*({'|'.join(RATE_PERIODS)})s?\s*$")
 
 
 @dataclass(frozen=True)
@@ -255,32 +259,39 @@ def _rate_within(spec: SettingSpec, value: str) -> bool:
     return low <= parsed[0] <= high
 
 
-def bounds_text(spec: SettingSpec) -> str:
-    """Describe the portal bounds in one phrase for the docs and the CLI (``""``: none)."""
+@dataclass(frozen=True)
+class BoundsWords:
+    """The words of ``bounds_text``: English for the docs and the CLI, a locale's for the portal.
+
+    Attributes:
+        https_only: The bound of an address that must use ``https``.
+        optional: Turns a bound into "empty or that bound".
+        periods: The unit of a rate per period (``hour`` to ``per hour``).
+    """
+
+    https_only: str = "https only"
+    optional: Callable[[str], str] = lambda bounds: f"empty or {bounds}"  # noqa: E731
+    periods: dict[str, str] = field(default_factory=lambda: {p: f"per {p}" for p in RATE_PERIODS})
+
+
+ENGLISH = BoundsWords()
+"""The words of the docs and the CLI."""
+
+
+def bounds_text(spec: SettingSpec, words: BoundsWords = ENGLISH) -> str:
+    """Describe the portal bounds in one phrase (``""``: none), in the words given."""
     if spec.choices:
         return ", ".join(spec.choices)
     if spec.kind is Kind.URL and spec.https_only:
-        return "https only"
-    text = numeric_bounds(spec)
-    if not text:
-        return ""
-    period = rate_period(spec)
-    text += f" per {period}" if period else ""
-    return f"empty or {text}" if spec.optional else text
-
-
-def numeric_bounds(spec: SettingSpec) -> str:
-    """Write the numeric portal bounds (``1–8``, ``≥ 100``); ``""`` when there are none."""
+        return words.https_only
     if spec.minimum is None and spec.maximum is None:
         return ""
     low, high = _number(spec.minimum), _number(spec.maximum)
-    return f"{low}–{high}" if spec.maximum is not None else f"≥ {low}"
-
-
-def rate_period(spec: SettingSpec) -> str | None:
-    """Return the period of a rate setting (``hour``), ``None`` for any other kind."""
-    parsed = parse_rate(str(spec.default)) if spec.kind is Kind.RATE else None
-    return parsed[1] if parsed else None
+    text = f"{low}–{high}" if spec.maximum is not None else f"≥ {low}"
+    period = parse_rate(str(spec.default)) if spec.kind is Kind.RATE else None
+    if period:
+        text += f" {words.periods[period[1]]}"
+    return words.optional(text) if spec.optional else text
 
 
 def _number(value: float | None) -> str:

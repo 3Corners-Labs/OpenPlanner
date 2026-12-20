@@ -1,6 +1,7 @@
-{#- One setting row inside a topic's form (ADR 0042 steps 4 and 5): name, value or field and notes;
-    the source and the bounds sit behind *Technical details* (ADR 0135 point 2), the lock and the warnings stay visible. The form around the rows carries the topic's one Save button; Reset and Take over
-    post to their own route through formaction, so a row needs no form of its own. -#}
+{#- One setting row inside a topic's form (ADR 0042 steps 4 and 5): name, value or field and notes.
+    The source and the bounds sit behind *Technical details* (ADR 0135 point 2); the lock and the
+    warnings stay visible. The form around the rows carries the topic's one Save button; Reset and
+    Take over post to their own route through formaction, so a row needs no form of its own. -#}
 {% from "_error_message.html" import error_message %}
 {% from "admin/_fields.html" import secret_control, secret_state with context %}
 {% macro setting_row(row, action, reset_label, max_hours=24, trace_max_hours=4) -%}

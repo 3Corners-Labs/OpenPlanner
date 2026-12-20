@@ -7,15 +7,15 @@ from app.domain.settings_registry import (
     LOGIN_MANAGE,
     ORGANISATION_MANAGE,
     PLATFORM_MANAGE,
+    RATE_PERIODS,
     REGISTRY,
     Apply,
+    BoundsWords,
     Kind,
     SettingClass,
     bounds_text,
     lookup,
-    numeric_bounds,
     parse_rate,
-    rate_period,
     within_bounds,
 )
 
@@ -168,9 +168,17 @@ def test_label_and_hint_keys() -> None:
     assert spec.env == "MAIL_FROM"
 
 
-def test_numeric_bounds_and_rate_period_are_the_parts_of_bounds_text() -> None:
-    assert numeric_bounds(BY_KEY["rate_limit_bookings"]) == "1–30"
-    assert numeric_bounds(BY_KEY["database_max_mb"]) == "≥ 100"
-    assert numeric_bounds(BY_KEY["mail_from"]) == ""
-    assert rate_period(BY_KEY["rate_limit_bookings"]) == "hour"
-    assert rate_period(BY_KEY["worker_poll_seconds"]) is None
+def test_bounds_text_takes_the_words_of_the_caller() -> None:
+    dutch = BoundsWords(
+        https_only="alleen https",
+        optional=lambda bounds: f"leeg of {bounds}",
+        periods={p: f"per {p}-nl" for p in RATE_PERIODS},
+    )
+
+    assert bounds_text(BY_KEY["rate_limit_bookings"], dutch) == "1–30 per hour-nl"
+    assert bounds_text(BY_KEY["database_max_mb"], dutch) == "leeg of ≥ 100"
+    assert bounds_text(BY_KEY["wxcc_api_base_url"], dutch) == "alleen https"
+
+
+def test_every_period_a_rate_accepts_has_words() -> None:
+    assert set(BoundsWords().periods) == set(RATE_PERIODS)
