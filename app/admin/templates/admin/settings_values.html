@@ -22,5 +22,16 @@
   <button type="submit" class="button">{{ _("admin.settings.login.test") }}</button>
 </form>
 {% endif %}
+{% if not_set %}
+<section class="card" aria-labelledby="not-set-heading">
+  <h2 id="not-set-heading">{{ _("admin.settings.not_set.title") }}</h2>
+  <p class="card__lead">{{ _("admin.settings.not_set.lead") }}</p>
+  <ul>
+    {% for row in not_set %}
+    <li><a href="{{ row.anchor }}">{{ row.feature }}</a>: {{ _("admin.settings.not_set.lacks", missing=row.missing) }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% include "admin/_topic_sections.html" %}
 {% endblock %}

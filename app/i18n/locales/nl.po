@@ -16328,3 +16328,18 @@ msgstr "Certificaatcontrole"
 
 msgid "log.event.staff.suspended_inactive"
 msgstr "Medewerker geschorst na lange afwezigheid"
+
+msgid "admin.settings.not_set.title"
+msgstr "Nog niet ingesteld"
+
+msgid "admin.settings.not_set.lead"
+msgstr "Onderdelen die je hebt ingericht maar waarvoor nog een waarde ontbreekt. Alleen een overzicht; de waarde stel je in bij het onderwerp."
+
+msgid "admin.settings.not_set.lacks"
+msgstr "Ontbreekt: {missing}"
+
+msgid "admin.settings.not_set.mail_fallback"
+msgstr "Reservemailserver"
+
+msgid "admin.settings.not_set.webex_service_app"
+msgstr "Webex Service App van de installatie"

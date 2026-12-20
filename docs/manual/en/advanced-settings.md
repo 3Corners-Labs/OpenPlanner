@@ -12,7 +12,12 @@ The screen has four tabs under its title:
 - **Proxy**: the bundled HTTPS proxy, its certificate source, the edge it trusts and its
   timeouts;
 - **Settings**: every platform setting by topic, with *On this page* at the top, a list of links
-  to each topic, and the trial of the login mapping;
+  to each topic, and the trial of the login mapping. The topics follow the order in which an
+  installation is taken into use: login, mail, Webex, contact center, updates, display and the
+  defaults of the organisations, then operations, retention, storage, rate limits and sessions.
+  When you have started to set up the fallback mail server or the installation's Webex Service
+  App and a value is still missing, the block **Not set yet** at the top names it and links to
+  its topic. It is a view only, and it is left out when nothing is missing;
 - **Configuration package** (the superuser only): export and import.
 
 A change or an error shows on the tab of the form you used.

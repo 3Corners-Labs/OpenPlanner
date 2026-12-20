@@ -814,3 +814,57 @@ async def test_the_internal_root_is_offered_only_when_the_proxy_published_it(
     assert after.status_code == 200
     assert after.headers["content-type"].startswith("application/x-x509-ca-cert")
     assert "BEGIN CERTIFICATE" in after.text
+
+
+async def test_the_topics_follow_the_order_an_installation_is_taken_into_use(site: Site) -> None:
+    await site.login_as(SUPER)
+    page = (await site.client.get("/admin/settings/values")).text
+
+    topics = re.findall(r'<h2 id="topic-([a-z_]+)"', page)
+
+    for earlier, later in (
+        ("login_mapping", "mail"),
+        ("mail", "webex"),
+        ("webex", "contact_center"),
+        ("contact_center", "updates"),
+        ("updates", "display"),
+        ("display", "operations"),
+        ("operations", "retention"),
+        ("retention", "storage"),
+        ("storage", "rate_limits"),
+        ("rate_limits", "admin_session"),
+    ):
+        assert topics.index(earlier) < topics.index(later), (earlier, later)
+
+
+async def test_nothing_is_listed_as_not_set_while_no_feature_is_configured(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    page = (await site.client.get("/admin/settings/values")).text
+
+    assert "Nog niet ingesteld" not in page
+
+
+async def test_a_configured_feature_that_lacks_a_value_is_listed_with_a_link(site: Site) -> None:
+    await _store(site, smtp_host='"mail.voorbeeld.nl"', webex_client_id='"client-1"')
+    await site.login_as(SUPER)
+
+    page = (await site.client.get("/admin/settings/values")).text
+
+    block = page.split('id="not-set-heading"')[1].split("</section>")[0]
+    assert "Nog niet ingesteld" in page
+    assert 'href="#topic-mail"' in block
+    assert 'href="#topic-webex"' in block
+    assert "Afzender" in block  # the mail sender is still the placeholder
+    assert block.index("topic-mail") < block.index("topic-webex")
+
+
+async def test_the_not_set_list_is_read_only_and_shown_to_the_auditor_too(site: Site) -> None:
+    await _store(site, smtp_host='"mail.voorbeeld.nl"')
+    await site.login_as(AUDITOR)
+
+    page = (await site.client.get("/admin/settings/values")).text
+
+    block = page.split('id="not-set-heading"')[1].split("</section>")[0]
+    assert "<form" not in block
+    assert "<input" not in block

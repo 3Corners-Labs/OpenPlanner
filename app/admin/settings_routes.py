@@ -90,6 +90,7 @@ from app.domain.login_mapping import LOGIN_KEYS, validate_mapping
 from app.domain.own_certificate import SOURCE_KEY, SOURCES
 from app.domain.privacy import DATA_FIELDS, ENTITY, Classification
 from app.domain.proxy_settings import NETWORKS_KEY
+from app.domain.settings_readiness import unfinished
 from app.domain.settings_registry import (
     BY_KEY,
     LOG_LEVEL_MAX_EXPIRY_HOURS,
@@ -143,6 +144,15 @@ which topic lives on which of them is the register's (ADR 0047), never this modu
 SHOWN_APART = frozenset({SOURCE_KEY, NETWORKS_KEY})
 """Portal settings with a block of their own instead of a row in their topic: the certificate
 source (ADR 0070) and the proxy's trusted networks (ADR 0129 step 2)."""
+
+
+@dataclass(frozen=True)
+class NotSetRow:
+    """A configured feature that still lacks a value, as the list at the top shows it."""
+
+    feature: str
+    anchor: str
+    missing: str
 
 
 @dataclass(frozen=True)
@@ -550,6 +560,8 @@ async def render_tab(
             }
         else:
             values["login_form"] = _login_form(context, current, live, errors, locale)
+            if tab is Tab.VALUES:
+                values["not_set"] = _not_set(states, locale)
         screen_key = next(key for key, shown in TOPIC_TABS.items() if shown is tab)
         values |= {
             "sections": _sections(
@@ -765,6 +777,28 @@ def setting_row_for(
         boolean=state.spec.kind is Kind.BOOL,
         notes=notes,
     )
+
+
+FEATURE_LABELS = {
+    "mail_fallback": "admin.settings.not_set.mail_fallback",
+    "webex_service_app": "admin.settings.not_set.webex_service_app",
+}
+"""Catalogue key of the name of each feature the list can show."""
+
+
+def _not_set(states: list[SettingState], locale: RequestLocale) -> list[NotSetRow]:
+    """List the configured features that still lack a value (ADR 0135 point 3)."""
+    _ = locale.gettext
+    has_value = frozenset(s.spec.key for s in states if s.is_set)
+    at_default = frozenset(s.spec.key for s in states if s.source.value == "default")
+    return [
+        NotSetRow(
+            _(FEATURE_LABELS[found.feature.key]),
+            topic_anchor(found.feature.topic),
+            ", ".join(_(SETTING_LABELS[key]) for key in found.missing),
+        )
+        for found in unfinished(has_value, at_default)
+    ]
 
 
 def _value(state: SettingState, locale: RequestLocale) -> str:

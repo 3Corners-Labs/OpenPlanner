@@ -16315,3 +16315,18 @@ msgstr "Certificate check"
 
 msgid "log.event.staff.suspended_inactive"
 msgstr "Staff suspended after a long absence"
+
+msgid "admin.settings.not_set.title"
+msgstr "Not set yet"
+
+msgid "admin.settings.not_set.lead"
+msgstr "Features you have started to set up that still lack a value. A view only; set the value under its topic."
+
+msgid "admin.settings.not_set.lacks"
+msgstr "Missing: {missing}"
+
+msgid "admin.settings.not_set.mail_fallback"
+msgstr "Fallback mail server"
+
+msgid "admin.settings.not_set.webex_service_app"
+msgstr "The installation's Webex Service App"

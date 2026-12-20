@@ -14,7 +14,13 @@ Het scherm heeft vier tabbladen onder de titel:
 - **Proxy**: de meegeleverde HTTPS-proxy, de bron van het certificaat, de rand die de proxy
   vertrouwt en de time-outs;
 - **Instellingen**: alle platforminstellingen per onderwerp, met bovenaan *Op deze pagina*, een
-  lijst met links naar elk onderwerp, en de proef van de inlogkoppeling;
+  lijst met links naar elk onderwerp, en de proef van de inlogkoppeling. De onderwerpen volgen de
+  volgorde waarin een installatie in gebruik wordt genomen: inloggen, mail, Webex, contactcenter,
+  updates, weergave en de standaardwaarden van de organisaties, daarna bedrijfsvoering,
+  bewaartermijnen, opslag, snelheidslimieten en sessies. Heb je de reservemailserver of de
+  Webex Service App van de installatie begonnen in te stellen en ontbreekt er nog een waarde, dan
+  noemt het blok **Nog niet ingesteld** bovenaan dat en linkt naar het onderwerp. Het is alleen
+  een overzicht en blijft weg als er niets ontbreekt;
 - **Configuratiepakket** (alleen de superuser): exporteren en importeren.
 
 Een wijziging of een foutmelding verschijnt op het tabblad van het formulier dat u gebruikte.
