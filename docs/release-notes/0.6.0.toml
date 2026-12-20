@@ -1,0 +1,92 @@
+version = "0.6.0"
+released = 2026-11-14
+
+[[note]]
+kind = "upgrade"
+nl = "Deze release is de eerste die een upgrade-fixture uit echte releasedata meelevert. Diensten, stromen, vaardigheden en capaciteitspools staan al in het schema; elke dienst krijgt in de migratie zijn eigen pool en standaard flows."
+en = "This release is the first to attach an upgrade fixture made from released data. Services, flows, skills and capacity pools are already in the schema; the migration gives every service its own pool and default flows."
+
+[[note]]
+kind = "upgrade"
+nl = "Een host die op de naam van de meegeleverde identity provider draaide, krijgt nieuwe client secrets, omdat elke hop naar die provider nu een vast adres gebruikt. Met --idp own verdwijnen de meegeleverde route en containers."
+en = "A host that ran on the name of the bundled identity provider gets new client secrets, because every hop to that provider now goes to a fixed address. With --idp own the bundled route and its containers are removed."
+
+[[note]]
+kind = "new"
+nl = "Rapportage over gebruik zonder persoonsgegevens: de rapporten Volume, Wachtrij en gesprekken, Capaciteit, Kanalen en Team met grafieken, CSV-export en een gebruiks-API. Er is een digest per email en een live wallboard met weergavelinks."
+en = "Reporting on use without personal data: the Volume, Queue and calls, Capacity, Channels and Team reports with charts, CSV export and a usage API. There is a digest by email and a live wallboard with display links."
+
+[[note]]
+kind = "new"
+nl = "De hele configuratie is een JSON-document: in het portal met een plan en acties per object, via de API en met de installer. Geheimen staan alleen leesbaar in de export als de hostschakelaar CONFIGURATION_PLAINTEXT_EXPORT_ALLOWED het toestaat."
+en = "The whole configuration is a JSON document: in the portal with a plan and per-object actions, through the API and with the installer. Secrets appear in clear text in an export only when the host switch CONFIGURATION_PLAINTEXT_EXPORT_ALLOWED allows it."
+
+[[note]]
+kind = "new"
+nl = "Contact center is nu platformonafhankelijk: routering, taak en dispatcher per platform, een webhookroute per platform en een eigen contact-center-verbinding en webhookadres per organisatie. Een gezondheidscontrole toont de laatste inkomende events en stuurt meldingen naar email en Webex-spaces."
+en = "The contact center is now provider-neutral: routing, task and dispatcher per platform, a webhook route per platform and an own contact center connection and webhook address per organisation. A health check shows the last inbound events and sends alerts to email and Webex spaces."
+
+[[note]]
+kind = "new"
+nl = "Elke inkomende webhook gaat door één controle, met toegestane bronnetwerken per verbinding, bescherming tegen herhaling, het pauzeren van een adres en een melding bij weigering. Een webhookgeheim roteert met een overlap, en IPv6-bellers tellen per /64 mee voor de limieten."
+en = "Every inbound webhook goes through one check, with allowed source networks per connection, replay protection, pausing an address and an alert on refusal. A webhook secret rotates with an overlap, and IPv6 callers count per /64 for rate limits."
+
+[[note]]
+kind = "new"
+nl = "Onderwerpen en routeringsattributen per groep. De herboekassistent stelt een nieuwe tijd voor die vastgehouden wordt tot de deelnemer antwoordt: de planner stelt voor voor een tijdvak, dag of week, en per groep kan de assistent dit zelf doen."
+en = "Subjects and routing attributes per group. The rebooking assistant proposes a new time that is held until the participant answers: the planner proposes for a slot, day or week, and per group the assistant can propose by itself."
+
+[[note]]
+kind = "new"
+nl = "Bevestigen per email: niet-bevestigde boekingen staan in de agenda, de planner kan namens de deelnemer bevestigen, verplaatsen en annuleren, en de deelnemer kan naam, telefoon en antwoorden corrigeren. Een geweigerde boeking wordt alleen per email uitgelegd."
+en = "Confirm by email: unconfirmed bookings appear in the agenda, the planner can confirm, move and cancel on behalf of the participant, and the participant can correct name, phone and answers. A refused booking is explained by email only."
+
+[[note]]
+kind = "new"
+nl = "Contactgegevens van een boeking tonen pas na een verzoek, elk verzoek komt in het auditlog en een uurlijkse melding waarschuwt bij veel verzoeken van één persoon. De machine-API kan wijzigingen aanvragen met telefoonnummer en afspraakcode."
+en = "Contact details of a booking show only on request, every request is audited and an hourly alert warns about many requests by one person. The machine API can accept change requests by phone number and appointment code."
+
+[[note]]
+kind = "new"
+nl = "Beheerstructuur: zes tabs per groep met subtabs, een gereedheidschecklist, een eigen indeling van het overzicht met widgets toevoegen en bewerken, en een lijst en filter voor sluitingen. Het productlogo kan optioneel bewegen."
+en = "Admin structure: six tabs per group with sub-tabs, a readiness checklist, an own layout of the overview with Add widget and Edit overview, and a list and filter for closures. The product mark can optionally move."
+
+[[note]]
+kind = "new"
+nl = "Versiebeheer toont per versie lijn, venster, apply_after, supportstatus en een upgrade-stop, en onderhoudslijnen release/X.Y. Elke release is ook in de publieke pakketten te vinden, en ontwerp- en documentatielijnen zijn gemarkeerd in de versiekeuze."
+en = "Version management shows line, window, apply_after, support status and an upgrade stop per version, and maintenance lines release/X.Y. Every release is also in the public packages, and design and documentation lines are marked in the version picker."
+
+[[note]]
+kind = "new"
+nl = "Diensten, benoemde flows, vaardigheden en gedeelde capaciteitspools staan in het portal (een groep wordt getoond als dienst), maar staan nog uit: ROLLBACK_SAFE is False. Boeken op een getelde pool, directe intake, aanvragen, afdwingen van vaardigheden en contact-center-taken draaien dus niet."
+en = "Services, named flows, skills and shared capacity pools are in the portal (a group is shown as a service) but still switched off: ROLLBACK_SAFE is False. Booking on a counted pool, immediate intake, requests, skill enforcement and contact center tasks do not run yet."
+
+[[note]]
+kind = "new"
+nl = "Het gesprek van de deelnemer in de eigen pagina, met apparaatcontrole, apparaten, opname- en verbindingsmeldingen, schermdelen, ondertitels en de schermnaam van de medewerker. Het staat uit totdat de platforminstelling embedded_call_enabled aan gaat, en de keuze is per dienst; een medewerker stelt zijn schermnaam in onder Mijn profiel."
+en = "The participant's call in OpenPlanner's own page, with device check, devices, recording and connection notices, screen sharing, closed captions and the staff member's screen name. It stays off until the platform setting embedded_call_enabled is switched on, is chosen per service, and a staff member sets their screen name under My profile."
+
+[[note]]
+kind = "improved"
+nl = "De pagina Authenticatie toont de stappen, waarschuwingen en waar een adres zou inloggen. Beheerpagina's passen op een scherm van 1280 px, Systeemstatus noemt de omgeving en actieknoppen in de agenda zijn minimaal 24 px groot."
+en = "The authentication page shows the steps, warnings and where an address would log in. Admin pages fit a 1280 px screen, System status names the environment and agenda action buttons are at least 24 px."
+
+[[note]]
+kind = "fixed"
+nl = "Een productie-installatie met de meegeleverde identity provider start nu. Een updateverzoek waarvan de updater stil viel loopt af, zodat automatisch toepassen doorgaat."
+en = "A production installation with the bundled identity provider now starts. An update request whose updater went silent ends, so auto-apply goes on."
+
+[[note]]
+kind = "fixed"
+nl = "Een boeking van een andere groep is niet meer te vinden via de boekingspagina van deze groep, en het verplaatsformulier controleert bij het verzenden dezelfde regel als bij het tonen. Een export zonder geheimen opent geen geheim meer."
+en = "A booking of another group can no longer be found through this group's booking page, and the reschedule form checks the same rule on submit as on display. An export without secrets no longer opens a secret."
+
+[[note]]
+kind = "security"
+nl = "De proxy vertrouwt het netwerk ervoor en leest forwarded-adressen van rechts naar links. Van de meegeleverde identity provider is alleen de login openbaar, onder /idp."
+en = "The proxy trusts the edge in front of it and reads forwarded addresses right to left. Of the bundled identity provider only the login is public, under /idp."
+
+[[note]]
+kind = "security"
+nl = "Gecontroleerde downloads weigeren verzoeken van een andere site en de login houdt van een pagina alleen de weergave-query. Productie accepteert een http-discovery-URL alleen voor het interne adres van de meegeleverde provider."
+en = "Audited downloads refuse cross-site requests and the sign-in keeps only the page's view query. Production accepts an http discovery URL only for the internal address of the bundled provider."
