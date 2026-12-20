@@ -706,6 +706,15 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Platform-event simulator on admin booking pages; refused in production.",
     ),
     S(
+        "evaluation_signup_enabled",
+        K.BOOL,
+        False,
+        _B,
+        T.SWITCHES,
+        "Public sign-up of evaluation organisations on a demo installation; refused in "
+        "production (ADR 0137).",
+    ),
+    S(
         "agent_api_enabled",
         K.BOOL,
         False,
