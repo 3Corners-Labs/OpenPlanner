@@ -2455,6 +2455,19 @@ journal, `updater.env` or `.env.update`, read there the run's log
 (`kubectl -n <namespace> logs job/<newest <release>-updater-…>`), the chart's `updater.*` values
 and the Deployment's `openplanner.nl/*` annotations.
 
+### An update stops with `data_migration_pending`
+
+A contract migration (a drop, a rename or a tightening) starts with `refuse_while_pending` of
+`migrations/data_migration_guard.py` and refuses while the data step it depends on is not done
+(ADR 0116 point 8). The updater reports the update as failed and returns to the previous
+version, which is the safe outcome. Open `/admin/updates`: the card *Data migrations* shows the
+step and its progress. A step that failed names its error type there and in the worker's log
+(`data_migration.failed`, with the `step` and the error type only); fix the cause (a full disk, a locked database), and
+the worker tries it again after `data_migration_retry_minutes`. When the card has gone, request
+the update again. The refusal also names a step that has no row at all: the update jumped over
+the minor that introduced it, so update through that minor first. Never mark a step done by hand: the row is the proof that every row was
+handled.
+
 ### Installing the host updater
 
 `scripts/install.sh` installs it on every run (`docs/install.md`): the script in

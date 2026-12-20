@@ -4465,6 +4465,36 @@ msgstr "Integrations"
 msgid "admin.updates.history"
 msgstr "History"
 
+msgid "admin.updates.data.heading"
+msgstr "Data migrations"
+
+msgid "admin.updates.data.lead"
+msgstr "After an update the worker finishes these data steps in the background, in small batches. A later update that builds on one waits until it is done."
+
+msgid "admin.updates.data.name"
+msgstr "Step"
+
+msgid "admin.updates.data.state"
+msgstr "State"
+
+msgid "admin.updates.data.progress"
+msgstr "Progress"
+
+msgid "admin.updates.data.state.pending"
+msgstr "Running"
+
+msgid "admin.updates.data.state.failed"
+msgstr "Failed, tried again automatically"
+
+msgid "admin.updates.data.count"
+msgstr "{done} of {total} rows ({percent} %)"
+
+msgid "admin.updates.data.count_unknown"
+msgstr "{done} rows so far"
+
+msgid "admin.updates.data.error"
+msgstr "Last error: {code}"
+
 msgid "admin.updates.versions"
 msgstr "From → to"
 
@@ -6774,6 +6804,12 @@ msgstr "Minutes between two version checks"
 
 msgid "settings.field.update_stalled_minutes.label"
 msgstr "Minutes before a silent update is ended"
+
+msgid "settings.field.data_migration_batch_rows.label"
+msgstr "Rows per data migration batch"
+
+msgid "settings.field.data_migration_retry_minutes.label"
+msgstr "Minutes before a failed data migration is retried"
 
 msgid "settings.field.update_line.label"
 msgstr "Follow one minor only (X.Y)"

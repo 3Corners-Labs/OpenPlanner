@@ -152,6 +152,8 @@ SETTING_LABELS: dict[str, str] = {
     "update_auto_apply": "settings.field.update_auto_apply.label",
     "update_check_minutes": "settings.field.update_check_minutes.label",
     "update_stalled_minutes": "settings.field.update_stalled_minutes.label",
+    "data_migration_batch_rows": "settings.field.data_migration_batch_rows.label",
+    "data_migration_retry_minutes": "settings.field.data_migration_retry_minutes.label",
     "update_line": "settings.field.update_line.label",
     "update_window": "settings.field.update_window.label",
     "update_check_token": "settings.field.update_check_token.label",  # nosec B105 - an i18n key

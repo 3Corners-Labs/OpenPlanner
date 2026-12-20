@@ -1429,6 +1429,36 @@ _OPERATIONS = (
         "A booking or availability request did not validate; only the field names are logged.",
     ),
     _e(
+        "data_migration.failed",
+        _OPS,
+        "warning",
+        "done error step",
+        "The data migration {step} failed after {done} rows: {error}.",
+        "A long data step (ADR 0116 point 8) failed in its last batch; nothing of that batch "
+        "was kept, and the worker tries it again after `data_migration_retry_minutes`.",
+        "Read the error type; fix the cause (a full disk, a locked database) and wait for the "
+        "retry. A contract migration refuses to run until the step is done.",
+    ),
+    _e(
+        "data_migration.progress",
+        _OPS,
+        "info",
+        "done finished step total",
+        "The data migration {step}: {done} of {total} rows.",
+        "A batch of a long data step (ADR 0116 point 8) was handled; `finished` says whether it "
+        "was the last.",
+    ),
+    _e(
+        "data_migration.round_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The data migrations could not be run this round: {error}.",
+        "Reading or writing the progress of the long data steps failed (for example before the "
+        "schema is migrated); the worker goes on and tries again next round.",
+        _CHECK_HOST,
+    ),
+    _e(
         "worker.heartbeat_failed",
         _OPS,
         "warning",

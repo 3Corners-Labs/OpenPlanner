@@ -4465,6 +4465,36 @@ msgstr "Koppelingen"
 msgid "admin.updates.history"
 msgstr "Geschiedenis"
 
+msgid "admin.updates.data.heading"
+msgstr "Datamigraties"
+
+msgid "admin.updates.data.lead"
+msgstr "Na een update maakt de worker deze datastappen op de achtergrond af, in kleine porties. Een latere update die erop voortbouwt wacht tot een stap klaar is."
+
+msgid "admin.updates.data.name"
+msgstr "Stap"
+
+msgid "admin.updates.data.state"
+msgstr "Status"
+
+msgid "admin.updates.data.progress"
+msgstr "Voortgang"
+
+msgid "admin.updates.data.state.pending"
+msgstr "Bezig"
+
+msgid "admin.updates.data.state.failed"
+msgstr "Mislukt, wordt vanzelf opnieuw geprobeerd"
+
+msgid "admin.updates.data.count"
+msgstr "{done} van {total} rijen ({percent} %)"
+
+msgid "admin.updates.data.count_unknown"
+msgstr "Tot nu toe {done} rijen"
+
+msgid "admin.updates.data.error"
+msgstr "Laatste fout: {code}"
+
 msgid "admin.updates.versions"
 msgstr "Van → naar"
 
@@ -6774,6 +6804,12 @@ msgstr "Minuten tussen twee versiecontroles"
 
 msgid "settings.field.update_stalled_minutes.label"
 msgstr "Minuten voordat een stille update wordt beëindigd"
+
+msgid "settings.field.data_migration_batch_rows.label"
+msgstr "Rijen per portie van een datamigratie"
+
+msgid "settings.field.data_migration_retry_minutes.label"
+msgstr "Minuten voor een mislukte datamigratie opnieuw wordt geprobeerd"
 
 msgid "settings.field.update_line.label"
 msgstr "Alleen één minorversie volgen (X.Y)"

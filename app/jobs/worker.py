@@ -57,6 +57,8 @@ from app.domain.alerts import QUEUE_WAIT_EVENT, RECOVERY_EVENT, open_conditions
 from app.domain.booking_rollup_service import BookingRowRollup
 from app.domain.call_client import call_page_rule
 from app.domain.change_request_service import prune_change_requests
+from app.domain.data_migration_runner import DATA_MIGRATIONS, DataMigrationRunner
+from app.domain.data_migrations import MigrationState
 from app.domain.diagnostics import DiagnosticsService
 from app.domain.event_context import set_service, trace_scope
 from app.domain.fallback import FallbackService
@@ -378,6 +380,13 @@ async def run_worker(
         uow, clock, lambda: timedelta(minutes=live.settings.reporting_rollup_interval_minutes)
     )
     updates = update_service(settings, uow, clock, http, live=lambda: live.settings)
+    data_migrations = DataMigrationRunner(
+        uow,
+        DATA_MIGRATIONS,
+        clock,
+        lambda: live.settings.data_migration_batch_rows,
+        lambda: timedelta(minutes=live.settings.data_migration_retry_minutes),
+    )
     maintenance = MaintenanceWatch(
         uow,
         clock,
@@ -506,6 +515,7 @@ async def run_worker(
                     await close_slots(slot_closer)  # ADR 0117 step 3; logs, never raises
                     await roll_up_usage(usage)  # ADR 0117; logs a failure, never raises
                     await _check_releases(updates)
+                    await _run_data_migrations(data_migrations)  # ADR 0116 point 8
                     await _watch_maintenance(maintenance)
                     await _watch_certificate(tls)
                     await _watch_address(address)
@@ -543,6 +553,29 @@ async def _check_releases(updates: UpdateService) -> None:
             log.info("updates.checked", current=str(updates.current or "none"))
     except Exception as exc:  # e.g. schema not migrated yet
         log.warning("updates.check_failed", error=type(exc).__name__)
+
+
+async def _run_data_migrations(runner: DataMigrationRunner) -> None:
+    """Run one batch of the long data migrations; a failure is logged, never fatal."""
+    try:
+        progress = await runner.run_round()
+    except Exception as exc:  # e.g. the schema is not migrated yet; the next round tries again
+        log.warning("data_migration.round_failed", error=type(exc).__name__)
+        return
+    if progress is None:
+        return
+    if progress.state is MigrationState.FAILED:
+        log.warning(
+            "data_migration.failed", step=progress.name, error=progress.error, done=progress.done
+        )
+    else:
+        log.info(
+            "data_migration.progress",
+            step=progress.name,
+            done=progress.done,
+            total=progress.total or 0,
+            finished=progress.state is MigrationState.DONE,
+        )
 
 
 async def _watch_maintenance(watch: MaintenanceWatch) -> None:

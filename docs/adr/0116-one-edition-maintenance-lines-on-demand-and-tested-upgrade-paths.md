@@ -5,8 +5,8 @@ Status: accepted (2026-11-05, the product owner's approval of the proposal in th
 window `N-1` with public patch releases, the line mechanics now with one dry run, one edition
 with services sold). Partly built: step 1 (the decision texts, #533), step 2 (the rules in code, #534), step 3 (the
 upgrade fixture and matrix, #593), step 4 (maintenance lines, #596), step 5 (portal and updater, #607),
-step 6 (public patch images, #612) and the admission policy of step 9 (`docs/kubernetes.md`,
-#536); steps 7–9 are open. Amends ADR 0052
+step 6 (public patch images, #612), step 8 (long data migrations, #PRNUM) and the admission policy of step 9
+(`docs/kubernetes.md`, #536); steps 7 and 9 are open. Amends ADR 0052
 (point 6: a support window and maintenance lines; point 2: a migration raises MINOR), ADR 0108
 (point 1: every `vX.Y.Z` release is public), ADR 0067 (point 1: auto-apply in production
 inside a window) and ADR 0114 (point 11: the channel level `minor` is withdrawn in favour of a
@@ -164,7 +164,7 @@ not of the product); the 24 h of the updater's backup (ADR 0029); the ring order
 | 5 | Portal and updater: `update_line`, `update_window` with `apply_after`, auto-apply in production with a window, support status from `support.json`, `MIN_UPGRADE_FROM` check; manual topic *Updates* (`app/domain/update_policy.py`, migration 0093, `support.json` and `scripts/support_index.py` kept by the release PR, read by the worker from `main` through the contents API and attached signed to every release, `upgrade-path-check` in `web`'s start and the updater; a stop applies only to images at or above it) | #607 | merged |
 | 6 | Public patch images: `main.yml` pushes every `vX.Y.Z` to the public packages (the rule in the `publish` job, `tests/scripts/test_public_images.py`, `SECURITY.md`, runbook *As an outsider*; the first public patch is the first patch release after this step) | #612 | merged |
 | 7 | Offline bundle: `release-bundle` job, `install.sh --bundle`, `UPDATE_SOURCE`, `UPDATE_INDEX_URL`, offline verification proven on a disconnected VM, runbook | | planned |
-| 8 | Background data migrations: the job kind, progress on `/admin/updates`, `data_migration_pending` | | planned |
+| 8 | Background data migrations: the table `data_migrations` (migration 0124) with the progress of each step, `DataMigration` and `DataMigrationRunner` (one batch per worker round, idempotent, failed steps retried after `data_migration_retry_minutes`), `data_migration_batch_rows`, the card *Data migrations* on `/admin/updates`, and `migrations/data_migration_guard.py` (`refuse_while_pending` makes a contract migration stop with `data_migration_pending`). Built in a table of its own and not as a job kind in `jobs`: a job belongs to a booking, and a row without one would make the previous image's `JobType(...)` fail on a running job, which is the rollback of point 5. The expand migration that introduces a step registers its row with `register_step` (`pending` when rows wait, `done` otherwise, so a fresh database passes both migrations). No step exists yet: none of the changes so far needed one; the first is a class in `DATA_MIGRATIONS` (`app/domain/data_migration_runner.py`) | #PRNUM | merged |
 | 9 | Docs and contracts: runbook *Move an installation*, *Backups per model*, *Rings and windows*; `docs/dataflow.md`; editions and support table in the README and on the website; admission policy in `docs/kubernetes.md` | | planned |
 | 9a | The admission policy of step 9: `docs/kubernetes.md` *Signed images only* (a `ClusterImagePolicy` for the production identity, not yet run on a cluster) | #536 | merged 2026-11-05 |
 

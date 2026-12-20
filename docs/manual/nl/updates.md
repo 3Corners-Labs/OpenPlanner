@@ -124,6 +124,22 @@ geldig, het image is niet gevonden, de back-up is mislukt, de database kon niet 
 teruggezet, de nieuwe versie werd niet gezond, of de gevraagde versie draait daarna niet.
 Mislukt ook het terugzetten, volg dan het runbook.
 
+## Datamigraties
+
+Sommige updates veranderen gegevens in veel rijen, bijvoorbeeld als een kolom door een andere
+wordt vervangen. De update zelf bereidt dat alleen voor; de worker maakt het daarna op de
+achtergrond af, in kleine porties, zodat het portaal bruikbaar blijft. Zolang zo'n stap niet af
+is, staat de kaart **Datamigraties** op de pagina, met per stap de naam, de status (*Bezig* of
+*Mislukt, wordt vanzelf opnieuw geprobeerd*) en hoeveel rijen klaar zijn. Een stap die mislukt
+wordt vanzelf opnieuw geprobeerd na de instelling *Minuten voor een mislukte datamigratie
+opnieuw wordt geprobeerd*; de instelling *Rijen per portie van een datamigratie* bepaalt hoeveel
+één portie doet. De kaart verdwijnt als elke stap klaar is.
+
+Een latere update die van zo'n stap afhangt, start niet zolang de stap niet af is (de updater
+meldt de update als mislukt en draait terug). Wacht tot de kaart weg is en vraag de update dan
+opnieuw aan. Een installatie die de versie overslaat waarin een stap is ingevoerd, heeft er nog
+geen kaart voor: werk eerst bij naar die versie.
+
 ## Vorige versie terugzetten
 
 Na een geslaagde update biedt een kaart aan om terug te gaan naar de versie die is vervangen.

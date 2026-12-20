@@ -1,0 +1,181 @@
+"""The runner of the long data migrations (ADR 0116 point 8)."""
+
+from collections.abc import Sequence
+from datetime import timedelta
+
+import pytest
+
+from app.domain.data_migration_runner import DataMigrationRunner
+from app.domain.data_migrations import (
+    BatchOutcome,
+    DataMigrationProgress,
+    MigrationState,
+    unfinished,
+)
+from app.domain.errors import DomainError, ErrorCode
+from app.domain.ports import Transaction
+from tests.fakes.clock import FixedClock
+from tests.fakes.persistence import InMemoryUnitOfWork
+from tests.support.domain import NOW
+
+
+class CountingMigration:
+    """Handles ``total`` rows, at most ``limit`` per batch; ``fail`` makes a batch raise."""
+
+    def __init__(self, name: str, total: int) -> None:
+        self.name = name
+        self.remaining = total
+        self.limits: list[int] = []
+        self.fail: Exception | None = None
+
+    async def batch(self, tx: Transaction, limit: int) -> BatchOutcome:
+        self.limits.append(limit)
+        if self.fail:
+            raise self.fail
+        handled = min(limit, self.remaining)
+        self.remaining -= handled
+        return BatchOutcome(handled, self.remaining)
+
+
+def pending(*names: str) -> InMemoryUnitOfWork:
+    uow = InMemoryUnitOfWork()
+    uow.state.data_migrations = [DataMigrationProgress(n, MigrationState.PENDING) for n in names]
+    return uow
+
+
+def runner(
+    uow: InMemoryUnitOfWork,
+    migrations: Sequence[CountingMigration],
+    clock: FixedClock,
+    rows: int = 100,
+) -> DataMigrationRunner:
+    return DataMigrationRunner(uow, migrations, clock, lambda: rows, lambda: timedelta(minutes=15))
+
+
+def row(uow: InMemoryUnitOfWork, name: str) -> DataMigrationProgress:
+    return next(r for r in uow.state.data_migrations if r.name == name)
+
+
+@pytest.fixture
+def clock() -> FixedClock:
+    return FixedClock(NOW)
+
+
+async def test_a_migration_runs_in_batches_and_finishes(clock: FixedClock) -> None:
+    uow, step = pending("backfill_example"), CountingMigration("backfill_example", 250)
+    run = runner(uow, [step], clock)
+
+    first = await run.run_round()
+
+    assert first == row(uow, "backfill_example")
+    assert (first.state, first.done, first.total, first.percent) == (
+        MigrationState.PENDING,
+        100,
+        250,
+        40,
+    )
+    assert first.started_at == NOW
+    assert first.finished_at is None
+
+    await run.run_round()
+    last = await run.run_round()
+
+    assert last is not None
+    assert (last.state, last.done, last.total, last.percent) == (MigrationState.DONE, 250, 250, 100)
+    assert last.finished_at == NOW
+    assert step.limits == [100, 100, 100]
+
+
+async def test_a_finished_migration_is_never_run_again(clock: FixedClock) -> None:
+    uow, step = pending("backfill_example"), CountingMigration("backfill_example", 10)
+    run = runner(uow, [step], clock)
+    await run.run_round()
+
+    assert await run.run_round() is None
+    assert step.limits == [100]
+
+
+async def test_the_first_unfinished_name_goes_first(clock: FixedClock) -> None:
+    uow = pending("one", "two")
+    one, two = CountingMigration("one", 5), CountingMigration("two", 5)
+    run = runner(uow, [one, two], clock)
+
+    await run.run_round()
+    await run.run_round()
+
+    assert (one.limits, two.limits) == ([100], [100])
+    assert unfinished(uow.state.data_migrations) == []
+
+
+async def test_a_failure_is_kept_as_a_code_and_retried_after_the_wait(clock: FixedClock) -> None:
+    uow, step = pending("backfill_example"), CountingMigration("backfill_example", 50)
+    step.fail = RuntimeError("secret detail that must not be stored")
+    run = runner(uow, [step], clock)
+
+    failed = await run.run_round()
+
+    assert failed is not None
+    assert (failed.state, failed.error) == (MigrationState.FAILED, "RuntimeError")
+    assert "secret" not in repr(row(uow, "backfill_example"))
+
+    step.fail = None
+    clock.advance(timedelta(minutes=14))
+    assert await run.run_round() is None  # still waiting
+    clock.advance(timedelta(minutes=1))
+    retried = await run.run_round()
+
+    assert retried is not None
+    assert (retried.state, retried.error) == (MigrationState.DONE, "")
+
+
+async def test_a_domain_error_is_kept_by_its_own_code(clock: FixedClock) -> None:
+    uow, step = pending("backfill_example"), CountingMigration("backfill_example", 5)
+    step.fail = DomainError(ErrorCode.DATABASE_BUSY)
+
+    failed = await runner(uow, [step], clock).run_round()
+
+    assert failed is not None
+    assert failed.error == ErrorCode.DATABASE_BUSY.value
+
+
+async def test_a_failed_batch_keeps_nothing_of_its_progress(clock: FixedClock) -> None:
+    uow, step = pending("backfill_example"), CountingMigration("backfill_example", 500)
+    run = runner(uow, [step], clock)
+    await run.run_round()
+    step.fail = RuntimeError("x")
+    clock.advance(timedelta(minutes=1))
+
+    await run.run_round()
+
+    kept = row(uow, "backfill_example")
+    assert (kept.state, kept.done, kept.total) == (MigrationState.FAILED, 100, 500)
+
+
+async def test_a_row_this_image_does_not_know_is_left_alone(clock: FixedClock) -> None:
+    uow = pending("from_a_newer_version")
+
+    assert await runner(uow, [CountingMigration("other", 1)], clock).run_round() is None
+    assert row(uow, "from_a_newer_version").state is MigrationState.PENDING
+
+
+async def test_nothing_is_read_when_no_migration_is_registered(clock: FixedClock) -> None:
+    uow = pending("anything")
+
+    assert await runner(uow, [], clock).run_round() is None
+    assert uow.reads == 0
+
+
+async def test_a_batch_size_of_zero_still_makes_progress(clock: FixedClock) -> None:
+    uow, step = pending("backfill_example"), CountingMigration("backfill_example", 3)
+
+    await runner(uow, [step], clock, rows=0).run_round()
+
+    assert step.limits == [1]
+
+
+def test_percent_is_unknown_before_the_first_batch_and_never_100_while_pending() -> None:
+    assert DataMigrationProgress("x", MigrationState.PENDING).percent is None
+    almost = DataMigrationProgress("x", MigrationState.PENDING, done=999, total=1000)
+    assert almost.percent == 99
+    assert DataMigrationProgress("x", MigrationState.PENDING, total=0).percent == 100
+    assert DataMigrationProgress("x", MigrationState.DONE).percent == 100
