@@ -76,6 +76,7 @@ from app.domain.contact_center_provisioning import (
     Wanted,
 )
 from app.domain.contacts import ContactBlock
+from app.domain.data_migrations import DataMigrationProgress
 from app.domain.db_load import LoadCell
 from app.domain.diagnostic_mode import DiagnosticMode
 from app.domain.direct_queue import DirectCall
@@ -2730,6 +2731,17 @@ class Transaction(Protocol):
 
     async def add_running_version(self, running: RunningVersion) -> RunningVersion:
         """Record a version seen at start-up."""
+        ...
+
+    async def data_migration_progress(self) -> list[DataMigrationProgress]:
+        """Return the progress of every long data migration, by name (ADR 0116 point 8)."""
+        ...
+
+    async def save_data_migration(self, progress: DataMigrationProgress) -> None:
+        """Write the row of ``progress.name``, which the expand migration registered.
+
+        A row that is not there is not created: the guard of a contract migration relies on it.
+        """
         ...
 
     async def list_identity_providers(self, scope: Scope) -> list[OrganisationProvider]:

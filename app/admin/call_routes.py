@@ -41,6 +41,7 @@ from app.domain.audit import AuditEvent, Outcome
 from app.domain.authorization import Permission
 from app.domain.booking import Booking
 from app.domain.call_retry import CallRetryService
+from app.domain.call_service import CallService
 from app.domain.calls import (
     BookingEvent,
     BookingOverview,
@@ -52,7 +53,7 @@ from app.domain.calls import (
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.form_fields import Purpose, labelled_answers
 from app.domain.integration import IntegrationService
-from app.domain.job_plan import RETRYABLE_JOBS, JobStatus, JobSummary, JobType
+from app.domain.job_plan import OPEN_STATUSES, RETRYABLE_JOBS, JobStatus, JobSummary, JobType
 from app.domain.participant_contact import ParticipantContactService
 from app.domain.ports import Clock
 from app.domain.request_log import request_fields
@@ -69,6 +70,7 @@ from app.web.call_labels import (
     TASK_STATE_LABELS,
     failure_hint,
 )
+from app.web.gap_labels import gap_view
 from app.web.protection import RejectedRequest, from_this_page
 from app.web.routing_labels import routing_summary
 
@@ -230,7 +232,7 @@ def _job_views(
     pending or running, so the page never offers to plan what is planned already.
     """
     _ = locale.gettext
-    open_types = {j.type for j in jobs if j.status in (JobStatus.PENDING, JobStatus.RUNNING)}
+    open_types = {j.type for j in jobs if j.status in OPEN_STATUSES}
     last_failed: dict[JobType, int] = {
         j.type: i for i, j in enumerate(jobs) if j.status is JobStatus.FAILED
     }
@@ -339,6 +341,8 @@ async def booking_detail(
     can_retry = booking.is_active and can_function(context.principal)(
         Permission.BOOKINGS_MANAGE, context.group
     )
+    calls: CallService = request.app.state.call_service
+    gap = await calls.meeting_gap(booking, group, timeline.jobs)
     shown, deleted = None, booking.contact is None
     if contact == SHOW_CONTACT and not deleted and from_this_page(request):
         shown = await participant_contacts(request).reveal(context.principal, slug, booking_id)
@@ -359,6 +363,7 @@ async def booking_detail(
             "task": task,
             "status": status,
             "meeting_id": booking.meeting.id if booking.meeting else "",
+            "gap": gap_view(gap, _),
             "events": events,
             "jobs": _job_views(request, locale, timeline.jobs, can_retry),
             "requests": _request_views(request, locale, timeline.requests),

@@ -2212,6 +2212,28 @@ REGISTRY: tuple[SettingSpec, ...] = (
         minimum=15,
         maximum=1440,
     ),
+    S(
+        "data_migration_batch_rows",
+        K.INT,
+        500,
+        _C,
+        T.UPDATES,
+        "Rows a long data migration handles in one batch under the write lock (ADR 0116 point "
+        "8); a smaller batch holds the lock for a shorter time and takes more rounds.",
+        minimum=50,
+        maximum=10000,
+    ),
+    S(
+        "data_migration_retry_minutes",
+        K.INT,
+        15,
+        _C,
+        T.UPDATES,
+        "Minutes a failed data migration waits before the worker tries its next batch again "
+        "(ADR 0116 point 8).",
+        minimum=1,
+        maximum=1440,
+    ),
     # D. Organisation: the value per organisation; the superuser's or the environment's value
     # is the default for organisations without one.
     S(
@@ -2708,6 +2730,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "ADR 0123 point 18 are met.",
     ),
     S(
+        "embedded_call_production_allowed",
+        K.BOOL,
+        False,
+        _B,
+        T.WEBEX,
+        "The host's record that the conditions of ADR 0123 point 18 are met; in production "
+        "EMBEDDED_CALL_ENABLED stays off without it, and saving it in the portal is refused. "
+        "Never in the portal.",
+    ),
+    S(
         "embedded_call_connect_seconds",
         K.INT,
         30,
@@ -2771,6 +2803,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "(ADR 0123 step 7b).",
         minimum=200,
         maximum=4000,
+    ),
+    S(
+        "test_call_echo_seconds",
+        K.INT,
+        5,
+        _D,
+        T.DISPLAY,
+        "How long the echo test of the test call records the participant's microphone before "
+        "it plays the recording back, in seconds (ADR 0136).",
+        minimum=3,
+        maximum=10,
     ),
     S(
         "embedded_call_display_name",

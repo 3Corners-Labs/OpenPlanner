@@ -11,8 +11,8 @@
       "symbol": "Transaction",
       "path": "app/domain/ports.py",
       "kind": "afferent",
-      "ceiling": 65,
-      "reason": "The persistence port; a new user of it is a new adapter call, not a new dependency"
+      "ceiling": 66,
+      "reason": "The persistence port; a new user of it is a new adapter call, not a new dependency. 66: the data migration runner (ADR 0116 step 8) hands each batch the open transaction"
     },
     {
       "symbol": "create_app",

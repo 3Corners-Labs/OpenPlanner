@@ -157,6 +157,12 @@ class _SecretFiles(PydanticBaseSettingsSource):
         return values
 
 
+CALL_PAGE_HELD = (
+    "EMBEDDED_CALL_ENABLED needs EMBEDDED_CALL_PRODUCTION_ALLOWED in production (ADR 0123 point 18)"
+)
+"""The hold of ADR 0123 point 18, in the start-up check's words."""
+
+
 @dataclass(frozen=True)
 class ProductionProblem:
     """One reason production refuses to start, with a stable code for the portal's text.
@@ -481,6 +487,10 @@ class Settings(BaseSettings):
     # conditions of its point 18 are met; the connect values are how long and how often the page
     # tries before it says it cannot connect. Class C, platform.
     embedded_call_enabled: bool = False
+    # Class B (ADR 0123 point 18): the host's record that the conditions of point 18 are met (the
+    # supplier's answers, the DPIA, the accessibility pass, the guest's messaging risk). In
+    # production the switch above stays off without it, from the environment or the portal.
+    embedded_call_production_allowed: bool = False
     embedded_call_connect_seconds: int = Field(default=30, ge=10, le=90)
     embedded_call_connect_attempts: int = Field(default=3, ge=1, le=5)
     # ADR 0123 point 6: guest tokens one booking may ask for in an hour (step 4a). Class C.
@@ -492,6 +502,9 @@ class Settings(BaseSettings):
     # platform) and the longest one (class D, organisation).
     embedded_call_chat_per_minute: int = Field(default=20, ge=5, le=60)
     embedded_call_chat_max_chars: int = Field(default=1000, ge=200, le=4000)
+    # ADR 0136: how long the echo test of the test call records the microphone, in seconds
+    # (class D, organisation).
+    test_call_echo_seconds: int = Field(default=5, ge=3, le=10)
     # ADR 0046, staff directory. An admin's "last seen" is written at most once per this many
     # seconds (class C, platform; ADR 0042 registry).
     staff_last_seen_interval_seconds: int = Field(default=300, ge=60, le=3600)
@@ -690,6 +703,10 @@ class Settings(BaseSettings):
     # host restart) otherwise blocks every later request for ever. An update takes minutes;
     # the updater's own health wait is 5 minutes.
     update_stalled_minutes: int = Field(default=120, ge=15, le=1440)
+    # Long data migrations (ADR 0116 point 8, class C): rows per batch under the write lock, and
+    # how long a failed step waits before the worker tries it again.
+    data_migration_batch_rows: int = Field(default=500, ge=50, le=10000)
+    data_migration_retry_minutes: int = Field(default=15, ge=1, le=1440)
 
     # Maintenance mode (ADR 0038). MAINTENANCE_MODE (class B, deployment: needed while the
     # database is unavailable or being restored) switches it on from the environment; the
@@ -817,6 +834,8 @@ class Settings(BaseSettings):
             and not (self.smtp_starttls or self.smtp_implicit_tls)
         ):
             return "SMTP_USERNAME needs SMTP_STARTTLS or SMTP_TLS"
+        if self.environment == "prod" and self.call_page_held:
+            return CALL_PAGE_HELD
         return None
 
     @field_validator("rate_limit_storage_uri")
@@ -926,6 +945,12 @@ class Settings(BaseSettings):
             "SESSION_SECRET",
             "SESSION_SECRET is required in production",
         )
+        check(
+            self.call_page_held,
+            "embedded_call_held",
+            "EMBEDDED_CALL_PRODUCTION_ALLOWED",
+            CALL_PAGE_HELD,
+        )
         for name in type(self).model_fields:
             value = getattr(self, name)
             check(
@@ -1000,6 +1025,27 @@ class Settings(BaseSettings):
     def smtp_fallback_plaintext(self) -> bool:
         """Whether the mail fallback (``SMTP_HOST``) would send without TLS (ADR 0091)."""
         return bool(self.smtp_host) and not (self.smtp_starttls or self.smtp_implicit_tls)
+
+    @property
+    def call_page_held(self) -> bool:
+        """Whether the call page is switched on without the host's record of ADR 0123 point 18.
+
+        Production refuses it, at start and when the portal saves it; elsewhere *System status*
+        lists it with what production refuses.
+        """
+        return self.embedded_call_enabled and not self.embedded_call_production_allowed
+
+    @property
+    def held_portal_values(self) -> dict[str, frozenset[object]]:
+        """Return the portal values this installation holds back, by key.
+
+        In production the call page's switch, stored in the portal, does not apply without the
+        host's record of ADR 0123 point 18: that one value is ignored and flagged, and every
+        other portal value still applies.
+        """
+        if self.environment == "prod" and not self.embedded_call_production_allowed:
+            return {"embedded_call_enabled": frozenset({True})}
+        return {}
 
     @property
     def smtp_plaintext_allowed(self) -> bool:

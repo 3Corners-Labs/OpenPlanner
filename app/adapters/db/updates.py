@@ -11,11 +11,13 @@ from sqlalchemy import delete, inspect, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.adapters.db.models import (
+    DataMigrationRow,
     ReleaseCheckRow,
     ReleaseListingRow,
     RunningVersionRow,
     UpdateRequestRow,
 )
+from app.domain.data_migrations import DataMigrationProgress, MigrationState
 from app.domain.errors import DomainError
 from app.domain.update_policy import parse_support, support_text
 from app.domain.updates import (
@@ -154,6 +156,36 @@ class UpdateQueries:
             select(RunningVersionRow).order_by(RunningVersionRow.id.desc()).limit(limit)
         )
         return [RunningVersion(row.version, row.commit, row.since, row.request_id) for row in rows]
+
+    async def data_migration_progress(self) -> list[DataMigrationProgress]:
+        """Return the progress of every long data migration, by name (ADR 0116 point 8)."""
+        rows = await self._session.scalars(select(DataMigrationRow).order_by(DataMigrationRow.name))
+        return [
+            DataMigrationProgress(
+                name=row.name,
+                state=MigrationState(row.state),
+                done=row.done,
+                total=row.total,
+                error=row.error,
+                started_at=row.started_at,
+                finished_at=row.finished_at,
+                updated_at=row.updated_at,
+            )
+            for row in rows
+        ]
+
+    async def save_data_migration(self, progress: DataMigrationProgress) -> None:
+        """Write the row of ``progress.name``; a row that is not there is not created."""
+        row = await self._session.get(DataMigrationRow, progress.name)
+        if row is None:
+            return
+        row.state = progress.state.value
+        row.done = progress.done
+        row.total = progress.total
+        row.error = progress.error
+        row.started_at = progress.started_at
+        row.finished_at = progress.finished_at
+        row.updated_at = progress.updated_at
 
     async def add_running_version(self, running: RunningVersion) -> RunningVersion:
         """Record a version seen at start-up."""

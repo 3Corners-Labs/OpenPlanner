@@ -68,7 +68,7 @@ from app.admin.address_view import address_view
 from app.admin.authz import AdminContext, RequirePermission, can_function
 from app.admin.backup_view import backup_view
 from app.admin.configuration_view import DOCUMENT_KEY, document_block
-from app.admin.forms import CODE_MESSAGES, done_message, raise_refusal, read_form, redirect_done
+from app.admin.forms import done_message, raise_refusal, read_form, redirect_done, refusal_message
 from app.admin.identity_view import identity_view
 from app.admin.load_view import load_view
 from app.admin.login_suffix_notes import suffix_notes
@@ -491,7 +491,7 @@ async def render_tab(
     errors = {}
     if refusal is not None:
         key, error = refusal
-        errors[key] = _(CODE_MESSAGES.get(error.code, "error.invalid_request"))
+        errors[key] = _(refusal_message(key, error))
     values: dict[str, object] = {
         "refused": live.refused,
         "done": done_message(request, locale.gettext),

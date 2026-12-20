@@ -201,6 +201,7 @@ async def test_the_organisation_states_show_the_source() -> None:
         "booking_confirm_cutoff_hours",
         "booking_confirm_reminders",
         "embedded_call_chat_max_chars",
+        "test_call_echo_seconds",
         "embedded_call_display_name",
         "embedded_call_staff_name",
         "embedded_call_webex_option",
@@ -285,3 +286,49 @@ async def test_the_absence_period_stays_below_the_retention_so_suspension_comes_
     assert live.settings.staff_retention_days == 365
     assert staff_absence_allowed(live, "demo") == timedelta(days=364)
     assert staff_absence_allowed(live, "andere") == timedelta(days=180)
+
+
+def _production_base(*, allowed: bool = False) -> Settings:
+    return Settings(
+        environment="prod",
+        management_token_key="m" * 40,  # type: ignore[arg-type]
+        session_secret="s" * 40,  # type: ignore[arg-type]
+        public_base_url="https://afspraak.example.nl",
+        embedded_call_production_allowed=allowed,
+    )
+
+
+def _production(*, allowed: bool) -> LiveSettings:
+    base = _production_base(allowed=allowed)
+    return LiveSettings(base, {}, PlatformSettingsStore(InMemoryUnitOfWork()), FixedClock())
+
+
+async def test_the_portal_cannot_switch_the_call_page_on_in_production_alone() -> None:
+    """ADR 0123 point 18: saving the switch in production needs the host's recorded exception."""
+    held = _production(allowed=False)
+    assert held.combination_problem({"embedded_call_enabled": True}) is not None
+    assert held.combination_problem({"embedded_call_enabled": False}) is None
+
+    recorded = _production(allowed=True)
+    assert recorded.combination_problem({"embedded_call_enabled": True}) is None
+
+
+async def test_a_stored_switch_does_not_apply_in_production_without_the_exception() -> None:
+    """Only the held value is ignored and flagged; the other portal values still apply."""
+    uow = InMemoryUnitOfWork()
+    uow.state.settings_version = 1
+    uow.state.platform_settings = {"embedded_call_enabled": True, "admin_session_hours": 4}
+    live = LiveSettings(_production_base(), {}, PlatformSettingsStore(uow), FixedClock())
+
+    await live.refresh()
+
+    assert not live.refused
+    assert not live.settings.embedded_call_enabled
+    assert live.settings.admin_session_hours == 4
+    assert live.portal_ignored("embedded_call_enabled")
+
+    recorded = LiveSettings(
+        _production_base(allowed=True), {}, PlatformSettingsStore(uow), FixedClock()
+    )
+    await recorded.refresh()
+    assert recorded.settings.embedded_call_enabled

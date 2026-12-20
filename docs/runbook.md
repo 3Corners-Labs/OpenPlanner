@@ -624,6 +624,7 @@ Moving docker01 from plain http to this took these steps, all without root, beca
    `internal-ca` and the `idp` service on the `edge` network.
 2. `proxy.env` with `TLS_DOMAIN`, `TLS_INTERNAL=true` and `IDP_UPSTREAM`: then `idp:8080`, since
    ADR 0125 step 2 the provider's fixed address `172.31.240.4:8080`, which the installer writes.
+   From step 3 the proxy refuses a name there.
 3. `docker-compose.override.yml`: `proxy` and `idp` under the profile the installer set
    (`profiles: !override [dev]`), the proxy image pinned by hand
    (`ghcr.io/3corners-labs/openplanner-proxy:<rc>`; the updater pins it only when
@@ -1249,8 +1250,10 @@ it is never in production, ADR 0125 point 5.) Before this step the hops used the
 `scripts/check-proxy.sh` (pass 4) shows it on a real Docker host.
 
 *Moving a host.* After a portal update, bring the checkout to the same release and run the
-installer (`docs/install.md`, *Upgrading*); until then the proxy finds web by its name as before
-and says so in its log. The installer writes `IDP_UPSTREAM` with the address, renders the
+installer (`docs/install.md`, *Upgrading*). Since step 3 the proxy no longer finds web by its
+name: without `WEB_UPSTREAM` from the checkout's `docker-compose.yml`, or with a name in it or in
+`IDP_UPSTREAM`, it refuses to start and says which, so bring the checkout to the release first
+when the update comes from the portal. The installer writes `IDP_UPSTREAM` with the address, renders the
 login, the directory and the database host again and replaces both client secrets
 (`KC_OPENPLANNER_CLIENT_SECRET`, `KC_DIRECTORY_CLIENT_SECRET`) unless the render script made them
 since this step (`KC_CLIENT_SECRETS_PINNED=true` in `secrets/keycloak.env`): whatever answered the
@@ -2514,7 +2517,111 @@ A registry mirror needs no bundle: push the images there and point `UPDATE_IMAGE
 **Not proven yet.** The verification has been tested against fake `cosign`, `docker` and `tar`
 only. ADR 0116 requires that offline verification is proven on a disconnected VM, with a real
 release bundle, before it is promised to a customer; until that is done and written down here, do
-not promise it.
+not promise it. The steps are in *Proof on a disconnected VM*, below.
+
+#### Proof on a disconnected VM (ADR 0116 step 7a)
+
+One person, one VM, about two hours. Nothing here is automated: the point is that the real
+`cosign`, `docker` and GNU `tar` accept a real bundle without a network. Write every result in
+the table at the end.
+
+**What to bring**
+
+- A real bundle `openplanner-bundle-X.Y.Z.tar` of a published `vX.Y.Z` (not a candidate: the
+  bundle version is plain `X.Y.Z`). For the update scenario (D) also the bundle of the release
+  before it, and a second, older one for the replay check (F) when one exists.
+- A Linux VM with Docker, Compose, bash, GNU `tar` (not BSD) and `cosign` installed, and the
+  repository checkout of `vX.Y.Z` (for `scripts/install.sh`). Copy everything by USB or `scp`.
+- Sigstore's `trusted_root.json`, fetched while the VM could still reach the network (or on
+  another machine), kept on the VM and named in `BUNDLE_TRUSTED_ROOT` (see above). Without it
+  every bundle is refused as `signature_invalid`; that is scenario G, not a failure of the proof.
+
+**A. The VM is disconnected.** Block the VM's route to the internet (unplug, or a firewall rule
+that drops everything but your own SSH or console), then show it:
+
+```sh
+docker pull ghcr.io/<owner>/<repo>:X.Y.Z   # must fail: no route, no registry
+curl -sS --max-time 10 https://github.com                # must fail
+```
+
+Keep the output. A proof on a VM that can still reach the registry proves nothing.
+
+**B. Look at the signed head.** The first members of the archive are the signed head; list them
+without any tool of ours:
+
+```sh
+mkdir -p /tmp/head && tar -xf openplanner-bundle-X.Y.Z.tar -C /tmp/head SHA256SUMS SHA256SUMS.sigstore.json
+cat /tmp/head/SHA256SUMS | head -n 3
+```
+
+The real verification is part of step C: the installer runs `cosign verify-blob` with the release
+workflow's identity and the trusted root, and refuses the bundle if it fails. Expected here: the
+three files open, `SHA256SUMS` lists the images and the other members.
+
+**C. First install.**
+
+```sh
+cd openplanner && sudo mkdir -p /var/lib/openplanner-bundles && sudo cp /path/openplanner-bundle-X.Y.Z.tar /var/lib/openplanner-bundles/
+BUNDLE_TRUSTED_ROOT=/path/trusted_root.json ./scripts/install.sh --mode production \
+  --bundle /var/lib/openplanner-bundles/openplanner-bundle-X.Y.Z.tar \
+  --update-source /var/lib/openplanner-bundles
+docker compose ps                        # web and worker healthy
+docker compose exec web python -m app.cli version   # X.Y.Z
+docker images | grep openplanner         # tags X.Y.Z, no digests pulled
+```
+
+Expected: the images are loaded and pinned by tag, `.env` holds `UPDATE_INDEX_URL=file:///srv/data/release-index.json`,
+and `/admin/updates` shows *Running now* `X.Y.Z` and the release notes from the bundle.
+
+**D. Update from the previous release.** Install the *previous* release's bundle as in C (so a
+real N-1 runs), then put the newer bundle in the update source and wait about a minute:
+
+```sh
+sudo cp /path/openplanner-bundle-X.Y.Z.tar /var/lib/openplanner-bundles/
+sudo journalctl -u openplanner-updater -n 20     # announced release X.Y.Z from its bundle
+ls /var/lib/openplanner-updater/                 # announced-X.Y.Z
+```
+
+Then request the update in the portal (*Updates*). Expected: the request moves through backup,
+loading from the bundle, pin by tag, health check; `Running now` becomes `X.Y.Z`; the journal
+shows no pull. Rollback after a failed health check is ADR 0029's and is not repeated here.
+
+**E. Altered bundle is refused.** Change one byte inside a member and keep the member order:
+
+```sh
+mkdir /tmp/alt && tar -xf openplanner-bundle-X.Y.Z.tar -C /tmp/alt
+printf x >> /tmp/alt/index.json
+tar -cf /tmp/openplanner-bundle-X.Y.Z.tar -C /tmp/alt $(tar -tf openplanner-bundle-X.Y.Z.tar)
+```
+
+Put it in the update source under the same name, as a release the host has not announced yet
+(so after removing `announced-X.Y.Z` on a test host, or for a newer version number). Expected:
+the journal says *the bundle for X.Y.Z could not be announced (not signed, or altered)*, the file
+`rejected-X.Y.Z` appears in `/var/lib/openplanner-updater/`, and nothing is loaded. A request
+for that version ends as `signature_invalid`.
+
+**F. An older bundle does not announce.** With `X.Y.Z` already announced, copy the older bundle
+into the update source. Expected: no `announced release` line for it, and the portal's release
+list does not go back to the older support lines.
+
+**G. No signature, no trust.** Remove `SHA256SUMS.sigstore.json` from a copy of the bundle (repack
+as in E, without it), and, separately, point `BUNDLE_TRUSTED_ROOT` at a missing file. Expected:
+both are refused as in E, and none of the images in the bundle is loaded (`docker images`
+unchanged).
+
+**Results** (fill in; a failed row is a defect to fix before the bundle is promised):
+
+| Scenario | Release / bundle | Date, who, VM | Result |
+|---|---|---|---|
+| A disconnected | | | |
+| C first install | | | |
+| D update from N-1 | | | |
+| E altered bundle | | | |
+| F older bundle | | | |
+| G no signature or root | | | |
+
+When every row passes, replace *Not proven yet* above with the date and release, set row 7a of
+ADR 0116 to `merged` with the PR that records the results, and update its Status line.
 
 ### Release candidates (ADR 0059)
 
@@ -2647,6 +2754,19 @@ CronJob of the chart with the same steps, reasons and portal reports, switched o
 journal, `updater.env` or `.env.update`, read there the run's log
 (`kubectl -n <namespace> logs job/<newest <release>-updater-…>`), the chart's `updater.*` values
 and the Deployment's `openplanner.nl/*` annotations.
+
+### An update stops with `data_migration_pending`
+
+A contract migration (a drop, a rename or a tightening) starts with `refuse_while_pending` of
+`migrations/data_migration_guard.py` and refuses while the data step it depends on is not done
+(ADR 0116 point 8). The updater reports the update as failed and returns to the previous
+version, which is the safe outcome. Open `/admin/updates`: the card *Data migrations* shows the
+step and its progress. A step that failed names its error type there and in the worker's log
+(`data_migration.failed`, with the `step` and the error type only); fix the cause (a full disk, a locked database), and
+the worker tries it again after `data_migration_retry_minutes`. When the card has gone, request
+the update again. The refusal also names a step that has no row at all: the update jumped over
+the minor that introduced it, so update through that minor first. Never mark a step done by hand: the row is the proof that every row was
+handled.
 
 ### Installing the host updater
 
@@ -3667,6 +3787,20 @@ redirect.
 The SDK file is committed and in every image since ADR 0123 step 2b (the product owner's decision
 of 2026-12-19, point 18). `embedded_call_enabled` stays off on a production installation until the
 other conditions of point 18 are met.
+
+**Recording that point 18 is met (production only, ADR 0123 step 2c).** On a production
+installation the code holds the call page: with `EMBEDDED_CALL_ENABLED` on in the environment the
+web container does not start, the portal refuses to save the switch, and a value stored earlier
+is ignored (its row on *Advanced settings* flags it; every other portal value still applies). The host lifts the hold by
+setting `EMBEDDED_CALL_PRODUCTION_ALLOWED=true` in the environment of `web` and `worker` and
+restarting them, and only when the organisation has, in writing: whether a page may leave the
+supplier's name out; the DPIA updated for the call page; the contact center's retention and
+deletion of chat transcripts (before chat is used); the manual accessibility pass of step 8 in
+`docs/a11y-audit.md` (before a service hides the supplier's app); and either the supplier's way
+to deny messaging to guests, shown to hold on the lab tenant, or the organisation's written
+acceptance of that risk. Keep those documents with the change record of the host; the setting
+itself is the record that they exist. Removing the variable and restarting puts the hold back;
+a service that chose the page then falls back to the browser link, as when the switch is off.
 
 ## Troubleshooting with the audit log (ADR 0031)
 

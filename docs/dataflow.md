@@ -502,11 +502,12 @@ write identity numbers; there is no filter.
 
 A meeting for a booking of a service that uses the call page is created with the platform's own
 chat off (`enabledChat` and the two chat privileges); the request still carries only the group's
-name and times. The trial call of such a service opens on the call page: the trial meeting (made
-as before, also without chat) is entered through `GET /b/m/{ref}/test/call`, and the guest token
-for it comes from `POST /b/m/{ref}/test/call/token`, the same guest per booking and the same
-budget as the appointment's (point 7). Nothing new about the participant leaves: the subject and
-the first name or the organisation's word, as for the appointment. The group check adds one probe
+name and times. The trial call of such a service is, from ADR 0136, a test call in the call page
+(`GET /b/m/{ref}/test/call`): no meeting is made, no token is asked and nothing is sent to the
+video platform. Its echo test records the participant's microphone for a few seconds in the
+browser and plays it back; the recording stays in the page's memory and is never sent, stored or
+logged. A trial call of a service whose participants join through the platform's own page is
+unchanged (ADR 0071). The group check adds one probe
 meeting for such a group (title of the probe, no participant) that asks the site for closed
 captions and reads back whether it kept them; it is deleted at once. The organisation's privacy
 statement address (`privacy_statement_url`, class D) is an address the organisation chose; it is
@@ -515,8 +516,9 @@ by us (the participant's browser follows it in a new tab, without referrer).
 
 | Data item | Where | Source | Retention | Leaves the system |
 |---|---|---|---|---|
-| The trial meeting's guest link | `bookings.trial_join_url` (as before) | the video platform, when the trial call is opened | purged with the contact; the meeting is deleted minutes after it closes | to the participant's browser as the token endpoint's `link`; never in a log, event or job |
-| That the page was opened on a trial call | `booking_events` (`trial_joined`, detail `embedded`) | the page | with the timeline; no personal data | no |
+| The trial meeting's link (a service whose participants join through the platform's page) | `bookings.trial_join_url` (as before) | the video platform, when the trial call is opened | purged with the contact; the meeting is deleted minutes after it closes | to the participant's browser through the redirect of `/test/go`; never in a log, event or job |
+| That the test call in the page was opened | `booking_events` (`trial_joined`, detail `own_page`) | the page | with the timeline; no personal data, no answer of the echo test | no |
+| The echo test's recording | the page's memory only | the participant's microphone, in their browser | until the page asks again or closes | no: never sent, stored or logged (ADR 0136 point 3) |
 | The captions probe | nothing stored; the finding says ok, off, unknown or refused | the site's answer | replaced by the next check | probe meeting to the platform: the probe's title, the host, times |
 | The privacy statement address | organisation setting `privacy_statement_url` | the organisation admin | until changed; no personal data | to the participant's browser as a link |
 
@@ -831,6 +833,7 @@ with data held elsewhere. The row itself is deleted `booking_row_retention_days`
 | `bookings` (what stays after the purge) | `management_token_salt`, `public_ref` (random, names no one), `locale`, `consents`, times, `closure_id`, `change_reason`, status | until `booking_row_retention_days` (class C, default 730 days, 365 to 3650) after `pii_purged_at` | the worker's daily housekeeping (`booking_rows.rollup`): merges the row into a count per group, day and status, then deletes it with its events, call status and finished jobs; never a row that still holds personal data or has an open job | `purge-overdue` first; rows already merged stay merged |
 | `booking_day_counts` | none: group, UTC day of the slot, final status, a count and the latest `pii_purged_at` among them | for good: statistics without a person or an identifier | deleted with the group (cascade) | as the live system |
 | `usage_events` | none: fact kind, the UTC hour (never an exact time), organisation, group and the codes and numbers of `privacy.USAGE_FIELDS`; no booking id, reference or free text, so a row cannot be joined back to an appointment | the outbox of the rollup (ADR 0117, built from step 2): until the worker has rolled it up and `reporting_event_retention_days` (class C, default 35, 7 to 90) have passed | the worker's rollup (every `reporting_rollup_interval_minutes`, class C); no cascade, statistics outlive the group | as the live system |
+| `data_migrations` (ADR 0116 point 8) | none: the name of a long data step, its state, rows done and in total, the type or code of its last failure, times | until the step is finished and its contract migration has run; then it stays as the record | dropped by the downgrade of its migration | host state, not carried by the configuration package (`STATE_TABLES`); a restored backup brings back the steps as they were, and a step that runs again is safe because a batch is idempotent |
 | release bundle `openplanner-bundle-X.Y.Z.tar` (ADR 0116 point 11, a file, not a table) | none: the images, SBOMs, chart, release notes, the release index and signed checksums of one release; built from the repository by the release job | the operator removes the file; the host removes its unpacked copy after loading | not applicable | not part of a backup; the loaded images are the installation's own |
 | backup copies by model (ADR 0116 point 13; a file, not a table) | all personal data of the database, as a whole | the updater's copy 24 hours in the data volume; a private installation's own copy and a hosted installation's nightly copy no longer than the longest hold of personal data plus 24 hours (the closure maximum, ADR 0102) | the owner of the regime: the customer (private), we (hosted); the hosting contract names them | **a restore from an older copy brings back deleted personal data**: `purge-overdue` before the application is open (runbook, *Restoring a copy by hand*), `move.db` of *Move an installation* deleted on both hosts |
 | `usage_rollup_state`, `usage_backfill` | none: the watermark of the rollup, the time of its last run, the backfill cutoff; one booking id per booking already backfilled | `usage_backfill` with the booking row (cascade); the state row for good | cascade with the booking (`usage_backfill`) | as the live system |

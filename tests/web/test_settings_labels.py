@@ -34,6 +34,7 @@ def test_every_production_problem_has_a_label() -> None:
         webex_client_id="client",
         oidc_discovery_url="http://idp.example",
         settings_encryption_key=SecretStr(DEV_ONLY_SECRET_PREFIX + "x" * 32),
+        embedded_call_enabled=True,  # ADR 0123 point 18: without the host's record
     )
 
     assert {p.code for p in everything_wrong.production_problems()} == set(PROBLEM_LABELS)
