@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.adapters.contact_center_connections import SealedConnections
 from app.adapters.db.credentials import CredentialStore
 from app.domain.contact_center import ConnectionChange, ContactCenterKind, Registration
-from tests.support.configuration_package import NOW, SOURCE_BOX
+from tests.support.configuration_fixtures import NOW, SOURCE_BOX
 
 WXCC = ContactCenterKind.WEBEX_CC
 CHANGE = ConnectionChange(WXCC, "https://api.wxcc-eu1.cisco.com", "client", "cs", "rt")

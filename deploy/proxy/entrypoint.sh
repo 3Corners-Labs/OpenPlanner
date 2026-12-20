@@ -81,15 +81,31 @@ publish_root() {
   done
 }
 
-# upstream NAME VALUE: host:port with a numeric address (no letters in the host). A name is
-# refused, not just named: this host's DNS may answer it while its container is down, and what
-# answers receives the traffic (ADR 0125 step 3, after the warning of step 2). The value goes into
-# the Caddyfile, so anything else is refused too.
+# upstream NAME VALUE: a numeric host and a port, four dotted numbers, a colon and a port (Caddy still refuses an
+# impossible address or port). A name is refused, not just
+# named: this host's DNS may answer it while its container is down, and what answers receives the
+# traffic (ADR 0125 step 3, after the warning of step 2). The value goes into the Caddyfile, so
+# anything else is refused too, and so is a value without a port, which Caddy would fail on later.
 upstream() {
   case $2 in
     '' | *[!A-Za-z0-9.:_-]*) fail "$1 must be host:port" ;;
-    *[!0-9.:]*) fail "$1=$2 is a name, which this host's DNS may answer while its container is down; name its fixed address (docker-compose.yml, scripts/install.sh; ADR 0125)" ;;
   esac
+  # The port first, so that a numeric host with a named port gets the right message: at most one
+  # colon, a host before it and digits after it.
+  case $2 in
+    :* | *: | *:*[!0-9]*) fail "$1 must be host:port" ;;
+  esac
+  upstream_host=${2%:*}
+  case $upstream_host in
+    *[!0-9.]*) fail "$1=$2 is a name, which this host's DNS may answer while its container is down; name its fixed address (docker-compose.yml, scripts/install.sh; ADR 0125)" ;;
+    .* | *. | *..*) fail "$1 must be host:port" ;;
+  esac
+  case $2 in
+    *:*) ;;
+    *) fail "$1 must be host:port" ;;
+  esac
+  upstream_dots=$(printf '%s' "$upstream_host" | tr -cd '.')
+  [ "${#upstream_dots}" -eq 3 ] || fail "$1 must be host:port"
 }
 
 # docker-compose.yml gives the proxy web's fixed address (ADR 0125 step 2). A checkout from

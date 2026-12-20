@@ -35,6 +35,7 @@ from app.domain.configuration_changes import Change, ChangeAction, Configuration
 from app.domain.configuration_tree import Entity
 from app.domain.configuration_v1_names import GROUP_KIND
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.login_domains import RetiredSuffix
 
 WRITERS: dict[str, Writer] = {
     **config_platform.WRITERS,
@@ -59,6 +60,8 @@ class _Transaction(Protocol):
     async def settings_version(self) -> int: ...
 
     async def platform_settings(self) -> dict[str, object]: ...
+
+    async def retired_login_suffixes(self) -> list[RetiredSuffix]: ...
 
     async def bump_settings_version(self) -> int: ...
 
@@ -148,6 +151,7 @@ class ConfigurationDocumentQueries:
             await self.settings_version(),
             secrets_available=box is not None,
             settings=await self.platform_settings(),
+            retired_suffixes=tuple(s.suffix for s in await self.retired_login_suffixes()),
         )
 
     async def apply_configuration(self: _Transaction, changes: Sequence[Change]) -> int:

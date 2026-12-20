@@ -78,7 +78,7 @@ from app.domain.job_plan import (
     PlannedJob,
 )
 from app.domain.log_destinations import DestinationStatus, LogDestination
-from app.domain.login_domains import DomainClaim
+from app.domain.login_domains import DomainClaim, RetiredSuffix
 from app.domain.maintenance import OFF as MAINTENANCE_OFF
 from app.domain.maintenance import MaintenanceState
 from app.domain.own_certificate import OwnCertificate
@@ -173,6 +173,7 @@ class State:
     api_clients: dict[str, ApiClient] = field(default_factory=dict)
     identity_providers: dict[str, OrganisationProvider] = field(default_factory=dict)
     login_domains: dict[int, DomainClaim] = field(default_factory=dict)
+    retired_suffixes: dict[str, RetiredSuffix] = field(default_factory=dict)
     provider_secrets: dict[str, str] = field(default_factory=dict)
     log_destinations: dict[int, LogDestination] = field(default_factory=dict)
     log_secrets: dict[int, str] = field(default_factory=dict)
@@ -1838,6 +1839,15 @@ class InMemoryTransaction(ServiceRequestStore):
     async def delete_login_domain(self, claim_id: int) -> bool:
         return self.state.login_domains.pop(claim_id, None) is not None
 
+    async def retired_login_suffixes(self) -> list[RetiredSuffix]:
+        return sorted(self.state.retired_suffixes.values(), key=lambda r: r.since)
+
+    async def retire_login_suffix(self, suffix: str, since: datetime) -> None:
+        self.state.retired_suffixes.setdefault(suffix, RetiredSuffix(suffix, since))
+
+    async def forget_login_suffix(self, suffix: str) -> bool:
+        return self.state.retired_suffixes.pop(suffix, None) is not None
+
     async def delete_identity_provider(self, key: str) -> bool:
         self.state.login_domains = {
             i: c for i, c in self.state.login_domains.items() if c.provider != key
@@ -2095,6 +2105,7 @@ class InMemoryTransaction(ServiceRequestStore):
             snapshot,
             version=self.state.settings_version,
             usage=replace(snapshot.usage, locked_settings=locked_settings),
+            retired_suffixes=tuple(self.state.retired_suffixes),
         )
 
     async def apply_configuration(self, changes: Sequence[Change]) -> int:

@@ -69,6 +69,7 @@ LOG_EVENT_LABELS: dict[str, str] = {
     "simulator.prepare": "log.event.simulator.prepare",
     "wallboard.session_started": "log.event.wallboard.session_started",
     "wallboard.session_refused": "log.event.wallboard.session_refused",
+    "wallboard.refusal_alert": "log.event.wallboard.refusal_alert",
     "queue.not_picked_up": "log.event.queue.not_picked_up",
     "booking.details_corrected": "log.event.booking.details_corrected",
     "system.version": "log.event.system.version",

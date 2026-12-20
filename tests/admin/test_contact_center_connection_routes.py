@@ -582,3 +582,20 @@ async def test_a_paused_address_still_refuses_what_any_address_refuses(site: Sit
     assert [(r.status_code, r.content) for r in (outside, inside)] == [(403, b""), (204, b"")]
     assert handler.handled == 0
     assert await _webhook_refusals(site) == [("network", "source:wxcc,organisation:demo")]
+
+
+async def test_a_platform_without_an_adapter_is_neither_offered_nor_saved(site: Site) -> None:
+    """Genesys Cloud has a kind and a descriptor (ADR 0141 step 1) but nothing that dispatches."""
+    _registrar(site)
+    await site.login_as(SUPER)
+
+    page = (await site.client.get(PAGE)).text
+    refused = await site.client.post(
+        f"{PAGE}/contact-center",
+        data=FORM | {"cc_kind": ContactCenterKind.GENESYS_CLOUD.value},
+        headers=SAME_ORIGIN,
+    )
+
+    assert f'value="{ContactCenterKind.GENESYS_CLOUD.value}"' not in page
+    assert refused.status_code == 422
+    assert await _connections(site).get(1) is None

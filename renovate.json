@@ -23,6 +23,9 @@
     "labels": ["security"]
   },
   "osvVulnerabilityAlerts": true,
+  "kubernetes": {
+    "managerFilePatterns": ["/^deploy/kubernetes/.+/secret-store/.+\\.ya?ml$/"]
+  },
   "customManagers": [
     {
       "customType": "regex",
@@ -47,6 +50,11 @@
     }
   ],
   "packageRules": [
+    {
+      "description": "The test store of ADR 0134 step 2b: the compose service and the cluster manifest run one OpenBao image, so one PR moves both (tests/deploy/test_secret_store_profile.py keeps them equal).",
+      "matchDepNames": ["ghcr.io/openbao/openbao"],
+      "groupName": "openbao"
+    },
     {
       "description": "Majors arrive as their own PR, never behind a dashboard click: waiting is how actions stayed on Node 20.",
       "matchUpdateTypes": ["major"],

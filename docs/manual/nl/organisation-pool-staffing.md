@@ -11,10 +11,11 @@ zelf) hebben geen bezettingspagina's.
 
 Een pool telt mensen, geen namen. Tel dezelfde persoon niet in een pool en in de eigen bezetting
 van een dienst, of in twee pools, op hetzelfde moment: het portaal rekent dan met twee mensen
-waar er één is, en kan dat nog niet voor u controleren.
+waar er één is, en kan dat niet voor u controleren. Wat het wel kan zien, toont het: zie
+*Eigen bezetting van diensten op deze pool* hieronder.
 
-Nog geen enkele boeking leest de bezetting van een pool. U kunt haar al invoeren, wijzigen en de
-tekorten bekijken; flows gaan haar in een latere versie gebruiken.
+Flows van diensten die uit de pool putten, boeken op de bezetting van de pool zodra een beheerder
+ze activeert; de wekelijkse tijdblokken en uitzonderingen op deze pagina's zijn wat zij aanbieden.
 
 ## Tijdzone
 
@@ -29,6 +30,18 @@ momenten voor de komende dagen, met hoeveel mensen er geteld worden en hoeveel p
 Hoe ver vooruit wordt gekeken, is de organisatie-instelling **Tekorten vooruitkijken (dagen)**
 (standaard 14). Er wordt niets verplaatst of geannuleerd: bestaande afspraken blijven staan, wat u
 ook in de bezetting wijzigt. Pas de bezetting aan, of verplaats afspraken zelf.
+Elke regel zegt ook welke diensten aan het begin van dat stuk de plekken bezet houden, met hoeveel
+plekken elk, zodat u weet wiens agenda u opent.
+
+## Eigen bezetting van diensten op deze pool
+
+De pagina toont, per weekdag, de diensten met een flow op deze pool die ook eigen wekelijkse
+bezetting hebben op hetzelfde moment als de pool, bijvoorbeeld "Dienst X heeft op dinsdag
+11:00–12:00 ook eigen bezetting". Zij vergelijkt de wekelijkse tijdblokken van beide, op dezelfde
+tijd, wat ieders tijdzone ook is; uitzonderingen en feestdagen worden niet bekeken. Het is een
+waarschuwing, geen controle: het portaal weet niet of dezelfde mensen in beide geteld zijn. Er
+wordt niets geblokkeerd.
+
 
 ## Wekelijkse tijdblokken
 

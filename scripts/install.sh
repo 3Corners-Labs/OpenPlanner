@@ -126,10 +126,9 @@ TRUSTED_PROXIES='' TRUSTED_SET=0 # --trusted-proxies: the edge in front of the p
 PROXY_PROTOCOL='' PROXY_PROTOCOL_SET=0 # --proxy-protocol: layer-4 load balancers (ADR 0129 step 2b)
 CERTS_DIR=$DIR/certs
 # --configuration FILE --passphrase-file PATH (ADR 0099); PACKAGE_DIR is the readable copy made
-# for the containers, removed on exit. CONFIG_KIND is what FILE is, found by its content:
-# document (JSON, ADR 0099); a SQLite package of ADR 0089 is refused (step 5).
+# for the containers, removed on exit. FILE must be a document (JSON, ADR 0099); a SQLite
+# package of ADR 0089 is refused (step 5).
 CONFIGURATION=${OPENPLANNER_CONFIGURATION:-} PASSPHRASE_FILE=${OPENPLANNER_PASSPHRASE_FILE:-} PACKAGE_DIR=''
-CONFIG_KIND=''
 OWN_CERT_FILE=/certs/fullchain.pem OWN_KEY_FILE=/certs/privkey.pem
 
 log() { printf '==> %s\n' "$*"; }
@@ -221,7 +220,7 @@ parse_args() {
     || die "cannot read the configuration file $CONFIGURATION"
   [[ -z $PASSPHRASE_FILE ]] || [[ -f $PASSPHRASE_FILE && -r $PASSPHRASE_FILE ]] \
     || die "cannot read the passphrase file $PASSPHRASE_FILE (its first line is the passphrase)"
-  [[ -z $CONFIGURATION ]] || config_kind
+  [[ -z $CONFIGURATION ]] || check_document
   if [[ -n $CONFIGURATION && -z $PASSPHRASE_FILE ]] && grep -q '"sealed"' "$CONFIGURATION"; then
     die "the configuration document holds sealed secrets: give --passphrase-file (its first line is the passphrase)"
   fi
@@ -230,7 +229,7 @@ parse_args() {
 # What --configuration names, by its content: a document is JSON, so its first character that is
 # not white space is a brace. A SQLite package (ADR 0089, header "SQLite format 3") is refused
 # with the way out, since it is no longer read (ADR 0099 step 5).
-config_kind() {
+check_document() {
   local start
   if [[ $(head -c 15 "$CONFIGURATION") == 'SQLite format 3' ]]; then
     die "$CONFIGURATION is a SQLite configuration package, which this release no longer reads (ADR 0099 step 5)" \
@@ -240,7 +239,6 @@ config_kind() {
   start=$(head -c 4096 "$CONFIGURATION")
   [[ $start =~ ^[[:space:]]*\{ ]] \
     || die "$CONFIGURATION is not a configuration document (JSON)"
-  CONFIG_KIND=document
 }
 
 # 0. Host packages ------------------------------------------------------------------------------
@@ -678,6 +676,7 @@ check_env() {
         || problems+=("$key is missing")
     done
     [[ $(value "$ENV_FILE" SIMULATOR_ENABLED) != true ]] || problems+=("SIMULATOR_ENABLED=true is refused in production")
+    [[ $(value "$ENV_FILE" EVALUATION_SIGNUP_ENABLED) != true ]] || problems+=("EVALUATION_SIGNUP_ENABLED=true is refused in production (ADR 0137)")
     [[ $(value "$ENV_FILE" UPDATE_CHANNEL) != rc ]] || problems+=("UPDATE_CHANNEL=rc is refused in production (ADR 0067)")
     [[ $(value "$ENV_FILE" UPDATE_AUTO_APPLY) != true ]] || problems+=("UPDATE_AUTO_APPLY=true is refused in production (ADR 0067)")
     case $(login_value OIDC_DISCOVERY_URL) in
@@ -699,12 +698,13 @@ check_env() {
 
 # 2a. The configuration document (ADR 0099) -----------------------------------------------------
 
-# The document goes into web from a readable copy: `docker compose cp` keeps the owner and the
-# mode of the operator's file (a 600 document the web user cannot read otherwise); the web
-# container runs as uid 10001 with a read-only filesystem.
+# The document goes into web from a readable copy: `docker compose cp` keeps the mode of the
+# operator's file (a 600 document the web user cannot read otherwise); the web container runs as
+# uid 10001 with a read-only filesystem. The copy is 644 for that reason, so the directory around
+# it stays 700: no other user of this host reaches it, and the client that runs `cp` is ours.
 document_copy() {
   PACKAGE_DIR=$(mktemp -d "$DIR/.package.XXXXXX")
-  chmod 755 "$PACKAGE_DIR"
+  chmod 700 "$PACKAGE_DIR"
   install -m 644 "$CONFIGURATION" "$PACKAGE_DIR/document.json"
   trap 'rm -rf "$PACKAGE_DIR" "$BUNDLE_STAGE"' EXIT
 }
@@ -1296,11 +1296,11 @@ main() {
   # A document carries no login: the login is asked for as usual.
   settings
   pin_release
-  [[ $CONFIG_KIND != document ]] || document_copy
+  [[ -z $CONFIGURATION ]] || document_copy
   bundle_index_setting
   start
   publish_bundle_index
-  [[ $CONFIG_KIND != document ]] || apply_document
+  [[ -z $CONFIGURATION ]] || apply_document
   if ((UPDATER)); then
     install_updater
   else

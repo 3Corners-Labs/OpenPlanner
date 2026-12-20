@@ -719,6 +719,15 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Platform-event simulator on admin booking pages; refused in production.",
     ),
     S(
+        "evaluation_signup_enabled",
+        K.BOOL,
+        False,
+        _B,
+        T.SWITCHES,
+        "Public sign-up of evaluation organisations on a demo installation; refused in "
+        "production (ADR 0137).",
+    ),
+    S(
         "agent_api_enabled",
         K.BOOL,
         False,
@@ -1932,11 +1941,12 @@ REGISTRY: tuple[SettingSpec, ...] = (
     S(
         "oidc_claim_mode",
         K.ENUM,
-        "legacy",
+        "entitlements",
         _B,
         T.LOGIN,
-        "Where rights come from: legacy (three claims), shadow (compare), entitlements "
-        "(ADR 0049); moving back to legacy weakens a protection, so env only.",
+        "Where rights come from: entitlements (one claim, the default), shadow (compare) or "
+        "legacy (three claims, the rollback; ADR 0049); moving back to legacy weakens a "
+        "protection, so env only.",
         choices=CLAIM_MODES,
     ),
     S(
@@ -2850,6 +2860,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "(ADR 0123 step 7b).",
         minimum=200,
         maximum=4000,
+    ),
+    S(
+        "test_call_echo_seconds",
+        K.INT,
+        5,
+        _D,
+        T.DISPLAY,
+        "How long the echo test of the test call records the participant's microphone before "
+        "it plays the recording back, in seconds (ADR 0136).",
+        minimum=3,
+        maximum=10,
     ),
     S(
         "embedded_call_display_name",

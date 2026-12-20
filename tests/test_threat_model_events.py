@@ -185,6 +185,7 @@ FLOWS: dict[str, Flow] = {
         "the branding flow above"
     ),
     "## Flow: organisation management": Flow(ADMIN),
+    "## Flow: evaluation sign-up on a demo installation (ADR 0137)": Flow((PUBLIC, LOGIN, *ADMIN)),
     "## Flow: groups list (ADR 0047 step 5)": Flow(ADMIN),
     "## Flow: usage reports (ADR 0117)": Flow((DENIED,)),
     "## Flow: outgoing email (WP3, worker)": Flow((JOB,)),

@@ -86,6 +86,7 @@ from app.domain.request_watch import WatchResult
 from app.domain.retention_sweep import RetentionSweep
 from app.domain.security_log import SecurityLog
 from app.domain.slot_close_service import SlotCloser
+from app.domain.staff_directory_service import DirectorySettings, StaffDirectoryService
 from app.domain.staff_lifecycle import StaffLifecycleService
 from app.domain.system_log import SystemLog
 from app.domain.tls_check import TlsWatch
@@ -333,6 +334,20 @@ async def run_worker(
     )
 
     staff_lifecycle = StaffLifecycleService(uow, clock)
+    # ADR 0106 point 10: a replaced platform suffix stays until no account of the provider
+    # carries it; only the provider can say, so the worker asks it.
+    directory_service = StaffDirectoryService(
+        uow,
+        clock,
+        AdminService(uow, clock),
+        directory_from_settings(settings),
+        lambda: DirectorySettings(
+            live.settings.staff_directory_enabled,
+            live.settings.oidc_entitlement_prefix,
+            live.settings.staff_invite_expiry_days,
+            live.settings.bundled_idp_login_suffix,
+        ),
+    )
     watchdog = request_watch(uow, clock, live)
 
     async def watch_requests() -> WatchResult:
@@ -375,6 +390,7 @@ async def run_worker(
             lambda: timedelta(minutes=live.settings.webhook_secret_overlap_minutes),
             webex_connections(engine, settings),
         ).run,
+        release_suffixes=directory_service.release_unused_suffixes,
         suspend_staff=suspend_staff,
         load=LoadService(
             uow, clock, "worker", lambda: timedelta(days=live.settings.load_retention_days)
