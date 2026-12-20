@@ -176,6 +176,7 @@ PATHS: dict[str, str] = {
     "/admin/organisations/{org}/embedding": "/admin/organisations/demo/embedding",
     # ADR 0121: the skills and capacity pools; the sweep stores one of each.
     "/admin/organisations/{org}/skills": "/admin/organisations/demo/skills",
+    "/admin/organisations/{org}/skills/chain": "/admin/organisations/demo/skills/chain",
     "/admin/organisations/{org}/skills/{skill_id}": "/admin/organisations/demo/skills/{skill}",
     "/admin/organisations/{org}/skills/{skill_id}/archive": (
         "/admin/organisations/demo/skills/{skill}/archive"
