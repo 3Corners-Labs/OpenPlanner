@@ -1417,6 +1417,9 @@ msgstr "Vul een aantal minuten in van 0 tot 120."
 msgid "admin.form.error.phone_mode"
 msgstr "Kies of het telefoonnummer verborgen, optioneel of verplicht is."
 
+msgid "admin.form.error.contact_center_unavailable"
+msgstr "Deze organisatie heeft geen koppeling met een contactcenter. Leg die eerst vast onder Kanalen van de organisatie, of kies de eigen wachtrij van OpenPlanner."
+
 msgid "admin.form.error.own_queue_in_use"
 msgstr "Deze dienst houdt zijn eigen wachtrij zolang een actieve flow daarheen verdeelt. Archiveer die flow eerst, of laat hem naar het contactcenter verdelen."
 
@@ -2376,6 +2379,9 @@ msgstr "Taak als geannuleerd gemarkeerd"
 
 msgid "call.event.waiting_left"
 msgstr "Deelnemer stopte met wachten"
+
+msgid "admin.booking.trial_nobody_entered"
+msgstr "Link van het proefgesprek gevolgd, niemand kwam binnen. Waarschijnlijk wacht de deelnemer in de lobby of ziet de deelnemer de vraag over de app. Zie het verloop hieronder."
 
 msgid "admin.booking.end_not_possible"
 msgstr "De afspraak is geannuleerd en de taak is via de v2-API als geannuleerd gemarkeerd (Soort: cancelled; zie de tijdlijn), maar WxCC liet OpenPlanner de taak niet beëindigen. Beëindig de taak in Agent Desktop als die nog openstaat."
@@ -3903,6 +3909,9 @@ msgstr "De mailserver weigert het afzenderadres. Gebruik een adres waarvandaan d
 
 msgid "admin.channels.test_failed.recipient_refused"
 msgstr "De mailserver weigert het adres waarnaar u het testbericht stuurt."
+
+msgid "admin.channels.test_failed.plaintext_refused"
+msgstr "De server is ingesteld zonder TLS en de host staat dat in productie niet toe. Kies STARTTLS of TLS, of vraag de host SMTP_PLAINTEXT_RELAY_ALLOWED te zetten voor een relay op een vertrouwd netwerk."
 
 msgid "admin.channels.test_failed.rejected"
 msgstr "De mailserver weigerde het bericht (code {status})."
@@ -9988,6 +9997,9 @@ msgstr "Overzicht ververst zichzelf"
 
 msgid "settings.field.overview_poll_seconds.label"
 msgstr "Overzicht verversen (seconden)"
+
+msgid "settings.field.trial_entry_wait_minutes.label"
+msgstr "Wachttijd voor de melding dat niemand in het proefgesprek kwam (minuten)"
 
 msgid "settings.field.queue_wait_warning_minutes.label"
 msgstr "Melding bij wachttijd boven (minuten)"

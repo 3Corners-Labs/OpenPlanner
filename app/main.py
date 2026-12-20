@@ -52,7 +52,7 @@ from app.adapters.log_shipping import LogShipper, LogTester, SenderFactory, ship
 from app.adapters.mail_dns import DnsTxtResolver
 from app.adapters.oidc import Guard, OidcConfig, OidcIdentityProvider, claim_mapping
 from app.adapters.releases import update_service
-from app.adapters.senders import ConfiguredSenders, fallback_mail, fallback_sender
+from app.adapters.senders import configured_senders, fallback_sender
 from app.adapters.signing_keys import EcSigningKeys
 from app.adapters.staff_addresses import StoredAddresses
 from app.adapters.vendored_files import STATIC_VENDOR, VendoredFile
@@ -686,7 +686,16 @@ def create_app(
             environment=settings.maintenance_mode,
             cache=lambda: timedelta(seconds=live().maintenance_cache_seconds),
         )
-        app.state.planning_service = PlanningService(uow, clock, app.state.admin_service)
+
+        app.state.planning_service = PlanningService(
+            uow,
+            clock,
+            app.state.admin_service,
+            # ADR 0043 point 1: a group can choose the contact center only where one is reachable.
+            lambda organisation_id: DispatcherChoice(
+                app.state.integrations.dispatchers, app.state.integrations.organisations
+            ).available(organisation_id),
+        )
         # ADR 0117 point 9: a team member's usage facts, only while the organisation has them on.
         staff_usage = StaffUsage(
             agent_pseudonym_keys(settings),
@@ -805,7 +814,7 @@ def create_app(
             lambda: timedelta(hours=live().diagnostic_mode_hours),
         )
         # Test emails go through exactly the senders the worker uses (ADR 0022).
-        senders = ConfiguredSenders(uow, http, lambda: fallback_mail(live()))
+        senders = configured_senders(uow, http, live)
         # The sender domain check looks up the fallback sender's domain when an organisation
         # has no SMTP settings of its own (ADR 0073).
         app.state.channel_service = ChannelSettingsService(
