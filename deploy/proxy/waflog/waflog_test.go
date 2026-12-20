@@ -195,6 +195,26 @@ func TestARuleLineThatDoesNotReduceKeepsNothingOfItsText(t *testing.T) {
 	}
 }
 
+func TestARuleLineOfAChildOrAnotherLoggerKeepsNoRequest(t *testing.T) {
+	enc := Encoder{}
+	if err := enc.Provision(caddy.Context{}); err != nil {
+		t.Fatal(err)
+	}
+	// A child of the WAF's logger is the WAF: its line is reduced. Any other logger that writes
+	// Coraza's rule format keeps only that it happened.
+	for name, want := range map[string]string{LoggerName + ".rules": FindingMessage, "http.handlers.coraza": UnreducedMessage} {
+		message := `[client "` + visitor + `"] Coraza: Warning. SQL Injection [id "942100"] [uri "/b/m/` + token + `"]`
+		buf, err := enc.EncodeEntry(zapcore.Entry{LoggerName: name, Message: message}, []zapcore.Field{zap.String("uri", "/b/m/"+token)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		line := buf.String()
+		if strings.Contains(line, token) || !strings.Contains(line, `"msg":"`+want+`"`) {
+			t.Fatalf("%s: %s", name, line)
+		}
+	}
+}
+
 func TestTheViolationLineIsDropped(t *testing.T) {
 	if line := encoded(t, violationMessage, zap.String("uri", "/b/m/"+token)); line != nil {
 		t.Fatalf("%v", line)

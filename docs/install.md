@@ -89,8 +89,9 @@ proxy reports what it applies on the volume `proxy-status`, which `web` reads.
 The proxy's WAF (OWASP Coraza with the Core Rule Set, ADR 0129 step 4) runs in *detect* mode
 by default: findings are logged, nothing is refused. `PROXY_MIN_WAF_MODE=block` makes it refuse
 from the start; the superuser can raise detect to block in the portal, never lower it.
-`PROXY_MIN_WAF_MODE=off` with `PROXY_PORTAL_LOCKED=waf` switches it off (without the lock a
-block chosen in the portal still applies), and only `proxy.env` can do that.
+`PROXY_MIN_WAF_MODE=off` with `PROXY_PORTAL_LOCKED=waf` (or `all`) switches it off (without the
+lock a mode chosen in the portal, detect or block, still applies), and only `proxy.env` can do
+that.
 
 ## The identity provider (ADR 0106 step 5)
 

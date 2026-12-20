@@ -274,7 +274,7 @@ def test_the_proxy_logs_no_request() -> None:
         if line.strip() and not line.strip().startswith("#")
     ]
     assert handlers == [
-        '@body_too_large expression `{http.error.message}.contains("request body too large")`',
+        '@body_too_large vars_regexp {http.error.message} "request body too large"',
         "respond @body_too_large 413",
     ]
 

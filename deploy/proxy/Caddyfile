@@ -131,7 +131,9 @@ http://{$TLS_DOMAIN}:8080 {
 		}
 		# The WAF reads a body through the route's limit: past it, Coraza's read fails and
 		# coraza-caddy answers 500. It is the same refusal as before the WAF, so it stays 413.
-		@body_too_large expression `{http.error.message}.contains("request body too large")`
+		# vars_regexp, not a CEL expression: it reads a missing message as empty and cannot fail,
+		# where a failing matcher here makes Caddy log the request, URI included, at error level.
+		@body_too_large vars_regexp {http.error.message} "request body too large"
 		respond @body_too_large 413
 	}
 }

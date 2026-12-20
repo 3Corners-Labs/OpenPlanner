@@ -92,7 +92,11 @@ func (e Encoder) Clone() zapcore.Encoder {
 // With() (Coraza's rule and variable names) are left out as well. A line in Coraza's rule
 // format that does not reduce fails closed: its message becomes UnreducedMessage.
 func (e Encoder) EncodeEntry(ent zapcore.Entry, fields []zapcore.Field) (*buffer.Buffer, error) {
-	if ent.LoggerName != LoggerName {
+	if ent.LoggerName != LoggerName && !strings.HasPrefix(ent.LoggerName, LoggerName+".") {
+		if ruleFormat(ent.Message) {
+			ent.Message = UnreducedMessage
+			return zapcore.NewJSONEncoder(e.config).EncodeEntry(ent, nil)
+		}
 		return e.Encoder.EncodeEntry(ent, fields)
 	}
 	if ent.Message == violationMessage {
