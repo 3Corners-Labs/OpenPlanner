@@ -3,7 +3,7 @@
 Status: accepted (2026-10-30), requested by the product owner: follow the journey of the
 participant as far as possible, and be able to troubleshoot it. Extends ADR 0010 (timeline),
 ADR 0068 (troubleshooting per booking), ADR 0071 (trial call) and ADR 0075 (the page the
-join link opens). Built: steps 1 to 3 are merged (#171, #974, #PR_STEP3); see *Build status*.
+join link opens). Built: steps 1 to 3 are merged (#171, #974, #1092); see *Build status*.
 
 ## Context
 
@@ -87,7 +87,7 @@ is a fixed rule (decision 5), not a tunable value.
 |---|---|---|---|
 | 1 | Trial meeting events matched and recorded (`trial_entered`, `trial_left`), `ignored` outcome, the page named on `join_clicked` and `trial_joined`, texts in nl and en, `docs/webhooks.md` | #171 | merged |
 | 2 | The signal *followed, nobody entered*, as a derived flag on the booking page: `trial_unanswered_click` in `app/domain/calls.py`, the warning on the booking page, setting `trial_entry_wait_minutes` (D), manual nl and en | #974 | merged |
-| 3 | The merged journey on the booking page, with *problems only*: `app/domain/journey.py`, the list above the timeline, `?journey=problems`, manual nl and en | #PR_STEP3 | merged |
+| 3 | The merged journey on the booking page, with *problems only*: `app/domain/journey.py`, the list above the timeline, `?journey=problems`, manual nl and en | #1092 | merged |
 
 ## Consequences
 
