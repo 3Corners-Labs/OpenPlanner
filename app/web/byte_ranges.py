@@ -14,6 +14,8 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 _RANGE = re.compile(r"^bytes=(\d{0,18})-(\d{0,18})$")
+CHUNK = 2_000_000
+"""The most one ``206`` answer carries; a player asks for the next part (RFC 9110 §15.3.7)."""
 
 
 def byte_range(header: str | None, size: int) -> tuple[int, int] | Literal[False] | None:
@@ -31,10 +33,11 @@ def byte_range(header: str | None, size: int) -> tuple[int, int] | Literal[False
         length = int(match[2])
         return False if length == 0 else (max(size - length, 0), size - 1)
     first = int(match[1])
-    last = min(int(match[2]), size - 1) if match[2] else size - 1
-    if first >= size or last < first:
+    if match[2] and int(match[2]) < first:  # not a valid range spec: ignored, the whole file
+        return None
+    if first >= size:
         return False
-    return first, last
+    return first, min(int(match[2]), size - 1) if match[2] else size - 1
 
 
 async def ranged_response(
@@ -47,18 +50,26 @@ async def ranged_response(
     """Answer for a file of ``size`` bytes: whole, or ``206`` for the range the request asks.
 
     ``read(first, last)`` returns bytes ``first`` to ``last`` (inclusive) of the file, so a store
-    that can read a part of a file never has to load all of it for one range.
+    that can read a part of a file never has to load all of it for one range. A single range is
+    cut to ``CHUNK`` bytes, so ``bytes=0-`` does not read the whole file; a ``HEAD`` reads none.
+    A store that returns other bytes than asked (the file changed meanwhile) gets a ``503``.
     """
     base = {**headers, "accept-ranges": "bytes"}
     requested = byte_range(request.headers.get("range"), size)
     if requested is False:
         return Response(status_code=416, headers={**base, "content-range": f"bytes */{size}"})
     if requested is None:
-        return Response(await read(0, size - 1), media_type=media_type, headers=base)
-    first, last = requested
-    return Response(
-        await read(first, last),
-        status_code=206,
-        media_type=media_type,
-        headers={**base, "content-range": f"bytes {first}-{last}/{size}"},
-    )
+        first, last, status, extra = 0, size - 1, 200, {}
+    else:
+        first, last = requested
+        last = min(last, first + CHUNK - 1)
+        status, extra = 206, {"content-range": f"bytes {first}-{last}/{size}"}
+    headers = {**base, **extra, "content-type": media_type}
+    if request.method == "HEAD":
+        return Response(
+            status_code=status, headers={**headers, "content-length": str(last - first + 1)}
+        )
+    data = await read(first, last)
+    if len(data) != last - first + 1:
+        return Response(status_code=503, headers={"retry-after": "1"})
+    return Response(data, status_code=status, media_type=media_type, headers={**base, **extra})
