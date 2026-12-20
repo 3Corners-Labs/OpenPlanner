@@ -49,6 +49,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `FORWARDED_ALLOW_IPS` | string | — | Address of the reverse proxy (read by uvicorn). Other than the bundled proxy's, System status warns unless web serves TLS (ADR 0091). |
 | `PUBLIC_ADDRESS_CHECK_ENABLED` | bool | `true` | Switches the worker's round trip to the public address off, for a network that cannot reach its own public name from inside; System status then says it is not checked (ADR 0086). |
 | `TLS_INTERNAL_CA_FILE` | path | `/internal-ca/root.crt` | The public root certificate of the proxy's internal authority (ADR 0112). The host's own certificate and address checks trust it when the file exists; the proxy writes it. |
+| `CONTACT_CENTER_PROVISIONING_WRITE` | bool | `false` | Whether this installation may create objects in an organisation's contact center at all (ADR 0132 step 2, Apply). Off: the portal only plans. B: a host decides whether its OpenPlanner writes into other systems; off is the safe side. |
 | `ORGANISATION_IDPS_ENABLED` | bool | `false` | Lets logins go to organisation identity providers by e-mail domain; off routes every login to the platform provider and ends their sessions (ADR 0083). |
 | `WEB_TLS_CERT_FILE` | path | — | Certificate chain (PEM) for uvicorn, for an own reverse proxy on another machine; with WEB_TLS_KEY_FILE web serves HTTPS (ADR 0091). |
 | `WEB_TLS_KEY_FILE` | path | — | Private key (PEM) of WEB_TLS_CERT_FILE; readable by the web user only (ADR 0091). |
@@ -235,6 +236,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `PROXY_READ_BODY_TIMEOUT_SECONDS` | int | `30` | 10–30 | `settings.platform.manage` | Seconds the bundled proxy takes to read a whole request; it applies at most PROXY_MAX_READ_BODY_SECONDS of the host (ADR 0129 step 2). |
 | `PROXY_WRITE_TIMEOUT_SECONDS` | int | `60` | 10–60 | `settings.platform.manage` | Seconds the bundled proxy takes to write an answer; it applies at most PROXY_MAX_WRITE_SECONDS of the host (ADR 0129 step 2). |
 | `PROXY_IDLE_TIMEOUT_SECONDS` | int | `120` | 10–120 | `settings.platform.manage` | Seconds the bundled proxy keeps an idle connection open; it applies at most PROXY_MAX_IDLE_SECONDS of the host (ADR 0129 step 2). |
+| `PROXY_LOG_LINES_SHOWN` | int | `20` | 5–100 | `settings.platform.manage` | How many of the bundled proxy's latest log lines System status shows, masked (ADR 0129 step 3); the worker passes every line to the logs whatever this says. |
 | `EMBEDDED_CALL_ENABLED` | bool | `false` | — | `settings.platform.manage` | Whether groups on this installation may let participants join the call in the organisation's own page instead of the Webex app; off until the conditions of ADR 0123 point 18 are met. |
 | `EMBEDDED_CALL_CONNECT_SECONDS` | int | `30` | 10–90 | `settings.platform.manage` | Seconds the call page waits for one attempt at registering or joining before it tries again (ADR 0123). |
 | `EMBEDDED_CALL_CONNECT_ATTEMPTS` | int | `3` | 1–5 | `settings.platform.manage` | Attempts the call page makes before it says it cannot connect (ADR 0123). |
@@ -246,6 +248,10 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 
 | Variable | Kind | Default | Portal bounds | Permission | Note |
 |---|---|---|---|---|---|
+| `CONTACT_CENTER_QUEUE_SERVICE_LEVEL_SECONDS` | int | `60` | 1–3600 | `settings.organisation.manage` | The service level threshold of a queue that Apply makes in the organisation's contact center (ADR 0132 step 2); an existing queue is never changed. |
+| `CONTACT_CENTER_QUEUE_MAX_WAIT_SECONDS` | int | `3600` | 60–86400 | `settings.organisation.manage` | The longest time in queue of a queue that Apply makes (ADR 0132 step 2). |
+| `CONTACT_CENTER_AGENT_CAPACITY_FORM` | int | `1` | 1–5 | `settings.organisation.manage` | How many work items an agent handles at once, in the multimedia profile Apply makes (ADR 0132 step 2). |
+| `CONTACT_CENTER_AGENT_CAPACITY_CONVERSATION` | int | `1` | 1–5 | `settings.organisation.manage` | How many conversations an agent handles at once, in the multimedia profile Apply makes (ADR 0132 step 2). |
 | `REPORTING_ORG_MIN_CELL_SIZE` | int | `3` | 3–50 | `settings.organisation.manage` | The smallest count the organisation's own usage reports show. It can only raise the platform value; the larger of the two applies (ADR 0117 point 8). |
 | `REPORTING_STAFF_VIEW_ENABLED` | bool | `false` | — | `settings.organisation.manage` | Whether the load of each team member (calls handled, call minutes, claims, on-time share) is written and shown on the Team report. Off by default: no team fact is written while it is off (ADR 0117 point 9). |
 | `REPORTING_WALLBOARD_WAIT_ALERT_MINUTES` | int | `5` | 1–60 | `settings.organisation.manage` | A wait of the own queue beyond this many minutes shows on the wallboard with the words long wait (ADR 0117 point 20). |

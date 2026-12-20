@@ -157,6 +157,7 @@ PLATFORM_TOPICS = (
     Topic.BOOKING_FORM,
     Topic.CONFIRMATION,
     Topic.PARTICIPANT_LINK,
+    Topic.CONTACT_CENTER,
 )
 """The topics of *Platform › Advanced settings › Settings*, in the order of its sections."""
 
@@ -167,6 +168,7 @@ ORGANISATION_TOPICS = (
     Topic.PLANNER,
     Topic.BOOKING_FORM,
     Topic.CONFIRMATION,
+    Topic.CONTACT_CENTER,
 )
 """The topics of an organisation's *Overview › Settings*, in the order of its sections."""
 
