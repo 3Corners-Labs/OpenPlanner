@@ -147,9 +147,14 @@
       app.say("say_echo_nomic");
       return;
     }
-    prepare();
     var mine = session;
     var chunks = [];
+    try {
+      prepare();
+    } catch (ignored) {
+      failed(mine);
+      return;
+    }
     try {
       recorder = new window.MediaRecorder(new MediaStream(app.devices.microphone()));
     } catch (ignored) {
