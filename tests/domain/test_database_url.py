@@ -88,3 +88,9 @@ def test_a_password_in_the_query_is_masked() -> None:
 
     assert "secret" not in repr(DatabaseUrl(url))
     assert "application_name=x" in masked(url)
+
+
+def test_a_percent_encoded_password_key_in_the_query_is_masked() -> None:
+    url = "postgresql+asyncpg://u@h/db?%70assword=secret"
+
+    assert "secret" not in repr(DatabaseUrl(url))

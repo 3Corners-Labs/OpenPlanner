@@ -5,7 +5,7 @@ Pure Python (no SQLAlchemy): ``app/config.py`` and the engine factory both use i
 home. The URL is a secret, as its password is.
 """
 
-from urllib.parse import SplitResult, urlsplit
+from urllib.parse import SplitResult, unquote_plus, urlsplit
 
 SQLITE = "sqlite"
 POSTGRESQL = "postgresql"
@@ -96,7 +96,9 @@ def masked(url: str) -> str:
     if at and ":" in userinfo:
         userinfo = f"{userinfo.partition(':')[0]}:***"
     query = "&".join(
-        f"{pair.partition('=')[0]}=***" if pair.partition("=")[0].lower() == "password" else pair
+        f"{pair.partition('=')[0]}=***"
+        if unquote_plus(pair.partition("=")[0]).lower() == "password"
+        else pair
         for pair in parts.query.split("&")
     )
     netloc = f"{userinfo}{at}{hostport}"
