@@ -385,7 +385,7 @@ portal); the requirement of a plan hash for deletions in the portal.
 | 3 | Portal: *Configuration* on *Advanced settings* (upload → plan table → apply) and the organisation sub-tab *Configuration*; per-change permission checks; export by rights; manual topics nl/en; setting `configuration_review_minutes` | #642 | merged |
 | 4 | API `plan`/`apply`, `PUT` mapped to apply; installer applies a document; SQLite export removed, SQLite import converted for one release; `docs/agent-api.md`, `docs/install.md` | #645 | merged |
 | 4a | Secrets in clear text: `{"plain": …}` read always, written only with the host switch, the permission and a confirmation; portal choice, `config export --plain-secrets`, `X-Plain-Secrets`; amendment above | #694 | merged |
-| 5 | SQLite import removed after the release that converts it | #PRNUMBER | merged |
+| 5 | SQLite import removed after the release that converts it | #1012 | merged |
 
 ## Consequences
 
