@@ -99,7 +99,6 @@ from app.domain.channel_service import ChannelSettingsService
 from app.domain.client_pseudonym import ClientPseudonyms
 from app.domain.closure_service import ClosureService
 from app.domain.contact_center_connection import ContactCenterConnectionService
-from app.domain.contact_center_dispatch import DispatcherChoice
 from app.domain.contact_center_provisioning import ProvisioningValues
 from app.domain.contact_center_provisioning_service import ContactCenterProvisioningService
 from app.domain.contact_service import ContactService
@@ -118,6 +117,7 @@ from app.domain.idp_mapping import IdpMappingService, MappingSettings
 from app.domain.integration import IntegrationService
 from app.domain.integration_check import IntegrationCheckService
 from app.domain.integration_health import IntegrationHealthService
+from app.domain.integration_overview import IntegrationOverviewService
 from app.domain.integrations_summary import IntegrationsSummaryService
 from app.domain.log_destination_service import LogDestinationService
 from app.domain.login_service import ClaimSettings, LoginService
@@ -566,6 +566,7 @@ def create_app(
         app.state.wallboard_link_service = WallboardLinkService(
             uow,
             app.state.admin_service,
+            SystemLog(uow, clock),
             clock,
             lambda organisation: (
                 per_organisation(organisation).reporting_wallboard_display_links_enabled
@@ -689,6 +690,9 @@ def create_app(
             settings=live,
             discovery=discovery_fetcher or GuardedDiscoveryFetcher(http, allow_private=lab),
             locked=app.state.live_settings.locked,
+            contact_center_available=lambda organisation_id: (
+                app.state.integrations.dispatcher_choice().available(organisation_id)
+            ),
         )
         app.state.reviewed_documents = ReviewedDocuments()
         app.state.certificate_status = CertificateStatus(uow)
@@ -719,9 +723,9 @@ def create_app(
             clock,
             app.state.admin_service,
             # ADR 0043 point 1: a group can choose the contact center only where one is reachable.
-            lambda organisation_id: DispatcherChoice(
-                app.state.integrations.dispatchers, app.state.integrations.organisations
-            ).available(organisation_id),
+            lambda organisation_id: app.state.integrations.dispatcher_choice().available(
+                organisation_id
+            ),
         )
         # ADR 0117 point 9: a team member's usage facts, only while the organisation has them on.
         staff_usage = StaffUsage(
@@ -766,9 +770,7 @@ def create_app(
         app.state.call_chat_service = CallChatService(
             uow,
             uses_page,
-            lambda: DispatcherChoice(
-                app.state.integrations.dispatchers, app.state.integrations.organisations
-            ),
+            lambda: app.state.integrations.dispatcher_choice(),
             clock,
         )
         # ADR 0082 points 5 and 7: the last inbound webhooks and the health of the connections.
@@ -878,6 +880,13 @@ def create_app(
             app.state.webex_connections,
             lambda: app.state.integrations.organisation_webhooks,
             app.state.contact_center_connection_service.register,
+        )
+        # ADR 0131 point 12: platform Koppelingen's row per organisation, read only.
+        app.state.integration_overview_service = IntegrationOverviewService(
+            uow,
+            app.state.contact_center_connections,
+            app.state.webex_connections,
+            app.state.bot_tokens,
         )
         # ADR 0131 O2: the organisation admin's read-only page of the connections it set up.
         app.state.integrations_summary_service = IntegrationsSummaryService(

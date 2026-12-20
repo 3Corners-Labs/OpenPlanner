@@ -32,7 +32,9 @@ nooit met een van deze punten.
 ### Rechten uit de identiteitsprovider
 
 In `legacy`- en `shadow`-modus (`OIDC_CLAIM_MODE`) staat onder de organisatie-providers het blok
-*Rechten uit de identiteitsprovider*. In `shadow`-modus staat er hoeveel inlogs in de afgelopen
+*Rechten uit de identiteitsprovider*. Het begint met een melding dat beide modi verouderd zijn
+(ADR 0142): ze werken niet meer in de release na die waarin `entitlements` de standaard werd, en
+de host start dan niet. In `shadow`-modus staat er hoeveel inlogs in de afgelopen
 dagen (het venster van de instelling *Niet-herkende waarden tonen over (dagen)*, standaard 30) een
 andere set rechten gaven via de rechtenclaim dan via de drie claims. Bij 0 staat er dat de
 rechtenclaim hetzelfde geeft; anders staat er een waarschuwing en verwijst het blok naar het

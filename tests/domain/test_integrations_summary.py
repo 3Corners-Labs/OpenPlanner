@@ -18,13 +18,9 @@ from app.domain.channel_settings import (
 from app.domain.channels import ChannelKind
 from app.domain.contact_center import ContactCenterKind, OrganisationConnection
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.integrations_summary import (
-    IntegrationKind,
-    IntegrationRow,
-    IntegrationsSummaryService,
-    IntegrationState,
-)
-from app.domain.webex_connection import GroupLink, WebexConnection
+from app.domain.integration_overview import Installation, Service
+from app.domain.integrations_summary import IntegrationRow, IntegrationsSummaryService
+from app.domain.webex_connection import ConnectionState, GroupLink, WebexConnection
 from tests.fakes.clock import FixedClock
 from tests.fakes.integrations import (
     FakeBotTokens,
@@ -38,6 +34,7 @@ from tests.support.domain import webex_routing
 SMTP = SmtpSettings("smtp.demo.nl", 587, SmtpSecurity.STARTTLS, "afspraak", "afspraak@demo.nl")
 SMS = SmsSettings(SmsProvider.WEBEX_CONNECT, "https://api.us.webexconnect.io", "GemDemo")
 WHEN = datetime(2026, 12, 20, tzinfo=UTC)
+NO_INSTALLATION = Installation(service_app=False, contact_center=False, mail=False)
 COMPLETE = WebexConnection("client", None, True, True)
 
 
@@ -78,15 +75,9 @@ async def rows(
     service: IntegrationsSummaryService,
     organisation: str = "demo",
     *,
-    installation_webex: bool = False,
-    installation_mail: bool = False,
-) -> dict[IntegrationKind, IntegrationRow]:
-    summary = await service.summary(
-        ORG_ADMIN,
-        organisation,
-        installation_webex=installation_webex,
-        installation_mail=installation_mail,
-    )
+    installation: Installation = NO_INSTALLATION,
+) -> dict[Service, IntegrationRow]:
+    summary = await service.summary(ORG_ADMIN, organisation, installation)
     return {row.service: row for row in summary.rows}
 
 
@@ -95,20 +86,22 @@ async def test_an_organisation_with_nothing_set_up_reads_not_used_everywhere(
 ) -> None:
     states = {s: r.state for s, r in (await rows(service)).items()}
 
-    assert set(states.values()) == {IntegrationState.UNUSED}
-    assert set(states) == set(IntegrationKind)
+    assert set(states.values()) == {ConnectionState.UNUSED}
+    assert set(states) == set(Service)
 
 
 async def test_the_installations_default_reads_as_one_neutral_state_and_names_no_detail(
     service: IntegrationsSummaryService,
 ) -> None:
-    shown = await rows(service, installation_webex=True, installation_mail=True)
+    shown = await rows(
+        service, installation=Installation(service_app=True, contact_center=False, mail=True)
+    )
 
-    assert shown[IntegrationKind.WEBEX].state is IntegrationState.DEFAULT
-    assert shown[IntegrationKind.EMAIL].state is IntegrationState.DEFAULT
-    assert shown[IntegrationKind.SMS].state is IntegrationState.UNUSED  # no default for SMS
+    assert shown[Service.WEBEX].state is ConnectionState.FALLBACK
+    assert shown[Service.EMAIL].state is ConnectionState.FALLBACK
+    assert shown[Service.SMS].state is ConnectionState.UNUSED  # no default for SMS
     # The default's groups are named (they use it), but never what the default is.
-    assert shown[IntegrationKind.WEBEX].groups == (GroupLink("demo", "Demo"),)
+    assert shown[Service.WEBEX].groups == (GroupLink("demo", "Demo"),)
 
 
 async def test_a_connection_the_organisation_set_up_reads_as_its_own_with_the_groups_using_it(
@@ -130,14 +123,14 @@ async def test_a_connection_the_organisation_set_up_reads_as_its_own_with_the_gr
     shown = await rows(service)
 
     assert {s: r.state for s, r in shown.items()} == {
-        IntegrationKind.WEBEX: IntegrationState.OWN,
-        IntegrationKind.CONTACT_CENTER: IntegrationState.OWN,
-        IntegrationKind.EMAIL: IntegrationState.OWN,
-        IntegrationKind.SMS: IntegrationState.OWN,
-        IntegrationKind.ALERTS: IntegrationState.OWN,
+        Service.WEBEX: ConnectionState.OWN,
+        Service.CONTACT_CENTER: ConnectionState.OWN,
+        Service.EMAIL: ConnectionState.OWN,
+        Service.SMS: ConnectionState.OWN,
+        Service.ALERT_BOT: ConnectionState.OWN,
     }
-    assert shown[IntegrationKind.WEBEX].groups == (GroupLink("demo", "Demo"),)
-    assert shown[IntegrationKind.CONTACT_CENTER].groups == (GroupLink("demo", "Demo"),)
+    assert shown[Service.WEBEX].groups == (GroupLink("demo", "Demo"),)
+    assert shown[Service.CONTACT_CENTER].groups == (GroupLink("demo", "Demo"),)
 
 
 async def test_a_stored_connection_that_lacks_a_secret_reads_incomplete(
@@ -154,9 +147,9 @@ async def test_a_stored_connection_that_lacks_a_secret_reads_incomplete(
 
     states = {s: r.state for s, r in (await rows(service)).items()}
 
-    assert states[IntegrationKind.WEBEX] is IntegrationState.INCOMPLETE
-    assert states[IntegrationKind.CONTACT_CENTER] is IntegrationState.INCOMPLETE
-    assert states[IntegrationKind.SMS] is IntegrationState.INCOMPLETE
+    assert states[Service.WEBEX] is ConnectionState.INCOMPLETE
+    assert states[Service.CONTACT_CENTER] is ConnectionState.INCOMPLETE
+    assert states[Service.SMS] is ConnectionState.INCOMPLETE
 
 
 async def test_a_webex_contact_center_signed_in_with_the_organisations_webex_is_complete(
@@ -169,7 +162,7 @@ async def test_a_webex_contact_center_signed_in_with_the_organisations_webex_is_
         ContactCenterKind.WEBEX_CC, "https://api.wxcc-eu1.cisco.com", "", False, False, WHEN
     )
 
-    assert (await rows(service))[IntegrationKind.CONTACT_CENTER].state is IntegrationState.OWN
+    assert (await rows(service))[Service.CONTACT_CENTER].state is ConnectionState.OWN
 
 
 async def test_only_the_asked_organisation_is_read_never_another(
@@ -187,7 +180,7 @@ async def test_only_the_asked_organisation_is_read_never_another(
 
     shown = await rows(service)
 
-    assert {r.state for r in shown.values()} == {IntegrationState.UNUSED}
+    assert {r.state for r in shown.values()} == {ConnectionState.UNUSED}
     assert all(g.slug != "andere-team" for r in shown.values() for g in r.groups)
 
 
@@ -203,9 +196,7 @@ async def test_the_summary_holds_no_value_an_address_or_a_secret(
     )
     uow.state.channel_settings[(1, ChannelKind.EMAIL)] = ChannelSettings(SMTP, True, WHEN)
 
-    summary = await service.summary(
-        ORG_ADMIN, "demo", installation_webex=False, installation_mail=False
-    )
+    summary = await service.summary(ORG_ADMIN, "demo", NO_INSTALLATION)
     text = repr(summary)
 
     for hidden in (
@@ -232,12 +223,7 @@ async def test_only_an_organisation_admin_of_that_organisation_may_read_it(
     service: IntegrationsSummaryService, who: Principal, organisation: str, code: ErrorCode
 ) -> None:
     with pytest.raises(DomainError) as refused:
-        await service.summary(
-            who,
-            organisation,
-            installation_webex=False,
-            installation_mail=False,
-        )
+        await service.summary(who, organisation, NO_INSTALLATION)
 
     assert refused.value.code is code
 
@@ -245,8 +231,6 @@ async def test_only_an_organisation_admin_of_that_organisation_may_read_it(
 async def test_the_superuser_reads_every_organisation(
     service: IntegrationsSummaryService,
 ) -> None:
-    summary = await service.summary(
-        SUPER, "andere", installation_webex=False, installation_mail=False
-    )
+    summary = await service.summary(SUPER, "andere", NO_INSTALLATION)
 
     assert summary.organisation.slug == "andere"

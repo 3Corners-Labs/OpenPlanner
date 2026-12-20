@@ -41,6 +41,12 @@ through every control, 320 px without sideways scroll (which is also 400 % zoom,
 colours with reduced motion and axe, and no content-security-policy or script error in the console
 (ADR 0118 point 10). A new island sets the flag on the pages that show it before it merges.
 
+Those gates see the page as the server rendered it. The call page has states that only its scripts
+reach after the click that joins; `e2e/tests/call-page-states.spec.ts` walks each of them against the
+test double of the video SDK (connecting, the lobby, the call, the call with the chat, the failure,
+left and ended) and runs the same gates there, without "scripts off" (ADR 0123 step 8a). A new state
+of the call page is added to its list.
+
 ## The call page, a third kind of page
 
 Besides the page without scripts and the island page there is one more kind (ADR 0123 point 2):

@@ -10,6 +10,12 @@ in an HTTP header: only the letters A–Z, digits and punctuation, without a spa
 end; the screen refuses another key with a message at the field. The installation's own integrations
 (the Webex Service App) are on **Platform → Integrations** ([more](integrations.md)).
 
+Each card says in one word how its integration stands, in the same words as the overview on
+**Platform → Integrations**: **Own connection**, **Incomplete**, **Through the installation
+(default)** (Webex and email through the installation's Service App or mail server, which stay),
+**Through the installation (for now)** (the contact center, which a later version no longer
+borrows from the installation) or **Not used**. The Webex bot's card only says whether there is a token.
+
 ## Read-only for the organisation's admin
 
 An organisation's admin opens the same screen and sees an overview instead of forms (ADR 0131,
@@ -18,8 +24,8 @@ by colour alone, and what the service uses:
 
 - **Own connection**: the organisation set the connection up itself and it is complete;
 - **Incomplete**: something is stored, but a detail is missing;
-- **Platform default**: the organisation has no connection of its own and uses what the
-  installation offers. What that is, is not shown here;
+- **Through the installation (default)** or **(for now)**: the organisation has no connection of
+  its own and uses what the installation offers. What that is, is not shown here;
 - **Not used**: there is no connection of its own and no default either.
 
 For Webex and the contact center the overview names the services that use the connection, with a
@@ -133,8 +139,8 @@ The card says in a word which connection the organisation uses:
 - **Own connection**: the Service App is stored in full.
 - **Incomplete**: the client secret or the refresh token is missing; the check does not run, and
   the contact center still signs in with its own details.
-- **Through the installation (for now)**: no own connection; the organisation uses the
-  installation's Service App. That works for one more version; after that this fallback ends.
+- **Through the installation (default)**: no own connection; the organisation uses the
+  installation's Service App. An own connection replaces it for this organisation.
 - **Not used**: no own connection and no Service App of the installation.
 
 **What uses this connection** lists what works with it now. A contact center of the kind Webex
@@ -425,6 +431,7 @@ the organisation, the group, the time and a link into the portal: never particip
 
 **Webex space**: create a bot in the Webex developer portal (only the right
 `spark:messages_write`), add the bot to the space, paste the bot's token under **Webex bot** and
-enter the space's id as the address. The token is stored encrypted and never shown again. Step by
+enter the space's id as the address. The token is stored encrypted and never shown again: it reads
+**Set**, and **Replace** opens the input for a new one. Step by
 step, with a group's fallback to its own queue: see
 [Setting up the contact center](contact-center-setup.md), steps 10 and 11.

@@ -41,6 +41,9 @@ Host updater (ADR 0029; run inside the ``web`` container by ``scripts/updater``)
     ``python -m app.cli update-report ID STATUS [REASON]``  record the outcome
     ``python -m app.cli backup-db [NAME] [--prune]``  back up the database, delete old backups
     ``python -m app.cli restore-db NAME``  put a backup back (application stopped)
+    ``python -m app.cli backup-idp NAME``  keep the bundled provider's ``pg_dump`` (standard
+        input) next to backup NAME (ADR 0106 step 5c)
+    ``python -m app.cli restore-idp NAME``  print that dump (standard output) for ``psql``
     ``python -m app.cli maintenance on|off|status [--reason R] [--by host-updater]``
         maintenance mode of the whole installation (ADR 0038)
     ``python -m app.cli webhooks-list``  list every registration: current, stale or foreign
@@ -105,7 +108,13 @@ from app.adapters.bootstrap import (
     write_secrets,
 )
 from app.adapters.clock import SystemClock
-from app.adapters.db.backup import database_backup, database_path
+from app.adapters.db.backup import (
+    backup_directory,
+    backup_provider_dump,
+    database_backup,
+    database_path,
+    read_provider_dump,
+)
 from app.adapters.db.demonstration_stack import IMMEDIATE_FORM, seed_demonstration_stack
 from app.adapters.db.engine import create_engine
 from app.adapters.db.gated_records import write_gated_records
@@ -988,6 +997,56 @@ def _restore(settings: Settings, name: str) -> str:
     return f"restored {name}\n"
 
 
+def _backup_idp(settings: Settings, name: str, dump: bytes) -> str:
+    """Keep the bundled provider's ``pg_dump`` as part of backup ``name`` (ADR 0106 step 5c).
+
+    Raises:
+        ValueError: If ``name`` is not a plain word or ``dump`` was cut short.
+    """
+    backup_provider_dump(backup_directory(settings.database_url), name, dump)
+    return f"provider dump written: {name}\n"
+
+
+def _restore_idp(settings: Settings, name: str) -> bytes:
+    """Return the SQL of backup ``name``'s provider dump, for ``psql`` on the host.
+
+    Raises:
+        FileNotFoundError: If backup ``name`` has no provider dump.
+        ValueError: If ``name`` is not a plain word.
+    """
+    return read_provider_dump(backup_directory(settings.database_url), name)
+
+
+def _provider_dump(settings: Settings, args: argparse.Namespace) -> int:
+    """Run ``backup-idp`` (dump on standard input) or ``restore-idp`` (dump on standard output).
+
+    A dump that is cut short, a missing one or a bad name is a refusal on standard error and
+    exit code 1, never a trace: the updater reads the code, and the names are the updater's own.
+    """
+    verb = "read"  # what was being done when an OSError came: reading or writing, either side
+    try:
+        if args.command == "backup-idp":
+            dump = sys.stdin.buffer.read()
+            verb = "written"
+            sys.stdout.write(_backup_idp(settings, args.name, dump))
+        else:
+            dump = _restore_idp(settings, args.name)
+            verb = "written"
+            sys.stdout.flush()
+            sys.stdout.buffer.write(dump)
+            sys.stdout.buffer.flush()
+    except FileNotFoundError:
+        sys.stderr.write("no provider dump with that name\n")
+        return 1
+    except ValueError as error:
+        sys.stderr.write(f"refused: {error}\n")
+        return 1
+    except OSError as error:  # say which way it failed, without the path
+        sys.stderr.write(f"refused: the dump cannot be {verb} ({error.strerror})\n")
+        return 1
+    return 0
+
+
 async def _listing(
     settings: Settings, client: AuthorizedClient, targets: WebhookTargets
 ) -> Listing:
@@ -1729,6 +1788,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     backup_cmd.add_argument("--prune", action="store_true", help="delete backups older than 24 h")
     restore_cmd = commands.add_parser("restore-db", help="put a backup back (app stopped)")
     restore_cmd.add_argument("name")
+    for command, text in (
+        ("backup-idp", "keep the bundled provider's pg_dump (stdin) next to a backup"),
+        ("restore-idp", "print the provider dump of a backup (stdout), for psql"),
+    ):
+        commands.add_parser(command, help=text).add_argument("name")
     maintenance_cmd = commands.add_parser(
         "maintenance", help="maintenance mode of the whole installation (ADR 0038)"
     )
@@ -1911,6 +1975,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "restore-db":
         sys.stdout.write(_restore(Settings(), args.name))
         return 0
+    if args.command in ("backup-idp", "restore-idp"):
+        return _provider_dump(Settings(), args)
     if args.command == "maintenance":
         sys.stdout.write(asyncio.run(_maintenance(Settings(), args.action, args.reason, args.by)))
         return 0

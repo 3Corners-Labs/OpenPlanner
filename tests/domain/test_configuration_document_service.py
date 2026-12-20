@@ -17,9 +17,11 @@ from app.domain.configuration_document_service import Actor, ConfigurationDocume
 from app.domain.configuration_tree import Entity
 from app.domain.configuration_values import Secret
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.scheduling import Organisation
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import InMemoryUnitOfWork
 from tests.support.admin import SUPER, principal
+from tests.support.flow_documents import group as flow_group
 from tests.support.flow_documents import installation, skill
 from tests.support.flow_documents import organisation as flow_organisation
 
@@ -63,6 +65,7 @@ def build(
     *,
     changes: int = 500,
     issuer_of: object = None,
+    contact_center_available: object = None,
     settings: dict[str, object] | None = None,
     plaintext: bool = False,
 ) -> ConfigurationDocumentService:
@@ -80,6 +83,7 @@ def build(
         max_bytes=lambda: 100_000,
         max_changes=lambda: changes,
         issuer_of=issuer_of,  # type: ignore[arg-type]
+        contact_center_available=contact_center_available,  # type: ignore[arg-type]
         plaintext_export=lambda: plaintext,
     )
 
@@ -604,3 +608,94 @@ async def test_the_plan_of_an_organisation_counts_only_its_own_pools_left_out() 
     platform = await build(unit).plan(HOST, encoded({"format": "openplanner.config/v1"}), None)
 
     assert (scoped.left_out, platform.left_out) == (1, 2)
+
+
+def _queue_team_unit() -> InMemoryUnitOfWork:
+    """Return a unit whose organisation holds a group on its own queue."""
+    team = flow_group("team")
+    team.fields["dispatch_kind"] = "openplanner_queue"
+    unit = InMemoryUnitOfWork()
+    unit.state.organisations[1] = Organisation(1, "Acme", "acme")
+    unit.state.configuration = ConfigurationSnapshot(
+        installation(flow_organisation("acme", team)), Usage(), 0
+    )
+    return unit
+
+
+SWITCH_BACK = {
+    "format": "openplanner.config/v1",
+    "organisations": [
+        {"slug": "acme", "groups": [{"slug": "team", "dispatch_kind": "contact_center"}]}
+    ],
+}
+
+
+async def test_a_document_cannot_switch_a_group_to_the_contact_center_without_a_connection() -> (
+    None
+):
+    # ADR 0043 point 1: the portal's own check, applied to a document as well.
+    unit = _queue_team_unit()
+
+    async def nobody(organisation_id: int) -> bool:
+        return False
+
+    service = build(unit, contact_center_available=nobody)
+
+    planned = await service.plan(HOST, encoded(SWITCH_BACK), None)
+    result = await service.apply(HOST, encoded(SWITCH_BACK), None, None)
+
+    assert [(r.code, r.field) for r in planned.refusals] == [
+        (ErrorCode.CONTACT_CENTER_UNAVAILABLE, "dispatch_kind")
+    ]
+    assert not result.applied
+    assert unit.state.applied_configuration == []
+
+
+async def test_a_document_may_switch_a_group_to_the_contact_center_where_one_is_reachable() -> None:
+    unit = _queue_team_unit()
+
+    async def reachable(organisation_id: int) -> bool:
+        return True
+
+    result = await build(unit, contact_center_available=reachable).apply(
+        HOST, encoded(SWITCH_BACK), None, None
+    )
+
+    assert result.applied, result.plan.refusals
+
+
+async def test_a_group_that_stays_on_the_contact_center_needs_no_connection() -> None:
+    unit = _queue_team_unit()
+    unit.state.configuration.root.children["organisations"][0].children["groups"][0].fields[
+        "dispatch_kind"
+    ] = "contact_center"
+
+    async def nobody(organisation_id: int) -> bool:
+        raise AssertionError("asked although nothing switched")
+
+    renamed = {
+        "format": "openplanner.config/v1",
+        "organisations": [{"slug": "acme", "groups": [{"slug": "team", "name": "Other"}]}],
+    }
+
+    plan = await build(unit, contact_center_available=nobody).plan(HOST, encoded(renamed), None)
+
+    assert plan.ok, plan.refusals
+
+
+async def test_a_connection_that_goes_away_before_the_write_stops_the_switch() -> None:
+    """The apply asks again inside the write lock: the first plan saw a connection, the write
+    does not."""
+    unit = _queue_team_unit()
+    answers = iter([True, False])
+
+    async def goes_away(organisation_id: int) -> bool:
+        return next(answers)
+
+    result = await build(unit, contact_center_available=goes_away).apply(
+        HOST, encoded(SWITCH_BACK), None, None
+    )
+
+    assert not result.applied
+    assert [r.code for r in result.plan.refusals] == [ErrorCode.CONTACT_CENTER_UNAVAILABLE]
+    assert unit.state.applied_configuration == []

@@ -20,11 +20,27 @@ When the refresh token expires soon, a warning at the top of the screen gives th
 a new token before that date, as the runbook describes; otherwise meetings and work items can
 no longer be created.
 
-## Channels
+## Integrations per organisation
 
-A table with one row per organisation shows whether email and SMS are **Configured**, **Secret
-missing** or **Not configured**. The organisation's name leads to its **Integrations** screen,
-where you change them (see [the organisation's Integrations](organisation-integrations.md)).
+A table with one row per organisation shows the state of each service: the **Webex connection**
+(Meetings), the **contact center**, **email**, **SMS** and the **Webex bot** for alerts. The
+state is always written out:
+
+- **Own connection**: the organisation uses its own details, and they are complete.
+- **Incomplete**: details of its own are stored, but something is missing, such as a secret.
+  The contact center then does not hand its tasks to the installation: they wait until the
+  connection is complete.
+- **Through the installation (default)**: the organisation has no Webex connection or no mail
+  server of its own and uses the installation's Service App or mail server. That stays until it
+  has a connection of its own.
+- **Through the installation (for now)**: the organisation has no contact center of its own and
+  uses the installation's. A later version no longer offers this; set up its own contact center
+  before you update.
+- **Not used**: no details of its own and nothing of the installation's to fall back to.
+
+The organisation's name leads to its **Integrations** screen, where you set up and test
+everything (see [the organisation's Integrations](organisation-integrations.md)). Nothing of an
+organisation is changed on this screen.
 
 ## Check the Service App
 

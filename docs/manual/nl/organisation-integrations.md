@@ -11,6 +11,12 @@ aan het begin of eind; het scherm weigert een andere sleutel met een melding bij
 koppelingen van de installatie zelf (de Service App van Webex) staan op **Platform → Koppelingen**
 ([uitleg](integrations.md)).
 
+Elke kaart zegt met een woord hoe het met haar koppeling staat, met dezelfde woorden als het
+overzicht op **Platform → Koppelingen**: **Eigen verbinding**, **Onvolledig**, **Via de installatie
+(standaard)** (Webex en e-mail via de Service App of de mailserver van de installatie, die blijven),
+**Via de installatie (tijdelijk)** (het contactcenter, dat een volgende versie niet meer van de
+installatie leent) of **Niet gebruikt**. De kaart van de Webex-bot zegt alleen of er een token is.
+
 ## Alleen lezen voor de beheerder van de organisatie
 
 De beheerder van een organisatie opent hetzelfde scherm en ziet dan een overzicht, geen
@@ -19,8 +25,8 @@ woorden en niet alleen als kleur, en wat de dienst gebruikt:
 
 - **Eigen verbinding**: de organisatie heeft de koppeling zelf ingericht en ze is compleet;
 - **Onvolledig**: er is iets opgeslagen, maar er ontbreekt een gegeven;
-- **Standaard van het platform**: de organisatie heeft geen eigen koppeling en gebruikt wat de
-  installatie biedt. Wat dat is, staat hier niet;
+- **Via de installatie (standaard)** of **(tijdelijk)**: de organisatie heeft geen eigen koppeling
+  en gebruikt wat de installatie biedt. Wat dat is, staat hier niet;
 - **Niet gebruikt**: er is geen eigen koppeling en ook geen standaard.
 
 Bij Webex en het contactcenter staan de diensten die de koppeling gebruiken, met een verwijzing
@@ -138,8 +144,8 @@ De kaart zegt met een woord welke verbinding de organisatie gebruikt:
 - **Eigen verbinding**: de Service App is compleet opgeslagen.
 - **Onvolledig**: de client secret of het refresh token ontbreekt; de controle draait dan niet, en
   het contactcenter meldt zich nog met zijn eigen gegevens aan.
-- **Via de installatie (tijdelijk)**: geen eigen verbinding; de organisatie gebruikt de Service
-  App van de installatie. Dat kan nog één versie; daarna vervalt deze terugval.
+- **Via de installatie (standaard)**: geen eigen verbinding; de organisatie gebruikt de Service
+  App van de installatie. Een eigen verbinding vervangt die voor deze organisatie.
 - **Niet gebruikt**: geen eigen verbinding en geen Service App van de installatie.
 
 Onder **Wat deze verbinding gebruikt** staat wat er nu mee werkt. Het contactcenter van de soort
@@ -447,5 +453,5 @@ nooit gegevens van deelnemers.
 **Webex-ruimte**: maak in het Webex-ontwikkelaarsportaal een bot aan (alleen het recht
 `spark:messages_write`), voeg de bot toe aan de ruimte, plak het token van de bot bij
 **Webex-bot** en vul het id van de ruimte in als adres. Het token wordt versleuteld bewaard en
-nooit meer getoond. Stap voor stap, met de terugval van een groep naar de eigen wachtrij: zie
+nooit meer getoond: er staat **Ingesteld**, en **Vervangen** opent het veld voor een nieuw token. Stap voor stap, met de terugval van een groep naar de eigen wachtrij: zie
 [Contactcenter inrichten](contact-center-setup.md), stap 10 en 11.

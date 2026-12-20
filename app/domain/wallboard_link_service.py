@@ -8,8 +8,9 @@ The token is 32 random bytes; only its ``sha256`` is stored, and the first reque
 one conditional update, so a link that leaks later is worthless and a replaced screen needs a new
 one. The request then carries a second secret of its own (the session), valid until the link
 expires or is revoked, from the networks the link allows and, when it pins, from the one it
-pinned. A refusal is one deduplicated audit event per link and period; the address that was
-refused is never stored or logged (ADR 0117 point 20, R10).
+pinned. A refusal is one deduplicated audit event per link and period, and the first one of a link
+also a warning system event; the address that was refused is never stored or logged
+(ADR 0117 point 20, R10).
 
 The screen is told only *why* it was refused as a code; the page says it in words. A request for a
 link that does not exist, is used, expired or revoked is refused the same way, so a guess learns
@@ -26,6 +27,7 @@ from app.domain.authorization import Permission, Principal, scope_for
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.networks import NETWORKS_FIELD, pinned_network
 from app.domain.ports import Clock, WallboardLinkStore, WallboardLinkUnitOfWork
+from app.domain.system_log import SystemLog
 from app.domain.wallboard_link import (
     DAYS_FIELD,
     ENABLED_FIELD,
@@ -47,6 +49,10 @@ STARTED = "wallboard.session_started"
 """Audit action of the first use of a link: a screen was opened on a device."""
 REFUSED = "wallboard.session_refused"
 """Audit action of a request refused for its address; at most one per link and period."""
+REFUSAL_ALERT = "wallboard.refusal_alert"
+"""System event of the first refusal of a link, when it is for the address: someone should ask who
+runs the screen. A link refused for another reason first (used up, expired) has had its first
+refusal, so a later address refusal is the audit event ``REFUSED`` only (ADR 0117 point 20)."""
 
 
 @dataclass(frozen=True)
@@ -92,6 +98,7 @@ class WallboardLinkService:
         self,
         uow: WallboardLinkUnitOfWork,
         admin: AdminService,
+        system_log: SystemLog,
         clock: Clock,
         enabled: Callable[[int], bool],
         default_networks: Callable[[int], tuple[str, ...]],
@@ -100,6 +107,7 @@ class WallboardLinkService:
         """Store the collaborators."""
         self._uow = uow
         self._admin = admin
+        self._system_log = system_log
         self._clock = clock
         self._enabled = enabled
         self._defaults = default_networks
@@ -286,6 +294,15 @@ class WallboardLinkService:
             link.group_slug,
             f"link:{link.id}",
         )
+        if refusal in (Refusal.NETWORK, Refusal.PIN) and link.last_refused_at is None:
+            await self._system_log.record(
+                REFUSAL_ALERT,
+                Outcome.FAILURE,
+                group_slug=link.group_slug,
+                organisation_slug=link.organisation_slug,
+                reason=refusal.value,
+                detail=f"link:{link.id}",
+            )
 
     async def _audit_manage(self, principal: Principal, link: WallboardLink, detail: str) -> None:
         """Audit a creation or a revocation: the permission is the action, no token in it."""

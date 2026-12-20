@@ -13,40 +13,27 @@ from starlette.responses import HTMLResponse
 
 from app.admin.authz import AdminContext
 from app.admin.channel_fields import integrations_url
+from app.admin.integration_views import CONNECTION_STATE_LABELS, SERVICE_LABELS, installation_of
 from app.admin.pages import organisation_header
 from app.admin.pages import page as _page
+from app.domain.integration_overview import Service
 from app.domain.integrations_summary import (
-    IntegrationKind,
     IntegrationRow,
     IntegrationsSummary,
     IntegrationsSummaryService,
-    IntegrationState,
 )
 from app.i18n import BoundGettext
 from app.web.locale import RequestLocale
 
-SERVICE_LABELS: dict[IntegrationKind, tuple[str, str]] = {
-    IntegrationKind.WEBEX: ("admin.webex.title", "admin.org_integrations.view.webex_lead"),
-    IntegrationKind.CONTACT_CENTER: (
-        "admin.channels.cc_title",
-        "admin.org_integrations.view.contact_center_lead",
-    ),
-    IntegrationKind.EMAIL: ("admin.channels.email", "admin.org_integrations.view.email_lead"),
-    IntegrationKind.SMS: ("admin.channels.sms", "admin.org_integrations.view.sms_lead"),
-    IntegrationKind.ALERTS: (
-        "admin.alerts.targets.title",
-        "admin.org_integrations.view.alerts_lead",
-    ),
+LEAD_LABELS: dict[Service, str] = {
+    Service.WEBEX: "admin.org_integrations.view.webex_lead",
+    Service.CONTACT_CENTER: "admin.org_integrations.view.contact_center_lead",
+    Service.EMAIL: "admin.org_integrations.view.email_lead",
+    Service.SMS: "admin.org_integrations.view.sms_lead",
+    Service.ALERT_BOT: "admin.org_integrations.view.alerts_lead",
 }
-"""The heading and the one-line explanation of each service."""
-
-STATE_LABELS: dict[IntegrationState, tuple[str, str]] = {
-    IntegrationState.OWN: ("admin.webex.state.own", "success"),
-    IntegrationState.INCOMPLETE: ("admin.webex.state.incomplete", "warning"),
-    IntegrationState.DEFAULT: ("admin.org_integrations.view.state.default", ""),
-    IntegrationState.UNUSED: ("admin.webex.state.unused", ""),
-}
-"""The written label of each state and the chip's tone; the label is the signal, not the colour."""
+"""The one-line explanation of each service; its heading and the states are those of platform
+*Koppelingen* (``integration_views``), so the two pages say the same."""
 
 
 def summary_service(request: Request) -> IntegrationsSummaryService:
@@ -57,12 +44,11 @@ def summary_service(request: Request) -> IntegrationsSummaryService:
 
 def _row(row: IntegrationRow, _: BoundGettext) -> dict[str, object]:
     """Return one service as the template shows it: labels, tone and the groups with a link."""
-    heading, lead = SERVICE_LABELS[row.service]
-    state, tone = STATE_LABELS[row.state]
+    state, tone = CONNECTION_STATE_LABELS[row.state]
     return {
         "key": row.service.value,
-        "title": _(heading),
-        "lead": _(lead),
+        "title": _(SERVICE_LABELS[row.service]),
+        "lead": _(LEAD_LABELS[row.service]),
         "state": _(state),
         "tone": tone,
         "groups": [
@@ -84,12 +70,8 @@ async def summary_page(
     Raises:
         DomainError: ``not_permitted`` or ``organisation_not_found``.
     """
-    wired = request.app.state.integrations
     summary = await summary_service(request).summary(
-        context.principal,
-        org,
-        installation_webex=wired.tokens is not None,
-        installation_mail=bool(request.app.state.settings.smtp_host),
+        context.principal, org, installation_of(request)
     )
     organisation = summary.organisation
     return _page(

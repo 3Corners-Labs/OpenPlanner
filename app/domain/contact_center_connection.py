@@ -8,6 +8,7 @@ field name, never by value. An organisation without a connection uses the instal
 one minor (point 11, ADR 0116).
 
     view(org)   ─► OrganisationConnection | None
+    card(org)   ─► the connection, whether it signs in with Webex, its state (ADR 0131 point 10)
     save(org)   ─► audit ─► sealed record ─► register the address  (a blank secret keeps one;
                                               not when only the allowed networks changed)
     register(org) ─► register the address again (ADR 0131 point 8)
@@ -25,7 +26,7 @@ the change.
 """
 
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from app.domain.admin import AdminService, record_change
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
@@ -38,6 +39,7 @@ from app.domain.contact_center import (
     Registration,
 )
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.integration_overview import Installation, contact_center_state
 from app.domain.networks import NetworkList
 from app.domain.ports import (
     Clock,
@@ -46,10 +48,28 @@ from app.domain.ports import (
     UnitOfWork,
     WebexConnections,
 )
-from app.domain.webex_connection import WebexConnection, signs_in_with_webex
+from app.domain.webex_connection import ConnectionState, WebexConnection, signs_in_with_webex
 from app.domain.webhook_address import AddressState, WebhookTarget, find_target, set_pause
 
 PERMISSION = Permission.INTEGRATIONS_MANAGE
+
+
+@dataclass(frozen=True)
+class ConnectionCard:
+    """What the organisation's contact-center card shows.
+
+    Attributes:
+        stored: The connection without secrets, or ``None``.
+        signed_in_by_webex: A ``webex_cc`` connection signs in with the organisation's complete
+            Webex connection (ADR 0131 point 2), so the card asks for no OAuth fields of its own.
+        state: The card's state, as the platform's overview says it (points 10 and 12).
+    """
+
+    stored: OrganisationConnection | None
+    signed_in_by_webex: bool
+    state: ConnectionState
+
+
 AUDIT_KEY = "contact_center_connection"
 NETWORKS_AUDIT = "allowed_networks"
 """The audit names the field that changed, never the networks (as it does for the secrets)."""
@@ -124,17 +144,22 @@ class ContactCenterConnectionService:
             return None
         return await self._connections.get(organisation_id)
 
-    async def signed_in_by_webex(self, principal: Principal, organisation: str) -> bool:
-        """Return whether a ``webex_cc`` connection signs in with the organisation's Webex one.
-
-        ADR 0131 point 2: the contact center then takes its tokens from that connection, and its
-        card asks for no OAuth fields of its own.
+    async def card(
+        self, principal: Principal, organisation: str, installation: Installation
+    ) -> ConnectionCard:
+        """Return what the organisation's contact-center card shows, under one decision.
 
         Raises:
             DomainError: ``not_permitted`` or ``organisation_not_found``.
         """
         organisation_id = await self._authorize(principal, organisation)
-        return await self._webex_of(organisation_id, ContactCenterKind.WEBEX_CC) is not None
+        stored = await self._connections.get(organisation_id) if self._connections else None
+        webex = await self._webex.get(organisation_id) if self._webex else None
+        return ConnectionCard(
+            stored,
+            signs_in_with_webex(ContactCenterKind.WEBEX_CC, webex),
+            contact_center_state(stored, webex, installation),
+        )
 
     async def _webex_of(
         self, organisation_id: int, kind: ContactCenterKind

@@ -24,7 +24,7 @@ from app.domain.admin import AdminService, require
 from app.domain.audit import AuditEvent, Outcome
 from app.domain.authorization import Permission, Principal, Role, Scope, scope_for
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.login_domains import suffix_conflicts
+from app.domain.login_domains import record_suffix_move, suffix_conflicts
 from app.domain.login_mapping import LOGIN_KEYS, validate_mapping
 from app.domain.organisations import organisation_by_slug
 from app.domain.platform_settings import usable
@@ -431,6 +431,7 @@ class SettingsService:
                 raise DomainError(ErrorCode.IDP_DOMAIN_TAKEN, key)
             old = stored.get(key, spec.default)
             await tx.save_platform_setting(key, value, now, expires)
+            await _suffix_moved(tx, key, old, value, now)
             await tx.bump_settings_version()
             await _audit(tx, now, actor, f"set:{key}:{_text(old)}->{_text(value)}")
 
@@ -464,6 +465,10 @@ class SettingsService:
                 raise DomainError(ErrorCode.SETTING_COMBINATION, present[0])
             for key in present:
                 await tx.delete_platform_setting(key)
+                fallback = self._environment_value(key)
+                await _suffix_moved(
+                    tx, key, stored[key], BY_KEY[key].default if fallback is None else fallback, now
+                )
                 await _audit(tx, now, actor, f"reset:{key}:{_text(stored[key])}")
             await tx.bump_settings_version()
         return True
@@ -515,7 +520,9 @@ class SettingsService:
             raise DomainError(ErrorCode.SETTING_INVALID, key)
         now = self._clock.now()
         async with self._uow.locked() as tx:
+            old = (await tx.platform_settings()).get(key, spec.default)
             await tx.save_platform_setting(key, value, now, None)
+            await _suffix_moved(tx, key, old, value, now)
             await tx.bump_settings_version()
             await _audit(tx, now, actor, f"adopt:{key}:{_text(value)}")
 
@@ -570,6 +577,17 @@ def _class_d(key: str) -> SettingSpec:
     if spec is None or spec.class_ is not SettingClass.ORGANISATION:
         raise DomainError(ErrorCode.SETTING_NOT_EDITABLE, key if spec else None)
     return spec
+
+
+async def _suffix_moved(tx: Transaction, key: str, old: object, new: object, now: datetime) -> None:
+    """Remember the platform suffix a change replaces, and forget one that is current again.
+
+    The suffix stays reserved and routed to the platform provider while accounts carry it
+    (ADR 0106 point 10); the worker lets go of it once none does.
+    """
+    if key != LOGIN_SUFFIX:
+        return
+    await record_suffix_move(tx, str(old), str(new), now)
 
 
 async def _audit(
