@@ -106,7 +106,9 @@ test.describe('a display link and its screen (ADR 0117 point 20)', () => {
 
   /** Switch the organisation's display links on and make one through the form; returns the page that shows its address. */
   async function makeLink(page: Page): Promise<string> {
-    await loginAs(page, 'super', GROUP);
+    // The organisation's own admin: a superuser follows the platform values, so the form would show
+    // the organisation's switch as it was before it was set.
+    await loginAs(page, 'orgadmin', `${ORG}/usage`);
     const origin = new URL(page.url()).origin;
     const switched = await page.request.post(`${ORG}/settings/reporting_wallboard_display_links_enabled`, {
       form: { value: 'true' },
