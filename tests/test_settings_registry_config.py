@@ -12,6 +12,7 @@ import pytest
 from pydantic import AliasChoices, SecretStr
 
 from app.config import Settings
+from app.domain.database_url import DatabaseUrl
 from app.domain.settings_registry import BY_KEY, CLOCK_STYLES, LOG_LEVELS, REGISTRY, Kind
 from app.i18n.dates import ClockStyle
 
@@ -68,7 +69,7 @@ def test_kinds_match_the_annotation(name: str) -> None:
     if expected is not None:
         assert BY_KEY[name].kind is expected
     if BY_KEY[name].kind is Kind.SECRET:
-        assert annotation == SecretStr | None
+        assert annotation in (SecretStr | None, DatabaseUrl)
 
 
 def test_enum_choices_match_the_code() -> None:

@@ -264,8 +264,35 @@ trusts and which timeouts it applies. The portal can only stop trusting an entry
 - *No readable report*: the proxy image predates step 2a or the volume `proxy-status` is
   missing (`docker compose up -d proxy web` creates it). Until then the networks cannot be
   changed in the portal.
-- To take a part out of the portal's hands, set `PROXY_PORTAL_LOCKED=networks`, `timeouts` or
-  `all` in `proxy.env` and restart the proxy; the portal then shows it read-only.
+- To take a part out of the portal's hands, set `PROXY_PORTAL_LOCKED=networks`, `timeouts`,
+  `waf` or `all` in `proxy.env` and restart the proxy; the portal then shows it read-only.
+
+### The WAF (ADR 0129 step 4)
+
+The proxy inspects every request with OWASP Coraza and the Core Rule Set (paranoia level 1).
+Webhooks and the configuration package are not inspected; portal text fields (admin POST
+arguments) and login passwords are not read. `PROXY_MIN_WAF_MODE` in `proxy.env` is the least
+mode (`off`, `detect`, `block`; default `detect`); the portal's `proxy_waf_mode` can raise it to
+`block`.
+
+- *A rule refuses ordinary use (false positive)*: take the rule id from the security log
+  (`proxy.waf.finding`, field `rule_id`) and the page's path class. Until an exclusion is
+  released, set `PROXY_MIN_WAF_MODE=detect` and `PROXY_PORTAL_LOCKED=waf` in `proxy.env` and
+  restart the proxy: findings are still logged, nothing is refused.
+- *Kill switch*: `PROXY_MIN_WAF_MODE=off` with `PROXY_PORTAL_LOCKED=waf`, then restart the proxy.
+  The portal cannot switch the WAF off and cannot override the lock.
+- *`waf.burst` in the audit log*: one caller pseudonym had `waf_burst_findings` findings within
+  `waf_burst_minutes`. To tie it to an address from the edge's own logs, run
+  `docker compose exec web python -m app.cli client-pseudonym ADDRESS` and compare. Block the
+  address at the edge or raise the mode to `block`.
+- Reading findings: one request gives several. Each matching rule is a finding with action
+  `warned`, also in block mode; the anomaly evaluation (rule 949110) adds them up and, in block
+  mode, is the one with action `blocked`, its phase and score. So `waf_burst_findings` counts
+  findings, not requests: the default 30 is about five attack requests.
+- A finding never carries the path, query, headers or body: the proxy's own log encoder
+  (`deploy/proxy/waflog`) keeps the rule, action, severity, attack class, phase, score, the part
+  of the request and the path class. The visitor's address is in the proxy's own log only,
+  and the worker passes it on as a pseudonym.
 
 *Advanced settings* → *System status* → **Address and proxy** shows what the installation
 believes about its own address: the shape (bundled proxy, own reverse proxy, no proxy), the
@@ -346,6 +373,56 @@ own, IPv4 comes first), but an egress firewall on the host must cover IPv6 as we
 (`docs/assurance/hosting.md`, V13.2.5). CI asserts a visitor's IPv6 address on the wire to web
 (`scripts/check-proxy.sh`, `ipv6_client_check`). With a reverse proxy of your own, the same holds
 for its network: it must see and pass on the visitor's address for IPv4 and IPv6 alike.
+
+### Webhooks behind your own proxy or ingress (ADR 0124 point 11)
+
+The platforms call `/webhooks/*` from the internet, without a login. The bundled proxy gives that
+path a rule of its own (`docs/install.md`, *Webhooks*); a proxy, WAF or ingress of your own has to
+keep the same contract. Each point is something the bundled proxy does and `make proxy-check`
+asserts.
+
+1. **Let through `POST /webhooks/*` and nothing else, from outside, when the portal is internal.**
+   Give the webhooks a name of their own (`WEBHOOK_BASE_URL`) and publish only that name; the
+   portal's name answers `/webhooks/*` with 404. Two names behind one listener must not be asked
+   for over each other's handshake (a request's `Host` must be the name its TLS handshake asked
+   for; Caddy's `strict_sni_host`, nginx `ssl_reject_handshake` for names it does not serve,
+   Traefik's host rule per router).
+2. **Hand on the caller's address from a trusted hop.** The application takes the address the
+   server derived from `FORWARDED_ALLOW_IPS` and nothing a caller wrote. Name the hops in front
+   as single addresses, send `X-Forwarded-For` with the caller appended or replaced (never a
+   caller's own value passed through), or speak the PROXY protocol at a layer-4 balancer and end
+   it at the proxy: the application never reads it. Without this a list of networks on a webhook
+   address cannot be evaluated, and every call to such an address is refused (`source_unknown`).
+3. **The size limit: 64 KiB**, on the path, before the body is read in full, and a deadline for
+   reading the body (the application has none of its own).
+4. **No bodies in an access log.** A delivery's body and path are not for a log; log the status
+   and the timing.
+5. **An allow-list at the edge where the edge can do it.** The contact center publishes the
+   addresses its deliveries come from (the tenant's region); the video platform publishes none.
+   The application's own lists per connection are defence in depth, never the only protection.
+6. **Check it with the signed test delivery.** `python -m app.cli webhooks-health`, or *Test
+   delivery* on *Koppelingen*, sends signed test events through `WEBHOOK_BASE_URL` and shows, for
+   each, the address the application saw the call come from. Read it before you rely on a list:
+   it must be the address the chain is meant to keep (this server's own outbound address when the
+   test goes out and in again, a hop of yours when the chain does not hand the caller on). It also
+   asks the portal's name for `/webhooks/webex` with a wrong signature: anything but a 404 there
+   is the portal's name still serving webhooks. A portal name that cannot be reached from this
+   server counts as refusing (an internal name is meant to be), so a typo in `PUBLIC_BASE_URL`
+   hides this check: confirm the name once from outside. The address is the one the application
+   derived, never a forwarded header, and it is shown to anyone who may run the test.
+
+Three set-ups cannot use a list of networks in the application, and the list is refused rather
+than passed:
+
+- **A proxy trusted by a network, not an address** (an ingress whose pods change): any pod in the
+  range could hand the application an address. Pin the ingress as single addresses (the chart's
+  `ingressAddresses`, `docs/kubernetes.md`), or keep the list at the edge.
+- **A content delivery network in front of the proxy.** The caller the proxy sees is the
+  network's address, and listing it would admit every customer of the network. No list belongs
+  there; the signature is the protection, and the network's own rules the rest.
+- **A supplier that calls a public name from a private address** (split DNS). The caller is
+  private while the public address is public, so the application refuses the call as
+  `source_unknown`. Give the supplier the public name, or keep the list at the edge.
 
 ### TLS from a proxy on another machine to web (ADR 0091 point 3)
 

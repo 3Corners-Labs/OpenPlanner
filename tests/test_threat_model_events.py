@@ -65,6 +65,14 @@ CLASSES: dict[str, EventClass] = {
             "tests/api/test_webhooks.py::test_a_flood_of_forged_webhooks_is_one_security_event_per_source",
         ),
     ),
+    "waf": EventClass(
+        "security",
+        ("waf.burst", "proxy.waf.finding"),
+        (
+            "tests/jobs/test_proxy_log.py::test_a_waf_finding_is_logged_with_its_fields_and_the_caller_pseudonym",
+            "tests/jobs/test_proxy_log.py::test_many_findings_of_one_caller_raise_one_security_event",
+        ),
+    ),
     "provider_token": EventClass(
         "security",
         ("webex.token_refresh",),
@@ -127,6 +135,7 @@ PUBLIC, WEBHOOK, TOKEN, LOGIN = "public_refusal", "webhook", "provider_token", "
 OWN_FAILURE = "own_failure"
 ADDRESS = "address"
 DENIED, CHANGE, JOB = "denied", "change", "job"
+WAF = "waf"
 ADMIN = (DENIED, CHANGE)
 
 
@@ -151,7 +160,12 @@ FLOWS: dict[str, Flow] = {
         no_event="public read-only probes without a refusal path; a flood is limited at the "
         "reverse proxy (open decision O7)"
     ),
-    "## Flow: TLS termination (ADR 0030)": Flow((CHANGE, JOB)),
+    "## Flow: TLS termination (ADR 0030)": Flow((CHANGE, JOB, WAF)),
+    "## Flow: an external PostgreSQL database (ADR 0143 step 2)": Flow(
+        no_event="a configuration by the operator and an infrastructure failure, not a caller's "
+        "attack: a refused start-up or a busy lock leaves the existing `database_busy` answer and "
+        "the `database.unreachable` warning, and nobody outside can reach the database directly"
+    ),
     "## Flow: public address and round trip (ADR 0086)": Flow((PUBLIC, ADDRESS)),
     "## Flow: public pages and language choice": Flow((PUBLIC,)),
     # The login callback is one of these routes; a forged one leaves an ``admin.login`` refusal.
@@ -272,6 +286,7 @@ FLOWS: dict[str, Flow] = {
     "## Flow: personal data in the admin portal (ADR 0063)": Flow(ADMIN),
     "## Flow: organisation settings (ADR 0042 step 5)": Flow(ADMIN),
     "## Flow: organisation texts (ADR 0074)": Flow(ADMIN),
+    "## Flow: the platform's own texts and .po files (ADR 0004 §7)": Flow(ADMIN),
     "## Flow: secrets of class C and taking values over (ADR 0042 step 6, §12)": Flow(ADMIN),
     "## Flow: login mapping with a dry run (ADR 0042 step 7, §8)": Flow(ADMIN),
     "## Flow: log destinations (ADR 0085)": Flow(ADMIN),

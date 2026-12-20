@@ -9,14 +9,43 @@ from app.adapters.contact_centers import (
     attributes_json,
     routing,
 )
+from app.adapters.genesys_cloud import DESCRIPTOR as GENESYS_CLOUD
+from app.adapters.webex_calling import DESCRIPTOR as WEBEX_CALLING_CUSTOMER_ASSIST
 from app.adapters.wxcc import DESCRIPTOR
-from app.domain.contact_center import ContactCenterKind
+from app.domain.contact_center import (
+    INTERACTION_KIND,
+    ContactCenterKind,
+    ProviderDescriptor,
+    uncarried,
+)
+from app.domain.interaction import InteractionKind
+
+FOUNDATION_ONLY = {
+    ContactCenterKind.GENESYS_CLOUD: GENESYS_CLOUD,
+    ContactCenterKind.WEBEX_CALLING_CUSTOMER_ASSIST: WEBEX_CALLING_CUSTOMER_ASSIST,
+}
+"""The platforms that have a kind and a descriptor but no adapter yet (ADR 0141, ADR 0145): the
+next one adds one entry here, and its step 3 removes the entry when it registers the descriptor."""
 
 
 def test_every_kind_with_an_adapter_has_its_descriptor() -> None:
-    """Genesys Cloud has a kind and a descriptor, registered by a later step (ADR 0141)."""
-    assert set(DESCRIPTORS) == set(ContactCenterKind) - {ContactCenterKind.GENESYS_CLOUD}
+    assert set(DESCRIPTORS) == set(ContactCenterKind) - set(FOUNDATION_ONLY)
     assert DESCRIPTORS[ContactCenterKind.WEBEX_CC] is DESCRIPTOR
+
+
+@pytest.mark.parametrize(("kind", "descriptor"), FOUNDATION_ONLY.items())
+def test_a_foundation_only_platform_carries_no_work_and_answers_nothing(
+    kind: ContactCenterKind, descriptor: ProviderDescriptor
+) -> None:
+    """No form offers it, no webhook answers for it, no flow on it is ready."""
+    assert descriptor.kind is kind
+    for interaction in InteractionKind:
+        assert uncarried(descriptor.capabilities, interaction, True) == INTERACTION_KIND
+    assert kind not in contact_centers.DESCRIPTORS
+    assert kind not in contact_centers.INBOUND
+    assert kind not in contact_centers.MESSAGES
+    assert contact_centers.inbound(kind.value) is None
+    assert contact_centers.messages(kind.value) is None
 
 
 def test_attributes_round_trip_as_a_sorted_object() -> None:

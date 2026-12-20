@@ -4,6 +4,11 @@
 front, so the capacity check and the insert of a booking can never interleave with another
 writer. ``read()`` uses a deferred ``BEGIN``; in WAL mode readers never wait for writers.
 
+On PostgreSQL (ADR 0143) ``locked()`` takes one advisory lock for the transaction, so writers stay
+serialised database-wide, whatever process or host they run on, and every select-then-insert
+pre-check keeps working. ``read()`` is ``REPEATABLE READ`` and read-only there: one snapshot for the
+request, as SQLite gives it.
+
 All mapping between rows and domain objects lives in this module.
 """
 
@@ -29,7 +34,7 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.adapters.crypto import SecretBox
@@ -73,6 +78,7 @@ from app.adapters.db.models import (
     ClosureNoticeRow,
     ClosureRow,
     DiagnosticModeRow,
+    GlobalTextRow,
     GroupContactCenterRow,
     GroupContactsRow,
     GroupHolidayCalendarRow,
@@ -143,6 +149,12 @@ from app.adapters.db.usage_rollup import UsageRollupQueries
 from app.adapters.db.usage_slots import UsageSlotQueries
 from app.adapters.db.usage_staff import UsageStaffQueries
 from app.adapters.db.wallboard_links import WallboardLinkQueries
+from app.adapters.db.write_lock import (
+    apply_limits,
+    is_lock_timeout,
+    is_postgresql,
+    take_write_lock,
+)
 from app.domain.agenda import ShortfallAcceptance
 from app.domain.agent_term import TERM_KEYS
 from app.domain.audit import (
@@ -1858,6 +1870,23 @@ class SqlTransaction(
         rows = await self._session.scalars(select(OrganisationTextRow))
         return {(row.organisation_id, row.locale, row.key): row.text for row in rows}
 
+    async def get_global_texts(self) -> dict[tuple[str, str], str]:
+        """Return the platform's own texts by ``(locale, key)``."""
+        rows = await self._session.scalars(select(GlobalTextRow))
+        return {(row.locale, row.key): row.text for row in rows}
+
+    async def save_global_text(self, locale: str, key: str, text: str | None) -> None:
+        """Store or, with ``None``, delete the platform's text of a key in a locale."""
+        if text is None:
+            await self._session.execute(
+                delete(GlobalTextRow).where(
+                    GlobalTextRow.locale == locale, GlobalTextRow.key == key
+                )
+            )
+            return
+        await self._session.merge(GlobalTextRow(locale=locale, key=key, text=text))
+        await self._session.flush()
+
     async def get_all_group_terms(self) -> dict[tuple[int, str, str], str]:
         """Return every group's own agent term words by ``(group id, locale, key)``."""
         rows = await self._session.scalars(
@@ -2475,12 +2504,6 @@ class SqlTransaction(
         return row
 
 
-def _is_lock_timeout(exc: OperationalError) -> bool:
-    """Return whether SQLite gave up waiting for the write lock."""
-    message = str(exc.orig).lower()
-    return "database is locked" in message or "database is busy" in message
-
-
 class SqlUnitOfWork:
     """``UnitOfWork`` over an ``AsyncEngine``.
 
@@ -2514,16 +2537,26 @@ class SqlUnitOfWork:
 
     @asynccontextmanager
     async def read(self) -> AsyncIterator[SqlTransaction]:
-        """Open a read transaction (deferred ``BEGIN``)."""
+        """Open a read transaction: a deferred ``BEGIN``; on PostgreSQL ``REPEATABLE READ``."""
         async with AsyncSession(self._engine, expire_on_commit=False) as session:
             async with session.begin():
+                if is_postgresql(self._engine):
+                    await session.connection(
+                        execution_options={
+                            "isolation_level": "REPEATABLE READ",
+                            "postgresql_readonly": True,
+                        }
+                    )
+                    await apply_limits(session)
                 tx = SqlTransaction(session, self._box, self._usage_enabled)
                 yield tx
         self._emit(tx)
 
     @asynccontextmanager
     async def locked(self) -> AsyncIterator[SqlTransaction]:
-        """Open a write transaction with ``BEGIN IMMEDIATE``; commit on success.
+        """Open a write transaction holding the database-wide write lock; commit on success.
+
+        The lock is ``BEGIN IMMEDIATE`` on SQLite and one advisory lock on PostgreSQL.
 
         Raises:
             DomainError: ``database_busy`` if the write lock is not obtained in time.
@@ -2547,11 +2580,12 @@ class SqlUnitOfWork:
 
 @asynccontextmanager
 async def locked_session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
-    """Yield a session whose transaction starts with ``BEGIN IMMEDIATE``; commit on success.
+    """Yield a session whose transaction holds the write lock; commit on success.
 
-    Shared by the unit of work and the job queue, so every writer takes the lock the same way
-    and every write is measured the same way (ADR 0036 point 4): how long it waited for the
-    lock, how long it held the transaction, and whether it gave up (a busy timeout).
+    ``BEGIN IMMEDIATE`` on SQLite, the advisory lock on PostgreSQL. Shared by the unit of work and
+    the job queue, so every writer takes the lock the same way and every write is measured the same
+    way (ADR 0036 point 4): how long it waited for the lock, how long it held the transaction, and
+    whether it gave up (a busy timeout).
 
     Raises:
         DomainError: ``database_busy`` if the write lock is not obtained in time.
@@ -2564,22 +2598,28 @@ async def locked_session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
     try:
         async with engine.connect() as raw:
             started = perf_counter()  # the pool's delay is not the lock's
-            connection = await raw.execution_options(**{BEGIN_MODE_OPTION: "IMMEDIATE"})
+            if is_postgresql(engine):
+                connection = raw
+            else:
+                connection = await raw.execution_options(**{BEGIN_MODE_OPTION: "IMMEDIATE"})
+                connection.sync_connection.info[LOCK_WAIT_INFO] = 0.0  # type: ignore[union-attr]
             info = connection.sync_connection.info  # type: ignore[union-attr]
-            info[LOCK_WAIT_INFO] = 0.0
             async with AsyncSession(bind=connection, expire_on_commit=False) as session:
                 try:
                     async with session.begin():
                         began = True
+                        if is_postgresql(engine):
+                            waited = await take_write_lock(session)
                         yield session
-                except OperationalError as exc:
-                    if _is_lock_timeout(exc):
+                except DBAPIError as exc:
+                    if is_lock_timeout(exc):
                         busy = True
                         raise DomainError(ErrorCode.DATABASE_BUSY) from exc
                     raise
                 finally:
                     finished = perf_counter()  # the lock is released; closing is not its time
-                    waited = float(info.get(LOCK_WAIT_INFO, 0.0))
+                    if not is_postgresql(engine):
+                        waited = float(info.get(LOCK_WAIT_INFO, 0.0))
     finally:
         if started is not None and (began or busy):  # a failed start never held the lock
             total = (finished if finished is not None else perf_counter()) - started

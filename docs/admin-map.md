@@ -44,6 +44,7 @@ forms and reading; a sub-page is `standard` unless the register lists it as wide
 | Advanced settings › Proxy | `/admin/settings/proxy` | `settings.platform.view` | standard | – |
 | Advanced settings › Settings | `/admin/settings/values` | `settings.platform.view` | standard | – |
 | Advanced settings › Configuration package | `/admin/settings/package` | `settings.platform.manage` | standard | – |
+| Advanced settings › Texts | `/admin/settings/texts` | `texts.global.manage` | standard | `/admin/settings/texts/{text_locale}` |
 
 ## Top bar
 
@@ -69,7 +70,7 @@ Side navigation: *Organisations*. A row *Tab › Sub-tab* is a sub-tab of that t
 | Overview › Authentication | `/admin/organisations/{org}/login` | `identity_providers.view` | standard | `/admin/organisations/{org}/login/new`, `/admin/organisations/{org}/login/{idp_key}` |
 | Overview › Configuration | `/admin/organisations/{org}/configuration` | `settings.organisation.manage` | standard | – |
 | Overview › Usage | `/admin/organisations/{org}/usage` | `reports.view` | wide | – |
-| Overview › Integrations | `/admin/organisations/{org}/integrations` | `integrations.manage` | standard | `/admin/organisations/{org}/integrations/contact-center/provisioning` |
+| Overview › Integrations | `/admin/organisations/{org}/integrations` | `integrations.view` | standard | `/admin/organisations/{org}/integrations/contact-center/provisioning` |
 | Participants | `/admin/organisations/{org}/branding` | `branding.manage` | standard | – |
 | Participants › Texts | `/admin/organisations/{org}/texts` | `texts.organisation.manage` | standard | `/admin/organisations/{org}/texts/{text_locale}` |
 | Contact | `/admin/organisations/{org}/contacts` | `organisation.closure` | standard | – |
