@@ -14,7 +14,7 @@ import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const port = Number(process.env.SITE_HOST_PORT ?? 8002);
+const port = Number(process.env.SITE_HOST_PORT || 8002);
 const root = normalize(process.env.SITE_DIST ?? fileURLToPath(new URL('../../site/dist', import.meta.url))).replace(/[\\/]+$/, '');
 const types = {
   '.html': 'text/html; charset=utf-8',

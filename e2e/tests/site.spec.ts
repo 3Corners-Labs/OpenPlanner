@@ -73,6 +73,23 @@ async function open(page: Page, site: SitePage): Promise<void> {
   await expect(page.locator('html.is-js')).toHaveCount(1);
 }
 
+/**
+ * axe on the page once its animations have finished: the confirmation's list fades in over about a second
+ * (`rise`, staggered), and a scan in the middle of the fade reads a colour that is only on its way.
+ */
+async function expectNoAxeViolationsAtRest(page: Page): Promise<void> {
+  // Only those that end: the tour's progress bar and the like repeat for ever.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime ?? Infinity))
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  );
+  await expectNoAxeViolations(page);
+}
+
 /** The demo's day buttons that can be chosen (a closed or full day is disabled). */
 const freeDay = (page: Page) => page.locator('[data-demo-panel] .demo__day:not([disabled])');
 
@@ -111,7 +128,7 @@ for (const site of SITE_PAGES) {
     test('axe: zero violations of WCAG 2.2 AA', async ({ page }) => {
       await open(page, site);
       await expect(page.locator('html')).toHaveAttribute('lang', site.locale);
-      await expectNoAxeViolations(page);
+      await expectNoAxeViolationsAtRest(page);
     });
 
     test('axe: the release list read live from GitHub, and the demo at its last step', async ({ page }) => {
@@ -121,7 +138,7 @@ for (const site of SITE_PAGES) {
       await expect(releases.getByRole('link', { name: 'v9.1.0-rc.3' }).first()).toBeVisible();
       await expect(releases.getByRole('link', { name: 'v9.0.0' }).first()).toBeVisible();
       await bookDemoByKeyboard(page);
-      await expectNoAxeViolations(page);
+      await expectNoAxeViolationsAtRest(page);
     });
 
     test('keyboard: the skip link comes first and the demo books', async ({
@@ -183,7 +200,7 @@ for (const site of SITE_PAGES) {
       await expect(page.locator('[data-tour-toggle]')).toBeHidden();
       await expect(page.locator('[data-tour]')).not.toHaveClass(/is-playing/);
       expect(await page.locator('video[autoplay]').count()).toBe(0);
-      await expectNoAxeViolations(page);
+      await expectNoAxeViolationsAtRest(page);
     });
 
     test('320 px: the content reflows without scrolling sideways (1.4.10)', async ({ page }) => {
@@ -191,7 +208,7 @@ for (const site of SITE_PAGES) {
       await open(page, site);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
-      await expectNoAxeViolations(page);
+      await expectNoAxeViolationsAtRest(page);
     });
 
     test('privacy: no cookie, no storage, no request beyond the page and GitHub', async ({ page, context }) => {
