@@ -1,4 +1,4 @@
-"""The entitlement mismatch count on System status (ADR 0049 step 4a, point 13)."""
+"""The claim block of System status: mismatch count and deprecation (ADR 0049 4a, ADR 0142)."""
 
 from datetime import timedelta
 
@@ -77,3 +77,25 @@ async def test_in_entitlements_mode_there_is_nothing_to_compare(entitled: Site) 
     text = (await entitled.client.get("/admin/settings")).text
 
     assert 'id="claims-heading"' not in text
+
+
+async def test_legacy_mode_is_marked_deprecated_with_the_way_out(site: Site) -> None:
+    part = await _part(site)
+
+    assert "chip--accent" in part
+    assert "OIDC_CLAIM_MODE" in part
+    assert "legacy" in part
+
+
+async def test_shadow_mode_is_marked_deprecated_too(shadow: Site) -> None:
+    part = await _part(shadow)
+
+    assert "chip--accent" in part
+    assert "shadow" in part
+
+
+async def test_the_deprecation_notice_is_in_english_on_the_english_page(site: Site) -> None:
+    part = await _part(site, "en")
+
+    assert "chip--accent" in part
+    assert "OIDC_CLAIM_MODE" in part

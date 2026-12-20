@@ -903,7 +903,9 @@ docker compose exec web python -m app.cli oidc-check --claims /tmp/sample-claims
 
 It prints the mode, every grant and every refused value with its reason.
 
-**Switching over.** `OIDC_CLAIM_MODE` (environment, restart `web`):
+**Switching over.** `OIDC_CLAIM_MODE` (environment, restart `web`). `legacy` and `shadow` are
+deprecated (ADR 0142): System status says so, and they stop working in the release after the
+one that made `entitlements` the default (a host still on them is refused at start from then on):
 
 1. `legacy` (the rollback, and the default before ADR 0049 step 4d): the three claims decide.
    A login whose claims are ambiguous (two roles of one reach while that reach's claim names
