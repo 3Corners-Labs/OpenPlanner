@@ -10,28 +10,22 @@ import pytest
 from app.domain.configuration_values import Secret
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.secret_references import (
+    BUNDLED_CONNECTION_NAME,
     DEFAULT_ATTRIBUTE,
+    DEFAULT_OBJECT,
     PLATFORM_SCOPE,
+    SEALED_SOURCE_NAME,
     SecretField,
     SecretReference,
     SecretStoreError,
-    SecretStoreKind,
     SecretStoreReason,
-    StoreConnection,
+    check_attribute,
+    check_object_name,
     select_attributes,
 )
 from app.domain.secret_resolution import read_references
 from tests.fakes.secret_store import FakeSecretStore
-
-
-def connection(
-    base_path: str = "openplanner/{scope}",
-    address: str = "https://vault.example.nl:8200",
-    mount: str = "secret",
-    name: str = "vault-main",
-) -> StoreConnection:
-    """Return a connection with the usual parts, one of which a test changes."""
-    return StoreConnection(name, SecretStoreKind.VAULT_KV2, address, mount, base_path)
+from tests.support.secret_connections import connection
 
 
 def refused(call: object, field: str) -> None:
@@ -299,3 +293,27 @@ async def test_a_scope_or_object_that_is_not_allowed_is_refused_before_any_read(
             store, connection(), "Acme", {SecretField.EMAIL_CHANNEL: ref("password")}
         )
     assert store.reads == []
+
+
+def test_no_connection_can_be_named_as_the_sealed_source() -> None:
+    refused(lambda: connection(name=SEALED_SOURCE_NAME), "name")
+
+
+def test_only_the_installation_can_make_the_bundled_connection() -> None:
+    refused(lambda: connection(name=BUNDLED_CONNECTION_NAME), "name")
+    refused(lambda: connection(name="vault-main", installed=True), "installed")
+
+    bundled = connection(name=BUNDLED_CONNECTION_NAME, installed=True)
+
+    assert bundled.installed
+    assert bundled.path_for("acme", "smtp") == "openplanner/acme/smtp"
+
+
+def test_every_field_has_a_default_object_and_attribute_that_pass_the_input_rules() -> None:
+    for field in SecretField:
+        assert check_object_name(DEFAULT_OBJECT[field]) == DEFAULT_OBJECT[field]
+        assert check_attribute(DEFAULT_ATTRIBUTE[field]) == DEFAULT_ATTRIBUTE[field]
+
+
+def test_the_defaults_give_each_field_an_object_of_its_own() -> None:
+    assert len(set(DEFAULT_OBJECT.values())) == len(SecretField)

@@ -1427,11 +1427,6 @@ def _config_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser
     add_document_arguments(export_cmd, plan_cmd, apply_cmd)
 
 
-async def _config(settings: Settings, args: argparse.Namespace) -> tuple[str, int]:
-    """Run a ``config`` command; return the report and exit code. Never prints a secret."""
-    return await run_document(settings, args)
-
-
 def _closure_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     """Add ``closure start`` and ``closure lift``, each for one group or one organisation."""
     closure = commands.add_parser("closure", help="emergency closure while nobody can log in")
@@ -1871,7 +1866,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "closure":
         return _closure(Settings(), args)
     if args.command == "config":
-        text, code = asyncio.run(_config(Settings(), args))
+        text, code = asyncio.run(run_document(Settings(), args))
         sys.stdout.write(text)
         return code
     if args.command == "settings" and args.action in ("set", "reset"):

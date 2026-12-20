@@ -84,6 +84,8 @@ ul, ol { padding: 0; margin: 0; }
 .btn--primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--on-accent); }
 .btn--ghost { border-color: transparent; background: transparent; }
 .btn--small { min-height: 2.25rem; padding: .3rem .8rem; font-size: .95rem; }
+/* `.btn` sets display, which would show a button the script hid (the tour's play button under reduced motion). */
+.btn[hidden] { display: none; }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.5rem 0 0; }
 
 /* Header */
@@ -477,7 +479,9 @@ ul, ol { padding: 0; margin: 0; }
 
 /* Enterprise: architecture plate, pillars, scaling steps (on the dark band) */
 .section--dark .small { color: #b7c2cc; }
-.sub { font-size: 1.25rem; margin: 3rem 0 1rem; color: #fff; }
+.sub { font-size: 1.25rem; margin: 3rem 0 1rem; }
+/* White only on the dark band: the same heading sits on the light releases section too (ADR 0116 step 9). */
+.section--dark .sub { color: #fff; }
 .arch { margin: 0; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1.25rem; }
 .arch figcaption { grid-column: 1 / -1; font-size: .9rem; color: #b7c2cc; }
 .arch__layers { display: grid; gap: .4rem; }
