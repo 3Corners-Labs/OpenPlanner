@@ -27,7 +27,6 @@ from app.domain.configuration_changes import (
     RuleContext,
 )
 from app.domain.configuration_document import Document, Mode, Scope, parse_document, to_json
-from app.domain.configuration_package import MIN_PASSPHRASE_LENGTH
 from app.domain.configuration_plan import Plan, plan_document
 from app.domain.configuration_schema import Format
 from app.domain.configuration_tree import Entity, any_field
@@ -36,6 +35,9 @@ from app.domain.configuration_values import Json, Sealed
 from app.domain.configuration_visibility import visible_to
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.ports import Clock, UnitOfWork
+
+MIN_PASSPHRASE_LENGTH = 16
+"""A passphrase protects every secret of a document: a protection, never a setting (ADR 0008)."""
 
 EXPORT_DETAIL = "configuration.export"
 APPLY_DETAIL = "configuration.apply"
@@ -288,8 +290,7 @@ class ConfigurationDocumentService:
     async def plan_document(self, actor: Actor, document: Document) -> Plan:
         """Plan a document that is already read and whose secrets are opened.
 
-        For callers that build a document themselves (a SQLite package converted on read,
-        ADR 0099 point 14); ``plan`` is this after decoding and opening.
+        ``plan`` is this after decoding and opening.
         """
         async with self._uow.read() as tx:
             snapshot = await tx.read_configuration(self._clock.now(), self._locked())
@@ -322,16 +323,11 @@ class ConfigurationDocumentService:
         actor: Actor,
         document: Document,
         plan_hash: str | None,
-        *,
-        confirmed: bool = False,
     ) -> ApplyResult:
         """Apply a document that is already read and whose secrets are opened.
 
         Plans again inside the write lock and writes all or nothing, as ``apply`` does after
-        decoding and opening it. ``confirmed`` stands for a review the caller has no step for: a
-        SQLite package import (ADR 0099 point 14), which is a deliberate replace and was never
-        reviewed; a plan that deletes then needs no reviewed hash. A hash that is given is
-        still checked.
+        decoding and opening it.
 
         Raises:
             DomainError: ``configuration_plan_stale``, ``configuration_too_many_changes``.
@@ -352,7 +348,7 @@ class ConfigurationDocumentService:
             async with self._uow.locked() as tx:
                 snapshot = await tx.read_configuration(self._clock.now(), self._locked())
                 plan = self._plan(actor, document, snapshot)
-                problem = self._problem(plan, first, plan_hash, confirmed=confirmed)
+                problem = self._problem(plan, first, plan_hash)
                 if plan.refusals or problem is not None:
                     result = ApplyResult(plan, None)
                 elif not plan.changes:
@@ -425,9 +421,7 @@ class ConfigurationDocumentService:
             max_changes=self._max_changes(),
         )
 
-    def _problem(
-        self, plan: Plan, first: Plan, plan_hash: str | None, *, confirmed: bool = False
-    ) -> ErrorCode | None:
+    def _problem(self, plan: Plan, first: Plan, plan_hash: str | None) -> ErrorCode | None:
         """Return why an otherwise valid plan may not be written, or ``None``."""
         if len(plan.changes) > self._max_changes():
             return ErrorCode.CONFIGURATION_TOO_MANY_CHANGES
@@ -438,7 +432,7 @@ class ConfigurationDocumentService:
         deletes = any(c.action in (ChangeAction.DELETE, ChangeAction.ARCHIVE) for c in plan.changes)
         if plan.digest != first.digest:
             return ErrorCode.CONFIGURATION_PLAN_STALE
-        if plan_hash is None and deletes and not confirmed:
+        if plan_hash is None and deletes:
             return ErrorCode.CONFIGURATION_PLAN_STALE
         if plan_hash is not None and plan_hash != plan.digest:
             return ErrorCode.CONFIGURATION_PLAN_STALE

@@ -687,7 +687,15 @@
     "prerelease": "release candidate",
     "built": "Deze pagina is gebouwd uit commit {commit}.",
     "no_data": "De releaselijst wordt bij elke bouw uit GitHub ingelezen; in deze lokale bouw is die er niet.",
-    "fresh": "Zodra deze pagina laadt, vraagt je browser GitHub om de actuele releaselijst en om niets anders: geen cookie, geen account, geen opslag. De lijst die in de pagina is ingebouwd zie je als GitHub niet antwoordt."
+    "fresh": "Zodra deze pagina laadt, vraagt je browser GitHub om de actuele releaselijst en om niets anders: geen cookie, geen account, geen opslag. De lijst die in de pagina is ingebouwd zie je als GitHub niet antwoordt.",
+    "support_title": "Eén editie, ondersteuning waar je op kunt plannen",
+    "support": [
+      "Eén editie: één build, EUPL-1.2, gratis voor iedereen. Niets wordt door een licentie aangezet.",
+      "Beveiligingsfixes gelden voor de nieuwste minor en de vorige, vanaf 1.0.0, en staan nooit achter een betaalmuur.",
+      "Een langer venster is een uitgebreide onderhoudslijn, af te spreken per installatie.",
+      "Updates lopen in een venster dat je zelf instelt, of offline vanuit één ondertekende bundel voor een installatie zonder internet.",
+      "Wat te koop is, is werk en risico: beheerde updates, een geteste upgrade-route, een dienstverleningsniveau en een verhuizing tussen hostingmodellen."
+    ]
   },
   "footer": {
     "tagline": "Videoafspraken die in je contact center landen. Open source, privacy vanaf het ontwerp.",
@@ -856,11 +864,6 @@
         "adr": "0046",
         "title": "Medewerkers via SCIM",
         "text": "Medewerkers en rollen uit jullie directory, zonder ze in het portaal over te typen."
-      },
-      {
-        "adr": "0099",
-        "title": "Configuratie als document",
-        "text": "Een hele configuratie vergelijken en toepassen als één JSON-document, eerst met een plan van wat er verandert."
       }
     ],
     "all": "Al het openstaande werk op GitHub"

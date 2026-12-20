@@ -2,13 +2,18 @@ import json
 from datetime import timedelta
 
 from app.adapters.webhooks import (
+    CONTACT_CENTER_ADDRESSES,
+    WEBEX_ADDRESSES,
     WEBEX_INBOUND,
+    WEBEX_PATH,
     WXCC_INBOUND,
+    WXCC_MESSAGES,
     InboundWebhook,
     check_webex,
     check_wxcc,
     parse_webex,
     parse_wxcc,
+    webex_organisation_path,
 )
 from app.domain.calls import EventKind
 from app.domain.contact_center import TaskKind
@@ -201,3 +206,19 @@ def test_a_wxcc_event_is_keyed_for_deduplication() -> None:
     bare = parse_wxcc({"type": "task:ended", "data": {"taskId": "t"}})
     assert bare is not None
     assert bare.event_key == ""
+
+
+def test_every_address_openplanner_builds_is_one_of_its_addresses() -> None:
+    """The registrations' scopes rest on this: another scope's address is never deleted."""
+    webex = [WEBEX_PATH, webex_organisation_path("demo")]
+    contact_center = [
+        *WXCC_INBOUND.paths,
+        WXCC_INBOUND.registered_path,
+        WXCC_INBOUND.organisation_path("demo"),
+        WXCC_MESSAGES.messages_path("demo"),
+    ]
+
+    assert all(WEBEX_ADDRESSES.fullmatch(path) for path in webex)
+    assert all(CONTACT_CENTER_ADDRESSES.fullmatch(path) for path in contact_center)
+    assert not WEBEX_ADDRESSES.fullmatch("/webhooks/webexx")
+    assert not CONTACT_CENTER_ADDRESSES.fullmatch("/webhooks/other")

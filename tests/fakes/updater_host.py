@@ -36,10 +36,8 @@ Behaviour is set through files in ``FAKE_HOST_DIR``:
 - ``cosign-version``: the installed cosign (default v3.1.4, the latest the fake GitHub offers).
 - ``installed``: Debian packages ``dpkg -s`` finds; ``upgradable``: ``apt list --upgradable``.
 - ``docker-key``: the fingerprint of Docker's release key (default the real one).
-- ``config-env``: what ``app.cli config env --out -`` prints (default: a login of four
-  variables); ``fail`` may list ``config-env`` (a wrong passphrase), ``config-import`` (an
-  object in use), ``config-plan`` (a refusal in the plan, ADR 0099) and ``config-apply`` (a
-  stale plan), ``config-passphrase`` (a wrong passphrase for a document); they exit 2 with the
+- ``fail`` may list ``config-plan`` (a refusal in the plan, ADR 0099), ``config-apply`` (a
+  stale plan) and ``config-passphrase`` (a wrong passphrase for a document); they exit 2 with the
   CLI's ``Refused (...)`` or ``REFUSED ...`` lines.
   ``config plan`` prints one change and the plan hash ``PLAN_HASH``; ``config apply`` refuses
   any other ``--plan-hash`` with ``configuration_plan_stale``.
@@ -63,13 +61,6 @@ from pathlib import Path
 WORKER = "worker-container-id"
 WEB = "web-container-id"
 PROJECT = "openplanner"
-CONFIG_ENV = (
-    "OIDC_DISCOVERY_URL=https://idp.example.nl/.well-known/openid-configuration\n"
-    "OIDC_CLIENT_ID=openplanner-admin\n"
-    "OIDC_CLIENT_SECRET=secret-from-the-package\n"
-    "OIDC_SCOPES=openid profile email\n"
-)
-CONFIG_SUMMARY = "configuration imported\norganisations       2\ngroups              3\n"
 PLAN_HASH = "ab" * 32
 PROXY = "proxy-container-id"
 IDP = "idp-container-id"
@@ -140,19 +131,8 @@ def _failing(operation: str) -> int:
 
 
 def _config(args: list[str]) -> int:
-    """Handle ``app.cli config env|import`` as the host's one-off container would."""
-    if args[0] == "env":
-        if _failing("config-env"):
-            print("Refused (configuration_passphrase_wrong).")
-            return 2
-        path = _host() / "config-env"
-        sys.stdout.write(path.read_text() if path.exists() else CONFIG_ENV)
-    elif args[0] == "import":
-        if _failing("config-import"):
-            print("Refused (configuration_object_in_use).")
-            return 2
-        sys.stdout.write(CONFIG_SUMMARY)
-    elif args[0] in ("plan", "apply"):
+    """Handle ``app.cli config plan|apply`` as the web container would."""
+    if args[0] in ("plan", "apply"):
         return _document(args)
     return 0
 

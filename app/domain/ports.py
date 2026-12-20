@@ -51,8 +51,6 @@ from app.domain.channels import ChannelKind, ReminderRule
 from app.domain.checks import Finding, GroupCheck
 from app.domain.closure import Closure
 from app.domain.configuration_changes import Change, ConfigurationSnapshot
-from app.domain.configuration_document import Document
-from app.domain.configuration_package import PackageSummary
 from app.domain.configuration_values import Secret
 from app.domain.connection_health import (
     HealthEntry,
@@ -137,7 +135,11 @@ from app.domain.usage_report_pools import PoolInputs
 from app.domain.usage_rollup import UsageBatch, UsagePruned, UsageState
 from app.domain.usage_staff import StaffCell
 from app.domain.wallboard_link import WallboardLink
-from app.domain.webex_connection import MovePlan, WebexConnection, WebexConnectionChange
+from app.domain.webex_connection import (
+    MovePlan,
+    WebexConnection,
+    WebexConnectionChange,
+)
 from app.domain.webhook_secrets import Sighting, WebhookSecrets
 from app.domain.worker_check import WorkerHeartbeat
 
@@ -441,8 +443,13 @@ class VideoProvider(Protocol):
 class IntegrationChecker(Protocol):
     """Checks a group's integration chain at the platforms (read-only; verify button)."""
 
-    async def check_group(self, group: Group, peers: Sequence[Group]) -> list[Finding] | None:
+    async def check_group(
+        self, group: Group, peers: Sequence[Group], *, organisation: str
+    ) -> list[Finding] | None:
         """Return the findings for ``group``; ``peers`` are its organisation's groups.
+
+        ``organisation`` is the slug of the group's organisation: its own webhook addresses are
+        built from it (ADR 0131 point 13).
 
         ``None`` when no connection reaches the group's organisation: neither the installation's
         Service App nor the organisation's own Webex or contact-center connection (ADR 0131
@@ -617,7 +624,8 @@ class WebexConnections(Protocol):
     """The organisations' own Webex connections, sealed and write-only (ADR 0131 point 1).
 
     The domain sees only ``WebexConnection``: never a secret. The secrets and the access tokens
-    are read by the adapters that sign in with them.
+    are read by the adapters that sign in with them; the secret of the connection's webhook
+    address (point 7) is made inside the adapter and read only by the gate and the registrar.
     """
 
     async def get(self, organisation_id: int) -> WebexConnection | None:
@@ -643,6 +651,59 @@ class WebexConnections(Protocol):
 
         Every step writes only what is missing, so a run that stops half-way is finished by the
         next; the contact-center record keeps its copy for one minor.
+        """
+        ...
+
+    async def webhook_secrets(self, organisation_id: int) -> WebhookSecrets | None:
+        """Return the secrets the organisation's webhook address verifies under, or ``None``.
+
+        For the gate only (point 7): ``None`` without a connection or before its secret is made.
+        """
+        ...
+
+    async def ensure_webhook_secret(self, organisation_id: int, now: datetime) -> bool:
+        """Make the webhook secret of a connection that has none; ``False`` without a connection.
+
+        A connection made by the start-up move, or saved before its address existed, has none.
+        """
+        ...
+
+    async def rotate_webhook_secret(self, organisation_id: int, now: datetime) -> bool:
+        """Replace the webhook secret; the one before keeps verifying for the overlap.
+
+        ``False`` without a connection. As for the contact center (ADR 0124 point 8,
+        ``app.domain.webhook_secrets.rotated`` is the rule).
+        """
+        ...
+
+    async def set_inbound_enabled(self, organisation_id: int, enabled: bool, now: datetime) -> None:
+        """Pause or resume the connection's address (ADR 0124 point 9); nothing else changes."""
+        ...
+
+    async def drop_expired_previous(
+        self, organisation_ids: Sequence[int], now: datetime, overlap: timedelta
+    ) -> int:
+        """Remove the previous secrets whose overlap has ended at ``now``; return how many went."""
+        ...
+
+
+class OrganisationWebhooks(Protocol):
+    """Registers an organisation's own webhooks at the video platform (ADR 0131 point 8).
+
+    It creates and updates registrations at the organisation's own address only, with its own
+    connection: it never deletes one and never touches a registration at another address.
+    """
+
+    async def register_meetings(
+        self, organisation_id: int, organisation: str, hosts: Sequence[str]
+    ) -> Registration:
+        """Register the video platform's webhooks of ``hosts`` at the organisation's address.
+
+        The missing ones are made and the existing ones given the current secret in place, so
+        a registration also heals webhooks that still sign with an older secret. Returns
+        ``NOT_READY`` when there is nothing to register with or for (no complete connection, no
+        secret, no host account), ``REFUSED`` when the platform refused one, ``FAILED`` when it
+        could not be reached.
         """
         ...
 
@@ -919,33 +980,6 @@ class ProxyVolume(Protocol):
 
     def read_report(self) -> str | None:
         """Return the proxy's report as written, or ``None`` when there is none."""
-        ...
-
-
-class ConfigurationTransfer(Protocol):
-    """Reads configuration packages (ADR 0089), SQLite files, for one release (ADR 0099).
-
-    The adapter opens a package with its passphrase, seals its secrets under the
-    installation's key and returns it as a document. It never logs or returns a passphrase or
-    an opened value outside the document's secrets.
-    """
-
-    async def inspect(self, package: bytes, passphrase: str) -> PackageSummary:
-        """Return what ``package`` holds, once ``passphrase`` opens it.
-
-        Raises:
-            DomainError: ``configuration_package_invalid`` for anything that is not a package
-                of the known format; ``configuration_passphrase_wrong``.
-        """
-        ...
-
-    async def to_document(self, package: bytes, passphrase: str) -> tuple[Document, PackageSummary]:
-        """Return the package as a ``replace`` document of the platform, and its summary.
-
-        Raises:
-            DomainError: The codes of ``inspect``; ``configuration_package_version`` when the
-                schema revisions differ; ``integration_not_ready`` without a settings key.
-        """
         ...
 
 

@@ -114,6 +114,8 @@ class ProxyReport:
         trusted_networks: The networks it trusts now.
         locked: What the host keeps to itself (``networks``, ``timeouts``).
         timeouts: Every timeout it applies, with the host's ceiling.
+        protocol_networks: ``PROXY_PROTOCOL_NETWORKS``: the load balancers at layer 4 whose
+            PROXY protocol header names the visitor (step 2b); the host's alone.
     """
 
     written_at: datetime
@@ -125,6 +127,7 @@ class ProxyReport:
     trusted_networks: tuple[str, ...]
     locked: frozenset[str]
     timeouts: tuple[Timeout, ...] = field(default=())
+    protocol_networks: tuple[str, ...] = field(default=())
 
     def locks(self, key: str) -> bool:
         """Whether the host keeps setting ``key`` to itself, so the portal's value is ignored."""
@@ -219,6 +222,7 @@ def read_report(text: str | None) -> ProxyReport | None:
         tuple(pairs.get("trusted_networks", "").split()),
         frozenset(pairs.get("locked", "").split()),
         timeouts,
+        tuple(pairs.get("proxy_protocol_networks", "").split()),
     )
 
 

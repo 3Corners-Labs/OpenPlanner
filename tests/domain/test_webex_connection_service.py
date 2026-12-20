@@ -8,11 +8,17 @@ import pytest
 from app.domain.admin import AdminService
 from app.domain.audit import Source
 from app.domain.booking import Booking, BookingStatus, MeetingRef
+from app.domain.contact_center import Registration
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.webex_connection import GroupLink, MeetingsVia, WebexConnectionChange
+from app.domain.webex_connection import (
+    GroupLink,
+    MeetingsVia,
+    WebexConnectionChange,
+    WebhookRegistration,
+)
 from app.domain.webex_connection_service import MOVED_EVENT, WebexConnectionService
 from tests.fakes.clock import FixedClock
-from tests.fakes.integrations import FakeWebexConnections
+from tests.fakes.integrations import FakeOrganisationWebhooks, FakeWebexConnections
 from tests.fakes.persistence import InMemoryUnitOfWork
 from tests.support.admin import ORG_ADMIN, SUPER, two_organisations
 
@@ -200,3 +206,185 @@ async def test_the_card_names_the_groups_with_video_and_the_meetings_made_elsewh
     assert (unused.via, unused.names_meetings) == (MeetingsVia.NONE, False)
     with pytest.raises(DomainError):
         await service.usage(ORG_ADMIN, "andere", installation=True)
+
+
+# ADR 0131 points 7 and 8: the organisation's own address and its registration.
+
+
+def _with_webhooks(
+    uow: InMemoryUnitOfWork,
+    clock: FixedClock,
+    connections: FakeWebexConnections,
+    registrar: FakeOrganisationWebhooks | None,
+    contact_center: list[str] | None = None,
+) -> WebexConnectionService:
+    async def register_contact_center(principal: object, organisation: str) -> Registration:
+        assert contact_center is not None
+        contact_center.append(organisation)
+        return Registration.REGISTERED
+
+    return WebexConnectionService(
+        uow,
+        clock,
+        AdminService(uow, clock),
+        connections,
+        lambda: registrar,
+        register_contact_center if contact_center is not None else None,
+    )
+
+
+@pytest.mark.parametrize("slug", ["", "nope", "../demo", "DEMO"])
+async def test_the_address_of_an_unknown_organisation_does_not_exist(
+    service: WebexConnectionService, slug: str
+) -> None:
+    target = await service.webhook_target(slug)
+
+    assert not target.found
+    assert target.organisation is None
+
+
+async def test_the_address_exists_only_once_the_secret_is_made(
+    service: WebexConnectionService, connections: FakeWebexConnections, clock: FixedClock
+) -> None:
+    await service.save(SUPER, "demo", CHANGE)
+    connections.secrets.pop(1, None)
+
+    before = await service.webhook_target("demo")
+    await connections.ensure_webhook_secret(1, clock.now())
+    after = await service.webhook_target("demo")
+
+    assert (before.found, before.organisation) == (False, "demo")
+    assert (after.found, after.organisation_id, after.organisation) == (True, 1, "demo")
+    assert after.secrets is not None
+    assert after.inbound_enabled
+
+
+async def test_the_address_pauses_with_the_connection(
+    service: WebexConnectionService, connections: FakeWebexConnections, clock: FixedClock
+) -> None:
+    await service.save(SUPER, "demo", CHANGE)
+    await connections.ensure_webhook_secret(1, clock.now())
+
+    assert await service.set_inbound(SUPER, "demo", enabled=False)
+    assert not await service.set_inbound(SUPER, "demo", enabled=False)
+    paused = await service.webhook_target("demo")
+    assert await service.set_inbound(SUPER, "demo", enabled=True)
+
+    assert not paused.inbound_enabled
+    assert (await service.webhook_target("demo")).inbound_enabled
+
+
+async def test_pause_is_audited_by_name_only_when_it_changes(
+    service: WebexConnectionService, uow: InMemoryUnitOfWork
+) -> None:
+    await service.save(SUPER, "demo", CHANGE)
+
+    await service.set_inbound(SUPER, "demo", enabled=False)
+    await service.set_inbound(SUPER, "demo", enabled=False)
+    await service.set_inbound(SUPER, "demo", enabled=True)
+
+    details = [e.detail for e in uow.state.audit if e.detail.startswith("webex_connection.p")]
+    details += [e.detail for e in uow.state.audit if e.detail == "webex_connection.resume"]
+    assert details == ["webex_connection.pause", "webex_connection.resume"]
+
+
+async def test_pausing_without_a_connection_is_refused(service: WebexConnectionService) -> None:
+    with pytest.raises(DomainError) as refused:
+        await service.set_inbound(SUPER, "demo", enabled=False)
+
+    assert refused.value.field == "webex_connection.connection"
+
+
+async def test_the_hosts_are_the_video_hosts_of_the_organisations_own_groups(
+    service: WebexConnectionService, uow: InMemoryUnitOfWork
+) -> None:
+    uow.state.groups[1] = replace(uow.state.groups[1], video_host_email="Host@Voorbeeld.nl")
+    uow.state.groups[3] = replace(uow.state.groups[1], id=3, slug="demo-twee")
+    uow.state.groups[4] = replace(uow.state.groups[1], id=4, slug="demo-uit", video_host_email=None)
+    uow.state.groups[2] = replace(uow.state.groups[2], video_host_email="other@voorbeeld.nl")
+
+    assert await service.meeting_hosts(SUPER, "demo") == ("host@voorbeeld.nl",)
+
+
+async def test_registering_makes_the_secret_registers_both_and_audits_the_outcome(
+    uow: InMemoryUnitOfWork, clock: FixedClock, connections: FakeWebexConnections
+) -> None:
+    registrar = FakeOrganisationWebhooks()
+    contact_center: list[str] = []
+    service = _with_webhooks(uow, clock, connections, registrar, contact_center)
+    await service.save(SUPER, "demo", CHANGE)
+    connections.secrets.pop(1, None)
+    uow.state.groups[1] = replace(uow.state.groups[1], video_host_email="host@voorbeeld.nl")
+
+    outcome = await service.register_webhooks(SUPER, "demo")
+
+    assert outcome == WebhookRegistration(Registration.REGISTERED, Registration.REGISTERED)
+    assert registrar.calls == [(1, "demo", ("host@voorbeeld.nl",))]
+    assert 1 in connections.secrets
+    assert contact_center == ["demo"]
+    details = [e.detail for e in uow.state.audit if e.detail.startswith("webex_connection.reg")]
+    assert details == [
+        "webex_connection.register_webhooks",
+        "webex_connection.register,outcome:registered",
+    ]
+
+
+async def test_rotating_updates_the_meetings_in_place_and_leaves_the_contact_center(
+    uow: InMemoryUnitOfWork, clock: FixedClock, connections: FakeWebexConnections
+) -> None:
+    registrar = FakeOrganisationWebhooks()
+    contact_center: list[str] = []
+    service = _with_webhooks(uow, clock, connections, registrar, contact_center)
+    await service.save(SUPER, "demo", CHANGE)
+    await connections.ensure_webhook_secret(1, clock.now())
+    first = connections.secrets[1].current
+
+    outcome = await service.rotate_webhook_secret(SUPER, "demo")
+
+    assert outcome == WebhookRegistration(Registration.REGISTERED)
+    assert [call[:2] for call in registrar.calls] == [(1, "demo")]
+    assert connections.secrets[1].previous == first
+    assert contact_center == []
+
+
+async def test_without_a_registrar_nothing_is_registered_but_the_secret_is_made(
+    uow: InMemoryUnitOfWork, clock: FixedClock, connections: FakeWebexConnections
+) -> None:
+    service = _with_webhooks(uow, clock, connections, None)
+    await service.save(SUPER, "demo", CHANGE)
+    connections.secrets.pop(1, None)
+
+    outcome = await service.register_webhooks(SUPER, "demo")
+
+    assert outcome.outcome is Registration.NOT_READY
+    assert 1 in connections.secrets
+
+
+@pytest.mark.parametrize("action", ["register_webhooks", "rotate_webhook_secret"])
+async def test_webhooks_need_a_connection_and_the_right(
+    service: WebexConnectionService, action: str
+) -> None:
+    with pytest.raises(DomainError) as missing:
+        await getattr(service, action)(SUPER, "demo")
+    await service.save(SUPER, "demo", CHANGE)
+    with pytest.raises(DomainError) as denied:
+        await getattr(service, action)(ORG_ADMIN, "demo")
+
+    assert missing.value.field == "webex_connection.connection"
+    assert denied.value.code is ErrorCode.NOT_PERMITTED
+
+
+@pytest.mark.parametrize(
+    ("meetings", "contact_center", "worst"),
+    [
+        (Registration.REGISTERED, None, Registration.REGISTERED),
+        (Registration.UNTOUCHED, Registration.REGISTERED, Registration.REGISTERED),
+        (Registration.REGISTERED, Registration.REPLACED, Registration.REPLACED),
+        (Registration.REFUSED, Registration.FAILED, Registration.FAILED),
+        (Registration.REPLACED, Registration.NOT_READY, Registration.NOT_READY),
+    ],
+)
+def test_the_outcome_of_a_registration_is_the_worst_of_both(
+    meetings: Registration, contact_center: Registration | None, worst: Registration
+) -> None:
+    assert WebhookRegistration(meetings, contact_center).outcome is worst
