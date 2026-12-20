@@ -106,8 +106,8 @@ keep the removed modes would keep the code this ADR removes.
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR accepted | #1064 | merged |
-| 1 | System status marks `legacy` and `shadow` as deprecated, with the release they go in (point 1, N); manual, runbook | #1064 | merged |
+| 0 | ADR accepted | #1076 | merged |
+| 1 | System status marks `legacy` and `shadow` as deprecated, with the release they go in (point 1, N); manual, runbook | #1076 | merged |
 | 2 | Stop using (points 2, 3, 4, 6, 7, 8, 9): refusal at start, code, settings, role form, realms, test fixtures | | planned |
 | 3 | Drop (point 5): migration for the settings rows, `OIDC_CLAIM_MODE` removed from `Settings` with the startup check for a leftover value | | planned |
 
