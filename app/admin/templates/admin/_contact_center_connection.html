@@ -1,4 +1,4 @@
-{#- The organisation's own contact-center connection (ADR 0032 point 9): the API host, the OAuth client and its write-only secrets; the webhook address with its server-made secret. Without a connection the organisation uses the installation's. -#}
+{#- The organisation's own contact-center connection (ADR 0032 point 9): the API host, its sign-in through the Webex connection; the webhook address with its server-made secret. Without a connection the organisation uses the installation's. -#}
 {% from "admin/_address_secret.html" import pause_form, rotate_form, secret_times with context %}
 {% set cc = contact_center %}
 <section class="card" id="contact-center" aria-labelledby="contact-center-heading">
@@ -10,7 +10,7 @@
   {% if not cc.available %}
   <p>{{ _("admin.channels.cc_no_key") }}</p>
   {% else %}
-  {% if cc.signed_in %}<p id="cc-signed-in">{{ _("admin.channels.cc_signed_in") }} <a href="#webex">{{ _("admin.webex.title") }}</a></p>{% endif %}
+  <p id="{% if cc.signed_in %}cc-signed-in{% else %}cc-needs-webex{% endif %}">{{ _("admin.channels.cc_signed_in") if cc.signed_in else _("admin.channels.cc_needs_webex") }} <a href="#webex">{{ _("admin.webex.title") }}</a></p>
   <form method="post" action="{{ base }}/contact-center" novalidate>
     {{ form_body(cc.fields, _("admin.save")) }}
   </form>

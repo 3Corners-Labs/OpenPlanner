@@ -19,6 +19,7 @@ from tests.support.contact_center_site import (
     SUPPLIER,
     SUPPLIER_RANGE,
     _call_from,
+    _card,
     _connect,
     _connections,
     _event,
@@ -68,22 +69,35 @@ async def test_a_refused_field_is_shown_on_the_form(site: Site) -> None:
     assert "Vul een https-adres in met alleen een hostnaam" in refused.text
 
 
-async def test_a_secret_with_a_space_is_refused_at_its_input_never_stored_trimmed(
+async def test_without_a_complete_webex_connection_the_save_is_refused_and_says_so(
     site: Site,
 ) -> None:
-    # The form hands the secret over as typed; this kind's secrets hold no space, so the
-    # domain refuses it instead of the form quietly storing another one.
+    """ADR 0131 step 6: no OAuth field of its own to fall back on, so nothing is stored."""
     _registrar(site)
     await site.login_as(SUPER)
-    refused = await site.client.post(
-        f"{PAGE}/contact-center",
-        data=FORM | {"cc_client_secret": "client-secret-value "},
-        headers=SAME_ORIGIN,
-    )
+
+    refused = await site.client.post(f"{PAGE}/contact-center", data=FORM, headers=SAME_ORIGIN)
+    page = (await site.client.get(PAGE)).text
 
     assert refused.status_code == 422
-    assert 'aria-describedby="cc_client_secret' in refused.text
-    assert await _connections(site).webhook_secret(1, ContactCenterKind.WEBEX_CC) is None
+    assert 'aria-describedby="cc_kind' in refused.text
+    assert await _connections(site).get(1) is None
+    assert 'id="cc-needs-webex"' in page  # the empty card says what it needs first
+
+
+async def test_the_card_says_whether_it_signs_in_with_the_webex_connection(site: Site) -> None:
+    await _connect(site)
+    signed_in = (await site.client.get(PAGE)).text
+    await site.client.post(f"{PAGE}/webex/delete", headers=SAME_ORIGIN)
+
+    waiting = (await site.client.get(PAGE)).text
+
+    assert 'id="cc-signed-in"' in signed_in
+    assert 'id="cc-needs-webex"' not in signed_in
+    assert 'id="cc-needs-webex"' in waiting
+    assert 'id="cc-signed-in"' not in waiting
+    assert 'name="cc_client_secret"' not in waiting
+    assert 'href="#webex"' in waiting
 
 
 async def test_rotating_and_removing_the_connection(site: Site) -> None:
@@ -480,9 +494,9 @@ def _handler(site: Site) -> _Handler:
 async def test_the_card_offers_a_button_that_pauses_and_one_that_resumes(site: Site) -> None:
     await _connect(site)
 
-    running = (await site.client.get(PAGE)).text
+    running = _card((await site.client.get(PAGE)).text)
     await _pause(site, "off")
-    paused = (await site.client.get(PAGE)).text
+    paused = _card((await site.client.get(PAGE)).text)
 
     assert 'name="inbound" value="off"' in running
     assert "Bezorgingen pauzeren</button>" in running

@@ -198,10 +198,9 @@ It deletes only stale registrations at this organisation's own addresses.
 
 Only the superuser sets this. An organisation can connect its own contact center, also when that
 is another environment (tenant) than the installation's. Choose the **Platform**, enter the **API
-address** of your region (https only), the Service App's **Client ID** and its **Client secret**.
-The **Refresh token** is the token the Service App received when your environment's administrator
-authorised it. The secrets are stored encrypted and never shown again; **Replace** opens the input
-for a new secret, and leaving it empty keeps the stored one.
+address** of your region (https only). The contact center signs in with the organisation's
+**Webex** connection (its Service App, client secret and refresh token): complete that first; the
+card says when it is not complete yet.
 
 After saving you see this organisation's **Webhook address**. The contact center reports the
 status of tasks there. OpenPlanner checks every report with a secret the server makes itself;
@@ -219,8 +218,8 @@ and its secrets.
 
 As long as an organisation has no connection of its own, it uses the installation's. That
 fallback goes away in a later version. With an own connection this organisation's tasks go only
-through it; while the client secret or the refresh token is missing, they wait until the
-connection is complete. An API address on this server or in an internal network is refused. The
+through it; while the Webex connection is missing or incomplete, they wait until it is
+complete. An API address on this server or in an internal network is refused. The
 On saving, OpenPlanner registers the webhook address and its secret with the contact center, and
 again after **Make a new webhook secret**. If that fails, the message at the top of the screen
 says so; check the Service App's rights (cjp:config_write), then make a new webhook secret.

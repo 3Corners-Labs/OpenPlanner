@@ -93,7 +93,7 @@ async def test_saving_the_card_registers_again_and_clears_a_failed_state(site: S
 
     saved = await site.client.post(
         f"{PAGE}/contact-center",
-        data=FORM | {"cc_client_secret": "", "cc_refresh_token": ""},
+        data=FORM,
         headers=SAME_ORIGIN,
     )
     card = (await site.client.get(PAGE)).text

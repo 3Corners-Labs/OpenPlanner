@@ -587,7 +587,7 @@ async def save_sms(
 async def save_contact_center(
     request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
 ) -> Response:
-    """Save the organisation's own contact-center connection; blank secrets keep the stored ones."""
+    """Save the organisation's own contact-center connection (it signs in with the Webex one)."""
     form = await forms.read_form(request, locale)
     kind = form.choice("cc_kind", {k.value for k in DESCRIPTORS})
     if kind is not None:
@@ -595,9 +595,7 @@ async def save_contact_center(
             change = ConnectionChange(
                 ContactCenterKind(kind),
                 form.text("cc_api_base_url"),
-                form.text("cc_client_id") or None,
-                client_secret=form.secret("cc_client_secret"),
-                refresh_token=form.secret("cc_refresh_token"),
+                None,
                 allowed_networks_text=form.values.get("cc_allowed_networks"),
             )
             outcome = await connection_service(request).save(context.principal, org, change)

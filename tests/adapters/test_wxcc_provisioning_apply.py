@@ -15,6 +15,7 @@ from structlog.testing import capture_logs
 from app.adapters.contact_center_connections import SealedConnections
 from app.adapters.organisation_dispatch import OrganisationWxcc
 from app.adapters.webex_auth import AuthorizedClient
+from app.adapters.webex_connections import SealedWebexConnections
 from app.adapters.wxcc import BUSINESS_ADDRESS, DESCRIPTOR
 from app.adapters.wxcc_provisioning import DISPLAY_NAMES, WxccWriter, wanted
 from app.domain.contact_center import ConnectionChange, ContactCenterRouting, TaskKind
@@ -30,8 +31,9 @@ from app.domain.contact_center_provisioning import (
     to_create,
 )
 from app.domain.ports import IntegrationError
+from app.domain.webex_connection import WebexConnectionChange
 from tests.fakes.clock import FixedClock
-from tests.fakes.integrations import FakeSecrets
+from tests.fakes.integrations import FakeReports, FakeSecrets
 from tests.fakes.wxcc_config_api import TOKEN, FakeTenant
 from tests.support.domain import NOW
 
@@ -65,6 +67,7 @@ class Organisation:
         self.issued = list(tokens)
         self.secrets = FakeSecrets()
         self.connections = SealedConnections(self.secrets)
+        self.webex = SealedWebexConnections(self.secrets, FakeReports())
         http = httpx.AsyncClient(transport=httpx.MockTransport(self._answer))
         self.wxcc = OrganisationWxcc(
             self.connections,
@@ -73,6 +76,7 @@ class Organisation:
             FixedClock(NOW),
             OAUTH.removesuffix("/access_token"),
             webhook_base=HOOKS,
+            webex=self.webex,
         )
 
     def _answer(self, request: httpx.Request) -> httpx.Response:
@@ -83,8 +87,9 @@ class Organisation:
         return self.tenant.transport().handle_request(request)
 
     async def connect(self, *, message_secret: bool = True) -> str | None:
-        change = ConnectionChange(DESCRIPTOR.kind, EU1, "client", "secret", "refresh")
+        change = ConnectionChange(DESCRIPTOR.kind, EU1, "client")
         await self.connections.save(1, change, NOW)
+        await self.webex.save(1, WebexConnectionChange("client", None, "secret", "refresh"), NOW)
         return await self.connections.make_message_secret(1, NOW) if message_secret else None
 
     async def plan(self) -> tuple[ProvisioningPlan, tuple[Wanted, ...]]:

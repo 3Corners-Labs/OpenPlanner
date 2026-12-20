@@ -9,6 +9,7 @@ import pytest
 
 from app.adapters.contact_center_connections import SealedConnections
 from app.adapters.organisation_dispatch import OrganisationWxcc
+from app.adapters.webex_connections import SealedWebexConnections
 from app.adapters.wxcc import BUSINESS_ADDRESS, CHANNEL, DESCRIPTOR, FLOW
 from app.adapters.wxcc_config import MAX_PAGES, bearer
 from app.adapters.wxcc_provisioning import FLOW_FAMILY, payload, read_inventory, wanted
@@ -23,8 +24,9 @@ from app.domain.contact_center_provisioning import (
     compare,
 )
 from app.domain.ports import IntegrationError
+from app.domain.webex_connection import WebexConnectionChange
 from tests.fakes.clock import FixedClock
-from tests.fakes.integrations import FakeSecrets
+from tests.fakes.integrations import FakeReports, FakeSecrets
 from tests.fakes.wxcc_config_api import TOKEN, FakeTenant
 from tests.support.domain import NOW
 
@@ -300,14 +302,17 @@ async def test_the_organisation_reads_its_tenant_with_its_own_service_app() -> N
     connections = SealedConnections(secrets)
     http = httpx.AsyncClient(transport=httpx.MockTransport(answer))
     webex_api = OAUTH.removesuffix("/access_token")  # the token address is derived from it
-    organisations = OrganisationWxcc(connections, secrets, http, FixedClock(NOW), webex_api)
+    webex = SealedWebexConnections(secrets, FakeReports())
+    organisations = OrganisationWxcc(
+        connections, secrets, http, FixedClock(NOW), webex_api, webex=webex
+    )
 
     assert await organisations.inventory(1) is None
-    await connections.save(1, ConnectionChange(DESCRIPTOR.kind, EU1, "client", "secret"), NOW)
-    assert await organisations.inventory(1) is None  # no refresh token: no token can be had
+    await connections.save(1, ConnectionChange(DESCRIPTOR.kind, EU1, "client"), NOW)
+    assert await organisations.inventory(1) is None  # no Webex connection: no token can be had
     assert seen == []
 
-    await connections.save(1, ConnectionChange(DESCRIPTOR.kind, EU1, "client", None, "r"), NOW)
+    await webex.save(1, WebexConnectionChange("client", None, "s", "r"), NOW)
     inventory = await organisations.inventory(1)
 
     assert isinstance(inventory, Inventory)

@@ -2,14 +2,18 @@
 
 One AES-256-GCM record per organisation in ``integration_credentials`` under
 ``contact-center:{organisation id}`` (``contact_center_credential_name``), holding the kind,
-the API host, the client id and the three secrets: client secret, refresh token and the
-webhook secret this module generates, and the networks the platform's webhooks may come from
-(``allowed_networks``, not secret, ADR 0124 point 3; a record without the field reads as an
-empty list, so records made before it keep working; a field that cannot be read reads as an
-unreadable list, never as an empty one) and whether the address handles its events
-(``inbound_enabled``, the pause of ADR 0124 point 9; a record without the field reads as on, and
-only a stored ``False`` pauses). Nothing of it is readable in the portal:
-``get`` returns ``OrganisationConnection``, which says only whether a secret is set.
+the API host, the client id and the webhook secret this module generates, and the networks the
+platform's webhooks may come from (``allowed_networks``, not secret, ADR 0124 point 3; a record
+without the field reads as an empty list, so records made before it keep working; a field that
+cannot be read reads as an unreadable list, never as an empty one) and whether the address
+handles its events (``inbound_enabled``, the pause of ADR 0124 point 9; a record without the
+field reads as on, and only a stored ``False`` pauses). Nothing of it is readable in the portal:
+``get`` returns ``OrganisationConnection``, which holds no secret.
+
+The record holds no OAuth secret of its own: a ``webex_cc`` connection signs in with the
+organisation's Webex connection (ADR 0131 point 3, contracted in step 6). Records written by
+earlier versions may still hold a ``client_secret`` and a ``refresh_token``; nothing reads them
+and ``drop_oauth_copy`` deletes them, with the access tokens given to them.
 ``webhook_secret`` and ``webhook_secrets`` are for the webhook route and the dispatcher only,
 outside the domain's views.
 
@@ -22,7 +26,7 @@ knows the live overlap.
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from app.adapters.db.credentials import Secrets
@@ -87,23 +91,30 @@ def _tidied(record: dict[str, object], now: datetime) -> dict[str, object]:
     return record
 
 
+COPIED_FIELDS = ("client_secret", "refresh_token")
+"""The OAuth fields that earlier versions kept in a ``webex_cc`` record (ADR 0131 point 3)."""
+
+
+def _holds_copy(record: dict[str, object]) -> bool:
+    """Whether a record is a ``webex_cc`` one that still holds a field of the OAuth copy."""
+    return record.get("kind") == ContactCenterKind.WEBEX_CC.value and any(
+        record.get(name) for name in COPIED_FIELDS
+    )
+
+
 @dataclass(frozen=True)
 class ConnectionCredentials:
-    """An organisation's connection with its OAuth secrets, for its dispatcher only.
+    """An organisation's connection as its dispatcher reads it: where it is and which client.
 
     Attributes:
         kind: The platform.
         api_base_url: The platform's API host.
-        client_id: The OAuth client id.
-        client_secret: The client secret; ``""`` when none is stored.
-        refresh_token: The refresh token; ``""`` when none is stored.
+        client_id: The OAuth client id: the one of the organisation's Webex connection.
     """
 
     kind: ContactCenterKind
     api_base_url: str
     client_id: str
-    client_secret: str = field(repr=False)
-    refresh_token: str = field(repr=False)
 
 
 class SealedConnections:
@@ -136,8 +147,6 @@ class SealedConnections:
             ContactCenterKind(str(record["kind"])),
             str(record["api_base_url"]),
             str(record["client_id"]),
-            has_client_secret=bool(record.get("client_secret")),
-            has_refresh_token=bool(record.get("refresh_token")),
             webhook_secret_at=time_of(record.get("webhook_secret_at")),
             has_previous_webhook_secret=bool(record.get(PREVIOUS_KEY)),
             allowed_networks=networks,
@@ -175,7 +184,7 @@ class SealedConnections:
         return await self._store.update(name, change, now)
 
     async def save(self, organisation_id: int, change: ConnectionChange, now: datetime) -> None:
-        """Store the connection; a ``None`` secret keeps the stored one.
+        """Store the connection; ``None`` allowed networks keep the stored list.
 
         A new connection gets its webhook secret at once, so its address works from the start;
         a changed API host or client id gets a new one, so a subscription the previous tenant
@@ -200,13 +209,6 @@ class SealedConnections:
             }
             if change.allowed_networks is not None:
                 record["allowed_networks"] = list(change.allowed_networks)
-            if change.client_secret is not None:
-                record["client_secret"] = change.client_secret
-            if change.refresh_token is not None:
-                record["refresh_token"] = change.refresh_token
-            if change.drop_own_secrets:
-                record.pop("client_secret", None)
-                record.pop("refresh_token", None)
             if moved:
                 record.pop("registration", None)
             if moved or not record.get("webhook_secret"):
@@ -321,6 +323,30 @@ class SealedConnections:
         await self._store.delete(contact_center_credential_name(organisation_id))
         await self._store.delete(organisation_tokens_name(organisation_id))
 
+    async def has_oauth_copy(self, organisation_id: int) -> bool:
+        """Whether a ``webex_cc`` record still holds a client secret or a refresh token."""
+        record = await self._record(organisation_id)
+        return record is not None and _holds_copy(record)
+
+    async def drop_oauth_copy(self, organisation_id: int, now: datetime) -> None:
+        """Delete a ``webex_cc`` record's client secret and refresh token, and its old tokens.
+
+        The access tokens come first: a run that stops in between is finished by the next, which
+        still finds the fields. Every other field of the record stays, and another kind's record
+        is left alone.
+        """
+        record = await self._record(organisation_id)
+        if record is None or not _holds_copy(record):
+            return
+        await self._store.delete(organisation_tokens_name(organisation_id))
+
+        def apply(stored: dict[str, object] | None) -> dict[str, object] | None:
+            if stored is None or not _holds_copy(stored):
+                return None
+            return {k: v for k, v in stored.items() if k not in COPIED_FIELDS}
+
+        await self._change(organisation_id, apply, now)
+
     async def credentials(self, organisation_id: int) -> ConnectionCredentials | None:
         """Return what the dispatcher needs to act for the organisation; for the adapter only."""
         record = await self._record(organisation_id)
@@ -330,8 +356,6 @@ class SealedConnections:
             ContactCenterKind(str(record["kind"])),
             str(record["api_base_url"]),
             str(record["client_id"]),
-            str(record.get("client_secret") or ""),
-            str(record.get("refresh_token") or ""),
         )
 
     async def webhook_secret(self, organisation_id: int, kind: ContactCenterKind) -> str | None:

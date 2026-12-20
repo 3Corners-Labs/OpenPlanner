@@ -208,10 +208,9 @@ gaan). Dat verwijdert alleen verouderde registraties op de eigen adressen van de
 
 Alleen de superuser stelt dit in. Een organisatie kan haar eigen contactcenter koppelen, ook als
 dat een andere omgeving (tenant) is dan die van de installatie. Kies het **Platform**, vul het
-**API-adres** van uw regio in (alleen https), de **Client-ID** van de Service App en het
-**Clientgeheim**. Het **Refresh-token** is het token dat de Service App kreeg toen de beheerder
-van uw omgeving haar toestemming gaf. De geheimen worden versleuteld bewaard en nooit meer
-getoond; **Vervangen** opent het veld voor een nieuw geheim, en zonder invoer blijft het bewaarde geheim staan.
+**API-adres** van uw regio in (alleen https). Het contactcenter meldt zich aan met de
+**Webex**-verbinding van de organisatie (haar Service App, clientgeheim en refresh-token): maak
+die eerst compleet; de kaart zegt het als dat nog niet zo is.
 
 Na het opslaan ziet u het **Webhookadres** van deze organisatie. Het contactcenter meldt daar de
 status van taken. OpenPlanner controleert elke melding met een geheim dat de server zelf maakt;
@@ -229,7 +228,7 @@ wist de koppeling en haar geheimen.
 
 Zolang een organisatie geen eigen koppeling heeft, gebruikt zij de koppeling van de installatie.
 Die terugval verdwijnt in een volgende versie. Met een eigen koppeling gaan de taken van deze
-organisatie alleen via die koppeling; ontbreekt het clientgeheim of het refresh-token, dan wachten
+organisatie alleen via die koppeling; ontbreekt de Webex-verbinding of is zij niet compleet, dan wachten
 ze tot de koppeling compleet is. Een API-adres op deze server of in een intern netwerk wordt
 geweigerd. Bij het opslaan meldt OpenPlanner het webhookadres met het geheim aan bij het contactcenter,
 en opnieuw na **Nieuw webhookgeheim maken**. Lukt dat niet, dan zegt de melding bovenaan het

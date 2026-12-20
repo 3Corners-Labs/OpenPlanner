@@ -24,6 +24,7 @@ _SHARED: Mapping[str, str] = {
 _OWN: Mapping[str, Mapping[str, tuple[str, str]]] = {
     CONNECTION_FIELD: {
         "allowed_networks": ("cc_allowed_networks", "admin.form.error.cc_allowed_networks"),
+        "webex_connection": ("cc_kind", "admin.form.error.cc_webex_needed"),
     },
     WEBEX_FIELD: {
         "missing_client_secret": ("wx_client_secret", "admin.form.error.wx_secret_needed"),

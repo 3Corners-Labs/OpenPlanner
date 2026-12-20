@@ -61,9 +61,7 @@ async def _webhooks(
     if contact_center:
         await connections.save(
             1,
-            ConnectionChange(
-                ContactCenterKind.WEBEX_CC, "https://api.wxcc-eu2.cisco.com", "cc", "s", "r"
-            ),
+            ConnectionChange(ContactCenterKind.WEBEX_CC, "https://api.wxcc-eu2.cisco.com", "cc"),
             NOW,
         )
     sign_in = OrganisationWxcc(connections, secrets, http, FixedClock(NOW), WEBEX, webex=own)

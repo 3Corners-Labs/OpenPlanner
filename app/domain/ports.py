@@ -798,6 +798,17 @@ class ContactCenterConnections(Protocol):
         """Remove the organisation's connection and its secrets."""
         ...
 
+    async def has_oauth_copy(self, organisation_id: int) -> bool:
+        """Whether the record still holds the OAuth copy of older versions (ADR 0131 step 6)."""
+        ...
+
+    async def drop_oauth_copy(self, organisation_id: int, now: datetime) -> None:
+        """Delete the record's client secret and refresh token and the access tokens given them.
+
+        Every other field of the record stays; a record that has none is left alone.
+        """
+        ...
+
     async def paused(self, organisation_ids: Sequence[int]) -> dict[int, ContactCenterKind]:
         """Return, of ``organisation_ids``, those whose address is paused, with their platform.
 

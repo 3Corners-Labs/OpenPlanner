@@ -1494,10 +1494,13 @@ organisation's contact center is `webex_cc`.
 - At start-up the `web` process copies the OAuth fields of every `webex_cc` contact-center
   record without a Webex connection into one, with the tokens already issued, once, audited as
   `integration.moved`. A failure logs `webex.move_failed` and is tried again at the next start;
-  the contact center keeps signing in with its own copy meanwhile. The next minor stops
-  reading that copy.
-- A contact center signs in with the connection only once it is complete (both secrets); until
-  then it keeps its own OAuth fields.
+  the contact center keeps signing in with its own copy meanwhile. The next minor (ADR 0131
+  step 6) stops reading that copy and deletes it at start-up, audited as
+  `integration.contracted`; a failure of the move or the deletion logs `webex.contract_failed`
+  and is tried again at the next start.
+- A `webex_cc` contact center signs in only with the organisation's complete Webex connection
+  (both secrets). Until it is complete the contact center holds its tasks; it never falls back
+  to an OAuth field of its own, and the contact-center card asks for the Webex connection.
 - A new client id or API host is another Service App: the card asks for both secrets again and
   drops the tokens and the last check of the previous one. A renewed refresh token for the same
   client is taken up on save. Removing the connection deletes both records and the last check;

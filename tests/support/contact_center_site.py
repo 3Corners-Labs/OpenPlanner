@@ -22,10 +22,21 @@ PAGE = "/admin/organisations/demo/integrations"
 FORM = {
     "cc_kind": "webex_cc",
     "cc_api_base_url": "https://api.wxcc-eu1.cisco.com",
-    "cc_client_id": "C0ffee-client",
-    "cc_client_secret": "client-secret-value",
-    "cc_refresh_token": "refresh-token-value",
 }
+
+WEBEX = {
+    "wx_client_id": "C0ffee-client",
+    "wx_client_secret": "client-secret-value",
+    "wx_refresh_token": "refresh-token-value",
+    "wx_api_base_url": "",
+}
+"""The organisation's Webex connection: a ``webex_cc`` contact center signs in with it."""
+
+
+def _card(page: str) -> str:
+    """Return the contact center's card of ``page``: the Webex card has the same buttons."""
+    start = page.index('id="contact-center"')
+    return page[start : page.index("\n</section>", start)]
 
 
 def _connections(site: Site) -> SealedConnections:
@@ -46,6 +57,8 @@ def _registrar(
 async def _connect(site: Site) -> None:
     _registrar(site)
     await site.login_as(SUPER)
+    webex = await site.client.post(f"{PAGE}/webex", data=WEBEX, headers=SAME_ORIGIN)
+    assert webex.status_code == 303
     saved = await site.client.post(f"{PAGE}/contact-center", data=FORM, headers=SAME_ORIGIN)
     assert saved.status_code == 303
     assert "done=contact_center_registered" in saved.headers["location"]
@@ -76,8 +89,8 @@ ADDRESS = "/webhooks/contact-center/webex_cc/demo"
 
 
 async def _save_networks(site: Site, text: str, **form: str) -> httpx.Response:
-    """Save the card with only the allowed networks changed (secrets left blank: they are kept)."""
-    data = FORM | {"cc_client_secret": "", "cc_refresh_token": ""} | {"cc_allowed_networks": text}
+    """Save the card with only the allowed networks changed (the connection stays as it is)."""
+    data = FORM | {"cc_allowed_networks": text}
     return await site.client.post(f"{PAGE}/contact-center", data=data | form, headers=SAME_ORIGIN)
 
 

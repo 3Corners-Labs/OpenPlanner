@@ -15,7 +15,7 @@ from app.domain.contact_center import ConnectionChange, ContactCenterKind, Regis
 from tests.support.configuration_fixtures import NOW, SOURCE_BOX
 
 WXCC = ContactCenterKind.WEBEX_CC
-CHANGE = ConnectionChange(WXCC, "https://api.wxcc-eu1.cisco.com", "client", "cs", "rt")
+CHANGE = ConnectionChange(WXCC, "https://api.wxcc-eu1.cisco.com", "client")
 
 
 async def test_concurrent_writers_of_different_fields_all_keep_their_change(

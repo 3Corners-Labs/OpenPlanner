@@ -11,9 +11,9 @@ from tests.fakes.integrations import FakeSecrets
 from tests.support.domain import NOW
 
 WXCC = ContactCenterKind.WEBEX_CC
-CHANGE = ConnectionChange(
-    WXCC, "https://api.wxcc-eu1.cisco.com", "client", "client-secret", "refresh-token"
-)
+CHANGE = ConnectionChange(WXCC, "https://api.wxcc-eu1.cisco.com", "client")
+COPY = {"client_secret": "client-secret", "refresh_token": "refresh-token"}
+"""What older versions kept in a ``webex_cc`` record besides its client id."""
 
 
 async def test_one_record_holds_the_connection_and_a_generated_webhook_secret() -> None:
@@ -23,29 +23,23 @@ async def test_one_record_holds_the_connection_and_a_generated_webhook_secret() 
     await connections.save(1, CHANGE, NOW)
 
     record = secrets.values["contact-center:1"]
-    assert record["client_secret"] == "client-secret"
-    assert record["refresh_token"] == "refresh-token"
+    assert "client_secret" not in record
+    assert "refresh_token" not in record
     assert len(str(record["webhook_secret"])) >= 32  # WxCC wants 32–256 characters
     shown = await connections.get(1)
     assert shown is not None
     assert shown.webhook_secret_at == NOW
-    assert "client-secret" not in repr(shown)
 
 
-async def test_a_blank_secret_keeps_the_stored_one_and_the_webhook_secret_stays() -> None:
+async def test_a_save_keeps_the_webhook_secret_of_the_same_tenant() -> None:
     secrets = FakeSecrets()
     connections = SealedConnections(secrets)
     await connections.save(1, CHANGE, NOW)
     webhook = secrets.values["contact-center:1"]["webhook_secret"]
 
-    await connections.save(
-        1, ConnectionChange(WXCC, "https://api.wxcc-eu1.cisco.com", "client"), NOW
-    )
+    await connections.save(1, CHANGE, NOW)
 
-    record = secrets.values["contact-center:1"]
-    assert record["client_secret"] == "client-secret"
-    assert record["refresh_token"] == "refresh-token"
-    assert record["webhook_secret"] == webhook  # same tenant: the address keeps its secret
+    assert secrets.values["contact-center:1"]["webhook_secret"] == webhook
 
 
 async def test_rotating_replaces_the_webhook_secret_and_does_nothing_without_a_connection() -> None:
@@ -113,7 +107,7 @@ async def test_the_allowed_networks_live_in_the_sealed_record_beside_the_other_f
     connections = SealedConnections(secrets)
     networks = ("8.8.8.0/24", "2001:4860:4860::/48")
     change = ConnectionChange(
-        WXCC, CHANGE.api_base_url, "client", "s", "r", allowed_networks_text="\n".join(networks)
+        WXCC, CHANGE.api_base_url, "client", allowed_networks_text="\n".join(networks)
     )
 
     await connections.save(1, change, NOW)
@@ -262,16 +256,63 @@ async def test_only_a_stored_false_pauses(stored: object) -> None:
     assert shown.inbound_enabled
 
 
-async def test_taking_another_client_from_the_webex_connection_drops_the_own_secrets() -> None:
-    """ADR 0131: the record never keeps secrets of a Service App its client id no longer names."""
+async def test_credentials_name_the_tenant_and_the_client_never_a_secret() -> None:
     secrets = FakeSecrets()
     connections = SealedConnections(secrets)
     await connections.save(1, CHANGE, NOW)
+    secrets.values["contact-center:1"] |= COPY
 
-    taken = ConnectionChange(WXCC, CHANGE.api_base_url, "webex-client", drop_own_secrets=True)
-    await connections.save(1, taken, NOW)
+    found = await connections.credentials(1)
 
-    record = secrets.values["contact-center:1"]
-    assert record["client_id"] == "webex-client"
-    assert "client_secret" not in record
-    assert "refresh_token" not in record
+    assert found is not None
+    assert (found.kind, found.api_base_url, found.client_id) == (
+        WXCC,
+        CHANGE.api_base_url,
+        "client",
+    )
+    assert "client-secret" not in repr(found)
+    assert not hasattr(found, "client_secret")
+
+
+async def test_the_oauth_copy_is_found_and_deleted_with_its_tokens_and_nothing_else() -> None:
+    """ADR 0131 point 3 (step 6): only the copy goes; the rest of the record stays."""
+    secrets = FakeSecrets()
+    connections = SealedConnections(secrets)
+    await connections.save(1, CHANGE, NOW)
+    secrets.values["contact-center:1"] |= COPY
+    secrets.values["contact-center-tokens:1"] = {"access_token": "old"}
+    before = dict(secrets.values["contact-center:1"])
+
+    assert await connections.has_oauth_copy(1)
+    await connections.drop_oauth_copy(1, NOW)
+
+    after = secrets.values["contact-center:1"]
+    assert after == {k: v for k, v in before.items() if k not in COPY}
+    assert "contact-center-tokens:1" not in secrets.values
+    assert not await connections.has_oauth_copy(1)
+
+
+async def test_dropping_the_copy_twice_or_without_a_record_changes_nothing() -> None:
+    secrets = FakeSecrets()
+    connections = SealedConnections(secrets)
+    assert not await connections.has_oauth_copy(1)
+    await connections.drop_oauth_copy(1, NOW)
+    assert secrets.values == {}
+
+    await connections.save(1, CHANGE, NOW)
+    clean = dict(secrets.values["contact-center:1"])
+    await connections.drop_oauth_copy(1, NOW)
+
+    assert secrets.values["contact-center:1"] == clean
+
+
+async def test_a_record_of_another_kind_keeps_its_fields() -> None:
+    secrets = FakeSecrets()
+    connections = SealedConnections(secrets)
+    await connections.save(1, CHANGE, NOW)
+    secrets.values["contact-center:1"] |= COPY | {"kind": "genesys_cloud"}
+
+    assert not await connections.has_oauth_copy(1)
+    await connections.drop_oauth_copy(1, NOW)
+
+    assert secrets.values["contact-center:1"]["client_secret"] == "client-secret"

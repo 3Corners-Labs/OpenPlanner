@@ -307,6 +307,10 @@ class FakeContactCenterConnections:
         self.message_secrets_held: dict[int, WebhookSecrets] = {}
         """The secrets of the message address per organisation, once made."""
         self.message_makes = 0
+        self.copies: set[int] = set()
+        """Organisations whose record still holds the OAuth copy of older versions."""
+        self.dropped: list[int] = []
+        """The organisations whose copy was deleted, in order."""
 
     async def get(self, organisation_id: int) -> OrganisationConnection | None:
         shown = self.connections.get(organisation_id)
@@ -332,10 +336,6 @@ class FakeContactCenterConnections:
             change.kind,
             change.api_base_url,
             change.client_id,
-            has_client_secret=bool(change.client_secret)
-            or (not change.drop_own_secrets and bool(old and old.has_client_secret)),
-            has_refresh_token=bool(change.refresh_token)
-            or (not change.drop_own_secrets and bool(old and old.has_refresh_token)),
             webhook_secret_at=old.webhook_secret_at if old else now,
             allowed_networks=(
                 NetworkList(change.allowed_networks)
@@ -402,6 +402,13 @@ class FakeContactCenterConnections:
 
     async def delete(self, organisation_id: int) -> None:
         self.connections.pop(organisation_id, None)
+
+    async def has_oauth_copy(self, organisation_id: int) -> bool:
+        return organisation_id in self.copies
+
+    async def drop_oauth_copy(self, organisation_id: int, now: datetime) -> None:
+        self.copies.discard(organisation_id)
+        self.dropped.append(organisation_id)
 
     async def paused(self, organisation_ids: Sequence[int]) -> dict[int, ContactCenterKind]:
         return {

@@ -17,7 +17,9 @@ from tests.support.contact_center_site import (
     STRANGER,
     SUPPLIER,
     SUPPLIER_RANGE,
+    WEBEX,
     _call_from,
+    _card,
     _connect,
     _pause,
     _save_networks,
@@ -81,7 +83,7 @@ async def test_the_card_says_what_was_last_accepted_and_refused_and_counts_per_r
     site.clock.advance(timedelta(minutes=1))
     await _send(site, SUPPLIER, 3, secret=FORGED)
 
-    card = (await site.client.get(PAGE)).text
+    card = _card((await site.client.get(PAGE)).text)
 
     assert "Geziene bezorgingen" in card
     assert "Laatst geaccepteerd" in card
@@ -121,7 +123,7 @@ async def test_the_card_shows_words_never_codes_and_needs_no_script(site: Site) 
 async def test_a_fresh_card_says_nothing_has_been_seen_yet(site: Site) -> None:
     await _connect(site)
 
-    card = (await site.client.get(PAGE)).text
+    card = _card((await site.client.get(PAGE)).text)
 
     assert card.count("Geen gezien sinds dit proces startte") == 2
     assert "Geen aanroepen in dit venster." in card
@@ -136,7 +138,7 @@ async def test_the_counts_start_again_with_the_next_window_but_the_last_times_st
     await _send(site, SUPPLIER, 1, secret=FORGED)
 
     site.clock.advance(WINDOW)
-    card = (await site.client.get(PAGE)).text
+    card = _card((await site.client.get(PAGE)).text)
 
     assert "Geen aanroepen in dit venster." in card
     assert card.count("Geen gezien sinds dit proces startte") == 0  # the last times stay
@@ -149,7 +151,7 @@ async def test_the_card_shows_the_faults_of_single_calls_by_kind(site: Site) -> 
 
     assert await _send(site, SUPPLIER, 2) == [403, 403]
 
-    card = (await site.client.get(PAGE)).text
+    card = _card((await site.client.get(PAGE)).text)
     assert "Het vertrouwen in de proxy is ruimer dan losse hosts" in card
     assert _row(card, "Het vertrouwen in de proxy is ruimer dan losse hosts") == "2"
 
@@ -326,7 +328,7 @@ async def test_the_events_dropped_while_paused_are_counted_on_the_card(site: Sit
     await _send(site, SUPPLIER, 3)
     await _send(site, SUPPLIER, 2, secret=FORGED)  # refused as ever, not "dropped"
 
-    card = (await site.client.get(PAGE)).text
+    card = _card((await site.client.get(PAGE)).text)
     assert _row(card, "Gecontroleerd, weggegooid tijdens de pauze") == "3"
     assert _row(card, "Geweigerd: handtekening klopt niet") == "2"
     assert "Geaccepteerd en verwerkt</th>" not in card  # nothing was accepted
@@ -384,6 +386,7 @@ async def test_an_administrator_of_one_organisation_sees_nothing_of_another(site
     """Not the card, not the counts, not the paused state on the status screens."""
     await _connect(site)
     other = "/admin/organisations/andere/integrations"
+    await site.client.post(f"{other}/webex", data=WEBEX, headers=SAME_ORIGIN)
     saved = await site.client.post(f"{other}/contact-center", data=FORM, headers=SAME_ORIGIN)
     assert saved.status_code == 303
     await _pause(site, "off", org="andere")

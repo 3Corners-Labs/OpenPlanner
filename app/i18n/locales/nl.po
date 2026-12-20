@@ -11471,7 +11471,7 @@ msgid "admin.channels.cc_title"
 msgstr "Contactcenter"
 
 msgid "admin.channels.cc_lead"
-msgstr "De koppeling van deze organisatie met haar eigen contactcenter: het platform, het API-adres en de OAuth-client. Taken van de diensten van deze organisatie gaan via deze koppeling."
+msgstr "De koppeling van deze organisatie met haar eigen contactcenter: het platform en het API-adres. Het contactcenter meldt zich aan met de Webex-verbinding van deze organisatie. Taken van de diensten van deze organisatie gaan via deze koppeling."
 
 msgid "admin.channels.cc_fallback"
 msgstr "Zolang hier niets is ingesteld, gebruikt deze organisatie de koppeling die voor de hele installatie is ingesteld."
@@ -11488,24 +11488,6 @@ msgstr "API-adres"
 
 msgid "admin.channels.cc_api_base_url_hint"
 msgstr "Het API-adres van uw regio, bijvoorbeeld https://api.wxcc-eu1.cisco.com. Alleen https."
-
-msgid "admin.channels.cc_client_id"
-msgstr "Client-ID"
-
-msgid "admin.channels.cc_client_id_hint"
-msgstr "De client-ID van de Service App in de tenant van deze organisatie."
-
-msgid "admin.channels.cc_client_secret"
-msgstr "Clientgeheim"
-
-msgid "admin.channels.cc_client_secret_hint"
-msgstr "Het clientgeheim van de Service App. Wordt versleuteld bewaard en nooit meer getoond."
-
-msgid "admin.channels.cc_refresh_token"
-msgstr "Refresh-token"
-
-msgid "admin.channels.cc_refresh_token_hint"
-msgstr "Het refresh-token dat de Service App kreeg toen de beheerder van uw tenant haar toestemming gaf. Wordt versleuteld bewaard en nooit meer getoond."
 
 msgid "admin.channels.cc_webhook"
 msgstr "Webhookadres"
@@ -15651,7 +15633,7 @@ msgid "admin.webex.remove"
 msgstr "Webex-verbinding verwijderen"
 
 msgid "admin.channels.cc_signed_in"
-msgstr "Het contactcenter meldt zich aan met de Webex-verbinding van deze organisatie; client ID en geheimen staan daar:"
+msgstr "Het contactcenter meldt zich aan met de Webex-verbinding van deze organisatie; client-ID en geheimen staan daar:"
 
 msgid "admin.done.webex_not_ready"
 msgstr "De controle is niet gedaan: de Webex-verbinding mist de client secret of het refresh token."
@@ -16441,3 +16423,12 @@ msgstr "Certificaatcontrole"
 
 msgid "log.event.staff.suspended_inactive"
 msgstr "Medewerker geschorst na lange afwezigheid"
+
+msgid "admin.channels.cc_needs_webex"
+msgstr "Het contactcenter meldt zich aan met de Webex-verbinding van deze organisatie. Maak die verbinding eerst compleet; zonder haar kan deze koppeling niet worden opgeslagen en wachten de taken:"
+
+msgid "admin.form.error.cc_webex_needed"
+msgstr "Maak eerst de Webex-verbinding van deze organisatie compleet: het contactcenter meldt zich daarmee aan."
+
+msgid "audit.event.integration_contracted"
+msgstr "Eigen OAuth-gegevens van het contactcenter verwijderd"

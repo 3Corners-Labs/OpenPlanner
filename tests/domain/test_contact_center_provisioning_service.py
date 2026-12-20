@@ -100,7 +100,7 @@ def uow() -> InMemoryUnitOfWork:
 def connections() -> FakeContactCenterConnections:
     fake = FakeContactCenterConnections()
     fake.connections[1] = OrganisationConnection(
-        WXCC, "https://api.wxcc-eu2.cisco.com", "client", True, True, NOW
+        WXCC, "https://api.wxcc-eu2.cisco.com", "client", NOW
     )
     return fake
 

@@ -5,8 +5,9 @@ from datetime import timedelta
 import pytest
 
 from app.domain.admin import AdminService
+from app.domain.audit import SYSTEM_ACTOR
 from app.domain.contact_center import ConnectionChange, ContactCenterKind, Registration
-from app.domain.contact_center_connection import ContactCenterConnectionService
+from app.domain.contact_center_connection import CONTRACTED_EVENT, ContactCenterConnectionService
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.integration_overview import Installation
 from app.domain.networks import NetworkList
@@ -30,9 +31,7 @@ def change(**overrides: object) -> ConnectionChange:
     values: dict[str, object] = {
         "kind": WXCC,
         "api_base_url": HOST,
-        "client_id": "C0ffee-client",
-        "client_secret": "client-secret-value",
-        "refresh_token": "refresh-token-value",
+        "client_id": None,  # the one of the organisation's Webex connection
     }
     values.update(overrides)
     return ConnectionChange(**values)  # type: ignore[arg-type]
@@ -41,6 +40,15 @@ def change(**overrides: object) -> ConnectionChange:
 @pytest.fixture
 def connections() -> FakeContactCenterConnections:
     return FakeContactCenterConnections()
+
+
+@pytest.fixture
+def webex() -> FakeWebexConnections:
+    """Both organisations have a complete Webex connection: a ``webex_cc`` one signs in with it."""
+    held = FakeWebexConnections()
+    for organisation_id in (1, 2):
+        held.connections[organisation_id] = WebexConnection("webex-client", None, True, True)
+    return held
 
 
 @pytest.fixture
@@ -54,10 +62,11 @@ def registering(
     clock: FixedClock,
     connections: FakeContactCenterConnections,
     registrar: FakeOrganisationDispatchers,
+    webex: FakeWebexConnections,
 ) -> ContactCenterConnectionService:
     """A service whose registrar answers ``registered`` and remembers every call."""
     return ContactCenterConnectionService(
-        uow, clock, AdminService(uow, clock), connections, lambda: registrar
+        uow, clock, AdminService(uow, clock), connections, lambda: registrar, webex
     )
 
 
@@ -68,10 +77,13 @@ def uow() -> InMemoryUnitOfWork:
 
 @pytest.fixture
 def service(
-    uow: InMemoryUnitOfWork, clock: FixedClock, connections: FakeContactCenterConnections
+    uow: InMemoryUnitOfWork,
+    clock: FixedClock,
+    connections: FakeContactCenterConnections,
+    webex: FakeWebexConnections,
 ) -> ContactCenterConnectionService:
     return ContactCenterConnectionService(
-        uow, clock, AdminService(uow, clock), connections, lambda: None
+        uow, clock, AdminService(uow, clock), connections, lambda: None, webex
     )
 
 
@@ -83,27 +95,28 @@ async def test_a_connection_is_kept_and_its_audit_names_fields_not_values(
     shown = await service.view(SUPER, "demo")
 
     assert shown is not None
-    assert (shown.kind, shown.api_base_url, shown.client_id) == (WXCC, HOST, "C0ffee-client")
-    assert shown.has_client_secret
-    assert shown.has_refresh_token
+    assert (shown.kind, shown.api_base_url, shown.client_id) == (WXCC, HOST, "webex-client")
     [event] = [e for e in uow.state.audit if "contact_center_connection" in e.detail]
-    assert event.detail == (
-        "contact_center_connection.save,kind:webex_cc,client_secret,refresh_token"
-    )
-    assert "client-secret-value" not in event.detail
+    assert event.detail == "contact_center_connection.save,kind:webex_cc"
 
 
-async def test_a_new_connection_needs_a_client_secret(
-    service: ContactCenterConnectionService, uow: InMemoryUnitOfWork
+async def test_a_new_connection_needs_the_organisations_complete_webex_connection(
+    uow: InMemoryUnitOfWork,
+    clock: FixedClock,
+    connections: FakeContactCenterConnections,
+    webex: FakeWebexConnections,
 ) -> None:
-    with pytest.raises(DomainError) as refused:
-        await service.save(SUPER, "demo", change(client_secret=None))
-    assert refused.value.field == "contact_center_connection.client_secret"
+    """ADR 0131 point 3 (step 6): there is no OAuth field of its own to fall back on."""
+    service = _with_webex(uow, clock, connections, webex)
 
-    await service.save(SUPER, "demo", change())
-    await service.save(SUPER, "demo", change(client_secret=None, refresh_token=None))
+    for held in ({}, {1: WebexConnection("webex-client", None, True, False)}):
+        webex.connections = held
+        with pytest.raises(DomainError) as refused:
+            await service.save(SUPER, "demo", change())
+        assert refused.value.field == "contact_center_connection.webex_connection"
 
-    assert uow.state.audit[-1].detail == "contact_center_connection.save,kind:webex_cc"
+    assert connections.connections == {}
+    assert not [e for e in uow.state.audit if "contact_center_connection" in e.detail]
 
 
 async def test_rotating_makes_a_new_webhook_secret(
@@ -189,8 +202,6 @@ async def test_without_a_settings_key_nothing_can_be_kept(
         ("api_base_url", "https://2130706433"),
         ("api_base_url", "https://0x7f000001"),
         ("client_id", "has space"),
-        ("client_secret", "two words"),
-        ("refresh_token", "x" * 4097),
     ],
 )
 def test_the_fields_are_checked_and_the_refusal_names_only_the_field(
@@ -203,12 +214,15 @@ def test_the_fields_are_checked_and_the_refusal_names_only_the_field(
 
 
 async def test_saving_and_rotating_register_the_address_and_audit_the_outcome(
-    uow: InMemoryUnitOfWork, clock: FixedClock, connections: FakeContactCenterConnections
+    uow: InMemoryUnitOfWork,
+    clock: FixedClock,
+    connections: FakeContactCenterConnections,
+    webex: FakeWebexConnections,
 ) -> None:
     """ADR 0032 CC-4d: the platform is told at once; its answer is audited, never undone."""
     registrar = FakeOrganisationDispatchers(outcome=Registration.REFUSED)
     service = ContactCenterConnectionService(
-        uow, clock, AdminService(uow, clock), connections, lambda: registrar
+        uow, clock, AdminService(uow, clock), connections, lambda: registrar, webex
     )
 
     saved = await service.save(SUPER, "demo", change())
@@ -288,7 +302,7 @@ async def test_the_allowed_networks_are_kept_canonical_and_audited_by_name_only(
     assert shown is not None
     assert shown.allowed_networks == NetworkList(("8.8.8.0/24",))
     assert uow.state.audit[-1].detail == (
-        "contact_center_connection.save,kind:webex_cc,client_secret,refresh_token,allowed_networks"
+        "contact_center_connection.save,kind:webex_cc,allowed_networks"
     )
     assert "8.8.8" not in " ".join(e.detail for e in uow.state.audit)
 
@@ -298,11 +312,9 @@ async def test_a_save_without_the_field_keeps_the_list_and_an_empty_one_clears_i
 ) -> None:
     await service.save(SUPER, "demo", change(allowed_networks_text=SUPPLIER_TEXT))
 
-    await service.save(SUPER, "demo", change(client_secret=None, refresh_token=None))
+    await service.save(SUPER, "demo", change())
     kept = await service.view(SUPER, "demo")
-    await service.save(
-        SUPER, "demo", change(client_secret=None, refresh_token=None, allowed_networks_text="")
-    )
+    await service.save(SUPER, "demo", change(allowed_networks_text=""))
     cleared = await service.view(SUPER, "demo")
 
     assert kept is not None
@@ -363,7 +375,7 @@ async def test_changing_the_networks_alone_neither_makes_a_new_secret_nor_regist
     outcome = await registering.save(
         SUPER,
         "demo",
-        change(client_secret=None, refresh_token=None, allowed_networks_text=SUPPLIER_TEXT),
+        change(allowed_networks_text=SUPPLIER_TEXT),
     )
 
     after = await registering.view(SUPER, "demo")
@@ -388,7 +400,7 @@ async def test_a_record_without_a_webhook_secret_takes_the_normal_path_for_a_lis
     outcome = await registering.save(
         SUPER,
         "demo",
-        change(client_secret=None, refresh_token=None, allowed_networks_text=SUPPLIER_TEXT),
+        change(allowed_networks_text=SUPPLIER_TEXT),
     )
 
     assert outcome is Registration.REGISTERED
@@ -404,9 +416,7 @@ async def test_an_unreadable_stored_list_is_replaced_by_saving_a_list_or_an_empt
     assert shown is not None
     assert shown.allowed_networks == NetworkList(unreadable=True)
 
-    outcome = await registering.save(
-        SUPER, "demo", change(client_secret=None, refresh_token=None, allowed_networks_text="")
-    )
+    outcome = await registering.save(SUPER, "demo", change(allowed_networks_text=""))
 
     after = await registering.view(SUPER, "demo")
     assert outcome is Registration.UNTOUCHED  # it differed from the unreadable list: a change
@@ -415,26 +425,18 @@ async def test_an_unreadable_stored_list_is_replaced_by_saving_a_list_or_an_empt
 
 
 async def test_the_networks_with_another_field_still_register_again(
-    registrar: FakeOrganisationDispatchers, registering: ContactCenterConnectionService
+    registrar: FakeOrganisationDispatchers,
+    registering: ContactCenterConnectionService,
+    webex: FakeWebexConnections,
 ) -> None:
     await registering.save(SUPER, "demo", change())
 
-    new_secret = await registering.save(
-        SUPER, "demo", change(client_secret="other-secret", allowed_networks_text=SUPPLIER_TEXT)
-    )
-    new_client = await registering.save(
-        SUPER,
-        "demo",
-        change(client_id="Other-client", client_secret=None, allowed_networks_text=""),
-    )
-    nothing_new = await registering.save(
-        SUPER,
-        "demo",
-        change(client_id="Other-client", client_secret=None, allowed_networks_text=""),
-    )
+    webex.connections[1] = WebexConnection("other-client", None, True, True)
+    new_client = await registering.save(SUPER, "demo", change(allowed_networks_text=SUPPLIER_TEXT))
+    nothing_new = await registering.save(SUPER, "demo", change())
 
-    assert (new_secret, new_client, nothing_new) == (Registration.REGISTERED,) * 3
-    assert len(registrar.registered) == 4
+    assert (new_client, nothing_new) == (Registration.REGISTERED,) * 2
+    assert len(registrar.registered) == 3
 
 
 async def test_the_webhook_target_carries_the_connections_own_list(
@@ -490,7 +492,7 @@ async def test_a_save_leaves_the_pause_as_it_is(
     await registering.save(SUPER, "demo", change())
     await registering.set_inbound(SUPER, "demo", enabled=False)
 
-    await registering.save(SUPER, "demo", change(client_secret="other-secret"))
+    await registering.save(SUPER, "demo", change(allowed_networks_text="8.8.8.0/24"))
 
     shown = await registering.view(SUPER, "demo")
     assert shown is not None
@@ -587,38 +589,51 @@ def _with_webex(
     )
 
 
-async def test_without_a_complete_webex_connection_a_client_id_is_needed(
-    uow: InMemoryUnitOfWork, clock: FixedClock, connections: FakeContactCenterConnections
+async def test_an_incomplete_webex_connection_does_not_take_over_the_sign_in(
+    uow: InMemoryUnitOfWork,
+    clock: FixedClock,
+    connections: FakeContactCenterConnections,
+    webex: FakeWebexConnections,
 ) -> None:
-    """ADR 0131 point 2: an incomplete Webex connection does not take over the sign-in."""
-    webex = FakeWebexConnections()
+    """ADR 0131 point 2: the card then asks for the Webex connection to be completed first."""
     webex.connections[1] = WebexConnection("webex-client", None, True, False)
     service = _with_webex(uow, clock, connections, webex)
 
-    with pytest.raises(DomainError) as refused:
-        await service.save(SUPER, "demo", change(client_id=None))
+    card = await service.card(SUPER, "demo", INSTALLATION)
 
-    assert refused.value.field == "contact_center_connection.client_id"
-    assert not (await service.card(SUPER, "demo", INSTALLATION)).signed_in_by_webex
+    assert not card.signed_in_by_webex
 
 
-async def test_a_complete_webex_connection_gives_its_client_and_another_drops_own_secrets(
-    uow: InMemoryUnitOfWork, clock: FixedClock, connections: FakeContactCenterConnections
+async def test_a_new_service_app_at_the_webex_connection_is_a_changed_client_here_too(
+    uow: InMemoryUnitOfWork,
+    clock: FixedClock,
+    connections: FakeContactCenterConnections,
+    webex: FakeWebexConnections,
 ) -> None:
-    webex = FakeWebexConnections()
     service = _with_webex(uow, clock, connections, webex)
     await service.save(SUPER, "demo", change())
-    webex.connections[1] = WebexConnection("webex-client", None, True, True)
+    webex.connections[1] = WebexConnection("other-client", None, True, True)
 
-    await service.save(
-        SUPER, "demo", change(client_id=None, client_secret=None, refresh_token=None)
-    )
+    await service.save(SUPER, "demo", change())
 
-    stored = connections.connections[1]
-    assert stored.client_id == "webex-client"
-    assert not stored.has_client_secret
-    assert not stored.has_refresh_token
+    assert connections.connections[1].client_id == "other-client"
     assert (await service.card(SUPER, "demo", INSTALLATION)).signed_in_by_webex
+
+
+async def test_a_stored_connection_without_a_complete_webex_connection_is_incomplete(
+    uow: InMemoryUnitOfWork,
+    clock: FixedClock,
+    connections: FakeContactCenterConnections,
+    webex: FakeWebexConnections,
+) -> None:
+    service = _with_webex(uow, clock, connections, webex)
+    await service.save(SUPER, "demo", change())
+    webex.connections.pop(1)
+
+    card = await service.card(SUPER, "demo", INSTALLATION)
+
+    assert card.state is ConnectionState.INCOMPLETE
+    assert not card.signed_in_by_webex
 
 
 async def test_the_state_follows_the_stored_connection_and_names_no_unknown_organisation(
@@ -630,8 +645,38 @@ async def test_the_state_follows_the_stored_connection_and_names_no_unknown_orga
     card = await service.card(SUPER, "demo", INSTALLATION)
     assert card.state is ConnectionState.OWN
     assert card.stored is not None
-    assert not card.signed_in_by_webex
+    assert card.signed_in_by_webex
 
     with pytest.raises(DomainError) as refused:
         await service.card(SUPER, "nowhere", INSTALLATION)
     assert refused.value.code is ErrorCode.ORGANISATION_NOT_FOUND
+
+
+async def test_the_contraction_deletes_the_oauth_copy_once_and_audits_it(
+    service: ContactCenterConnectionService,
+    connections: FakeContactCenterConnections,
+    uow: InMemoryUnitOfWork,
+) -> None:
+    """ADR 0131 point 3 (step 6): the record stops carrying the copy of older versions."""
+    await service.save(SUPER, "demo", change())
+    await service.save(SUPER, "andere", change())
+    connections.copies.add(1)
+
+    first = await service.contract_oauth_copies()
+    again = await service.contract_oauth_copies()
+
+    assert (first, again) == (1, 0)
+    assert connections.dropped == [1]
+    [event] = [e for e in uow.state.audit if e.action == CONTRACTED_EVENT]
+    assert (event.actor, event.organisation) == (SYSTEM_ACTOR, "demo")
+    assert 1 in connections.connections  # the connection itself stays
+
+
+async def test_the_contraction_without_a_settings_key_does_nothing(
+    uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    service = ContactCenterConnectionService(
+        uow, clock, AdminService(uow, clock), None, lambda: None
+    )
+
+    assert await service.contract_oauth_copies() == 0

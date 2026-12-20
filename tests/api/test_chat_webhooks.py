@@ -120,7 +120,7 @@ async def _site(
         assert group is not None
         connections = FakeContactCenterConnections()
         connections.connections[group.organisation_id] = OrganisationConnection(
-            ContactCenterKind.WEBEX_CC, "https://api.test", "client", True, True, NOW
+            ContactCenterKind.WEBEX_CC, "https://api.test", "client", NOW
         )
         if message_secrets is not None:
             connections.message_secrets_held[group.organisation_id] = message_secrets

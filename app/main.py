@@ -1019,12 +1019,15 @@ def create_app(
             await app.state.update_service.note_running(settings.app_version, settings.app_commit)
         except Exception as exc:  # an old schema without the table must not stop the start
             structlog.get_logger().warning("updates.version_note_failed", error=type(exc).__name__)
-        # ADR 0131 point 3 (expand): a webex_cc contact center's Service App becomes the
-        # organisation's Webex connection, once. Until it has, the record's own copy is used.
+        # ADR 0131 point 3 (contract, step 6): a webex_cc contact center signs in with the
+        # organisation's Webex connection only. A record that an earlier start did not move yet
+        # is moved first, so nothing is lost; then the record's own OAuth copy is deleted. A
+        # failure of the move stops the deletion: the copy stays and the next start tries again.
         try:
             await app.state.webex_connection_service.move_contact_center_fields()
-        except Exception as exc:  # the contact center keeps signing in with its own copy
-            structlog.get_logger().warning("webex.move_failed", error=type(exc).__name__)
+            await app.state.contact_center_connection_service.contract_oauth_copies()
+        except Exception as exc:  # the copy stays; the next start tries again
+            structlog.get_logger().warning("webex.contract_failed", error=type(exc).__name__)
         if agent_api is not None:
             for name in (
                 "api_access",

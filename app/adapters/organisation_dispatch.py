@@ -4,12 +4,10 @@ ADR 0032 point 9 and ADR 0131 point 2.
 
 An organisation with a connection of its own gets a ``WxccTasks`` on its own API host, signed
 in with its own Service App. Who signs in is resolved once per call, as a ``ServiceAppSignIn``:
-
-- a ``webex_cc`` connection of an organisation whose Webex connection is complete signs in with
-  that one (ADR 0131 points 2-3, ``signs_in_with_webex``): its client, its refresh token, its
-  access tokens under ``webex_tokens_name`` and its own Webex host when it has one;
-- otherwise the contact-center record's own OAuth fields, with its access tokens under
-  ``organisation_tokens_name``, at the installation's Webex host.
+the organisation's Webex connection (ADR 0131 points 2-3, ``signs_in_with_webex``): its client,
+its refresh token, its access tokens under ``webex_tokens_name`` and its own Webex host when it
+has one. The contact-center record holds no OAuth fields of its own (step 6, the contraction);
+without a complete Webex connection nobody signs in.
 
 An organisation with a complete Webex connection also gets its own meetings (``video``): the
 Webex Meetings API at the connection's host, through the same sign-in.
@@ -19,9 +17,9 @@ check (``service_app_target``), so the Service App is never refreshed by two hol
 Dispatchers and token holders are built on first use and rebuilt when what they were built from
 changes (a digest, never a second copy of the secrets).
 
-A connection of another kind, or one without both OAuth secrets, gives no dispatcher: the
-organisation's tasks then wait for it and never go to the installation's tenant
-(``DispatcherChoice``).
+A connection of another kind, or one without the organisation's complete Webex connection, gives
+no dispatcher: the organisation's tasks then wait for it and never go to the installation's
+tenant (``DispatcherChoice``).
 
 The same signed-in tokens read the tenant's configuration for provisioning and, for *Apply*,
 create objects in it (ADR 0132 steps 1-2, ``ContactCenterProvisioning``). A token the platform
@@ -36,7 +34,7 @@ import httpx
 
 from app.adapters.contact_center_connections import ConnectionCredentials, SealedConnections
 from app.adapters.db.credentials import Secrets
-from app.adapters.db.record_names import organisation_tokens_name, webex_tokens_name
+from app.adapters.db.record_names import webex_tokens_name
 from app.adapters.group_check import WxccSide
 from app.adapters.webex_auth import AuthorizedClient, ServiceAppConfig, WebexTokens
 from app.adapters.webex_connections import (
@@ -149,8 +147,8 @@ class OrganisationWxcc:
         request_log: Receives every request (ADR 0068).
         webhook_base: Where the platforms call back (``Settings.webhook_base``), for the
             organisation's webhook address (CC-4d).
-        webex: The organisations' own Webex connections (ADR 0131); ``None``: every
-            contact-center record signs in with its own OAuth fields.
+        webex: The organisations' own Webex connections (ADR 0131); ``None``: no contact center
+            can sign in.
     """
 
     def __init__(
@@ -276,16 +274,17 @@ class OrganisationWxcc:
     async def _sign_in(
         self, organisation_id: int, credentials: ConnectionCredentials
     ) -> ServiceAppSignIn:
-        """Return who signs in for the contact-center connection: the one place that decides."""
+        """Return who signs in for the contact-center connection: the one place that decides.
+
+        The organisation's Webex connection, complete or not (an incomplete one is not
+        ``complete``, so nothing is built from it). Without one, a sign-in without secrets: the
+        group check reports why it cannot sign in, and nothing is ever built from it.
+        """
         webex = await self._webex.credentials(organisation_id) if self._webex else None
-        if webex is not None and signs_in_with_webex(credentials.kind, webex.view):
+        if webex is not None:
             return self._webex_sign_in(organisation_id, webex)
         return ServiceAppSignIn(
-            credentials.client_id,
-            credentials.client_secret,
-            credentials.refresh_token,
-            organisation_tokens_name(organisation_id),
-            self._webex_api_base,
+            credentials.client_id, "", "", webex_tokens_name(organisation_id), self._webex_api_base
         )
 
     def _webex_sign_in(self, organisation_id: int, webex: WebexCredentials) -> ServiceAppSignIn:
@@ -301,9 +300,8 @@ class OrganisationWxcc:
     def _tokens(self, organisation_id: int, sign_in: ServiceAppSignIn) -> WebexTokens:
         """Return the one token holder of ``sign_in``'s token record, built or reused.
 
-        Held per token record, not per organisation: a contact center with its own OAuth fields
-        and the organisation's Webex connection each keep theirs, so a check of the one never
-        replaces the holder the dispatcher of the other uses.
+        Held per token record, not per organisation, so a check never replaces the holder the
+        dispatcher uses.
         """
         held = self._held.get(sign_in.tokens_name)
         if held is not None and held[0] == sign_in.digest:

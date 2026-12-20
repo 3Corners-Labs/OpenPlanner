@@ -37,9 +37,9 @@ SMTP = SmtpSettings("smtp.demo.nl", 587, SmtpSecurity.STARTTLS, "afspraak", "afs
 SMS = SmsSettings(SmsProvider.WEBEX_CONNECT, "https://api.us.webexconnect.io", "GemDemo")
 
 
-def _contact_center(*, secrets: bool) -> OrganisationConnection:
+def _contact_center() -> OrganisationConnection:
     return OrganisationConnection(
-        ContactCenterKind.WEBEX_CC, "https://api.wxcc-eu1.cisco.com", "id", secrets, secrets, None
+        ContactCenterKind.WEBEX_CC, "https://api.wxcc-eu1.cisco.com", "id", None
     )
 
 
@@ -48,19 +48,15 @@ def test_a_contact_center_without_a_connection_falls_back_to_the_installations()
     assert contact_center_state(None, COMPLETE, NOTHING) is ConnectionState.UNUSED
 
 
-def test_a_contact_center_is_its_own_with_the_webex_connection_or_both_secrets() -> None:
-    """ADR 0131 point 2: a ``webex_cc`` one signs in with the complete Webex connection."""
-    assert contact_center_state(_contact_center(secrets=False), COMPLETE, NOTHING) is (
-        ConnectionState.OWN
-    )
-    assert contact_center_state(_contact_center(secrets=True), None, NOTHING) is ConnectionState.OWN
+def test_a_contact_center_is_its_own_with_the_complete_webex_connection_only() -> None:
+    """ADR 0131 point 3 (step 6): a ``webex_cc`` one signs in with the complete Webex connection."""
+    assert contact_center_state(_contact_center(), COMPLETE, NOTHING) is ConnectionState.OWN
+    assert contact_center_state(_contact_center(), None, NOTHING) is ConnectionState.INCOMPLETE
 
 
 def test_a_contact_center_that_cannot_sign_in_is_incomplete_not_the_installations() -> None:
     """Its tasks wait for it; they never go to the installation's tenant."""
-    assert contact_center_state(_contact_center(secrets=False), HALF, EVERYTHING) is (
-        ConnectionState.INCOMPLETE
-    )
+    assert contact_center_state(_contact_center(), HALF, EVERYTHING) is (ConnectionState.INCOMPLETE)
 
 
 def test_mail_falls_back_to_the_installations_server_and_sms_never_does() -> None:
@@ -100,7 +96,7 @@ async def test_one_row_per_organisation_with_every_service(uow: InMemoryUnitOfWo
         FakeBotTokens(),
     )
     webex.connections[1] = COMPLETE
-    contact_centers.connections[1] = _contact_center(secrets=False)
+    contact_centers.connections[1] = _contact_center()
     bots.tokens[1] = "bot"
     service = IntegrationOverviewService(uow, contact_centers, webex, bots)
 

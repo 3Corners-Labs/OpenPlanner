@@ -8,8 +8,10 @@
                    address, and its contact center's subscription ─► audit the outcome (point 8)
     rotate(org)   ─► audit ─► new webhook secret, the one before kept for the overlap
                    ─► the webhooks updated in place ─► audit the outcome (point 7)
-    move()        ─► per organisation without one: the OAuth fields of its ``webex_cc``
-                   contact-center record copied once, audited ``integration.moved`` (point 3)
+    move_contact_center_fields() ─► per organisation without a connection: the OAuth fields of
+                   its ``webex_cc`` contact-center record copied once, audited
+                   ``integration.moved`` (point 3); then the record's copy is deleted
+                   (``ContactCenterConnectionService.contract_oauth_copies``, step 6)
     webhook_target(slug) ─► where ``/webhooks/webex/{organisation}`` stands, for the gate
 
 Every change is authorised by ``integrations.manage`` for that organisation (ADR 0039 keeps it for
@@ -309,6 +311,10 @@ class WebexConnectionService:
 
     async def move_contact_center_fields(self) -> int:
         """Make a connection from each ``webex_cc`` contact-center record not moved yet (point 3).
+
+        In minor N+1 this is the last chance of a record that no start of minor N moved: the
+        start-up deletes the copy right after it (``contract_oauth_copies``). A start that
+        skipped minor N loses nothing that way.
 
         Run by the web process at start-up, by no one: it asks no permission. A record is moved
         once: an organisation whose record was moved before, also when its Webex connection was

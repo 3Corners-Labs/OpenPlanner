@@ -218,14 +218,12 @@ async def test_moving_to_another_tenant_keeps_no_previous_secret(site: Site) -> 
     """An overlap is for a rotation; a new host or client must stop the old subscription."""
     await _connect(site)
     old = await _current(site)
-    from tests.support.contact_center_site import FORM
+    from tests.support.contact_center_site import FORM, WEBEX
 
-    moved = await site.client.post(
-        f"{PAGE}/contact-center",
-        data=FORM
-        | {"cc_client_id": "Another-client", "cc_client_secret": "", "cc_refresh_token": ""},
-        headers=SAME_ORIGIN,
-    )
+    await site.client.post(
+        f"{PAGE}/webex", data=WEBEX | {"wx_client_id": "Another-client"}, headers=SAME_ORIGIN
+    )  # another Service App at the Webex connection: the contact center follows it
+    moved = await site.client.post(f"{PAGE}/contact-center", data=FORM, headers=SAME_ORIGIN)
 
     assert moved.status_code == 303
     assert await _status(site, old) == 401

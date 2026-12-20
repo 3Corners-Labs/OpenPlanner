@@ -13,7 +13,7 @@ from tests.fakes.integrations import FakeSecrets
 from tests.support.domain import NOW
 
 WXCC = ContactCenterKind.WEBEX_CC
-OWN = ConnectionChange(WXCC, "https://api.wxcc-eu1.cisco.com", "client", "secret", "refresh")
+OWN = ConnectionChange(WXCC, "https://api.wxcc-eu1.cisco.com", "client")
 NAME = contact_center_credential_name(1)
 OVERLAP = timedelta(minutes=60)
 

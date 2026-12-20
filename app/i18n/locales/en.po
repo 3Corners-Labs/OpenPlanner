@@ -11458,7 +11458,7 @@ msgid "admin.channels.cc_title"
 msgstr "Contact center"
 
 msgid "admin.channels.cc_lead"
-msgstr "This organisation's connection to its own contact center: the platform, the API address and the OAuth client. Tasks of this organisation's services go through this connection."
+msgstr "This organisation's connection to its own contact center: the platform and the API address. The contact center signs in with this organisation's Webex connection. Tasks of this organisation's services go through this connection."
 
 msgid "admin.channels.cc_fallback"
 msgstr "As long as nothing is set here, this organisation uses the connection set for the whole installation."
@@ -11475,24 +11475,6 @@ msgstr "API address"
 
 msgid "admin.channels.cc_api_base_url_hint"
 msgstr "The API address of your region, for example https://api.wxcc-eu1.cisco.com. https only."
-
-msgid "admin.channels.cc_client_id"
-msgstr "Client ID"
-
-msgid "admin.channels.cc_client_id_hint"
-msgstr "The client ID of the Service App in this organisation's tenant."
-
-msgid "admin.channels.cc_client_secret"
-msgstr "Client secret"
-
-msgid "admin.channels.cc_client_secret_hint"
-msgstr "The Service App's client secret. Stored encrypted and never shown again."
-
-msgid "admin.channels.cc_refresh_token"
-msgstr "Refresh token"
-
-msgid "admin.channels.cc_refresh_token_hint"
-msgstr "The refresh token the Service App received when your tenant's administrator authorised it. Stored encrypted and never shown again."
 
 msgid "admin.channels.cc_webhook"
 msgstr "Webhook address"
@@ -16428,3 +16410,12 @@ msgstr "Certificate check"
 
 msgid "log.event.staff.suspended_inactive"
 msgstr "Staff suspended after a long absence"
+
+msgid "admin.channels.cc_needs_webex"
+msgstr "The contact center signs in with this organisation's Webex connection. Complete that connection first; without it this connection cannot be saved and its tasks wait:"
+
+msgid "admin.form.error.cc_webex_needed"
+msgstr "Complete this organisation's Webex connection first: the contact center signs in with it."
+
+msgid "audit.event.integration_contracted"
+msgstr "Contact center's own OAuth data deleted"

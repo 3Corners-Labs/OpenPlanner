@@ -90,6 +90,7 @@ from app.domain.authorization import (
 )
 from app.domain.auto_rebooking import AUTO_PROPOSAL_EVENT, REVIEW_WAITING_EVENT
 from app.domain.booking import ChangeReason
+from app.domain.contact_center_connection import CONTRACTED_EVENT
 from app.domain.csv_export import ExportLimits, ExportRefusal, ExportRefused
 from app.domain.diagnostics import BRAKE_EVENT, DiagnosticsService
 from app.domain.errors import DomainError
@@ -213,6 +214,8 @@ EVENT_LABELS: dict[str, str] = {
     SERVICE_APP_CHECK_EVENT: "audit.event.integration_service_app_check",
     # ADR 0131 point 3: a contact center's Service App became the Webex connection (organisation).
     MOVED_EVENT: "audit.event.integration_moved",
+    # ADR 0131 point 3, step 6: a contact center's own OAuth copy was deleted (organisation).
+    CONTRACTED_EVENT: "audit.event.integration_contracted",
     # The registration check and delivery self-test from Koppelingen (global).
     REGISTRATIONS_CHECK_EVENT: "audit.event.integration_registrations_check",
     DELIVERY_TEST_EVENT: "audit.event.integration_delivery_test",

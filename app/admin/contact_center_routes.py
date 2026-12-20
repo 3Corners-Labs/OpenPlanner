@@ -19,7 +19,7 @@ from starlette.responses import HTMLResponse, Response
 from app.adapters.contact_centers import DESCRIPTORS, INBOUND
 from app.admin import forms
 from app.admin.authz import AdminContext
-from app.admin.channel_fields import Manage, integrations_url, secret_field, value_of
+from app.admin.channel_fields import Manage, integrations_url, value_of
 from app.admin.delivery_status import delivery_view
 from app.admin.forms import Field, FormData, moment_label
 from app.admin.integration_views import CONNECTION_STATE_LABELS, installation_of
@@ -166,12 +166,12 @@ def connection_service(request: Request) -> ContactCenterConnectionService:
 
 
 def _connection_fields(
-    form: FormData, stored: OrganisationConnection | None, _: BoundGettext, signed_in: bool
+    form: FormData, stored: OrganisationConnection | None, _: BoundGettext
 ) -> list[Field]:
-    """Return the contact-center connection inputs; the secrets are write-only.
+    """Return the contact-center connection inputs.
 
-    With ``signed_in`` the contact center signs in with the organisation's Webex connection
-    (ADR 0131 point 2), and the OAuth inputs are not asked.
+    The contact center signs in with the organisation's Webex connection and holds no OAuth
+    field of its own (ADR 0131 point 3, step 6), so none is asked.
     """
     fields = [
         Field(
@@ -208,35 +208,7 @@ def _connection_fields(
             attributes={"rows": "4", "autocapitalize": "none", "spellcheck": "false"},
         ),
     ]
-    if signed_in:
-        return fields
-    oauth = [
-        Field(
-            "cc_client_id",
-            _("admin.channels.cc_client_id"),
-            value=value_of(form, "cc_client_id", stored.client_id if stored else None),
-            hint=_("admin.channels.cc_client_id_hint"),
-            error=form.error_for("cc_client_id"),
-            attributes={"autocapitalize": "none", "spellcheck": "false"},
-        ),
-        secret_field(
-            "cc_client_secret",
-            _("admin.channels.cc_client_secret"),
-            _("admin.channels.cc_client_secret_hint"),
-            form,
-            is_set=bool(stored and stored.has_client_secret),
-            required=True,
-        ),
-        secret_field(
-            "cc_refresh_token",
-            _("admin.channels.cc_refresh_token"),
-            _("admin.channels.cc_refresh_token_hint"),
-            form,
-            is_set=bool(stored and stored.has_refresh_token),
-            required=False,
-        ),
-    ]
-    return [*fields[:2], *oauth[:1], *fields[2:], *oauth[1:]]
+    return fields
 
 
 async def connection_view(
@@ -286,7 +258,7 @@ async def connection_view(
         "state": _(label),
         "tone": tone,
         "via_installation": card.state is ConnectionState.INSTALLATION,
-        "fields": _connection_fields(form, stored, _, signed_in),
+        "fields": _connection_fields(form, stored, _),
         "signed_in": signed_in,
         "webhook": INBOUND[stored.kind].organisation_url(base, org) if stored else "",
         "secret_made": moment_label(made, tz, locale.code) if made else "",

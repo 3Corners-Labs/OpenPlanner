@@ -1,0 +1,4 @@
+[[note]]
+kind = "upgrade"
+nl = "Een Webex Contact Center-koppeling meldt zich nu alleen nog aan met de Webex-verbinding van de organisatie. Een organisatie die op de contactcenterkaart een eigen clientgeheim en refresh-token had, moet eerst haar Webex-verbinding compleet maken; de oude eigen gegevens worden bij het opstarten verwijderd."
+en = "A Webex Contact Center connection now signs in only with the organisation's Webex connection. An organisation that had its own client secret and refresh token on the contact center card must complete its Webex connection first; the old own data is deleted at start-up."

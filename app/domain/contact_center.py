@@ -369,15 +369,15 @@ CONNECTION_FIELD = "contact_center_connection."
 class OrganisationConnection:
     """An organisation's contact-center connection as the portal shows it (ADR 0032 point 9).
 
-    Never a secret: only whether the client secret and the refresh token are set, and when the
-    webhook secret was last generated.
+    Never a secret: only when the webhook secret was last generated and whether earlier ones are
+    kept. The record holds no OAuth secret of its own: a ``webex_cc`` connection signs in with the
+    organisation's Webex connection (ADR 0131 point 3, contracted in step 6).
 
     Attributes:
         kind: The platform.
         api_base_url: The platform's API host for this organisation's tenant.
-        client_id: The OAuth client id (not secret).
-        has_client_secret: Whether a client secret is stored.
-        has_refresh_token: Whether a refresh token is stored.
+        client_id: The OAuth client id (not secret): the one of the Webex connection it signs in
+            with.
         webhook_secret_at: When the webhook secret was generated; ``None`` before the first.
         has_previous_webhook_secret: Whether the secret before the last rotation is still kept
             (ADR 0124 point 8); the card says until when it verifies, from ``webhook_secret_at``
@@ -402,8 +402,6 @@ class OrganisationConnection:
     kind: ContactCenterKind
     api_base_url: str
     client_id: str
-    has_client_secret: bool
-    has_refresh_token: bool
     webhook_secret_at: datetime | None
     allowed_networks: NetworkList = NetworkList()
     inbound_enabled: bool = True
@@ -417,13 +415,12 @@ class OrganisationConnection:
 class ConnectionChange:
     """What an administrator submits for the organisation's connection.
 
-    A ``None`` secret keeps the stored one (write-only fields render empty); so does ``None``
-    allowed networks. The networks are given as the text typed, one per line or comma separated
-    (``allowed_networks_text``, an ``InitVar`` as the route has the text): ``__post_init__`` parses
-    it once, with the rule of ``app.domain.source_networks``, into ``allowed_networks``, the tuple
-    that everything after it uses. An empty text clears the list, so the installation's default
-    applies again. A tuple given directly is checked by the same rule. The pause (ADR 0124
-    point 9) is not part of this form: it is its own action
+    A ``None`` allowed networks keeps the stored list. The networks are given as the text typed,
+    one per line or comma separated (``allowed_networks_text``, an ``InitVar`` as the route has
+    the text): ``__post_init__`` parses it once, with the rule of ``app.domain.source_networks``,
+    into ``allowed_networks``, the tuple that everything after it uses. An empty text clears the
+    list, so the installation's default applies again. A tuple given directly is checked by the
+    same rule. The pause (ADR 0124 point 9) is not part of this form: it is its own action
     (``ContactCenterConnectionService.set_inbound``).
 
     Raises:
@@ -433,27 +430,17 @@ class ConnectionChange:
     kind: ContactCenterKind
     api_base_url: str
     client_id: str | None
-    client_secret: str | None = field(default=None, repr=False)
-    refresh_token: str | None = field(default=None, repr=False)
     allowed_networks: tuple[str, ...] | None = None
     allowed_networks_text: InitVar[str | None] = None
-    drop_own_secrets: bool = False
 
     def __post_init__(self, allowed_networks_text: str | None) -> None:
-        """Validate every field and drop a trailing slash; secrets are checked for shape only.
+        """Validate every field and drop a trailing slash.
 
         A ``None`` client id asks for the one of the organisation's Webex connection: a
-        ``webex_cc`` connection that signs in with it (ADR 0131 point 2). The service resolves
-        it, and sets ``drop_own_secrets`` when that client is another than the record's, so the
-        record never keeps secrets of a Service App that its client id no longer names.
+        ``webex_cc`` connection signs in with it and only with it (ADR 0131 points 2-3). The
+        service resolves it.
         """
-        host = check_service_app(
-            CONNECTION_FIELD,
-            self.api_base_url,
-            self.client_id,
-            self.client_secret,
-            self.refresh_token,
-        )
+        host = check_service_app(CONNECTION_FIELD, self.api_base_url, self.client_id, None, None)
         object.__setattr__(self, "api_base_url", host)
         typed = allowed_networks_text
         if typed is None and self.allowed_networks is not None:
@@ -461,12 +448,6 @@ class ConnectionChange:
         if typed is not None:
             networks = source_networks_of(typed, field=f"{CONNECTION_FIELD}allowed_networks")
             object.__setattr__(self, "allowed_networks", networks)
-
-    @property
-    def secrets_sent(self) -> tuple[str, ...]:
-        """Return the names of the secrets this change replaces (for the audit, never values)."""
-        sent = (("client_secret", self.client_secret), ("refresh_token", self.refresh_token))
-        return tuple(name for name, value in sent if value)
 
 
 def check_service_app(

@@ -91,9 +91,9 @@ organisatie is inderdaad wat moet kunnen".
    may be another tenant of the platform than the installation's or another organisation's. Per
    organisation it holds:
    - the kind and the platform's API host (https only);
-   - the OAuth credentials: the client id, and write-only the client secret and the refresh
-     token the Service App received when that organisation's administrator authorised it
-     (ADR 0007, 0018);
+   - the client id of the Service App it signs in with. The client secret and the refresh
+     token are no longer kept here: from ADR 0131 step 6 a `webex_cc` connection signs in with
+     the organisation's complete Webex connection (ADR 0007, 0018);
    - a webhook secret that the server generates and rotates with a button, never typed and
      never shown (ADR 0042 §6, the inventory's "generated and rotated").
 

@@ -1,4 +1,4 @@
-"""Each organisation's own WxCC dispatcher, signed in with its own Service App (ADR 0032)."""
+"""Each organisation's own WxCC dispatcher, signed in with its Webex connection (ADR 0032, 0131)."""
 
 import json
 
@@ -19,7 +19,7 @@ from tests.support.domain import NOW
 WXCC = ContactCenterKind.WEBEX_CC
 WEBEX = "https://webexapis.com/v1"
 OAUTH = f"{WEBEX}/access_token"
-OWN = ConnectionChange(WXCC, "https://api.wxcc-eu2.cisco.com", "own-client", "secret", "refresh")
+OWN = ConnectionChange(WXCC, "https://api.wxcc-eu2.cisco.com", "own-client")
 
 
 def _wxcc(seen: list[httpx.Request]) -> httpx.MockTransport:
@@ -35,15 +35,21 @@ def _wxcc(seen: list[httpx.Request]) -> httpx.MockTransport:
     return httpx.MockTransport(answer)
 
 
+SERVICE_APP = WebexConnectionChange("own-client", None, "secret", "refresh")
+"""The organisation's complete Webex connection: what its contact center signs in with."""
+
+
 async def _organisations(
-    secrets: FakeSecrets, seen: list[httpx.Request]
+    secrets: FakeSecrets, seen: list[httpx.Request], *, webex: bool = True
 ) -> tuple[OrganisationWxcc, SealedConnections]:
-    connections = SealedConnections(secrets)
-    http = httpx.AsyncClient(transport=_wxcc(seen))
-    return OrganisationWxcc(connections, secrets, http, FixedClock(NOW), WEBEX), connections
+    """Return the dispatchers; with ``webex`` the organisation has its complete connection."""
+    organisations, connections, connected = _with_webex(secrets, seen)
+    if webex:
+        await connected.save(1, SERVICE_APP, NOW)
+    return organisations, connections
 
 
-async def test_the_organisation_signs_in_with_its_own_client_on_its_own_host() -> None:
+async def test_the_organisation_signs_in_with_its_webex_connection_on_its_own_host() -> None:
     secrets, seen = FakeSecrets(), []  # type: list[httpx.Request]
     organisations, connections = await _organisations(secrets, seen)
     await connections.save(1, OWN, NOW)
@@ -60,7 +66,8 @@ async def test_the_organisation_signs_in_with_its_own_client_on_its_own_host() -
     assert b"refresh_token=refresh" in oauth.content
     assert read.url.host == "api.wxcc-eu2.cisco.com"
     assert read.headers["authorization"] == "Bearer own-access"
-    assert secrets.values["contact-center-tokens:1"]["access_token"] == "own-access"
+    assert secrets.values["webex-tokens:1"]["access_token"] == "own-access"
+    assert "contact-center-tokens:1" not in secrets.values
 
 
 async def test_the_dispatcher_is_reused_until_the_connection_changes() -> None:
@@ -71,7 +78,7 @@ async def test_the_dispatcher_is_reused_until_the_connection_changes() -> None:
     first = await organisations.own(1, WXCC)
     again = await organisations.own(1, WXCC)
     await connections.save(
-        1, ConnectionChange(WXCC, "https://api.wxcc-eu2.cisco.com", "other-client"), NOW
+        1, ConnectionChange(WXCC, "https://api.wxcc-eu1.cisco.com", "own-client"), NOW
     )
     changed = await organisations.own(1, WXCC)
 
@@ -82,18 +89,33 @@ async def test_the_dispatcher_is_reused_until_the_connection_changes() -> None:
     assert changed.dispatcher is not first.dispatcher
 
 
-async def test_without_a_complete_connection_there_is_no_dispatcher() -> None:
+async def test_without_a_complete_webex_connection_there_is_no_dispatcher() -> None:
     secrets, seen = FakeSecrets(), []  # type: list[httpx.Request]
-    organisations, connections = await _organisations(secrets, seen)
+    organisations, connections = await _organisations(secrets, seen, webex=False)
 
     assert await organisations.own(1, WXCC) is None
     await connections.save(
-        1, ConnectionChange(WXCC, "https://api.wxcc-eu2.cisco.com", "client", "secret"), NOW
+        1, ConnectionChange(WXCC, "https://api.wxcc-eu2.cisco.com", "client"), NOW
     )
 
     own = await organisations.own(1, WXCC)
     assert own is not None
-    assert own.dispatcher is None  # no refresh token yet: its tasks wait
+    assert own.dispatcher is None  # no Webex connection yet: its tasks wait
+    assert seen == []
+
+
+async def test_the_old_oauth_copy_of_the_record_is_never_read() -> None:
+    """ADR 0131 point 3 (step 6): a record that still holds its copy gets no dispatcher."""
+    secrets, seen = FakeSecrets(), []  # type: list[httpx.Request]
+    organisations, connections = await _organisations(secrets, seen, webex=False)
+    await connections.save(1, OWN, NOW)
+    secrets.values["contact-center:1"] |= {"client_secret": "old", "refresh_token": "old"}
+
+    own = await organisations.own(1, WXCC)
+
+    assert own is not None
+    assert own.dispatcher is None
+    assert await organisations.inventory(1) is None
     assert seen == []
 
 
@@ -120,15 +142,19 @@ async def _registering(
     listed: object, create: int = 200
 ) -> tuple[OrganisationWxcc, SealedConnections, list[httpx.Request]]:
     seen: list[httpx.Request] = []
-    connections = SealedConnections(FakeSecrets())
+    secrets = FakeSecrets()
+    connections = SealedConnections(secrets)
+    webex = SealedWebexConnections(secrets, FakeReports())
+    await webex.save(1, SERVICE_APP, NOW)
     http = httpx.AsyncClient(transport=_platform(seen, listed, create))
     organisations = OrganisationWxcc(
         connections,
-        FakeSecrets(),
+        secrets,
         http,
         FixedClock(NOW),
         WEBEX,
         webhook_base="https://openplanner.example",
+        webex=webex,
     )
     return organisations, connections, seen
 
@@ -205,19 +231,18 @@ async def test_a_webex_cc_record_signs_in_with_the_complete_webex_connection() -
     assert "contact-center-tokens:1" not in secrets.values
 
 
-async def test_an_incomplete_webex_connection_leaves_the_record_its_own_sign_in() -> None:
+async def test_an_incomplete_webex_connection_gives_no_dispatcher() -> None:
     secrets, seen = FakeSecrets(), []  # type: list[httpx.Request]
     organisations, connections, webex = _with_webex(secrets, seen)
     await connections.save(1, OWN, NOW)
     secrets.values["webex:1"] = {"client_id": "webex-client", "client_secret": "w-secret"}
 
     own = await organisations.own(1, WXCC)
-    assert own is not None
-    assert own.dispatcher is not None
-    await own.dispatcher.read_task("t-1")
 
-    assert b"client_id=own-client" in seen[0].content
+    assert own is not None
+    assert own.dispatcher is None
     assert await organisations.service_app_target(1) is None  # nothing to check yet
+    assert seen == []
 
 
 async def test_the_check_and_the_dispatcher_share_one_token_holder() -> None:
@@ -341,14 +366,15 @@ async def test_meetings_the_check_and_the_dispatcher_share_one_token_holder() ->
 async def test_the_check_uses_the_organisations_contact_center_also_before_it_can_sign_in() -> None:
     """A ``webex_cc`` record without a refresh token is still the side: never the installation."""
     secrets, seen = FakeSecrets(), []  # type: list[httpx.Request]
-    organisations, connections, _ = _with_webex(secrets, seen)
+    organisations, connections, webex = _with_webex(secrets, seen)
     assert await organisations.wxcc_side(1) is None
     await connections.save(
-        1, ConnectionChange(WXCC, "https://api.wxcc-eu2.cisco.com", "client", "secret"), NOW
+        1, ConnectionChange(WXCC, "https://api.wxcc-eu2.cisco.com", "client"), NOW
     )
 
     waiting = await organisations.wxcc_side(1)
     await connections.save(1, OWN, NOW)
+    await webex.save(1, WEBEX_APP, NOW)
     ready = await organisations.wxcc_side(1)
 
     assert waiting is not None
@@ -357,20 +383,13 @@ async def test_the_check_uses_the_organisations_contact_center_also_before_it_ca
     assert ready.dispatcher is not None
 
 
-@pytest.mark.parametrize(
-    ("client_secret", "refresh_token"), [("secret", "refresh"), ("secret", None), (None, None)]
-)
 @pytest.mark.parametrize("webex_app", ["complete", "incomplete", "none"])
-async def test_the_overview_says_own_exactly_when_a_dispatcher_is_built(
-    client_secret: str | None, refresh_token: str | None, webex_app: str
-) -> None:
+async def test_the_overview_says_own_exactly_when_a_dispatcher_is_built(webex_app: str) -> None:
     """ADR 0131 point 12: ``contact_center_signs_in`` is the dispatcher's rule, on its views."""
     secrets, seen = FakeSecrets(), []  # type: list[httpx.Request]
     organisations, connections, webex = _with_webex(secrets, seen)
     host = "https://api.wxcc-eu2.cisco.com"
-    await connections.save(
-        1, ConnectionChange(WXCC, host, "own-client", client_secret, refresh_token), NOW
-    )
+    await connections.save(1, ConnectionChange(WXCC, host, "own-client"), NOW)
     if webex_app == "complete":
         await webex.save(1, WEBEX_APP, NOW)
     elif webex_app == "incomplete":

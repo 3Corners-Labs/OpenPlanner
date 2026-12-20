@@ -182,8 +182,8 @@ def signs_in_with_webex(kind: ContactCenterKind, connection: WebexConnection | N
     """Whether a contact center of ``kind`` signs in with the organisation's Webex connection.
 
     ADR 0131 points 2-3: a ``webex_cc`` contact center takes its tokens from the connection once
-    it is complete; before that, and for another kind, it keeps its own OAuth fields. The one
-    rule the contact-center service, its card and the dispatcher follow.
+    it is complete, and from nothing else: it holds no OAuth fields of its own (step 6, the
+    contraction). The one rule the contact-center service, its card and the dispatcher follow.
     """
     return kind is ContactCenterKind.WEBEX_CC and connection is not None and connection.complete
 
@@ -191,15 +191,12 @@ def signs_in_with_webex(kind: ContactCenterKind, connection: WebexConnection | N
 def contact_center_signs_in(stored: OrganisationConnection, webex: WebexConnection | None) -> bool:
     """Whether the organisation's contact center can sign in, so that it gets a dispatcher.
 
-    The rule of ``app.adapters.organisation_dispatch``, which decides on the credentials
-    themselves: only a ``webex_cc`` connection is dispatched to, with the organisation's complete
-    Webex connection (``signs_in_with_webex``) or with both OAuth secrets of its own. Without
-    that its tasks wait; they never go to the installation's tenant.
+    The rule of ``app.adapters.organisation_dispatch``: only a ``webex_cc`` connection is
+    dispatched to, and only with the organisation's complete Webex connection
+    (``signs_in_with_webex``; ADR 0131 point 3, contracted in step 6). Without it its tasks wait;
+    they never go to the installation's tenant.
     """
-    return stored.kind is ContactCenterKind.WEBEX_CC and (
-        signs_in_with_webex(stored.kind, webex)
-        or (stored.has_client_secret and stored.has_refresh_token)
-    )
+    return signs_in_with_webex(stored.kind, webex)
 
 
 def state_of(connection: WebexConnection | None, installation_configured: bool) -> ConnectionState:
