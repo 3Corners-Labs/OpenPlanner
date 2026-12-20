@@ -270,7 +270,17 @@ protocol_request() { # a load balancer at layer 4 hands on the visitor 203.0.113
     -H 'X-Forwarded-For: 198.51.100.66' https://booking.test:18443/healthz
 }
 
+protocol_plain() { # the same request without the PROXY protocol header, the visitor's own XFF
+  # shellcheck disable=SC2086
+  curl -sk $resolve -o /dev/null -H 'X-Forwarded-For: 198.51.100.66' https://booking.test:18443/healthz
+}
+
 protocol_refused() { # the PROXY protocol header from a peer that is not named: no answer at all
+  # The control first: without the header the proxy answers, so a failure below is the refusal
+  # and not a proxy that is down.
+  # shellcheck disable=SC2086
+  curl -sk $resolve -o /dev/null -f https://booking.test:18443/healthz \
+    || fail "the proxy does not answer a plain request, so the refusal could not be judged"
   # shellcheck disable=SC2086
   if curl -sk $resolve -o /dev/null --haproxy-protocol --haproxy-clientip 203.0.113.9 \
     https://booking.test:18443/healthz; then
@@ -289,8 +299,14 @@ proxy_protocol_check() { # ADR 0129 step 2b: from a named balancer the header na
   wait_for_proxy
   seen="$(on_the_wire protocol_request)"
   echo "$seen" | sed 's/^/  from a balancer with the PROXY protocol, to web: /'
-  echo "$seen" | grep -qi '^x-forwarded-for: 203\.0\.113\.9$' \
-    || fail "from a balancer with the PROXY protocol web does not get the header's address alone"
+  forwarded_for="$(echo "$seen" | grep -i '^x-forwarded-for:' || true)"
+  [ "$(echo "$forwarded_for" | tr '[:upper:]' '[:lower:]')" = "x-forwarded-for: 203.0.113.9" ] \
+    || fail "from a balancer with the PROXY protocol web does not get the header's address alone: $forwarded_for"
+  seen="$(on_the_wire protocol_plain)"
+  echo "$seen" | sed 's/^/  from the same balancer without the header, to web: /'
+  forwarded_for="$(echo "$seen" | grep -i '^x-forwarded-for:' || true)"
+  [ "$(echo "$forwarded_for" | tr '[:upper:]' '[:lower:]')" = "x-forwarded-for: $1" ] \
+    || fail "a named balancer without the header is not served as itself (XFF trusted?): $forwarded_for"
   # not a pin: a documentation address (RFC 5737) that is not this host
   export PROXY_PROTOCOL_NETWORKS=192.0.2.250
   compose up -d --force-recreate --wait proxy
