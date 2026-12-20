@@ -1,8 +1,8 @@
 """The version-1 registry as a whole (ADR 0099 point 3): every table and column is reached."""
 
 from app.domain.authorization import LEVELS, Level
-from app.domain.configuration_package import CONFIGURATION_TABLES
 from app.domain.configuration_schema import Anchor, Collection, Kind
+from app.domain.configuration_tables import CONFIGURATION_TABLES
 from app.domain.configuration_v1 import FORMATS, V1
 from tests.support.configuration_columns import uncovered_columns
 

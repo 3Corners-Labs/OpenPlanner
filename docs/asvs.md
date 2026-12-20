@@ -113,7 +113,7 @@ section *Uploads without a virus scan*.
 | V5.1.1 | Documented types, sizes and unpacked sizes | The table per upload in ADR 0092; the unpacked size of a font is a setting. `docs/adr/0092-uploads-validated-by-structure-not-by-a-virus-scanner.md`, `docs/settings.md` | Closed |
 | V5.2.2 | Content checked against its claimed type | Images by magic bytes and metadata stripped; fonts by their WOFF2 header and table directory. `app/domain/images.py`, `app/domain/branding.py`, `tests/domain/test_branding.py`, `tests/fakes/woff2.py` (#385) | Closed |
 | V5.4.1 | Download names chosen by the server | Five modules set a `content-disposition`; the test pins them and the pattern. `tests/admin/test_download_headers.py` (#338, #379) | Closed |
-| V5.4.2 | Download names safe in headers | Letters, digits, dots and hyphens only. `tests/admin/test_download_headers.py`, `app/domain/configuration_package.py` | Closed |
+| V5.4.2 | Download names safe in headers | Letters, digits, dots and hyphens only. `tests/admin/test_download_headers.py`, `app/domain/configuration_document.py` | Closed |
 | V5.4.3 | Downloaded files scanned for malware | **Deviation recorded in ADR 0092 and in the threat model**: no scanner, with compensating controls (closed type list recognised by structure, no active content, administrators only, exact media type, `nosniff`, strict CSP). `docs/adr/0092-uploads-validated-by-structure-not-by-a-virus-scanner.md`, `docs/threat-model.md` | Limitation |
 
 ## V6 Authentication
@@ -289,7 +289,7 @@ bounds.
 | Public address round trip `GET /api/v1/instance?probe=` | A random nonce held by the worker | `app/api/instance.py`, `app/domain/public_address.py` | A guessed nonce gets no detail and does not burn the pending one | `tests/api/test_instance.py` |
 | Admin forms | Per form in `app/admin/forms.py`, then the domain service of the object; every state change needs the permission and a login younger than `ADMIN_REAUTH_MINUTES` | `app/admin/forms.py`, `app/domain/authorization.py` | Rights from the matrix and the scope, filtered in SQL; Fetch Metadata check on every `POST` | `tests/admin/test_authorization_matrix.py`, `tests/admin/test_admin_flow.py` |
 | Settings | Each setting has a class, a type and bounds; a value outside the bounds is refused | `app/domain/settings_registry.py` | Environment lock outside the bounds is warned about | `tests/domain/test_settings_registry.py`, `tests/test_settings_doc.py` |
-| Uploads (logo, closure image, font, theme file, own certificate, configuration package) | The table in ADR 0092: type by structure, size, unpacked size | `app/domain/images.py`, `app/domain/branding.py`, `app/domain/theme.py`, `app/domain/own_certificate.py`, `app/domain/configuration_package.py` | Permission, recent login, same-origin | `tests/domain/test_images.py`, `tests/domain/test_branding.py`, `tests/admin/test_branding_routes.py` |
+| Uploads (logo, closure image, font, theme file, own certificate, configuration document) | The table in ADR 0092: type by structure, size, unpacked size | `app/domain/images.py`, `app/domain/branding.py`, `app/domain/theme.py`, `app/domain/own_certificate.py`, `app/domain/configuration_document_service.py` | Permission, recent login, same-origin | `tests/domain/test_images.py`, `tests/domain/test_branding.py`, `tests/admin/test_branding_routes.py` |
 | Login callback `GET /admin/callback` | `state`, `nonce`, PKCE verifier and ID token checked; a pinned issuer | `app/adapters/oidc.py` | The provider stored with the login in progress must be the one that answers | `tests/adapters/test_oidc.py`, `tests/admin/test_login_provider.py` |
 | Host CLI | Arguments of `python -m app.cli`, run by the host operator only | `app/cli.py` | Same settings bounds as the portal | `tests/test_cli.py` |
 
@@ -337,7 +337,7 @@ Functions that can use much time, memory or disk, and what stops them.
 | Function | Limit | Source |
 |---|---|---|
 | CSV export of the audit log | `AUDIT_EXPORT_MAX_ROWS` (100 000) and `AUDIT_EXPORT_MAX_DAYS` (366); more is refused, never streamed without bound | `app/domain/audit_export.py`, `tests/admin/test_audit_routes.py` |
-| Configuration package, export and import | `CONFIGURATION_PACKAGE_MAX_MB` (64) checked before the body is read; sealed with scrypt; superuser with a recent login | `app/domain/configuration_package.py`, `tests/adapters/db/test_configuration_package.py` |
+| Configuration document, export and import | `CONFIGURATION_PACKAGE_MAX_MB` (64) checked before the body is read; sealed with scrypt; superuser with a recent login | `app/adapters/configuration_json.py`, `tests/adapters/db/test_configuration_document.py` |
 | Uploads | Size per file and per request body, unpacked size of a font (`MAX_FONT_UNPACKED_BYTES`), refused before parsing | `docs/adr/0092-uploads-validated-by-structure-not-by-a-virus-scanner.md` |
 | Group check (probe work item) | `INTEGRATION_PROBE_TIMEOUT_SECONDS` (60) | `app/adapters/group_check.py`, `tests/domain/test_integration_check.py` |
 | Outbound HTTP | Timeout and a response cap of 1 000 000 bytes through the guard | `app/adapters/outbound.py`, `tests/adapters/test_outbound.py` |

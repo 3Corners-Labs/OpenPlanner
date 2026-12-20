@@ -9351,16 +9351,13 @@ msgid "settings.field.max_font_unpacked_bytes.label"
 msgstr "Largest unpacked size of an uploaded font (bytes)"
 
 msgid "settings.field.configuration_package_max_mb.label"
-msgstr "Largest configuration package (MB)"
+msgstr "Largest configuration document (MB)"
 
 msgid "settings.field.configuration_apply_max_changes.label"
 msgstr "Most changes in one configuration document"
 
 msgid "settings.field.configuration_review_minutes.label"
 msgstr "Minutes an uploaded configuration document is kept after its plan"
-
-msgid "admin.done.package_imported"
-msgstr "The configuration package was applied as a document: {count} organisation(s). The processes pick up the new settings within ten seconds."
 
 msgid "admin.form.error.configuration_passphrase_short"
 msgstr "The passphrase is too short, or the repetition differs. Use at least 16 characters."
@@ -9376,9 +9373,6 @@ msgstr "The passphrase does not fit this package."
 
 msgid "admin.form.error.configuration_package_invalid"
 msgstr "This file is not an OpenPlanner configuration package, or it is damaged."
-
-msgid "admin.form.error.configuration_package_version"
-msgstr "This package was made with another version of OpenPlanner. Export it again from an installation on this version."
 
 msgid "admin.form.error.configuration_package_too_large"
 msgstr "The package is larger than the largest configuration package allowed."
@@ -9425,35 +9419,11 @@ msgstr "A flow that has never been active cannot be archived. A booking still re
 msgid "admin.form.error.configuration_pool_without_code"
 msgstr "A capacity pool has no code, so it cannot be addressed in a document. Archive it and add it again in the portal, which gives it a code."
 
-msgid "admin.settings.package.title"
-msgstr "SQLite package (old format)"
-
-msgid "admin.settings.package.intro"
-msgstr "A SQLite package from an earlier version is still read for one release. It is converted into a document that replaces the platform's configuration and then planned and applied like any document, with your rights per change; whatever is in use (bookings, slots, API access) is never deleted. New packages are no longer made: export a document above."
-
-msgid "admin.settings.package.warning"
-msgstr "The package is not shown as a plan first: the changes follow from the plan computed now. Every change and every import is in the audit log."
-
 msgid "admin.settings.package.passphrase"
 msgstr "Passphrase"
 
 msgid "admin.settings.package.passphrase_repeat"
 msgstr "Passphrase (repeat)"
-
-msgid "admin.settings.package.import.title"
-msgstr "Import"
-
-msgid "admin.settings.package.import.intro"
-msgstr "At most {max_mb} MB; the package must be from this version of OpenPlanner. Staff and the audit log stay."
-
-msgid "admin.settings.package.import.file"
-msgstr "Package file (.sqlite)"
-
-msgid "admin.settings.package.import.confirm"
-msgstr "I understand that the platform's configuration will be replaced by the package's."
-
-msgid "admin.settings.package.import.button"
-msgstr "Apply package"
 
 msgid "admin.audit.detail.configuration_export"
 msgstr "Configuration package exported"
@@ -15501,3 +15471,12 @@ msgstr "Seconds the proxy takes to write an answer (at most what the host allows
 
 msgid "settings.field.proxy_idle_timeout_seconds.label"
 msgstr "Seconds the proxy keeps an idle connection open (at most what the host allows)"
+
+msgid "admin.proxy.protocol.title"
+msgstr "PROXY protocol"
+
+msgid "admin.proxy.protocol.intro"
+msgstr "Load balancers at layer 4 that hand the visitor's address on with the PROXY protocol (PROXY_PROTOCOL_NETWORKS in proxy.env). From them the proxy takes the address from the header; a header from any other address refuses the connection. Only the server operator changes this list."
+
+msgid "admin.proxy.protocol.none"
+msgstr "The proxy reads no PROXY protocol."

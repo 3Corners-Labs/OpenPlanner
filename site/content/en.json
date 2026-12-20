@@ -864,11 +864,6 @@
         "adr": "0046",
         "title": "Staff through SCIM",
         "text": "Staff and roles provisioned from your directory, without typing them in the portal."
-      },
-      {
-        "adr": "0099",
-        "title": "Configuration as a document",
-        "text": "Compare and apply a whole configuration as one JSON document, with a plan of what will change first."
       }
     ],
     "all": "All open work on GitHub"

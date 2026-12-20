@@ -106,33 +106,51 @@ else
 fi
 export IDP_DIRECTIVE
 
-# trusted_networks VALUE: the reverse proxies, WAFs and load balancers in front of this proxy
-# (PROXY_TRUSTED_NETWORKS, ADR 0129), comma or space separated, as one space-separated line.
-# Only addresses and CIDR ranges, at most 32, and never a range of length 0: trusting every
-# address would let any visitor choose theirs. Caddy itself refuses a malformed address.
-trusted_networks() {
-  ranges=$(printf '%s' "$1" | tr ',\t\n' '   ')
+# edge_networks NAME VALUE: the edge's own addresses in the list NAME (ADR 0129), comma or space
+# separated, as one space-separated line: PROXY_TRUSTED_NETWORKS, the reverse proxies, WAFs and
+# load balancers in front whose X-Forwarded-For names the visitor, and PROXY_PROTOCOL_NETWORKS,
+# the load balancers at layer 4 that send the PROXY protocol. Only addresses and CIDR ranges, at
+# most 32, and never a range of length 0: trusting every address would let any visitor choose
+# theirs. Caddy itself refuses a malformed address.
+edge_networks() {
+  ranges=$(printf '%s' "$2" | tr ',\t\n' '   ')
   count=0
   for range in $ranges; do
     case $range in
-      *[!0-9A-Fa-f.:/]* | /* | */*/* | */) fail "PROXY_TRUSTED_NETWORKS: $range is not an IP address or CIDR range" ;;
+      *[!0-9A-Fa-f.:/]* | /* | */*/* | */) fail "$1: $range is not an IP address or CIDR range" ;;
     esac
     case $range in
       */*)
         prefix=${range##*/}
         [ "$prefix" -gt 0 ] 2>/dev/null \
-          || fail "PROXY_TRUSTED_NETWORKS: $range trusts every address; name the edge's own addresses"
+          || fail "$1: $range trusts every address; name the edge's own addresses"
         ;;
     esac
     count=$((count + 1))
   done
-  [ "$count" -le 32 ] || fail "PROXY_TRUSTED_NETWORKS: at most 32 entries, $count given"
+  [ "$count" -le 32 ] || fail "$1: at most 32 entries, $count given"
   printf '%s' "$ranges" | tr -s ' ' | sed 's/^ //; s/ $//'
 }
 
-HOST_NETWORKS=$(trusted_networks "${PROXY_TRUSTED_NETWORKS:-}")
+HOST_NETWORKS=$(edge_networks PROXY_TRUSTED_NETWORKS "${PROXY_TRUSTED_NETWORKS:-}")
 [ -z "$HOST_NETWORKS" ] \
   || echo "visitor's address taken from X-Forwarded-For of: $HOST_NETWORKS (right to left, ADR 0129)"
+# ADR 0129 step 2b: from these peers the visitor's address is the one their PROXY protocol header
+# names; a header from any other address refuses the connection. The host's alone (class B): the
+# portal shows it and cannot change it.
+PROTOCOL_NETWORKS=$(edge_networks PROXY_PROTOCOL_NETWORKS "${PROXY_PROTOCOL_NETWORKS:-}")
+[ -z "$PROTOCOL_NETWORKS" ] \
+  || echo "visitor's address taken from the PROXY protocol header of: $PROTOCOL_NETWORKS (ADR 0129)"
+# Caddy's proxy_protocol reads only CIDR ranges: a single address becomes its /32 or /128.
+PROTOCOL_ALLOW=""
+for range in $PROTOCOL_NETWORKS; do
+  case $range in
+    */*) ;;
+    *:*) range="$range/128" ;;
+    *) range="$range/32" ;;
+  esac
+  PROTOCOL_ALLOW="${PROTOCOL_ALLOW:+$PROTOCOL_ALLOW }$range"
+done
 
 # seconds VALUE MIN: whether VALUE is a whole number of seconds from MIN to 3600.
 seconds() {
@@ -266,9 +284,22 @@ render() {
     if [ -n "$c_write" ] && [ "$c_write" -lt "$MAX_WRITE" ]; then R_WRITE=$c_write; fi
     if [ -n "$c_idle" ] && [ "$c_idle" -lt "$MAX_IDLE" ]; then R_IDLE=$c_idle; fi
   fi
+  # The PROXY protocol header comes before the request's headers: it gets the same time.
+  if [ -n "$PROTOCOL_NETWORKS" ]; then
+    PROXY_PROTOCOL_DIRECTIVE="listener_wrappers {
+			proxy_protocol {
+				timeout ${R_READ_HEADER}s
+				allow $PROTOCOL_ALLOW
+				fallback_policy reject
+			}
+			tls
+		}"
+  else
+    PROXY_PROTOCOL_DIRECTIVE=""
+  fi
   READ_HEADER_TIMEOUT="${R_READ_HEADER}s" READ_BODY_TIMEOUT="${R_READ_BODY}s"
   WRITE_TIMEOUT="${R_WRITE}s" IDLE_TIMEOUT="${R_IDLE}s"
-  export TRUSTED_PROXIES_DIRECTIVE READ_HEADER_TIMEOUT READ_BODY_TIMEOUT WRITE_TIMEOUT IDLE_TIMEOUT
+  export TRUSTED_PROXIES_DIRECTIVE PROXY_PROTOCOL_DIRECTIVE READ_HEADER_TIMEOUT READ_BODY_TIMEOUT WRITE_TIMEOUT IDLE_TIMEOUT
 }
 
 # report RESULT REASON: what the proxy runs with, and why not the portal's, for the portal.
@@ -286,6 +317,7 @@ report() {
     echo "applied=$APPLIED"
     echo "host_networks=$HOST_NETWORKS"
     echo "trusted_networks=$EFFECTIVE_NETWORKS"
+    echo "proxy_protocol_networks=$PROTOCOL_NETWORKS"
     echo "locked=$locks"
     echo "read_header_timeout=$R_READ_HEADER"
     echo "read_header_timeout_max=$MAX_READ_HEADER"
