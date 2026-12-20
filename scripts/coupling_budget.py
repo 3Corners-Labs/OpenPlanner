@@ -143,7 +143,9 @@ def _reached(
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom):
             module = _absolute(own, node, package)
-            for alias in node.names if module else ():
+            if module is None:
+                continue
+            for alias in node.names:
                 if alias.name in defined.get(module, {}):
                     reached.add((module, alias.name))
                 bound[alias.asname or alias.name] = f"{module}.{alias.name}"
