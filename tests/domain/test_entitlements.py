@@ -462,4 +462,10 @@ def test_a_fresh_installation_takes_its_rights_from_the_entitlement_claim() -> N
 
     ``test_defaults_match`` already ties the ``Settings`` default to the registry's.
     """
-    assert BY_KEY["oidc_claim_mode"].default == ClaimMode.ENTITLEMENTS.value
+    mode = ClaimMode(BY_KEY["oidc_claim_mode"].default)
+    legacy_only = LoginClaims("s", "S", roles=frozenset({Role.SUPERUSER}))
+    entitled = LoginClaims("s", "S", entitlements=frozenset({f"{PREFIX}:superuser"}))
+
+    assert mode is ClaimMode.ENTITLEMENTS
+    assert not resolve(legacy_only, mode, PREFIX, DIRECTORY, CATALOGUE).principal.grants
+    assert resolve(entitled, mode, PREFIX, DIRECTORY, CATALOGUE).principal.grants
