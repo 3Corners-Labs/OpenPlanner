@@ -227,3 +227,27 @@ async def test_a_save_announced_while_a_refresh_reads_is_read_again_at_once(
     await source.refresh()  # no time has passed, yet the announced change is read
 
     assert source.get("nl", "greeting", None) == "Nieuw"
+
+
+async def test_a_slower_refresh_never_replaces_what_a_newer_one_stored(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    uow = InMemoryUnitOfWork(two_organisations())
+    uow.state.global_texts = {("nl", "greeting"): "Oud"}
+    source = _source(uow, Ticker())
+    original = InMemoryTransaction.get_global_texts
+    reads: list[int] = []
+
+    async def slow_first_read(self: InMemoryTransaction) -> dict[tuple[str, str], str]:
+        reads.append(1)
+        stale = dict(await original(self))
+        if len(reads) == 1:
+            uow.state.global_texts = {("nl", "greeting"): "Nieuw"}  # a save commits meanwhile
+            source.invalidate()
+            await source.refresh()  # a newer refresh runs to the end while this one waits
+        return stale if len(reads) == 1 else await original(self)
+
+    monkeypatch.setattr(InMemoryTransaction, "get_global_texts", slow_first_read)
+    await source.refresh()
+
+    assert source.get("nl", "greeting", None) == "Nieuw"
