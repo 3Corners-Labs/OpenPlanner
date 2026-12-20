@@ -110,8 +110,12 @@ The product owner decided every point below on 2026-12-19 and 2026-12-20, each a
 11. **A second factor stays required** (ADR 0100), as for every admin.
 12. **Colleagues by invitation, capped.** The evaluation admin invites through the Staff screen
     (ADR 0095), only with roles inside their own rights (`exceeds_own_rights`), so never an
-    `org_admin`. At most `evaluation_staff_max` accounts per evaluation organisation. A class C
-    cap: the evaluator does not raise their own limit.
+    `org_admin`. The same check refuses a role that holds a permission for administrators only
+    (`software.view`) that the inviting admin lacks, so an evaluation admin invites evaluation
+    admins and agents, not group admins. At most `evaluation_staff_max` accounts per evaluation
+    organisation and `evaluation_invitations_per_day` invitations and password resets a day,
+    since each one makes the identity provider mail an address. Class C caps: the evaluator does
+    not raise their own limit.
 13. **The widget may be embedded** (ADR 0035) on at most `evaluation_embedding_origins_max`
     host websites.
 
@@ -206,6 +210,7 @@ The product owner decided every point below on 2026-12-19 and 2026-12-20, each a
 | `evaluation_name_blocklist` | C platform | empty | at most 1,000 entries | `settings.platform.manage` | Step 3 |
 | `evaluation_terms_url`, `evaluation_privacy_url` | C platform | empty | https | `settings.platform.manage` | Step 2; empty keeps the page closed |
 | `evaluation_staff_max` | C platform | 5 | 1–25 | `settings.platform.manage` | Step 5 |
+| `evaluation_invitations_per_day` | C platform | 10 | 1–50 | `settings.platform.manage` | Step 5; invitations and password resets of one evaluation organisation |
 | `evaluation_embedding_origins_max` | C platform | 2 | 0–5 | `settings.platform.manage` | Step 5 |
 | `evaluation_webex_hosts` | C platform | empty | e-mail addresses, at most 50 | `settings.platform.manage` | Step 4 |
 | `evaluation_groups_max` | C platform | 3 | 1–10 | `settings.platform.manage` | Step 5 |
@@ -232,7 +237,7 @@ Each setting arrives with the step that reads it.
 | Step | What | PR | State |
 |---|---|---|---|
 | 0 | ADR accepted, every point decided by the product owner | #NNN | merged |
-| 1 | `EVALUATION_SIGNUP_ENABLED` (class B) with its refusal in production and its line on *System status*; the built-in role `evaluation_admin` in `app/domain/authorization.py` (labels nl/en, default overview, grantable on the Staff screen); the `evaluation_admin (demo)` column of the matrix sweep and the sweep of an evaluation admin of another organisation; `docs/authorization.md`, `docs/settings.md`, the manual topic `rights-matrix`; the BP-4 exception and the abuse cases in `docs/threat-model.md`. In the same PR as this ADR | #NNN | merged |
+| 1 | `EVALUATION_SIGNUP_ENABLED` (class B) with its refusal in production and its line on *System status*; the built-in role `evaluation_admin` in `app/domain/authorization.py` (labels nl/en, default overview, grantable on the Staff screen) and the refusal to hand out a permission for administrators only that the inviting admin lacks (`staff_directory.exceeds_own_rights`); the switch in `.env.example` and the installer's production check; the `evaluation_admin (demo)` column of the matrix sweep and the sweep of an evaluation admin of another organisation; `docs/authorization.md`, `docs/settings.md`, the manual topic `rights-matrix`; the BP-4 exception and the abuse cases in `docs/threat-model.md`. In the same PR as this ADR | #NNN | merged |
 | 2 | The page `/aanmelden`, the pending sign-up (table, migration, `privacy.py`), the confirmation mail, the rate limits, the honeypot, the disposable domains, the terms links; `docs/dataflow.md`; the page in `e2e/pages.json` | | planned |
 | 3 | Confirmation: the slug (point 6), the organisation with `evaluation_until`, the template through `apply_document`, the first staff member through `StaffDirectory` | | planned |
 | 4 | The shared evaluation connection (point 15) and the pool of hosts (point 16); before ADR 0131 step 6 | | planned |
@@ -250,5 +255,8 @@ Each setting arrives with the step that reads it.
   for evaluation organisations.
 - `docs/dataflow.md` gains the sign-up flow in step 2; the privacy statement of the demo lives
   on the public site.
-- Nothing changes for an installation that leaves the switch off, which is every production
-  installation.
+- The role `evaluation_admin` exists on every installation, as any built-in role does (point
+  9: no evaluation flag): it is a column of the rights matrix, an entitlement the IdP mapping
+  lists and a role the Staff screen offers. It holds less than an organisation admin, so it
+  grants nothing new; only a demo installation gives it to anyone by itself. Everything else of
+  this ADR stays closed while the switch is off, which it is on every production installation.

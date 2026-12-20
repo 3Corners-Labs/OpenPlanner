@@ -353,68 +353,86 @@ GLOBAL_FOR_ANY_REACH = EVERY_ADMIN | {
 read-only System status and Advanced settings (ADR 0042 §5, no secret values shown), the
 log destinations (ADR 0085, no credential shown) and the installed components."""
 
+EVALUATION_WITHHELD = frozenset(
+    {
+        # Of no use with the bundled provider; a changed IdP value locks the own staff out.
+        Permission.IDP_MAPPING_VIEW,
+        Permission.IDP_MAPPING_MANAGE,
+        # There is no provider of the organisation's own to see.
+        Permission.IDENTITY_PROVIDERS_VIEW,
+        # The components of the whole installation.
+        Permission.SOFTWARE_VIEW,
+        # A link that opens a screen without a login, on a public installation.
+        Permission.REPORTS_WALLBOARD_LINK_MANAGE,
+    }
+)
+"""ADR 0135 point 9: what an organisation admin holds and an evaluation admin does not."""
+
+# HANDOVER §6: own organisation: groups, rules, overrides, texts, bookings of its groups;
+# ADR 0025: which of the superuser's holiday calendars its groups follow.
+_ORG_ADMIN = EVERY_ADMIN | {
+    Permission.AUDIT_VIEW,
+    Permission.AUDIT_EXPORT,
+    # ADR 0047 step 3: the own organisations' pages, with the tabs the other rights open.
+    Permission.ORGANISATION_VIEW,
+    Permission.HOLIDAYS_ASSIGN,
+    Permission.GROUP_CREATE,
+    # ADR 0084: what the organisation admin creates, they can archive.
+    Permission.GROUP_DELETE,
+    Permission.GROUP_VIEW,
+    Permission.GROUP_EDIT,
+    Permission.SCHEDULE_MANAGE,
+    Permission.TEXTS_MANAGE,
+    Permission.REMINDERS_MANAGE,
+    Permission.BOOKINGS_VIEW,
+    # ADR 0044: change existing bookings from the agenda.
+    Permission.BOOKINGS_MANAGE,
+    # ADR 0024: close one group or every group of the organisation at once.
+    Permission.CLOSURE_MANAGE,
+    Permission.ORGANISATION_CLOSURE,
+    # ADR 0039: whether the organisation's personal data is removed on time.
+    Permission.RETENTION_VIEW,
+    # ADR 0117: how the organisation's groups are used.
+    Permission.REPORTS_VIEW,
+    Permission.REPORTS_EXPORT,
+    Permission.REPORTS_DIGEST_MANAGE,
+    # ADR 0117 point 9: the load per team member, while the organisation has switched it on.
+    Permission.REPORTS_STAFF_VIEW,
+    # ADR 0117 point 20: the live wallboard for a screen in the team's room, and the links
+    # for a screen nobody signs in at.
+    Permission.REPORTS_WALLBOARD_VIEW,
+    Permission.REPORTS_WALLBOARD_LINK_MANAGE,
+    # ADR 0046: the staff of the own organisations.
+    Permission.STAFF_VIEW,
+    # ADR 0095: invite, change and disable them in the bundled identity provider.
+    Permission.STAFF_MANAGE,
+    Permission.STAFF_RESET_PASSWORD,
+    # ADR 0035: the host websites allowed to embed the organisation's groups.
+    Permission.EMBEDDING_MANAGE,
+    # ADR 0121 point 11: the organisation's skills and capacity pools.
+    Permission.SKILLS_MANAGE,
+    Permission.CAPACITY_MANAGE,
+    # ADR 0043: can step in as an agent in the own queue.
+    Permission.QUEUE_WORK,
+    # ADR 0042 §5: the settings of the own organisation (class D).
+    Permission.SETTINGS_ORGANISATION_MANAGE,
+    # ADR 0004: the organisation's own wording of participant pages and messages.
+    Permission.TEXTS_ORGANISATION_MANAGE,
+    # ADR 0049: the entitlement values of the own organisations, and the groups' IdP values.
+    Permission.IDP_MAPPING_VIEW,
+    Permission.IDP_MAPPING_MANAGE,
+    # ADR 0083 point 4: the status of the own organisation's identity providers.
+    Permission.IDENTITY_PROVIDERS_VIEW,
+    # The installed components and their versions (PO, 2026-12-19: administrators only).
+    Permission.SOFTWARE_VIEW,
+}
+"""What the organisation admin holds; the evaluation admin of ADR 0135 holds it less five."""
+
 MATRIX: dict[Role, frozenset[Permission]] = {
     # HANDOVER §6: everything, including organisations, IdP, SMTP and WxCC credentials.
     Role.SUPERUSER: frozenset(Permission),
-    # HANDOVER §6: own organisation: groups, rules, overrides, texts, bookings of its groups;
-    # ADR 0025: which of the superuser's holiday calendars its groups follow.
-    Role.ORG_ADMIN: EVERY_ADMIN
-    | {
-        Permission.AUDIT_VIEW,
-        Permission.AUDIT_EXPORT,
-        # ADR 0047 step 3: the own organisations' pages, with the tabs the other rights open.
-        Permission.ORGANISATION_VIEW,
-        Permission.HOLIDAYS_ASSIGN,
-        Permission.GROUP_CREATE,
-        # ADR 0084: what the organisation admin creates, they can archive.
-        Permission.GROUP_DELETE,
-        Permission.GROUP_VIEW,
-        Permission.GROUP_EDIT,
-        Permission.SCHEDULE_MANAGE,
-        Permission.TEXTS_MANAGE,
-        Permission.REMINDERS_MANAGE,
-        Permission.BOOKINGS_VIEW,
-        # ADR 0044: change existing bookings from the agenda.
-        Permission.BOOKINGS_MANAGE,
-        # ADR 0024: close one group or every group of the organisation at once.
-        Permission.CLOSURE_MANAGE,
-        Permission.ORGANISATION_CLOSURE,
-        # ADR 0039: whether the organisation's personal data is removed on time.
-        Permission.RETENTION_VIEW,
-        # ADR 0117: how the organisation's groups are used.
-        Permission.REPORTS_VIEW,
-        Permission.REPORTS_EXPORT,
-        Permission.REPORTS_DIGEST_MANAGE,
-        # ADR 0117 point 9: the load per team member, while the organisation has switched it on.
-        Permission.REPORTS_STAFF_VIEW,
-        # ADR 0117 point 20: the live wallboard for a screen in the team's room, and the links
-        # for a screen nobody signs in at.
-        Permission.REPORTS_WALLBOARD_VIEW,
-        Permission.REPORTS_WALLBOARD_LINK_MANAGE,
-        # ADR 0046: the staff of the own organisations.
-        Permission.STAFF_VIEW,
-        # ADR 0095: invite, change and disable them in the bundled identity provider.
-        Permission.STAFF_MANAGE,
-        Permission.STAFF_RESET_PASSWORD,
-        # ADR 0035: the host websites allowed to embed the organisation's groups.
-        Permission.EMBEDDING_MANAGE,
-        # ADR 0121 point 11: the organisation's skills and capacity pools.
-        Permission.SKILLS_MANAGE,
-        Permission.CAPACITY_MANAGE,
-        # ADR 0043: can step in as an agent in the own queue.
-        Permission.QUEUE_WORK,
-        # ADR 0042 §5: the settings of the own organisation (class D).
-        Permission.SETTINGS_ORGANISATION_MANAGE,
-        # ADR 0004: the organisation's own wording of participant pages and messages.
-        Permission.TEXTS_ORGANISATION_MANAGE,
-        # ADR 0049: the entitlement values of the own organisations, and the groups' IdP values.
-        Permission.IDP_MAPPING_VIEW,
-        Permission.IDP_MAPPING_MANAGE,
-        # ADR 0083 point 4: the status of the own organisation's identity providers.
-        Permission.IDENTITY_PROVIDERS_VIEW,
-        # The installed components and their versions (PO, 2026-12-19: administrators only).
-        Permission.SOFTWARE_VIEW,
-    },
+    # HANDOVER §6, ADR 0025: own organisations and their groups (``_ORG_ADMIN``).
+    Role.ORG_ADMIN: _ORG_ADMIN,
     # HANDOVER §6: own groups: rules, overrides, mail texts, view bookings.
     Role.GROUP_ADMIN: EVERY_ADMIN
     | {
@@ -464,24 +482,9 @@ MATRIX: dict[Role, frozenset[Permission]] = {
     },
     # ADR 0043: picks up bookings in the own queue of its groups; sees first names only.
     Role.AGENT: EVERY_ADMIN | {Permission.GROUP_VIEW, Permission.QUEUE_WORK},
+    # ADR 0135 point 9: the administrator of an evaluation organisation on a demo installation.
+    Role.EVALUATION_ADMIN: _ORG_ADMIN - EVALUATION_WITHHELD,
 }
-
-EVALUATION_WITHHELD = frozenset(
-    {
-        # Of no use with the bundled provider; a changed IdP value locks the own staff out.
-        Permission.IDP_MAPPING_VIEW,
-        Permission.IDP_MAPPING_MANAGE,
-        # There is no provider of the organisation's own to see.
-        Permission.IDENTITY_PROVIDERS_VIEW,
-        # The components of the whole installation.
-        Permission.SOFTWARE_VIEW,
-        # A link that opens a screen without a login, on a public installation.
-        Permission.REPORTS_WALLBOARD_LINK_MANAGE,
-    }
-)
-"""ADR 0135 point 9: what an organisation admin holds and an evaluation admin does not."""
-
-MATRIX[Role.EVALUATION_ADMIN] = MATRIX[Role.ORG_ADMIN] - EVALUATION_WITHHELD
 
 REACH: dict[Role, Reach] = {
     Role.SUPERUSER: Reach.EVERYTHING,

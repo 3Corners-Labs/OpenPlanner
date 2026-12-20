@@ -173,15 +173,6 @@ def test_the_evaluation_sign_up_is_off_unless_switched_on(monkeypatch: pytest.Mo
     assert Settings(environment="test").evaluation_signup_enabled
 
 
-def test_a_test_installation_names_the_open_sign_up_as_a_production_problem() -> None:
-    """ADR 0135 point 2: System status says production would refuse the switch."""
-    problems = Settings(environment="test", evaluation_signup_enabled=True).production_problems()
-
-    found = [p for p in problems if p.code == "evaluation_signup_enabled"]
-    assert [p.variable for p in found] == ["EVALUATION_SIGNUP_ENABLED"]
-    assert found[0].message == "EVALUATION_SIGNUP_ENABLED is not allowed in production (ADR 0135)"
-
-
 def test_production_webex_needs_secrets_and_the_encryption_key() -> None:
     with pytest.raises(ValueError, match="WEBEX_CLIENT_SECRET"):
         Settings(**PRODUCTION, webex_client_id="client")  # type: ignore[arg-type]
@@ -284,16 +275,24 @@ def test_each_category_has_its_own_retention() -> None:
 
 
 def test_a_development_installation_lists_what_production_would_refuse() -> None:
-    problems = Settings(environment="dev", simulator_enabled=True).production_problems()
+    problems = Settings(
+        environment="dev", simulator_enabled=True, evaluation_signup_enabled=True
+    ).production_problems()
 
     assert [p.code for p in problems] == [
         "simulator_enabled",
+        "evaluation_signup_enabled",
         "management_token_key",
         "public_base_url",
         "session_secret",
     ]
     assert problems[0].variable == "SIMULATOR_ENABLED"
     assert problems[0].message == "SIMULATOR_ENABLED is not allowed in production"
+    # ADR 0135 point 2: System status says production would refuse the open sign-up.
+    assert problems[1].variable == "EVALUATION_SIGNUP_ENABLED"
+    assert (
+        problems[1].message == "EVALUATION_SIGNUP_ENABLED is not allowed in production (ADR 0135)"
+    )
 
 
 def test_production_refuses_with_the_first_problem_in_the_same_words() -> None:

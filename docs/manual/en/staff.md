@@ -6,8 +6,8 @@ last logged in, were active and logged out.
 
 Who you see depends on your own role:
 
-- **Organisation admin** and **Compliance and privacy**: staff of your own organisations and
-  their groups.
+- **Organisation admin**, **Evaluation admin** and **Compliance and privacy**: staff of your
+  own organisations and their groups.
 - **Group admin**: staff of your own groups.
 - **Superuser**: everyone.
 

@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from app.domain.authorization import (
+    ADMIN_ONLY_PERMISSIONS,
     LEVELS,
     MATRIX,
     REACH,
@@ -206,7 +207,9 @@ def exceeds_own_rights(principal: Principal, grant: Grant) -> bool:
     ``staff.manage`` could hand out a role with more (release audit v0.4.0). Global permissions
     (platform views such as the log or the platform settings) are left out: they carry no
     organisation's data, and the built-in auditor holds some an organisation admin does not,
-    yet an organisation admin may grant that role (ADR 0039).
+    yet an organisation admin may grant that role (ADR 0039). The exception is a permission for
+    administrators only (``ADMIN_ONLY_PERMISSIONS``): an admin who does not hold it, such as the
+    evaluation admin of ADR 0135, cannot hand it out through another role.
     """
     role = _BUILT_IN.get(grant.role)
     if role is None:
@@ -214,6 +217,10 @@ def exceeds_own_rights(principal: Principal, grant: Grant) -> bool:
     for permission in MATRIX[role]:
         level = LEVELS[permission]
         if level is Level.GLOBAL:
+            if permission in ADMIN_ONLY_PERMISSIONS and not (
+                decide(principal, permission, Target.everything()).allowed
+            ):
+                return True
             continue
         if level is Level.ORGANISATION and grant.organisation:
             target = Target.for_organisation(grant.organisation)

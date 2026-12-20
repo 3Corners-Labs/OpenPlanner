@@ -20,7 +20,7 @@ van een vaste rol en binnen de grenzen daarvan. Die staan als extra kolommen in 
 | Organisatiebeheerder | eigen organisaties en hun groepen | beheert groepen, planning, teksten, herinneringen en afspraken |
 | Groepsbeheerder | eigen groepen | beheert de planning, teksten en afspraken van het eigen team |
 | Compliance en privacy (alleen lezen) | eigen organisaties en hun groepen | controleert: leest de auditlog, de bewaartermijnen en de groepsinstellingen, ziet geen persoonsgegevens en kan niets wijzigen |
-| Beheerder proefomgeving | eigen proeforganisatie | alleen op een demo-installatie: wat een organisatiebeheerder doet, zonder de IdP-koppeling, de identity providers, de geïnstalleerde software en wallboard-links |
+| Beheerder proefomgeving | eigen proeforganisatie | bedoeld voor een demo-installatie: wat een organisatiebeheerder doet, zonder de IdP-koppeling, de identity providers, de geïnstalleerde software en wallboard-links |
 
 De rol **Compliance en privacy** is bedoeld voor bijvoorbeeld de functionaris
 gegevensbescherming, de CISO of een auditor. In de auditlog ziet deze rol wel het nummer van

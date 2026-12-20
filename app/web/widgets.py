@@ -164,15 +164,18 @@ WIDGETS: tuple[Widget, ...] = (
 )
 """The seven widgets of ADR 0061 §2, in register order."""
 
+_ORGANISATION_LAYOUT = ("alerts", "bookings-today", "queue", "changes", "tasks", "rights")
+"""The default overview of an organisation admin, and of the evaluation admin (ADR 0135)."""
+
 DEFAULT_LAYOUTS: dict[Role, tuple[str, ...]] = {
     Role.SUPERUSER: ("alerts", "queue", "bookings-today", "changes", "tasks", "status", "rights"),
-    Role.ORG_ADMIN: ("alerts", "bookings-today", "queue", "changes", "tasks", "rights"),
+    Role.ORG_ADMIN: _ORGANISATION_LAYOUT,
     Role.GROUP_ADMIN: ("alerts", "bookings-today", "queue", "changes", "rights"),
     # The auditor cares about changes and status; the agent about the queue (ADR 0061).
     Role.AUDITOR: ("changes", "status", "alerts", "rights"),
     Role.AGENT: ("queue", "bookings-today", "alerts", "rights"),
     # ADR 0135: an evaluation admin tries the service as an organisation admin would.
-    Role.EVALUATION_ADMIN: ("alerts", "bookings-today", "queue", "changes", "tasks", "rights"),
+    Role.EVALUATION_ADMIN: _ORGANISATION_LAYOUT,
 }
 """The default layout per built-in role: widget keys in order (ADR 0096 §1 starts from it)."""
 

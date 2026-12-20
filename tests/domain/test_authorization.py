@@ -224,9 +224,12 @@ def test_an_evaluation_admin_holds_what_an_organisation_admin_holds_except_five(
         Permission.SOFTWARE_VIEW,
         Permission.REPORTS_WALLBOARD_LINK_MANAGE,
     } == EVALUATION_WITHHELD
-    assert EVALUATION_WITHHELD <= MATRIX[Role.ORG_ADMIN]
-    assert MATRIX[Role.EVALUATION_ADMIN] == MATRIX[Role.ORG_ADMIN] - EVALUATION_WITHHELD
-    assert not MATRIX[Role.EVALUATION_ADMIN] & LOCKED_PERMISSIONS
+    evaluation, organisation = MATRIX[Role.EVALUATION_ADMIN], MATRIX[Role.ORG_ADMIN]
+    assert EVALUATION_WITHHELD <= organisation
+    assert not evaluation & EVALUATION_WITHHELD
+    assert all(p in evaluation for p in organisation if p not in EVALUATION_WITHHELD)
+    assert evaluation <= organisation
+    assert not evaluation & LOCKED_PERMISSIONS
 
 
 def test_an_evaluation_admin_acts_only_in_the_own_organisation() -> None:
