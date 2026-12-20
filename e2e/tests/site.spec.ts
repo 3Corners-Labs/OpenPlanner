@@ -78,11 +78,13 @@ async function open(page: Page, site: SitePage): Promise<void> {
  * (`rise`, staggered), and a scan in the middle of the fade reads a colour that is only on its way.
  */
 async function expectNoAxeViolationsAtRest(page: Page): Promise<void> {
-  // Only those that end: the tour's progress bar and the like repeat for ever.
+  // Only those that run by the clock and end: the tour's progress bar repeats for ever, and the reveal of a
+  // section further down (a view timeline) does not move until the visitor scrolls to it.
   await page.evaluate(() =>
     Promise.all(
       document
         .getAnimations()
+        .filter((animation) => animation.timeline === document.timeline)
         .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime ?? Infinity))
         .map((animation) => animation.finished.catch(() => undefined)),
     ),
