@@ -180,8 +180,8 @@ def _named(ids: Iterable[int], skills: Mapping[int, Skill]) -> tuple[Skill, ...]
 
 
 def _mapped(skills: Iterable[Skill]) -> tuple[str, ...]:
-    """Return the contact-center codes of the mapped skills among ``skills``, sorted."""
-    return tuple(sorted(s.contact_center_code for s in skills if s.contact_center_code))
+    """Return the contact-center codes of the mapped skills among ``skills``, sorted, once each."""
+    return tuple(sorted({s.contact_center_code for s in skills if s.contact_center_code}))
 
 
 def _sends(revision: FlowRevision, base: tuple[Skill, ...]) -> ChainSends | None:
@@ -192,16 +192,30 @@ def _sends(revision: FlowRevision, base: tuple[Skill, ...]) -> ChainSends | None
     return ChainSends(_mapped(base), None if kind in (None, InteractionKind.VIDEO) else kind)
 
 
+def _subject(
+    code: str, extra: Iterable[int], base: tuple[Skill, ...], skills: Mapping[int, Skill]
+) -> ChainSubject:
+    """Return the subject ``code`` with the skills it adds to ``base`` and the codes sent for it."""
+    added = _named(extra, skills)
+    return ChainSubject(code, added, _mapped((*base, *added)))
+
+
 def _hints(
     revision: FlowRevision, pool: CapacityPool | None, skills: Mapping[int, Skill]
 ) -> tuple[ChainHint, ...]:
-    """Return what ``revision`` leaves open, by kind and skill code."""
-    if pool is None:
-        return (ChainHint(HintKind.NO_POOL),)
-    found = [
-        ChainHint(HintKind.POOL_LACKS_SKILL, skill)
-        for skill in _named(missing_guarantees(revision, pool), skills)
-    ]
+    """Return what ``revision`` leaves open, by kind and skill code.
+
+    A missing pool and a missing contact-center code are independent open points, so a flow
+    without a pool still names its unmapped skills.
+    """
+    found = (
+        [ChainHint(HintKind.NO_POOL)]
+        if pool is None
+        else [
+            ChainHint(HintKind.POOL_LACKS_SKILL, skill)
+            for skill in _named(missing_guarantees(revision, pool), skills)
+        ]
+    )
     if revision.dispatch is DispatchKind.CONTACT_CENTER:
         found += [
             ChainHint(HintKind.SKILL_UNMAPPED, skill)
@@ -229,7 +243,7 @@ def _chain_flow(
         pool,
         base,
         tuple(
-            ChainSubject(code, _named(extra, skills), _mapped((*base, *_named(extra, skills))))
+            _subject(code, extra, base, skills)
             for code, extra in sorted(revision.subject_skill_ids.items())
         ),
         _hints(revision, pool, skills),

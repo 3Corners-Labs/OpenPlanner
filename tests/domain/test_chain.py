@@ -225,3 +225,33 @@ def test_the_routing_variables_a_service_maps_are_listed_with_their_values() -> 
         "topic",
         (("renewal", "ren"),),
     )
+
+
+def test_a_flow_without_a_pool_still_names_its_unmapped_skills() -> None:
+    chain = chain_of(
+        [
+            active(
+                capacity_pool_id=None,
+                dispatch=DispatchKind.CONTACT_CENTER,
+                required_skill_ids=frozenset({GERMAN}),
+            )
+        ]
+    )
+
+    kinds = [h.kind for h in chain.services[0].flows[0].hints]
+    assert kinds == [HintKind.NO_POOL, HintKind.SKILL_UNMAPPED]
+
+
+def test_a_skill_the_flow_and_its_subject_both_need_is_sent_once() -> None:
+    chain = chain_of(
+        [
+            active(
+                dispatch=DispatchKind.CONTACT_CENTER,
+                required_skill_ids=frozenset({PASSPORT}),
+                subject_skill_ids={"renewal": frozenset({PASSPORT})},
+            )
+        ],
+        pools=[counted(frozenset({PASSPORT}))],
+    )
+
+    assert chain.services[0].flows[0].subjects[0].skill_codes == ("pp",)
