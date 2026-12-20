@@ -104,6 +104,29 @@ async def test_the_installations_default_reads_as_one_neutral_state_and_names_no
     assert shown[Service.WEBEX].groups == (GroupLink("demo", "Demo"),)
 
 
+async def test_the_installations_contact_center_still_names_the_groups_that_use_it(
+    service: IntegrationsSummaryService, uow: InMemoryUnitOfWork
+) -> None:
+    uow.state.groups[1] = replace(uow.state.groups[1], contact_center=webex_routing())
+
+    shown = await rows(
+        service, installation=Installation(service_app=False, contact_center=True, mail=False)
+    )
+
+    assert shown[Service.CONTACT_CENTER].state is ConnectionState.INSTALLATION
+    assert shown[Service.CONTACT_CENTER].groups == (GroupLink("demo", "Demo"),)
+
+
+async def test_an_alert_target_without_a_bot_token_does_not_make_the_bot_the_organisations_own(
+    service: IntegrationsSummaryService, uow: InMemoryUnitOfWork
+) -> None:
+    uow.state.alert_targets[1] = AlertTarget(
+        1, 1, AlertChannelKind.EMAIL, "ops@voorbeeld.nl", "warning"
+    )
+
+    assert (await rows(service))[Service.ALERT_BOT].state is ConnectionState.UNUSED
+
+
 async def test_a_connection_the_organisation_set_up_reads_as_its_own_with_the_groups_using_it(
     service: IntegrationsSummaryService,
     webex: FakeWebexConnections,

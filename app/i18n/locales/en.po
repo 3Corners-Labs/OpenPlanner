@@ -16232,4 +16232,4 @@ msgid "admin.org_integrations.view.sms_lead"
 msgstr "The SMS service for messages to participants."
 
 msgid "admin.org_integrations.view.alerts_lead"
-msgstr "Alerts to the team: email addresses or Webex spaces."
+msgstr "The Webex bot that sends alerts to the team."

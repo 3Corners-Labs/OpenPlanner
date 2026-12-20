@@ -16245,4 +16245,4 @@ msgid "admin.org_integrations.view.sms_lead"
 msgstr "De SMS-dienst voor berichten aan deelnemers."
 
 msgid "admin.org_integrations.view.alerts_lead"
-msgstr "Meldingen aan het team: e-mailadressen of Webex-spaces."
+msgstr "De Webex-bot waarmee meldingen aan het team worden verstuurd."

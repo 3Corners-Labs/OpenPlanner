@@ -113,10 +113,10 @@ class IntegrationsSummaryService:
         async with self._uow.read() as tx:
             found = await organisation_by_slug(tx, organisation)
             stored = {s.channel: s for s in await tx.get_channel_settings(organisation_id)}
-            targets = await tx.alert_targets_of(organisation_id)
             groups = await tx.list_groups(Scope(organisations=frozenset({organisation})))
         meeting_groups = _links(s for s in groups if s.group.video_enabled)
         center_groups = _links(s for s in groups if s.group.dispatch_enabled)
+        center_state = contact_center_state(center, webex, installation)
         has_meetings = meetings_via(webex, installation.service_app) is not MeetingsVia.NONE
         rows = (
             IntegrationRow(
@@ -126,8 +126,8 @@ class IntegrationsSummaryService:
             ),
             IntegrationRow(
                 Service.CONTACT_CENTER,
-                contact_center_state(center, webex, installation),
-                center_groups if center is not None else (),
+                center_state,
+                center_groups if center_state is not ConnectionState.UNUSED else (),
             ),
             *(
                 IntegrationRow(service, channel_state(stored.get(kind), kind, installation))
@@ -136,7 +136,7 @@ class IntegrationsSummaryService:
                     (Service.SMS, ChannelKind.SMS),
                 )
             ),
-            IntegrationRow(Service.ALERT_BOT, bot_state(has_bot or bool(targets))),
+            IntegrationRow(Service.ALERT_BOT, bot_state(has_bot)),
         )
         return IntegrationsSummary(found, rows)
 
