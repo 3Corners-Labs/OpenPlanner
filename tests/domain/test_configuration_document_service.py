@@ -728,7 +728,8 @@ async def test_a_document_sets_embedded_only_where_the_counted_check_minted_a_gu
         HOST, encoded(TO_EMBEDDED), None, None
     )
 
-    assert asked == [1]  # read for the group's own organisation, once
+    # read for the group's own organisation, once per plan: an apply asks again inside the lock
+    assert asked == ([1, 1] if applied else [1])
     assert result.applied is applied
     if not applied:
         assert [(r.code, r.field) for r in result.plan.refusals] == [
@@ -760,3 +761,89 @@ async def test_a_group_that_holds_embedded_is_not_checked_again() -> None:
 
     assert plan.ok, plan.refusals
     assert asked == []
+
+
+async def test_a_new_organisation_counts_the_installation_check_for_its_embedded_group() -> None:
+    """An organisation the document creates has no id and no connection: its group is asked by
+    ``None``, so the installation's check counts, and a failed one refuses the group."""
+    asked, of = _checks()
+    created = {
+        "format": "openplanner.config/v1",
+        "organisations": [
+            {
+                "slug": "beta",
+                "name": "Beta",
+                "groups": [
+                    {
+                        "slug": "desk",
+                        "name": "Desk",
+                        "timezone": "Europe/Amsterdam",
+                        "slot_minutes": 30,
+                        "join_client": "embedded",
+                    }
+                ],
+            }
+        ],
+    }
+
+    plan = await build(InMemoryUnitOfWork(), guest_check=of, settings=SWITCH_ON).plan(
+        HOST, encoded(created), None
+    )
+
+    assert asked == [None], plan.refusals
+    assert (ErrorCode.INVALID_CONFIGURATION, "join_client") in [
+        (r.code, r.field) for r in plan.refusals
+    ]
+
+
+async def test_one_document_gets_both_outside_refusals() -> None:
+    """A group switched to an unreachable contact center and newly set to ``embedded`` without a
+    minted guest is refused on both fields in one plan."""
+    asked, of = _checks()
+    both = {
+        "format": "openplanner.config/v1",
+        "organisations": [
+            {
+                "slug": "acme",
+                "groups": [
+                    {"slug": "team", "dispatch_kind": "contact_center", "join_client": "embedded"}
+                ],
+            }
+        ],
+    }
+
+    async def unreachable(organisation_id: int) -> bool:
+        return False
+
+    plan = await build(
+        _queue_team_unit(),
+        guest_check=of,
+        contact_center_available=unreachable,
+        settings=SWITCH_ON,
+    ).plan(HOST, encoded(both), None)
+
+    assert sorted((r.code, r.field) for r in plan.refusals) == sorted(
+        [
+            (ErrorCode.CONTACT_CENTER_UNAVAILABLE, "dispatch_kind"),
+            (ErrorCode.INVALID_CONFIGURATION, "join_client"),
+        ]
+    )
+    assert asked == [1]
+
+
+async def test_a_connection_that_goes_away_before_the_write_stops_the_switch() -> None:
+    """The apply asks again inside the write lock: the first plan saw a connection, the write
+    does not."""
+    unit = _queue_team_unit()
+    answers = iter([True, False])
+
+    async def goes_away(organisation_id: int) -> bool:
+        return next(answers)
+
+    result = await build(unit, contact_center_available=goes_away).apply(
+        HOST, encoded(SWITCH_BACK), None, None
+    )
+
+    assert not result.applied
+    assert [r.code for r in result.plan.refusals] == [ErrorCode.CONTACT_CENTER_UNAVAILABLE]
+    assert unit.state.applied_configuration == []

@@ -1225,8 +1225,16 @@ docker compose --env-file .env.update exec -T idp-db pg_dump -U keycloak keycloa
 Restore into an empty `idp-db`: stop `idp`, `gunzip -c idp-<date>.sql.gz | docker compose
 --env-file .env.update exec -T idp-db psql -U keycloak keycloak`, start `idp`. The dump holds
 accounts and password hashes: keep it on the host's backup volume, never copy it off. The
-updater's own rollback copy covers the application's database only; the Keycloak dump is taken
-by you (a nightly job on the host) until the updater does it (ADR 0106 step 5c).
+updater takes this dump itself with every update and restore (ADR 0106 step 5c): it lies next to
+the application's rollback copy in `data/backups` as `request-<id>.sql.gz` (mode 600, deleted
+after 24 hours, counted with it on System status), and a rollback puts both back, stopping
+`idp` while it does. If the dump cannot be taken the update stops before anything changes
+(`backup_failed`); if the provider cannot be put back the rollback ends as `restore_failed` with
+maintenance on, and you restore by hand as above. A running version from before this step
+cannot keep the dump: the updater's log then says *this version cannot keep the identity
+provider's dump*, and that one update has no copy of the provider's accounts, so take the dump
+above first. For disaster recovery the nightly dump on the host stays your job: the rollback copy
+lives a day.
 
 **Data.** The named volume `idp-data` holds the staff accounts and their password hashes:
 back it up with the database volume, and treat it as personal data (`docs/dataflow.md`).
@@ -1351,6 +1359,7 @@ on the server (secrets, tokens, CLI commands) and the detail behind the checks.
    | `meeting:admin_schedule_write` | create and delete meetings on behalf of the group's host | no meetings |
    | `meeting:admin_schedule_read` | `GET /meetings`, org-owned `meetings` webhooks | no live meeting status |
    | `meeting:admin_participants_read` | org-owned `meetingParticipants` webhooks | no participant counts (`register-webhooks`: `meetingParticipants/…: refused (rejected_403)`) |
+   | `spark-admin:people_read` (optional) | after a refused meeting only: `GET /people?email=<host>`, to read whether the host is a user of the organisation and on which Meetings site it is a host | *Koppeling controleren* says the host is refused, not whether the user, the licence or the site is the cause |
    | `cjp:task_write` | Create Task v2 (work items), Task Messages (mark cancelled) | no work items |
    | `cjp:task_read` | task access the Work Items guide lists with `cjp:task_write` | – |
    | `cjp:user` (optional) | End Task v1 for cancelled bookings, after the v2 mark (ADR 0021) | cancelled tasks are marked cancelled (v2) but stay open until an agent ends them |

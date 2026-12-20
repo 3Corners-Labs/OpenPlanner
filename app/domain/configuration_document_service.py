@@ -38,7 +38,7 @@ from app.domain.contact_center_dispatch import ContactCenterAvailable
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.guest_access import NO_GUEST_CHECK, GuestCheckOf
 from app.domain.ports import Clock, UnitOfWork
-from app.domain.scheduling import DispatchKind, JoinClient
+from app.domain.scheduling import DispatchKind, JoinClient, Organisation
 
 MIN_PASSPHRASE_LENGTH = 16
 """A passphrase protects every secret of a document: a protection, never a setting (ADR 0008)."""
@@ -52,6 +52,9 @@ PERSONAL_KINDS = frozenset({"platform_alert_target", "organisation_alert_target"
 
 type IssuerOf = Callable[[str, str], Awaitable[str]]
 """Fetches and checks a discovery document: (discovery URL, client auth) to the issuer."""
+
+type OrganisationOf = Callable[[str], Awaitable[Organisation | None]]
+"""Reads an organisation by its slug."""
 
 
 class DocumentCodec(Protocol):
@@ -403,7 +406,9 @@ class ConfigurationDocumentService:
         try:
             async with self._uow.locked() as tx:
                 snapshot = await tx.read_configuration(self._clock.now(), self._locked())
-                plan = self._plan(actor, document, snapshot)
+                plan = await self._outside(
+                    self._plan(actor, document, snapshot), tx.get_organisation
+                )
                 problem = self._problem(plan, first, plan_hash)
                 if plan.refusals or problem is not None:
                     result = ApplyResult(plan, None)
@@ -470,6 +475,7 @@ class ConfigurationDocumentService:
                 context,
                 now=self._clock.now(),
                 settings={**context.settings, **portal},
+                retired_suffixes=snapshot.retired_suffixes,
             ),
             settings_version=snapshot.version,
             max_changes=self._max_changes(),
@@ -514,31 +520,34 @@ class ConfigurationDocumentService:
                 refusals.append(Refusal(change.path, error.code, error.field))
         return issuers, (*plan.refusals, *refusals) if refusals else ()
 
-    async def _outside(self, plan: Plan) -> Plan:
+    async def _outside(self, plan: Plan, organisation: OrganisationOf | None = None) -> Plan:
         """Refuse what the rules that read beyond the snapshot refuse, the settings form's own.
 
         A group switched to the contact center needs one reachable (ADR 0043 point 1); a group
         newly set to ``embedded`` needs a guest minted by the Service App check that counts for
         its organisation (ADR 0123 point 17, ADR 0131 point 4; the platform switch is refused in
         the plan itself, ``configuration_v1_group``). Each answer is read once per organisation
-        of the plan, and the organisation's id once for all of them, before the write lock, as
-        the issuer fetch is: a check that changes in between is seen by the next document. An
-        organisation the document creates (no id yet) has no contact center and no connection of
-        its own, so the installation's guest check counts for it.
+        of the plan, and the organisation's id once for all of them. An apply asks again inside
+        the write lock (``organisation`` then reads in the locked transaction), so a connection
+        that went away, or a check that stopped minting, after the first plan stops the write, as
+        it does for the form. An organisation the document creates (no id yet) has no contact
+        center and no connection of its own, so the installation's guest check counts for it.
         """
         if not plan.ok:
             return plan
-        ids: dict[str, int | None] = {}
+        ids: dict[str | None, int | None] = {}
         refusals: list[Refusal] = []
+        find = organisation or self._find_organisation
         for rule in self._outside_rules():
-            answers: dict[str, bool] = {}
+            answers: dict[str | None, bool] = {}
             for change in plan.changes:
                 slug = change.organisation
-                if change.kind != GROUP_KIND or slug is None or not rule.applies(change):
+                if change.kind != GROUP_KIND or not rule.applies(change):
                     continue
                 if slug not in answers:
                     if slug not in ids:
-                        ids[slug] = await self._organisation_id(slug)
+                        found = await find(slug) if slug is not None else None
+                        ids[slug] = found.id if found is not None else None
                     answers[slug] = await rule.allows(ids[slug])
                 if not answers[slug]:
                     refusals.append(Refusal(change.path, rule.code, rule.field))
@@ -571,11 +580,10 @@ class ConfigurationDocumentService:
         )
         return rules
 
-    async def _organisation_id(self, slug: str) -> int | None:
-        """Return the id of the organisation ``slug``; ``None`` when it is not stored yet."""
+    async def _find_organisation(self, slug: str) -> Organisation | None:
+        """Return the organisation with this slug, read in a transaction of its own."""
         async with self._uow.read() as tx:
-            found = await tx.get_organisation(slug)
-        return found.id if found is not None else None
+            return await tx.get_organisation(slug)
 
     async def _guest_minted(self, organisation_id: int | None) -> bool:
         """Return whether the check that counts for the organisation minted a guest.

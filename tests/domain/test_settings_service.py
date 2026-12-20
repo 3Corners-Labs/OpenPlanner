@@ -652,3 +652,66 @@ async def test_the_trace_cap_follows_the_setting_from_the_portal_or_the_environm
     await locked.change(SUPER, "log_level", "TRACE", hours=1)
     # DEBUG keeps the general cap of 24 hours.
     await locked.change(SUPER, "log_level", "DEBUG", hours=24)
+
+
+# The suffix that is replaced (ADR 0106 point 10).
+
+SUFFIX_KEY = "bundled_idp_login_suffix"
+
+
+async def test_replacing_the_suffix_remembers_the_old_one_for_its_accounts(
+    uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    await _service(uow, clock).change(SUPER, SUFFIX_KEY, "staff.internal")
+
+    assert [r.suffix for r in uow.state.retired_suffixes.values()] == ["openplanner.internal"]
+    assert uow.state.retired_suffixes["openplanner.internal"].since == clock.now()
+
+
+async def test_putting_the_old_suffix_back_forgets_it_again(
+    uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    service = _service(uow, clock)
+    await service.change(SUPER, SUFFIX_KEY, "staff.internal")
+
+    await service.change(SUPER, SUFFIX_KEY, "openplanner.internal")
+
+    assert [r.suffix for r in uow.state.retired_suffixes.values()] == ["staff.internal"]
+
+
+async def test_the_same_suffix_again_or_another_setting_retires_nothing(
+    uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    service = _service(uow, clock)
+
+    await service.change(SUPER, SUFFIX_KEY, "openplanner.internal")
+    await service.change(SUPER, "admin_session_hours", "4")
+
+    assert uow.state.retired_suffixes == {}
+
+
+async def test_resetting_the_suffix_retires_the_one_it_replaces(
+    uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    service = _service(uow, clock)
+    await service.change(SUPER, SUFFIX_KEY, "staff.internal")
+
+    await service.reset(SUPER, SUFFIX_KEY)
+
+    # Back at the default: the default is current again, "staff.internal" is retired.
+    assert sorted(uow.state.retired_suffixes) == ["staff.internal"]
+
+
+async def test_taking_over_the_environments_suffix_retires_the_old_one(
+    uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    service = _service(
+        uow,
+        clock,
+        locked=frozenset({SUFFIX_KEY}),
+        environment={SUFFIX_KEY: "staff.internal"},
+    )
+
+    await service.adopt(SUPER, SUFFIX_KEY)
+
+    assert sorted(uow.state.retired_suffixes) == ["openplanner.internal"]

@@ -52,7 +52,8 @@ async def test_a_contact_center_flow_names_the_skill_without_a_code_and_what_it_
     page = (await site.client.get(PAGE)).text
 
     assert "Vaardigheid Paspoort heeft geen contact-center-code." in page
-    assert "<code>openplannerSkills</code>: niet meegestuurd" in page
+    assert '<code class="nowrap">openplannerSkills</code>: niet meegestuurd' in page
+    assert '<code class="nowrap">openplannerInteraction</code>: <code>none</code>' in page
     assert "Routeringswaarde (openplannerGroup):" in page
 
 

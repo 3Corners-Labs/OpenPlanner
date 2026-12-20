@@ -37,6 +37,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException, Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
+from app.adapters.contact_centers import DESCRIPTORS
 from app.admin import forms
 from app.admin.alert_routes import alert_view
 from app.admin.authz import AdminContext
@@ -574,7 +575,7 @@ async def save_contact_center(
 ) -> Response:
     """Save the organisation's own contact-center connection; blank secrets keep the stored ones."""
     form = await forms.read_form(request, locale)
-    kind = form.choice("cc_kind", {k.value for k in ContactCenterKind})
+    kind = form.choice("cc_kind", {k.value for k in DESCRIPTORS})
     if kind is not None:
         try:
             change = ConnectionChange(

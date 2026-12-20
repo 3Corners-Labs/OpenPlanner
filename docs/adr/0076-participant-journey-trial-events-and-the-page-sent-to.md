@@ -54,12 +54,22 @@ ids, counts, flags and times.
 
 ## Settings
 
-None. The ignored event kinds and the detail words are fixed. The signal of decision 5 will
-need a period (class C or D) when it is built; it is listed there, not guessed here.
+Step 2 adds one: `trial_entry_wait_minutes`, class D (organisation, permission
+`settings.organisation.manage`), default 3, bounds 1 to 30. It is how long after the
+participant followed the trial link the booking page flags that nobody entered. The ignored
+event kinds and the detail words stay fixed. The *problems only* filter of step 3 will list its
+own settings, if it needs any.
 
-**Fixed on purpose:** which Webex events are recorded for the trial meeting follows from what
-the webhooks deliver (ADR 0017); the detail word of decision 4 is the value of the group's
-setting and has no bounds of its own.
+**Fixed on purpose:**
+
+- The one-minute slack (`TRIAL_ENTRY_SLACK`) that lets an entry written a moment before the
+  click still answer it covers clock and delivery skew between two processes, not a policy. An
+  entry that follows an earlier click belongs to that earlier visit and answers nothing.
+- The signal ignores a host in the trial call (the same exception as decision 3) and ends when
+  the trial meeting is deleted: nobody can wait in it any more, and the timeline keeps the facts.
+- Which Webex events are recorded for the trial meeting follows from what the webhooks deliver
+  (ADR 0017).
+- The detail word of decision 4 is the value of the group's setting and has no bounds of its own.
 
 ## Build status
 
@@ -79,4 +89,5 @@ setting and has no bounds of its own.
   retention of the timeline of the booking they belong to.
 - Whoever opens a booking after a trial call now sees whether anyone entered. A click without
   an entry afterwards is the first hint of a guest stuck in a lobby or on an app question;
-  step 2 makes that explicit.
+  step 2 makes that explicit: from the stored events and the organisation's period, derived
+  at render, never stored (no migration).

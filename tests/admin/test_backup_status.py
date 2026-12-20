@@ -70,3 +70,19 @@ async def test_the_english_page_uses_english_words(site: Site) -> None:
 
     assert "Update back-ups" in text
     assert "30 h old" in part
+
+
+async def test_a_provider_dump_past_its_lifetime_plus_grace_warns(site: Site) -> None:
+    # ADR 0106 step 5c: the dump of the bundled provider is a rollback copy like the database's.
+    directory = _directory(site)
+    directory.mkdir(exist_ok=True)
+    dump = directory / "request-1.sql.gz"
+    dump.write_bytes(b"x")
+    written = (site.clock.now() - BACKUP_LIFETIME - BACKUP_GRACE - timedelta(hours=1)).timestamp()
+    os.utime(dump, (written, written))
+    await site.login_as(SUPER)
+
+    part = await _part(site)
+
+    assert 'role="alert"' in part
+    assert "chip--warning" in part

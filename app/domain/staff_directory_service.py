@@ -12,15 +12,19 @@ and places and never a name or an address. The provider's own message is never p
     send_reset(principal, subject)       staff.reset_password
     pending(principal)                   staff.view, invited people who never logged in
     state()                              whether the directory works, for System status
+    retired_suffixes()                   replaced platform suffixes and who still carries them
+    release_unused_suffixes()            let go of the ones nobody carries (the worker)
 """
 
 from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass, replace
+from datetime import datetime
 
 from app.domain.admin import AdminService, record_change, require
 from app.domain.authorization import Grant, Permission, Principal, Role, Scope, scope_for
 from app.domain.entitlements import Directory, parse_entitlements
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.login_domains import accounts_carrying
 from app.domain.ports import Clock, StaffDirectory, UnitOfWork
 from app.domain.staff_directory import (
     DirectoryError,
@@ -68,6 +72,21 @@ class DirectorySettings:
     prefix: str
     invite_expiry_days: int
     login_suffix: str = DEFAULT_SUFFIX
+
+
+@dataclass(frozen=True)
+class RetiredSuffixUse:
+    """A replaced platform suffix and how many accounts still carry it (ADR 0106 point 10).
+
+    Attributes:
+        suffix: The suffix; a domain name of the platform.
+        since: When the setting stopped using it.
+        accounts: How many user names are on it, or ``None`` when the directory cannot say.
+    """
+
+    suffix: str
+    since: datetime
+    accounts: int | None
 
 
 @dataclass(frozen=True)
@@ -144,6 +163,48 @@ class StaffDirectoryService:
         if not await self._directory.reachable():
             return DirectoryState.UNREACHABLE
         return DirectoryState.CONNECTED
+
+    async def _user_names(self) -> list[str] | None:
+        """Return every user name of the provider, or ``None`` when it cannot be asked."""
+        if self._directory is None or not self._settings().enabled:
+            return None
+        try:
+            return [user.username for user in await self._directory.list_users()]
+        except Exception:  # any failed listing means "unknown", never a count
+            return None
+
+    async def retired_suffixes(self) -> list[RetiredSuffixUse]:
+        """Return the replaced suffixes with the number of accounts that carry each.
+
+        No principal: the settings page that shows it is behind ``settings.platform.view`` and
+        the count holds no name. Without a working directory the count is ``None``, never 0.
+        """
+        async with self._uow.read() as tx:
+            retired = await tx.retired_login_suffixes()
+        if not retired:
+            return []
+        names = await self._user_names()
+        current = self._settings().login_suffix
+        return [
+            RetiredSuffixUse(
+                r.suffix,
+                r.since,
+                None if names is None else accounts_carrying(names, r.suffix, current),
+            )
+            for r in retired
+        ]
+
+    async def release_unused_suffixes(self) -> int:
+        """Forget the replaced suffixes that no account carries any more; return how many.
+
+        It asks the provider, so it does nothing when the provider cannot answer: a silent
+        provider never frees a suffix that accounts may still carry.
+        """
+        unused = [r.suffix for r in await self.retired_suffixes() if r.accounts == 0]
+        if not unused:
+            return 0
+        async with self._uow.locked() as tx:
+            return sum([await tx.forget_login_suffix(suffix) for suffix in unused])
 
     async def _ready(self, principal: Principal, permission: Permission) -> StaffDirectory:
         """Authorise, then return the directory, or refuse when there is none."""

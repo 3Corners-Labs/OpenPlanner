@@ -103,6 +103,9 @@ class RuleContext:
             (ADR 0042), or ``None``; supplied by the layer that can read the environment.
         contact_centers: The descriptor of every contact-center platform the installation has
             an adapter for, by the value of its kind (ADR 0032).
+        retired_suffixes: The platform login suffixes that were replaced and may still be carried
+            (ADR 0106 point 10); a login domain may not overlap them either. The planner fills it
+            from the installation's state.
     """
 
     locales: frozenset[str] = frozenset({"nl", "en"})
@@ -113,6 +116,7 @@ class RuleContext:
     smtp_plaintext_relay_allowed: bool = False
     combination_problem: Callable[[Mapping[str, object]], str | None] | None = None
     contact_centers: Mapping[str, ProviderDescriptor] = field(default_factory=dict)
+    retired_suffixes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -218,6 +222,7 @@ class ConfigurationSnapshot:
             settings key); without it no secret is in the tree.
         settings: The portal values of the class C settings, which win over the process's own
             defaults wherever a rule reads a limit.
+        retired_suffixes: The platform login suffixes that were replaced and may still be carried.
     """
 
     root: Entity
@@ -225,3 +230,4 @@ class ConfigurationSnapshot:
     version: int
     secrets_available: bool = True
     settings: Mapping[str, object] = field(default_factory=dict)
+    retired_suffixes: tuple[str, ...] = ()
