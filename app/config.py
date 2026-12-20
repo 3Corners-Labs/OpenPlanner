@@ -278,6 +278,9 @@ class Settings(BaseSettings):
     # ADR 0092 (class C, platform): the largest unpacked size (WOFF2 totalSfntSize) of an
     # uploaded font; a family with many glyphs may need more. A fixed rule: at most 64 tables.
     max_font_unpacked_bytes: int = Field(default=2_000_000, ge=256_000, le=8_000_000)
+    # ADR 0136 step 2 (class C, platform): the largest instruction video an organisation may
+    # upload for the test call, in bytes; it is stored in the database and in every backup.
+    max_instruction_video_bytes: int = Field(default=20_000_000, ge=1_000_000, le=100_000_000)
     # ADR 0089, ADR 0099 (class C, platform): the largest configuration document the portal and the
     # API accept, in MB; fonts and closure images make up most of a document. The name stays.
     configuration_package_max_mb: int = Field(default=64, ge=1, le=512)
