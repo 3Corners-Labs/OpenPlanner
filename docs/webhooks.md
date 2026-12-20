@@ -15,6 +15,7 @@ stores the tokens encrypted (ADR 0008). Scopes:
 |---|---|
 | `meeting:admin_schedule_write`, `meeting:admin_schedule_read` | create and delete meetings on behalf of the group's host |
 | `meeting:admin_participants_read` | live status (participants) |
+| `spark-admin:people_read` | optional: the host's account after a refused meeting (the group check, below) |
 | read scope of `meetings` and `meetingParticipants` at admin level (org-owned webhooks; exact scope names to be confirmed when registering) | live status events |
 | `cjp:task_write`, `cjp:task_read` | Create Task v2, Task Messages |
 | `cjp:user` | optional, secondary: End Task v1 for cancelled bookings (ADR 0021); without it the task stays marked cancelled through v2 |
@@ -43,6 +44,28 @@ stores the tokens encrypted (ADR 0008). Scopes:
 The title never contains the participant's name. OpenPlanner keeps `id` (as `video_room_id`) and
 `webLink` (as `guest_join_url` and `host_join_url`; one link, the role follows the signed-in
 account). Cancelling deletes the meeting: `DELETE /v1/meetings/{id}?hostEmail=…`.
+
+**After a refused probe meeting** (401 or 403 in the group check only, never for a booking):
+Webex words a missing scope, a missing authorisation and a host it may not act for the same,
+and a token's scopes cannot be read (verified 2026-12-20 against the Integrations and Service
+Apps guides: the token answer has no `scope`, and there is no introspection). The check
+therefore asks up to three reads, each only when the one before it was answered clearly. They
+are sent uncounted: they are on the request log, but count for no connection's health.
+
+| Read | Answer | Cause (`app.domain.scheduling_refusal`) |
+|---|---|---|
+| `GET /v1/meetings?max=1` | 401, 403 | the Service App itself: scopes or authorisation |
+| `GET /v1/meetings?max=1&hostEmail=…` | 200 | only writing fails: `meeting:admin_schedule_write`, unless the account says otherwise |
+| | 400, 403, 404 | the host |
+| `GET /v1/people?email=…&max=1` (needs `spark-admin:people_read`), after either answer about the host | no item | the host is no user of the organisation |
+| | an item without a host entry in `siteUrls` | no host account on a Meetings site |
+| | an item with a host entry (`site#host`) | after a refused host read: the authorising administrator is no site administrator there |
+| | 403 (no scope) | what the host read said, without more |
+
+Of the person only `siteUrls` is read; nothing of the answer is stored or logged. The
+meaning of the host read and of `siteUrls` follows the Meetings and People references; it has
+not yet been recorded against a real refusal, so the account wins over a host read that
+worked, and the findings word a cause as most likely.
 
 ## Outbound: WxCC work item
 

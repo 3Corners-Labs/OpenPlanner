@@ -1919,7 +1919,7 @@ msgid "call.hint.meeting.rejected_400"
 msgstr "Webex weigerde de meeting; het antwoord van Webex staat hierboven. Vaak is de Webex-host van deze dienst (Instellingen) geen gebruiker met een Meetings-licentie in de Webex-organisatie van de Service App, of mag de Service App niet namens die host plannen. Druk bij de dienst op Koppeling controleren: die plant een proefmeeting zoals een afspraak dat doet. Een nieuwe of verplaatste afspraak probeert het opnieuw."
 
 msgid "call.hint.meeting.rejected_403"
-msgstr "Webex weigerde de toegang: de Service App mist de scope om meetings te plannen of is niet geautoriseerd door een beheerder van de Webex-organisatie. Pas dat aan in Control Hub en zet daarna een nieuw refresh-token in WEBEX_REFRESH_TOKEN."
+msgstr "Webex weigerde de toegang: de Service App mist de scope om meetings te plannen, is niet geautoriseerd door een beheerder van de Webex-organisatie, of mag niet plannen voor de Webex-host van deze dienst. Druk bij de dienst op Koppeling controleren: die zoekt de oorzaak verder uit en zegt wat er moet veranderen. Een nieuwe of verplaatste afspraak probeert het opnieuw."
 
 msgid "call.hint.meeting.rejected_404"
 msgstr "Webex kent de Webex-host van deze dienst niet. Controleer het e-mailadres onder Instellingen."
@@ -5084,7 +5084,25 @@ msgid "admin.check.webex.host_unknown"
 msgstr "Webex kent host {host} niet ({error}): {reason}"
 
 msgid "admin.check.webex.host_refused"
-msgstr "De Service App mag niet plannen namens {host} ({error}): {reason}. Controleer de scopes en de autorisatie in Control Hub."
+msgstr "De Service App mag niet plannen namens {host} ({error}): {reason}. Welk deel geweigerd wordt, was uit de antwoorden van Webex niet op te maken. Probeer het later opnieuw, of controleer de scopes en de autorisatie in Control Hub en de Webex Meetings-licentie van de host."
+
+msgid "admin.check.webex.refused.not_authorised"
+msgstr "Webex weigert de Service App zelf, niet deze host ({error}): de app mag ook geen enkele meeting lezen. Het token wordt geweigerd, de scopes meeting:admin_schedule_read en meeting:admin_schedule_write ontbreken erin, of geen volledige beheerder heeft de app geautoriseerd in Control Hub (Apps → Service Apps). Voeg de scopes toe, laat de app autoriseren, genereer nieuwe tokens en zet het nieuwe refresh-token op zijn plek (WEBEX_REFRESH_TOKEN, of de eigen Webex-koppeling van de organisatie). Antwoord van Webex: {reason}"
+
+msgid "admin.check.webex.refused.write_scope"
+msgstr "De Service App mag de meetings van {host} lezen maar er geen plannen ({error}). Waarschijnlijk mist het token de scope meeting:admin_schedule_write. Voeg de scope toe aan de Service App, laat de app opnieuw autoriseren in Control Hub, genereer nieuwe tokens en zet het nieuwe refresh-token op zijn plek; een token houdt de scopes waarmee het is gemaakt. Antwoord van Webex: {reason}"
+
+msgid "admin.check.webex.refused.host"
+msgstr "De Service App is geautoriseerd en leest meetings, maar Webex weigert de app voor host {host} ({error}). Controleer drie dingen in Control Hub: {host} is een gebruiker van de Webex-organisatie die de Service App heeft geautoriseerd, die gebruiker heeft een Webex Meetings-licentie als host (niet als attendee), en de beheerder die de app autoriseerde is sitebeheerder van de Meetings-site van die gebruiker. Met de scope spark-admin:people_read op de Service App zegt deze controle welke van de drie het is. Antwoord van Webex: {reason}"
+
+msgid "admin.check.webex.refused.host_not_in_organisation"
+msgstr "{host} is geen gebruiker van de Webex-organisatie die de Service App heeft geautoriseerd ({error}); de app plant alleen voor gebruikers van de eigen organisatie. Vul bij Instellingen een gebruiker van die organisatie in als Webex-host, of voeg dit adres in Control Hub toe als gebruiker met een Webex Meetings-licentie."
+
+msgid "admin.check.webex.refused.host_no_licence"
+msgstr "{host} is een gebruiker van de Webex-organisatie, maar Webex noemt voor deze gebruiker geen host-account op een Meetings-site ({error}). Geef de gebruiker in Control Hub onder Users een Webex Meetings-licentie met de rol host (niet attendee), of vul bij Instellingen een andere host in."
+
+msgid "admin.check.webex.refused.host_site"
+msgstr "{host} is host op {sites}, maar de Service App mag daar niet plannen ({error}). Waarschijnlijk is de beheerder die de app autoriseerde geen sitebeheerder van die Meetings-site; daarvoor is een volledige beheerder nodig die daar ook sitebeheerder is. Laat zo'n beheerder de app opnieuw autoriseren in Control Hub (Apps → Service Apps), genereer daarna nieuwe tokens en zet het nieuwe refresh-token op zijn plek."
 
 msgid "admin.check.webex.unreachable"
 msgstr "Webex was niet bereikbaar om een proefmeeting voor host {host} te plannen ({error}). Probeer het later opnieuw."

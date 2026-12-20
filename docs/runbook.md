@@ -1359,6 +1359,7 @@ on the server (secrets, tokens, CLI commands) and the detail behind the checks.
    | `meeting:admin_schedule_write` | create and delete meetings on behalf of the group's host | no meetings |
    | `meeting:admin_schedule_read` | `GET /meetings`, org-owned `meetings` webhooks | no live meeting status |
    | `meeting:admin_participants_read` | org-owned `meetingParticipants` webhooks | no participant counts (`register-webhooks`: `meetingParticipants/…: refused (rejected_403)`) |
+   | `spark-admin:people_read` (optional) | after a refused meeting only: `GET /people?email=<host>`, to read whether the host is a user of the organisation and on which Meetings site it is a host | *Koppeling controleren* says the host is refused, not whether the user, the licence or the site is the cause |
    | `cjp:task_write` | Create Task v2 (work items), Task Messages (mark cancelled) | no work items |
    | `cjp:task_read` | task access the Work Items guide lists with `cjp:task_write` | – |
    | `cjp:user` (optional) | End Task v1 for cancelled bookings, after the v2 mark (ADR 0021) | cancelled tasks are marked cancelled (v2) but stay open until an agent ends them |
