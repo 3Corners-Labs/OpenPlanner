@@ -943,6 +943,35 @@ test; a row without a test yet says *planned*.
 | Tampering | A suspended or expired evaluation organisation keeps working | Logins refused through the existing suspension, sessions ended in the same transaction, participant pages 404 | planned, step 6 |
 | Information disclosure | Personal data of the pending sign-up outlives its purpose | Its own table, on the list of the privacy module, deleted at confirmation or expiry; never in a URL, a job payload or an audit event | planned, step 2 |
 
+## Flow: billing provider, checkout and order page (ADR 0145)
+
+Only in shared mode (ADR 0138). Inbound: the payment provider's webhooks at the installation
+address `/webhooks/billing/{provider}` through the gate of ADR 0124 (step 3). Outbound: the
+provider's API with a restricted key, sealed and write-only (ADR 0008): hosted checkout,
+customer portal, subscription reads, plan changes, cancellation, the text-message meter.
+Public: the order page `/bestellen` and its confirmation link (step 6). Admin: *Abonnement*
+under `billing.view` and `billing.manage`, *Platform › Plannen* under the locked `plans.manage`
+(step 2 and 4). Inputs from outside: the webhook's body, what the provider answers, the order
+form (organisation name, plan, term, the criteria of ADR 0138, the first administrator's
+address), the confirmation token. Each row names the step of ADR 0145 that brings its test; a
+row without a test yet says *planned*.
+
+| STRIDE | Threat | Mitigation | Test |
+|---|---|---|---|
+| Spoofing / tampering | A forged, replayed or reordered webhook reactivates an unpaid tenant or restricts a paid one | The gate checks signature, freshness and replay; the event is only a hint: the adapter fetches the subscription and the state is derived from what was fetched, the same however often | `tests/domain/test_billing.py::test_the_state_is_the_same_however_often_it_is_derived`; the gate's part planned, step 3 |
+| Tampering | A leaked webhook secret is used to set a state | No event body sets a state (point 11); the secret rotates with the overlap of ADR 0124 point 8 | `tests/domain/test_billing.py::test_the_accepted_events_are_a_closed_list`; planned, step 3 |
+| Denial of service | An outage of the provider, or of our path to it, restricts or suspends tenants that paid | No automatic change when the last successful sync is older than `billing_sync_stale_hours`; the superuser gets an alert | `tests/domain/test_billing.py::test_an_outage_of_the_provider_never_restricts_a_tenant`; the alert planned, step 5 |
+| Elevation | A provider configured to cancel unpaid subscriptions terminates a tenant and starts its erasure | The adapter reports a subscription ended for non-payment as unpaid; only the customer's own notice leads to `terminated`, and nothing leads back from it | `tests/domain/test_billing.py::test_only_the_customers_notice_terminates_and_nothing_revives_it`; the mapping planned, step 3 |
+| Elevation | A tenant on contract (Enterprise or SaaS) is restricted by the provider's state | Billing mode `contract` is never changed automatically | `tests/domain/test_billing.py::test_a_tenant_on_contract_never_changes_by_itself` |
+| Tampering | A checkout or customer portal is opened for another organisation | Both are started server-side under `billing.manage` in the caller's `Scope`, with the tenant's opaque reference from the database, never from the request; the portal link is one-time and never stored | planned, step 4 |
+| Elevation | A tenant downgrades to escape a limit, or invites past its staff seats | A downgrade waits for the period's end and only while the use fits; a new invitation or service at the limit is refused | `tests/domain/test_billing.py::test_a_change_must_change_something_and_fit`, `tests/domain/test_billing.py::test_what_takes_a_staff_seat`; the refusals planned, steps 2 and 4 |
+| Information disclosure | Billing data (name, address, VAT number, payment method) of a buyer is kept or logged by OpenPlanner | OpenPlanner stores references, plan, term, state and dates only; the buyer types everything at the provider, nothing is pre-filled | planned, step 3 (`billing_accounts` columns checked against the privacy lists) |
+| Information disclosure | The API key leaks and opens the provider's account | A restricted key with only the calls the adapter makes; sealed, write-only, audited (ADR 0008) | planned, step 3 |
+| Denial of service | Bots submit the order page in bulk, or make it mail any address | Double opt-in; limits per caller, per e-mail domain and for the installation through the common limiter; the disposable-domain denylist of ADR 0137; nothing is created before the provider confirms a payment | planned, step 6 |
+| Information disclosure | The order page tells which organisations are customers | The page answers the same for every submission; only the mail to the address says that its domain already has an account | planned, step 6 |
+| Information disclosure | Personal data of the pending order outlives its purpose | Its own table, on the list of the privacy module, masked in logs, deleted at completion or after `billing_order_pending_hours`; never in a URL, a job payload or an audit event | planned, step 6 |
+| Tampering | A paid order creates two tenants, or none | Creation is idempotent on the checkout reference; the reconciliation job completes a paid order that was not completed | planned, steps 3 and 6 |
+
 ## Flow: embedded booking (ADR 0035, EM-2)
 
 Public, unauthenticated, called by `<openplanner-booking>` on a host website:
