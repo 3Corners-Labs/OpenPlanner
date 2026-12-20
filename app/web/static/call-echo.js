@@ -30,7 +30,7 @@
   var supported = false;
 
   // One step shows at a time. Focus that was inside the block (the button just pressed goes away
-  // with its step) moves to the new step, so a keyboard or screen reader user is never left on nothing.
+  // with its step) moves to the new step, so a keyboard or screen reader participant is never left on nothing.
   function show(name) {
     var held = block.contains(document.activeElement);
     Object.keys(steps).forEach(function (key) {
@@ -61,7 +61,7 @@
     show("idle");
   }
 
-  // The speaker chosen in the check, where the browser allows choosing one.
+  // The speaker chosen in the check, if the browser allows choosing one.
   function useSpeaker() {
     var id = app.choice.speaker;
     if (id && output.setSinkId) return output.setSinkId(id).catch(function () {});
@@ -196,7 +196,7 @@
     block.querySelector("[data-call-echo-no]").addEventListener("click", function () {
       answer(false);
     });
-    // A browser that cannot record says so from the start; the rest of the check still works.
+    // A browser that cannot record says so at once; the rest of the check still works.
     show(supported ? "idle" : "unsupported");
   }
 
