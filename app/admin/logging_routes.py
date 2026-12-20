@@ -234,9 +234,10 @@ def _fields(
         Field(
             "secret",
             _("admin.logging.secret"),
-            kind="password",
+            kind="secret",
             hint=_("admin.logging.secret_hint"),
             required=False,
+            secret_set=bool(current and current.secret_set),
             attributes={"maxlength": "512", "autocomplete": "new-password"},
         ),
         Field(

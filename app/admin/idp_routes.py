@@ -291,9 +291,10 @@ def _fields(
         Field(
             "client_secret",
             _("admin.idp.client_secret"),
-            kind="password",
+            kind="secret",
             hint=_("admin.idp.client_secret_hint"),
             required=False,
+            secret_set=bool(current and current.secret_set),
             attributes={"maxlength": "512", "autocomplete": "new-password"},
         ),
         Field(

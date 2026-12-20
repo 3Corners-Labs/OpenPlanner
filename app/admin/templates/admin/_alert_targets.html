@@ -1,4 +1,5 @@
 {#- Alert targets of one scope (ADR 0082 point 9): the platform's on Koppelingen, an organisation's on its Kanalen page. -#}
+{% from "admin/_fields.html" import secret_control with context %}
 <section class="card" id="alerts" aria-labelledby="alerts-heading">
   <div class="card__header">
     <h2 id="alerts-heading">{{ _("admin.alerts.targets.title") }}</h2>
@@ -55,11 +56,11 @@
     {% if alerts.has_bot is none %}
     <p>{{ _("admin.alerts.bot.no_key") }}</p>
     {% else %}
-    <p>{% if alerts.has_bot %}<span class="chip chip--success">{{ _("admin.alerts.bot.set") }}</span>{% else %}<span class="chip">{{ _("admin.alerts.bot.not_set") }}</span>{% endif %} {{ _("admin.alerts.bot.lead") }}</p>
+    <p>{{ _("admin.alerts.bot.lead") }}</p>
     <div class="field">
-      <label for="alert-bot-token">{{ _("admin.alerts.bot.token") }}</label>
+      {% if alerts.has_bot %}<span class="field__label">{{ _("admin.alerts.bot.token") }}</span>{% else %}<label for="alert-bot-token">{{ _("admin.alerts.bot.token") }}</label>{% endif %}
+      {{ secret_control("alert-bot-token", "token", _("admin.alerts.bot.token"), alerts.has_bot, "alert-bot-token-hint") }}
       <p class="hint" id="alert-bot-token-hint">{{ _("admin.alerts.bot.token_hint") }}</p>
-      <input type="password" id="alert-bot-token" name="token" autocomplete="off" spellcheck="false" aria-describedby="alert-bot-token-hint">
     </div>
     {% if alerts.has_bot %}
     <div class="choice__option"><input type="checkbox" id="alert-bot-remove" name="remove" value="yes"><label for="alert-bot-remove">{{ _("admin.alerts.bot.remove") }}</label></div>

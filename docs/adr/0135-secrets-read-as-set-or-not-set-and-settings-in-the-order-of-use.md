@@ -3,8 +3,8 @@
 Status: proposed (2026-12-19), worked out at the product owner's request after the inventory of
 ADR 0042: an empty field next to the word "set" is confusing, and the order of the configuration
 screens is not intuitive. The product owner decided the open points on 2026-12-19 (points 1 to 3 below).
-Partly built: steps 0 and 1 in the pull request that adds this ADR (ADR 0119); steps 2 to 4 are
-planned; see *Build status*.
+Partly built: steps 0 and 1 in the pull request that adds this ADR (ADR 0119), step 2 in its own;
+steps 3 and 4 are planned; see *Build status*.
 
 This ADR refines how ADR 0042 and ADR 0008 show what they decided; it changes no rule of
 either:
@@ -94,7 +94,7 @@ value (ADR 0008).
 |---|---|---|---|
 | 0 | ADR accepted | #986 | merged |
 | 1 | `secret_control` and `Field.secret_set`: the settings rows, and the mail, SMS, contact center and Webex cards; manual topics `advanced-settings` and `organisation-integrations` (nl, en); `tests/admin/test_settings_routes.py`, `tests/admin/test_channel_routes.py`. In the same PR as this ADR | #986 | merged |
-| 2 | The same for the identity provider's client secret, the log destination's token and the alert bot's token (their stored state goes to the form; the bot's own chip and keys go) | | planned |
+| 2 | The same for the identity provider's client secret, the log destination's token and the alert bot's token (their stored state goes to the form; the bot's own chip and keys go); manual topics `organisation-login`, `logging` and `organisation-integrations` (nl, en); `tests/admin/test_idp_routes.py`, `tests/admin/test_logging_routes.py`, `tests/admin/test_alert_target_routes.py` | #PRNUM | merged |
 | 3 | *Technical details* disclosure (source and bounds) on a settings row (point 2) | | planned |
 | 4 | Topics in the order of use and the list of what is still not set (point 3) | | planned |
 
