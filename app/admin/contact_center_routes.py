@@ -50,6 +50,7 @@ from app.domain.contact_center_provisioning_service import (
 from app.domain.errors import DomainError
 from app.domain.networks import NetworkList
 from app.domain.source_networks import MAX_WEBHOOK_NETWORKS
+from app.domain.webex_connection import ConnectionState
 from app.domain.webhook_ledger import AddressKey
 from app.domain.webhook_secrets import shown_previous_until
 from app.domain.webhook_sources import source_list_that_applies
@@ -252,8 +253,8 @@ async def connection_view(
     """
     service = connection_service(request)
     _ = locale.gettext
-    stored = await service.view(context.principal, org)
-    signed_in = await service.signed_in_by_webex(context.principal, org)
+    card = await service.card(context.principal, org, installation_of(request))
+    stored, signed_in = card.stored, card.signed_in_by_webex
     settings = request.app.state.settings
     base = settings.webhook_base
     made = stored.webhook_secret_at if stored else None
@@ -275,14 +276,13 @@ async def connection_view(
         required=settings.webhook_source_networks_required,
         chain=proxy_chain(request),
     )
-    label, tone = CONNECTION_STATE_LABELS[
-        await service.state(context.principal, org, installation_of(request))
-    ]
+    label, tone = CONNECTION_STATE_LABELS[card.state]
     return {
         "available": service.available,
         "stored": stored is not None,
         "state": _(label),
         "tone": tone,
+        "via_installation": card.state is ConnectionState.INSTALLATION,
         "fields": _connection_fields(form, stored, _, signed_in),
         "signed_in": signed_in,
         "webhook": INBOUND[stored.kind].organisation_url(base, org) if stored else "",

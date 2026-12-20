@@ -79,10 +79,14 @@ def test_a_contact_center_that_cannot_sign_in_is_incomplete_not_the_installation
 
 
 def test_mail_falls_back_to_the_installations_server_and_sms_never_does() -> None:
-    assert channel_state(None, fallback=True) is ConnectionState.FALLBACK
-    assert channel_state(None, fallback=False) is ConnectionState.UNUSED
-    assert channel_state(ChannelSettings(SMTP, True, NOW), fallback=True) is ConnectionState.OWN
-    assert channel_state(ChannelSettings(SMS, False, NOW), fallback=True) is (
+    assert channel_state(None, ChannelKind.EMAIL, EVERYTHING) is ConnectionState.FALLBACK
+    assert channel_state(None, ChannelKind.EMAIL, NOTHING) is ConnectionState.UNUSED
+    assert channel_state(None, ChannelKind.SMS, EVERYTHING) is ConnectionState.UNUSED
+    assert (
+        channel_state(ChannelSettings(SMTP, True, NOW), ChannelKind.EMAIL, EVERYTHING)
+        is ConnectionState.OWN
+    )
+    assert channel_state(ChannelSettings(SMS, False, NOW), ChannelKind.SMS, EVERYTHING) is (
         ConnectionState.INCOMPLETE
     )
 

@@ -5,7 +5,7 @@
   <div class="card__header">
     <h2 id="contact-center-heading">{{ _("admin.channels.cc_title") }} <span class="chip{% if cc.tone %} chip--{{ cc.tone }}{% endif %}">{{ cc.state }}</span></h2>
     <p class="card__lead">{{ _("admin.channels.cc_lead") }}</p>
-    {% if not cc.stored %}<p class="hint">{{ _("admin.channels.cc_fallback") }}</p>{% endif %}
+    {% if cc.via_installation %}<p class="hint">{{ _("admin.channels.cc_fallback") }}</p>{% endif %}
   </div>
   {% if not cc.available %}
   <p>{{ _("admin.channels.cc_no_key") }}</p>

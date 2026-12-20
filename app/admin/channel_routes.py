@@ -64,9 +64,9 @@ from app.domain.channel_settings import (
 from app.domain.channels import ChannelKind
 from app.domain.contact_center import ConnectionChange, ContactCenterKind
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.integration_overview import channel_state
+from app.domain.integration_overview import Installation, channel_state
 from app.domain.mail_domain import DomainReport, Record, Verdict
-from app.domain.webex_connection import WebexConnectionChange
+from app.domain.webex_connection import ConnectionState, WebexConnectionChange
 from app.i18n import BoundGettext
 from app.web.errors import FormError
 from app.web.locale import RequestLocale
@@ -316,17 +316,27 @@ def _test_failure(failure: str, _: BoundGettext) -> str:
 
 
 def _status(
-    stored: ChannelSettings | None, locale: RequestLocale, tz: ZoneInfo, *, fallback: bool
-) -> dict[str, str]:
+    stored: ChannelSettings | None,
+    kind: ChannelKind,
+    installation: Installation,
+    locale: RequestLocale,
+    tz: ZoneInfo,
+) -> dict[str, object]:
     """Return the status chip of a channel: label, tone and when it last changed.
 
     The state is ``channel_state``, in the words of every card and of the platform's overview
-    (ADR 0131 point 10); ``fallback``: the installation has a server for this channel.
+    (ADR 0131 point 10); ``fallback``: the card says the installation's server sends for it.
     """
-    label, tone = CONNECTION_STATE_LABELS[channel_state(stored, fallback=fallback)]
+    state = channel_state(stored, kind, installation)
+    label, tone = CONNECTION_STATE_LABELS[state]
     at: datetime | None = stored.updated_at if stored else None
     changed = moment_label(at, tz, locale.code) if at else ""
-    return {"label": locale.gettext(label), "tone": tone, "changed": changed}
+    return {
+        "label": locale.gettext(label),
+        "tone": tone,
+        "changed": changed,
+        "fallback": state is ConnectionState.FALLBACK,
+    }
 
 
 async def _form_page(
@@ -372,11 +382,10 @@ async def _form_page(
             ),
             "email_fields": _smtp_fields(email, stored_email, _),
             "sms_fields": _sms_fields(sms, stored_sms, _),
-            "email_status": _status(stored_email, locale, tz, fallback=installation.mail),
-            "sms_status": _status(stored_sms, locale, tz, fallback=False),
+            "email_status": _status(stored_email, ChannelKind.EMAIL, installation, locale, tz),
+            "sms_status": _status(stored_sms, ChannelKind.SMS, installation, locale, tz),
             "email_stored": stored_email is not None,
             "sms_stored": stored_sms is not None,
-            "fallback_mail": installation.mail,
             "test_fields": _test_fields(test, _),
             "domain_error": domain.error_for(DOMAIN_FIELD),
             "domain_report": _domain_view(report, _) if report else None,

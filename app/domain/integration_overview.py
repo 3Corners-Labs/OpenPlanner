@@ -65,6 +65,10 @@ class Installation:
     contact_center: bool
     mail: bool
 
+    def fallback_for(self, kind: ChannelKind) -> bool:
+        """Whether a channel of ``kind`` falls back to the installation: only email does."""
+        return kind is ChannelKind.EMAIL and self.mail
+
 
 @dataclass(frozen=True)
 class OrganisationRow:
@@ -95,11 +99,13 @@ def contact_center_state(
     return ConnectionState.INCOMPLETE
 
 
-def channel_state(stored: ChannelSettings | None, *, fallback: bool) -> ConnectionState:
-    """Return the state of a message channel; ``fallback``: the installation has one for it."""
+def channel_state(
+    stored: ChannelSettings | None, kind: ChannelKind, installation: Installation
+) -> ConnectionState:
+    """Return the state of the organisation's message channel of ``kind``."""
     if stored is not None:
         return ConnectionState.OWN if stored.ready else ConnectionState.INCOMPLETE
-    return ConnectionState.FALLBACK if fallback else ConnectionState.UNUSED
+    return ConnectionState.FALLBACK if installation.fallback_for(kind) else ConnectionState.UNUSED
 
 
 def bot_state(has_bot: bool) -> ConnectionState:
@@ -159,9 +165,11 @@ class IntegrationOverviewService:
                 Service.WEBEX: state_of(webex, installation.service_app),
                 Service.CONTACT_CENTER: contact_center_state(stored, webex, installation),
                 Service.EMAIL: channel_state(
-                    channels.get(ChannelKind.EMAIL), fallback=installation.mail
+                    channels.get(ChannelKind.EMAIL), ChannelKind.EMAIL, installation
                 ),
-                Service.SMS: channel_state(channels.get(ChannelKind.SMS), fallback=False),
+                Service.SMS: channel_state(
+                    channels.get(ChannelKind.SMS), ChannelKind.SMS, installation
+                ),
                 Service.ALERT_BOT: bot_state(has_bot),
             },
         )

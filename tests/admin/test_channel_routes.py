@@ -2,6 +2,7 @@
 
 import re
 import smtplib
+from dataclasses import replace
 
 import httpx
 import pytest
@@ -17,6 +18,7 @@ from app.admin.channel_routes import (
 )
 from app.domain.channel_settings import SmsProvider
 from app.domain.channels import ChannelKind
+from app.domain.contact_center import ContactCenterKind
 from app.domain.mail_domain import REASONS, Record, Verdict
 from tests.fakes.smtp import FakeSmtpServer
 from tests.support.admin_site import SAME_ORIGIN, SUPER, Site, audit_events, post_form
@@ -90,6 +92,27 @@ async def test_the_cards_and_the_platform_overview_say_the_same(site: Site) -> N
         overview[:4]
     )
     assert overview[2] == "Eigen verbinding"
+
+
+@pytest.mark.parametrize("installation", [False, True])
+async def test_a_cards_fallback_sentence_follows_its_chip(site: Site, installation: bool) -> None:
+    """ADR 0131 point 10: "uses the installation's" only next to the chip that says so."""
+    app = site.app
+    settings, wired = app.state.settings, app.state.integrations
+    if installation:
+        app.state.settings = settings.model_copy(update={"smtp_host": "relay.demo.nl"})
+        app.state.integrations = replace(wired, dispatchers={ContactCenterKind.WEBEX_CC: object()})
+    await site.login_as(SUPER)
+    try:
+        page = (await site.client.get("/admin/organisations/andere/integrations")).text
+    finally:
+        app.state.settings, app.state.integrations = settings, wired
+    cc, mail = _card_chip(page, "contact-center"), _card_chip(page, "email")
+
+    assert cc == ("Via de installatie (tijdelijk)" if installation else "Niet gebruikt")
+    assert mail == ("Via de installatie" if installation else "Niet gebruikt")
+    assert ("koppeling die voor de hele installatie" in page) is installation
+    assert ("de standaardserver uit de installatie" in page) is installation
 
 
 async def test_the_page_is_koppelingen_and_starts_with_the_order_of_testing(site: Site) -> None:
