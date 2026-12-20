@@ -13,7 +13,7 @@ from app.domain.audit import Outcome
 from app.domain.services import BookingService
 from app.web.route_dependencies import guards
 from tests.support.agent_api import BASE, FORM, OPEN_ROUTES, SUPER, TRANSFER, Agent, agent_api
-from tests.support.configuration_package import PASSPHRASE
+from tests.support.configuration_fixtures import PASSPHRASE
 from tests.support.routes import all_routes
 
 
