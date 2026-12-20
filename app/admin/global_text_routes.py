@@ -6,10 +6,18 @@ redirect and a confirmation. ``GlobalTextService`` authorises again, validates a
 screen is the *Texts* sub-tab of *Platform › Advanced settings* (ADR 0047, ADR 0101).
 
     GET  /admin/settings/texts                          texts.global.manage  the languages
+    POST /admin/settings/texts/languages                texts.global.manage  add a language
+    POST /admin/settings/texts/languages/{code}/enable  texts.global.manage  switch it on
+    POST /admin/settings/texts/languages/{code}/disable texts.global.manage  switch it off
+    POST /admin/settings/texts/languages/{code}/remove  texts.global.manage  delete it
     GET  /admin/settings/texts/{text_locale}            texts.global.manage  sections, editor
     POST /admin/settings/texts/{text_locale}            texts.global.manage  save (recent login)
     POST /admin/settings/texts/{text_locale}/export     texts.global.manage  download a .po file
     POST /admin/settings/texts/{text_locale}/import     texts.global.manage  upload a .po file
+
+Besides ``nl`` and ``en`` the superuser adds languages (``LanguageService``, step 4b): a code and
+the language's own name, switched off until its texts are ready. A language has no catalogue; its
+texts are the ones written here, the rest falls back to Dutch.
 
 The editor shows the text in effect (the global text, else the shipped one) and, for every
 language but Dutch, the Dutch text beside it. A text saved unchanged from the shipped one, or an
@@ -26,7 +34,7 @@ from starlette.responses import HTMLResponse, Response
 
 from app.admin.authz import AdminContext, RequirePermission
 from app.admin.forms import Field, FormData, done_message, raise_refusal, read_form, redirect_done
-from app.admin.pages import Locale, SameOrigin, app_translator, checked_text_locale, page
+from app.admin.pages import Locale, SameOrigin, app_translator, page
 from app.admin.uploads import read_upload
 from app.domain.authorization import Permission
 from app.domain.errors import DomainError, ErrorCode
@@ -35,11 +43,13 @@ from app.domain.global_text_service import (
     GlobalTextService,
     LocaleSummary,
 )
+from app.domain.language_service import LanguageService
 from app.domain.message_texts import MAX_BODY_LENGTH
 from app.i18n import load_catalogues, placeholders
 from app.i18n.po import parse_po, render_po
 from app.web.errors import FormError
 from app.web.locale import RequestLocale
+from app.web.protection import RejectedRequest
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
 
@@ -54,6 +64,14 @@ MAX_KEY_SHOWN = 128
 PAGE_SIZE = 25
 """Texts per page of the editor; the catalogue has some five thousand, so the editor pages them.
 A layout size (one screen of fields), not a policy."""
+
+_LANGUAGE_ERRORS = {
+    "code": "admin.languages.error.code",
+    "taken": "admin.languages.error.taken",
+    "limit": "admin.languages.error.limit",
+    "autonym": "admin.languages.error.autonym",
+}
+"""The refusal of adding a language, by the field the service names."""
 
 _SECTION, _PAGE, _QUERY = "_section", "_page", "_find"
 """Hidden fields that bring the admin back to the list they saved from; no key starts with ``_``.
@@ -98,12 +116,35 @@ class LanguageView:
     summary: LocaleSummary
     percent: int
     url: str
+    state: str
+    """``shipped`` (always served), ``on`` or ``off`` (a language added in the portal)."""
 
 
 def _service(request: Request) -> GlobalTextService:
     """Return the application's global text service."""
     service: GlobalTextService = request.app.state.global_text_service
     return service
+
+
+def _languages(request: Request) -> LanguageService:
+    """Return the application's language service."""
+    service: LanguageService = request.app.state.language_service
+    return service
+
+
+async def _checked_locale(request: Request, context: AdminContext, value: str) -> str:
+    """Return ``value`` if texts can be written in it (a switched-off language too), else 404."""
+    if value not in {s.locale for s in await _service(request).summaries(context.principal)}:
+        raise RejectedRequest(404)
+    return value
+
+
+async def _names(request: Request, context: AdminContext) -> dict[str, str]:
+    """Return the name in itself of every language texts can be written in, switched off or on."""
+    translator = app_translator(request)
+    names = {code: translator.autonym(code) for code in load_catalogues()}
+    added = await _languages(request).languages(context.principal)
+    return {**names, **{language.code: language.autonym for language in added}}
 
 
 def section_of(key: str) -> str:
@@ -199,7 +240,6 @@ async def _editor(
     shipped_all = load_catalogues()
     source, shipped = shipped_all[SOURCE_LOCALE], shipped_all.get(text_locale, {})
     summary = next(s for s in await service.summaries(context.principal) if s.locale == text_locale)
-    translator = app_translator(request)
     sections: dict[str, list[str]] = {}
     for key in source:
         sections.setdefault(section_of(key), []).append(key)
@@ -223,7 +263,7 @@ async def _editor(
         context.principal,
         {
             "text_locale": text_locale,
-            "language": translator.gettext(text_locale, "language.autonym"),
+            "language": (await _names(request, context))[text_locale],
             "summary": summary,
             "percent": _percent(summary),
             "sections": section_views,
@@ -261,32 +301,123 @@ def _percent(summary: LocaleSummary) -> int:
     return summary.translated * 100 // summary.total if summary.total else 100
 
 
-@router.get("/settings/texts", response_class=HTMLResponse)
-async def languages(request: Request, locale: Locale, context: Open) -> HTMLResponse:
-    """Show the languages with how complete each is."""
-    translator = app_translator(request)
+async def _overview(
+    request: Request,
+    locale: RequestLocale,
+    context: AdminContext,
+    form: FormData,
+    status: int = 200,
+) -> HTMLResponse:
+    """Render the languages: shipped and added, with their completeness and the add form."""
+    names = await _names(request, context)
+    added = {
+        language.code: language
+        for language in await _languages(request).languages(context.principal)
+    }
     views = [
         LanguageView(
             s.locale,
-            translator.gettext(s.locale, "language.autonym"),
+            names[s.locale],
             s,
             _percent(s),
             _url(s.locale),
+            "shipped" if s.locale not in added else ("on" if added[s.locale].enabled else "off"),
         )
         for s in await _service(request).summaries(context.principal)
     ]
-    return page(
+    response = page(
         request,
         locale,
         "admin/global_texts.html",
         context.principal,
         {
             "language_rows": views,
+            "add_fields": [
+                Field(
+                    "code",
+                    locale.gettext("admin.languages.code"),
+                    "text",
+                    form.values.get("code", ""),
+                    hint=locale.gettext("admin.languages.code_hint"),
+                    error=form.error_for("code"),
+                    attributes={"maxlength": "8", "autocapitalize": "none", "spellcheck": "false"},
+                ),
+                Field(
+                    "autonym",
+                    locale.gettext("admin.languages.autonym"),
+                    "text",
+                    form.values.get("autonym", ""),
+                    hint=locale.gettext("admin.languages.autonym_hint"),
+                    error=form.error_for("autonym"),
+                    required=False,
+                    attributes={"maxlength": "64"},
+                ),
+            ],
+            "errors": form.errors,
+            "languages_max": int(request.app.state.settings.languages_max),
+            "languages_added": len(added),
             "done": done_message(request, locale.gettext),
             "refused": None,
             "unknown_error": None,
         },
     )
+    response.status_code = status
+    return response
+
+
+@router.get("/settings/texts", response_class=HTMLResponse)
+async def languages(request: Request, locale: Locale, context: Open) -> HTMLResponse:
+    """Show the languages with how complete each is."""
+    return await _overview(request, locale, context, FormData({}, locale.gettext))
+
+
+@router.post("/settings/texts/languages", response_class=HTMLResponse)
+async def add_language(
+    request: Request, locale: Locale, _: SameOrigin, context: Change
+) -> Response:
+    """Add a language, switched off until its texts are ready."""
+    form = await read_form(request, locale)
+    try:
+        await _languages(request).add(context.principal, form.text("code"), form.text("autonym"))
+    except DomainError as error:
+        raise_refusal(error)
+        field = "autonym" if error.field == "autonym" else "code"
+        if error.code is not ErrorCode.INVALID_CONFIGURATION or error.field not in _LANGUAGE_ERRORS:
+            raise
+        message = locale.gettext(
+            _LANGUAGE_ERRORS[error.field or ""], max=int(request.app.state.settings.languages_max)
+        )
+        form.errors.append(FormError(field, message))
+        return await _overview(request, locale, context, form, 422)
+    return redirect_done(HOME, "language_added")
+
+
+async def _change_language(
+    request: Request, context: AdminContext, code: str, action: str
+) -> Response:
+    """Switch a language on or off or delete it; a code that is not an added language is a 404."""
+    service = _languages(request)
+    try:
+        if action == "remove":
+            count = await service.remove(context.principal, code)
+            return redirect_done(HOME, "language_removed", count)
+        await service.set_enabled(context.principal, code, action == "enable")
+    except DomainError as error:
+        raise_refusal(error)
+        if error.code is not ErrorCode.INVALID_CONFIGURATION:
+            raise
+        raise RejectedRequest(409 if error.field == "enabled" else 404) from None
+    return redirect_done(HOME, f"language_{action}d")
+
+
+@router.post("/settings/texts/languages/{code}/{action}", response_class=HTMLResponse)
+async def change_language(
+    request: Request, code: str, action: str, _: SameOrigin, context: Change
+) -> Response:
+    """Switch a language on (``enable``) or off (``disable``), or delete it (``remove``)."""
+    if action not in ("enable", "disable", "remove"):
+        raise RejectedRequest(404)
+    return await _change_language(request, context, code, action)
 
 
 @router.get("/settings/texts/{text_locale}", response_class=HTMLResponse)
@@ -294,7 +425,7 @@ async def texts_in(
     request: Request, locale: Locale, text_locale: str, context: Open
 ) -> HTMLResponse:
     """Show the sections of one language, a search, or one page of texts."""
-    code = checked_text_locale(request, text_locale)
+    code = await _checked_locale(request, context, text_locale)
     params = request.query_params
     state = ListState.read(
         params.get("section", ""), params.get("page", "1"), params.get("find", "")
@@ -307,7 +438,7 @@ async def save_texts(
     request: Request, locale: Locale, text_locale: str, _: SameOrigin, context: Change
 ) -> Response:
     """Save the texts on the page; an empty or unchanged shipped text keeps the shipped one."""
-    code = checked_text_locale(request, text_locale)
+    code = await _checked_locale(request, context, text_locale)
     form = await read_form(request, locale)
     source = load_catalogues()[SOURCE_LOCALE]
     submitted: dict[str, str | None] = {
@@ -334,7 +465,7 @@ async def export_texts(
     request: Request, text_locale: str, _: SameOrigin, context: Open
 ) -> Response:
     """Download the language as a ``.po`` file for a translator."""
-    code = checked_text_locale(request, text_locale)
+    code = await _checked_locale(request, context, text_locale)
     exported = await _service(request).export(context.principal, code)
     data = render_po(code, exported.source, exported.current, SOURCE_LOCALE)
     return Response(
@@ -352,7 +483,7 @@ async def import_texts(
     request: Request, locale: Locale, text_locale: str, _: SameOrigin, context: Change
 ) -> Response:
     """Store the entries of an uploaded ``.po`` file; one invalid entry refuses the whole file."""
-    code = checked_text_locale(request, text_locale)
+    code = await _checked_locale(request, context, text_locale)
     limit = _import_max_mb(request) * 1024 * 1024
     upload = await read_upload(request, "file", limit)
     entries = _entries_of(upload.data, limit)

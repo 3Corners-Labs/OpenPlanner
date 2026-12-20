@@ -126,3 +126,39 @@ async def test_refresh_goes_to_the_override_source() -> None:
     await Translator(CATALOGS, source).refresh()
 
     assert called == [True]
+
+
+def test_a_language_added_in_the_portal_is_served_without_a_catalogue() -> None:
+    overrides = DictOverrides(
+        {(None, "de", "greeting"): "Hallo {name}!"}, languages={"de": "Deutsch"}
+    )
+    translator = Translator(CATALOGS, overrides)
+
+    assert translator.locales == ("nl", "de", "en")
+    assert translator.autonym("de") == "Deutsch"
+    assert translator.gettext("de", "greeting", name="Ada") == "Hallo Ada!"
+    assert translator.gettext("de", "only.nl") == "Alleen NL"  # what it lacks falls back to Dutch
+
+
+def test_the_name_of_a_shipped_language_comes_from_its_catalogue() -> None:
+    translator = Translator(
+        {"nl": {"language.autonym": "Nederlands"}, "en": {"language.autonym": "English"}}
+    )
+
+    assert [translator.autonym(code) for code in translator.locales] == ["Nederlands", "English"]
+
+
+def test_a_service_built_once_sees_a_language_switched_on_later() -> None:
+    overrides = DictOverrides()
+    translator = Translator(CATALOGS, overrides)
+    live = translator.live_locales
+    assert list(live) == ["nl", "en"]
+    assert "de" not in live
+
+    overrides.added["de"] = "Deutsch"
+
+    assert list(live) == ["nl", "de", "en"]
+    assert "de" in live
+    assert len(live) == 3
+    assert live[1] == "de"
+    assert live[:2] == ("nl", "de")

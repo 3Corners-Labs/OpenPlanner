@@ -11,7 +11,7 @@ New and removed rules apply to bookings made afterwards; planned reminders of ex
 bookings are kept, so a participant never misses a reminder they were promised.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 
 from app.domain.admin import AdminService, record_change
@@ -50,7 +50,7 @@ class MessagingService:
         uow: Opens database transactions.
         clock: Current time, for audit events.
         admin: Authorises changes and audits refusals.
-        locales: Locales whose texts can be edited (the catalogue's, default first).
+        locales: Locales whose texts can be edited, default first; may change while it runs.
     """
 
     def __init__(
@@ -58,7 +58,7 @@ class MessagingService:
         uow: UnitOfWork,
         clock: Clock,
         admin: AdminService,
-        locales: tuple[str, ...],
+        locales: Collection[str],
         *,
         on_change: Callable[[], None] | None = None,
     ) -> None:

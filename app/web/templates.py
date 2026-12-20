@@ -124,7 +124,7 @@ def language_options(request: Request, locale: RequestLocale) -> list[LanguageOp
     return [
         LanguageOption(
             code=code,
-            autonym=locale.translator.gettext(code, "language.autonym"),
+            autonym=locale.translator.autonym(code),
             href=switch_href(request, LANG_PARAM, code),
             current=code == locale.code,
         )

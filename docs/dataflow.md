@@ -58,7 +58,7 @@ provider (ADR 0028) adds a processor: add its row to the table above in the same
 ## Channel settings and message texts (ADR 0022)
 
 SMTP and SMS settings per organisation are organisation data; their password and SMS API key
-are sealed with AES-256-GCM (ADR 0008). Group texts are text blocks without personal data. Organisation texts (ADR 0074, table `organisation_texts`) are the same kind of plain text, shown to every participant of the organisation's groups on pages and in messages; they never hold personal data and leave the system only inside those messages. The platform's own texts (ADR 0004 §7, table `global_texts`, edited by the superuser or uploaded as a `.po` file) are the same kind of plain text for every organisation and hold no personal data either.
+are sealed with AES-256-GCM (ADR 0008). Group texts are text blocks without personal data. Organisation texts (ADR 0074, table `organisation_texts`) are the same kind of plain text, shown to every participant of the organisation's groups on pages and in messages; they never hold personal data and leave the system only inside those messages. The platform's own texts (ADR 0004 §7, table `global_texts`, edited by the superuser or uploaded as a `.po` file) are the same kind of plain text for every organisation and hold no personal data either. The languages the superuser adds (table `languages`: a code, the language's own name, on or off) are configuration without personal data.
 Neither leaves the system except as part of the messages above.
 
 ```

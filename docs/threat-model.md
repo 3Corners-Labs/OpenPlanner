@@ -1943,8 +1943,11 @@ allow-listed key. No personal data is stored or logged.
 ## Flow: the platform's own texts and .po files (ADR 0004 §7)
 
 Superuser only: `GET /admin/settings/texts`, `GET` and `POST /admin/settings/texts/{locale}`,
-`POST /admin/settings/texts/{locale}/export` and `/import` (`texts.global.manage`, locked to the
-superuser; recent login for changes). Storage: `global_texts`. The texts are read into the same
+`POST /admin/settings/texts/{locale}/export` and `/import`, and (step 4b) `POST
+/admin/settings/texts/languages` and `.../languages/{code}/enable|disable|remove`
+(`texts.global.manage`, locked to the
+superuser; recent login for changes). Storage: `global_texts` and `languages` (a code, the language's own name and an on/off flag; no
+personal data). The texts are read into the same
 per-process cache as the organisation texts and shown to every participant and staff member of
 the language, below an organisation's own text. Inputs from outside: the locale, a key and a text
 per field, and an uploaded `.po` file. No personal data is stored or logged.
@@ -1960,7 +1963,10 @@ per field, and an uploaded `.po` file. No personal data is stored or logged.
 | Elevation | An organisation admin, a group admin or the auditor changes or reads the platform's texts | One `RequirePermission(texts.global.manage)` on every route; the permission is in `LOCKED_PERMISSIONS`; `GlobalTextService` authorises again and audits the refusal | `tests/admin/test_global_text_routes.py::test_only_the_superuser_opens_or_changes_the_platform_texts`, `tests/domain/test_global_text_service.py::test_only_the_superuser_may_open_or_change_the_global_texts`, `tests/domain/test_authorization.py::test_locked_permissions_belong_to_the_superuser_only` |
 | Tampering (CSRF) | A cross-site form changes a text, or makes the browser upload a file | Fetch Metadata check on every POST; recent login for a change | `tests/admin/test_global_text_routes.py::test_a_change_needs_a_cross_site_safe_request` |
 | Tampering | The return address after a save carries a crafted search term (`find`) that adds a parameter | The address is built with `urlencode` | `tests/admin/test_global_text_routes.py::test_a_query_in_the_return_address_cannot_add_parameters` |
-| Repudiation | Who changed the wording of the whole platform | Audit event with the locale and the key names (an import: the counts), never the texts | `tests/domain/test_global_text_service.py::test_a_saved_text_is_stored_audited_with_keys_only_and_announced`, `tests/admin/test_global_text_routes.py::test_a_change_is_audited_with_the_keys_and_never_the_text` |
+| Tampering | A language code that reaches a catalogue path, a header, a cookie value or a Babel lookup and fails there, or a name that carries markup into the language choice | A code is two or three letters with an optional region, at most 8 characters, and must be one Babel has data for; the name is one line of plain text of at most 64 characters without braces, escaped by autoescape; an unknown code is refused on the form | `tests/domain/test_languages.py`, `tests/domain/test_language_service.py::test_a_code_nobody_knows_is_refused_and_stores_nothing`, `tests/admin/test_global_text_routes.py::test_a_code_that_is_unknown_or_taken_is_refused_on_the_form` |
+| Denial of service | Languages added without end, each read into every process at every refresh | At most `languages_max` added languages (class C, 1 to 30, default 10); each holds only the texts the superuser writes | `tests/domain/test_language_service.py::test_no_more_languages_than_the_limit` |
+| Elevation | A visitor reaches a language that is off, or an organisation writes texts in it | Negotiation, the language choice, the organisation default and the organisation text screens read only the enabled languages; a `?lang=` or cookie value for a language that is off is ignored | `tests/admin/test_global_text_routes.py::test_switching_a_language_off_serves_dutch_again_and_keeps_the_texts`, `::test_an_organisation_can_write_texts_in_a_language_that_is_on` |
+| Repudiation | Who changed the wording of the whole platform | Audit event with the locale and the key names (an import: the counts, a language change: its code and the number of texts), never the texts or a language's name | `tests/domain/test_global_text_service.py::test_a_saved_text_is_stored_audited_with_keys_only_and_announced`, `tests/admin/test_global_text_routes.py::test_a_change_is_audited_with_the_keys_and_never_the_text` |
 
 ## Flow: secrets of class C and taking values over (ADR 0042 step 6, §12)
 

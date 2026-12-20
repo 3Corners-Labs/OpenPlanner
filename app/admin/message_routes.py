@@ -469,7 +469,7 @@ async def _texts_response(
     _ = locale.gettext
     translator = app_translator(request)
     tabs = [
-        LocaleTab(code, translator.gettext(code, "language.autonym"), code == text_locale)
+        LocaleTab(code, translator.autonym(code), code == text_locale)
         for code in translator.locales
     ]
     return group_page(

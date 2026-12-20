@@ -19,6 +19,26 @@ De eerste pagina toont de talen en hoeveel teksten elke taal heeft. Een tekst te
 als de taal er een tekst voor heeft, meegeleverd of hier ingesteld. Nederlands is de bron: elke
 andere taal wordt aan de Nederlandse teksten gehouden.
 
+## Een taal toevoegen
+
+Onder de lijst voeg je een taal toe. Vul de **taalcode** in (de code die een browser stuurt, zoals
+`de`, `fr` of `pt-br`) en, als je wilt, de **naam in die taal** zoals bezoekers hem in de taalkeuze
+zien (`Deutsch`); leeg laten neemt de naam uit de taalgegevens van het platform. OpenPlanner weigert
+een code waarvoor het geen gegevens heeft (maandnamen, weekdagen, datums).
+
+Een nieuwe taal staat **uit**. Ze heeft geen meegeleverde teksten: schrijf of importeer ze eerst
+(de onderdelen hieronder werken voor elke taal) en kies dan **Zet aan**. Vanaf dan staat de taal in
+de taalkeuze van de pagina's voor deelnemers en van het portaal, bij de teksten van de
+organisaties en als standaardtaal van een organisatie. Wat nog niet vertaald is, toont Nederlands,
+nooit een sleutel. **Zet uit** haalt de taal weer weg en bewaart de teksten. Een taal die uitstaat
+kun je met haar platformteksten **verwijderen** (teksten van organisaties in die taal blijven
+bewaard en worden niet getoond). Nederlands en Engels staan altijd aan en kun je hier niet
+wijzigen.
+
+Hoeveel talen erbij mogen is een instelling van het platform (**Geavanceerde instellingen →
+Waarden**). Het taalkenmerk van de widget en de taal van de contactgegevens blijven Nederlands of
+Engels en vallen voor elke andere taal daarop terug.
+
 ## Een tekst aanpassen
 
 Open een taal, kies een onderdeel (de eerste woorden van de sleutels, bijvoorbeeld `booked` of

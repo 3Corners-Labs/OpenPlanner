@@ -581,6 +581,16 @@ class GlobalTextRow(Base):
     text: Mapped[str] = mapped_column(String(2000))
 
 
+class LanguageRow(Base):
+    """A language the superuser added to the shipped ones (ADR 0004 §7)."""
+
+    __tablename__ = "languages"
+
+    code: Mapped[str] = mapped_column(String(8), primary_key=True)
+    autonym: Mapped[str] = mapped_column(String(64))
+    enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
+
+
 class SlotRow(Base):
     """A start time with at least one booking; capacity is snapshotted at creation."""
 

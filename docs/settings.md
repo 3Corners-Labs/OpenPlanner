@@ -156,6 +156,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `AUDIT_EXPORT_MAX_ROWS` | int | `100000` | 1000–1000000 | `settings.platform.manage` | Most rows one CSV export of the audit log may hold; more is refused (ADR 0040). |
 | `MAX_FONT_UNPACKED_BYTES` | int | `2000000` | 256000–8000000 | `settings.platform.manage` | Largest unpacked size (WOFF2 totalSfntSize) of an uploaded font, in bytes (ADR 0092). |
 | `TEXT_IMPORT_MAX_MB` | int | `4` | 1–16 | `settings.platform.manage` | Largest .po file (MB) the portal accepts as the texts of one language (ADR 0004). |
+| `LANGUAGES_MAX` | int | `10` | 1–30 | `settings.platform.manage` | How many languages may be added to the shipped Dutch and English (ADR 0004 §7). |
 | `CONFIGURATION_PACKAGE_MAX_MB` | int | `64` | 1–512 | `settings.platform.manage` | Largest configuration document (MB) the portal and the API accept (ADR 0089, ADR 0099). |
 | `CONFIGURATION_APPLY_MAX_CHANGES` | int | `500` | 1–10000 | `settings.platform.manage` | Most changes one configuration document may apply; a larger plan is refused (ADR 0099). |
 | `CONFIGURATION_REVIEW_MINUTES` | int | `30` | 5–240 | `settings.platform.manage` | Minutes the portal keeps an uploaded configuration document after its plan (ADR 0099). |

@@ -1539,6 +1539,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=16,
     ),
     S(
+        "languages_max",
+        K.INT,
+        10,
+        _C,
+        T.OPERATIONS,
+        "How many languages may be added to the shipped Dutch and English (ADR 0004 §7).",
+        minimum=1,
+        maximum=30,
+    ),
+    S(
         "configuration_package_max_mb",
         K.INT,
         64,

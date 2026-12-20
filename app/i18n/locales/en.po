@@ -16001,3 +16001,72 @@ msgstr "No lines from the proxy yet. A proxy from before this release, or one wi
 
 msgid "settings.field.proxy_log_lines_shown.label"
 msgstr "Number of the proxy's lines on System status"
+
+msgid "admin.languages.state"
+msgstr "Status"
+
+msgid "admin.languages.state.shipped"
+msgstr "Always on"
+
+msgid "admin.languages.state.on"
+msgstr "On"
+
+msgid "admin.languages.state.off"
+msgstr "Off"
+
+msgid "admin.languages.enable"
+msgstr "Switch on"
+
+msgid "admin.languages.disable"
+msgstr "Switch off"
+
+msgid "admin.languages.remove"
+msgstr "Delete"
+
+msgid "admin.languages.add.title"
+msgstr "Add a language"
+
+msgid "admin.languages.add.lead"
+msgstr "A new language starts switched off. Write or import its texts first, then switch it on; whatever is missing shows Dutch. {count} of at most {max} languages have been added."
+
+msgid "admin.languages.add.button"
+msgstr "Add language"
+
+msgid "admin.languages.code"
+msgstr "Language code"
+
+msgid "admin.languages.code_hint"
+msgstr "The code a browser sends, such as de, fr or pt-br."
+
+msgid "admin.languages.autonym"
+msgstr "Name of the language in that language"
+
+msgid "admin.languages.autonym_hint"
+msgstr "As visitors see it in the language choice, for example Deutsch. Leave empty to take the name from the language data."
+
+msgid "admin.languages.error.code"
+msgstr "The platform does not know this language code. Use two or three letters, optionally with a region, such as de or pt-br."
+
+msgid "admin.languages.error.taken"
+msgstr "This language is already available."
+
+msgid "admin.languages.error.limit"
+msgstr "{max} languages have already been added. Delete one, or ask the installation's operator to raise the maximum."
+
+msgid "admin.languages.error.autonym"
+msgstr "The name must not be empty, at most 64 characters, without braces and on one line."
+
+msgid "admin.done.language_added"
+msgstr "The language was added and is switched off. Write or import its texts, then switch it on."
+
+msgid "admin.done.language_enabled"
+msgstr "The language is on: visitors can choose it."
+
+msgid "admin.done.language_disabled"
+msgstr "The language is off: visitors no longer get it."
+
+msgid "admin.done.language_removed"
+msgstr "The language was deleted with {count} texts."
+
+msgid "settings.field.languages_max.label"
+msgstr "Languages that may be added"

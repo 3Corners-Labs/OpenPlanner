@@ -1,6 +1,6 @@
 # 0004. Internationalisation as a self-contained module
 
-Status: accepted (2026-10-23). Supersedes the `*_nl` / `*_en` columns in HANDOVER §3. Partly built, checked on 2026-12-20: the module, catalogues, negotiation, organisation overrides (ADR 0074), the global override layer and `.po` export and import for the shipped languages (step 4a) run; adding and enabling languages in the portal (step 4b) is not built (`docs/adr-status.md`).
+Status: accepted (2026-10-23). Supersedes the `*_nl` / `*_en` columns in HANDOVER §3. Partly built, checked on 2026-12-20: the module, catalogues, negotiation, organisation overrides (ADR 0074), the global override layer and `.po` export and import for the shipped languages (step 4a) run; adding and enabling languages in the portal (step 4b) is built; the platform's texts in the configuration package (step 4c) are not (`docs/adr-status.md`).
 Note (2026-11-01 review): the §4 lookup chain as built is ADR 0074 §4 (group text →
 organisation override → catalogue); the global layer was built in step 4a (2026-12-20), so
 the chain is now complete as written in §4. §9's revision counter is replaced by the
@@ -116,7 +116,7 @@ without a restart.
 | 2 | Group texts (`group_texts`, §7 last bullet) | #29 | built |
 | 3 | Organisation overrides: store, cached source, editor (§4 step 1, §7 org_admin, §9) | #168 | merged |
 | 4a | Global (superuser) overrides and `.po` export and import for the shipped languages (§4 step 2, §7); migration 0127; also the open step 2 of ADR 0074 (product owner, 2026-12-19); the revision counter is replaced by the 5 s re-read of ADR 0074 §5 | #1017 | merged |
-| 4b | Enable and add languages in the portal: `locales` table, a dynamic list of languages, the switcher label from `language.autonym` (§7 first bullet) | | follow-up |
+| 4b | Add and enable languages in the portal: table `languages` (migration 0128), a dynamic list of served languages, the switcher label from the language's own name (§7 first bullet) | PR | in PR |
 | 4c | The platform's texts in the configuration package (ADR 0099): a kind under `platform` with a texts map; until then `global_texts` is listed as state and only the `.po` export moves them | | follow-up |
 
 ## Built in step 4a
@@ -141,13 +141,49 @@ without a restart.
   back for any other language; the endpoint `/api/v1/i18n/{locale}` of §5 does not exist
   (the widget bundles its texts).
 
+## Built in step 4b
+
+- **Where:** the same screen, Platform › Advanced settings › Texts (`/admin/settings/texts`):
+  the list of languages gets a status (always on, on, off), switch and delete buttons for the
+  added ones and a form to add one. No new tab, no new permission: `texts.global.manage`
+  (superuser, recent login), as for the texts themselves.
+- **Store:** table `languages(code, autonym, enabled)`, migration 0128, expand only. `nl` and `en`
+  are not rows: they have a shipped catalogue, are always on and cannot be changed. The table
+  was named `languages`, not `locales` as the step said, because a row is a language the visitor
+  recognises by its own name, not a bare code.
+- **A language has no catalogue.** Its texts are the global texts of step 4a, so a language
+  is useful from the first text and every key it lacks shows the Dutch text (§4 step 4). It is
+  added **off**; the superuser writes or imports its texts, then switches it on. A language that
+  is off is on the list of the text editor, so it can be prepared, and not on any list a visitor
+  or an organisation sees.
+- **Rules:** a code is two or three letters with an optional region of two to five (`de`, `pt-br`,
+  at most 8 characters), lower case; it must be one Babel has data for, because dates, month and
+  weekday names of every page come from it (otherwise a page would fail on the first date). The
+  name in the language switcher is one line of plain text, 1 to 64 characters, without braces; left
+  empty it is the language's own name from the same data. A language is deleted only while it is
+  off, and takes its global texts with it; organisation texts in that language stay stored and
+  are shown nowhere. Audit details name the code and counts, never a name or a text
+  (`language.add:de`, `language.enable:de`, `language.remove:de,texts:12`).
+- **Served at once:** the translator reads the enabled languages with the texts (the 5 s re-read
+  of §9), so web and worker converge; `Translator.locales` is the list that negotiation, the
+  switcher, the organisation default and the text editors use, and the services that were built
+  with a fixed list now hold a live one (`LiveLocales`). The configuration document accepts
+  an organisation default that is a served language.
+- **Limits of this step:** the fixed `nl`/`en` fields stay (the contact details labels, the closure
+  notices, the image alternative texts, the form-field and routing labels, the widget's `lang`
+  attribute, ADR 0055, 0081, 0084): for any other language they show Dutch. The languages
+  themselves are not in the configuration package yet (step 4c); `languages` is listed as state
+  next to `global_texts` until then. A participant's `lang` cookie for a language that is later
+  switched off is ignored and Dutch is served.
+
 ## Settings
 
 | Key | Class | Default | Bounds | Permission |
 |---|---|---|---|---|
 | `text_import_max_mb` | C | 4 | 1–16 | `settings.platform.manage` |
+| `languages_max` | C | 10 | 1–30 | `settings.platform.manage` |
 
-Fixed, with reason: the 2000 characters per text and the 25 texts per page (display and
+Fixed, with reason: the 64 characters of a language's name and the 8 of its code (column widths), the 2000 characters per text and the 25 texts per page (display and
 storage shape, not tunable policy), and the 16 MiB ceiling of the proxy for the import path
 (the upper bound of the setting, ADR 0042 §7).
 

@@ -82,9 +82,7 @@ def organisation_service(request: Request) -> OrganisationService:
 def _languages(locale: RequestLocale) -> tuple[Option, ...]:
     """Return every locale with a catalogue, labelled with its own name."""
     translator = locale.translator
-    return tuple(
-        Option(code, translator.lookup(code, "language.autonym")) for code in translator.locales
-    )
+    return tuple(Option(code, translator.autonym(code)) for code in translator.locales)
 
 
 def _fields(

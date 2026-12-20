@@ -77,6 +77,7 @@ from app.domain.job_plan import (
     JobType,
     PlannedJob,
 )
+from app.domain.languages import Language
 from app.domain.log_destinations import DestinationStatus, LogDestination
 from app.domain.login_domains import DomainClaim
 from app.domain.maintenance import OFF as MAINTENANCE_OFF
@@ -185,6 +186,7 @@ class State:
     group_texts: dict[int, dict[tuple[str, str], str]] = field(default_factory=dict)
     organisation_texts: dict[int, dict[tuple[str, str], str]] = field(default_factory=dict)
     global_texts: dict[tuple[str, str], str] = field(default_factory=dict)
+    languages: dict[str, Language] = field(default_factory=dict)
     release_check: ReleaseCheck | None = None
     running_versions: list[RunningVersion] = field(default_factory=list)
     release_listing: list[ListedRelease] = field(default_factory=list)
@@ -1157,6 +1159,19 @@ class InMemoryTransaction(ServiceRequestStore):
             self.state.global_texts.pop((locale, key), None)
         else:
             self.state.global_texts[(locale, key)] = text
+
+    async def get_languages(self) -> list[Language]:
+        return list(self.state.languages.values())
+
+    async def save_language(self, language: Language) -> None:
+        self.state.languages[language.code] = language
+
+    async def delete_language(self, code: str) -> int:
+        self.state.languages.pop(code, None)
+        gone = [key for key in self.state.global_texts if key[0] == code]
+        for key in gone:
+            del self.state.global_texts[key]
+        return len(gone)
 
     async def get_all_group_terms(self) -> dict[tuple[int, str, str], str]:
         return {

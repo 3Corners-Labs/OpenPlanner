@@ -79,7 +79,8 @@ class OrganisationService:
         uow: Opens database transactions.
         clock: Current time, for audit events.
         admin: Authorises every operation and audits refusals.
-        locales: The locales with a catalogue; an organisation's default must be one of them.
+        locales: The locales that are served; an organisation's default must be one of them. The
+            list may change while the service runs (ADR 0004 §7), so it is not copied.
 
     Raises:
         ValueError: If ``locales`` is empty.
@@ -94,7 +95,7 @@ class OrganisationService:
         self._uow = uow
         self._clock = clock
         self._admin = admin
-        self._locales = frozenset(locales)
+        self._locales = locales
 
     async def organisations(self, principal: Principal) -> list[Organisation]:
         """Return the organisations ``principal`` may open, by slug (database-side scope).

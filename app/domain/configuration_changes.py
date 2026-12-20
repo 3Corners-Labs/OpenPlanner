@@ -7,7 +7,7 @@ environment locks). A plan lists changes by field *name* and never holds a value
 form: a change carries the values the adapter writes, and its ``repr`` leaves them out.
 """
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -107,7 +107,7 @@ class RuleContext:
             point 17); the planner fills it from the installation's state.
     """
 
-    locales: frozenset[str] = frozenset({"nl", "en"})
+    locales: Collection[str] = frozenset({"nl", "en"})
     production: bool = False
     now: datetime = datetime(2000, 1, 1, tzinfo=UTC)
     settings: Mapping[str, object] = field(default_factory=dict)

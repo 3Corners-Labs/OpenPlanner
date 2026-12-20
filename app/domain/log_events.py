@@ -690,8 +690,8 @@ _OPERATIONS = (
         _OPS,
         "warning",
         "error",
-        "The platform's own texts could not be reloaded: {error}.",
-        "The pages keep the platform texts they had; the organisation texts still load.",
+        "The platform's own texts or languages could not be reloaded: {error}.",
+        "The pages keep the platform texts and languages they had; organisation texts still load.",
         _FAILED,
     ),
     _e(

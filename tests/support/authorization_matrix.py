@@ -181,20 +181,28 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
     },
     # ADR 0004 §7: the platform's own texts are the superuser's (texts.global.manage is locked).
     "GET /admin/settings/texts": {
-        "/admin/settings/texts": statuses(200, 403, 403, 403, 403, 403, 403)
+        "/admin/settings/texts": statuses(200, 403, 403, 403, 403, 403, 403, 403, 403)
+    },
+    # An empty code is refused on the form.
+    "POST /admin/settings/texts/languages": {
+        "/admin/settings/texts/languages": statuses(422, 403, 403, 403, 403, 403, 403, 403, 403)
+    },
+    # No language was added: nothing to switch.
+    "POST /admin/settings/texts/languages/{code}/{action}": {
+        "/admin/settings/texts/languages/de/enable": statuses(404, 403, 403, 403, 403, 403, 403, 403, 403)
     },
     "GET /admin/settings/texts/{text_locale}": {
-        "/admin/settings/texts/nl": statuses(200, 403, 403, 403, 403, 403, 403)
+        "/admin/settings/texts/nl": statuses(200, 403, 403, 403, 403, 403, 403, 403, 403)
     },
     "POST /admin/settings/texts/{text_locale}": {
-        "/admin/settings/texts/nl": statuses(303, 403, 403, 403, 403, 403, 403)
+        "/admin/settings/texts/nl": statuses(303, 403, 403, 403, 403, 403, 403, 403, 403)
     },
     "POST /admin/settings/texts/{text_locale}/export": {
-        "/admin/settings/texts/nl/export": statuses(200, 403, 403, 403, 403, 403, 403)
+        "/admin/settings/texts/nl/export": statuses(200, 403, 403, 403, 403, 403, 403, 403, 403)
     },
     # An empty form is no file.
     "POST /admin/settings/texts/{text_locale}/import": {
-        "/admin/settings/texts/nl/import": statuses(422, 403, 403, 403, 403, 403, 403)
+        "/admin/settings/texts/nl/import": statuses(422, 403, 403, 403, 403, 403, 403, 403, 403)
     },
     # ADR 0042 step 4: changing is the superuser's (settings.platform.manage is locked). An
     # empty value is outside the bounds (422); resetting what is not set returns to the page.

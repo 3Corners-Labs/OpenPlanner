@@ -3,6 +3,7 @@
 import pytest
 
 from app.adapters.db.text_overrides import REFRESH_SECONDS, CachedTextOverrides
+from app.domain.languages import Language
 from app.i18n import Translator
 from tests.fakes.persistence import InMemoryTransaction, InMemoryUnitOfWork
 from tests.support.admin import two_organisations
@@ -252,3 +253,43 @@ async def test_a_slower_refresh_never_replaces_what_a_newer_one_stored(
     await source.refresh()
 
     assert source.get("nl", "greeting", None) == "Nieuw"
+
+
+async def test_only_enabled_languages_are_served_and_a_switch_shows_after_the_interval() -> None:
+    uow = InMemoryUnitOfWork(two_organisations())
+    uow.state.languages = {
+        "de": Language("de", "Deutsch", True),
+        "fr": Language("fr", "Français", False),
+    }
+    ticker = Ticker()
+    source = _source(uow, ticker)
+    await source.refresh()
+
+    assert dict(source.languages()) == {"de": "Deutsch"}
+
+    uow.state.languages["fr"] = Language("fr", "Français", True)
+    source.invalidate()
+    await source.refresh()
+
+    assert dict(source.languages()) == {"de": "Deutsch", "fr": "Français"}
+
+
+async def test_languages_that_cannot_be_read_keep_their_last_copy_and_the_other_texts_load(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    uow = InMemoryUnitOfWork(two_organisations())
+    uow.state.languages = {"de": Language("de", "Deutsch", True)}
+    ticker = Ticker()
+    source = _source(uow, ticker)
+    await source.refresh()
+    uow.state.organisation_texts[1] = {("nl", "booked.text"): "Nieuw"}
+
+    async def broken(self: object) -> list[Language]:
+        raise RuntimeError("no such table")
+
+    monkeypatch.setattr(InMemoryTransaction, "get_languages", broken)
+    ticker.now += REFRESH_SECONDS
+    await source.refresh()  # does not raise
+
+    assert source.get("nl", "booked.text", 1) == "Nieuw"
+    assert dict(source.languages()) == {"de": "Deutsch"}

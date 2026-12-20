@@ -95,6 +95,7 @@ SETTING_LABELS: dict[str, str] = {
     "audit_export_max_days": "settings.field.audit_export_max_days.label",
     "max_font_unpacked_bytes": "settings.field.max_font_unpacked_bytes.label",
     "text_import_max_mb": "settings.field.text_import_max_mb.label",
+    "languages_max": "settings.field.languages_max.label",
     "configuration_package_max_mb": "settings.field.configuration_package_max_mb.label",
     "configuration_apply_max_changes": "settings.field.configuration_apply_max_changes.label",
     "configuration_review_minutes": "settings.field.configuration_review_minutes.label",

@@ -88,6 +88,7 @@ from app.domain.holidays import GroupHolidays, Holiday, HolidayCalendar
 from app.domain.identity_providers import GeneratedKey, OrganisationProvider, SigningKey
 from app.domain.images import ImageFile, ImageText
 from app.domain.job_plan import JobCounts, JobSummary, JobType, PlannedJob
+from app.domain.languages import Language
 from app.domain.log_destinations import DestinationStatus, LogDestination
 from app.domain.login_domains import DomainClaim
 from app.domain.maintenance import MaintenanceState
@@ -1839,6 +1840,18 @@ class Transaction(Protocol):
 
     async def save_global_text(self, locale: str, key: str, text: str | None) -> None:
         """Store the platform's text of a key in a locale; ``None`` removes it."""
+        ...
+
+    async def get_languages(self) -> list[Language]:
+        """Return the languages added in the portal, switched on or off (ADR 0004 §7)."""
+        ...
+
+    async def save_language(self, language: Language) -> None:
+        """Store a language, new or changed."""
+        ...
+
+    async def delete_language(self, code: str) -> int:
+        """Delete a language and the platform's texts in it; return how many texts went."""
         ...
 
     async def get_all_group_terms(self) -> dict[tuple[int, str, str], str]:
