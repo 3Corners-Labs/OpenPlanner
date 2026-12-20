@@ -15,7 +15,7 @@ from app.domain.contact_center import (
     routing_field,
 )
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.job_plan import NEXT_JOB_TYPES, JobType
+from app.domain.job_plan import PREVIOUS_JOB_TYPES, JobType, stored_job_values
 from tests.support.domain import make_group
 
 DESCRIPTOR = ProviderDescriptor(
@@ -122,17 +122,27 @@ def test_a_group_dispatches_only_with_a_complete_routing() -> None:
 # --- the job type renamed by expand/contract (ADR 0116) -----------------------------------
 
 
-def test_the_renamed_dispatch_job_keeps_its_stored_value_this_minor() -> None:
-    # ADR 0116 §5: the previous image must read every job this image writes.
-    assert JobType.DISPATCH_CONTACT_CENTER_TASK.value == "dispatch_wxcc_task"
-    assert JobType("dispatch_wxcc_task") is JobType.DISPATCH_CONTACT_CENTER_TASK
-    # The value the next minor writes already reads, for a rollback.
+def test_the_renamed_dispatch_job_is_written_under_its_new_value() -> None:
+    # ADR 0116 §5, the second step: write the new name, read both.
+    assert JobType.DISPATCH_CONTACT_CENTER_TASK.value == "dispatch_contact_center_task"
     assert JobType("dispatch_contact_center_task") is JobType.DISPATCH_CONTACT_CENTER_TASK
-    assert "dispatch_contact_center_task" not in {t.value for t in JobType}
+    # A job the previous minor stored, or one written after a rollback, still reads.
+    assert JobType("dispatch_wxcc_task") is JobType.DISPATCH_CONTACT_CENTER_TASK
+    assert "dispatch_wxcc_task" not in {t.value for t in JobType}
     with pytest.raises(ValueError, match="no_such_job"):
         JobType("no_such_job")
 
 
-def test_every_next_value_reads_as_an_existing_member() -> None:
-    assert set(NEXT_JOB_TYPES.values()) <= set(JobType)
-    assert not set(NEXT_JOB_TYPES) & {t.value for t in JobType}
+def test_every_previous_value_reads_as_an_existing_member() -> None:
+    assert set(PREVIOUS_JOB_TYPES.values()) <= set(JobType)
+    assert not set(PREVIOUS_JOB_TYPES) & {t.value for t in JobType}
+
+
+def test_a_query_by_type_matches_every_value_that_type_is_stored_under() -> None:
+    """A pending job the previous minor wrote must be found by the new member's query."""
+    assert stored_job_values([JobType.DISPATCH_CONTACT_CENTER_TASK, JobType.PURGE_PII]) == [
+        "dispatch_contact_center_task",
+        "dispatch_wxcc_task",
+        "purge_pii",
+    ]
+    assert stored_job_values([]) == []

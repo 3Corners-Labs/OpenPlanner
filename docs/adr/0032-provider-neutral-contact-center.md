@@ -2,13 +2,16 @@
 
 Status: accepted for the organisation connection (2026-11-08, the product owner: "Contact center
 per organisatie is inderdaad wat moet kunnen"; see *Amendment: the organisation connection*);
-proposed (2026-10-25) for the rest until CC-0 names the next platform. Renumbered from 0021 on
+accepted for the next platform (2026-12-19, the product owner: the first contact center after
+Webex Contact Center will be Genesys Cloud, possibly followed by Webex Calling Customer Assist;
+each gets its own ADR, CC-6). Renumbered from 0021 on
 2026-10-27: two ADRs were given number 0021 in parallel; ADR 0021 is "Ending the work item of a
 cancelled booking". Extends ADR 0007 and ADR 0018; it replaces their per-group mapping (ADR 0018
 point 1) with the model below. Partly built: steps CC-1 and CC-2 (domain, schema, port and
 registry), CC-3 (webhook route per kind), CC-4a (the organisation's connection), CC-4b (dispatch
 through it), CC-4c (the group form from the descriptor), CC-4d (registering its webhook address)
-and CC-5 (docs) are merged, see *Build status* and `docs/adr-status.md`. Note (2026-11-01
+and CC-5 (docs) are merged, and CC-1b (from 0.7: the dispatch job is written under its new value
+and the new places are read first) is merged, see *Build status* and `docs/adr-status.md`. Note (2026-11-01
 review): point 8 (first name and host join URL only) contradicts point 5 and ADR 0018 §2, whose
 payload is what is sent (`app/adapters/wxcc.py`: booking reference, first name, start label,
 group name, meeting link, kind). Point 8 amended by ADR 0081 §6. ADR 0043 was built without this
@@ -137,8 +140,9 @@ parameter) and the field shapes (an https host with at most a port; client id
 
 | Step | What | PR | State |
 |---|---|---|---|
-| CC-0 | The product owner accepts the ADR and names the first platform after WxCC (new open point) | – | planned (needs the product owner) |
+| CC-0 | The product owner accepts the ADR and names the first platform after WxCC (new open point) | – | built (decided 2026-12-19: Genesys Cloud first, possibly Webex Calling Customer Assist after it; each needs its own ADR, CC-6) |
 | CC-1 | Domain and schema: `ContactCenterKind`, `ContactCenterRouting`, table `group_contact_center`, `bookings.contact_center_task_id`/`contact_center_kind`, job member `DISPATCH_CONTACT_CENTER_TASK`. Built as the expand step of ADR 0116, not as the single renaming migration of the *Consequences* below (ADR 0116 is the newer rule; its §5 keeps the previous image working on the new schema): migration 0098 copies the `wxcc_*` values forward; the application writes both the new and the old places, and for Webex Contact Center the old columns stay the source of truth on read. The stored job value stays `dispatch_wxcc_task` in this minor (`dispatch_contact_center_task` already reads); the next minor writes the new value, and the minor after that drops the old columns and the old job value | #616 | merged |
+| CC-1b | The second step of ADR 0116 §5, for the 0.7 line: the dispatch job is written as `dispatch_contact_center_task` (`JobType.DISPATCH_CONTACT_CENTER_TASK`; `PREVIOUS_JOB_TYPES` reads `dispatch_wxcc_task`, and every query by type matches both through `stored_job_values`), and the new places are read first (`group_contact_center`, `bookings.contact_center_task_id`) with the old columns as fallback only for WxCC; the old columns are still written, so the previous image works on this schema. The system event and audit action are now `job.dispatch_contact_center_task` (labels read both). No migration. A 0.6 image parses the new value but its queries match only the old one, so after a rollback a pending dispatch job waits until 0.7 runs again (`docs/runbook.md`, Rollback). The minor after drops `groups.wxcc_*`, `bookings.wxcc_task_id`, `PREVIOUS_JOB_TYPES`' entry and the fallbacks, and keeps the two labels of the old audit names, which stored events still carry | PRNUM | merged |
 | CC-2 | Port and registry: `ContactCenterTask`, `ContactCenterDispatchers` (one dispatcher per kind), `ProviderDescriptor` per adapter with generic validation in the domain; the WxCC adapter maps the neutral task to Create Task v2 unchanged; recorded-payload test on the allow-list of CLAUDE.md (point 8 as amended by ADR 0081 §6) | #616 | merged |
 | CC-3 | Webhooks at `/webhooks/contact-center/{kind}`, verified by the adapter within 300 s; `/webhooks/wxcc` kept as alias. Each adapter defines its `InboundWebhook` (check, parsing, secret), listed in `contact_centers.INBOUND`; a task is looked up with its platform. OpenPlanner still registers the WxCC subscription at `/webhooks/wxcc`; moving the registration comes with the organisation connection (CC-4) | #626 | merged |
 | CC-4a | The organisation's connection (points 9–11): one sealed record under `contact-center:{id}` (no migration), the card on organisation → *Kanalen* (`integrations.manage`, audited, write-only), the generated and rotatable webhook secret (ADR 0042 step 6b-2 for the organisation), and `/webhooks/contact-center/{kind}/{organisation}` verified with it | #630 | merged |
@@ -146,7 +150,7 @@ parameter) and the field shapes (an https host with at most a port; client id
 | CC-4d | Register the organisation's WxCC subscription at its own address with its own credentials on save, and again on rotating the secret: `ConnectionRegistrar`, `replace_wxcc` (the subscriptions at that address are replaced, so a new secret takes effect); the outcome is audited and shown | #633 | merged |
 | CC-4c | The group form rendered from the adapter's `ProviderDescriptor`: the routing inputs, their order, labels and hints (the routing value's label and hint now in the descriptor too) come from it, with no `if kind` in routes or templates; a new routing is for the only platform with an adapter until CC-6 | #634 | merged |
 | CC-5 | Docs: architecture, dataflow, webhooks, threat model, `scripts/diagrams/content.py`. Describes what CC-1 to CC-3 built (webhooks and threat model largely came with CC-3, #626); the organisation connection of CC-4 updates the same places when it lands | #627 | merged |
-| CC-6 | Second platform adapter (for example Genesys Cloud) | – | planned (needs its own ADR) |
+| CC-6 | Second platform adapter: Genesys Cloud first (CC-0), then perhaps Webex Calling Customer Assist | – | planned (needs its own ADR per platform) |
 
 ## Consequences
 

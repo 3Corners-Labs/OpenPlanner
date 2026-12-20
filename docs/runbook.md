@@ -1896,7 +1896,7 @@ Webex itself: entering the meeting, the lobby and the Webex app on the tester's 
 uitvalt** set to *Eigen wachtrij* (`dispatch_fallback = own_queue`, `group.edit`) falls back
 to OpenPlanner's own queue by itself; its `dispatch_kind` stays *Contactcenter*:
 
-- **per booking**: when a booking's `dispatch_wxcc_task` job fails for good after its retries
+- **per booking**: when a booking's `dispatch_contact_center_task` job (stored as `dispatch_wxcc_task` before 0.7) fails for good after its retries
   (ADR 0068), the booking lands in the group's **Wachtrij**, flagged *Terugval*, with the
   timeline event `fallback_queued` (detail `dispatch_failed`);
 - **per group**: while the organisation's WxCC health is `down` (*Koppelingen*, *Gezondheid*:
@@ -2582,6 +2582,13 @@ version, verified. If the release contained a migration, first run
 deploy the old images. Every migration is reversible (enforced in CI). The downgrade past
 migration `0121` (ADR 0123 step 7b) drops `call_messages`: the text of the appointments' chats is
 personal data and is deleted, not kept; the contact center's own transcript stays.
+
+**Contact-center jobs written by 0.7 (ADR 0032 CC-1b).** From 0.7 the dispatch job is stored as
+`dispatch_contact_center_task`. A 0.6 image reads that value but its queue only claims
+`dispatch_wxcc_task`, so a pending dispatch job written by 0.7 waits, and a cancelled booking's job
+is not deleted, until 0.7 runs again (the pinned start keeps it harmless then). After going back to
+0.6, a booking that starts soon needs its work item planned again from the booking page (ADR 0068, `bookings.manage`)
+or the update repeated; the table is not changed by a rollback.
 
 **Services created while an older image ran (ADR 0121 step 2e).** A service (group) that an
 image from before the flows was used to create has no legacy capacity pool and no default flows.
