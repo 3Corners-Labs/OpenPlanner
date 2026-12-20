@@ -6,13 +6,15 @@ link to that organisation's *Koppelingen*; never an edit form (ADR 0047). The ru
 ones the organisation's own cards show (the same functions, ``ConnectionState`` and one label
 table, ``app.admin.integration_views.CONNECTION_STATE_LABELS``) and the adapters follow:
 
-- **Webex** (Meetings): ``state_of``.
+- **Webex** (Meetings): ``state_of``; without a connection of its own the installation's Service
+  App is the lasting default (point 4), so *via de installatie (standaard)*.
 - **Contact center**: a connection of the organisation's own that can sign in
   (``contact_center_signs_in``) is its own; one that cannot is incomplete, and its tasks wait.
   Without a connection the installation's dispatcher takes its tasks, for one minor (ADR 0032
   point 11).
 - **Email**: the organisation's SMTP server, or the installation's fallback server
-  (``SMTP_HOST``), which is no migration window and so is a state of its own.
+  (``SMTP_HOST``), which stays, as the Service App does: *via de installatie (standaard)*. Only
+  the contact center's fallback is a migration window, *via de installatie (tijdelijk)*.
 - **SMS** and the **alert bot**: the organisation's own credentials only; nothing falls back.
   The alert card keeps its own chip (*token ingesteld*), as it is shared with the platform's
   own bot, where *eigen verbinding* would not fit; it says the same fact as ``bot_state``.

@@ -30,11 +30,12 @@ state is always written out:
 - **Incomplete**: details of its own are stored, but something is missing, such as a secret.
   The contact center then does not hand its tasks to the installation: they wait until the
   connection is complete.
-- **Through the installation (for now)**: the organisation has no Webex connection or no
-  contact center of its own and uses the installation's. A later version no longer offers
-  this; set up its own connection before you update.
-- **Through the installation**: the organisation has no mail server of its own and mails
-  through the installation's. That stays.
+- **Through the installation (default)**: the organisation has no Webex connection or no mail
+  server of its own and uses the installation's Service App or mail server. That stays until it
+  has a connection of its own.
+- **Through the installation (for now)**: the organisation has no contact center of its own and
+  uses the installation's. A later version no longer offers this; set up its own contact center
+  before you update.
 - **Not used**: no details of its own and nothing of the installation's to fall back to.
 
 The organisation's name leads to its **Integrations** screen, where you set up and test

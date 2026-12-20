@@ -329,7 +329,7 @@ def worst_health(entries: tuple[HealthEntry, ...], platform: Platform) -> Health
 CONNECTION_STATE_LABELS: dict[ConnectionState, tuple[str, str]] = {
     ConnectionState.OWN: ("admin.webex.state.own", "success"),
     ConnectionState.INCOMPLETE: ("admin.webex.state.incomplete", "warning"),
-    ConnectionState.INSTALLATION: ("admin.webex.state.installation", ""),
+    ConnectionState.INSTALLATION: ("admin.integrations.overview.installation", ""),
     ConnectionState.FALLBACK: ("admin.integrations.overview.fallback", ""),
     ConnectionState.UNUSED: ("admin.webex.state.unused", ""),
 }

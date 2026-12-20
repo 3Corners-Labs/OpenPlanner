@@ -82,6 +82,9 @@ def test_production_is_the_default_and_refuses_development_defaults(
 
     with pytest.raises(ValueError, match="SIMULATOR_ENABLED"):
         Settings(**production, simulator_enabled=True)  # type: ignore[arg-type]
+    # ADR 0137 point 2: the sign-up of evaluation organisations never opens in production.
+    with pytest.raises(ValueError, match="EVALUATION_SIGNUP_ENABLED"):
+        Settings(**production, evaluation_signup_enabled=True)  # type: ignore[arg-type]
     # ADR 0059: production follows releases, on a superuser's click.
     with pytest.raises(ValueError, match="UPDATE_CHANNEL"):
         Settings(**production, update_channel="rc")  # type: ignore[arg-type]
@@ -161,6 +164,14 @@ def test_the_simulator_is_off_unless_switched_on(monkeypatch: pytest.MonkeyPatch
     assert not Settings(environment="dev").simulator_enabled
     monkeypatch.setenv("SIMULATOR_ENABLED", "true")
     assert Settings(environment="test").simulator_enabled
+
+
+def test_the_evaluation_sign_up_is_off_unless_switched_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ADR 0137 point 2: a demo installation opens the sign-up; nothing else does."""
+    monkeypatch.delenv("EVALUATION_SIGNUP_ENABLED", raising=False)
+    assert not Settings(environment="test").evaluation_signup_enabled
+    monkeypatch.setenv("EVALUATION_SIGNUP_ENABLED", "true")
+    assert Settings(environment="test").evaluation_signup_enabled
 
 
 def test_production_webex_needs_secrets_and_the_encryption_key() -> None:
@@ -265,16 +276,24 @@ def test_each_category_has_its_own_retention() -> None:
 
 
 def test_a_development_installation_lists_what_production_would_refuse() -> None:
-    problems = Settings(environment="dev", simulator_enabled=True).production_problems()
+    problems = Settings(
+        environment="dev", simulator_enabled=True, evaluation_signup_enabled=True
+    ).production_problems()
 
     assert [p.code for p in problems] == [
         "simulator_enabled",
+        "evaluation_signup_enabled",
         "management_token_key",
         "public_base_url",
         "session_secret",
     ]
     assert problems[0].variable == "SIMULATOR_ENABLED"
     assert problems[0].message == "SIMULATOR_ENABLED is not allowed in production"
+    # ADR 0137 point 2: System status says production would refuse the open sign-up.
+    assert problems[1].variable == "EVALUATION_SIGNUP_ENABLED"
+    assert (
+        problems[1].message == "EVALUATION_SIGNUP_ENABLED is not allowed in production (ADR 0137)"
+    )
 
 
 def test_production_refuses_with_the_first_problem_in_the_same_words() -> None:

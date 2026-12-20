@@ -1498,8 +1498,9 @@ klasse A en B alleen in de omgeving.
 Niet gelezen worden een UPN-claim, groepen uit een directory en het access token. De scopes zijn
 `openid profile email` (`OIDC_SCOPES`, A).
 
-**Rol en bereik.** `OIDC_CLAIM_MODE` (B) kiest waar rechten vandaan komen: `legacy` (de drie
-claims hierboven, standaard), `shadow` (vergelijkt beide en meldt verschillen) of `entitlements`.
+**Rol en bereik.** `OIDC_CLAIM_MODE` (B) kiest waar rechten vandaan komen: `entitlements` (één claim,
+standaard sinds ADR 0049 stap 4d), `shadow` (de drie claims hierboven beslissen, beide worden
+vergeleken en verschillen gemeld) of `legacy` (de drie claims, de terugval).
 Een provider van een organisatie werkt altijd in de entitlementmodus en alleen binnen die
 organisatie. Een entitlement heeft de vorm `<voorvoegsel>:<rol>[:<organisatie>[/<dienst>]]`. De
 organisatie en de dienst zijn de sleutels aan de kant van de IdP (`idp_key`), die beginnen als
@@ -2161,7 +2162,7 @@ document. Zo'n ontwerp vult ten minste dit in:
 | Overlap (van een webhooksecret) | Het venster na een rotatie waarin het vorige secret nog verifieert (`WEBHOOK_SECRET_OVERLAP_MINUTES`, ADR 0124) |
 | PII | Persoonsgegevens; in dit document de velden uit `app/domain/privacy.py` |
 | Poort, adapter | Een Protocol in het domein en zijn implementatie op een extern systeem |
-| Proefgesprek (trial call) | Een echte Webex-meeting waarin de deelnemer vooraf camera en microfoon test |
+| Proefgesprek (trial call) | Een echte Webex-meeting waarin de deelnemer vooraf camera en microfoon test; voor een dienst met de eigen gesprekspagina een testgesprek in die pagina zonder meeting, met een echotest (ADR 0136) |
 | Purge | Het verwijderen van de persoonsgegevens van een afspraak of verzoek |
 | PVC, RWO | Persistent volume claim met toegang `ReadWriteOnce`: een volume dat één node tegelijk aankoppelt |
 | RCS | Rich Communication Services, de opvolger van sms in de berichtenapp van de telefoon |

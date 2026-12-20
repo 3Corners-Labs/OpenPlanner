@@ -13,9 +13,9 @@ koppelingen van de installatie zelf (de Service App van Webex) staan op **Platfo
 
 Elke kaart zegt met een woord hoe het met haar koppeling staat, met dezelfde woorden als het
 overzicht op **Platform → Koppelingen**: **Eigen verbinding**, **Onvolledig**, **Via de installatie
-(tijdelijk)** (Webex en het contactcenter, die een volgende versie niet meer van de installatie
-leent), **Via de installatie** (e-mail via de mailserver van de installatie, die blijft) of **Niet
-gebruikt**. De kaart van de Webex-bot zegt alleen of er een token is.
+(standaard)** (Webex en e-mail via de Service App of de mailserver van de installatie, die blijven),
+**Via de installatie (tijdelijk)** (het contactcenter, dat een volgende versie niet meer van de
+installatie leent) of **Niet gebruikt**. De kaart van de Webex-bot zegt alleen of er een token is.
 
 ## Zo test u de koppelingen
 
@@ -127,8 +127,8 @@ De kaart zegt met een woord welke verbinding de organisatie gebruikt:
 - **Eigen verbinding**: de Service App is compleet opgeslagen.
 - **Onvolledig**: de client secret of het refresh token ontbreekt; de controle draait dan niet, en
   het contactcenter meldt zich nog met zijn eigen gegevens aan.
-- **Via de installatie (tijdelijk)**: geen eigen verbinding; de organisatie gebruikt de Service
-  App van de installatie. Dat kan nog één versie; daarna vervalt deze terugval.
+- **Via de installatie (standaard)**: geen eigen verbinding; de organisatie gebruikt de Service
+  App van de installatie. Een eigen verbinding vervangt die voor deze organisatie.
 - **Niet gebruikt**: geen eigen verbinding en geen Service App van de installatie.
 
 Onder **Wat deze verbinding gebruikt** staat wat er nu mee werkt. Het contactcenter van de soort

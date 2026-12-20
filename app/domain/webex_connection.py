@@ -78,9 +78,11 @@ class ConnectionState(StrEnum):
     INCOMPLETE = "incomplete"
     """A connection is stored, but a secret is missing: no token can be had."""
     INSTALLATION = "installation"
-    """No connection of its own: the installation's Service App is used, for one minor (point 4)."""
+    """No connection of its own: the installation's, for one minor (the contact center, ADR 0032
+    point 11); a migration window that a later version closes."""
     FALLBACK = "fallback"
-    """No connection of its own: the installation's mail server, which stays (no migration)."""
+    """No connection of its own: the installation's default, which stays (its Service App for
+    Meetings, point 4 as decided on 2026-12-20, or its mail server)."""
     UNUSED = "unused"
     """No connection of its own and nothing of the installation's to fall back to."""
 
@@ -207,7 +209,7 @@ def state_of(connection: WebexConnection | None, installation_configured: bool) 
     """
     if connection is not None:
         return ConnectionState.OWN if connection.complete else ConnectionState.INCOMPLETE
-    return ConnectionState.INSTALLATION if installation_configured else ConnectionState.UNUSED
+    return ConnectionState.FALLBACK if installation_configured else ConnectionState.UNUSED
 
 
 def meetings_via(connection: WebexConnection | None, installation_configured: bool) -> MeetingsVia:

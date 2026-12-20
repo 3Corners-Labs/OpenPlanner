@@ -33,8 +33,6 @@ from app.domain.guest_access import (
 )
 from app.domain.integration import IntegrationService
 from app.domain.ports import Clock, IntegrationError, OrganisationVideo, UnitOfWork, VideoProvider
-from app.domain.scheduling import Group
-from app.domain.trial_call import TrialState, trial_state
 from app.domain.video_choice import VideoChoice
 
 
@@ -128,33 +126,6 @@ class CallTokenService:
         link = join_link(booking.meeting.link if booking.meeting else None, RedirectClient.CHOICE)
         is_open = join_state(booking, self._clock.now()) is JoinState.OPEN
         return await self._mint(booking, link if is_open else None, display, term, admit)
-
-    async def issue_trial(
-        self,
-        booking: Booking,
-        group: Group,
-        display: DisplayNameMode,
-        term: str,
-        admit: Callable[[], bool],
-    ) -> CallToken | TokenRefusal:
-        """Mint a guest token for the open trial call of ``booking`` (ADR 0123 point 9).
-
-        The same guest as the appointment's (one per booking, point 7), the same budget and the
-        same rules about the token; only the meeting differs: the booking's trial meeting, while
-        its trial call is open (``trial_state``). Without an open trial call the answer is
-        ``NOT_OPEN``.
-
-        Args:
-            booking: The booking, read by the caller after it checked the participant's session.
-            group: The booking's group (the trial call's rules are the group's).
-            display: As for ``issue``.
-            term: As for ``issue``.
-            admit: As for ``issue``.
-        """
-        trial = booking.trial
-        link = join_link(trial.meeting.link if trial else None, RedirectClient.CHOICE)
-        active = trial_state(booking, group, self._clock.now()) is TrialState.ACTIVE
-        return await self._mint(booking, link if active else None, display, term, admit)
 
     async def _mint(
         self,

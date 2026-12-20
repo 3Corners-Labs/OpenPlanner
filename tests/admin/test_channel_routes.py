@@ -110,7 +110,7 @@ async def test_a_cards_fallback_sentence_follows_its_chip(site: Site, installati
     cc, mail = _card_chip(page, "contact-center"), _card_chip(page, "email")
 
     assert cc == ("Via de installatie (tijdelijk)" if installation else "Niet gebruikt")
-    assert mail == ("Via de installatie" if installation else "Niet gebruikt")
+    assert mail == ("Via de installatie (standaard)" if installation else "Niet gebruikt")
     assert ("koppeling die voor de hele installatie" in page) is installation
     assert ("de standaardserver uit de installatie" in page) is installation
 

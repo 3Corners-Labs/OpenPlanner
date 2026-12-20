@@ -48,7 +48,7 @@ def _contact_center(*, secrets: bool) -> OrganisationConnection:
     [
         (COMPLETE, NOTHING, ConnectionState.OWN),
         (HALF, EVERYTHING, ConnectionState.INCOMPLETE),
-        (None, EVERYTHING, ConnectionState.INSTALLATION),
+        (None, EVERYTHING, ConnectionState.FALLBACK),
         (None, NOTHING, ConnectionState.UNUSED),
     ],
 )
@@ -124,7 +124,7 @@ async def test_one_row_per_organisation_with_every_service(uow: InMemoryUnitOfWo
     assert {row.organisation.slug: row.states for row in rows} == {
         "demo": dict.fromkeys(Service, ConnectionState.OWN) | {Service.SMS: ConnectionState.UNUSED},
         "andere": {
-            Service.WEBEX: ConnectionState.INSTALLATION,
+            Service.WEBEX: ConnectionState.FALLBACK,
             Service.CONTACT_CENTER: ConnectionState.INSTALLATION,
             Service.EMAIL: ConnectionState.FALLBACK,
             Service.SMS: ConnectionState.UNUSED,

@@ -30,11 +30,12 @@ stand staat er altijd in woorden:
 - **Onvolledig**: er zijn eigen gegevens opgeslagen, maar er ontbreekt iets, zoals een geheim. Het
   contactcenter zet dan geen taken klaar bij de installatie: ze wachten tot de verbinding compleet
   is.
-- **Via de installatie (tijdelijk)**: de organisatie heeft geen eigen Webex-verbinding of geen
-  eigen contactcenter en gebruikt die van de installatie. Een volgende versie biedt dat niet meer;
-  richt de eigen verbinding in voordat u bijwerkt.
-- **Via de installatie**: de organisatie heeft geen eigen mailserver en mailt via die van de
-  installatie. Dat blijft zo.
+- **Via de installatie (standaard)**: de organisatie heeft geen eigen Webex-verbinding of geen
+  eigen mailserver en gebruikt de Service App of de mailserver van de installatie. Dat blijft zo
+  tot ze een eigen verbinding heeft.
+- **Via de installatie (tijdelijk)**: de organisatie heeft geen eigen contactcenter en gebruikt dat
+  van de installatie. Een volgende versie biedt dat niet meer; richt het eigen contactcenter in
+  voordat u bijwerkt.
 - **Niet gebruikt**: geen eigen gegevens en niets van de installatie om op terug te vallen.
 
 De naam van de organisatie leidt naar haar scherm **Koppelingen**, waar u alles instelt en test

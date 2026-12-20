@@ -55,7 +55,7 @@ def test_the_audit_names_the_secrets_sent_never_their_values() -> None:
     [
         (WebexConnection("c", None, True, True), False, ConnectionState.OWN),
         (WebexConnection("c", None, True, False), True, ConnectionState.INCOMPLETE),
-        (None, True, ConnectionState.INSTALLATION),
+        (None, True, ConnectionState.FALLBACK),  # the lasting default (point 4, 2026-12-20)
         (None, False, ConnectionState.UNUSED),
     ],
 )
