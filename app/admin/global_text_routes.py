@@ -406,7 +406,7 @@ async def _change_language(
         raise_refusal(error)
         if error.code is not ErrorCode.INVALID_CONFIGURATION:
             raise
-        raise RejectedRequest(409 if error.field == "enabled" else 404) from None
+        raise RejectedRequest(409 if error.field in ("enabled", "in_use") else 404) from None
     return redirect_done(HOME, f"language_{action}d")
 
 

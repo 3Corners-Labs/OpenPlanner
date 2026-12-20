@@ -32,7 +32,9 @@ the language choice of the participant pages and the portal, in the organisation
 and as the default language of an organisation. Everything not translated yet shows the Dutch
 text, never a key. **Switch off** takes it away again and keeps the texts. A language that is off
 can be deleted with its platform texts (organisation texts in that language stay stored and are
-not shown). Dutch and English are always on and cannot be changed here.
+not shown). A language that an organisation uses as its default can be neither switched off nor
+deleted until that organisation chooses another. Dutch and English are always on and cannot be
+changed here.
 
 How many languages may be added is a setting of the platform (**Advanced settings → Values**).
 The widget's own language attribute and the language of the contact details fields stay Dutch or

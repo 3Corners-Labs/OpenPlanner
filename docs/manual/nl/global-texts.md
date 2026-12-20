@@ -32,8 +32,9 @@ de taalkeuze van de pagina's voor deelnemers en van het portaal, bij de teksten 
 organisaties en als standaardtaal van een organisatie. Wat nog niet vertaald is, toont Nederlands,
 nooit een sleutel. **Zet uit** haalt de taal weer weg en bewaart de teksten. Een taal die uitstaat
 kun je met haar platformteksten **verwijderen** (teksten van organisaties in die taal blijven
-bewaard en worden niet getoond). Nederlands en Engels staan altijd aan en kun je hier niet
-wijzigen.
+bewaard en worden niet getoond). Een taal die een organisatie als standaardtaal gebruikt, kun je
+niet uitzetten of verwijderen zolang die organisatie niet een andere taal kiest. Nederlands en
+Engels staan altijd aan en kun je hier niet wijzigen.
 
 Hoeveel talen erbij mogen is een instelling van het platform (**Geavanceerde instellingen →
 Waarden**). Het taalkenmerk van de widget en de taal van de contactgegevens blijven Nederlands of

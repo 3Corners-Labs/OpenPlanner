@@ -8,6 +8,7 @@ from app.domain.errors import DomainError, ErrorCode
 from app.domain.event_schema import detail_problem
 from app.domain.language_service import LanguageService
 from app.domain.languages import Language
+from app.domain.scheduling import Organisation
 from tests.fakes import clock as fake_clock
 from tests.fakes.persistence import InMemoryUnitOfWork
 from tests.support.admin import AUDITOR, GROUP_ADMIN, ORG_ADMIN, SUPER, two_organisations
@@ -168,6 +169,24 @@ async def test_a_language_that_is_on_cannot_be_deleted(
 
     assert (await _refused(service.remove(SUPER, "de"))).field == "enabled"
     assert "de" in uow.state.languages
+
+
+async def test_a_language_an_organisation_uses_as_its_default_stays_on(
+    service: LanguageService, uow: InMemoryUnitOfWork
+) -> None:
+    await service.add(SUPER, "de", "")
+    await service.set_enabled(SUPER, "de", True)
+    uow.state.organisations[1] = Organisation(1, "Demo", "demo", default_locale="de")
+
+    assert (await _refused(service.set_enabled(SUPER, "de", False))).field == "in_use"
+    assert uow.state.languages["de"].enabled
+    uow.state.languages["de"] = Language("de", "Deutsch", False)  # off by other means
+    assert (await _refused(service.remove(SUPER, "de"))).field == "in_use"
+    assert "de" in uow.state.languages
+
+    uow.state.organisations[1] = Organisation(1, "Demo", "demo", default_locale="nl")
+    await service.remove(SUPER, "de")
+    assert "de" not in uow.state.languages
 
 
 async def test_deleting_a_language_takes_its_texts_along_and_no_others(

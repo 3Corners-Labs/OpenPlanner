@@ -1,6 +1,7 @@
 """The platform's own texts (ADR 0004 §7): who may open the screen, what is stored and shown."""
 
 import re
+from datetime import timedelta
 
 import pytest
 
@@ -186,6 +187,10 @@ async def test_an_unknown_key_in_the_form_is_ignored(site: Site) -> None:
     assert "gekaapt" not in (await site.client.get("/")).text
 
 
+WRITES = (f"{TEXTS}/nl", f"{TEXTS}/nl/export", f"{TEXTS}/nl/import")
+"""The routes of the text editor that change something."""
+
+
 async def test_an_unknown_language_is_not_found(site: Site) -> None:
     await site.login_as(SUPER)
 
@@ -202,7 +207,7 @@ async def test_only_the_superuser_opens_or_changes_the_platform_texts(
 
     for path in (TEXTS, f"{TEXTS}/nl"):
         assert (await site.client.get(path)).status_code == 403
-    for path in (f"{TEXTS}/nl", f"{TEXTS}/nl/export", f"{TEXTS}/nl/import"):
+    for path in (*WRITES, f"{TEXTS}/languages", f"{TEXTS}/languages/de/enable"):
         denied = await site.client.post(path, data={"booked.text": "x"}, headers=SAME_ORIGIN)
         assert denied.status_code == 403
 
@@ -210,11 +215,23 @@ async def test_only_the_superuser_opens_or_changes_the_platform_texts(
 async def test_a_change_needs_a_cross_site_safe_request(site: Site) -> None:
     await site.login_as(SUPER)
 
-    for path in (f"{TEXTS}/nl", f"{TEXTS}/nl/export", f"{TEXTS}/nl/import"):
+    for path in (*WRITES, f"{TEXTS}/languages", f"{TEXTS}/languages/de/enable"):
         response = await site.client.post(
             path, data={"booked.text": "x"}, headers={"sec-fetch-site": "cross-site"}
         )
         assert response.status_code == 403
+
+
+async def test_a_change_needs_a_recent_login(site: Site) -> None:
+    await site.login_as(SUPER)
+    site.clock.advance(timedelta(minutes=30))
+    await site.client.get(TEXTS)
+    site.clock.advance(timedelta(minutes=31))
+
+    for path in (*WRITES, f"{TEXTS}/languages", f"{TEXTS}/languages/de/enable"):
+        response = await site.client.post(path, data={"code": "de"}, headers=SAME_ORIGIN)
+        assert response.status_code == 303, path
+    assert (await site.client.get(TEXTS)).status_code == 200  # reading needs no fresh login
 
 
 async def test_a_change_is_audited_with_the_keys_and_never_the_text(site: Site) -> None:

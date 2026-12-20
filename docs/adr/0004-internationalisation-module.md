@@ -161,7 +161,9 @@ without a restart.
   weekday names of every page come from it (otherwise a page would fail on the first date). The
   name in the language switcher is one line of plain text, 1 to 64 characters, without braces; left
   empty it is the language's own name from the same data. A language is deleted only while it is
-  off, and takes its global texts with it; organisation texts in that language stay stored and
+  off, and takes its global texts with it; a language that is an organisation's default stays on
+  and cannot be deleted until that organisation chooses another (it would leave the default on a
+  language no page offers, and fail that organisation's configuration export); organisation texts in that language stay stored and
   are shown nowhere. Audit details name the code and counts, never a name or a text
   (`language.add:de`, `language.enable:de`, `language.remove:de,texts:12`).
 - **Served at once:** the translator reads the enabled languages with the texts (the 5 s re-read
@@ -174,7 +176,14 @@ without a restart.
   attribute, ADR 0055, 0081, 0084): for any other language they show Dutch. The languages
   themselves are not in the configuration package yet (step 4c); `languages` is listed as state
   next to `global_texts` until then. A participant's `lang` cookie for a language that is later
-  switched off is ignored and Dutch is served.
+  switched off is ignored and Dutch is served. Switching off reaches the worker and other
+  replicas within the 5 s re-read of §9, and a booking that already stores that language still
+  gets its global texts in the mail the worker builds. An added language is not in the
+  role-name collision rule of the organisation role names (that rule compares with the shipped
+  names and reads the list as it was at start); only the organisation's own role names are
+  compared. Nothing sets `dir` for a right-to-left language, so adding one is an accessibility
+  gap the superuser must judge; a region code such as `en-gb` is its own language and falls back
+  to Dutch, not to `en`.
 
 ## Settings
 

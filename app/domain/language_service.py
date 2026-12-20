@@ -12,13 +12,14 @@ audited in the same transaction with the code, never a text.
     remove   texts.global.manage   delete a switched-off language and its texts
 """
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 
 from app.domain.admin import AdminService, record_change, require
-from app.domain.authorization import Permission, Principal
+from app.domain.authorization import Permission, Principal, Scope
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.languages import Language, clean_autonym, clean_code
 from app.domain.ports import Clock, UnitOfWork
+from app.domain.scheduling import Organisation
 
 _PERMISSION = Permission.TEXTS_GLOBAL_MANAGE
 
@@ -99,13 +100,18 @@ class LanguageService:
 
         Raises:
             DomainError: ``not_permitted``; ``invalid_configuration`` with field ``code`` for a
-                language that was not added (a shipped one included).
+                language that was not added (a shipped one included), or ``in_use`` when it is
+                an organisation's default language and would be switched off.
         """
         await self._authorize(principal)
         async with self._uow.locked() as tx:
             language = self._find(await tx.get_languages(), code)
             if language.enabled == enabled:
                 return
+            if not enabled:
+                self._refuse_when_a_default(
+                    await tx.list_organisations(Scope(everything=True)), language.code
+                )
             await tx.save_language(Language(language.code, language.autonym, enabled))
             verb = "enable" if enabled else "disable"
             await record_change(
@@ -128,13 +134,17 @@ class LanguageService:
 
         Raises:
             DomainError: ``not_permitted``; ``invalid_configuration`` with field ``code`` for a
-                language that was not added, or ``enabled`` while it is still switched on.
+                language that was not added, ``enabled`` while it is still switched on, or
+                ``in_use`` when it is an organisation's default language.
         """
         await self._authorize(principal)
         async with self._uow.locked() as tx:
             language = self._find(await tx.get_languages(), code)
             if language.enabled:
                 raise DomainError(ErrorCode.INVALID_CONFIGURATION, "enabled")
+            self._refuse_when_a_default(
+                await tx.list_organisations(Scope(everything=True)), language.code
+            )
             texts = await tx.delete_language(language.code)
             await record_change(
                 tx,
@@ -165,3 +175,14 @@ class LanguageService:
     async def _authorize(self, principal: Principal) -> None:
         """Raise ``not_permitted`` unless the matrix grants the permission."""
         require(await self._admin.authorize(principal, _PERMISSION))
+
+    @staticmethod
+    def _refuse_when_a_default(organisations: Sequence[Organisation], code: str) -> None:
+        """Refuse while an organisation's default language is ``code``.
+
+        An organisation only names a language that is served (``default_locale`` is checked
+        against the live list), so taking the language away would leave that setting on a
+        language no page offers and fail the organisation's configuration export.
+        """
+        if any(organisation.default_locale == code for organisation in organisations):
+            raise DomainError(ErrorCode.INVALID_CONFIGURATION, "in_use")
