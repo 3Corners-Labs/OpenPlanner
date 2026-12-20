@@ -95,7 +95,7 @@ value (ADR 0008).
 | 0 | ADR accepted | #986 | merged |
 | 1 | `secret_control` and `Field.secret_set`: the settings rows, and the mail, SMS, contact center and Webex cards; manual topics `advanced-settings` and `organisation-integrations` (nl, en); `tests/admin/test_settings_routes.py`, `tests/admin/test_channel_routes.py`. In the same PR as this ADR | #986 | merged |
 | 2 | The same for the identity provider's client secret, the log destination's token and the alert bot's token (their stored state goes to the form; the bot's own chip and keys go); manual topics `organisation-login`, `logging` and `organisation-integrations` (nl, en); `tests/admin/test_idp_routes.py`, `tests/admin/test_logging_routes.py`, `tests/admin/test_alert_target_routes.py` | #1087 | merged |
-| 3 | *Technical details* disclosure (source and bounds) on a settings row (point 2): `SettingRow.bounds`, `numeric_bounds` and `rate_period` in `app/domain/settings_registry.py`, `_setting_form.html`, keys `admin.settings.bounds.*`; manual topics `advanced-settings` and `organisation-settings` (nl, en); `tests/admin/test_settings_routes.py` | #PRNUM | merged |
+| 3 | *Technical details* disclosure (source and bounds) on a settings row (point 2): `SettingRow.bounds`, `numeric_bounds` and `rate_period` in `app/domain/settings_registry.py`, `_setting_form.html`, keys `admin.settings.bounds.*`; manual topics `advanced-settings` and `organisation-settings` (nl, en); `tests/admin/test_settings_routes.py` | #1108 | merged |
 | 4 | Topics in the order of use and the list of what is still not set (point 3) | | planned |
 
 ## Consequences
