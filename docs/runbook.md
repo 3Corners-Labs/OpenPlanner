@@ -1437,6 +1437,16 @@ organisation's contact center is `webex_cc`.
   `webhooks-health` for that organisation (section 8). A meeting the installation's Service App made
   keeps reporting at the installation's address `/webhooks/webex`; at the organisation's own address
   it is unknown work.
+- **Which organisation uses which connection** (ADR 0131 step 5): platform *Koppelingen*, card
+  *Koppelingen per organisatie*, has one row per organisation with the state of its Webex
+  connection, contact center, email, SMS and alert bot, in words. *Via de installatie (tijdelijk)*
+  marks an organisation whose tasks still go through the installation's dispatcher (ADR 0032
+  point 11): set up its own contact center before the minor that drops that fallback, or its
+  groups lose their tasks then. *Via de installatie (standaard)* is the installation's Service App
+  or mail server, which stays (ADR 0131 point 4 as decided on 2026-12-20). *Onvolledig* is a connection
+  that is stored but cannot sign in; a contact center in that state holds its tasks instead of
+  sending them to the installation's tenant. The row links to the organisation's own page; the
+  platform page edits nothing of an organisation.
 - At start-up the `web` process copies the OAuth fields of every `webex_cc` contact-center
   record without a Webex connection into one, with the tokens already issued, once, audited as
   `integration.moved`. A failure logs `webex.move_failed` and is tried again at the next start;

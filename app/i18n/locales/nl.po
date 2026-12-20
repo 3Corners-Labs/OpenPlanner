@@ -2318,13 +2318,13 @@ msgid "admin.integrations.step.group"
 msgstr "Per groep: Koppeling controleren op de instellingen van de groep, met een proefvergadering en een proeftaak van begin tot eind."
 
 msgid "admin.integrations.step.organisation"
-msgstr "Per organisatie: e-mail, sms, het contactcenter en de meldingen aan het team staan op het tabblad Koppelingen van de organisatie, met hun eigen stappen."
+msgstr "Per organisatie: de Webex-verbinding, het contactcenter, e-mail, sms en de meldingen aan het team staan op het tabblad Koppelingen van de organisatie, met hun eigen stappen. Het overzicht Koppelingen per organisatie toont hun stand."
 
 msgid "admin.org_integrations.title"
 msgstr "Koppelingen"
 
 msgid "admin.org_integrations.lead"
-msgstr "Elke koppeling van deze organisatie met een ander platform: de mailserver, de sms-dienst, het contactcenter en de meldingen aan het team. Geheimen worden versleuteld bewaard en nooit getoond."
+msgstr "Elke koppeling van deze organisatie met een ander platform: de Webex-verbinding, de mailserver, de sms-dienst, het contactcenter en de meldingen aan het team. Geheimen worden versleuteld bewaard en nooit getoond."
 
 msgid "admin.org_integrations.step.email"
 msgstr "E-mail: sla de mailserver op, verstuur een testmail en controleer het afzenderdomein."
@@ -3059,12 +3059,6 @@ msgstr "Berichtteksten"
 msgid "admin.done.texts_saved"
 msgstr "De teksten zijn opgeslagen. Nieuwe berichten gebruiken ze meteen."
 
-msgid "admin.channels.title"
-msgstr "Berichtkanalen"
-
-msgid "admin.integrations.channels_lead"
-msgstr "Mailserver en sms-dienst per organisatie. Kies een organisatie om ze in te stellen."
-
 msgid "admin.channels.email"
 msgstr "E-mail (SMTP)"
 
@@ -3085,9 +3079,6 @@ msgstr "Ingesteld"
 
 msgid "admin.channels.not_configured"
 msgstr "Niet ingesteld"
-
-msgid "admin.channels.secret_missing"
-msgstr "Geheim ontbreekt"
 
 msgid "admin.channels.changed"
 msgstr "Laatst gewijzigd: {at}"
@@ -11428,12 +11419,6 @@ msgstr "Geweigerd (limiet per adres)"
 msgid "admin.channels.cc_title"
 msgstr "Contactcenter"
 
-msgid "admin.channels.cc_connected"
-msgstr "Eigen koppeling"
-
-msgid "admin.channels.cc_not_connected"
-msgstr "Koppeling van de installatie"
-
 msgid "admin.channels.cc_lead"
 msgstr "De koppeling van deze organisatie met haar eigen contactcenter: het platform, het API-adres en de OAuth-client. Taken van de diensten van deze organisatie gaan via deze koppeling."
 
@@ -14791,6 +14776,24 @@ msgstr "De aanroep had geen adres"
 msgid "admin.overview.widget.status.paused"
 msgstr "{count} adres(sen) gepauzeerd"
 
+msgid "admin.integrations.overview"
+msgstr "Koppelingen per organisatie"
+
+msgid "admin.integrations.overview_lead"
+msgstr "Per organisatie de stand van elke dienst. Via de installatie (standaard): de organisatie gebruikt de Service App of de mailserver van de installatie, tot ze een eigen verbinding heeft. Via de installatie (tijdelijk): het contactcenter van de installatie, dat een volgende versie niet meer biedt. Kies een organisatie om haar koppelingen in te stellen en te testen."
+
+msgid "admin.integrations.overview_none"
+msgstr "Er is nog geen organisatie."
+
+msgid "admin.integrations.overview.fallback"
+msgstr "Via de installatie (standaard)"
+
+msgid "admin.integrations.overview.installation"
+msgstr "Via de installatie (tijdelijk)"
+
+msgid "admin.integrations.overview.webex"
+msgstr "Webex-verbinding"
+
 msgid "admin.integrations.paused"
 msgstr "Gepauzeerde adressen"
 
@@ -15538,9 +15541,6 @@ msgstr "Eigen verbinding"
 
 msgid "admin.webex.state.incomplete"
 msgstr "Onvolledig"
-
-msgid "admin.webex.state.installation"
-msgstr "Via de installatie (standaard)"
 
 msgid "admin.webex.state.unused"
 msgstr "Niet gebruikt"

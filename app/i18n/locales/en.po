@@ -2318,13 +2318,13 @@ msgid "admin.integrations.step.group"
 msgstr "Per group: Check integration on the group's settings, with a probe meeting and a probe task from start to end."
 
 msgid "admin.integrations.step.organisation"
-msgstr "Per organisation: email, SMS, the contact center and the alerts to the team are on the organisation's Integrations tab, with steps of their own."
+msgstr "Per organisation: the Webex connection, the contact center, email, SMS and the alerts to the team are on the organisation's Integrations tab, with steps of their own. The overview Integrations per organisation shows their state."
 
 msgid "admin.org_integrations.title"
 msgstr "Integrations"
 
 msgid "admin.org_integrations.lead"
-msgstr "Every connection of this organisation to another platform: the mail server, the SMS service, the contact center and the alerts to the team. Secrets are stored encrypted and never shown."
+msgstr "Every connection of this organisation to another platform: the Webex connection, the mail server, the SMS service, the contact center and the alerts to the team. Secrets are stored encrypted and never shown."
 
 msgid "admin.org_integrations.step.email"
 msgstr "Email: save the mail server, send a test email and check the sender domain."
@@ -3059,12 +3059,6 @@ msgstr "Message texts"
 msgid "admin.done.texts_saved"
 msgstr "The texts have been saved. New messages use them straight away."
 
-msgid "admin.channels.title"
-msgstr "Message channels"
-
-msgid "admin.integrations.channels_lead"
-msgstr "Mail server and SMS service per organisation. Choose an organisation to configure them."
-
 msgid "admin.channels.email"
 msgstr "Email (SMTP)"
 
@@ -3085,9 +3079,6 @@ msgstr "Configured"
 
 msgid "admin.channels.not_configured"
 msgstr "Not configured"
-
-msgid "admin.channels.secret_missing"
-msgstr "Secret missing"
 
 msgid "admin.channels.changed"
 msgstr "Last changed: {at}"
@@ -11415,12 +11406,6 @@ msgstr "Refused (address limit)"
 msgid "admin.channels.cc_title"
 msgstr "Contact center"
 
-msgid "admin.channels.cc_connected"
-msgstr "Own connection"
-
-msgid "admin.channels.cc_not_connected"
-msgstr "Installation's connection"
-
 msgid "admin.channels.cc_lead"
 msgstr "This organisation's connection to its own contact center: the platform, the API address and the OAuth client. Tasks of this organisation's services go through this connection."
 
@@ -14778,6 +14763,24 @@ msgstr "The call had no address"
 msgid "admin.overview.widget.status.paused"
 msgstr "{count} address(es) paused"
 
+msgid "admin.integrations.overview"
+msgstr "Integrations per organisation"
+
+msgid "admin.integrations.overview_lead"
+msgstr "The state of each service per organisation. Through the installation (default): the organisation uses the installation's Service App or mail server until it has a connection of its own. Through the installation (for now): the installation's contact center, which a later version no longer offers. Choose an organisation to set up and test its integrations."
+
+msgid "admin.integrations.overview_none"
+msgstr "There is no organisation yet."
+
+msgid "admin.integrations.overview.fallback"
+msgstr "Through the installation (default)"
+
+msgid "admin.integrations.overview.installation"
+msgstr "Through the installation (for now)"
+
+msgid "admin.integrations.overview.webex"
+msgstr "Webex connection"
+
 msgid "admin.integrations.paused"
 msgstr "Paused addresses"
 
@@ -15525,9 +15528,6 @@ msgstr "Own connection"
 
 msgid "admin.webex.state.incomplete"
 msgstr "Incomplete"
-
-msgid "admin.webex.state.installation"
-msgstr "Through the installation (default)"
 
 msgid "admin.webex.state.unused"
 msgstr "Not used"
