@@ -460,10 +460,10 @@ ask_installation_name() {
 # says "installation": "" and a log platform cannot tell it from another. Add the host's name once;
 # a name that is there (in .env or the configuration package's file) is never touched.
 name_installation() {
-  # A name in .env is in use. An INSTALLATION_NAME= line without a value is no name (it is
-  # replaced below); a name only in the configuration package's file applies as it is.
+  # A name in .env is in use, and so is one in the configuration package's file: .env never
+  # gets a competing name, not even where it holds an empty INSTALLATION_NAME= line.
   [[ -z $(value "$ENV_FILE" INSTALLATION_NAME) ]] || return 0
-  grep -q '^INSTALLATION_NAME=' "$ENV_FILE" || [[ -z $(value "$CONFIG_ENV" INSTALLATION_NAME) ]] || return 0
+  [[ -z $(value "$CONFIG_ENV" INSTALLATION_NAME) ]] || return 0
   ask_installation_name
   [[ -n $INSTALLATION_NAME ]] || return 0
   # Only a key is added (or an empty one filled), so nothing is lost and no backup is needed.
@@ -795,12 +795,13 @@ settings() {
   if [[ -f $ENV_FILE ]]; then
     log "keeping $ENV_FILE; checking it"
     repair_env
-    name_installation
   else
     new_env
     fresh=1
   fi
   bootstrap_keys "$fresh"
+  # After the keys have moved: their backup must hold the .env as the operator left it.
+  ((fresh)) || name_installation
   check_env
   render_idp
   ((TLS)) || return 0
