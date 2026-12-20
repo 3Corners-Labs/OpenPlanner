@@ -14,10 +14,13 @@ RFC 6376 (DKIM) and RFC 7489 (DMARC) as far as a single TXT lookup can: SPF's ``
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from email.utils import parseaddr
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
-from app.domain.ports import MailDomainResolver
+if TYPE_CHECKING:  # ports imports MailDomainCheck from here
+    from app.domain.ports import MailDomainResolver
 
 
 class Record(StrEnum):
@@ -81,6 +84,39 @@ class DomainReport:
     def finding(self) -> Verdict:
         """The worst verdict among the checks."""
         return max((c.verdict for c in self.checks), key=SEVERITY.index)
+
+
+@dataclass(frozen=True)
+class MailDomainCheck:
+    """The latest verdicts of one sender domain and DKIM selector, as the worker stored them.
+
+    Only verdicts and the time are kept, never the record texts (ADR 0073 decision 6).
+
+    Attributes:
+        domain: The domain of the sender address, lower case.
+        selector: The DKIM selector, or ``""`` when none is set (DKIM is then not checked).
+        checked_at: When the records were last looked up.
+        spf: The SPF verdict.
+        dkim: The DKIM verdict.
+        dmarc: The DMARC verdict.
+    """
+
+    domain: str
+    selector: str
+    checked_at: datetime
+    spf: Verdict
+    dkim: Verdict
+    dmarc: Verdict
+
+    @property
+    def verdicts(self) -> tuple[tuple[Record, Verdict], ...]:
+        """The three verdicts in the order the report lists them."""
+        return ((Record.SPF, self.spf), (Record.DKIM, self.dkim), (Record.DMARC, self.dmarc))
+
+    @property
+    def finding(self) -> Verdict:
+        """The worst verdict of the three."""
+        return max((v for _, v in self.verdicts), key=SEVERITY.index)
 
 
 _SPF_VERSION = re.compile(r"^v=spf1(\s|$)", re.IGNORECASE)
@@ -173,7 +209,7 @@ def sender_domain(address: str) -> str:
 
 
 async def check_domain(
-    resolver: MailDomainResolver, domain: str, selector: str | None
+    resolver: "MailDomainResolver", domain: str, selector: str | None
 ) -> DomainReport:
     """Look up the three records of ``domain`` and judge each."""
     spf = assess_spf(await resolver.txt_records(domain))

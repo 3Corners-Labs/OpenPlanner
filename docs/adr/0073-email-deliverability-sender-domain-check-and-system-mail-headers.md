@@ -1,6 +1,6 @@
 # 0073. Email deliverability: the sender domain checked in the portal, system mail marked as such
 
-Status: accepted (2026-10-30), partly built (step 1 merged in #166, step 2 follows), requested by the product owner ("how to prevent email hitting
+Status: accepted (2026-10-30), built (step 1 merged in #166, step 2 in the PR that closes #198), requested by the product owner ("how to prevent email hitting
 spam folders"). Extends ADR 0022 (message channels per organisation) and ADR 0009 (message
 layouts); grants a licence exception in the manner of ADR 0003. The *Build status* table
 below says what is built.
@@ -85,10 +85,20 @@ The superuser configures the SMTP server per organisation and can send a test em
    Warm-up, feedback loops and DMARC report reading are the mail provider's work, named in
    the manual.
 
-6. **Later, when step 1 is in use:** a periodic check in the worker with a system event when
-   a verdict worsens, like the certificate watch of ADR 0064. Decided then, not now: it needs
-   a stored last result per organisation and a notification path, and the on-demand check
-   first has to show which verdicts matter in practice.
+6. **A periodic check in the worker (step 2).** Every `mail_domain_recheck_hours` the worker
+   looks up SPF, DKIM and DMARC of each sender domain in use with the rules of point 3: the
+   domain and DKIM selector of every organisation's own SMTP settings, and the installation's
+   fallback sender, each pair once. The verdicts (never the records) are stored per domain and
+   selector in `mail_domain_checks`. The first look at a sender is a baseline and raises
+   nothing, the superuser saw it on demand. After that, each record whose verdict got worse
+   (by the order of *Verdict*: ok, warning, missing, invalid; *unknown* and *not checked* are
+   never a worsening) is one system event `mail.domain_check` with outcome *failure*, the new
+   verdict as reason and the domain and record as detail; the return of a domain with a problem
+   to a clean bill is one event with outcome *success*. A lasting problem is not reported
+   again. A failed lookup (*unknown*) changes no stored verdict, so a resolver outage raises
+   nothing, as for the login domains of ADR 0083. A sender no longer in use is forgotten. The
+   notification path is the system log and its alerts, which the superuser already reads; a
+   mail or chat notification per event is not added here.
 
 ## Settings
 
@@ -96,6 +106,8 @@ The superuser configures the SMTP server per organisation and can send a test em
 |---|---|---|---|---|---|
 | `reply_to_address` | D organisation (SMTP settings, *Channels*) | none | a valid address, at most 254 characters | `integrations.manage` | Optional; without it no `Reply-To` header |
 | `dkim_selector` | D organisation (SMTP settings, *Channels*) | none | DNS labels (letters, digits, inner hyphens, at most 63 each), at most 253 characters | `integrations.manage` | Optional; without it DKIM is *not checked* |
+
+| `mail_domain_recheck_hours` | C platform | 24 | 1–168 | `settings.platform.manage` | Hours between the worker's re-checks of each sender domain (point 6) |
 
 **Fixed on purpose:** the lookup lifetime of 5 seconds per record (three records, one
 operator-triggered page; the same reasoning as the probe timeout of ADR 0064); the header
@@ -107,7 +119,7 @@ checked (SPF, DKIM, DMARC are the three every receiver evaluates).
 | Step | What | PR | State |
 |---|---|---|---|
 | 1 | Headers, the two fields, the sender domain check on *Channels*, manual topic `channels`, `dnspython` | #166 | merged |
-| 2 | Periodic check in the worker with a system event (decision 6) | – | follow-up; decided after step 1 is in use |
+| 2 | Periodic check in the worker with a system event (decision 6): `app/domain/mail_domain_watch.py` (`MailDomainWatch`), `app/adapters/db/mail_domain.py`, migration 0124 (`mail_domain_checks`), `mail_domain_recheck_hours`, system event `mail.domain_check`, manual, threat model | #PRNUM | merged |
 
 (State as checked against the code on 2026-10-30; the overview of every ADR is `docs/adr-status.md`.)
 
@@ -125,5 +137,11 @@ checked (SPF, DKIM, DMARC are the three every receiver evaluates).
   lacked: what each verdict means, what to ask the mail provider about alignment, and that
   `internet.nl` is the independent check.
 - `docs/dependencies.md` and `scripts/check-licenses.sh` record `dnspython` (decision 4).
+- Step 2 adds `MailDomainWatch` (`app/domain/mail_domain_watch.py`), the table
+  `mail_domain_checks` (migration 0124, reversible: the downgrade drops it and the next round
+  starts from a new baseline), the Transaction methods `get_mail_domain_checks`,
+  `save_mail_domain_check` and `delete_mail_domain_check`, and the worker hook
+  `_watch_mail_domains`. `docs/threat-model.md`, `docs/dataflow.md`, the runbook and the manual
+  topic `organisation-integrations` describe it.
 - The authorisation matrix gains one route under the existing permission; `docs/
   authorization.md` and `docs/admin-map.md` do not change (no new screen, no new permission).

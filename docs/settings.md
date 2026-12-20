@@ -190,6 +190,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `SMTP_USERNAME` | string | — | — | `settings.platform.manage` | Login; needs STARTTLS or TLS. Also accepted: `SMTP_USER`. |
 | `SMTP_PASSWORD` | secret | — | — | `settings.platform.manage` | Password of the login; write-only. Also accepted: `SMTP_USER_PASSWORD`. |
 | `MAIL_FROM` | string | `OpenPlanner <noreply@openplanner.invalid>` | — | `settings.platform.manage` | Fallback sender. |
+| `MAIL_DOMAIN_RECHECK_HOURS` | int | `24` | 1–168 | `settings.platform.manage` | Hours between the worker's re-checks of SPF, DKIM and DMARC of each sender domain; a verdict that gets worse is a system event (ADR 0073 step 2). |
 | `WEBEX_CLIENT_ID` | string | — | — | `settings.platform.manage` | Service App (ADR 0017/0018); moves to the organisation with ADR 0032. |
 | `WEBEX_CLIENT_SECRET` | secret | — | — | `settings.platform.manage` | Service App secret; write-only. |
 | `WEBEX_REFRESH_TOKEN` | secret | — | — | `settings.platform.manage` | Bootstraps the token store; write-only. |

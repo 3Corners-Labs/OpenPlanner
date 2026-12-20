@@ -6724,6 +6724,9 @@ msgstr "Password"
 msgid "settings.field.mail_from.label"
 msgstr "Sender"
 
+msgid "settings.field.mail_domain_recheck_hours.label"
+msgstr "Re-check of sender domains (hours)"
+
 msgid "settings.field.webex_client_id.label"
 msgstr "Service App client ID"
 

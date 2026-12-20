@@ -1861,6 +1861,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Fallback sender.",
     ),
     S(
+        "mail_domain_recheck_hours",
+        K.INT,
+        24,
+        _C,
+        T.MAIL,
+        "Hours between the worker's re-checks of SPF, DKIM and DMARC of each sender domain; a "
+        "verdict that gets worse is a system event (ADR 0073 step 2).",
+        minimum=1,
+        maximum=168,
+    ),
+    S(
         "webex_client_id",
         K.STRING,
         None,

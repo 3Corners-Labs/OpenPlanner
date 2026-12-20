@@ -82,6 +82,7 @@ from app.domain.images import ImageFile, ImageText
 from app.domain.job_plan import JobCounts, JobSummary, JobType, PlannedJob
 from app.domain.log_destinations import DestinationStatus, LogDestination
 from app.domain.login_domains import DomainClaim
+from app.domain.mail_domain import MailDomainCheck
 from app.domain.maintenance import MaintenanceState
 from app.domain.own_certificate import HostKeys, OwnCertificate, ParsedChain, ParsedKey
 from app.domain.participant_links import LinkSession
@@ -2811,6 +2812,18 @@ class Transaction(Protocol):
 
     async def delete_address_check(self, kind: AddressKind) -> None:
         """Forget the stored round trip of ``kind`` (the address was unset)."""
+        ...
+
+    async def get_mail_domain_checks(self) -> list[MailDomainCheck]:
+        """Return the latest verdicts per sender domain and DKIM selector (ADR 0073 step 2)."""
+        ...
+
+    async def save_mail_domain_check(self, check: MailDomainCheck) -> None:
+        """Replace the stored verdicts of ``check.domain`` with ``check.selector``."""
+        ...
+
+    async def delete_mail_domain_check(self, domain: str, selector: str) -> None:
+        """Forget the stored verdicts of a sender that is no longer in use."""
         ...
 
     async def get_own_certificate(self) -> OwnCertificate | None:

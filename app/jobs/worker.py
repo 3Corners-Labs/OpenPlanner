@@ -69,6 +69,7 @@ from app.domain.integration_health import (
     TaskReconciler,
 )
 from app.domain.login_domain_watch import DomainWatch
+from app.domain.mail_domain_watch import MailDomainWatch
 from app.domain.maintenance_service import MaintenanceWatch
 from app.domain.participant_link_service import ParticipantLinkService
 from app.domain.platform_settings import PlatformSettingsStore
@@ -474,6 +475,15 @@ async def run_worker(
         grace=lambda: timedelta(days=live.settings.idp_domain_grace_days),
         production=settings.environment == "prod",
     )
+    # ADR 0073 step 2: SPF, DKIM and DMARC of the sender domains in use.
+    mail_domains = MailDomainWatch(
+        uow,
+        clock,
+        DnsTxtResolver(),
+        SystemLog(uow, clock),
+        interval=lambda: timedelta(hours=live.settings.mail_domain_recheck_hours),
+        fallback_sender=lambda: _fallback_address(live.settings),
+    )
     log.info(
         "worker.started",
         poll_seconds=settings.worker_poll_seconds,
@@ -510,6 +520,7 @@ async def run_worker(
                     await _watch_certificate(tls)
                     await _watch_address(address)
                     await _watch_domains(domains)
+                    await _watch_mail_domains(mail_domains)
                     await _check_integrations(watch)
                     await _watch_health(health_watch)
                     await _notify(notifier)
@@ -640,6 +651,23 @@ async def _watch_domains(watch: DomainWatch) -> None:
         await watch.run()
     except Exception as exc:  # e.g. schema not migrated yet
         log.warning("idp.domain_watch_failed", error=type(exc).__name__)
+
+
+def _fallback_address(settings: Settings) -> str | None:
+    """Return the installation's fallback sender address, or ``None`` without ``SMTP_HOST``."""
+    config = fallback_mail(settings)
+    return config.sender if config is not None else None
+
+
+async def _watch_mail_domains(watch: MailDomainWatch) -> None:
+    """Re-check the sender domains when due; a failure never stops the loop.
+
+    A verdict that got worse is a system event (``mail.domain_check``), written by the watch.
+    """
+    try:
+        await watch.run()
+    except Exception as exc:  # e.g. schema not migrated yet
+        log.warning("mail.domain_watch_failed", error=type(exc).__name__)
 
 
 async def _watch_address(watch: AddressWatch) -> None:

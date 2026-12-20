@@ -6721,6 +6721,9 @@ msgstr "Gebruikersnaam"
 msgid "settings.field.smtp_password.label"
 msgstr "Wachtwoord"
 
+msgid "settings.field.mail_domain_recheck_hours.label"
+msgstr "Herhaalcontrole afzenderdomeinen (uren)"
+
 msgid "settings.field.mail_from.label"
 msgstr "Afzender"
 
