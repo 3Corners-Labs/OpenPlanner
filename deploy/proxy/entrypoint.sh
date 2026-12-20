@@ -344,8 +344,9 @@ report() {
 log_line() {
   status_writable || return 0
   text=$(printf '%s' "$3" | tr -d '\000-\037' | sed 's/\\/\\\\/g; s/"/\\"/g')
-  printf '{"level":"%s","ts":%s,"logger":"%s","msg":"%s"}\n' "$1" "$(date +%s)" "$2" "$text" \
-    >>"$STATUS_DIR/proxy.log"
+  # A line that cannot be written is lost, never the start or the watcher (set -e).
+  { printf '{"level":"%s","ts":%s,"logger":"%s","msg":"%s"}\n' "$1" "$(date +%s)" "$2" "$text" \
+    >>"$STATUS_DIR/proxy.log"; } 2>/dev/null || true
 }
 
 # watch CERT: every POLL seconds, reload Caddy when the portal's document or (unless CERT is -)

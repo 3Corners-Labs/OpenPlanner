@@ -61,8 +61,10 @@ def test_a_line_longer_than_a_read_is_skipped_not_waited_for(tmp_path: Path) -> 
     append(tmp_path, "x" * READ_MAX)
 
     assert source.read_new() == []
+    append(tmp_path, "x" * READ_MAX)  # still the same line, a read later
+    assert source.read_new() == []
     append(tmp_path, "y\nnext\n")
-    assert source.read_new()[-1] == "next"
+    assert source.read_new() == ["next"]  # no part of the long line comes out as a line
 
 
 def test_the_tail_is_the_last_whole_lines_oldest_first(tmp_path: Path) -> None:

@@ -417,7 +417,9 @@ ipv6_client_check() { # a visitor over IPv6 keeps their address (docker-compose.
 proxy_log_check() { # ADR 0129 step 3: the proxy's own lines on its volume, JSON, never a request
   # A request whose path looks like a management link: it must not reach proxy.log in any form.
   # shellcheck disable=SC2086
-  curl -sk $resolve -o /dev/null 'https://booking.test:18443/m/checkproxytoken0123' || true
+  code="$(curl -sk $resolve -o /dev/null -w '%{http_code}' 'https://booking.test:18443/m/checkproxytoken0123' || true)"
+  [ -n "$code" ] && [ "$code" != "000" ] \
+    || fail "the probe for proxy.log did not reach the proxy, so the log could not be judged"
   verdict="$(compose exec -T web python -c "
 import json
 from pathlib import Path

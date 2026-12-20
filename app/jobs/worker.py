@@ -523,8 +523,8 @@ async def run_worker(
                     await _watch_waits(waits)
                     await _watch_unpicked(unpicked)
                     await _watch_recovery(recovery)
-                proxy_lines.run()  # reads a file, not the database; logs a failure, never raises
                 settings.worker_heartbeat_path.write_text(clock.now().isoformat())
+            proxy_lines.run()  # reads a file, not the database; logs a failure, never raises
             with suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), timeout=live.settings.worker_poll_seconds)
     finally:

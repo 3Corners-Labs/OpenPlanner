@@ -816,6 +816,21 @@ def test_the_entrypoints_log_line_escapes_quotes_backslashes_and_control_charact
     assert line["msg"] == 'a "quoted" \\ backslash'
 
 
+def test_a_line_that_cannot_be_written_stops_nothing(tmp_path: Path) -> None:
+    (tmp_path / "proxy.log").mkdir()  # the append fails
+    source = ENTRYPOINT.read_text()
+    start = source.index("log_line() {")
+    function = source[start : source.index("\n}\n", start) + 3]
+    script = f'set -eu\nSTATUS_DIR="{tmp_path}"\nstatus_writable() {{ true; }}\n{function}'
+    script += "log_line info entrypoint lost\necho still-running\n"
+
+    done = subprocess.run(  # noqa: S603 - our own function
+        [SH, "-c", script], capture_output=True, text=True, timeout=10, check=False
+    )
+
+    assert (done.returncode, done.stdout, done.stderr) == (0, "still-running\n", "")
+
+
 def test_a_start_without_a_document_is_one_line(bin_dir: Path, tmp_path: Path) -> None:
     run(bin_dir, tmp_path, **COMPOSE)
 

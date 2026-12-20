@@ -9,6 +9,7 @@ The first call starts at the end, so a restarted worker does not pass the histor
 No call raises: a file that cannot be read is logged by the exception's type, never a line.
 """
 
+import os
 from pathlib import Path
 
 import structlog
@@ -34,6 +35,7 @@ class FileProxyLog:
         self._inode: int | None = None
         self._offset = 0
         self._started = False
+        self._skipping = False  # inside a line longer than READ_MAX: drop up to its end
 
     def read_new(self) -> list[str]:
         """Return the whole lines written since the last call; none on the first call."""
@@ -41,27 +43,45 @@ class FileProxyLog:
             if not self._path.is_file():
                 self._started, self._inode, self._offset = True, None, 0
                 return []
-            stat = self._path.stat()
-            if not self._started:
-                self._started, self._inode, self._offset = True, stat.st_ino, stat.st_size
-                return []
-            if stat.st_ino != self._inode or stat.st_size < self._offset:
-                self._inode, self._offset = stat.st_ino, 0
-            if stat.st_size == self._offset:
-                return []
             with self._path.open("rb") as file:
+                stat = os.fstat(file.fileno())  # the file opened, not the path: a roll may race
+                if not self._started:
+                    self._started, self._inode, self._offset = True, stat.st_ino, stat.st_size
+                    return []
+                if stat.st_ino != self._inode or stat.st_size < self._offset:
+                    self._inode, self._offset, self._skipping = stat.st_ino, 0, False
+                if stat.st_size == self._offset:
+                    return []
                 file.seek(self._offset)
                 chunk = file.read(READ_MAX)
         except OSError as exc:
             log.warning("proxy.log.unreadable", error=type(exc).__name__)
             return []
-        end = chunk.rfind(b"\n")
-        if end < 0:
-            if len(chunk) >= READ_MAX:  # one line longer than READ_MAX: not the proxy's, skipped
+        return self._take(chunk)
+
+    def _take(self, chunk: bytes) -> list[str]:
+        """Return the whole lines of ``chunk`` read at the offset, and move the offset past them.
+
+        A line longer than ``READ_MAX`` is not the proxy's: it is dropped up to its end, also
+        when that end comes in a later read, so no part of it is taken for a line of its own.
+        """
+        start = 0
+        if self._skipping:
+            first = chunk.find(b"\n")
+            if first < 0:
                 self._offset += len(chunk)
+                return []
+            self._skipping, start = False, first + 1
+        end = chunk.rfind(b"\n")
+        if end < start:
+            if len(chunk) - start >= READ_MAX:  # one line longer than READ_MAX: skipped
+                self._offset += len(chunk)
+                self._skipping = True
+            else:
+                self._offset += start  # the part line waits for its end
             return []
         self._offset += end + 1
-        return _lines(chunk[:end])
+        return _lines(chunk[start:end])
 
     def tail(self, count: int) -> list[str]:
         """Return the last ``count`` whole lines, oldest first."""
