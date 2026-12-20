@@ -9358,16 +9358,13 @@ msgid "settings.field.max_font_unpacked_bytes.label"
 msgstr "Grootste uitgepakte omvang van een geüpload lettertype (bytes)"
 
 msgid "settings.field.configuration_package_max_mb.label"
-msgstr "Maximale grootte van een configuratiepakket (MB)"
+msgstr "Maximale grootte van een configuratiedocument (MB)"
 
 msgid "settings.field.configuration_apply_max_changes.label"
 msgstr "Maximaal aantal wijzigingen in één configuratiedocument"
 
 msgid "settings.field.configuration_review_minutes.label"
 msgstr "Minuten dat een geüpload configuratiedocument bewaard blijft na het plan"
-
-msgid "admin.done.package_imported"
-msgstr "Het configuratiepakket is als document toegepast: {count} organisatie(s). De processen nemen de nieuwe instellingen binnen tien seconden over."
 
 msgid "admin.form.error.configuration_passphrase_short"
 msgstr "De wachtwoordzin is te kort, of de herhaling verschilt. Gebruik minstens 16 tekens."
@@ -9383,9 +9380,6 @@ msgstr "De wachtwoordzin past niet bij dit pakket."
 
 msgid "admin.form.error.configuration_package_invalid"
 msgstr "Dit bestand is geen configuratiepakket van OpenPlanner, of het is beschadigd."
-
-msgid "admin.form.error.configuration_package_version"
-msgstr "Dit pakket is gemaakt met een andere versie van OpenPlanner. Exporteer het opnieuw vanaf een installatie met deze versie."
 
 msgid "admin.form.error.configuration_package_too_large"
 msgstr "Het pakket is groter dan de maximale grootte van een configuratiepakket."
@@ -9432,35 +9426,11 @@ msgstr "Een flow die nog nooit actief is geweest kan niet worden gearchiveerd. E
 msgid "admin.form.error.configuration_pool_without_code"
 msgstr "Een capaciteitspool heeft geen code en kan daarom niet in een document worden benoemd. Archiveer de pool en voeg hem opnieuw toe in het portaal, dat hem een code geeft."
 
-msgid "admin.settings.package.title"
-msgstr "SQLite-pakket (oud formaat)"
-
-msgid "admin.settings.package.intro"
-msgstr "Een SQLite-pakket uit een eerdere versie wordt nog één release gelezen. Het wordt omgezet in een document dat de configuratie van het platform vervangt en dan net als elk document gepland en toegepast, met uw rechten per wijziging; wat in gebruik is (afspraken, tijdsloten, API-toegang) wordt nooit verwijderd. Nieuwe pakketten worden niet meer gemaakt: exporteer hierboven een document."
-
-msgid "admin.settings.package.warning"
-msgstr "Het pakket wordt niet eerst als plan getoond: de wijzigingen volgen uit het plan dat nu wordt berekend. Elke wijziging en elke import staat in het auditlog."
-
 msgid "admin.settings.package.passphrase"
 msgstr "Wachtwoordzin"
 
 msgid "admin.settings.package.passphrase_repeat"
 msgstr "Wachtwoordzin (herhaling)"
-
-msgid "admin.settings.package.import.title"
-msgstr "Importeren"
-
-msgid "admin.settings.package.import.intro"
-msgstr "Maximaal {max_mb} MB; het pakket moet van deze versie van OpenPlanner zijn. Medewerkers en het auditlog blijven."
-
-msgid "admin.settings.package.import.file"
-msgstr "Pakketbestand (.sqlite)"
-
-msgid "admin.settings.package.import.confirm"
-msgstr "Ik begrijp dat de configuratie van het platform wordt vervangen door die uit het pakket."
-
-msgid "admin.settings.package.import.button"
-msgstr "Pakket toepassen"
 
 msgid "admin.audit.detail.configuration_export"
 msgstr "Configuratiepakket geëxporteerd"

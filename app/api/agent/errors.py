@@ -39,8 +39,7 @@ _DOMAIN_STATUS: dict[ErrorCode, int] = {
     ErrorCode.NOT_PERMITTED: 403,
     ErrorCode.INVALID_RANGE: 422,
     ErrorCode.DATABASE_BUSY: 503,
-    # ADR 0089 point 7: the configuration package over the API.
-    ErrorCode.CONFIGURATION_PACKAGE_VERSION: 409,
+    # ADR 0089 point 7, ADR 0099: the configuration document over the API.
     ErrorCode.CONFIGURATION_PACKAGE_TOO_LARGE: 413,
     # ADR 0099: the configuration document over the API.
     ErrorCode.CONFIGURATION_PLAN_STALE: 409,
