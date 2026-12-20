@@ -38,6 +38,9 @@ page* at the top jumps to a topic; one *Save* button saves all topics together.
   overview says whether the longest wait stays within the target; when it goes above the limit,
   those who work the queue get one alert, which goes when the wait is back under the limit. The
   target may not be above the limit.
+- **Wait before flagging the trial call** (1 to 30 minutes, default 3): how long after the
+  participant followed the trial call's link the booking says that nobody entered the call. See
+  *Timeline* on the booking.
 - **Change requests by a bot (with appointment code)** and **Time to confirm a change request**
   (10 to 1440 minutes, default 60): whether a contact-center bot may ask, for a caller, to
   cancel or move an appointment. The caller gives the phone number and the eight-digit
