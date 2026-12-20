@@ -16,6 +16,7 @@ becomes the moment of the request. The booking keeps its own start.
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -25,6 +26,7 @@ from app.domain.calls import CallState, MeetingRequest, MeetingStatus
 from app.domain.guest_access import GuestAccess
 from app.domain.ports import Clock, IntegrationError
 from app.domain.scheduling_refusal import (
+    HOST_ANSWERED,
     HostAccount,
     RefusalCause,
     reads_account,
@@ -105,11 +107,6 @@ MEETING_STATES: dict[str, CallState] = {
 PARTICIPANT_LIMIT = "100"
 """Page size of the participant list; a group call has a handful of participants."""
 
-
-CLEAR_ANSWERS = (200, 400, 403, 404)
-"""Statuses the reads after a refused meeting take as an answer instead of a failure: a refusal
-is what they ask about. The reads are sent uncounted, so they are neither healthy nor failed
-requests of the connection (ADR 0082 point 7); the refused meeting itself already counted."""
 
 HOST_ROLE = "host"
 """The account type of a user who may host on a meeting site (the other is ``attendee``)."""
@@ -261,19 +258,21 @@ class WebexMeetings:
 
         A token Webex refuses also after a refresh ends the client's request as
         ``unauthorized``: that is the 401 it got, and it is returned as such. Without a clear
-        answer (busy, unreachable) the status is ``None``. The read is not counted for the
-        connection's health (``CLEAR_ANSWERS``).
+        answer (busy, unreachable) the status is ``None``. A refusal is what the read asks
+        about, so the statuses of ``HOST_ANSWERED`` are answers, not failures, and the read is
+        sent uncounted: neither a healthy nor a failed request of the connection (ADR 0082
+        point 7); the refused meeting itself already counted.
         """
         try:
             response = await self._client.request(
                 "GET",
                 f"{self._base}/{resource}",
                 params=params,
-                ok=CLEAR_ANSWERS,
+                ok=tuple(sorted(HOST_ANSWERED)),
                 counted=False,
             )
         except IntegrationError as error:
-            return (401 if error.code == "unauthorized" else None), None
+            return (HTTPStatus.UNAUTHORIZED if error.code == "unauthorized" else None), None
         try:
             return response.status_code, response.json()
         except ValueError:
@@ -283,7 +282,7 @@ class WebexMeetings:
         """Return the account Webex lists for the address; ``None`` when it may not be read."""
         status, body = await self._read("people", {"email": host_email, "max": "1"})
         items = body.get("items") if isinstance(body, dict) else None
-        if status != 200 or not isinstance(items, list):
+        if status != HTTPStatus.OK or not isinstance(items, list):
             return None
         people = [item for item in items if isinstance(item, dict)]
         return HostAccount(bool(people), _host_sites(people[0]) if people else ())
