@@ -1255,6 +1255,12 @@ msgstr "De eigen pagina van de organisatie is te kiezen zodra de controle van de
 msgid "admin.field.join_client_embedded_held_unchecked"
 msgstr "De laatste controle van de Service App kon geen gast aanmaken. Deelnemers van deze groep krijgen onze pagina nog, maar komen er mogelijk niet in het gesprek. Herstel de gastrechten van de Service App en voer de controle op Koppelingen opnieuw uit; zet de groep anders voorlopig op 'Direct in de browser'."
 
+msgid "admin.field.join_client_embedded_own_unchecked"
+msgstr "De eigen pagina van de organisatie is te kiezen zodra de controle van de eigen Service App van de organisatie, op het tabblad Koppelingen van de organisatie, is geslaagd met de gastrechten."
+
+msgid "admin.field.join_client_embedded_own_held_unchecked"
+msgstr "De laatste controle van de eigen Service App van de organisatie kon geen gast aanmaken. Deelnemers van deze groep krijgen onze pagina nog, maar komen er mogelijk niet in het gesprek. Herstel de gastrechten van die Service App en voer de controle op het tabblad Koppelingen van de organisatie opnieuw uit; zet de groep anders voorlopig op 'Direct in de browser'."
+
 msgid "admin.field.embedded_call_webex_option"
 msgstr "Weg naar Webex naast onze pagina"
 
@@ -1278,6 +1284,9 @@ msgstr "Het gesprek in de eigen pagina van de organisatie staat voor deze instal
 
 msgid "admin.form.error.embedded_guest_check"
 msgstr "Nog niet: voer eerst de controle van de Service App op Koppelingen uit; die moet een gast bij het videoplatform hebben aangemaakt."
+
+msgid "admin.form.error.embedded_own_guest_check"
+msgstr "Nog niet: voer eerst de controle van de eigen Service App uit op het tabblad Koppelingen van de organisatie; die moet een gast bij het videoplatform hebben aangemaakt."
 
 msgid "admin.field.trial_call_minutes"
 msgstr "Proefgesprek blijft open (minuten)"

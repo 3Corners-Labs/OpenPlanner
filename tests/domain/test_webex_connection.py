@@ -6,8 +6,11 @@ from app.domain.contact_center import ContactCenterKind
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.webex_connection import (
     ConnectionState,
+    MeetingsVia,
     WebexConnection,
     WebexConnectionChange,
+    meetings_via,
+    meets_through_own,
     signs_in_with_webex,
     state_of,
 )
@@ -92,3 +95,20 @@ def test_another_client_or_host_is_another_service_app() -> None:
     assert not WebexConnectionChange("client").moves(stored)
     assert WebexConnectionChange("other").moves(stored)
     assert WebexConnectionChange("client", "https://webex.voorbeeld.nl").moves(stored)
+
+
+@pytest.mark.parametrize(
+    ("connection", "own"),
+    [
+        (None, False),
+        (WebexConnection("c", None, has_client_secret=True, has_refresh_token=False), False),
+        (WebexConnection("c", None, has_client_secret=False, has_refresh_token=True), False),
+        (WebexConnection("c", None, has_client_secret=True, has_refresh_token=True), True),
+    ],
+)
+def test_meetings_go_through_the_own_connection_once_it_is_complete(
+    connection: WebexConnection | None, own: bool
+) -> None:
+    """ADR 0131 point 4: the one rule the meetings, the card and the call page's gate follow."""
+    assert meets_through_own(connection) is own
+    assert (meetings_via(connection, True) is MeetingsVia.OWN) is own

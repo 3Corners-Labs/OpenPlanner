@@ -369,6 +369,14 @@ What constrains the answer:
     captioner) with a probe meeting that asks for it and reads the answer back, as a warning
     only; it does not say that live captions work in the page (open decision O8), which is
     tried in a real meeting (step 8).
+    *Note 2026-12-20 (ADR 0131 point 4):* the check that counts for a group is the one of the
+    Service App that mints its guests. A group whose organisation meets through its own complete
+    Webex connection needs that connection's check (on the organisation's *Koppelingen* tab) to
+    have minted a guest; any other group needs the installation's check. One rule decides both
+    (`meets_through_own`, which `VideoChoice.for_new` follows too) and one reader serves the
+    group form and the configuration package (`GuestChecks.of`); the refusal names the page
+    where the check that counts runs. Until this note the gate read the installation's check
+    only, so an organisation on its own connection was refused although its own check passed.
     For the conversation task of point 8 the check is part of the portal, on the screens where
     the connection and the group are configured, and walks the whole chain in the contact center
     and reports each link in plain words (product owner, 2026-11-12: these integrations are too

@@ -25,6 +25,7 @@ from enum import StrEnum
 
 from app.domain.call_page import OtherWayOffer
 from app.domain.calls import RedirectClient
+from app.domain.guest_access import GuestCheck
 from app.domain.scheduling import Group, JoinClient
 
 DEFAULT_JOIN_CLIENT = JoinClient.BROWSER
@@ -136,17 +137,23 @@ class EmbeddedBlocker(StrEnum):
     ``embedded`` while the switch is off, so a crafted post gets the form's generic choice error;
     this reason is reached through the configuration package, which names the field."""
     GUEST_CHECK = "guest_check"
-    """The service-app check has not minted a guest token for this installation."""
+    """The installation's Service App check has not minted a guest token; it counts for an
+    organisation whose meetings go through the installation's Service App."""
+    OWN_GUEST_CHECK = "own_guest_check"
+    """The organisation's own Service App check has not minted a guest token; it counts once the
+    organisation's meetings go through its own Webex connection (ADR 0131 point 4)."""
 
 
-def embedded_blocker(*, platform_enabled: bool, guest_check_passed: bool) -> EmbeddedBlocker | None:
+def embedded_blocker(*, platform_enabled: bool, guest_check: GuestCheck) -> EmbeddedBlocker | None:
     """Return what stops a service from being saved as ``embedded``, ``None`` when nothing does.
 
-    Applies to choosing ``embedded``, never to keeping it: a service that already holds it can
-    still change its other settings.
+    ``guest_check`` is the check that counts for the service's organisation
+    (``counted_service_app_report``); its reason names whose check it is, so the refusal points
+    at the page where it runs. Applies to choosing ``embedded``, never to keeping it: a service
+    that already holds it can still change its other settings.
     """
     if not platform_enabled:
         return EmbeddedBlocker.PLATFORM_SWITCH
-    if not guest_check_passed:
-        return EmbeddedBlocker.GUEST_CHECK
+    if not guest_check.passed:
+        return EmbeddedBlocker.OWN_GUEST_CHECK if guest_check.own else EmbeddedBlocker.GUEST_CHECK
     return None

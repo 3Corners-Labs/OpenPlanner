@@ -12,8 +12,10 @@ The connection also has an address of its own for the video platform's webhooks,
 ``/webhooks/webex/{organisation}`` (point 7), signed with a secret the server makes and never
 shows; ``WebhookRegistration`` is what registering it came to (point 8).
 
-``state_of`` is the one rule for what the card says about it (point 10), and
-``signs_in_with_webex`` the one rule for whether a contact center signs in with it (points 2-3).
+``state_of`` is the one rule for what the card says about it (point 10),
+``signs_in_with_webex`` the one rule for whether a contact center signs in with it (points 2-3),
+and ``meets_through_own`` the one rule for whether its new meetings, and so the guests of its call
+page (ADR 0123 point 17), go through it (point 4).
 """
 
 from collections.abc import Iterable
@@ -187,13 +189,24 @@ def state_of(connection: WebexConnection | None, installation_configured: bool) 
     return ConnectionState.INSTALLATION if installation_configured else ConnectionState.UNUSED
 
 
+def meets_through_own(connection: WebexConnection | None) -> bool:
+    """Whether the organisation's new meetings go through its own Webex connection (point 4).
+
+    Once it is complete; until then the installation's Service App makes them. The one rule
+    ``VideoChoice.for_new`` follows through ``OrganisationVideo``, the card shows
+    (``meetings_via``) and the gate of the call page reads (which Service App check counts for
+    the guests, ADR 0123 point 17).
+    """
+    return connection is not None and connection.complete
+
+
 def meetings_via(connection: WebexConnection | None, installation_configured: bool) -> MeetingsVia:
     """Return which connection makes the organisation's new meetings (``VideoChoice.for_new``).
 
-    Its own once it is complete; until then the installation's Service App, when there is one
-    (point 4).
+    Its own once it is complete (``meets_through_own``); until then the installation's Service
+    App, when there is one (point 4).
     """
-    if connection is not None and connection.complete:
+    if meets_through_own(connection):
         return MeetingsVia.OWN
     return MeetingsVia.INSTALLATION if installation_configured else MeetingsVia.NONE
 

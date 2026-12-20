@@ -19,6 +19,7 @@ from typing import Protocol
 from app.domain.admin import AdminService
 from app.domain.audit import AuditEvent, Outcome
 from app.domain.authorization import Permission, Principal, Target, decide
+from app.domain.call_client import embedded_blocker
 from app.domain.configuration_changes import (
     Change,
     ChangeAction,
@@ -36,8 +37,9 @@ from app.domain.configuration_values import Json, Sealed
 from app.domain.configuration_visibility import visible_to
 from app.domain.contact_center_dispatch import ContactCenterAvailable
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.guest_access import NO_GUEST_CHECK, GuestCheck, GuestCheckOf
 from app.domain.ports import Clock, UnitOfWork
-from app.domain.scheduling import DispatchKind
+from app.domain.scheduling import DispatchKind, JoinClient
 
 MIN_PASSPHRASE_LENGTH = 16
 """A passphrase protects every secret of a document: a protection, never a setting (ADR 0008)."""
@@ -150,6 +152,11 @@ class ConfigurationDocumentService:
             point 1); a document that switches one of its groups to the contact center is
             refused where it has none, as the group's settings form does. ``None`` (the host
             command, which has no integrations) leaves the check out.
+        guest_check: The Service App check that counts for an organisation's guests and what it
+            found (ADR 0123 point 17, ADR 0131 point 4; ``GuestChecks.of``); a document that
+            newly sets one of its groups to ``embedded`` is refused where that check minted no
+            guest, as the group's settings form does. ``None`` counts as no guest minted, so a
+            service built without it never lets ``embedded`` through.
         plaintext_export: Whether the host allows an export without encryption
             (``CONFIGURATION_PLAINTEXT_EXPORT_ALLOWED``, ADR 0099 point 8a); read on each use.
         formats: The format versions this release reads.
@@ -171,6 +178,7 @@ class ConfigurationDocumentService:
         max_changes: Callable[[], int],
         issuer_of: IssuerOf | None = None,
         contact_center_available: ContactCenterAvailable | None = None,
+        guest_check: GuestCheckOf | None = None,
         plaintext_export: Callable[[], bool] = lambda: False,
         formats: Mapping[str, Format] = FORMATS,
     ) -> None:
@@ -188,6 +196,7 @@ class ConfigurationDocumentService:
         self._max_changes = max_changes
         self._issuer_of = issuer_of
         self._contact_center_available = contact_center_available
+        self._guest_check = guest_check
         self._plaintext_export = plaintext_export
         self._formats = formats
 
@@ -303,7 +312,7 @@ class ConfigurationDocumentService:
         """
         async with self._uow.read() as tx:
             snapshot = await tx.read_configuration(self._clock.now(), self._locked())
-        return await self._connected(self._plan(actor, document, snapshot))
+        return await self._outside(self._plan(actor, document, snapshot))
 
     async def apply(
         self,
@@ -345,7 +354,7 @@ class ConfigurationDocumentService:
             first = self._plan(
                 actor, document, await tx.read_configuration(self._clock.now(), self._locked())
             )
-        first = await self._connected(first)
+        first = await self._outside(first)
         if not first.ok:
             return await self._refused(actor, document, first)
         if plan_hash is not None and plan_hash != first.digest:
@@ -424,7 +433,6 @@ class ConfigurationDocumentService:
                 context,
                 now=self._clock.now(),
                 settings={**context.settings, **portal},
-                guest_check_passed=snapshot.usage.guest_check_passed,
             ),
             settings_version=snapshot.version,
             max_changes=self._max_changes(),
@@ -468,6 +476,53 @@ class ConfigurationDocumentService:
             except DomainError as error:
                 refusals.append(Refusal(change.path, error.code, error.field))
         return issuers, (*plan.refusals, *refusals) if refusals else ()
+
+    async def _outside(self, plan: Plan) -> Plan:
+        """Run the rules that read beyond the snapshot: the contact center, the guest check."""
+        return await self._guest_checked(await self._connected(plan))
+
+    async def _guest_checked(self, plan: Plan) -> Plan:
+        """Refuse a plan that newly sets a group to ``embedded`` without a guest minted for it.
+
+        The check that counts is the one of the Service App that mints the guests of the group's
+        organisation (``GuestCheckOf``), read once per organisation of the plan, before the write
+        lock, as ``_connected`` reads. A group that already holds ``embedded`` is no new choice:
+        its change does not name ``join_client``. The platform switch is refused in the plan
+        itself (``configuration_v1_group``), so only the guest check can refuse here.
+        """
+        if not plan.ok:
+            return plan
+        found: dict[str | None, GuestCheck] = {}
+        refusals: list[Refusal] = []
+        for change in plan.changes:
+            if not (
+                change.kind == GROUP_KIND
+                and "join_client" in change.fields
+                and change.values.get("join_client") == JoinClient.EMBEDDED.value
+            ):
+                continue
+            if change.organisation not in found:
+                found[change.organisation] = await self._guest_check_of(change.organisation)
+            # The plan stands, so the switch is on: the plan refuses a new embedded without it.
+            blocker = embedded_blocker(
+                platform_enabled=True, guest_check=found[change.organisation]
+            )
+            if blocker is not None:
+                refusals.append(
+                    Refusal(change.path, ErrorCode.INVALID_CONFIGURATION, "join_client")
+                )
+        return replace(plan, refusals=tuple(refusals)) if refusals else plan
+
+    async def _guest_check_of(self, organisation: str | None) -> GuestCheck:
+        """Return the check that counts for an organisation by slug; one not stored has none."""
+        if self._guest_check is None:
+            return NO_GUEST_CHECK
+        organisation_id = None
+        if organisation is not None:
+            async with self._uow.read() as tx:
+                stored = await tx.get_organisation(organisation)
+            organisation_id = stored.id if stored is not None else None
+        return await self._guest_check(organisation_id)
 
     async def _connected(self, plan: Plan) -> Plan:
         """Refuse a plan that switches a group to a contact center where none is reachable.

@@ -8,11 +8,14 @@ Next to ``app.admin.task_kind_input``: ``with_call_client_fields`` puts the sele
     - it is offered only while ``embedded_call_enabled`` is on; a group that already holds it keeps
       it on the list (saving another setting never resets it) and is told that participants get
       the redirect while the switch is off;
-    - choosing it afresh is refused until the latest service-app check minted a guest token.
+    - choosing it afresh is refused until the Service App check that counts for the group's
+      organisation minted a guest token: the organisation's own once its meetings go through its
+      own Webex connection, the installation's otherwise (ADR 0131 point 4). The hint and the
+      refusal name the page where that check runs.
 
 Nothing is looked up here: the view that renders or saves the form resolves the platform switch,
-the finding of the guest check (``EmbeddedOffer``) and the organisation's value of the option, and
-hands them in.
+the guest check that counts (``EmbeddedOffer``, from ``GuestChecks``) and the organisation's value
+of the option, and hands them in.
 
 The option's select is shown wherever ``embedded`` is offered or held. Its first choice, "as the
 organisation", stores nothing (a service without its own value follows the organisation's), so a
@@ -26,6 +29,7 @@ from dataclasses import dataclass
 from app.admin.forms import Field, FormData, Option
 from app.domain.call_client import EmbeddedBlocker, embedded_blocker
 from app.domain.call_page import OtherWayOffer
+from app.domain.guest_access import GuestCheck
 from app.domain.planning import GroupSettings
 from app.domain.scheduling import JoinClient
 from app.i18n import BoundGettext
@@ -53,10 +57,19 @@ OPTION_LABELS: dict[OtherWayOffer, str] = {
 BLOCKER_MESSAGES: dict[EmbeddedBlocker, str] = {
     EmbeddedBlocker.PLATFORM_SWITCH: "admin.form.error.embedded_platform_switch",
     EmbeddedBlocker.GUEST_CHECK: "admin.form.error.embedded_guest_check",
+    EmbeddedBlocker.OWN_GUEST_CHECK: "admin.form.error.embedded_own_guest_check",
 }
 """The plain sentence of each reason ``embedded`` is refused. The platform switch's is kept for
 completeness: the form does not offer ``embedded`` while the switch is off, so only the
 configuration package reaches that reason (``EmbeddedBlocker.PLATFORM_SWITCH``)."""
+UNCHECKED_HINTS: dict[tuple[bool, bool], str] = {
+    (False, False): "admin.field.join_client_embedded_unchecked",
+    (True, False): "admin.field.join_client_embedded_held_unchecked",
+    (False, True): "admin.field.join_client_embedded_own_unchecked",
+    (True, True): "admin.field.join_client_embedded_own_held_unchecked",
+}
+"""The note on the client's select while the check that counts minted no guest, by (the group
+holds ``embedded``, the check is the organisation's own): each names the page where it runs."""
 
 
 @dataclass(frozen=True)
@@ -65,18 +78,17 @@ class EmbeddedOffer:
 
     Attributes:
         enabled: ``embedded_call_enabled``, the platform switch.
-        guest_check_passed: Whether the latest service-app check minted a guest token.
+        guest_check: The Service App check that counts for the group's organisation, and
+            whether it minted a guest token.
     """
 
     enabled: bool
-    guest_check_passed: bool
+    guest_check: GuestCheck
 
     @property
     def blocker(self) -> EmbeddedBlocker | None:
         """Why ``embedded`` cannot be chosen now, ``None`` when it can."""
-        return embedded_blocker(
-            platform_enabled=self.enabled, guest_check_passed=self.guest_check_passed
-        )
+        return embedded_blocker(platform_enabled=self.enabled, guest_check=self.guest_check)
 
 
 def shown_client(form: FormData, current: GroupSettings, offer: EmbeddedOffer) -> JoinClient:
@@ -129,13 +141,8 @@ def with_call_client_fields(
     hint = _("admin.field.join_client_hint")
     if held and not offer.enabled:
         hint = f"{hint} {_('admin.field.join_client_embedded_off')}"
-    elif offer.enabled and not offer.guest_check_passed:
-        note = (
-            _("admin.field.join_client_embedded_held_unchecked")
-            if held
-            else _("admin.field.join_client_embedded_unchecked")
-        )
-        hint = f"{hint} {note}"
+    elif offer.enabled and not offer.guest_check.passed:
+        hint = f"{hint} {_(UNCHECKED_HINTS[(held, offer.guest_check.own)])}"
     extra = [
         Field(
             CLIENT_FIELD,
