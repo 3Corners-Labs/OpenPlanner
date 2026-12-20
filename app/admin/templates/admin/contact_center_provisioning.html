@@ -56,16 +56,14 @@
 {% if compared and not problem %}
 <section class="card" aria-labelledby="provisioning-apply-heading">
   <h2 id="provisioning-apply-heading">{{ _("admin.provisioning.apply_title") }}</h2>
-  {% if not writes_allowed %}
-  <p>{{ _("admin.provisioning.apply_disabled") }}</p>
-  {% elif can_apply %}
+  {% if apply_offer %}
+  <p>{{ apply_offer }}</p>
+  {% else %}
   <p id="provisioning-apply-lead">{{ _("admin.provisioning.apply_lead", count=to_create, prefix=prefix) }}</p>
   <form method="post" action="{{ apply_url }}">
     <input type="hidden" name="plan" value="{{ digest }}">
     <button type="submit" class="button" aria-describedby="provisioning-apply-lead">{{ _("admin.provisioning.apply") }}</button>
   </form>
-  {% else %}
-  <p>{{ _("admin.provisioning.apply_nothing") }}</p>
   {% endif %}
 </section>
 {% endif %}

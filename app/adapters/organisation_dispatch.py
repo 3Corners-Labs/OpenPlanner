@@ -29,7 +29,7 @@ refuses is refreshed once and the call repeated, for the reads as for the writes
 """
 
 import hashlib
-from collections.abc import Awaitable, Callable, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
 import httpx
@@ -50,10 +50,10 @@ from app.adapters.webhook_registration import secret_update
 from app.adapters.webhooks import WXCC_INBOUND
 from app.adapters.wxcc import DESCRIPTOR, WxccTasks, wxcc_tasks
 from app.adapters.wxcc_provisioning import (
-    REFRESH_CODES,
     WxccWriter,
     configuration_base,
     read_inventory,
+    reading,
 )
 from app.adapters.wxcc_provisioning import wanted as wxcc_wanted
 from app.domain.contact_center import ContactCenterKind, Registration
@@ -330,16 +330,17 @@ class OrganisationWxcc:
     async def inventory(self, organisation_id: int) -> Inventory | None:
         """Read the organisation's tenant with its own Service App; ``None`` without tokens.
 
-        A refused token is refreshed once and the tenant read again (ADR 0132 step 2).
+        The reads go through ``AuthorizedClient``, which refreshes a refused token once
+        (ADR 0132 step 2) and writes each call to the request log.
 
         Raises:
             IntegrationError: When the token is refused twice or the tenant cannot be read.
         """
-        found = await self._provisioning_tokens(organisation_id)
+        found = await self._provisioning_client(organisation_id)
         if found is None:
             return None
-        tokens, base_url = found
-        return await _refreshing(tokens, lambda token: read_inventory(self._http, token, base_url))
+        client, base_url = found
+        return await read_inventory(reading(client), base_url)
 
     async def writer(self, organisation_id: int, organisation: str) -> WxccWriter | None:
         """Return what creates objects in the organisation's tenant; ``None`` without tokens.
@@ -351,13 +352,11 @@ class OrganisationWxcc:
         Raises:
             IntegrationError: When the token is refused twice or the tenant cannot be reached.
         """
-        found = await self._provisioning_tokens(organisation_id)
+        found = await self._provisioning_client(organisation_id)
         if found is None:
             return None
-        tokens, base_url = found
-        base = await _refreshing(
-            tokens, lambda token: configuration_base(self._http, token, base_url)
-        )
+        client, base_url = found
+        base = await configuration_base(reading(client), base_url)
         secrets = await self._connections.message_secrets(
             organisation_id, ContactCenterKind.WEBEX_CC
         )
@@ -366,18 +365,20 @@ class OrganisationWxcc:
             if secrets is not None and secrets.current
             else None
         )
-        client = AuthorizedClient(self._http, tokens, self._request_log)
         return WxccWriter(client, base, webhook)
 
-    async def _provisioning_tokens(self, organisation_id: int) -> tuple[WebexTokens, str] | None:
-        """Return the organisation's token holder and API host, or ``None`` without tokens."""
+    async def _provisioning_client(
+        self, organisation_id: int
+    ) -> tuple[AuthorizedClient, str] | None:
+        """Return a client with the organisation's Service App and its API host, or ``None``."""
         credentials = await self._connections.credentials(organisation_id)
         if credentials is None:
             return None
         built = await self._build(organisation_id, credentials, ContactCenterKind.WEBEX_CC)
         if built is None:
             return None
-        return built.tokens, credentials.api_base_url
+        client = AuthorizedClient(self._http, built.tokens, self._request_log)
+        return client, credentials.api_base_url
 
     async def _build(
         self, organisation_id: int, credentials: ConnectionCredentials, kind: ContactCenterKind
@@ -401,17 +402,3 @@ class OrganisationWxcc:
         )
         self._built[organisation_id] = _Built(digest, tokens, dispatcher)
         return self._built[organisation_id]
-
-
-async def _refreshing[T](tokens: WebexTokens, call: Callable[[str], Awaitable[T]]) -> T:
-    """Run ``call`` with an access token; after a refusal of it, once more with a fresh one.
-
-    The configuration API's readers take a token, not a client, so they cannot refresh it
-    themselves the way ``AuthorizedClient`` does (ADR 0132 step 2).
-    """
-    try:
-        return await call(await tokens.access_token())
-    except IntegrationError as error:
-        if error.code not in REFRESH_CODES:
-            raise
-    return await call(await tokens.access_token(refresh=True))

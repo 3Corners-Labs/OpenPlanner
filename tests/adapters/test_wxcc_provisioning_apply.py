@@ -192,17 +192,20 @@ async def test_a_conversation_asset_without_a_message_address_is_never_sent() ->
     )
 
 
+HOOK = f"{HOOKS}/webhooks/contact-center/webex_cc/demo/messages"
+
+
 def echoing(secret: str) -> Callable[[httpx.Request], httpx.Response]:
-    """A tenant that refuses every create, naming what it was sent, secret included."""
+    """A tenant that refuses every create, naming what it was sent, address and secret included."""
 
     def answer(request: httpx.Request) -> httpx.Response:
-        reason = f"webhookSecret {secret} and {HOOKS}/x are not valid"
+        reason = f"webhookSecret {secret} for {HOOK} is not valid"
         return httpx.Response(400, json={"error": {"reason": reason}})
 
     return answer
 
 
-async def test_a_refusal_keeps_the_platforms_reason_but_never_the_webhook_secret() -> None:
+async def test_a_refusal_keeps_the_platforms_reason_but_never_the_webhook_values() -> None:
     from app.adapters.webex_auth import AuthorizedClient
 
     secret = "geheim-0123456789abcdef"
@@ -212,16 +215,21 @@ async def test_a_refusal_keeps_the_platforms_reason_but_never_the_webhook_secret
             return TOKEN
 
     http = httpx.AsyncClient(transport=httpx.MockTransport(echoing(secret)))
-    writer = WxccWriter(AuthorizedClient(http, Tokens()), "https://x/organization/o", ("", secret))
-    asset = next(item for item in wanted("DEMO", GROUPS, []) if item.kind is ObjectKind.ASSET)
+    writer = WxccWriter(
+        AuthorizedClient(http, Tokens()), "https://x/organization/o", (HOOK, secret)
+    )
+    asset = next(
+        item
+        for item in wanted("DEMO", GROUPS, [])
+        if item.kind is ObjectKind.ASSET and item.spec_value("task_kind") == "conversation"
+    )
 
     with capture_logs() as logs, pytest.raises(IntegrationError) as refused:
         await writer.create(asset, {(ObjectKind.CHANNEL, asset.needs[0][1]): "c-1"}, VALUES)
 
     assert refused.value.code == "rejected_400"
-    assert "are not valid" in refused.value.reason
-    assert secret not in refused.value.reason
-    assert all(secret not in str(entry) for entry in logs)
+    assert refused.value.reason == "webhookSecret (set) for (set) is not valid"
+    assert all(secret not in str(entry) and HOOK not in str(entry) for entry in logs)
 
 
 async def test_a_create_without_an_id_in_the_answer_is_unexpected() -> None:

@@ -385,6 +385,8 @@ Een groep zonder business address heeft nog geen asset nodig: het adres kiest u 
 Na een vergelijking zonder fout en zonder **Onbekend** toont de pagina **Toepassen**, als deze
 installatie dat toestaat. Het beheer van de host zet dat aan met
 `CONTACT_CENTER_PROVISIONING_WRITE`; staat die uit, dan zegt de pagina dat en vergelijkt ze alleen.
+De Service App heeft dan naast `cjp:config_read` ook `cjp:config_write` nodig; zonder die scope
+weigert het contactcenter het eerste object en staat de reden in het resultaat.
 
 Toepassen maakt elk object dat **Ontbreekt** en de prefix draagt, in de volgorde van de pagina:
 skills, multimediaprofiel, site, teams, wachtrijen, kanalen en assets. Het wijzigt en verwijdert

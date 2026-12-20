@@ -9,6 +9,7 @@ from app.domain.contact_center import (
     TaskKind,
 )
 from app.domain.contact_center_provisioning import (
+    ApplyStop,
     Found,
     Inventory,
     ObjectKind,
@@ -17,6 +18,7 @@ from app.domain.contact_center_provisioning import (
     PlanProblem,
     ProvisioningPlan,
     Wanted,
+    apply_stop,
     carries_prefix,
     compare,
     default_prefix,
@@ -230,3 +232,16 @@ def test_the_digest_changes_with_what_the_plan_showed() -> None:
     assert plan_digest(ProvisioningPlan("ACME", shown.lines)) != plan_digest(shown)
     more = (*shown.lines, line(ObjectKind.SKILL, "DEMO_en", ObjectState.MISSING))
     assert plan_digest(ProvisioningPlan("DEMO", more)) != plan_digest(shown)
+
+
+def test_one_rule_says_why_apply_would_make_nothing() -> None:
+    missing = ProvisioningPlan("DEMO", (line(ObjectKind.SKILL, "DEMO_nl", ObjectState.MISSING),))
+    made = ProvisioningPlan(
+        "DEMO", (line(ObjectKind.SKILL, "DEMO_nl", ObjectState.EXISTS, found="DEMO_nl"),)
+    )
+    unknown = ProvisioningPlan("DEMO", (line(ObjectKind.SKILL, "DEMO_nl", ObjectState.UNKNOWN),))
+
+    assert apply_stop(missing, writes_allowed=True) is None
+    assert apply_stop(missing, writes_allowed=False) is ApplyStop.DISABLED
+    assert apply_stop(unknown, writes_allowed=True) is ApplyStop.NOT_READY
+    assert apply_stop(made, writes_allowed=True) is ApplyStop.NOTHING

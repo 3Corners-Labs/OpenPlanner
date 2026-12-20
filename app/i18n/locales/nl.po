@@ -15595,3 +15595,6 @@ msgstr "Werkitems die een medewerker tegelijk behandelt"
 
 msgid "settings.field.contact_center_agent_capacity_conversation.label"
 msgstr "Gesprekken die een medewerker tegelijk behandelt"
+
+msgid "admin.provisioning.apply_not_ready"
+msgstr "Toepassen kan pas na een vergelijking die het hele contactcenter kon lezen. Vergelijk opnieuw; staat er Onbekend, geef de Service App dan cjp:config_read en de beheerrol voor Contact Center."

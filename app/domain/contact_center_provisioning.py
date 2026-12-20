@@ -339,6 +339,8 @@ class ApplyLine:
         platform_id: The platform's id of what was made; ``""`` otherwise.
         error: The platform's code when it refused (``rejected_400``); ``""`` otherwise.
         reason: The platform's own reason, with the asset's webhook values removed.
+        ambiguous: Whether the refusal left unknown if the platform made it (a timeout after
+            sending, a server error): the tenant read again decides.
     """
 
     kind: ObjectKind
@@ -347,6 +349,7 @@ class ApplyLine:
     platform_id: str = ""
     error: str = ""
     reason: str = ""
+    ambiguous: bool = False
 
 
 @dataclass(frozen=True)
@@ -426,3 +429,19 @@ def to_create(plan: ProvisioningPlan) -> list[PlanLine]:
 def ready_to_apply(plan: ProvisioningPlan) -> bool:
     """Whether ``plan`` was read whole: compared, without a problem and without unknown lines."""
     return plan.compared and plan.problem is None and plan.count(ObjectState.UNKNOWN) == 0
+
+
+def apply_stop(plan: ProvisioningPlan, writes_allowed: bool) -> ApplyStop | None:
+    """Return why *Apply* would make nothing of ``plan``; ``None`` when it would make something.
+
+    The one rule for both the page (whether it offers the button, and else why not) and the
+    service (whether it goes ahead): the installation must write, the plan must have been read
+    whole, and something with the prefix must be missing.
+    """
+    if not writes_allowed:
+        return ApplyStop.DISABLED
+    if not ready_to_apply(plan):
+        return ApplyStop.NOT_READY
+    if not to_create(plan):
+        return ApplyStop.NOTHING
+    return None

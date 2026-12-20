@@ -275,7 +275,7 @@ async def test_a_valid_prefix_is_stored_audited_and_planned_with(
     assert await service.set_prefix(SUPER, "demo", " ACME_1 ") is PrefixOutcome.SAVED
 
     assert uow.state.provisioning_prefixes == {1: "ACME_1"}
-    assert uow.state.audit[-1].detail == f"{AUDIT_KEY}.prefix"
+    assert uow.state.audit[-1].detail == f"{AUDIT_KEY}.prefix:ACME_1"
     plan = await service.plan(SUPER, "demo")
     assert plan.prefix == "ACME_1"
     assert adapter.asked[-1][0] == "ACME_1"
@@ -567,3 +567,61 @@ async def test_only_the_superuser_may_apply(service: ContactCenterProvisioningSe
         with pytest.raises(DomainError) as refused:
             await service.apply(principal, "demo", "")
         assert refused.value.code is ErrorCode.NOT_PERMITTED
+
+
+async def test_an_object_in_the_way_is_never_referred_to(
+    uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
+) -> None:
+    team = Wanted(
+        ObjectKind.TEAM, "DEMO_t", "demo_t", "", ("demo",), needs=((ObjectKind.SITE, "DEMO"),)
+    )
+    site = Wanted(ObjectKind.SITE, "DEMO", "demo", "SITE", ("demo",))
+    held = Inventory((Found(ObjectKind.SITE, "DEMO", "demo", "OTHER", ident="s-9"),))
+    adapter = FakeProvisioning(held, extra=(site, team))
+    service = build(uow, connections, lambda: adapter)
+
+    result = await service.apply(SUPER, "demo", await shown(service))
+
+    assert {line.name: line.outcome for line in result.lines}["DEMO_t"] is ApplyOutcome.BLOCKED
+    assert all(name != "DEMO_t" for _, name, _ in adapter.created)
+
+
+class _Lost(FakeProvisioning):
+    """Makes the object but answers as if the call timed out: the outcome is unknown."""
+
+    async def create(self, item, ids, values):  # type: ignore[no-untyped-def]
+        await super().create(item, ids, values)
+        self.held = Inventory(
+            (*self.held.found, Found(item.kind, item.name, item.name.casefold(), ident="late-1"))
+        )
+        raise IntegrationError("unreachable", retryable=True, ambiguous=True)
+
+
+async def test_an_object_made_despite_an_unknown_outcome_is_recorded_after_all(
+    uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
+) -> None:
+    adapter = _Lost(Inventory((Found(ObjectKind.TEAM, "DEMO_demo", "demo_demo"),)))
+    service = build(uow, connections, lambda: adapter)
+
+    result = await service.apply(SUPER, "demo", await shown(service))
+
+    assert result.stop is ApplyStop.FAILED
+    assert [(line.name, line.outcome, line.platform_id) for line in result.lines] == [
+        ("DEMO_intake", ApplyOutcome.CREATED, "late-1")
+    ]
+    assert [item.platform_id for item in uow.state.provisioned[1]] == ["late-1"]
+
+
+async def test_filling_a_group_is_audited_as_a_change_of_that_group(
+    uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
+) -> None:
+    channel = Wanted(
+        ObjectKind.CHANNEL, "DEMO-openplanner-video", "x", "", ("demo",), fills="channel"
+    )
+    adapter = FakeProvisioning(extra=(channel,))
+    service = build(uow, connections, lambda: adapter)
+
+    await service.apply(SUPER, "demo", await shown(service))
+
+    filled = [event for event in uow.state.audit if event.detail.endswith(".fill,field:channel")]
+    assert len(filled) == 1

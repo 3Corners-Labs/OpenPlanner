@@ -367,6 +367,8 @@ A group without a business address needs no asset yet: you choose the address, o
 After a comparison without an error and without **Unknown**, the page shows **Apply**, when this
 installation allows it. The host's operators switch that on with
 `CONTACT_CENTER_PROVISIONING_WRITE`; when it is off, the page says so and only compares.
+The Service App then needs `cjp:config_write` next to `cjp:config_read`; without that scope the
+contact center refuses the first object and the result shows its reason.
 
 Apply makes each object that is **Missing** and carries the prefix, in the order of the page:
 skills, multimedia profile, site, teams, queues, channels and assets. It changes and deletes

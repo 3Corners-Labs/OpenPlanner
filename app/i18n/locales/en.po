@@ -15582,3 +15582,6 @@ msgstr "Work items an agent handles at once"
 
 msgid "settings.field.contact_center_agent_capacity_conversation.label"
 msgstr "Conversations an agent handles at once"
+
+msgid "admin.provisioning.apply_not_ready"
+msgstr "Apply needs a comparison that could read the whole contact center. Compare again; when Unknown is shown, give the Service App cjp:config_read and the Contact Center admin role."

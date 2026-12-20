@@ -37,9 +37,9 @@ from app.domain.contact_center_provisioning import (
     PlanLine,
     PlanProblem,
     ProvisioningPlan,
+    apply_stop,
     plan_digest,
     plan_kinds,
-    ready_to_apply,
     to_create,
 )
 from app.domain.contact_center_provisioning_service import (
@@ -108,6 +108,13 @@ STOP_KEYS = {
     ApplyStop.FAILED: "admin.provisioning.stop.failed",
 }
 """Why *Apply* made nothing or stopped early."""
+OFFER_KEYS = {
+    ApplyStop.DISABLED: "admin.provisioning.apply_disabled",
+    ApplyStop.NOT_READY: "admin.provisioning.apply_not_ready",
+    ApplyStop.NOTHING: "admin.provisioning.apply_nothing",
+}
+"""Why the page offers no *Apply* button, from the same rule the service applies
+(``apply_stop``)."""
 PREFIX_DONE = {
     PrefixOutcome.SAVED: "provisioning_prefix_saved",
     PrefixOutcome.INVALID: "provisioning_prefix_invalid",
@@ -482,7 +489,7 @@ def _rendered(
     """Render the page *Inrichting* with ``plan`` and, after *Apply*, what came of it."""
     _ = locale.gettext
     url = f"{integrations_url(org)}/contact-center/provisioning"
-    writes = provisioning_service(request).writes_allowed
+    stop = apply_stop(plan, provisioning_service(request).writes_allowed)
     return _page(
         request,
         locale,
@@ -494,8 +501,7 @@ def _rendered(
             "compare_url": url,
             "apply_url": f"{url}/apply",
             "digest": plan_digest(plan),
-            "writes_allowed": writes,
-            "can_apply": writes and ready_to_apply(plan) and bool(to_create(plan)),
+            "apply_offer": _(OFFER_KEYS[stop]) if stop is not None else "",
             "to_create": len(to_create(plan)),
             "result": _result_view(result, _) if result is not None else None,
         },

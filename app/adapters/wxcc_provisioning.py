@@ -38,7 +38,14 @@ import httpx
 
 from app.adapters.webex_auth import AuthorizedClient
 from app.adapters.wxcc import CHANNEL, REQUIRED_FIELDS, WORK_ITEM_FIELDS, wxcc_mapping
-from app.adapters.wxcc_config import WORK_ITEM, find_region, organisation_id, read_either_version
+from app.adapters.wxcc_config import (
+    WORK_ITEM,
+    Get,
+    find_region,
+    organisation_id,
+    read_either_version,
+)
+from app.domain.call_chat import INBOUND_TEXT_CAP
 from app.domain.contact_center import TaskKind
 from app.domain.contact_center_provisioning import (
     Found,
@@ -103,8 +110,9 @@ messaging queue without it on 2026-12-18 and made the queue with this value. A t
 digital channels are all of the messaging service may want ``IMI``: not tried."""
 CHANNEL_ICONS = {WORK_ITEM: "video-regular", "CUSTOM_MESSAGING": "chat-regular"}
 """The Momentum icon of a custom channel; the API asks for one."""
-MAX_MESSAGE_CHARACTERS = 5000
-"""A messaging channel's longest message, as the chat beside the call allows (ADR 0123)."""
+MAX_MESSAGE_CHARACTERS = INBOUND_TEXT_CAP
+"""A messaging channel's longest message: the most the chat beside the call keeps of one
+(ADR 0123), so a staff member's message is never cut on its way to the participant."""
 ROUTING, SKILLS_BASED, LONGEST_AVAILABLE = "routing", "SKILLS_BASED", "LONGEST_AVAILABLE_AGENT"
 ADDRESS, TASK = "address", "task_kind"
 """The keys of ``Wanted.spec`` this adapter writes and reads: a queue's routing, an asset's
@@ -225,24 +233,41 @@ def _asset_key(channel: str, address: str) -> str:
     return f"{channel.casefold()}\n{address.casefold()}"
 
 
-async def configuration_base(http: httpx.AsyncClient, token: str, base_url: str) -> str:
+READ_OK = (200, 403, 404)
+"""The statuses a reader judges itself: a listing that is absent or refused, a region that does
+not know the organisation. Anything else is ``AuthorizedClient``'s to refresh or to raise."""
+
+
+def reading(client: AuthorizedClient) -> Get:
+    """Return the ``Get`` of the configuration readers over ``client`` (ADR 0132 step 2).
+
+    The reads then share the writes' one token refresh and their request log.
+    """
+
+    async def get(url: str, params: dict[str, str]) -> httpx.Response:
+        return await client.request("GET", url, params=params, ok=READ_OK)
+
+    return get
+
+
+async def configuration_base(get: Get, base_url: str) -> str:
     """Return the address of the token's organisation in its region's configuration API.
 
     Raises:
-        IntegrationError: ``unauthorized`` for a refused token, ``organisation_unknown`` when the
-            subscriptions listing names no organisation, ``region_unknown`` when no region
-            knows it, ``unreachable``.
+        IntegrationError: ``organisation_unknown`` when the subscriptions listing names no
+            organisation, ``region_unknown`` when no region knows it, and what ``get`` raises
+            (``unauthorized``, ``unreachable``).
     """
-    org = await organisation_id(http, token, base_url, refused_raises=True)
+    org = await organisation_id(get, base_url)
     if org is None:
         raise IntegrationError("organisation_unknown", retryable=False)
-    host = await find_region(http, token, base_url, org)
+    host = await find_region(get, base_url, org)
     if host is None:
         raise IntegrationError("region_unknown", retryable=False)
     return f"{host.rstrip('/')}/organization/{org}"
 
 
-async def read_inventory(http: httpx.AsyncClient, token: str, base_url: str) -> Inventory:
+async def read_inventory(get: Get, base_url: str) -> Inventory:
     """Return what the tenant behind ``token`` holds, of the kinds provisioning knows.
 
     A kind is unreadable when its listing is refused or longer than the reader reads, and so is
@@ -253,11 +278,11 @@ async def read_inventory(http: httpx.AsyncClient, token: str, base_url: str) -> 
         IntegrationError: those of ``configuration_base``, ``rejected_<status>`` for a refused
             listing, ``unexpected_response``.
     """
-    base = await configuration_base(http, token, base_url)
+    base = await configuration_base(get, base_url)
     listed: dict[ObjectKind, list[dict[str, Any]]] = {}
     unreadable: set[ObjectKind] = set()
     for kind, path in LISTINGS.items():
-        items, complete = await read_either_version(http, token, base, path, UNREADABLE)
+        items, complete = await read_either_version(get, base, path, UNREADABLE)
         if items is None or not complete:
             unreadable.add(kind)
         else:
@@ -306,10 +331,6 @@ def _detail(kind: ObjectKind, item: dict[str, Any]) -> str:
     if kind is ObjectKind.ENTRY_POINT:
         return INACTIVE if item.get("active") is False else ACTIVE
     return ""
-
-
-REFRESH_CODES = frozenset({"unauthorized", "rejected_401"})
-"""The codes of a token the platform refused: the reader refreshes it once and asks again."""
 
 
 def payload(

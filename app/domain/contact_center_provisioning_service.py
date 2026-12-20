@@ -13,13 +13,14 @@ groups' empty fields get the names it used (ADR 0132 points 2, 3, 5 and 9). The 
 by the first *Apply*; until then the administrator may choose another on the card.
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import datetime
 from enum import StrEnum
 
 from app.domain.admin import AdminService
 from app.domain.authorization import Permission, Principal, Scope
-from app.domain.contact_center import ContactCenterKind, ContactCenterRouting
+from app.domain.contact_center import ContactCenterKind
 from app.domain.contact_center_provisioning import (
     ApplyLine,
     ApplyOutcome,
@@ -28,16 +29,17 @@ from app.domain.contact_center_provisioning import (
     GroupNeeds,
     Inventory,
     ObjectKind,
+    ObjectState,
     PlanProblem,
     ProvisionedObject,
     ProvisioningPlan,
     ProvisioningValues,
     Wanted,
+    apply_stop,
     compare,
     default_prefix,
     plan_digest,
     prefixes_overlap,
-    ready_to_apply,
     to_create,
     valid_prefix,
 )
@@ -194,7 +196,7 @@ class ContactCenterProvisioningService:
             now = self._clock.now()
             await tx.save_provisioning_prefix(organisation_id, prefix, now)
             await self._admin.record_change(
-                tx, now, principal, PERMISSION, organisation, None, f"{AUDIT_KEY}.prefix"
+                tx, now, principal, PERMISSION, organisation, None, f"{AUDIT_KEY}.prefix:{prefix}"
             )
         return PrefixOutcome.SAVED
 
@@ -220,13 +222,13 @@ class ContactCenterProvisioningService:
             return ApplyResult(planned.plan, stop=ApplyStop.DISABLED)
         planned = await self._plan(organisation, organisation_id, compare_tenant=True)
         plan = planned.plan
-        if not ready_to_apply(plan) or planned.adapter is None:
+        stop = apply_stop(plan, writes_allowed=True)
+        if stop is ApplyStop.NOT_READY or planned.adapter is None:
             return ApplyResult(plan, stop=ApplyStop.NOT_READY)
         if plan_digest(plan) != shown:
             return ApplyResult(plan, stop=ApplyStop.CHANGED)
-        todo = to_create(plan)
-        if not todo:
-            return ApplyResult(plan, stop=ApplyStop.NOTHING)
+        if stop is not None:
+            return ApplyResult(plan, stop=stop)
         if not await self._fix_prefix(organisation_id, plan.prefix):
             return ApplyResult(plan, stop=ApplyStop.PREFIX_TAKEN)
         try:
@@ -237,7 +239,38 @@ class ContactCenterProvisioningService:
             return ApplyResult(plan, stop=ApplyStop.NOT_READY)
         lines, stop = await self._create_all(principal, organisation, planned, writer)
         after = await self._plan(organisation, organisation_id, compare_tenant=True)
+        lines = await self._adopt(principal, organisation, planned, lines, after.plan)
         return ApplyResult(after.plan, tuple(lines), stop)
+
+    async def _adopt(
+        self,
+        principal: Principal,
+        organisation: str,
+        planned: _Planned,
+        lines: list[ApplyLine],
+        after: ProvisioningPlan,
+    ) -> list[ApplyLine]:
+        """Record an object whose create had an unknown outcome but that the tenant now holds.
+
+        A timeout after sending, or a server error, may have made it after all; read again, it
+        is there under its own name with the platform's id. Only a recorded object is ever
+        removed (step 4), so it is recorded and audited as made.
+        """
+        found = {
+            (line.kind, line.name): line.found_id
+            for line in after.lines
+            if line.state is ObjectState.EXISTS and line.found_id
+        }
+        by_key = {(item.kind, item.name): item for item in planned.wanted}
+        out = []
+        for line in lines:
+            ident = found.get((line.kind, line.name))
+            if line.outcome is ApplyOutcome.FAILED and line.ambiguous and ident:
+                line = replace(line, outcome=ApplyOutcome.CREATED, platform_id=ident)
+                item = by_key[(line.kind, line.name)]
+                await self._record(principal, organisation, planned.organisation_id, item, line)
+            out.append(line)
+        return out
 
     async def _create_all(
         self,
@@ -247,10 +280,12 @@ class ContactCenterProvisioningService:
         writer: ProvisioningWriter,
     ) -> tuple[list[ApplyLine], ApplyStop | None]:
         """Make each missing object in order; return what happened and why it stopped."""
+        # Only what is there and fits is referred to: an object in the way (a channel of the
+        # wrong type, say) is never another object's channel, team or site.
         ids = {
             (line.kind, line.name): line.found_id
             for line in planned.plan.lines
-            if line.found_id is not None
+            if line.state is ObjectState.EXISTS and line.found_id is not None
         }
         by_key = {(item.kind, item.name): item for item in planned.wanted}
         values = self._values(planned.organisation_id)
@@ -264,7 +299,12 @@ class ContactCenterProvisioningService:
                 ident = await writer.create(item, ids, values)
             except IntegrationError as error:
                 failed = ApplyLine(
-                    item.kind, item.name, ApplyOutcome.FAILED, error=error.code, reason=error.reason
+                    item.kind,
+                    item.name,
+                    ApplyOutcome.FAILED,
+                    error=error.code,
+                    reason=error.reason,
+                    ambiguous=error.ambiguous,
                 )
                 await self._record(principal, organisation, planned.organisation_id, item, failed)
                 lines.append(failed)
@@ -300,36 +340,37 @@ class ContactCenterProvisioningService:
                     organisation_id,
                     ProvisionedObject(item.kind, item.name, line.platform_id, now),
                 )
-                await self._fill(tx, organisation, item)
+                await self._fill(tx, now, principal, organisation, item)
             await self._admin.record_change(
                 tx, now, principal, PERMISSION, organisation, None, detail
             )
 
-    async def _fill(self, tx: Transaction, organisation: str, item: Wanted) -> None:
-        """Give the groups of ``item`` its name in their empty ``item.fills`` field (point 5)."""
+    async def _fill(
+        self, tx: Transaction, now: datetime, principal: Principal, organisation: str, item: Wanted
+    ) -> None:
+        """Give the groups of ``item`` its name in their empty ``item.fills`` field (point 5).
+
+        Each group filled is audited as a change of that group, naming the field, not its value.
+        """
         if not item.fills:
             return
-        listed = await tx.list_groups(Scope(organisations=frozenset({organisation})))
-        for summary in listed:
+        for summary in await tx.list_groups(Scope(organisations=frozenset({organisation}))):
             group = summary.group
-            routing = group.contact_center
-            spec = routing.descriptor.spec(item.fills) if routing is not None else None
-            if (
-                summary.organisation_slug != organisation
-                or group.slug not in item.groups
-                or routing is None
-                or spec is None
-                or len(item.name) > spec.max_length
-                or routing.attribute(item.fills)
-            ):
+            if group.slug not in item.groups or group.contact_center is None:
                 continue
-            filled = ContactCenterRouting(
-                routing.descriptor,
-                routing.routing_value,
-                {**routing.attributes, item.fills: item.name},
-                routing.task_kind,
-            )
+            filled = group.contact_center.with_attribute(item.fills, item.name)
+            if filled is None:
+                continue
             await tx.save_group(replace(group, contact_center=filled))
+            await self._admin.record_change(
+                tx,
+                now,
+                principal,
+                PERMISSION,
+                organisation,
+                group.slug,
+                f"{AUDIT_KEY}.fill,field:{item.fills}",
+            )
 
     async def _fix_prefix(self, organisation_id: int, prefix: str) -> bool:
         """Store the prefix *Apply* makes objects with; ``False`` when another one overlaps it."""
@@ -455,10 +496,3 @@ async def _skills_based(
         ):
             return True
     return False
-
-
-def apply_counts(lines: Sequence[ApplyLine]) -> Mapping[ApplyOutcome, int]:
-    """Return how many lines came to each outcome (the page's summary)."""
-    return {
-        outcome: sum(1 for line in lines if line.outcome is outcome) for outcome in ApplyOutcome
-    }
