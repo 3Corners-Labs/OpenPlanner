@@ -1,0 +1,57 @@
+"""The security events of rows the second lock refused (ADR 0138 point 6)."""
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from app.domain.audit import Category, Outcome
+from app.domain.security_log import TENANT_BOUNDARY, SecurityLog, record_breaches
+from app.domain.tenant_context import TenantContext, TenantGuard
+from tests.fakes.clock import FixedClock
+from tests.fakes.persistence import CommitFailingUnitOfWork, InMemoryUnitOfWork, State
+
+NOW = datetime(2026, 12, 20, 9, tzinfo=UTC)
+DEMO = TenantContext.for_organisations(frozenset({"demo"}))
+
+
+def _security(uow: InMemoryUnitOfWork | CommitFailingUnitOfWork) -> SecurityLog:
+    return SecurityLog(uow, FixedClock(NOW), timedelta(minutes=15))  # type: ignore[arg-type]
+
+
+async def test_a_breach_becomes_one_security_event_and_is_cleared() -> None:
+    uow = InMemoryUnitOfWork(State())
+    guard = TenantGuard(DEMO, actor="sub-1")
+    guard.refuse("bookings", "read")
+
+    await record_breaches(guard, _security(uow))
+
+    [event] = uow.state.audit
+    assert (event.action, event.outcome, event.category) == (
+        TENANT_BOUNDARY,
+        Outcome.DENIED,
+        Category.SECURITY,
+    )
+    assert (event.actor, event.reason) == ("sub-1", "tenant_boundary")
+    assert event.detail == "table:bookings,operation:read,context:organisations"
+    assert guard.breaches == []
+
+
+async def test_a_page_that_breaches_on_every_request_writes_one_event_per_window() -> None:
+    uow = InMemoryUnitOfWork(State())
+    security = _security(uow)
+    for _ in range(5):
+        guard = TenantGuard(DEMO, actor="sub-1")
+        guard.refuse("bookings", "read")
+        await record_breaches(guard, security)
+
+    assert len(uow.state.audit) == 1
+
+
+async def test_a_failing_write_raises_for_the_edge_and_clears_the_breaches() -> None:
+    guard = TenantGuard(TenantContext.unbound())
+    guard.refuse("groups", "write")
+
+    with pytest.raises(RuntimeError):
+        await record_breaches(guard, _security(CommitFailingUnitOfWork(InMemoryUnitOfWork())))
+
+    assert guard.breaches == []

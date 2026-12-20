@@ -111,6 +111,15 @@ CLASSES: dict[str, EventClass] = {
             "tests/api/test_instance.py::test_forwarded_headers_that_are_ignored_leave_one_system_event_with_codes_only",
         ),
     ),
+    "tenant": EventClass(
+        "security",
+        ("tenancy.boundary",),
+        (
+            "tests/admin/test_tenant_lock_edges.py::test_an_admin_is_held_to_their_organisations_and_the_refusal_is_audited",
+            "tests/domain/test_tenant_breaches.py::test_a_page_that_breaches_on_every_request_writes_one_event_per_window",
+            "tests/adapters/db/test_tenant_lock.py::test_a_missed_filter_on_an_entity_select_is_refused",
+        ),
+    ),
     "job": EventClass(
         "system",
         ("integration.request",),
@@ -127,6 +136,7 @@ PUBLIC, WEBHOOK, TOKEN, LOGIN = "public_refusal", "webhook", "provider_token", "
 OWN_FAILURE = "own_failure"
 ADDRESS = "address"
 DENIED, CHANGE, JOB = "denied", "change", "job"
+TENANT = "tenant"
 ADMIN = (DENIED, CHANGE)
 
 
@@ -163,7 +173,7 @@ FLOWS: dict[str, Flow] = {
     "### Header policy per response type (V3.2.1, V3.4.3)": Flow(
         no_event="static response headers; no request is refused"
     ),
-    "## Shared trust boundaries (TEN-06, BP-4)": Flow(ADMIN),
+    "## Shared trust boundaries (TEN-06, BP-4)": Flow((*ADMIN, TENANT)),
     "## Cross-cutting": Flow((PUBLIC, WEBHOOK, TOKEN, CHANGE)),
     "## Flow: booking, cancelling, rescheduling (domain and persistence, WP2)": Flow(
         (PUBLIC, OWN_FAILURE)

@@ -24,7 +24,9 @@ from datetime import datetime, timedelta
 
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Category, Outcome, Source
 from app.domain.client_pseudonym import MANY_CLIENTS
+from app.domain.errors import ErrorCode
 from app.domain.ports import Clock, UnitOfWork
+from app.domain.tenant_context import TenantGuard, platform_work
 from app.domain.tunable import value_of
 
 WEBHOOK_REJECTED = "webhook.rejected"
@@ -71,6 +73,9 @@ UNKNOWN_MANAGEMENT_LINK = "unknown_management_link"
 
 LINK_REQUIRED = "link_required"
 """Reason of ``token.rejected``: a ``/b/m/{ref}`` page without a link session that holds it."""
+
+TENANT_BOUNDARY = "tenancy.boundary"
+"""The second lock refused a row of another organisation (ADR 0138 point 6)."""
 
 
 @dataclass
@@ -167,3 +172,30 @@ class SecurityLog:
             k for k, w in self._windows.items() if now - w.started >= value_of(self._window)
         ]:
             del self._windows[key]
+
+
+async def record_breaches(guard: TenantGuard, security: SecurityLog) -> None:
+    """Write the breaches the second lock recorded on ``guard`` as security events, and clear them.
+
+    The lock refuses inside the request's or job's own transaction, which rolls back, so the
+    edge (the HTTP middleware, the job runner) hands the guard here once the work is over. The
+    write is platform work: the event is the installation's, and the request's own context may
+    be what refused it. Per table, operation and context at most one event per window, so a
+    page that hits a missed filter on every request cannot fill the table. The detail names
+    the table and the kind of context, never a row, an id or a value.
+
+    Raises:
+        Exception: Whatever the write raises; the edge logs it and goes on.
+    """
+    breaches, guard.breaches = list(guard.breaches), []
+    with platform_work():
+        for breach in breaches:
+            await security.record(
+                TENANT_BOUNDARY,
+                Outcome.DENIED,
+                reason=ErrorCode.TENANT_BOUNDARY.value,
+                detail=(
+                    f"table:{breach.table},operation:{breach.operation},context:{breach.kind.value}"
+                ),
+                actor=guard.actor,
+            )

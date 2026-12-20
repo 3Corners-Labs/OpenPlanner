@@ -34,7 +34,6 @@ from typing import Protocol
 import structlog
 
 from app.adapters.db.jobs import ClaimedJob
-from app.adapters.tenant_audit import TenantAudit
 from app.domain import booking_changes
 from app.domain.audit import Outcome
 from app.domain.booking import Booking
@@ -72,8 +71,9 @@ from app.domain.ports import (
 from app.domain.purge import purge_booking
 from app.domain.request_dispatch import RequestDispatch
 from app.domain.request_work import RequestWork
+from app.domain.security_log import SecurityLog, record_breaches
 from app.domain.system_log import EventRetention, SystemLog
-from app.domain.tenant_context import tenant_scope
+from app.domain.tenant_context import TenantGuard, tenant_scope
 from app.domain.tunable import value_of
 from app.i18n import DEFAULT_LOCALE
 from app.i18n.dates import clock_scope, use_clock
@@ -194,9 +194,11 @@ class JobRunner:
         uses_page: UsesCallPage | None = None,
         guest_keys: GuestKeys | None = None,
         organisation_video: OrganisationVideo | None = None,
+        security: SecurityLog | None = None,
     ) -> None:
         """Store the collaborators and decide which job types this worker can handle."""
         self._queue = queue
+        self._security = security
         self._after_purge = after_purge
         self._system_log = SystemLog(uow, clock)
         self._retention = retention or EventRetention()
@@ -280,7 +282,16 @@ class JobRunner:
                     ms=int((perf_counter() - ticks) * 1000),
                 )
                 await self._debug(job, self._clock.now() - started)
-                await TenantAudit(self._uow, self._clock).record(guard)
+                await self._record_breaches(guard)
+
+    async def _record_breaches(self, guard: TenantGuard) -> None:
+        """Write the rows the second lock refused during a job as security events (ADR 0138)."""
+        if not guard.breaches or self._security is None:
+            return
+        try:
+            await record_breaches(guard, self._security)
+        except Exception as exc:  # the job is settled; the stdout line remains
+            log.warning("security_log.failed", error=type(exc).__name__)
 
     async def _debug(self, job: ClaimedJob, took: timedelta) -> None:
         """Write a debug event for the job when its group is in diagnostic mode (ADR 0040)."""

@@ -25,7 +25,7 @@ A platform context, or no guard at all (the CLI, start-up), runs no shadow and c
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, NoReturn
 
 import structlog
 from sqlalchemy import (
@@ -44,9 +44,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import ORMExecuteState, Session, UOWTransaction
 from sqlalchemy.orm.attributes import get_history
-from sqlalchemy.sql.elements import BindParameter
+from sqlalchemy.sql.elements import BindParameter, ClauseElement, TextClause
 from sqlalchemy.sql.functions import FunctionElement
-from sqlalchemy.sql.selectable import Alias, CompoundSelect, TableClause
+from sqlalchemy.sql.selectable import Alias, AliasedReturnsRows, CompoundSelect, TableClause
 from sqlalchemy.sql.visitors import iterate
 
 from app.adapters.db import models  # noqa: F401 - fills the metadata the links are read from
@@ -193,26 +193,57 @@ def organisation_of(table: FromClause, link: TenantLink) -> ColumnElement[Any]:
     )
 
 
+def _own_organisation(table: Table) -> Select[Any]:
+    """Return a select of the organisation of each row of ``table`` (its first, surest link)."""
+    return select(organisation_of(table, TENANT_LINKS[table.name][0])).select_from(table)
+
+
 def tenant_expressions(statement: Select[Any]) -> list[tuple[str, ColumnElement[Any]]]:
     """Return ``(table name, organisation expression)`` for every linked table in the FROM."""
     found: list[tuple[str, ColumnElement[Any]]] = []
     for clause in statement.get_final_froms():
-        for name, source in _sources(clause):
+        for name, source in _tables(clause):
             links = TENANT_LINKS.get(name)
             if links:  # a row's own organisation: its first, surest link
                 found.append((name, organisation_of(source, links[0])))
     return found
 
 
-def _sources(clause: FromClause) -> Iterable[tuple[str, FromClause]]:
+def _tables(clause: FromClause) -> Iterable[tuple[str, FromClause]]:
     """Yield the tables (or their aliases) a FROM element reads, with their table names."""
     if isinstance(clause, Join):
-        yield from _sources(clause.left)
-        yield from _sources(clause.right)
+        yield from _tables(clause.left)
+        yield from _tables(clause.right)
     elif isinstance(clause, Alias) and isinstance(clause.element, TableClause):
         yield clause.element.name, clause
     elif isinstance(clause, TableClause):
         yield clause.name, clause
+
+
+def _subqueries(clause: FromClause) -> Iterable[Select[Any] | CompoundSelect[Any]]:
+    """Yield the selects behind a FROM element that is a subquery or CTE (also inside a join)."""
+    if isinstance(clause, Join):
+        yield from _subqueries(clause.left)
+        yield from _subqueries(clause.right)
+    elif isinstance(clause, AliasedReturnsRows) and isinstance(
+        clause.element, Select | CompoundSelect
+    ):
+        yield clause.element
+
+
+def _inner_selects(elements: Iterable[ClauseElement]) -> list[Select[Any]]:
+    """Return the selects nested in ``elements`` (scalar, ``IN``, ``EXISTS``), outermost only."""
+    found: list[Select[Any]] = []
+    stack = list(elements)
+    while stack:
+        element = stack.pop()
+        if isinstance(element, Select):
+            found.append(element)
+        elif isinstance(element, CompoundSelect):
+            found += [part for part in element.selects if isinstance(part, Select)]
+        else:
+            stack.extend(element.get_children())
+    return found
 
 
 def _has_aggregate(statement: Select[Any]) -> bool:
@@ -231,46 +262,77 @@ def _bare(shadow: Select[Any]) -> Select[Any]:
     return shadow
 
 
+def _every(expression: ColumnElement[Any]) -> ColumnElement[Any]:
+    """Return every distinct organisation of ``expression`` over a set of rows, comma-joined."""
+    return func.group_concat(expression.distinct())
+
+
+def _row_expressions(statement: Select[Any]) -> list[tuple[str, ColumnElement[Any]]]:
+    """Return the organisation expressions of one row of ``statement``, nested selects included.
+
+    A select nested in the columns, the WHERE or the HAVING (a scalar subquery, ``IN``,
+    ``EXISTS``) reads rows too: each becomes a correlated scalar subquery that returns every
+    organisation it reads, comma-joined, so the shadow checks it on the same row.
+    """
+    found = tenant_expressions(statement)
+    having = statement._having_criteria  # noqa: SLF001 - no public accessor
+    where = (statement.whereclause,) if statement.whereclause is not None else ()
+    for inner in _inner_selects((*statement.selected_columns, *where, *having)):
+        for name, expression in _row_expressions(inner):
+            reads = _bare(inner.with_only_columns(_every(expression), maintain_column_froms=True))
+            reads._group_by_clauses = ()  # noqa: SLF001 - every row the inner select reads
+            reads._having_criteria = ()  # noqa: SLF001
+            found.append((name, reads.order_by(None).limit(None).offset(None).scalar_subquery()))
+    return found
+
+
 def shadow_of(statement: Select[Any]) -> tuple[list[str], Select[Any]] | None:
-    """Return the shadow of a select: the organisation of each row it would read.
+    """Return the shadow of a select: the organisations of the rows it would read.
 
     The shadow keeps the FROM, WHERE, order, limit and offset, so it reads the same rows. A
-    grouped select reads the lowest and highest organisation per group; a select that
-    aggregates without grouping reads every row the aggregate counts. ``None`` when the select
-    reads no linked table.
+    grouped select reads every organisation per group; a select that aggregates without
+    grouping, or reads distinct rows with a limit, reads every row it may count. ``None`` when
+    the select reads no linked table.
     """
-    expressions = tenant_expressions(statement)
+    expressions = _row_expressions(statement)
     if not expressions:
         return None
     names = [name for name, _ in expressions]
     if statement._group_by_clauses:  # noqa: SLF001 - no public accessor
-        columns: list[ColumnElement[Any]] = []
-        for _, expression in expressions:
-            columns += [func.min(expression), func.max(expression)]
-        names = [n for n in names for _ in range(2)]
+        columns = [_every(expression) for _, expression in expressions]
         shadow = _bare(statement.with_only_columns(*columns, maintain_column_froms=True))
         return names, shadow.order_by(None).limit(None).offset(None)
     shadow = _bare(
         statement.with_only_columns(*(e for _, e in expressions), maintain_column_froms=True)
     )
-    if _has_aggregate(statement):
+    if _has_aggregate(statement) or statement._distinct:  # noqa: SLF001 - no public accessor
         shadow = shadow.order_by(None).limit(None).offset(None).distinct()
     return names, shadow
 
 
+def _ids(value: Any) -> list[int]:
+    """Return the organisation ids in one shadow value: an id, a comma-joined list or none."""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [int(part) for part in value.split(",") if part]
+    return [int(value)]
+
+
 def _check(guard: TenantGuard, operation: str, found: Iterable[tuple[str, Any]]) -> None:
-    """Refuse when one of the ``(table, organisation id)`` pairs is not admitted."""
-    for table, organisation_id in found:
-        if organisation_id is None:
-            continue
-        if not guard.admits(int(organisation_id)):
-            log.warning(
-                "tenancy.boundary",
-                table=table,
-                context=guard.context.kind.value,
-                operation=operation,
-            )
-            raise guard.refuse(table, operation)
+    """Refuse when one of the ``(table, organisation ids)`` pairs is not admitted."""
+    for table, value in found:
+        for organisation_id in _ids(value):
+            if not guard.admits(organisation_id):
+                _refuse(guard, table, operation)
+
+
+def _refuse(guard: TenantGuard, table: str, operation: str) -> NoReturn:
+    """Log the breach and raise ``tenant_boundary``."""
+    log.warning(
+        "tenancy.boundary", table=table, context=guard.context.kind.value, operation=operation
+    )
+    raise guard.refuse(table, operation)
 
 
 def _run(session: Session, statement: Any, parameters: Any = None) -> Sequence[Any]:
@@ -302,7 +364,7 @@ def _organisation_of_value(
     parent = _TABLES[link.referred]
     rows = _run(
         session,
-        select(organisation_of(parent, TENANT_LINKS[link.referred][0]))
+        _own_organisation(parent)
         .where(*(parent.c[t] == v for t, v in zip(link.targets, values, strict=True)))
         .limit(1),
     )
@@ -328,11 +390,17 @@ def _values(statement: Insert | Update, parameters: Any) -> list[Mapping[str, An
         for row in multi:
             if isinstance(row, Mapping):
                 rows.append({_name(k): _plain(v) for k, v in row.items()})
-    if isinstance(parameters, Mapping):
-        rows.append(dict(parameters))
-    elif isinstance(parameters, Sequence) and not isinstance(parameters, str | bytes):
-        rows += [dict(p) for p in parameters if isinstance(p, Mapping)]
+    rows += _parameter_rows(parameters)
     return rows
+
+
+def _parameter_rows(parameters: Any) -> list[Mapping[str, Any]]:
+    """Return the parameters of a statement as a list of rows (one for a single execute)."""
+    if isinstance(parameters, Mapping):
+        return [dict(parameters)]
+    if isinstance(parameters, Sequence) and not isinstance(parameters, str | bytes):
+        return [dict(p) for p in parameters if isinstance(p, Mapping)]
+    return []
 
 
 def _name(key: Any) -> str:
@@ -354,59 +422,52 @@ def _check_values(
     _check(guard, "write", found)
 
 
-def _check_dml(state: ORMExecuteState, guard: TenantGuard) -> None:
-    """Check the rows an update or delete hits and the organisation its values point at."""
-    statement: Update | Delete = state.statement  # type: ignore[assignment]
+def _check_dml(
+    session: Session, guard: TenantGuard, statement: Update | Delete, parameters: Any
+) -> None:
+    """Check the rows an update or delete hits and the organisation its values point at.
+
+    With a list of parameter rows (an executemany, or an ORM bulk statement by primary key)
+    the rows are hit one parameter row at a time.
+    """
     table = statement.table
     if not isinstance(table, Table) or table.name not in TENANT_LINKS:
         return
-    where = statement.whereclause
-    hit = select(organisation_of(table, TENANT_LINKS[table.name][0])).select_from(table)
-    parameters = state.parameters
-    if where is not None:
-        hit = hit.where(where)
-    elif isinstance(parameters, Sequence) and parameters:
-        return _check_bulk_by_key(state, guard, table)
-    given = parameters if isinstance(parameters, Mapping) else None
-    rows = _run(state.session, hit.distinct(), given)
-    _check(guard, "write", ((table.name, value) for row in rows for value in row))
-    if isinstance(statement, Update):
-        _check_values(state.session, guard, table, _values(statement, None))
-    return None
-
-
-def _check_bulk_by_key(state: ORMExecuteState, guard: TenantGuard, table: Table) -> None:
-    """Check an ORM bulk update or delete by primary key (a list of rows as parameters)."""
+    rows = _parameter_rows(parameters)
+    many = not isinstance(parameters, Mapping) and bool(rows)
     keys = [c.name for c in table.primary_key.columns]
-    rows: list[Mapping[str, Any]] = [p for p in state.parameters if isinstance(p, Mapping)]  # type: ignore[union-attr]
-    for row in rows:
-        if not all(k in row for k in keys):
-            continue
-        hit = (
-            select(organisation_of(table, TENANT_LINKS[table.name][0]))
-            .select_from(table)
-            .where(*(table.c[k] == row[k] for k in keys))
-        )
-        found = _run(state.session, hit)
-        _check(guard, "write", ((table.name, v) for r in found for v in r))
-    _check_values(state.session, guard, table, rows)
+    for given in rows if many else [rows[0] if rows else {}]:
+        hit = _own_organisation(table)
+        if statement.whereclause is not None:
+            hit = hit.where(statement.whereclause)
+        elif many and all(k in given for k in keys):  # ORM bulk by primary key
+            hit = hit.where(*(table.c[k] == given[k] for k in keys))
+        found = _run(session, hit.distinct(), given or None)
+        _check(guard, "write", ((table.name, value) for row in found for value in row))
+    if isinstance(statement, Update):
+        _check_values(session, guard, table, _values(statement, parameters if many else None))
 
 
-def _check_select(state: ORMExecuteState, guard: TenantGuard) -> None:
-    """Run the shadow of a select (or of each part of a union) and check what it reads."""
-    statement = state.statement
-    parts: Sequence[Any] = (
-        statement.selects if isinstance(statement, CompoundSelect) else (statement,)
-    )
+def _check_select(
+    session: Session,
+    guard: TenantGuard,
+    statement: Select[Any] | CompoundSelect[Any],
+    parameters: Any,
+) -> None:
+    """Run the shadow of a select, each part of a union and each subquery in its FROM."""
+    parts = statement.selects if isinstance(statement, CompoundSelect) else (statement,)
+    given = parameters if isinstance(parameters, Mapping) else None
     for part in parts:
         if not isinstance(part, Select):
             continue
+        for clause in part.get_final_froms():
+            for inner in _subqueries(clause):
+                _check_select(session, guard, inner, given)
         shadow = shadow_of(part)
         if shadow is None:
             continue
         names, query = shadow
-        parameters = state.parameters if isinstance(state.parameters, Mapping) else None
-        rows = _run(state.session, query, parameters)
+        rows = _run(session, query, given)
         _check(guard, "read", ((names[i], value) for row in rows for i, value in enumerate(row)))
 
 
@@ -417,42 +478,46 @@ def _on_execute(state: ORMExecuteState) -> None:
     if guard is None or guard.is_platform or state.execution_options.get(SHADOW_OPTION):
         return
     _resolve(state.session, guard)
-    if state.is_select:
-        _check_select(state, guard)
-    elif state.is_update or state.is_delete:
-        _check_dml(state, guard)
-    elif state.is_insert:
-        statement: Insert = state.statement  # type: ignore[assignment]
-        table = statement.table
-        if isinstance(table, Table):
-            _check_values(state.session, guard, table, _values(statement, state.parameters))
+    statement = state.statement
+    if isinstance(statement, Select | CompoundSelect):
+        _check_select(state.session, guard, statement, state.parameters)
+    elif isinstance(statement, Update | Delete):
+        _check_dml(state.session, guard, statement, state.parameters)
+    elif isinstance(statement, Insert) and isinstance(statement.table, Table):
+        rows = _values(statement, state.parameters)
+        _check_values(state.session, guard, statement.table, rows)
+    elif isinstance(statement, TextClause):  # what it reads cannot be told: never in a request
+        _refuse(guard, "text", "read")
 
 
 @event.listens_for(Session, "after_flush")
 def _on_flush(session: Session, _context: UOWTransaction) -> None:
-    """Check every new row, and every row whose tenant columns changed, after a flush."""
+    """Check every row a flush wrote or deleted against the tenant guard.
+
+    A new row by the organisation it points at; a changed or deleted row by the organisation
+    it belonged to (a row loaded under ``platform_work()`` and changed outside it is caught
+    here), and a changed row also by the one it points at now.
+    """
     guard = current_guard()
     if guard is None or guard.is_platform:
         return
     _resolve(session, guard)
-    for instance in list(session.new) + list(session.dirty):
+    for instance in [*session.new, *session.dirty, *session.deleted]:
         table = getattr(type(instance), "__table__", None)
         if not isinstance(table, Table):
             continue
-        links = TENANT_LINKS.get(table.name, ())
         mapper = type(instance).__mapper__
         found: list[tuple[str, int | None]] = []
-        for link in links:
+        for link in TENANT_LINKS.get(table.name, ()):
             keys = [mapper.get_property_by_column(table.c[c]).key for c in link.columns]
             histories = [get_history(instance, k) for k in keys]
-            if instance not in session.new and not any(h.has_changes() for h in histories):
-                continue
             now = {c: getattr(instance, k) for c, k in zip(link.columns, keys, strict=True)}
-            found.append((table.name, _organisation_of_value(session, link, now)))
             before = {
                 c: (h.deleted[0] if h.deleted else getattr(instance, k))
                 for c, k, h in zip(link.columns, keys, histories, strict=True)
             }
-            if before != now:
+            if instance not in session.deleted:
+                found.append((table.name, _organisation_of_value(session, link, now)))
+            if instance not in session.new and before != now or instance in session.deleted:
                 found.append((table.name, _organisation_of_value(session, link, before)))
         _check(guard, "write", found)

@@ -24,6 +24,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from app.domain.api_clients import ApiClient
 from app.domain.audit import ANONYMOUS_ACTOR
 from app.domain.authorization import Principal, Reach, reaches
 from app.domain.errors import DomainError, ErrorCode
@@ -66,6 +67,11 @@ class TenantContext:
     def for_organisations(cls, slugs: frozenset[str]) -> "TenantContext":
         """The context of the organisations ``slugs``; empty admits no organisation's row."""
         return cls(TenantKind.ORGANISATIONS, slugs)
+
+    @classmethod
+    def for_client(cls, client: ApiClient) -> "TenantContext":
+        """The context of a machine API client: its one organisation (ADR 0023)."""
+        return cls.for_organisations(frozenset({client.organisation}))
 
     @classmethod
     def for_principal(cls, principal: Principal) -> "TenantContext":

@@ -95,6 +95,14 @@ the write fails too, the same event goes to stdout in the format of this page. S
 puts bound values in an exception text (`hide_parameters` on every engine, ASVS V16.2.5), and
 the log processor cuts any `[parameters: …]` it still meets.
 
+`tenancy.boundary` (category `security`, outcome `denied`, reason `tenant_boundary`, detail
+`table:<table>,operation:read|write,context:unbound|organisations`, ADR 0138 point 6) is
+written when the second lock in the SQL adapter refused a row of another organisation: the
+statement did not run, the request answered as not found and the job failed. The actor is the
+person (OIDC subject) or API client the request was narrowed to, `anonymous` for a public
+page, `system` for a job. At most one per table, operation and context per window, through
+the same security log as the events above; no row, id or value is in it.
+
 ADR 0068 adds `integration.request` (category `system`): one per call to Webex or WxCC, at the
 level of the booking (or group, for the probe meeting) of the trace that made it. `outcome`
 success or failure, `reason` the error code (`rejected_400`, `unreachable`, ...), `booking_id`,

@@ -274,19 +274,15 @@ class PlatformSettingsStore:
         process, with every organisation's values; a request reads only its own from it.
         """
         with platform_work():
-            return await self._reload()
-
-    async def _reload(self) -> bool:
-        """Read the values for ``refresh``."""
-        async with self._uow.read() as tx:
-            version = await tx.settings_version()
-            if self._loaded and version == self.current.version:
-                return False
-            values = await tx.platform_settings()
-            expires = await tx.platform_setting_expiries()
-            organisations = await tx.organisation_settings()
-            ids = {o.slug: o.id for o in await tx.list_organisations(Scope(everything=True))}
-            secrets = await tx.platform_secrets()
-        self.current = PortalValues(version, values, expires, organisations, ids, secrets)
-        self._loaded = True
-        return True
+            async with self._uow.read() as tx:
+                version = await tx.settings_version()
+                if self._loaded and version == self.current.version:
+                    return False
+                values = await tx.platform_settings()
+                expires = await tx.platform_setting_expiries()
+                organisations = await tx.organisation_settings()
+                ids = {o.slug: o.id for o in await tx.list_organisations(Scope(everything=True))}
+                secrets = await tx.platform_secrets()
+            self.current = PortalValues(version, values, expires, organisations, ids, secrets)
+            self._loaded = True
+            return True

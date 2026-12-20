@@ -2,7 +2,7 @@
 
 Every request also runs in its own tenant context (ADR 0138 point 6), unbound until an admin
 route or the machine API narrows it; the rows the second lock refused are written as security
-audit events when the request is over (``app.state.tenant_audit``).
+events when the request is over (``app.state.security_log``).
 
 Each request gets a fresh trace id, so its log lines and the audit events it writes share one
 ``trace.id``. An incoming ``traceparent`` is ignored on purpose: a public client could
@@ -18,14 +18,18 @@ route.
 
 from time import perf_counter
 
+import structlog
 from fastapi import Request
 from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.domain.event_context import bind_level, trace_scope
 from app.domain.scheduling import is_slug
+from app.domain.security_log import record_breaches
 from app.domain.tenant_context import tenant_scope
 from app.logging import tracer
+
+log = structlog.get_logger()
 
 
 class TraceMiddleware:
@@ -54,9 +58,12 @@ class TraceMiddleware:
                 await self.app(scope, receive, send_traced)
             finally:
                 # ADR 0138 point 6: the rows the second lock refused become security events.
-                audit = getattr(getattr(scope.get("app"), "state", None), "tenant_audit", None)
-                if audit is not None:
-                    await audit.record(guard)
+                security = getattr(getattr(scope.get("app"), "state", None), "security_log", None)
+                if guard.breaches and security is not None:
+                    try:
+                        await record_breaches(guard, security)
+                    except Exception as exc:  # the answer is sent; the stdout line remains
+                        log.warning("security_log.failed", error=type(exc).__name__)
                 route = scope.get("route")
                 tracer.trace(
                     "http.request",

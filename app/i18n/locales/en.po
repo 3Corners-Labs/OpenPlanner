@@ -4204,10 +4204,7 @@ msgstr "Too many requests"
 msgid "audit.event.request_rejected"
 msgstr "Request refused"
 
-msgid "audit.event.tenancy_audit_failed"
-msgstr "Boundary event not recorded"
-
-msgid "audit.event.tenancy_boundary"
+msgid "log.event.tenancy.boundary"
 msgstr "Organisation boundary enforced"
 
 msgid "audit.event.token_rejected"

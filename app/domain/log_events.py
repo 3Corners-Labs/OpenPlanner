@@ -2583,16 +2583,6 @@ _AUDIT = (
         "Renew or replace the certificate (*Certificate* in the portal, or the host's own proxy).",
     ),
     _e(
-        "tenancy.audit_failed",
-        _SYS,
-        "error",
-        "error",
-        "A refused row could not be written to the security audit: {error}.",
-        "The second lock refused a row (ADR 0138 point 6), but its audit event failed; the "
-        "`tenancy.boundary` line on stdout still says what was refused.",
-        "Check that the database accepts writes (System status).",
-    ),
-    _e(
         "tenancy.boundary",
         _SEC,
         "warning outcome",

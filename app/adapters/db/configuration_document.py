@@ -66,14 +66,6 @@ class _Transaction(Protocol):
 
     async def bump_settings_version(self) -> int: ...
 
-    async def _read_configuration(
-        self,
-        now: datetime,
-        locked_settings: frozenset[str],
-        *,
-        secrets: bool,
-    ) -> ConfigurationSnapshot: ...
-
 
 def _present(children: dict[str, tuple[Entity, ...]]) -> dict[str, tuple[Entity, ...]]:
     """Return the collections that hold something: an absent one is untouched by a document."""
@@ -109,73 +101,63 @@ class ConfigurationDocumentQueries:
         domain before anything leaves; the changes of a plan are written under the lock.
         """
         with platform_work():
-            return await self._read_configuration(now, locked_settings, secrets=secrets)
-
-    async def _read_configuration(
-        self: _Transaction,
-        now: datetime,
-        locked_settings: frozenset[str],
-        *,
-        secrets: bool,
-    ) -> ConfigurationSnapshot:
-        """Read the tree of ``read_configuration``."""
-        session = self._session
-        box = self._box if secrets else None
-        platform = await config_platform.read_platform(session, box)
-        alerts = await config_alerts.read_alert_targets(session)
-        organisations = await config_organisation.read_organisations(session, box)
-        providers = await config_login.read_identity_providers(session, box)
-        channels = await config_channels.read_channels(session, box)
-        by_organisation, by_group = await config_scenarios.read_scenarios(session)
-        groups = await config_group.read_groups(session)
-        catalogue, unaddressable, hidden_names = await config_flows.read_catalogue(session)
-        flows = await config_flows.read_flows(session)
-        clients = await config_clients.read_api_clients(session, box)
-        platform = replace(
-            platform,
-            children=_present({**platform.children, "alert_targets": alerts.get(None, ())}),
-        )
-        tree: list[Entity] = []
-        for slug, organisation in organisations.items():
-            own_groups = tuple(
-                replace(
-                    group,
-                    children=_present(
-                        {
-                            **group.children,
-                            "closure_scenarios": by_group.get((slug, group.key[0]), ()),
-                            **flows.get((slug, group.key[0]), {}),
-                        }
-                    ),
-                )
-                for group in groups.get(slug, ())
+            session = self._session
+            box = self._box if secrets else None
+            platform = await config_platform.read_platform(session, box)
+            alerts = await config_alerts.read_alert_targets(session)
+            organisations = await config_organisation.read_organisations(session, box)
+            providers = await config_login.read_identity_providers(session, box)
+            channels = await config_channels.read_channels(session, box)
+            by_organisation, by_group = await config_scenarios.read_scenarios(session)
+            groups = await config_group.read_groups(session)
+            catalogue, unaddressable, hidden_names = await config_flows.read_catalogue(session)
+            flows = await config_flows.read_flows(session)
+            clients = await config_clients.read_api_clients(session, box)
+            platform = replace(
+                platform,
+                children=_present({**platform.children, "alert_targets": alerts.get(None, ())}),
             )
-            children = {
-                **organisation.children,
-                **channels.get(slug, {}),
-                "identity_providers": providers.get(slug, ()),
-                "closure_scenarios": by_organisation.get(slug, ()),
-                "alert_targets": alerts.get(slug, ()),
-                **catalogue.get(slug, {}),
-                "groups": own_groups,
-            }
-            tree.append(replace(organisation, children=_present(children)))
-        root = Entity(
-            "installation",
-            children=_present(
-                {"platform": (platform,), "organisations": tuple(tree), "api_clients": clients}
-            ),
-        )
-        usage = await read_usage(session, now, locked_settings)
-        usage = replace(usage, unaddressable=unaddressable, hidden_pool_names=hidden_names)
-        return ConfigurationSnapshot(
-            root,
-            usage,
-            await self.settings_version(),
-            secrets_available=box is not None,
-            settings=await self.platform_settings(),
-            retired_suffixes=tuple(s.suffix for s in await self.retired_login_suffixes()),
-        )
+            tree: list[Entity] = []
+            for slug, organisation in organisations.items():
+                own_groups = tuple(
+                    replace(
+                        group,
+                        children=_present(
+                            {
+                                **group.children,
+                                "closure_scenarios": by_group.get((slug, group.key[0]), ()),
+                                **flows.get((slug, group.key[0]), {}),
+                            }
+                        ),
+                    )
+                    for group in groups.get(slug, ())
+                )
+                children = {
+                    **organisation.children,
+                    **channels.get(slug, {}),
+                    "identity_providers": providers.get(slug, ()),
+                    "closure_scenarios": by_organisation.get(slug, ()),
+                    "alert_targets": alerts.get(slug, ()),
+                    **catalogue.get(slug, {}),
+                    "groups": own_groups,
+                }
+                tree.append(replace(organisation, children=_present(children)))
+            root = Entity(
+                "installation",
+                children=_present(
+                    {"platform": (platform,), "organisations": tuple(tree), "api_clients": clients}
+                ),
+            )
+            usage = await read_usage(session, now, locked_settings)
+            usage = replace(usage, unaddressable=unaddressable, hidden_pool_names=hidden_names)
+            return ConfigurationSnapshot(
+                root,
+                usage,
+                await self.settings_version(),
+                secrets_available=box is not None,
+                settings=await self.platform_settings(),
+                retired_suffixes=tuple(s.suffix for s in await self.retired_login_suffixes()),
+            )
 
     async def apply_configuration(self: _Transaction, changes: Sequence[Change]) -> int:
         """Write the changes in order; return the new settings version.

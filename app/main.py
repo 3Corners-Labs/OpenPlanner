@@ -54,7 +54,6 @@ from app.adapters.releases import update_service
 from app.adapters.senders import configured_senders, fallback_sender
 from app.adapters.signing_keys import EcSigningKeys
 from app.adapters.staff_addresses import StoredAddresses
-from app.adapters.tenant_audit import TenantAudit
 from app.adapters.vendored_files import STATIC_VENDOR, VendoredFile
 from app.admin.display_routes import router as display_router
 from app.admin.reviewed_documents import ReviewedDocuments
@@ -519,7 +518,6 @@ def create_app(
         )
         install_webhook_ledger(app, uow, clock, live)  # ADR 0124 point 10: the gate's ledger
         app.state.booking_service = booking_service(uow, clock, settings, app.state.live_settings)
-        app.state.tenant_audit = TenantAudit(uow, clock)  # ADR 0138 point 6: refused rows
         # ADR 0023 step 2: a bot's change request, confirmed by the participant.
         previous_key = management_token_key_previous(settings)
         app.state.change_request_service = ChangeRequestService(

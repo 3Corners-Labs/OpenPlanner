@@ -15,6 +15,7 @@ raw code.
 """
 
 LOG_EVENT_LABELS: dict[str, str] = {
+    "tenancy.boundary": "log.event.tenancy.boundary",
     "proxy.line": "log.event.proxy.line",
     "proxy.security": "log.event.proxy.security",
     "alert.delivery_failed": "log.event.alert.delivery_failed",

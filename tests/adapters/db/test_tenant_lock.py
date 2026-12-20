@@ -8,17 +8,29 @@ purpose, the way a missed ``Scope`` filter would, and expects the lock to refuse
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy import (
+    bindparam,
+    delete,
+    exists,
+    func,
+    insert,
+    select,
+    text,
+    union_all,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+from sqlalchemy.sql.selectable import ScalarSelect
 
 from app.adapters.db.models import (
     ClosureNoticeRow,
     ClosureRow,
     GroupRow,
     OrganisationRow,
+    PlatformSettingRow,
 )
 from app.adapters.db.seed import seed_demo
-from app.adapters.db.tenant_lock import TENANT_LINKS, UNLINKED, shadow_of
+from app.adapters.db.tenant_lock import TENANT_LINKS, UNLINKED
 from app.domain.errors import ErrorCode
 from app.domain.tenant_context import (
     TenantBoundaryError,
@@ -66,11 +78,6 @@ def test_every_table_belongs_to_an_organisation_or_says_why_not() -> None:
 def test_every_table_with_personal_data_is_linked() -> None:
     for table in ("bookings", "request_personal_data", "call_messages", "booking_events"):
         assert table in TENANT_LINKS
-
-
-def test_a_row_is_read_by_its_own_organisation_first() -> None:
-    assert TENANT_LINKS["bookings"][0].referred == "groups"
-    assert TENANT_LINKS["groups"][0].referred == "organisations"
 
 
 async def test_without_a_request_or_job_nothing_is_checked(seeded: AsyncEngine) -> None:
@@ -143,7 +150,7 @@ async def test_a_child_row_is_checked_through_its_parent(seeded: AsyncEngine) ->
     assert refused.value.breach.table == "closure_notices"
 
 
-async def test_an_aggregate_counts_only_admitted_rows(seeded: AsyncEngine) -> None:
+async def test_an_unfiltered_aggregate_or_grouping_is_refused(seeded: AsyncEngine) -> None:
     with tenant_scope(ONLY_DEMO):
         async with AsyncSession(seeded) as session:
             own = await session.scalar(
@@ -263,8 +270,97 @@ async def test_an_organisations_context_without_rows_admits_nothing(seeded: Asyn
     assert rows == []
 
 
-def test_a_select_of_unlinked_tables_has_no_shadow() -> None:
-    from app.adapters.db.models import PlatformSettingRow
+async def test_a_table_of_the_installation_is_read_in_any_context(seeded: AsyncEngine) -> None:
+    with tenant_scope(ONLY_DEMO) as guard:
+        async with AsyncSession(seeded) as session:
+            await session.execute(select(PlatformSettingRow))
 
-    assert shadow_of(select(PlatformSettingRow)) is None
-    assert shadow_of(select(GroupRow)) is not None
+    assert guard.breaches == []
+
+
+async def test_a_subquery_or_cte_in_the_from_is_checked(seeded: AsyncEngine) -> None:
+    own = select(ClosureRow.group_id).where(ClosureRow.group_id == 1).subquery()
+    every = select(ClosureRow.group_id).subquery()
+    union = union_all(select(ClosureRow.id), select(ClosureRow.id)).subquery()
+    with tenant_scope(ONLY_DEMO):
+        async with AsyncSession(seeded) as session:
+            kept = (await session.execute(select(own.c.group_id))).scalars().all()
+            for query in (
+                select(every.c.group_id),
+                select(func.count()).select_from(union),
+                select(select(ClosureRow.id).cte().c.id),
+            ):
+                with pytest.raises(TenantBoundaryError):
+                    await session.execute(query)
+
+    assert kept == [1]
+
+
+async def test_a_subquery_in_the_columns_or_the_where_is_checked(seeded: AsyncEngine) -> None:
+    def notices(closure: int | None) -> ScalarSelect[int]:
+        query = select(func.count()).select_from(ClosureNoticeRow)
+        if closure is not None:
+            query = query.where(ClosureNoticeRow.closure_id == closure)
+        return query.scalar_subquery()
+
+    own_group = select(GroupRow.slug).where(GroupRow.id == 1)
+    with tenant_scope(ONLY_DEMO):
+        async with AsyncSession(seeded) as session:
+            kept = (await session.execute(own_group.add_columns(notices(1)))).all()
+            with pytest.raises(TenantBoundaryError):
+                await session.execute(own_group.add_columns(notices(None)))
+            with pytest.raises(TenantBoundaryError):
+                await session.execute(own_group.where(exists().where(ClosureRow.group_id == 2)))
+            with pytest.raises(TenantBoundaryError):
+                await session.execute(own_group.where(GroupRow.id.in_(select(ClosureRow.group_id))))
+
+    assert kept == [("demo", 1)]
+
+
+async def test_distinct_rows_with_a_limit_are_checked_over_every_row(seeded: AsyncEngine) -> None:
+    with tenant_scope(ONLY_DEMO):
+        async with AsyncSession(seeded) as session:
+            with pytest.raises(TenantBoundaryError):
+                await session.execute(select(ClosureRow.starts_at).distinct().limit(1))
+
+
+async def test_deleting_a_row_of_another_organisation_is_refused(seeded: AsyncEngine) -> None:
+    with tenant_scope(ONLY_DEMO):
+        async with AsyncSession(seeded) as session:
+            with platform_work():
+                closure = await session.get(ClosureNoticeRow, (2, "nl"))
+            assert closure is not None
+            await session.delete(closure)
+            with pytest.raises(TenantBoundaryError) as refused:
+                await session.commit()
+
+    assert refused.value.breach.table == "closure_notices"
+    async with AsyncSession(seeded) as session:
+        assert await session.scalar(select(func.count()).select_from(ClosureNoticeRow)) == 2
+
+
+async def test_text_sql_is_refused_in_a_request(seeded: AsyncEngine) -> None:
+    with tenant_scope(ONLY_DEMO):
+        async with AsyncSession(seeded) as session:
+            with pytest.raises(TenantBoundaryError) as refused:
+                await session.execute(text("SELECT slug FROM groups"))
+
+    assert refused.value.breach.table == "text"
+
+
+async def test_an_update_with_a_list_of_parameters_is_checked_per_row(
+    seeded: AsyncEngine,
+) -> None:
+    table = ClosureRow.__table__
+    statement = update(table).where(table.c.id == bindparam("cid")).values(ends_at=AT)
+    with tenant_scope(ONLY_DEMO):
+        async with AsyncSession(seeded) as session:
+            async with session.begin():
+                await session.execute(statement, [{"cid": 1}])
+            with pytest.raises(TenantBoundaryError):
+                async with session.begin():
+                    await session.execute(statement, [{"cid": 1}, {"cid": 2}])
+
+    async with AsyncSession(seeded) as session:
+        ends = dict((await session.execute(select(ClosureRow.id, ClosureRow.ends_at))).all())
+    assert ends == {1: AT, 2: None}

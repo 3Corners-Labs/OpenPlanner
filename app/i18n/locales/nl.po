@@ -4204,10 +4204,7 @@ msgstr "Te veel verzoeken"
 msgid "audit.event.request_rejected"
 msgstr "Verzoek geweigerd"
 
-msgid "audit.event.tenancy_audit_failed"
-msgstr "Grensmelding niet vastgelegd"
-
-msgid "audit.event.tenancy_boundary"
+msgid "log.event.tenancy.boundary"
 msgstr "Grens tussen organisaties bewaakt"
 
 msgid "audit.event.token_rejected"

@@ -35,7 +35,6 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, Query, Request
 from starlette.responses import HTMLResponse, Response
 
-from app.adapters.tenant_audit import BOUNDARY_ACTION
 from app.admin.authz import AdminContext, RequirePermission, admin_service, can_function
 from app.admin.forms import (
     Option,
@@ -226,9 +225,6 @@ EVENT_LABELS: dict[str, str] = {
     REQUEST_REJECTED: "audit.event.request_rejected",
     TOKEN_REJECTED: "audit.event.token_rejected",
     DATABASE_ERROR: "audit.event.database_error",
-    # ADR 0138 point 6: the second lock refused a row, or could not record that it did.
-    BOUNDARY_ACTION: "audit.event.tenancy_boundary",
-    "tenancy.audit_failed": "audit.event.tenancy_audit_failed",
     # Diagnostic mode (ADR 0040, part 4).
     "job.run": "audit.event.job_run",
     BRAKE_EVENT: "audit.event.diagnostics_brake",

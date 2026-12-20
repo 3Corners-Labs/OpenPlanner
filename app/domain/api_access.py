@@ -59,7 +59,7 @@ from app.domain.lookups import group_summary_by_slug
 from app.domain.organisations import organisation_by_slug
 from app.domain.ports import Clock, Transaction, UnitOfWork
 from app.domain.scheduling import GroupSummary, Organisation
-from app.domain.tenant_context import TenantContext, narrow_tenant, platform_work
+from app.domain.tenant_context import platform_work
 
 TOKEN_EVENT = "api.token"  # noqa: S105  # nosec B105 - an audit action, not a secret
 """Audit action of a token request (success or refusal)."""
@@ -386,10 +386,6 @@ class ApiAccessService:
             client = await tx.get_api_client(stored.client_id)
         if client is None or now >= stored.expires_at:
             raise ApiAuthError("invalid_token", "expired")
-        # ADR 0138 point 6: a client acts for its one organisation; the second lock holds it there.
-        narrow_tenant(
-            TenantContext.for_organisations(frozenset({client.organisation})), client.client_id
-        )
         try:
             _ensure_usable(client, address)
         except ApiAuthError as error:
