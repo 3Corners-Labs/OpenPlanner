@@ -459,7 +459,7 @@ edge_checks() { # redirect, machine paths, body limit, non-root, standards: the 
 # The provider of pass 3 (ADR 0126): it answers every request with 200 and the Cookie,
 # X-Forwarded-For (ADR 0129) and X-Forwarded-Port headers it was given, sets every header an
 # answer must not get through to the browser, and prints each path it serves. It runs in web's
-# image on the edge network as idp-probe:8080.
+# image on the edge network at a fixed address (idp_probe_address), also known to web as idp-probe.
 idp_probe_code='
 import http.server, json
 FORGED = [
@@ -526,10 +526,16 @@ print("reachable" if asyncio.run(directory.reachable()) else "unreachable")
 # The headers the route drops, read from where they are written (deploy/proxy/idp.caddy).
 dropped_headers="$(sed -n 's/^[[:space:]]*header_down -\([^[:space:]]*\)$/\1/p' deploy/proxy/idp.caddy)"
 
-start_idp_probe() { # the provider of pass 3, on the edge network as idp-probe:8080
+# A fixed address below .8, which docker-compose.yml keeps for its own (.2 to .4) and this script
+# for Pebble (.5): the proxy refuses a name in IDP_UPSTREAM (ADR 0125 step 3).
+# not a pin: a fixed IPv4 address, not a version
+idp_probe_address=172.31.240.6
+
+start_idp_probe() { # the provider of pass 3, on the edge network at $idp_probe_address:8080
   image="$(docker inspect -f '{{.Config.Image}}' "$(compose ps -q web)")"
   docker rm -f "$project-idp-probe" >/dev/null 2>&1 || true
-  docker run -d --rm --name "$project-idp-probe" --network "${project}_edge" --network-alias idp-probe \
+  docker run -d --rm --name "$project-idp-probe" --network "${project}_edge" --ip "$idp_probe_address" \
+    --network-alias idp-probe \
     --entrypoint python "$image" -I -c "$idp_probe_code" >/dev/null
 }
 
@@ -869,7 +875,7 @@ echo "pass 2 ok: own certificate from files, redirect, body limit, non-root, TLS
 # leads to a probe that answers like a hostile provider.
 unset PROXY_CERT_FILE PROXY_KEY_FILE
 start_idp_probe
-export PROXY_INTERNAL=true PROXY_IDP_UPSTREAM=idp-probe:8080
+export PROXY_INTERNAL=true PROXY_IDP_UPSTREAM="$idp_probe_address:8080"
 compose up -d --force-recreate --wait proxy
 wait_for_proxy
 issuer | grep -q 'Caddy Local Authority' || fail "the internal authority did not issue the certificate ($(issuer))"

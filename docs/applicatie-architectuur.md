@@ -2007,8 +2007,6 @@ Wat na `v0.7.0-rc.27` nog openstaat, zoals `docs/adr-status.md` en de ADR's het 
 - De proxy als beveiligingsschil (ADR 0129): een WAF met Coraza
   en de Core Rule Set (stap 4) en een publiek adres per organisatie (stap 5). ADR 0126, stap 2: de
   testhost neemt de release en zet de console op de loopback.
-- De proxy weigert een naam in `WEB_UPSTREAM` en `IDP_UPSTREAM` en schrapt de terugval op
-  `web:8000`, een minor na de release met de vaste adressen (ADR 0125, stap 3).
 - Hosting: de eerste echte run op OpenStack en STACKIT (`docs/openstack.md`, `docs/stackit.md`) en
   de pre-pentest-oefening op een extern gehoste beta, met de resultaten in die documenten.
 - Eilanden op pagina's: browsertests en regels voor `live-region.js` (ADR 0118).
