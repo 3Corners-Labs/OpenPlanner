@@ -53,6 +53,7 @@ from app.domain.connection_health import (
 from app.domain.contact_center import ContactCenterKind, ContactCenterTaskRef, TaskKind
 from app.domain.contact_center_provisioning import ProvisionedObject
 from app.domain.contacts import ContactBlock
+from app.domain.data_migrations import DataMigrationProgress
 from app.domain.db_load import LoadCell
 from app.domain.diagnostic_mode import DiagnosticMode
 from app.domain.direct_queue import DirectCall
@@ -187,6 +188,7 @@ class State:
     release_check: ReleaseCheck | None = None
     running_versions: list[RunningVersion] = field(default_factory=list)
     release_listing: list[ListedRelease] = field(default_factory=list)
+    data_migrations: list[DataMigrationProgress] = field(default_factory=list)
     certificate_check: CertificateCheck | None = None
     instance_id: str | None = None
     probe_nonce: tuple[str, datetime] | None = None
@@ -1967,6 +1969,15 @@ class InMemoryTransaction(ServiceRequestStore):
     async def add_running_version(self, running: RunningVersion) -> RunningVersion:
         self.state.running_versions.append(running)
         return running
+
+    async def data_migration_progress(self) -> list[DataMigrationProgress]:
+        return sorted(self.state.data_migrations, key=lambda row: row.name)
+
+    async def save_data_migration(self, progress: DataMigrationProgress) -> None:
+        rows = self.state.data_migrations
+        for position, row in enumerate(rows):
+            if row.name == progress.name:
+                rows[position] = progress
 
     async def get_certificate_check(self) -> CertificateCheck | None:
         return self.state.certificate_check

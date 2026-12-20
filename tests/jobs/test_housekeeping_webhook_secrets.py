@@ -149,3 +149,30 @@ async def test_the_sweep_also_drops_the_previous_secret_of_a_webex_connection() 
     held = await webex.webhook_secrets(1)
     assert held is not None
     assert held.previous is None
+
+
+class _FailingConnections(FakeContactCenterConnections):
+    """A contact-center store whose sweep fails."""
+
+    async def drop_expired_previous(self, *_: object) -> int:
+        raise RuntimeError("database locked")
+
+
+async def test_a_failing_store_does_not_keep_the_other_from_being_swept() -> None:
+    state = State()
+    state.organisations |= {1: Organisation(1, "Demo", "demo")}
+    clock = FixedClock(NOW)
+    webex = FakeWebexConnections()
+    await webex.save(1, WebexConnectionChange("client", client_secret="s", refresh_token="r"), NOW)
+    await webex.rotate_webhook_secret(1, NOW)
+    clock.advance(OVERLAP + timedelta(minutes=1))
+    sweep = PreviousSecretSweep(
+        InMemoryUnitOfWork(state), clock, _FailingConnections(), lambda: OVERLAP, webex
+    )
+
+    with pytest.raises(RuntimeError, match="database locked"):
+        await sweep.run()
+
+    held = await webex.webhook_secrets(1)
+    assert held is not None
+    assert held.previous is None

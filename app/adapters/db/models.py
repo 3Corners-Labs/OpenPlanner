@@ -1174,6 +1174,23 @@ class UsageBackfillRow(Base):
     )
 
 
+class DataMigrationRow(Base):
+    """The progress of one long data migration (ADR 0116 point 8): counts and a code only."""
+
+    __tablename__ = "data_migrations"
+
+    name: Mapped[str] = mapped_column(String(64), primary_key=True)
+    state: Mapped[str] = mapped_column(String(16), server_default=text("'pending'"))
+    done: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    total: Mapped[int | None] = mapped_column(Integer)
+    error: Mapped[str] = mapped_column(String(64), server_default=text("''"))
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+    __table_args__ = (CheckConstraint("state IN ('pending', 'done', 'failed')", name="state"),)
+
+
 class CallStatusRow(Base):
     """The aggregated meeting and work item state of a booking (ADR 0010)."""
 

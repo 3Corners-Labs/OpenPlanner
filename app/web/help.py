@@ -122,6 +122,7 @@ TOPICS = (
         "organisation-skills-capacity",
         (
             "/admin/organisations/{org}/skills",
+            "/admin/organisations/{org}/skills/chain",
             "/admin/organisations/{org}/skills/{skill_id}",
             "/admin/organisations/{org}/skills/{skill_id}/archive",
             "/admin/organisations/{org}/capacity/{pool_id}",

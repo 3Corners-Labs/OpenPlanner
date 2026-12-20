@@ -4483,6 +4483,36 @@ msgstr "Integrations"
 msgid "admin.updates.history"
 msgstr "History"
 
+msgid "admin.updates.data.heading"
+msgstr "Data migrations"
+
+msgid "admin.updates.data.lead"
+msgstr "After an update the worker finishes these data steps in the background, in small batches. A later update that builds on one waits until it is done."
+
+msgid "admin.updates.data.name"
+msgstr "Step"
+
+msgid "admin.updates.data.state"
+msgstr "State"
+
+msgid "admin.updates.data.progress"
+msgstr "Progress"
+
+msgid "admin.updates.data.state.pending"
+msgstr "Running"
+
+msgid "admin.updates.data.state.failed"
+msgstr "Failed, tried again automatically"
+
+msgid "admin.updates.data.count"
+msgstr "{done} of {total} rows ({percent} %)"
+
+msgid "admin.updates.data.count_unknown"
+msgstr "{done} rows so far"
+
+msgid "admin.updates.data.error"
+msgstr "Last error: {code}"
+
 msgid "admin.updates.versions"
 msgstr "From → to"
 
@@ -6805,6 +6835,12 @@ msgstr "Minutes between two version checks"
 msgid "settings.field.update_stalled_minutes.label"
 msgstr "Minutes before a silent update is ended"
 
+msgid "settings.field.data_migration_batch_rows.label"
+msgstr "Rows per data migration batch"
+
+msgid "settings.field.data_migration_retry_minutes.label"
+msgstr "Minutes before a failed data migration is retried"
+
 msgid "settings.field.update_line.label"
 msgstr "Follow one minor only (X.Y)"
 
@@ -7469,6 +7505,27 @@ msgstr "Failed"
 
 msgid "admin.booking.retry"
 msgstr "Try again"
+
+msgid "admin.booking.gap.not_a_video_call"
+msgstr "This appointment belongs to a service without a video call: no meeting is made."
+
+msgid "admin.booking.gap.no_video_host"
+msgstr "There is no meeting because this group has no Webex host. Enter the Webex host (email address) in the group's integration, then plan the task below again."
+
+msgid "admin.booking.gap.no_provider"
+msgstr "There is no meeting because there is no Webex connection to make it with: the organisation has none of its own and the installation has no Service App. Set up one of them and plan the task below again."
+
+msgid "admin.booking.gap.job_pending"
+msgstr "The meeting is being made; the task below is planned or running."
+
+msgid "admin.booking.gap.job_failed"
+msgstr "The task that makes the meeting failed. Its reason is on the task below; fix that and use Try again there."
+
+msgid "admin.booking.gap.job_done_without_meeting"
+msgstr "The task that makes the meeting finished, but the appointment has no meeting. Run the check on Integrations and plan the task again."
+
+msgid "admin.booking.gap.no_job"
+msgstr "There is no meeting and no task to make it. Plan the task again."
 
 msgid "admin.booking.no_jobs"
 msgstr "There are no jobs for this booking."
@@ -13025,6 +13082,123 @@ msgstr "Skills and capacity"
 
 msgid "admin.skills_capacity.lead"
 msgstr "Skills decide who may pick up a request; capacity pools decide where the time comes from. You manage both here."
+
+msgid "admin.skills_capacity.see_chain"
+msgstr "See how it fits together"
+
+msgid "admin.chain.title"
+msgstr "How it fits together"
+
+msgid "admin.chain.lead"
+msgstr "Per service: which flows exist, which pool each draws on, which skills it needs and what the contact center receives. This page shows what is set up and prescribes no set-up."
+
+msgid "admin.chain.back"
+msgstr "Back to skills and capacity"
+
+msgid "admin.chain.sent.heading"
+msgstr "What a contact center receives"
+
+msgid "admin.chain.sent.lead"
+msgstr "For a flow that goes to the contact center, the platform gets these flow variables to route on. What it does with them is the organisation's own choice in its flow there."
+
+msgid "admin.chain.sent.group"
+msgstr "The service's routing value: what the platform's flow uses to choose the queue."
+
+msgid "admin.chain.sent.skills"
+msgstr "The contact-center codes of the skills the booking needs, sorted and comma-separated. All of them are needed at once (and, not or). Absent when no skill is needed."
+
+msgid "admin.chain.sent.interaction"
+msgstr "The kind of contact (telephone, in person, none). Sent only for a kind other than video."
+
+msgid "admin.chain.sent.mapped_term"
+msgstr "Mapped variables"
+
+msgid "admin.chain.sent.mapped"
+msgstr "The variables the service itself maps to subjects and preferences (language, channel), with the value per code."
+
+msgid "admin.chain.routing_value"
+msgstr "Routing value (openplannerGroup):"
+
+msgid "admin.chain.table"
+msgstr "Flows of {service}"
+
+msgid "admin.chain.col.flow"
+msgstr "Flow"
+
+msgid "admin.chain.col.reached"
+msgstr "Reached by"
+
+msgid "admin.chain.col.pool"
+msgstr "Pool"
+
+msgid "admin.chain.col.needs"
+msgstr "Needs"
+
+msgid "admin.chain.col.goes_to"
+msgstr "Goes to"
+
+msgid "admin.chain.col.received"
+msgstr "What the contact center receives"
+
+msgid "admin.chain.col.open"
+msgstr "Open points"
+
+msgid "admin.chain.none"
+msgstr "None"
+
+msgid "admin.chain.no_skills"
+msgstr "No skills"
+
+msgid "admin.chain.subject_adds"
+msgstr "Subject {subject} adds: {skills}"
+
+msgid "admin.chain.subject_sends"
+msgstr "Subject {subject}:"
+
+msgid "admin.chain.not_sent"
+msgstr "not sent"
+
+msgid "admin.chain.own_queue"
+msgstr "Nothing: the work stays in the own queue"
+
+msgid "admin.chain.nothing_open"
+msgstr "Nothing open"
+
+msgid "admin.chain.no_flows"
+msgstr "This service has no flow yet."
+
+msgid "admin.chain.mappings"
+msgstr "Mapped variables"
+
+msgid "admin.chain.no_values"
+msgstr "no values"
+
+msgid "admin.chain.no_services"
+msgstr "You see no services of this organisation."
+
+msgid "admin.chain.unused.heading"
+msgstr "Not used by a flow"
+
+msgid "admin.chain.unused.lead"
+msgstr "This is not an error: a skill or pool may be ready for later, or for a flow of a service you do not see."
+
+msgid "admin.chain.unused.skills"
+msgstr "Skills"
+
+msgid "admin.chain.unused.pools"
+msgstr "Pools"
+
+msgid "admin.chain.unused.none"
+msgstr "None"
+
+msgid "admin.chain.hint.skill_unmapped"
+msgstr "Skill {skill} has no contact-center code."
+
+msgid "admin.chain.hint.pool_lacks_skill"
+msgstr "The pool does not guarantee {skill}."
+
+msgid "admin.chain.hint.no_pool"
+msgstr "The flow has no pool."
 
 msgid "admin.skills_capacity.back"
 msgstr "Back to skills and capacity"

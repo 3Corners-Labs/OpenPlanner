@@ -693,6 +693,10 @@ class Settings(BaseSettings):
     # host restart) otherwise blocks every later request for ever. An update takes minutes;
     # the updater's own health wait is 5 minutes.
     update_stalled_minutes: int = Field(default=120, ge=15, le=1440)
+    # Long data migrations (ADR 0116 point 8, class C): rows per batch under the write lock, and
+    # how long a failed step waits before the worker tries it again.
+    data_migration_batch_rows: int = Field(default=500, ge=50, le=10000)
+    data_migration_retry_minutes: int = Field(default=15, ge=1, le=1440)
 
     # Maintenance mode (ADR 0038). MAINTENANCE_MODE (class B, deployment: needed while the
     # database is unavailable or being restored) switches it on from the environment; the

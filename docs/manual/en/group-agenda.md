@@ -65,6 +65,12 @@ center task goes wrong:
   Webex has reported nobody in the call, usually a guest in the lobby or on the question about the
   app. A staff member in the trial call does not count as the participant. The warning goes as
   soon as the participant enters.
+- **No meeting yet**: when an active booking has no meeting, a note above the contact card says
+  why: the service has no video, the group has no Webex host, there is no Webex connection to
+  make it with (the organisation has none of its own and the installation has no Service App),
+  the job is planned or running, it failed, it finished without a meeting, or no job is on
+  record. All but the first two are warnings; fix the cause named and use **Try again** on the
+  job (ADR 0139).
 - **Background jobs**: every job of the booking (video meeting, contact center task, messages,
   removing personal data) with its planned time, state, attempts and error code. A failed video
   meeting or contact center task has a **Try again** button, shown to those who may change the

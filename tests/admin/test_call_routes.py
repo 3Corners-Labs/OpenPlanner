@@ -662,3 +662,45 @@ async def test_without_bookings_view_the_contact_details_are_refused(
     assert response.status_code == 403
     assert "ada@example.org" not in response.text
     assert await _contact_views(site) == []
+
+
+async def test_a_booking_without_a_host_says_why_it_has_no_meeting(site: Site) -> None:
+    # ADR 0139 point 1: the worker skipped it without a trace and the page said nothing.
+    booking_id = await _book(site, "demo")
+    await site.login_as(GROUP_ADMIN)
+
+    text = (await site.client.get(f"/admin/groups/demo/bookings/{booking_id}")).text
+
+    assert 'id="meeting-gap"' in text
+    assert 'data-gap-tone="warning"' in text
+    assert "heeft geen Webex-host" in text
+
+
+async def test_without_a_connection_the_page_names_the_missing_connection(site: Site) -> None:
+    booking_id = await _failed_meeting(site)  # a host, but this site has no Webex connection
+    await site.login_as(GROUP_ADMIN)
+
+    text = (await site.client.get(f"/admin/groups/demo/bookings/{booking_id}")).text
+
+    assert "geen Webex-verbinding om hem mee aan te maken" in text
+    assert "heeft geen Webex-host" not in text
+
+
+async def test_a_failed_meeting_job_is_named_above_the_jobs(video_site: Site) -> None:
+    booking_id = await _failed_meeting(video_site)  # a connection is there: the job failed
+    await video_site.login_as(GROUP_ADMIN)
+
+    text = (await video_site.client.get(f"/admin/groups/demo/bookings/{booking_id}")).text
+
+    assert "taak die de meeting aanmaakt is mislukt" in text
+    assert "geen Webex-verbinding om hem mee aan te maken" not in text
+
+
+async def test_a_booking_with_a_meeting_shows_no_gap(site: Site) -> None:
+    booking_id = await _book(site, "demo")
+    await _with_meeting(site, booking_id, "m-1")
+    await site.login_as(GROUP_ADMIN)
+
+    text = (await site.client.get(f"/admin/groups/demo/bookings/{booking_id}")).text
+
+    assert 'id="meeting-gap"' not in text
