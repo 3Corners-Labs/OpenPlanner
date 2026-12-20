@@ -452,8 +452,11 @@ class AdminService:
             ExportRefused: ``too_many_rows``; narrow the filter.
         """
         scope = scope_for(principal, Permission.STAFF_VIEW)
-        members = await self.staff(principal, narrow)
-        if sum(len(m.grants()) for m in members) > limits.max_rows:  # one CSV row per grant
+        async with self._uow.read() as tx:
+            people = await tx.count_staff(scope, narrow)
+        members = [] if people > limits.max_rows else await self.staff(principal, narrow)
+        # Every person is at least one row, so more people than rows is refused unloaded.
+        if people > limits.max_rows or sum(len(m.grants()) for m in members) > limits.max_rows:
             await self._record_staff_export(principal, scope, narrow, Outcome.FAILURE, 0)
             raise ExportRefused(ExportRefusal.TOO_MANY_ROWS)
         await self._record_staff_export(principal, scope, narrow, Outcome.SUCCESS, len(members))

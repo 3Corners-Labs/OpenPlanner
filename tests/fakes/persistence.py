@@ -390,6 +390,9 @@ class InMemoryTransaction(ServiceRequestStore):
         if subject in self.state.staff:
             self.state.staff[subject] = replace(self.state.staff[subject], last_logout_at=at)
 
+    async def count_staff(self, scope: Scope, narrow: StaffFilter) -> int:
+        return len(await self.list_staff(scope, narrow))
+
     async def list_staff(self, scope: Scope, narrow: StaffFilter) -> list[StaffMember]:
         found = [m for m in self.state.staff.values() if visible(m, scope) and narrow.matches(m)]
         return sorted(found, key=lambda m: (m.display_name, m.subject))

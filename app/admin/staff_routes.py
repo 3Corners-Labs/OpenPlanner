@@ -423,7 +423,12 @@ async def staff_export(
     settings = settings_for(request)
     now = request.app.state.clock.now()
     in_scope = await service.groups(context.principal, Permission.STAFF_VIEW)
-    providers = frozenset(m.provider for m in await service.staff(context.principal, StaffFilter()))
+    # The file has no provider filter to draw, so the directory is read for them only when asked.
+    providers = (
+        frozenset(m.provider for m in await service.staff(context.principal, StaffFilter()))
+        if provider
+        else frozenset()
+    )
     dormant_before = now - _dormant_after(request)
     narrow = _narrow(
         organisation,
