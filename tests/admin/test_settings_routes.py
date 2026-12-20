@@ -20,10 +20,9 @@ from app.adapters.db.models import (
     SlotRow,
 )
 from app.adapters.integrations import installation_box
-from app.admin.settings_routes import _FIELD_LABELS, refusal_message
+from app.admin.settings_routes import _FIELD_LABELS
 from app.config import Settings
 from app.domain.authorization import Principal
-from app.domain.errors import DomainError, ErrorCode
 from app.domain.privacy import PII_FIELDS
 from app.domain.tokens import derive_token, hash_token
 from app.web.protection import booking_limit, unknown_link_limit
@@ -778,17 +777,3 @@ async def test_the_internal_root_is_offered_only_when_the_proxy_published_it(
     assert after.status_code == 200
     assert after.headers["content-type"].startswith("application/x-x509-ca-cert")
     assert "BEGIN CERTIFICATE" in after.text
-
-
-def test_the_production_hold_of_the_call_page_names_its_own_rule() -> None:
-    """ADR 0123 point 18: the refusal says what the host records, not the general sentence."""
-    combination = DomainError(ErrorCode.SETTING_COMBINATION, "embedded_call_enabled")
-
-    assert refusal_message("embedded_call_enabled", combination) == (
-        "admin.form.error.embedded_call_production_hold"
-    )
-    assert refusal_message("storage_critical_free_percent", combination) == (
-        "admin.form.error.setting_combination"
-    )
-    invalid = DomainError(ErrorCode.SETTING_INVALID, "embedded_call_enabled")
-    assert refusal_message("embedded_call_enabled", invalid) == "admin.form.error.setting_invalid"

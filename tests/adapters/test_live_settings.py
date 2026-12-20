@@ -270,28 +270,37 @@ def _production_base(*, allowed: bool = False) -> Settings:
     )
 
 
-def _production(environ: dict[str, str]) -> LiveSettings:
-    base = _production_base(allowed=bool(environ))
-    return LiveSettings(base, environ, PlatformSettingsStore(InMemoryUnitOfWork()), FixedClock())
+def _production(*, allowed: bool) -> LiveSettings:
+    base = _production_base(allowed=allowed)
+    return LiveSettings(base, {}, PlatformSettingsStore(InMemoryUnitOfWork()), FixedClock())
 
 
 async def test_the_portal_cannot_switch_the_call_page_on_in_production_alone() -> None:
     """ADR 0123 point 18: saving the switch in production needs the host's recorded exception."""
-    held = _production({})
+    held = _production(allowed=False)
     assert held.combination_problem({"embedded_call_enabled": True}) is not None
     assert held.combination_problem({"embedded_call_enabled": False}) is None
 
-    recorded = _production({"EMBEDDED_CALL_PRODUCTION_ALLOWED": "true"})
+    recorded = _production(allowed=True)
     assert recorded.combination_problem({"embedded_call_enabled": True}) is None
 
 
 async def test_a_stored_switch_does_not_apply_in_production_without_the_exception() -> None:
+    """Only the held value is ignored and flagged; the other portal values still apply."""
     uow = InMemoryUnitOfWork()
     uow.state.settings_version = 1
-    uow.state.platform_settings = {"embedded_call_enabled": True}
+    uow.state.platform_settings = {"embedded_call_enabled": True, "admin_session_hours": 4}
     live = LiveSettings(_production_base(), {}, PlatformSettingsStore(uow), FixedClock())
 
     await live.refresh()
 
-    assert live.refused
+    assert not live.refused
     assert not live.settings.embedded_call_enabled
+    assert live.settings.admin_session_hours == 4
+    assert live.portal_ignored("embedded_call_enabled")
+
+    recorded = LiveSettings(
+        _production_base(allowed=True), {}, PlatformSettingsStore(uow), FixedClock()
+    )
+    await recorded.refresh()
+    assert recorded.settings.embedded_call_enabled

@@ -1020,6 +1020,18 @@ class Settings(BaseSettings):
         return self.embedded_call_enabled and not self.embedded_call_production_allowed
 
     @property
+    def held_portal_values(self) -> dict[str, frozenset[object]]:
+        """Return the portal values this installation holds back, by key.
+
+        In production the call page's switch, stored in the portal, does not apply without the
+        host's record of ADR 0123 point 18: that one value is ignored and flagged, and every
+        other portal value still applies.
+        """
+        if self.environment == "prod" and not self.embedded_call_production_allowed:
+            return {"embedded_call_enabled": frozenset({True})}
+        return {}
+
+    @property
     def smtp_plaintext_allowed(self) -> bool:
         """Whether mail without TLS may go out: outside production, or by the host's decision.
 

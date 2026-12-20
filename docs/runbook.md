@@ -3610,7 +3610,7 @@ other conditions of point 18 are met.
 **Recording that point 18 is met (production only, ADR 0123 step 2c).** On a production
 installation the code holds the call page: with `EMBEDDED_CALL_ENABLED` on in the environment the
 web container does not start, the portal refuses to save the switch, and a value stored earlier
-does not apply (*System status* reports the stored values as refused). The host lifts the hold by
+is ignored (its row on *Advanced settings* flags it; every other portal value still applies). The host lifts the hold by
 setting `EMBEDDED_CALL_PRODUCTION_ALLOWED=true` in the environment of `web` and `worker` and
 restarting them, and only when the organisation has, in writing: whether a page may leave the
 supplier's name out; the DPIA updated for the call page; the contact center's retention and
