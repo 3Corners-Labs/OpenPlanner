@@ -234,6 +234,16 @@ def test_the_smoke_test_refuses_to_start_next_to_a_run_that_is_still_up() -> Non
     assert len(guarded) == 2  # the `up` action and the default `all` run
 
 
+def test_the_smoke_test_shows_the_image_build_output_when_the_build_fails() -> None:
+    script = SMOKE.read_text()
+    start = script[script.index("start() {") :].split("\n}\n")[0]
+
+    assert "build secret-store-tls >/dev/null" not in script  # a failed build is never silent
+    assert "if ! build_log=$(compose build secret-store-tls 2>&1)" in start
+    assert "printf '%s\\n' \"$build_log\" >&2" in start
+    assert "exit 1" in start
+
+
 def test_the_seal_key_and_the_certificate_sit_where_the_config_reads_them() -> None:
     config = (STORE / "openbao.hcl").read_text()
     projected = [
