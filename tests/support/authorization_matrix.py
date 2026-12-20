@@ -646,6 +646,26 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
             303, 403, 403, 403, 403, 403, 403
         ),
     },
+    "POST /admin/organisations/{org}/integrations/webex/register": {
+        "/admin/organisations/demo/integrations/webex/register": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/integrations/webex/webhook-secret": {
+        "/admin/organisations/demo/integrations/webex/webhook-secret": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/integrations/webex/registrations-check": {
+        "/admin/organisations/demo/integrations/webex/registrations-check": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
+    "POST /admin/organisations/{org}/integrations/webex/delivery-test": {
+        "/admin/organisations/demo/integrations/webex/delivery-test": statuses(
+            303, 403, 403, 403, 403, 403, 403
+        ),
+    },
     "POST /admin/organisations/{org}/integrations/webex/delete": {
         "/admin/organisations/demo/integrations/webex/delete": statuses(
             303, 403, 403, 403, 403, 403, 403

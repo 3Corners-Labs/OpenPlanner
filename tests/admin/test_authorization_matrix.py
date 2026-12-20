@@ -73,6 +73,10 @@ WRITABLE_IN_MAINTENANCE = frozenset(
         # ADR 0131 point 1: the organisation's Webex connection and its check, the same right.
         "POST /admin/organisations/{org}/integrations/webex",
         "POST /admin/organisations/{org}/integrations/webex/check",
+        "POST /admin/organisations/{org}/integrations/webex/register",
+        "POST /admin/organisations/{org}/integrations/webex/webhook-secret",
+        "POST /admin/organisations/{org}/integrations/webex/registrations-check",
+        "POST /admin/organisations/{org}/integrations/webex/delivery-test",
         "POST /admin/organisations/{org}/integrations/webex/delete",
         # ADR 0032 point 9: the organisation's contact-center connection, integrations.manage.
         "POST /admin/organisations/{org}/integrations/contact-center",
@@ -208,6 +212,8 @@ PUBLIC_SCOPED = frozenset(
         "OPTIONS /api/v1/widget/{org}/{group}/bookings",
         "POST /api/v1/widget/{org}/{group}/bookings",
         # ADR 0032 point 10: the platform calls it, verified by the organisation's own secret.
+        # ADR 0131 point 8: the video platform calls it, verified by the organisation's own secret.
+        "POST /webhooks/webex/{org}",
         "POST /webhooks/contact-center/{kind}/{org}",
         # ADR 0124 point 15: the same, with the secret of the message address.
         "POST /webhooks/contact-center/{kind}/{org}/messages",
