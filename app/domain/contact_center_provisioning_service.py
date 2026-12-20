@@ -54,7 +54,9 @@ from app.domain.contact_center_provisioning import (
     default_prefix,
     plan_digest,
     prefixes_overlap,
+    ready_to_remove,
     removals,
+    remove_stop,
     to_create,
     valid_prefix,
 )
@@ -241,23 +243,22 @@ class ContactCenterProvisioningService:
         planned = await self._plan(organisation, organisation_id, compare_tenant=True)
         plan = planned.plan
         stop = apply_stop(plan, writes_allowed=True)
-        if stop is ApplyStop.NOT_READY or planned.adapter is None:
-            return ApplyResult(plan, stop=ApplyStop.NOT_READY)
+        if stop is ApplyStop.NOT_READY:
+            return ApplyResult(plan, stop=stop)
         if plan_digest(plan) != shown:
             return ApplyResult(plan, stop=ApplyStop.CHANGED)
         if stop is not None:
             return ApplyResult(plan, stop=stop)
         if not await self._fix_prefix(principal, organisation, organisation_id, plan.prefix):
             return ApplyResult(plan, stop=ApplyStop.PREFIX_TAKEN)
-        try:
-            writer = await planned.adapter.writer(organisation_id, organisation)
-        except IntegrationError:
-            writer = None
+        writer = await self._writer(planned, organisation)
         if writer is None:
             return ApplyResult(plan, stop=ApplyStop.NOT_READY)
         lines, stop = await self._create_all(principal, organisation, planned, writer)
         after = await self._plan(organisation, organisation_id, compare_tenant=True)
         lines = await self._adopt(principal, organisation, planned, lines, after.plan)
+        if not any(line.outcome is ApplyOutcome.FAILED for line in lines):
+            stop = None  # the refusal that stopped it was made after all: press again for the rest
         return ApplyResult(after.plan, tuple(lines), stop)
 
     async def remove(self, principal: Principal, organisation: str, typed: str) -> RemoveResult:
@@ -275,33 +276,29 @@ class ContactCenterProvisioningService:
         organisation_id = await self._admin.authorize_organisation(
             principal, PERMISSION, organisation
         )
+        shown = await self._plan(organisation, organisation_id, compare_tenant=False)
+        prefix = shown.plan.prefix
+        stop = remove_stop(shown.plan, self._writes_allowed())
+        if stop is None and typed.strip() != prefix:
+            stop = RemoveStop.NOT_CONFIRMED
+        if stop is not None:
+            return RemoveResult(shown.plan, stop=stop)
         async with self._uow.read() as tx:
-            prefix = await tx.provisioning_prefix(organisation_id)
             made = await tx.provisioned_objects(organisation_id)
-        stop = (
-            RemoveStop.DISABLED
-            if not self._writes_allowed()
-            else RemoveStop.NOTHING
-            if not made or prefix is None
-            else RemoveStop.NOT_CONFIRMED
-            if typed.strip() != prefix
-            else None
-        )
-        if stop is not None or prefix is None:
-            planned = await self._plan(organisation, organisation_id, compare_tenant=False)
-            return RemoveResult(planned.plan, stop=stop or RemoveStop.NOTHING)
         planned = await self._plan(organisation, organisation_id, compare_tenant=True)
-        taken = removals(made, planned.inventory, prefix) if planned.inventory else []
-        writer = None
-        if taken and all(removal.state is not RemovalState.UNKNOWN for removal in taken):
-            writer = await self._writer(planned, organisation)
+        if planned.inventory is None:
+            return RemoveResult(planned.plan, stop=RemoveStop.NOT_READY)
+        taken = removals(made, planned.inventory, prefix)
+        writer = await self._writer(planned, organisation) if ready_to_remove(taken) else None
         if writer is None:
             return RemoveResult(planned.plan, stop=RemoveStop.NOT_READY)
         lines, exports, stop = await self._remove_all(
             principal, organisation, organisation_id, taken, writer
         )
         after = await self._plan(organisation, organisation_id, compare_tenant=True)
-        lines = await self._forget(principal, organisation, organisation_id, lines, after)
+        lines = await self._settle(principal, organisation, organisation_id, lines, after)
+        if not any(line.outcome is RemoveOutcome.FAILED for line in lines):
+            stop = None  # the refusal that stopped it was done after all: press again for the rest
         return RemoveResult(after.plan, tuple(lines), stop, tuple(exports))
 
     @staticmethod
@@ -338,9 +335,7 @@ class ContactCenterProvisioningService:
                 continue
             try:
                 if item.kind is ObjectKind.FLOW:
-                    exports.append(
-                        FlowExport(name, await writer.export(item.kind, item.platform_id))
-                    )
+                    exports.append(FlowExport(name, await writer.export_flow(item.platform_id)))
                 await writer.delete(item.kind, item.platform_id)
             except IntegrationError as error:
                 failed = RemoveLine(
@@ -360,7 +355,7 @@ class ContactCenterProvisioningService:
             lines.append(removed)
         return lines, exports, None
 
-    async def _forget(
+    async def _settle(
         self,
         principal: Principal,
         organisation: str,
@@ -370,8 +365,9 @@ class ContactCenterProvisioningService:
     ) -> list[RemoveLine]:
         """Count a delete with an unknown outcome as done when the tenant no longer holds it.
 
-        A timeout after sending may have deleted it after all; read again, it is not there, so
-        its record is dropped and audited as removed. Unread, it stays recorded.
+        A timeout after sending may have deleted it after all, and a 404 may be an object gone
+        or an address the platform does not know; read again, it is not there, so its record is
+        dropped and audited as removed. Still there or unread, it stays recorded.
         """
         if after.inventory is None:
             return lines
@@ -656,7 +652,7 @@ def _detail(
     name: str,
     platform_id: str,
     error: str,
-    outcome: ApplyOutcome | RemoveOutcome,
+    outcome: StrEnum,
 ) -> str:
     """Return the audit detail of one object made or deleted: kind, name, id or error, outcome.
 

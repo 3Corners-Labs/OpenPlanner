@@ -457,9 +457,10 @@ REGISTRY: tuple[SettingSpec, ...] = (
         False,
         _B,
         T.SWITCHES,
-        "Whether this installation may create objects in an organisation's contact center at all "
-        "(ADR 0132 step 2, Apply). Off: the portal only plans. B: a host decides whether its "
-        "OpenPlanner writes into other systems; off is the safe side.",
+        "Whether this installation may create and delete objects in an organisation's contact "
+        "center at all (ADR 0132 step 2 Apply, step 4 Remove of what it made). Off: the portal "
+        "only plans. B: a host decides whether its OpenPlanner writes into other systems; off is "
+        "the safe side.",
     ),
     S(
         "organisation_idps_enabled",

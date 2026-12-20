@@ -359,9 +359,7 @@ async def test_remove_after_apply_exports_the_flows_and_deletes_everything() -> 
     exported = []
     for removal in taken:
         if removal.item.kind is ObjectKind.FLOW:
-            exported.append(
-                json.loads(await writer.export(ObjectKind.FLOW, removal.item.platform_id))
-            )
+            exported.append(json.loads(await writer.export_flow(removal.item.platform_id)))
         await writer.delete(removal.item.kind, removal.item.platform_id)
 
     assert {doc["name"] for doc in exported} == {
@@ -379,10 +377,13 @@ async def test_remove_after_apply_exports_the_flows_and_deletes_everything() -> 
     assert {r.url.params["flowType"] for r in flows} == {"FLOW"}
 
 
-async def test_a_delete_of_an_object_the_platform_no_longer_has_is_done() -> None:
+async def test_a_delete_answered_404_is_ambiguous_for_the_tenant_to_settle() -> None:
     writer = writing(lambda _: httpx.Response(404))
 
-    await writer.delete(ObjectKind.TEAM, "t-1")
+    with pytest.raises(IntegrationError) as unknown:
+        await writer.delete(ObjectKind.TEAM, "t-1")
+
+    assert (unknown.value.code, unknown.value.ambiguous) == ("rejected_404", True)
 
 
 async def test_a_refused_delete_keeps_the_platforms_reason() -> None:
@@ -406,7 +407,7 @@ async def test_an_id_stays_one_segment_of_the_address() -> None:
     assert sent[0].url.raw_path.endswith(b"/skill/..%2Fteam%2Ft-1")
 
 
-async def test_only_a_flow_is_exported_and_one_without_a_document_is_refused() -> None:
+async def test_a_flow_without_a_document_is_refused() -> None:
     sent: list[httpx.Request] = []
 
     def answer(request: httpx.Request) -> httpx.Response:
@@ -415,10 +416,7 @@ async def test_only_a_flow_is_exported_and_one_without_a_document_is_refused() -
 
     writer = writing(answer)
 
-    with pytest.raises(IntegrationError) as team:
-        await writer.export(ObjectKind.TEAM, "t-1")
-    assert (team.value.code, sent) == ("unsupported_kind", [])
     with pytest.raises(IntegrationError) as flow:
-        await writer.export(ObjectKind.FLOW, "f-1")
+        await writer.export_flow("f-1")
     assert flow.value.code == "export_refused"
     assert sent[0].url.path.endswith("/v2/flows/f-1:export")

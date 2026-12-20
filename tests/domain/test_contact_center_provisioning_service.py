@@ -603,7 +603,7 @@ async def test_an_object_made_despite_an_unknown_outcome_is_recorded_after_all(
 
     result = await service.apply(SUPER, "demo", await shown(service))
 
-    assert result.stop is ApplyStop.FAILED
+    assert result.stop is None
     assert [(line.name, line.outcome, line.platform_id) for line in result.lines] == [
         ("DEMO_intake", ApplyOutcome.CREATED, "late-DEMO_intake")
     ]
@@ -862,10 +862,26 @@ async def test_a_delete_with_an_unknown_outcome_counts_when_the_object_is_gone(
 
     result = await service.remove(SUPER, "demo", "DEMO")
 
-    assert result.stop is RemoveStop.FAILED
+    assert result.stop is None
     assert [line.outcome for line in result.lines] == [RemoveOutcome.REMOVED]
     assert uow.state.provisioned[1] == []
     assert deletes(uow)[-1].endswith("outcome:removed")
+
+
+async def test_a_delete_the_platform_answers_404_but_still_holds_stays_recorded(
+    uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
+) -> None:
+    skill = MADE[0]
+    recorded(uow, skill)
+    service, adapter = removing(uow, connections, held(skill))
+    adapter.unknown_delete.add("s-1")
+
+    result = await service.remove(SUPER, "demo", "DEMO")
+
+    assert result.stop is RemoveStop.FAILED
+    assert [line.outcome for line in result.lines] == [RemoveOutcome.FAILED]
+    assert [item.platform_id for item in uow.state.provisioned[1]] == ["s-1"]
+    assert deletes(uow)[-1].endswith("outcome:failed")
 
 
 async def test_only_the_superuser_may_remove(

@@ -12,7 +12,10 @@ ADR 0039 keeps for the superuser; the secrets are write-only and never rendered.
 """
 
 from base64 import b64encode
+from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import timedelta
+from enum import StrEnum
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Request
@@ -31,9 +34,7 @@ from app.admin.source_findings import card_finding
 from app.domain.contact_center import ContactCenterKind, OrganisationConnection, Registration
 from app.domain.contact_center_connection import ContactCenterConnectionService
 from app.domain.contact_center_provisioning import (
-    ApplyLine,
     ApplyOutcome,
-    ApplyResult,
     ApplyStop,
     FlowExport,
     ObjectKind,
@@ -41,13 +42,13 @@ from app.domain.contact_center_provisioning import (
     PlanLine,
     PlanProblem,
     ProvisioningPlan,
-    RemoveLine,
+    ProvisioningResult,
     RemoveOutcome,
-    RemoveResult,
     RemoveStop,
     apply_stop,
     plan_digest,
     plan_kinds,
+    remove_stop,
     to_create,
 )
 from app.domain.contact_center_provisioning_service import (
@@ -98,26 +99,6 @@ STATE_TONES = {
     ObjectState.OUTDATED: "warning",
 }
 """The chip of each state on the page *Inrichting*; the state's word is always beside it."""
-OUTCOME_KEYS = {
-    ApplyOutcome.CREATED: "admin.provisioning.outcome.created",
-    ApplyOutcome.FAILED: "admin.provisioning.outcome.failed",
-    ApplyOutcome.BLOCKED: "admin.provisioning.outcome.blocked",
-}
-OUTCOME_TONES = {
-    ApplyOutcome.CREATED: "success",
-    ApplyOutcome.FAILED: "danger",
-    ApplyOutcome.BLOCKED: "warning",
-}
-"""The word and the chip of what *Apply* did with an object (ADR 0132 step 2)."""
-STOP_KEYS = {
-    ApplyStop.DISABLED: "admin.provisioning.stop.disabled",
-    ApplyStop.NOT_READY: "admin.provisioning.stop.not_ready",
-    ApplyStop.CHANGED: "admin.provisioning.stop.changed",
-    ApplyStop.PREFIX_TAKEN: "admin.provisioning.stop.prefix_taken",
-    ApplyStop.NOTHING: "admin.provisioning.stop.nothing",
-    ApplyStop.FAILED: "admin.provisioning.stop.failed",
-}
-"""Why *Apply* made nothing or stopped early."""
 OFFER_KEYS = {
     ApplyStop.DISABLED: "admin.provisioning.apply_disabled",
     ApplyStop.NOT_READY: "admin.provisioning.apply_not_ready",
@@ -125,27 +106,77 @@ OFFER_KEYS = {
 }
 """Why the page offers no *Apply* button, from the same rule the service applies
 (``apply_stop``)."""
-REMOVE_OUTCOME_KEYS = {
-    RemoveOutcome.REMOVED: "admin.provisioning.outcome.removed",
-    RemoveOutcome.GONE: "admin.provisioning.outcome.gone",
-    RemoveOutcome.KEPT: "admin.provisioning.outcome.kept",
-    RemoveOutcome.FAILED: "admin.provisioning.outcome.failed",
-}
-REMOVE_OUTCOME_TONES = {
-    RemoveOutcome.REMOVED: "success",
-    RemoveOutcome.GONE: "",
-    RemoveOutcome.KEPT: "warning",
-    RemoveOutcome.FAILED: "danger",
-}
-"""The word and the chip of what *Remove* did with a recorded object (ADR 0132 step 4)."""
-REMOVE_STOP_KEYS = {
-    RemoveStop.DISABLED: "admin.provisioning.remove_stop.disabled",
-    RemoveStop.NOTHING: "admin.provisioning.remove_stop.nothing",
-    RemoveStop.NOT_CONFIRMED: "admin.provisioning.remove_stop.not_confirmed",
-    RemoveStop.NOT_READY: "admin.provisioning.remove_stop.not_ready",
-    RemoveStop.FAILED: "admin.provisioning.remove_stop.failed",
-}
-"""Why *Remove* deleted nothing or stopped early."""
+
+
+@dataclass(frozen=True)
+class _Words[S: StrEnum, O: StrEnum]:
+    """The words of one action's outcome on the page: its title, its stops, its outcomes.
+
+    Attributes:
+        title: The result card's heading.
+        failed: The stop of a refusal, which the page shows as an error.
+        stops: Why it did nothing or stopped early.
+        outcomes: What it did with an object.
+        tones: The chip of each outcome; the word is always beside it.
+    """
+
+    title: str
+    failed: S
+    stops: Mapping[S, str]
+    outcomes: Mapping[O, str]
+    tones: Mapping[O, str]
+
+
+APPLIED = _Words(
+    "admin.provisioning.result",
+    ApplyStop.FAILED,
+    {
+        ApplyStop.DISABLED: "admin.provisioning.stop.disabled",
+        ApplyStop.NOT_READY: "admin.provisioning.stop.not_ready",
+        ApplyStop.CHANGED: "admin.provisioning.stop.changed",
+        ApplyStop.PREFIX_TAKEN: "admin.provisioning.stop.prefix_taken",
+        ApplyStop.NOTHING: "admin.provisioning.stop.nothing",
+        ApplyStop.FAILED: "admin.provisioning.stop.failed",
+    },
+    {
+        ApplyOutcome.CREATED: "admin.provisioning.outcome.created",
+        ApplyOutcome.FAILED: "admin.provisioning.outcome.failed",
+        ApplyOutcome.BLOCKED: "admin.provisioning.outcome.blocked",
+    },
+    {
+        ApplyOutcome.CREATED: "success",
+        ApplyOutcome.FAILED: "danger",
+        ApplyOutcome.BLOCKED: "warning",
+    },
+)
+"""What *Apply* did (ADR 0132 step 2)."""
+REMOVED = _Words(
+    "admin.provisioning.remove_result",
+    RemoveStop.FAILED,
+    {
+        RemoveStop.DISABLED: "admin.provisioning.remove_stop.disabled",
+        RemoveStop.NOTHING: "admin.provisioning.remove_stop.nothing",
+        RemoveStop.NOT_CONFIRMED: "admin.provisioning.remove_stop.not_confirmed",
+        RemoveStop.NOT_READY: "admin.provisioning.remove_stop.not_ready",
+        RemoveStop.FAILED: "admin.provisioning.remove_stop.failed",
+    },
+    {
+        RemoveOutcome.REMOVED: "admin.provisioning.outcome.removed",
+        RemoveOutcome.GONE: "admin.provisioning.outcome.gone",
+        RemoveOutcome.KEPT: "admin.provisioning.outcome.kept",
+        RemoveOutcome.FAILED: "admin.provisioning.outcome.failed",
+    },
+    {
+        RemoveOutcome.REMOVED: "success",
+        RemoveOutcome.GONE: "",
+        RemoveOutcome.KEPT: "warning",
+        RemoveOutcome.FAILED: "danger",
+    },
+)
+"""What *Remove* did with the recorded objects (ADR 0132 step 4)."""
+REMOVE_OFFER_KEYS = {RemoveStop.DISABLED: "admin.provisioning.remove_disabled"}
+"""Why the card *Verwijderen* offers no button, from the rule the service applies
+(``remove_stop``); with nothing recorded the card is not shown."""
 PREFIX_DONE = {
     PrefixOutcome.SAVED: "provisioning_prefix_saved",
     PrefixOutcome.INVALID: "provisioning_prefix_invalid",
@@ -472,7 +503,9 @@ async def apply_provisioning(
     except DomainError as error:
         forms.raise_refusal(error)
         raise
-    return _rendered(request, locale, org, context, result.plan, result)
+    return _rendered(
+        request, locale, org, context, result.plan, _result_view(result, APPLIED, locale.gettext)
+    )
 
 
 @router.post(
@@ -496,7 +529,9 @@ async def remove_provisioning(
     except DomainError as error:
         forms.raise_refusal(error)
         raise
-    return _rendered(request, locale, org, context, result.plan, result)
+    return _rendered(
+        request, locale, org, context, result.plan, _result_view(result, REMOVED, locale.gettext)
+    )
 
 
 @router.post(
@@ -542,13 +577,14 @@ def _rendered(
     org: str,
     context: Manage,
     plan: ProvisioningPlan,
-    result: ApplyResult | RemoveResult | None = None,
+    result: dict[str, object] | None = None,
 ) -> Response:
     """Render the page *Inrichting* with ``plan`` and, after *Apply* or *Remove*, its outcome."""
     _ = locale.gettext
     url = f"{integrations_url(org)}/contact-center/provisioning"
     writes = provisioning_service(request).writes_allowed
     stop = apply_stop(plan, writes)
+    removal = remove_stop(plan, writes)
     return _page(
         request,
         locale,
@@ -564,53 +600,32 @@ def _rendered(
             "to_create": len(to_create(plan)),
             "remove_url": f"{url}/remove",
             "recorded": plan.recorded,
-            "remove_offer": "" if writes else _("admin.provisioning.remove_disabled"),
-            "result": _result_view(result, _) if result is not None else None,
+            "remove_offer": _(REMOVE_OFFER_KEYS[removal]) if removal in REMOVE_OFFER_KEYS else "",
+            "result": result,
         },
     )
 
 
-def _result_view(result: ApplyResult | RemoveResult, _: BoundGettext) -> dict[str, object]:
+def _result_view[S: StrEnum, O: StrEnum](
+    result: ProvisioningResult[S, O], words: _Words[S, O], _: BoundGettext
+) -> dict[str, object]:
     """Return what *Apply* or *Remove* did: why it stopped, a line per object, the exports."""
-    if isinstance(result, RemoveResult):
-        return {
-            "title": _("admin.provisioning.remove_result"),
-            "stop": _(REMOVE_STOP_KEYS[result.stop]) if result.stop else "",
-            "failed": result.stop is RemoveStop.FAILED,
-            "lines": [
-                _outcome_line(
-                    line,
-                    _(REMOVE_OUTCOME_KEYS[line.outcome]),
-                    REMOVE_OUTCOME_TONES[line.outcome],
-                    _,
-                )
-                for line in result.lines
-            ],
-            "exports": [_export_view(export) for export in result.exports],
-        }
     return {
-        "title": _("admin.provisioning.result"),
-        "stop": _(STOP_KEYS[result.stop]) if result.stop else "",
-        "failed": result.stop is ApplyStop.FAILED,
+        "title": _(words.title),
+        "stop": _(words.stops[result.stop]) if result.stop is not None else "",
+        "failed": result.stop is not None and result.stop is words.failed,
         "lines": [
-            _outcome_line(line, _(OUTCOME_KEYS[line.outcome]), OUTCOME_TONES[line.outcome], _)
+            {
+                "kind": _(KIND_KEYS[line.kind]),
+                "name": line.name,
+                "outcome": _(words.outcomes[line.outcome]),
+                "tone": words.tones[line.outcome],
+                "error": line.error,
+                "reason": line.reason,
+            }
             for line in result.lines
         ],
-        "exports": [],
-    }
-
-
-def _outcome_line(
-    line: ApplyLine | RemoveLine, outcome: str, tone: str, _: BoundGettext
-) -> dict[str, object]:
-    """Return one object an action took: kind, name, outcome and, after a refusal, the reason."""
-    return {
-        "kind": _(KIND_KEYS[line.kind]),
-        "name": line.name,
-        "outcome": outcome,
-        "tone": tone,
-        "error": line.error,
-        "reason": line.reason,
+        "exports": [_export_view(export) for export in result.exports],
     }
 
 

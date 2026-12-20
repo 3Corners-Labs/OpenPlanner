@@ -376,42 +376,31 @@ class ApplyStop(StrEnum):
 
 
 @dataclass(frozen=True)
-class ApplyLine:
-    """What *Apply* did with one object.
+class ObjectLine[O: StrEnum]:
+    """What *Apply* or *Remove* did with one object (``ApplyLine``, ``RemoveLine``).
 
     Attributes:
         kind: Its kind.
-        name: Its name.
-        outcome: What was done.
-        platform_id: The platform's id of what was made; ``""`` otherwise.
+        name: Its name (at the platform, for *Remove*; as recorded when it is gone).
+        outcome: What was done: an ``ApplyOutcome`` or a ``RemoveOutcome``.
+        platform_id: The platform's id; ``""`` for an object *Apply* did not make.
         error: The platform's code when it refused (``rejected_400``); ``""`` otherwise.
         reason: The platform's own reason, with the asset's webhook values removed.
-        ambiguous: Whether the refusal left unknown if the platform made it (a timeout after
+        ambiguous: Whether the refusal left unknown if the platform did it (a timeout after
             sending, a server error): the tenant read again decides.
     """
 
     kind: ObjectKind
     name: str
-    outcome: ApplyOutcome
+    outcome: O
     platform_id: str = ""
     error: str = ""
     reason: str = ""
     ambiguous: bool = False
 
 
-@dataclass(frozen=True)
-class ApplyResult:
-    """What one press of *Apply* came to.
-
-    Attributes:
-        plan: The plan after it: read again when something was made.
-        lines: One line per object it tried or skipped, in the order they were taken.
-        stop: Why it made nothing or stopped early; ``None`` when it went to the end.
-    """
-
-    plan: ProvisioningPlan
-    lines: tuple[ApplyLine, ...] = ()
-    stop: ApplyStop | None = None
+ApplyLine = ObjectLine[ApplyOutcome]
+"""What *Apply* did with one object."""
 
 
 @dataclass(frozen=True)
@@ -489,28 +478,8 @@ class RemoveStop(StrEnum):
     """A delete or an export was refused; the objects after it were not tried."""
 
 
-@dataclass(frozen=True)
-class RemoveLine:
-    """What *Remove* did with one recorded object.
-
-    Attributes:
-        kind: Its kind.
-        name: Its name at the platform (as recorded, when it is gone).
-        outcome: What was done.
-        platform_id: The platform's id.
-        error: The platform's code when it refused (``rejected_409``); ``""`` otherwise.
-        reason: The platform's own reason.
-        ambiguous: Whether the refusal left unknown if the platform deleted it: the tenant
-            read again decides.
-    """
-
-    kind: ObjectKind
-    name: str
-    outcome: RemoveOutcome
-    platform_id: str
-    error: str = ""
-    reason: str = ""
-    ambiguous: bool = False
+RemoveLine = ObjectLine[RemoveOutcome]
+"""What *Remove* did with one recorded object."""
 
 
 @dataclass(frozen=True)
@@ -527,20 +496,44 @@ class FlowExport:
 
 
 @dataclass(frozen=True)
-class RemoveResult:
-    """What one press of *Remove* came to.
+class ProvisioningResult[S: StrEnum, O: StrEnum]:
+    """What one press of *Apply* or *Remove* came to (``ApplyResult``, ``RemoveResult``).
 
     Attributes:
-        plan: The plan after it: read again when something was deleted.
-        lines: One line per recorded object it took, in the order they were taken.
-        stop: Why it deleted nothing or stopped early; ``None`` when it went to the end.
-        exports: The flows it exported before deleting them, offered as downloads.
+        plan: The plan after it: read again when something was made or deleted.
+        lines: One line per object it took, in the order they were taken.
+        stop: Why it did nothing or stopped early; ``None`` when it went to the end.
+        exports: The flows *Remove* exported before deleting them, offered as downloads.
     """
 
     plan: ProvisioningPlan
-    lines: tuple[RemoveLine, ...] = ()
-    stop: RemoveStop | None = None
+    lines: tuple[ObjectLine[O], ...] = ()
+    stop: S | None = None
     exports: tuple[FlowExport, ...] = ()
+
+
+ApplyResult = ProvisioningResult[ApplyStop, ApplyOutcome]
+"""What one press of *Apply* came to."""
+RemoveResult = ProvisioningResult[RemoveStop, RemoveOutcome]
+"""What one press of *Remove* came to."""
+
+
+def remove_stop(plan: ProvisioningPlan, writes_allowed: bool) -> RemoveStop | None:
+    """Return why *Remove* would delete nothing of ``plan``, before the prefix is typed.
+
+    The one rule for the page (whether it offers the card's button) and the service: the
+    installation must write, and OpenPlanner must have recorded something.
+    """
+    if not writes_allowed:
+        return RemoveStop.DISABLED
+    if not plan.recorded:
+        return RemoveStop.NOTHING
+    return None
+
+
+def ready_to_remove(taken: Sequence[Removal]) -> bool:
+    """Whether every recorded object was read: none of its kind unknown (nothing unread goes)."""
+    return all(removal.state is not RemovalState.UNKNOWN for removal in taken)
 
 
 def removals(made: Sequence[ProvisionedObject], inventory: Inventory, prefix: str) -> list[Removal]:

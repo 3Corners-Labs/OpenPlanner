@@ -598,23 +598,21 @@ class ProvisioningWriter(Protocol):
         """
         ...
 
-    async def export(self, kind: ObjectKind, platform_id: str) -> str:
-        """Return the document of the object ``platform_id`` as JSON text, to download.
-
-        Only a flow has one (``ObjectKind.FLOW``).
+    async def export_flow(self, platform_id: str) -> str:
+        """Return the latest document of the flow ``platform_id`` as JSON text, to download.
 
         Raises:
-            IntegrationError: When the platform refuses or answers no document;
-                ``unsupported_kind`` for any other kind.
+            IntegrationError: When the platform refuses or answers no document.
         """
         ...
 
     async def delete(self, kind: ObjectKind, platform_id: str) -> None:
-        """Delete the object ``platform_id`` of ``kind``; one the platform no longer has is done.
+        """Delete the object ``platform_id`` of ``kind``.
 
         Raises:
             IntegrationError: When the platform refuses, for one that another object still
-                uses, say.
+                uses, say; ``ambiguous`` when it answers that it does not know the object, which
+                the tenant read again settles.
         """
         ...
 

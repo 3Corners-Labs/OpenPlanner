@@ -40,7 +40,8 @@ from the organisation's settings (``ProvisioningValues``). Each object names wha
 ``Wanted.needs`` and the rest it needs in ``Wanted.spec``, so the order of ``ObjectKind`` is the
 order of making. A flow is imported into the organisation's project and then published (step 3).
 *Remove* (step 4) exports a flow and deletes an object by the platform's id, at the paths the
-test tenant's teardown used (``DELETE``); one the platform no longer has (404) counts as deleted.
+test tenant's teardown used (``DELETE``); a 404 is ambiguous (the object gone, or an address the
+platform does not know), so the tenant read again settles it.
 """
 
 import hashlib
@@ -120,8 +121,8 @@ DELETE = {
 """Where each configuration object is deleted (``{path}/{id}``): the create path, but a queue's
 without ``/v2``, as the test tenant's teardown deleted it (``scripts/wxcc_tenant_apply.py``); a
 flow is deleted in Flow Designer's project."""
-DELETED_OK = (200, 202, 204, 404)
-"""The answers to a delete that leave the object gone: 404 is one the platform no longer has."""
+DELETED_OK = (200, 202, 204)
+"""The answers to a delete that deleted the object."""
 SKILL_TYPE = "BOOLEAN"
 """A skill of the catalogue is held or not. Upper case: the reference lists ``Boolean``, the
 test tenant refused it on 2026-12-18 and named its own words, which start with ``BO``."""
@@ -776,15 +777,12 @@ class WxccWriter:
             ) from error
         return ident
 
-    async def export(self, kind: ObjectKind, platform_id: str) -> str:
+    async def export_flow(self, platform_id: str) -> str:
         """Return a flow's latest document as JSON text (``ProvisioningWriter``).
 
         Raises:
-            IntegrationError: ``unsupported_kind`` for anything but a flow; ``export_refused``
-                when the platform answers no document.
+            IntegrationError: ``export_refused`` when the platform answers no document.
         """
-        if kind is not ObjectKind.FLOW:
-            raise IntegrationError("unsupported_kind", retryable=False)
         document = await export_flow(reading(self._client), self._flows, _segment(platform_id))
         if document is None:
             raise IntegrationError("export_refused", retryable=False)
@@ -795,7 +793,8 @@ class WxccWriter:
 
         Raises:
             IntegrationError: The platform's refusal, such as an object another one still uses;
-                ``unsupported_kind`` for a kind without a delete.
+                ``ambiguous`` on a 404, which the tenant read again settles; ``unsupported_kind``
+                for a kind without a delete.
         """
         ident = _segment(platform_id)
         if kind is ObjectKind.FLOW:
@@ -804,7 +803,14 @@ class WxccWriter:
             url, params = f"{self._base}{path}/{ident}", None
         else:
             raise IntegrationError("unsupported_kind", retryable=False)
-        await self._client.request("DELETE", url, params=params, ok=DELETED_OK, explain=True)
+        try:
+            await self._client.request("DELETE", url, params=params, ok=DELETED_OK, explain=True)
+        except IntegrationError as error:
+            if error.code != "rejected_404":
+                raise
+            raise IntegrationError(
+                error.code, retryable=False, reason=error.reason, ambiguous=True
+            ) from error
 
 
 def _segment(platform_id: str) -> str:
