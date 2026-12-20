@@ -323,9 +323,17 @@ def test_the_site_shows_the_applications_own_mark(dist: Path) -> None:
 def test_the_web_root_gets_its_server_configuration(dist: Path) -> None:
     htaccess = (dist / ".htaccess").read_text()
     assert "Content-Security-Policy" in htaccess
-    assert "Strict-Transport-Security" not in htaccess, (
-        "HSTS only once HTTPS works (ADR 0087 step 4)"
-    )
+    hsts = re.findall(r'Header always set Strict-Transport-Security "([^"]+)"', htaccess)
+    assert len(hsts) == 1, "HSTS is on now that HTTPS works (ADR 0113 step 4b)"
+    max_age = int(re.search(r"max-age=(\d+)", hsts[0]).group(1))  # type: ignore[union-attr]
+    assert max_age >= 31536000, "at least a year (Forum Standaardisatie, as the portal)"
+    assert "preload" not in hsts[0], "no preload list without a decision"
+
+
+def test_www_is_sent_to_the_apex_over_https(dist: Path) -> None:
+    htaccess = (dist / ".htaccess").read_text()
+    assert re.search(r"RewriteCond %\{HTTP_HOST\} \^www\\\.openplanner\\\.nl\$ \[NC\]", htaccess)
+    assert "RewriteRule ^ https://openplanner.nl%{REQUEST_URI} [R=301,L]" in htaccess
 
 
 def test_a_recording_counts_only_when_all_its_files_are_there(tmp_path: Path) -> None:

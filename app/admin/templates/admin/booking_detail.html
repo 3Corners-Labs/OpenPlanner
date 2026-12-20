@@ -52,6 +52,9 @@
 {% if end_not_possible %}
 <div class="alert alert--info"><p>{{ _("admin.booking.end_not_possible") }}</p></div>
 {% endif %}
+{% if trial_nobody_entered %}
+<div class="alert alert--warning" role="status"><p>{{ _("admin.booking.trial_nobody_entered") }}</p></div>
+{% endif %}
 <section class="card" aria-labelledby="timeline-heading">
   <h2 id="timeline-heading">{{ _("admin.booking.timeline") }}</h2>
   {% if events %}

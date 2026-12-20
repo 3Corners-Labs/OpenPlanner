@@ -1402,6 +1402,9 @@ msgstr "Enter a number of minutes from 0 to 120."
 msgid "admin.form.error.phone_mode"
 msgstr "Choose whether the phone number is hidden, optional or required."
 
+msgid "admin.form.error.contact_center_unavailable"
+msgstr "This organisation has no contact-center connection. Set it up first under the organisation's Channels, or choose OpenPlanner's own queue."
+
 msgid "admin.form.error.own_queue_in_use"
 msgstr "This service keeps its own queue while an active flow sends work there. Archive that flow first, or let it send its work to the contact center."
 
@@ -2361,6 +2364,9 @@ msgstr "Task marked as cancelled"
 
 msgid "call.event.waiting_left"
 msgstr "The participant stopped waiting"
+
+msgid "admin.booking.trial_nobody_entered"
+msgstr "Trial call link followed, nobody entered. The participant is probably waiting in the lobby or looking at the question about the app. See the timeline below."
 
 msgid "admin.booking.end_not_possible"
 msgstr "The booking was cancelled and the task was marked as cancelled through the v2 API (Kind: cancelled; see the timeline), but WxCC did not let OpenPlanner end the task. End the task in Agent Desktop if it is still open."
@@ -9954,6 +9960,9 @@ msgstr "Overview refreshes itself"
 
 msgid "settings.field.overview_poll_seconds.label"
 msgstr "Overview refresh (seconds)"
+
+msgid "settings.field.trial_entry_wait_minutes.label"
+msgstr "Wait before flagging that nobody entered the trial call (minutes)"
 
 msgid "settings.field.queue_wait_warning_minutes.label"
 msgstr "Alert when the wait exceeds (minutes)"

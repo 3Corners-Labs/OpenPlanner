@@ -44,7 +44,26 @@ GRAPH = {
     },
 }
 
-POLICY = {"id": 7, "name": "decision gate", "enforcement": "active"}
+POLICY = {
+    "id": 7,
+    "name": "decision gate",
+    "enforcement": "active",
+    "conditions": {"workflow_path": {"include": [".github/workflows/decision-gate.yml"]}},
+    "rules": [
+        {
+            "type": "restrict_action_events",
+            "parameters": {"allowed_events": ["merge_group", "pull_request_target"]},
+        }
+    ],
+}
+# The list answer leaves ``conditions`` and ``rules`` null and names the policy's own address
+# (2026-12-19, ``GET /repos/{repo}/actions/policies``); only the policy itself has them.
+POLICY_IN_LIST = {
+    **{key: POLICY[key] for key in ("id", "name", "enforcement")},
+    "conditions": None,
+    "rules": None,
+    "_links": {"self": {"href": "https://api.github.com/repos/o/r/actions/policies/7"}},
+}
 RUN = {
     "id": 3,
     "event": "merge_group",
@@ -74,6 +93,7 @@ case "$args" in
   *"/environments"*) answer '{"environments":[]}' "$q" ;;
   *"/installations"*) answer '{"installations":[]}' "$q" ;;
   "api orgs/"*) answer '{"two_factor_requirement_enabled":true}' "$q" ;;
+  *"/actions/policies/7"*) answer "$FAKE_POLICY" "$q" ;;
   *"/actions/policies?has_parents=true"*) [ -n "$FAKE_POLICIES" ] || exit 1
     answer "$FAKE_POLICIES" "$q" ;;
   *"/actions/workflows/decision-gate.yml/runs"*) [ "$GH_TOKEN" = runs-token ] || exit 1
@@ -108,7 +128,8 @@ def fetch(tmp_path: Path, graph: object = GRAPH, **env: str) -> Path:
             "GUARDRAILS_BASELINE": str(baseline),
             "FAKE_RULESETS": json.dumps(RULESETS),
             "FAKE_GRAPH": json.dumps(graph) if graph else "",
-            "FAKE_POLICIES": json.dumps({"total_count": 1, "policies": [POLICY]}),
+            "FAKE_POLICIES": json.dumps({"total_count": 1, "policies": [POLICY_IN_LIST]}),
+            "FAKE_POLICY": json.dumps(POLICY),
             "FAKE_RUNS": json.dumps({"workflow_runs": [RUN]}),
             "GH_TOKEN": "app-token",
             "RUNS_TOKEN": "runs-token",
@@ -177,6 +198,7 @@ def test_bypass_actors_shown_without_their_mode_stay_unknown(tmp_path: Path) -> 
 
 
 def test_the_event_policies_are_read_with_those_of_the_levels_above(tmp_path: Path) -> None:
+    """The list leaves conditions and rules null, so each policy is read again by itself."""
     assert read(fetch(tmp_path), "actions_policies") == [POLICY]
 
 

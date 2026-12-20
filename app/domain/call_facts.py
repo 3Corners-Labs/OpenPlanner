@@ -30,6 +30,7 @@ from app.domain.calls import (
     CONVERSATION_OPEN,
     MESSAGING_NOT_CONFIGURED,
     OWN_PAGE,
+    TRIAL_HOST_DETAIL,
     CallState,
     CallStatus,
     EventKind,
@@ -93,9 +94,6 @@ _TRIAL: dict[EventKind, FactKind] = {
     EventKind.TRIAL_ENTERED: FactKind.TRIAL_ENTERED,
     EventKind.TRIAL_FAILED: FactKind.TRIAL_FAILED,
 }
-
-_HOST = "host"
-"""Detail of a trial entry by a host, which nobody from the team should do: not a guest."""
 
 
 def failure_code(detail: str) -> str:
@@ -167,7 +165,7 @@ def call_facts(
         return []  # the test call in our page joins no meeting (ADR 0133): no trial fact
     if kind in FIRST_ONLY and not first_of_kind:
         return []
-    if kind is EventKind.TRIAL_ENTERED and detail == _HOST:
+    if kind is EventKind.TRIAL_ENTERED and detail == TRIAL_HOST_DETAIL:
         return []
     if kind in _TRIAL:
         return [keyed(_TRIAL[kind], b, at)]

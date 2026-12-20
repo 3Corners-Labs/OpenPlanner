@@ -205,6 +205,7 @@ async def test_the_organisation_states_show_the_source() -> None:
         "privacy_statement_url",
         "closure_max_retention_days",
         "closure_max_notice_days",
+        "trial_entry_wait_minutes",
         "queue_wait_warning_minutes",
         "queue_wait_target_minutes",
         "reporting_org_min_cell_size",

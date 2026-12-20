@@ -686,7 +686,16 @@ def create_app(
             environment=settings.maintenance_mode,
             cache=lambda: timedelta(seconds=live().maintenance_cache_seconds),
         )
-        app.state.planning_service = PlanningService(uow, clock, app.state.admin_service)
+
+        app.state.planning_service = PlanningService(
+            uow,
+            clock,
+            app.state.admin_service,
+            # ADR 0043 point 1: a group can choose the contact center only where one is reachable.
+            lambda organisation_id: DispatcherChoice(
+                app.state.integrations.dispatchers, app.state.integrations.organisations
+            ).available(organisation_id),
+        )
         # ADR 0117 point 9: a team member's usage facts, only while the organisation has them on.
         staff_usage = StaffUsage(
             agent_pseudonym_keys(settings),
