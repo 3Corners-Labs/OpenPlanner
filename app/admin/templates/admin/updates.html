@@ -75,6 +75,36 @@
   </div>
 </section>
 {% endif %}
+{% if data_migrations %}
+<section class="card" aria-labelledby="data-heading">
+  <div class="card__header">
+    <h2 id="data-heading">{{ _("admin.updates.data.heading") }}</h2>
+    <p class="card__lead">{{ _("admin.updates.data.lead") }}</p>
+  </div>
+  <div class="table-scroll" role="region" aria-labelledby="data-heading" tabindex="0">
+  <table class="data-table">
+    <caption class="visually-hidden">{{ _("admin.updates.data.heading") }}</caption>
+    <thead><tr>
+      <th scope="col">{{ _("admin.updates.data.name") }}</th>
+      <th scope="col">{{ _("admin.updates.data.state") }}</th>
+      <th scope="col">{{ _("admin.updates.data.progress") }}</th>
+    </tr></thead>
+    <tbody>
+      {% for step in data_migrations %}
+      <tr{% if step.failed %} class="data-table__row--problem"{% endif %}>
+        <th scope="row"><code>{{ step.name }}</code></th>
+        <td><span class="chip{% if step.failed %} chip--warning{% endif %}">{{ step.state_label }}</span>{% if step.error %}<br><span class="hint">{{ _("admin.updates.data.error", code=step.error) }}</span>{% endif %}</td>
+        <td>
+          {% if step.percent is not none %}<progress value="{{ step.percent }}" max="100" aria-label="{{ step.name }}">{{ step.percent }} %</progress><br>{% endif %}
+          {{ step.count }}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
 {% if overview.available %}
 <section class="card" aria-labelledby="update-heading">
   <div class="card__header">

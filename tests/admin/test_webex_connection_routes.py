@@ -1,5 +1,6 @@
 """The organisation's own Webex connection on its *Koppelingen* (ADR 0131 points 1, 2, 10)."""
 
+from collections.abc import Callable
 from dataclasses import replace
 
 import httpx
@@ -7,8 +8,12 @@ from sqlalchemy import select, update
 
 from app.adapters.db.models import GroupRow, OrganisationRow
 from app.adapters.organisation_dispatch import ServiceAppTarget
-from app.domain.contact_center import ContactCenterKind
+from app.adapters.webex_auth import AuthorizedClient
+from app.adapters.webhook_checks import WebhookSide, organisation_side, organisation_targets
+from app.domain.contact_center import ContactCenterKind, Registration
+from app.domain.webhook_secrets import WebhookSecrets
 from tests.fakes.clock import FixedClock
+from tests.fakes.integrations import FakeOrganisationWebhooks
 from tests.fakes.tokens import webex_tokens
 from tests.support.admin_site import ORG_ADMIN, SAME_ORIGIN, SUPER, Site, audit_rows
 from tests.support.contact_center_site import FORM, PAGE, _registrar
@@ -197,3 +202,165 @@ async def test_the_card_lists_the_groups_whose_meetings_use_the_connection(site:
     for slug in expected:
         assert f'href="/admin/groups/{slug}/settings">Vergaderingen van' in after
     assert 'id="webex-elsewhere"' not in after  # no upcoming meeting made elsewhere
+
+
+# ADR 0131 points 7, 8 and 11: the connection's webhooks on its card.
+
+HOOKS = f"{PAGE}/webex"
+
+
+async def _secrets(site: Site) -> WebhookSecrets | None:
+    organisation_id = await site.app.state.admin_service.organisation_id("demo")
+    return await site.app.state.webex_connections.webhook_secrets(organisation_id)
+
+
+def _webhooks(site: Site, side: WebhookSide | None = None) -> FakeOrganisationWebhooks:
+    """Put a fake in place of the platforms for the organisation's own webhooks."""
+    webhooks = FakeOrganisationWebhooks(side=side)
+    state = site.app.state
+    state.integrations = replace(state.integrations, organisation_webhooks=webhooks)
+    return webhooks
+
+
+async def test_the_card_shows_its_own_address_and_buttons_but_no_secret(site: Site) -> None:
+    _webhooks(site)
+    await site.login_as(SUPER)
+    await _save(site)
+
+    page = (await site.client.get(PAGE)).text
+
+    assert "/webhooks/webex/demo</code>" in page
+    for action in ("webhooks", "webhook-secret", "inbound", "registrations-check", "delivery-test"):
+        assert f'action="{HOOKS}/{action}"' in page
+    assert 'href="#webex-registrations-heading"' in page  # the second step of the test list
+    secret = await _secrets(site)
+    assert secret is not None
+    assert secret.current not in page
+
+
+async def test_registering_sends_the_hosts_and_says_what_came_of_it(site: Site) -> None:
+    webhooks = _webhooks(site)
+    async with site.app.state.engine.begin() as connection:
+        await connection.execute(update(GroupRow).values(video_host_email="host@voorbeeld.nl"))
+    await site.login_as(SUPER)
+    await _save(site)
+
+    registered = await site.client.post(f"{HOOKS}/webhooks", headers=SAME_ORIGIN)
+
+    assert registered.headers["location"].endswith("done=webex_webhooks_registered#webex-webhooks")
+    assert [(c[1], c[2]) for c in webhooks.calls] == [("demo", ("host@voorbeeld.nl",))]
+    details = [detail for *_, detail in await audit_rows(site)]
+    assert "webex_connection.register,outcome:registered" in details
+
+
+async def test_a_new_secret_updates_the_webhooks_in_place(site: Site) -> None:
+    webhooks = _webhooks(site, None)
+    webhooks.outcome = Registration.REFUSED
+    await site.login_as(SUPER)
+    await _save(site)
+    before = await _secrets(site)
+
+    rotated = await site.client.post(f"{HOOKS}/webhook-secret", headers=SAME_ORIGIN)
+
+    after = await _secrets(site)
+    assert rotated.headers["location"].endswith(
+        "done=webex_secret_rotated_not_registered#webex-webhooks"
+    )
+    assert before is not None
+    assert after is not None
+    assert after.previous == before.current
+    assert len(webhooks.calls) == 1
+
+
+async def test_pausing_asks_a_state_and_the_card_says_it(site: Site) -> None:
+    await site.login_as(SUPER)
+    await _save(site)
+
+    wrong = await site.client.post(f"{HOOKS}/inbound", data={"inbound": "x"}, headers=SAME_ORIGIN)
+    paused = await site.client.post(
+        f"{HOOKS}/inbound", data={"inbound": "off"}, headers=SAME_ORIGIN
+    )
+    page = (await site.client.get(PAGE)).text
+
+    assert wrong.status_code == 422
+    assert paused.headers["location"].endswith("done=contact_center_paused#webex-webhooks")
+    assert 'name="inbound" value="on"' in page
+
+
+def _own_side(answer: Callable[[httpx.Request], httpx.Response]) -> WebhookSide:
+    tokens, _ = webex_tokens(answer, FixedClock(NOW))
+    http = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    targets = organisation_targets(
+        "https://op.voorbeeld.nl",
+        "demo",
+        "https://webexapis.com/v1",
+        None,
+        webex_secret="s" * 32,
+        wxcc_secret=None,
+    )
+    return organisation_side(targets, 1, AuthorizedClient(http, tokens), None)
+
+
+async def test_the_registration_check_lists_its_own_scope_and_keeps_the_report(site: Site) -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/access_token"):
+            return httpx.Response(200, json={"access_token": "a", "expires_in": 3600})
+        hook = {
+            "id": "Y2-andere",
+            "name": "OpenPlanner meetings started",
+            "targetUrl": "https://op.voorbeeld.nl/webhooks/webex/andere",
+            "resource": "meetings",
+            "event": "started",
+            "status": "active",
+        }
+        return httpx.Response(200, json={"items": [hook]})
+
+    _webhooks(site, _own_side(answer))
+    await site.login_as(SUPER)
+    await _save(site)
+
+    checked = await site.client.post(f"{HOOKS}/registrations-check", headers=SAME_ORIGIN)
+    page = (await site.client.get(PAGE)).text
+
+    assert checked.headers["location"].endswith("done=checked#webex-webhooks")
+    assert "https://op.voorbeeld.nl/webhooks/webex/andere" in page
+    assert ("integration.registrations_check", "demo") in [
+        (action, organisation) for _, action, _, _, organisation, _ in await audit_rows(site)
+    ]
+
+
+async def test_the_delivery_test_goes_to_its_own_address(site: Site) -> None:
+    sent: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(str(request.url))
+        return httpx.Response(204 if "x-spark-signature" in request.headers else 401)
+
+    site.app.state.http = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    _webhooks(site, _own_side(answer))
+    await site.login_as(SUPER)
+    await _save(site)
+
+    tested = await site.client.post(f"{HOOKS}/delivery-test", headers=SAME_ORIGIN)
+    page = (await site.client.get(PAGE)).text
+
+    assert tested.headers["location"].endswith("done=checked#webex-webhooks")
+    assert set(sent) == {"https://op.voorbeeld.nl/webhooks/webex/demo"}
+    assert "<code>/webhooks/webex/demo</code>" in page
+
+
+async def test_without_a_side_the_checks_do_not_run(site: Site) -> None:
+    _webhooks(site, None)
+    await site.login_as(SUPER)
+
+    for path in ("registrations-check", "delivery-test"):
+        response = await site.client.post(f"{HOOKS}/{path}", headers=SAME_ORIGIN)
+        assert response.headers["location"].endswith("done=webex_not_ready#webex-webhooks")
+
+
+async def test_an_organisation_admin_may_not_touch_its_webhooks(site: Site) -> None:
+    await site.login_as(ORG_ADMIN)
+
+    for path in ("webhooks", "webhook-secret", "inbound", "registrations-check", "delivery-test"):
+        response = await site.client.post(f"{HOOKS}/{path}", headers=SAME_ORIGIN)
+        assert response.status_code == 403

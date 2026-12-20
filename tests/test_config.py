@@ -5,6 +5,7 @@ from pydantic import ValidationError
 
 from app.config import Settings
 from app.domain.event_schema import Envelope
+from app.domain.settings_registry import BY_KEY
 from app.domain.web_transport import BUNDLED_IDP_ADDRESS, BUNDLED_IDP_DISCOVERY_URL
 from app.i18n.dates import ClockStyle
 
@@ -306,3 +307,46 @@ def test_an_update_window_or_line_the_code_cannot_read_is_refused() -> None:
     with pytest.raises(ValueError, match="update_line"):
         Settings(environment="dev", update_line="1.4.0")
     assert Settings(environment="dev", update_line="1.4").update_line == "1.4"
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "proxy_read_header_timeout_seconds",
+        "proxy_read_body_timeout_seconds",
+        "proxy_write_timeout_seconds",
+        "proxy_idle_timeout_seconds",
+    ],
+)
+def test_a_proxy_timeout_below_the_proxys_minimum_is_refused(key: str) -> None:
+    """ADR 0129 step 2a: an environment lock below it would make the proxy refuse the document."""
+    from app.domain.settings_registry import lookup
+
+    spec = lookup(key)
+    assert spec is not None
+    minimum = int(spec.minimum or 0)
+
+    with pytest.raises(ValidationError):
+        Settings(environment="dev", **{key: minimum - 1})
+    assert getattr(Settings(environment="dev", **{key: minimum}), key) == minimum
+
+
+def test_production_holds_the_call_page_until_the_host_records_point_18() -> None:
+    """ADR 0123 point 18: production keeps the switch off until the host records the conditions."""
+    with pytest.raises(ValidationError, match="EMBEDDED_CALL_PRODUCTION_ALLOWED"):
+        Settings(**PRODUCTION, embedded_call_enabled=True)  # type: ignore[arg-type]
+
+    recorded = Settings(
+        **PRODUCTION,  # type: ignore[arg-type]
+        embedded_call_enabled=True,
+        embedded_call_production_allowed=True,
+    )
+    assert recorded.embedded_call_enabled
+    lab = Settings(environment="test", embedded_call_enabled=True)
+    assert lab.embedded_call_enabled
+    # System status of a test installation lists it with what production refuses.
+    assert "embedded_call_held" in {p.code for p in lab.production_problems()}
+    assert recorded.production_problems() == []
+    assert not Settings(**PRODUCTION).embedded_call_production_allowed  # type: ignore[arg-type]
+    # The host's record, never a portal value: it switches a protection off (ADR 0042).
+    assert not BY_KEY["embedded_call_production_allowed"].in_portal

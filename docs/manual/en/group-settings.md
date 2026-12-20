@@ -107,6 +107,11 @@ A change applies to appointments not yet dispatched. An appointment already in t
 center as a task stays there. When the contact center fails (Webex Connect or Webex Contact
 Center outage), you can switch the group to the own queue for the time being.
 
+You can only switch back to **Contact center** when the organisation has a contact center to send
+to: its own connection under the organisation's **Channels**, or the installation's connection.
+Otherwise OpenPlanner refuses the choice and the group stays on the own queue. A group that is on
+**Contact center** already stays editable.
+
 <!-- field: dispatch_fallback -->
 ### Fallback when the contact center fails
 
@@ -420,8 +425,9 @@ another way below. The staff side does not change: your staff open the meeting f
 always.
 
 The third choice can be made only when the installation's administrator has switched on the call
-page (the platform setting *embedded_call_enabled*), and only after the Service App check on
-**Integrations** has been able to create a guest at the video platform (the Service App's guest
+page (the platform setting *embedded_call_enabled*; on a production installation only after the
+host has recorded that the conditions for production use are met), and only after the Service App
+check on **Integrations** has been able to create a guest at the video platform (the Service App's guest
 scopes). That is needed for the whole team: without those scopes no participant can join. If the
 platform setting is switched off later, your choice stays, but the participants of this team are
 sent to Webex in the meantime, straight into the browser. The texts in the confirmation, on the call page and on the trial call page follow this choice.

@@ -1,7 +1,8 @@
 # 0132. The portal provisions the contact center an organisation needs
 
-Status: accepted, partly built (2026-12-19), requested by the product owner. Step 0 and step 1
-(*Plan*, read only) are built; the rest is planned (see *Build status*). The product owner
+Status: accepted, partly built (2026-12-20), requested by the product owner. Steps 0 and 1
+(*Plan*, read only) and step 2 (*Apply* without flows, behind the switch) are built; the rest is
+planned (see *Build status*). The product owner
 decided the four open questions on 2026-12-19 (points 1, 2, 6 and 7); step 5 moves to an ADR
 of its own. Extends ADR
 0032 (a contact-center connection per organisation), ADR 0018 (dispatch as work items), ADR
@@ -177,7 +178,7 @@ rule, not a preference.
 |---|---|---|---|
 | 0 | ADR proposed | #933 | merged |
 | 1 | *Plan*: the model and comparison of point 1 (`app/domain/contact_center_provisioning.py`, `contact_center_provisioning_service.py`), the WxCC adapter that derives the wanted objects and reads the tenant (`app/adapters/wxcc_provisioning.py`, through `OrganisationWxcc`), the page of point 8 read only with its link on the card, the manual (*Koppelingen*, `organisation-integrations.md`, nl and en), the threat model and data flow | #933 | merged |
-| 2 | *Apply* without flows: the record of point 2, the write adapter with the corrections found on the test tenant, the switch, the audit events, filling a group's empty fields; the prefix of point 2 as decided on 2026-12-19 (on the card, fixed after the first created object, `A-Z`, `0-9` and `_` only; `default_prefix` and the prefix check in `app/domain/contact_center_provisioning.py` follow that rule, and a prefix that equals another organisation's, continues it with `_`, or is continued by it with `_`, is refused, with a test for each direction); one channel per task kind per organisation and one asset per business address (point 1); a token refresh after a 401 from the platform | | planned |
+| 2 | *Apply* without flows: the record of point 2, the write adapter with the corrections found on the test tenant, the switch, the audit events, filling a group's empty fields; the prefix of point 2 as decided on 2026-12-19 (on the card, fixed after the first created object, `A-Z`, `0-9` and `_` only; `default_prefix` and the prefix check in `app/domain/contact_center_provisioning.py` follow that rule, and a prefix that equals another organisation's, continues it with `_`, or is continued by it with `_`, is refused, with a test for each direction); one channel per task kind per organisation and one asset per business address (point 1); a token refresh after a 401 from the platform. Built: the prefix is stored in a table of its own (`contact_center_provisioning`, unique over all organisations, so the overlap check is one query) rather than in the sealed record; entry points wait for step 3 | #1015 | merged |
 | 3 | Flows: OpenPlanner's flow per task kind, import and publish, entry points; *own flow* per group, *OpenPlanner's flow* the default of a new group (point 6, decided 2026-12-19) | | planned |
 | 4 | *Remove*: recorded objects in reverse order, typed prefix, flow export | | planned |
 | 5 | Agents (point 7): its own decision first | | follow-up: moved to a later ADR of its own with the DPIA and `docs/dataflow.md` (product owner, 2026-12-19); assigning stays in Control Hub |

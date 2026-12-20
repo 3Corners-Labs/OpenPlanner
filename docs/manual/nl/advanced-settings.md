@@ -6,11 +6,13 @@ kunnen het bekijken. De superuser kan een deel van de instellingen wijzigen; de 
 alleen.
 
 Geheime waarden, zoals wachtwoorden en sleutels, worden nooit getoond: alleen of ze zijn
-ingesteld.
+ingesteld. Een ingesteld geheim toont **Ingesteld** met een uitklapper **Vervangen**; een ontbrekend geheim toont **Niet ingesteld** en het invoerveld.
 
-Het scherm heeft drie tabbladen onder de titel:
+Het scherm heeft vier tabbladen onder de titel:
 
 - **Systeemstatus**: de omgeving, het certificaat en de gegevensvelden;
+- **Proxy**: de meegeleverde HTTPS-proxy, de bron van het certificaat, de rand die de proxy
+  vertrouwt en de time-outs;
 - **Instellingen**: alle platforminstellingen per onderwerp, met bovenaan *Op deze pagina*, een
   lijst met links naar elk onderwerp, en de proef van de inlogkoppeling;
 - **Configuratiepakket** (alleen de superuser): exporteren en importeren.
@@ -26,6 +28,19 @@ zelf. Per instelling ziet u of die is ingesteld en waar die vandaan komt, nooit 
 Draait de installatie niet als productie (bijvoorbeeld een testomgeving), dan staat hier ook
 wat productie zou weigeren: een ontbrekende sleutel of een adres zonder https. Productie start
 nooit met een van deze punten.
+
+### Rechten uit de identiteitsprovider
+
+In `legacy`- en `shadow`-modus (`OIDC_CLAIM_MODE`) staat onder de organisatie-providers het blok
+*Rechten uit de identiteitsprovider*. In `shadow`-modus staat er hoeveel inlogs in de afgelopen
+dagen (het venster van de instelling *Niet-herkende waarden tonen over (dagen)*, standaard 30) een
+andere set rechten gaven via de rechtenclaim dan via de drie claims. Bij 0 staat er dat de
+rechtenclaim hetzelfde geeft; anders staat er een waarschuwing en verwijst het blok naar het
+auditlogboek (`auth.entitlement_mismatch`) voor de waarden. Schakel pas om naar `entitlements`
+als er een volle werkweek lang geen nieuwe afwijking is bijgekomen (het auditlogboek toont
+wanneer elke afwijking plaatsvond). In `legacy`-modus staat er dat er niet gemeten
+wordt; in `entitlements`-modus verschijnt het blok niet. Er staan alleen aantallen, nooit
+namen of waarden.
 
 ### Sleutelrotatie
 
@@ -46,6 +61,18 @@ zijn en hoe oud de oudste is. Is de oudste meer dan twee uur over zijn 24 uur, d
 waarschuwing: geen van beide verwijdert nog, dus controleer of de worker draait en of het
 datavolume schrijfbaar is. Bestandsnamen worden nooit getoond. Back-ups voor disaster recovery
 zijn een zaak van de hostingpartij, niet van dit scherm (draaiboek, *Backup and restore*).
+
+### Databasedrukte
+
+Elke schrijfactie naar de database wacht op het schrijfslot, één voor één. Het blok telt de
+afgelopen 24 uur op voor de web en de worker samen: hoeveel schrijfacties er waren, hoe lang de
+traagste 5 % van de schrijfacties van de web duurde, de gemiddelde en de langste wachttijd op het slot en hoeveel schrijfacties
+het wachten opgaven. Er verschijnt een waarschuwing als één schrijfactie het wachten opgaf, of
+als de traagste 5 % van de web langer duurt dan de grens *Trage schrijfactie boven (ms)* (standaard
+1000 ms). Beide zijn aanleidingen voor de stap voorbij één server (draaiboek, *Scaling*): de
+installatie groeit dan uit één host met één databasebestand. De cijfers zijn aantallen en
+milliseconden; er wordt geen boeking of persoon genoemd. De uurcijfers blijven bewaard voor het
+aantal dagen van *Schrijfmetingen bewaren (dagen)* (standaard 30).
 
 ### Adres en proxy
 
@@ -81,6 +108,14 @@ bezoeker. Elke bevinding die niet *in orde* is, komt ook in het auditlog als sys
 herhalen elke*). In de Overzicht-widget Systeemstatus staat dan één rij *Proxy* die hierheen
 verwijst.
 
+**Laatste regels van de proxy** (met de meegeleverde proxy, ADR 0129 stap 3) toont de eigen
+logregels van de proxy, nieuwste eerst: starten, herladen, certificaten en weigeringen, nooit een
+verzoek. Een adres staat er als pseudoniem van de beller, hetzelfde dat de beveiligingslog
+gebruikt, en paden en URL's zijn weggelaten, zodat er geen link of token in kan staan. De worker
+geeft elke regel, op dezelfde manier gemaskeerd, door aan de systeem- en beveiligingslogs en aan
+de logbestemmingen. Onder *Geavanceerde instellingen › Proxy* stelt u in hoeveel regels deze
+pagina toont.
+
 ### Certificaat van het publieke adres
 
 Onder de omgeving staat het certificaat waarmee bezoekers de installatie bereiken: het adres,
@@ -109,6 +144,13 @@ ronde, bijvoorbeeld na het wisselen van de bron hieronder.
 De ondersteuning kan u om een schermafdruk van dit scherm vragen in plaats van de configuratie
 van de server.
 
+## Proxy
+
+Bij een kleine installatie is de meegeleverde HTTPS-proxy de beveiligingsschil van de
+installatie (ADR 0129). Dit tabblad bundelt wat het portaal daaraan mag instellen. De
+serverbeheerder zet de grenzen in `proxy.env`; het portaal kan alleen binnen die grenzen
+aanscherpen, nooit verruimen.
+
 ### Bron van het certificaat
 
 Bij een kleine installatie verzorgt de meegeleverde HTTPS-proxy het certificaat, en kiest de
@@ -119,7 +161,7 @@ superuser waar het vandaan komt:
 - **Eigen certificaat**: de proxy gebruikt het certificaat dat u hier plaatst, bijvoorbeeld een
   PKIoverheid-certificaat of een ander organisatiegevalideerd certificaat. De verlenging is dan
   uw zaak: plaats de nieuwe keten voordat de oude verloopt; de bevinding *verloopt binnenkort*
-  hierboven is de herinnering.
+  op *Systeemstatus* is de herinnering.
 
 De privésleutel van een eigen certificaat wordt op deze server gemaakt en verlaat die nooit:
 hij staat niet in de database, niet in een back-up daarvan, en wordt nooit getoond. Zo krijgt u
@@ -159,7 +201,47 @@ inlog nodig.
 Beheert de serverbeheerder het certificaat op de server zelf, dan is de instelling **vastgezet
 door de beheerder van de server** en zijn er geen formulieren. Eindigt HTTPS bij een eigen
 reverse proxy of load balancer, dan meldt het scherm dat de bron niet van toepassing is: het
-certificaat wordt daar beheerd, en het blok hierboven toont nog steeds wat bezoekers zien.
+certificaat wordt daar beheerd, en *Systeemstatus* toont nog steeds wat bezoekers zien.
+
+### Meegeleverde proxy
+
+Het blok **Meegeleverde proxy** toont wat de proxy zelf meldt: of hij draait met de laatste
+instellingen van het portaal, wanneer hij zijn rapport schreef, welke netwerken hij vertrouwt en
+welke time-outs hij toepast. Na een wijziging pakt de proxy die binnen ongeveer tien seconden
+op; tot die tijd zegt het blok dat, en na vernieuwen van de pagina ziet u het resultaat.
+
+- **De proxy weigerde de instellingen van het portaal (regel …)**: de proxy kon niet lezen wat
+  het portaal schreef, meestal omdat zijn image ouder is dan het portaal. Hij houdt de laatste
+  goede instellingen; vraag de serverbeheerder de proxy bij te werken.
+- **Caddy weigerde de nieuwe configuratie**: de laatste goede configuratie blijft gelden. Het
+  log van de proxy zegt waarom.
+- **Geen leesbaar rapport**: de proxy is van vóór deze release of kan zijn rapport niet
+  schrijven. Tot dan is de vertrouwde rand hier niet te wijzigen.
+
+**PROXY-protocol.** De load balancers op laag 4 die het adres van de bezoeker doorgeven met het
+PROXY-protocol (`PROXY_PROTOCOL_NETWORKS`). Van hen neemt de proxy het adres uit die header; een
+header van een ander adres weigert de verbinding. Deze lijst ziet u hier alleen: de
+serverbeheerder stelt hem in.
+
+**Vertrouwde rand.** De reverse proxies, WAF's en load balancers vóór de meegeleverde proxy,
+zoals de serverbeheerder ze noemt (`PROXY_TRUSTED_NETWORKS`). Van een aangevinkt netwerk neemt
+de proxy het adres van de bezoeker uit `X-Forwarded-For`. Vink een netwerk uit en sla op om het
+niet meer te vertrouwen, bijvoorbeeld als een rand uit gebruik gaat. Een nieuw netwerk kan alleen
+de serverbeheerder toevoegen. Vink alleen een rand uit die geen verkeer meer draagt: komen er
+nog bezoekers via binnen, dan komen ze allemaal binnen met het adres van die rand. Ze delen dan
+één rate limit en één pseudoniem, en webhooks via die rand kunnen worden geweigerd op hun
+bronnetwerken.
+
+**Time-outs.** De tabel toont de time-outs die de proxy toepast en de langste die de
+serverbeheerder toestaat. Onder het onderwerp *Proxy* hieronder kan de superuser ze verkorten:
+hoe lang een bezoeker mag doen over het versturen van de headers en de inhoud van een verzoek,
+hoe lang de proxy mag doen over het antwoord, en hoe lang een stille verbinding open blijft. Een
+waarde geldt alleen als die korter is dan die van de serverbeheerder.
+
+Houdt de serverbeheerder een deel in eigen hand (`PROXY_PORTAL_LOCKED`), dan staat dat er
+zonder formulier. Elke wijziging en elke weigering staat in het auditlog; voor een wijziging is
+een recente inlog nodig. Zonder de meegeleverde proxy (een eigen reverse proxy, of `--no-tls`)
+gelden deze instellingen niet, en dat zegt het tabblad.
 
 ## Platforminstellingen
 
@@ -234,26 +316,21 @@ document met verzegelde geheimen vraagt opnieuw om zijn wachtwoord. Een geheim m
 organisatie staat onder **Overzicht → Configuratie** van die organisatie. Elke toegepaste
 wijziging staat in het auditlog, zonder waarden, en u moet recent hebben ingelogd.
 
-**Als oud SQLite-pakket (nog één release gelezen).** Eerdere versies exporteerden de hele
-configuratie als SQLite-bestand. Die export is vervallen: gebruik hierboven **Document
-exporteren**. Een bestaand pakket kunt u nog één keer toepassen: kies het bestand in het
-SQLite-blok, vul de wachtwoordzin in en vink aan dat de configuratie van het platform wordt
-vervangen. Het pakket wordt omgezet in een document dat de configuratie van het platform
-vervangt, en dat document wordt net als elk ander gepland en toegepast, met uw rechten per
-wijziging. Wat in gebruik is, wordt nooit verwijderd: een team met afspraken, een actieve
-sluiting, een geaccepteerd tekort of API-toegang laat de hele import weigeren, met de reden op
-het scherm, en er wordt niets geschreven. Het pakket moet van dezelfde versie van OpenPlanner
-zijn. Medewerkers en het auditlog blijven. Na de import gelden de instellingen binnen tien
-seconden. De bootstrap-sleutels van de server (`SETTINGS_ENCRYPTION_KEY` en de andere twee)
-gaan nooit mee: elke installatie houdt haar eigen sleutels.
+**Het oude SQLite-pakket is vervallen.** Eerdere versies exporteerden de hele configuratie als
+SQLite-bestand, en de versies daarna konden er nog één lezen. Dat is voorbij: dit tabblad heeft
+geen SQLite-blok meer en geen release leest nog een pakket. Een pakket dat nog bestaat zet u één
+keer om op een installatie van release 0.6 (het draaiboek beschrijft hoe); exporteer het
+resultaat als document. De bootstrap-sleutels van de server (`SETTINGS_ENCRYPTION_KEY` en de
+andere twee) gaan nooit mee in een document: elke installatie houdt haar eigen sleutels. Na een
+toepassing gelden de instellingen binnen tien seconden.
 
-Elke toegepaste wijziging en elke import staat in het auditlog, zonder wachtwoordzin en zonder
-waarden. U moet kort geleden zijn ingelogd. Het grootste toegestane bestand is de
-platforminstelling *Maximale grootte van een configuratiepakket*.
+Elke toegepaste wijziging staat in het auditlog, zonder wachtwoordzin en zonder waarden. U moet
+kort geleden zijn ingelogd. Het grootste toegestane bestand is de platforminstelling *Maximale
+grootte van een configuratiedocument*.
 
 **Via de API.** Een pipeline kan hetzelfde doen zonder de portal: een API-client met het
 recht *Configuratiepakket exporteren en importeren* (`configuration:transfer`, te geven op
-**API-koppelingen**) haalt het pakket op en zet het neer met `GET` en `PUT
+**API-koppelingen**) haalt het document op en zet het neer met `GET` en `PUT
 /api/agent/v1/configuration`, de wachtwoordzin in een header. Dat recht geldt voor de hele
 installatie, ongeacht de organisatie en de teams van de client; geef het alleen aan een
 client voor het inrichten van installaties, nooit aan een bot. Dezelfde regels en hetzelfde

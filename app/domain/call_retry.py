@@ -1,8 +1,8 @@
 """Planning a booking's meeting or work item job again from the booking page (ADR 0068).
 
 Whoever holds ``bookings.manage`` on the group may plan ``create_video_room`` or
-``dispatch_wxcc_task`` again for an active booking that still lacks the result. The pending
-job of that type, if any, is replaced, so a click never doubles a job; the new job runs
+``dispatch_contact_center_task`` again for an active booking that still lacks the result. The
+pending job of that type, if any, is replaced, so a click never doubles a job; the new job runs
 now (the meeting) or at the dispatch moment (the work item), pinned to the booking's start as
 every call job is. The retry is audited as a ``bookings.manage`` change with the job type and
 the booking id, so it counts toward the hourly alert on many changes by one person
@@ -22,6 +22,7 @@ from app.domain.booking_video import flow_has_video
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.job_plan import RETRYABLE_JOBS, JobType, PlannedJob
 from app.domain.lookups import group_booking
+from app.domain.meeting_gap import meeting_blocker
 from app.domain.ports import Clock, UnitOfWork
 from app.domain.scheduling import Group
 
@@ -90,7 +91,9 @@ def _missing(booking: Booking, group: Group, job: JobType, video: bool) -> bool:
     if booking.contact is None:
         return False
     if job is JobType.CREATE_VIDEO_ROOM:
-        return video and group.video_enabled and booking.meeting is None
+        return meeting_blocker(group, video_flow=video, provider=True) is None and (
+            booking.meeting is None
+        )
     return group.dispatch_enabled and not booking.contact_center_task
 
 

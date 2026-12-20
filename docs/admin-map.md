@@ -41,6 +41,7 @@ forms and reading; a sub-page is `standard` unless the register lists it as wide
 | Updates | `/admin/updates` | `system.update` | standard | – |
 | Maintenance | `/admin/maintenance` | `system.maintenance` | standard | – |
 | Advanced settings | `/admin/settings` | `settings.platform.view` | standard | – |
+| Advanced settings › Proxy | `/admin/settings/proxy` | `settings.platform.view` | standard | – |
 | Advanced settings › Settings | `/admin/settings/values` | `settings.platform.view` | standard | – |
 | Advanced settings › Configuration package | `/admin/settings/package` | `settings.platform.manage` | standard | – |
 
@@ -64,7 +65,7 @@ Side navigation: *Organisations*. A row *Tab › Sub-tab* is a sub-tab of that t
 | Overview | `/admin/organisations/{org}` | `organisation.view` | wide | `/admin/organisations/{org}/edit`, `/admin/organisations/{org}/delete` |
 | Overview › Settings | `/admin/organisations/{org}/settings` | `settings.organisation.manage` | standard | – |
 | Overview › Embedding | `/admin/organisations/{org}/embedding` | `embedding.manage` | standard | – |
-| Overview › Skills and capacity | `/admin/organisations/{org}/skills` | `organisation.view` | standard | `/admin/organisations/{org}/skills/{skill_id}`, `/admin/organisations/{org}/skills/{skill_id}/archive`, `/admin/organisations/{org}/capacity/{pool_id}`, `/admin/organisations/{org}/capacity/{pool_id}/archive`, `/admin/organisations/{org}/capacity/{pool_id}/staffing`, `/admin/organisations/{org}/capacity/{pool_id}/staffing/{rule_id}`, `/admin/organisations/{org}/capacity/{pool_id}/staffing/{rule_id}/split`, `/admin/organisations/{org}/capacity/{pool_id}/exceptions`, `/admin/organisations/{org}/capacity/{pool_id}/exceptions/{override_id}` |
+| Overview › Skills and capacity | `/admin/organisations/{org}/skills` | `organisation.view` | standard | `/admin/organisations/{org}/skills/chain`, `/admin/organisations/{org}/skills/{skill_id}`, `/admin/organisations/{org}/skills/{skill_id}/archive`, `/admin/organisations/{org}/capacity/{pool_id}`, `/admin/organisations/{org}/capacity/{pool_id}/archive`, `/admin/organisations/{org}/capacity/{pool_id}/staffing`, `/admin/organisations/{org}/capacity/{pool_id}/staffing/{rule_id}`, `/admin/organisations/{org}/capacity/{pool_id}/staffing/{rule_id}/split`, `/admin/organisations/{org}/capacity/{pool_id}/exceptions`, `/admin/organisations/{org}/capacity/{pool_id}/exceptions/{override_id}` |
 | Overview › Authentication | `/admin/organisations/{org}/login` | `identity_providers.view` | standard | `/admin/organisations/{org}/login/new`, `/admin/organisations/{org}/login/{idp_key}` |
 | Overview › Configuration | `/admin/organisations/{org}/configuration` | `settings.organisation.manage` | standard | – |
 | Overview › Usage | `/admin/organisations/{org}/usage` | `reports.view` | wide | – |
@@ -103,6 +104,7 @@ setting's on an organisation screen; a test fails otherwise.
 
 | Topic | Screen | Section |
 |---|---|---|
+| `proxy` | Proxy | `/admin/settings/proxy#topic-proxy` |
 | `operations` | Settings | `/admin/settings/values#topic-operations` |
 | `retention` | Settings | `/admin/settings/values#topic-retention` |
 | `storage` | Settings | `/admin/settings/values#topic-storage` |
@@ -118,9 +120,11 @@ setting's on an organisation screen; a test fails otherwise.
 | `booking_form` | Settings | `/admin/settings/values#topic-booking_form` |
 | `confirmation` | Settings | `/admin/settings/values#topic-confirmation` |
 | `participant_link` | Settings | `/admin/settings/values#topic-participant_link` |
+| `contact_center` | Settings | `/admin/settings/values#topic-contact_center` |
 | `retention` | Settings | `/admin/organisations/{org}/settings#topic-retention` |
 | `display` | Settings | `/admin/organisations/{org}/settings#topic-display` |
 | `staff` | Settings | `/admin/organisations/{org}/settings#topic-staff` |
 | `planner` | Settings | `/admin/organisations/{org}/settings#topic-planner` |
 | `booking_form` | Settings | `/admin/organisations/{org}/settings#topic-booking_form` |
 | `confirmation` | Settings | `/admin/organisations/{org}/settings#topic-confirmation` |
+| `contact_center` | Settings | `/admin/organisations/{org}/settings#topic-contact_center` |

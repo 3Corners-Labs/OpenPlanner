@@ -15,6 +15,7 @@ import asyncio
 import hashlib
 import re
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Protocol
@@ -37,6 +38,8 @@ ADDRESS = re.compile(r"[^\s@'\"]+@[^\s@'\"]+")
 """An email address in Webex's error text (the group's host); masked before logging."""
 
 
+SCRUBBED = "(set)"
+"""What stands in a refusal's reason for a value the request carried that is never shown."""
 NOT_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
 """Transport errors raised before a request left OpenPlanner: its outcome is known (nothing
 happened). Any other transport error may come after the platform received the request, so its
@@ -237,8 +240,14 @@ class AuthorizedClient:
         params: dict[str, str] | None = None,
         ok: tuple[int, ...] = (200, 201, 204),
         explain: bool = False,
+        files: dict[str, tuple[None, str, str]] | None = None,
+        scrub: Sequence[str] = (),
     ) -> httpx.Response:
         """Send the request and return the response if its status is in ``ok``.
+
+        ``files`` sends a multipart form instead of ``json`` (a WxCC channel, ADR 0132 step 2).
+        ``scrub`` names values the request carries that must never be logged or shown, such as
+        a webhook secret: a refusal's reason has them replaced before anything sees it.
 
         ``explain`` logs Webex's error message on a refusal; pass it only for requests that
         carry no participant data, since Webex may echo submitted values.
@@ -258,6 +267,7 @@ class AuthorizedClient:
                     url,
                     json=json,
                     params=params,
+                    files=files,
                     headers={"Authorization": f"Bearer {token}"},
                 )
             except httpx.HTTPError as exc:
@@ -274,7 +284,7 @@ class AuthorizedClient:
             if response.status_code in ok:
                 await self._report(_record(method, path, response, "", started, platform))
                 return response
-            failure = http_failure(response, explain=explain)
+            failure = http_failure(response, explain=explain, scrub=scrub)
             await self._report(_record(method, path, response, failure.code, started, platform))
             raise failure
         raise IntegrationError("unauthorized", retryable=False)  # pragma: no cover - loop ends
@@ -330,17 +340,19 @@ def platform_of_host(host: str) -> Platform:
     return Platform.WXCC if "wxcc" in host.lower() else Platform.WEBEX
 
 
-def http_failure(response: httpx.Response, *, explain: bool = False) -> IntegrationError:
+def http_failure(
+    response: httpx.Response, *, explain: bool = False, scrub: Sequence[str] = ()
+) -> IntegrationError:
     """Map an unexpected status to an ``IntegrationError`` and log why Webex refused.
 
     Shared by every HTTP adapter (Webex Meetings, WxCC, Webex Connect SMS, GitHub releases).
     The log line carries the status and the ``trackingId``, if any; with ``explain``
     (requests without participant data only) also Webex's reason with email addresses masked,
     which the error then carries to the timeline and the system event (ADR 0065). Never the
-    rest of the body.
+    rest of the body. Each value of ``scrub`` is replaced by ``(set)`` before the line is logged.
     """
     status = response.status_code
-    reason, tracking_id = _refusal(response)
+    reason, tracking_id = _refusal(response, scrub)
     reason = reason if explain else ""
     log.warning(
         "integration.refused",
@@ -360,11 +372,13 @@ def http_failure(response: httpx.Response, *, explain: bool = False) -> Integrat
     return IntegrationError(f"rejected_{status}", retryable=False, reason=reason)
 
 
-def _refusal(response: httpx.Response) -> tuple[str, str]:
+def _refusal(response: httpx.Response, scrub: Sequence[str] = ()) -> tuple[str, str]:
     """Return Webex's reason (addresses masked, shortened) and tracking id, if any.
 
     Webex puts the specific reason in ``errors[].description`` and a generic sentence in
     ``message`` ("malformed syntax, see 'errors'"); the descriptions win when there are any.
+    The contact center's configuration API answers ``{"error": {"reason": ...}}`` instead
+    (``docs/wxcc-tenant.md``); its reason, or its message, is read when nothing else is there.
     """
     try:
         body = response.json()
@@ -379,5 +393,12 @@ def _refusal(response: httpx.Response) -> tuple[str, str]:
         if isinstance(error, dict) and isinstance(error.get("description"), str)
     ]
     text = "; ".join(descriptions) if descriptions else message if isinstance(message, str) else ""
+    nested = body.get("error")
+    if not text and isinstance(nested, dict):
+        found = nested.get("reason") or nested.get("message")
+        text = found if isinstance(found, str) else ""
+    for value in scrub:
+        if value:
+            text = text.replace(value, SCRUBBED)
     reason = ADDRESS.sub("***", text)[:REASON_LIMIT]
     return reason, tracking_id if isinstance(tracking_id, str) else ""

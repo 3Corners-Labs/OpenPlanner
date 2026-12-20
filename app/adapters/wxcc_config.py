@@ -18,7 +18,7 @@ treated alike (``balie`` matches ``ORG_videoafspraak_balie_01``).
 """
 
 import re
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Awaitable, Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -444,9 +444,25 @@ def _flow_results(
     return out
 
 
-async def find_region(
-    http: httpx.AsyncClient, token: str, base_url: str, org_id: str
-) -> str | None:
+Get = Callable[[str, dict[str, str]], Awaitable[httpx.Response]]
+"""How a reader asks the configuration API: a GET of an address with its query, answering the
+response. ``bearer`` asks with a token as it is; the portal's provisioning asks through
+``AuthorizedClient``, which refreshes a refused token once (ADR 0132 step 2)."""
+
+
+def bearer(http: httpx.AsyncClient, token: str) -> Get:
+    """Return a ``Get`` that asks with ``token`` as it is; network failures are ``unreachable``."""
+
+    async def get(url: str, params: dict[str, str]) -> httpx.Response:
+        try:
+            return await http.get(url, params=params, headers={"Authorization": f"Bearer {token}"})
+        except httpx.HTTPError as error:
+            raise unreachable(error) from error
+
+    return get
+
+
+async def find_region(get: Get, base_url: str, org_id: str) -> str | None:
     """Return the WxCC API host whose configuration service knows ``org_id``, if any.
 
     The configured host is tried first; the others only when it answers 404 (the
@@ -455,9 +471,7 @@ async def find_region(
     configured = base_url.rstrip("/")
     others = [f"https://api.wxcc-{r}.cisco.com" for r in REGIONS]
     for host in [configured, *[h for h in others if h != configured]]:
-        response = await _get(
-            http, token, f"{host}/organization/{org_id}/v2/entry-point", {"pageSize": "1"}
-        )
+        response = await get(f"{host}/organization/{org_id}/v2/entry-point", {"pageSize": "1"})
         if response.status_code == 200:
             return host
         if host == configured and response.status_code != 404:
@@ -473,10 +487,11 @@ async def fetch_config(
     Raises:
         IntegrationError: ``rejected_<status>`` when a listing is refused.
     """
+    get = bearer(http, token)
     base = f"{base_url.rstrip('/')}/organization/{org_id}"
     channels = [
         Channel(str(c["id"]), str(c.get("name", "")), str(c.get("channelType", "")))
-        for c in await _list(http, token, f"{base}/v2/channel", "id,name,channelType")
+        for c in await _list(get, f"{base}/v2/channel", "id,name,channelType")
     ]
     assets = [
         Asset(
@@ -490,7 +505,7 @@ async def fetch_config(
             },
         )
         # The asset listing refuses attribute selection; only the fields above are kept.
-        for a in await _list(http, token, f"{base}/v2/asset", None)
+        for a in await _list(get, f"{base}/v2/asset", None)
     ]
     entry_points = [
         EntryPoint(
@@ -501,8 +516,7 @@ async def fetch_config(
             bool(e.get("active")),
         )
         for e in await _list(
-            http,
-            token,
+            get,
             f"{base}/v2/entry-point",
             "id,name,channelType,channelAssetId,flowId,active",
         )
@@ -510,43 +524,36 @@ async def fetch_config(
     ]
     queues = [
         Queue(str(q["id"]), str(q.get("name", "")), str(q.get("channelType", "")))
-        for q in await _list(http, token, f"{base}/v2/contact-service-queue", "id,name,channelType")
+        for q in await _list(get, f"{base}/v2/contact-service-queue", "id,name,channelType")
     ]
     flows = {
-        e.flow_id: await _flow(http, token, base_url, org_id, e.flow_id)
-        for e in entry_points
-        if e.flow_id
+        e.flow_id: await _flow(get, base_url, org_id, e.flow_id) for e in entry_points if e.flow_id
     }
     return WxccConfig(tuple(channels), tuple(assets), tuple(entry_points), tuple(queues), flows)
 
 
-async def _flow(
-    http: httpx.AsyncClient, token: str, base_url: str, org_id: str, flow_id: str
-) -> FlowSummary | None:
+async def _flow(get: Get, base_url: str, org_id: str, flow_id: str) -> FlowSummary | None:
     """Export the latest version of a flow; ``None`` when it cannot be read."""
     url = f"{base_url.rstrip('/')}/{org_id}/project/{PROJECT_ID}/v2/flows/{flow_id}:export"
-    response = await _get(http, token, url, {"version": "latest"})
+    response = await get(url, {"version": "latest"})
     if response.status_code != 200:
         return None
     doc = response.json()
     return parse_flow(doc) if isinstance(doc, dict) else None
 
 
-async def _list(
-    http: httpx.AsyncClient, token: str, url: str, attributes: str | None
-) -> list[dict[str, Any]]:
+async def _list(get: Get, url: str, attributes: str | None) -> list[dict[str, Any]]:
     """Return every item of a paged configuration listing (at most ``MAX_PAGES`` pages).
 
     Raises:
         IntegrationError: ``rejected_<status>`` when the listing is refused.
     """
-    items, _ = await read_listing(http, token, url, attributes)
+    items, _ = await read_listing(get, url, attributes)
     return items or []
 
 
 async def read_listing(
-    http: httpx.AsyncClient,
-    token: str,
+    get: Get,
     url: str,
     attributes: str | None = None,
     *,
@@ -573,7 +580,7 @@ async def read_listing(
         params = {"page": str(page), "pageSize": str(PAGE_SIZE)}
         if attributes:
             params["attributes"] = attributes
-        response = await _get(http, token, url, params)
+        response = await get(url, params)
         if response.status_code in absent:
             return None, False
         if response.status_code != 200:
@@ -611,7 +618,7 @@ def _page(response: httpx.Response) -> tuple[list[dict[str, Any]], int | None]:
 
 
 async def read_either_version(
-    http: httpx.AsyncClient, token: str, base: str, path: str, absent: frozenset[int]
+    get: Get, base: str, path: str, absent: frozenset[int]
 ) -> tuple[list[dict[str, Any]] | None, bool]:
     """Read listing ``path`` under ``base``, trying the API's other version after an absence.
 
@@ -620,25 +627,15 @@ async def read_either_version(
     """
     other = path.removeprefix("/v2") if path.startswith("/v2/") else f"/v2{path}"
     for candidate in (path, other):
-        items, complete = await read_listing(http, token, f"{base}{candidate}", absent=absent)
+        items, complete = await read_listing(get, f"{base}{candidate}", absent=absent)
         if items is not None:
             return items, complete
     return None, False
 
 
-async def _get(
-    http: httpx.AsyncClient, token: str, url: str, params: dict[str, str]
-) -> httpx.Response:
-    """GET with the bearer token; network failures become ``unreachable``."""
-    try:
-        return await http.get(url, params=params, headers={"Authorization": f"Bearer {token}"})
-    except httpx.HTTPError as error:
-        raise unreachable(error) from error
-
-
-async def organisation_id(http: httpx.AsyncClient, token: str, base_url: str) -> str | None:
+async def organisation_id(get: Get, base_url: str) -> str | None:
     """Return the WxCC organisation id the token belongs to (from the subscriptions listing)."""
-    response = await _get(http, token, f"{base_url.rstrip('/')}/v2/subscriptions", {})
+    response = await get(f"{base_url.rstrip('/')}/v2/subscriptions", {})
     if response.status_code != 200:
         return None
     try:
@@ -658,7 +655,8 @@ async def region_check(
     Returns the result line, the host that knows the organisation (to continue with) and the
     organisation id.
     """
-    org = await organisation_id(http, token, base_url)
+    get = bearer(http, token)
+    org = await organisation_id(get, base_url)
     if org is None:
         return (
             CheckResult(
@@ -671,7 +669,7 @@ async def region_check(
             None,
             None,
         )
-    found = await find_region(http, token, base_url, org)
+    found = await find_region(get, base_url, org)
     configured = base_url.rstrip("/")
     if found == configured:
         ok = CheckResult(

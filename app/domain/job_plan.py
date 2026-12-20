@@ -12,7 +12,7 @@ changed. ``purge_pii`` is not pinned: it must also run for cancelled bookings.
     refused (address limit) ──► send_refusal (now) ──► purge_pii (now + 24 h)  (ADR 0066)
     booked ──► create_video_room (now) ─► send_confirmation | send_change (now)
            ──► send_reminder × rules (start − offset, if still ahead and reachable)
-           ──► dispatch_wxcc_task (start − dispatch lead) ──► purge_pii (end + 24 h)
+           ──► dispatch_contact_center_task (start − dispatch lead) ──► purge_pii (end + 24 h)
     cancelled ──► end_wxcc_task, delete_video_room (now) ─► send_cancellation (now, unless
                   rescheduled) ──► purge_pii (now + 24 h)
     suspended ──► end_wxcc_task (now) ─► send_suspension (now) ──► purge_pii (the earlier of
@@ -24,9 +24,10 @@ Closure notices are not pinned (the booking is no longer confirmed); they only r
 booking is still suspended (``is_stale``). Requests to confirm only run while the booking still
 awaits confirmation.
 
-A job type is a persisted name, renamed by expand/contract (ADR 0116 §5): the previous minor's
-image must keep reading every stored value, so a renamed member keeps its old value in this
-minor, and ``NEXT_JOB_TYPES`` reads the new value the next minor will write.
+A job type is a persisted name, renamed by expand/contract (ADR 0116 §5): a renamed member keeps
+its old value for one minor, is then written under its new value while ``PREVIOUS_JOB_TYPES``
+still reads the old one, and the minor after drops the old value. A query by type matches every
+value the member is stored under (``stored_job_values``).
 """
 
 from collections.abc import Iterable, Mapping
@@ -63,8 +64,8 @@ of an alert delivery (ADR 0082 point 9)."""
 class JobType(StrEnum):
     """Every kind of background job.
 
-    A renamed member keeps its stored value until the next minor (ADR 0116 §5); the value that
-    minor writes already reads as the member (``NEXT_JOB_TYPES``).
+    A renamed member is written under its new value and still reads under the value it had
+    before (``PREVIOUS_JOB_TYPES``, ADR 0116 §5).
     """
 
     CREATE_VIDEO_ROOM = "create_video_room"
@@ -74,10 +75,11 @@ class JobType(StrEnum):
     SEND_CHANGE = "send_change"
     SEND_REMINDER = "send_reminder"
     SEND_CANCELLATION = "send_cancellation"
-    DISPATCH_CONTACT_CENTER_TASK = "dispatch_wxcc_task"
-    """Create the booking's task at its group's contact center (ADR 0032). The stored value stays
-    ``dispatch_wxcc_task`` in this minor, so the previous minor's image still reads its jobs; the
-    next minor writes ``dispatch_contact_center_task`` and the one after drops the old value."""
+    DISPATCH_CONTACT_CENTER_TASK = "dispatch_contact_center_task"
+    """Create the booking's task at its group's contact center (ADR 0032). Written under this
+    value from 0.7; ``dispatch_wxcc_task`` is what 0.6 wrote and this image still reads. 0.6
+    parses this value but its queue queries match only the old one, so a 0.6 worker does not claim
+    such a job until 0.7 runs again; the minor after this one drops the old value."""
     END_WXCC_TASK = "end_wxcc_task"
     PURGE_PII = "purge_pii"
     SEND_SUSPENSION = "send_suspension"
@@ -106,18 +108,36 @@ class JobType(StrEnum):
 
     @classmethod
     def _missing_(cls, value: object) -> "JobType | None":
-        """Read the value the next minor writes for a renamed member (``NEXT_JOB_TYPES``)."""
-        return NEXT_JOB_TYPES.get(str(value))
+        """Read the value a renamed member was stored under before (``PREVIOUS_JOB_TYPES``)."""
+        return PREVIOUS_JOB_TYPES.get(str(value))
 
 
-NEXT_JOB_TYPES: Mapping[str, JobType] = {
-    "dispatch_contact_center_task": JobType.DISPATCH_CONTACT_CENTER_TASK,
+PREVIOUS_JOB_TYPES: Mapping[str, JobType] = {
+    "dispatch_wxcc_task": JobType.DISPATCH_CONTACT_CENTER_TASK,
 }
-"""Stored values a later minor writes for a renamed member, read as that member (ADR 0116).
+"""Stored values a renamed member had before, read as that member (ADR 0116).
 
-This minor still writes the old value, so the previous image keeps working on the new schema;
-the next minor switches to the new value, and this mapping lets this image read those jobs after
-a rollback."""
+A pending job the previous minor wrote, or one written after a rollback to it, still carries the
+old value. The minor after the one that writes the new value drops the entry."""
+
+
+def stored_job_values(types: Iterable[JobType]) -> list[str]:
+    """Return every stored value ``types`` are found under, sorted: a query by type uses this.
+
+    A renamed member matches its new value and each value it had before
+    (``PREVIOUS_JOB_TYPES``), so a pending job under the old name is neither missed nor left
+    behind when its member is claimed or deleted.
+
+    Args:
+        types: The job types to match.
+
+    Returns:
+        The distinct stored values, sorted.
+    """
+    wanted = set(types)
+    values = {t.value for t in wanted}
+    values.update(old for old, member in PREVIOUS_JOB_TYPES.items() if member in wanted)
+    return sorted(values)
 
 
 OUTLIVES_PURGE = frozenset({JobType.RENAME_GUEST})
@@ -167,6 +187,10 @@ class JobStatus(StrEnum):
     RUNNING = "running"
     DONE = "done"
     FAILED = "failed"
+
+
+OPEN_STATUSES = frozenset({JobStatus.PENDING, JobStatus.RUNNING})
+"""A job that has not finished: planned or running."""
 
 
 @dataclass(frozen=True)

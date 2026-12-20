@@ -1,4 +1,4 @@
-"""The page *Inrichting* of an organisation's contact-center connection (ADR 0132 step 1)."""
+"""The page *Inrichting* of an organisation's contact-center connection (ADR 0132 steps 1-2)."""
 
 from dataclasses import replace
 
@@ -128,3 +128,119 @@ async def test_a_comparison_from_another_site_is_refused_and_asks_nothing(site: 
 
     assert refused.status_code == 403
     assert adapter.read == []
+
+
+# Apply and the prefix (ADR 0132 step 2) ----------------------------------------------------------
+
+APPLY = f"{PROVISIONING}/apply"
+PREFIX = f"{PAGE}/contact-center/prefix"
+SKILL = Wanted(ObjectKind.SKILL, "DEMO_intake", "demo_intake")
+
+
+def _writes(site: Site, *, on: bool = True) -> None:
+    """Set the installation's write switch (class B) for the rest of the test."""
+    state = site.app.state
+    state.settings = state.settings.model_copy(update={"contact_center_provisioning_write": on})
+
+
+def _digest(page: str) -> str:
+    """Return the plan digest the page's Apply form carries."""
+    start = page.index('name="plan" value="') + len('name="plan" value="')
+    return page[start : page.index('"', start)]
+
+
+async def test_with_the_switch_off_the_page_offers_no_apply_and_says_why(site: Site) -> None:
+    await _connect(site)
+    _provisioning(site, FakeProvisioning(HELD, (TEAM, SKILL)))
+
+    page = await _compare(site)
+
+    assert "CONTACT_CENTER_PROVISIONING_WRITE" in page
+    assert f'action="{APPLY}"' not in page
+
+
+async def test_apply_makes_what_the_shown_plan_missed_and_shows_the_result(site: Site) -> None:
+    await _connect(site)
+    adapter = _provisioning(site, FakeProvisioning(HELD, (TEAM, SKILL)))
+    _writes(site)
+
+    page = await _compare(site)
+    assert f'action="{APPLY}"' in page
+    assert "de 1 ontbrekende objecten met de prefix DEMO" in page
+    done = await site.client.post(APPLY, data={"plan": _digest(page)}, headers=SAME_ORIGIN)
+
+    assert done.status_code == 200
+    assert "Resultaat van Toepassen" in done.text
+    assert "Gemaakt" in done.text
+    assert [name for _, name, _ in adapter.created] == ["DEMO_intake"]
+    card = (await site.client.get(PAGE)).text
+    assert "Vastgezet" in card
+    assert f'action="{PREFIX}"' not in card
+
+
+async def test_apply_on_a_plan_that_changed_makes_nothing(site: Site) -> None:
+    await _connect(site)
+    adapter = _provisioning(site, FakeProvisioning(HELD, (TEAM, SKILL)))
+    _writes(site)
+
+    done = await site.client.post(APPLY, data={"plan": "0" * 64}, headers=SAME_ORIGIN)
+
+    assert done.status_code == 200
+    assert "veranderd sinds de vergelijking" in done.text
+    assert adapter.created == []
+
+
+async def test_a_refusal_shows_the_platforms_code_and_reason(site: Site) -> None:
+    await _connect(site)
+    adapter = _provisioning(site, FakeProvisioning(HELD, (TEAM, SKILL)))
+    adapter.refuse = {"DEMO_intake"}
+    _writes(site)
+
+    page = await _compare(site)
+    done = await site.client.post(APPLY, data={"plan": _digest(page)}, headers=SAME_ORIGIN)
+
+    assert "Geweigerd" in done.text
+    assert "<code>rejected_400</code>" in done.text
+    assert "name taken" in done.text
+    assert 'role="alert"' in done.text
+
+
+async def test_the_prefix_is_chosen_on_the_card_and_refused_when_malformed(site: Site) -> None:
+    await _connect(site)
+    _provisioning(site, FakeProvisioning())
+
+    card = (await site.client.get(PAGE)).text
+    assert f'action="{PREFIX}"' in card
+    assert 'value="DEMO"' in card
+    saved = await site.client.post(PREFIX, data={"prefix": "ACME_1"}, headers=SAME_ORIGIN)
+    refused = await site.client.post(PREFIX, data={"prefix": "acme"}, headers=SAME_ORIGIN)
+
+    assert saved.status_code == 303
+    assert "done=provisioning_prefix_saved" in saved.headers["location"]
+    assert "done=provisioning_prefix_invalid" in refused.headers["location"]
+    assert 'value="ACME_1"' in (await site.client.get(PAGE)).text
+
+
+async def test_apply_and_the_prefix_are_the_superusers_and_same_origin_only(site: Site) -> None:
+    await _connect(site)
+    adapter = _provisioning(site, FakeProvisioning(HELD, (TEAM, SKILL)))
+    _writes(site)
+
+    cross = {"sec-fetch-site": "same-site"}
+    assert (await site.client.post(APPLY, data={"plan": ""}, headers=cross)).status_code == 403
+    assert (await site.client.post(PREFIX, data={"prefix": "X1"}, headers=cross)).status_code == 403
+    await site.login_as(ORG_ADMIN)
+    for url in (APPLY, PREFIX):
+        assert (await site.client.post(url, headers=SAME_ORIGIN)).status_code == 403
+    assert adapter.created == []
+    assert adapter.read == []
+
+
+async def test_apply_answers_in_english(site: Site) -> None:
+    await _connect(site)
+    _provisioning(site, FakeProvisioning(HELD, (TEAM, SKILL)))
+    _writes(site)
+
+    page = await _compare(site, lang="en")
+
+    assert "Apply makes the 1 missing objects with the prefix DEMO" in page

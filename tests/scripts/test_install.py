@@ -18,6 +18,7 @@ from app.domain.settings_registry import BY_KEY
 from app.domain.web_transport import BUNDLED_IDP_DISCOVERY_URL, BUNDLED_IDP_UPSTREAM
 from tests.fakes import updater_host
 from tests.fakes.updater_host import digest
+from tests.support.bundle import make_bundle
 from tests.support.compose import compose_file, fixed_address
 
 REPO = Path(__file__).parents[2]
@@ -35,6 +36,7 @@ TOOLS = (
 SYSTEM = (
     *("awk", "base64", "cat", "chmod", "cp", "date", "dirname", "env", "grep", "head"),
     *("hostname", "install", "mkdir", "mktemp", "mv", "rm", "sed", "sort", "tail", "tr", "uniq"),
+    *("find", "tar"),  # a release bundle (ADR 0116 point 11)
 )
 KEYS = tuple(BY_KEY[key].env for key in GENERATED)
 IDP_UPSTREAM = BUNDLED_IDP_UPSTREAM
@@ -143,7 +145,7 @@ def host(tmp_path: Path) -> Host:
     shutil.copy(REPO / "scripts" / "install.sh", host.checkout / "scripts" / "install.sh")
     # The bundled identity provider is rendered on the host (ADR 0106 step 5), at the fixed
     # addresses both scripts read (ADR 0125 step 2).
-    for script in ("render-keycloak-realm.sh", "fixed-addresses.sh"):
+    for script in ("render-keycloak-realm.sh", "fixed-addresses.sh", "bundle-lib.sh"):
         shutil.copy(REPO / "scripts" / script, host.checkout / "scripts" / script)
     (host.checkout / "deploy" / "keycloak").mkdir(parents=True)
     shutil.copy(
@@ -278,6 +280,7 @@ def test_production_install_from_scratch(host: Host) -> None:
     result = host.run("--mode", "production", "--non-interactive", **PRODUCTION)
 
     assert result.returncode == 0, result.stderr
+    assert "grep:" not in result.stderr  # no configuration given: nothing is searched
     env = host.settings(".env")
     assert env["ENVIRONMENT"] == "prod"
     assert env["PUBLIC_BASE_URL"] == "https://afspraak.example.nl"
@@ -451,6 +454,115 @@ def test_what_needs_a_person_is_reported_and_nothing_starts(host: Host) -> None:
     assert "PUBLIC_BASE_URL must start with https://" in result.stderr
     assert not host.ran("pull")
     assert not host.ran(" up -d")
+
+
+def named_host(host: Host, name: str) -> None:
+    """Make ``hostname`` print ``name``, as a host with a long, dotted name does."""
+    (host.root / "bin" / "hostname").unlink()
+    wrapper = host.root / "bin" / "hostname"
+    wrapper.write_text(f"#!/bin/sh\necho '{name}'\n")
+    wrapper.chmod(0o755)
+
+
+def test_a_new_installation_is_named_after_its_host(host: Host) -> None:
+    # ADR 0103 point 11: a log platform that receives several installations tells them apart.
+    named_host(host, "docker01.lab.example.nl")
+
+    result = host.run("--mode", "production", "--non-interactive", **PRODUCTION)
+
+    assert result.returncode == 0, result.stderr
+    assert host.settings(".env")["INSTALLATION_NAME"] == "docker01"
+
+
+def test_the_operator_names_the_installation_and_the_name_must_fit_the_setting(
+    host: Host,
+) -> None:
+    named = host.run(
+        "--mode", "production", "--non-interactive", **PRODUCTION, INSTALLATION_NAME="a.b_c-1"
+    )
+    assert named.returncode == 0, named.stderr
+    assert host.settings(".env")["INSTALLATION_NAME"] == "a.b_c-1"
+
+    host.file(".env").unlink()
+    (host.fakes / "calls.jsonl").unlink()
+    refused = host.run(
+        "--mode", "production", "--non-interactive", **PRODUCTION, INSTALLATION_NAME="my host"
+    )
+    assert refused.returncode == 1
+    assert "INSTALLATION_NAME" in refused.stderr
+    assert not host.ran(" up -d")
+
+
+def test_an_installation_from_before_the_name_gets_one_and_never_loses_it(host: Host) -> None:
+    named_host(host, "docker01.lab.example.nl")
+    host.file(".env").write_text("ENVIRONMENT=test\nPUBLIC_BASE_URL=http://127.0.0.1:8000\n")
+
+    first = host.run("--mode", "lab", "--version", "1.4.0", "--non-interactive")
+
+    assert first.returncode == 0, first.stderr
+    assert host.settings(".env")["INSTALLATION_NAME"] == "docker01"
+    assert host.settings(".env")["PUBLIC_BASE_URL"] == "http://127.0.0.1:8000"
+
+    # The operator's own choice is kept by every later run, whatever the host is called.
+    host.file(".env").write_text(
+        host.file(".env")
+        .read_text()
+        .replace("INSTALLATION_NAME='docker01'", "INSTALLATION_NAME='prod-1'")
+    )
+    again = host.run("--mode", "lab", "--non-interactive")
+    assert again.returncode == 0, again.stderr
+    assert host.file(".env").read_text().count("INSTALLATION_NAME") == 1
+    assert host.settings(".env")["INSTALLATION_NAME"] == "prod-1"
+
+
+def test_a_name_from_the_configuration_package_is_not_overwritten(host: Host) -> None:
+    named_host(host, "docker01.lab.example.nl")
+    host.file(".env").write_text("ENVIRONMENT=test\nPUBLIC_BASE_URL=http://127.0.0.1:8000\n")
+    (host.checkout / "secrets").mkdir(exist_ok=True)
+    host.file("secrets/config.env").write_text("INSTALLATION_NAME='from-package'\n")
+
+    result = host.run("--mode", "lab", "--version", "1.4.0", "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    assert "INSTALLATION_NAME" not in host.file(".env").read_text()
+    assert host.settings("secrets/config.env")["INSTALLATION_NAME"] == "from-package"
+
+
+def test_an_empty_name_in_env_does_not_override_the_package(host: Host) -> None:
+    named_host(host, "docker01.lab.example.nl")
+    host.file(".env").write_text(
+        "ENVIRONMENT=test\nINSTALLATION_NAME=\nPUBLIC_BASE_URL=http://127.0.0.1:8000\n"
+    )
+    (host.checkout / "secrets").mkdir(exist_ok=True)
+    host.file("secrets/config.env").write_text("INSTALLATION_NAME='from-package'\n")
+
+    result = host.run("--mode", "lab", "--version", "1.4.0", "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    assert "docker01" not in host.file(".env").read_text()
+
+
+def test_a_new_installation_leaves_the_name_to_the_configuration_package(host: Host) -> None:
+    (host.checkout / "secrets").mkdir(exist_ok=True)
+    host.file("secrets/config.env").write_text("INSTALLATION_NAME='from-package'\n")
+
+    result = host.run("--mode", "production", "--non-interactive", **PRODUCTION)
+
+    assert result.returncode == 0, result.stderr
+    assert "INSTALLATION_NAME" not in host.file(".env").read_text()
+
+
+def test_an_empty_name_in_env_is_no_name(host: Host) -> None:
+    named_host(host, "docker01.lab.example.nl")
+    host.file(".env").write_text(
+        "ENVIRONMENT=test\nINSTALLATION_NAME=\nPUBLIC_BASE_URL=http://127.0.0.1:8000\n"
+    )
+
+    result = host.run("--mode", "lab", "--version", "1.4.0", "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    assert host.file(".env").read_text().count("INSTALLATION_NAME") == 1
+    assert host.settings(".env")["INSTALLATION_NAME"] == "docker01"
 
 
 def test_an_invalid_signature_changes_nothing(host: Host) -> None:
@@ -812,26 +924,28 @@ def test_the_channel_flag_is_gone(host: Host) -> None:
     assert not host.file(".env").exists()
 
 
-# A configuration package (ADR 0089 step 4): the login comes from the package, the rest after
-# the web container is healthy.
+# A configuration document (ADR 0099) with its passphrase file; the SQLite package of ADR 0089 is
+# no longer read (step 5). An earlier installer may have written secrets/config.env from one: it
+# is still read.
 
 
 CONFIG_ENV = "secrets/config.env"
+LEGACY_LOGIN = (
+    "OIDC_DISCOVERY_URL='https://idp.example.nl/.well-known/openid-configuration'\n"
+    "OIDC_CLIENT_ID='openplanner-admin'\n"
+    "OIDC_CLIENT_SECRET='secret-from-the-package'\n"
+    "OIDC_SCOPES='openid profile email'\n"
+)
 
 
 def _package(host: Host) -> dict[str, str]:
-    package = host.root / "openplanner-configuration-test.sqlite"
-    package.write_bytes(b"SQLite format 3\0a package")
-    package.chmod(0o600)
+    document = host.root / "openplanner-configuration-test.json"
+    document.write_text('{"format": "openplanner.config/v1"}')
+    document.chmod(0o600)
     passphrase = host.root / "passphrase"
     passphrase.write_text("a passphrase of sixteen chars\n")
     passphrase.chmod(0o600)
-    return {"--configuration": str(package), "--passphrase-file": str(passphrase)}
-
-
-def _with_package(host: Host, *args: str, **settings: str) -> subprocess.CompletedProcess[str]:
-    options = [item for pair in _package(host).items() for item in pair]
-    return host.run(*args, *options, "--non-interactive", **settings)
+    return {"--configuration": str(document), "--passphrase-file": str(passphrase)}
 
 
 HOST_SETTINGS = {k: v for k, v in PRODUCTION.items() if not k.startswith("OIDC_")}
@@ -841,12 +955,17 @@ WITHOUT_MAIL = {k: v for k, v in HOST_SETTINGS.items() if not k.startswith("SMTP
 
 def test_the_configuration_and_passphrase_options_go_together(host: Host) -> None:
     options = _package(host)
-    for option, path in options.items():
-        result = host.run("--mode", "production", option, path, "--non-interactive", **PRODUCTION)
-
-        assert result.returncode == 1
-        assert "--configuration and --passphrase-file go together" in result.stderr
-        assert not host.file(".env").exists()
+    alone = host.run(
+        "--mode",
+        "production",
+        "--passphrase-file",
+        options["--passphrase-file"],
+        "--non-interactive",
+        **PRODUCTION,
+    )
+    assert alone.returncode == 1
+    assert "--configuration and --passphrase-file go together" in alone.stderr
+    assert not host.file(".env").exists()
 
     missing = host.run(
         "--mode",
@@ -862,74 +981,32 @@ def test_the_configuration_and_passphrase_options_go_together(host: Host) -> Non
     assert "cannot read the passphrase file" in missing.stderr
 
 
-def test_the_package_answers_the_login_questions_and_is_imported_once_healthy(
-    host: Host,
-) -> None:
-    result = _with_package(host, "--mode", "production", **HOST_SETTINGS)
+def test_a_sqlite_package_is_refused_early_with_the_way_out(host: Host) -> None:
+    package = host.root / "openplanner-configuration-test.sqlite"
+    package.write_bytes(b"SQLite format 3\0a package")
+    package.chmod(0o600)
+    passphrase = _package(host)["--passphrase-file"]
 
-    assert result.returncode == 0, result.stderr
-    # The login values from the package, in their own file, quoted as the installer quotes.
-    assert mode(host.file(CONFIG_ENV)) == 0o600
-    assert host.settings(CONFIG_ENV) == {
-        "OIDC_DISCOVERY_URL": "https://idp.example.nl/.well-known/openid-configuration",
-        "OIDC_CLIENT_ID": "openplanner-admin",
-        "OIDC_CLIENT_SECRET": "secret-from-the-package",
-        "OIDC_SCOPES": "openid profile email",
-    }
-    env = host.settings(".env")
-    assert not {key for key in env if key.startswith("OIDC_")}
-    assert env["PUBLIC_BASE_URL"] == "https://afspraak.example.nl"
-    commands = host.commands()
-    # The package is read by a one-off container before .env exists; the passphrase never on
-    # the command line, the package copy readable by the container's user and removed again.
-    env_read = next(c for c in commands if "app.cli config env" in c)
-    assert "run --rm --no-deps -T" in env_read
-    assert "--passphrase-file /dev/stdin" in env_read
-    assert "a passphrase of sixteen chars" not in " ".join(commands)
-    assert not list(host.checkout.glob(".package.*"))
-    # The import waits for health and uses a copy inside the container.
-    assert host.after_start("app.cli config import")
-    assert any(c.endswith("web:/srv/data/configuration-package.sqlite") for c in commands)
-    assert host.ran("exec -T web rm -f /srv/data/configuration-package.sqlite")
-    assert "organisations       2" in result.stdout
-    assert "secret-from-the-package" not in result.stdout + result.stderr
-
-
-def test_a_refused_import_stops_the_installation_with_a_clear_error(host: Host) -> None:
-    host.given("fail", "config-import\n")
-
-    result = _with_package(host, "--mode", "production", **HOST_SETTINGS)
+    result = host.run(
+        "--mode",
+        "production",
+        "--configuration",
+        str(package),
+        "--passphrase-file",
+        passphrase,
+        "--non-interactive",
+        **PRODUCTION,
+    )
 
     assert result.returncode == 1
-    assert "configuration_object_in_use" in result.stderr
-    assert "converts to" in result.stderr
-    assert host.ran("exec -T web rm -f /srv/data/configuration-package.sqlite")
-    assert not host.ran("openplanner-updater.timer")
-
-
-def test_a_package_without_a_login_leaves_the_questions_to_the_environment(host: Host) -> None:
-    host.given("config-env", "")
-
-    result = _with_package(host, "--mode", "production", **PRODUCTION)
-
-    assert result.returncode == 0, result.stderr
-    assert host.settings(CONFIG_ENV) == {}
-    assert host.settings(".env")["OIDC_CLIENT_SECRET"] == "client-secret-from-the-idp"
-
-
-def test_a_wrong_passphrase_stops_before_anything_is_written(host: Host) -> None:
-    host.given("fail", "config-env\n")
-
-    result = _with_package(host, "--mode", "production", **HOST_SETTINGS)
-
-    assert result.returncode == 1
-    assert "configuration_passphrase_wrong" in result.stderr
-    assert not host.file(CONFIG_ENV).exists()
+    assert "no longer reads" in result.stderr
+    assert "config import" in result.stderr  # the way out: release 0.6 converts it
     assert not host.file(".env").exists()
+    assert not host.ran("app.cli config")
     assert not host.ran(" up -d")
 
 
-def test_non_interactive_runs_take_the_package_from_the_environment(host: Host) -> None:
+def test_non_interactive_runs_take_the_document_from_the_environment(host: Host) -> None:
     options = _package(host)
 
     result = host.run(
@@ -938,23 +1015,28 @@ def test_non_interactive_runs_take_the_package_from_the_environment(host: Host) 
         "--non-interactive",
         OPENPLANNER_CONFIGURATION=options["--configuration"],
         OPENPLANNER_PASSPHRASE_FILE=options["--passphrase-file"],
-        **HOST_SETTINGS,
+        **PRODUCTION,
     )
 
     assert result.returncode == 0, result.stderr
-    assert host.settings(CONFIG_ENV)["OIDC_CLIENT_SECRET"] == "secret-from-the-package"
-    assert host.ran("app.cli config import")
+    assert host.ran("app.cli config apply")
+    assert not host.file(CONFIG_ENV).exists()
 
 
-def test_the_login_in_config_env_satisfies_the_production_checks(host: Host) -> None:
-    # A rerun without the package: .env has no OIDC_*, config.env has them; nothing to report.
-    assert _with_package(host, "--mode", "production", **HOST_SETTINGS).returncode == 0
-    (host.fakes / "calls.jsonl").unlink()
+def test_the_login_in_an_old_config_env_still_satisfies_the_production_checks(
+    host: Host,
+) -> None:
+    # An earlier installer took the login from a package: .env has no OIDC_*, config.env has them.
+    config_env = host.file(CONFIG_ENV)
+    config_env.parent.mkdir(parents=True, exist_ok=True)
+    config_env.write_text(LEGACY_LOGIN)
+    config_env.chmod(0o600)
 
-    result = host.run("--non-interactive")
+    result = host.run("--mode", "production", "--non-interactive", **HOST_SETTINGS)
 
     assert result.returncode == 0, result.stderr
     assert not host.ran("app.cli config")
+    assert not {key for key in host.settings(".env") if key.startswith("OIDC_")}
     assert host.settings(CONFIG_ENV)["OIDC_CLIENT_SECRET"] == "secret-from-the-package"
 
     # An explicit .env still wins: the check follows it and reports what is missing there.
@@ -1627,11 +1709,11 @@ def test_a_wrong_passphrase_for_a_document_is_named(host: Host) -> None:
     assert not host.ran("app.cli config apply")
 
 
-def test_a_file_that_is_neither_a_document_nor_a_package_is_refused_early(host: Host) -> None:
+def test_a_file_that_is_not_a_document_is_refused_early(host: Host) -> None:
     result = _install_document(host, "not a configuration\n")
 
     assert result.returncode == 1
-    assert "neither a configuration document" in result.stderr
+    assert "is not a configuration document" in result.stderr
     assert not host.file(".env").exists()
 
 
@@ -1649,25 +1731,156 @@ def test_a_passphrase_file_alone_is_refused(host: Host) -> None:
     assert "--configuration and --passphrase-file go together" in alone.stderr
 
 
-def test_trusted_proxies_are_written_kept_on_a_rerun_and_cleared(host: Host) -> None:
+@pytest.mark.parametrize(
+    ("flag", "variable"),
+    [
+        ("--trusted-proxies", "PROXY_TRUSTED_NETWORKS"),
+        ("--proxy-protocol", "PROXY_PROTOCOL_NETWORKS"),
+    ],
+)
+def test_an_edge_list_is_written_kept_on_a_rerun_and_cleared(
+    host: Host, flag: str, variable: str
+) -> None:
     """ADR 0129: the edge in front of the proxy goes to proxy.env; an empty list removes it."""
     args = ("--mode", "test", "--idp", "own", "--non-interactive")
 
-    first = host.run(*args, "--trusted-proxies", "10.20.0.0/16, 192.0.2.10", **PRODUCTION)
-    trusted = host.settings("proxy.env").get("PROXY_TRUSTED_NETWORKS")
+    first = host.run(*args, flag, "10.20.0.0/16, 192.0.2.10", **PRODUCTION)
+    written = host.settings("proxy.env").get(variable)
     rerun = host.run(*args, **PRODUCTION)
-    kept = host.settings("proxy.env").get("PROXY_TRUSTED_NETWORKS")
-    cleared = host.run(*args, "--trusted-proxies", "", **PRODUCTION)
+    kept = host.settings("proxy.env").get(variable)
+    cleared = host.run(*args, flag, "", **PRODUCTION)
 
     assert first.returncode == rerun.returncode == cleared.returncode == 0, cleared.stderr
-    assert trusted == kept == "10.20.0.0/16, 192.0.2.10"
-    assert "PROXY_TRUSTED_NETWORKS" not in host.settings("proxy.env")
+    assert written == kept == "10.20.0.0/16, 192.0.2.10"
+    assert variable not in host.settings("proxy.env")
 
 
-def test_trusted_proxies_refuse_anything_but_addresses(host: Host) -> None:
-    result = host.run(
-        "--mode", "test", "--non-interactive", "--trusted-proxies", "edge.example.nl", **PRODUCTION
-    )
+@pytest.mark.parametrize(
+    ("flag", "variable"),
+    [
+        ("--trusted-proxies", "PROXY_TRUSTED_NETWORKS"),
+        ("--proxy-protocol", "PROXY_PROTOCOL_NETWORKS"),
+    ],
+)
+def test_an_edge_list_refuses_anything_but_addresses(host: Host, flag: str, variable: str) -> None:
+    result = host.run("--mode", "test", "--non-interactive", flag, "edge.example.nl", **PRODUCTION)
 
     assert result.returncode != 0
-    assert "--trusted-proxies takes IP addresses and CIDR ranges" in result.stderr
+    assert f"{flag} takes IP addresses and CIDR ranges" in result.stderr
+    assert variable not in host.settings("proxy.env")
+
+
+def test_the_two_edge_lists_stand_apart(host: Host) -> None:
+    """ADR 0129 step 2b: each list keeps its own comment, once; clearing one keeps the other."""
+    args = ("--mode", "test", "--idp", "own", "--non-interactive")
+
+    first = host.run(
+        *args, "--proxy-protocol", "10.20.40.0/28", "--trusted-proxies", "192.0.2.10", **PRODUCTION
+    )
+    again = host.run(*args, "--proxy-protocol", "10.20.40.0/28", **PRODUCTION)
+    text = host.file("proxy.env").read_text()
+    cleared = host.run(*args, "--proxy-protocol", "", **PRODUCTION)
+
+    assert first.returncode == again.returncode == cleared.returncode == 0, cleared.stderr
+    assert text.count("send the PROXY protocol") == 1
+    assert text.count("in front of this proxy (ADR 0129)") == 1
+    assert "PROXY_PROTOCOL_NETWORKS" not in host.settings("proxy.env")
+    assert host.settings("proxy.env").get("PROXY_TRUSTED_NETWORKS") == "192.0.2.10"
+
+
+# Offline: --bundle takes the release from a bundle instead of the registry (ADR 0116 point 11) --
+
+
+def test_a_bundle_replaces_the_pull_and_the_verify_of_the_registry(host: Host) -> None:
+    bundle = make_bundle(host.root, "1.4.0")
+
+    result = host.run(
+        "--mode", "production", "--non-interactive", "--bundle", str(bundle), **PRODUCTION
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert not host.ran("docker pull")
+    assert not host.ran("cosign verify ")
+    assert host.ran("cosign verify-blob ")
+    pins = host.settings(".env.update")
+    assert pins["OPENPLANNER_IMAGE"] == f"{IMAGE}:1.4.0"
+    assert pins["OPENPLANNER_PROXY_IMAGE"] == f"{PROXY_IMAGE}:1.4.0"
+    assert host.ran("docker tag sha256:")
+    assert host.ran(f"{IMAGE}:1.4.0")
+    # Nothing of the network: no package manager, no release lookup.
+    assert not host.ran("apt-get")
+    assert not host.ran("api.github.com")
+    # The worker reads the release index from the data volume, put there after the start.
+    assert host.settings(".env")["UPDATE_INDEX_URL"] == "file:///srv/data/release-index.json"
+    assert host.after_start("cp ")
+    assert host.ran("web:/srv/data/release-index.json")
+    assert not (host.checkout / ".bundle-stage").exists()
+
+
+def test_a_bundle_that_does_not_verify_changes_nothing(host: Host) -> None:
+    bundle = make_bundle(host.root, "1.4.0")
+    host.given("fail", "cosign\n")
+
+    result = host.run("--mode", "lab", "--non-interactive", "--bundle", str(bundle))
+
+    assert result.returncode == 1
+    assert "not signed by a release" in result.stderr
+    assert not host.file(".env.update").exists()
+    assert not host.ran("docker load")
+
+
+def test_a_bundle_of_another_version_than_asked_is_refused(host: Host) -> None:
+    bundle = make_bundle(host.root, "1.4.0")
+
+    result = host.run(
+        "--mode", "lab", "--non-interactive", "--bundle", str(bundle), "--version", "1.5.0"
+    )
+
+    assert result.returncode == 1
+    assert "not a usable release bundle for 1.5.0" in result.stderr
+    assert not (host.checkout / ".bundle-stage").exists()  # nothing stays unpacked after a refusal
+
+
+def test_the_update_source_lands_in_the_updater_and_its_library_next_to_it(host: Host) -> None:
+    source = host.root / "bundles"
+    source.mkdir()
+
+    result = host.run(
+        "--mode", "lab", "--non-interactive", "--update-source", str(source), **PRODUCTION
+    )
+
+    assert result.returncode == 0, result.stderr
+    text = (host.staged / "etc/openplanner/updater.env").read_text()
+    assert f"UPDATE_SOURCE=file://{source}\n" in text
+    library = host.staged / "usr/local/sbin/openplanner-bundle-lib.sh"
+    assert library.read_text() == (REPO / "scripts/bundle-lib.sh").read_text()
+    assert mode(library) == 0o644
+
+
+def test_a_rerun_without_an_update_source_keeps_the_one_set_before(host: Host) -> None:
+    source = host.root / "bundles"
+    source.mkdir()
+    host.run("--mode", "lab", "--non-interactive", "--update-source", str(source), **PRODUCTION)
+
+    result = host.run("--mode", "lab", "--non-interactive", **PRODUCTION)
+
+    assert result.returncode == 0, result.stderr
+    text = (host.staged / "etc/openplanner/updater.env").read_text()
+    assert f"UPDATE_SOURCE=file://{source}\n" in text
+
+
+def test_an_index_address_of_the_operator_is_kept_and_said_so(host: Host) -> None:
+    bundle = make_bundle(host.root, "1.4.0")
+    host.run("--mode", "lab", "--non-interactive", "--bundle", str(bundle))
+    env = host.file(".env")
+    env.write_text(
+        env.read_text().replace(
+            "UPDATE_INDEX_URL=file:///srv/data/release-index.json",
+            "UPDATE_INDEX_URL=https://mirror.example.nl/index.json",
+        )
+    )
+
+    result = host.run("--mode", "lab", "--non-interactive", "--bundle", str(bundle))
+
+    assert host.settings(".env")["UPDATE_INDEX_URL"] == "https://mirror.example.nl/index.json"
+    assert "the worker keeps reading it" in result.stderr

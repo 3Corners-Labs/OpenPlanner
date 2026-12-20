@@ -7,9 +7,7 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
-from app.adapters.db.engine import create_engine
 from app.adapters.db.reports import HEALTH_REPORT, REGISTRATIONS_REPORT
-from app.adapters.db.seed import seed_demo
 from app.adapters.integrations import Integrations
 from app.adapters.webhooks import sign_webex
 from app.config import Settings
@@ -54,9 +52,6 @@ FINDINGS = [
 @asynccontextmanager
 async def _site(settings: Settings, admin_db: str, checker: FakeChecker) -> AsyncIterator[Site]:
     """The admin site with ``checker`` as the only configured integration."""
-    engine = create_engine(admin_db)
-    await seed_demo(engine)
-    await engine.dispose()
     idp = FakeIdentityProvider()
     app = create_app(
         settings.model_copy(update={"database_url": admin_db}),

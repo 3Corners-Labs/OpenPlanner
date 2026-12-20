@@ -6,7 +6,7 @@ skipped with a reason, ADR 0068) and logging. Failures are classified by the run
 (``IntegrationError.retryable``).
 
     create_video_room  ─► CallService.ensure_meeting
-    dispatch_wxcc_task ─► CallService.ensure_task   (waits for the meeting; member
+    dispatch_contact_center_task ─► CallService.ensure_task   (waits for the meeting; member
                           DISPATCH_CONTACT_CENTER_TASK, ADR 0032; an unknown outcome is
                           never retried, ADR 0123 point 8)
     delete_video_room  ─► CallService.delete_meeting
@@ -28,6 +28,7 @@ from app.domain.call_service import NO_CONNECTION, CallService
 from app.domain.calls import EventKind
 from app.domain.fallback import FALLBACK
 from app.domain.job_plan import JobType, is_stale
+from app.domain.meeting_gap import MeetingGap, meeting_blocker
 from app.domain.ports import UnitOfWork
 from app.domain.request_dispatch import RequestDispatch
 from app.domain.scheduling import Group
@@ -215,9 +216,10 @@ def nothing_to_do(
     if job_type is JobType.CREATE_VIDEO_ROOM:
         if booking.meeting is not None:
             return ALREADY_DONE
-        if not group.video_enabled:
+        blocker = meeting_blocker(group, video_flow=video, provider=True)
+        if blocker is MeetingGap.NO_VIDEO_HOST:
             return NO_VIDEO
-        return None if video else FLOW_WITHOUT_VIDEO
+        return FLOW_WITHOUT_VIDEO if blocker is MeetingGap.NOT_A_VIDEO_CALL else None
     if booking.contact_center_task:
         return ALREADY_DONE
     if group.dispatch_enabled:

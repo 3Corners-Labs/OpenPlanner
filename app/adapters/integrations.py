@@ -21,6 +21,7 @@ from app.adapters.db.probes import ProbeReports
 from app.adapters.db.reports import ReportStore
 from app.adapters.group_check import PlatformChecker
 from app.adapters.organisation_dispatch import OrganisationWxcc, ServiceAppTarget
+from app.adapters.organisation_webhooks import OrganisationWebhooks
 from app.adapters.webex_auth import AuthorizedClient, ServiceAppConfig, WebexTokens
 from app.adapters.webex_connections import SealedWebexConnections, oauth_url_of
 from app.adapters.webex_meetings import WebexMeetings
@@ -55,7 +56,8 @@ class Integrations:
     because ``organisations`` is the domain's port, which a test replaces by a fake and which
     cannot name the adapter's token holder.
     ``provisioning`` reads each organisation's tenant for the page *Inrichting* (ADR 0132); the
-    same adapter as ``organisations``.
+    same adapter as ``organisations``. ``organisation_webhooks`` registers and checks each
+    organisation's own webhooks with the same sign-in (ADR 0131 points 7, 8 and 11).
     """
 
     tokens: WebexTokens | None = None
@@ -65,6 +67,7 @@ class Integrations:
     organisations: OrganisationConnections | None = None
     organisation_check: Callable[[int], Awaitable[ServiceAppTarget | None]] | None = None
     provisioning: ContactCenterProvisioning | None = None
+    organisation_webhooks: OrganisationWebhooks | None = None
 
     @property
     def dispatch_configured(self) -> bool:
@@ -173,6 +176,7 @@ def build_integrations(
         settings, engine, provider_http, clock, security, request_log
     )
     check = organisations.service_app_target if organisations else None
+    webhooks = _organisation_webhooks(settings, engine, provider_http, organisations, request_log)
 
     def checker_of(tokens: WebexTokens | None, dispatcher: WxccTasks | None) -> PlatformChecker:
         """Return the group check: the installation's sides, and each organisation's own."""
@@ -189,6 +193,7 @@ def build_integrations(
             uses_page=uses_page or call_page_rule(lambda: settings.embedded_call_enabled),
             organisations=organisations,
             provider_http=provider_http,
+            webhooks=webhooks,
         )
 
     if not client_id or secret is None or refresh is None:
@@ -197,6 +202,7 @@ def build_integrations(
             organisation_check=check,
             checker=checker_of(None, None) if organisations else None,
             provisioning=organisations,
+            organisation_webhooks=webhooks,
         )
     config = ServiceAppConfig(
         client_id=client_id,
@@ -215,7 +221,35 @@ def build_integrations(
         {ContactCenterKind.WEBEX_CC: dispatcher} if dispatcher else {}
     )
     return Integrations(
-        tokens, video, dispatchers, checker, organisations, check, provisioning=organisations
+        tokens,
+        video,
+        dispatchers,
+        checker,
+        organisations,
+        check,
+        provisioning=organisations,
+        organisation_webhooks=webhooks,
+    )
+
+
+def _organisation_webhooks(
+    settings: Settings,
+    engine: AsyncEngine,
+    http: httpx.AsyncClient,
+    organisations: OrganisationWxcc | None,
+    request_log: RequestLog | None,
+) -> OrganisationWebhooks | None:
+    """Return what registers and checks the organisations' own webhooks; ``None`` without a key."""
+    store = sealed_store(engine, settings)
+    if store is None or organisations is None:
+        return None
+    return OrganisationWebhooks(
+        organisations,
+        SealedWebexConnections(store, ReportStore(engine)),
+        SealedConnections(store),
+        http,
+        settings.webhook_base,
+        request_log,
     )
 
 

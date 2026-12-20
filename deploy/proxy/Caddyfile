@@ -13,20 +13,33 @@
 	# ACME HTTP-01 challenges on port 80 are still answered.
 	auto_https disable_redirects
 	admin 127.0.0.1:2019
+	# The proxy's own lines, also as JSON on its volume, where OpenPlanner's worker reads them,
+	# masks them and passes them to the system and security logs (ADR 0129 step 3). entrypoint.sh
+	# renders the `log openplanner` block only when the volume is writable, so a host without it
+	# still starts. Never an access log: there is none, and http.log.access is left out should
+	# one be added. The default log to stderr (docker compose logs proxy) stays as it is.
+	{$PROXY_LOG_DIRECTIVE}
 	servers {
 		protocols h1 h2
 		# Caddy sets no read timeouts by default; these stop slow-loris clients. No page
-		# streams, so a write timeout is safe.
+		# streams, so a write timeout is safe. entrypoint.sh renders each one: the host's
+		# PROXY_MAX_*_SECONDS, or the portal's value when it is shorter (ADR 0129 step 2).
 		timeouts {
-			read_header 10s
-			read_body 30s
-			write 60s
-			idle 2m
+			read_header {$READ_HEADER_TIMEOUT:10s}
+			read_body {$READ_BODY_TIMEOUT:30s}
+			write {$WRITE_TIMEOUT:60s}
+			idle {$IDLE_TIMEOUT:120s}
 		}
 		# The reverse proxies, WAFs and load balancers in front of this one (PROXY_TRUSTED_NETWORKS,
 		# ADR 0129): from them the visitor's address is read out of X-Forwarded-For, right to left.
-		# entrypoint.sh renders the directive; empty, nobody is trusted and the peer is the visitor.
+		# entrypoint.sh renders the directive, without the entries the portal stopped trusting (ADR
+		# 0129 step 2); empty, nobody is trusted and the peer is the visitor.
 		{$TRUSTED_PROXIES_DIRECTIVE}
+		# The load balancers at layer 4 that hand the visitor's address on with the PROXY
+		# protocol (PROXY_PROTOCOL_NETWORKS, ADR 0129 step 2b): entrypoint.sh renders the
+		# proxy_protocol listener wrapper, before tls, with a refusal for a header from anyone
+		# else. Empty, no PROXY protocol is read.
+		{$PROXY_PROTOCOL_DIRECTIVE}
 	}
 }
 
@@ -62,14 +75,15 @@ http://{$TLS_DOMAIN}:8080 {
 	request_body @public {
 		max_size 64KB
 	}
-	# A configuration package (ADR 0089) is larger than any form. The portal import and the agent
-	# API import get the ceiling of configuration_package_max_mb (512 MiB) here; the app enforces
-	# the configured limit. Caddy applies every matching limit, so @other must list all paths.
-	@package path /admin/settings/package/import /api/agent/v1/configuration
+	# A configuration document (ADR 0099) is larger than any form. The portal's plan upload (the
+	# platform's and an organisation's) and the agent API's document routes get the ceiling of
+	# configuration_package_max_mb (512 MiB) here; the app enforces the configured limit. Caddy
+	# applies every matching limit, so @other must list all paths.
+	@package path /admin/settings/configuration/plan /admin/organisations/*/configuration/plan /api/agent/v1/configuration /api/agent/v1/configuration/plan /api/agent/v1/configuration/apply
 	request_body @package {
 		max_size 512MiB
 	}
-	@other not path /g/* /b/* /admin/settings/package/import /api/agent/v1/configuration
+	@other not path /g/* /b/* /admin/settings/configuration/plan /admin/organisations/*/configuration/plan /api/agent/v1/configuration /api/agent/v1/configuration/plan /api/agent/v1/configuration/apply
 	request_body @other {
 		max_size 1MB
 	}

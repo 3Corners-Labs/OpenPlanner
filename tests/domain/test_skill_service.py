@@ -3,15 +3,12 @@
 import pytest
 
 from app.domain import audit
-from app.domain.admin import AdminService
 from app.domain.authorization import Principal
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.skill_service import SkillService
-from app.domain.staff import Membership, StaffMember
-from tests.fakes import clock as fake_clock
 from tests.fakes.persistence import InMemoryUnitOfWork
 from tests.support.admin import AUDITOR, GROUP_ADMIN, ORG_ADMIN, OUTSIDER, SUPER, two_organisations
-from tests.support.domain import NOW
+from tests.support.skill_people import make_skill_service, person
 
 
 @pytest.fixture
@@ -19,14 +16,9 @@ def uow() -> InMemoryUnitOfWork:
     return InMemoryUnitOfWork(two_organisations())
 
 
-def make(uow: InMemoryUnitOfWork, limit: int = 3) -> SkillService:
-    clock = fake_clock.FixedClock(NOW)
-    return SkillService(uow, clock, AdminService(uow, clock), lambda: limit)
-
-
 @pytest.fixture
 def service(uow: InMemoryUnitOfWork) -> SkillService:
-    return make(uow)
+    return make_skill_service(uow)
 
 
 def details(uow: InMemoryUnitOfWork) -> list[str]:
@@ -35,25 +27,6 @@ def details(uow: InMemoryUnitOfWork) -> list[str]:
 
 def denials(uow: InMemoryUnitOfWork) -> list[audit.AuditEvent]:
     return [e for e in uow.state.audit if e.outcome is audit.Outcome.DENIED]
-
-
-async def person(uow: InMemoryUnitOfWork, subject: str, *slugs: str) -> int:
-    async with uow.locked() as tx:
-        await tx.save_staff(
-            StaffMember(
-                subject,
-                "Staff",
-                frozenset(),
-                frozenset({Membership("org_admin", slug) for slug in slugs}),
-                NOW,
-                NOW,
-                NOW,
-            )
-        )
-        member = await tx.get_staff(subject)
-    assert member is not None
-    assert member.id is not None
-    return member.id
 
 
 async def test_a_refusal_is_audited_and_changes_nothing(

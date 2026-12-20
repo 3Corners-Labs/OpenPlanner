@@ -17,8 +17,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.adapters.clock import SystemClock
 from app.adapters.configuration_context import document_service
-from app.adapters.db.backup import database_path
-from app.adapters.db.configuration_package import SqliteConfigurationTransfer
 from app.adapters.db.engine import create_engine
 from app.adapters.db.uow import SqlUnitOfWork
 from app.adapters.discovery import GuardedDiscoveryFetcher
@@ -33,7 +31,6 @@ from app.domain.configuration_document_service import (
 )
 from app.domain.configuration_json_schema import json_schema
 from app.domain.configuration_plan import Plan
-from app.domain.configuration_service import ConfigurationPackageService
 from app.domain.configuration_v1 import V1
 from app.domain.errors import DomainError, ErrorCode
 
@@ -50,7 +47,7 @@ def add_arguments(
         "--format",
         choices=("json",),
         default="json",
-        help="the file format; the SQLite package is no longer written (ADR 0099 step 4)",
+        help="the file format; the SQLite package is gone (ADR 0099 step 5)",
     )
     secrets_mode = export_cmd.add_mutually_exclusive_group()
     secrets_mode.add_argument(
@@ -104,28 +101,6 @@ def _service(
         discovery=GuardedDiscoveryFetcher(http, allow_private=settings.lab),
     )
     return service, engine
-
-
-def package_service(
-    settings: Settings, http: httpx.AsyncClient
-) -> tuple[ConfigurationPackageService, AsyncEngine, SqliteConfigurationTransfer]:
-    """Build the service that reads a SQLite package; return it with the engine and the adapter.
-
-    A package is converted to a document and applied by the same service as any document.
-    """
-    documents, engine = _service(settings, http)
-    clock = SystemClock()
-    transfer = SqliteConfigurationTransfer(
-        database_path(settings.database_url), secret_box(settings), now=clock.now
-    )
-    service = ConfigurationPackageService(
-        transfer,
-        documents,
-        clock,
-        AdminService(SqlUnitOfWork(engine), clock),
-        max_bytes=lambda: settings.configuration_package_max_mb * 1024 * 1024,
-    )
-    return service, engine, transfer
 
 
 def _report(plan: Plan) -> str:

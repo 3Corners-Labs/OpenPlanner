@@ -1,10 +1,10 @@
 # 0103. Self-describing log lines: one shape, a readable message and a register of actions
 
 Status: accepted (2026-11-02) by the product owner (#412), requested after the first syslog test
-on docker01; partly built: the register (step 1, #416), `openplanner.event/3` on every line
-(step 2) and the `authz` category with the syslog `MSGID` and the sentence in front (step 3)
-are built; the installer's `INSTALLATION_NAME` (step 4) and the portal rendering (step 5) are
-not. Extends ADR 0040 (part 2, the event schema: `openplanner.event/2` becomes
+on docker01; built: the register (step 1, #416), `openplanner.event/3` on every line
+(step 2), the `authz` category with the syslog `MSGID` and the sentence in front (step 3),
+the installer's `INSTALLATION_NAME` with the *System status* warning (step 4) and the portal's
+labels of every registered event in both languages (step 5). Extends ADR 0040 (part 2, the event schema: `openplanner.event/2` becomes
 `openplanner.event/3`) and ADR 0085 (what a destination receives). Points 4, 6, 7 and 10 were
 refined while building step 2 and 3 (2026-11-02, see *Refinements*).
 
@@ -153,8 +153,8 @@ closed list for the same reason.
 | 1 | The register (`app/domain/log_events.py`) with every current action and trace point, the scan test, `docs/logging.md` generated | #416 | merged |
 | 2 | `openplanner.event/3`: envelope on every line, message from the template, `error.message`, `labels.*`, `actor.type` and `actor.role`, library lines; `docs/audit-events.md`, CSV export | #431 | merged |
 | 3 | Category `authz` for destinations, syslog `MSGID` from the category, sentence in front of the syslog message | #431 | merged |
-| 4 | Installer writes `INSTALLATION_NAME`; warning on *System status* | | planned |
-| 5 | Portal event screens render the register through `app/i18n` (nl, en) | | planned |
+| 4 | Installer writes `INSTALLATION_NAME`; warning on *System status* | #979 | merged |
+| 5 | Portal event screens render the register through `app/i18n` (nl, en) | #1019 | merged |
 
 ## Consequences
 
