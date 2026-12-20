@@ -199,7 +199,9 @@ def _newest(files: list[Path]) -> float:
 def oldest_backup(directory: Path) -> BackupAge | None:
     """Return how many backups there are and when the oldest was written, or ``None``.
 
-    A database copy and the provider dump of the same name are one backup.
+    A database copy and the provider dump of the same name are one backup, written when its
+    newest file was: that is also when ``prune_backups`` lets it expire, so the age shown is the
+    age that decides the pruning. ``oldest_since`` is that moment of the oldest *backup*.
     """
     if not directory.is_dir():
         return None
