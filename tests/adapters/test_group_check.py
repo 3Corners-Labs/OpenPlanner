@@ -1321,6 +1321,20 @@ async def test_link_4_a_subscription_without_the_message_events_is_a_warning() -
 
 
 @pytest.mark.usefixtures("wxcc_ok", "conversation_chain")
+async def test_link_4_without_any_subscription_the_message_events_are_missing_too() -> None:
+    """The subscription a conversation needs lacks both its task and its message events."""
+    platforms = Platforms()
+    platforms.subscriptions = []
+    checker, _ = _conversation_checker(platforms)
+
+    found = await checker.check_group(CONVERSATION, [CONVERSATION], organisation="demo") or []
+
+    assert _codes(found)["webhooks.wxcc_missing"] is CheckStatus.FAIL
+    [lacking] = [f for f in found if f.code == "webhooks.wxcc_no_messages"]
+    assert dict(lacking.params) == {"events": ", ".join(CHAT_EVENTS)}
+
+
+@pytest.mark.usefixtures("wxcc_ok", "conversation_chain")
 async def test_link_3_a_message_address_that_refuses_the_signed_test_fails() -> None:
     platforms = Platforms()
     _own_subscription(platforms, [*_subscriptions()[0]["eventTypes"], *CHAT_EVENTS])
