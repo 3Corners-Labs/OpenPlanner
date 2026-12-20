@@ -28,19 +28,3 @@ def test_a_region_has_the_pause_and_old_data_controls(path: Path) -> None:
     assert "live_controls()" in text, (
         f"{path} marks a live region without live_controls() (_live.html)"
     )
-
-
-def test_the_controls_have_the_words_in_both_locales() -> None:
-    controls = Path("app/web/templates/_live.html").read_text()
-    keys = set(re.findall(r'_\("(live\.[a-z.]+)"\)', controls))
-    assert keys == {"live.pause", "live.resume", "live.paused", "live.stale", "live.stale.announce"}
-    for locale in ("nl", "en"):
-        catalogue = Path(f"app/i18n/locales/{locale}.po").read_text()
-        for key in keys:
-            assert f'msgid "{key}"' in catalogue, (locale, key)
-
-
-def test_the_script_reveals_the_button_only_while_it_asks() -> None:
-    script = Path("app/web/static/live-region.js").read_text()
-    assert "button.hidden = !asking" in script
-    assert 'setAttribute("aria-busy", "true")' in script

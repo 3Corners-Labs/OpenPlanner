@@ -249,6 +249,7 @@ async def test_the_page_polls_a_status_fragment_without_reloading(site: Site) ->
     assert f'<script src="{ASSETS.url("live-region.js")}" defer></script>' in page
     assert "http-equiv" not in page
     assert 'data-poll-seconds="10"' in page  # QUEUE_REFRESH_SECONDS, class C
+    assert "data-live-pause" in page  # the pause button of ADR 0118 point 4, shown by the script
     assert unchanged.status_code == 204
     assert changed.status_code == 200
     assert "data-live-fragment" in changed.text

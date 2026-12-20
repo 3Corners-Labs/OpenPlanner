@@ -96,7 +96,8 @@ subresource integrity (entry below).
   without a poll address, or a refused or ended session, hides it). A region gets the button and the two
   sentences from the macro `live_controls()` in `app/web/templates/_live.html`, which each
   `data-live` element must call (`tests/web/test_live_regions.py`); the wallboard keeps its own, with
-  a time. The rules themselves are tested in `e2e/tests/live-region.spec.ts`, on a page of the test's own.
+  a time (its sentences are as of a clock time, and its full-screen sizes are its own, so it keeps its
+  own button and two banners, styled in `admin.css`). The rules themselves are tested in `e2e/tests/live-region.spec.ts`, on a page of the test's own.
 
 ### `calendar.js`
 
