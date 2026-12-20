@@ -94,9 +94,11 @@ from app.domain.settings_readiness import unfinished
 from app.domain.settings_registry import (
     BY_KEY,
     LOG_LEVEL_MAX_EXPIRY_HOURS,
+    BoundsWords,
     Kind,
     SettingClass,
     Topic,
+    bounds_text,
 )
 from app.domain.settings_service import LOG_LEVEL, LOGIN_SUFFIX, SettingsService, editable
 from app.domain.tls import Finding
@@ -189,6 +191,7 @@ class SettingRow:
     adopted: bool = False
     boolean: bool = False
     notes: tuple[str, ...] = ()
+    bounds: str = ""
 
 
 @dataclass(frozen=True)
@@ -767,7 +770,7 @@ def setting_row_for(
         editable=manage and editable(state.spec) and not state.locked,
         input=input_value(state),
         choices=state.spec.choices,
-        from_portal=state.source.value == "portal",
+        from_portal=state.source.value in ("portal", "organisation"),
         expires=state.spec.key == LOG_LEVEL,
         error=error,
         secret=state.spec.secret,
@@ -776,6 +779,7 @@ def setting_row_for(
         adopted=state.locked and state.spec.key in stored,
         boolean=state.spec.kind is Kind.BOOL,
         notes=notes,
+        bounds=_bounds(state, locale),
     )
 
 
@@ -799,6 +803,22 @@ def _not_set(states: list[SettingState], locale: RequestLocale) -> list[NotSetRo
         )
         for found in unfinished(has_value, at_default)
     ]
+
+
+def _bounds(state: SettingState, locale: RequestLocale) -> str:
+    """Write the portal bounds of a setting in the locale's words; ``""`` when it has none."""
+    _ = locale.gettext
+    words = BoundsWords(
+        https_only=_("admin.settings.bounds.https_only"),
+        optional=lambda bounds: _("admin.settings.bounds.optional", bounds=bounds),
+        periods=(
+            _("admin.settings.bounds.per_second"),
+            _("admin.settings.bounds.per_minute"),
+            _("admin.settings.bounds.per_hour"),
+            _("admin.settings.bounds.per_day"),
+        ),
+    )
+    return bounds_text(state.spec, words)
 
 
 def _value(state: SettingState, locale: RequestLocale) -> str:

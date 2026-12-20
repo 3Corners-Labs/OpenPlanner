@@ -16330,3 +16330,33 @@ msgstr "Fallback mail server"
 
 msgid "admin.settings.not_set.webex_service_app"
 msgstr "The installation's Webex Service App"
+
+msgid "admin.settings.details"
+msgstr "Technical details"
+
+msgid "admin.settings.state"
+msgstr "Status"
+
+msgid "admin.settings.bounds"
+msgstr "Bounds"
+
+msgid "admin.settings.bounds.none"
+msgstr "None"
+
+msgid "admin.settings.bounds.https_only"
+msgstr "https only"
+
+msgid "admin.settings.bounds.optional"
+msgstr "empty or {bounds}"
+
+msgid "admin.settings.bounds.per_second"
+msgstr "per second"
+
+msgid "admin.settings.bounds.per_minute"
+msgstr "per minute"
+
+msgid "admin.settings.bounds.per_hour"
+msgstr "per hour"
+
+msgid "admin.settings.bounds.per_day"
+msgstr "per day"

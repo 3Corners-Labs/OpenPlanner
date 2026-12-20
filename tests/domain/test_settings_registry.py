@@ -1,5 +1,7 @@
 """The settings registry: classes, permissions, bounds and lookup (ADR 0042)."""
 
+from dataclasses import replace
+
 import pytest
 
 from app.domain.settings_registry import (
@@ -7,8 +9,10 @@ from app.domain.settings_registry import (
     LOGIN_MANAGE,
     ORGANISATION_MANAGE,
     PLATFORM_MANAGE,
+    RATE_PERIODS,
     REGISTRY,
     Apply,
+    BoundsWords,
     Kind,
     SettingClass,
     bounds_text,
@@ -164,3 +168,38 @@ def test_label_and_hint_keys() -> None:
     assert spec.label_key == "settings.field.mail_from.label"
     assert spec.hint_key == "settings.field.mail_from.hint"
     assert spec.env == "MAIL_FROM"
+
+
+def test_bounds_text_takes_the_words_of_the_caller() -> None:
+    dutch = BoundsWords(
+        https_only="alleen https",
+        optional=lambda bounds: f"leeg of {bounds}",
+        periods=tuple(f"per {p}-nl" for p in RATE_PERIODS),
+    )
+
+    assert bounds_text(BY_KEY["rate_limit_bookings"], dutch) == "1–30 per hour-nl"
+    assert bounds_text(BY_KEY["database_max_mb"], dutch) == "leeg of ≥ 100"
+    assert bounds_text(BY_KEY["wxcc_api_base_url"], dutch) == "alleen https"
+
+
+def test_every_period_a_rate_accepts_has_words_and_the_words_hash() -> None:
+    words = BoundsWords()
+
+    assert all(parse_rate(f"1/{p}") == (1, p) for p in RATE_PERIODS)
+    assert parse_rate("1/week") is None
+
+    assert [words.period(p) for p in RATE_PERIODS] == [
+        "per second",
+        "per minute",
+        "per hour",
+        "per day",
+    ]
+    assert hash(words) == hash(BoundsWords())
+
+
+def test_a_bound_on_one_side_reads_as_at_most_or_at_least() -> None:
+    base = BY_KEY["worker_poll_seconds"]
+
+    assert bounds_text(replace(base, minimum=None, maximum=10)) == "≤ 10"
+    assert bounds_text(replace(base, minimum=5, maximum=None)) == "≥ 5"
+    assert bounds_text(replace(base, minimum=5, maximum=10)) == "5–10"

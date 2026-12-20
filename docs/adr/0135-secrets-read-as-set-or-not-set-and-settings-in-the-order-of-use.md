@@ -1,10 +1,10 @@
 # 0135. Secrets read as set or not set, and settings in the order of use
 
-Status: proposed (2026-12-19), worked out at the product owner's request after the inventory of
+Status: accepted (2026-12-19), worked out at the product owner's request after the inventory of
 ADR 0042: an empty field next to the word "set" is confusing, and the order of the configuration
 screens is not intuitive. The product owner decided the open points on 2026-12-19 (points 1 to 3 below).
-Partly built: steps 0 and 1 in the pull request that adds this ADR (ADR 0119), step 2 in its own;
-steps 3 and 4 are planned; see *Build status*.
+Built: steps 0 and 1 in the pull request that adds this ADR (ADR 0119), steps 2, 3 and 4 each in
+their own; see *Build status*.
 
 This ADR refines how ADR 0042 and ADR 0008 show what they decided; it changes no rule of
 either:
@@ -95,7 +95,7 @@ value (ADR 0008).
 | 0 | ADR accepted | #986 | merged |
 | 1 | `secret_control` and `Field.secret_set`: the settings rows, and the mail, SMS, contact center and Webex cards; manual topics `advanced-settings` and `organisation-integrations` (nl, en); `tests/admin/test_settings_routes.py`, `tests/admin/test_channel_routes.py`. In the same PR as this ADR | #986 | merged |
 | 2 | The same for the identity provider's client secret, the log destination's token and the alert bot's token (their stored state goes to the form; the bot's own chip and keys go); manual topics `organisation-login`, `logging` and `organisation-integrations` (nl, en); `tests/admin/test_idp_routes.py`, `tests/admin/test_logging_routes.py`, `tests/admin/test_alert_target_routes.py` | #1087 | merged |
-| 3 | *Technical details* disclosure (source and bounds) on a settings row (point 2) | | planned |
+| 3 | *Technical details* disclosure (source and bounds) on a settings row (point 2): `SettingRow.bounds`, `numeric_bounds` and `rate_period` in `app/domain/settings_registry.py`, `_setting_form.html`, keys `admin.settings.bounds.*`; manual topics `advanced-settings` and `organisation-settings` (nl, en); `tests/admin/test_settings_routes.py` | #1108 | merged |
 | 4 | Topics in the order of use and the list of what is still not set (point 3): `PLATFORM_TOPICS` in `app/web/navigation.py`, `app/domain/settings_readiness.py` (the fallback mail server and the installation's Webex Service App count as configured once one of their values is set), the block *Nog niet ingesteld* on *Settings*, `docs/admin-map.md`; manual topic `advanced-settings` (nl, en); `tests/domain/test_settings_readiness.py`, `tests/admin/test_settings_routes.py` | #PRNUM | merged |
 
 ## Consequences

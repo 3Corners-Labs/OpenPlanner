@@ -868,3 +868,70 @@ async def test_the_not_set_list_is_read_only_and_shown_to_the_auditor_too(site: 
     block = page.split('id="not-set-heading"')[1].split("</section>")[0]
     assert "<form" not in block
     assert "<input" not in block
+
+
+DETAILS = re.compile(r'<details class="more setting__details".*?</details>', re.S)
+
+
+def _row(page: str, key: str) -> str:
+    """Return the markup of one setting row, from its id to the next row."""
+    return next(part for part in page.split('id="setting-') if part.startswith(f'{key}"'))
+
+
+async def test_a_row_keeps_source_and_bounds_behind_technical_details(site: Site) -> None:
+    await site.login_as(SUPER)
+    page = (await site.client.get("/admin/settings/values")).text
+
+    row = _row(page, "admin_session_hours")
+    (details,) = DETAILS.findall(row)
+    visible = DETAILS.sub("", row)
+
+    assert "Technische gegevens" in details
+    assert "Standaardwaarde" in details  # the source
+    assert "Standaardwaarde" not in visible
+    assert "1–8" in details  # the portal bounds
+    assert "<code>ADMIN_SESSION_HOURS</code>" in visible  # the name stays visible
+    assert "Sessieduur beheerportaal" in visible
+
+
+async def test_bounds_are_written_in_words_of_the_locale(site: Site) -> None:
+    await site.login_as(SUPER)
+    page = (await site.client.get("/admin/settings/values?lang=en")).text
+
+    (details,) = DETAILS.findall(_row(page, "rate_limit_bookings"))
+
+    assert "Technical details" in details
+    assert "1–30 per hour" in details
+
+
+async def test_an_ignored_portal_value_stays_visible_next_to_the_details(site: Site) -> None:
+    await _store(site, rate_limit_bookings='"99/hour"')
+    await site.login_as(SUPER)
+    page = (await site.client.get("/admin/settings/values")).text
+
+    visible = DETAILS.sub("", _row(page, "rate_limit_bookings"))
+
+    assert "Opgeslagen waarde voldoet niet aan de regels en wordt genegeerd" in visible
+
+
+@pytest.mark.usefixtures("lock_session_hours")
+async def test_a_lock_stays_visible_next_to_the_details(site: Site) -> None:
+    await site.login_as(SUPER)
+    page = (await site.client.get("/admin/settings/values")).text
+
+    visible = DETAILS.sub("", _row(page, "admin_session_hours"))
+
+    assert "Vastgezet door de beheerder van de server" in visible
+
+
+async def test_bounds_of_a_choice_an_https_address_and_an_optional_number(site: Site) -> None:
+    await site.login_as(SUPER)
+    page = (await site.client.get("/admin/settings/values")).text
+
+    (choice,) = DETAILS.findall(_row(page, "log_level"))
+    (https,) = DETAILS.findall(_row(page, "wxcc_api_base_url"))
+    (optional,) = DETAILS.findall(_row(page, "database_max_mb"))
+
+    assert "TRACE, DEBUG, INFO, WARNING, ERROR, CRITICAL" in choice
+    assert "Alleen https" in https
+    assert "leeg of ≥ 100" in optional

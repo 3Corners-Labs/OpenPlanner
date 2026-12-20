@@ -12,6 +12,7 @@ reported as outside the portal bounds (decided by the product owner on 2026-10-2
 """
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -128,7 +129,11 @@ TRACE_LEVEL = "TRACE"
 TRACE_LEVEL_MAX_HOURS = "trace_level_max_hours"
 """Key of that cap."""
 
+RATE_PERIODS = ("second", "minute", "hour", "day")
+"""The periods a rate may be counted in."""
+
 _RATE = re.compile(r"^\s*(\d+)\s*(?:/|per)\s*(second|minute|hour|day)s?\s*$")
+"""A rate; the pattern stays a literal (a test checks its periods against ``RATE_PERIODS``)."""
 
 
 @dataclass(frozen=True)
@@ -256,19 +261,49 @@ def _rate_within(spec: SettingSpec, value: str) -> bool:
     return low <= parsed[0] <= high
 
 
-def bounds_text(spec: SettingSpec) -> str:
-    """Describe the portal bounds in one phrase for the docs and the CLI (``""``: none)."""
+@dataclass(frozen=True)
+class BoundsWords:
+    """The words of ``bounds_text``: English for the docs and the CLI, a locale's for the portal.
+
+    Attributes:
+        https_only: The bound of an address that must use ``https``.
+        optional: Turns a bound into "empty or that bound".
+        periods: The unit of a rate, one word for each of ``RATE_PERIODS`` in that order
+            (``per second`` to ``per day``); a tuple, so the words are hashable.
+    """
+
+    https_only: str = "https only"
+    optional: Callable[[str], str] = lambda bounds: f"empty or {bounds}"  # noqa: E731
+    periods: tuple[str, ...] = tuple(f"per {p}" for p in RATE_PERIODS)
+
+    def period(self, name: str) -> str:
+        """Return the words of the rate period ``name`` (one of ``RATE_PERIODS``)."""
+        return self.periods[RATE_PERIODS.index(name)]
+
+
+ENGLISH = BoundsWords()
+"""The words of the docs and the CLI."""
+
+
+def bounds_text(spec: SettingSpec, words: BoundsWords = ENGLISH) -> str:
+    """Describe the portal bounds in one phrase (``""``: none), in the words given."""
     if spec.choices:
         return ", ".join(spec.choices)
     if spec.kind is Kind.URL and spec.https_only:
-        return "https only"
+        return words.https_only
     if spec.minimum is None and spec.maximum is None:
         return ""
-    period = parse_rate(str(spec.default)) if spec.kind is Kind.RATE else None
     low, high = _number(spec.minimum), _number(spec.maximum)
-    text = f"{low}–{high}" if spec.maximum is not None else f"≥ {low}"
-    text += f" per {period[1]}" if period else ""
-    return f"empty or {text}" if spec.optional else text
+    if spec.minimum is None:
+        text = f"≤ {high}"
+    elif spec.maximum is None:
+        text = f"≥ {low}"
+    else:
+        text = f"{low}–{high}"
+    period = parse_rate(str(spec.default)) if spec.kind is Kind.RATE else None
+    if period:
+        text += f" {words.period(period[1])}"
+    return words.optional(text) if spec.optional else text
 
 
 def _number(value: float | None) -> str:

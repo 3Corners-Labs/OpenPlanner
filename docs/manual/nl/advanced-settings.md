@@ -270,8 +270,12 @@ gelden deze instellingen niet, en dat zegt het tabblad.
 
 ## Platforminstellingen
 
-Onder de systeemstatus staat elke instelling van het platform per onderwerp, met de huidige
-waarde en de bron:
+Onder de systeemstatus staat elke instelling van het platform per onderwerp, met de naam, de
+naam van de variabele en de huidige waarde. Onder **Technische gegevens** bij elke rij staan de
+bron en de grenzen die het portaal accepteert (bijvoorbeeld *1–30 per uur*). De gegevens zijn
+standaard dicht en werken zonder script. De vastzetting door de beheerder van de server, een
+waarde buiten de grenzen en een waarde die het portaal negeert blijven in beeld, omdat ze om een
+handeling vragen of uitleggen waarom een veld niet te wijzigen is. De bron is een van:
 
 - **Standaardwaarde**: de waarde waarmee de software wordt geleverd.
 - **Beheerportaal**: een waarde die in het portaal is ingesteld.
