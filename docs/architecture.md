@@ -92,7 +92,7 @@ flowchart LR
 |---|---|---|---|
 | Mail provider (SMTP) | out | Confirmation, change, reminder, cancellation | ADR 0009; per organisation in the admin UI (ADR 0008, 0022) |
 | Webex Contact Center | out, in | Work item per booking or direct call; task events by signed webhook | ADR 0018 (supersedes 0007 in part) |
-| Webex Meetings | out, in | Meeting per booking on behalf of the group's host; status by signed webhook | ADR 0017, 0010 |
+| Webex Meetings | out, in | Meeting per booking on behalf of the group's host; status by signed webhook; for a service that uses the call page, a guest per booking (pseudonymous subject and a first name) and the SDK's media from the participant's browser | ADR 0017, 0010, 0123 |
 | Identity provider | in | Admin login with roles | HANDOVER B8, O3 |
 | SMS provider (Webex Connect) | out | SMS reminders, per organisation and provider | ADR 0022, 0028 |
 | WhatsApp | out | Reminders | ADR 0009 (roadmap) |
@@ -370,6 +370,7 @@ same commit and rollback behaviour as the SQL one.
 | Verify button "Koppeling controleren" | `app/domain/checks.py`, `app/domain/integration_check.py`, `app/adapters/group_check.py`, `app/admin/check_routes.py`, `app/web/check_labels.py` |
 | Simulator for platform events (not in production) | `app/domain/simulation.py`, `app/adapters/simulated_events.py`, `app/admin/simulator_routes.py` |
 | Join page, direct call, webhook endpoints | `app/api/join_pages.py`, `direct_pages.py`, `webhooks.py` |
+| The call page (ADR 0123): which service uses it, the guest token, the staff member's screen name, the chat beside the call, the trial call on the page | `app/domain/call_client.py`, `call_page.py`, `call_token_service.py`, `guest_access.py`, `screen_name.py`, `staff_screen_names.py`, `call_chat.py`, `call_chat_service.py`, `app/api/call_pages.py`, `call_chat_pages.py`, `app/adapters/wxcc_chat.py`, `app/web/security_policy.py`, `app/web/static/call-*.js`, `app/web/static/vendor/webex/` |
 | Agenda per slot with agents and shortfalls, day and week view (ADR 0044) | `app/domain/agenda.py`, `app/domain/agenda_service.py`, `app/admin/agenda_routes.py`, `app/admin/shortfalls.py` |
 | A planner's changes: move, cancel with a fixed reason, accept a shortfall (ADR 0044) | `app/domain/planner_service.py`, `app/admin/planner_routes.py` |
 | A participant's contact details on the booking page, on request and audited (ADR 0044 §2) | `app/domain/participant_contact.py`, `app/admin/call_routes.py` |
@@ -781,6 +782,47 @@ sequenceDiagram
 Every arrow back into OpenPlanner becomes a timeline event and updates the booking's call
 status; the agenda in the admin portal shows it per day.
 
+### A call in our own page (ADR 0123)
+
+A service whose `join_client` is `embedded` keeps the participant on our page: the vendored
+Webex Meetings SDK (`app/web/static/vendor/webex/`) runs in the browser on one route, under its
+own content security policy and the only browser permissions for camera, microphone and screen
+capture (`app/web/security_policy.py`). The meeting, the work item and the staff member's side
+are those of the previous view; only the participant's way in changes.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Participant
+    participant O as OpenPlanner
+    participant W as Webex Meetings
+    participant X as WxCC
+    actor A as Staff member
+
+    C->>O: GET /b/m/{ref}/call (participant cookie)
+    O-->>C: call page, own CSP, SDK file from our host
+    C->>C: device check in the browser (nothing sent)
+    C->>O: POST /b/m/{ref}/call/token (same origin, join window, budget per booking)
+    O->>W: mint a guest: pseudonymous subject, first name or the organisation's word
+    W-->>O: guest token, accepted until
+    O-->>C: token and the meeting's guest link (never stored)
+    C->>W: SDK joins the meeting, waits in the lobby
+    A->>W: admit participant
+    W-->>C: picture and sound both ways (WebRTC)
+    opt the service chose the chat (task kind conversation)
+        C->>O: POST /b/m/{ref}/call/chat
+        O->>X: append the message to the conversation task
+        X-->>O: signed delivery: the staff member's message
+        C->>O: GET /b/m/{ref}/call/chat?since=… (poll)
+    end
+    W-->>O: webhook: meeting ended
+```
+
+The Service App that mints the guest is the organisation's own when its Webex connection is
+complete, the installation's otherwise; the same choice decides which check the gate of point 17
+reads (`GuestChecks.of`). The chat's text is personal data: it is on the list of
+`app/domain/privacy.py` and the booking's purge deletes it.
+
 ### Log destinations (ADR 0085)
 
 ```mermaid
@@ -917,6 +959,7 @@ flowchart LR
     domain -. via worker .-> smtp
     domain -- first name + meeting link only --> wxcc
     domain -- group name + times only --> webex
+    domain -- guest: pseudonym + first name --> webex
     domain -. masked lines only, TLS .-> logs
     wxcc -- signed webhooks --> pages
     webex -- signed webhooks --> pages
@@ -972,6 +1015,24 @@ When an organisation needs an installation of its own is in `docs/threat-model.m
 
 The STRIDE analysis per flow, with a test for every abuse case, is in
 `docs/threat-model.md`.
+
+### The call page before production (ADR 0123 point 18)
+
+On a production installation the call page stays off in the code until the host sets
+`EMBEDDED_CALL_PRODUCTION_ALLOWED` (class B, ADR 0123 step 2c). The host does that only once the
+organisation holds the answers below in writing; `docs/runbook.md` says what to keep with the
+change record. State on 2026-12-20:
+
+| # | Condition | State | Who closes it |
+|---|---|---|---|
+| 1 | The supplier's licence for the published SDK package, and whether a page may leave the supplier's name out | licence settled (product owner, 2026-12-19; the exception in `docs/dependencies.md`); leaving the name out still open | the organisation, with the supplier's written answer |
+| 2 | The licence and cost of guests | settled: guests under the organisation's host account are allowed (product owner, 2026-12-19) | done |
+| 3 | The DPIA updated for what the SDK may send to the supplier (point 16) | open | the organisation's privacy officer, from `docs/dataflow.md` |
+| 4 | The contact center's retention and deletion of chat transcripts, known and in the DPIA, before chat is used | open | the organisation, with the contact center's answer |
+| 5 | The manual accessibility pass with screen readers (step 8b) in `docs/a11y-audit.md`, before a service hides the supplier's app | open | a tester on NVDA with Firefox and VoiceOver with Safari |
+| 6 | A guest's token can do more than join: the supplier denies messaging to these guests and the lab shows it holds, or the organisation accepts the risk in writing | open | the supplier, or the organisation in writing |
+
+A test installation is not held: it shows the switch with what production would refuse.
 
 ## 9. Privacy
 
@@ -1168,6 +1229,7 @@ What is built of each decision is not kept here: it is in `docs/adr-status.md` (
 | O11 step 1 | Machine API for the WxCC AI Agent: clients, OAuth, scopes, free times, superuser page (ADR 0023) | done |
 | O11 step 2 | Change requests by phone number, confirmed by the participant by email/SMS (ADR 0023) | planned |
 | ADR 0121, 0122 | Services, named flows, skills and shared capacity pools: steps 0 to 8 built (step 8: the compatibility matrix and the upgrade and rollback proof, `docs/service-flows-compatibility.md`); every non-legacy flow stays shut behind the rollback gate `ROLLBACK_SAFE` until the items of `docs/service-flows-gate-checklist.md` that block it are done | partly done (gate shut) |
+| ADR 0123 | The participant's call in our own page on the Webex Meetings SDK: the page, the guest token, the chat beside the call as a conversation task, the gates against the stand-in; off in production until the six conditions of point 18 are met | partly done (the real meeting, phones, the chat's chain check and the flow revision open) |
 
 Every other decision since ADR 0035 (settings layers, own queue, planner, staff directory, installer, releases and release candidates, TLS, the overview, troubleshooting and more) has its state in `docs/adr-status.md`; this table keeps the work packages only.
 

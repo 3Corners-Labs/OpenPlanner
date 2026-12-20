@@ -25,7 +25,7 @@ def _tabs(granted: set[Permission], home: Home | None) -> tuple[dict[str, str], 
 ALL = {
     Permission.ORGANISATION_VIEW,
     Permission.BRANDING_MANAGE,
-    Permission.INTEGRATIONS_MANAGE,
+    Permission.INTEGRATIONS_VIEW,  # ADR 0131 O2: the tab opens for who may read it
     Permission.TEXTS_ORGANISATION_MANAGE,
 }
 
