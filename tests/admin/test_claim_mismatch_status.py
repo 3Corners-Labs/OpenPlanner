@@ -99,4 +99,5 @@ async def test_the_deprecation_notice_is_in_english_on_the_english_page(site: Si
     part = await _part(site, "en")
 
     assert "chip--accent" in part
-    assert "OIDC_CLAIM_MODE" in part
+    assert "deprecated" in part
+    assert "vervalt" not in part
