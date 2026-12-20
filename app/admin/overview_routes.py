@@ -484,7 +484,7 @@ async def _plaintext_mail(
         return 0
     service = request.app.state.channel_service
     count = len(await service.plaintext_relays(principal))
-    if settings.environment == "prod" and not settings.smtp_plaintext_relay_allowed:
+    if not settings.smtp_plaintext_allowed:
         count += int(settings.smtp_fallback_plaintext)
     return count
 

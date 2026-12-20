@@ -15,11 +15,11 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.adapters.db.models import IntegrationReportRow
+from app.adapters.db.record_names import HEALTH_REPORT as HEALTH_REPORT
+from app.adapters.db.record_names import REGISTRATIONS_REPORT as REGISTRATIONS_REPORT
+from app.adapters.db.record_names import organisation_report as organisation_report
 from app.adapters.db.report_findings import guest_token_minted, report_object
 from app.adapters.db.uow import locked_session
-
-REGISTRATIONS_REPORT = "webhook_registrations"
-HEALTH_REPORT = "webhook_health"
 
 
 @dataclass(frozen=True)

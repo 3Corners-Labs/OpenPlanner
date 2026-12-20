@@ -1417,6 +1417,9 @@ msgstr "Enter a number of minutes from 0 to 120."
 msgid "admin.form.error.phone_mode"
 msgstr "Choose whether the phone number is hidden, optional or required."
 
+msgid "admin.form.error.contact_center_unavailable"
+msgstr "This organisation has no contact-center connection. Set it up first under the organisation's Channels, or choose OpenPlanner's own queue."
+
 msgid "admin.form.error.own_queue_in_use"
 msgstr "This service keeps its own queue while an active flow sends work there. Archive that flow first, or let it send its work to the contact center."
 
@@ -2317,6 +2320,12 @@ msgstr "Contact center: save the connection. OpenPlanner registers the webhook a
 msgid "admin.org_integrations.step.alerts"
 msgstr "Alerts to the team: add an email address or Webex space and send a test alert."
 
+msgid "admin.org_integrations.step.registrations"
+msgstr "Webhooks: choose Register webhooks, then Check registrations."
+
+msgid "admin.org_integrations.step.delivery"
+msgstr "Delivery: choose Test delivery; a signed test event must arrive at the organisation's own addresses."
+
 
 msgid "admin.integrations.refresh_warning"
 msgstr "The Webex Service App's refresh token expires on {date}. Generate a new one in time (runbook)."
@@ -2376,6 +2385,9 @@ msgstr "Task marked as cancelled"
 
 msgid "call.event.waiting_left"
 msgstr "The participant stopped waiting"
+
+msgid "admin.booking.trial_nobody_entered"
+msgstr "Trial call link followed, nobody entered. The participant is probably waiting in the lobby or looking at the question about the app. See the timeline below."
 
 msgid "admin.booking.end_not_possible"
 msgstr "The booking was cancelled and the task was marked as cancelled through the v2 API (Kind: cancelled; see the timeline), but WxCC did not let OpenPlanner end the task. End the task in Agent Desktop if it is still open."
@@ -3904,6 +3916,9 @@ msgstr "The mail server refuses the sender address. Use an address this account 
 msgid "admin.channels.test_failed.recipient_refused"
 msgstr "The mail server refuses the address you are sending the test email to."
 
+msgid "admin.channels.test_failed.plaintext_refused"
+msgstr "The server is set to send without TLS, and the host does not allow that in production. Choose STARTTLS or TLS, or ask the host to set SMTP_PLAINTEXT_RELAY_ALLOWED for a relay on a trusted network."
+
 msgid "admin.channels.test_failed.rejected"
 msgstr "The mail server rejected the message (code {status})."
 
@@ -4841,6 +4856,9 @@ msgstr "Not OpenPlanner's"
 msgid "admin.integrations.reason.foreign"
 msgstr "Belongs to another application and is left alone."
 
+msgid "admin.integrations.reason.other_address"
+msgstr "Another address of OpenPlanner: the installation's or another organisation's. Left alone."
+
 msgid "admin.integrations.reason.other_target"
 msgstr "Points at another address (old tunnel or base URL)."
 
@@ -4924,6 +4942,9 @@ msgstr "Accepted although the signature is wrong: verification is off."
 
 msgid "admin.integrations.outcome.not_found"
 msgstr "Not found: no secret configured, or the webhook address does not reach OpenPlanner."
+
+msgid "admin.integrations.outcome.network_refused"
+msgstr "Refused for the network: a list of allowed networks applies to this address. It holds the platform's ranges, not this server's address, so this test cannot pass there; the platform's own deliveries can."
 
 msgid "admin.integrations.outcome.rate_limited"
 msgstr "Too many requests; try again in a minute."
@@ -5188,8 +5209,8 @@ msgstr "Probe work item {task} arrived (task:new); as the flow has no branch for
 msgid "admin.check.wxcc.probe.left"
 msgstr "Probe work item {task} could not be ended ({error}): end it in Agent Desktop, or add the scope cjp:user."
 
-msgid "admin.check.webhooks.organisation_later"
-msgstr "This service uses the organisation's own connection. The registrations and delivery at the organisation's own addresses are not checked here yet."
+msgid "admin.check.webhooks.organisation_unchecked"
+msgstr "This service uses the organisation's own connection, but its own webhook addresses could not be checked from here."
 
 msgid "admin.check.webhooks.not_https"
 msgstr "The webhook address {base} is not https: Webex and Webex Contact Center cannot deliver."
@@ -6636,6 +6657,12 @@ msgstr "Most websites per organisation"
 
 msgid "settings.field.storage_low_free_percent.label"
 msgstr "Low free space below (%)"
+
+msgid "settings.field.load_p95_warn_ms.label"
+msgstr "Slow write above (ms)"
+
+msgid "settings.field.load_retention_days.label"
+msgstr "Keep write measurements (days)"
 
 msgid "settings.field.storage_critical_free_percent.label"
 msgstr "Critical free space below (%)"
@@ -9290,6 +9317,12 @@ msgstr "{count} failing"
 msgid "admin.settings.logging.open"
 msgstr "Open Log destinations"
 
+msgid "admin.settings.logging.unnamed_chip"
+msgstr "Installation name missing"
+
+msgid "admin.settings.logging.unnamed"
+msgstr "The name of this installation is empty, so a log platform that receives lines from several installations cannot tell them apart. Set INSTALLATION_NAME in the environment of the web and worker containers (the installer writes it into .env from the host name)."
+
 msgid "admin.settings.keys.title"
 msgstr "Key rotation"
 
@@ -9318,16 +9351,13 @@ msgid "settings.field.max_font_unpacked_bytes.label"
 msgstr "Largest unpacked size of an uploaded font (bytes)"
 
 msgid "settings.field.configuration_package_max_mb.label"
-msgstr "Largest configuration package (MB)"
+msgstr "Largest configuration document (MB)"
 
 msgid "settings.field.configuration_apply_max_changes.label"
 msgstr "Most changes in one configuration document"
 
 msgid "settings.field.configuration_review_minutes.label"
 msgstr "Minutes an uploaded configuration document is kept after its plan"
-
-msgid "admin.done.package_imported"
-msgstr "The configuration package was applied as a document: {count} organisation(s). The processes pick up the new settings within ten seconds."
 
 msgid "admin.form.error.configuration_passphrase_short"
 msgstr "The passphrase is too short, or the repetition differs. Use at least 16 characters."
@@ -9343,9 +9373,6 @@ msgstr "The passphrase does not fit this package."
 
 msgid "admin.form.error.configuration_package_invalid"
 msgstr "This file is not an OpenPlanner configuration package, or it is damaged."
-
-msgid "admin.form.error.configuration_package_version"
-msgstr "This package was made with another version of OpenPlanner. Export it again from an installation on this version."
 
 msgid "admin.form.error.configuration_package_too_large"
 msgstr "The package is larger than the largest configuration package allowed."
@@ -9392,35 +9419,11 @@ msgstr "A flow that has never been active cannot be archived. A booking still re
 msgid "admin.form.error.configuration_pool_without_code"
 msgstr "A capacity pool has no code, so it cannot be addressed in a document. Archive it and add it again in the portal, which gives it a code."
 
-msgid "admin.settings.package.title"
-msgstr "SQLite package (old format)"
-
-msgid "admin.settings.package.intro"
-msgstr "A SQLite package from an earlier version is still read for one release. It is converted into a document that replaces the platform's configuration and then planned and applied like any document, with your rights per change; whatever is in use (bookings, slots, API access) is never deleted. New packages are no longer made: export a document above."
-
-msgid "admin.settings.package.warning"
-msgstr "The package is not shown as a plan first: the changes follow from the plan computed now. Every change and every import is in the audit log."
-
 msgid "admin.settings.package.passphrase"
 msgstr "Passphrase"
 
 msgid "admin.settings.package.passphrase_repeat"
 msgstr "Passphrase (repeat)"
-
-msgid "admin.settings.package.import.title"
-msgstr "Import"
-
-msgid "admin.settings.package.import.intro"
-msgstr "At most {max_mb} MB; the package must be from this version of OpenPlanner. Staff and the audit log stay."
-
-msgid "admin.settings.package.import.file"
-msgstr "Package file (.sqlite)"
-
-msgid "admin.settings.package.import.confirm"
-msgstr "I understand that the platform's configuration will be replaced by the package's."
-
-msgid "admin.settings.package.import.button"
-msgstr "Apply package"
 
 msgid "admin.audit.detail.configuration_export"
 msgstr "Configuration package exported"
@@ -9865,6 +9868,51 @@ msgstr "The usage figures could not be read from the database."
 msgid "admin.settings.usage.off"
 msgstr "Usage reporting is switched off: no facts are written."
 
+msgid "admin.settings.load.title"
+msgstr "Database load"
+
+msgid "admin.settings.load.intro"
+msgstr "Every write to the database waits for the write lock, one at a time. This is what the last 24 hours cost, for the web and the worker together. It tells you when one server is no longer enough."
+
+msgid "admin.settings.load.writes"
+msgstr "Writes"
+
+msgid "admin.settings.load.p95"
+msgstr "Slowest 5 % of web writes take"
+
+msgid "admin.settings.load.p95.value"
+msgstr "up to {ms} ms"
+
+msgid "admin.settings.load.p95.beyond"
+msgstr "more than {ms} ms"
+
+msgid "admin.settings.load.wait_mean"
+msgstr "Average wait for the lock"
+
+msgid "admin.settings.load.wait_max"
+msgstr "Longest wait for the lock"
+
+msgid "admin.settings.load.ms"
+msgstr "{ms} ms"
+
+msgid "admin.settings.load.busy"
+msgstr "Writes that gave up waiting"
+
+msgid "admin.settings.load.none"
+msgstr "No writes measured yet."
+
+msgid "admin.settings.load.chip"
+msgstr "Warning"
+
+msgid "admin.settings.load.busy_warning"
+msgstr "{count} writes gave up waiting for the database lock in the last 24 hours. The database is too busy for one server: see the scaling triggers in the runbook."
+
+msgid "admin.settings.load.slow_warning"
+msgstr "The slowest 5 % of web writes take longer than {ms} ms. If this lasts, one server is no longer enough: see the scaling triggers in the runbook."
+
+msgid "admin.settings.load.unreadable"
+msgstr "The measurements could not be read from the database."
+
 msgid "admin.settings.backups.title"
 msgstr "Update back-ups"
 
@@ -9969,6 +10017,9 @@ msgstr "Overview refreshes itself"
 
 msgid "settings.field.overview_poll_seconds.label"
 msgstr "Overview refresh (seconds)"
+
+msgid "settings.field.trial_entry_wait_minutes.label"
+msgstr "Wait before flagging that nobody entered the trial call (minutes)"
 
 msgid "settings.field.queue_wait_warning_minutes.label"
 msgstr "Alert when the wait exceeds (minutes)"
@@ -10263,6 +10314,21 @@ msgstr "{routing} verified, {failing} record gone, {pending} waiting, {lapsed} l
 
 msgid "admin.settings.org_idps.none"
 msgstr "No organisation has an identity provider of its own."
+
+msgid "admin.settings.claims.title"
+msgstr "Rights from the identity provider"
+
+msgid "admin.settings.claims.not_measured"
+msgstr "Not measured: the claim mode is {mode}. Set OIDC_CLAIM_MODE to shadow to compare the entitlement claim with the three claims."
+
+msgid "admin.settings.claims.mismatches"
+msgstr "Differences in the last {days} days"
+
+msgid "admin.settings.claims.some"
+msgstr "For these logins the entitlement claim gave other rights than the three claims. See the audit log (auth.entitlement_mismatch) for the values; switch only when no new difference has appeared for a full working week."
+
+msgid "admin.settings.claims.none"
+msgstr "No differences: the entitlement claim gives the same rights as the three claims."
 
 msgid "admin.settings.tls.internal_ca"
 msgstr "The certificate comes from the proxy's internal certificate authority (lab). A browser trusts it only after you install the root certificate once on your computer."
@@ -11600,6 +11666,15 @@ msgstr "Valid until {date}."
 
 msgid "reports.display.created.back"
 msgstr "Back to the wallboard"
+
+msgid "reports.display.created.copy"
+msgstr "Copy address"
+
+msgid "reports.display.created.copied"
+msgstr "Address copied. It is not shown again."
+
+msgid "reports.display.created.selected"
+msgstr "Address selected. Press Ctrl+C or Cmd+C to copy it."
 
 msgid "reports.display.title"
 msgstr "Display links"
@@ -13119,6 +13194,39 @@ msgstr "Save skills"
 msgid "admin.staff.skills.none"
 msgstr "No skills."
 
+msgid "admin.staff.pick_up.heading"
+msgstr "What this person may pick up"
+
+msgid "admin.staff.pick_up.intro"
+msgstr "For each flow that is active now: whether {name} may pick up its work and, if not, which skill is missing. This is about skills only. Whether {name} may open the queue of a service follows from their rights."
+
+msgid "admin.staff.pick_up.service"
+msgstr "Service"
+
+msgid "admin.staff.pick_up.flow"
+msgstr "Flow"
+
+msgid "admin.staff.pick_up.needs"
+msgstr "Needs"
+
+msgid "admin.staff.pick_up.verdict"
+msgstr "May pick up"
+
+msgid "admin.staff.pick_up.subject"
+msgstr "subject {subject}"
+
+msgid "admin.staff.pick_up.no_skills"
+msgstr "No skills"
+
+msgid "admin.staff.pick_up.may"
+msgstr "Yes"
+
+msgid "admin.staff.pick_up.may_not"
+msgstr "No: lacks {skills}"
+
+msgid "admin.staff.pick_up.none"
+msgstr "There is no active flow in this organisation."
+
 msgid "admin.done.skill_created"
 msgstr "The skill has been added."
 
@@ -14364,6 +14472,9 @@ msgstr "Verified, dropped while paused"
 msgid "admin.delivery.outcome.unknown_work"
 msgstr "Verified, about work this connection did not create"
 
+msgid "admin.delivery.outcome.test"
+msgstr "Verified, one of OpenPlanner's own test events"
+
 msgid "admin.delivery.reason.unknown_address"
 msgstr "Refused: no such address"
 
@@ -15148,6 +15259,27 @@ msgstr "The check did not run: the Webex connection lacks the client secret or t
 msgid "admin.done.webex_refused"
 msgstr "The Webex connection was not changed."
 
+msgid "admin.done.webex_webhooks_registered"
+msgstr "The webhooks are registered at the organisation's own addresses."
+
+msgid "admin.done.webex_webhooks_not_ready"
+msgstr "Nothing was registered yet: a complete connection and at least one service with video and a host account are needed."
+
+msgid "admin.done.webex_webhooks_replaced"
+msgstr "The webhooks are registered. The contact center allows one subscription per address, so the old one was replaced: deliveries in the meantime may have been missed."
+
+msgid "admin.done.webex_webhooks_gone"
+msgstr "The webhooks are registered, but the contact center now has no subscription: the old one was deleted and the new one refused. Nothing is delivered until you register again; check the Service App's rights and press Register webhooks."
+
+msgid "admin.done.webex_webhooks_refused"
+msgstr "The platform refused a registration or could not be reached. Check the Service App's rights and try again."
+
+msgid "admin.done.webex_secret_rotated"
+msgstr "A new webhook secret was made and the video platform's webhooks were given it."
+
+msgid "admin.done.webex_secret_rotated_not_registered"
+msgstr "A new webhook secret was made, but the video platform's webhooks were not given it. The previous secret keeps verifying for the overlap; choose Register webhooks once the cause is solved."
+
 msgid "audit.event.integration_moved"
 msgstr "Integration moved to the Webex connection"
 
@@ -15163,11 +15295,38 @@ msgstr "Another client ID or host is another Service App: enter the client secre
 msgid "admin.webex.used_by.nothing"
 msgstr "Nothing yet."
 
+msgid "admin.webex.webhooks_title"
+msgstr "Webhooks"
+
+msgid "admin.webex.webhooks_lead"
+msgstr "The video platform reports this organisation's meetings at its own address, signed with a secret that OpenPlanner made. Only meetings this connection made are looked up there."
+
+msgid "admin.webex.register_lead"
+msgstr "Registers or updates one set of webhooks per host account of the organisation's services with video, and the contact center's subscription. Nothing is deleted, and no registration at another address is touched."
+
+msgid "admin.webex.register"
+msgstr "Register webhooks"
+
+msgid "admin.webex.register_incomplete"
+msgstr "Webhooks can be registered once the connection is complete."
+
+msgid "admin.webex.pause_lead"
+msgstr "Pausing makes the address answer verified deliveries without handling them; the platform keeps its webhooks."
+
+msgid "admin.webex.registrations_lead"
+msgstr "Lists what is registered at the organisation's platforms. Its own addresses are current or stale; another organisation's or the installation's are shown and left alone."
+
+msgid "admin.webex.not_checked"
+msgstr "Not checked yet. On the host: {command}"
+
+msgid "admin.webex.delivery_lead"
+msgstr "Sends a signed and a wrongly signed test event to each of the organisation's own addresses. The signed one must arrive, the other must be refused; neither changes a booking or raises an alert."
+
 msgid "admin.provisioning.title"
 msgstr "Setup"
 
 msgid "admin.provisioning.lead"
-msgstr "What this organisation's groups need in the contact center, and what is already there. The Compare button reads the contact center, with the organisation's own Service App. The page creates, changes and deletes nothing."
+msgstr "What this organisation's groups need in the contact center, and what is already there. The Compare button reads the contact center, with the organisation's own Service App. Apply makes what is missing; it changes and deletes nothing."
 
 msgid "admin.provisioning.card_lead"
 msgstr "See what this organisation's groups need in the contact center, and what is already there."
@@ -15182,7 +15341,7 @@ msgid "admin.provisioning.prefix"
 msgstr "Prefix"
 
 msgid "admin.provisioning.prefix_hint"
-msgstr "Every object OpenPlanner makes in the contact center starts with this prefix. For now it is the organisation's short name in upper case."
+msgstr "Every object OpenPlanner makes in the contact center starts with this prefix. Choose it on the Contact center card; without a choice it is the organisation's short name in upper case, without -."
 
 msgid "admin.provisioning.not_compared"
 msgstr "Below is what the groups need. Whether it is already there has not been asked yet: compare it with the contact center."
@@ -15264,3 +15423,219 @@ msgstr "The connection lacks the client secret or the refresh token, so OpenPlan
 
 msgid "admin.provisioning.problem.unreadable"
 msgstr "The contact center could not be read ({error}). It needs cjp:config_read and the Contact Center admin role."
+
+msgid "admin.settings.tab.proxy"
+msgstr "Proxy"
+
+msgid "admin.settings.tls.source.moved"
+msgstr "The certificate's source and the bundled proxy's settings are under"
+
+msgid "admin.proxy.title"
+msgstr "Bundled proxy"
+
+msgid "admin.proxy.not_applicable"
+msgstr "This installation runs without the bundled proxy (a reverse proxy of its own, or --no-tls). These settings do not apply here."
+
+msgid "admin.proxy.intro"
+msgstr "The proxy applies the portal's settings within what the host allows in proxy.env: the portal can only withdraw trust and only shorten timeouts. Below is what the proxy itself reports."
+
+msgid "admin.proxy.state"
+msgstr "State"
+
+msgid "admin.proxy.finding.applied"
+msgstr "The proxy runs with the portal's latest settings."
+
+msgid "admin.proxy.finding.none"
+msgstr "The proxy runs with the host's settings; nothing is chosen in the portal."
+
+msgid "admin.proxy.finding.refused"
+msgstr "The proxy refused the portal's settings (line {reason}); the last good ones stay."
+
+msgid "admin.proxy.finding.reload_failed"
+msgstr "Caddy refused the new configuration; the last good one stays. The proxy container's log says why."
+
+msgid "admin.proxy.finding.pending"
+msgstr "The proxy has not picked up the latest change yet. It does so within TLS_PORTAL_POLL_SECONDS (10 seconds by default); refresh the page after that."
+
+msgid "admin.proxy.finding.no_report"
+msgstr "The proxy has written no readable report. Is a proxy image from before this release still running, or is the proxy-status volume missing? Until then the trusted networks cannot be changed here."
+
+msgid "admin.proxy.written_at"
+msgstr "The proxy's report"
+
+msgid "admin.proxy.networks.title"
+msgstr "Trusted edge"
+
+msgid "admin.proxy.networks.intro"
+msgstr "The reverse proxies, WAFs and load balancers in front of the proxy that the host names (PROXY_TRUSTED_NETWORKS). From a ticked network the proxy takes the visitor's address out of X-Forwarded-For. Untick a network to stop trusting it; the host names a new one in proxy.env."
+
+msgid "admin.proxy.networks.legend"
+msgstr "Networks the proxy trusts"
+
+msgid "admin.proxy.networks.none"
+msgstr "The host trusts no edge in front of the proxy: every peer is the visitor."
+
+msgid "admin.proxy.networks.trusted"
+msgstr "trusted"
+
+msgid "admin.proxy.networks.not_trusted"
+msgstr "not trusted"
+
+msgid "admin.proxy.locked"
+msgstr "The host keeps this to itself (PROXY_PORTAL_LOCKED in proxy.env, or a variable in web's environment); the portal cannot change it here."
+
+msgid "admin.proxy.timeouts.title"
+msgstr "Timeouts the proxy applies"
+
+msgid "admin.proxy.timeouts.name"
+msgstr "Timeout"
+
+msgid "admin.proxy.timeouts.applied"
+msgstr "Applied (seconds)"
+
+msgid "admin.proxy.timeouts.host_max"
+msgstr "At most, per the host (seconds)"
+
+msgid "admin.form.error.proxy_not_reporting"
+msgstr "The proxy has written no report, so which networks the host trusts is not known. Check the proxy container and the proxy-status volume."
+
+msgid "settings.topic.proxy"
+msgstr "Proxy: timeouts"
+
+msgid "settings.field.proxy_untrusted_networks.label"
+msgstr "The host's networks the proxy no longer trusts (as the host wrote them)"
+
+msgid "settings.field.proxy_read_header_timeout_seconds.label"
+msgstr "Seconds the proxy waits for a request's headers (at most what the host allows)"
+
+msgid "settings.field.proxy_read_body_timeout_seconds.label"
+msgstr "Seconds the proxy takes to read a whole request (at most what the host allows)"
+
+msgid "settings.field.proxy_write_timeout_seconds.label"
+msgstr "Seconds the proxy takes to write an answer (at most what the host allows)"
+
+msgid "settings.field.proxy_idle_timeout_seconds.label"
+msgstr "Seconds the proxy keeps an idle connection open (at most what the host allows)"
+
+msgid "admin.provisioning.prefix_fixed"
+msgstr "Fixed: OpenPlanner has made objects with this prefix, and they carry it."
+
+msgid "admin.provisioning.prefix_rule"
+msgstr "2 to 20 characters: upper-case letters A-Z, digits and _ (no -). A prefix that equals another organisation's or continues it with _ is refused. After the first Apply it is fixed."
+
+msgid "admin.provisioning.prefix_save"
+msgstr "Save prefix"
+
+msgid "admin.provisioning.result"
+msgstr "Result of Apply"
+
+msgid "admin.provisioning.column.kind"
+msgstr "Kind"
+
+msgid "admin.provisioning.column.outcome"
+msgstr "Outcome"
+
+msgid "admin.provisioning.apply_title"
+msgstr "Apply"
+
+msgid "admin.provisioning.apply_disabled"
+msgstr "This installation makes nothing in a contact center: the switch CONTACT_CENTER_PROVISIONING_WRITE is off. The page only compares; set up the contact center by hand."
+
+msgid "admin.provisioning.apply_lead"
+msgstr "Apply makes the {count} missing objects with the prefix {prefix}, in the order of this page. It changes and deletes nothing that exists. Entry points come later, with their flow. The prefix is fixed afterwards."
+
+msgid "admin.provisioning.apply"
+msgstr "Apply"
+
+msgid "admin.provisioning.apply_nothing"
+msgstr "There is nothing to make: every object with the prefix exists, or is in the way."
+
+msgid "admin.provisioning.outcome.created"
+msgstr "Made"
+
+msgid "admin.provisioning.outcome.failed"
+msgstr "Refused"
+
+msgid "admin.provisioning.outcome.blocked"
+msgstr "Skipped"
+
+msgid "admin.provisioning.stop.disabled"
+msgstr "Nothing was made: this installation makes nothing in a contact center."
+
+msgid "admin.provisioning.stop.not_ready"
+msgstr "Nothing was made: the contact center could not be read whole, or OpenPlanner cannot sign in to it. Compare again."
+
+msgid "admin.provisioning.stop.changed"
+msgstr "Nothing was made: the contact center or the groups changed since the comparison. The new one is below; check it, then choose Apply again."
+
+msgid "admin.provisioning.stop.prefix_taken"
+msgstr "Nothing was made: the prefix overlaps another organisation's. Choose another on the Contact center card."
+
+msgid "admin.provisioning.stop.nothing"
+msgstr "Nothing was made: nothing with the prefix is missing."
+
+msgid "admin.provisioning.stop.failed"
+msgstr "The contact center refused an object; the objects after it were not tried. What was made stays recorded. Remove the cause and choose Apply again."
+
+msgid "admin.done.provisioning_prefix_saved"
+msgstr "The prefix is saved."
+
+msgid "admin.done.provisioning_prefix_invalid"
+msgstr "That prefix cannot be used: use 2 to 20 characters, only upper-case letters A-Z, digits and _."
+
+msgid "admin.done.provisioning_prefix_taken"
+msgstr "That prefix cannot be used: another organisation has the same one, or one that starts with it and continues with _."
+
+msgid "admin.done.provisioning_prefix_fixed"
+msgstr "The prefix is fixed: OpenPlanner has made objects with it."
+
+msgid "settings.topic.contact_center"
+msgstr "Contact center setup"
+
+msgid "settings.field.contact_center_queue_service_level_seconds.label"
+msgstr "Service level threshold in seconds of a queue OpenPlanner makes"
+
+msgid "settings.field.contact_center_queue_max_wait_seconds.label"
+msgstr "Longest wait in seconds of a queue OpenPlanner makes"
+
+msgid "settings.field.contact_center_agent_capacity_form.label"
+msgstr "Work items an agent handles at once"
+
+msgid "settings.field.contact_center_agent_capacity_conversation.label"
+msgstr "Conversations an agent handles at once"
+
+msgid "admin.provisioning.apply_not_ready"
+msgstr "Apply needs a comparison that could read the whole contact center. Compare again; when Unknown is shown, give the Service App cjp:config_read and the Contact Center admin role."
+
+msgid "admin.proxy.protocol.title"
+msgstr "PROXY protocol"
+
+msgid "admin.proxy.protocol.intro"
+msgstr "Load balancers at layer 4 that hand the visitor's address on with the PROXY protocol (PROXY_PROTOCOL_NETWORKS in proxy.env). From them the proxy takes the address from the header; a header from any other address refuses the connection. Only the server operator changes this list."
+
+msgid "admin.proxy.protocol.none"
+msgstr "The proxy reads no PROXY protocol."
+
+msgid "admin.settings.proxy_lines.title"
+msgstr "Latest lines of the proxy"
+
+msgid "admin.settings.proxy_lines.intro"
+msgstr "The bundled proxy's own log lines (start, reload, certificates, refusals), newest first. Addresses appear as caller pseudonyms; paths and URLs are left out. The worker passes every line on like this to the system and security logs and the log destinations. The proxy logs no requests."
+
+msgid "admin.settings.proxy_lines.at"
+msgstr "Time"
+
+msgid "admin.settings.proxy_lines.level"
+msgstr "Level"
+
+msgid "admin.settings.proxy_lines.logger"
+msgstr "Part"
+
+msgid "admin.settings.proxy_lines.message"
+msgstr "Message"
+
+msgid "admin.settings.proxy_lines.none"
+msgstr "No lines from the proxy yet. A proxy from before this release, or one without the volume proxy-status, does not write them."
+
+msgid "settings.field.proxy_log_lines_shown.label"
+msgstr "Number of the proxy's lines on System status"

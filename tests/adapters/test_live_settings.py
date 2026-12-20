@@ -204,6 +204,7 @@ async def test_the_organisation_states_show_the_source() -> None:
         "privacy_statement_url",
         "closure_max_retention_days",
         "closure_max_notice_days",
+        "trial_entry_wait_minutes",
         "queue_wait_warning_minutes",
         "queue_wait_target_minutes",
         "reporting_org_min_cell_size",
@@ -214,6 +215,10 @@ async def test_the_organisation_states_show_the_source() -> None:
         "reporting_wallboard_link_pin_default",
         "reporting_digest_send_hour",
         "reporting_digest_include_numbers",
+        "contact_center_queue_service_level_seconds",
+        "contact_center_queue_max_wait_seconds",
+        "contact_center_agent_capacity_form",
+        "contact_center_agent_capacity_conversation",
     }
     assert (states["time_format"].source, states["time_format"].shown) == ("organisation", "12h")
     assert states["admin_timezone"].source == "default"

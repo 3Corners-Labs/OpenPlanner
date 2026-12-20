@@ -21,7 +21,7 @@ wherever the checkout is, and writes that path into the updater's configuration.
 | `~/openplanner/` | `git clone`, at a release tag | `docker-compose.yml`, `deploy/proxy/`, `scripts/` | |
 | `~/openplanner/.env` | installer, then you | the application's settings and integration secrets (`.env.example` lists every one) | 600 |
 | `~/openplanner/secrets/secrets.env` | installer (or `app.cli init`) | the bootstrap keys `SETTINGS_ENCRYPTION_KEY`, `MANAGEMENT_TOKEN_KEY`, `SESSION_SECRET` (ADR 0042 §9); back it up apart from the database | 600, directory 700 |
-| `~/openplanner/secrets/config.env` | installer, with `--configuration` | the login (`OIDC_DISCOVERY_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_SCOPES`) from a SQLite configuration package (ADR 0089, read for one more release); a JSON document (ADR 0099) carries no login and writes none; Compose reads it before `.env`, so a value in `.env` wins | 600 |
+| `~/openplanner/secrets/config.env` | an earlier installer, not written any more | the login (`OIDC_DISCOVERY_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_SCOPES`) it took from a SQLite configuration package (ADR 0089, no longer read: ADR 0099 step 5); the installer and Compose still read the file when it is there, and a value in `.env` wins; a JSON document (ADR 0099) carries no login | 600 |
 | `~/openplanner/proxy.env` | installer (with the HTTPS proxy) | `TLS_DOMAIN`, `ACME_EMAIL` (or the own certificate's files) for the HTTPS proxy, no secrets | 600 |
 | `~/openplanner/.env.update` | installer, host updater | `OPENPLANNER_IMAGE` and, with the HTTPS proxy, `OPENPLANNER_PROXY_IMAGE` (pinned digests), `COMPOSE_PROFILES`, `OPENPLANNER_TLS`, `OPENPLANNER_MODE`; `OPENPLANNER_EDGE_IPV6=false` only on a kernel without IPv6 | 644 |
 | `~/openplanner/.env.bak.<time>` | installer, when it repaired `.env` | the `.env` as it was before | 600 |
@@ -68,6 +68,23 @@ reads the visitor's address out of their `X-Forwarded-For`, right to left, so th
 pseudonyms and webhook source networks see the visitor and not your edge. List only the edge's own
 addresses: anything in a trusted range can claim any address. The value goes to `proxy.env`
 (`PROXY_TRUSTED_NETWORKS`); a later run keeps it, and `--trusted-proxies ''` removes it.
+
+A load balancer at layer 4 (TCP passthrough) sends no `X-Forwarded-For`; when it speaks the
+PROXY protocol (v1 or v2), name its addresses with `--proxy-protocol '10.20.40.0/28'` (ADR 0129
+step 2b). The proxy then takes the visitor's address from the header of those peers only; a header
+from any other address refuses the connection, and a connection from the balancer without a header
+is served as the balancer. Same rules as above, in `PROXY_PROTOCOL_NETWORKS`; the portal shows the
+list and cannot change it. Switch the PROXY protocol on at the balancer and in `proxy.env` together.
+With an edge at layer 7 behind such a balancer, `--trusted-proxies` names that edge's own address
+as the header carries it, not the balancer's: the header's address is judged next.
+
+The superuser can then narrow the trusted networks, never widen them, under *Advanced settings › Proxy*
+(ADR 0129 step 2a): untick an edge and the proxy stops trusting it within
+`TLS_PORTAL_POLL_SECONDS`. The same page shortens the proxy's timeouts. `proxy.env` sets the
+longest each may be (`PROXY_MAX_READ_HEADER_SECONDS=10`, `PROXY_MAX_READ_BODY_SECONDS=30`,
+`PROXY_MAX_WRITE_SECONDS=60`, `PROXY_MAX_IDLE_SECONDS=120`, whole seconds up to 3600) and can
+keep a part to the host with `PROXY_PORTAL_LOCKED=networks`, `timeouts` or `all`. The proxy
+reports what it applies on the volume `proxy-status`, which `web` reads.
 
 ## The identity provider (ADR 0106 step 5)
 
@@ -155,7 +172,8 @@ system.
    ./scripts/install.sh --mode production
    ```
 
-   It asks for the host name, the operations mailbox, the identity provider (discovery URL,
+   It asks for the host name, the name of the installation in log lines (default: the host's short
+   name, ADR 0103), the operations mailbox, the identity provider (discovery URL,
    client secret), the SMTP fallback and, for a private repository, a GitHub token for the
    release check. Secrets are read without echo. It generates `MANAGEMENT_TOKEN_KEY`,
    `SESSION_SECRET` and `SETTINGS_ENCRYPTION_KEY` into `secrets/secrets.env`, apart from `.env`,
@@ -216,8 +234,8 @@ cd ~/openplanner
 ./scripts/install.sh --mode production --configuration ~/openplanner-configuration.json
 ```
 
-The script finds out by the file's content whether it is a document (JSON) or an old SQLite
-package (below). For a document it:
+The script finds out by the file's content that it is a document (JSON); a SQLite package is
+refused (below). For a document it:
 
 1. asks the usual questions, the identity provider's included: a document carries no login
    (the login is the installation's own, `.env` or the bundled provider), so `secrets/config.env`
@@ -260,49 +278,16 @@ OPENPLANNER_CONFIGURATION=/home/operator/openplanner-configuration.json \
 A run again with the document plans it again and applies only what differs: running the same
 document twice changes nothing the second time.
 
-## Installing from a SQLite configuration package
+## A SQLite configuration package is no longer read
 
-A SQLite package (ADR 0089) is no longer written, but one exported before ADR 0099 is still
-read for one more release: the application converts it to a document that replaces the
-platform's configuration and applies it by the same rules (runbook, *Configuration package*).
-It is every setting of another installation with its secrets sealed under a passphrase, and
-the login. The command is the same, and the passphrase is always needed:
-
-```sh
-cd ~/openplanner
-printf '%s\n' 'the passphrase the package was exported with' > ~/package.passphrase
-chmod 600 ~/package.passphrase
-./scripts/install.sh --mode production --configuration ~/openplanner-configuration-x.sqlite --passphrase-file ~/package.passphrase
-```
-
-Both options go together. The passphrase is read from the file's first line and never travels
-on a command line or appears in the script's output; delete the file and the package when the
-script is done, together they are every secret of the platform. The script then:
-
-1. pins and verifies the release first (step 4), because the package is read by the
-   application itself: a one-off container of the pinned image writes the package's login to
-   `secrets/config.env` (mode 600). A wrong passphrase stops the script here, before anything
-   is written.
-2. asks the usual questions except the identity provider's: the login is in `config.env`.
-   `.env` is written without `OIDC_*`. (A package exported from an installation without a
-   login has none to give; the questions are then asked as usual.)
-3. starts web and worker, waits until both are healthy, copies the package into the web
-   container and imports it. The summary (organisations, groups, channels, secrets) is
-   printed; the copy in the container is removed, whatever the outcome.
-
-The import is refused, and the script stops after the start, when the package was exported
-from another version of OpenPlanner (`configuration_package_version`: export it again from an
-installation on this version), or when the document it converts to breaks a rule of the
-portal (`configuration_object_in_use`, `not_permitted`, `discovery_refused`: the identity
-provider's discovery address is fetched, so it must be reachable). Web and worker are running
-by then; fix the cause and run the script again with the same two options, or import later as
-the runbook says.
-
-Without a terminal, the two paths come from `OPENPLANNER_CONFIGURATION` and
-`OPENPLANNER_PASSPHRASE_FILE`. A later run without the options leaves `secrets/config.env`
-alone; a run with them writes it again from the package and imports again. To change the login
-by hand afterwards, set the `OIDC_*` values in `.env`: Compose reads `config.env` before
-`.env`, so `.env` wins; or remove `config.env` and answer the questions on the next run.
+The SQLite package of ADR 0089 is neither written nor read since ADR 0099 step 5: the
+installer stops at once on such a file (`... is a SQLite configuration package, which this
+release no longer reads`), before anything is written. A package that still exists is converted
+once, on an installation of release 0.6 (`python -m app.cli config import`, then
+`config export`); the document that comes out is installed as above. The package's login is not
+part of a document: the identity provider is asked for, or the bundled one is used. A host that an
+earlier installer gave a `secrets/config.env` keeps working: the file is still read and a value in
+`.env` still wins.
 
 ## Options
 
@@ -321,7 +306,7 @@ by hand afterwards, set the `OIDC_*` values in `.env`: Compose reads `config.env
 | `--upgrade-docker` | also upgrade Docker Engine (restarts every container on the host) |
 | `--no-packages` | leave the host's packages alone; only check them |
 | `--no-updater` | do not install the host updater (portal update requests then wait) |
-| `--configuration FILE [--passphrase-file PATH]` | install from a configuration document (JSON, ADR 0099: planned, then applied with the plan's hash once web is healthy; the passphrase only when it holds sealed secrets) or from an old SQLite package (ADR 0089: the login into `secrets/config.env`, the package converted and imported once web is healthy; the passphrase always); see *Installing from a configuration document*; `OPENPLANNER_CONFIGURATION` and `OPENPLANNER_PASSPHRASE_FILE` without a terminal |
+| `--configuration FILE [--passphrase-file PATH]` | install from a configuration document (JSON, ADR 0099: planned, then applied with the plan's hash once web is healthy; the passphrase only when it holds sealed secrets; a SQLite package of ADR 0089 is refused since ADR 0099 step 5); see *Installing from a configuration document*; `OPENPLANNER_CONFIGURATION` and `OPENPLANNER_PASSPHRASE_FILE` without a terminal |
 
 ## What a second run repairs, and what it reports
 
@@ -405,13 +390,11 @@ git fetch --depth 1 origin tag v0.3.0 && git checkout -f v0.3.0
 | `checksum of cosign_... does not match` | the download is damaged or not the release; run it again later |
 | `the bundled identity provider did not take its new client secrets` | staff cannot log in until it does: `KC_BOOTSTRAP_ADMIN_PASSWORD` in `secrets/keycloak.env` is not the password of `admin` in realm `master` (the runbook's recovery after an unexplained outage changes it). Write the current one there with an editor and run the script again; it sets the same new secrets (ADR 0125, runbook *Fixed addresses on the host*) |
 | `.env needs changes:` | fix the listed settings in `.env`, run it again |
-| `--configuration and --passphrase-file go together` | a SQLite package needs both options, and a passphrase file needs a configuration (or set `OPENPLANNER_CONFIGURATION` and `OPENPLANNER_PASSPHRASE_FILE`) |
+| `--configuration and --passphrase-file go together` | a passphrase file needs a configuration, and the other way round (or set `OPENPLANNER_CONFIGURATION` and `OPENPLANNER_PASSPHRASE_FILE`) |
 | `the configuration document holds sealed secrets: give --passphrase-file` | it was exported with secrets; pass the file whose first line is the passphrase; nothing was written |
-| `is neither a configuration document (JSON) nor a SQLite configuration package` | the file is something else; export a document with `python -m app.cli config export` |
+| `is not a configuration document (JSON)` | the file is something else; export a document with `python -m app.cli config export` |
+| `is a SQLite configuration package, which this release no longer reads` | convert it on release 0.6 as above, or export a document from an installation |
 | `the configuration document was refused; nothing was applied` | the report below it names each refusal (`REFUSED path code field`); fix the document and run again; web and worker are running without it |
-| `cannot read the configuration package:` ... `configuration_passphrase_wrong` | the passphrase file's first line is not the passphrase the package was exported with; nothing was written |
-| `the configuration package was refused by the rules of the configuration document it converts to` | the report names the code (`configuration_object_in_use`, `not_permitted`, `discovery_refused`, `integration_not_ready`); fix the cause and run again; web and worker are running without it |
-| `the configuration package was refused: ... another version` | export the package again from an installation on this version, run it again with the two options |
 | `not healthy within 300s` | `docker compose --env-file .env.update logs web worker`; fix, run it again |
 
 The updater's own log: `sudo journalctl -u openplanner-updater`.

@@ -78,8 +78,24 @@ class _Hook:
         return f"hostEmail={self.host}"
 
 
-_OnExisting = Callable[[_Hook, dict[str, object]], Awaitable[str]]
-"""What is done for a webhook that exists: its report line."""
+@dataclass(frozen=True)
+class Registered:
+    """What registering came to for one line of the report.
+
+    Attributes:
+        line: The report line; it never holds the secret.
+        refused: Whether the platform refused it (a webhook, or the listing).
+        webhook: Whether the line is about one webhook of a host account, not the listing, a
+            missing host or a stale unfiltered webhook.
+    """
+
+    line: str
+    refused: bool = False
+    webhook: bool = True
+
+
+_OnExisting = Callable[[_Hook, dict[str, object]], Awaitable[Registered]]
+"""What is done for a webhook that exists: its result."""
 
 
 async def _webex_report(
@@ -89,13 +105,17 @@ async def _webex_report(
     secret: str,
     hosts: Iterable[str],
     on_existing: _OnExisting,
-) -> list[str]:
+) -> list[Registered]:
     """Make the missing webhooks per host account, and do ``on_existing`` for the others."""
     base = base_url.rstrip("/")
     accounts = sorted({h.strip().lower() for h in hosts if h.strip()})
-    report = []
+    report: list[Registered] = []
     if not accounts:
-        report.append("webex: no group has a video host account; no webhooks registered")
+        report.append(
+            Registered(
+                "webex: no group has a video host account; no webhooks registered", webhook=False
+            )
+        )
     try:
         listed = (
             await client.request("GET", f"{base}/webhooks", params={"max": "100", "ownedBy": "org"})
@@ -104,7 +124,13 @@ async def _webex_report(
         if error.retryable:
             raise
         # Without the listing every webhook is created; Webex answers 409 for existing ones.
-        report.append(f"webhook listing: refused ({error.code}): {_webex_hint('meetings', error)}")
+        report.append(
+            Registered(
+                f"webhook listing: refused ({error.code}): {_webex_hint('meetings', error)}",
+                refused=True,
+                webhook=False,
+            )
+        )
         listed = {}
     ours = [item for item in listed.get("items", []) if item.get("targetUrl") == target_url]
     existing = {(i.get("resource"), i.get("event"), i.get("filter") or ""): i for i in ours}
@@ -118,17 +144,21 @@ async def _webex_report(
             else:
                 report.append(await _register_one(hook, held))
     report.extend(
-        f"{i.get('resource')}/{i.get('event')} [all meetings]: stale (no hostEmail filter, "
-        f"every meeting of the organisation): webhook {i.get('id')}, remove with webhooks-reset"
+        Registered(
+            f"{i.get('resource')}/{i.get('event')} [all meetings]: stale (no hostEmail filter, "
+            f"every meeting of the organisation): webhook {i.get('id')}, remove with "
+            "webhooks-reset",
+            webhook=False,
+        )
         for i in ours
         if not i.get("filter")
     )
     return report
 
 
-async def _leave(hook: _Hook, found: dict[str, object]) -> str:
+async def _leave(hook: _Hook, found: dict[str, object]) -> Registered:
     """Leave an existing webhook as it is."""
-    return f"{hook.label}: exists"
+    return Registered(f"{hook.label}: exists")
 
 
 async def register_webex(
@@ -144,7 +174,24 @@ async def register_webex(
     Lines read ``resource/event [host]: created|exists|refused (...)``, plus one ``stale``
     line per unfiltered webhook on ``target_url``.
     """
-    return await _webex_report(client, base_url, target_url, secret, hosts, _leave)
+    report = await _webex_report(client, base_url, target_url, secret, hosts, _leave)
+    return [item.line for item in report]
+
+
+async def update_webex_webhooks(
+    client: AuthorizedClient,
+    base_url: str,
+    target_url: str,
+    secret: str,
+    *,
+    hosts: Iterable[str],
+) -> list[Registered]:
+    """Give the existing webhooks per host account ``secret``, in place; create the missing ones.
+
+    The video platform changes the secret of a webhook without making it anew, so no event is
+    lost (ADR 0124 point 8). Lines read ``resource/event [host]: updated|created|refused (...)``.
+    """
+    return await _webex_report(client, base_url, target_url, secret, hosts, _update_one)
 
 
 async def update_webex_secrets(
@@ -155,18 +202,15 @@ async def update_webex_secrets(
     *,
     hosts: Iterable[str],
 ) -> list[str]:
-    """Give the existing webhooks per host account ``secret``, in place; create the missing ones.
-
-    The video platform changes the secret of a webhook without making it anew, so no event is
-    lost (ADR 0124 point 8). Lines read ``resource/event [host]: updated|created|refused (...)``.
-    """
-    return await _webex_report(client, base_url, target_url, secret, hosts, _update_one)
+    """Return the report lines of ``update_webex_webhooks``, for the command line."""
+    report = await update_webex_webhooks(client, base_url, target_url, secret, hosts=hosts)
+    return [item.line for item in report]
 
 
-async def _register_one(hook: _Hook, existing: set[tuple[object, object, str]]) -> str:
-    """Create one filtered webhook unless it exists; return its report line."""
+async def _register_one(hook: _Hook, existing: set[tuple[object, object, str]]) -> Registered:
+    """Create one filtered webhook unless it exists; return its result."""
     if (hook.resource, hook.event, hook.host_filter) in existing:
-        return f"{hook.label}: exists"
+        return Registered(f"{hook.label}: exists")
     try:
         await hook.client.request(
             "POST",
@@ -185,16 +229,22 @@ async def _register_one(hook: _Hook, existing: set[tuple[object, object, str]]) 
         if error.retryable:
             raise
         if error.code == "rejected_409":  # Webex: the same webhook exists already
-            return f"{hook.label}: exists"
-        return f"{hook.label}: refused ({error.code}): {_webex_hint(hook.resource, error)}"
-    return f"{hook.label}: created"
+            return Registered(f"{hook.label}: exists")
+        return _refused(hook, error)
+    return Registered(f"{hook.label}: created")
 
 
-async def _update_one(hook: _Hook, found: dict[str, object]) -> str:
-    """Give one existing webhook the new secret, in place; return its report line."""
+def _refused(hook: _Hook, error: IntegrationError) -> Registered:
+    """Return the result of a webhook the platform refused, with what it most likely needs."""
+    hint = _webex_hint(hook.resource, error)
+    return Registered(f"{hook.label}: refused ({error.code}): {hint}", refused=True)
+
+
+async def _update_one(hook: _Hook, found: dict[str, object]) -> Registered:
+    """Give one existing webhook the new secret, in place; return its result."""
     webhook_id = str(found.get("id") or "")
     if not SUBSCRIPTION_ID.fullmatch(webhook_id):
-        return f"{hook.label}: refused (no usable id): left as it was"
+        return Registered(f"{hook.label}: refused (no usable id): left as it was", refused=True)
     try:
         await hook.client.request(
             "PUT",
@@ -210,8 +260,8 @@ async def _update_one(hook: _Hook, found: dict[str, object]) -> str:
     except IntegrationError as error:
         if error.retryable:
             raise
-        return f"{hook.label}: refused ({error.code}): {_webex_hint(hook.resource, error)}"
-    return f"{hook.label}: updated"
+        return _refused(hook, error)
+    return Registered(f"{hook.label}: updated")
 
 
 def _webex_hint(resource: str, error: IntegrationError) -> str:

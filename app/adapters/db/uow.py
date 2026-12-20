@@ -13,6 +13,7 @@ from collections.abc import AsyncIterator, Callable, Collection, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import asdict, replace
 from datetime import date, datetime
+from time import perf_counter
 from typing import Any
 
 import structlog
@@ -41,6 +42,7 @@ from app.adapters.db.capacity_pools import CapacityPoolQueries
 from app.adapters.db.certificate import CertificateQueries
 from app.adapters.db.change_requests import ChangeRequestQueries
 from app.adapters.db.configuration_document import ConfigurationDocumentQueries
+from app.adapters.db.contact_center_objects import ContactCenterObjectQueries
 from app.adapters.db.contact_center_rows import (
     has_task,
     legacy_group_columns,
@@ -51,7 +53,8 @@ from app.adapters.db.contact_center_rows import (
     without_task,
 )
 from app.adapters.db.contact_json import contacts_block, contacts_json
-from app.adapters.db.engine import BEGIN_MODE_OPTION
+from app.adapters.db.db_load import LoadQueries
+from app.adapters.db.engine import BEGIN_MODE_OPTION, LOCK_WAIT_INFO
 from app.adapters.db.form_fields import FormFieldQueries, answers_from_json, answers_json
 from app.adapters.db.health import HealthQueries
 from app.adapters.db.identity_providers import IdentityProviderQueries
@@ -192,6 +195,7 @@ from app.domain.checks import CheckArea, CheckStatus, Finding, GroupCheck
 from app.domain.closure import Closure
 from app.domain.contact_center import ContactCenterKind, ContactCenterTaskRef, TaskKind
 from app.domain.contacts import ContactBlock
+from app.domain.db_load import RECORDER
 from app.domain.diagnostic_mode import DiagnosticMode
 from app.domain.direct_queue import DirectCall
 from app.domain.embedding import AllowedOrigins
@@ -206,6 +210,7 @@ from app.domain.job_plan import (
     JobSummary,
     JobType,
     PlannedJob,
+    stored_job_values,
 )
 from app.domain.participant_links import new_public_ref
 from app.domain.ports import EventSink
@@ -540,8 +545,10 @@ class SqlTransaction(
     CertificateQueries,
     PublicAddressQueries,
     SecretSightingQueries,
+    LoadQueries,
     CallMessageQueries,
     OwnCertificateQueries,
+    ContactCenterObjectQueries,
 ):
     """``Transaction`` on an ``AsyncSession`` whose transaction is already open.
 
@@ -2112,7 +2119,7 @@ class SqlTransaction(
             delete(JobRow).where(
                 JobRow.booking_id == booking_id,
                 JobRow.status == _PENDING,
-                JobRow.type.not_in(sorted(t.value for t in OUTLIVES_PURGE)),
+                JobRow.type.not_in(stored_job_values(OUTLIVES_PURGE)),
             )
         )
         await self.add_jobs(booking_id, jobs)
@@ -2140,7 +2147,7 @@ class SqlTransaction(
             delete(JobRow).where(
                 JobRow.booking_id == booking_id,
                 JobRow.status == _PENDING,
-                JobRow.type.in_(sorted(t.value for t in types)),
+                JobRow.type.in_(stored_job_values(types)),
             )
         )
 
@@ -2150,7 +2157,7 @@ class SqlTransaction(
             update(JobRow)
             .where(
                 JobRow.booking_id == booking_id,
-                JobRow.type == job_type.value,
+                JobRow.type.in_(stored_job_values([job_type])),
                 JobRow.status == _PENDING,
             )
             .values(status=_RUNNING, claimed_at=now, attempts=JobRow.attempts + 1)
@@ -2163,7 +2170,7 @@ class SqlTransaction(
             update(JobRow)
             .where(
                 JobRow.booking_id == booking_id,
-                JobRow.type == job_type.value,
+                JobRow.type.in_(stored_job_values([job_type])),
                 JobRow.status == _RUNNING,
             )
             .values(status=_DONE if done else _PENDING, last_error=None)
@@ -2294,19 +2301,25 @@ class SqlTransaction(
                 )
             )
 
-    async def count_audit_successes(self, actor: str, action: str, since: datetime) -> int:
-        """Return how many successful events with ``action`` ``actor`` has had since then."""
-        count = await self._session.scalar(
+    async def count_audit_events(
+        self,
+        action: str,
+        since: datetime,
+        *,
+        actor: str | None = None,
+        outcome: Outcome | None = None,
+    ) -> int:
+        """Return how many events with ``action`` happened since then, narrowed by actor/outcome."""
+        query = (
             select(func.count())
             .select_from(AuditEventRow)
-            .where(
-                AuditEventRow.actor == actor,
-                AuditEventRow.action == action,
-                AuditEventRow.outcome == Outcome.SUCCESS.value,
-                AuditEventRow.at >= since,
-            )
+            .where(AuditEventRow.action == action, AuditEventRow.at >= since)
         )
-        return int(count or 0)
+        if actor is not None:
+            query = query.where(AuditEventRow.actor == actor)
+        if outcome is not None:
+            query = query.where(AuditEventRow.outcome == outcome.value)
+        return int(await self._session.scalar(query) or 0)
 
     async def get_closures(self, group_id: int, now: datetime) -> list[Closure]:
         """Return the group's closures that have not ended at ``now``, earliest first."""
@@ -2536,18 +2549,42 @@ class SqlUnitOfWork:
 async def locked_session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
     """Yield a session whose transaction starts with ``BEGIN IMMEDIATE``; commit on success.
 
-    Shared by the unit of work and the job queue, so every writer takes the lock the same way.
+    Shared by the unit of work and the job queue, so every writer takes the lock the same way
+    and every write is measured the same way (ADR 0036 point 4): how long it waited for the
+    lock, how long it held the transaction, and whether it gave up (a busy timeout).
 
     Raises:
         DomainError: ``database_busy`` if the write lock is not obtained in time.
     """
-    async with engine.connect() as raw:
-        connection = await raw.execution_options(**{BEGIN_MODE_OPTION: "IMMEDIATE"})
-        async with AsyncSession(bind=connection, expire_on_commit=False) as session:
-            try:
-                async with session.begin():
-                    yield session
-            except OperationalError as exc:
-                if _is_lock_timeout(exc):
-                    raise DomainError(ErrorCode.DATABASE_BUSY) from exc
-                raise
+    started: float | None = None
+    waited = 0.0
+    busy = False
+    began = False
+    finished: float | None = None
+    try:
+        async with engine.connect() as raw:
+            started = perf_counter()  # the pool's delay is not the lock's
+            connection = await raw.execution_options(**{BEGIN_MODE_OPTION: "IMMEDIATE"})
+            info = connection.sync_connection.info  # type: ignore[union-attr]
+            info[LOCK_WAIT_INFO] = 0.0
+            async with AsyncSession(bind=connection, expire_on_commit=False) as session:
+                try:
+                    async with session.begin():
+                        began = True
+                        yield session
+                except OperationalError as exc:
+                    if _is_lock_timeout(exc):
+                        busy = True
+                        raise DomainError(ErrorCode.DATABASE_BUSY) from exc
+                    raise
+                finally:
+                    finished = perf_counter()  # the lock is released; closing is not its time
+                    waited = float(info.get(LOCK_WAIT_INFO, 0.0))
+    finally:
+        if started is not None and (began or busy):  # a failed start never held the lock
+            total = (finished if finished is not None else perf_counter()) - started
+            RECORDER.record(
+                wait_seconds=total if busy else waited,
+                held_seconds=max(total - waited, 0.0),
+                busy=busy,
+            )

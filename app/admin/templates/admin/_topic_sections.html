@@ -1,0 +1,26 @@
+{#- The topic forms of a settings sub-tab (ADR 0042 §11, ADR 0047 §5): one form per topic with
+    one Save, built with the macros of ``admin/_setting_form.html``. Expects ``sections``,
+    ``manage``, ``max_hours`` and ``trace_max_hours``. -#}
+{% from "admin/_setting_form.html" import setting_row, setting_head with context %}
+{% for section in sections %}
+{#- With the manage permission each topic is one form with one Save; Reset and Take over post
+    through formaction. Without it the topic is a read-only section. -#}
+{% if manage %}
+<form method="post" action="/admin/settings/topic/{{ section.key }}" novalidate class="card settings-group" aria-labelledby="{{ section.anchor }}">
+{% else %}
+<section class="card settings-group" aria-labelledby="{{ section.anchor }}">
+{% endif %}
+  <h2 id="{{ section.anchor }}">{{ section.heading }}</h2>
+  <div class="settings-list">
+    {{ setting_head() }}
+    {% for row in section.rows %}
+    {{ setting_row(row, "/admin/settings/" ~ row.key, _("admin.settings.reset"), max_hours, trace_max_hours) }}
+    {% endfor %}
+  </div>
+  {% if manage and section.rows | selectattr("editable") | list %}
+  <div class="form-actions">
+    <button type="submit" class="button">{{ _("admin.settings.save") }}</button>
+  </div>
+  {% endif %}
+{% if manage %}</form>{% else %}</section>{% endif %}
+{% endfor %}

@@ -101,6 +101,10 @@ DONE_MESSAGES: dict[str, str] = {
     "contact_center_not_registered": "admin.done.contact_center_not_registered",
     "contact_center_replaced": "admin.done.contact_center_replaced",
     "contact_center_gone": "admin.done.contact_center_gone",
+    "provisioning_prefix_saved": "admin.done.provisioning_prefix_saved",
+    "provisioning_prefix_invalid": "admin.done.provisioning_prefix_invalid",
+    "provisioning_prefix_taken": "admin.done.provisioning_prefix_taken",
+    "provisioning_prefix_fixed": "admin.done.provisioning_prefix_fixed",
     "confirmed_by_staff": "admin.done.confirmed_by_staff",
     "not_pending": "admin.done.not_pending",
     "confirm_lapsed": "admin.done.confirm_lapsed",
@@ -122,6 +126,14 @@ DONE_MESSAGES: dict[str, str] = {
     "checked": "admin.done.checked",
     "webex_not_ready": "admin.done.webex_not_ready",
     "webex_refused": "admin.done.webex_refused",
+    # ADR 0131 points 7 and 8: the organisation's own webhooks.
+    "webex_webhooks_registered": "admin.done.webex_webhooks_registered",
+    "webex_webhooks_replaced": "admin.done.webex_webhooks_replaced",
+    "webex_webhooks_gone": "admin.done.webex_webhooks_gone",
+    "webex_webhooks_not_ready": "admin.done.webex_webhooks_not_ready",
+    "webex_webhooks_refused": "admin.done.webex_webhooks_refused",
+    "webex_secret_rotated": "admin.done.webex_secret_rotated",
+    "webex_secret_rotated_not_registered": "admin.done.webex_secret_rotated_not_registered",
     # ADR 0082 point 9: alert targets, the test alert and the bot token.
     "alert_target_added": "admin.done.alert_target_added",
     "alert_target_removed": "admin.done.alert_target_removed",
@@ -132,7 +144,6 @@ DONE_MESSAGES: dict[str, str] = {
     "alert_refused": "admin.done.alert_refused",
     "fallback_ended": "admin.done.fallback_ended",
     "certificate_uploaded": "admin.done.certificate_uploaded",
-    "package_imported": "admin.done.package_imported",
     "configuration_applied": "admin.done.configuration_applied",
     "certificate_removed": "admin.done.certificate_removed",
     "certificate_checked": "admin.done.certificate_checked",
@@ -370,7 +381,6 @@ CODE_MESSAGES: dict[ErrorCode, str] = {
         "admin.form.error.configuration_plaintext_unconfirmed"
     ),
     ErrorCode.CONFIGURATION_PACKAGE_INVALID: "admin.form.error.configuration_package_invalid",
-    ErrorCode.CONFIGURATION_PACKAGE_VERSION: "admin.form.error.configuration_package_version",
     ErrorCode.CONFIGURATION_PACKAGE_TOO_LARGE: "admin.form.error.configuration_package_too_large",
     ErrorCode.CONFIGURATION_REVISION_PUBLISHED: (
         "admin.form.error.configuration_revision_published"
@@ -404,6 +414,7 @@ CODE_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.DISCOVERY_REFUSED: "admin.form.error.discovery_refused",
     ErrorCode.ORGANISATION_NOT_FOUND: "admin.form.error.organisation",
     ErrorCode.GROUP_HAS_FUTURE_BOOKINGS: "admin.form.error.future_bookings",
+    ErrorCode.CONTACT_CENTER_UNAVAILABLE: "admin.form.error.contact_center_unavailable",
     ErrorCode.DATABASE_BUSY: "error.database_busy",
     ErrorCode.HOLIDAY_CALENDAR_IN_USE: "admin.form.error.calendar_in_use",
     ErrorCode.CLOSURE_EXISTS: "admin.form.error.closure_exists",
@@ -443,6 +454,7 @@ CODE_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.TLS_SOURCE_NOT_APPLICABLE: "admin.form.error.tls_source_not_applicable",
     ErrorCode.TLS_KEY_MISSING: "admin.form.error.tls_key_missing",
     ErrorCode.TLS_VOLUME_UNWRITABLE: "admin.form.error.tls_volume_unwritable",
+    ErrorCode.PROXY_NOT_REPORTING: "admin.form.error.proxy_not_reporting",
     ErrorCode.LOGIN_LOCKOUT: "admin.form.error.login_lockout",
 }
 
@@ -750,6 +762,24 @@ def redirect_refused(url: str, code: str) -> RedirectResponse:
     """
     separator = "&" if "?" in url else "?"
     return RedirectResponse(f"{url}{separator}{urlencode({'refused': code})}", status_code=303)
+
+
+INBOUND_STATES = {"on": True, "off": False}
+"""The state a button of a pause form asks for, by its value (ADR 0124 point 9)."""
+
+
+async def wanted_inbound(request: Request, locale: RequestLocale) -> bool:
+    """Return the state a pause form's button asks for: the state, never a toggle.
+
+    So a stale page that presses the same button twice does the same thing twice.
+
+    Raises:
+        RejectedRequest: 422 for any other value.
+    """
+    wanted = (await read_form(request, locale)).values.get("inbound")
+    if wanted not in INBOUND_STATES:
+        raise RejectedRequest(422)
+    return INBOUND_STATES[wanted]
 
 
 async def read_form(request: Request, locale: RequestLocale) -> FormData:

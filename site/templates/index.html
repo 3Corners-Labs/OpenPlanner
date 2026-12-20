@@ -547,6 +547,8 @@
       <a class="btn" href="https://github.com/3Corners-Labs/OpenPlanner/releases">{{ c.releases.all }}</a>
       <a class="btn btn--ghost" href="https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/install.md">{{ c.releases.install }}</a>
     </p>
+    <h3 class="sub">{{ c.releases.support_title }}</h3>
+    <ul class="ticks">{% for line in c.releases.support %}<li>{{ line }}</li>{% endfor %}</ul>
     <p class="small">{{ c.releases.fresh }}{% if commit %} {{ c.releases.built.replace("{commit}", commit[:12]) }}{% endif %}</p>
   </div>
 </section>

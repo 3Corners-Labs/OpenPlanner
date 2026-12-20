@@ -4,6 +4,7 @@ import re
 
 import httpx
 
+from app.domain.service_flows import FlowState
 from tests.support.admin_site import (
     AUDITOR,
     GROUP_ADMIN,
@@ -13,8 +14,12 @@ from tests.support.admin_site import (
     SUPER,
     Site,
     audit_log,
+    site_uow,
 )
-from tests.support.skill_seed import add_skill, archive_skill, limit, staff_id
+from tests.support.flow_seed import add_flow, publish_flow
+from tests.support.flows import flow_ids
+from tests.support.pool_flows import EVERYTHING, set_own_queue
+from tests.support.skill_seed import add_pool, add_skill, archive_skill, limit, staff_id
 
 SKILLS = "/admin/organisations/demo/skills"
 
@@ -232,3 +237,50 @@ async def test_an_archived_skill_the_person_still_holds_is_saved_unchanged_at_th
 
     assert saved.status_code == 303
     assert "done=unchanged" in saved.headers["location"]
+
+
+async def _active_flow_needing(site: Site, passport: int) -> None:
+    """Publish and activate the flow ``advies`` of ``demo``, which requires skill ``passport``."""
+    await site.login_as(SUPER)  # publishing records who published
+    await set_own_queue(site_uow(site))  # a flow on the own queue needs a service with one
+    pool = await add_pool(site, "Loket", (passport,))
+    await add_flow(site, "advies", pool, required_skill_ids=frozenset({passport}))
+    await publish_flow(site)
+    flow_id = (await flow_ids(site.app.state.engine))["advies"]
+    async with site_uow(site).locked() as tx:
+        await tx.set_flow_state(EVERYTHING, flow_id, FlowState.ACTIVE)
+
+
+async def test_the_staff_page_says_which_active_flows_a_person_may_pick_up_and_why_not(
+    site: Site,
+) -> None:
+    gina, passport = await with_gina_and_a_skill(site)
+    await _active_flow_needing(site, passport)
+    await site.login_as(ORG_ADMIN)
+
+    without = (await site.client.get(f"/admin/staff/{gina}")).text
+    await grant(site, gina, skills=(passport,))
+    held = (await site.client.get(f"/admin/staff/{gina}")).text
+
+    assert "Wat deze persoon mag oppakken" in without
+    assert "Dit gaat alleen over vaardigheden." in without
+    assert "Nee: mist Paspoort" in without
+    assert "Balie 7" in without
+    assert "Nee: mist" not in held
+    assert "<td>Ja</td>" in held
+    assert "<td>Paspoort</td>" in held
+
+
+async def test_the_table_is_read_with_the_staff_view_right_and_lists_no_flow_that_is_only_a_draft(
+    site: Site,
+) -> None:
+    gina, passport = await with_gina_and_a_skill(site)
+    await site.login_as(SUPER)
+    await add_flow(site, "concept", None)  # a draft: not in effect, so no row
+    await site.login_as(AUDITOR)
+
+    page = (await site.client.get(f"/admin/staff/{gina}")).text
+
+    assert "Wat deze persoon mag oppakken" in page
+    assert "Balie 7" not in page  # the draft is not in effect
+    assert "<td>Geen vaardigheden</td>" in page  # the service's existing way of working is

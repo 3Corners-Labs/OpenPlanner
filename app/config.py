@@ -11,6 +11,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any, Literal
 
+from limits.storage import SCHEMES  # type: ignore[attr-defined]  # exported at runtime, not typed
 from pydantic import (
     AliasChoices,
     Field,
@@ -30,6 +31,7 @@ from app.domain.connection_health import HealthPolicy
 from app.domain.event_schema import Envelope
 from app.domain.login_mapping import LOGIN_KEYS
 from app.domain.privacy_statement import valid_privacy_url
+from app.domain.proxy_settings import MAX_NETWORKS, valid_networks
 from app.domain.settings_registry import PHONE_REGIONS, REGISTRY, SettingClass
 from app.domain.source_networks import MAX_WEBHOOK_NETWORKS, valid_source_networks
 from app.domain.staff_directory import ADMIN_URL_PATTERN
@@ -224,6 +226,10 @@ class Settings(BaseSettings):
     # ADR 0068 (class C): a pending job this many minutes past its planned time counts as
     # overdue in a group's "Koppeling controleren".
     job_overdue_minutes: int = Field(default=10, ge=1, le=1440)
+    # ADR 0036 point 4 (class C): the p95 write time above which System status warns, and how long
+    # the hourly write-lock measurements are kept.
+    load_p95_warn_ms: int = Field(default=1000, ge=100, le=10000)
+    load_retention_days: int = Field(default=30, ge=7, le=365)
     # ADR 0040: grades of the data volume. Below these free-space percentages (or above
     # DATABASE_MAX_MB, default no limit) the worker records a system event, logs a warning or
     # error every hour and /readyz answers "degraded".
@@ -249,8 +255,8 @@ class Settings(BaseSettings):
     # ADR 0092 (class C, platform): the largest unpacked size (WOFF2 totalSfntSize) of an
     # uploaded font; a family with many glyphs may need more. A fixed rule: at most 64 tables.
     max_font_unpacked_bytes: int = Field(default=2_000_000, ge=256_000, le=8_000_000)
-    # ADR 0089 (class C, platform): the largest configuration package the portal and the API
-    # accept for import, in MB; fonts and closure images make up most of a package.
+    # ADR 0089, ADR 0099 (class C, platform): the largest configuration document the portal and the
+    # API accept, in MB; fonts and closure images make up most of a document. The name stays.
     configuration_package_max_mb: int = Field(default=64, ge=1, le=512)
     # ADR 0099 (class C, platform): an apply whose plan holds more changes is refused, a guard
     # against a mistaken `replace` document.
@@ -374,6 +380,9 @@ class Settings(BaseSettings):
     overview_poll_seconds: int = Field(default=10, ge=5, le=60)
     # ADR 0096: the most widgets a personal overview layout may hold. Class C platform.
     overview_max_widgets: int = Field(default=12, ge=4, le=24)
+    # ADR 0076 step 2: how long after the trial link was followed the booking page flags that
+    # nobody entered the meeting. Class D organisation.
+    trial_entry_wait_minutes: int = Field(default=3, ge=1, le=30)
     # ADR 0061 OV-7: the longest wait in an own queue above which a warning alert is raised,
     # and the target the queue widget compares against. Class D organisation.
     queue_wait_warning_minutes: int = Field(default=8, ge=1, le=120)
@@ -573,6 +582,19 @@ class Settings(BaseSettings):
 
     # Rate limits on public endpoints (CLAUDE.md security baseline).
     rate_limit_enabled: bool = True
+    # ADR 0036: where the counters live. Memory (this process) unless several web processes must
+    # count together; then a shared store of the limits library. Class B: tied to the host. A
+    # secret, as its address may carry credentials (also as RATE_LIMIT_STORAGE_URI_FILE).
+    rate_limit_storage_uri: SecretStr | None = None
+
+    # ADR 0132 step 2 (class B): whether *Apply* may create objects in an organisation's contact
+    # center at all; off, the portal only plans. The objects' values are the organisation's
+    # (class D): a queue's service level and longest wait, an agent's capacity per task kind.
+    contact_center_provisioning_write: bool = False
+    contact_center_queue_service_level_seconds: int = Field(default=60, ge=1, le=3600)
+    contact_center_queue_max_wait_seconds: int = Field(default=3600, ge=60, le=86400)
+    contact_center_agent_capacity_form: int = Field(default=1, ge=1, le=5)
+    contact_center_agent_capacity_conversation: int = Field(default=1, ge=1, le=5)
 
     # ADR 0085 point 7 (class B, kill switch): off stops every log destination without deleting
     # its configuration, for an incident in which the platform's own traffic is the problem.
@@ -699,6 +721,18 @@ class Settings(BaseSettings):
     tls_certificate_source: Literal["acme", "own"] = "acme"
     tls_proxy_bundled: bool = False
     tls_portal_certificate_dir: Path = Path("portal-certs")
+    # ADR 0129 step 2: the bundled proxy's settings from the portal (class C), which the proxy
+    # applies within the floor of the host's proxy.env, and the volume of its report (class B).
+    # The lower bounds are the proxy's own (deploy/proxy/entrypoint.sh): a value locked in web's
+    # environment below them would make the proxy refuse the whole document.
+    proxy_untrusted_networks: str = Field(default="", max_length=1600)
+    proxy_read_header_timeout_seconds: int = Field(default=10, ge=2, le=3600)
+    proxy_read_body_timeout_seconds: int = Field(default=30, ge=10, le=3600)
+    proxy_write_timeout_seconds: int = Field(default=60, ge=10, le=3600)
+    proxy_idle_timeout_seconds: int = Field(default=120, ge=10, le=3600)
+    # Class C: the proxy's latest log lines on System status (ADR 0129 step 3).
+    proxy_log_lines_shown: int = Field(default=20, ge=5, le=100)
+    proxy_status_dir: Path = Path("proxy-status")
     # Class C: the worker checks every group with a Webex host whose latest integration check
     # is older than this many hours, and records a system event on failure (ADR 0065 step 2).
     integration_check_interval_hours: int = Field(default=24, ge=1, le=168)
@@ -775,6 +809,17 @@ class Settings(BaseSettings):
         ):
             return "SMTP_USERNAME needs SMTP_STARTTLS or SMTP_TLS"
         return None
+
+    @field_validator("rate_limit_storage_uri")
+    @classmethod
+    def _known_storage_scheme(cls, value: SecretStr | None) -> SecretStr | None:
+        """Refuse a rate-limit store the limits library has no adapter for (ADR 0036)."""
+        if value is None:
+            return None
+        scheme = value.get_secret_value().partition(":")[0]
+        if scheme not in SCHEMES:
+            raise ValueError("rate_limit_storage_uri names an unknown store")
+        return value
 
     @field_validator("update_window")
     @classmethod
@@ -948,6 +993,15 @@ class Settings(BaseSettings):
         return bool(self.smtp_host) and not (self.smtp_starttls or self.smtp_implicit_tls)
 
     @property
+    def smtp_plaintext_allowed(self) -> bool:
+        """Whether mail without TLS may go out: outside production, or by the host's decision.
+
+        The one home of the rule of ADR 0091 point 4: in production only the host setting
+        ``SMTP_PLAINTEXT_RELAY_ALLOWED`` allows a relay without TLS.
+        """
+        return self.environment != "prod" or self.smtp_plaintext_relay_allowed
+
+    @property
     def smtp_implicit_tls(self) -> bool:
         """Whether the mail fallback opens a TLS connection: ``SMTP_TLS`` or port 465."""
         return self.smtp_tls or self.smtp_port == SMTPS_PORT
@@ -1019,6 +1073,16 @@ class Settings(BaseSettings):
             raise ValueError(
                 f"{str(info.field_name).upper()} must be at most {MAX_WEBHOOK_NETWORKS} networks,"
                 " none of which lets a whole address family in"
+            )
+        return value
+
+    @field_validator("proxy_untrusted_networks")
+    @classmethod
+    def _proxy_networks_are_networks(cls, value: str) -> str:
+        """Accept only a list of networks; the message names no value (ADR 0129 step 2)."""
+        if not valid_networks(value):
+            raise ValueError(
+                f"PROXY_UNTRUSTED_NETWORKS must be at most {MAX_NETWORKS} addresses or networks"
             )
         return value
 

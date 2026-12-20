@@ -62,6 +62,7 @@ from app.admin.forms import FormData, Option, done_message, read_form, redirect_
 from app.admin.idp_mapping_routes import reason_label
 from app.admin.pages import Locale, SameOrigin, admin_moment
 from app.admin.pages import page as _page
+from app.admin.pick_up_views import pick_up_sections
 from app.admin.screen_name_form import DONE as SCREEN_NAME_DONE
 from app.admin.screen_name_form import screen_name_field
 from app.admin.skill_inputs import (
@@ -484,6 +485,11 @@ async def member_page(
             request, locale, context.principal, member_id, skills_form, error_org
         )
     )
+    pick_up = (
+        []
+        if member.status is StaffStatus.ERASED
+        else await pick_up_sections(request, locale, context.principal, member_id)
+    )
     response = _page(
         request,
         locale,
@@ -507,6 +513,7 @@ async def member_page(
             "activity_limit": ACTIVITY_LIMIT,
             "skill_sections": sections,
             "skills_done": done_message(request, locale.gettext, only=SKILLS_DONE),
+            "pick_up_sections": pick_up,
             "errors": form.errors if form is not None else [],
         },
     )

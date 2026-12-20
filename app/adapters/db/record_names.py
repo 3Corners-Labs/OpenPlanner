@@ -51,13 +51,33 @@ def organisation_records(organisation_id: int) -> tuple[str, ...]:
     )
 
 
+REGISTRATIONS_REPORT = "webhook_registrations"
+"""The installation's registration check (``app.adapters.db.reports``)."""
+HEALTH_REPORT = "webhook_health"
+"""The installation's delivery test."""
+
+
+def organisation_report(name: str, organisation_id: int) -> str:
+    """Return the name of an organisation's own report of kind ``name`` (ADR 0131 point 11).
+
+    ``REGISTRATIONS_REPORT`` and ``HEALTH_REPORT`` are the installation's; an organisation's
+    registration check and delivery test keep theirs under ``{name}:{organisation id}``.
+    """
+    return f"{name}:{organisation_id}"
+
+
 def organisation_reports(organisation_id: int) -> tuple[str, ...]:
     """Return the names of the stored reports that belong to an organisation.
 
-    Its own Service App check (ADR 0131). Both ways an organisation is erased (the portal's
-    delete and a configuration package) delete them, so a reused id never shows another's.
+    Its own Service App check, registration check and delivery test (ADR 0131). Both ways an
+    organisation is erased (the portal's delete and a configuration package) delete them, so a
+    reused id never shows another's.
     """
-    return (organisation_service_app_report(organisation_id),)
+    return (
+        organisation_service_app_report(organisation_id),
+        organisation_report(REGISTRATIONS_REPORT, organisation_id),
+        organisation_report(HEALTH_REPORT, organisation_id),
+    )
 
 
 def channel_secret_name(organisation_id: int, channel: ChannelKind) -> str:

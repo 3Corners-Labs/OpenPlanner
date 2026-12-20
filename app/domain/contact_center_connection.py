@@ -10,6 +10,7 @@ one minor (point 11, ADR 0116).
     view(org)   ─► OrganisationConnection | None
     save(org)   ─► audit ─► sealed record ─► register the address  (a blank secret keeps one;
                                               not when only the allowed networks changed)
+    register(org) ─► register the address again (ADR 0131 point 8)
     rotate(org) ─► audit ─► new webhook secret, the one before kept as the previous one
                             ─► register again (CC-4d; ADR 0124 point 8: the platform is told
                             the new secret without losing an event, and the previous secret
@@ -24,7 +25,7 @@ the change.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
 from app.domain.admin import AdminService, record_change
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
@@ -45,9 +46,8 @@ from app.domain.ports import (
     UnitOfWork,
     WebexConnections,
 )
-from app.domain.scheduling import is_slug
 from app.domain.webex_connection import WebexConnection, signs_in_with_webex
-from app.domain.webhook_secrets import WebhookSecrets
+from app.domain.webhook_address import AddressState, WebhookTarget, find_target, set_pause
 
 PERMISSION = Permission.INTEGRATIONS_MANAGE
 AUDIT_KEY = "contact_center_connection"
@@ -60,9 +60,6 @@ LEFT_STATE = frozenset(
     {Registration.REPLACED, Registration.GONE, Registration.REFUSED, Registration.FAILED}
 )
 """What a registration can come to that the card keeps showing until one succeeds."""
-PAUSE_AUDIT = {True: "resume", False: "pause"}
-"""The audit action of setting the pause (``contact_center_connection.pause`` or ``.resume``),
-written only when the state changes; never a value."""
 
 
 def _only_networks_changed(stored: OrganisationConnection, change: ConnectionChange) -> bool:
@@ -77,41 +74,6 @@ def _only_networks_changed(stored: OrganisationConnection, change: ConnectionCha
         change.api_base_url,
         change.client_id,
     ) and not change.secrets_sent
-
-
-@dataclass(frozen=True)
-class WebhookTarget:
-    """Where an organisation's own webhook address stands: found, or missing.
-
-    Attributes:
-        organisation_id: The organisation's id; ``None`` when the address does not exist.
-        secrets: The webhook secrets its events are signed with: the current one, the previous
-            one inside its overlap and the time of the rotation (ADR 0124 point 8); ``None``
-            when missing.
-        organisation: The organisation's slug, set only when that organisation exists (and has
-            no connection); ``None`` when it does not, so a slug a caller made up is never
-            handed on.
-        allowed_networks: The connection's own list of source networks (ADR 0124 point 3);
-            empty: the installation's default applies; unreadable: no call is accepted.
-        inbound_enabled: Whether the address handles its events (ADR 0124 point 9); off: a
-            verified event is dropped.
-    """
-
-    organisation_id: int | None = None
-    secrets: WebhookSecrets | None = None
-    organisation: str | None = None
-    allowed_networks: NetworkList = NetworkList()
-    inbound_enabled: bool = True
-
-    @property
-    def secret(self) -> str | None:
-        """The current webhook secret; ``None`` when missing."""
-        return self.secrets.current if self.secrets else None
-
-    @property
-    def found(self) -> bool:
-        """Whether the address exists: an organisation connected to the platform, with a secret."""
-        return self.organisation_id is not None and self.secrets is not None
 
 
 class ContactCenterConnectionService:
@@ -214,21 +176,14 @@ class ContactCenterConnectionService:
             The organisation's id and secret when the address exists. Otherwise ``found`` is
             false, and ``organisation`` names the slug only when that organisation exists.
         """
-        if self._connections is None or not is_slug(slug):
+        connections = self._connections
+        if connections is None:
             return WebhookTarget()
-        organisation_id = await self._admin.organisation_id(slug)
-        if organisation_id is None:
-            return WebhookTarget()
-        secrets = await self._connections.webhook_secrets(organisation_id, kind)
-        if secrets is None:
-            return WebhookTarget(organisation=slug)
-        shown = await self._connections.get(organisation_id)
-        return WebhookTarget(
-            organisation_id,
-            secrets,
+        return await find_target(
             slug,
-            shown.allowed_networks if shown else NetworkList(),
-            shown.inbound_enabled if shown else True,
+            self._admin.organisation_id,
+            lambda organisation_id: connections.webhook_secrets(organisation_id, kind),
+            self._address_state,
         )
 
     async def message_target(self, slug: str, kind: ContactCenterKind) -> WebhookTarget:
@@ -237,22 +192,22 @@ class ContactCenterConnectionService:
         As ``webhook_target``, but verified with the connection's message secret: it exists once
         an administrator has made one. The connection's networks and pause apply to it as well.
         """
-        if self._connections is None or not is_slug(slug):
+        connections = self._connections
+        if connections is None:
             return WebhookTarget()
-        organisation_id = await self._admin.organisation_id(slug)
-        if organisation_id is None:
-            return WebhookTarget()
-        secrets = await self._connections.message_secrets(organisation_id, kind)
-        if secrets is None:
-            return WebhookTarget(organisation=slug)
-        shown = await self._connections.get(organisation_id)
-        return WebhookTarget(
-            organisation_id,
-            secrets,
+        return await find_target(
             slug,
-            shown.allowed_networks if shown else NetworkList(),
-            shown.inbound_enabled if shown else True,
+            self._admin.organisation_id,
+            lambda organisation_id: connections.message_secrets(organisation_id, kind),
+            self._address_state,
         )
+
+    async def _address_state(self, organisation_id: int) -> AddressState:
+        """Return the connection's networks and pause, which its addresses share."""
+        shown = await self._ready().get(organisation_id)
+        if shown is None:
+            return AddressState()
+        return AddressState(shown.allowed_networks, shown.inbound_enabled)
 
     async def make_message_secret(self, principal: Principal, organisation: str) -> str:
         """Make the secret of the message address and return it: the one time it is shown.
@@ -347,15 +302,18 @@ class ContactCenterConnectionService:
                 organisation has no connection.
         """
         organisation_id = await self._authorize(principal, organisation)
-        connections = self._ready()
-        stored = await connections.get(organisation_id)
-        if stored is None:
-            raise DomainError(ErrorCode.INVALID_CONFIGURATION, f"{CONNECTION_FIELD}connection")
-        if stored.inbound_enabled == enabled:
-            return False
-        await self._audit(principal, organisation, f"{AUDIT_KEY}.{PAUSE_AUDIT[enabled]}")
-        await connections.set_inbound_enabled(organisation_id, enabled, self._clock.now())
-        return True
+
+        async def audit(action: str) -> None:
+            await self._audit(principal, organisation, f"{AUDIT_KEY}.{action}")
+
+        return await set_pause(
+            self._ready(),
+            organisation_id,
+            enabled=enabled,
+            now=self._clock.now(),
+            audit=audit,
+            missing=f"{CONNECTION_FIELD}connection",
+        )
 
     async def rotate_webhook_secret(self, principal: Principal, organisation: str) -> Registration:
         """Generate a new webhook secret; the old one keeps verifying for the overlap.
@@ -377,6 +335,21 @@ class ContactCenterConnectionService:
             raise DomainError(ErrorCode.INVALID_CONFIGURATION, f"{CONNECTION_FIELD}connection")
         await self._audit(principal, organisation, f"{AUDIT_KEY}.rotate_webhook_secret")
         await connections.rotate_webhook_secret(organisation_id, self._clock.now())
+        return await self._register(principal, organisation_id, organisation)
+
+    async def register(self, principal: Principal, organisation: str) -> Registration | None:
+        """Register the organisation's address at its platform again (ADR 0131 point 8).
+
+        For the button *Webhooks registreren* of the organisation's *Koppelingen*: the same
+        registration as a save, audited and remembered for the card. Nothing changes in the
+        connection. ``None`` when the organisation has no connection.
+
+        Raises:
+            DomainError: as ``save``.
+        """
+        organisation_id = await self._authorize(principal, organisation)
+        if await self._ready().get(organisation_id) is None:
+            return None
         return await self._register(principal, organisation_id, organisation)
 
     async def remove(self, principal: Principal, organisation: str) -> None:

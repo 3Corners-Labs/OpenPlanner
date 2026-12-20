@@ -15,6 +15,7 @@ Existing bookings are never touched: their capacity is snapshotted on the slot. 
 slots would overlap and capacity could no longer be counted per slot.
 """
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, fields, replace
 from datetime import date, time, timedelta
 
@@ -147,13 +148,23 @@ class PlanningService:
         uow: Opens database transactions.
         clock: Current time.
         admin: Authorises every operation and audits refusals.
+        contact_center_available: Whether an organisation has a contact center to dispatch to,
+            by its own connection or the installation's (ADR 0043 point 1). ``None`` skips the
+            check, for the callers that never switch a group's dispatch kind.
     """
 
-    def __init__(self, uow: UnitOfWork, clock: Clock, admin: AdminService) -> None:
+    def __init__(
+        self,
+        uow: UnitOfWork,
+        clock: Clock,
+        admin: AdminService,
+        contact_center_available: Callable[[int], Awaitable[bool]] | None = None,
+    ) -> None:
         """Store the collaborators."""
         self._uow = uow
         self._clock = clock
         self._admin = admin
+        self._contact_center_available = contact_center_available
 
     # --- groups ---------------------------------------------------------------------------
 
@@ -196,8 +207,9 @@ class PlanningService:
         """Apply ``settings`` to the group; return the names of the changed fields.
 
         Raises:
-            DomainError: ``not_permitted``, ``invalid_configuration`` or
-                ``group_has_future_bookings`` with the field.
+            DomainError: ``not_permitted``, ``invalid_configuration``,
+                ``group_has_future_bookings``, ``own_queue_in_use`` or
+                ``contact_center_unavailable`` with the field.
         """
         permission = Permission.GROUP_EDIT
         authorization = require(await self._admin.authorize(principal, permission, group_slug=slug))
@@ -218,11 +230,26 @@ class PlanningService:
                 raise DomainError(ErrorCode.GROUP_HAS_FUTURE_BOOKINGS, frozen[0])
             if group.has_own_queue and not updated.has_own_queue:
                 await _check_own_queue_unused(tx, group.id)
+            if "dispatch_kind" in changed and updated.dispatch_kind is DispatchKind.CONTACT_CENTER:
+                await self._check_contact_center(group.organisation_id)
             await tx.save_group(updated)
             await self._audit(
                 tx, principal, permission, _organisation(authorization), slug, ",".join(changed)
             )
         return changed
+
+    async def _check_contact_center(self, organisation_id: int) -> None:
+        """Refuse choosing the contact center for an organisation that has none (ADR 0043).
+
+        Only the switch is checked, never a save of a group that is on the contact center
+        already (the default kind), so an organisation without a connection keeps editing.
+
+        Raises:
+            DomainError: ``contact_center_unavailable`` with the field ``dispatch_kind``.
+        """
+        check = self._contact_center_available
+        if check is not None and not await check(organisation_id):
+            raise DomainError(ErrorCode.CONTACT_CENTER_UNAVAILABLE, "dispatch_kind")
 
     async def archive_group(self, principal: Principal, slug: str, confirmation: str) -> None:
         """Archive the group (ADR 0084 point 3): no bookings, 404 in public, read-only here.

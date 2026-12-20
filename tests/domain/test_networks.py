@@ -221,6 +221,8 @@ def test_an_https_origin_is_split(address: str) -> None:
         "https://vault.example.nl?x=1",
         "https://vault.example.nl#f",
         "https://vault.example.nl?",
+        "https://api[evil.com]",
+        "https://api[evil.com]:443",
         "https://vault.example.nl#",
         "https://vault.example.nl/v1",
         "https://[vault",

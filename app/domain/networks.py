@@ -134,9 +134,10 @@ def parse_https_origin(
 
     The one rule for "an ``https`` address an administrator typed" (ADR 0134): scheme ``https``,
     a host name or IPv4 address (``HOST_NAME``), an optional numeric port, no credentials, no
-    query, no fragment (not even a bare ``?`` or ``#``), and no white space, control character or
-    backslash anywhere, which
-    ``urlsplit`` would silently drop or a client read otherwise. Whether the host is public is
+    query, no fragment (not even a bare ``?`` or ``#``), no square bracket (``urlsplit`` would
+    read the text between brackets as the host), and no white space, control character or
+    backslash anywhere, which ``urlsplit`` would silently drop or a client read otherwise.
+    Whether the host is public is
     not decided here (``host_is_public``).
 
     Args:
@@ -150,7 +151,7 @@ def parse_https_origin(
     """
     if len(address) > max_length or any(c.isspace() or not c.isprintable() for c in address):
         raise ValueError("address")
-    if "\\" in address or "?" in address or "#" in address or not address.isascii():
+    if any(c in address for c in "\\?#[]") or not address.isascii():
         raise ValueError("address")
     parts = urlsplit(address)
     host = parts.hostname

@@ -7,6 +7,7 @@ sweeps (ADR 0063).
 """
 
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import pytest
 
@@ -22,6 +23,29 @@ async def plain_site(settings: Settings, admin_db: str) -> AsyncIterator[Site]:
     """The demo site on a host that allows the export without encryption (ADR 0099 point 8a)."""
     allowed = settings.model_copy(update={"configuration_plaintext_export_allowed": True})
     async with running_site(allowed, admin_db) as running:
+        yield running
+
+
+@asynccontextmanager
+async def mode_site(settings: Settings, admin_db: str, mode: str) -> AsyncIterator[Site]:
+    """The app with ``OIDC_CLAIM_MODE`` set to ``mode`` (ADR 0049 point 13)."""
+    async with running_site(
+        settings.model_copy(update={"oidc_claim_mode": mode}), admin_db
+    ) as running:
+        yield running
+
+
+@pytest.fixture
+async def entitled(settings: Settings, admin_db: str) -> AsyncIterator[Site]:
+    """The demo site in ``entitlements`` mode."""
+    async with mode_site(settings, admin_db, "entitlements") as running:
+        yield running
+
+
+@pytest.fixture
+async def shadow(settings: Settings, admin_db: str) -> AsyncIterator[Site]:
+    """The demo site in ``shadow`` mode."""
+    async with mode_site(settings, admin_db, "shadow") as running:
         yield running
 
 

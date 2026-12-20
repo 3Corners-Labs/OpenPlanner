@@ -1,0 +1,84 @@
+{% extends "admin/layout.html" %}
+{% from "_error_message.html" import error_message %}
+{% from "admin/_page_toc.html" import page_toc with context %}
+{% block title %}{{ _("admin.settings.tab.proxy") }} – {{ _("admin.settings.title") }} – {{ _("admin.title") }}{% endblock %}
+{% block content %}
+{#- The bundled proxy on one page (ADR 0129 step 2): its certificate source (ADR 0070), what it
+    reports it applies, the host's trusted networks and the timeouts. Every value stays within
+    the floor of the host's proxy.env; the report says what the proxy really runs with. -#}
+{% include "admin/_settings_header.html" %}
+{% set topics = [("#tls-source-heading", _("admin.settings.tls.source.title")), ("#proxy-heading", _("admin.proxy.title"))] %}
+{% for section in sections %}{% set added = topics.append(("#" ~ section.anchor, section.heading)) %}{% endfor %}
+{{ page_toc(topics) }}
+<section class="card" aria-labelledby="tls-source-heading">
+  {% include "admin/_tls_source.html" %}
+</section>
+<section class="card" aria-labelledby="proxy-heading">
+  <h2 id="proxy-heading">{{ _("admin.proxy.title") }}</h2>
+  {% if not proxy.applicable %}
+  <p>{{ _("admin.proxy.not_applicable") }}</p>
+  {% else %}
+  <p>{{ _("admin.proxy.intro") }}</p>
+  <p><span class="chip chip--{{ proxy.chip }}">{{ _("admin.proxy.state") }}</span> {{ proxy.finding }}</p>
+  {#- A refusal without the form (no report, or a lock) shows here, where the reason is. -#}
+  {% if not proxy.editable %}{{ error_message(proxy.error, "proxy-networks-error") }}{% endif %}
+  {% if proxy.reported %}
+  <dl class="facts" aria-labelledby="proxy-heading">
+    <div><dt>{{ _("admin.proxy.written_at") }}</dt><dd>{{ proxy.written_at }}</dd></div>
+  </dl>
+  <h3 id="proxy-networks-heading">{{ _("admin.proxy.networks.title") }}</h3>
+  <p class="hint" id="proxy-networks-hint">{{ _("admin.proxy.networks.intro") }}</p>
+  {% if proxy.networks_locked %}<p>{{ _("admin.proxy.locked") }}</p>{% endif %}
+  {% if not proxy.networks %}
+  <p>{{ _("admin.proxy.networks.none") }}</p>
+  {% elif proxy.editable %}
+  <form method="post" action="/admin/settings/proxy/networks" novalidate aria-labelledby="proxy-networks-heading">
+    <fieldset class="field choice{% if proxy.error %} field--error{% endif %}" id="proxy-networks" aria-describedby="proxy-networks-hint{% if proxy.error %} proxy-networks-error{% endif %}">
+      <legend>{{ _("admin.proxy.networks.legend") }}</legend>
+      {%- for row in proxy.networks %}
+      <div class="choice__option"><input type="checkbox" id="trusted-{{ loop.index0 }}" name="trusted-{{ loop.index0 }}" value="{{ row.entry }}"{% if row.trusted %} checked{% endif %}><label for="trusted-{{ loop.index0 }}"><code>{{ row.entry }}</code></label></div>
+      {%- endfor %}
+      {{ error_message(proxy.error, "proxy-networks-error") }}
+    </fieldset>
+    <div class="form-actions">
+      <button type="submit" class="button">{{ _("admin.settings.save") }}</button>
+    </div>
+  </form>
+  {% else %}
+  <ul aria-labelledby="proxy-networks-heading">
+    {% for row in proxy.networks %}
+    <li><code>{{ row.entry }}</code> {% if row.trusted %}{{ _("admin.proxy.networks.trusted") }}{% else %}<span class="chip chip--warning">{{ _("admin.proxy.networks.not_trusted") }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <h3 id="proxy-protocol-heading">{{ _("admin.proxy.protocol.title") }}</h3>
+  <p class="hint">{{ _("admin.proxy.protocol.intro") }}</p>
+  {% if proxy.protocol_networks %}
+  <ul aria-labelledby="proxy-protocol-heading">
+    {% for entry in proxy.protocol_networks %}<li><code>{{ entry }}</code></li>{% endfor %}
+  </ul>
+  {% else %}
+  <p>{{ _("admin.proxy.protocol.none") }}</p>
+  {% endif %}
+  <h3 id="proxy-timeouts-heading">{{ _("admin.proxy.timeouts.title") }}</h3>
+  {% if proxy.timeouts_locked %}<p>{{ _("admin.proxy.locked") }}</p>{% endif %}
+  <div class="table-scroll" role="region" aria-labelledby="proxy-timeouts-heading" tabindex="0">
+  <table class="data-table">
+    <caption class="visually-hidden">{{ _("admin.proxy.timeouts.title") }}</caption>
+    <thead><tr>
+      <th scope="col">{{ _("admin.proxy.timeouts.name") }}</th>
+      <th scope="col">{{ _("admin.proxy.timeouts.applied") }}</th>
+      <th scope="col">{{ _("admin.proxy.timeouts.host_max") }}</th>
+    </tr></thead>
+    <tbody>
+      {% for row in proxy.timeouts %}
+      <tr><th scope="row">{{ row.label }}</th><td>{{ row.seconds }}</td><td>{{ row.host_max }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  {% endif %}
+</section>
+{% include "admin/_topic_sections.html" %}
+{% endblock %}
