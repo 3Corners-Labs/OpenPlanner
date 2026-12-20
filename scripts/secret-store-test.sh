@@ -65,7 +65,12 @@ refuse_a_second_run() {
 }
 
 start() {
-	compose build secret-store-tls >/dev/null
+	# Quiet when it works; the whole build output when it does not.
+	if ! build_log=$(compose build --progress=plain secret-store-tls 2>&1); then
+		printf '%s\n' "$build_log" >&2
+		echo "secret-store-test: the image build failed (output above)" >&2
+		exit 1
+	fi
 	compose run --rm -T secret-store-seed
 }
 
