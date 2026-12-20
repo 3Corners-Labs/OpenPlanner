@@ -672,7 +672,11 @@ proxy ──proxy.log on proxy-status (JSON, rolled at 1 MiB)──> worker, web
    logged as proxy.line or proxy.security (stdout, log destinations) and shown on System status
    (the file itself is the proxy's raw runtime log, unmasked as `docker compose logs proxy` is:
    an error line of the reverse proxy can name a request's address and path; it stays on the
-   host's volume, rolled at 1 MiB with two old files, and leaves it only masked)
+   host's volume, rolled at 1 MiB with two old files, and leaves it only masked); a WAF finding
+   (ADR 0129 step 4) is reduced in the proxy by its own log encoder to rule, action, severity,
+   attack class, phase, score, request part, path class and address, never the path, query,
+   headers or body, and logged by the worker as proxy.waf.finding with the caller pseudonym;
+   many findings of one caller become the security event waf.burst in audit_events
 worker ──TLS handshake, no request──> proxy (public name, port 443): reads the public certificate
        ──> certificate_checks (issuer, names, validity, finding; no personal data; ADR 0064)
 ```

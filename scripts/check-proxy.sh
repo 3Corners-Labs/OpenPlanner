@@ -442,6 +442,51 @@ else:
   echo "  proxy.log: $verdict lines of JSON, no request in them"
 }
 
+waf_mode_is() { # waf_mode_is MODE: wait until the proxy reports it runs the WAF in MODE
+  for _ in $(seq 1 20); do
+    proxy_report | grep -q "^waf_mode=$1\$" && return 0
+    sleep 1
+  done
+  fail "the proxy does not run the WAF in $1 mode ($(proxy_report | grep '^waf_mode'))"
+}
+
+waf_check() { # ADR 0129 step 4: findings reduced in both modes, refused in block, webhooks left out
+  # An injection in a request whose path looks like a management link: detect lets it through,
+  # block refuses it, and neither the path nor the payload may reach the proxy's logs.
+  attack='https://booking.test:18443/b/checkproxywaftoken0123?q=1%27%20UNION%20SELECT%20password%20FROM%20staff--'
+  waf_mode_is detect
+  [ "$(status_of "$attack")" != "403" ] || fail "the WAF refused a request in detect mode"
+  proxy_document "render_document({'proxy_waf_mode': 'block'})"
+  waf_mode_is block
+  [ "$(status_of "$attack")" = "403" ] || fail "the WAF did not refuse an injection in block mode"
+  # The webhook gate answers for itself (a 404 or 403 of its own), so whether the WAF looked is
+  # read from the log: a finding with the path class webhook below.
+  status_of -X POST -H 'Content-Type: application/json' --data '{"q":"<script>alert(1)</script>"}' \
+    https://booking.test:18443/webhooks/checkproxy >/dev/null
+  proxy_document "render_document({})"
+  waf_mode_is detect
+  verdict="$(compose exec -T web python -c "
+from pathlib import Path
+from app.adapters.proxy_log import FileProxyLog
+lines = FileProxyLog(Path('/srv/proxy-status')).tail(500)
+if any(word in line for line in lines for word in ('checkproxywaftoken0123', 'UNION')):
+    print('request')
+elif any('\"path_class\":\"webhook\"' in line for line in lines):
+    print('webhook')
+elif not any('\"WAF finding\"' in line and '\"rule_id\"' in line for line in lines):
+    print('none')
+else:
+    print('ok')")"
+  case $verdict in
+    request) fail "a WAF finding carried the request's path or payload into proxy.log" ;;
+    webhook) fail "the WAF inspected a webhook, which only its signature check judges" ;;
+    none) fail "the WAF wrote no reduced finding to proxy.log" ;;
+  esac
+  compose logs proxy 2>&1 | grep -q 'checkproxywaftoken0123\|UNION' \
+    && fail "a WAF finding carried the request's path or payload to the proxy's stderr"
+  echo "  WAF: detect passes, block refuses with 403, webhooks left out, findings reduced"
+}
+
 edge_checks() { # redirect, machine paths, body limit, non-root, standards: the same in every pass
   redirect="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: booking.test' 'http://127.0.0.1:18080/g/x?a=1')"
   [ "$redirect" = "308 https://booking.test/g/x?a=1" ] || fail "port 80 does not redirect ($redirect)"
@@ -454,6 +499,7 @@ edge_checks() { # redirect, machine paths, body limit, non-root, standards: the 
   hsts_checks
   forged_header_check
   proxy_log_check
+  waf_check
 }
 
 # The provider of pass 3 (ADR 0126): it answers every request with 200 and the Cookie,

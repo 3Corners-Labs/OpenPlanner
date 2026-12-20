@@ -246,16 +246,37 @@ def test_a_detour_that_means_a_public_path_only_once_decoded_is_refused(
 def test_the_proxy_logs_no_request() -> None:
     """Paths carry management tokens and Keycloak's action tokens: the proxy keeps no access log,
     no debug level, and its error route on the https site, where Caddy logs an error the route
-    handled at debug (ADR 0126 *Consequences*, the threat model's row on proxy logs)."""
-    for text in (CADDYFILE, ROUTE):
-        assert not re.search(r"^\s*(log|debug)\b", text, re.MULTILINE)
+    handled at debug (ADR 0126 *Consequences*, the threat model's row on proxy logs). The one
+    log block is Caddy's default log in the global options, which writes the proxy's own lines
+    through the WAF's encoder (ADR 0129 step 4): no site has a log of its own."""
     https = CADDYFILE.index("\n{$TLS_DOMAIN}:8443 {")
+    default = re.search(
+        r"^\tlog default \{\n\t\toutput stderr\n\t\tformat waf_finding\n\t\}\n",
+        CADDYFILE,
+        re.MULTILINE,
+    )
+    assert default
+    assert default.end() < CADDYFILE.index("\n}\n")  # inside the global options
+    for text in (CADDYFILE[: default.start()] + CADDYFILE[default.end() :], ROUTE):
+        assert not re.search(r"^\s*(log|debug)\b", text, re.MULTILINE)
     # One error route, in the Caddyfile: idp.caddy is imported into the https site.
     assert len(re.findall(r"^\s*handle_errors\b", CADDYFILE, re.MULTILINE)) == 1
     assert not re.search(r"^\s*handle_errors\b", ROUTE, re.MULTILINE)
     assert https < CADDYFILE.index("handle_errors {") < CADDYFILE.index("\n}", https)
-    # Headers only: a handler in it that can fail makes Caddy log the first error at error level.
-    assert re.search(r"handle_errors \{\s*header \{[^{}]*\}\s*\}", CADDYFILE)
+    # Headers, and a fixed status for a body over its limit that the WAF read (ADR 0129 step 4):
+    # a handler in it that can fail makes Caddy log the first error at error level, and a static
+    # answer has nothing to fail on.
+    errors = re.search(r"handle_errors \{\s*header \{[^{}]*\}(.*?)\n\t\}", CADDYFILE, re.DOTALL)
+    assert errors
+    handlers = [
+        line.strip()
+        for line in errors.group(1).splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    assert handlers == [
+        '@body_too_large expression `{http.error.message}.contains("request body too large")`',
+        "respond @body_too_large 413",
+    ]
 
 
 def test_the_provider_gets_the_visitors_address_alone_as_web_does() -> None:

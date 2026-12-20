@@ -238,6 +238,23 @@ hoe lang een bezoeker mag doen over het versturen van de headers en de inhoud va
 hoe lang de proxy mag doen over het antwoord, en hoe lang een stille verbinding open blijft. Een
 waarde geldt alleen als die korter is dan die van de serverbeheerder.
 
+**Web application firewall (WAF).** De proxy controleert elk verzoek met OWASP Coraza en de
+OWASP Core Rule Set op paranoia-niveau 1. In de modus *detecteren* wordt een bevinding alleen
+gelogd; in de modus *blokkeren* weigert de proxy daarnaast met 403 een verzoek dat de
+drempel haalt. De pagina toont de modus die de proxy draait en het minimum van de
+serverbeheerder (`PROXY_MIN_WAF_MODE`). Onder het onderwerp *Proxy* kan de superuser detecteren
+verhogen naar blokkeren, maar de WAF nooit uitzetten: dat kan alleen de serverbeheerder.
+Webhooks en het configuratiepakket worden niet gecontroleerd (die zijn ondertekend of
+verzegeld); de tekstvelden van het portaal en de wachtwoorden bij het inloggen worden ook niet
+gelezen, zodat een notitie in het portaal geen regel raakt. Een bevinding komt in het
+beveiligingslog met de regel, de aanvalsklasse, de klasse van het pad (boekingspagina, portaal,
+inloggen, …) en de beller als pseudoniem, nooit het pad, de query of wat er is verstuurd. Heeft
+één beller `waf_burst_findings` bevindingen binnen `waf_burst_minutes`, dan krijgt het auditlog
+de beveiligingsgebeurtenis *Veel WAF-bevindingen van één beller*. Eén verzoek geeft meerdere
+bevindingen (één per regel die raakt, en de anomalie-evaluatie die ze optelt en in de modus
+blokkeren weigert), dus de grens telt bevindingen, geen verzoeken. Weigert een regel steeds
+gewoon gebruik, dan is dat een vals positief: meld het nummer van de regel.
+
 Houdt de serverbeheerder een deel in eigen hand (`PROXY_PORTAL_LOCKED`), dan staat dat er
 zonder formulier. Elke wijziging en elke weigering staat in het auditlog; voor een wijziging is
 een recente inlog nodig. Zonder de meegeleverde proxy (een eigen reverse proxy, of `--no-tls`)

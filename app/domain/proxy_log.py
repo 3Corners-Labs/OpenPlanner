@@ -21,11 +21,24 @@ four things are kept, and the message is masked first:
 Every other field (request, headers, uri, remote address) is dropped unread. A line that is no
 JSON object, or has no message, is skipped. Pure: the worker forwards the lines and System status
 shows the last of them; both read the volume through ``ProxyLog``.
+
+A finding of the WAF (step 4) arrives already reduced by the proxy's log encoder
+(``deploy/proxy/waflog``): message ``WAF finding`` with the rule, the action and the classes as
+fields, never the request. Those fields are read again here, each against its closed list or
+form, into a ``WafFinding``; the address becomes the caller pseudonym. A field that breaks its
+form is left out, so a line of another shape can never carry more than these words:
+
+    {"logger":"http.handlers.waf","msg":"WAF finding","rule_id":942100,"action":"warned",
+     "severity":"critical","attack":"sqli","part":"arguments","path_class":"booking-page",
+     "client_ip":"203.0.113.9"}
+        ─► WafFinding(942100, "warned", None, "critical", "sqli", None, "arguments",
+                      "booking-page", "3f9a…")
 """
 
 import json
+import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
 
@@ -64,8 +77,18 @@ _LEVELS = {
 }
 """Caddy's levels (zap) and the entrypoint's, onto the log levels of ADR 0040."""
 
-SECURITY_LOGGERS = ("tls.handshake", "http.stdlib", "http.handlers.waf", "proxy.refused")
+WAF_LOGGER = "http.handlers.waf"
+"""The logger of the proxy's WAF (coraza-caddy's module ID)."""
+
+FINDING_MESSAGE = "WAF finding"
+"""The message of a finding as the proxy's log encoder writes it (``deploy/proxy/waflog``)."""
+
+SECURITY_LOGGERS = ("tls.handshake", "http.stdlib", WAF_LOGGER, "proxy.refused")
 """Loggers whose lines are security events, by prefix; the rest are system events."""
+
+_ATTACK = re.compile(r"[a-z0-9-]{1,40}")
+_RULE_MAX = 999_999_999
+_SCORE_MAX = 999_999
 
 
 class ProxyLineKind(StrEnum):
@@ -73,6 +96,85 @@ class ProxyLineKind(StrEnum):
 
     SYSTEM = "system"
     SECURITY = "security"
+
+
+# The closed lists of a finding, as the proxy's encoder writes them (deploy/proxy/waflog);
+# tests/domain/test_proxy_log.py checks that both name the same values.
+
+
+class WafAction(StrEnum):
+    """What the WAF did with the request."""
+
+    WARNED = "warned"
+    """A rule matched; in block mode also every rule that adds to a block."""
+    BLOCKED = "blocked"
+    """The request was refused (in block mode, by the anomaly evaluation)."""
+    ALLOWED = "allowed"
+    REDIRECTED = "redirected"
+
+
+class WafSeverity(StrEnum):
+    """The rule's severity, as the Core Rule Set names it."""
+
+    EMERGENCY = "emergency"
+    ALERT = "alert"
+    CRITICAL = "critical"
+    ERROR = "error"
+    WARNING = "warning"
+    NOTICE = "notice"
+    INFO = "info"
+    DEBUG = "debug"
+
+
+class WafPart(StrEnum):
+    """The part of the request a rule matched in; never its value."""
+
+    ARGUMENTS = "arguments"
+    HEADERS = "headers"
+    COOKIES = "cookies"
+    URI = "uri"
+    BODY = "body"
+
+
+class PathClass(StrEnum):
+    """The class of the request's path, from its first segment; never the path."""
+
+    PORTAL = "portal"
+    LOGIN = "login"
+    BOOKING_PAGE = "booking-page"
+    BOOKING_MANAGEMENT = "booking-management"
+    API = "api"
+    WEBHOOK = "webhook"
+    STATIC = "static"
+    OTHER = "other"
+
+
+@dataclass(frozen=True)
+class WafFinding:
+    """One finding of the proxy's WAF: the rule and the classes, never the request.
+
+    Attributes:
+        rule_id: The rule that matched (a Core Rule Set or an own exclusion id).
+        action: What the WAF did with the request.
+        phase: The phase of a block (1 headers, 2 body); ``None`` for a warning.
+        severity: The rule's severity, if it named one.
+        attack: The rule's attack class (``sqli``, ``xss``, ``rce``, ``lfi``, ``protocol``,
+            ``reputation-scanner``, ``anomaly-evaluation``, …), if it named one.
+        score: The anomaly score, on the rule that adds the scores up.
+        part: The part of the request it matched in, if the rule said.
+        path_class: The class of the request's path.
+        caller: The caller pseudonym of ADR 0053; ``unknown`` without an address.
+    """
+
+    rule_id: int
+    action: WafAction
+    phase: int | None
+    severity: WafSeverity | None
+    attack: str | None
+    score: int | None
+    part: WafPart | None
+    path_class: PathClass
+    caller: str
 
 
 @dataclass(frozen=True)
@@ -83,13 +185,15 @@ class ProxyLine:
         at: When the proxy wrote it (UTC); the time of reading when the line had none.
         level: Its level (ADR 0040).
         logger: The proxy's logger that wrote it, e.g. ``tls.obtain`` or ``entrypoint``.
-        message: The masked message.
+        message: The masked message; for a WAF finding a sentence of its fields.
+        finding: The WAF's finding, when the line is one (step 4).
     """
 
     at: datetime
     level: Level
     logger: str
     message: str
+    finding: WafFinding | None = field(default=None)
 
     @property
     def kind(self) -> ProxyLineKind:
@@ -146,7 +250,73 @@ def parse_line(text: str, pseudonyms: ClientPseudonyms, now: datetime) -> ProxyL
     logger = found.get("logger")
     logger = logger if isinstance(logger, str) and _LOGGER.fullmatch(logger) else "caddy"
     level = _LEVELS.get(str(found.get("level", "")).lower(), Level.INFO)
-    return ProxyLine(_time(found.get("ts"), now), level, logger, mask(message, pseudonyms))
+    at = _time(found.get("ts"), now)
+    if logger == WAF_LOGGER and message == FINDING_MESSAGE:
+        finding = waf_finding(found, pseudonyms)
+        if finding is not None:
+            return ProxyLine(at, level, logger, describe(finding), finding)
+    return ProxyLine(at, level, logger, mask(message, pseudonyms))
+
+
+def waf_finding(found: dict[str, object], pseudonyms: ClientPseudonyms) -> WafFinding | None:
+    """Return the WAF finding of a line's fields; ``None`` without a rule id or an action.
+
+    Every field is checked against its closed list or form; an optional one that breaks it is
+    left out. Without a known action the line is no finding and is masked like any other.
+    """
+    rule_id = _number(found.get("rule_id"), _RULE_MAX)
+    action = _member(found.get("action"), WafAction)
+    if not rule_id or action is None:
+        return None
+    phase = _number(found.get("phase"), 5)
+    attack = found.get("attack")
+    address = found.get("client_ip")
+    return WafFinding(
+        rule_id,
+        action,
+        phase or None,
+        _member(found.get("severity"), WafSeverity),
+        attack if isinstance(attack, str) and _ATTACK.fullmatch(attack) else None,
+        _number(found.get("score"), _SCORE_MAX),
+        _member(found.get("part"), WafPart),
+        _member(found.get("path_class"), PathClass) or PathClass.OTHER,
+        pseudonyms.of(address if isinstance(address, str) else None),
+    )
+
+
+def describe(finding: WafFinding) -> str:
+    """Return the finding as one line of words and numbers for the logs and System status."""
+    rule = f"rule {finding.rule_id}"
+    kinds = ", ".join(k for k in (finding.attack, finding.severity) if k)
+    text = f"WAF {finding.action} a request to {finding.path_class}: {rule}"
+    if kinds:
+        text += f" ({kinds})"
+    if finding.part:
+        text += f" in {finding.part}"
+    if finding.phase:
+        text += f", phase {finding.phase}"
+    if finding.score is not None:
+        text += f", score {finding.score}"
+    return f"{text}, caller:{finding.caller}"
+
+
+def _number(value: object, maximum: int) -> int | None:
+    """Return ``value`` when it is a whole number from 0 to ``maximum``, else ``None``."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    if not math.isfinite(value) or value != int(value) or not 0 <= value <= maximum:
+        return None
+    return int(value)
+
+
+def _member[E: StrEnum](value: object, kind: type[E]) -> E | None:
+    """Return the member of ``kind`` that ``value`` names, else ``None``."""
+    if not isinstance(value, str):
+        return None
+    try:
+        return kind(value)
+    except ValueError:
+        return None
 
 
 def _time(value: object, now: datetime) -> datetime:

@@ -68,8 +68,8 @@
       "groupName": "uv"
     },
     {
-      "description": "Caddy builder and runtime image move together (deploy/proxy).",
-      "matchDepNames": ["caddy"],
+      "description": "Caddy builder and runtime image and the caddy module the WAF builds against move together (deploy/proxy).",
+      "matchDepNames": ["caddy", "github.com/caddyserver/caddy/v2"],
       "groupName": "caddy"
     },
     {

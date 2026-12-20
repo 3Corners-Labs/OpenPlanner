@@ -1,15 +1,24 @@
-"""The proxy's own lines, read and masked before they reach any log (ADR 0129 step 3)."""
+"""The proxy's own lines, read and masked before they reach any log (ADR 0129 steps 3, 4)."""
 
 import json
+import re
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
 from app.domain.client_pseudonym import ClientPseudonyms
 from app.domain.proxy_log import (
+    FINDING_MESSAGE,
     LINE_MAX,
     MESSAGE_MAX,
+    WAF_LOGGER,
+    PathClass,
     ProxyLineKind,
+    WafAction,
+    WafFinding,
+    WafPart,
+    WafSeverity,
     mask,
     parse_line,
     parse_lines,
@@ -161,3 +170,129 @@ def test_lines_keep_their_order_and_skip_the_others() -> None:
     texts = [json.dumps({"msg": "first"}), "garbage", json.dumps({"msg": "second"})]
 
     assert [line.message for line in parse_lines(texts, PSEUDONYMS, NOW)] == ["first", "second"]
+
+
+def _finding(**fields: object) -> str:
+    line: dict[str, object] = {
+        "level": "error",
+        "ts": NOW.timestamp(),
+        "logger": "http.handlers.waf",
+        "msg": "WAF finding",
+        "rule_id": 949110,
+        "action": "blocked",
+        "phase": 2,
+        "severity": "critical",
+        "attack": "anomaly-evaluation",
+        "score": 15,
+        "path_class": "booking-management",
+        "client_ip": "203.0.113.9",
+    }
+    line.update(fields)
+    return json.dumps({k: v for k, v in line.items() if v is not None})
+
+
+def test_a_waf_finding_keeps_its_checked_fields_and_the_caller_pseudonym() -> None:
+    line = parse_line(_finding(part="arguments"), PSEUDONYMS, NOW)
+
+    assert line is not None
+    assert line.finding == WafFinding(
+        949110,
+        "blocked",
+        2,
+        "critical",
+        "anomaly-evaluation",
+        15,
+        "arguments",
+        "booking-management",
+        PSEUDONYMS.of("203.0.113.9"),
+    )
+    assert line.kind is ProxyLineKind.SECURITY
+    assert line.message == (
+        "WAF blocked a request to booking-management: rule 949110 (anomaly-evaluation, "
+        f"critical) in arguments, phase 2, score 15, caller:{PSEUDONYMS.of('203.0.113.9')}"
+    )
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "kept"),
+    [
+        ("phase", 9, None),
+        ("severity", "jan@voorbeeld.nl", None),
+        ("attack", "sqli in /b/m/Zx9TokenThatMustNeverReachALog0123", None),
+        ("score", float("nan"), None),
+        ("score", -1, None),
+        ("part", "ARGS:email", None),
+        ("path_class", "/b/m/Zx9TokenThatMustNeverReachALog0123", "other"),
+        ("client_ip", "jan@voorbeeld.nl", "unknown"),
+    ],
+)
+def test_a_waf_field_that_breaks_its_form_is_left_out(
+    field: str, value: object, kept: object
+) -> None:
+    line = parse_line(_finding(**{field: value}), PSEUDONYMS, NOW)
+
+    assert line is not None
+    assert line.finding is not None
+    names = {"client_ip": "caller"}
+    assert getattr(line.finding, names.get(field, field)) == kept
+    assert "voorbeeld" not in line.message
+    assert "Zx9Token" not in line.message
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"rule_id": None},
+        {"rule_id": 0},
+        {"rule_id": True},
+        {"rule_id": "942100"},
+        {"rule_id": 1.5},
+        {"action": None},
+        {"action": "deleted everything"},
+    ],
+)
+def test_a_waf_finding_without_a_rule_or_an_action_is_masked_like_any_line(
+    fields: dict[str, object],
+) -> None:
+    line = parse_line(_finding(**fields), PSEUDONYMS, NOW)
+
+    assert line is not None
+    assert line.finding is None
+    assert line.message == "WAF finding"
+
+
+def test_another_line_of_the_waf_is_masked() -> None:
+    text = json.dumps(
+        {"level": "warn", "logger": "http.handlers.waf", "msg": "Failed to close /b/m/abc"}
+    )
+
+    line = parse_line(text, PSEUDONYMS, NOW)
+
+    assert line is not None
+    assert (line.finding, line.message) == (None, "Failed to close <path>")
+
+
+WAFLOG = Path(__file__).parents[2] / "deploy/proxy/waflog/waflog.go"
+
+
+def _go_map(name: str) -> dict[str, str]:
+    """Return the entries of the Go map ``name`` in the proxy's log encoder."""
+    source = WAFLOG.read_text()
+    body = source.split(f"var {name} = map[string]", 1)[1].split("\n}\n", 1)[0]
+    return dict(re.findall(r'"([^"]+)":\s*"?([^",\s]+)"?', body))
+
+
+def _go_const(name: str) -> str:
+    found = re.search(rf'const {name} = "([^"]+)"', WAFLOG.read_text())
+    assert found is not None
+    return found.group(1)
+
+
+def test_the_encoder_and_this_parser_name_the_same_values() -> None:
+    """A class the encoder adds, and this module does not know, would be read as nothing."""
+    assert _go_const("LoggerName") == WAF_LOGGER
+    assert _go_const("FindingMessage") == FINDING_MESSAGE
+    assert {*_go_map("pathClasses").values(), "other"} == set(PathClass)
+    assert set(_go_map("parts").values()) == set(WafPart)
+    assert set(_go_map("severities")) == set(WafSeverity)
+    assert {*_go_map("actions").values(), "warned"} == set(WafAction)

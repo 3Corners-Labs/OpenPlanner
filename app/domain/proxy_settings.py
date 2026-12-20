@@ -17,6 +17,8 @@ portal can therefore only tighten what the host allows:
   it adds. Entries are compared as the host wrote them, so only the host's own spelling matches.
 - **timeouts**: the host's ``PROXY_MAX_*_SECONDS`` is the longest a timeout may be; a portal
   value is used only when it is shorter.
+- **WAF mode** (step 4): the host's ``PROXY_MIN_WAF_MODE`` is the floor; the portal can raise detect
+  to block, never lower a mode, so ``off`` is no value it can choose.
 
 The document and the report are plain ``key=value`` lines, because the proxy's entrypoint reads
 and writes them in POSIX shell without a JSON tool. A report that cannot be read is never taken
@@ -56,7 +58,13 @@ TIMEOUTS: Mapping[str, str] = {
 }
 """Each timeout setting and its name in the document and the report."""
 
-PORTAL_KEYS = (NETWORKS_KEY, *TIMEOUTS)
+WAF_KEY = "proxy_waf_mode"
+"""The setting that raises the WAF's mode above the host's floor (ADR 0129 step 4)."""
+
+WAF_NAME = "waf_mode"
+"""The WAF mode's name in the document and the report."""
+
+PORTAL_KEYS = (NETWORKS_KEY, *TIMEOUTS, WAF_KEY)
 """Every setting the document carries, in its order."""
 
 LOCK_NETWORKS = "networks"
@@ -65,11 +73,30 @@ LOCK_NETWORKS = "networks"
 LOCK_TIMEOUTS = "timeouts"
 """What ``PROXY_PORTAL_LOCKED`` names to keep the timeouts the host's alone."""
 
+LOCK_WAF = "waf"
+"""What ``PROXY_PORTAL_LOCKED`` names to keep the WAF's mode the host's alone."""
+
 LOCKS_OF: Mapping[str, str] = {
     NETWORKS_KEY: LOCK_NETWORKS,
     **dict.fromkeys(TIMEOUTS, LOCK_TIMEOUTS),
+    WAF_KEY: LOCK_WAF,
 }
 """The lock that governs each setting."""
+
+
+class WafMode(StrEnum):
+    """The bundled proxy's WAF mode (ADR 0129 point 5), weakest first."""
+
+    OFF = "off"
+    """No WAF: the image's Coraza is not loaded."""
+    DETECT = "detect"
+    """Findings are logged; no request is refused."""
+    BLOCK = "block"
+    """A request whose anomaly score reaches the threshold is refused (403)."""
+
+
+PORTAL_WAF_MODES = (WafMode.DETECT.value, WafMode.BLOCK.value)
+"""The modes the portal can choose: a protection is never switched off from it (ADR 0042)."""
 
 
 class Result(StrEnum):
@@ -116,6 +143,8 @@ class ProxyReport:
         timeouts: Every timeout it applies, with the host's ceiling.
         protocol_networks: ``PROXY_PROTOCOL_NETWORKS``: the load balancers at layer 4 whose
             PROXY protocol header names the visitor (step 2b); the host's alone.
+        waf_mode: The WAF mode it runs with (step 4); ``None`` for a proxy image without one.
+        waf_floor: The host's ``PROXY_MIN_WAF_MODE``; ``None`` for a proxy image without a WAF.
     """
 
     written_at: datetime
@@ -128,6 +157,8 @@ class ProxyReport:
     locked: frozenset[str]
     timeouts: tuple[Timeout, ...] = field(default=())
     protocol_networks: tuple[str, ...] = field(default=())
+    waf_mode: WafMode | None = None
+    waf_floor: WafMode | None = None
 
     def locks(self, key: str) -> bool:
         """Whether the host keeps setting ``key`` to itself, so the portal's value is ignored."""
@@ -158,6 +189,8 @@ def render_document(values: Mapping[str, object]) -> str:
         seconds = values.get(key)
         if isinstance(seconds, int) and not isinstance(seconds, bool):
             lines.append(f"{name}={seconds}")
+    if (mode := values.get(WAF_KEY)) in PORTAL_WAF_MODES:
+        lines.append(f"{WAF_NAME}={mode}")
     head = [
         "# The bundled proxy's settings from the portal (ADR 0129). Written by web; read by the",
         "# proxy's watcher, which keeps every value within proxy.env. Do not edit.",
@@ -197,7 +230,8 @@ def read_report(text: str | None) -> ProxyReport | None:
     """Read the proxy's report; ``None`` when there is none or it cannot be read.
 
     Every line the proxy writes is ``key=value``. A report with another version, without a
-    readable time or result, or with a timeout that is no number, is unreadable as a whole.
+    readable time or result, or with a timeout that is no number, is unreadable as a whole. A
+    report without the WAF's lines comes from an image before step 4: it has no WAF mode.
     """
     if not text:
         return None
@@ -210,6 +244,8 @@ def read_report(text: str | None) -> ProxyReport | None:
         timeouts = tuple(
             Timeout(name, int(pairs[name]), int(pairs[f"{name}_max"])) for name in TIMEOUTS.values()
         )
+        waf_mode = WafMode(pairs[WAF_NAME]) if WAF_NAME in pairs else None
+        waf_floor = WafMode(pairs[f"{WAF_NAME}_floor"]) if waf_mode else None
     except (KeyError, ValueError):
         return None
     return ProxyReport(
@@ -223,6 +259,8 @@ def read_report(text: str | None) -> ProxyReport | None:
         frozenset(pairs.get("locked", "").split()),
         timeouts,
         tuple(pairs.get("proxy_protocol_networks", "").split()),
+        waf_mode,
+        waf_floor,
     )
 
 

@@ -2176,6 +2176,13 @@ class InMemoryUnitOfWork:
             self.state = working
 
 
+class BrokenUnitOfWork(InMemoryUnitOfWork):
+    """Fails every locked transaction, like a disk that is full or a database that is away."""
+
+    def locked(self):  # type: ignore[no-untyped-def]  # raises before it returns
+        raise OSError("disk full")
+
+
 class CommitFailingUnitOfWork:
     """Wraps a store so that every locked transaction fails at its commit: nothing is kept.
 

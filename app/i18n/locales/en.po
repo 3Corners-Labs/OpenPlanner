@@ -15895,6 +15895,46 @@ msgstr "No lines from the proxy yet. A proxy from before this release, or one wi
 msgid "settings.field.proxy_log_lines_shown.label"
 msgstr "Number of the proxy's lines on System status"
 
+# ADR 0129 step 4: the WAF.
+msgid "settings.field.proxy_waf_mode.label"
+msgstr "WAF mode"
+
+msgid "settings.field.waf_burst_findings.label"
+msgstr "WAF findings of one caller that raise an alert"
+
+msgid "settings.field.waf_burst_minutes.label"
+msgstr "Period for those WAF findings (minutes)"
+
+msgid "admin.proxy.waf.title"
+msgstr "Web application firewall (WAF)"
+
+msgid "admin.proxy.waf.intro"
+msgstr "The proxy checks every request with OWASP Coraza and the OWASP Core Rule Set (paranoia level 1). Detect logs the findings; block also refuses a request that reaches the threshold. The proxy runs at least the host's mode (PROXY_MIN_WAF_MODE); here you can only raise it. Webhooks, the configuration package, the portal's text fields and passwords at login are left out. A finding goes to the security log and to the proxy's lines below, with the rule, the attack class, the path class and the caller as a pseudonym; never the path, the query or the content."
+
+msgid "admin.proxy.waf.applied"
+msgstr "Mode now: {mode}. The host's floor: {floor}."
+
+msgid "admin.proxy.waf.none"
+msgstr "This proxy has no WAF yet: its image is from before this release."
+
+msgid "admin.proxy.waf.mode.off"
+msgstr "off"
+
+msgid "admin.proxy.waf.mode.detect"
+msgstr "detect"
+
+msgid "admin.proxy.waf.mode.block"
+msgstr "block"
+
+msgid "log.event.waf.burst"
+msgstr "Many WAF findings from one caller"
+
+msgid "log.event.proxy.waf.finding"
+msgstr "WAF finding of the proxy"
+
+msgid "admin.audit.reason.many_findings"
+msgstr "One caller had more WAF findings than the limit within the period (waf_burst_findings within waf_burst_minutes)."
+
 # ADR 0103 step 5: the portal's label of every registered event that is not a right,
 # an API scope or an older audit.event key.
 
