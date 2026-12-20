@@ -251,7 +251,9 @@ def parse_line(text: str, pseudonyms: ClientPseudonyms, now: datetime) -> ProxyL
     logger = logger if isinstance(logger, str) and _LOGGER.fullmatch(logger) else "caddy"
     level = _LEVELS.get(str(found.get("level", "")).lower(), Level.INFO)
     at = _time(found.get("ts"), now)
-    if logger == WAF_LOGGER and message == FINDING_MESSAGE:
+    # A child of the WAF's logger is the WAF, as the encoder reads it (waflog.go, EncodeEntry).
+    waf = logger == WAF_LOGGER or logger.startswith(f"{WAF_LOGGER}.")
+    if waf and message == FINDING_MESSAGE:
         finding = waf_finding(found, pseudonyms)
         if finding is not None:
             return ProxyLine(at, level, logger, describe(finding), finding)

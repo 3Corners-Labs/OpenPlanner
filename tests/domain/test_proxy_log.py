@@ -213,6 +213,14 @@ def test_a_waf_finding_keeps_its_checked_fields_and_the_caller_pseudonym() -> No
     )
 
 
+def test_a_finding_of_a_child_of_the_waf_logger_is_a_finding() -> None:
+    line = parse_line(_finding(logger="http.handlers.waf.rules"), PSEUDONYMS, NOW)
+
+    assert line is not None
+    assert line.finding is not None
+    assert line.finding.rule_id == 949110
+
+
 @pytest.mark.parametrize(
     ("field", "value", "kept"),
     [
