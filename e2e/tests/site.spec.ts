@@ -124,11 +124,16 @@ async function bookDemoByKeyboard(page: Page): Promise<void> {
 
 for (const site of SITE_PAGES) {
   test.describe(site.title, () => {
-    test('axe: zero violations of WCAG 2.2 AA', async ({ page }) => {
-      await open(page, site);
-      await expect(page.locator('html')).toHaveAttribute('lang', site.locale);
-      await expectNoAxeViolationsAtRest(page);
-    });
+    // The page follows the visitor's colour scheme (`light-dark()`), so both are scanned: a heading that is
+    // white on the dark band must not be white on a light section too (ADR 0116 step 9 put one there).
+    for (const colorScheme of ['light', 'dark'] as const) {
+      test(`axe: zero violations of WCAG 2.2 AA (${colorScheme} colours)`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme });
+        await open(page, site);
+        await expect(page.locator('html')).toHaveAttribute('lang', site.locale);
+        await expectNoAxeViolationsAtRest(page);
+      });
+    }
 
     test('axe: the release list read live from GitHub, and the demo at its last step', async ({ page }) => {
       await open(page, site);

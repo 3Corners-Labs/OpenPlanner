@@ -479,7 +479,9 @@ ul, ol { padding: 0; margin: 0; }
 
 /* Enterprise: architecture plate, pillars, scaling steps (on the dark band) */
 .section--dark .small { color: #b7c2cc; }
-.sub { font-size: 1.25rem; margin: 3rem 0 1rem; color: #fff; }
+.sub { font-size: 1.25rem; margin: 3rem 0 1rem; }
+/* White only on the dark band: the same heading sits on the light releases section too (ADR 0116 step 9). */
+.section--dark .sub { color: #fff; }
 .arch { margin: 0; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1.25rem; }
 .arch figcaption { grid-column: 1 / -1; font-size: .9rem; color: #b7c2cc; }
 .arch__layers { display: grid; gap: .4rem; }
