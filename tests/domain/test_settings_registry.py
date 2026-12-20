@@ -172,7 +172,7 @@ def test_bounds_text_takes_the_words_of_the_caller() -> None:
     dutch = BoundsWords(
         https_only="alleen https",
         optional=lambda bounds: f"leeg of {bounds}",
-        periods={p: f"per {p}-nl" for p in RATE_PERIODS},
+        periods=tuple(f"per {p}-nl" for p in RATE_PERIODS),
     )
 
     assert bounds_text(BY_KEY["rate_limit_bookings"], dutch) == "1–30 per hour-nl"
@@ -180,5 +180,13 @@ def test_bounds_text_takes_the_words_of_the_caller() -> None:
     assert bounds_text(BY_KEY["wxcc_api_base_url"], dutch) == "alleen https"
 
 
-def test_every_period_a_rate_accepts_has_words() -> None:
-    assert set(BoundsWords().periods) == set(RATE_PERIODS)
+def test_every_period_a_rate_accepts_has_words_and_the_words_hash() -> None:
+    words = BoundsWords()
+
+    assert [words.period(p) for p in RATE_PERIODS] == [
+        "per second",
+        "per minute",
+        "per hour",
+        "per day",
+    ]
+    assert hash(words) == hash(BoundsWords())

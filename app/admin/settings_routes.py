@@ -778,12 +778,12 @@ def _bounds(state: SettingState, locale: RequestLocale) -> str:
     words = BoundsWords(
         https_only=_("admin.settings.bounds.https_only"),
         optional=lambda bounds: _("admin.settings.bounds.optional", bounds=bounds),
-        periods={
-            "second": _("admin.settings.bounds.per_second"),
-            "minute": _("admin.settings.bounds.per_minute"),
-            "hour": _("admin.settings.bounds.per_hour"),
-            "day": _("admin.settings.bounds.per_day"),
-        },
+        periods=(
+            _("admin.settings.bounds.per_second"),
+            _("admin.settings.bounds.per_minute"),
+            _("admin.settings.bounds.per_hour"),
+            _("admin.settings.bounds.per_day"),
+        ),
     )
     return bounds_text(state.spec, words)
 

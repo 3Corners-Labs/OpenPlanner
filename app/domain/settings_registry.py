@@ -13,7 +13,7 @@ reported as outside the portal bounds (decided by the product owner on 2026-10-2
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import StrEnum
 
 import phonenumbers
@@ -266,12 +266,17 @@ class BoundsWords:
     Attributes:
         https_only: The bound of an address that must use ``https``.
         optional: Turns a bound into "empty or that bound".
-        periods: The unit of a rate per period (``hour`` to ``per hour``).
+        periods: The unit of a rate, one word for each of ``RATE_PERIODS`` in that order
+            (``per second`` to ``per day``); a tuple, so the words are hashable.
     """
 
     https_only: str = "https only"
     optional: Callable[[str], str] = lambda bounds: f"empty or {bounds}"  # noqa: E731
-    periods: dict[str, str] = field(default_factory=lambda: {p: f"per {p}" for p in RATE_PERIODS})
+    periods: tuple[str, ...] = tuple(f"per {p}" for p in RATE_PERIODS)
+
+    def period(self, name: str) -> str:
+        """Return the words of the rate period ``name`` (one of ``RATE_PERIODS``)."""
+        return self.periods[RATE_PERIODS.index(name)]
 
 
 ENGLISH = BoundsWords()
@@ -290,7 +295,7 @@ def bounds_text(spec: SettingSpec, words: BoundsWords = ENGLISH) -> str:
     text = f"{low}–{high}" if spec.maximum is not None else f"≥ {low}"
     period = parse_rate(str(spec.default)) if spec.kind is Kind.RATE else None
     if period:
-        text += f" {words.periods[period[1]]}"
+        text += f" {words.period(period[1])}"
     return words.optional(text) if spec.optional else text
 
 
