@@ -1,7 +1,9 @@
 """Build the public website, openplanner.nl, from ``site/`` into plain files (ADR 0087).
 
 The site is one page per locale (``/`` Dutch, ``/en/`` English) rendered from
-``site/templates/index.html`` with the texts of ``site/content/<locale>.json``, plus the
+``site/templates/index.html`` with the texts of ``site/content/<locale>.json``, the release
+notes per locale (``/release-notes/``, ``/en/release-notes/``; ADR 0144) rendered from
+``docs/release-notes`` with ``site/templates/release-notes.html``, plus the
 static files, the brand mark from the application (one source for the logo, ADR 0060) and
 what search engines and AI crawlers read: ``sitemap.xml``, ``robots.txt``, ``llms.txt`` and the
 JSON-LD inside the page. Release data is baked in from a GitHub releases JSON handed over by
@@ -15,19 +17,25 @@ Run ``make site`` (output in ``site/dist/``), or::
 import argparse
 import json
 import shutil
+import subprocess  # noqa: S404 - only for git's CalledProcessError
 import sys
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
+from jinja2 import Environment, FileSystemLoader, StrictUndefined, Template, select_autoescape
 from markupsafe import Markup
+
+from app.adapters.release_notes import read as read_notes
+from app.domain.release_notes import Entry, Library
+from scripts.release_notes import stamps
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 BRAND = ROOT / "app" / "web" / "static" / "brand"
 CHAPTERS = ROOT / "e2e" / "tour" / "chapters.json"
+NOTES = ROOT / "docs" / "release-notes"
 LOCALES = ("nl", "en")
 ORIGIN = "https://openplanner.nl"
 REPOSITORY = "https://github.com/3Corners-Labs/OpenPlanner"
@@ -63,6 +71,19 @@ def parse_releases(raw: list[dict[str, Any]]) -> Releases:
     Returns:
         The latest stable release, the latest pre-release and the first five entries.
     """
+    # Newest first by the moment of publication: several candidates come out on one day, and
+    # their tags do not sort as text (rc.99 against rc.104).
+    published = sorted(
+        (
+            item
+            for item in raw
+            if not item.get("draft")
+            and item.get("published_at")
+            and str(item["html_url"]).startswith(REPOSITORY + "/releases/")
+        ),
+        key=lambda item: str(item["published_at"]),
+        reverse=True,
+    )
     releases = [
         Release(
             tag=str(item["tag_name"]),
@@ -70,13 +91,13 @@ def parse_releases(raw: list[dict[str, Any]]) -> Releases:
             url=str(item["html_url"]),
             prerelease=bool(item.get("prerelease")),
         )
-        for item in raw
-        if not item.get("draft")
-        and item.get("published_at")
-        and str(item["html_url"]).startswith(REPOSITORY + "/releases/")
+        for item in published
     ]
-    releases = list({r.tag: r for r in releases}.values())
-    releases.sort(key=lambda r: (r.date, r.tag), reverse=True)
+    # A tag that is listed twice keeps its newest entry, the first one here.
+    unique: dict[str, Release] = {}
+    for release in releases:
+        unique.setdefault(release.tag, release)
+    releases = list(unique.values())
     latest = next((r for r in releases if not r.prerelease), None)
     candidate = next((r for r in releases if r.prerelease), None)
     return Releases(latest=latest, candidate=candidate, recent=releases[:RECENT])
@@ -256,6 +277,7 @@ def llms_text(contents: dict[str, dict[str, Any]], releases: Releases | None) ->
         f"- [Embedding the widget]({REPOSITORY}/blob/main/docs/widget.md)",
         f"- [Machine API for bots]({REPOSITORY}/blob/main/docs/agent-api.md)",
         f"- [Security policy]({REPOSITORY}/blob/main/SECURITY.md)",
+        f"- [Release notes]({ORIGIN}{en['notes']['path']})",
         f"- [Releases]({REPOSITORY}/releases)",
         "",
         "## Nederlands",
@@ -269,17 +291,24 @@ def llms_text(contents: dict[str, dict[str, Any]], releases: Releases | None) ->
     return "\n".join(lines)
 
 
-def sitemap(built: datetime) -> str:
-    """``sitemap.xml`` with both locales as alternates of each other."""
+def sitemap(built: datetime, pages: list[tuple[str, str]]) -> str:
+    """``sitemap.xml``: every page in both locales, each the alternate of the other.
+
+    Args:
+        built: When the site was built.
+        pages: Per page its Dutch and its English path.
+    """
     day = built.strftime("%Y-%m-%d")
-    alternates = "".join(
-        f'<xhtml:link rel="alternate" hreflang="{loc}" href="{ORIGIN}{path}"/>'
-        for loc, path in (("nl", "/"), ("en", "/en/"), ("x-default", "/"))
-    )
-    urls = "".join(
-        f"<url><loc>{ORIGIN}{path}</loc><lastmod>{day}</lastmod>{alternates}</url>"
-        for path in ("/", "/en/")
-    )
+    urls = ""
+    for nl, en in pages:
+        alternates = "".join(
+            f'<xhtml:link rel="alternate" hreflang="{loc}" href="{ORIGIN}{path}"/>'
+            for loc, path in (("nl", nl), ("en", en), ("x-default", nl))
+        )
+        urls += "".join(
+            f"<url><loc>{ORIGIN}{path}</loc><lastmod>{day}</lastmod>{alternates}</url>"
+            for path in (nl, en)
+        )
     return (
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">'
@@ -295,17 +324,98 @@ Sitemap: {ORIGIN}/sitemap.xml
 """
 
 
+def shipped_notes() -> Library:
+    """The release notes of this checkout, each unreleased one with its candidate from git.
+
+    A checkout without git or without its tags has no candidates to read: its unreleased
+    notes are then shown together, as merged and in no candidate yet.
+    """
+    try:
+        found = stamps()
+    except (OSError, subprocess.CalledProcessError):
+        found = {}
+    return read_notes(NOTES, found)
+
+
+@dataclass(frozen=True)
+class NoteLine:
+    """One note on the release notes page.
+
+    Attributes:
+        text: The note in the page's language.
+        pr: The pull request that brought it, when known.
+    """
+
+    text: str
+    pr: int | None
+
+
+@dataclass(frozen=True)
+class NoteEntry:
+    """One release or release candidate on the release notes page.
+
+    Attributes:
+        label: The version; empty for what no version carries yet.
+        anchor: The id of its heading (``app.domain.release_notes.heading_anchor``).
+        candidate: Whether it is a release candidate.
+        day: Its day, ISO; empty when not known.
+        url: The release on GitHub; empty without a version.
+        groups: Per kind its notes, in the order of the kinds.
+    """
+
+    label: str
+    anchor: str
+    candidate: bool
+    day: str
+    url: str
+    groups: tuple[tuple[str, tuple[NoteLine, ...]], ...]
+
+
+def note_entries(found: tuple[Entry, ...], locale: str) -> list[NoteEntry]:
+    """One release or release candidate per item, as the release notes template shows it."""
+    return [
+        NoteEntry(
+            label=str(entry.version) if entry.version else "",
+            anchor=entry.anchor,
+            candidate=bool(entry.version and entry.version.is_candidate),
+            day=entry.day.isoformat() if entry.day else "",
+            url=f"{REPOSITORY}/releases/tag/v{entry.version}" if entry.version else "",
+            groups=tuple(
+                (kind.value, tuple(NoteLine(note.text(locale), note.pr) for note in notes))
+                for kind, notes in entry.groups
+            ),
+        )
+        for entry in found
+    ]
+
+
+def _write_page(out: Path, path: str, base: str, template: Template, **context: object) -> Path:
+    """Render one page to ``out`` at ``path`` and return its file.
+
+    A relative asset root (a preview from a sub-path) is one level deeper for every folder
+    the page sits in; an absolute one is the same for every page.
+    """
+    page = out / path.strip("/") / "index.html"
+    page.parent.mkdir(parents=True, exist_ok=True)
+    depth = len(page.parent.relative_to(out).parts)
+    page_base = "../" * depth + base.lstrip("./") if depth and base.startswith(".") else base
+    page.write_text(template.render(base=page_base, **context), encoding="utf-8")
+    return page
+
+
 def build(
     out: Path,
     releases: Releases | None,
     commit: str,
     base: str = "/",
+    notes: Library | None = None,
 ) -> list[Path]:
     """Render every locale into ``out`` and copy the static files. Returns the files written.
 
     ``base`` is the root the assets are linked from: ``/`` on the web server; a relative
     root for a preview served from a sub-path. ``releases`` is ``None`` in a
-    local build without GitHub data; the page then links to GitHub instead.
+    local build without GitHub data; the page then links to GitHub instead. ``notes`` are
+    the release notes to render; ``None`` reads the checkout's own (``shipped_notes``).
     """
     env = Environment(
         loader=FileSystemLoader(SITE / "templates"),
@@ -324,29 +434,41 @@ def build(
     shutil.copytree(SITE / "root", out, dirs_exist_ok=True)
     written: list[Path] = []
     contents = {locale: load_content(locale) for locale in LOCALES}
-    for content in contents.values():
-        page = out / content["path"].strip("/") / "index.html"
-        page.parent.mkdir(parents=True, exist_ok=True)
-        # A relative asset root is one level deeper for the English page.
-        page_base = (
-            base if page.parent == out or not base.startswith(".") else "../" + base.lstrip("./")
-        )
-        page.write_text(
-            template.render(
+    library = shipped_notes() if notes is None else notes
+    paths = {locale: contents[locale]["notes"]["path"] for locale in LOCALES}
+    for locale, content in contents.items():
+        written.append(
+            _write_page(
+                out,
+                content["path"],
+                base,
+                template,
                 c=content,
                 releases=releases,
                 mark=brand_mark(),
                 commit=commit,
-                base=page_base,
                 tour=recording(SITE / "static" / "media"),
                 structured_data=structured_data(content, releases),
                 built=built.strftime("%Y-%m-%d"),
-            ),
-            encoding="utf-8",
+            )
         )
-        written.append(page)
+        written.append(
+            _write_page(
+                out,
+                paths[locale],
+                base,
+                env.get_template("release-notes.html"),
+                c=content,
+                n=content["notes"],
+                paths=paths,
+                entries=note_entries(library.entries, locale),
+                repository=REPOSITORY,
+                mark=brand_mark(),
+                commit=commit,
+            )
+        )
     for name, text in (
-        ("sitemap.xml", sitemap(built)),
+        ("sitemap.xml", sitemap(built, [("/", "/en/"), (paths["nl"], paths["en"])])),
         ("robots.txt", ROBOTS),
         ("llms.txt", llms_text(contents, releases)),
     ):

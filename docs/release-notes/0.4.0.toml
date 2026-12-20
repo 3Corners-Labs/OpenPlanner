@@ -1,0 +1,42 @@
+version = "0.4.0"
+released = 2026-11-04
+
+[[note]]
+kind = "upgrade"
+nl = "De installerparameter --channel is vervallen. Kanaal en automatisch toepassen stelt u nu als superuser in het portal in onder Updates, en welke images de updater vertrouwt volgt de installatiemodus."
+en = "The installer flag --channel is gone. The superuser now sets the channel and auto-apply in the portal under Updates, and which images the updater trusts follows the installer mode."
+
+[[note]]
+kind = "new"
+nl = "Elke merge naar main wordt een release candidate: een ondertekende image en een GitHub pre-release met SBOM. Een installatie op het kanaal rc krijgt candidates naast releases aangeboden."
+en = "Every merge to main becomes a release candidate: a signed image and a GitHub pre-release with an SBOM. An installation on the rc channel is offered candidates next to releases."
+
+[[note]]
+kind = "new"
+nl = "De superuser kiest in het portal het updatekanaal en schakelt automatisch toepassen in, waarbij de worker zelf een nieuwere versie aanvraagt en dat vastlegt in de audit. Beide zijn niet bruikbaar in productie."
+en = "The superuser chooses the update channel in the portal and switches on auto-apply, where the worker requests a newer version itself and records it in the audit log. Neither can be used in production."
+
+[[note]]
+kind = "new"
+nl = "De updatepagina toont elke nieuwere versie op het kanaal met de release notes en installeert de gekozen versie. Terug gaan blijft het herstel binnen 24 uur."
+en = "The updates page lists every newer version on the channel with its release notes and installs the chosen one. Going back stays the restore within 24 hours."
+
+[[note]]
+kind = "new"
+nl = "De updatepagina toont de geschiedenis van verzoeken, uitkomsten, annuleringen en versiewijzigingen met wie het deed, en linkt naar het auditlog gefilterd op Updates. Een wijziging die niet via het portal is aangevraagd staat erin als actie van de host."
+en = "The updates page shows the history of requests, outcomes, cancellations and version changes with who did it, and links to the audit log filtered on Updates. A change not requested in the portal is shown as an action of the host."
+
+[[note]]
+kind = "new"
+nl = "Een Helm-chart draait OpenPlanner als een pod op Kubernetes, met geheimen als bestanden, de ingress van het cluster en de eigen login van de organisatie. Het is getest door te renderen; de eerste echte run op een cluster staat nog open."
+en = "A Helm chart runs OpenPlanner as one pod on Kubernetes, with secrets as files, the cluster's ingress and the organisation's own login. It is tested by rendering; the first real run on a cluster is still open."
+
+[[note]]
+kind = "new"
+nl = "Op elke computer met Docker probeert u OpenPlanner met een script (macOS, Linux, WSL, Git Bash of Windows). Het controleert Docker en poorten, start de demo met Mailpit en een Keycloak voor ontwikkeling, laadt een demogroep en toont de adressen."
+en = "On any computer with Docker you try OpenPlanner with a script (macOS, Linux, WSL, Git Bash or Windows). It checks Docker and ports, starts the demo with Mailpit and a development Keycloak, loads a demo group and prints the addresses."
+
+[[note]]
+kind = "improved"
+nl = "Een release volgt nu een vaste werkwijze: een workflow opent de release-PR en zet na de merge de tag."
+en = "A release now follows a fixed procedure: a workflow opens the release pull request and sets the tag after the merge."
