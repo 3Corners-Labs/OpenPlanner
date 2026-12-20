@@ -28,7 +28,7 @@ LOG_EVENT_LABELS: dict[str, str] = {
     "idp.discovery_failed": "log.event.idp.discovery_failed",
     "idp.discovery_refused": "log.event.idp.discovery_refused",
     "oidc.discovery_failed": "log.event.oidc.discovery_failed",
-    "oidc.invalid_token": "log.event.oidc.invalid_token",
+    "oidc.invalid_token": "log.event.oidc.invalid_token",  # nosec B105 - a catalogue key
     "oidc.issuer_mismatch": "log.event.oidc.issuer_mismatch",
     "oidc.mfa_missing": "log.event.oidc.mfa_missing",
     "oidc.no_role": "log.event.oidc.no_role",
