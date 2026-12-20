@@ -7483,6 +7483,27 @@ msgstr "Mislukt"
 msgid "admin.booking.retry"
 msgstr "Opnieuw proberen"
 
+msgid "admin.booking.gap.not_a_video_call"
+msgstr "Deze afspraak hoort bij een dienst zonder videogesprek: er wordt geen meeting aangemaakt."
+
+msgid "admin.booking.gap.no_video_host"
+msgstr "Er is geen meeting, want deze groep heeft geen Webex-host. Vul bij de koppeling van de groep de Webex-host (e-mailadres) in; daarna kun je de taak hieronder opnieuw plannen."
+
+msgid "admin.booking.gap.no_provider"
+msgstr "Er is geen meeting, want er is geen Webex-verbinding om hem mee aan te maken: de organisatie heeft geen eigen verbinding en de installatie heeft geen Service App. Richt een van beide in en plan de taak hieronder opnieuw."
+
+msgid "admin.booking.gap.job_pending"
+msgstr "De meeting wordt aangemaakt; de taak hieronder is gepland of loopt."
+
+msgid "admin.booking.gap.job_failed"
+msgstr "De taak die de meeting aanmaakt is mislukt. De reden staat bij de taak hieronder; los die op en gebruik daar Opnieuw proberen."
+
+msgid "admin.booking.gap.job_done_without_meeting"
+msgstr "De taak die de meeting aanmaakt is klaar, maar de afspraak heeft geen meeting. Gebruik de controle op Koppelingen en plan de taak opnieuw."
+
+msgid "admin.booking.gap.no_job"
+msgstr "Er is geen meeting en er staat geen taak om hem aan te maken. Plan de taak opnieuw."
+
 msgid "admin.booking.no_jobs"
 msgstr "Er zijn geen taken voor deze afspraak."
 
