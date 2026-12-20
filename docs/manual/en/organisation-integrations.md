@@ -205,7 +205,8 @@ appointments. A meeting of the installation or of another organisation is unknow
   The signed one must arrive and counts as a test, never as unknown work; the other must be
   refused. Neither changes a booking or raises an alert. When the connection has a list of
   source networks, this server's own address is not on it and the test reports the refusal for
-  the network: the list holds the platform's networks.
+  the network: the list holds the platform's networks. A delivered signed test event shows the
+  address the application saw the call come from.
 
 The host's administrator cleans up a stale registration with
 `webhooks-reset --organisation {organisation}` (first without `--yes`, to see what would go).

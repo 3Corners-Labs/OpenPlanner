@@ -535,6 +535,7 @@ by us (the participant's browser follows it in a new tab, without referrer).
 |---|---|---|---|---|
 | The trial meeting's link (a service whose participants join through the platform's page) | `bookings.trial_join_url` (as before) | the video platform, when the trial call is opened | purged with the contact; the meeting is deleted minutes after it closes | to the participant's browser through the redirect of `/test/go`; never in a log, event or job |
 | That the test call in the page was opened | `booking_events` (`trial_joined`, detail `own_page`) | the page | with the timeline; no personal data, no answer of the echo test | no |
+| The organisation's instruction of the test call: video, captions, text, per language (ADR 0136 step 2) | `organisation_instruction` (bytes, type, digest) | the organisation's admin with `branding.manage`, uploaded in the portal | until replaced or removed; with the organisation; in the configuration package and the backups; no personal data | to the participant's browser from our own address (`/o/{slug}/instruction/{locale}/{kind}`), never to another host |
 | The echo test's recording | the page's memory only | the participant's microphone, in their browser | until the page asks again or closes | no: never sent, stored or logged (ADR 0136 point 3) |
 | The captions probe | nothing stored; the finding says ok, off, unknown or refused | the site's answer | replaced by the next check | probe meeting to the platform: the probe's title, the host, times |
 | The privacy statement address | organisation setting `privacy_statement_url` | the organisation admin | until changed; no personal data | to the participant's browser as a link |
@@ -582,8 +583,10 @@ request-level record holds personal data (`docs/service-flows-compatibility.md`,
 
 ```
 superuser ──POST name, colours, logo, fonts, theme file──> web ──SQL──> organisations,
-                                                     organisation_logos, organisation_fonts
+                                                     organisation_logos, organisation_fonts,
+                                                     organisation_instruction
 visitor ──GET /o/{slug}/theme.css, /logo, /font/{role}──> web (organisation data, no PII)
+visitor ──GET /o/{slug}/instruction/{locale}/{kind}──> web (the test call's video, captions, text)
 visitor browser ──fetch same page (?day=)──> web   (calendar.js, same origin, no new data)
 ```
 
@@ -638,7 +641,8 @@ audited with keys only (`<calendar>:holiday.add`, `calendars`, `holiday.open`).
 ## Updates from the admin portal (ADR 0029)
 
 ```
-worker ──GET releases?per_page=30; the channel is applied in the domain (ADR 0059, 0067;
+worker ──GET releases?per_page=100&page=N (≤ 10 pages, newest by version); the channel is
+        applied in the domain (ADR 0059, 0067;
         no data sent; optional read-only token)──> api.github.com
         <── tag, release page, publication time, notes ── stored in release_checks and
             release_listing (notes as PR titles and numbers only; authors stripped, ADR 0067)

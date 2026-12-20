@@ -36,6 +36,7 @@ CONFIGURATION_TABLES = frozenset(
         "organisation_contacts",
         "organisation_fonts",
         "organisation_holiday_calendars",
+        "organisation_instruction",
         "organisation_logos",
         "organisation_origins",
         "organisation_settings",

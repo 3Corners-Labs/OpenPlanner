@@ -21,6 +21,7 @@ from app.adapters.db.models import (
     OrganisationContactsRow,
     OrganisationFontRow,
     OrganisationHolidayCalendarRow,
+    OrganisationInstructionRow,
     OrganisationLogoRow,
     OrganisationOriginRow,
     OrganisationRow,
@@ -39,11 +40,13 @@ from app.domain.configuration_v1 import FORMATS, V1
 from app.domain.configuration_values import Binary, Value
 from app.domain.contacts import ContactBlock, ContactKind, ContactOption
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.instruction import InstructionFile, InstructionKind
 from app.domain.settings_registry import BY_KEY
 from tests.fakes.woff2 import make_woff2
 from tests.support.config_changes import planned
 from tests.support.configuration import allow
 from tests.support.images import png
+from tests.support.instruction import TRANSCRIPT, VTT
 
 PNG = png(metadata=False)
 FONT = make_woff2(1)
@@ -564,6 +567,66 @@ async def test_a_logo_without_a_file_is_refused(session: AsyncSession) -> None:
             session,
             change("organisation_logo", ChangeAction.CREATE, (), ("acme",), {"data": "text"}),
         )
+
+
+async def test_instruction_files_are_set_replaced_and_removed_with_their_digests(
+    session: AsyncSession,
+) -> None:
+    await seed(session)
+    captions = InstructionFile("nl", InstructionKind.CAPTIONS, "text/vtt", VTT)
+
+    await apply(
+        session,
+        change(
+            "organisation_instruction",
+            ChangeAction.CREATE,
+            ("nl", "captions"),
+            ("acme", "nl", "captions"),
+            {"data": Binary("text/vtt", VTT)},
+        ),
+        change(
+            "organisation_instruction",
+            ChangeAction.CREATE,
+            ("en", "transcript"),
+            ("acme", "en", "transcript"),
+            {"data": Binary("text/plain", TRANSCRIPT)},
+        ),
+    )
+    read = (await read_organisations(session, None))["acme"].children["instruction"]
+    assert {e.key: e.fields["data"] for e in read} == {
+        ("nl", "captions"): Binary("text/vtt", VTT),
+        ("en", "transcript"): Binary("text/plain", TRANSCRIPT),
+    }
+    first = await session.scalar(
+        select(OrganisationInstructionRow.digest).where(OrganisationInstructionRow.locale == "nl")
+    )
+    assert first == captions.digest
+
+    await apply(
+        session,
+        change(
+            "organisation_instruction",
+            ChangeAction.UPDATE,
+            ("nl", "captions"),
+            ("acme", "nl", "captions"),
+            {"data": Binary("text/vtt", VTT + b"\n00:03.000 --> 00:04.000\nDag\n")},
+            ("data",),
+        ),
+        change(
+            "organisation_instruction",
+            ChangeAction.DELETE,
+            ("en", "transcript"),
+            ("acme", "en", "transcript"),
+            {},
+        ),
+    )
+    second = await session.scalars(
+        select(OrganisationInstructionRow.digest).where(OrganisationInstructionRow.locale == "nl")
+    )
+    assert len(replaced := list(second)) == 1  # replaced, not added twice
+    assert replaced != [captions.digest]
+    remaining = (await read_organisations(session, None))["acme"].children["instruction"]
+    assert [e.key for e in remaining] == [("nl", "captions")]
 
 
 async def test_fonts_are_set_replaced_and_removed_with_their_digests(session: AsyncSession) -> None:

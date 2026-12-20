@@ -9,6 +9,7 @@ from app.adapters.db.engine import create_engine
 from app.adapters.db.uow import SqlUnitOfWork
 from app.config import Settings
 from app.domain.branding import Branding, FontFile, FontRef, FontRole, HeaderStyle, Logo
+from app.domain.instruction import InstructionFile, InstructionKind
 from app.domain.scheduling import Organisation
 from app.domain.theme import Theme
 from app.web.branding import theme_css
@@ -16,6 +17,7 @@ from tests.fakes.clock import FixedClock
 from tests.fakes.woff2 import make_woff2
 from tests.support.app_client import app_client
 from tests.support.domain import NOW
+from tests.support.instruction import MP4, TRANSCRIPT, store_instruction
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x07" * 64
 WOFF2 = make_woff2(7)
@@ -178,3 +180,78 @@ async def test_accent_header_and_logo_only_header(
     assert '<header class="site-header site-header--logo">' in page
     assert f'<img class="site-logo" src="/o/demo/logo?v={logo.digest}" alt="Acme Demo">' in page
     assert "<span>Acme Demo</span>" not in page  # the name is in the alt text, once
+
+
+async def test_the_instruction_files_are_served_with_their_types_and_404_without(
+    site: httpx.AsyncClient, demo_settings: Settings
+) -> None:
+    assert (await site.get("/o/demo/instruction/nl/video")).status_code == 404
+    await store_instruction(demo_settings.database_url)
+
+    video = await site.get("/o/demo/instruction/nl/video")
+    captions = await site.get("/o/demo/instruction/nl/captions")
+    transcript = await site.get("/o/demo/instruction/nl/transcript")
+
+    assert (video.status_code, video.headers["content-type"], video.content) == (
+        200,
+        "video/mp4",
+        MP4,
+    )
+    assert captions.headers["content-type"] == "text/vtt; charset=utf-8"
+    assert transcript.content == TRANSCRIPT
+    assert video.headers["cache-control"] == "public, max-age=3600"
+    assert (await site.get("/o/demo/instruction/en/video")).status_code == 404  # another language
+    assert (await site.get("/o/demo/instruction/nl/poster")).status_code == 404  # unknown kind
+    assert (await site.get("/o/elsewhere/instruction/nl/video")).status_code == 404
+
+
+async def test_the_video_answers_a_range_request_the_way_browsers_need(
+    site: httpx.AsyncClient, demo_settings: Settings
+) -> None:
+    await store_instruction(demo_settings.database_url)
+
+    part = await site.get("/o/demo/instruction/nl/video", headers={"range": "bytes=4-11"})
+    outside = await site.get("/o/demo/instruction/nl/video", headers={"range": "bytes=999999-"})
+
+    assert part.status_code == 206
+    assert part.content == MP4[4:12]
+    assert part.headers["content-range"] == f"bytes 4-11/{len(MP4)}"
+    assert part.headers["accept-ranges"] == "bytes"
+    assert outside.status_code == 416
+
+
+async def test_a_head_request_and_an_absurd_range_header_are_answered_not_failed(
+    site: httpx.AsyncClient, demo_settings: Settings
+) -> None:
+    await store_instruction(demo_settings.database_url)
+
+    head = await site.head("/o/demo/instruction/nl/video")
+    absurd = await site.get(
+        "/o/demo/instruction/nl/video", headers={"range": "bytes=" + "9" * 5000 + "-"}
+    )
+
+    assert head.status_code == 200
+    assert head.content == b""
+    assert head.headers["accept-ranges"] == "bytes"
+    assert absurd.status_code == 200  # the header is not understood: the whole file
+    assert absurd.content == MP4
+
+
+async def test_an_address_naming_a_replaced_file_is_gone_not_served_with_other_bytes(
+    site: httpx.AsyncClient, demo_settings: Settings
+) -> None:
+    await store_instruction(demo_settings.database_url)
+    old = InstructionFile.from_upload("nl", InstructionKind.VIDEO, MP4, 1_000_000).digest
+    assert (await site.get(f"/o/demo/instruction/nl/video?v={old}")).status_code == 200
+
+    replacement = MP4 + b"\x08" * 10
+    await store_instruction(
+        demo_settings.database_url,
+        kinds=(InstructionKind.VIDEO,),
+        parts={InstructionKind.VIDEO: replacement},
+    )
+    new = InstructionFile.from_upload("nl", InstructionKind.VIDEO, replacement, 1_000_000).digest
+
+    assert (await site.get(f"/o/demo/instruction/nl/video?v={old}")).status_code == 404
+    fresh = await site.get(f"/o/demo/instruction/nl/video?v={new}")
+    assert (fresh.status_code, fresh.content) == (200, replacement)
