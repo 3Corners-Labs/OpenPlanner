@@ -112,3 +112,12 @@ def test_the_hours_across_a_clock_change_are_read_on_the_clock_of_each_day() -> 
     assert overlaps(pool, [service], date(2026, 3, 25)) == (
         ServiceOverlap(6, time(9), time(12), 5),
     )  # 29 March 2026 is the spring change
+
+
+def test_zones_a_day_apart_still_meet_at_the_edge_of_the_week() -> None:
+    kiritimati = ZoneInfo("Pacific/Kiritimati")  # UTC+14
+    midway = ZoneInfo("Etc/GMT+12")  # UTC-12
+    pool = PoolStaffing(kiritimati, (block(0, 0, 1),))
+    service = OwnStaffing(5, midway, (block(5, 22, 23),))  # Saturday 22:00 there, Monday 00:00 here
+
+    assert overlaps(pool, [service], MONDAY) == (ServiceOverlap(0, time(0), time(1), 5),)

@@ -23,6 +23,9 @@ from app.domain.pool_staffing import PoolStaffing, window_span
 from app.domain.scheduling import ScheduleRule
 
 _WEEK = 7
+_MARGIN = timedelta(days=2)
+"""Days of a service's schedule read either side of the pool's week: two zones differ by at most
+26 hours, so a service's local date can lie two days off the pool's."""
 
 
 @dataclass(frozen=True)
@@ -106,8 +109,8 @@ def overlaps(
     """Return where the weekly blocks of each service meet the pool's, one row per stretch.
 
     The blocks of both sides are put on the same days as UTC intervals: the pool's for the week
-    from ``today`` in its zone, the service's for a day before to a day after that week in its
-    own. A service in another time zone is compared on the clock, not on the weekday. A block
+    from ``today`` in its zone, the service's for two days before to two days after that week in
+    its own. A service in another time zone is compared on the clock, not on the weekday. A block
     with no units and a block no longer in force are left out; exceptions and holidays are not
     looked at, because the list answers where the plans meet, not what happens on one date.
     """
@@ -115,7 +118,7 @@ def overlaps(
     mine = _spans(pool.rules, zone, today, _WEEK)
     found: set[ServiceOverlap] = set()
     for service in services:
-        theirs = _spans(service.rules, service.timezone, today - timedelta(days=1), _WEEK + 2)
+        theirs = _spans(service.rules, service.timezone, today - _MARGIN, _WEEK + 2 * _MARGIN.days)
         for start, end in mine:
             for other_start, other_end in theirs:
                 lower = max(start, other_start)
