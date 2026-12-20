@@ -34,13 +34,13 @@ from app.adapters.webex_auth import AuthorizedClient
 from app.adapters.webhook_checks import (
     can_list_registrations,
     check_registrations,
+    installation_side,
     run_delivery_test,
-    video_hosts,
     webhook_targets,
 )
 from app.adapters.webhook_selftest import Outcome, deliveries_passed
 from app.admin.authz import AdminContext, RequirePermission, admin_service
-from app.admin.check_audit import TESTED, record_check
+from app.admin.check_audit import LISTED, TESTED, record_check
 from app.admin.forms import raise_refusal, redirect_done
 from app.admin.integration_views import OUTCOME_LABELS
 from app.admin.pages import SameOrigin, admin_moment
@@ -54,6 +54,7 @@ from app.domain.integration_check import (
     IntegrationCheckService,
 )
 from app.domain.ports import Clock
+from app.domain.webex_connection import meeting_hosts
 from app.i18n import BoundGettext
 from app.web.check_labels import (
     AREA_LABELS,
@@ -68,8 +69,6 @@ from app.web.protection import check_limit, limiter
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
 
-LISTED = ("current", "attention")
-"""Audit reasons of the registration check: all current, or something stale or missing."""
 
 Edit = Annotated[
     AdminContext,
@@ -216,9 +215,8 @@ async def run_registrations_check(request: Request, _: SameOrigin, context: Mana
     clock: Clock = request.app.state.clock
     groups = await admin_service(request).groups(context.principal, Permission.INTEGRATIONS_MANAGE)
     listing = await check_registrations(
-        AuthorizedClient(request.app.state.http, wired.tokens),
-        targets,
-        video_hosts(summary.group for summary in groups),
+        installation_side(targets, AuthorizedClient(request.app.state.http, wired.tokens)),
+        meeting_hosts(summary.group for summary in groups),
         ReportStore(request.app.state.engine),
         clock.now(),
     )

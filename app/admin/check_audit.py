@@ -13,6 +13,9 @@ from app.domain.audit import Outcome
 TESTED = ("passed", "failed")
 """Audit reasons of a Service App check and the delivery test: passed, or not."""
 
+LISTED = ("current", "attention")
+"""Audit reasons of a registration check: every registration current, or one needs attention."""
+
 
 async def record_check(
     request: Request,

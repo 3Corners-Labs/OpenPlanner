@@ -30,6 +30,10 @@ the route the identity of the verified body for an event without an identifier o
 paused address (point 9) passes every check above, signature included, and only then is its
 verified event dropped: the answer is 204, the route is not called and nothing is remembered, so a
 redelivery after resuming is handled; a call that would be refused is refused as for any address.
+A verified test event of OpenPlanner's own at an organisation's address (ADR 0131 point 11,
+``is_self_test``) is answered 204 there too and told to the ledger as a test: the route is not
+called, so it is never unknown work for the alert. An unsigned one is refused like any call, and
+the source check comes first, so a list of networks refuses this server's own test as well.
 The caller's address is the one the server derived (``--proxy-headers``), counted by its /64 when
 it is IPv6 (``caller_of``); nothing is read from a forwarded header here.
 
@@ -56,6 +60,7 @@ from app.adapters.webhooks import (
     WXCC_INBOUND,
     ContactCenterWebhook,
     InboundWebhook,
+    is_self_test,
 )
 from app.config import Settings
 from app.domain.contact_center_connection import ContactCenterConnectionService
@@ -63,6 +68,8 @@ from app.domain.inbound_gate import MAX_BODY_BYTES, Refusal, accepts_content_typ
 from app.domain.networks import NetworkList
 from app.domain.ports import Clock
 from app.domain.security_log import WEBHOOK_REJECTED
+from app.domain.webex_connection_service import WebexConnectionService
+from app.domain.webhook_address import WebhookTarget
 from app.domain.webhook_ledger import AddressKey, Delivered
 from app.domain.webhook_overlap import Match, verify_with_overlap
 from app.domain.webhook_replay import body_identity
@@ -171,8 +178,15 @@ class WebhookPaused(Exception):  # noqa: N818 - reads as an outcome, like HTTPEx
     """A verified event for a paused address; the application answers 204 and drops it."""
 
 
+class WebhookTested(Exception):  # noqa: N818 - reads as an outcome, like HTTPException
+    """A verified test event of OpenPlanner's own at an organisation's address: 204, no route."""
+
+
 async def webhook_paused_response(request: Request, exc: Exception) -> Response:
-    """Answer a verified event of a paused address: 204, so the platform keeps its subscription."""
+    """Answer a verified event of a paused address: 204, so the platform keeps its subscription.
+
+    A verified test event (``WebhookTested``) gets the same answer.
+    """
     return Response(status_code=204)
 
 
@@ -365,6 +379,11 @@ def webhook_gate[W: InboundWebhook](
             # Accepted exactly like any other; only a count tells the card the platform has not
             # taken up the new secret yet.
             await note_previous_secret(request, key_of(address))
+        if address.organisation_id is not None and is_self_test(address.inbound, inspected.payload):
+            # Verified under the address's own secret, which this server and the platform hold; it
+            # touches no booking and arms no alert, so a forged one only counts as a test.
+            await note_delivered(request, key_of(address), Delivered.TEST)
+            raise WebhookTested
         if address.paused:
             # Verified, so a stranger cannot get a 204 this way; dropped before any handling.
             log.info("webhook.paused", source=source, organisation=organisation)
@@ -382,6 +401,40 @@ async def webex_address(request: Request) -> Address[InboundWebhook] | Unresolve
     if secrets is None:
         return Unresolved(WEBEX_INBOUND.source)
     return Address(WEBEX_INBOUND, secrets, sources=video_networks(request))
+
+
+async def webex_organisation_address(
+    request: Request, org: str
+) -> Address[InboundWebhook] | Unresolved:
+    """Resolve ``/webhooks/webex/{org}``: an organisation's own address (ADR 0131 point 7).
+
+    It exists once the organisation's Webex connection has its webhook secret; the rule is the
+    connection service's (``webhook_target``). The installation's list of networks for the
+    video platform applies to it; its pause is the connection's (ADR 0124 point 9).
+    """
+    service: WebexConnectionService = request.app.state.webex_connection_service
+    target: WebhookTarget = await service.webhook_target(org)
+    return _own_address(WEBEX_INBOUND, target, video_networks(request))
+
+
+def _own_address[H: InboundWebhook](
+    handling: H, target: WebhookTarget, default_sources: NetworkList
+) -> Address[H] | Unresolved:
+    """Return an organisation's own address from its target, or ``Unresolved`` without one.
+
+    The connection's own list of networks applies when it has one, else ``default_sources``;
+    its pause is the connection's (ADR 0124 point 9).
+    """
+    if not target.found or target.secrets is None:
+        return Unresolved(handling.source, target.organisation)
+    return Address(
+        handling,
+        target.secrets,
+        target.organisation_id,
+        target.organisation,
+        source_list_that_applies(target.allowed_networks, default_sources),
+        paused=not target.inbound_enabled,
+    )
 
 
 async def _installation(
@@ -424,17 +477,7 @@ async def organisation_address(
         return Unresolved(UNKNOWN_SOURCE)
     service: ContactCenterConnectionService = request.app.state.contact_center_connection_service
     target = await service.webhook_target(org, handling.kind)
-    if not target.found or target.secrets is None:
-        return Unresolved(handling.source, target.organisation)
-    sources = source_list_that_applies(target.allowed_networks, contact_center_networks(request))
-    return Address(
-        handling,
-        target.secrets,
-        target.organisation_id,
-        target.organisation,
-        sources,
-        paused=not target.inbound_enabled,
-    )
+    return _own_address(handling, target, contact_center_networks(request))
 
 
 async def messages_address(
@@ -451,14 +494,4 @@ async def messages_address(
         return Unresolved(UNKNOWN_SOURCE)
     service: ContactCenterConnectionService = request.app.state.contact_center_connection_service
     target = await service.message_target(org, handling.kind)
-    if not target.found or target.secrets is None:
-        return Unresolved(handling.source, target.organisation)
-    sources = source_list_that_applies(target.allowed_networks, contact_center_networks(request))
-    return Address(
-        handling,
-        target.secrets,
-        target.organisation_id,
-        target.organisation,
-        sources,
-        paused=not target.inbound_enabled,
-    )
+    return _own_address(handling, target, contact_center_networks(request))
