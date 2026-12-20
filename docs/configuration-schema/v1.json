@@ -569,6 +569,26 @@
             }
           ]
         },
+        "embedded_call_webex_option": {
+          "allOf": [
+            {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "hidden",
+                    "on_failure",
+                    "always"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          ],
+          "description": "What the call page offers next to the call; none: as the service."
+        },
         "handling_action": {
           "oneOf": [
             {
@@ -606,6 +626,26 @@
               "type": "null"
             }
           ]
+        },
+        "join_client": {
+          "allOf": [
+            {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "browser",
+                    "choice",
+                    "embedded"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          ],
+          "description": "How a participant of this video flow joins; none: as the service."
         },
         "labels": {
           "allOf": [
@@ -667,6 +707,25 @@
             }
           ],
           "description": "Subject code to the extra skill codes that subject requires."
+        },
+        "task_kind": {
+          "allOf": [
+            {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "form",
+                    "conversation"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          ],
+          "description": "The kind of contact-center task; none: as the service's routing."
         }
       },
       "additionalProperties": false,

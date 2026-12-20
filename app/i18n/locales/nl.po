@@ -14041,6 +14041,36 @@ msgstr "Deze flow verdeelt naar de eigen wachtrij, maar deze dienst heeft geen e
 msgid "admin.flows.reason.video_host_missing"
 msgstr "Deze flow is een videogesprek, maar deze dienst heeft geen Webex-host, dus voor de afspraken kan geen meeting worden gemaakt. Vul de Webex-host in bij de instellingen van de dienst."
 
+msgid "admin.flows.call_legend"
+msgstr "Het gesprek"
+
+msgid "admin.flows.call_hint"
+msgstr "Alleen voor een videogesprek. Elke keuze begint als 'zoals de dienst': de flow volgt dan de instellingen van de dienst, ook als die later veranderen. Een afspraak houdt wat de revisie zegt waaronder hij is geboekt."
+
+msgid "admin.flows.as_service"
+msgstr "Zoals de dienst ({value})"
+
+msgid "admin.flows.join_client_hint"
+msgstr "Hoe de deelnemer van deze flow in het gesprek komt. 'In de eigen pagina van de organisatie' kan alleen nieuw worden gekozen als de dienst het ook zou kunnen: de platformschakelaar staat aan en de controle van de Service App heeft een gast aangemaakt."
+
+msgid "admin.flows.webex_option_hint"
+msgstr "Geldt als de deelnemer van deze flow de eigen pagina van de organisatie krijgt. De deelnemer ziet naast onze gesprekspagina een weg naar de webversie van Webex: nooit, alleen als de pagina het gesprek niet kan geven, of altijd."
+
+msgid "admin.flows.task_kind_hint"
+msgstr "Welk soort taak een verzoek van deze flow in het contactcenter wordt. Een gesprek met chat vraagt de eigen pagina van de organisatie, gekozen voor deze flow of voor de dienst, want alleen die pagina toont de chat."
+
+msgid "admin.flows.summary.as_service"
+msgstr "Zoals de dienst"
+
+msgid "admin.flows.error.conversation_without_call_page"
+msgstr "Een gesprek met chat vraagt de eigen pagina van de organisatie: kies die als weg naar het gesprek voor deze flow of voor de dienst, of kies een formulier."
+
+msgid "admin.flows.reason.conversation_without_call_page"
+msgstr "Deze flow maakt een gesprek met chat in het contactcenter, maar de deelnemer krijgt niet de eigen pagina van de organisatie, de enige plek die de chat toont. Kies de eigen pagina voor de flow of de dienst, of een formulier."
+
+msgid "admin.flows.reason.task_kind_not_carried"
+msgstr "Het contactcenter van deze dienst kan dit soort taak niet aannemen. Kies een ander soort, of zoals de dienst."
+
 msgid "admin.flows.summary.none"
 msgstr "Niet ingesteld"
 

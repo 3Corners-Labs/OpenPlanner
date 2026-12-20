@@ -109,6 +109,15 @@
       {{ select_input(dispatch_select) }}
       {{ select_input(completion_select) }}
     </div>
+    {% if call_selects %}
+    <fieldset class="field choice" id="call-choices" aria-describedby="call-choices-hint">
+      <legend>{{ _("admin.flows.call_legend") }}</legend>
+      <p class="hint" id="call-choices-hint">{{ _("admin.flows.call_hint") }}</p>
+      <div class="form-grid form-grid--single">
+        {% for s in call_selects %}{{ select_input(s) }}{% endfor %}
+      </div>
+    </fieldset>
+    {% endif %}
     <fieldset class="field choice" id="data">
       <legend>{{ _("admin.flows.data_legend") }}</legend>
       <p class="hint" id="data-hint">{{ _("admin.flows.data_hint") }}</p>

@@ -58,6 +58,11 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from itertools import count
 
+from app.domain.call_client import (
+    DEFAULT_JOIN_CLIENT,
+    check_flow_task_kind,
+    newly_embedded,
+)
 from app.domain.capacity import (
     CapacityPool,
     PoolMode,
@@ -100,6 +105,7 @@ from app.domain.flow_readiness import (
 )
 from app.domain.routing_codec import routing_from_json
 from app.domain.scheduling import DispatchKind as GroupDispatchKind
+from app.domain.scheduling import JoinClient
 from app.domain.service_flows import (
     FlowRevision,
     FlowState,
@@ -185,6 +191,9 @@ class _World:
             the dataclass default, the contact center, and is not in it.
         video_hosts: The slugs of the groups with a video host (``video_host_email`` set,
             ``Group.video_enabled``, ADR 0121 row 36).
+        clients: The client of every group whose ``join_client`` is set, by slug; a group
+            without it has the default client (ADR 0123 step 12: a flow's own conversation
+            needs ``embedded``, its own or its service's).
     """
 
     organisations: Mapping[str, int]
@@ -198,6 +207,11 @@ class _World:
     carriers: Mapping[str, ContactCenterCapabilities] = field(default_factory=dict)
     own_queues: frozenset[str] = frozenset()
     video_hosts: frozenset[str] = frozenset()
+    clients: Mapping[str, JoinClient] = field(default_factory=dict)
+
+    def client(self, group: str) -> JoinClient:
+        """Return the client of ``group``; the default client when it has none (or is unknown)."""
+        return self.clients.get(group, DEFAULT_JOIN_CLIENT)
 
     @property
     def skills_by_id(self) -> dict[int, Skill]:
@@ -264,6 +278,7 @@ def _read_world(root: Entity, descriptors: Mapping[str, ProviderDescriptor]) -> 
     carriers: dict[str, ContactCenterCapabilities] = {}
     own_queues: set[str] = set()
     video_hosts: set[str] = set()
+    clients: dict[str, JoinClient] = {}
     for address, group in walk(root, GROUP_KIND):
         groups[address[1]] = next(ids)
         group_organisation[address[1]] = address[0]
@@ -279,6 +294,8 @@ def _read_world(root: Entity, descriptors: Mapping[str, ProviderDescriptor]) -> 
             own_queues.add(address[1])
         if group.fields.get("video_host_email"):
             video_hosts.add(address[1])
+        if (client := _client(group.fields.get("join_client"))) is not None:
+            clients[address[1]] = client
     world = _World(
         organisations,
         groups,
@@ -291,6 +308,7 @@ def _read_world(root: Entity, descriptors: Mapping[str, ProviderDescriptor]) -> 
         carriers,
         frozenset(own_queues),
         frozenset(video_hosts),
+        clients,
     )
     pools: dict[tuple[str, str], CapacityPool] = {}
     legacy: dict[str, CapacityPool] = {}
@@ -691,12 +709,42 @@ def _check_revision(
             check_legacy_shape(
                 address[2], built, run.pool_for(address, entity.fields), flow.group_id
             )
+        _check_call(run, address, built)
         if _published_at(entity) is not None:
             _check_publication(run, address, number, built)
         else:
             _check_draft(run, address, built, flow)
     except DomainError as error:
         yield _refusal(_revision_path(address, number), error)
+
+
+def _check_call(run: _Run, address: Address, built: FlowRevision) -> None:
+    """Check a revision's own choices of the call as the flow editor does (ADR 0123 step 12).
+
+    A conversation of its own needs the call page: the flow's client, or its service's in the
+    resulting tree, is ``embedded`` (``check_flow_task_kind``). Choosing ``embedded`` afresh
+    (``newly_embedded``, against the stored flow's draft, else its current revision; a restored
+    flow has nothing to keep) needs the platform switch on, as for a service
+    (``configuration_v1_group``); the guest check that counts for the organisation is read per
+    organisation by the service once the plan stands (``ConfigurationDocumentService._outside``).
+
+    Raises:
+        DomainError: ``invalid_configuration`` naming ``task_kind`` or ``join_client``.
+    """
+    check_flow_task_kind(run.world.client(address[1]), built)
+    stored = run.stored(address)
+    base = (stored.draft or stored.current) if stored is not None else None
+    switch = run.resolution.context.settings.get("embedded_call_enabled") is True
+    if newly_embedded(built.join_client, base) and not switch:
+        raise DomainError(ErrorCode.INVALID_CONFIGURATION, "join_client")
+
+
+def _client(value: Value) -> JoinClient | None:
+    """Return the client a group's ``join_client`` names, ``None`` for none or an unknown one."""
+    try:
+        return JoinClient(str(value)) if value is not None else None
+    except ValueError:
+        return None
 
 
 def _check_references(
@@ -807,6 +855,7 @@ def _check_publication(run: _Run, address: Address, number: int, built: FlowRevi
                 carrier=run.world.carriers.get(address[1]),
                 own_queue=address[1] in run.world.own_queues,
                 video_host=address[1] in run.world.video_hosts,
+                service_client=run.world.client(address[1]),
             )
         )
 
@@ -838,6 +887,7 @@ def _check_state(run: _Run, address: Address, built: ServiceFlow) -> Iterator[Re
             carrier=run.world.carriers.get(address[1]),
             own_queue=address[1] in run.world.own_queues,
             video_host=address[1] in run.world.video_hosts,
+            service_client=run.world.client(address[1]),
         )
         if not can_activate(items):
             for item in items:

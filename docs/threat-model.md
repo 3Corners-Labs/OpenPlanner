@@ -1295,6 +1295,28 @@ privacy address typed by an organisation admin (or the environment), and the gro
 
 What an attack on this flow leaves in the log: a request without a session is the one `token.rejected` security event of the link, a cross-site post the `request.rejected` event, a denial for a manager of another group the authorisation event, and a successful change of the task kind or the privacy address is an audit event with field names and never a value. A request for a service that did not choose the page, or while the switch is off, leaves no event.
 
+## Flow: a video flow's own choices of the call (ADR 0123 step 12)
+
+A new video flow (ADR 0121) may choose, on its revision, its own `join_client`, its own
+`embedded_call_webex_option` and, when it dispatches to the contact center, its own `task_kind`;
+empty is "as the service". The one reader, `app/domain/call_client.py`, takes the booking's
+revision first and its service's value second, so a booking keeps the choices of the revision it
+was made under. Inputs from outside: the flow editor's three selects and a configuration document's
+three revision fields.
+
+| Abuse case | Control | Test |
+|---|---|---|
+| A flow gets the call page past the gate of its service (the platform switch off, or no guest minted by the check that counts for the organisation) | The flow editor and a configuration document ask the same two questions as for a service when a revision chooses `embedded` afresh (`newly_embedded`, `embedded_blocker`, `GuestChecks.of`); keeping a held choice is no new choice in the editor, and a document asks again for every revision that names `embedded`; the platform switch stays the kill switch at runtime | `tests/admin/test_flow_call_choices.py::test_a_flow_chooses_the_call_page_only_where_its_service_could`, `tests/domain/test_configuration_document_service.py::test_a_flow_of_its_own_gets_the_call_page_only_where_its_service_could`, `tests/domain/test_flow_call_choices.py::test_the_import_refuses_what_the_flow_editor_refuses`, `::test_a_flows_embedded_overrides_a_browser_service_and_the_reverse` |
+| A flow's conversation task is sent for a booking that does not use the call page, so its chat reaches nobody | `check_flow_task_kind` refuses a conversation of its own without an effective `embedded` client in the editor, the import and the readiness checklist; at runtime `task_kind_in_force` still asks `uses_call_page` for the booking's revision | `tests/admin/test_flow_call_choices.py::test_a_flows_conversation_is_refused_without_the_call_page`, `tests/domain/test_flow_call_choices.py::test_a_flows_conversation_needs_the_call_page_its_own_or_its_services`, `::test_a_flow_that_redirects_makes_a_form_of_its_services_conversation`, `::test_readiness_names_a_conversation_without_the_call_page` |
+| A booking changes its kind of task or its way in when the flow gets a new revision | The reader takes the revision the booking was recorded under (`booking_revision`), never the flow's current one | `tests/domain/test_flow_call_choices.py::test_a_request_keeps_the_task_kind_of_its_revision_after_a_new_one_changes_it` |
+| A crafted post or document sets a value that is not offered, or sets the choices on a flow that is not a video call | The revision refuses each of the three on any other kind and on a legacy flow (`invalid_configuration` naming the field), a task kind without the contact center too; the selects accept their values only; the columns carry checks | `tests/domain/test_flow_call_choices.py::test_the_choices_of_the_call_are_a_video_flows_alone`, `::test_the_import_takes_an_option_of_its_own_and_refuses_an_unknown_kind`, `tests/test_migration_flow_call_choices.py::test_the_checks_accept_only_the_values_of_the_service` |
+
+What an attack on this flow leaves in the log: a saved draft is the flow's audit event with codes
+only, as before; a refused form is a field error with no audit event. Not covered, said plainly:
+the group check mints its guest for groups that hold `embedded` on the service only, so a flow that
+holds it on a service that does not has no daily guest finding of its own (the check that counts
+for the organisation still stops new choices).
+
 ## Flow: the staff member's name on the participant's call page (ADR 0123 step 5c)
 
 The participant sees who they talk to, and the staff member must not be findable by their account

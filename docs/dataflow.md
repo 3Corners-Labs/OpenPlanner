@@ -335,6 +335,7 @@ web ──HTTPS──> WxCC Task Messages v2 (mediaType customMessaging), for ea
 | Data item | Where | Source | Retention | Leaves the system |
 |---|---|---|---|---|
 | The routing's task kind | `group_contact_center.task_kind` | the group's settings | until changed; no personal data | no |
+| A video flow's own task kind, client and option (ADR 0123 step 12) | `flow_revisions.task_kind`, `.join_client`, `.embedded_call_webex_option` (empty: as the service) | the flow editor or a configuration document | with the revision; no personal data | no |
 | The kind a task was created with | `bookings.contact_center_task_kind` | the dispatch | with the booking row; a kind is no personal data and is not purged | no |
 | The first message | not stored: composed at dispatch from the catalogue and the allowed fields | the booking | not kept by OpenPlanner | to WxCC, as the conversation's first text (no other field of the booking: no surname, address, phone number, form answer or note) |
 | A participant's later message (step 7c) | `call_messages.message_text`, stored when the page sends it (`POST /b/m/{ref}/call/chat`), before it is handed to WxCC | the participant | with the booking's purge (see the chat below) | to WxCC as the text of an appended message |
@@ -366,7 +367,8 @@ web  ──verified, matched to the booking by the task id──> call_messages 
 For a participant who joins in the organisation's own call page, our server asks the video
 platform for a guest token on the click that joins. Nothing is sent before the click, and the
 endpoint exists only while the platform switch `embedded_call_enabled` is on and only for a
-booking of a service that chose the page (`join_client = embedded`, step 6a). For every other
+booking of a service that chose the page (`join_client = embedded`, step 6a), or made under a
+video flow revision that chose it itself (step 12). For every other
 service the participant's way to the video platform is the redirect `/join/go` of ADR 0075, and
 for an embedded service that redirect stays closed (it leads back to the call page) unless the
 service's `embedded_call_webex_option` is `on_failure` or `always` (its own value, else the

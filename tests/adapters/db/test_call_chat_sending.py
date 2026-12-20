@@ -76,7 +76,7 @@ class Setup:
     ) -> CallMessage | ChatRefusal:
         booking, group = await self.booking()
         return await self.service.send(
-            booking, group, text, client_id, max_chars=max_chars, per_minute=per_minute
+            booking, group, text, client_id, flow=None, max_chars=max_chars, per_minute=per_minute
         )
 
     async def read(self, since: int = 0, waiting: list[int] | None = None) -> ChatRead:  # noqa: ANN201
@@ -120,7 +120,7 @@ async def _make(engine: AsyncEngine, task_kind: TaskKind = TaskKind.CONVERSATION
     page = [True]
     service = CallChatService(
         uow,
-        lambda _: page[0],
+        lambda _, flow=None: page[0],
         lambda: DispatcherChoice(webex_cc(dispatcher)),
         clock,
     )
@@ -274,10 +274,14 @@ async def test_a_platform_that_cannot_be_reached_keeps_nothing_and_the_retry_is_
 async def test_without_a_dispatcher_for_the_platform_nothing_is_kept(engine: AsyncEngine) -> None:
     made = await _make(engine)
     uow = SqlUnitOfWork(engine)
-    service = CallChatService(uow, lambda _: True, lambda: DispatcherChoice({}), made.clock)
+    service = CallChatService(
+        uow, lambda _, flow=None: True, lambda: DispatcherChoice({}), made.clock
+    )
     booking, group = await made.booking()
 
-    outcome = await service.send(booking, group, WORDS, ID, max_chars=1000, per_minute=20)
+    outcome = await service.send(
+        booking, group, WORDS, ID, flow=None, max_chars=1000, per_minute=20
+    )
 
     assert outcome is ChatRefusal.UNAVAILABLE
     assert await made.stored() == []

@@ -126,6 +126,34 @@ For now that can only be the own queue; the contact center is in the list with *
 For now that can only be by the operator; completion by an event from the provider is in the list
 with *(to follow)*.
 
+<!-- field: join_client -->
+#### How the participant joins the call
+
+Only for a video flow, and shown once the contact channel *Video call* is saved. The first choice,
+*As the service*, follows the service's own setting (Settings, Video), also when that changes
+later; the service's current value is in brackets. A flow can also choose for itself: directly in
+the browser, through Webex's own choice page, or in the organisation's own page. The own page can
+be chosen afresh only where the service could choose it: the platform switch for the call page is
+on and the Service App check that counts for the organisation minted a guest. A flow that already
+has it keeps it. An appointment keeps the choice of the revision it was booked under; a new
+revision changes new appointments only.
+
+<!-- field: embedded_call_webex_option -->
+#### Way into Webex next to our page
+
+Only for a video flow. Whether a participant who gets the organisation's own page is also shown a
+way into Webex's web version: never, only when the page cannot give the call, or always. *As the
+service* follows the service's choice, which itself may follow the organisation's.
+
+<!-- field: task_kind -->
+#### Kind of task in the contact center
+
+Only for a video flow whose requests go to the contact center. *As the service* follows the kind
+on the service's contact-center settings. A *conversation* shows a chat beside the call, so it can
+be saved only when the participant gets the organisation's own page, chosen for this flow or for
+the service; otherwise the form refuses it with a sentence, and the checklist says so if the
+service's choice changes later. A request keeps the kind of the revision it was made under.
+
 <!-- field: collects_email -->
 #### Which data do you ask for?
 

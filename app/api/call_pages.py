@@ -95,6 +95,7 @@ from app.domain.guest_access import GUEST_TERM_KEY, DisplayNameMode
 from app.domain.participant_links import PublicRef
 from app.domain.privacy_statement import privacy_link
 from app.domain.scheduling import Group
+from app.domain.service_flows import FlowRevision
 from app.domain.services import BookingDetails, BookingService
 from app.domain.trial_call_service import TrialCallService, TrialView
 from app.web.contact_labels import contact_service, contact_view
@@ -128,6 +129,7 @@ async def _page_context(
     locale: RequestLocale,
     current: Settings,
     group: Group,
+    flow: FlowRevision | None,
     public_ref: str,
     *,
     slot: str,
@@ -144,9 +146,10 @@ async def _page_context(
     The two pages are one template (ADR 0136). The test call has no meeting: no token, no staff
     address, no SDK file and no way into the platform, and it shows the echo test in the place of
     the button that joins. ``back_text`` is the catalogue key of the back link's words, which
-    must say where it leads. Everything the browser may see is decided here.
+    must say where it leads. ``flow`` is the booking's flow revision, whose own option goes
+    first (ADR 0123 step 12). Everything the browser may see is decided here.
     """
-    offer = other_way_offer(group, current.embedded_call_webex_option)
+    offer = other_way_offer(group, current.embedded_call_webex_option, flow)
     sdk: VendoredFile = request.app.state.call_sdk
     sdk_file = None if test_call else sdk.offer()
     sdk_src = ""
@@ -211,6 +214,7 @@ async def call_page(request: Request, public_ref: str) -> HTMLResponse:
         locale,
         current,
         group,
+        details.flow,
         public_ref,
         slot=slot_label(booking.start, booking.end, group, locale),
         token_url=f"/b/m/{public_ref}/call/token",
@@ -254,7 +258,11 @@ async def call_token(request: Request, public_ref: str, _: SameOrigin) -> Respon
 def _chat_url(request: Request, details: BookingDetails, public_ref: str) -> str:
     """Return the address of the booking's chat, or nothing when the booking has none."""
     chat: CallChatService = request.app.state.call_chat_service
-    return f"/b/m/{public_ref}/call/chat" if chat.has_chat(details.booking, details.group) else ""
+    return (
+        f"/b/m/{public_ref}/call/chat"
+        if chat.has_chat(details.booking, details.group, details.flow)
+        else ""
+    )
 
 
 def _guest_term(request: Request, group: Group) -> str:
@@ -342,6 +350,7 @@ async def trial_call_page(request: Request, public_ref: str) -> Response:
         locale,
         current,
         view.group,
+        view.flow,
         public_ref,
         slot="",
         token_url=NOTHING_TO_JOIN,

@@ -16,11 +16,12 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from app.domain import service_flows as flows
+from app.domain.call_client import conversation_allowed
 from app.domain.capacity import CapacityPool, guarantees, unguaranteed
 from app.domain.contact_center import ContactCenterCapabilities
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.routing import validate_labels
-from app.domain.scheduling import valid_slot_minutes
+from app.domain.scheduling import JoinClient, valid_slot_minutes
 from app.domain.service_flows import (
     COMBINATIONS,
     CompletionPolicy,
@@ -96,6 +97,13 @@ class ReadinessReason(StrEnum):
     """A new video flow, but its service has no video host (``Group.video_enabled``): no meeting
     could be made for its bookings and the participant could never become ready by joining
     (media presence, ADR 0121 row 36)."""
+    TASK_KIND_NOT_CARRIED = "task_kind_not_carried"
+    """The flow's own task kind is one the service's contact-center platform does not carry
+    (``ContactCenterCapabilities.carries_task``, ADR 0123 step 12)."""
+    CONVERSATION_WITHOUT_CALL_PAGE = "conversation_without_call_page"
+    """The flow's own task kind is ``conversation``, but its participant would not get the call
+    page: neither the flow's client nor its service's is ``embedded`` (ADR 0123 point 8,
+    ``app.domain.call_client.check_flow_task_kind``)."""
     OWN_QUEUE_MISSING = "own_queue_missing"
     """The flow dispatches to the own queue, but its service has none (``Group.has_own_queue``):
     nobody could claim its work and the watchdog would expire it (product owner, 2026-11-15)."""
@@ -219,17 +227,24 @@ def _carrier_reason(
         return ReadinessReason.CONTACT_CENTER_MISSING
     if not carrier.carries(kind):
         return ReadinessReason.INTERACTION_NOT_CARRIED
+    if revision.task_kind is not None and not carrier.carries_task(revision.task_kind):
+        return ReadinessReason.TASK_KIND_NOT_CARRIED
     return None
 
 
 def _dispatch_reason(
-    revision: FlowRevision, carrier: ContactCenterCapabilities | None, video_host: bool
+    revision: FlowRevision,
+    carrier: ContactCenterCapabilities | None,
+    video_host: bool,
+    service_client: JoinClient,
 ) -> ReadinessReason | None:
     """Return why the dispatch check fails, if it does.
 
     What the administrator can fix comes before what follows in a later version: a contact
-    center that cannot take the work, or a video flow on a service without a video host
-    (``video_host``, ADR 0121 row 36), is named before ``not_built_yet``.
+    center that cannot take the work, a flow's own conversation without the call page
+    (``service_client`` is the service's own client, ADR 0123 step 12), or a video flow on a
+    service without a video host (``video_host``, ADR 0121 row 36), is named before
+    ``not_built_yet``.
     """
     kind = revision.interaction_kind
     if kind is None:
@@ -241,6 +256,8 @@ def _dispatch_reason(
         return ReadinessReason.ACTION_NOT_ALLOWED
     if (reason := _carrier_reason(revision, kind, carrier)) is not None:
         return reason
+    if not conversation_allowed(service_client, revision):
+        return ReadinessReason.CONVERSATION_WITHOUT_CALL_PAGE
     if not revision.legacy and kind is InteractionKind.VIDEO and not video_host:
         return ReadinessReason.VIDEO_HOST_MISSING
     if not revision.legacy and (
@@ -327,6 +344,7 @@ def readiness(
     carrier: ContactCenterCapabilities | None = None,
     own_queue: bool,
     video_host: bool,
+    service_client: JoinClient = JoinClient.BROWSER,
 ) -> tuple[ReadinessItem, ...]:
     """Return the seven checklist items, in order, for activating ``revision``.
 
@@ -339,7 +357,11 @@ def readiness(
     non-legacy own-queue revision reads it, once the rollback gate is open), ``video_host``
     whether the service has a video host (``Group.video_enabled``; only a non-legacy video
     revision reads it, ADR 0121 row 36). Neither has a default, so no caller can forget them.
-    Values outside the ``BUILT_*`` constants fail for a non-legacy revision.
+    ``service_client`` is the service's own ``join_client``, which a flow's own conversation
+    needs to be ``embedded`` when the flow has no client of its own (ADR 0123 step 12); its
+    default, the default client, fails such a flow, so a caller that forgets it refuses rather
+    than lets a chat through that no page can show. Values outside the ``BUILT_*`` constants
+    fail for a non-legacy revision.
     """
     return (
         _item(ReadinessCheck.DATA, _data_reason(revision)),
@@ -348,7 +370,10 @@ def readiness(
             ReadinessCheck.SKILLS,
             _skills_reason(revision, pool, offered_subjects, coded_skills, carrier),
         ),
-        _item(ReadinessCheck.DISPATCH, _dispatch_reason(revision, carrier, video_host)),
+        _item(
+            ReadinessCheck.DISPATCH,
+            _dispatch_reason(revision, carrier, video_host, service_client),
+        ),
         _item(ReadinessCheck.COMPLETION, _completion_reason(revision)),
         _item(ReadinessCheck.RETENTION, _retention_reason(revision)),
         _item(ReadinessCheck.ROLLBACK, _rollback_reason(revision, own_queue)),

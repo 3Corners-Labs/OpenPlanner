@@ -31,7 +31,7 @@ from app.domain.configuration_plan import Plan, plan_document
 from app.domain.configuration_schema import Format
 from app.domain.configuration_tree import Entity, any_field
 from app.domain.configuration_v1 import FORMATS, V1
-from app.domain.configuration_v1_names import GROUP_KIND
+from app.domain.configuration_v1_names import FLOW_REVISION_KIND, GROUP_KIND
 from app.domain.configuration_values import Json, Sealed
 from app.domain.configuration_visibility import visible_to
 from app.domain.contact_center_dispatch import ContactCenterAvailable
@@ -139,7 +139,7 @@ class _OutsideRule:
     """A rule of ``ConfigurationDocumentService._outside``: read once per organisation of a plan.
 
     Attributes:
-        applies: Whether a group's change is one the rule looks at.
+        applies: Whether a change (of any kind) is one the rule looks at.
         allows: Whether the organisation (by id; ``None`` when not stored yet) allows it.
         code: The refusal's code.
         field: The field the refusal names.
@@ -154,20 +154,25 @@ class _OutsideRule:
 def _switches_to_contact_center(change: Change) -> bool:
     """Whether a group's change switches it to the contact center; a new group needs nothing."""
     return (
-        change.action is ChangeAction.UPDATE
+        change.kind == GROUP_KIND
+        and change.action is ChangeAction.UPDATE
         and "dispatch_kind" in change.fields
         and change.values.get("dispatch_kind") == DispatchKind.CONTACT_CENTER.value
     )
 
 
 def _chooses_embedded(change: Change) -> bool:
-    """Whether a group's change chooses ``embedded`` afresh.
+    """Whether a group's change, or a flow revision's, chooses ``embedded`` afresh.
 
-    A change names only the fields it writes (all given ones on create), so a group that
-    already holds ``embedded`` is no new choice.
+    A change names only the fields it writes (all given ones on create), so a group or a
+    revision that already holds ``embedded`` is no new choice. A flow's own client (ADR 0123
+    step 12) passes the same gate as its service's: a new revision that names ``embedded`` is
+    asked, also when the revision before it held it, which is stricter than the flow editor
+    (that compares with the stored draft) and never lets one through that the editor refuses.
     """
     return (
-        "join_client" in change.fields
+        change.kind in (GROUP_KIND, FLOW_REVISION_KIND)
+        and "join_client" in change.fields
         and change.values.get("join_client") == JoinClient.EMBEDDED.value
     )
 
@@ -523,10 +528,11 @@ class ConfigurationDocumentService:
     async def _outside(self, plan: Plan, organisation: OrganisationOf | None = None) -> Plan:
         """Refuse what the rules that read beyond the snapshot refuse, the settings form's own.
 
-        A group switched to the contact center needs one reachable (ADR 0043 point 1); a group
-        newly set to ``embedded`` needs a guest minted by the Service App check that counts for
-        its organisation (ADR 0123 point 17, ADR 0131 point 4; the platform switch is refused in
-        the plan itself, ``configuration_v1_group``). Each answer is read once per organisation
+        A group switched to the contact center needs one reachable (ADR 0043 point 1); a group or
+        a flow revision (ADR 0123 step 12) newly set to ``embedded`` needs a guest minted by the
+        Service App check that counts for its organisation (ADR 0123 point 17, ADR 0131 point 4;
+        the platform switch is refused in the plan itself, ``configuration_v1_group`` and
+        ``configuration_v1_flow_rules``). Each answer is read once per organisation
         of the plan, and the organisation's id once for all of them. An apply asks again inside
         the write lock (``organisation`` then reads in the locked transaction), so a connection
         that went away, or a check that stopped minting, after the first plan stops the write, as
@@ -542,7 +548,7 @@ class ConfigurationDocumentService:
             answers: dict[str | None, bool] = {}
             for change in plan.changes:
                 slug = change.organisation
-                if change.kind != GROUP_KIND or not rule.applies(change):
+                if not rule.applies(change):
                     continue
                 if slug not in answers:
                     if slug not in ids:
