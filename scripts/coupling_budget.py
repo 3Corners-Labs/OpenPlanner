@@ -13,7 +13,8 @@ Two measures, each deliberately simple, of every public top-level function and c
   its module, or import the module and read the symbol from it. A bare name would match every
   attribute of the same name (``status``, ``key``), so only imports count. This counts files,
   not call sites, so a file that uses the symbol twenty times counts once. A name imported
-  through a package that re-exports it is not counted for the defining module.
+  through a package that re-exports it is not counted for the defining module, and scopes are
+  not followed: a local name equal to an imported module's name reads as that module.
 - ``efferent``: how many different names the symbol's own body calls.
 
 The numbers differ from Graphify's (which counts functions and resolves calls); what matters is
