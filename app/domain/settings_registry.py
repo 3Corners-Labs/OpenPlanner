@@ -82,6 +82,7 @@ class Topic(StrEnum):
     BOOKING_FORM = "booking_form"
     CONFIRMATION = "confirmation"
     PARTICIPANT_LINK = "participant_link"
+    CONTACT_CENTER = "contact_center"
 
 
 PLATFORM_VIEW = Permission.SETTINGS_PLATFORM_VIEW
@@ -447,6 +448,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
         T.SWITCHES,
         "The public root certificate of the proxy's internal authority (ADR 0112). The host's own "
         "certificate and address checks trust it when the file exists; the proxy writes it.",
+    ),
+    S(
+        "contact_center_provisioning_write",
+        K.BOOL,
+        False,
+        _B,
+        T.SWITCHES,
+        "Whether this installation may create objects in an organisation's contact center at all "
+        "(ADR 0132 step 2, Apply). Off: the portal only plans. B: a host decides whether its "
+        "OpenPlanner writes into other systems; off is the safe side.",
     ),
     S(
         "organisation_idps_enabled",
@@ -1131,6 +1142,49 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "mean are hidden. Never below 3 (ADR 0117 point 8).",
         minimum=3,
         maximum=20,
+    ),
+    S(
+        "contact_center_queue_service_level_seconds",
+        K.INT,
+        60,
+        _D,
+        T.CONTACT_CENTER,
+        "The service level threshold of a queue that Apply makes in the organisation's contact "
+        "center (ADR 0132 step 2); an existing queue is never changed.",
+        minimum=1,
+        maximum=3600,
+    ),
+    S(
+        "contact_center_queue_max_wait_seconds",
+        K.INT,
+        3600,
+        _D,
+        T.CONTACT_CENTER,
+        "The longest time in queue of a queue that Apply makes (ADR 0132 step 2).",
+        minimum=60,
+        maximum=86400,
+    ),
+    S(
+        "contact_center_agent_capacity_form",
+        K.INT,
+        1,
+        _D,
+        T.CONTACT_CENTER,
+        "How many work items an agent handles at once, in the multimedia profile Apply makes "
+        "(ADR 0132 step 2).",
+        minimum=1,
+        maximum=5,
+    ),
+    S(
+        "contact_center_agent_capacity_conversation",
+        K.INT,
+        1,
+        _D,
+        T.CONTACT_CENTER,
+        "How many conversations an agent handles at once, in the multimedia profile Apply makes "
+        "(ADR 0132 step 2).",
+        minimum=1,
+        maximum=5,
     ),
     S(
         "reporting_org_min_cell_size",

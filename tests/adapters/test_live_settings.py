@@ -214,6 +214,10 @@ async def test_the_organisation_states_show_the_source() -> None:
         "reporting_wallboard_link_pin_default",
         "reporting_digest_send_hour",
         "reporting_digest_include_numbers",
+        "contact_center_queue_service_level_seconds",
+        "contact_center_queue_max_wait_seconds",
+        "contact_center_agent_capacity_form",
+        "contact_center_agent_capacity_conversation",
     }
     assert (states["time_format"].source, states["time_format"].shown) == ("organisation", "12h")
     assert states["admin_timezone"].source == "default"

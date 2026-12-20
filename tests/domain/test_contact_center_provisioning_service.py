@@ -1,10 +1,13 @@
-"""Planning an organisation's contact center (ADR 0132 step 1): the service."""
+"""Planning and building an organisation's contact center (ADR 0132 steps 1-2): the service."""
+
+from collections.abc import Callable
 
 import pytest
 
 from app.domain.admin import AdminService
 from app.domain.authorization import Scope
 from app.domain.contact_center import (
+    AttributeSpec,
     ContactCenterCapabilities,
     ContactCenterKind,
     ContactCenterRouting,
@@ -13,28 +16,40 @@ from app.domain.contact_center import (
     TaskKind,
 )
 from app.domain.contact_center_provisioning import (
+    ApplyOutcome,
+    ApplyStop,
     Found,
     Inventory,
     ObjectKind,
     ObjectState,
     PlanProblem,
+    ProvisioningValues,
+    Wanted,
+    plan_digest,
 )
-from app.domain.contact_center_provisioning_service import ContactCenterProvisioningService
+from app.domain.contact_center_provisioning_service import (
+    AUDIT_KEY,
+    ContactCenterProvisioningService,
+    PrefixOutcome,
+)
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.ports import IntegrationError
+from app.domain.ports import ContactCenterProvisioning, IntegrationError
 from app.domain.scheduling import DispatchKind
+from app.domain.service_flows import DispatchKind as FlowDispatch
+from app.domain.service_flows import FlowState, ServiceFlow
 from app.domain.skills import Skill
 from tests.fakes.clock import FixedClock
 from tests.fakes.integrations import FakeContactCenterConnections, FakeProvisioning
 from tests.fakes.persistence import InMemoryUnitOfWork
 from tests.support.admin import GROUP_ADMIN, ORG_ADMIN, OUTSIDER, SUPER, two_organisations
 from tests.support.domain import NOW, make_group
+from tests.support.service_flows import revision
 
 WXCC = ContactCenterKind.WEBEX_CC
 DESCRIPTOR = ProviderDescriptor(
     kind=WXCC,
     label_key="admin.contact_center.webex_cc",
-    attributes=(),
+    attributes=(AttributeSpec("channel", 40, False, "admin.field.channel"),),
     routing_value_max_length=100,
     routing_value_label_key="admin.field.routing_value",
     capabilities=ContactCenterCapabilities(
@@ -95,13 +110,45 @@ def adapter() -> FakeProvisioning:
     return FakeProvisioning(Inventory((Found(ObjectKind.TEAM, "DEMO_demo", "demo_demo"),)))
 
 
+VALUES = ProvisioningValues(60, 3600, 1, 2)
+
+
+class Switch:
+    """The installation's write switch, flipped by a test."""
+
+    def __init__(self) -> None:
+        self.on = True
+
+    def __call__(self) -> bool:
+        return self.on
+
+
+@pytest.fixture
+def switch() -> Switch:
+    return Switch()
+
+
+def build(
+    uow: InMemoryUnitOfWork,
+    connections: FakeContactCenterConnections | None,
+    provisioning: Callable[[], ContactCenterProvisioning | None],
+    switch: Callable[[], bool] = lambda: True,
+) -> ContactCenterProvisioningService:
+    clock = FixedClock(NOW)
+    admin = AdminService(uow, clock)
+    return ContactCenterProvisioningService(
+        uow, admin, connections, provisioning, clock, switch, lambda _: VALUES
+    )
+
+
 @pytest.fixture
 def service(
-    uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections, adapter: FakeProvisioning
+    uow: InMemoryUnitOfWork,
+    connections: FakeContactCenterConnections,
+    adapter: FakeProvisioning,
+    switch: Switch,
 ) -> ContactCenterProvisioningService:
-    return ContactCenterProvisioningService(
-        uow, AdminService(uow, FixedClock(NOW)), connections, lambda: adapter
-    )
+    return build(uow, connections, lambda: adapter, switch)
 
 
 async def test_the_plan_asks_for_the_contact_center_groups_and_mapped_skills_only(
@@ -161,13 +208,10 @@ async def test_without_a_connection_of_its_own_nothing_is_read(
 async def test_a_platform_without_provisioning_is_said(
     uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
 ) -> None:
-    admin = AdminService(uow, FixedClock(NOW))
-    for build in (lambda: None, lambda: _Unsupporting()):
-        plan = await ContactCenterProvisioningService(uow, admin, connections, build).plan(
-            SUPER, "demo"
-        )
+    for provisioning in (lambda: None, lambda: _Unsupporting()):
+        plan = await build(uow, connections, provisioning).plan(SUPER, "demo")
         assert plan.problem is PlanProblem.UNSUPPORTED
-    without_store = ContactCenterProvisioningService(uow, admin, None, FakeProvisioning)
+    without_store = build(uow, None, FakeProvisioning)
     assert (await without_store.plan(SUPER, "demo")).problem is PlanProblem.NO_CONNECTION
 
 
@@ -212,3 +256,314 @@ class _Unsupporting(FakeProvisioning):
 
     def supports(self, kind: ContactCenterKind) -> bool:
         return False
+
+
+# The prefix (ADR 0132 point 2) -----------------------------------------------------------------
+
+
+async def test_without_a_stored_prefix_the_card_shows_the_default_unfixed(
+    service: ContactCenterProvisioningService,
+) -> None:
+    view = await service.prefix(SUPER, "demo")
+
+    assert (view.prefix, view.fixed) == ("DEMO", False)
+
+
+async def test_a_valid_prefix_is_stored_audited_and_planned_with(
+    service: ContactCenterProvisioningService, uow: InMemoryUnitOfWork, adapter: FakeProvisioning
+) -> None:
+    assert await service.set_prefix(SUPER, "demo", " ACME_1 ") is PrefixOutcome.SAVED
+
+    assert uow.state.provisioning_prefixes == {1: "ACME_1"}
+    assert uow.state.audit[-1].detail == f"{AUDIT_KEY}.prefix"
+    plan = await service.plan(SUPER, "demo")
+    assert plan.prefix == "ACME_1"
+    assert adapter.asked[-1][0] == "ACME_1"
+
+
+@pytest.mark.parametrize("typed", ["demo", "A", "ACME-DEMO", "X" * 21, ""])
+async def test_a_malformed_prefix_is_refused(
+    service: ContactCenterProvisioningService, uow: InMemoryUnitOfWork, typed: str
+) -> None:
+    assert await service.set_prefix(SUPER, "demo", typed) is PrefixOutcome.INVALID
+    assert uow.state.provisioning_prefixes == {}
+
+
+@pytest.mark.parametrize("typed", ["ANDERE", "ANDERE_X", "AND"])
+async def test_a_prefix_overlapping_another_organisations_is_refused_both_ways(
+    service: ContactCenterProvisioningService, uow: InMemoryUnitOfWork, typed: str
+) -> None:
+    uow.state.provisioning_prefixes[2] = "AND" if typed != "AND" else "AND_X"
+    if typed == "AND":
+        # The other organisation continues the typed one with ``_``.
+        assert await service.set_prefix(SUPER, "demo", "AND") is PrefixOutcome.TAKEN
+        return
+    uow.state.provisioning_prefixes[2] = "ANDERE"
+    assert await service.set_prefix(SUPER, "demo", typed) is PrefixOutcome.TAKEN
+    assert 1 not in uow.state.provisioning_prefixes
+
+
+async def test_a_prefix_that_only_starts_like_another_is_free(
+    service: ContactCenterProvisioningService, uow: InMemoryUnitOfWork
+) -> None:
+    uow.state.provisioning_prefixes[2] = "DEMO"
+
+    assert await service.set_prefix(SUPER, "demo", "DEMOS") is PrefixOutcome.SAVED
+
+
+async def test_the_organisation_may_keep_its_own_prefix_when_saving_again(
+    service: ContactCenterProvisioningService,
+) -> None:
+    assert await service.set_prefix(SUPER, "demo", "ACME") is PrefixOutcome.SAVED
+    assert await service.set_prefix(SUPER, "demo", "ACME") is PrefixOutcome.SAVED
+
+
+async def test_only_the_superuser_may_choose_the_prefix(
+    service: ContactCenterProvisioningService,
+) -> None:
+    for principal in (ORG_ADMIN, GROUP_ADMIN, OUTSIDER):
+        with pytest.raises(DomainError) as refused:
+            await service.set_prefix(principal, "demo", "ACME")
+        assert refused.value.code is ErrorCode.NOT_PERMITTED
+
+
+# Apply (ADR 0132 step 2) ------------------------------------------------------------------------
+
+
+async def shown(service: ContactCenterProvisioningService) -> str:
+    return plan_digest(await service.plan(SUPER, "demo"))
+
+
+async def test_apply_creates_the_missing_objects_records_and_audits_each(
+    service: ContactCenterProvisioningService, uow: InMemoryUnitOfWork, adapter: FakeProvisioning
+) -> None:
+    result = await service.apply(SUPER, "demo", await shown(service))
+
+    assert result.stop is None
+    assert [(line.name, line.outcome) for line in result.lines] == [
+        ("DEMO_intake", ApplyOutcome.CREATED),
+        ("DEMO_inloop", ApplyOutcome.CREATED),
+    ]
+    assert [name for _, name, _ in adapter.created] == ["DEMO_intake", "DEMO_inloop"]
+    assert adapter.values == [VALUES, VALUES]
+    made = uow.state.provisioned[1]
+    assert [(item.kind, item.name, item.platform_id) for item in made] == [
+        (ObjectKind.SKILL, "DEMO_intake", "id-DEMO_intake"),
+        (ObjectKind.TEAM, "DEMO_inloop", "id-DEMO_inloop"),
+    ]
+    assert uow.state.provisioning_prefixes == {1: "DEMO"}
+    details = [event.detail for event in uow.state.audit if AUDIT_KEY in event.detail]
+    assert details == [
+        f"{AUDIT_KEY}.create,kind:skill,name:DEMO_intake,id:id-DEMO_intake,outcome:created",
+        f"{AUDIT_KEY}.create,kind:team,name:DEMO_inloop,id:id-DEMO_inloop,outcome:created",
+    ]
+    assert (await service.prefix(SUPER, "demo")).fixed
+
+
+async def test_after_apply_the_prefix_can_no_longer_change(
+    service: ContactCenterProvisioningService,
+) -> None:
+    await service.apply(SUPER, "demo", await shown(service))
+
+    assert await service.set_prefix(SUPER, "demo", "ACME") is PrefixOutcome.FIXED
+
+
+async def test_with_the_switch_off_apply_makes_nothing_and_does_not_ask_the_tenant(
+    service: ContactCenterProvisioningService,
+    adapter: FakeProvisioning,
+    switch: Switch,
+    uow: InMemoryUnitOfWork,
+) -> None:
+    digest = await shown(service)
+    adapter.read.clear()
+    switch.on = False
+
+    result = await service.apply(SUPER, "demo", digest)
+
+    assert result.stop is ApplyStop.DISABLED
+    assert adapter.read == []
+    assert adapter.created == []
+    assert uow.state.provisioning_prefixes == {}
+    assert not service.writes_allowed
+
+
+async def test_a_plan_that_changed_since_it_was_shown_makes_nothing(
+    service: ContactCenterProvisioningService, adapter: FakeProvisioning
+) -> None:
+    digest = await shown(service)
+    adapter.held = Inventory(
+        (
+            Found(ObjectKind.TEAM, "DEMO_demo", "demo_demo"),
+            Found(ObjectKind.SKILL, "DEMO_intake", "demo_intake"),
+        )
+    )
+
+    result = await service.apply(SUPER, "demo", digest)
+
+    assert result.stop is ApplyStop.CHANGED
+    assert adapter.created == []
+    assert result.plan.count(ObjectState.MISSING) == 1
+
+
+async def test_a_tenant_not_read_whole_makes_nothing(
+    service: ContactCenterProvisioningService, adapter: FakeProvisioning
+) -> None:
+    digest = await shown(service)
+    adapter.failure = IntegrationError("rejected_403", retryable=False)
+
+    result = await service.apply(SUPER, "demo", digest)
+
+    assert result.stop is ApplyStop.NOT_READY
+    assert adapter.created == []
+
+
+async def test_an_overlapping_prefix_of_another_organisation_makes_nothing(
+    service: ContactCenterProvisioningService, adapter: FakeProvisioning, uow: InMemoryUnitOfWork
+) -> None:
+    digest = await shown(service)
+    uow.state.provisioning_prefixes[2] = "DEMO_X"
+
+    result = await service.apply(SUPER, "demo", digest)
+
+    assert result.stop is ApplyStop.PREFIX_TAKEN
+    assert adapter.created == []
+    assert 1 not in uow.state.provisioning_prefixes
+
+
+async def test_with_nothing_missing_apply_says_so(
+    service: ContactCenterProvisioningService, adapter: FakeProvisioning
+) -> None:
+    adapter.held = Inventory(
+        (
+            Found(ObjectKind.TEAM, "DEMO_demo", "demo_demo"),
+            Found(ObjectKind.TEAM, "DEMO_inloop", "demo_inloop"),
+            Found(ObjectKind.SKILL, "DEMO_intake", "demo_intake"),
+        )
+    )
+
+    result = await service.apply(SUPER, "demo", await shown(service))
+
+    assert result.stop is ApplyStop.NOTHING
+
+
+async def test_a_refusal_stops_the_rest_and_keeps_what_was_made(
+    service: ContactCenterProvisioningService, adapter: FakeProvisioning, uow: InMemoryUnitOfWork
+) -> None:
+    adapter.refuse = {"DEMO_intake"}
+
+    result = await service.apply(SUPER, "demo", await shown(service))
+
+    assert result.stop is ApplyStop.FAILED
+    assert [(line.name, line.outcome, line.error) for line in result.lines] == [
+        ("DEMO_intake", ApplyOutcome.FAILED, "rejected_400")
+    ]
+    assert result.lines[0].reason == "name taken"
+    assert [name for _, name, _ in adapter.created] == ["DEMO_intake"]
+    assert uow.state.provisioned.get(1, []) == []
+    assert uow.state.audit[-1].detail == (
+        f"{AUDIT_KEY}.create,kind:skill,name:DEMO_intake,error:rejected_400,outcome:failed"
+    )
+
+
+async def test_an_object_whose_reference_is_not_there_is_skipped(
+    uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
+) -> None:
+    site = Wanted(ObjectKind.SITE, "DEMO", "demo", "", ("demo",))
+    queue = Wanted(
+        ObjectKind.QUEUE,
+        "DEMO_q",
+        "demo_q",
+        "",
+        ("demo",),
+        needs=((ObjectKind.TEAM, "DEMO_ontbreekt"),),
+    )
+    team = Wanted(
+        ObjectKind.TEAM, "DEMO_t", "demo_t", "", ("demo",), needs=((ObjectKind.SITE, "DEMO"),)
+    )
+    adapter = FakeProvisioning(
+        Inventory((Found(ObjectKind.TEAM, "DEMO_demo", "demo_demo", ident="t-1"),)),
+        extra=(site, team, queue),
+    )
+    service = build(uow, connections, lambda: adapter)
+
+    result = await service.apply(SUPER, "demo", await shown(service))
+
+    outcomes = {line.name: line.outcome for line in result.lines}
+    assert outcomes["DEMO_q"] is ApplyOutcome.BLOCKED
+    assert outcomes["DEMO_t"] is ApplyOutcome.CREATED
+    team_call = next(ids for _, name, ids in adapter.created if name == "DEMO_t")
+    assert team_call[(ObjectKind.SITE, "DEMO")] == "id-DEMO"
+    assert team_call[(ObjectKind.TEAM, "DEMO_demo")] == "t-1"
+
+
+async def test_a_made_channel_fills_the_empty_field_of_its_groups_only(
+    uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
+) -> None:
+    channel = Wanted(
+        ObjectKind.CHANNEL, "DEMO-openplanner-video", "x", "", ("demo",), fills="channel"
+    )
+    adapter = FakeProvisioning(extra=(channel,))
+    service = build(uow, connections, lambda: adapter)
+
+    await service.apply(SUPER, "demo", await shown(service))
+
+    demo = uow.state.groups[1].contact_center
+    inloop = uow.state.groups[3].contact_center
+    assert demo is not None
+    assert demo.attribute("channel") == "DEMO-openplanner-video"
+    assert inloop is not None
+    assert inloop.attribute("channel") is None
+
+
+def contact_center_flow(skills: frozenset[int], state: FlowState = FlowState.ACTIVE) -> ServiceFlow:
+    current = revision(
+        flow_id=60,
+        dispatch=FlowDispatch.CONTACT_CENTER,
+        required_skill_ids=skills,
+        published_at=NOW,
+    )
+    return ServiceFlow(60, 1, "cc", state, frozenset(), current)
+
+
+async def test_a_group_whose_contact_center_flow_requires_a_coded_skill_is_skills_based(
+    service: ContactCenterProvisioningService, adapter: FakeProvisioning, uow: InMemoryUnitOfWork
+) -> None:
+    uow.state.flows[60] = contact_center_flow(frozenset({1}))
+
+    await service.plan(SUPER, "demo")
+
+    assert {need.slug: need.skills_based for need in adapter.needs} == {
+        "demo": True,
+        "inloop": False,
+    }
+
+
+@pytest.mark.parametrize(
+    "flow",
+    [
+        contact_center_flow(frozenset({2})),
+        contact_center_flow(frozenset({1}), FlowState.ARCHIVED),
+        ServiceFlow(
+            60, 1, "cc", FlowState.ACTIVE, frozenset(), revision(flow_id=60, published_at=NOW)
+        ),
+    ],
+    ids=["uncoded-skill", "archived", "own-queue"],
+)
+async def test_a_group_without_such_a_flow_routes_to_the_longest_available(
+    service: ContactCenterProvisioningService,
+    adapter: FakeProvisioning,
+    uow: InMemoryUnitOfWork,
+    flow: ServiceFlow,
+) -> None:
+    uow.state.flows[60] = flow
+
+    await service.plan(SUPER, "demo")
+
+    assert [need.skills_based for need in adapter.needs] == [False, False]
+
+
+async def test_only_the_superuser_may_apply(service: ContactCenterProvisioningService) -> None:
+    for principal in (ORG_ADMIN, GROUP_ADMIN, OUTSIDER):
+        with pytest.raises(DomainError) as refused:
+            await service.apply(principal, "demo", "")
+        assert refused.value.code is ErrorCode.NOT_PERMITTED

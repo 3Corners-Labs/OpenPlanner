@@ -60,6 +60,10 @@ SETTING_LABELS: dict[str, str] = {
     "reporting_staff_view_enabled": "settings.field.reporting_staff_view_enabled.label",
     "reporting_wallboard_refresh_seconds": "settings.field.reporting_wallboard_refresh_seconds.label",  # noqa: E501
     "reporting_wallboard_wait_alert_minutes": "settings.field.reporting_wallboard_wait_alert_minutes.label",  # noqa: E501
+    "contact_center_queue_service_level_seconds": "settings.field.contact_center_queue_service_level_seconds.label",  # noqa: E501
+    "contact_center_queue_max_wait_seconds": "settings.field.contact_center_queue_max_wait_seconds.label",  # noqa: E501
+    "contact_center_agent_capacity_form": "settings.field.contact_center_agent_capacity_form.label",  # noqa: E501
+    "contact_center_agent_capacity_conversation": "settings.field.contact_center_agent_capacity_conversation.label",  # noqa: E501
     "reporting_wallboard_display_links_enabled": "settings.field.reporting_wallboard_display_links_enabled.label",  # noqa: E501
     "reporting_wallboard_link_networks": "settings.field.reporting_wallboard_link_networks.label",
     "reporting_wallboard_link_pin_default": "settings.field.reporting_wallboard_link_pin_default.label",  # noqa: E501
@@ -234,6 +238,7 @@ TOPIC_LABELS: dict[Topic, str] = {
     Topic.BOOKING_FORM: "settings.topic.booking_form",
     Topic.CONFIRMATION: "settings.topic.confirmation",
     Topic.PARTICIPANT_LINK: "settings.topic.participant_link",
+    Topic.CONTACT_CENTER: "settings.topic.contact_center",
 }
 """The heading of every topic."""
 

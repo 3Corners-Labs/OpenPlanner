@@ -89,6 +89,10 @@ STATE_TABLES = frozenset(
         "certificate_checks",
         "closure_notices",
         "closures",
+        # what this installation made at a platform, and the prefix it is fixed with: another
+        # installation made nothing there, so it starts with neither (ADR 0132 step 2)
+        "contact_center_objects",
+        "contact_center_provisioning",
         "diagnostic_modes",
         "instance",
         "integration_reports",

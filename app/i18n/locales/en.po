@@ -15152,7 +15152,7 @@ msgid "admin.provisioning.title"
 msgstr "Setup"
 
 msgid "admin.provisioning.lead"
-msgstr "What this organisation's groups need in the contact center, and what is already there. The Compare button reads the contact center, with the organisation's own Service App. The page creates, changes and deletes nothing."
+msgstr "What this organisation's groups need in the contact center, and what is already there. The Compare button reads the contact center, with the organisation's own Service App. Apply makes what is missing; it changes and deletes nothing."
 
 msgid "admin.provisioning.card_lead"
 msgstr "See what this organisation's groups need in the contact center, and what is already there."
@@ -15167,7 +15167,7 @@ msgid "admin.provisioning.prefix"
 msgstr "Prefix"
 
 msgid "admin.provisioning.prefix_hint"
-msgstr "Every object OpenPlanner makes in the contact center starts with this prefix. For now it is the organisation's short name in upper case."
+msgstr "Every object OpenPlanner makes in the contact center starts with this prefix. Choose it on the Contact center card; without a choice it is the organisation's short name in upper case, without -."
 
 msgid "admin.provisioning.not_compared"
 msgstr "Below is what the groups need. Whether it is already there has not been asked yet: compare it with the contact center."
@@ -15249,3 +15249,90 @@ msgstr "The connection lacks the client secret or the refresh token, so OpenPlan
 
 msgid "admin.provisioning.problem.unreadable"
 msgstr "The contact center could not be read ({error}). It needs cjp:config_read and the Contact Center admin role."
+
+msgid "admin.provisioning.prefix_fixed"
+msgstr "Fixed: OpenPlanner has made objects with this prefix, and they carry it."
+
+msgid "admin.provisioning.prefix_rule"
+msgstr "2 to 20 characters: upper-case letters A-Z, digits and _ (no -). A prefix that equals another organisation's or continues it with _ is refused. After the first Apply it is fixed."
+
+msgid "admin.provisioning.prefix_save"
+msgstr "Save prefix"
+
+msgid "admin.provisioning.result"
+msgstr "Result of Apply"
+
+msgid "admin.provisioning.column.kind"
+msgstr "Kind"
+
+msgid "admin.provisioning.column.outcome"
+msgstr "Outcome"
+
+msgid "admin.provisioning.apply_title"
+msgstr "Apply"
+
+msgid "admin.provisioning.apply_disabled"
+msgstr "This installation makes nothing in a contact center: the switch CONTACT_CENTER_PROVISIONING_WRITE is off. The page only compares; set up the contact center by hand."
+
+msgid "admin.provisioning.apply_lead"
+msgstr "Apply makes the {count} missing objects with the prefix {prefix}, in the order of this page. It changes and deletes nothing that exists. Entry points come later, with their flow. The prefix is fixed afterwards."
+
+msgid "admin.provisioning.apply"
+msgstr "Apply"
+
+msgid "admin.provisioning.apply_nothing"
+msgstr "There is nothing to make: every object with the prefix exists, or is in the way."
+
+msgid "admin.provisioning.outcome.created"
+msgstr "Made"
+
+msgid "admin.provisioning.outcome.failed"
+msgstr "Refused"
+
+msgid "admin.provisioning.outcome.blocked"
+msgstr "Skipped"
+
+msgid "admin.provisioning.stop.disabled"
+msgstr "Nothing was made: this installation makes nothing in a contact center."
+
+msgid "admin.provisioning.stop.not_ready"
+msgstr "Nothing was made: the contact center could not be read whole, or OpenPlanner cannot sign in to it. Compare again."
+
+msgid "admin.provisioning.stop.changed"
+msgstr "Nothing was made: the contact center or the groups changed since the comparison. The new one is below; check it, then choose Apply again."
+
+msgid "admin.provisioning.stop.prefix_taken"
+msgstr "Nothing was made: the prefix overlaps another organisation's. Choose another on the Contact center card."
+
+msgid "admin.provisioning.stop.nothing"
+msgstr "Nothing was made: nothing with the prefix is missing."
+
+msgid "admin.provisioning.stop.failed"
+msgstr "The contact center refused an object; the objects after it were not tried. What was made stays recorded. Remove the cause and choose Apply again."
+
+msgid "admin.done.provisioning_prefix_saved"
+msgstr "The prefix is saved."
+
+msgid "admin.done.provisioning_prefix_invalid"
+msgstr "That prefix cannot be used: use 2 to 20 characters, only upper-case letters A-Z, digits and _."
+
+msgid "admin.done.provisioning_prefix_taken"
+msgstr "That prefix cannot be used: another organisation has the same one, or one that starts with it and continues with _."
+
+msgid "admin.done.provisioning_prefix_fixed"
+msgstr "The prefix is fixed: OpenPlanner has made objects with it."
+
+msgid "settings.topic.contact_center"
+msgstr "Contact center setup"
+
+msgid "settings.field.contact_center_queue_service_level_seconds.label"
+msgstr "Service level threshold in seconds of a queue OpenPlanner makes"
+
+msgid "settings.field.contact_center_queue_max_wait_seconds.label"
+msgstr "Longest wait in seconds of a queue OpenPlanner makes"
+
+msgid "settings.field.contact_center_agent_capacity_form.label"
+msgstr "Work items an agent handles at once"
+
+msgid "settings.field.contact_center_agent_capacity_conversation.label"
+msgstr "Conversations an agent handles at once"

@@ -4,7 +4,7 @@ The Webex and WxCC adapters (video, dispatch, probes, checks) and the request lo
 adapters report every call to (ADR 0068).
 """
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
@@ -31,7 +31,13 @@ from app.domain.contact_center import (
     Registration,
     TaskKind,
 )
-from app.domain.contact_center_provisioning import GroupNeeds, Inventory, ObjectKind, Wanted
+from app.domain.contact_center_provisioning import (
+    GroupNeeds,
+    Inventory,
+    ObjectKind,
+    ProvisioningValues,
+    Wanted,
+)
 from app.domain.guest_access import GuestAccess
 from app.domain.networks import NetworkList
 from app.domain.ports import (
@@ -529,7 +535,9 @@ class FakeProvisioning:
 
     ``wanted`` asks one team per group (``{prefix}_{slug}``) and one skill per code; the tenant
     holds ``held``. ``failure`` makes ``inventory`` raise it; ``signed_in`` off answers ``None``;
-    ``extra`` is wanted on top, whatever the groups.
+    ``extra`` is wanted on top, whatever the groups. Its writer (step 2) records each create in
+    ``created`` (kind, name and the ids it was given), answers ``id-<name>`` and refuses the
+    names in ``refuse`` with ``rejected_400``.
     """
 
     def __init__(self, held: Inventory | None = None, extra: tuple[Wanted, ...] = ()) -> None:
@@ -539,6 +547,10 @@ class FakeProvisioning:
         self.signed_in = True
         self.read: list[int] = []
         self.asked: list[tuple[str, tuple[str, ...], tuple[str, ...]]] = []
+        self.needs: list[GroupNeeds] = []
+        self.created: list[tuple[ObjectKind, str, dict[tuple[ObjectKind, str], str]]] = []
+        self.values: list[ProvisioningValues] = []
+        self.refuse: set[str] = set()
 
     def supports(self, kind: ContactCenterKind) -> bool:
         return kind is ContactCenterKind.WEBEX_CC
@@ -547,6 +559,7 @@ class FakeProvisioning:
         self, prefix: str, groups: Sequence[GroupNeeds], skill_codes: Sequence[str]
     ) -> tuple[Wanted, ...]:
         self.asked.append((prefix, tuple(g.slug for g in groups), tuple(skill_codes)))
+        self.needs = list(groups)
         skills = [
             Wanted(ObjectKind.SKILL, f"{prefix}_{code}", f"{prefix}_{code}".casefold())
             for code in skill_codes
@@ -568,3 +581,15 @@ class FakeProvisioning:
         if self.failure is not None:
             raise self.failure
         return self.held if self.signed_in else None
+
+    async def writer(self, organisation_id: int, organisation: str) -> "FakeProvisioning | None":
+        return self if self.signed_in else None
+
+    async def create(
+        self, item: Wanted, ids: Mapping[tuple[ObjectKind, str], str], values: ProvisioningValues
+    ) -> str:
+        self.created.append((item.kind, item.name, dict(ids)))
+        self.values.append(values)
+        if item.name in self.refuse:
+            raise IntegrationError("rejected_400", retryable=False, reason="name taken")
+        return f"id-{item.name}"

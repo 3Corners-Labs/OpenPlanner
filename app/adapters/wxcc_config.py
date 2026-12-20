@@ -635,9 +635,17 @@ async def _get(
         raise IntegrationError("unreachable", retryable=True) from error
 
 
-async def organisation_id(http: httpx.AsyncClient, token: str, base_url: str) -> str | None:
-    """Return the WxCC organisation id the token belongs to (from the subscriptions listing)."""
+async def organisation_id(
+    http: httpx.AsyncClient, token: str, base_url: str, *, refused_raises: bool = False
+) -> str | None:
+    """Return the WxCC organisation id the token belongs to (from the subscriptions listing).
+
+    With ``refused_raises`` a 401 raises ``unauthorized``, so that the caller can refresh the
+    token and ask again (ADR 0132 step 2) instead of taking the organisation for unknown.
+    """
     response = await _get(http, token, f"{base_url.rstrip('/')}/v2/subscriptions", {})
+    if refused_raises and response.status_code == 401:
+        raise IntegrationError("unauthorized", retryable=False)
     if response.status_code != 200:
         return None
     try:

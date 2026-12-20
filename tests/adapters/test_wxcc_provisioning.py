@@ -227,7 +227,7 @@ async def test_a_refused_token_a_garbled_answer_and_an_unknown_region_raise_with
     garbled.garbled = {"site"}
 
     cases = [
-        (read_inventory(client(lab()), "another-token-0123456789", EU1), "organisation_unknown"),
+        (read_inventory(client(lab()), "another-token-0123456789", EU1), "unauthorized"),
         (read_inventory(client(nowhere), TOKEN, EU1), "region_unknown"),
         (read_inventory(client(garbled), TOKEN, EU1), "unexpected_response"),
     ]

@@ -41,6 +41,7 @@ from app.adapters.db.capacity_pools import CapacityPoolQueries
 from app.adapters.db.certificate import CertificateQueries
 from app.adapters.db.change_requests import ChangeRequestQueries
 from app.adapters.db.configuration_document import ConfigurationDocumentQueries
+from app.adapters.db.contact_center_objects import ContactCenterObjectQueries
 from app.adapters.db.contact_center_rows import (
     has_task,
     legacy_group_columns,
@@ -542,6 +543,7 @@ class SqlTransaction(
     SecretSightingQueries,
     CallMessageQueries,
     OwnCertificateQueries,
+    ContactCenterObjectQueries,
 ):
     """``Transaction`` on an ``AsyncSession`` whose transaction is already open.
 

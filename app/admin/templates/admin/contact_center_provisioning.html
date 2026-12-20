@@ -1,4 +1,4 @@
-{#- What the organisation's contact center needs and what it holds (ADR 0132 step 1, *Plan*): read only, one table per kind of object; the tenant is asked only by the button (a POST). -#}
+{#- What the organisation's contact center needs and what it holds (ADR 0132 step 1, *Plan*), one table per kind of object; the tenant is asked only by the button (a POST). *Apply* (step 2) creates what is missing, on the plan shown (its digest goes with the form), and the page then says what came of it. -#}
 {% extends "admin/layout.html" %}
 {% block title %}{{ _("admin.provisioning.title") }} – {{ _("admin.title") }}{% endblock %}
 {% block content %}
@@ -24,6 +24,51 @@
   </form>
   {% endif %}
 </section>
+{% if result %}
+<section class="card" aria-labelledby="provisioning-result-heading">
+  <h2 id="provisioning-result-heading">{{ _("admin.provisioning.result") }}</h2>
+  {% if result.stop %}<p {% if result.failed %}role="alert"{% else %}role="status"{% endif %}>{{ result.stop }}</p>{% endif %}
+  {% if result.lines %}
+  <div class="table-scroll" role="region" aria-labelledby="provisioning-result-heading" tabindex="0">
+  <table class="data-table">
+    <caption class="visually-hidden">{{ _("admin.provisioning.result") }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ _("admin.provisioning.column.kind") }}</th>
+        <th scope="col">{{ _("admin.provisioning.column.name") }}</th>
+        <th scope="col">{{ _("admin.provisioning.column.outcome") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for line in result.lines %}
+      <tr>
+        <td>{{ line.kind }}</td>
+        <td><code>{{ line.name }}</code></td>
+        <td><span class="chip chip--{{ line.tone }}">{{ line.outcome }}</span>{% if line.error %} <code>{{ line.error }}</code>{% endif %}{% if line.reason %}<br><span class="hint">{{ line.reason }}</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+{% if compared and not problem %}
+<section class="card" aria-labelledby="provisioning-apply-heading">
+  <h2 id="provisioning-apply-heading">{{ _("admin.provisioning.apply_title") }}</h2>
+  {% if not writes_allowed %}
+  <p>{{ _("admin.provisioning.apply_disabled") }}</p>
+  {% elif can_apply %}
+  <p id="provisioning-apply-lead">{{ _("admin.provisioning.apply_lead", count=to_create, prefix=prefix) }}</p>
+  <form method="post" action="{{ apply_url }}">
+    <input type="hidden" name="plan" value="{{ digest }}">
+    <button type="submit" class="button" aria-describedby="provisioning-apply-lead">{{ _("admin.provisioning.apply") }}</button>
+  </form>
+  {% else %}
+  <p>{{ _("admin.provisioning.apply_nothing") }}</p>
+  {% endif %}
+</section>
+{% endif %}
 {% if problem %}
 <div class="alert alert--error" role="alert"><p>{{ problem }}</p></div>
 {% endif %}

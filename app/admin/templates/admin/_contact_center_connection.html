@@ -16,6 +16,19 @@
   {% if cc.stored %}
   <h3 id="contact-center-provisioning-heading">{{ _("admin.provisioning.title") }}</h3>
   <p>{{ _("admin.provisioning.card_lead") }}</p>
+  {% if cc.prefix_fixed %}
+  <p id="cc-prefix">{{ _("admin.provisioning.prefix") }}: <code>{{ cc.prefix }}</code></p>
+  <p class="hint">{{ _("admin.provisioning.prefix_fixed") }}</p>
+  {% else %}
+  <form method="post" action="{{ base }}/contact-center/prefix" novalidate>
+    <div class="field">
+      <label for="cc-prefix-input">{{ _("admin.provisioning.prefix") }}</label>
+      <p class="hint" id="cc-prefix-hint">{{ _("admin.provisioning.prefix_rule") }}</p>
+      <input id="cc-prefix-input" name="prefix" value="{{ cc.prefix }}" maxlength="20" autocapitalize="characters" spellcheck="false" aria-describedby="cc-prefix-hint">
+    </div>
+    <button type="submit" class="button button--secondary">{{ _("admin.provisioning.prefix_save") }}</button>
+  </form>
+  {% endif %}
   <p><a href="/admin/organisations/{{ organisation.slug }}/integrations/contact-center/provisioning">{{ _("admin.provisioning.open") }}</a></p>
   <h3 id="contact-center-sources-heading">{{ _("admin.source.title") }}</h3>
   <p><span class="chip chip--{{ cc.sources.chip }}">{{ _("admin.source.finding") }}</span> {{ cc.sources.text }}</p>

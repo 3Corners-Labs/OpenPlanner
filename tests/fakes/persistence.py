@@ -51,6 +51,7 @@ from app.domain.connection_health import (
     StaleTask,
 )
 from app.domain.contact_center import ContactCenterKind, ContactCenterTaskRef, TaskKind
+from app.domain.contact_center_provisioning import ProvisionedObject
 from app.domain.contacts import ContactBlock
 from app.domain.diagnostic_mode import DiagnosticMode
 from app.domain.direct_queue import DirectCall
@@ -141,6 +142,8 @@ class State:
     organisations: dict[int, Organisation] = field(default_factory=dict)
     booking_events: dict[int, list[BookingEvent]] = field(default_factory=dict)
     call_messages: dict[int, list[CallMessage]] = field(default_factory=dict)
+    provisioning_prefixes: dict[int, str] = field(default_factory=dict)
+    provisioned: dict[int, list[ProvisionedObject]] = field(default_factory=dict)
     call_status: dict[int, CallStatus] = field(default_factory=dict)
     webhook_events: dict[tuple[str, str], datetime] = field(default_factory=dict)
     audit: list[AuditEvent] = field(default_factory=list)
@@ -1014,6 +1017,27 @@ class InMemoryTransaction(ServiceRequestStore):
 
     async def delete_call_messages(self, booking_id: int) -> None:
         self.state.call_messages.pop(booking_id, None)
+
+    async def provisioning_prefix(self, organisation_id: int) -> str | None:
+        return self.state.provisioning_prefixes.get(organisation_id)
+
+    async def provisioning_prefixes(self) -> dict[int, str]:
+        return dict(self.state.provisioning_prefixes)
+
+    async def save_provisioning_prefix(
+        self, organisation_id: int, prefix: str, now: datetime
+    ) -> None:
+        if prefix in {
+            p for o, p in self.state.provisioning_prefixes.items() if o != organisation_id
+        }:
+            raise AssertionError("the prefix is unique over all organisations")
+        self.state.provisioning_prefixes[organisation_id] = prefix
+
+    async def provisioned_objects(self, organisation_id: int) -> list[ProvisionedObject]:
+        return list(self.state.provisioned.get(organisation_id, []))
+
+    async def add_provisioned_object(self, organisation_id: int, item: ProvisionedObject) -> None:
+        self.state.provisioned.setdefault(organisation_id, []).append(item)
 
     async def list_bookings(
         self, scope: Scope, group_id: int, lower: datetime, upper: datetime

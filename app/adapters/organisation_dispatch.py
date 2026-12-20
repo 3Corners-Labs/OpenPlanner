@@ -23,12 +23,13 @@ A connection of another kind, or one without both OAuth secrets, gives no dispat
 organisation's tasks then wait for it and never go to the installation's tenant
 (``DispatcherChoice``).
 
-The same signed-in tokens read the tenant's configuration for provisioning (ADR 0132 step 1,
-``ContactCenterProvisioning``); nothing is written there.
+The same signed-in tokens read the tenant's configuration for provisioning and, for *Apply*,
+create objects in it (ADR 0132 steps 1-2, ``ContactCenterProvisioning``). A token the platform
+refuses is refreshed once and the call repeated, for the reads as for the writes.
 """
 
 import hashlib
-from collections.abc import Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
 import httpx
@@ -48,7 +49,12 @@ from app.adapters.webex_meetings import WebexMeetings
 from app.adapters.webhook_registration import secret_update
 from app.adapters.webhooks import WXCC_INBOUND
 from app.adapters.wxcc import DESCRIPTOR, WxccTasks, wxcc_tasks
-from app.adapters.wxcc_provisioning import read_inventory
+from app.adapters.wxcc_provisioning import (
+    REFRESH_CODES,
+    WxccWriter,
+    configuration_base,
+    read_inventory,
+)
 from app.adapters.wxcc_provisioning import wanted as wxcc_wanted
 from app.domain.contact_center import ContactCenterKind, Registration
 from app.domain.contact_center_provisioning import GroupNeeds, Inventory, Wanted
@@ -324,17 +330,54 @@ class OrganisationWxcc:
     async def inventory(self, organisation_id: int) -> Inventory | None:
         """Read the organisation's tenant with its own Service App; ``None`` without tokens.
 
+        A refused token is refreshed once and the tenant read again (ADR 0132 step 2).
+
         Raises:
-            IntegrationError: When the token is refused or the tenant cannot be read.
+            IntegrationError: When the token is refused twice or the tenant cannot be read.
         """
+        found = await self._provisioning_tokens(organisation_id)
+        if found is None:
+            return None
+        tokens, base_url = found
+        return await _refreshing(tokens, lambda token: read_inventory(self._http, token, base_url))
+
+    async def writer(self, organisation_id: int, organisation: str) -> WxccWriter | None:
+        """Return what creates objects in the organisation's tenant; ``None`` without tokens.
+
+        Its calls go through ``AuthorizedClient``, which refreshes a refused token once. A
+        conversation's asset gets the organisation's message address and its current secret,
+        read from the sealed record and never shown (ADR 0132 point 9).
+
+        Raises:
+            IntegrationError: When the token is refused twice or the tenant cannot be reached.
+        """
+        found = await self._provisioning_tokens(organisation_id)
+        if found is None:
+            return None
+        tokens, base_url = found
+        base = await _refreshing(
+            tokens, lambda token: configuration_base(self._http, token, base_url)
+        )
+        secrets = await self._connections.message_secrets(
+            organisation_id, ContactCenterKind.WEBEX_CC
+        )
+        webhook = (
+            (WXCC_INBOUND.messages_url(self._webhook_base, organisation), secrets.current)
+            if secrets is not None and secrets.current
+            else None
+        )
+        client = AuthorizedClient(self._http, tokens, self._request_log)
+        return WxccWriter(client, base, webhook)
+
+    async def _provisioning_tokens(self, organisation_id: int) -> tuple[WebexTokens, str] | None:
+        """Return the organisation's token holder and API host, or ``None`` without tokens."""
         credentials = await self._connections.credentials(organisation_id)
         if credentials is None:
             return None
         built = await self._build(organisation_id, credentials, ContactCenterKind.WEBEX_CC)
         if built is None:
             return None
-        token = await built.tokens.access_token()
-        return await read_inventory(self._http, token, credentials.api_base_url)
+        return built.tokens, credentials.api_base_url
 
     async def _build(
         self, organisation_id: int, credentials: ConnectionCredentials, kind: ContactCenterKind
@@ -358,3 +401,17 @@ class OrganisationWxcc:
         )
         self._built[organisation_id] = _Built(digest, tokens, dispatcher)
         return self._built[organisation_id]
+
+
+async def _refreshing[T](tokens: WebexTokens, call: Callable[[str], Awaitable[T]]) -> T:
+    """Run ``call`` with an access token; after a refusal of it, once more with a fresh one.
+
+    The configuration API's readers take a token, not a client, so they cannot refresh it
+    themselves the way ``AuthorizedClient`` does (ADR 0132 step 2).
+    """
+    try:
+        return await call(await tokens.access_token())
+    except IntegrationError as error:
+        if error.code not in REFRESH_CODES:
+            raise
+    return await call(await tokens.access_token(refresh=True))
