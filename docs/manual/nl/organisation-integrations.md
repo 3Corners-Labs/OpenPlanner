@@ -37,8 +37,9 @@ en, als de server dat vraagt, een gebruikersnaam met wachtwoord. Een login zonde
 TLS weigert het portaal: het wachtwoord zou dan leesbaar over de lijn gaan. In productie weigert het portaal
 ook een server zonder STARTTLS of TLS (*geen*): de e-mail bevat namen, adressen en deelnamelinks.
 Alleen de beheerder van de server kan een uitzondering toestaan, met de hostinstelling
-`SMTP_PLAINTEXT_RELAY_ALLOWED`; een oudere server van die soort staat als fout op het overzicht tot
-hij is aangepast.
+`SMTP_PLAINTEXT_RELAY_ALLOWED`; een oudere server van die soort staat als fout op het overzicht en wordt
+niet meer gebruikt om te verzenden: de e-mail gaat niet weg en de testmail zegt waarom. Zet de
+server op STARTTLS of TLS.
 
 Het **afzenderadres** is wat deelnemers in hun postvak zien. Gebruik een adres van het domein van
 de organisatie, bijvoorbeeld `afspraken@acme.nl`, met een **afzendernaam** zoals

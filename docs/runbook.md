@@ -824,7 +824,9 @@ It prints the mode, every grant and every refused value with its reason.
    give them entitlements or split their roles.
 2. `shadow`: the three claims still decide; every login also parses the entitlement claim and
    writes `auth.entitlement_mismatch` to the audit log when the two disagree. Run it for a full
-   working week; no mismatch means PingFederate is right.
+   working week; no mismatch means PingFederate is right. System status shows the count of the
+   last `idp_mapping_refused_window_days` (default 30), so you need not read the audit log to see
+   whether it is zero.
 3. `entitlements`: only the entitlement claim decides. Rollback: set `legacy` and restart.
 
 The prefix (`OIDC_ENTITLEMENT_PREFIX`, default `openplanner`) separates installations that
@@ -1904,7 +1906,7 @@ Webex itself: entering the meeting, the lobby and the Webex app on the tester's 
 uitvalt** set to *Eigen wachtrij* (`dispatch_fallback = own_queue`, `group.edit`) falls back
 to OpenPlanner's own queue by itself; its `dispatch_kind` stays *Contactcenter*:
 
-- **per booking**: when a booking's `dispatch_wxcc_task` job fails for good after its retries
+- **per booking**: when a booking's `dispatch_contact_center_task` job (stored as `dispatch_wxcc_task` before 0.7) fails for good after its retries
   (ADR 0068), the booking lands in the group's **Wachtrij**, flagged *Terugval*, with the
   timeline event `fallback_queued` (detail `dispatch_failed`);
 - **per group**: while the organisation's WxCC health is `down` (*Koppelingen*, *Gezondheid*:
@@ -1970,12 +1972,13 @@ stored encrypted with `SETTINGS_ENCRYPTION_KEY`; without that key they cannot be
   neither STARTTLS nor TLS.
 
   *Upgrading.* A plain configuration saved before this rule (an organisation's stored server
-  or the `SMTP_*` fallback without `SMTP_STARTTLS`/`SMTP_TLS`) keeps sending in the first minor
-  release that ships it. **System status** on the overview shows it as an error (*Mail*, with
-  the count). Fix it by switching the server to STARTTLS or TLS under **Berichtkanalen** (or
-  set `SMTP_STARTTLS=true` / `SMTP_TLS=true`), or record the exception with
-  `SMTP_PLAINTEXT_RELAY_ALLOWED=true`. From the next minor release on, sending refuses it like
-  saving does.
+  or the `SMTP_*` fallback without `SMTP_STARTTLS`/`SMTP_TLS`) kept sending in the first minor
+  release that shipped it, and **System status** showed it as an error (*Mail*, with the count).
+  Since the next minor release, sending refuses it like saving does: no connection is opened, the
+  job fails at once as `plaintext_refused`, and the test email says why. Fix it by switching the
+  server to STARTTLS or TLS under **Berichtkanalen** (or set `SMTP_STARTTLS=true` /
+  `SMTP_TLS=true`), or record the exception with `SMTP_PLAINTEXT_RELAY_ALLOWED=true`. Outside
+  production nothing is refused.
 - **SMS.** Choose the provider (ADR 0028), then enter its API address, API key, the sender
   and the country code for national numbers (31). For **Webex Connect**: create a service
   with an SMS number or alphanumeric sender, copy the service key (service → Messaging API)
@@ -1990,6 +1993,7 @@ the test uses the saved settings. Each test is audited (`smtp.test.ok` or `smtp.
 Failed deliveries are retried after 1, 5 and 15 minutes (timeouts, 429, 5xx, SMTP 4xx,
 `unreachable`) and then marked `failed` in the `jobs` table (`last_error` holds the exception
 type or code). Refusals fail at once: `unauthorized` (wrong SMS API key or SMTP login),
+`plaintext_refused` (production, a server without TLS and no `SMTP_PLAINTEXT_RELAY_ALLOWED`, ADR 0091),
 `tls_failed` (wrong security setting for the port, or an invalid certificate), `not_supported`
 (the server offers no STARTTLS or login), `sender_refused` (the account may not send from the
 sender address), `recipient_refused`, `rejected_<status>` (for example an invalid number or
@@ -2641,6 +2645,13 @@ deploy the old images. Every migration is reversible (enforced in CI). The downg
 migration `0121` (ADR 0123 step 7b) drops `call_messages`: the text of the appointments' chats is
 personal data and is deleted, not kept; the contact center's own transcript stays.
 
+**Contact-center jobs written by 0.7 (ADR 0032 CC-1b).** From 0.7 the dispatch job is stored as
+`dispatch_contact_center_task`. A 0.6 image reads that value but its queue only claims
+`dispatch_wxcc_task`, so a pending dispatch job written by 0.7 waits, and a cancelled booking's job
+is not deleted, until 0.7 runs again (the pinned start keeps it harmless then). After going back to
+0.6, a booking that starts soon needs its work item planned again from the booking page (ADR 0068, `bookings.manage`)
+or the update repeated; the table is not changed by a rollback.
+
 **Services created while an older image ran (ADR 0121 step 2e).** A service (group) that an
 image from before the flows was used to create has no legacy capacity pool and no default flows.
 After going forward again, the worker repairs this by itself once, when it starts; the host can
@@ -2998,6 +3009,13 @@ again. Each sealed value carries the id of the key that sealed it. In this order
 
 A configuration package (ADR 0089) can be exported and imported during a rotation: the
 installation opens its secrets under either key.
+
+**Bootstrap secrets from a secret manager (ADR 0133).** The procedure above is the same. Two
+points differ: the new and the old value go into the manager (and the previous one into the
+chart's `secretKeys`, a `helm upgrade`), and the restart in step 3 follows a forced sync of the
+Secret and takes both deployments together (`docs/kubernetes.md`, *Secrets from a secret
+manager*). The manager must never rotate `SETTINGS_ENCRYPTION_KEY` by itself on a schedule: the
+stored secrets stay sealed under the old value until `rekey` has run.
 
 **Rotating a webhook secret (ADR 0124 point 8)** keeps the old secret verifying for
 `webhook_secret_overlap_minutes` (class C, default 60, 0 to 1440, *Advanced settings*), so no event

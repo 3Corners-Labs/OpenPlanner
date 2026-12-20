@@ -24,6 +24,7 @@ from app.adapters.db.models import (
     OrganisationRow,
     RetiredLoginSuffixRow,
 )
+from app.adapters.db.record_names import idp_secret_name
 from app.domain.authorization import Scope
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.identity_providers import (
@@ -35,11 +36,6 @@ from app.domain.identity_providers import (
 )
 from app.domain.login_domains import DomainClaim, DomainState, RetiredSuffix
 from app.domain.mfa import MfaPolicy
-
-
-def secret_name(key: str) -> str:
-    """Return the record name a client secret is sealed under (associated data)."""
-    return f"idp:{key}:secret"
 
 
 def key_name(key: str, kid: str) -> str:
@@ -369,7 +365,7 @@ class IdentityProviderQueries:
         """Seal ``secret`` onto the row, or clear it when ``None`` on a new row."""
         if secret is None:
             return
-        row.secret_nonce, row.secret_ciphertext = self._seal(secret_name(key), secret)
+        row.secret_nonce, row.secret_ciphertext = self._seal(idp_secret_name(key), secret)
 
     def _seal(self, name: str, plaintext: str) -> tuple[bytes, bytes]:
         """Seal ``plaintext`` under ``name``.
@@ -442,7 +438,7 @@ class ProviderCredentialStore:
         if self._box is not None:
             if row.secret_nonce is not None and row.secret_ciphertext is not None:
                 secret = self._box.open(
-                    secret_name(key), row.secret_nonce, row.secret_ciphertext
+                    idp_secret_name(key), row.secret_nonce, row.secret_ciphertext
                 ).decode()
             if current is not None:
                 kid = current.kid

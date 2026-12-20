@@ -7,6 +7,7 @@ environment is the fallback for organisations without one (development: Mailpit)
 Failures are raised as ``IntegrationError`` with a short code, never the server's answer
 (which can name the recipient):
 
+    plaintext_refused  production without TLS and no host setting for a plain relay (ADR 0091)
     unreachable        DNS, refused, timeout, dropped connection        retried
     tls_failed         TLS handshake or certificate
     not_supported      server lacks STARTTLS or AUTH
@@ -45,6 +46,15 @@ class SmtpConfig:
     timeout: float = DEFAULT_TIMEOUT_SECONDS
     implicit_tls: bool = False
     reply_to: str | None = None
+    plaintext_allowed: bool = False
+    """``False``, the default so that a new caller fails closed, makes the sender refuse a
+    connection without TLS (ADR 0091 point 4); the factories in ``app/adapters/senders.py`` set it
+    from ``Settings.smtp_plaintext_allowed``."""
+
+    @property
+    def plaintext(self) -> bool:
+        """Whether mail goes to the server without TLS."""
+        return not (self.starttls or self.implicit_tls)
 
 
 def build_email(message: OutboundMessage, sender: str, reply_to: str | None = None) -> EmailMessage:
@@ -89,6 +99,9 @@ class SmtpMailSender:
         """
         if message.channel is not ChannelKind.EMAIL:
             raise ValueError("SmtpMailSender only sends email")
+        if self._config.plaintext and not self._config.plaintext_allowed:
+            # Mail carries names and join links; refuse before a connection is opened (ADR 0091).
+            raise IntegrationError("plaintext_refused", retryable=False)
         try:
             email = build_email(message, self._config.sender, self._config.reply_to)
             await asyncio.to_thread(self._deliver, email)

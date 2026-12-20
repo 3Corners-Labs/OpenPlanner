@@ -671,6 +671,9 @@ async def render_tab(
             ),
             "internal_ca": internal_ca.root_file(current) is not None,
             "organisation_idps": await _organisation_idps(request),
+            "claims": await request.app.state.idp_mapping_service.claim_comparison(
+                context.principal
+            ),
             "rotation": await _rotation(request),
             "source": await _source_view(request, locale, states, manage=manage, errors=errors),
             "status": [

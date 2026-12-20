@@ -18,7 +18,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.crypto import SecretBox
 from app.adapters.db.config_common import Writer, invalid, need_box, opened, row_or_refuse
 from app.adapters.db.identity_providers import SessionSuffixLedger
-from app.adapters.db.log_destinations import secret_name as log_secret_name
 from app.adapters.db.models import (
     ApiSettingsRow,
     HolidayCalendarRow,
@@ -30,6 +29,7 @@ from app.adapters.db.models import (
     RoleRow,
 )
 from app.adapters.db.platform_settings import SECRET_PREFIX
+from app.adapters.db.record_names import log_destination_secret_name as log_secret_name
 from app.domain.authorization import Permission
 from app.domain.configuration_changes import Change, ChangeAction
 from app.domain.configuration_tree import Entity
