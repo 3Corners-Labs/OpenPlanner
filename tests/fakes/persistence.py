@@ -675,7 +675,7 @@ class InMemoryTransaction(ServiceRequestStore):
         file = await self.get_instruction_file(organisation_slug, locale, kind)
         return file.data[first : last + 1] if file and file.digest == digest else b""
 
-    async def list_instruction(self, organisation_slug: str) -> tuple[InstructionRef, ...]:
+    async def instruction_refs(self, organisation_slug: str) -> tuple[InstructionRef, ...]:
         organisation = await self.get_organisation(organisation_slug)
         if organisation is None:
             return ()

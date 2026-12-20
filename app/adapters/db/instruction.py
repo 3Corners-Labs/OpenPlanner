@@ -102,7 +102,7 @@ class InstructionQueries:
         )
         return bytes(found) if found is not None else b""
 
-    async def list_instruction(
+    async def instruction_refs(
         self: _Transaction, organisation_slug: str
     ) -> tuple[InstructionRef, ...]:
         """Return the references of the organisation's instruction files, by language and kind."""

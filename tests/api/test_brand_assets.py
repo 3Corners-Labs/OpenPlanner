@@ -241,10 +241,17 @@ async def test_an_address_naming_a_replaced_file_is_gone_not_served_with_other_b
     site: httpx.AsyncClient, demo_settings: Settings
 ) -> None:
     await store_instruction(demo_settings.database_url)
-    current = InstructionFile.from_upload("nl", InstructionKind.VIDEO, MP4, 1_000_000).digest
+    old = InstructionFile.from_upload("nl", InstructionKind.VIDEO, MP4, 1_000_000).digest
+    assert (await site.get(f"/o/demo/instruction/nl/video?v={old}")).status_code == 200
 
-    fresh = await site.get(f"/o/demo/instruction/nl/video?v={current}")
-    stale = await site.get("/o/demo/instruction/nl/video?v=0000000000000000")
+    replacement = MP4 + b"\x08" * 10
+    await store_instruction(
+        demo_settings.database_url,
+        kinds=(InstructionKind.VIDEO,),
+        parts={InstructionKind.VIDEO: replacement},
+    )
+    new = InstructionFile.from_upload("nl", InstructionKind.VIDEO, replacement, 1_000_000).digest
 
-    assert fresh.status_code == 200
-    assert stale.status_code == 404
+    assert (await site.get(f"/o/demo/instruction/nl/video?v={old}")).status_code == 404
+    fresh = await site.get(f"/o/demo/instruction/nl/video?v={new}")
+    assert (fresh.status_code, fresh.content) == (200, replacement)

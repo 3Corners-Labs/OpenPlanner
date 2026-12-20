@@ -108,3 +108,4 @@ def test_a_limit_that_is_not_whole_megabytes_is_shown_exactly() -> None:
     assert _size(20_000_000) == "20 MB"
     assert _size(1_500_000) == "1500 kB"
     assert _size(200_000) == "200 kB"
+    assert _size(1_048_576) == "1048576 B"

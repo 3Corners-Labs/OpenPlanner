@@ -107,8 +107,10 @@ def _limit(service: InstructionService, kind: InstructionKind) -> int:
 
 
 def _size(limit: int) -> str:
-    """Return a size for a hint: whole megabytes when it is one, else kilobytes (never rounded)."""
-    return f"{limit // 1_000_000} MB" if limit % 1_000_000 == 0 else f"{limit // 1000} kB"
+    """Return a size for a hint in the largest unit that shows it exactly (MB, kB or bytes)."""
+    if limit % 1_000_000 == 0:
+        return f"{limit // 1_000_000} MB"
+    return f"{limit // 1000} kB" if limit % 1000 == 0 else f"{limit} B"
 
 
 def _card(

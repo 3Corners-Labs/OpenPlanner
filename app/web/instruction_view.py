@@ -6,6 +6,7 @@ page's own text instruction is always there). The addresses carry the content di
 replaced file is fetched again and an unchanged one stays in the browser's cache.
 """
 
+import re
 from dataclasses import dataclass
 
 from starlette.requests import Request
@@ -35,7 +36,7 @@ class InstructionView:
 def split_paragraphs(text: str) -> tuple[str, ...]:
     """Return the paragraphs of a transcript: split on a blank line, any line ending."""
     unified = text.replace("\r\n", "\n").replace("\r", "\n")
-    return tuple(part.strip() for part in unified.split("\n\n") if part.strip())
+    return tuple(part.strip() for part in re.split(r"\n[ \t]*\n", unified) if part.strip())
 
 
 async def instruction_view(

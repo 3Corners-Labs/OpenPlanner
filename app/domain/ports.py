@@ -1529,7 +1529,7 @@ class Transaction(Protocol):
         """
         ...
 
-    async def list_instruction(self, organisation_slug: str) -> tuple[InstructionRef, ...]:
+    async def instruction_refs(self, organisation_slug: str) -> tuple[InstructionRef, ...]:
         """Return the references of the organisation's instruction files, by language and kind."""
         ...
 

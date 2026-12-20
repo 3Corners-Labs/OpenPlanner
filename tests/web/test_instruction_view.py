@@ -11,5 +11,9 @@ def test_paragraphs_split_on_a_blank_line_whatever_the_line_ending(ending: str) 
     assert split_paragraphs(text) == ("First paragraph.", "Second paragraph.")
 
 
+def test_a_blank_line_holding_spaces_or_tabs_still_separates_paragraphs() -> None:
+    assert split_paragraphs("First part.\n  \t\nSecond part.") == ("First part.", "Second part.")
+
+
 def test_empty_paragraphs_are_dropped() -> None:
     assert split_paragraphs("\n\n\n\n") == ()

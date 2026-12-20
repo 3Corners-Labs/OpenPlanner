@@ -19,13 +19,14 @@ async def store_instruction(
     database_url: str,
     locale: str = "nl",
     kinds: tuple[InstructionKind, ...] = tuple(InstructionKind),
+    parts: dict[InstructionKind, bytes] | None = None,
 ) -> None:
-    """Store the files of ``kinds`` in ``locale`` for the demo organisation."""
+    """Store the files of ``kinds`` in ``locale`` for the demo organisation (``parts`` replaces)."""
     engine = create_engine(database_url)
     async with SqlUnitOfWork(engine).locked() as tx:
         demo = await tx.get_organisation("demo")
         assert demo is not None
         for kind in kinds:
-            file = InstructionFile.from_upload(locale, kind, PARTS[kind], 1_000_000)
+            file = InstructionFile.from_upload(locale, kind, (parts or PARTS)[kind], 1_000_000)
             await tx.save_instruction_file(demo.id, file)
     await engine.dispose()

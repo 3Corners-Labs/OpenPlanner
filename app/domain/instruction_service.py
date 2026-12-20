@@ -56,7 +56,7 @@ class InstructionService:
         """
         async with self._uow.read() as tx:
             await organisation_by_slug(tx, slug)
-            refs = await tx.list_instruction(slug)
+            refs = await tx.instruction_refs(slug)
         return tuple(
             Instruction(locale, tuple(ref for ref in refs if ref.locale == locale))
             for locale in INSTRUCTION_LOCALES
