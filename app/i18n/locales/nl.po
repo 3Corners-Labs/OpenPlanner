@@ -1417,6 +1417,9 @@ msgstr "Vul een aantal minuten in van 0 tot 120."
 msgid "admin.form.error.phone_mode"
 msgstr "Kies of het telefoonnummer verborgen, optioneel of verplicht is."
 
+msgid "admin.form.error.contact_center_unavailable"
+msgstr "Deze organisatie heeft geen koppeling met een contactcenter. Leg die eerst vast onder Kanalen van de organisatie, of kies de eigen wachtrij van OpenPlanner."
+
 msgid "admin.form.error.own_queue_in_use"
 msgstr "Deze dienst houdt zijn eigen wachtrij zolang een actieve flow daarheen verdeelt. Archiveer die flow eerst, of laat hem naar het contactcenter verdelen."
 
@@ -9937,6 +9940,21 @@ msgstr "Niet gekoppeld: de ingebouwde identiteitsprovider draait, maar op de ser
 
 msgid "admin.settings.directory.absent"
 msgstr "Niet van toepassing: medewerkers worden bij de identiteitsprovider van de organisatie beheerd en hier alleen getoond."
+
+msgid "admin.settings.provider.title"
+msgstr "Identiteitsprovider van het platform"
+
+msgid "admin.settings.provider.bundled"
+msgstr "De meegeleverde identiteitsprovider (Keycloak) verzorgt de aanmelding van medewerkers."
+
+msgid "admin.settings.provider.own"
+msgstr "Een eigen identiteitsprovider op {host} verzorgt de aanmelding van medewerkers."
+
+msgid "admin.settings.provider.none"
+msgstr "Geen identiteitsprovider ingesteld: medewerkers kunnen niet aanmelden."
+
+msgid "admin.settings.provider.console"
+msgstr "De beheerconsole van de provider is niet openbaar. Open hem op de server of via een SSH-tunnel: zie het runbook, Opening the admin console."
 
 msgid "settings.field.bundled_idp_login_suffix.label"
 msgstr "Achtervoegsel van de inlognaam (ingebouwde identiteitsprovider)"
