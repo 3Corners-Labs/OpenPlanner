@@ -905,9 +905,9 @@ It prints the mode, every grant and every refused value with its reason.
 
 **Switching over.** `OIDC_CLAIM_MODE` (environment, restart `web`):
 
-1. `legacy` (default): the three claims decide. A login whose claims are ambiguous (two roles
-   of one reach while that reach's claim names more than one organisation or group) is
-   refused with `ambiguous_claims` and audited: that combination handed out rights nobody gave.
+1. `legacy` (the rollback, and the default before ADR 0049 step 4d): the three claims decide.
+   A login whose claims are ambiguous (two roles of one reach while that reach's claim names
+   more than one organisation or group) is refused with `ambiguous_claims` and audited: that combination handed out rights nobody gave.
    Before the first release with this check, look for such admins in PingFederate and either
    give them entitlements or split their roles.
 2. `shadow`: the three claims still decide; every login also parses the entitlement claim and
@@ -915,7 +915,15 @@ It prints the mode, every grant and every refused value with its reason.
    working week; no mismatch means PingFederate is right. System status shows the count of the
    last `idp_mapping_refused_window_days` (default 30), so you need not read the audit log to see
    whether it is zero.
-3. `entitlements`: only the entitlement claim decides. Rollback: set `legacy` and restart.
+3. `entitlements` (the default since step 4d): only the entitlement claim decides. An
+   installation whose identity provider does not send the entitlement claim yet **cannot log in
+   to the admin portal after the update** until the IdP team has the claim in place: set
+   `OIDC_CLAIM_MODE=legacy` in `.env` before updating, move to `shadow` once the claim is
+   sent, and to `entitlements` when `shadow` has run clean for a full working week. The
+   bundled Keycloak sends the claim when its realm was imported from a template with the
+   `openplanner_entitlements` mapper and the user has the `entitlements` attribute (Keycloak
+   imports the realm once); check a user with `oidc-check --claims`. Rollback: set `legacy`
+   and restart. `legacy` and `shadow` go away in a later release.
 
 The prefix (`OIDC_ENTITLEMENT_PREFIX`, default `openplanner`) separates installations that
 share one PingFederate: give acceptance `openplanner-acc`, and production values never work

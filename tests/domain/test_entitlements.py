@@ -36,7 +36,7 @@ from app.domain.entitlements import (
     recognised_values,
     resolve,
 )
-from app.domain.settings_registry import CLAIM_MODES
+from app.domain.settings_registry import BY_KEY, CLAIM_MODES
 from app.domain.staff import RefusedEntitlement, StaffMember
 from tests.support.domain import NOW
 
@@ -439,3 +439,27 @@ def test_an_organisation_provider_grants_only_inside_its_organisation() -> None:
         f"{PREFIX}:org_admin:org-a",
         f"{PREFIX}:agent:org-a/g1",
     }
+
+
+def test_entitlements_mode_never_falls_back_to_the_legacy_claims() -> None:
+    """A login with the three legacy claims and no entitlement value holds no rights."""
+    claims = LoginClaims(
+        "s",
+        "S",
+        roles=frozenset({Role.SUPERUSER}),
+        organisations=frozenset({"org-a"}),
+        groups=frozenset({"g1"}),
+    )
+
+    outcome = resolve(claims, ClaimMode.ENTITLEMENTS, PREFIX, DIRECTORY, CATALOGUE)
+
+    assert not outcome.principal.grants
+    assert not outcome.refused
+
+
+def test_a_fresh_installation_takes_its_rights_from_the_entitlement_claim() -> None:
+    """ADR 0049 point 13 and E4: ``entitlements`` is the default; ``legacy`` is the rollback.
+
+    ``test_defaults_match`` already ties the ``Settings`` default to the registry's.
+    """
+    assert BY_KEY["oidc_claim_mode"].default == ClaimMode.ENTITLEMENTS.value

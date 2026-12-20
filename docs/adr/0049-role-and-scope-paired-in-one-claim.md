@@ -1,8 +1,8 @@
 # 0049. Role and scope paired in one claim value
 
 Status: accepted (2026-10-28), requested by the product owner; E1–E4 settled as recommended;
-partly built (steps 0–3 merged in #179, 2026-10-31, step 4a in #990; step 4d is open; see
-*Build status*). Amends ADR 0013 (point 3:
+partly built (steps 0–3 merged in #179, 2026-10-31, step 4a in #990, step 4d in #1038; step 4e is
+open; see *Build status*). Amends ADR 0013 (point 3:
 which claims carry rights, and that their values are slugs), ADR 0014 (how `decide` and
 `scope_for` combine roles and scopes), ADR 0039 (points 3 and 6: how a custom role is linked
 to the identity provider) and ADR 0046 (a membership carries a role). Relates to open point O4
@@ -355,7 +355,8 @@ setting for any of them could only make it weaker.
 | 4a | Count of `auth.entitlement_mismatch` on System status in `shadow` mode, over the window of `idp_mapping_refused_window_days` (point 13) | #990 | merged |
 | 4b | Memberships by id instead of slug (point 12) | | superseded: kept as role key plus slugs, see the deviations below |
 | 4c | The `deleted` reason code (point 5) | | superseded: not distinguishable from `unknown_*`, see the deviations below |
-| 4d | `entitlements` as the default and removal of `legacy`/`shadow` (point 13, E4) | | follow-up |
+| 4d | `entitlements` as the default of `OIDC_CLAIM_MODE`; `legacy` and `shadow` stay for one release as the rollback (point 13, E4); the default `legacy` in the *Settings* table below is the one of the release that shipped this ADR; built on the product owner's instruction of 2026-12-20 | #1038 | merged |
+| 4e | Removal of `legacy` and `shadow` and of the legacy claims, in a new ADR (point 13), one release after 4d; the test settings (`tests/support/settings.py`) pin `legacy` for the fake IdP logins until then, and 4e moves those fixtures to the entitlement claim | | follow-up |
 
 Deviations recorded while building: the role segment of the grammar (point 2) also allows a
 dot, because a custom role's key is `custom.<id>`; `staff_memberships` carry the role key next

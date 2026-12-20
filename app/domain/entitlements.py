@@ -7,10 +7,11 @@ and refuses what it does not recognise, each refusal with a reason code. Nothing
 trimmed or case-folded; values without the prefix are ignored, because the claim may be filled
 from a shared directory attribute.
 
-Until an installation switches to entitlements (``ClaimMode``), the three legacy claims of
-ADR 0013 still carry the rights: ``legacy_grants`` makes grants of them, and ``is_ambiguous``
-is the safety net of ADR 0049 point 14 (two roles of one reach over more than one target is
-the cross product nobody granted, so the login is refused). ``resolve`` combines both for the
+Entitlements are the default (``ClaimMode``, ADR 0049 step 4d); while ``legacy`` and ``shadow``
+exist as the rollback, the three legacy claims of ADR 0013 can still carry the rights:
+``legacy_grants`` makes grants of them, and ``is_ambiguous`` is the safety net of ADR 0049
+point 14 (two roles of one reach over more than one target is the cross product nobody
+granted, so the login is refused). ``resolve`` combines both for the
 mode at hand, so the login flow and every request make a ``Principal`` the same way::
 
     LoginClaims ──resolve(mode, prefix, directory, catalogue)──► Resolution

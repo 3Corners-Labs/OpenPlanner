@@ -349,6 +349,11 @@ candidate directly.
 - **The application and proxy images**: "Update now" in the admin portal (`/admin/updates`);
   the host updater pulls and verifies both, backs up and switches, with automatic rollback
   (runbook, *Updates from the admin portal*). The proxy restarts with the new version.
+- **Where admin rights come from** (`OIDC_CLAIM_MODE`, ADR 0049 step 4d): the default is now
+  `entitlements`. A host whose identity provider sends only the three legacy claims has to put
+  `OIDC_CLAIM_MODE=legacy` in `.env` **before** the update, or no admin can log in afterwards
+  (runbook, *Switching over*; with Helm, `env.OIDC_CLAIM_MODE=legacy`). The bundled Keycloak
+  of a new installation sends the entitlement claim.
 - **Compose file and scripts** change with the release too. After a portal update, bring the
   checkout to the same tag and run the installer, which also reinstalls the updater (and, from
   ADR 0125 step 2, moves the hops on the host to their fixed addresses; a production host whose
