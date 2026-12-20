@@ -134,7 +134,9 @@ class SecurityLog:
             outcome: ``denied`` for a refused caller, ``failure`` for our own failing call.
             reason: Machine-readable reason, e.g. ``invalid_signature``.
             detail: Machine keys, e.g. ``source:webex``; never values from the request.
-            client: Pseudonym of the caller (``ClientPseudonyms``); empty for our own calls.
+            client: Pseudonym of the caller (``ClientPseudonyms``), or the actor whose events
+                keep a window of their own (a breach of the second lock); empty for our own
+                calls.
             actor: Who acted: ``system``, or ``anonymous`` for a visitor trying to log in.
 
         Returns:

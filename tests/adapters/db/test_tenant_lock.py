@@ -440,3 +440,41 @@ async def test_text_sql_behind_a_select_is_refused(seeded: AsyncEngine, shape: s
         async with AsyncSession(seeded) as session:
             with pytest.raises(TenantBoundaryError):
                 await session.execute(statement)
+
+
+@pytest.mark.parametrize("shape", ["scalar", "exists", "in"])
+async def test_a_subquery_of_the_same_table_that_is_not_correlated_is_checked(
+    seeded: AsyncEngine, shape: str
+) -> None:
+    other = select(GroupRow.id).where(GroupRow.slug == "andere-team")
+    reads = {
+        "scalar": select(GroupRow.slug, other.scalar_subquery()),
+        "exists": select(GroupRow.slug).where(exists(other)),
+        "in": select(GroupRow.slug).where(GroupRow.id.in_(other)),
+    }[shape].where(GroupRow.organisation_id == DEMO)
+    with tenant_scope(ONLY_DEMO):
+        async with AsyncSession(seeded) as session:
+            with pytest.raises(TenantBoundaryError):
+                await session.execute(reads)
+
+
+async def test_an_update_with_its_set_given_at_execute_is_checked(seeded: AsyncEngine) -> None:
+    table = ClosureRow.__table__
+    with tenant_scope(ONLY_DEMO):
+        async with AsyncSession(seeded) as session:
+            with pytest.raises(TenantBoundaryError):
+                await session.execute(update(table).where(table.c.id == 1), {"group_id": 2})
+
+
+async def test_an_uncorrelated_exists_is_checked_when_the_outer_select_returns_nothing(
+    seeded: AsyncEngine,
+) -> None:
+    probe = select(GroupRow.slug).where(
+        GroupRow.organisation_id == DEMO,
+        GroupRow.slug == "geen",
+        exists(select(ClosureNoticeRow.closure_id).where(ClosureNoticeRow.text == "gesloten")),
+    )
+    with tenant_scope(ONLY_DEMO):
+        async with AsyncSession(seeded) as session:
+            with pytest.raises(TenantBoundaryError):
+                await session.execute(probe)

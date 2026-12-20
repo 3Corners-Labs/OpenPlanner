@@ -218,8 +218,9 @@ def platform_work() -> Iterator[None]:
     For the few places that must see several organisations by design (choosing the identity
     provider by email domain, a sweep over every organisation, writing the lock's own audit
     event); every use names its reason in a comment. The request's own guard comes back after.
-    Statements run here are not checked; rows a flush writes here (an autoflush of the
-    request's pending rows) are still checked against the request's own guard.
+    Statements run here are not checked; rows an ORM flush writes here (an autoflush of the
+    request's pending rows, or an ORM write) are still checked against the request's or job's
+    own guard, so a declared write across organisations inside a request is a Core statement.
     """
     parent = _GUARD.get()
     token = _GUARD.set(TenantGuard(TenantContext.platform(), parent=parent))

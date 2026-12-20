@@ -211,8 +211,8 @@ def tenant_expressions(
 ) -> list[tuple[str, ColumnElement[Any]]]:
     """Return ``(table name, organisation expression)`` for every linked table in the FROM.
 
-    ``outer`` are the tables of the enclosing selects: a nested select that correlates to one
-    of them reads the outer row, which the outer select already checks.
+    ``outer`` are the tables a nested select correlates to: it reads the outer row there,
+    which the outer select already checks.
     """
     found: list[tuple[str, ColumnElement[Any]]] = []
     for name, source in _sources(statement):
@@ -220,6 +220,25 @@ def tenant_expressions(
         if links and source not in outer:  # a row's own organisation: its first, surest link
             found.append((name, organisation_of(source, links[0])))
     return found
+
+
+def _correlated(inner: Select[Any], enclosing: frozenset[FromClause]) -> frozenset[FromClause]:
+    """Return the tables of ``enclosing`` that SQLAlchemy correlates ``inner`` to.
+
+    Its own rule: an explicit ``correlate()`` or ``correlate_except()``, else automatic
+    correlation only for a select with more than one FROM. A select of one table, the same
+    as the outer one, is not correlated and reads every row of it: that one is checked.
+    """
+    froms = frozenset(source for _, source in _sources(inner)) & enclosing
+    explicit = inner._correlate  # noqa: SLF001 - no public accessor
+    excepted = inner._correlate_except  # noqa: SLF001
+    if explicit:
+        return froms & frozenset(explicit)
+    if excepted is not None:
+        return froms - frozenset(excepted)
+    if inner._auto_correlate and len(inner.get_final_froms()) > 1:  # noqa: SLF001
+        return froms
+    return frozenset()
 
 
 def _sources(statement: Select[Any]) -> list[tuple[str, FromClause]]:
@@ -264,6 +283,30 @@ def _inner_selects(elements: Iterable[ClauseElement]) -> list[Select[Any]]:
     return found
 
 
+def _nested(statement: Select[Any]) -> list[Select[Any]]:
+    """Return the selects nested in the columns, the WHERE and the HAVING of ``statement``."""
+    having = statement._having_criteria  # noqa: SLF001 - no public accessor
+    where = (statement.whereclause,) if statement.whereclause is not None else ()
+    return _inner_selects((*statement.selected_columns, *where, *having))
+
+
+def _uncorrelated(
+    statement: Select[Any], outer: frozenset[FromClause] = frozenset()
+) -> Iterable[Select[Any]]:
+    """Yield the nested selects that correlate to no enclosing table, at any depth.
+
+    Such a select reads the same rows whatever the outer row, also when the outer select
+    returns none (``WHERE EXISTS (...)`` as a test of another organisation's rows), so it is
+    checked on its own, like a subquery in the FROM.
+    """
+    enclosing = outer | {source for _, source in _sources(statement)}
+    for inner in _nested(statement):
+        if _correlated(inner, enclosing):
+            yield from _uncorrelated(inner, enclosing)
+        else:
+            yield inner
+
+
 def _has_aggregate(statement: Select[Any]) -> bool:
     """Return whether a selected column aggregates rows (``count``, ``sum``, ...)."""
     return any(
@@ -296,11 +339,11 @@ def _row_expressions(
     it correlates to are the outer select's, checked there: aggregating over their columns
     would make the aggregate the outer select's and collapse the shadow to one row.
     """
-    found = tenant_expressions(statement, outer)
+    found = tenant_expressions(statement, _correlated(statement, outer))
     enclosing = outer | {source for _, source in _sources(statement)}
-    having = statement._having_criteria  # noqa: SLF001 - no public accessor
-    where = (statement.whereclause,) if statement.whereclause is not None else ()
-    for inner in _inner_selects((*statement.selected_columns, *where, *having)):
+    for inner in _nested(statement):
+        if not _correlated(inner, enclosing):
+            continue  # reads on its own, so ``_uncorrelated`` has it checked on its own
         for name, expression in _row_expressions(inner, enclosing):
             reads = _bare(inner.with_only_columns(_every(expression), maintain_column_froms=True))
             reads._group_by_clauses = ()  # noqa: SLF001 - every row the inner select reads
@@ -416,8 +459,9 @@ def _values(
 ) -> list[Mapping[str, Any]]:
     """Return the rows of values an insert or update writes, by column name.
 
-    ``parameters`` are rows of column values (an insert's, an executemany's); ``binds`` the
-    parameters that fill the bound values of ``.values()``, one row each.
+    ``parameters`` are rows of column values (an insert's, an update's SET given at execute,
+    an executemany's); ``binds`` the parameters that fill the bound values of ``.values()``,
+    one row each. An upsert's ``SET`` counts too.
     """
     rows: list[Mapping[str, Any]] = []
     given = getattr(statement, "_values", None) or {}
@@ -428,6 +472,9 @@ def _values(
         for row in multi:
             if isinstance(row, Mapping):
                 rows.append({_name(k): _plain(v, {}) for k, v in row.items()})
+    upsert = getattr(statement, "_post_values_clause", None)  # ON CONFLICT DO UPDATE SET
+    if sets := getattr(upsert, "update_values_to_set", None):
+        rows.append({_name(k): _plain(v, {}) for k, v in sets})
     rows += _parameter_rows(parameters)
     return rows
 
@@ -485,7 +532,7 @@ def _check_dml(
         found = _run(session, hit.distinct(), given or None)
         _check(guard, "write", ((table.name, value) for row in found for value in row))
     if isinstance(statement, Update):
-        written = _values(statement, parameters if many else None, parameters)
+        written = _values(statement, parameters, parameters)  # a key of a column is its SET
         _check_values(session, guard, table, written)
 
 
@@ -495,7 +542,11 @@ def _check_select(
     statement: Select[Any] | CompoundSelect[Any],
     parameters: Any,
 ) -> None:
-    """Run the shadow of a select, each part of a union and each subquery in its FROM."""
+    """Run the shadow of a select and of every select it holds that reads on its own.
+
+    Those are each part of a union, each subquery in its FROM and each nested select that
+    correlates to nothing.
+    """
     parts = statement.selects if isinstance(statement, CompoundSelect) else (statement,)
     given = parameters if isinstance(parameters, Mapping) else None
     for part in parts:
@@ -504,6 +555,8 @@ def _check_select(
         for clause in part.get_final_froms():
             for inner in _subqueries(clause):
                 _check_select(session, guard, inner, given)
+        for nested in _uncorrelated(part):
+            _check_select(session, guard, nested, given)
         shadow = shadow_of(part)
         if shadow is None:
             continue
