@@ -1239,12 +1239,13 @@ Realm `openplanner` keeps its public address and issuer; the staff directory and
 unaffected. Every step below that names the console uses this one.
 
 **Mail from Keycloak.** Invitations and password resets of the Staff screen are sent by
-Keycloak itself, not by OpenPlanner. The rendered realm has no mail server yet; set one in the
-admin console (realm `openplanner` → *Realm settings* → *Email*) or through the helper, with the
+Keycloak itself, not by OpenPlanner. The installer sets the realm's mail server from `SMTP_HOST`
+and the other `SMTP_*` values of `.env` after every start (`idp_mail`, ADR 0106 step 5); by hand,
+set one in the admin console (realm `openplanner` → *Realm settings* → *Email*) or through the helper, with the
 body on stdin so a password in it never reaches a process list or the shell history:
 `kcadm-as-admin.sh update realms/openplanner -f - < smtp.json`, where `smtp.json` holds
 `{"smtpServer":{"host":"…","port":"…","from":"…"}}` (and `"auth":"true"`, `"user"`, `"password"`
-for a server with a login; delete the file afterwards). The installer does the same. On a lab with the `dev`
+for a server with a login; delete the file afterwards). On a lab with the `dev`
 profile, Mailpit (`mailpit:1025`, no authentication) catches them. Without it an invitation
 creates the person but reports that the mail failed.
 
@@ -1298,6 +1299,19 @@ docker compose --env-file .env.update exec -T idp sh /opt/openplanner/kcadm-as-a
 
 Read the generated secret in the admin console (*Clients* → `openplanner-directory` →
 *Credentials*), never in a shell history.
+
+**Forgot password (ADR 0100 point 7).** The login's *Forgot password* runs the realm's flow
+`openplanner reset`: the mailed link, then the authenticator app or security key the person
+already has, then a new password. The link alone resets nothing, and no new second factor can be added on
+the way. Someone without a second factor (an invitation not yet finished) cannot reset by mail;
+reset that password in the admin console as below, for `super` and staff alike. A realm imported
+before this flow gets it from the installer after the start (`idp_reset_flow`); the installer
+says so, or warns that *Forgot password still uses Keycloak's own flow*: run it again. A realm
+whose operator bound a reset flow of their own keeps it, with a warning to check it. Check it in
+the admin console: realm `openplanner` → *Authentication* → the flow bound as *Reset credentials
+flow* is `openplanner reset`. Someone who lost the second factor too goes to whoever opens the
+admin console, who deletes the OTP under *Users* → the person → *Credentials*, so the next login
+asks for a new one.
 
 **Resetting the password of `super`.** Open the admin console on the host (*Opening the admin
 console*, above), log in as `admin` with

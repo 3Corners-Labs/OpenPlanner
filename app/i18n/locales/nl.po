@@ -1468,6 +1468,15 @@ msgstr "Deze tijden overlappen met een bestaand tijdblok op die dag."
 msgid "admin.form.error.override_conflict"
 msgstr "Voor deze datum bestaat al een afwijkende bezetting die hiermee botst."
 
+msgid "admin.done.zone_changed"
+msgstr "De tijdzone is opgeslagen. De weekblokken behouden hun lokale tijden en vallen daardoor op andere momenten dan eerder."
+
+msgid "admin.hours.week_zone"
+msgstr "De tijden zijn lokale tijden in {zone}."
+
+msgid "admin.hours.gap_notice"
+msgstr "Op {day} gaan de klokken in {zone} vooruit van {starts} naar {ends}. Deze blokken van die dag raken het uur dat niet bestaat: {blocks}. Een blok dat daarin eindigt, eindigt om {starts}; een blok dat daarin begint, begint om {ends}; een blok dat er helemaal in valt, vindt niet plaats."
+
 msgid "admin.hours.title"
 msgstr "Bezetting per week"
 
@@ -9642,6 +9651,9 @@ msgstr "Wacht tot deze boekingen voorbij zijn en verwijder MANAGEMENT_TOKEN_KEY_
 msgid "settings.field.max_font_unpacked_bytes.label"
 msgstr "Grootste uitgepakte omvang van een geüpload lettertype (bytes)"
 
+msgid "settings.field.max_instruction_video_bytes.label"
+msgstr "Grootste instructievideo van het proefgesprek (bytes)"
+
 msgid "settings.field.text_import_max_mb.label"
 msgstr "Maximale grootte van een .po-bestand met teksten (MB)"
 
@@ -16576,6 +16588,72 @@ msgstr "Certificaatcontrole"
 
 msgid "log.event.staff.suspended_inactive"
 msgstr "Medewerker geschorst na lange afwezigheid"
+
+msgid "callpage.instruction.heading"
+msgstr "Kijk eerst: zo werkt het proefgesprek"
+
+msgid "callpage.instruction.captions"
+msgstr "Ondertiteling"
+
+msgid "callpage.instruction.transcript"
+msgstr "Lees de tekst van de video"
+
+msgid "admin.tab.instruction"
+msgstr "Instructievideo"
+
+msgid "admin.instruction.title"
+msgstr "Instructievideo van het proefgesprek"
+
+msgid "admin.instruction.page_lead"
+msgstr "Deelnemers kunnen vóór het proefgesprek een korte video bekijken die uitlegt hoe het werkt. Upload per taal de video, de ondertiteling (WebVTT) en een tekstversie. De video wordt alleen getoond als alle drie er zijn; tot die tijd lezen deelnemers dezelfde instructie als tekst. De bestanden blijven op ons eigen adres en er wordt niets van een andere site geladen."
+
+msgid "admin.instruction.complete"
+msgstr "Compleet: deelnemers in deze taal zien de video, met ondertiteling aan en de tekst eronder."
+
+msgid "admin.instruction.incomplete"
+msgstr "Nog niet zichtbaar. Nog nodig: {missing}. Deelnemers lezen de instructie als tekst."
+
+msgid "admin.instruction.stored"
+msgstr "Opgeslagen"
+
+msgid "admin.instruction.kind.video"
+msgstr "Video"
+
+msgid "admin.instruction.kind.captions"
+msgstr "Ondertiteling"
+
+msgid "admin.instruction.kind.transcript"
+msgstr "Tekst van de video"
+
+msgid "admin.instruction.hint.video"
+msgstr "Een MP4- of WebM-bestand van hoogstens {size}. De video start nooit vanzelf."
+
+msgid "admin.instruction.hint.captions"
+msgstr "Een WebVTT-bestand (.vtt) in UTF-8 van hoogstens {size}. De ondertiteling staat standaard aan."
+
+msgid "admin.instruction.hint.transcript"
+msgstr "Een tekstbestand (.txt) in UTF-8 van hoogstens {size}. Scheid alinea's met een lege regel."
+
+msgid "admin.instruction.upload"
+msgstr "{label} uploaden ({language})"
+
+msgid "admin.instruction.remove"
+msgstr "{label} verwijderen ({language})"
+
+msgid "admin.form.error.instruction_video"
+msgstr "Kies een MP4- of WebM-video van hoogstens {size}."
+
+msgid "admin.form.error.instruction_captions"
+msgstr "Kies een WebVTT-bestand in UTF-8 dat met WEBVTT begint, van hoogstens {size}."
+
+msgid "admin.form.error.instruction_transcript"
+msgstr "Kies een tekstbestand in UTF-8 van hoogstens {size}, zonder besturingstekens."
+
+msgid "admin.done.instruction_saved"
+msgstr "Het bestand is opgeslagen."
+
+msgid "admin.done.instruction_removed"
+msgstr "Het bestand is verwijderd."
 
 msgid "authz.permission.integrations_view"
 msgstr "Koppelingen van de organisatie bekijken"

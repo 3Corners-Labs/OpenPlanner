@@ -19,6 +19,7 @@ ORGANISATION_SETTING_KIND = "organisation_setting"
 ORGANISATION_TEXT_KIND = "organisation_text"
 ORGANISATION_LOGO_KIND = "organisation_logo"
 ORGANISATION_FONT_KIND = "organisation_font"
+ORGANISATION_INSTRUCTION_KIND = "organisation_instruction"
 
 GROUP_KIND = "group"
 GROUP_TEXT_KIND = "group_text"
