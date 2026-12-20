@@ -132,7 +132,7 @@ refused: they are the contract of the page and the API, not tuning.
 |---|---|---|---|
 | 0 | ADR accepted | #1023 | merged |
 | 1 | `meeting_gap` and the booking page's sentence, nl and en; `meeting_blocker` read by the worker and the retry, `CallService.meeting_gap`, the tone `warning`/`info` in `app/web/gap_labels.py`, the rule `.alert--warning`; the manual topic `group-agenda` | #1023 | merged |
-| 2 | Chain readiness per group (`chain_readiness`, `ChainReadinessService`, `CallService.can_make_meetings`, `IntegrationCheckService.worker_status`), the scope `readiness:read` and `GET /api/agent/v1/groups/{slug}/readiness`; `docs/agent-api.md`, the manual of API clients, the threat model | #1129 | merged |
+| 2 | Chain readiness per group (`chain_readiness`, `ChainReadinessService`, `CallService.can_make_meetings`, `IntegrationCheckService.worker_status`), the scope `readiness:read` and `GET /api/agent/v1/groups/{slug}/readiness`; `docs/agent-api.md`, the manual of API clients, the threat model | #1145 | merged |
 | 3 | The bookability gate: page, route, widget API, the two settings | | planned |
 | 4 | `flow-check` on a real environment, after an update and on an interval | | planned |
 | 5 | The journey on the verify stack with the three states | | planned |
