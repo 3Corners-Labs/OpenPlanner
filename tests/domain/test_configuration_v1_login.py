@@ -262,6 +262,21 @@ def test_a_new_domain_under_the_reserved_suffix_is_refused() -> None:
     assert refusals(result) == [(path, ErrorCode.IDP_DOMAIN_RESERVED, "domain")]
 
 
+def test_a_new_domain_under_a_retired_suffix_is_refused_too() -> None:
+    # ADR 0106 point 10: accounts still carry the suffix the setting replaced.
+    context = RuleContext(
+        settings={"bundled_idp_login_suffix": "openplanner.internal"},
+        retired_suffixes=("oud.internal",),
+    )
+    path = "organisations[acme].identity_providers[acme-sso].domains[demo.oud.internal]"
+
+    result = plan_opened(
+        doc({**provider(), "domains": ["demo.oud.internal"]}), current(), FMT, context=context
+    )
+
+    assert refusals(result) == [(path, ErrorCode.IDP_DOMAIN_RESERVED, "domain")]
+
+
 def test_a_domain_another_provider_claims_is_taken_and_one_that_was_there_is_left_alone() -> None:
     other = entity(
         "identity_provider",
