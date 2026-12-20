@@ -21,6 +21,7 @@
 BUNDLE_VERSION_RE='^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$'
 BUNDLE_IMAGE_RE='^[a-z0-9./_-]+$'
 BUNDLE_HEAD=(SHA256SUMS SHA256SUMS.sigstore.json bundle.env index.json)
+BUNDLE_INDEX_IN_WEB=/srv/data/release-index.json
 
 # The file name of the bundle of VERSION below a source directory.
 bundle_file() { printf '%s/openplanner-bundle-%s.tar' "$1" "$2"; }
@@ -63,14 +64,18 @@ bundle_extract_head() {
   tar -xf "$1" -C "$2" --no-same-owner --no-same-permissions "$stop" "${BUNDLE_HEAD[@]}" 2>/dev/null
 }
 
-# bundle_announce FILE DEST REGEXP: unpack the head of FILE into DEST and verify it; the files
-# named in the head are checked against SHA256SUMS (bundle.env and index.json only).
+# bundle_announce FILE DEST REGEXP: unpack only the head of FILE into DEST and verify it. FILE is
+# not listed first (that would read it to its end, twice, on every run): only the four named
+# members are extracted, and each must come out as a regular file, nothing else in DEST.
 bundle_announce() {
   local file=$1 dest=$2 name
   [[ -f $file ]] || return 2
-  bundle_entries_ok "$file" || return 2
-  rm -rf "$dest" && mkdir -p "$dest"
+  rm -rf "$dest" && mkdir -p "$dest" || return 1
   bundle_extract_head "$file" "$dest" || return 2
+  for name in "${BUNDLE_HEAD[@]}"; do
+    [[ -f $dest/$name && ! -L $dest/$name ]] || return 2
+  done
+  [[ -z $(find "$dest" ! -type f ! -type d) ]] || return 2
   bundle_signed "$dest" "$3" || return 1
   for name in bundle.env index.json; do
     (cd "$dest" && grep "  $name\$" SHA256SUMS | bundle_check_sums) || return 1
@@ -79,23 +84,39 @@ bundle_announce() {
 }
 
 # bundle_stage FILE DEST REGEXP [VERSION]: unpack and verify the whole bundle. With VERSION, a
-# bundle of another version is refused as not usable (2).
+# bundle of another version is refused as not usable (2). FILE may be writable by someone else
+# (an upload directory), so everything works on a private copy that cannot change between the
+# check and the extraction.
 bundle_stage() {
-  local file=$1 dest=$2 version=${4:-} listed found
+  local file=$1 dest=$2 version=${4:-} copy="$2.tar" listed found code=0
   [[ -f $file ]] || return 2
-  bundle_entries_ok "$file" || return 2
-  rm -rf "$dest" && mkdir -p "$dest"
-  tar -xf "$file" -C "$dest" --no-same-owner --no-same-permissions 2>/dev/null || return 2
+  rm -rf "$dest" "$copy" && mkdir -p "$dest" || return 1
+  cp "$file" "$copy" || return 1
+  bundle_stage_copy "$copy" "$dest" "$3" "$version" || code=$?
+  rm -f "$copy"
+  return "$code"
+}
+
+bundle_stage_copy() { # bundle_stage_copy COPY DEST REGEXP VERSION
+  local copy=$1 dest=$2 version=$4 listed found
+  bundle_entries_ok "$copy" || return 2
+  tar -xf "$copy" -C "$dest" --no-same-owner --no-same-permissions 2>/dev/null || return 2
+  [[ -z $(find "$dest" ! -type f ! -type d) ]] || return 2
   bundle_signed "$dest" "$3" || return 1
   (cd "$dest" && bundle_check_sums <SHA256SUMS) || return 1
-  # Nothing may be in the directory that the signed sums do not list.
+  # Nothing may be in the directory that the signed sums do not list; the two signature files are
+  # exempt at the top level only.
   listed=$(cd "$dest" && sed 's/^[0-9a-f]*  //' SHA256SUMS | sort)
-  found=$(cd "$dest" && find . -type f ! -name SHA256SUMS ! -name SHA256SUMS.sigstore.json | sed 's|^\./||' | sort)
+  found=$(cd "$dest" && find . -type f ! -path ./SHA256SUMS ! -path ./SHA256SUMS.sigstore.json | sed 's|^\./||' | sort)
   [[ $listed == "$found" ]] || return 1
   [[ $(bundle_value "$dest" VERSION) =~ $BUNDLE_VERSION_RE ]] || return 2
   [[ -z $version || $(bundle_value "$dest" VERSION) == "$version" ]] || return 2
   [[ -f $dest/images/app.tar && -f $dest/images/proxy.tar ]] || return 2
 }
+
+# bundle_publish_index DEST: the release index of a verified bundle into the data volume, where the
+# worker reads it (UPDATE_INDEX_URL=file://$BUNDLE_INDEX_IN_WEB). The caller defines compose().
+bundle_publish_index() { compose cp "$1/index.json" "web:$BUNDLE_INDEX_IN_WEB" >/dev/null 2>&1; }
 
 # bundle_load DEST APP_IMAGE PROXY_IMAGE WITH_PROXY: load the image archives of a staged and
 # verified bundle and tag them <image>:<version>; the archives are removed after loading.

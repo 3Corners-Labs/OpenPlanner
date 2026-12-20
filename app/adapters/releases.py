@@ -9,7 +9,6 @@ GitHub's generated notes, without authors or links.
 The optional token is for a private repository and needs read access to its contents only.
 """
 
-import re
 from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
@@ -32,12 +31,12 @@ from app.domain.update_policy import (
 )
 from app.domain.update_service import UpdateService
 from app.domain.updates import (
-    NOTES_CHARS,
     ListedRelease,
     SupportLine,
     UpdateChannel,
     Version,
     parse_moment,
+    plain_notes,
 )
 
 log = structlog.get_logger()
@@ -49,11 +48,6 @@ SUPPORT_FILE = "support.json"
 """The support index at the repository's root (ADR 0116 point 9)."""
 SUPPORT_CHARS = 20_000
 """More than a support index ever needs; a larger answer is cut and then fails to parse."""
-
-_LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
-_PULL = re.compile(r"https://github\.com/[^/\s]+/[^/\s]+/pull/(\d+)")
-_BY = re.compile(r"\s+by\s+@[\w-]+")
-_HEADING = re.compile(r"^#+\s*|\*\*")
 
 
 class GitHubReleases:
@@ -169,30 +163,6 @@ class GitHubReleases:
         except DomainError:
             log.warning("updates.release_ignored", reason="foreign_page")
             return None
-
-
-def plain_notes(body: str) -> str:
-    """Reduce GitHub's generated notes to the PR titles and numbers, one per line.
-
-    ``* feat(x): title by @user in https://github.com/o/r/pull/12`` becomes
-    ``feat(x): title (#12)``; headings, the "Full Changelog" line, links and authors go.
-    Anything else is kept as its plain text. At most ``NOTES_CHARS``.
-    """
-    lines = []
-    for raw in body.splitlines():
-        text = raw.strip()
-        if not text or text.lower().startswith("**full changelog"):
-            continue
-        text = _HEADING.sub("", text).strip()
-        if text.lower() == "what's changed":
-            continue
-        text = text.lstrip("*- ").strip()
-        text = _PULL.sub(r"(#\1)", text)
-        text = _BY.sub("", text).replace(" in (#", " (#")
-        text = _LINK.sub(r"\1", text)
-        if text:
-            lines.append(text)
-    return "\n".join(lines)[:NOTES_CHARS]
 
 
 def running_version(settings: Settings) -> Version | None:

@@ -311,6 +311,10 @@ jobs:
             --pattern sbom.cdx.json --pattern sbom-proxy.cdx.json \
             --pattern support.json --pattern support.json.sigstore.json
           gh release view "$GITHUB_REF_NAME" --json body --jq .body > bundle/release-notes.md
+          # The index is built from support.json: it must be the one this workflow signed.
+          cosign verify-blob --bundle bundle/support.json.sigstore.json bundle/support.json \
+            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/main.yml@$GITHUB_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null
           tar -czf "bundle/openplanner-$version.tgz" -C deploy/helm openplanner
           for name in app proxy; do
             image="$app"; [ "$name" = app ] || image="$proxy"

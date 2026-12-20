@@ -25,12 +25,12 @@ from app.adapters.webex_auth import http_failure
 from app.domain.errors import DomainError
 from app.domain.ports import IntegrationError
 from app.domain.update_policy import parse_support
-from app.domain.updates import ListedRelease, SupportLine, Version, parse_moment
+from app.domain.updates import ListedRelease, SupportLine, Version, parse_moment, plain_notes
 
 log = structlog.get_logger()
 
 INDEX_BYTES = 1_000_000
-"""More than an index of every release ever made needs; a larger answer is refused."""
+"""At most this much of an index is read; a larger one fails to parse and is rejected (fixed)."""
 
 
 class ReleaseIndex:
@@ -91,6 +91,8 @@ class ReleaseIndex:
     async def _file(self) -> str:
         """Return the text of the file the location names."""
         path = Path(unquote(urlsplit(self._location).path))
+        if ".." in path.parts:
+            raise IntegrationError("rejected", retryable=False)
         try:
             raw = await asyncio.to_thread(_read_capped, path)
         except OSError as exc:
@@ -101,13 +103,19 @@ class ReleaseIndex:
     async def _download(self) -> str:
         """Return the text the https location answers."""
         try:
-            response = await self._http.get(self._location)
+            async with self._http.stream("GET", self._location) as response:
+                if response.status_code != 200:
+                    await response.aread()
+                    raise http_failure(response)
+                body = bytearray()
+                async for chunk in response.aiter_bytes():
+                    body += chunk
+                    if len(body) > INDEX_BYTES:  # stop reading: the cap bounds memory and time
+                        break
         except httpx.HTTPError as exc:
             log.warning("integration.unreachable", error=type(exc).__name__)
             raise IntegrationError("unreachable", retryable=True) from exc
-        if response.status_code != 200:
-            raise http_failure(response)
-        return response.text[:INDEX_BYTES]
+        return bytes(body[:INDEX_BYTES]).decode("utf-8", errors="replace")
 
 
 def _read_capped(path: Path) -> str:
@@ -130,7 +138,7 @@ def _release(item: object) -> ListedRelease | None:
             version,
             page,
             parse_moment(item.get("published_at")),
-            notes if isinstance(notes, str) else "",
+            plain_notes(notes if isinstance(notes, str) else ""),
         )
     except DomainError:
         log.warning("updates.release_ignored", reason="foreign_page")

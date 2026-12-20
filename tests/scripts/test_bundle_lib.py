@@ -106,6 +106,33 @@ def test_a_file_the_sums_do_not_list_refuses_the_bundle(lib: Lib) -> None:
     assert stage(lib, bundle).returncode == 1
 
 
+def test_a_bundle_is_checked_and_unpacked_from_a_private_copy(lib: Lib) -> None:
+    bundle = make_bundle(lib.root)
+
+    assert stage(lib, bundle).returncode == 0
+
+    assert bundle.exists()  # the source stays as it was
+    assert not (lib.root / "stage.tar").exists()  # and the copy is gone again
+
+
+def test_a_signature_file_hidden_in_a_directory_is_not_exempt(lib: Lib) -> None:
+    bundle = make_bundle(lib.root)
+    rewrite(bundle, change={"images/SHA256SUMS": b"x"})
+
+    assert stage(lib, bundle).returncode == 1
+
+
+def test_a_head_member_that_is_a_link_is_refused_without_reading_the_archive(lib: Lib) -> None:
+    bundle = make_bundle(lib.root)
+    info = tarfile.TarInfo("index.json")
+    info.type = tarfile.SYMTYPE
+    info.linkname = "/etc/passwd"
+    rewrite(bundle, drop=("index.json",))
+    add_member(bundle, info)
+
+    assert lib.call("bundle_announce", str(bundle), str(lib.root / "head"), REGEXP).returncode == 2
+
+
 def test_a_bundle_without_its_signature_is_not_a_bundle(lib: Lib) -> None:
     bundle = make_bundle(lib.root)
     rewrite(bundle, drop=("SHA256SUMS.sigstore.json",))
@@ -132,7 +159,7 @@ def test_a_member_that_could_leave_the_directory_is_never_unpacked(
     add_member(bundle, info)
 
     assert stage(lib, bundle).returncode == 2
-    assert not (lib.root / "stage").exists()
+    assert not list((lib.root / "stage").iterdir())  # nothing was unpacked
     assert not (lib.root.parent / "escape").exists()
 
 

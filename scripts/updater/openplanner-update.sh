@@ -68,7 +68,6 @@ OIDC_ISSUER=https://token.actions.githubusercontent.com
 # next to this script by scripts/install.sh, owned by root, never read from the checkout.
 UPDATE_SOURCE=${UPDATE_SOURCE:-}
 BUNDLE_LIB=${OPENPLANNER_BUNDLE_LIB:-/usr/local/sbin/openplanner-bundle-lib.sh}
-INDEX_IN_WEB=/srv/data/release-index.json
 if [[ -n $UPDATE_SOURCE ]]; then
   [[ $UPDATE_SOURCE =~ ^file:///[A-Za-z0-9._/-]+$ ]] || { echo "UPDATE_SOURCE must be file:///DIRECTORY" >&2; exit 1; }
   BUNDLE_DIR=${UPDATE_SOURCE#file://}
@@ -235,36 +234,47 @@ bundle_fetch() { # bundle_fetch ID VERSION: unpack, verify and load the bundle; 
   local code=0 stage="$STATE_DIR/bundle-$2"
   bundle_stage "$(bundle_file "$BUNDLE_DIR" "$2")" "$stage" "$CERT_IDENTITY_REGEXP" "$2" || code=$?
   if ((code == 0)); then
-    bundle_load "$stage" "$UPDATE_IMAGE" "$UPDATE_PROXY_IMAGE" "$PROXY" || code=1
+    bundle_load "$stage" "$UPDATE_IMAGE" "$UPDATE_PROXY_IMAGE" "$PROXY" || code=3
   fi
   if ((code == 0)); then
-    compose cp "$stage/index.json" "web:$INDEX_IN_WEB" >/dev/null 2>&1 || log "could not copy the release index"
+    bundle_publish_index "$stage" || log "could not copy the release index"
   fi
   rm -rf "$stage"
   case $code in
     0) return 0 ;;
     2) report "$1" failed image_not_found ;;
+    3) report "$1" failed updater_error ;;
     *) report "$1" failed signature_invalid ;;
   esac
   return 1
 }
 
-bundle_announce_newest() { # the newest bundle in the source directory that was not announced yet
-  local file version stage="$STATE_DIR/bundle-announce"
-  file=$(ls -1 "$BUNDLE_DIR"/openplanner-bundle-*.tar 2>/dev/null | sort -V | tail -n 1) || true
-  [[ -n $file ]] || return 0
-  version=${file##*/openplanner-bundle-}
-  version=${version%.tar}
-  [[ $version =~ $STOP_RE ]] || return 0
-  [[ ! -f $STATE_DIR/announced-$version ]] || return 0
-  if bundle_announce "$file" "$stage" "$CERT_IDENTITY_REGEXP" \
-    && [[ $(bundle_value "$stage" VERSION) == "$version" ]] \
-    && compose cp "$stage/index.json" "web:$INDEX_IN_WEB" >/dev/null 2>&1; then
-    : >"$STATE_DIR/announced-$version"
-    log "announced release $version from its bundle"
-  else
+# Announce the newest bundle in the source directory that is newer than every release announced
+# before: its signed head is verified and its release index goes to the worker. An older bundle
+# never replaces the index (a replay would bring back old support lines), and one that failed is
+# not read again until its size changes.
+bundle_announce_newest() {
+  local file version newest size stage="$STATE_DIR/bundle-announce"
+  newest=$(ls -1 "$STATE_DIR" 2>/dev/null | sed -n 's/^announced-//p' | sort -V | tail -n 1) || true
+  while IFS= read -r file; do
+    version=${file##*/openplanner-bundle-}
+    version=${version%.tar}
+    [[ $version =~ $STOP_RE ]] || continue
+    if [[ -n $newest ]]; then
+      [[ $version != "$newest" && $(printf '%s\n%s\n' "$newest" "$version" | sort -V | tail -n 1) == "$version" ]] || break
+    fi
+    size=$(wc -c <"$file" | tr -d ' ')
+    [[ $(cat "$STATE_DIR/rejected-$version" 2>/dev/null || true) != "$size" ]] || continue
+    if bundle_announce "$file" "$stage" "$CERT_IDENTITY_REGEXP" \
+      && [[ $(bundle_value "$stage" VERSION) == "$version" ]] \
+      && bundle_publish_index "$stage"; then
+      : >"$STATE_DIR/announced-$version"
+      log "announced release $version from its bundle"
+      break
+    fi
+    printf '%s' "$size" >"$STATE_DIR/rejected-$version"
     log "the bundle for $version could not be announced (not signed, altered, or the web container is down)"
-  fi
+  done < <(ls -1 "$BUNDLE_DIR"/openplanner-bundle-*.tar 2>/dev/null | sort -rV)
   rm -rf "$stage"
 }
 
@@ -411,10 +421,13 @@ main() {
     SERVICES+=(proxy)
   fi
   app backup-db --prune >/dev/null || log "could not prune old backups"
-  [[ -z $UPDATE_SOURCE ]] || bundle_announce_newest
   local claim id action target from
   claim=$(app update-claim) || { log "could not ask for requests"; exit 1; }
-  [[ -n $claim ]] || exit 0
+  if [[ -z $claim ]]; then
+    # Nothing waits for the updater: the time to read the source directory (ADR 0116 point 11).
+    [[ -z $UPDATE_SOURCE ]] || bundle_announce_newest
+    exit 0
+  fi
   read -r id action target from <<<"$claim"
   if ! [[ $id =~ ^[0-9]{1,9}$ ]]; then
     log "unexpected claim from the container; ignored"

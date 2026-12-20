@@ -835,13 +835,54 @@ def test_a_bundle_is_announced_once_by_its_head_alone(host: Host, bundles: Path)
     assert host.pinned() == OLD
 
 
-def test_a_bundle_that_does_not_verify_is_not_announced(host: Host, bundles: Path) -> None:
+def test_a_bundle_that_does_not_verify_is_not_announced_and_not_read_again(
+    host: Host, bundles: Path
+) -> None:
     host.given("fail", "cosign\n")
 
+    host.run()
     host.run()
 
     assert not any(c.startswith("docker compose cp ") for c in host.commands())
     assert not (host.root / "state" / "announced-1.4.0").exists()
+    assert len([c for c in host.commands() if c.startswith("cosign verify-blob")]) == 1
+    assert (host.root / "state" / "rejected-1.4.0").read_text().isdigit()
+
+
+def test_an_older_bundle_never_replaces_the_index_of_a_newer_release(
+    host: Host, bundles: Path
+) -> None:
+    make_bundle(bundles, "1.5.0")
+    host.run()
+    (bundles / "openplanner-bundle-1.5.0.tar").unlink()  # only the old one is left
+
+    host.run()
+
+    announced = [c for c in host.commands() if c.startswith("docker compose cp ")]
+    assert len(announced) == 1
+    assert (host.root / "state" / "announced-1.5.0").exists()
+    assert not (host.root / "state" / "announced-1.4.0").exists()
+
+
+def test_a_bundle_that_will_not_verify_does_not_hide_the_real_one(
+    host: Host, bundles: Path
+) -> None:
+    (bundles / "openplanner-bundle-99.0.0.tar").write_bytes(b"not a bundle")
+
+    host.run()
+
+    assert (host.root / "state" / "announced-1.4.0").exists()
+    assert (host.root / "state" / "rejected-99.0.0").exists()
+
+
+def test_a_failing_load_is_an_updater_error_not_a_bad_signature(host: Host, bundles: Path) -> None:
+    host.given("claim", "7 update 1.4.0 1.3.0\n")
+    host.given("fail", "load\n")
+
+    host.run()
+
+    assert reports(host)[-1] == cli("update-report", "7", "failed", "updater_error")
+    assert host.pinned() == OLD
 
 
 def test_an_update_source_that_is_no_directory_url_stops_the_updater(host: Host) -> None:

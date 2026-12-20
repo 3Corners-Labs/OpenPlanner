@@ -54,6 +54,36 @@ HOST_ACTOR = "host"
 NOTES_CHARS = 4000
 """How much of a release's notes is kept, as plain text (ADR 0067 point 3)."""
 
+_LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
+_PULL = re.compile(r"https://github\.com/[^/\s]+/[^/\s]+/pull/(\d+)")
+_BY = re.compile(r"\s+by\s+@[\w-]+")
+_HEADING = re.compile(r"^#+\s*|\*\*")
+
+
+def plain_notes(body: str) -> str:
+    """Reduce GitHub's generated notes to the PR titles and numbers, one per line.
+
+    ``* feat(x): title by @user in https://github.com/o/r/pull/12`` becomes
+    ``feat(x): title (#12)``; headings, the "Full Changelog" line, links and authors go.
+    Anything else is kept as its plain text. At most ``NOTES_CHARS``.
+    """
+    lines = []
+    for raw in body.splitlines():
+        text = raw.strip()
+        if not text or text.lower().startswith("**full changelog"):
+            continue
+        text = _HEADING.sub("", text).strip()
+        if text.lower() == "what's changed":
+            continue
+        text = text.lstrip("*- ").strip()
+        text = _PULL.sub(r"(#\1)", text)
+        text = _BY.sub("", text).replace(" in (#", " (#")
+        text = _LINK.sub(r"\1", text)
+        if text:
+            lines.append(text)
+    return "\n".join(lines)[:NOTES_CHARS]
+
+
 HISTORY_ACTIONS = frozenset({"system.update", VERSION_ACTION})
 """The audit actions the updates page shows as its history (ADR 0067 point 5)."""
 

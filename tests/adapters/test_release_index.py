@@ -155,3 +155,33 @@ def test_the_setting_accepts_an_https_address_or_an_absolute_file(value: str | N
 def test_the_setting_refuses_anything_else(value: str) -> None:
     with pytest.raises(ValueError, match="UPDATE_INDEX_URL"):
         Settings(environment="dev", update_index_url=value)
+
+
+async def test_the_notes_of_the_index_are_reduced_like_those_of_github(tmp_path: Path) -> None:
+    body = (
+        "## What's Changed\n* feat(x): y by @me in https://github.com/a/b/pull/12\n\n"
+        "**Full Changelog**: https://x"
+    )
+    data = {"lines": [], "releases": [{"version": "1.4.1", "url": PAGE, "notes": body}]}
+
+    listed = await ReleaseIndex(_http(), _file(tmp_path, data)).listing()
+
+    assert listed[0].notes == "feat(x): y (#12)"
+
+
+async def test_an_encoded_parent_segment_in_the_location_is_refused(tmp_path: Path) -> None:
+    source = ReleaseIndex(_http(), "file:///app/data/%2e%2e/etc/index.json")
+
+    with pytest.raises(IntegrationError) as refused:
+        await source.listing()
+
+    assert refused.value.code == "rejected"
+
+
+async def test_an_https_answer_is_read_up_to_the_cap_only() -> None:
+    handler = lambda request: httpx.Response(200, content=b"x" * 3_000_000)  # noqa: E731
+
+    with pytest.raises(IntegrationError) as refused:
+        await ReleaseIndex(_http(handler), "https://mirror.example/i.json").listing()
+
+    assert refused.value.code == "rejected"  # cut at the cap, no longer JSON

@@ -2332,9 +2332,11 @@ Helm chart, the release notes, `index.json` (the release and the support lines t
 and `SHA256SUMS` with its Sigstore signature. The release job signs `SHA256SUMS` keyless with the
 identity that signs the images, so the host checks the bundle with the same certificate identity as
 a pull from the registry (ADR 0006), without a network: `cosign verify-blob` needs Sigstore's trusted
-root on the host. Fill it once while online with `cosign initialize`, or keep the file
-`trusted_root.json` and set `BUNDLE_TRUSTED_ROOT=/path/to/it` in `/etc/openplanner/updater.env`
-(and in the installer's environment). **The bundle brings no trust of its own**; an altered file, an
+root on the host. The updater runs with `HOME=/var/lib/openplanner-updater`, so fill its cache while
+online with `sudo HOME=/var/lib/openplanner-updater cosign initialize` (and as the operator for the
+installer), or keep the file `trusted_root.json` and set `BUNDLE_TRUSTED_ROOT=/path/to/it` in
+`/etc/openplanner/updater.env` (and in the installer's environment). Without a trusted root every
+bundle fails as `signature_invalid`. **The bundle brings no trust of its own**; an altered file, an
 extra file, a link or a path that leaves the directory, a missing signature or a signature of another
 workflow all stop the run before anything is loaded.
 
@@ -2349,7 +2351,11 @@ minute the host updater reads only the signed head of the newest bundle (it is t
 the archive), verifies it and copies the index to the worker, so *Updates* in the portal offers the
 release (`announced release X.Y.Z from its bundle` in `journalctl -u openplanner-updater`). The
 update itself is requested in the portal as always; the updater then unpacks the whole bundle,
-verifies it, loads the images and pins them by tag (`repository:X.Y.Z`); it never pulls. A refusal
+verifies it, loads the images and pins them by tag (`repository:X.Y.Z`); it never pulls. The
+updater copies the bundle first, so a source directory that others can write cannot change it
+between the check and the unpacking. Only a bundle newer than every announced release replaces the
+release index (an old signed bundle cannot bring old support lines back), and a bundle that fails is
+not read again until its size changes. A refusal
 is reported as `signature_invalid` (not verified) or `image_not_found` (no bundle for that
 version, or one that does not hold it).
 

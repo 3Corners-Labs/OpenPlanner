@@ -161,3 +161,11 @@ def test_the_command_line_reports_a_refusal_and_succeeds_otherwise(
     assert "sign the sums" in capsys.readouterr().err
     (root / SUMS_SIGNATURE).write_text("{}")
     assert main(["pack", str(root), str(tmp_path / bundle_name("1.4.1"))]) == 0
+
+
+def test_prepare_refuses_a_link_in_the_directory(tmp_path: Path) -> None:
+    root = release(tmp_path)
+    (root / "extra.json").symlink_to(root / "support.json")
+
+    with pytest.raises(BundleError, match="links are not allowed"):
+        made(root)

@@ -89,7 +89,7 @@ def make_index(
                 "version": version,
                 "url": release_page(repository, version),
                 "published_at": published_at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "notes": notes[:2000],
+                "notes": notes,
             }
         ],
     }
@@ -154,6 +154,9 @@ def prepare(
     for digest in (app_digest, proxy_digest):
         if not _DIGEST.fullmatch(digest):
             raise BundleError(f"{digest!r} is not a sha256 digest")
+    links = [path.name for path in root.rglob("*") if path.is_symlink()]
+    if links:
+        raise BundleError("links are not allowed in a bundle: " + ", ".join(links))
     missing = [name for name in REQUIRED if not (root / name).is_file()]
     if not list(root.glob("*.tgz")):
         missing.append("the Helm chart (*.tgz)")

@@ -118,7 +118,6 @@ DOCKER_KEYRING=$ROOT/etc/apt/keyrings/docker.asc
 
 # --bundle FILE (ADR 0116 point 11): a release bundle; BUNDLE_STAGE is where it is unpacked.
 BUNDLE='' UPDATE_SOURCE='' BUNDLE_STAGE=$DIR/.bundle-stage
-INDEX_IN_WEB=/srv/data/release-index.json
 MODE='' VERSION='' REPOSITORY='' INTERACTIVE=1 ACME_STAGING=0 UPDATER=1 PACKAGES=1 UPGRADE_DOCKER=0
 # TLS: '' decides by the pin file, then the mode; 1 runs the HTTPS proxy, 0 leaves TLS to your own.
 TLS='' OWN_CERT=0 INTERNAL_CA=0
@@ -979,15 +978,15 @@ stage_bundle() {
 # (UPDATE_INDEX_URL, written to .env before the start), so the portal knows this release.
 publish_bundle_index() {
   [[ -n $BUNDLE ]] || return 0
-  compose cp "$BUNDLE_STAGE/index.json" "web:$INDEX_IN_WEB" \
+  bundle_publish_index "$BUNDLE_STAGE" \
     || warn "could not copy the release index into the web container; the portal will not list this release"
   rm -rf "$BUNDLE_STAGE"
 }
 
 # --bundle: the worker reads the release index from the data volume instead of GitHub.
-bundle_env() {
+bundle_index_setting() {
   [[ -n $BUNDLE ]] || return 0
-  [[ -n $(value "$ENV_FILE" UPDATE_INDEX_URL) ]] || printf 'UPDATE_INDEX_URL=file://%s\n' "$INDEX_IN_WEB" >>"$ENV_FILE"
+  [[ -n $(value "$ENV_FILE" UPDATE_INDEX_URL) ]] || printf 'UPDATE_INDEX_URL=file://%s\n' "$BUNDLE_INDEX_IN_WEB" >>"$ENV_FILE"
 }
 
 # The version baked into a pulled application image (APP_VERSION, ADR 0052), for an
@@ -1295,7 +1294,7 @@ main() {
     pin_release
     [[ $CONFIG_KIND != document ]] || document_copy
   fi
-  bundle_env
+  bundle_index_setting
   start
   publish_bundle_index
   case $CONFIG_KIND in

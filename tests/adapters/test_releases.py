@@ -6,10 +6,17 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 
-from app.adapters.releases import GitHubReleases, plain_notes, running_version, update_service
+from app.adapters.releases import GitHubReleases, running_version, update_service
 from app.config import Settings
 from app.domain.ports import IntegrationError
-from app.domain.updates import NOTES_CHARS, LineStatus, ListedRelease, SupportLine, Version
+from app.domain.updates import (
+    NOTES_CHARS,
+    LineStatus,
+    ListedRelease,
+    SupportLine,
+    Version,
+    plain_notes,
+)
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import InMemoryUnitOfWork
 from tests.support.domain import DEMO_SUPERUSER
