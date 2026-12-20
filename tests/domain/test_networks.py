@@ -12,6 +12,7 @@ from app.domain.networks import (
     host_is_public,
     in_any,
     networks_of,
+    parse_https_origin,
     parse_networks,
     pinned_network,
     split_entries,
@@ -195,3 +196,57 @@ def test_a_public_host_is_one_rule_for_the_api_host_and_the_webhook_address(
     url: str, public: bool
 ) -> None:
     assert host_is_public(url) is public
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "https://vault.example.nl",
+        "https://vault.example.nl/",
+        "https://vault.example.nl:8200",
+        "https://10.1.2.3:8200/",
+    ],
+)
+def test_an_https_origin_is_split(address: str) -> None:
+    assert parse_https_origin(address).scheme == "https"
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "http://vault.example.nl",
+        "https://",
+        "vault.example.nl",
+        "https://u:p@vault.example.nl",
+        "https://vault.example.nl?x=1",
+        "https://vault.example.nl#f",
+        "https://vault.example.nl?",
+        "https://api[evil.com]",
+        "https://api[evil.com]:443",
+        "https://vault.example.nl#",
+        "https://vault.example.nl/v1",
+        "https://[vault",
+        "https://vault.example.nl:99999",
+        "https://vault.example.nl:abc",
+        "https://vau lt.example.nl",
+        "https://vault.exa\nmple.nl",
+        "https://vault.exa\tmple.nl",
+        "https://vault.example.nl\\.evil.com",
+        "https://v\u00e4ult.example.nl",
+        "https://-vault.example.nl",
+        "https://" + "a" * 64 + ".example.nl",
+        "https://vault.example.nl/" + "a" * 200,
+        " https://vault.example.nl",
+    ],
+)
+def test_an_https_origin_refuses_what_a_parser_and_a_client_could_read_differently(
+    address: str,
+) -> None:
+    with pytest.raises(ValueError):  # noqa: PT011
+        parse_https_origin(address)
+
+
+def test_a_path_is_accepted_only_when_the_address_may_have_one() -> None:
+    assert parse_https_origin("https://api.example.nl/v2/", allow_path=True).path == "/v2/"
+    with pytest.raises(ValueError):  # noqa: PT011
+        parse_https_origin("https://api.example.nl/v2/")

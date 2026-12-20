@@ -863,7 +863,7 @@ het schrijfslot, voert ze uit en doet daarna zijn bewakingswerk. Er zijn 30 taak
 
 | Soort werk | Taken (`JobType`) of bewaking | Regel |
 |---|---|---|
-| Gesprek | `create_video_room`, `delete_video_room`, `delete_trial_call`, `dispatch_contact_center_task` (opgeslagen als `dispatch_wxcc_task`), `end_wxcc_task` | Idempotent: een afspraak die haar meeting of taak al heeft, wordt overgeslagen; een werkitem wordt na een onduidelijke fout niet opnieuw aangemaakt. `end_wxcc_task` komt ook van de waakhond voor verzoeken |
+| Gesprek | `create_video_room`, `delete_video_room`, `delete_trial_call`, `dispatch_contact_center_task` (tot 0.7 opgeslagen als `dispatch_wxcc_task`; die waarde wordt nog gelezen), `end_wxcc_task` | Idempotent: een afspraak die haar meeting of taak al heeft, wordt overgeslagen; een werkitem wordt na een onduidelijke fout niet opnieuw aangemaakt. `end_wxcc_task` komt ook van de waakhond voor verzoeken |
 | Bevestigen en vervallen | `send_confirm_request`, `send_confirm_reminder`, `expire_unconfirmed`, `send_unconfirmed_lapsed` | Een afspraak die niet vóór `confirm_by` is bevestigd, vervalt en de deelnemer krijgt bericht (ADR 0056) |
 | Berichten aan de deelnemer | `send_confirmation`, `send_change`, `send_reminder`, `send_cancellation`, `send_refusal` | Tekstblokken uit de taalketen; kanaal uit de herinneringsregel; overslaan als het kanaal niet bereikbaar is; een geweigerde boeking krijgt uitleg (ADR 0066) |
 | Noodsluiting en herboeken | `send_suspension`, `send_closure_update`, `send_reinstatement`, `send_rebook_request`, `send_rebook_reminder`, `send_rebook_lapsed`, `lapse_rebook` | ADR 0024, 0044 |

@@ -45,6 +45,36 @@
   {% endfor %}
 </section>
 {% endif %}
+{% if pick_up_sections %}
+<section class="card" id="pick-up" aria-labelledby="pick-up-heading">
+  <h2 id="pick-up-heading">{{ _("admin.staff.pick_up.heading") }}</h2>
+  <p class="muted">{{ _("admin.staff.pick_up.intro", name=person.name) }}</p>
+  {% for section in pick_up_sections %}
+  <h3 id="pick-up-{{ section.slug }}-heading">{{ section.name }}</h3>
+  {% if section.rows %}
+  <div class="table-scroll">
+  <table class="data-table" aria-labelledby="pick-up-{{ section.slug }}-heading">
+    <thead>
+      <tr><th scope="col">{{ _("admin.staff.pick_up.service") }}</th><th scope="col">{{ _("admin.staff.pick_up.flow") }}</th><th scope="col">{{ _("admin.staff.pick_up.needs") }}</th><th scope="col">{{ _("admin.staff.pick_up.verdict") }}</th></tr>
+    </thead>
+    <tbody>
+      {% for row in section.rows %}
+      <tr>
+        <td>{{ row.service }}</td>
+        <td>{{ row.flow }}{% if row.subject %} <span class="muted">({{ _("admin.staff.pick_up.subject", subject=row.subject) }})</span>{% endif %}</td>
+        <td>{% if row.required %}{{ row.required | join(", ") }}{% else %}{{ _("admin.staff.pick_up.no_skills") }}{% endif %}</td>
+        <td>{% if row.eligible %}{{ _("admin.staff.pick_up.may") }}{% else %}<strong>{{ _("admin.staff.pick_up.may_not", skills=row.missing | join(", ")) }}</strong>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty-state">{{ _("admin.staff.pick_up.none") }}</p>
+  {% endif %}
+  {% endfor %}
+</section>
+{% endif %}
 {% if screen_name_field %}
 <section class="card" id="screen-name" aria-labelledby="screen-name-heading">
   <h2 id="screen-name-heading">{{ _("admin.staff.screen_name.heading") }}</h2>

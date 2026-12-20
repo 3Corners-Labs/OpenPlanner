@@ -559,7 +559,7 @@ async def render_tab(
             "backups": backup_view(request, locale, current),
             "usage": await usage_view(request, locale, current),
             "certificate": await _certificate(request, locale),
-            "log_summary": await _log_summary(request, context),
+            "log_summary": await _log_summary(request, context, current),
             "identity": await identity_view(
                 request,
                 locale,
@@ -569,6 +569,9 @@ async def render_tab(
             ),
             "internal_ca": internal_ca.root_file(current) is not None,
             "organisation_idps": await _organisation_idps(request),
+            "claims": await request.app.state.idp_mapping_service.claim_comparison(
+                context.principal
+            ),
             "rotation": await _rotation(request),
             "status": [
                 StatusRow(
@@ -633,11 +636,20 @@ async def _rotation(request: Request) -> RotationStatus:
 
 @dataclass(frozen=True)
 class LogSummary:
-    """How many log destinations there are, are on and are failing (ADR 0085)."""
+    """How many log destinations there are, are on and are failing (ADR 0085).
+
+    Attributes:
+        total: Destinations configured.
+        enabled: Destinations switched on.
+        failing: Switched-on destinations that fail now.
+        unnamed: A destination exists but ``INSTALLATION_NAME`` is empty, so a platform that
+            receives several installations cannot tell their lines apart (ADR 0103 point 11).
+    """
 
     total: int
     enabled: int
     failing: int
+    unnamed: bool
 
 
 @dataclass(frozen=True)
@@ -681,7 +693,9 @@ async def _organisation_idps(request: Request) -> OrganisationIdps:
     return OrganisationIdps(service.routing, tuple(rows))
 
 
-async def _log_summary(request: Request, context: AdminContext) -> LogSummary | None:
+async def _log_summary(
+    request: Request, context: AdminContext, current: Settings
+) -> LogSummary | None:
     """Return the log destinations' summary for System status, or ``None`` without the right.
 
     The summary needs ``logging.view``; an admin without it sees no row, and nothing is asked
@@ -700,7 +714,10 @@ async def _log_summary(request: Request, context: AdminContext) -> LogSummary | 
         if d.enabled
     )
     return LogSummary(
-        len(overview.destinations), sum(d.enabled for d in overview.destinations), failing
+        len(overview.destinations),
+        sum(d.enabled for d in overview.destinations),
+        failing,
+        unnamed=bool(overview.destinations) and not current.installation_name,
     )
 
 

@@ -6,7 +6,7 @@ skipped with a reason, ADR 0068) and logging. Failures are classified by the run
 (``IntegrationError.retryable``).
 
     create_video_room  ─► CallService.ensure_meeting
-    dispatch_wxcc_task ─► CallService.ensure_task   (waits for the meeting; member
+    dispatch_contact_center_task ─► CallService.ensure_task   (waits for the meeting; member
                           DISPATCH_CONTACT_CENTER_TASK, ADR 0032; an unknown outcome is
                           never retried, ADR 0123 point 8)
     delete_video_room  ─► CallService.delete_meeting

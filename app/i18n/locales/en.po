@@ -9299,6 +9299,12 @@ msgstr "{count} failing"
 msgid "admin.settings.logging.open"
 msgstr "Open Log destinations"
 
+msgid "admin.settings.logging.unnamed_chip"
+msgstr "Installation name missing"
+
+msgid "admin.settings.logging.unnamed"
+msgstr "The name of this installation is empty, so a log platform that receives lines from several installations cannot tell them apart. Set INSTALLATION_NAME in the environment of the web and worker containers (the installer writes it into .env from the host name)."
+
 msgid "admin.settings.keys.title"
 msgstr "Key rotation"
 
@@ -10275,6 +10281,21 @@ msgstr "{routing} verified, {failing} record gone, {pending} waiting, {lapsed} l
 
 msgid "admin.settings.org_idps.none"
 msgstr "No organisation has an identity provider of its own."
+
+msgid "admin.settings.claims.title"
+msgstr "Rights from the identity provider"
+
+msgid "admin.settings.claims.not_measured"
+msgstr "Not measured: the claim mode is {mode}. Set OIDC_CLAIM_MODE to shadow to compare the entitlement claim with the three claims."
+
+msgid "admin.settings.claims.mismatches"
+msgstr "Differences in the last {days} days"
+
+msgid "admin.settings.claims.some"
+msgstr "For these logins the entitlement claim gave other rights than the three claims. See the audit log (auth.entitlement_mismatch) for the values; switch only when no new difference has appeared for a full working week."
+
+msgid "admin.settings.claims.none"
+msgstr "No differences: the entitlement claim gives the same rights as the three claims."
 
 msgid "admin.settings.tls.internal_ca"
 msgstr "The certificate comes from the proxy's internal certificate authority (lab). A browser trusts it only after you install the root certificate once on your computer."
@@ -11612,6 +11633,15 @@ msgstr "Valid until {date}."
 
 msgid "reports.display.created.back"
 msgstr "Back to the wallboard"
+
+msgid "reports.display.created.copy"
+msgstr "Copy address"
+
+msgid "reports.display.created.copied"
+msgstr "Address copied. It is not shown again."
+
+msgid "reports.display.created.selected"
+msgstr "Address selected. Press Ctrl+C or Cmd+C to copy it."
 
 msgid "reports.display.title"
 msgstr "Display links"
@@ -13130,6 +13160,39 @@ msgstr "Save skills"
 
 msgid "admin.staff.skills.none"
 msgstr "No skills."
+
+msgid "admin.staff.pick_up.heading"
+msgstr "What this person may pick up"
+
+msgid "admin.staff.pick_up.intro"
+msgstr "For each flow that is active now: whether {name} may pick up its work and, if not, which skill is missing. This is about skills only. Whether {name} may open the queue of a service follows from their rights."
+
+msgid "admin.staff.pick_up.service"
+msgstr "Service"
+
+msgid "admin.staff.pick_up.flow"
+msgstr "Flow"
+
+msgid "admin.staff.pick_up.needs"
+msgstr "Needs"
+
+msgid "admin.staff.pick_up.verdict"
+msgstr "May pick up"
+
+msgid "admin.staff.pick_up.subject"
+msgstr "subject {subject}"
+
+msgid "admin.staff.pick_up.no_skills"
+msgstr "No skills"
+
+msgid "admin.staff.pick_up.may"
+msgstr "Yes"
+
+msgid "admin.staff.pick_up.may_not"
+msgstr "No: lacks {skills}"
+
+msgid "admin.staff.pick_up.none"
+msgstr "There is no active flow in this organisation."
 
 msgid "admin.done.skill_created"
 msgstr "The skill has been added."
