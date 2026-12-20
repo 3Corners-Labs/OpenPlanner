@@ -231,6 +231,23 @@ exactly that one address. The proxy's log says at start which networks it trusts
 length 0, a name or more than 32 entries stop it. The edge must send `X-Forwarded-For` and
 `X-Forwarded-Proto`, and speak https to the bundled proxy.
 
+**The proxy's settings in the portal (ADR 0129 step 2a).** *Advanced settings › Proxy* shows
+the proxy's own report: whether it runs with the portal's last settings, which networks it
+trusts and which timeouts it applies. The portal can only stop trusting an entry of
+`PROXY_TRUSTED_NETWORKS` and shorten a timeout below the host's `PROXY_MAX_*_SECONDS`.
+`web` writes the document `proxy-settings` to `portal-certs`; the proxy's watcher reads it every
+`TLS_PORTAL_POLL_SECONDS` and reloads Caddy.
+
+- *The proxy refused the settings (line …)*: a document this image cannot read, usually a proxy
+  image older than web. The proxy keeps its last good configuration; update the proxy image.
+- *Caddy refused the new configuration*: the reload failed and the last good configuration
+  stays; `docker compose logs proxy` says why.
+- *No readable report*: the proxy image predates step 2a or the volume `proxy-status` is
+  missing (`docker compose up -d proxy web` creates it). Until then the networks cannot be
+  changed in the portal.
+- To take a part out of the portal's hands, set `PROXY_PORTAL_LOCKED=networks`, `timeouts` or
+  `all` in `proxy.env` and restart the proxy; the portal then shows it read-only.
+
 *Advanced settings* → *System status* → **Address and proxy** shows what the installation
 believes about its own address: the shape (bundled proxy, own reverse proxy, no proxy), the
 public address and the webhook address, the proxy address that `FORWARDED_ALLOW_IPS` trusts, the
@@ -2822,6 +2839,56 @@ the portal and place its chain, or import the pair again (*Own certificate from 
 until then the proxy serves Let's Encrypt. The same holds for `proxy-data` (the ACME key and
 account): keep it with the host, or let Caddy obtain a certificate again.
 
+
+### Backups per model (ADR 0116 point 13)
+
+The updater's copy (24 hours, in the data volume) is the safety net of one switch, nothing more.
+Who keeps the backups of the installation depends on who runs it; the regime is in the contract.
+
+| Model | Who | What |
+|---|---|---|
+| Private (the customer's datacenter) | The customer | A timer on the host: `docker compose exec -T web python -m app.cli backup-db nightly`, then copy `/srv/data/backups/nightly.db` out of the data volume into the customer's own encrypted store within the 24 hours before the application deletes it (`docker compose cp web:/srv/data/backups/nightly.db DIR`). Retention and restore test as below |
+| Dedicated or shared, hosted by us | We | A nightly encrypted copy off the host, or a snapshot of the data volume; written into the hosting contract |
+
+Both: the retention of a copy is **no longer than the longest hold of personal data plus 24 hours**.
+The longest hold is a booking suspended by an emergency closure, at most `closure_max_retention_days`
+of the organisation (ADR 0102, `app/domain/retention.py`; at most 180 days) after the closure, so
+state the number in the contract. A restore from an older copy brings back personal data that was
+deleted since: after every restore run the order of *Restoring a copy by hand* (`purge-overdue`
+before the application is open again). Test a restore **every quarter** on a copy of the
+installation, with its date and outcome written down; the yearly test of the table above is the
+minimum for a private installation that has no contract. `portal-certs` and `proxy-data` are not in
+the copy, on purpose (see above).
+
+### Move an installation (ADR 0116 point 14)
+
+Between models (private, dedicated, shared), or to another host, the database file is the portable
+format of the full data; no second one exists. Configuration alone travels as the document of
+ADR 0099 (*Configuration document*).
+
+1. On the old installation: `maintenance on`, then `python -m app.cli backup-db move`. Copy
+   `/srv/data/backups/move.db` to the new host (it is deleted after 24 hours: copy it at once, over a
+   channel that is encrypted; it holds all personal data).
+2. Take the **bootstrap keys** of the old installation (`SETTINGS_ENCRYPTION_KEY`,
+   `MANAGEMENT_TOKEN_KEY`, `SESSION_SECRET`: *First install: the bootstrap keys*): without the same
+   settings key the stored integration secrets cannot be read, without the same management key
+   the links in participants' emails stop working. Take the class B environment (`.env`,
+   `proxy.env`, the public address) too, adjusted for the new host.
+3. On the new host: install the **same release** as the old one (`scripts/install.sh --version X.Y.Z`,
+   or `--bundle` offline), with those keys and that environment, stop `web` and `worker`, restore the
+   file (`python -m app.cli restore-db move`), then start them. Starting `web` runs
+   `alembic upgrade head` (docker-compose.yml), so the target may be a newer release of the same
+   line; a version that is more than the upgrade path allows is refused (`MIN_UPGRADE_FROM`, *Line,
+   window and upgrade path*).
+4. Run the order of *Restoring a copy by hand* from step 3: `purge-overdue`, `sessions end-all
+   --reason restore`, then check the retention overview and `/readyz`, and only then switch the
+   address (DNS) and take the old installation out of service. Keep the file `move.db` no longer than
+   needed and delete it on both hosts.
+5. The certificate pair, `portal-certs` and `proxy-data` stay with the old host: ask for a new one
+   on the new host (*Own certificate from the portal*).
+
+The move is offered as a service. What does not move is the old installation's audit log shipped to
+the log platform (it is already outside the installation, ADR 0034).
 
 ## Configuration document (ADR 0099)
 

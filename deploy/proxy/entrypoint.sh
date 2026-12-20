@@ -21,12 +21,23 @@
 # provider (ADR 0112) at its fixed address, written by the installer; what the route lets through
 # and keeps out is in idp.caddy (ADR 0126). A name works but is named in the log: this host's DNS
 # may answer it while its container is down (ADR 0125).
+#
+# The proxy's settings from the portal (ADR 0129 step 2) arrive as a document web writes next to
+# the certificate pair (proxy-settings in /portal-certs): which of the host's trusted networks the
+# proxy stops trusting, and shorter timeouts. The host's proxy.env is the floor: the portal can
+# only narrow PROXY_TRUSTED_NETWORKS and shorten the PROXY_MAX_*_SECONDS, and PROXY_PORTAL_LOCKED
+# keeps a part to the host. The same watcher reloads Caddy when the document changes, in every
+# certificate mode. A document that breaks a rule, or a reload Caddy refuses, leaves the last good
+# configuration running. After every start and reload the proxy writes what it applied, and why
+# not, to /proxy-status/state, which web reads for the portal; the volume is the proxy's alone.
 set -eu
 
 PORTAL_DIR=${TLS_PORTAL_DIR:-/portal-certs} # the volume's mount point (tests point it elsewhere)
 INTERNAL_CA_DIR=${TLS_INTERNAL_CA_DIR:-/internal-ca}
 CA_ROOT=${TLS_CA_ROOT:-/data/caddy/pki/authorities/local/root.crt}
 POLL=${TLS_PORTAL_POLL_SECONDS:-10}
+DOCUMENT="$PORTAL_DIR/proxy-settings" # the portal's proxy settings (ADR 0129 step 2)
+STATUS_DIR=${PROXY_STATUS_DIR:-/proxy-status} # where the report for the portal goes
 CADDYFILE=/etc/caddy/Caddyfile
 IDP_CADDYFILE=/etc/caddy/idp.caddy
 
@@ -49,30 +60,6 @@ directive_for() {
   else
     echo ""
   fi
-}
-
-# watch APPLIED: every POLL seconds, reload Caddy when the portal's serial changed; ends with
-# Caddy (the process this shell becomes with `exec` below keeps its PID).
-watch() {
-  applied=$1
-  caddy_pid=$$
-  while sleep "$POLL"; do
-    kill -0 "$caddy_pid" 2>/dev/null || exit 0
-    current=$(portal_serial)
-    [ "$current" != "$applied" ] || continue
-    TLS_DIRECTIVE=$(directive_for "$current")
-    export TLS_DIRECTIVE
-    if caddy reload --config "$CADDYFILE" --adapter caddyfile; then
-      applied=$current
-      if [ -n "$current" ]; then
-        echo "portal certificate $current applied; renewal is the portal's"
-      else
-        echo "portal certificate withdrawn; back to ACME"
-      fi
-    else
-      echo "reload for the portal certificate failed; the previous one stays" >&2
-    fi
-  done
 }
 
 # publish_root: copy Caddy's root certificate (public) to the volume the checks read, once Caddy
@@ -143,15 +130,240 @@ trusted_networks() {
   printf '%s' "$ranges" | tr -s ' ' | sed 's/^ //; s/ $//'
 }
 
-trusted=$(trusted_networks "${PROXY_TRUSTED_NETWORKS:-}")
-if [ -n "$trusted" ]; then
-  TRUSTED_PROXIES_DIRECTIVE="trusted_proxies static $trusted
+HOST_NETWORKS=$(trusted_networks "${PROXY_TRUSTED_NETWORKS:-}")
+[ -z "$HOST_NETWORKS" ] \
+  || echo "visitor's address taken from X-Forwarded-For of: $HOST_NETWORKS (right to left, ADR 0129)"
+
+# seconds VALUE MIN: whether VALUE is a whole number of seconds from MIN to 3600.
+seconds() {
+  case $1 in '' | *[!0-9]*) return 1 ;; esac
+  [ "$1" -ge "$2" ] && [ "$1" -le 3600 ]
+}
+
+# host_seconds NAME VALUE MIN: refuse to start unless the host's longest timeout is whole seconds.
+host_seconds() {
+  seconds "$2" "$3" || fail "$1 must be whole seconds from $3 to 3600"
+}
+
+# The longest each timeout may be: the host's floor, which the portal can only shorten. The
+# minimums are those of the portal's bounds (app/domain/settings_registry.py; a test ties them).
+MAX_READ_HEADER=${PROXY_MAX_READ_HEADER_SECONDS:-10}
+MAX_READ_BODY=${PROXY_MAX_READ_BODY_SECONDS:-30}
+MAX_WRITE=${PROXY_MAX_WRITE_SECONDS:-60}
+MAX_IDLE=${PROXY_MAX_IDLE_SECONDS:-120}
+host_seconds PROXY_MAX_READ_HEADER_SECONDS "$MAX_READ_HEADER" 2
+host_seconds PROXY_MAX_READ_BODY_SECONDS "$MAX_READ_BODY" 10
+host_seconds PROXY_MAX_WRITE_SECONDS "$MAX_WRITE" 10
+host_seconds PROXY_MAX_IDLE_SECONDS "$MAX_IDLE" 10
+
+# What the host keeps to itself: the proxy then ignores the portal's value for it.
+LOCKED=$(printf '%s' "${PROXY_PORTAL_LOCKED:-}" | tr ',\t\n' '   ')
+for lock in $LOCKED; do
+  case $lock in
+    networks | timeouts | all) ;;
+    *) fail "PROXY_PORTAL_LOCKED: $lock is not networks, timeouts or all" ;;
+  esac
+done
+
+# locked PART: whether the host locks PART (networks or timeouts) of the portal's settings.
+locked() {
+  for lock in $LOCKED; do
+    if [ "$lock" = "$1" ] || [ "$lock" = all ]; then return 0; fi
+  done
+  return 1
+}
+
+# document_serial: the serial of the portal's document (hex only), or nothing without one.
+document_serial() {
+  if [ -f "$DOCUMENT" ]; then
+    sed -n 's/^serial=\([0-9a-f]*\)$/\1/p' "$DOCUMENT" | head -n 1
+  fi
+}
+
+# read_document: the portal's values as d_*; returns 1 with REFUSED naming the line that breaks a
+# rule. Only known lines with plain values pass, so nothing in the document reaches the Caddyfile
+# but numbers and addresses. A line this image does not know (a later step's) is ignored.
+read_document() {
+  d_untrusted="" d_read_header="" d_read_body="" d_write="" d_idle="" REFUSED=""
+  [ -f "$DOCUMENT" ] || return 0
+  version="" serial=""
+  while IFS= read -r line || [ -n "$line" ]; do
+    case $line in
+      '' | '#'*) continue ;;
+      *=*) ;;
+      *) REFUSED=format && return 1 ;;
+    esac
+    key=${line%%=*}
+    value=${line#*=}
+    case $key in
+      version) version=$value ;;
+      serial) serial=$value ;;
+      untrusted_networks)
+        case $value in *[!0-9A-Fa-f.:/\ ]*) REFUSED=$key && return 1 ;; esac
+        d_untrusted=$value
+        ;;
+      read_header_timeout) seconds "$value" 2 || { REFUSED=$key && return 1; } && d_read_header=$value ;;
+      read_body_timeout) seconds "$value" 10 || { REFUSED=$key && return 1; } && d_read_body=$value ;;
+      write_timeout) seconds "$value" 10 || { REFUSED=$key && return 1; } && d_write=$value ;;
+      idle_timeout) seconds "$value" 10 || { REFUSED=$key && return 1; } && d_idle=$value ;;
+      *) echo "proxy settings: $key is not known to this image; ignored" >&2 ;;
+    esac
+  done <"$DOCUMENT"
+  [ "$version" = 1 ] || { REFUSED=version && return 1; }
+  case $serial in '' | *[!0-9a-f]*) REFUSED=serial && return 1 ;; esac
+}
+
+# load_document: make the portal's document the candidate (c_*); returns 1 when it is refused.
+load_document() {
+  SEEN=$(document_serial)
+  if read_document; then
+    c_untrusted=$d_untrusted c_read_header=$d_read_header c_read_body=$d_read_body
+    c_write=$d_write c_idle=$d_idle
+    return 0
+  fi
+  echo "proxy settings from the portal refused ($REFUSED); the last good ones stay" >&2
+  return 1
+}
+
+# keep_candidate: the candidate ran; it is now the last good configuration.
+keep_candidate() {
+  g_untrusted=$c_untrusted g_read_header=$c_read_header g_read_body=$c_read_body
+  g_write=$c_write g_idle=$c_idle APPLIED=$SEEN
+}
+
+# use_good: the last good configuration becomes the candidate again, and is rendered.
+use_good() {
+  c_untrusted=$g_untrusted c_read_header=$g_read_header c_read_body=$g_read_body
+  c_write=$g_write c_idle=$g_idle
+  render
+}
+
+# render: export what the Caddyfile reads for the candidate, within the host's floor.
+render() {
+  EFFECTIVE_NETWORKS=$HOST_NETWORKS
+  if [ -n "$c_untrusted" ] && ! locked networks; then
+    EFFECTIVE_NETWORKS=""
+    for entry in $HOST_NETWORKS; do
+      keep=yes
+      for gone in $c_untrusted; do
+        if [ "$entry" = "$gone" ]; then keep=no; fi
+      done
+      if [ "$keep" = yes ]; then EFFECTIVE_NETWORKS="$EFFECTIVE_NETWORKS $entry"; fi
+    done
+    EFFECTIVE_NETWORKS=${EFFECTIVE_NETWORKS# }
+  fi
+  if [ -n "$EFFECTIVE_NETWORKS" ]; then
+    TRUSTED_PROXIES_DIRECTIVE="trusted_proxies static $EFFECTIVE_NETWORKS
 		trusted_proxies_strict"
-  echo "visitor's address taken from X-Forwarded-For of: $trusted (right to left, ADR 0129)"
-else
-  TRUSTED_PROXIES_DIRECTIVE=""
+  else
+    TRUSTED_PROXIES_DIRECTIVE=""
+  fi
+  # Each timeout: the host's longest, or the portal's when it is shorter and not locked.
+  R_READ_HEADER=$MAX_READ_HEADER R_READ_BODY=$MAX_READ_BODY R_WRITE=$MAX_WRITE R_IDLE=$MAX_IDLE
+  if ! locked timeouts; then
+    if [ -n "$c_read_header" ] && [ "$c_read_header" -lt "$MAX_READ_HEADER" ]; then R_READ_HEADER=$c_read_header; fi
+    if [ -n "$c_read_body" ] && [ "$c_read_body" -lt "$MAX_READ_BODY" ]; then R_READ_BODY=$c_read_body; fi
+    if [ -n "$c_write" ] && [ "$c_write" -lt "$MAX_WRITE" ]; then R_WRITE=$c_write; fi
+    if [ -n "$c_idle" ] && [ "$c_idle" -lt "$MAX_IDLE" ]; then R_IDLE=$c_idle; fi
+  fi
+  READ_HEADER_TIMEOUT="${R_READ_HEADER}s" READ_BODY_TIMEOUT="${R_READ_BODY}s"
+  WRITE_TIMEOUT="${R_WRITE}s" IDLE_TIMEOUT="${R_IDLE}s"
+  export TRUSTED_PROXIES_DIRECTIVE READ_HEADER_TIMEOUT READ_BODY_TIMEOUT WRITE_TIMEOUT IDLE_TIMEOUT
+}
+
+# report RESULT REASON: what the proxy runs with, and why not the portal's, for the portal.
+report() {
+  [ -d "$STATUS_DIR" ] && [ -w "$STATUS_DIR" ] || return 0
+  locks=""
+  if locked networks; then locks="networks"; fi
+  if locked timeouts; then locks="${locks:+$locks }timeouts"; fi
+  {
+    echo "version=1"
+    echo "written_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "result=$1"
+    echo "reason=$2"
+    echo "seen=$SEEN"
+    echo "applied=$APPLIED"
+    echo "host_networks=$HOST_NETWORKS"
+    echo "trusted_networks=$EFFECTIVE_NETWORKS"
+    echo "locked=$locks"
+    echo "read_header_timeout=$R_READ_HEADER"
+    echo "read_header_timeout_max=$MAX_READ_HEADER"
+    echo "read_body_timeout=$R_READ_BODY"
+    echo "read_body_timeout_max=$MAX_READ_BODY"
+    echo "write_timeout=$R_WRITE"
+    echo "write_timeout_max=$MAX_WRITE"
+    echo "idle_timeout=$R_IDLE"
+    echo "idle_timeout_max=$MAX_IDLE"
+  } >"$STATUS_DIR/state.tmp" && mv "$STATUS_DIR/state.tmp" "$STATUS_DIR/state"
+}
+
+# watch CERT: every POLL seconds, reload Caddy when the portal's document or (unless CERT is -)
+# the portal certificate's serial changed; ends with Caddy (the process this shell becomes with
+# `exec` below keeps its PID). A refused document or a failed reload keeps the last good.
+watch() {
+  applied_cert=$1
+  caddy_pid=$$
+  while sleep "$POLL"; do
+    kill -0 "$caddy_pid" 2>/dev/null || exit 0
+    cert_changed=no
+    if [ "$applied_cert" != - ]; then
+      current=$(portal_serial)
+      if [ "$current" != "$applied_cert" ]; then cert_changed=yes; fi
+    fi
+    candidate=no
+    if [ "$(document_serial)" != "$SEEN" ]; then
+      if load_document; then candidate=yes; else report refused "$REFUSED"; fi
+    fi
+    [ "$cert_changed" = yes ] || [ "$candidate" = yes ] || continue
+    if [ "$candidate" = yes ]; then render; else use_good; fi
+    if [ "$cert_changed" = yes ]; then
+      TLS_DIRECTIVE=$(directive_for "$current")
+      export TLS_DIRECTIVE
+    fi
+    if caddy reload --config "$CADDYFILE" --adapter caddyfile; then
+      if [ "$cert_changed" = yes ]; then
+        applied_cert=$current
+        if [ -n "$current" ]; then
+          echo "portal certificate $current applied; renewal is the portal's"
+        else
+          echo "portal certificate withdrawn; back to ACME"
+        fi
+      fi
+      if [ "$candidate" = yes ]; then
+        keep_candidate
+        report applied ""
+        echo "proxy settings from the portal applied: trusted ${EFFECTIVE_NETWORKS:-none}"
+      fi
+    else
+      if [ "$cert_changed" = yes ]; then
+        echo "reload for the portal certificate failed; the previous one stays" >&2
+      fi
+      if [ "$candidate" = yes ]; then
+        echo "reload for the proxy settings failed; the last good ones stay" >&2
+        use_good
+        report reload_failed ""
+      fi
+    fi
+  done
+}
+
+# The portal's settings at start: a refused document starts with the host's own (nothing is
+# good yet but the host's), and the report says why.
+g_untrusted="" g_read_header="" g_read_body="" g_write="" g_idle=""
+SEEN="" APPLIED="" RESULT=none REASON=""
+if [ -f "$DOCUMENT" ]; then
+  if load_document; then
+    keep_candidate
+    RESULT=applied
+  else
+    RESULT=refused REASON=$REFUSED
+  fi
 fi
-export TRUSTED_PROXIES_DIRECTIVE
+use_good
+[ -d "$STATUS_DIR" ] && [ -w "$STATUS_DIR" ] \
+  || echo "warning: $STATUS_DIR is not writable by uid 10001; the portal sees no report (volume proxy-status, docker-compose.yml)" >&2
+report "$RESULT" "$REASON"
 
 if [ -n "${TLS_CERT_FILE:-}" ] || [ -n "${TLS_KEY_FILE:-}" ]; then
   [ -n "${TLS_CERT_FILE:-}" ] && [ -n "${TLS_KEY_FILE:-}" ] \
@@ -161,11 +373,13 @@ if [ -n "${TLS_CERT_FILE:-}" ] || [ -n "${TLS_KEY_FILE:-}" ]; then
   done
   export TLS_DIRECTIVE="tls $TLS_CERT_FILE $TLS_KEY_FILE"
   echo "own certificate from $TLS_CERT_FILE: renewal is yours; restart the proxy after replacing it"
+  watch - &
 elif [ "${TLS_INTERNAL:-}" = true ]; then
   [ -w "$INTERNAL_CA_DIR" ] || fail "$INTERNAL_CA_DIR is not writable by uid 10001 (volume internal-ca)"
   export TLS_DIRECTIVE="tls internal"
   publish_root &
   echo "internal certificate authority: browsers trust it once its root is installed (ADR 0112)"
+  watch - &
 else
   [ -n "${ACME_EMAIL:-}" ] \
     || fail "ACME_EMAIL is required (or TLS_CERT_FILE and TLS_KEY_FILE for an own certificate)"

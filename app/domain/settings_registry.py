@@ -82,6 +82,7 @@ class Topic(StrEnum):
     BOOKING_FORM = "booking_form"
     CONFIRMATION = "confirmation"
     PARTICIPANT_LINK = "participant_link"
+    PROXY = "proxy"
 
 
 PLATFORM_VIEW = Permission.SETTINGS_PLATFORM_VIEW
@@ -543,6 +544,84 @@ REGISTRY: tuple[SettingSpec, ...] = (
         in_config=False,
     ),
     S(
+        "proxy_status_dir",
+        K.PATH,
+        "proxy-status",
+        _B,
+        T.HOST,
+        "The volume the bundled proxy writes its report to, read-only for web; what it applies "
+        "of the portal's proxy settings, and why not (ADR 0129 step 2).",
+    ),
+    S(
+        "proxy_trusted_networks",
+        K.STRING,
+        "",
+        _B,
+        T.HOST,
+        "The reverse proxies, WAFs and load balancers in front of the bundled proxy (proxy.env, "
+        "ADR 0129): addresses or CIDR ranges, at most 32, never a range of length 0. The widest "
+        "trust there is: the portal can only stop trusting entries of it.",
+        in_config=False,
+    ),
+    S(
+        "proxy_portal_locked",
+        K.STRING,
+        "",
+        _B,
+        T.HOST,
+        "What the host keeps to itself, so the proxy ignores the portal's value (proxy.env, ADR "
+        "0129 step 2): `networks`, `timeouts`, or `all`, space or comma separated.",
+        in_config=False,
+    ),
+    S(
+        "proxy_max_read_header_seconds",
+        K.INT,
+        10,
+        _B,
+        T.HOST,
+        "The longest the proxy waits for a request's headers (proxy.env, ADR 0129 step 2); the "
+        "portal can only shorten it.",
+        minimum=2,
+        maximum=3600,
+        in_config=False,
+    ),
+    S(
+        "proxy_max_read_body_seconds",
+        K.INT,
+        30,
+        _B,
+        T.HOST,
+        "The longest the proxy takes to read a whole request (proxy.env, ADR 0129 step 2); the "
+        "portal can only shorten it.",
+        minimum=10,
+        maximum=3600,
+        in_config=False,
+    ),
+    S(
+        "proxy_max_write_seconds",
+        K.INT,
+        60,
+        _B,
+        T.HOST,
+        "The longest the proxy takes to write an answer (proxy.env, ADR 0129 step 2); the portal "
+        "can only shorten it.",
+        minimum=10,
+        maximum=3600,
+        in_config=False,
+    ),
+    S(
+        "proxy_max_idle_seconds",
+        K.INT,
+        120,
+        _B,
+        T.HOST,
+        "The longest the proxy keeps an idle connection open (proxy.env, ADR 0129 step 2); the "
+        "portal can only shorten it.",
+        minimum=10,
+        maximum=3600,
+        in_config=False,
+    ),
+    S(
         "worker_heartbeat_path",
         K.PATH,
         "data/worker.heartbeat",
@@ -837,7 +916,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         K.ENUM,
         "acme",
         _C,
-        T.OPERATIONS,
+        T.PROXY,
         "Where the bundled proxy's certificate comes from: Let's Encrypt (acme) or the pair "
         "uploaded in the portal (own); 'own' needs an upload (ADR 0072).",
         choices=("acme", "own"),
@@ -2455,6 +2534,60 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "opened from the emailed link (ADR 0093); the email link always works again.",
         minimum=20,
         maximum=168,
+    ),
+    S(
+        "proxy_untrusted_networks",
+        K.STRING,
+        "",
+        _C,
+        T.PROXY,
+        "Entries of the host's PROXY_TRUSTED_NETWORKS that the bundled proxy no longer trusts, "
+        "as the host wrote them; the portal can only narrow the host's list (ADR 0129 step 2).",
+        optional=True,
+    ),
+    S(
+        "proxy_read_header_timeout_seconds",
+        K.INT,
+        10,
+        _C,
+        T.PROXY,
+        "Seconds the bundled proxy waits for a request's headers; it applies at most "
+        "PROXY_MAX_READ_HEADER_SECONDS of the host (ADR 0129 step 2).",
+        minimum=2,
+        maximum=10,
+    ),
+    S(
+        "proxy_read_body_timeout_seconds",
+        K.INT,
+        30,
+        _C,
+        T.PROXY,
+        "Seconds the bundled proxy takes to read a whole request; it applies at most "
+        "PROXY_MAX_READ_BODY_SECONDS of the host (ADR 0129 step 2).",
+        minimum=10,
+        maximum=30,
+    ),
+    S(
+        "proxy_write_timeout_seconds",
+        K.INT,
+        60,
+        _C,
+        T.PROXY,
+        "Seconds the bundled proxy takes to write an answer; it applies at most "
+        "PROXY_MAX_WRITE_SECONDS of the host (ADR 0129 step 2).",
+        minimum=10,
+        maximum=60,
+    ),
+    S(
+        "proxy_idle_timeout_seconds",
+        K.INT,
+        120,
+        _C,
+        T.PROXY,
+        "Seconds the bundled proxy keeps an idle connection open; it applies at most "
+        "PROXY_MAX_IDLE_SECONDS of the host (ADR 0129 step 2).",
+        minimum=10,
+        maximum=120,
     ),
     S(
         "embedded_call_enabled",

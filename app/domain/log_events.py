@@ -1087,6 +1087,34 @@ _OPERATIONS = (
         "Check the address and the proxy.",
     ),
     _e(
+        "proxy.document.written",
+        _OPS,
+        "info",
+        "",
+        "The proxy's settings document was written to the certificate volume.",
+        "The portal's proxy settings changed; the proxy applies them within its poll interval "
+        "(ADR 0129 step 2a).",
+    ),
+    _e(
+        "proxy.document.write_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The proxy's settings document could not be written: {error}.",
+        "The portal-certs volume is missing or not writable by web.",
+        "Check the volume portal-certs (docker-compose.yml); the proxy keeps its last settings.",
+    ),
+    _e(
+        "proxy.report.unreadable",
+        _OPS,
+        "warning",
+        "error",
+        "The proxy's report could not be read: {error}.",
+        "The proxy-status volume is missing or not readable by web.",
+        "Check the volume proxy-status (docker-compose.yml); *Advanced settings › Proxy* shows "
+        "no report until then.",
+    ),
+    _e(
         "tls.volume.key_imported",
         _OPS,
         "info",
