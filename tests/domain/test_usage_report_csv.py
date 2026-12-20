@@ -106,3 +106,15 @@ def test_two_exports_of_the_same_cells_are_the_same_file() -> None:
     assert tidy_rows(cells, [GROUP], FIRST, LAST, 5) == tidy_rows(
         list(reversed(cells)), [GROUP], FIRST, LAST, 5
     )
+
+
+def test_the_tidy_file_never_carries_the_team_utilisation() -> None:
+    cells = [
+        _cell("U1", 9),
+        _cell("S2", 9, reason_code="staffed"),
+        _cell("S2", 9, reason_code="handled"),
+    ]
+
+    tidy = tidy_rows(cells, [GROUP], FIRST, LAST, 5)
+
+    assert {row[3] for row in tidy.rows} == {"U1"}

@@ -34,7 +34,7 @@ from app.domain.usage_report import (
 from app.domain.usage_report_capacity import CapacityReport, capacity_report
 from app.domain.usage_report_channels import ChannelsReport, channels_report
 from app.domain.usage_report_queue import QueueReport, queue_report
-from app.domain.usage_report_team import TeamReport, team_report
+from app.domain.usage_report_team import UTILISATION, TeamReport, team_report
 from app.domain.usage_suppress import effective_threshold
 
 DEFAULT_DAYS = 28
@@ -378,7 +378,7 @@ class UsageReportService:
         first_day: date | None = None,
         last_day: date | None = None,
     ) -> UsageScreen[TeamReport]:
-        """Return the *Team* report of an organisation (S1): the load per team member.
+        """Return the *Team* report of an organisation: load per team member (S1), utilisation (S2).
 
         Needs ``reports.staff.view`` on the organisation, which only an organisation admin
         holds, and the organisation must have switched the team view on.
@@ -407,7 +407,9 @@ class UsageReportService:
             first, last = self._range(groups[0], first_day, last_day)
             lower = datetime.combine(first, datetime.min.time(), ZoneInfo("UTC")) - _MARGIN
             upper = datetime.combine(last, datetime.min.time(), ZoneInfo("UTC")) + 2 * _MARGIN
-            cells = await tx.read_staff_cells(scope, [g.group_id for g in groups], lower, upper)
+            group_ids = [g.group_id for g in groups]
+            cells = await tx.read_staff_cells(scope, group_ids, lower, upper)
+            usage = await tx.read_usage_cells(scope, group_ids, lower, upper, UTILISATION)
             names = await tx.read_staff_names(sorted({c.staff_id for c in cells if c.staff_id}))
             state = await tx.usage_state()
         report = team_report(
@@ -418,6 +420,7 @@ class UsageReportService:
             last,
             threshold=self._threshold(organisation_id),
             as_of=state.rolled_at,
+            usage=usage,
         )
         return UsageScreen(
             report, tuple(groups), organisation_slug, groups[0].organisation_name, None

@@ -3225,9 +3225,17 @@ class UsageStore(Protocol):
         ...
 
     async def read_usage_cells(
-        self, scope: Scope, group_ids: Sequence[int], first_hour: datetime, last_hour: datetime
+        self,
+        scope: Scope,
+        group_ids: Sequence[int],
+        first_hour: datetime,
+        last_hour: datetime,
+        metric: str | None = None,
     ) -> list[UsageCell]:
-        """Return the hourly cells of ``group_ids`` in ``scope`` in the half-open hour range."""
+        """Return the hourly cells of ``group_ids`` in ``scope`` in the half-open hour range.
+
+        ``metric`` limits them to one metric (a screen that reads one need not load the rest).
+        """
         ...
 
     async def read_day_status_counts(

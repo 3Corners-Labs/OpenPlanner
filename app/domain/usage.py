@@ -182,7 +182,8 @@ class UsageFact:
         outcome: How a booking ended.
         actor_class: Who caused the change, as a class.
         reason_code: A code from a closed list; ``move`` marks a booking created by a move.
-        value_seconds: A duration in seconds; signed for a host that was early (Q3).
+        value_seconds: A duration in seconds; signed for a host that was early (Q3); on a
+            ``slot.closed`` the agent-seconds on duty in the slot (agents times its length, S2).
         participants: How many people took part in a call (the most seen at once, metric U11);
             on the ``call.created`` of a direct call, the direct calls waiting or connected in
             the group right after it (metric Q9, the peak of the hour).
@@ -674,3 +675,7 @@ METRICS: tuple[Metric, ...] = (
     ),
 )
 """The metric catalogue of ADR 0117 point 6; ``docs/reporting.md`` is generated from it."""
+
+PUBLISHED_METRIC_IDS: frozenset[str] = frozenset(m.id for m in METRICS if not m.staff)
+"""The metrics a file or the machine API may carry: those about a team (``staff``) stay on the
+*Team* screen, behind its permission and switch (ADR 0117 point 9)."""
