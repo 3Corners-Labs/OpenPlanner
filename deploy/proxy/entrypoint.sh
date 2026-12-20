@@ -80,14 +80,17 @@ publish_root() {
   done
 }
 
-# upstream NAME VALUE: host:port with a numeric address (no letters in the host). A name is
-# refused, not just named: this host's DNS may answer it while its container is down, and what
-# answers receives the traffic (ADR 0125 step 3, after the warning of step 2). The value goes into
-# the Caddyfile, so anything else is refused too.
+# upstream NAME VALUE: a numeric address and a port, a.b.c.d:port. A name is refused, not just
+# named: this host's DNS may answer it while its container is down, and what answers receives the
+# traffic (ADR 0125 step 3, after the warning of step 2). The value goes into the Caddyfile, so
+# anything else is refused too, and so is a value without a port, which Caddy would fail on later.
 upstream() {
   case $2 in
     '' | *[!A-Za-z0-9.:_-]*) fail "$1 must be host:port" ;;
     *[!0-9.:]*) fail "$1=$2 is a name, which this host's DNS may answer while its container is down; name its fixed address (docker-compose.yml, scripts/install.sh; ADR 0125)" ;;
+    *:*:* | :* | *: | *..* | .* | *.: | *:*.*) fail "$1 must be host:port" ;;
+    [0-9]*.[0-9]*.[0-9]*.[0-9]*:[0-9]*) ;;
+    *) fail "$1 must be host:port" ;;
   esac
 }
 

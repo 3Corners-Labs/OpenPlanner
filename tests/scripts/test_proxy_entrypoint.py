@@ -381,6 +381,22 @@ def test_an_upstream_with_an_odd_character_is_refused(
     assert outcome.logged == []
 
 
+@pytest.mark.parametrize("name", ["IDP_UPSTREAM", "WEB_UPSTREAM"])
+@pytest.mark.parametrize(
+    "value",
+    ["10.0.0.5", "8000", "10.0.0.5:", ":8000", "10.0.0.9:8000:9000", "10.0.0.5:80.1", "10..0.5:80"],
+)
+def test_an_upstream_that_is_no_address_and_port_is_refused(
+    bin_dir: Path, tmp_path: Path, name: str, value: str
+) -> None:
+    """ADR 0125 step 3: a numeric host and a port, or Caddy fails later on a value that passed."""
+    outcome = run(bin_dir, tmp_path, **{**COMPOSE, name: value})
+
+    assert outcome.returncode == 1
+    assert f"{name} must be host:port" in outcome.stderr
+    assert outcome.logged == []
+
+
 def test_no_upstream_is_trusted_by_default(bin_dir: Path, tmp_path: Path) -> None:
     """ADR 0129: without PROXY_TRUSTED_NETWORKS the peer is the visitor, as before."""
     outcome = run(bin_dir, tmp_path, **COMPOSE)
