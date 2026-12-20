@@ -6518,7 +6518,7 @@ msgid "admin.settings.problem.simulator_enabled"
 msgstr "de simulator mag in productie niet aan staan."
 
 msgid "admin.settings.problem.database_postgresql"
-msgstr "PostgreSQL mag in productie niet voordat back-up en bewaartermijn door de databasedienst gebouwd zijn (ADR 0141 stap 5)."
+msgstr "PostgreSQL mag in productie niet voordat back-up en bewaartermijn door de databasedienst gebouwd zijn."
 
 msgid "admin.settings.problem.evaluation_signup_enabled"
 msgstr "de aanmelding van proeforganisaties mag in productie niet aan staan."
