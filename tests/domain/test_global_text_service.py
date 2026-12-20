@@ -285,3 +285,19 @@ async def test_the_audit_detail_of_a_large_save_names_whole_keys_within_the_colu
     assert detail_problem(detail) is None
     assert detail.startswith(f"texts.nl:{keys[0]},{keys[1]}")
     assert all(part.removeprefix("texts.nl:") in keys for part in detail.split(","))
+
+
+async def test_an_import_entry_left_blank_never_removes_a_global_text(
+    service: GlobalTextService, uow: InMemoryUnitOfWork
+) -> None:
+    await service.save(SUPER, "nl", {"home.title": "Anders"})
+
+    result = await service.import_texts(
+        SUPER, "nl", {"home.title": "  ", "note.long": "Een\nanders"}
+    )
+
+    assert (result.changed, result.removed) == (1, 0)
+    assert uow.state.global_texts == {
+        ("nl", "home.title"): "Anders",
+        ("nl", "note.long"): "Een\nanders",
+    }

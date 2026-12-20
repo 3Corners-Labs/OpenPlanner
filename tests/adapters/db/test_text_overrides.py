@@ -1,8 +1,10 @@
 """The cached organisation-text source behind the translator (ADR 0004 §9, ADR 0074)."""
 
+import pytest
+
 from app.adapters.db.text_overrides import REFRESH_SECONDS, CachedTextOverrides
 from app.i18n import Translator
-from tests.fakes.persistence import InMemoryUnitOfWork
+from tests.fakes.persistence import InMemoryTransaction, InMemoryUnitOfWork
 from tests.support.admin import two_organisations
 
 
@@ -178,3 +180,27 @@ async def test_a_global_text_does_not_hide_a_group_term() -> None:
     await source.refresh()
 
     assert source.get("nl", "term.agent", None, group_id=1) is None  # only the group's own word
+
+
+async def test_a_refresh_that_fails_halfway_leaves_every_table_as_it_was(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    uow = InMemoryUnitOfWork(two_organisations())
+    uow.state.organisation_texts[1] = {("nl", "booked.text"): "Eigen"}
+    uow.state.global_texts = {("nl", "greeting"): "Oud"}
+    ticker = Ticker()
+    source = _source(uow, ticker)
+    await source.refresh()
+
+    uow.state.organisation_texts[1] = {("nl", "booked.text"): "Nieuw"}
+    uow.state.global_texts = {("nl", "greeting"): "Nieuw globaal"}
+
+    async def broken(self: object) -> dict[tuple[str, str], str]:
+        raise RuntimeError("busy")
+
+    monkeypatch.setattr(InMemoryTransaction, "get_global_texts", broken)
+    ticker.now += REFRESH_SECONDS
+    await source.refresh()  # does not raise
+
+    assert source.get("nl", "booked.text", 1) == "Eigen"
+    assert source.get("nl", "greeting", None) == "Oud"

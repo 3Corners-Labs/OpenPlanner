@@ -326,3 +326,16 @@ async def test_an_unknown_key_of_an_upload_is_shown_cut_to_the_width_of_the_key_
     assert response.status_code == 422
     assert "k" * MAX_KEY_SHOWN in response.text
     assert "k" * (MAX_KEY_SHOWN + 1) not in response.text
+
+
+async def test_a_search_finds_a_text_that_only_the_platform_has_saved(site: Site) -> None:
+    await site.login_as(SUPER)
+    await site.client.post(
+        f"{TEXTS}/en",
+        data={"booked.title": "Zebra crossing", "_section": "booked", "_page": "1", "_q": ""},
+        headers=SAME_ORIGIN,
+    )
+
+    found = (await site.client.get(f"{TEXTS}/en?q=zebra+crossing")).text
+
+    assert 'name="booked.title"' in found

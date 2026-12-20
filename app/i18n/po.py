@@ -41,10 +41,7 @@ def _parse(directory: Path, files: tuple[tuple[str, int], ...]) -> dict[str, dic
         locale = normalise_locale(path.stem)
         if locale is None or locale != path.stem:
             raise ValueError(f"{path.name}: file name must be a lower-case locale code")
-        try:
-            catalogues[locale] = parse_po(path.read_bytes(), path.name)
-        except ValueError as exc:
-            raise ValueError(f"{path.name}: {exc}") from exc
+        catalogues[locale] = parse_po(path.read_bytes(), path.name)
     return catalogues
 
 

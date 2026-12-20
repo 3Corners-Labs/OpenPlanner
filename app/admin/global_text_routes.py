@@ -126,9 +126,13 @@ def _url(text_locale: str, section: str = "", page_number: int = 1, query: str =
 
 
 def _matching(
-    source: dict[str, str], shipped: dict[str, str], section: str, query: str
+    source: dict[str, str],
+    shipped: dict[str, str],
+    stored: dict[str, str],
+    section: str,
+    query: str,
 ) -> list[str]:
-    """Return the keys of ``section``, or those whose key or text contains ``query``."""
+    """Return the keys of ``section``, or those whose key or text (any of the three) has ``query``."""
     needle = query.casefold()
     if needle:
         return [
@@ -137,6 +141,7 @@ def _matching(
             if needle in key.casefold()
             or needle in text.casefold()
             or needle in shipped.get(key, "").casefold()
+            or needle in stored.get(key, "").casefold()
         ]
     return [key for key in source if section_of(key) == section]
 
@@ -205,7 +210,7 @@ async def _editor(
         )
         for name, keys in sections.items()
     ]
-    keys = _matching(source, shipped, section, query) if (section or query) else []
+    keys = _matching(source, shipped, stored, section, query) if (section or query) else []
     last = max(1, -(-len(keys) // PAGE_SIZE))
     page_number = min(max(state.page_number, 1), last)
     shown = keys[(page_number - 1) * PAGE_SIZE : page_number * PAGE_SIZE]

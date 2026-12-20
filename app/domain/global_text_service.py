@@ -188,7 +188,9 @@ class GlobalTextService:
         """
         await self._authorize(principal)
         self._check_locale(locale)
-        wanted = self._clean_all(locale, entries)
+        # A file leaves a key it has no text for blank; that never removes a global text.
+        translated = {key: text for key, text in entries.items() if text.strip()}
+        wanted = self._clean_all(locale, translated)
         stored, removed = await self._apply(principal, locale, wanted, _import_detail)
         return ImportResult(len(stored), len(removed), len(wanted) - len(stored) - len(removed))
 

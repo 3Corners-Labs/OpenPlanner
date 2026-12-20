@@ -79,9 +79,11 @@ class CachedTextOverrides:
             return
         try:
             async with self._uow.read() as tx:
-                self._texts = await tx.get_all_organisation_texts()
-                self._group_terms = await tx.get_all_group_terms()
-                self._global = await tx.get_global_texts()
+                texts = await tx.get_all_organisation_texts()
+                group_terms = await tx.get_all_group_terms()
+                global_texts = await tx.get_global_texts()
+            # All three or none: a failed read must not leave the tables out of step.
+            self._texts, self._group_terms, self._global = texts, group_terms, global_texts
         except Exception as exc:  # a missing table or a busy database must not fail a page
             log.warning("i18n.overrides_refresh_failed", error=type(exc).__name__)
         self._loaded_at = now
