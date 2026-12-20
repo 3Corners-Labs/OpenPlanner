@@ -1,7 +1,7 @@
 """What is still not set among the settings a configured feature needs (ADR 0135 point 3)."""
 
 from app.domain.settings_readiness import MAIL_FALLBACK, WEBEX_SERVICE_APP, unfinished
-from app.domain.settings_registry import BY_KEY, Topic
+from app.domain.settings_registry import BY_KEY
 
 
 def _keys(*names: str) -> frozenset[str]:
@@ -38,7 +38,14 @@ def test_a_service_app_with_one_value_lists_the_other_two() -> None:
     assert found[0].missing == ("webex_client_secret", "webex_refresh_token")
 
 
-def test_every_feature_names_registered_settings_under_its_topic() -> None:
-    for feature in (MAIL_FALLBACK, WEBEX_SERVICE_APP):
-        assert feature.topic in (Topic.MAIL, Topic.WEBEX)
-        assert all(BY_KEY[key].topic is feature.topic for key in feature.keys)
+def test_every_missing_setting_is_registered_under_the_topic_of_its_feature() -> None:
+    cases = (
+        _keys("smtp_host", "smtp_username"),
+        _keys("webex_client_id"),
+    )
+    named = [found for has_value in cases for found in unfinished(has_value, _keys("mail_from"))]
+
+    assert {f.feature for f in named} == {MAIL_FALLBACK, WEBEX_SERVICE_APP}
+    for found in named:
+        assert all(BY_KEY[key].topic is found.feature.topic for key in found.missing)
+        assert found.feature.label_key.startswith("admin.settings.not_set.")

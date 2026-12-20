@@ -17,8 +17,8 @@ Het scherm heeft vier tabbladen onder de titel:
   lijst met links naar elk onderwerp, en de proef van de inlogkoppeling. De onderwerpen volgen de
   volgorde waarin een installatie in gebruik wordt genomen: inloggen, mail, Webex, contactcenter,
   updates, weergave en de standaardwaarden van de organisaties, daarna bedrijfsvoering,
-  bewaartermijnen, opslag, snelheidslimieten en sessies. Heb je de reservemailserver of de
-  Webex Service App van de installatie begonnen in te stellen en ontbreekt er nog een waarde, dan
+  bewaartermijnen, opslag, snelheidslimieten en sessies. Bent u begonnen met het instellen van de
+  reservemailserver of de Webex Service App van de installatie en ontbreekt er nog een waarde, dan
   noemt het blok **Nog niet ingesteld** bovenaan dat en linkt naar het onderwerp. Het is alleen
   een overzicht en blijft weg als er niets ontbreekt;
 - **Configuratiepakket** (alleen de superuser): exporteren en importeren.

@@ -5,9 +5,21 @@
 {% block content %}
 {% include "admin/_settings_header.html" %}
 {% set topics = [] %}
+{% if not_set %}{% set added = topics.append(("#not-set-heading", _("admin.settings.not_set.title"))) %}{% endif %}
 {% if login_form %}{% set added = topics.append(("#login-heading", _("admin.settings.login.title"))) %}{% endif %}
 {% for section in sections %}{% set added = topics.append(("#" ~ section.anchor, section.heading)) %}{% endfor %}
 {{ page_toc(topics) }}
+{% if not_set %}
+<section class="card" aria-labelledby="not-set-heading">
+  <h2 id="not-set-heading">{{ _("admin.settings.not_set.title") }}</h2>
+  <p class="card__lead">{{ _("admin.settings.not_set.lead") }}</p>
+  <ul>
+    {% for row in not_set %}
+    <li><a href="{{ row.anchor }}">{{ row.feature }}</a>: {{ _("admin.settings.not_set.lacks", missing=row.missing) }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% if login_form %}
 <form class="card" method="post" action="/admin/settings/login/test" novalidate aria-labelledby="login-heading">
   <h2 id="login-heading">{{ _("admin.settings.login.title") }}</h2>
@@ -21,17 +33,6 @@
   {% endfor %}
   <button type="submit" class="button">{{ _("admin.settings.login.test") }}</button>
 </form>
-{% endif %}
-{% if not_set %}
-<section class="card" aria-labelledby="not-set-heading">
-  <h2 id="not-set-heading">{{ _("admin.settings.not_set.title") }}</h2>
-  <p class="card__lead">{{ _("admin.settings.not_set.lead") }}</p>
-  <ul>
-    {% for row in not_set %}
-    <li><a href="{{ row.anchor }}">{{ row.feature }}</a>: {{ _("admin.settings.not_set.lacks", missing=row.missing) }}</li>
-    {% endfor %}
-  </ul>
-</section>
 {% endif %}
 {% include "admin/_topic_sections.html" %}
 {% endblock %}

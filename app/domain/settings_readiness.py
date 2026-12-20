@@ -3,6 +3,10 @@
 A feature counts as configured once the operator set one of its values; it is then unfinished
 for every value it needs and still lacks. A feature nobody touched is not listed: the list is
 a read-only view of existing state, it grants nothing and changes nothing.
+
+The rule of each feature is stated twice on purpose: here, to name what is missing, and where the
+feature is wired (``build_integrations`` in ``app/adapters/integrations.py`` refuses a Service App
+without all three of its values). Change one and look at the other.
 """
 
 from collections.abc import Callable
@@ -10,7 +14,7 @@ from dataclasses import dataclass
 
 from app.domain.settings_registry import Topic
 
-__all__ = ["MAIL_FALLBACK", "WEBEX_SERVICE_APP", "Feature", "Unfinished", "unfinished"]
+__all__ = ["FEATURES", "MAIL_FALLBACK", "WEBEX_SERVICE_APP", "Feature", "Unfinished", "unfinished"]
 
 
 @dataclass(frozen=True)
@@ -18,17 +22,17 @@ class Feature:
     """A feature that several settings configure together.
 
     Attributes:
-        key: Stable name; the catalogue key of its label is built from it.
+        key: Stable name of the feature.
+        label_key: Catalogue key of the feature's name in the list.
         topic: The topic of the settings screen where its values live (the list links there).
-        keys: Every setting of the feature, in the order the list names them.
         missing: Which of those settings a configured feature still lacks, given the keys
             that have a value and the keys still at their code default; ``None`` while the
             feature is not configured.
     """
 
     key: str
+    label_key: str
     topic: Topic
-    keys: tuple[str, ...]
     missing: Callable[[frozenset[str], frozenset[str]], tuple[str, ...] | None]
 
 
@@ -38,6 +42,10 @@ class Unfinished:
 
     feature: Feature
     missing: tuple[str, ...]
+
+
+_WEBEX_KEYS = ("webex_client_id", "webex_client_secret", "webex_refresh_token")
+"""The three values of the installation's Webex Service App, in the order the list names them."""
 
 
 def _mail(has_value: frozenset[str], at_default: frozenset[str]) -> tuple[str, ...] | None:
@@ -54,22 +62,16 @@ def _mail(has_value: frozenset[str], at_default: frozenset[str]) -> tuple[str, .
 
 def _webex(has_value: frozenset[str], at_default: frozenset[str]) -> tuple[str, ...] | None:
     """The installation's Service App needs its client id, client secret and refresh token."""
-    keys = WEBEX_SERVICE_APP.keys
-    if not any(key in has_value for key in keys):
+    if not any(key in has_value for key in _WEBEX_KEYS):
         return None
-    return tuple(key for key in keys if key not in has_value)
+    return tuple(key for key in _WEBEX_KEYS if key not in has_value)
 
 
-MAIL_FALLBACK = Feature(
-    "mail_fallback", Topic.MAIL, ("smtp_host", "mail_from", "smtp_password"), _mail
-)
+MAIL_FALLBACK = Feature("mail_fallback", "admin.settings.not_set.mail_fallback", Topic.MAIL, _mail)
 """The installation's fallback mail server (ADR 0022)."""
 
 WEBEX_SERVICE_APP = Feature(
-    "webex_service_app",
-    Topic.WEBEX,
-    ("webex_client_id", "webex_client_secret", "webex_refresh_token"),
-    _webex,
+    "webex_service_app", "admin.settings.not_set.webex_service_app", Topic.WEBEX, _webex
 )
 """The installation's Webex Service App (ADR 0017), which an organisation falls back on."""
 

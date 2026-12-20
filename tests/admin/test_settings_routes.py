@@ -25,6 +25,7 @@ from app.config import Settings
 from app.domain.authorization import Principal
 from app.domain.privacy import PII_FIELDS
 from app.domain.tokens import derive_token, hash_token
+from app.web.navigation import PLATFORM_TOPICS
 from app.web.protection import booking_limit, unknown_link_limit
 from tests.support.admin_site import (
     AUDITOR,
@@ -822,19 +823,8 @@ async def test_the_topics_follow_the_order_an_installation_is_taken_into_use(sit
 
     topics = re.findall(r'<h2 id="topic-([a-z_]+)"', page)
 
-    for earlier, later in (
-        ("login_mapping", "mail"),
-        ("mail", "webex"),
-        ("webex", "contact_center"),
-        ("contact_center", "updates"),
-        ("updates", "display"),
-        ("display", "operations"),
-        ("operations", "retention"),
-        ("retention", "storage"),
-        ("storage", "rate_limits"),
-        ("rate_limits", "admin_session"),
-    ):
-        assert topics.index(earlier) < topics.index(later), (earlier, later)
+    assert topics == [topic.value for topic in PLATFORM_TOPICS]
+    assert topics.index("login_mapping") < topics.index("mail") < topics.index("operations")
 
 
 async def test_nothing_is_listed_as_not_set_while_no_feature_is_configured(site: Site) -> None:

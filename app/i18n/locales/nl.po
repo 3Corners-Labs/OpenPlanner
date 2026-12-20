@@ -16333,7 +16333,7 @@ msgid "admin.settings.not_set.title"
 msgstr "Nog niet ingesteld"
 
 msgid "admin.settings.not_set.lead"
-msgstr "Onderdelen die je hebt ingericht maar waarvoor nog een waarde ontbreekt. Alleen een overzicht; de waarde stel je in bij het onderwerp."
+msgstr "Onderdelen die u hebt ingericht maar waarvoor nog een waarde ontbreekt. Alleen een overzicht; de waarde stelt u in bij het onderwerp."
 
 msgid "admin.settings.not_set.lacks"
 msgstr "Ontbreekt: {missing}"

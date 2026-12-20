@@ -88,6 +88,7 @@ from app.domain.log_destinations import State
 from app.domain.login_domains import DomainState
 from app.domain.login_mapping import LOGIN_KEYS, validate_mapping
 from app.domain.own_certificate import SOURCE_KEY, SOURCES
+from app.domain.platform_settings import Source
 from app.domain.privacy import DATA_FIELDS, ENTITY, Classification
 from app.domain.proxy_settings import NETWORKS_KEY
 from app.domain.settings_readiness import unfinished
@@ -783,21 +784,14 @@ def setting_row_for(
     )
 
 
-FEATURE_LABELS = {
-    "mail_fallback": "admin.settings.not_set.mail_fallback",
-    "webex_service_app": "admin.settings.not_set.webex_service_app",
-}
-"""Catalogue key of the name of each feature the list can show."""
-
-
 def _not_set(states: list[SettingState], locale: RequestLocale) -> list[NotSetRow]:
     """List the configured features that still lack a value (ADR 0135 point 3)."""
     _ = locale.gettext
     has_value = frozenset(s.spec.key for s in states if s.is_set)
-    at_default = frozenset(s.spec.key for s in states if s.source.value == "default")
+    at_default = frozenset(s.spec.key for s in states if s.source is Source.DEFAULT)
     return [
         NotSetRow(
-            _(FEATURE_LABELS[found.feature.key]),
+            _(found.feature.label_key),
             topic_anchor(found.feature.topic),
             ", ".join(_(SETTING_LABELS[key]) for key in found.missing),
         )
