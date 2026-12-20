@@ -16153,6 +16153,9 @@ msgstr "Display screen opened"
 msgid "log.event.wallboard.session_refused"
 msgstr "Display screen refused"
 
+msgid "log.event.wallboard.refusal_alert"
+msgstr "Display screen refused for the first time"
+
 msgid "log.event.queue.not_picked_up"
 msgstr "Booking not picked up"
 

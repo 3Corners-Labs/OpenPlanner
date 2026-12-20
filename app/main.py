@@ -565,6 +565,7 @@ def create_app(
         app.state.wallboard_link_service = WallboardLinkService(
             uow,
             app.state.admin_service,
+            SystemLog(uow, clock),
             clock,
             lambda organisation: (
                 per_organisation(organisation).reporting_wallboard_display_links_enabled

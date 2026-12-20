@@ -16166,6 +16166,9 @@ msgstr "Weergavescherm geopend"
 msgid "log.event.wallboard.session_refused"
 msgstr "Weergavescherm geweigerd"
 
+msgid "log.event.wallboard.refusal_alert"
+msgstr "Weergavescherm voor het eerst geweigerd"
+
 msgid "log.event.queue.not_picked_up"
 msgstr "Boeking niet opgepakt"
 
