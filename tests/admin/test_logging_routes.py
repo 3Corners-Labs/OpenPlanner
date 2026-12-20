@@ -270,7 +270,7 @@ async def test_system_status_summarises_the_destinations_for_those_who_may_see_t
     assert "1 ingesteld, 1 aan." in (await site.client.get("/admin/settings")).text
 
 
-async def test_system_status_warns_while_destinations_receive_lines_without_an_installation_name(
+async def test_system_status_warns_while_a_destination_exists_without_an_installation_name(
     site: Site,
 ) -> None:
     # ADR 0103 point 11: with no INSTALLATION_NAME a platform that receives several

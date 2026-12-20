@@ -460,16 +460,20 @@ ask_installation_name() {
 # says "installation": "" and a log platform cannot tell it from another. Add the host's name once;
 # a name that is there (in .env or the configuration package's file) is never touched.
 name_installation() {
-  local backup
-  [[ -z $(login_value INSTALLATION_NAME) ]] || return 0
+  # A name in .env is in use. An INSTALLATION_NAME= line without a value is no name (it is
+  # replaced below); a name only in the configuration package's file applies as it is.
+  [[ -z $(value "$ENV_FILE" INSTALLATION_NAME) ]] || return 0
+  grep -q '^INSTALLATION_NAME=' "$ENV_FILE" || [[ -z $(value "$CONFIG_ENV" INSTALLATION_NAME) ]] || return 0
   ask_installation_name
   [[ -n $INSTALLATION_NAME ]] || return 0
+  # Only a key is added (or an empty one filled), so nothing is lost and no backup is needed.
   # shellcheck disable=SC2016 # an awk program
-  backup=$(rewrite_env -v name="$INSTALLATION_NAME" '
+  write_private "$ENV_FILE" awk -v name="$INSTALLATION_NAME" '
     /^INSTALLATION_NAME=/ { next }
     { print }
-    END { printf "INSTALLATION_NAME=\047%s\047\n", name }')
-  log "INSTALLATION_NAME=$INSTALLATION_NAME written to $ENV_FILE, so a log platform can tell this installation apart (backup: $backup)"
+    END { printf "INSTALLATION_NAME=\047%s\047\n", name }' "$ENV_FILE" \
+    || die "could not rewrite $ENV_FILE; it is as it was"
+  log "INSTALLATION_NAME=$INSTALLATION_NAME written to $ENV_FILE, so a log platform can tell this installation apart"
 }
 
 new_env() {
@@ -512,7 +516,12 @@ new_env() {
     [[ -z $SMTP_USERNAME ]] || ask SMTP_PASSWORD "SMTP password" '' secret
     ask MAIL_FROM "Sender address" "OpenPlanner <noreply@${TLS_DOMAIN:-openplanner.invalid}>"
   fi
-  ask_installation_name
+  if [[ -n $(value "$CONFIG_ENV" INSTALLATION_NAME) ]]; then
+    log "the installation's name (INSTALLATION_NAME) comes from the configuration package; not asked"
+    INSTALLATION_NAME=''
+  else
+    ask_installation_name
+  fi
   ask UPDATE_CHECK_TOKEN "GitHub token with read access to $REPOSITORY (empty: public repository)" '' optional-secret
   {
     printf '# Written by scripts/install.sh (%s mode). Every setting: .env.example.\n' "$MODE"

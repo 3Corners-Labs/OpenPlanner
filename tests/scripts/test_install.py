@@ -481,6 +481,7 @@ def test_the_operator_names_the_installation_and_the_name_must_fit_the_setting(
     assert host.settings(".env")["INSTALLATION_NAME"] == "a.b_c-1"
 
     host.file(".env").unlink()
+    (host.fakes / "calls.jsonl").unlink()
     refused = host.run(
         "--mode", "production", "--non-interactive", **PRODUCTION, INSTALLATION_NAME="my host"
     )
@@ -521,6 +522,29 @@ def test_a_name_from_the_configuration_package_is_not_overwritten(host: Host) ->
 
     assert result.returncode == 0, result.stderr
     assert "INSTALLATION_NAME" not in host.file(".env").read_text()
+
+
+def test_a_new_installation_leaves_the_name_to_the_configuration_package(host: Host) -> None:
+    (host.checkout / "secrets").mkdir(exist_ok=True)
+    host.file("secrets/config.env").write_text("INSTALLATION_NAME='from-package'\n")
+
+    result = host.run("--mode", "production", "--non-interactive", **PRODUCTION)
+
+    assert result.returncode == 0, result.stderr
+    assert "INSTALLATION_NAME" not in host.file(".env").read_text()
+
+
+def test_an_empty_name_in_env_is_no_name(host: Host) -> None:
+    named_host(host, "docker01.lab.example.nl")
+    host.file(".env").write_text(
+        "ENVIRONMENT=test\nINSTALLATION_NAME=\nPUBLIC_BASE_URL=http://127.0.0.1:8000\n"
+    )
+
+    result = host.run("--mode", "lab", "--version", "1.4.0", "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    assert host.file(".env").read_text().count("INSTALLATION_NAME") == 1
+    assert host.settings(".env")["INSTALLATION_NAME"] == "docker01"
 
 
 def test_an_invalid_signature_changes_nothing(host: Host) -> None:
