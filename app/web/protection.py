@@ -20,6 +20,9 @@ from urllib.parse import urlsplit
 import structlog
 from fastapi import Request
 from limits import parse
+from limits.storage import storage_from_string
+from limits.strategies import FixedWindowRateLimiter
+from pydantic import SecretStr
 from slowapi import Limiter
 
 from app.config import Settings
@@ -199,8 +202,12 @@ bounds the limiter's memory, because its key is the address and never the path. 
 ``embedded_call_chat_poll_seconds``, so it is no setting of its own: it follows the interval the
 page asks at, and a value of its own could only be set wrong against it (ADR 0042)."""
 
+MEMORY_STORAGE = "memory://"
+"""The default storage of the rate limits: counters in the process (ADR 0036)."""
+
 LIMITS = RateLimits()
 limiter = Limiter(key_func=caller_of)
+_storage_uri = MEMORY_STORAGE
 
 
 def _adopt(limits: RateLimits) -> None:
@@ -209,11 +216,38 @@ def _adopt(limits: RateLimits) -> None:
         setattr(LIMITS, field.name, getattr(limits, field.name))
 
 
-def configure_rate_limits(limits: RateLimits, *, enabled: bool) -> None:
-    """Apply the limits to the process-wide limiter and clear its counters."""
+def configure_rate_limits(
+    limits: RateLimits, *, enabled: bool, storage_uri: SecretStr | None = None
+) -> None:
+    """Apply the limits to the process-wide limiter, choose its storage and clear local counters.
+
+    Args:
+        limits: The current limit strings.
+        enabled: Whether any limit applies (``RATE_LIMIT_ENABLED``).
+        storage_uri: Where the counters live (``RATE_LIMIT_STORAGE_URI``, ADR 0036). The
+            default keeps them in this process; a shared store lets several ``web`` processes
+            count together. A shared store is never cleared here: another process is using it.
+    """
+    address = storage_uri.get_secret_value() if storage_uri else MEMORY_STORAGE
+    global _storage_uri  # noqa: PLW0603
+    if address != MEMORY_STORAGE or _storage_uri != MEMORY_STORAGE:
+        _use_storage(address)  # first: a store that cannot be built changes nothing else
+    else:
+        limiter.reset()
     limiter.enabled = enabled
     _adopt(limits)
-    limiter.reset()
+    _storage_uri = address
+
+
+def _use_storage(storage_uri: str) -> None:
+    """Point the process-wide limiter at a new storage, keeping its strategy (fixed window).
+
+    slowapi builds its storage once, when the limiter is made, and the limiter is made when
+    the routes are declared, before any setting is read; this is the one place that swaps it.
+    """
+    storage = storage_from_string(storage_uri)
+    limiter._storage = storage  # noqa: SLF001  # slowapi has no public way to change it
+    limiter._limiter = FixedWindowRateLimiter(storage)  # noqa: SLF001
 
 
 def set_rate_limits(limits: RateLimits) -> None:

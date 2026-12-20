@@ -60,6 +60,17 @@ a warning appears: neither deleter has worked, so check that the worker runs and
 volume is writable. File names are never shown. Back-ups for disaster recovery are a matter of
 the hosting party, not of this screen (runbook, *Backup and restore*).
 
+### Database load
+
+Every write to the database waits for the write lock, one at a time. The block adds up the last
+24 hours for the web and the worker together: how many writes there were, how long the slowest
+5 % of the web's writes took, the average and the longest wait for the lock, and how many writes gave up waiting. A
+warning appears when one write gave up waiting, or when the slowest 5 % take longer than the
+limit *Slow write above (ms)* (1000 ms by default). Both are triggers for the step beyond one
+server (runbook, *Scaling*): they mean the installation outgrows one host with one database file.
+The figures are counts and milliseconds; no booking or person is named. The hourly figures are
+kept for the number of days of *Keep write measurements (days)* (30 by default).
+
 ### Address and proxy
 
 Above the certificate is what the installation knows about its own address. Every link in an

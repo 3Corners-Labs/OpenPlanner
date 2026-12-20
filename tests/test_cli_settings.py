@@ -153,3 +153,15 @@ def test_reset_all_removes_every_portal_value(
     assert main(["settings", "reset", "--all-class-c"]) == 0
 
     assert "2 portal values removed" in capsys.readouterr().out
+
+
+def test_the_rate_limit_storage_address_is_never_shown(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The address of a shared store may carry credentials (ADR 0036): it is a secret."""
+    monkeypatch.setenv("RATE_LIMIT_STORAGE_URI", "memory://user:hunter2@store")
+
+    assert main(["settings", "show", "RATE_LIMIT_STORAGE_URI"]) == 0
+    out = capsys.readouterr().out
+
+    assert "hunter2" not in out

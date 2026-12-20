@@ -76,6 +76,7 @@ from app.domain.contact_center_provisioning import (
     Wanted,
 )
 from app.domain.contacts import ContactBlock
+from app.domain.db_load import LoadCell
 from app.domain.diagnostic_mode import DiagnosticMode
 from app.domain.direct_queue import DirectCall
 from app.domain.embedding import AllowedOrigins
@@ -2989,6 +2990,18 @@ class Transaction(Protocol):
 
     async def delete_address_check(self, kind: AddressKind) -> None:
         """Forget the stored round trip of ``kind`` (the address was unset)."""
+        ...
+
+    async def add_load_cells(self, cells: Sequence[LoadCell]) -> None:
+        """Add the write-transaction counts of an hour and process to its stored row (ADR 0036)."""
+        ...
+
+    async def load_cells_since(self, since: datetime) -> list[LoadCell]:
+        """Return the stored hourly counts from ``since`` on, oldest first (ADR 0036)."""
+        ...
+
+    async def prune_load_cells(self, before: datetime) -> int:
+        """Delete the hourly counts before ``before`` and return how many rows went."""
         ...
 
     async def get_own_certificate(self) -> OwnCertificate | None:

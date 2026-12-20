@@ -104,6 +104,7 @@ from app.domain.contact_center_provisioning import ProvisioningValues
 from app.domain.contact_center_provisioning_service import ContactCenterProvisioningService
 from app.domain.contact_service import ContactService
 from app.domain.csv_export import ExportLimits
+from app.domain.db_load_service import LoadService
 from app.domain.diagnostics import DiagnosticsService
 from app.domain.embedding_service import EmbeddingService
 from app.domain.entitlements import ClaimMode
@@ -367,7 +368,11 @@ def create_app(
     token_key = management_token_key(settings)
     http = httpx.AsyncClient(timeout=10.0, transport=traced_transport(None))
     configure_clock(settings.time_format)
-    configure_rate_limits(RateLimits.from_settings(settings), enabled=settings.rate_limit_enabled)
+    configure_rate_limits(
+        RateLimits.from_settings(settings),
+        enabled=settings.rate_limit_enabled,
+        storage_uri=settings.rate_limit_storage_uri,
+    )
     # Machine API (ADR 0023): only mounted when the deployment switches it on.
     agent_api = create_agent_api() if settings.agent_api_enabled else None
 
@@ -499,6 +504,10 @@ def create_app(
         )
         shipping_stop = asyncio.Event()
         shipping = asyncio.create_task(shipper.run(shipping_stop))
+        # ADR 0036 point 4: this process's write-lock measurements into the hourly table.
+        app.state.load_service = LoadService(
+            uow, clock, "web", lambda: timedelta(days=live().load_retention_days)
+        )
         set_line_tap(shipper.offer)
         app.state.security_log = SecurityLog(
             uow,
@@ -1016,12 +1025,25 @@ def create_app(
             app.state.integration_service,
             enabled=settings.simulator_enabled and settings.environment != "prod",
         )
+        # Started last, so a failing start-up above never leaves it running.
+        load_stop = asyncio.Event()
+        load_flushing = asyncio.create_task(
+            app.state.load_service.run(
+                load_stop,
+                lambda exc: structlog.get_logger().warning(
+                    "db_load.flush_failed", error=type(exc).__name__
+                ),
+            )
+        )
         try:
             yield
         finally:
             set_line_tap(None)
             shipping_stop.set()
             await shipping
+            load_stop.set()
+            with suppress(Exception):  # measurements never keep the rest from closing
+                await load_flushing
             reloader.cancel()
             with suppress(asyncio.CancelledError):
                 await reloader
