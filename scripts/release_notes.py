@@ -38,6 +38,9 @@ from scripts.release_plan import git, last_release
 NOTES = Path("docs/release-notes")
 """The folder of the notes, from the repository's root, where every release script runs."""
 
+WAITING = NOTES / UNRELEASED
+"""The folder of the notes that are in no release yet: one file per pull request."""
+
 _NOTED = re.compile(r"(feat|fix|security|perf)(\((?!deps\))[^()]*\))?!?: ")
 _WAIVER = re.compile(r"^\s*release note: none\b[^\w\n]*\w", re.IGNORECASE | re.MULTILINE)
 _TAG = re.compile(r"tag: (v[^,\s]+)")
@@ -64,7 +67,7 @@ def changed_notes(base: str) -> list[str]:
     Only a new file counts: a file belongs to the candidate that first carried it, so a note
     appended to an older file would be filed under that older candidate.
     """
-    folder = (NOTES / UNRELEASED).as_posix()
+    folder = WAITING.as_posix()
     names = git("diff", "--name-only", "--diff-filter=A", f"{base}...HEAD", "--", folder)
     return [name for name in names.splitlines() if name.endswith(".toml")]
 
@@ -94,7 +97,7 @@ def stamps_from(log: str, coming: Version | None) -> dict[str, Stamp]:
         if tagged:
             version, day = tagged[0], date.fromisoformat(committed)
         pull = _PULL.search(subject)
-        prefix = f"{(NOTES / UNRELEASED).as_posix()}/"
+        prefix = f"{WAITING.as_posix()}/"
         for line in touched.splitlines():
             status, _, path = line.partition("\t")
             if version is None or day is None or status != "A":
@@ -143,7 +146,7 @@ def freeze(version: str, released: str) -> str:
     earlier = release_notes.parse(path.read_text(encoding="utf-8")).notes if path.exists() else ()
     file = Notes(number, date.fromisoformat(released), (*earlier, *ordered))
     path.write_text(release_notes.dump(file), encoding="utf-8")
-    for fragment in (NOTES / UNRELEASED).glob("*.toml"):
+    for fragment in WAITING.glob("*.toml"):
         fragment.unlink()
     return release_notes.changelog(ordered)
 
@@ -154,7 +157,7 @@ def waiting(commit: str) -> list[str]:
     A release's commit has none: its pull request gathered them. One that has some took a
     change in while the pull request was open; the release is prepared again before its tag.
     """
-    folder = (NOTES / UNRELEASED).as_posix()
+    folder = WAITING.as_posix()
     names = git("ls-tree", "-r", "--name-only", commit, "--", folder)
     return [name for name in names.splitlines() if name.endswith(".toml")]
 
@@ -187,7 +190,7 @@ def _check(args: argparse.Namespace) -> None:
         return
     raise NoteError(
         f"`{title}` changes what an installation does and has no release note: add a "
-        f"file to {NOTES / UNRELEASED}/ (see {NOTES}/README.md), or write `Release note: none "
+        f"file to {WAITING}/ (see {NOTES}/README.md), or write `Release note: none "
         "(reason)` in the description (ADR 0144)"
     )
 

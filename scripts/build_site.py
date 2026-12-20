@@ -93,7 +93,11 @@ def parse_releases(raw: list[dict[str, Any]]) -> Releases:
         )
         for item in published
     ]
-    releases = list({r.tag: r for r in releases}.values())
+    # A tag that is listed twice keeps its newest entry, the first one here.
+    unique: dict[str, Release] = {}
+    for release in releases:
+        unique.setdefault(release.tag, release)
+    releases = list(unique.values())
     latest = next((r for r in releases if not r.prerelease), None)
     candidate = next((r for r in releases if r.prerelease), None)
     return Releases(latest=latest, candidate=candidate, recent=releases[:RECENT])

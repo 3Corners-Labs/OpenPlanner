@@ -281,6 +281,10 @@
       });
     };
     land();
+    // The newest version the build listed: what it showed as waiting is in the first
+    // candidate or release after it, and in no older one.
+    var built = notes.querySelector("article[data-version]");
+    var newest = built ? rank("v" + built.getAttribute("data-version")) : null;
     ask("?per_page=100").then(function (got) {
       var picked = (got || []).filter(pick);
       var out = {};
@@ -300,13 +304,16 @@
           pre: !!i.prerelease,
           notes: found
         };
-        // What the build still listed as waiting is in a version by now.
-        [".notice", "#unreleased"].forEach(function (stale) {
-          var node = notes.querySelector(stale);
-          if (node) { notes.removeChild(node); }
-        });
-        var waiting = toc && toc.querySelector('a[href="#unreleased"]');
-        if (waiting) { toc.removeChild(waiting.parentNode); }
+        // What the build still listed as waiting is in a version by now: every merge gets
+        // the next candidate, so a version newer than the build's newest carries it.
+        if (!newest || above(key, newest)) {
+          [".notice", "#unreleased"].forEach(function (stale) {
+            var node = notes.querySelector(stale);
+            if (node) { notes.removeChild(node); }
+          });
+          var waiting = toc && toc.querySelector('a[href="#unreleased"]');
+          if (waiting) { toc.removeChild(waiting.parentNode); }
+        }
         added.push(r.tag);
         if (!r.pre) { retire(r.tag); }
         place(notes, entry(r), key, function (child) {

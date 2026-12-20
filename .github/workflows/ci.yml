@@ -77,8 +77,11 @@ jobs:
             uv run python -m scripts.release_notes check
             exit 0
           fi
-          gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" > "$RUNNER_TEMP/pull.json" \
-            || jq .pull_request "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/pull.json"
+          if ! gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" > "$RUNNER_TEMP/pull.json"; then
+            # GitHub not answering must not fail the lint job: the event's own copy, and say so.
+            echo "::notice::the pull request could not be read from the API; its title and description are those of the event, a reason added since is not seen"
+            jq .pull_request "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/pull.json"
+          fi
           uv run python -m scripts.release_notes check --base "HEAD^1" --pull "$RUNNER_TEMP/pull.json"
       - name: ruff
         run: make lint

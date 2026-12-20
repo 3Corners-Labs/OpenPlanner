@@ -303,6 +303,10 @@ for (const site of SITE_NOTES_PAGES) {
         'https://github.com/3Corners-Labs/OpenPlanner/releases/tag/v9.1.0-rc.3',
       );
       await expect(entry.locator('.entry__pr')).toHaveAttribute('href', 'https://github.com/3Corners-Labs/OpenPlanner/pull/77');
+      // What the build listed as merged but in no candidate yet is in the newer version by now,
+      // so it is not shown a second time as waiting.
+      await expect(page.locator('[data-notes] #unreleased')).toHaveCount(0);
+      await expect(page.locator('[data-notes-toc] a[href="#unreleased"]')).toHaveCount(0);
       // A release without the block (v9.0.0 in the answer) adds nothing.
       await expect(page.locator('article[id="v9.0.0"]')).toHaveCount(0);
     });

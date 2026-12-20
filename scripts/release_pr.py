@@ -289,7 +289,7 @@ def release_commit(version: str, branch: str = "origin/main") -> tuple[str, str]
     if left:
         raise ValueError(
             f"{len(left)} release note file(s) merged while the release PR was open are still "
-            f"in {release_notes.NOTES / release_notes.UNRELEASED}/ at {sha[:12]}: run the "
+            f"in {release_notes.WAITING}/ at {sha[:12]}: run the "
             f"release PR step for {version} again, merge it, then tag"
         )
     return sha, found.group(1)

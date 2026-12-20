@@ -125,6 +125,10 @@ def test_candidates_of_one_day_are_ordered_by_their_moment_not_by_their_tag() ->
     assert releases.candidate.tag == "v0.7.0-rc.104"
     assert [r.tag for r in releases.recent] == ["v0.7.0-rc.104", "v0.7.0-rc.100", "v0.7.0-rc.99"]
 
+    # A tag that is listed twice is shown once, as its newest entry.
+    twice = parse_releases([item(99, "2026-12-20T09:00:00Z"), item(99, "2026-12-21T09:00:00Z")])
+    assert [(r.tag, r.date) for r in twice.recent] == [("v0.7.0-rc.99", "2026-12-21")]
+
 
 def test_both_locales_have_the_same_keys() -> None:
     def keys(value: object, prefix: str = "") -> set[str]:
