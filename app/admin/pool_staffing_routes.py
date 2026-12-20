@@ -39,6 +39,7 @@ from app.admin.pool_staffing_views import (
     MAX_WAITING_FIELD,
     TIMEZONE_FIELD,
     max_waiting_field,
+    overlap_list,
     shortfall_list,
     timezone_field,
 )
@@ -182,10 +183,16 @@ async def _staffing_response(
             "staffing_base": _staffing_path(org, pool_id),
             "fields": hours_fields(block, locale, POOL_HINTS),
             "shortfalls": shortfall_list(
-                found.shortfalls, found.shortfall_total, found.timezone, locale
+                found.shortfalls,
+                found.shortfall_total,
+                found.timezone,
+                locale,
+                found.shares,
+                found.services,
             )
             if found.timezone
             else None,
+            "overlaps": overlap_list(found.overlaps, found.services, locale),
             "horizon_days": found.horizon_days,
             "errors": [*zone.errors, *block.errors],
         },

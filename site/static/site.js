@@ -343,12 +343,17 @@
     if (name === "day") {
       var list = el("ul", { class: "demo__days" });
       days.forEach(function (d) {
+        var status = d.closed ? t.closed : (d.free ? fmt(t.free, { n: d.free }) : t.full);
         var b = el("button", { type: "button", class: "demo__day" + (d.today ? " is-today" : "") }, [
           el("small", { text: t.weekdays[d.dow] }),
+          document.createTextNode(" "),
           el("b", { text: String(d.date.getDate()) }),
-          el("small", { text: d.closed ? t.closed : (d.free ? fmt(t.free, { n: d.free }) : t.full) })
+          document.createTextNode(" "),
+          el("small", { text: status })
         ]);
-        b.setAttribute("aria-label", dayLabel(d) + (d.today ? ", " + t.today : "") + ", " + (d.closed ? t.closed : (d.free ? fmt(t.free, { n: d.free }) : t.full)));
+        // The visible words come first and unchanged, the month and "today" after them: the name
+        // of a control must contain its visible text (WCAG 2.5.3, Label in Name).
+        b.setAttribute("aria-label", t.weekdays[d.dow] + " " + d.date.getDate() + " " + status + ", " + t.months[d.date.getMonth()] + (d.today ? ", " + t.today : ""));
         if (!d.free) { b.disabled = true; }
         b.addEventListener("click", function () { state.day = d; live.textContent = fmt(t.announce_day, { day: dayLabel(d) }); render("time"); });
         list.appendChild(el("li", {}, [b]));

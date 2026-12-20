@@ -56,7 +56,7 @@ minimum version that must not follow the latest release, `# not a pin: <reason>`
 Further targets: `make migrations` (Alembic up/down/up on a fresh database), `make licenses`
 (runtime dependency licenses against the allow-list), `make semgrep` (repo rules self-test
 plus scan), `make mutation` (mutmut on `app/domain`, score ≥ 80%), `make e2e` (Playwright,
-axe-core and Lighthouse against a running app; pages listed in `e2e/pages.json`; the closure
+axe-core and Lighthouse against a running app; pages listed in `e2e/pages.json`; the public website's two pages (ADR 0087 step 2, `e2e/site.ts`) need a build first, `python -m scripts.build_site --out site/dist --releases e2e/site-releases.json --commit local`, otherwise their specs skip and Lighthouse leaves them out; the closure
 pages need `docker compose exec web python -m app.cli seed-closures > e2e/fixtures.json` first,
 which writes the link of the example booking on hold and the bookings of the participant's
 journey, and the demonstration of ADR 0121 on `demo` (also on its own: `seed-demonstration`);

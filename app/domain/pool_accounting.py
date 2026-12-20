@@ -30,7 +30,7 @@ work over them (decision P3). The rules in one place:
 """
 
 from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
 from itertools import islice
@@ -63,12 +63,16 @@ class Commitment:
         start: First instant held (UTC).
         until: First instant free again: planned end plus buffer; after ``start``.
         in_progress: Treatment has begun; if it runs past ``until`` it is an overrun.
+        group_id: The service whose booking holds the unit, ``None`` for work that belongs to
+            no booking; it names who holds a place on a shortfall and takes no part in
+            equality or in any accounting.
     """
 
     key: CommitmentKey
     start: datetime
     until: datetime
     in_progress: bool = False
+    group_id: int | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         """Require aware instants and ``start < until``.

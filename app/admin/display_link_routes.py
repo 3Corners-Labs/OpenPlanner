@@ -31,7 +31,7 @@ from app.domain.authorization import Permission, Principal
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.wallboard_link import LinkStatus, WallboardLink, status_of
 from app.domain.wallboard_link_service import WallboardLinkService
-from app.web.organisation_settings import settings_for
+from app.web.organisation_settings import settings_of_organisation
 from app.web.security_policy import PageKind
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
@@ -132,7 +132,7 @@ async def links_context(
     """
     if not can_function(principal)(Permission.REPORTS_WALLBOARD_LINK_MANAGE, organisation=org):
         return {}
-    settings = settings_for(request)
+    settings = settings_of_organisation(request, org)
     found = await admin_service(request).groups(principal, Permission.REPORTS_WALLBOARD_VIEW)
     groups = [(g.group.slug, g.group.name) for g in found if g.organisation_slug == org]
     rows = await link_service(request).rows(principal, org)

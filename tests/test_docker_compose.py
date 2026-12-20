@@ -71,7 +71,13 @@ def test_web_listens_on_ipv4_only_so_the_proxy_arrives_from_the_trusted_address(
     assert f"FORWARDED_ALLOW_IPS:-{BUNDLED_PROXY_ADDRESS}}}" in script
 
 
-FIXED = (("proxy", "edge"), ("web", "edge"), ("idp", "edge"), ("idp-db", "idp-store"))
+FIXED = (
+    ("proxy", "edge"),
+    ("web", "edge"),
+    ("idp", "edge"),
+    ("idp-db", "idp-store"),
+    ("secret-store", "secret-store"),  # the test store (ADR 0134 step 2b), profile secret-store
+)
 """Every container another one reaches on the host, and the network it is reached on."""
 
 

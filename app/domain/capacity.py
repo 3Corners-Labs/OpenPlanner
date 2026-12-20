@@ -165,10 +165,12 @@ class PoolFlows:
         flows: Ids of the not archived flows of groups inside the caller's scope, by id.
         hidden: How many further flows, of groups outside the scope, draw on the pool; only the
             count is given, so a screen can say "and 2 flows of other services".
+        groups: Ids of the groups inside the scope that own those flows, once each, by id.
     """
 
     flows: tuple[int, ...] = ()
     hidden: int = 0
+    groups: tuple[int, ...] = ()
 
 
 def check_pool_archive(flow_codes: Collection[str]) -> None:
