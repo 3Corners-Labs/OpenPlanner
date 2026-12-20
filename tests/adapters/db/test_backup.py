@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from app.adapters.db import backup as backup_module
 from app.adapters.db.backup import (
     BACKUP_LIFETIME,
     backup_database,
@@ -215,6 +216,46 @@ def test_deflate_corruption_in_a_provider_dump_is_a_refusal_not_a_crash(tmp_path
 
     with pytest.raises(ValueError, match="damaged"):
         read_provider_dump(directory, "request-8")
+
+
+def test_a_backup_expires_with_its_newest_file_and_goes_together(
+    database: Path, tmp_path: Path
+) -> None:
+    directory = tmp_path / "backups"
+    db_copy = backup_database(database, directory, "request-7")
+    dump = backup_provider_dump(directory, "request-7", DUMP)
+    stale = (NOW - BACKUP_LIFETIME - timedelta(minutes=1)).timestamp()
+    os.utime(db_copy, (stale, stale))  # the dump, written seconds later, is still fresh
+    os.utime(dump, (NOW.timestamp(), NOW.timestamp()))
+
+    assert prune_backups(directory, NOW) == 0
+    assert db_copy.exists()
+    assert dump.exists()
+
+
+def test_prune_goes_on_when_another_process_removed_a_file_meanwhile(
+    database: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    directory = tmp_path / "backups"
+    old = backup_database(database, directory, "old")
+    stale = (NOW - BACKUP_LIFETIME - timedelta(minutes=1)).timestamp()
+    os.utime(old, (stale, stale))
+    gone = directory / "gone.db"  # listed, then deleted by the other pruner
+    monkeypatch.setattr(backup_module, "_files", lambda _directory: [gone, old])
+
+    assert prune_backups(directory, NOW) == 1
+    assert not old.exists()
+
+
+def test_an_unreadable_provider_dump_is_not_called_damaged(tmp_path: Path) -> None:
+    directory = tmp_path / "backups"
+    path = backup_provider_dump(directory, "request-8", DUMP)
+    path.chmod(0)
+    try:
+        with pytest.raises(PermissionError):
+            read_provider_dump(directory, "request-8")
+    finally:
+        path.chmod(0o600)
 
 
 def test_a_database_and_its_provider_dump_count_as_one_backup(

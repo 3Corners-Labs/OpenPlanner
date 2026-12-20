@@ -129,9 +129,10 @@ def read_provider_dump(directory: Path, name: str) -> bytes:
     source = _backup_file(directory, name, _DUMP_SUFFIX)
     if not source.is_file():
         raise FileNotFoundError(source.name)
+    raw = source.read_bytes()  # an unreadable file is the caller's OSError, not a damaged dump
     try:
-        return gzip.decompress(source.read_bytes())
-    except (EOFError, OSError, zlib.error) as error:  # BadGzipFile is an OSError
+        return gzip.decompress(raw)
+    except (EOFError, gzip.BadGzipFile, zlib.error) as error:
         raise ValueError("the dump is damaged") from error
 
 
@@ -146,16 +147,46 @@ def _leftovers(directory: Path) -> list[Path]:
 
 
 def prune_backups(directory: Path, now: datetime) -> int:
-    """Delete backups older than ``BACKUP_LIFETIME``; return how many files were deleted."""
+    """Delete backups older than ``BACKUP_LIFETIME``; return how many files were deleted.
+
+    A database copy and the provider dump of one name are one backup: it expires when its
+    newest file does, and its files go together. Another process may prune at the same time, so
+    a file that is already gone counts for nothing and stops nothing.
+    """
     if not directory.is_dir():
         return 0
     cutoff = (now - BACKUP_LIFETIME).timestamp()
+    by_name: dict[str, list[Path]] = {}
+    for backup in _files(directory):
+        by_name.setdefault(_name_of(backup), []).append(backup)
+    # A half-written dump is its own backup: nothing else shares its name.
+    stale = [files for files in by_name.values() if _newest(files) < cutoff]
+    stale.extend([leftover] for leftover in _leftovers(directory) if _newest([leftover]) < cutoff)
     deleted = 0
-    for backup in [*_files(directory), *_leftovers(directory)]:
-        if backup.stat().st_mtime < cutoff:
-            backup.unlink()
+    for files in stale:
+        for backup in files:
+            try:
+                backup.unlink()
+            except FileNotFoundError:
+                continue
             deleted += 1
     return deleted
+
+
+def _name_of(backup: Path) -> str:
+    """Return the backup name of a database copy or a provider dump."""
+    return backup.name.removesuffix(_DUMP_SUFFIX).removesuffix(_SUFFIX)
+
+
+def _newest(files: list[Path]) -> float:
+    """Return the newest modification time of ``files``; a vanished file counts as expired."""
+    times = []
+    for path in files:
+        try:
+            times.append(path.stat().st_mtime)
+        except FileNotFoundError:
+            continue
+    return max(times, default=0.0)
 
 
 def oldest_backup(directory: Path) -> BackupAge | None:
@@ -168,6 +199,6 @@ def oldest_backup(directory: Path) -> BackupAge | None:
     files = _files(directory)
     if not files:
         return None
-    names = {f.name.removesuffix(_DUMP_SUFFIX).removesuffix(_SUFFIX) for f in files}
+    names = {_name_of(f) for f in files}
     oldest = min(f.stat().st_mtime for f in files)
     return BackupAge(len(names), datetime.fromtimestamp(oldest, tz=UTC))

@@ -1053,6 +1053,9 @@ def _provider_dump(settings: Settings, args: argparse.Namespace) -> int:
     except ValueError as error:
         sys.stderr.write(f"refused: {error}\n")
         return 1
+    except OSError as error:  # not readable: say so, without the path
+        sys.stderr.write(f"refused: the dump cannot be read ({error.strerror})\n")
+        return 1
     return 0
 
 
