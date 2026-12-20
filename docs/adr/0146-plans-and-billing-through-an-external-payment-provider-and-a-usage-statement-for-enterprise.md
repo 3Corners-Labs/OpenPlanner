@@ -2,8 +2,8 @@
 
 Status: accepted (2026-12-20), requested by the product owner, who decided every point below in
 the conversation of 2026-12-20, each as recommended except point 17 (self-service ordering,
-chosen over creation by the superuser alone). Partly built: step 0 and step 1 (the domain rules
-and the `BillingProvider` port) in the pull request that adds this ADR; the rest is planned (see
+chosen over creation by the superuser alone). Partly built: step 0 and step 1 (the domain rules)
+in the pull request that adds this ADR; the rest is planned (see
 *Build status*). Builds on ADR 0138 (the tenant's four states, its quotas, its creation and its
 exit) and ADR 0137 (the double opt-in and the limits of a public sign-up). Amends ADR 0138
 point 19 (in shared mode a tenant may also be created by a paid self-service order) and point 14
