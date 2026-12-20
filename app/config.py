@@ -11,6 +11,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any, Literal
 
+from limits.storage import SCHEMES  # type: ignore[attr-defined]  # exported at runtime, not typed
 from pydantic import (
     AliasChoices,
     Field,
@@ -225,6 +226,10 @@ class Settings(BaseSettings):
     # ADR 0068 (class C): a pending job this many minutes past its planned time counts as
     # overdue in a group's "Koppeling controleren".
     job_overdue_minutes: int = Field(default=10, ge=1, le=1440)
+    # ADR 0036 point 4 (class C): the p95 write time above which System status warns, and how long
+    # the hourly write-lock measurements are kept.
+    load_p95_warn_ms: int = Field(default=1000, ge=100, le=10000)
+    load_retention_days: int = Field(default=30, ge=7, le=365)
     # ADR 0040: grades of the data volume. Below these free-space percentages (or above
     # DATABASE_MAX_MB, default no limit) the worker records a system event, logs a warning or
     # error every hour and /readyz answers "degraded".
@@ -582,6 +587,10 @@ class Settings(BaseSettings):
 
     # Rate limits on public endpoints (CLAUDE.md security baseline).
     rate_limit_enabled: bool = True
+    # ADR 0036: where the counters live. Memory (this process) unless several web processes must
+    # count together; then a shared store of the limits library. Class B: tied to the host. A
+    # secret, as its address may carry credentials (also as RATE_LIMIT_STORAGE_URI_FILE).
+    rate_limit_storage_uri: SecretStr | None = None
 
     # ADR 0132 step 2 (class B): whether *Apply* may create objects in an organisation's contact
     # center at all; off, the portal only plans. The objects' values are the organisation's
@@ -805,6 +814,17 @@ class Settings(BaseSettings):
         ):
             return "SMTP_USERNAME needs SMTP_STARTTLS or SMTP_TLS"
         return None
+
+    @field_validator("rate_limit_storage_uri")
+    @classmethod
+    def _known_storage_scheme(cls, value: SecretStr | None) -> SecretStr | None:
+        """Refuse a rate-limit store the limits library has no adapter for (ADR 0036)."""
+        if value is None:
+            return None
+        scheme = value.get_secret_value().partition(":")[0]
+        if scheme not in SCHEMES:
+            raise ValueError("rate_limit_storage_uri names an unknown store")
+        return value
 
     @field_validator("update_window")
     @classmethod

@@ -58,6 +58,7 @@ from app.domain.alerts import QUEUE_WAIT_EVENT, RECOVERY_EVENT, open_conditions
 from app.domain.booking_rollup_service import BookingRowRollup
 from app.domain.call_client import call_page_rule
 from app.domain.change_request_service import prune_change_requests
+from app.domain.db_load_service import LoadService
 from app.domain.diagnostics import DiagnosticsService
 from app.domain.event_context import set_service, trace_scope
 from app.domain.fallback import FallbackService
@@ -373,6 +374,9 @@ async def run_worker(
             webex_connections(engine, settings),
         ).run,
         suspend_staff=suspend_staff,
+        load=LoadService(
+            uow, clock, "worker", lambda: timedelta(days=live.settings.load_retention_days)
+        ),
     )
     # ADR 0117: usage facts into the hourly table, and the retention of both.
     usage = UsageRollup(
