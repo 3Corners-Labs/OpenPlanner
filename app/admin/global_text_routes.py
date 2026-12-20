@@ -132,7 +132,7 @@ def _matching(
     section: str,
     query: str,
 ) -> list[str]:
-    """Return the keys of ``section``, or those whose key or text (any of the three) has ``query``."""
+    """Return the keys of ``section``, or those with ``query`` in the key or any of the texts."""
     needle = query.casefold()
     if needle:
         return [
