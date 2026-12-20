@@ -13,6 +13,7 @@ from collections.abc import AsyncIterator, Callable, Collection, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import asdict, replace
 from datetime import date, datetime
+from time import perf_counter
 from typing import Any
 
 import structlog
@@ -52,7 +53,8 @@ from app.adapters.db.contact_center_rows import (
     without_task,
 )
 from app.adapters.db.contact_json import contacts_block, contacts_json
-from app.adapters.db.engine import BEGIN_MODE_OPTION
+from app.adapters.db.db_load import LoadQueries
+from app.adapters.db.engine import BEGIN_MODE_OPTION, LOCK_WAIT_INFO
 from app.adapters.db.form_fields import FormFieldQueries, answers_from_json, answers_json
 from app.adapters.db.health import HealthQueries
 from app.adapters.db.identity_providers import IdentityProviderQueries
@@ -194,6 +196,7 @@ from app.domain.checks import CheckArea, CheckStatus, Finding, GroupCheck
 from app.domain.closure import Closure
 from app.domain.contact_center import ContactCenterKind, ContactCenterTaskRef, TaskKind
 from app.domain.contacts import ContactBlock
+from app.domain.db_load import RECORDER
 from app.domain.diagnostic_mode import DiagnosticMode
 from app.domain.direct_queue import DirectCall
 from app.domain.embedding import AllowedOrigins
@@ -543,6 +546,7 @@ class SqlTransaction(
     CertificateQueries,
     PublicAddressQueries,
     SecretSightingQueries,
+    LoadQueries,
     CallMessageQueries,
     OwnCertificateQueries,
     ContactCenterObjectQueries,
@@ -2563,18 +2567,42 @@ class SqlUnitOfWork:
 async def locked_session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
     """Yield a session whose transaction starts with ``BEGIN IMMEDIATE``; commit on success.
 
-    Shared by the unit of work and the job queue, so every writer takes the lock the same way.
+    Shared by the unit of work and the job queue, so every writer takes the lock the same way
+    and every write is measured the same way (ADR 0036 point 4): how long it waited for the
+    lock, how long it held the transaction, and whether it gave up (a busy timeout).
 
     Raises:
         DomainError: ``database_busy`` if the write lock is not obtained in time.
     """
-    async with engine.connect() as raw:
-        connection = await raw.execution_options(**{BEGIN_MODE_OPTION: "IMMEDIATE"})
-        async with AsyncSession(bind=connection, expire_on_commit=False) as session:
-            try:
-                async with session.begin():
-                    yield session
-            except OperationalError as exc:
-                if _is_lock_timeout(exc):
-                    raise DomainError(ErrorCode.DATABASE_BUSY) from exc
-                raise
+    started: float | None = None
+    waited = 0.0
+    busy = False
+    began = False
+    finished: float | None = None
+    try:
+        async with engine.connect() as raw:
+            started = perf_counter()  # the pool's delay is not the lock's
+            connection = await raw.execution_options(**{BEGIN_MODE_OPTION: "IMMEDIATE"})
+            info = connection.sync_connection.info  # type: ignore[union-attr]
+            info[LOCK_WAIT_INFO] = 0.0
+            async with AsyncSession(bind=connection, expire_on_commit=False) as session:
+                try:
+                    async with session.begin():
+                        began = True
+                        yield session
+                except OperationalError as exc:
+                    if _is_lock_timeout(exc):
+                        busy = True
+                        raise DomainError(ErrorCode.DATABASE_BUSY) from exc
+                    raise
+                finally:
+                    finished = perf_counter()  # the lock is released; closing is not its time
+                    waited = float(info.get(LOCK_WAIT_INFO, 0.0))
+    finally:
+        if started is not None and (began or busy):  # a failed start never held the lock
+            total = (finished if finished is not None else perf_counter()) - started
+            RECORDER.record(
+                wait_seconds=total if busy else waited,
+                held_seconds=max(total - waited, 0.0),
+                busy=busy,
+            )

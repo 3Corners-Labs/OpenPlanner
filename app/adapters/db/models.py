@@ -1595,6 +1595,25 @@ class WebhookSecretSightingRow(Base):
     first_seen: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
+class DbLoadHourRow(Base):
+    """The write transactions of one process in one hour (ADR 0036 point 4).
+
+    One row per hour and process (``web`` or ``worker``): counts and milliseconds only, the
+    duration buckets as a JSON list of counts (``app.domain.db_load.DURATION_EDGES_MS``). No
+    booking, person or statement is named, so there is nothing to purge.
+    """
+
+    __tablename__ = "db_load_hour"
+
+    hour: Mapped[datetime] = mapped_column(UTCDateTime(), primary_key=True)
+    service: Mapped[str] = mapped_column(String(16), primary_key=True)
+    writes: Mapped[int] = mapped_column(Integer, default=0)
+    busy: Mapped[int] = mapped_column(Integer, default=0)
+    wait_ms_total: Mapped[int] = mapped_column(Integer, default=0)
+    wait_ms_max: Mapped[int] = mapped_column(Integer, default=0)
+    buckets: Mapped[str] = mapped_column(Text)
+
+
 class CallMessageRow(Base):
     """One message of the chat beside a booking's call (ADR 0123 point 8, step 7b).
 
