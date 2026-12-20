@@ -81,6 +81,25 @@ def test_a_conversation_gets_a_custom_messaging_queue_channel_and_chain() -> Non
     assert by_kind[ObjectKind.ENTRY_POINT].name == "DEMO_openplanner_chat"
 
 
+def test_a_channel_a_form_and_a_conversation_share_is_in_the_way_and_never_made() -> None:
+    objects = wanted(
+        "DEMO",
+        [
+            group("balie", channel="Eigen kanaal", address=ADDRESS),
+            group("inloop", TaskKind.CONVERSATION, channel="Eigen kanaal", address=ADDRESS),
+        ],
+        [],
+    )
+
+    channels = [item for item in objects if item.kind is ObjectKind.CHANNEL]
+    assert [(item.name, item.groups, item.conflict) for item in channels] == [
+        ("Eigen kanaal", ("balie", "inloop"), True)
+    ]
+    lines = compare(objects, Inventory(()), "DEMO")
+    channel = next(line for line in lines if line.kind is ObjectKind.CHANNEL)
+    assert channel.state is ObjectState.IN_THE_WAY
+
+
 def test_groups_share_a_channel_and_asset_by_channel_and_address() -> None:
     objects = wanted(
         "DEMO",

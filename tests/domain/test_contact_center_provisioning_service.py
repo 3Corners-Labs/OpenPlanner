@@ -354,6 +354,7 @@ async def test_apply_creates_the_missing_objects_records_and_audits_each(
     assert uow.state.provisioning_prefixes == {1: "DEMO"}
     details = [event.detail for event in uow.state.audit if AUDIT_KEY in event.detail]
     assert details == [
+        f"{AUDIT_KEY}.prefix:DEMO",
         f"{AUDIT_KEY}.create,kind:skill,name:DEMO_intake,id:id-DEMO_intake,outcome:created",
         f"{AUDIT_KEY}.create,kind:team,name:DEMO_inloop,id:id-DEMO_inloop,outcome:created",
     ]
@@ -361,11 +362,14 @@ async def test_apply_creates_the_missing_objects_records_and_audits_each(
 
 
 async def test_after_apply_the_prefix_can_no_longer_change(
-    service: ContactCenterProvisioningService,
+    service: ContactCenterProvisioningService, uow: InMemoryUnitOfWork
 ) -> None:
     await service.apply(SUPER, "demo", await shown(service))
 
     assert await service.set_prefix(SUPER, "demo", "ACME") is PrefixOutcome.FIXED
+    assert [e.detail for e in uow.state.audit if ".prefix" in e.detail] == [
+        f"{AUDIT_KEY}.prefix:DEMO"
+    ]
 
 
 async def test_with_the_switch_off_apply_makes_nothing_and_does_not_ask_the_tenant(

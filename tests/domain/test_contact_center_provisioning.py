@@ -1,6 +1,8 @@
 """Planning an organisation's contact center (ADR 0132 steps 1-2): the model, the prefix rules
 and what *Apply* takes from a plan."""
 
+from dataclasses import replace
+
 from app.domain.contact_center import (
     ContactCenterCapabilities,
     ContactCenterKind,
@@ -232,6 +234,17 @@ def test_the_digest_changes_with_what_the_plan_showed() -> None:
     assert plan_digest(ProvisioningPlan("ACME", shown.lines)) != plan_digest(shown)
     more = (*shown.lines, line(ObjectKind.SKILL, "DEMO_en", ObjectState.MISSING))
     assert plan_digest(ProvisioningPlan("DEMO", more)) != plan_digest(shown)
+
+
+def test_the_digest_changes_with_what_apply_would_make_of_a_line() -> None:
+    queue = Wanted(ObjectKind.QUEUE, "DEMO_q", "demo_q", spec=(("routing", "LONGEST"),))
+    skills = replace(queue, spec=(("routing", "SKILLS_BASED"),))
+
+    before = ProvisioningPlan("DEMO", compare([queue], Inventory(()), "DEMO"))
+    after = ProvisioningPlan("DEMO", compare([skills], Inventory(()), "DEMO"))
+
+    assert before.lines == after.lines
+    assert plan_digest(before) != plan_digest(after)
 
 
 def test_one_rule_says_why_apply_would_make_nothing() -> None:

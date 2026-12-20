@@ -29,7 +29,7 @@ import hashlib
 import json
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
 
@@ -68,7 +68,8 @@ class ObjectState(StrEnum):
     MISSING = "missing"
     """Nothing of its kind matches it and its name is free."""
     IN_THE_WAY = "in_the_way"
-    """Its name is taken by an object that does not match, or the match has another detail."""
+    """Its name is taken by an object that does not match, or the match has another detail, or
+    its own groups ask two different objects under that name (``Wanted.conflict``)."""
     UNKNOWN = "unknown"
     """Its kind could not be read; nothing is said about it."""
 
@@ -125,6 +126,8 @@ class Wanted:
             routing, an asset's business address); the domain never reads it.
         fills: The routing attribute of its groups that names it, filled with its name when
             *Apply* makes it and the field is empty (ADR 0132 point 5); ``""``: none.
+        conflict: Whether its groups ask two different things under this one name (a channel
+            two kinds of task share): it is in the way of itself and never made.
     """
 
     kind: ObjectKind
@@ -135,6 +138,7 @@ class Wanted:
     needs: tuple[tuple[ObjectKind, str], ...] = ()
     spec: tuple[tuple[str, str], ...] = ()
     fills: str = ""
+    conflict: bool = False
 
     def spec_value(self, key: str) -> str:
         """Return the value of ``key`` in ``spec``; ``""`` when it has none."""
@@ -186,6 +190,7 @@ class PlanLine:
         carries_prefix: Whether its wanted name carries the organisation's prefix, so that
             OpenPlanner may make it under that name (ADR 0132 point 2).
         found_id: The platform's id of the object that matches it; ``None`` when none.
+        wanted: The wanted object itself, so the digest covers what *Apply* would make of it.
     """
 
     kind: ObjectKind
@@ -195,6 +200,7 @@ class PlanLine:
     groups: tuple[str, ...]
     carries_prefix: bool
     found_id: str | None = None
+    wanted: Wanted | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -266,8 +272,16 @@ def compare(wanted: Iterable[Wanted], inventory: Inventory, prefix: str) -> tupl
 
 
 def _line(item: Wanted, inventory: Inventory, prefix: str) -> PlanLine:
-    """Return the plan line of one wanted object."""
+    """Return the plan line of one wanted object, carrying it (``PlanLine.wanted``)."""
+    line = _state(item, inventory, prefix)
+    return replace(line, wanted=item)
+
+
+def _state(item: Wanted, inventory: Inventory, prefix: str) -> PlanLine:
+    """Return where one wanted object stands, without the object itself."""
     own = carries_prefix(item.name, prefix)
+    if item.conflict:
+        return PlanLine(item.kind, item.name, ObjectState.IN_THE_WAY, None, item.groups, own)
     if item.kind in inventory.unreadable:
         return PlanLine(item.kind, item.name, ObjectState.UNKNOWN, None, item.groups, own)
     same_kind = [found for found in inventory.found if found.kind is item.kind]
@@ -406,11 +420,20 @@ class ProvisioningValues:
 def plan_digest(plan: ProvisioningPlan) -> str:
     """Return a digest of what ``plan`` showed, so *Apply* runs only on that plan (point 3).
 
-    It covers the prefix and per line the kind, name, state and what was found: a tenant or a
-    group that changed in between gives another digest.
+    It covers the prefix and per line the kind, name, state and what was found, and what *Apply*
+    would make of it (detail, groups, references, the adapter's spec, the field it fills): a
+    tenant or a group that changed in between, a flow that changes a queue's routing among them,
+    gives another digest.
     """
-    shown = [plan.prefix, *[[x.kind, x.name, x.state, x.found_name or ""] for x in plan.lines]]
+    shown = [plan.prefix, *[_shown(line) for line in plan.lines]]
     return hashlib.sha256(json.dumps(shown).encode()).hexdigest()
+
+
+def _shown(line: PlanLine) -> list[object]:
+    """Return what the digest holds of one line."""
+    item = line.wanted
+    made = [item.detail, item.groups, item.needs, item.spec, item.fills] if item else []
+    return [line.kind, line.name, line.state, line.found_name or "", *made]
 
 
 def to_create(plan: ProvisioningPlan) -> list[PlanLine]:

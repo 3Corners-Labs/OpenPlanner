@@ -75,17 +75,9 @@ def upgrade() -> None:
             name=op.f("uq_contact_center_objects_organisation_id_kind_platform_id"),
         ),
     )
-    op.create_index(
-        op.f("ix_contact_center_objects_organisation_id"),
-        "contact_center_objects",
-        ["organisation_id"],
-    )
 
 
 def downgrade() -> None:
     """Drop both tables."""
-    op.drop_index(
-        op.f("ix_contact_center_objects_organisation_id"), table_name="contact_center_objects"
-    )
     op.drop_table("contact_center_objects")
     op.drop_table("contact_center_provisioning")

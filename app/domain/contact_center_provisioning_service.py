@@ -229,7 +229,7 @@ class ContactCenterProvisioningService:
             return ApplyResult(plan, stop=ApplyStop.CHANGED)
         if stop is not None:
             return ApplyResult(plan, stop=stop)
-        if not await self._fix_prefix(organisation_id, plan.prefix):
+        if not await self._fix_prefix(principal, organisation, organisation_id, plan.prefix):
             return ApplyResult(plan, stop=ApplyStop.PREFIX_TAKEN)
         try:
             writer = await planned.adapter.writer(organisation_id, organisation)
@@ -372,14 +372,23 @@ class ContactCenterProvisioningService:
                 f"{AUDIT_KEY}.fill,field:{item.fills}",
             )
 
-    async def _fix_prefix(self, organisation_id: int, prefix: str) -> bool:
-        """Store the prefix *Apply* makes objects with; ``False`` when another one overlaps it."""
+    async def _fix_prefix(
+        self, principal: Principal, organisation: str, organisation_id: int, prefix: str
+    ) -> bool:
+        """Store the prefix *Apply* makes objects with; ``False`` when another one overlaps it.
+
+        Storing it is audited as on the card, with its value: it decides what step 4 may remove.
+        """
         async with self._uow.locked() as tx:
             if await tx.provisioning_prefix(organisation_id) == prefix:
                 return True
             if await self._taken(tx, organisation_id, prefix):
                 return False
-            await tx.save_provisioning_prefix(organisation_id, prefix, self._clock.now())
+            now = self._clock.now()
+            await tx.save_provisioning_prefix(organisation_id, prefix, now)
+            await self._admin.record_change(
+                tx, now, principal, PERMISSION, organisation, None, f"{AUDIT_KEY}.prefix:{prefix}"
+            )
         return True
 
     @staticmethod

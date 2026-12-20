@@ -32,6 +32,7 @@ order of making. Entry points come with their flow (step 3) and are not made her
 
 import json
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from typing import Any
 
 import httpx
@@ -180,30 +181,34 @@ def _named(
     return Wanted(kind, name, name.casefold(), detail, groups, needs, spec, fills)
 
 
+def _channel_wanted(channel: str, kinds: Mapping[TaskKind, list[str]]) -> Wanted:
+    """Return the one channel of that name; a conflict when groups of two task kinds share it.
+
+    A channel has one type, so a form and a conversation can never share one: the plan shows
+    the name in the way and *Apply* makes neither, nor the assets on it.
+    """
+    slugs = tuple(sorted(slug for members in kinds.values() for slug in members))
+    if len(kinds) > 1:
+        return replace(_named(ObjectKind.CHANNEL, channel, slugs), conflict=True)
+    (kind,) = kinds
+    # A group that names no channel gets the name of the one made for it (point 5).
+    return _named(ObjectKind.CHANNEL, channel, slugs, CHANNEL_TYPES[kind], fills=CHANNEL)
+
+
 def _chains(prefix: str, groups: Sequence[GroupNeeds]) -> list[Wanted]:
     """Return the channels, assets and entry points: one per channel and business address."""
-    channels: dict[tuple[str, TaskKind], list[str]] = {}
+    channels: dict[str, dict[TaskKind, list[str]]] = {}
     assets: dict[tuple[str, str, TaskKind], list[str]] = {}
     for group in groups:
         mapping = wxcc_mapping(group.routing)
         channel = (mapping.channel if mapping else None) or (
             f"{prefix}-openplanner-{CHANNEL_SUFFIX[group.task_kind]}"
         )
-        channels.setdefault((channel, group.task_kind), []).append(group.slug)
+        channels.setdefault(channel, {}).setdefault(group.task_kind, []).append(group.slug)
         address = mapping.business_address if mapping else None
         if address:
             assets.setdefault((channel, address, group.task_kind), []).append(group.slug)
-    out = [
-        _named(
-            ObjectKind.CHANNEL,
-            channel,
-            tuple(sorted(slugs)),
-            CHANNEL_TYPES[kind],
-            # A group that names no channel gets the name of the one made for it (point 5).
-            fills=CHANNEL,
-        )
-        for (channel, kind), slugs in channels.items()
-    ]
+    out = [_channel_wanted(channel, kinds) for channel, kinds in channels.items()]
     taken: dict[str, int] = {}
     for (channel, address, kind), slugs in assets.items():
         base = f"{prefix}_openplanner{ASSET_SUFFIX[kind]}"

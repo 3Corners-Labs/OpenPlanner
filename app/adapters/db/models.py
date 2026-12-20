@@ -2372,9 +2372,8 @@ class ContactCenterObjectRow(Base):
     __tablename__ = "contact_center_objects"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    organisation_id: Mapped[int] = mapped_column(
-        ForeignKey("organisations.id", ondelete="CASCADE"), index=True
-    )
+    # The unique constraint leads with it, so it needs no index of its own.
+    organisation_id: Mapped[int] = mapped_column(ForeignKey("organisations.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(32))
     name: Mapped[str] = mapped_column(String(200))
     platform_id: Mapped[str] = mapped_column(String(200))

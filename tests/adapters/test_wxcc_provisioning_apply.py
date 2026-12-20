@@ -208,7 +208,7 @@ def echoing(secret: str) -> Callable[[httpx.Request], httpx.Response]:
 async def test_a_refusal_keeps_the_platforms_reason_but_never_the_webhook_values() -> None:
     from app.adapters.webex_auth import AuthorizedClient
 
-    secret = "geheim-0123456789abcdef"
+    secret = "geheim-0123456789abcdef"  # gitleaks:allow
 
     class Tokens:
         async def access_token(self, *, refresh: bool = False) -> str:
