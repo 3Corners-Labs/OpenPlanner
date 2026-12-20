@@ -55,6 +55,20 @@ def test_a_rolled_file_is_read_from_its_start(tmp_path: Path) -> None:
     assert source.read_new() == ["after the roll, a longer line than before"]
 
 
+def test_lines_still_unread_in_a_rolled_file_come_first(tmp_path: Path) -> None:
+    append(tmp_path, "before\n")
+    source = FileProxyLog(tmp_path)
+    source.read_new()
+    append(tmp_path, "unread when the file rolled\n")
+
+    os.rename(tmp_path / LOG_NAME, tmp_path / "proxy-1.log")
+    append(tmp_path, "after the roll\n")
+
+    assert source.read_new() == ["unread when the file rolled", "after the roll"]
+    append(tmp_path, "next\n")
+    assert source.read_new() == ["next"]
+
+
 def test_a_line_longer_than_a_read_is_skipped_not_waited_for(tmp_path: Path) -> None:
     source = FileProxyLog(tmp_path)
     source.read_new()

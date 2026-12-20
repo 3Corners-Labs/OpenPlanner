@@ -8,23 +8,10 @@ from structlog.testing import capture_logs
 from app.domain.client_pseudonym import ClientPseudonyms
 from app.jobs.proxy_log import ProxyLogForwarder
 from tests.fakes.clock import FixedClock
+from tests.fakes.proxy_log import FakeProxyLog
 
 
-class Lines:
-    """A ``ProxyLog`` that hands out the lines it is given once."""
-
-    def __init__(self, *lines: str) -> None:
-        self.lines = list(lines)
-
-    def read_new(self) -> list[str]:
-        lines, self.lines = self.lines, []
-        return lines
-
-    def tail(self, count: int) -> list[str]:
-        return []
-
-
-class Broken(Lines):
+class Broken(FakeProxyLog):
     def read_new(self) -> list[str]:
         raise ValueError("boom")
 
@@ -32,12 +19,12 @@ class Broken(Lines):
 PSEUDONYMS = ClientPseudonyms(b"k" * 32)
 
 
-def forwarder(source: Lines) -> ProxyLogForwarder:
+def forwarder(source: FakeProxyLog) -> ProxyLogForwarder:
     return ProxyLogForwarder(source, PSEUDONYMS, FixedClock(datetime(2026, 12, 20, tzinfo=UTC)))
 
 
 def test_a_line_goes_to_the_system_log_and_a_refusal_to_the_security_log() -> None:
-    source = Lines(
+    source = FakeProxyLog(
         json.dumps({"level": "info", "logger": "tls.obtain", "msg": "certificate obtained"}),
         json.dumps(
             {"level": "error", "logger": "tls.handshake", "msg": "handshake from 203.0.113.9:4"}

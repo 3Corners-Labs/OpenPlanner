@@ -2,9 +2,10 @@
 
 Caddy writes the file (its ``log openplanner``, JSON, rolled at 1 MiB) and the proxy's entrypoint
 appends its own lines; web and the worker mount the volume read-only. The worker keeps where it
-stopped: the file's inode and offset. A new inode (Caddy rolled the file) or a shorter file starts
-again at 0; at most ``READ_MAX`` bytes are read per call, and a part line waits for its newline.
-The first call starts at the end, so a restarted worker does not pass the history on again.
+stopped: the file's inode and offset. A new inode (Caddy rolled the file) first finishes the
+rolled file, found beside it by that inode (``proxy-<time>.log``), then starts the new one at 0;
+a shorter file starts again at 0; at most ``READ_MAX`` bytes are read per call, and a part line
+waits for its newline. The first call starts at the end, so a restarted worker does not pass the history on again.
 
 No call raises: a file that cannot be read is logged by the exception's type, never a line.
 """
@@ -48,16 +49,28 @@ class FileProxyLog:
                 if not self._started:
                     self._started, self._inode, self._offset = True, stat.st_ino, stat.st_size
                     return []
-                if stat.st_ino != self._inode or stat.st_size < self._offset:
+                lines: list[str] = []
+                if stat.st_ino != self._inode:
+                    lines = self._rest_of_rolled()
                     self._inode, self._offset, self._skipping = stat.st_ino, 0, False
-                if stat.st_size == self._offset:
-                    return []
+                elif stat.st_size < self._offset:  # cut short in place: start again
+                    self._offset, self._skipping = 0, False
                 file.seek(self._offset)
-                chunk = file.read(READ_MAX)
+                return lines + self._take(file.read(READ_MAX))
         except OSError as exc:
             log.warning("proxy.log.unreadable", error=type(exc).__name__)
             return []
-        return self._take(chunk)
+
+    def _rest_of_rolled(self) -> list[str]:
+        """Return the lines still unread in the file Caddy rolled away (renamed beside it)."""
+        if self._inode is None:
+            return []
+        for rolled in self._path.parent.glob(f"{self._path.stem}-*{self._path.suffix}"):
+            with rolled.open("rb") as file:
+                if os.fstat(file.fileno()).st_ino == self._inode:
+                    file.seek(self._offset)
+                    return self._take(file.read(READ_MAX))
+        return []
 
     def _take(self, chunk: bytes) -> list[str]:
         """Return the whole lines of ``chunk`` read at the offset, and move the offset past them.
