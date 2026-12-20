@@ -222,20 +222,20 @@ class GroupRow(Base):
     # ADR 0044: a planner changes bookings up to this long before the start.
     planner_change_min_lead_minutes: Mapped[int] = mapped_column(Integer, server_default=text("60"))
     # ADR 0071: a trial call on Webex ahead of the appointment.
-    trial_call_enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("1"))
+    trial_call_enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     trial_call_minutes: Mapped[int] = mapped_column(Integer, server_default=text("30"))
     trial_calls_per_booking: Mapped[int] = mapped_column(Integer, server_default=text("3"))
     # ADR 0075: which Webex page the participant's join link opens.
     join_client: Mapped[str] = mapped_column(String(16), server_default=text("'browser'"))
     # ADR 0123 point 11, a service's setting from step 6a; NULL follows the organisation's value.
     embedded_call_webex_option: Mapped[str | None] = mapped_column(String(16))
-    embedding_enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
+    embedding_enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     queue_visible_from_minutes: Mapped[int] = mapped_column(Integer, server_default=text("15"))
-    queue_free_pick_allowed: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
+    queue_free_pick_allowed: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     # ADR 0066: future bookings one email address may hold in this group.
     max_bookings_per_email: Mapped[int] = mapped_column(Integer, server_default=text("3"))
     # ADR 0057 point 6: the rebooking assistant may send its proposals without a review.
-    reschedule_auto_send: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
+    reschedule_auto_send: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     reschedule_auto_delay_minutes: Mapped[int] = mapped_column(Integer, server_default=text("15"))
     reschedule_auto_max_bookings: Mapped[int] = mapped_column(Integer, server_default=text("10"))
     calendar_invite_address: Mapped[str | None] = mapped_column(String(254))
@@ -305,7 +305,7 @@ class GroupFormFieldRow(Base):
     labels: Mapped[str] = mapped_column(Text)
     hints: Mapped[str] = mapped_column(Text, server_default=text("'{}'"))
     option_labels: Mapped[str] = mapped_column(Text, server_default=text("'{}'"))
-    retired: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
+    retired: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
 
     __table_args__ = (
         UniqueConstraint("group_id", "key"),
@@ -536,7 +536,7 @@ class ReminderRuleRow(Base):
     group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"))
     channel: Mapped[str] = mapped_column(String(16))
     minutes_before: Mapped[int] = mapped_column(Integer)
-    enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("1"))
+    enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
 
     __table_args__ = (
         UniqueConstraint("group_id", "channel", "minutes_before"),
@@ -777,7 +777,7 @@ class ClosureImageRow(Base):
     data: Mapped[bytes] = mapped_column(LargeBinary)
     # The text alternative per locale as JSON; ``{}`` when decorative.
     alts: Mapped[str] = mapped_column(Text, server_default=text("'{}'"))
-    decorative: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
+    decorative: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
 
 
 class ClosureScenarioRow(Base):
@@ -1199,7 +1199,7 @@ class CallStatusRow(Base):
     connected_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     # ADR 0082 point 11: the booking is in the own queue as a fallback.
-    fallback: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
+    fallback: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     # ADR 0043: when the participant started waiting in the lobby, and when the worker
     # reported the booking as not picked up.
     lobby_since: Mapped[datetime | None] = mapped_column(UTCDateTime())
@@ -1274,8 +1274,8 @@ class ApiSettingsRow(Base):
     __tablename__ = "api_settings"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
-    docs_public: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
+    enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    docs_public: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
     __table_args__ = (CheckConstraint("id = 1", name="single_row"),)
@@ -1303,7 +1303,7 @@ class IdentityProviderRow(Base):
     scopes: Mapped[str] = mapped_column(String(200))
     entitlement_claim: Mapped[str] = mapped_column(String(64))
     entitlement_prefix: Mapped[str] = mapped_column(String(32))
-    enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
+    enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     secret_nonce: Mapped[bytes | None] = mapped_column(LargeBinary)
     secret_ciphertext: Mapped[bytes | None] = mapped_column(LargeBinary)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
@@ -1338,9 +1338,9 @@ class LogDestinationRow(Base):
     source: Mapped[str] = mapped_column(String(120), server_default="")
     min_level: Mapped[str] = mapped_column(String(16))
     categories: Mapped[str] = mapped_column(String(64))
-    include_diagnostic: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
-    include_trace: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
-    enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
+    include_diagnostic: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    include_trace: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     ca_pem: Mapped[str] = mapped_column(Text, server_default="")
     secret_nonce: Mapped[bytes | None] = mapped_column(LargeBinary)
     secret_ciphertext: Mapped[bytes | None] = mapped_column(LargeBinary)
@@ -1527,7 +1527,7 @@ class MaintenanceStateRow(Base):
     __tablename__ = "maintenance_state"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    active: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
+    active: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     since: Mapped[datetime | None] = mapped_column(UTCDateTime())
     switched_by: Mapped[str] = mapped_column(String(255), server_default=text("''"))
     expected_end: Mapped[datetime | None] = mapped_column(UTCDateTime())
@@ -1986,7 +1986,7 @@ class WallboardLinkRow(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     last_refused_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     networks: Mapped[str] = mapped_column(String(1500), server_default=text("''"))
-    pin: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
+    pin: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     pinned_network: Mapped[str | None] = mapped_column(String(64))
 
     __table_args__ = (
@@ -2108,8 +2108,8 @@ class ServiceFlowRow(Base):
     group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"))
     code: Mapped[str] = mapped_column(String(40))
     state: Mapped[str] = mapped_column(String(16))
-    default_appointment: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
-    default_on_demand: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
+    default_appointment: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    default_on_demand: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     current_revision: Mapped[int | None] = mapped_column(Integer)
     draft_revision: Mapped[int | None] = mapped_column(Integer)
 
@@ -2161,8 +2161,8 @@ class FlowRevisionRow(Base):
     handling_action: Mapped[str | None] = mapped_column(String(24))
     completion: Mapped[str | None] = mapped_column(String(32))
     location_id: Mapped[int | None] = mapped_column(Integer)
-    collects_email: Mapped[bool] = mapped_column(Boolean, server_default=text("1"))
-    legacy: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
+    collects_email: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    legacy: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     published_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     published_by: Mapped[int | None] = mapped_column(ForeignKey("staff.id", ondelete="SET NULL"))
 
@@ -2340,7 +2340,7 @@ class WorkItemRow(Base):
     started_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     pool_id: Mapped[int | None] = mapped_column(Integer)
     planned_until: Mapped[datetime | None] = mapped_column(UTCDateTime())
-    start_conflict: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
+    start_conflict: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     channel: Mapped[str] = mapped_column(String(16), server_default=text("'own_queue'"))
 

@@ -6,12 +6,11 @@ installation moves to an external database.
 """
 
 import pytest
-from sqlalchemy import Index, Table
+from sqlalchemy import Boolean, Index, Table
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.schema import CreateIndex, CreateTable
 
 from app.adapters.db.base import Base
-from app.adapters.db.types import partial_where
 
 TABLES = sorted(Base.metadata.sorted_tables, key=lambda table: table.name)
 PARTIAL = [
@@ -30,7 +29,7 @@ def test_every_table_compiles_for_postgresql(table: Table) -> None:
 
 
 @pytest.mark.parametrize(
-    ("table", "index"), PARTIAL, ids=lambda part: getattr(part, "name", None) or "table"
+    ("table", "index"), PARTIAL, ids=[f"{table.name}.{index.name}" for table, index in PARTIAL]
 )
 def test_a_partial_index_is_partial_on_both_databases(table: Table, index: Index) -> None:
     sqlite_ddl = str(CreateIndex(index).compile(dialect=sqlite.dialect()))
@@ -48,7 +47,15 @@ def test_no_partial_index_names_a_boolean_by_a_number() -> None:
         assert " = 0" not in where, index.name
 
 
-def test_the_helper_gives_both_dialects_the_same_predicate() -> None:
-    options = partial_where("code IS NOT NULL")
+def test_no_boolean_column_defaults_to_a_number() -> None:
+    """PostgreSQL refuses ``DEFAULT 1`` on a boolean; ``true`` and ``false`` work on both."""
+    found = [
+        f"{table.name}.{column.name}"
+        for table in TABLES
+        for column in table.columns
+        if isinstance(column.type, Boolean)
+        and column.server_default is not None
+        and str(getattr(column.server_default, "arg", "")).strip() in {"0", "1"}
+    ]
 
-    assert str(options["sqlite_where"]) == str(options["postgresql_where"]) == "code IS NOT NULL"
+    assert found == []

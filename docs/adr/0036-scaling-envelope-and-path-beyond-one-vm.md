@@ -2,7 +2,7 @@
 
 Status: accepted (2026-12-19). Confirms the decision of 2026-10-23 (SQLite, no Postgres) for
 now and states when and how it would be revisited. Points 1 to 4 are built (see *Build status*);
-point 5 is by design not decided here: it becomes its own ADR when a trigger of point 2 holds. On
+point 5 is by design not decided here: it is ADR 0141 (an external PostgreSQL database and more than one `web`). On
 2026-12-19 the product owner said an external database instead of the embedded one is expected;
 that ADR is the next one to write (backlog SC-6) and merges with its first build step (ADR 0119).
 Note (2026-11-01 review): §1 restates the decision in force (ADR 0002, CLAUDE.md: SQLite, no
