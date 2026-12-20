@@ -1140,7 +1140,7 @@ async def _webhooks_health(
     clock = SystemClock()
     async with _service_app(settings, transport) as (http, tokens):
         if tokens is not None:
-            results += await run_checks(http, tokens, [], clock)
+            results += (await run_checks(http, tokens, [], clock)).results
             results += _token_expiry(await tokens.health())
         async with _reports(settings) as reports:
             deliveries = await run_delivery_test(http, targets, reports, clock.now())
