@@ -2,5 +2,9 @@
   "name": "webex",
   "version": "3.13.0",
   "source": "npm package webex, umd/meetings.min.js",
-  "file": "meetings.min.js"
+  "file": "meetings.min.js",
+  "checksum": {
+    "version": "3.13.0",
+    "sha256": "14af2d42f7a6b04e27b8ba9e664f2f38bba38aaa0aad3fc941ce14b56bd41783"
+  }
 }

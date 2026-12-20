@@ -1,4 +1,4 @@
-"""Routing and task ids in their new places, old columns kept in step (ADR 0032, ADR 0116)."""
+"""Routing and task ids read from their new places first, old columns kept in step (ADR 0116)."""
 
 from dataclasses import replace
 from datetime import timedelta
@@ -8,10 +8,11 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.adapters.db.jobs import SqlJobQueue
 from app.adapters.db.models import BookingRow, GroupContactCenterRow, GroupRow, JobRow
 from app.adapters.db.uow import SqlUnitOfWork
 from app.domain.contact_center import ContactCenterKind, ContactCenterTaskRef, TaskKind
-from app.domain.job_plan import JobType, PlannedJob
+from app.domain.job_plan import JobType, PlannedJob, stored_job_values
 from app.domain.services import BookingService
 from tests.fakes.clock import FixedClock
 from tests.support.domain import NOW, TEST_TOKEN_KEY, book, webex_routing
@@ -109,17 +110,20 @@ async def test_a_group_written_by_the_previous_minor_reads_from_the_old_columns(
     assert group.dispatch_enabled
 
 
-async def test_an_edit_by_the_previous_image_to_the_old_columns_wins_over_the_copy(
+async def test_for_a_wxcc_group_the_new_place_wins_over_the_old_columns(
     engine: AsyncEngine,
 ) -> None:
-    """ADR 0116 §5: for WxCC the old columns are the source of truth in this minor."""
+    """ADR 0116 §5, the second step: read the new place first, the old columns only as fallback.
+
+    The previous image writes both places on every save, so a difference between them is a
+    copy that was not refreshed; the new place is the one this minor trusts.
+    """
     await seed_group(engine, slug="balie")
     uow = SqlUnitOfWork(engine)
     async with uow.locked() as tx:
         group = await tx.get_group("balie")
         assert group is not None
         await tx.save_group(replace(group, contact_center=ROUTING))
-    # The previous image edits the group: it only knows the old columns.
     async with engine.begin() as connection:
         await connection.execute(
             update(GroupRow).values(wxcc_channel="other-channel", wxcc_routing_value=None)
@@ -128,7 +132,7 @@ async def test_an_edit_by_the_previous_image_to_the_old_columns_wins_over_the_co
     async with uow.read() as tx:
         stored = await tx.get_group("balie")
     assert stored is not None
-    assert stored.contact_center == webex_routing("openplanner@example.biz", "other-channel")
+    assert stored.contact_center == ROUTING
 
 
 async def _booking_with_task(engine: AsyncEngine) -> tuple[SqlUnitOfWork, int]:
@@ -170,8 +174,8 @@ async def test_a_task_is_stored_in_both_columns_and_an_old_one_still_found(
     assert found.contact_center_task == ContactCenterTaskRef("t-old", WEBEX_CC)
 
 
-async def test_a_purge_by_the_previous_image_leaves_no_task_behind(engine: AsyncEngine) -> None:
-    """The old image empties ``wxcc_task_id`` only; the WxCC copy must not bring the task back."""
+async def test_a_task_emptied_in_both_columns_leaves_no_task_behind(engine: AsyncEngine) -> None:
+    """The previous minor's purge empties both task columns (``privacy.PURGED_FIELDS``)."""
     uow, booking_id = await _booking_with_task(engine)
     async with engine.begin() as connection:
         await connection.execute(
@@ -179,6 +183,7 @@ async def test_a_purge_by_the_previous_image_leaves_no_task_behind(engine: Async
             .where(BookingRow.id == booking_id)
             .values(
                 wxcc_task_id=None,
+                contact_center_task_id=None,
                 first_name=None,
                 last_name=None,
                 email=None,
@@ -197,44 +202,56 @@ async def test_a_purge_by_the_previous_image_leaves_no_task_behind(engine: Async
     assert booking.contact_center_task is None
     assert found is None
     [row] = rollable
-    assert not row.holds_data  # the stale copy does not keep the row from its rollup
+    assert not row.holds_data
 
 
-async def test_for_a_wxcc_task_the_new_column_never_wins_over_the_old_one(
-    engine: AsyncEngine,
-) -> None:
-    """Old column NULL or different, new column filled, kind ``webex_cc``: the old one counts."""
+async def test_a_task_left_in_one_column_still_counts_as_held_data(engine: AsyncEngine) -> None:
+    """Either column holds the task id, so either one keeps the rollup from dropping the row."""
     uow, booking_id = await _booking_with_task(engine)
     async with engine.begin() as connection:
         await connection.execute(
             update(BookingRow)
             .where(BookingRow.id == booking_id)
-            .values(contact_center_task_id="t-other", wxcc_task_id="t-wxcc")
-        )
-    async with uow.read() as tx:
-        # webex_cc: the old column wins
-        assert await tx.get_booking_by_task("t-other", WEBEX_CC) is None
-        found = await tx.get_booking_by_task("t-wxcc", WEBEX_CC)
-    assert found is not None
-    assert found.contact_center_task == ContactCenterTaskRef("t-wxcc", WEBEX_CC)
-
-
-async def test_a_dispatch_job_keeps_the_value_the_previous_image_reads(
-    engine: AsyncEngine,
-) -> None:
-    uow, booking_id = await _booking_with_task(engine)
-    async with engine.begin() as connection:
-        await connection.execute(
-            JobRow.__table__.insert().values(
-                booking_id=booking_id,
-                type="dispatch_contact_center_task",  # what the next minor writes
-                run_at=NOW,
-                status="pending",
+            .values(
+                wxcc_task_id=None,
+                first_name=None,
+                last_name=None,
+                email=None,
+                phone=None,
+                guest_join_url=None,
+                host_join_url=None,
+                pii_purged_at=NOW,
             )
         )
     async with uow.read() as tx:
-        jobs = await tx.get_booking_jobs(booking_id)
-    assert JobType.DISPATCH_CONTACT_CENTER_TASK in {j.type for j in jobs}  # still reads
+        rollable = await tx.find_rollable(NOW + timedelta(days=1), 0, 10)
+    [row] = rollable
+    assert row.holds_data
+
+
+async def test_for_a_wxcc_task_the_new_column_wins_over_the_old_one(
+    engine: AsyncEngine,
+) -> None:
+    """Both columns filled and different, kind ``webex_cc``: the new one counts (ADR 0116 §5)."""
+    uow, booking_id = await _booking_with_task(engine)
+    async with engine.begin() as connection:
+        await connection.execute(
+            update(BookingRow)
+            .where(BookingRow.id == booking_id)
+            .values(contact_center_task_id="t-new", wxcc_task_id="t-wxcc")
+        )
+    async with uow.read() as tx:
+        assert await tx.get_booking_by_task("t-wxcc", WEBEX_CC) is None
+        found = await tx.get_booking_by_task("t-new", WEBEX_CC)
+        booking = await tx.get_booking(booking_id)
+    assert found is not None
+    assert found.contact_center_task == ContactCenterTaskRef("t-new", WEBEX_CC)
+    assert booking is not None
+    assert booking.contact_center_task == ContactCenterTaskRef("t-new", WEBEX_CC)
+
+
+async def test_a_dispatch_job_is_written_under_the_new_value(engine: AsyncEngine) -> None:
+    uow, booking_id = await _booking_with_task(engine)
     async with uow.locked() as tx:
         await tx.add_jobs(booking_id, [PlannedJob(JobType.DISPATCH_CONTACT_CENTER_TASK, NOW, None)])
     async with engine.connect() as connection:
@@ -243,7 +260,51 @@ async def test_a_dispatch_job_keeps_the_value_the_previous_image_reads(
             .scalars()
             .all()
         )
-    assert "dispatch_wxcc_task" in types  # this image writes the old value (ADR 0116 §5)
+    assert "dispatch_contact_center_task" in types
+    assert "dispatch_wxcc_task" not in types
+
+
+async def _legacy_dispatch_job(engine: AsyncEngine, booking_id: int) -> None:
+    """Insert a pending dispatch job as the previous minor, or a rolled-back image, writes it."""
+    async with engine.begin() as connection:
+        await connection.execute(
+            JobRow.__table__.insert().values(
+                booking_id=booking_id, type="dispatch_wxcc_task", run_at=NOW, status="pending"
+            )
+        )
+
+
+async def test_a_pending_job_under_the_old_value_is_still_read_claimed_and_deleted(
+    engine: AsyncEngine,
+) -> None:
+    """ADR 0116 §5: read both. Every query by type matches the value the previous minor wrote."""
+    uow, booking_id = await _booking_with_task(engine)
+    await _legacy_dispatch_job(engine, booking_id)
+    member = JobType.DISPATCH_CONTACT_CENTER_TASK
+
+    async with uow.read() as tx:
+        assert member in {j.type for j in await tx.get_booking_jobs(booking_id)}
+    async with uow.locked() as tx:
+        assert await tx.claim_booking_job(booking_id, member, NOW)
+        await tx.finish_booking_job(booking_id, member, done=False)
+    [claimed] = await SqlJobQueue(engine).claim_due(NOW, {member}, set())
+    assert claimed.type is member
+    assert claimed.booking_id == booking_id
+
+    await _legacy_dispatch_job(engine, booking_id)
+    async with uow.locked() as tx:
+        await tx.delete_pending_jobs(booking_id, {member})
+    async with engine.connect() as connection:
+        left = (
+            await connection.execute(
+                select(JobRow.type).where(
+                    JobRow.booking_id == booking_id,
+                    JobRow.status == "pending",
+                    JobRow.type.in_(stored_job_values([member])),
+                )
+            )
+        ).all()
+    assert left == []
 
 
 async def test_a_task_id_is_found_only_at_its_own_platform(engine: AsyncEngine) -> None:

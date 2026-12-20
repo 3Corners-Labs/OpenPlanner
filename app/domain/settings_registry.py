@@ -82,6 +82,8 @@ class Topic(StrEnum):
     BOOKING_FORM = "booking_form"
     CONFIRMATION = "confirmation"
     PARTICIPANT_LINK = "participant_link"
+    PROXY = "proxy"
+    CONTACT_CENTER = "contact_center"
 
 
 PLATFORM_VIEW = Permission.SETTINGS_PLATFORM_VIEW
@@ -449,6 +451,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "certificate and address checks trust it when the file exists; the proxy writes it.",
     ),
     S(
+        "contact_center_provisioning_write",
+        K.BOOL,
+        False,
+        _B,
+        T.SWITCHES,
+        "Whether this installation may create objects in an organisation's contact center at all "
+        "(ADR 0132 step 2, Apply). Off: the portal only plans. B: a host decides whether its "
+        "OpenPlanner writes into other systems; off is the safe side.",
+    ),
+    S(
         "organisation_idps_enabled",
         K.BOOL,
         False,
@@ -543,6 +555,96 @@ REGISTRY: tuple[SettingSpec, ...] = (
         in_config=False,
     ),
     S(
+        "proxy_status_dir",
+        K.PATH,
+        "proxy-status",
+        _B,
+        T.HOST,
+        "The volume the bundled proxy writes its report to, read-only for web; what it applies "
+        "of the portal's proxy settings, and why not (ADR 0129 step 2).",
+    ),
+    S(
+        "proxy_trusted_networks",
+        K.STRING,
+        "",
+        _B,
+        T.HOST,
+        "The reverse proxies, WAFs and load balancers in front of the bundled proxy (proxy.env, "
+        "ADR 0129): addresses or CIDR ranges, at most 32, never a range of length 0. The widest "
+        "trust there is: the portal can only stop trusting entries of it.",
+        in_config=False,
+    ),
+    S(
+        "proxy_protocol_networks",
+        K.STRING,
+        "",
+        _B,
+        T.HOST,
+        "The load balancers at layer 4 in front of the bundled proxy that send the PROXY protocol "
+        "(proxy.env, ADR 0129 step 2b): addresses or CIDR ranges, at most 32, never a range of "
+        "length 0. From them the visitor's address is the header's; a header from anyone else "
+        "refuses the connection. Empty: no PROXY protocol is read.",
+        in_config=False,
+    ),
+    S(
+        "proxy_portal_locked",
+        K.STRING,
+        "",
+        _B,
+        T.HOST,
+        "What the host keeps to itself, so the proxy ignores the portal's value (proxy.env, ADR "
+        "0129 step 2): `networks`, `timeouts`, or `all`, space or comma separated.",
+        in_config=False,
+    ),
+    S(
+        "proxy_max_read_header_seconds",
+        K.INT,
+        10,
+        _B,
+        T.HOST,
+        "The longest the proxy waits for a request's headers (proxy.env, ADR 0129 step 2); the "
+        "portal can only shorten it.",
+        minimum=2,
+        maximum=3600,
+        in_config=False,
+    ),
+    S(
+        "proxy_max_read_body_seconds",
+        K.INT,
+        30,
+        _B,
+        T.HOST,
+        "The longest the proxy takes to read a whole request (proxy.env, ADR 0129 step 2); the "
+        "portal can only shorten it.",
+        minimum=10,
+        maximum=3600,
+        in_config=False,
+    ),
+    S(
+        "proxy_max_write_seconds",
+        K.INT,
+        60,
+        _B,
+        T.HOST,
+        "The longest the proxy takes to write an answer (proxy.env, ADR 0129 step 2); the portal "
+        "can only shorten it.",
+        minimum=10,
+        maximum=3600,
+        in_config=False,
+    ),
+    S(
+        "proxy_max_idle_seconds",
+        K.INT,
+        120,
+        _B,
+        T.HOST,
+        "The longest the proxy keeps an idle connection open (proxy.env, ADR 0129 step 2); the "
+        "portal can only shorten it.",
+        minimum=10,
+        maximum=3600,
+        in_config=False,
+    ),
+    S(
         "worker_heartbeat_path",
         K.PATH,
         "data/worker.heartbeat",
@@ -618,6 +720,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
         _B,
         T.SWITCHES,
         "Off switch for every rate limit; never in the portal.",
+    ),
+    S(
+        "rate_limit_storage_uri",
+        K.SECRET,
+        None,
+        _B,
+        T.HOST,
+        "Where the rate-limit counters live: empty or `memory://` (this process) or a shared "
+        "store of the limits library, once more than one `web` process runs (ADR 0036). Tied to "
+        "the host; its address may carry credentials, so it is a secret.",
     ),
     S(
         "log_shipping_enabled",
@@ -827,7 +939,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         K.ENUM,
         "acme",
         _C,
-        T.OPERATIONS,
+        T.PROXY,
         "Where the bundled proxy's certificate comes from: Let's Encrypt (acme) or the pair "
         "uploaded in the portal (own); 'own' needs an upload (ADR 0072).",
         choices=("acme", "own"),
@@ -1133,6 +1245,49 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=20,
     ),
     S(
+        "contact_center_queue_service_level_seconds",
+        K.INT,
+        60,
+        _D,
+        T.CONTACT_CENTER,
+        "The service level threshold of a queue that Apply makes in the organisation's contact "
+        "center (ADR 0132 step 2); an existing queue is never changed.",
+        minimum=1,
+        maximum=3600,
+    ),
+    S(
+        "contact_center_queue_max_wait_seconds",
+        K.INT,
+        3600,
+        _D,
+        T.CONTACT_CENTER,
+        "The longest time in queue of a queue that Apply makes (ADR 0132 step 2).",
+        minimum=60,
+        maximum=86400,
+    ),
+    S(
+        "contact_center_agent_capacity_form",
+        K.INT,
+        1,
+        _D,
+        T.CONTACT_CENTER,
+        "How many work items an agent handles at once, in the multimedia profile Apply makes "
+        "(ADR 0132 step 2).",
+        minimum=1,
+        maximum=5,
+    ),
+    S(
+        "contact_center_agent_capacity_conversation",
+        K.INT,
+        1,
+        _D,
+        T.CONTACT_CENTER,
+        "How many conversations an agent handles at once, in the multimedia profile Apply makes "
+        "(ADR 0132 step 2).",
+        minimum=1,
+        maximum=5,
+    ),
+    S(
         "reporting_org_min_cell_size",
         K.INT,
         3,
@@ -1379,7 +1534,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         64,
         _C,
         T.OPERATIONS,
-        "Largest configuration package (MB) the portal and the API accept for import (ADR 0089).",
+        "Largest configuration document (MB) the portal and the API accept (ADR 0089, ADR 0099).",
         minimum=1,
         maximum=512,
     ),
@@ -1432,6 +1587,28 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Most host websites one organisation may allow for the embedded widget (ADR 0035).",
         minimum=1,
         maximum=100,
+    ),
+    S(
+        "load_p95_warn_ms",
+        K.INT,
+        1000,
+        _C,
+        T.OPERATIONS,
+        "Time in milliseconds above which the 95th percentile of a write transaction is too slow: "
+        "System status warns. One of the triggers of ADR 0036 (1000 there).",
+        minimum=100,
+        maximum=10000,
+    ),
+    S(
+        "load_retention_days",
+        K.INT,
+        30,
+        _C,
+        T.OPERATIONS,
+        "How many days the hourly write-lock measurements are kept (ADR 0036); counts and "
+        "milliseconds only, no personal data.",
+        minimum=7,
+        maximum=365,
     ),
     S(
         "storage_low_free_percent",
@@ -1765,7 +1942,10 @@ REGISTRY: tuple[SettingSpec, ...] = (
         30,
         _C,
         T.STAFF,
-        "How far back the identity provider mapping page lists refused values (ADR 0049).",
+        (
+            "How far back the identity provider mapping page lists refused values and System "
+            "status counts shadow mismatches (ADR 0049)."
+        ),
         minimum=7,
         maximum=365,
     ),
@@ -2420,6 +2600,71 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "opened from the emailed link (ADR 0093); the email link always works again.",
         minimum=20,
         maximum=168,
+    ),
+    S(
+        "proxy_untrusted_networks",
+        K.STRING,
+        "",
+        _C,
+        T.PROXY,
+        "Entries of the host's PROXY_TRUSTED_NETWORKS that the bundled proxy no longer trusts, "
+        "as the host wrote them; the portal can only narrow the host's list (ADR 0129 step 2).",
+        optional=True,
+    ),
+    S(
+        "proxy_read_header_timeout_seconds",
+        K.INT,
+        10,
+        _C,
+        T.PROXY,
+        "Seconds the bundled proxy waits for a request's headers; it applies at most "
+        "PROXY_MAX_READ_HEADER_SECONDS of the host (ADR 0129 step 2).",
+        minimum=2,
+        maximum=10,
+    ),
+    S(
+        "proxy_read_body_timeout_seconds",
+        K.INT,
+        30,
+        _C,
+        T.PROXY,
+        "Seconds the bundled proxy takes to read a whole request; it applies at most "
+        "PROXY_MAX_READ_BODY_SECONDS of the host (ADR 0129 step 2).",
+        minimum=10,
+        maximum=30,
+    ),
+    S(
+        "proxy_write_timeout_seconds",
+        K.INT,
+        60,
+        _C,
+        T.PROXY,
+        "Seconds the bundled proxy takes to write an answer; it applies at most "
+        "PROXY_MAX_WRITE_SECONDS of the host (ADR 0129 step 2).",
+        minimum=10,
+        maximum=60,
+    ),
+    S(
+        "proxy_idle_timeout_seconds",
+        K.INT,
+        120,
+        _C,
+        T.PROXY,
+        "Seconds the bundled proxy keeps an idle connection open; it applies at most "
+        "PROXY_MAX_IDLE_SECONDS of the host (ADR 0129 step 2).",
+        minimum=10,
+        maximum=120,
+    ),
+    S(
+        "proxy_log_lines_shown",
+        K.INT,
+        20,
+        _C,
+        T.PROXY,
+        "How many of the bundled proxy's latest log lines System status shows, masked "
+        "(ADR 0129 step 3); the worker passes every line to the logs whatever this says.",
+        minimum=5,
+        maximum=100,
     ),
     S(
         "embedded_call_enabled",

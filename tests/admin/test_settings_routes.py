@@ -6,16 +6,14 @@ from pathlib import Path
 
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.crypto import SecretBox
 from app.adapters.db.credentials import CredentialStore
 from app.adapters.db.engine import create_engine
 from app.adapters.db.models import (
-    AuditEventRow,
     BookingRow,
-    ClosureRow,
     GroupRow,
     PlatformSettingRow,
     SettingsVersionRow,
@@ -38,7 +36,6 @@ from tests.support.admin_site import (
     site_uow,
 )
 from tests.support.configuration_package import PACKAGE_PASSPHRASE
-from tests.support.legacy_package import package_of
 from tests.support.principals import principal
 from tests.support.secret_markup import behind_replace, open_for_typing
 
@@ -640,16 +637,10 @@ async def test_the_topic_form_sets_a_boolean_and_an_empty_secret_keeps_the_curre
     assert app.state.settings.smtp_password.get_secret_value() == SECRET
 
 
-# ADR 0089 / ADR 0099 point 14: the old SQLite package is read for one release, no longer written.
+# ADR 0099 step 5: the old SQLite package is neither written nor read.
 
 
-def _legacy_package(site: Site, tmp_path: Path) -> bytes:
-    """Return a SQLite package of the site, as the old export wrote it."""
-    settings: Settings = site.app.state.settings
-    return package_of(settings, site.clock.now(), PACKAGE_PASSPHRASE, tmp_path)
-
-
-async def test_the_package_block_offers_the_old_import_and_no_export(site: Site) -> None:
+async def test_the_package_tab_offers_the_document_and_no_sqlite_package(site: Site) -> None:
     await site.login_as(SUPER)
 
     page = (await site.client.get("/admin/settings/package")).text
@@ -658,101 +649,18 @@ async def test_the_package_block_offers_the_old_import_and_no_export(site: Site)
         data={"passphrase": PACKAGE_PASSPHRASE, "passphrase_repeat": PACKAGE_PASSPHRASE},
         headers=SAME_ORIGIN,
     )
+    old_import = await site.client.post(
+        "/admin/settings/package/import",
+        data={"passphrase": PACKAGE_PASSPHRASE, "confirm": "yes"},
+        files={"package": ("config.sqlite", b"SQLite format 3\x00", "application/octet-stream")},
+        headers=SAME_ORIGIN,
+    )
 
-    assert 'id="package-heading"' in page
-    assert 'action="/admin/settings/package/import"' in page
-    assert 'action="/admin/settings/package/export"' not in page
-    assert 'action="/admin/settings/configuration/export"' in page  # the document replaces it
+    assert 'action="/admin/settings/configuration/export"' in page
+    assert 'action="/admin/settings/package/import"' not in page
+    assert 'id="package-heading"' not in page
     assert export.status_code in (404, 405)
-
-
-async def test_the_superuser_applies_an_old_package_as_a_replacing_document(
-    site: Site, tmp_path: Path
-) -> None:
-    await site.login_as(SUPER)
-    package = _legacy_package(site, tmp_path)
-
-    response = await site.client.post(
-        "/admin/settings/package/import",
-        data={"passphrase": PACKAGE_PASSPHRASE, "confirm": "yes"},
-        files={"package": ("config.sqlite", package, "application/vnd.sqlite3")},
-        headers=SAME_ORIGIN,
-    )
-
-    assert response.status_code == 303, response.text
-    assert (
-        response.headers["location"]
-        == "/admin/settings/package?done=package_imported&count=2#package-heading"
-    )
-    page = (await site.client.get(response.headers["location"])).text
-    assert "Het configuratiepakket is als document toegepast: 2 organisatie(s)." in page
-    app = site.app
-    async with AsyncSession(app.state.engine) as session:
-        rows = list(await session.scalars(select(AuditEventRow).order_by(AuditEventRow.id)))
-    details = [row.detail for row in rows if row.detail.startswith("configuration.")]
-    assert details[-1] == (
-        "configuration.import,organisations:2,groups:2,identity_providers:0,api_clients:0,secrets:0"
-    )
-    assert "configuration.export" not in details
-    assert all(PACKAGE_PASSPHRASE not in row.detail + row.reason for row in rows)
-
-
-async def test_an_old_package_that_would_delete_what_is_in_use_is_refused_in_words(
-    site: Site, tmp_path: Path
-) -> None:
-    await site.login_as(SUPER)
-    package = _legacy_package(site, tmp_path)
-    app = site.app
-    # The installation now has a group the package does not know, with an active closure.
-    async with AsyncSession(app.state.engine) as session, session.begin():
-        original = await session.scalar(select(GroupRow).order_by(GroupRow.id).limit(1))
-        assert original is not None
-        columns = {attr.key: getattr(original, attr.key) for attr in inspect(GroupRow).column_attrs}
-        columns.update(id=None, slug="kopie", idp_key="kopie", name="Kopie")
-        clone = GroupRow(**columns)
-        session.add(clone)
-        await session.flush()
-        session.add(
-            ClosureRow(
-                group_id=clone.id,
-                starts_at=site.clock.now() - timedelta(days=1),
-                ends_at=None,
-                created_at=site.clock.now() - timedelta(days=1),
-            )
-        )
-
-    response = await site.client.post(
-        "/admin/settings/package/import",
-        data={"passphrase": PACKAGE_PASSPHRASE, "confirm": "yes"},
-        files={"package": ("config.sqlite", package, "application/vnd.sqlite3")},
-        headers=SAME_ORIGIN,
-    )
-
-    assert response.status_code == 422
-    assert 'id="error-package" tabindex="-1" autofocus' in response.text
-
-
-async def test_an_import_without_the_confirmation_or_with_rubbish_is_refused(site: Site) -> None:
-    await site.login_as(SUPER)
-
-    unconfirmed = await site.client.post(
-        "/admin/settings/package/import",
-        data={"passphrase": PACKAGE_PASSPHRASE},
-        files={
-            "package": ("config.sqlite", b"SQLite format 3\x00rubbish", "application/octet-stream")
-        },
-        headers=SAME_ORIGIN,
-    )
-    rubbish = await site.client.post(
-        "/admin/settings/package/import",
-        data={"passphrase": PACKAGE_PASSPHRASE, "confirm": "yes"},
-        files={"package": ("config.sqlite", b"not a database", "application/octet-stream")},
-        headers=SAME_ORIGIN,
-    )
-
-    assert unconfirmed.status_code == 422
-    assert rubbish.status_code == 422
-    assert "geen configuratiepakket van OpenPlanner" in rubbish.text
+    assert old_import.status_code in (404, 405)
 
 
 async def test_the_auditor_sees_no_package_block(site: Site) -> None:

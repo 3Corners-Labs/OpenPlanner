@@ -14,6 +14,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.adapters.wxcc import REQUIRED_FIELDS, WORK_ITEM_FIELDS
+from app.adapters.wxcc_provisioning import (
+    DIGITAL_ORG_TYPE,
+    DISPLAY_NAMES,
+    MAX_MESSAGE_CHARACTERS,
+    MEDIA,
+)
 from scripts.wxcc_tenant import (
     Asset,
     Channel,
@@ -44,39 +50,18 @@ CHANNEL_TYPES = {
 SKILL_TYPES = {"boolean": "BOOLEAN", "proficiency": "PROFICIENCY", "text": "TEXT", "enum": "ENUM"}
 """The API's word for each skill type of the syntax. Upper case: the reference lists ``Boolean``,
 the lab tenant refused it on 2026-12-18 and named its own words, which start with ``BO``."""
-DISPLAY_NAMES = {
-    "bookingReference": "Afspraak",
-    "firstName": "Voornaam",
-    "startTime": "Starttijd",
-    "groupName": "Team",
-    "meetingLink": "Videogesprek",
-    "kind": "Soort",
-}
-"""What the agent reads next to each field of a work item: the schema table of the runbook. The
-platform takes letters, digits, a space between words, ``_`` and ``-`` in a display name, and
-refused brackets and slashes on 2026-12-18."""
-MEDIA = ("telephony", "chat", "email", "social", "workItem", "customMessaging")
-"""The channel types a multimedia profile counts. The platform also wants, per type, how many
-contacts an agent may take by hand next to what is routed (``manuallyAssignable``): none here,
-every task of a test comes through its queue. The reference calls the object optional; the lab
-tenant refused a profile without it on 2026-12-18."""
+# DISPLAY_NAMES and MEDIA (the work item schema's names, the counts of a multimedia profile) are
+# the portal's, in ``app.adapters.wxcc_provisioning`` (ADR 0132 step 2): one home for both.
 VOICE_ONLY_QUEUE_FIELDS = frozenset({"telephony"})
 """The channel types whose queue takes ``checkAgentAvailability`` and ``maxActiveContacts``. The
 reference requires both for every queue; the lab tenant refused them as unsupported on a work
 item queue on 2026-12-18. Telephony is where Control Hub shows them; the other types are not
 tried."""
-DIGITAL_ORG_TYPE = "MIXED_MODE"
-"""What a custom messaging queue says about the organisation's digital channels: the platform's
-own next to those of its messaging service (the other value is ``IMI``: only the latter). The
-reference names ``imiOrgType`` for an entry point only; the lab tenant refused a custom
-messaging queue without it on 2026-12-18 and made the queue with this value. A tenant whose
-digital channels are all of the messaging service may want ``IMI``: not tried."""
 SERVICE_LEVEL_SECONDS = 60
 MAX_ACTIVE_CONTACTS = 50
 MAX_SECONDS_IN_QUEUE = 3600
 CHANNEL_ICONS = {"work_item": "video-regular", "custom_messaging": "chat-regular"}
 """The Momentum icon of a custom channel; the API asks for one."""
-MAX_MESSAGE_CHARACTERS = 5000
 
 Ids = Callable[[str, str], str]
 """Returns the platform's id of the object of a kind with a name; raises ``Blocked`` without."""

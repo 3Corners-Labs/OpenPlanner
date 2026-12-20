@@ -41,6 +41,7 @@ forms and reading; a sub-page is `standard` unless the register lists it as wide
 | Updates | `/admin/updates` | `system.update` | standard | – |
 | Maintenance | `/admin/maintenance` | `system.maintenance` | standard | – |
 | Advanced settings | `/admin/settings` | `settings.platform.view` | standard | – |
+| Advanced settings › Proxy | `/admin/settings/proxy` | `settings.platform.view` | standard | – |
 | Advanced settings › Settings | `/admin/settings/values` | `settings.platform.view` | standard | – |
 | Advanced settings › Configuration package | `/admin/settings/package` | `settings.platform.manage` | standard | – |
 
@@ -103,6 +104,7 @@ setting's on an organisation screen; a test fails otherwise.
 
 | Topic | Screen | Section |
 |---|---|---|
+| `proxy` | Proxy | `/admin/settings/proxy#topic-proxy` |
 | `operations` | Settings | `/admin/settings/values#topic-operations` |
 | `retention` | Settings | `/admin/settings/values#topic-retention` |
 | `storage` | Settings | `/admin/settings/values#topic-storage` |
@@ -118,9 +120,11 @@ setting's on an organisation screen; a test fails otherwise.
 | `booking_form` | Settings | `/admin/settings/values#topic-booking_form` |
 | `confirmation` | Settings | `/admin/settings/values#topic-confirmation` |
 | `participant_link` | Settings | `/admin/settings/values#topic-participant_link` |
+| `contact_center` | Settings | `/admin/settings/values#topic-contact_center` |
 | `retention` | Settings | `/admin/organisations/{org}/settings#topic-retention` |
 | `display` | Settings | `/admin/organisations/{org}/settings#topic-display` |
 | `staff` | Settings | `/admin/organisations/{org}/settings#topic-staff` |
 | `planner` | Settings | `/admin/organisations/{org}/settings#topic-planner` |
 | `booking_form` | Settings | `/admin/organisations/{org}/settings#topic-booking_form` |
 | `confirmation` | Settings | `/admin/organisations/{org}/settings#topic-confirmation` |
+| `contact_center` | Settings | `/admin/organisations/{org}/settings#topic-contact_center` |

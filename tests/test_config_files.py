@@ -43,14 +43,15 @@ def test_every_bootstrap_secret_accepts_a_file(
 ) -> None:
     for name in FILE_SECRETS:
         path = tmp_path / name
-        path.write_text(f"{name}-value")
+        path.write_text("memory://" if name == "rate_limit_storage_uri" else f"{name}-value")
         path.chmod(0o600)
         monkeypatch.setenv(f"{name.upper()}_FILE", str(path))
 
     settings = Settings()
 
     for name in FILE_SECRETS:
-        assert getattr(settings, name).get_secret_value() == f"{name}-value"
+        expected = "memory://" if name == "rate_limit_storage_uri" else f"{name}-value"
+        assert getattr(settings, name).get_secret_value() == expected
 
 
 def test_both_the_variable_and_its_file_are_refused(
@@ -151,6 +152,7 @@ def test_files_are_only_for_bootstrap_secrets() -> None:
         "session_secret",
         "oidc_client_secret",
         "keycloak_directory_client_secret",
+        "rate_limit_storage_uri",
     }
 
 

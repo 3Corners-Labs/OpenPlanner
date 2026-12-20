@@ -98,7 +98,7 @@ def test_the_stand_in_is_in_no_image() -> None:
 
     assert "*" in ignore
     assert not any(line.removeprefix("!").startswith(("e2e", "e2e/")) for line in whitelisted)
-    # The real vendored folder holds no copy of it, and the file of that folder stays ignored.
+    # The real vendored folder holds the SDK itself, never a link to the stand-in.
     assert not Path("app/web/static/vendor/webex/meetings.min.js").is_symlink()
 
 

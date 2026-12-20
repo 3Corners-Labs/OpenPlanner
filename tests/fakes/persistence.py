@@ -51,7 +51,9 @@ from app.domain.connection_health import (
     StaleTask,
 )
 from app.domain.contact_center import ContactCenterKind, ContactCenterTaskRef, TaskKind
+from app.domain.contact_center_provisioning import ProvisionedObject
 from app.domain.contacts import ContactBlock
+from app.domain.db_load import LoadCell
 from app.domain.diagnostic_mode import DiagnosticMode
 from app.domain.direct_queue import DirectCall
 from app.domain.embedding import AllowedOrigins
@@ -141,6 +143,8 @@ class State:
     organisations: dict[int, Organisation] = field(default_factory=dict)
     booking_events: dict[int, list[BookingEvent]] = field(default_factory=dict)
     call_messages: dict[int, list[CallMessage]] = field(default_factory=dict)
+    provisioning_prefixes: dict[int, str] = field(default_factory=dict)
+    provisioned: dict[int, list[ProvisionedObject]] = field(default_factory=dict)
     call_status: dict[int, CallStatus] = field(default_factory=dict)
     webhook_events: dict[tuple[str, str], datetime] = field(default_factory=dict)
     audit: list[AuditEvent] = field(default_factory=list)
@@ -187,6 +191,7 @@ class State:
     probe_nonce: tuple[str, datetime] | None = None
     address_checks: dict[AddressKind, AddressCheck] = field(default_factory=dict)
     secret_sightings: dict[str, Sighting] = field(default_factory=dict)
+    load_cells: dict[tuple[datetime, str], LoadCell] = field(default_factory=dict)
     own_certificate: OwnCertificate | None = None
     maintenance: MaintenanceState = MAINTENANCE_OFF
     update_requests: dict[int, UpdateRequest] = field(default_factory=dict)
@@ -1015,6 +1020,27 @@ class InMemoryTransaction(ServiceRequestStore):
     async def delete_call_messages(self, booking_id: int) -> None:
         self.state.call_messages.pop(booking_id, None)
 
+    async def provisioning_prefix(self, organisation_id: int) -> str | None:
+        return self.state.provisioning_prefixes.get(organisation_id)
+
+    async def provisioning_prefixes(self) -> dict[int, str]:
+        return dict(self.state.provisioning_prefixes)
+
+    async def save_provisioning_prefix(
+        self, organisation_id: int, prefix: str, now: datetime
+    ) -> None:
+        if prefix in {
+            p for o, p in self.state.provisioning_prefixes.items() if o != organisation_id
+        }:
+            raise AssertionError("the prefix is unique over all organisations")
+        self.state.provisioning_prefixes[organisation_id] = prefix
+
+    async def provisioned_objects(self, organisation_id: int) -> list[ProvisionedObject]:
+        return list(self.state.provisioned.get(organisation_id, []))
+
+    async def add_provisioned_object(self, organisation_id: int, item: ProvisionedObject) -> None:
+        self.state.provisioned.setdefault(organisation_id, []).append(item)
+
     async def list_bookings(
         self, scope: Scope, group_id: int, lower: datetime, upper: datetime
     ) -> list[BookingOverview]:
@@ -1564,14 +1590,21 @@ class InMemoryTransaction(ServiceRequestStore):
         for start in starts:
             self.state.watches.pop((group_id, start), None)
 
-    async def count_audit_successes(self, actor: str, action: str, since: datetime) -> int:
+    async def count_audit_events(
+        self,
+        action: str,
+        since: datetime,
+        *,
+        actor: str | None = None,
+        outcome: Outcome | None = None,
+    ) -> int:
         return sum(
             1
             for e in self.state.audit
-            if e.actor == actor
-            and e.action == action
-            and e.outcome is Outcome.SUCCESS
+            if e.action == action
             and e.at >= since
+            and (actor is None or e.actor == actor)
+            and (outcome is None or e.outcome is outcome)
         )
 
     async def get_closures(self, group_id: int, now: datetime) -> list[Closure]:
@@ -1963,6 +1996,22 @@ class InMemoryTransaction(ServiceRequestStore):
 
     async def delete_address_check(self, kind: AddressKind) -> None:
         self.state.address_checks.pop(kind, None)
+
+    async def add_load_cells(self, cells: Sequence[LoadCell]) -> None:
+        for cell in cells:
+            key = (cell.hour, cell.service)
+            stored = self.state.load_cells.get(key)
+            self.state.load_cells[key] = stored.plus(cell) if stored else cell
+
+    async def load_cells_since(self, since: datetime) -> list[LoadCell]:
+        found = [c for c in self.state.load_cells.values() if c.hour >= since]
+        return sorted(found, key=lambda c: (c.hour, c.service))
+
+    async def prune_load_cells(self, before: datetime) -> int:
+        old = [key for key in self.state.load_cells if key[0] < before]
+        for key in old:
+            del self.state.load_cells[key]
+        return len(old)
 
     async def get_own_certificate(self) -> OwnCertificate | None:
         return self.state.own_certificate

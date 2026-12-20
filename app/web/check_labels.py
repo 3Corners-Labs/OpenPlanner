@@ -75,7 +75,7 @@ FINDING_LABELS: dict[str, str] = {
     "wxcc.probe.ended_here": "admin.check.wxcc.probe.ended_here",
     "wxcc.probe.left": "admin.check.wxcc.probe.left",
     "webhooks.not_https": "admin.check.webhooks.not_https",
-    "webhooks.organisation_later": "admin.check.webhooks.organisation_later",
+    "webhooks.organisation_unchecked": "admin.check.webhooks.organisation_unchecked",
     "webhooks.listing_refused": "admin.check.webhooks.listing_refused",
     "webhooks.webex_ok": "admin.check.webhooks.webex_ok",
     "webhooks.webex_missing": "admin.check.webhooks.webex_missing",

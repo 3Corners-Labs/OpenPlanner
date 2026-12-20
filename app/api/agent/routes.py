@@ -10,9 +10,8 @@
     PUT /api/agent/v1/configuration                 configuration:transfer
 
 Every route depends on exactly one ``RequireScope`` and is rate-limited per client. The
-configuration routes hand the document to ``ConfigurationDocumentService`` as the portal does
-(a SQLite package of ADR 0089 goes through ``ConfigurationPackageService``, converted to a
-document); the rules (passphrase, size, rights, in-use, plan hash, audit) live there.
+configuration routes hand the document to ``ConfigurationDocumentService`` as the portal does;
+the rules (passphrase, size, rights, in-use, plan hash, audit) live there.
 Change requests (reschedule, cancel, confirmed by the participant) follow in a later step.
 """
 
@@ -31,7 +30,6 @@ from app.api.agent.schemas import (
     ClientInfo,
     ConfigurationApplied,
     ConfigurationPlan,
-    ConfigurationSummary,
     ErrorResponse,
     GroupInfo,
     PlanChange,
@@ -49,7 +47,6 @@ from app.domain.configuration_document_service import (
     ConfigurationDocumentService,
 )
 from app.domain.configuration_plan import Plan
-from app.domain.configuration_service import ConfigurationPackageService
 from app.domain.csv_export import Cell, to_csv
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.services import BookingService
@@ -99,13 +96,6 @@ PlanHash = Annotated[
         "and any apply is refused when the plan is no longer that one.",
     ),
 ]
-
-_PACKAGE_BODY: dict[str, Any] = {
-    "requestBody": {
-        "required": True,
-        "content": {"application/vnd.sqlite3": {"schema": {"type": "string", "format": "binary"}}},
-    }
-}
 
 _DOCUMENT_BODY: dict[str, Any] = {
     "requestBody": {
@@ -369,55 +359,6 @@ async def put_configuration(
     return await _apply(request, context, passphrase, plan_hash)
 
 
-@router.put(
-    "/configuration/package",
-    response_model=ConfigurationSummary,
-    responses={
-        **_REFUSALS,
-        409: {
-            "model": ErrorResponse,
-            "description": "`configuration_package_version` (another schema revision).",
-        },
-        413: {"model": ErrorResponse, "description": "`configuration_package_too_large`."},
-        422: {
-            "model": ErrorResponse,
-            "description": "`configuration_package_invalid`, `configuration_passphrase_wrong`, "
-            "`configuration_passphrase_short` (no `X-Passphrase`), and the refusal that stopped "
-            "the plan.",
-        },
-    },
-    openapi_extra=_PACKAGE_BODY,
-    summary="Replace the configuration with an old SQLite package",
-    tags=["configuration"],
-)
-@limiter.limit(agent_call_limit, key_func=client_key)
-async def import_package(
-    request: Request, context: Transfer, passphrase: Passphrase = None
-) -> ConfigurationSummary:
-    """Apply an ADR 0089 SQLite package as a replacing document of the platform.
-
-    Scope `configuration:transfer`. Only for one release after the JSON document replaced the
-    package (ADR 0099 point 14); the passphrase is required; the package must carry the running
-    schema revision. The call is the confirmation: what the converted document deletes is
-    deleted unless something refers to it. Audited with the counts, never a value.
-    """
-    if passphrase is None:
-        raise DomainError(ErrorCode.CONFIGURATION_PASSPHRASE_SHORT, "passphrase")
-    current: Settings = request.app.state.settings
-    body = await _body(request, current.configuration_package_max_mb * 1024 * 1024)
-    summary = await _packages(request).import_(
-        Actor.api_client(context.caller.client.client_id), body, passphrase
-    )
-    return ConfigurationSummary(
-        installation=summary.installation,
-        app_version=summary.app_version,
-        created_at=summary.created_at,
-        revision=summary.revision,
-        counts=summary.counts,
-        secrets=summary.secrets,
-    )
-
-
 def _plan_model(plan: Plan) -> ConfigurationPlan:
     """Describe a plan for the API: names and codes, never a value."""
     return ConfigurationPlan(
@@ -576,10 +517,4 @@ async def _body(request: Request, limit: int) -> bytes:
 def _documents(request: Request) -> ConfigurationDocumentService:
     """Return the application's configuration document service (shared with the portal)."""
     service: ConfigurationDocumentService = request.app.state.configuration_documents
-    return service
-
-
-def _packages(request: Request) -> ConfigurationPackageService:
-    """Return the application's configuration package service (shared with the portal)."""
-    service: ConfigurationPackageService = request.app.state.configuration_packages
     return service

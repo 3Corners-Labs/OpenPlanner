@@ -20,6 +20,12 @@ the code changes, this document changes in the same pull request. `docs/threat-m
   exactly as long as you may still restore such a backup, and no longer.
 - Bootstrap keys are class A (ADR 0042): environment variables or `X_FILE` only, never the
   database or the portal.
+- **Where a bootstrap key comes from is not the application's business** (ADR 0133). A key made by
+  `app.cli init`, or one that a secret manager fills into the file or the Kubernetes Secret
+  (`docs/kubernetes.md`, *Secrets from a secret manager*), is read once at start. Holding the
+  settings key in a key service (a wrapped data key) is ADR 0133 steps 3 and 4, and reading the
+  secrets an administrator types in the portal from an external store is ADR 0134; neither is
+  built.
 
 ## Overview
 
@@ -199,19 +205,21 @@ the code changes, this document changes in the same pull request. `docs/threat-m
 - **Rotation and destruction.** Not applicable. The trust anchor is the workflow identity: change it
   by changing the identity regexp in the installer and the runbook.
 
-## Configuration package passphrase
+## Configuration document passphrase
 
-- **Purpose.** Moves the configuration, with its secrets, from one installation to another (ADR 0089).
+- **Purpose.** Moves the configuration, with its secrets, from one installation to another (ADR 0089,
+  ADR 0099).
 - **Algorithm.** The passphrase (at least 16 characters) is stretched with scrypt (N 2^16, r 8, p 1,
-  16-byte random salt stored in the package) into an AES-256-GCM key
-  (`app/adapters/db/configuration_package.py`). Every sealed value is opened with the installation's
-  key and sealed again under the package key, with the same record names as associated data. A
-  verifier (a fixed text sealed under the package key) tells a wrong passphrase from a damaged file.
-  This uses the same re-sealing as `rekey` (`app/adapters/db/sealed.py`).
+  16-byte random salt stored in the document's header) into an AES-256-GCM key
+  (`app/adapters/configuration_seal.py`). Every secret is opened with the installation's key and
+  sealed again under the document key, with the object's kind, natural key and the field name as
+  associated data. A verifier (a fixed text sealed under the document key) tells a wrong passphrase
+  from a damaged file. The SQLite package of ADR 0089 used the same scheme and was retired in
+  ADR 0099 step 5.
 - **Lives in.** Nowhere in OpenPlanner: it is never stored or logged. The administrator keeps it, for
   example in a secrets file with mode 600 for the duration of the export.
-- **Who can read it.** The administrator who chose it. A package without it holds no secret in clear
-  text; a package with it holds every secret of the installation, and must be handled so.
+- **Who can read it.** The administrator who chose it. A document without it holds no secret in
+  clear text; a document with it holds every secret of the installation, and must be handled so.
 - **Rotation.** Export again with a new passphrase.
 - **Destruction.** Delete the package file and the passphrase file after the import. The bootstrap
   keys (`SETTINGS_ENCRYPTION_KEY`, `MANAGEMENT_TOKEN_KEY`, `SESSION_SECRET`) never travel in a package.

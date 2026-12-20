@@ -34,9 +34,9 @@ by itself.
 
 | Status | ASVS requirements | Further controls |
 |---|---|---|
-| Closed | 77 | 7 |
+| Closed | 78 | 7 |
 | Limitation | 5 | 0 |
-| Open | 10 | 0 |
+| Open | 9 | 0 |
 | Total | 92 | 7 |
 
 **Limitation** (5): V3.5.4 (one origin for all organisations), V5.4.3 (no virus scan, ADR 0092),
@@ -44,7 +44,7 @@ V11.4.1 and V11.4.3 (the provider-imposed HMAC-SHA1 of Webex webhooks), V12.3.3 
 host from the bundled proxy to web, ADR 0091, and to the bundled identity provider from web,
 worker and the proxy and from it to its database, ADR 0125).
 
-**Open** (10): V2.4.1, V6.1.1, V6.3.1, V6.3.2, V7.1.3, V7.6.1, V12.3.1, V13.3.1, V13.3.2 and
+**Open** (9): V2.4.1, V6.1.1, V6.3.1, V6.3.2, V7.1.3, V7.6.1, V13.3.1, V13.3.2 and
 V15.2.2. The reason of each is in its row. V6.3.1 and V6.3.2 also have their row in the identity
 provider's checklist (`docs/assurance/idp.md`): what is open is the provider's own evidence.
 
@@ -113,7 +113,7 @@ section *Uploads without a virus scan*.
 | V5.1.1 | Documented types, sizes and unpacked sizes | The table per upload in ADR 0092; the unpacked size of a font is a setting. `docs/adr/0092-uploads-validated-by-structure-not-by-a-virus-scanner.md`, `docs/settings.md` | Closed |
 | V5.2.2 | Content checked against its claimed type | Images by magic bytes and metadata stripped; fonts by their WOFF2 header and table directory. `app/domain/images.py`, `app/domain/branding.py`, `tests/domain/test_branding.py`, `tests/fakes/woff2.py` (#385) | Closed |
 | V5.4.1 | Download names chosen by the server | Five modules set a `content-disposition`; the test pins them and the pattern. `tests/admin/test_download_headers.py` (#338, #379) | Closed |
-| V5.4.2 | Download names safe in headers | Letters, digits, dots and hyphens only. `tests/admin/test_download_headers.py`, `app/domain/configuration_package.py` | Closed |
+| V5.4.2 | Download names safe in headers | Letters, digits, dots and hyphens only. `tests/admin/test_download_headers.py`, `app/domain/configuration_document.py` | Closed |
 | V5.4.3 | Downloaded files scanned for malware | **Deviation recorded in ADR 0092 and in the threat model**: no scanner, with compensating controls (closed type list recognised by structure, no active content, administrators only, exact media type, `nosniff`, strict CSP). `docs/adr/0092-uploads-validated-by-structure-not-by-a-virus-scanner.md`, `docs/threat-model.md` | Limitation |
 
 ## V6 Authentication
@@ -183,7 +183,7 @@ The inventory of every key, algorithm, owner, rotation and destruction is `docs/
 
 | ID | The audit asked for | Where the measure is | Status |
 |---|---|---|---|
-| V12.3.1 | Every outbound connection encrypted and validated | Saving an SMTP server without TLS is refused in production and shown as an error on System status; logging and the others are https only. Sending from an already saved plain configuration is refused only from the next minor release (ADR 0091 point 4), so this is not closed yet. `app/domain/channel_settings.py`, `tests/domain/test_channel_settings.py`, `docs/dataflow.md` (#383) | Open |
+| V12.3.1 | Every outbound connection encrypted and validated | Saving an SMTP server without TLS is refused in production and shown as an error on System status; logging and the others are https only. Sending from an already saved plain configuration is refused as well: the sender opens no connection and the job fails as `plaintext_refused` (ADR 0091 point 4). `app/domain/channel_settings.py`, `app/adapters/smtp.py`, `app/adapters/senders.py`, `tests/domain/test_channel_settings.py`, `tests/adapters/test_smtp.py`, `tests/adapters/test_senders.py`, `docs/dataflow.md` (#383) | Closed |
 | V12.3.2 | Certificates verified | httpx and SMTP verify by default; a test pins it. `tests/adapters/test_certificate_verification.py` (#338) | Closed |
 | V12.3.3 | Encryption between internal services | **Recorded exceptions in ADR 0091 point 2 and ADR 0125**: the hop from the bundled proxy to web is plain HTTP on the bridge of one host, and so are the hops to the bundled identity provider from web and worker and from the proxy's `/idp` route, and its own hop to its database (production accepts exactly its internal address with an https issuer). Each of these hops goes to a fixed address on one host, never to a name, so none of them leaves the host while a container is down (ADR 0125 step 2). A proxy on another machine uses `WEB_TLS_CERT_FILE` and `WEB_TLS_KEY_FILE`, and System status warns while it does not. `docs/adr/0091-every-hop-that-carries-personal-data-is-encrypted.md`, `docs/adr/0125-the-hops-to-the-bundled-identity-provider-are-a-recorded-exception.md`, `app/domain/web_transport.py`, `tests/domain/test_web_transport.py`, `tests/test_docker_compose.py`, `scripts/check-proxy.sh` (pass 4), `docs/runbook.md` (#386, #834) | Limitation |
 
@@ -289,7 +289,7 @@ bounds.
 | Public address round trip `GET /api/v1/instance?probe=` | A random nonce held by the worker | `app/api/instance.py`, `app/domain/public_address.py` | A guessed nonce gets no detail and does not burn the pending one | `tests/api/test_instance.py` |
 | Admin forms | Per form in `app/admin/forms.py`, then the domain service of the object; every state change needs the permission and a login younger than `ADMIN_REAUTH_MINUTES` | `app/admin/forms.py`, `app/domain/authorization.py` | Rights from the matrix and the scope, filtered in SQL; Fetch Metadata check on every `POST` | `tests/admin/test_authorization_matrix.py`, `tests/admin/test_admin_flow.py` |
 | Settings | Each setting has a class, a type and bounds; a value outside the bounds is refused | `app/domain/settings_registry.py` | Environment lock outside the bounds is warned about | `tests/domain/test_settings_registry.py`, `tests/test_settings_doc.py` |
-| Uploads (logo, closure image, font, theme file, own certificate, configuration package) | The table in ADR 0092: type by structure, size, unpacked size | `app/domain/images.py`, `app/domain/branding.py`, `app/domain/theme.py`, `app/domain/own_certificate.py`, `app/domain/configuration_package.py` | Permission, recent login, same-origin | `tests/domain/test_images.py`, `tests/domain/test_branding.py`, `tests/admin/test_branding_routes.py` |
+| Uploads (logo, closure image, font, theme file, own certificate, configuration document) | The table in ADR 0092: type by structure, size, unpacked size | `app/domain/images.py`, `app/domain/branding.py`, `app/domain/theme.py`, `app/domain/own_certificate.py`, `app/domain/configuration_document_service.py` | Permission, recent login, same-origin | `tests/domain/test_images.py`, `tests/domain/test_branding.py`, `tests/admin/test_branding_routes.py` |
 | Login callback `GET /admin/callback` | `state`, `nonce`, PKCE verifier and ID token checked; a pinned issuer | `app/adapters/oidc.py` | The provider stored with the login in progress must be the one that answers | `tests/adapters/test_oidc.py`, `tests/admin/test_login_provider.py` |
 | Host CLI | Arguments of `python -m app.cli`, run by the host operator only | `app/cli.py` | Same settings bounds as the portal | `tests/test_cli.py` |
 
@@ -337,7 +337,7 @@ Functions that can use much time, memory or disk, and what stops them.
 | Function | Limit | Source |
 |---|---|---|
 | CSV export of the audit log | `AUDIT_EXPORT_MAX_ROWS` (100 000) and `AUDIT_EXPORT_MAX_DAYS` (366); more is refused, never streamed without bound | `app/domain/audit_export.py`, `tests/admin/test_audit_routes.py` |
-| Configuration package, export and import | `CONFIGURATION_PACKAGE_MAX_MB` (64) checked before the body is read; sealed with scrypt; superuser with a recent login | `app/domain/configuration_package.py`, `tests/adapters/db/test_configuration_package.py` |
+| Configuration document, export and import | `CONFIGURATION_PACKAGE_MAX_MB` (64) checked before the body is read; sealed with scrypt; superuser with a recent login | `app/adapters/configuration_json.py`, `tests/adapters/db/test_configuration_document.py` |
 | Uploads | Size per file and per request body, unpacked size of a font (`MAX_FONT_UNPACKED_BYTES`), refused before parsing | `docs/adr/0092-uploads-validated-by-structure-not-by-a-virus-scanner.md` |
 | Group check (probe work item) | `INTEGRATION_PROBE_TIMEOUT_SECONDS` (60) | `app/adapters/group_check.py`, `tests/domain/test_integration_check.py` |
 | Outbound HTTP | Timeout and a response cap of 1 000 000 bytes through the guard | `app/adapters/outbound.py`, `tests/adapters/test_outbound.py` |

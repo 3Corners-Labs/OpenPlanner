@@ -33,6 +33,7 @@ from app.web.templates import create_templates, render
 from app.web.webhook_gate import (
     WebhookPaused,
     WebhookRefused,
+    WebhookTested,
     webhook_paused_response,
     webhook_refused_response,
 )
@@ -193,5 +194,6 @@ def register_error_pages(app: FastAPI) -> None:
     app.add_exception_handler(RateLimitExceeded, rate_limited_page)
     app.add_exception_handler(WebhookRefused, webhook_refused_response)
     app.add_exception_handler(WebhookPaused, webhook_paused_response)
+    app.add_exception_handler(WebhookTested, webhook_paused_response)
     app.add_exception_handler(RequestValidationError, validation_error_page)
     app.add_exception_handler(DBAPIError, database_error_page)

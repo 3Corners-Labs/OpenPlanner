@@ -8,11 +8,16 @@
     <h2 id="link-created-heading">{{ _("reports.display.created.title") }}</h2>
     <p class="card__lead">{{ _("reports.display.created.lead") }}</p>
   </div>
-  <div class="field">
-    <label for="display-link">{{ _("reports.display.created.label", name=link_name) }}</label>
-    <input id="display-link" type="text" readonly value="{{ link_url }}" size="80" autocomplete="off" spellcheck="false">
-  </div>
+  <op-copy-link data-done="{{ _('reports.display.created.copied') }}" data-selected="{{ _('reports.display.created.selected') }}">
+    <div class="field">
+      <label for="display-link">{{ _("reports.display.created.label", name=link_name) }}</label>
+      <input id="display-link" type="text" readonly value="{{ link_url }}" size="80" autocomplete="off" spellcheck="false" data-copy-source>
+    </div>
+    <p><button type="button" class="button button--secondary" data-copy-button hidden>{{ _("reports.display.created.copy") }}</button></p>
+    <p class="muted" data-copy-status aria-live="polite"></p>
+  </op-copy-link>
   <p class="muted">{{ _("reports.display.created.expires", date=link_expires) }}</p>
   <p><a class="button" href="{{ back }}">{{ _("reports.display.created.back") }}</a></p>
 </section>
 {% endblock %}
+{% block scripts %}<script type="module" src="{{ static_url('copy-link.js') }}"></script>{% endblock %}
