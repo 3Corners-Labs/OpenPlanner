@@ -38,16 +38,13 @@ export function redact(text) {
 
 const PICTURES = new Set(['.png', '.jpg', '.jpeg', '.webp', '.webm', '.zip', '.woff', '.woff2']);
 
-/** Rewrite every text file under `dir`; return how many changed. */
+/**
+ * Rewrite every text file under `dir`; return how many changed. A folder that is missing or
+ * cannot be read throws: evidence that was not scrubbed must never pass for scrubbed.
+ */
 export function scrubFolder(dir) {
   let changed = 0;
-  let entries;
-  try {
-    entries = readdirSync(dir);
-  } catch {
-    return 0;
-  }
-  for (const name of entries) {
+  for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) {
       changed += scrubFolder(path);
@@ -66,8 +63,18 @@ export function scrubFolder(dir) {
   return changed;
 }
 
-/** The analytics tag of Allure's page template: the loader and the inline script that configures it. */
-const TRACKER = /<script async src="https:\/\/www\.googletagmanager\.com\/[^"]*"><\/script>\s*<script>[\s\S]*?gtag\('config'[\s\S]*?<\/script>/g;
+/**
+ * The analytics tag of Allure's page template: the loader, then the one inline script right after
+ * it that configures it. Neither part may run past the end of its own script element (a tempered
+ * `[^<]|<(?!/script>)` instead of `[\s\S]`), so the pattern never takes other markup with it;
+ * a page where it does not match keeps its tag, and `stripTrackers` then fails.
+ */
+const INSIDE_SCRIPT = String.raw`(?:[^<]|<(?!\/script>))*?`;
+export const TRACKER = new RegExp(
+  String.raw`<script async src="https:\/\/www\.googletagmanager\.com\/[^"]*"><\/script>\s*<script>` +
+    INSIDE_SCRIPT + String.raw`gtag\('config'` + INSIDE_SCRIPT + String.raw`<\/script>`,
+  'g',
+);
 
 /** Take the analytics tag out of every HTML page under `dir`; throw when a third-party address is left. */
 export function stripTrackers(dir) {

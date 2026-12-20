@@ -9,7 +9,26 @@ import { type Locator, type Page } from '@playwright/test';
 import { type StaffAccount } from './env';
 import { FIRST_NAME, typeSecret } from './fixtures';
 import { escapeRe, NL, T, until } from './shared';
-import { base32Decode, oneTimeCode } from '../totp';
+import { base32Decode, oneTimeCode, PERIOD_SECONDS } from '../totp';
+
+/** The time step of the realm's one-time codes (otpPolicyPeriod), in milliseconds. */
+const PERIOD_MS = PERIOD_SECONDS * 1000;
+/** The last time step whose code each account spent, in this worker. */
+const spent = new Map<string, number>();
+
+/**
+ * A one-time code the identity provider has not accepted yet: the identity provider refuses a
+ * code it has seen, and two sign-ins of one account within a time step would send the same one
+ * (the scenarios run one after the other in one worker). Waits for the next step when needed.
+ */
+async function freshCode(secret: string): Promise<string> {
+  const step = Math.floor(Date.now() / PERIOD_MS);
+  if (spent.get(secret) === step) {
+    await new Promise((resolve) => setTimeout(resolve, (step + 1) * PERIOD_MS - Date.now() + 500));
+  }
+  spent.set(secret, Math.floor(Date.now() / PERIOD_MS));
+  return oneTimeCode(base32Decode(secret));
+}
 
 /** The portal's side navigation, there once a sign-in is complete. */
 const adminMenu = (page: Page): Locator => page.getByRole('navigation', { name: NL.adminMenu });
@@ -36,7 +55,7 @@ export async function signIn(page: Page, account: StaffAccount, path = '/admin/'
   );
   if (asked === 'code') {
     if (!account.totp) throw new Error('the realm asks for a one-time code: set the account\'s _TOTP key in the Secret');
-    await typeSecret(page, '#otp', oneTimeCode(base32Decode(account.totp)));
+    await typeSecret(page, '#otp', await freshCode(account.totp));
     await page.locator('#otp').press('Enter');
     await adminMenu(page).waitFor({ timeout: 30_000 });
   }

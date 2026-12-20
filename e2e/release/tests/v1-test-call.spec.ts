@@ -11,7 +11,7 @@
  * back link leads to the trial call page. Joining a real meeting with the SDK is not on this
  * route since ADR 0136: the staff side's video scenarios (V2 onwards) take that path.
  */
-import { watchCsp, watchExternal, type Violation } from '../browser';
+import { watchCsp, watchExternal } from '../browser';
 import { target } from '../env';
 import { expect, filed, test } from '../fixtures';
 import { bookFirstFreeTime, confirmByMail, Mailbox, openManagePage, tidyUp } from '../participant';
@@ -24,8 +24,8 @@ test(
   async ({ page, who, evidence }) => {
     await spy(page, { devices: 'real' });
     await acceptAnySpeaker(page);
+    // Every page of the scenario, from the service page to the way back.
     const violations = await watchCsp(page);
-    const found: Violation[] = [];
 
     const mailbox = new Mailbox(who, evidence);
     await mailbox.open();
@@ -67,8 +67,7 @@ test(
     });
 
     await test.step('Geen CSP-melding en geen verzoek naar buiten', async () => {
-      found.push(...(await violations()));
-      await evidence.note('csp-en-verzoeken', { violations: found, external: external() });
+      await evidence.note('csp-en-verzoeken', { violations: violations(), external: external() });
       expect(external(), 'requests to another origin').toEqual([]);
     });
 
@@ -76,9 +75,8 @@ test(
       await page.getByRole('link', { name: T.trialBack }).click();
       await until('the trial call page', () => /\/test$/.test(new URL(page.url()).pathname));
       await waitH1(page, T.trialTitle);
-      found.push(...(await violations()));
       await evidence.shot(page, 'terug-op-proefgesprekpagina');
-      expect(found, 'CSP violations').toEqual([]);
+      expect(violations(), 'CSP violations on any page of the scenario').toEqual([]);
     });
 
     await tidyUp(page, mailbox, confirmation, evidence);

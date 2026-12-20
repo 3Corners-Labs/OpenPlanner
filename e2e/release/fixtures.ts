@@ -102,25 +102,40 @@ export class Evidence {
   }
 }
 
+/** What `page.evaluate` throws when the page it ran in navigates away: the navigation we asked for. */
+const NAVIGATING = /Execution context was destroyed|because of a navigation/i;
+/** A booking-link token in an address path. */
+const TOKEN_IN_PATH = /\/b\/[A-Za-z0-9_-]{20,}/;
+
 /**
  * Open a link from an email without its address reaching a step title or an error: the browser
  * is sent there from the page, and the wait reads the address itself. The application trades the
- * token for a cookie and redirects (ADR 0093); the wait ends on the address without a token.
+ * token for a cookie and redirects (ADR 0093). The wait starts before the link is followed and
+ * ends only on a new document of the link's origin whose address holds no token, so a page that
+ * was already open there never counts. Any error but the expected navigation fails the step.
  */
 export async function openEmailedLink(page: Page, url: string): Promise<void> {
   const origin = new URL(url).origin;
-  await page.evaluate((to) => window.location.assign(to), url).catch(() => {
-    // The page navigates while the call returns; that is the point.
-  });
-  const end = Date.now() + 45_000;
-  for (;;) {
-    const at = new URL(page.url());
-    if (at.origin === origin && !/\/b\/[A-Za-z0-9_-]{20,}/.test(at.pathname)) {
-      await page.waitForLoadState('load');
-      return;
+  const main = page.mainFrame();
+  const timeout = 45_000;
+  // Registered before the link is followed: the first new document of the main frame.
+  const arrived = page.waitForEvent('framenavigated', { predicate: (frame) => frame === main, timeout });
+  try {
+    await page.evaluate((to) => window.location.assign(to), url);
+  } catch (error) {
+    if (!NAVIGATING.test(String(error))) {
+      arrived.catch(() => {});
+      throw new Error(`the emailed link could not be opened: ${redact(String(error)).split('\n')[0]}`);
     }
-    if (Date.now() > end) throw new Error('the emailed link did not lead to a page without the token in its address');
-    await page.waitForTimeout(250);
+  }
+  try {
+    await arrived;
+    // A new document is there; from now on the address it settles on is the link's.
+    await page.waitForURL((at) => at.origin === origin && !TOKEN_IN_PATH.test(at.pathname), { timeout, waitUntil: 'load' });
+  } catch (error) {
+    // The cause, with any token blanked: Playwright's call log names the addresses it saw.
+    const cause = redact(String(error)).split('\n')[0];
+    throw new Error(`the emailed link did not lead to a page without the token in its address: ${cause}`);
   }
 }
 

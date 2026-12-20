@@ -11,30 +11,29 @@ import { blankTokens } from './shared';
 export type Violation = { directive: string; blocked: string; source: string };
 
 /**
- * Start recording CSP violations on `page`: the `securitypolicyviolation` events of every
- * document and the browser's console reports of a refused load. Returns a reader.
+ * Start recording CSP violations on `page`, for every document it loads from now on: each
+ * document's `securitypolicyviolation` events are handed to the test process at once (an exposed
+ * binding, which no page policy blocks and no navigation empties), and the browser's console
+ * reports of a refused load are kept beside them. Returns a reader of everything recorded so far;
+ * it reads the test process's own list, so there is no read that can fail and look clean.
  */
-export async function watchCsp(page: Page): Promise<() => Promise<Violation[]>> {
-  const console: Violation[] = [];
+export async function watchCsp(page: Page): Promise<() => Violation[]> {
+  const seen: Violation[] = [];
   page.on('console', (message) => {
     if (/Content Security Policy/i.test(message.text())) {
-      console.push({ directive: 'console', blocked: blankTokens(message.text()), source: blankTokens(message.location().url) });
+      seen.push({ directive: 'console', blocked: blankTokens(message.text()), source: blankTokens(message.location().url) });
     }
   });
+  await page.exposeBinding('releaseCspViolation', (_source, v: Violation) => {
+    seen.push({ directive: String(v.directive), blocked: blankTokens(String(v.blocked)), source: blankTokens(String(v.source)) });
+  });
   await page.addInitScript(() => {
-    const w = window as unknown as { cspViolations: { directive: string; blocked: string; source: string }[] };
-    w.cspViolations = [];
+    const report = (window as unknown as { releaseCspViolation: (v: Violation) => Promise<void> }).releaseCspViolation;
     document.addEventListener('securitypolicyviolation', (event) => {
-      w.cspViolations.push({ directive: event.effectiveDirective, blocked: event.blockedURI, source: event.sourceFile });
+      void report({ directive: event.effectiveDirective, blocked: event.blockedURI, source: event.sourceFile });
     });
   });
-  return async () => {
-    const events = await page
-      .evaluate(() => (window as unknown as { cspViolations?: Violation[] }).cspViolations ?? [])
-      .catch(() => [] as Violation[]);
-    const blanked = events.map((v) => ({ directive: v.directive, blocked: blankTokens(v.blocked), source: blankTokens(v.source) }));
-    return [...blanked, ...console];
-  };
+  return () => [...seen];
 }
 
 /** Start recording requests from `page` to any origin but the installation's; returns them (origins only). */

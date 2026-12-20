@@ -10,7 +10,7 @@
     "tour": "playwright test -c tour/playwright.config.ts",
     "tour:captions": "node tour/captions.mjs",
     "release": "playwright test -c release/playwright.config.ts",
-    "release:scrub": "node release/scrub.mjs release/allure-results release/test-results release/playwright-report",
+    "release:scrub": "mkdir -p release/test-results && node release/scrub.mjs release/allure-results release/test-results release/playwright-report",
     "release:report": "allure generate --config release/allurerc.mjs release/allure-results && node release/scrub.mjs --trackers"
   },
   "devDependencies": {

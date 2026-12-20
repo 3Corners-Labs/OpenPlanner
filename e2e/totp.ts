@@ -7,7 +7,7 @@
 import { createHmac } from 'node:crypto';
 
 /** The realm's period (deploy/keycloak/realm.template.json, `otpPolicyPeriod`). */
-const PERIOD_SECONDS = 30;
+export const PERIOD_SECONDS = 30;
 
 /** Decode the base32 secret Keycloak shows when the authenticator cannot scan its code (RFC 4648). */
 export function base32Decode(text: string): Buffer {

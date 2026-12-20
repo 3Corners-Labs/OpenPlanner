@@ -1,7 +1,8 @@
 """The scripts of the repo skills (``.claude/skills/``), loaded, copied or run for their tests.
 
 They run on a developer's machine, outside the product. Their tests load a Python script as a
-module, or copy a script into a throw-away repository (the ``git`` fixture) and run it there.
+module, copy a script into a throw-away repository (the ``git`` fixture) and run it there, or run
+a JavaScript module in node (also the release scenarios' scripts under ``e2e/release/``).
 """
 
 import importlib.util
@@ -11,11 +12,23 @@ import subprocess
 from pathlib import Path
 from types import ModuleType
 
+import pytest
+
 from tests.support.git_repository import Git, commit_all
 
 SKILLS = Path(__file__).resolve().parents[2] / ".claude" / "skills"
 BASH = shutil.which("bash") or "/bin/bash"
 STACK = "verify-openplanner/scripts/stack.sh"
+NODE = shutil.which("node")
+needs_node = pytest.mark.skipif(NODE is None, reason="the script runs in node")
+
+
+def node(*args: str, timeout: int = 30) -> subprocess.CompletedProcess[str]:
+    """Run node with ``args`` and return the finished process."""
+    assert NODE
+    return subprocess.run(  # noqa: S603 - fixed argv, no shell
+        [NODE, *args], capture_output=True, text=True, timeout=timeout, check=False
+    )
 
 
 def manuals_workspace(root: Path, variables: dict[str, object]) -> Path:

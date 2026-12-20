@@ -8,10 +8,16 @@ ends by itself and fetches the suite at the commit the installation runs.
 """
 
 import json
+import os
 import re
+import subprocess
+from pathlib import Path
 from typing import Any
 
+import pytest
+
 from tests.deploy.helm_render import ROOT, load_documents
+from tests.support.skill_scripts import BASH
 
 EXAMPLE = ROOT / "deploy" / "kubernetes" / "transip-test"
 MANIFESTS = EXAMPLE / "manifests"
@@ -73,15 +79,51 @@ def test_only_the_app_sends_mail_and_only_a_run_reads_it() -> None:
     assert labels["app.kubernetes.io/name"] == "release-scenarios"
 
 
+IMAGE_LINE = re.compile(r"^\s*image:\s*(?P<ref>\S+)\s+#\s*(?P<comment>\S+)\s*$")
+
+
+def _pin_problem(line: str) -> str | None:
+    """Return what is wrong with an ``image:`` line, or None for ``<name>:<tag>@sha256:… # <tag>``.
+
+    The digest must be in the reference itself (a digest in the comment pins nothing), and the
+    comment names the tag exactly as the reference does, ``v`` and all: Renovate reads both.
+    """
+    parts = IMAGE_LINE.match(line)
+    if not parts:
+        return "not `image: <reference> # <tag>`"
+    pinned = PINNED.match(parts["ref"])
+    if not pinned:
+        return "the reference has no tag and digest"
+    if parts["comment"] != pinned["tag"]:
+        return f"the comment is not the tag {pinned['tag']}"
+    return None
+
+
 def test_every_image_is_pinned_by_digest_with_its_version_beside_it() -> None:
-    files = [MANIFESTS / "mailpit.yaml", TEMPLATE]
-    for path in files:
-        for line in path.read_text().splitlines():
-            if line.strip().startswith("image:"):
-                image, _, comment = line.split("image:", 1)[1].partition("#")
-                match = PINNED.match(image.strip())
-                assert match, line
-                assert comment.strip() == match["tag"], line
+    for path in (MANIFESTS / "mailpit.yaml", TEMPLATE):
+        images = [
+            line for line in path.read_text().splitlines() if line.strip().startswith("image:")
+        ]
+        assert images, path
+        for line in images:
+            assert _pin_problem(line) is None, line
+
+
+DIGEST = "sha256:" + "0" * 64
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        f"image: axllent/mailpit:v1.32.0 # v1.32.0 @{DIGEST}",
+        f"image: axllent/mailpit:v1.32.0 # {DIGEST}",
+        f"image: axllent/mailpit:v1.32.0@{DIGEST} # 1.32.0",
+        f"image: axllent/mailpit:v1.32.0@{DIGEST}",
+        f"image: axllent/mailpit@{DIGEST} # v1.32.0",
+    ],
+)
+def test_the_pin_check_refuses_a_loose_image(line: str) -> None:
+    assert _pin_problem(line) is not None
 
 
 def test_renovate_reads_the_manifests() -> None:
@@ -142,8 +184,8 @@ def test_a_run_fetches_the_suite_at_the_installations_commit_and_holds_no_secret
     assert "exit $status" in script
     # The placeholders are filled in by the script, never inside the shell code of the run.
     assert not any(p in script for p in PLACEHOLDERS)
-    text = TEMPLATE.read_text()
-    assert PLACEHOLDERS <= set(re.findall(r"__[A-Z_]+__", text)) | {"__VALUES__"}
+    # The template holds exactly these, beside the header's mention of "__VALUES__".
+    assert set(re.findall(r"__[A-Z_]+__", TEMPLATE.read_text())) - {"__VALUES__"} == PLACEHOLDERS
 
 
 def test_the_script_checks_what_it_fills_in() -> None:
@@ -155,3 +197,70 @@ def test_the_script_checks_what_it_fills_in() -> None:
     assert "python -m app.cli version" in script
     for command in ("run)", "report)", "logs)"):
         assert command in script
+
+
+FAKE_KUBECTL = r"""#!/usr/bin/env bash
+# A stand-in for kubectl: logs every call and answers as a cluster would.
+echo "$*" >> "$KUBECTL_LOG"
+args=" $* "
+case "$args" in
+  *" get secret release-scenarios "*) exit 0 ;;
+  *"status.active"*) printf '%s' "${ACTIVE:-}" ;;
+  *" exec "*"app.cli version"*)
+    printf 'version 0.7.0-rc.1\ncommit %s\n' "$(printf 'a%.0s' {1..40})" ;;
+  *" exec "*"printenv PUBLIC_BASE_URL"*) echo https://planner.example.nl ;;
+  *" create -f - "*) cat > /dev/null; echo job.batch/release-scenarios-test ;;
+  *" get job.batch/"*) exit 1 ;;
+  *" cp "*) mkdir -p "${@: -1}" ;;
+  *) exit 0 ;;
+esac
+"""
+
+
+def _script(
+    tmp_path: Path, command: str, **env: str
+) -> tuple[subprocess.CompletedProcess[str], str]:
+    """Run release-scenarios.sh ``command`` against the fake kubectl; the result and its calls."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    kubectl = bin_dir / "kubectl"
+    kubectl.write_text(FAKE_KUBECTL)
+    kubectl.chmod(0o755)
+    log = tmp_path / "kubectl.log"
+    log.touch()
+    done = subprocess.run(  # noqa: S603 - fixed argv, no shell
+        [BASH, str(SCRIPT), command],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+        cwd=tmp_path,
+        env={
+            **os.environ,
+            "PATH": f"{bin_dir}:{os.environ['PATH']}",
+            "KUBECTL_LOG": str(log),
+            **env,
+        },
+    )
+    return done, log.read_text()
+
+
+def test_a_second_run_is_refused_while_one_is_active(tmp_path: Path) -> None:
+    done, calls = _script(tmp_path, "run", ACTIVE="release-scenarios-20261220-120000")
+    assert done.returncode == 2
+    assert "a run is still going" in done.stderr
+    assert " create " not in calls
+
+
+def test_a_run_whose_job_is_gone_ends(tmp_path: Path) -> None:
+    done, calls = _script(tmp_path, "run")
+    assert done.returncode == 2
+    assert "is gone" in done.stderr
+    assert "create -f - -o name" in calls
+
+
+def test_the_report_pod_is_deleted_afterwards(tmp_path: Path) -> None:
+    done, calls = _script(tmp_path, "report")
+    assert done.returncode == 0, done.stderr
+    (started,) = re.findall(r"run (release-scenarios-report-\d{14}) ", calls)
+    assert f"delete pod {started} --wait=false" in calls

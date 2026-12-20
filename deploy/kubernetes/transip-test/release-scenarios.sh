@@ -20,6 +20,14 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TEMPLATE="$HERE/manifests/release-scenarios/job.yaml"
 LABEL="app.kubernetes.io/name=release-scenarios"
 IMAGE="$(sed -n 's/^ *image: \(mcr.microsoft.com\/playwright:[^ ]*\).*/\1/p' "$TEMPLATE")"
+# How long a run may take (the Job's own activeDeadlineSeconds), and the margin `run` allows on
+# top for a pod that waits for a node before it starts.
+DEADLINE="$(sed -n 's/^ *activeDeadlineSeconds: *\([0-9][0-9]*\).*/\1/p' "$TEMPLATE")"
+START_MARGIN=300
+# The report pod of this invocation, deleted on exit whatever happens (a global, so the trap
+# still sees it after report() returns).
+REPORT_POD=""
+trap '[ -z "$REPORT_POD" ] || k delete pod "$REPORT_POD" --wait=false >/dev/null 2>&1 || true' EXIT
 
 k() { kubectl -n "$NAMESPACE" "$@"; }
 
@@ -32,9 +40,17 @@ latest_job() {
   k get jobs -l "$LABEL" --sort-by=.metadata.creationTimestamp -o name | tail -n 1
 }
 
+# The runs that have not finished: each books on the same services and counts the same agenda
+# rows, so a second one at the same time would make both fail.
+active_jobs() {
+  k get jobs -l "$LABEL" -o jsonpath='{range .items[?(@.status.active)]}{.metadata.name}{"\n"}{end}'
+}
+
 run() {
   local about version commit base run_id manifest job
   k get secret release-scenarios >/dev/null || fail "the Secret release-scenarios is missing (docs/release-scenarios.md)"
+  [ -z "$(active_jobs)" ] || fail "a run is still going ($(active_jobs | tr '\n' ' ')); wait for it or delete it"
+  [[ "$DEADLINE" =~ ^[0-9]+$ ]] || fail "no activeDeadlineSeconds in $TEMPLATE"
   about="$(k exec "deploy/$DEPLOYMENT" -c web -- python -m app.cli version)"
   version="$(printf '%s\n' "$about" | sed -n 's/^version //p')"
   commit="${RELEASE_COMMIT:-$(printf '%s\n' "$about" | sed -n 's/^commit //p')}"
@@ -50,25 +66,34 @@ run() {
   job="$(printf '%s\n' "$manifest" | k create -f - -o name)"
   echo "started $job: version $version, commit $commit"
 
-  # Follow the log once the pod runs, then read the Job's own verdict.
-  k wait --for=condition=Ready pod -l "batch.kubernetes.io/job-name=${job#job.batch/}" --timeout=300s >/dev/null || true
+  # Follow the log once the pod runs, then read the Job's own verdict. The Job ends itself after
+  # activeDeadlineSeconds; a Job that was deleted, or a pod that never got a node, ends the wait
+  # at that deadline plus the start margin.
+  local ends=$((SECONDS + DEADLINE + START_MARGIN)) succeeded failed
+  k wait --for=condition=Ready pod -l "batch.kubernetes.io/job-name=${job#job.batch/}" --timeout="${START_MARGIN}s" >/dev/null || true
   k logs -f "$job" || true
-  while :; do
-    if [ "$(k get "$job" -o jsonpath='{.status.succeeded}')" = "1" ]; then
+  while ((SECONDS < ends)); do
+    succeeded="$(k get "$job" -o jsonpath='{.status.succeeded}')" || fail "$job is gone"
+    failed="$(k get "$job" -o jsonpath='{.status.failed}')" || fail "$job is gone"
+    if [ "$succeeded" = "1" ]; then
       echo "passed: $job"
       return 0
     fi
-    if [ -n "$(k get "$job" -o jsonpath='{.status.failed}')" ]; then
+    if [ -n "$failed" ]; then
       echo "failed: $job (release-scenarios.sh report for the report)" >&2
       return 1
     fi
     sleep 5
   done
+  fail "$job has no verdict after $((DEADLINE + START_MARGIN)) s; see kubectl -n $NAMESPACE describe $job"
 }
 
 report() {
-  local out="${REPORT_OUT:-./release-report}" pod="release-scenarios-report"
+  local out="${REPORT_OUT:-./release-report}" pod
   [ ! -e "$out" ] || fail "$out exists; remove it or set REPORT_OUT"
+  # A name of its own per invocation, so a pod an interrupted run left behind is never in the way.
+  pod="release-scenarios-report-$(date -u +%Y%m%d%H%M%S)"
+  REPORT_POD="$pod"
   # A short-lived pod with the volume read-only; the Job's image has tar for `kubectl cp`.
   k run "$pod" --image="$IMAGE" --restart=Never --labels="$LABEL" \
     --overrides="$(cat <<JSON
@@ -81,7 +106,6 @@ report() {
   "volumes": [{"name": "reports", "persistentVolumeClaim": {"claimName": "release-scenarios-reports", "readOnly": true}}]}}
 JSON
 )" >/dev/null
-  trap 'k delete pod "$pod" --wait=false >/dev/null 2>&1 || true' EXIT
   k wait --for=condition=Ready "pod/$pod" --timeout=180s >/dev/null
   k cp "$pod:/reports/site" "$out" >/dev/null
   echo "the latest report is in $out; open it with: (cd e2e && npx allure open $(cd "$out" && pwd))"

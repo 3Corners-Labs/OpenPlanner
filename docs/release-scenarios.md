@@ -36,7 +36,7 @@ after run; the ordinary purge deletes the participant's fields afterwards (ADR 0
 | A7 | Reminders | books a time just past the reminder periods | – | each reminder arrives once, with the management link | `@A7 @phase1 @mail` | 4 |
 | A8 | Limits | books a second time with the same address | – | the second booking is refused with the service's text (ADR 0066) | `@A8 @phase1` | 4 |
 | A9 | Language | books with `?lang=en` | – | the pages and the emails are English | `@A9 @phase1 @mail` | 4 |
-| V1 | Trial call on the call page (ADR 0071, 0123, 0136) | books on `/g/video`, confirms, opens *Uw verbinding vooraf uitproberen* on the management page and starts the test call with the browser's fake camera and microphone | – | the device check says *Uw camera en microfoon zijn klaar.* with live camera and microphone tracks; the echo test ends on *Goed: uw microfoon en uw luidsprekers werken.*; the page loads no SDK and asks no other origin; the browser reports no CSP violation; the back link leads to *Proefgesprek* | `@V1 @phase1 @mail @video` | 1 (built) |
+| V1 | Trial call on the call page (ADR 0071, 0123, 0136) | books on `/g/video`, confirms, opens *Uw verbinding vooraf uitproberen* on the management page and starts the test call with the browser's fake camera and microphone | – | the device check says *Uw camera en microfoon zijn klaar.* with live camera and microphone tracks; the echo test ends on *Goed: uw microfoon en uw luidsprekers werken.*; the page loads no SDK and asks no other origin; the browser reports no CSP violation on any page of the scenario; the back link leads to *Proefgesprek* | `@V1 @phase1 @mail @video` | 1 (built) |
 | V2 | Video call with lobby | joins the call page of the appointment | the Webex test host admits from the lobby (ADR 0147 point 6) | both are in the meeting with live media; leaving ends on the page's end text | `@V2 @phase1 @video` | 6 |
 
 **V1 and the real SDK.** ADR 0147 point 6 expected the trial call to reach a real meeting with the
@@ -147,7 +147,9 @@ neither `/api/v1/instance` nor `/readyz` says them) and the public address from 
 Job clones the public repository at exactly that commit, runs `npm ci` and the suite, scrubs the
 results and builds the Allure site on the reports volume (`site/`, beside the history file
 `history.jsonl`). It exits non-zero when a scenario fails, ends after 30 minutes at most and is
-removed a week after it finished. A commit from before the suite existed has no `e2e/release/`:
+removed a week after it finished. `run` refuses to start while another run is active (both would
+book the same times and count the same agenda rows), and stops waiting 5 minutes after the Job's
+own deadline when the Job is gone or its pod never got a node. A commit from before the suite existed has no `e2e/release/`:
 the run stops at once. Four bookings come from the node's address per run, against a limit of 10
 per address per hour: run it at most twice an hour.
 
