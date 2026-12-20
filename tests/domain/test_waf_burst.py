@@ -31,6 +31,14 @@ def test_findings_outside_the_period_do_not_count() -> None:
     assert watch.observe("a", at(303)) == "a"
 
 
+def test_a_finding_that_comes_late_counts_by_its_own_time() -> None:
+    watch = WafBurstWatch(2, PERIOD)
+
+    assert watch.observe("a", at(600)) is None
+    assert watch.observe("a", at(0)) is None  # older than the period before the newest
+    assert watch.observe("a", at(450)) == "a"  # within the period before 600
+
+
 def test_each_caller_is_counted_on_its_own() -> None:
     watch = WafBurstWatch(2, PERIOD)
 

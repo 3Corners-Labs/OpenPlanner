@@ -244,19 +244,21 @@ def parse_line(text: str, pseudonyms: ClientPseudonyms, now: datetime) -> ProxyL
     message = found.get("msg")
     if not isinstance(message, str) or not message.strip():
         return None
-    error = found.get("error")
-    if isinstance(error, str) and error.strip():
-        message = f"{message}: {error}"
     logger = found.get("logger")
     logger = logger if isinstance(logger, str) and _LOGGER.fullmatch(logger) else "caddy"
     level = _LEVELS.get(str(found.get("level", "")).lower(), Level.INFO)
     at = _time(found.get("ts"), now)
     # A child of the WAF's logger is the WAF, as the encoder reads it (waflog.go, EncodeEntry).
+    # A finding is read from its closed fields alone, so an error text beside them changes
+    # nothing.
     waf = logger == WAF_LOGGER or logger.startswith(f"{WAF_LOGGER}.")
     if waf and message == FINDING_MESSAGE:
         finding = waf_finding(found, pseudonyms)
         if finding is not None:
             return ProxyLine(at, level, logger, describe(finding), finding)
+    error = found.get("error")
+    if isinstance(error, str) and error.strip():
+        message = f"{message}: {error}"
     return ProxyLine(at, level, logger, mask(message, pseudonyms))
 
 

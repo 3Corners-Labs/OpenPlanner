@@ -473,14 +473,15 @@ if any(word in line for line in lines for word in ('checkproxywaftoken0123', 'UN
     print('request')
 elif any('\"path_class\":\"webhook\"' in line for line in lines):
     print('webhook')
-elif not any('\"WAF finding\"' in line and '\"rule_id\"' in line for line in lines):
+elif not any('\"WAF finding\"' in line and '\"attack\":\"sqli\"' in line
+             and '\"path_class\":\"booking-management\"' in line for line in lines):
     print('none')
 else:
     print('ok')")"
   case $verdict in
     request) fail "a WAF finding carried the request's path or payload into proxy.log" ;;
     webhook) fail "the WAF inspected a webhook, which only its signature check judges" ;;
-    none) fail "the WAF wrote no reduced finding to proxy.log" ;;
+    none) fail "the WAF wrote no reduced sqli finding for the request to /b/ to proxy.log" ;;
   esac
   compose logs proxy 2>&1 | grep -q 'checkproxywaftoken0123\|UNION' \
     && fail "a WAF finding carried the request's path or payload to the proxy's stderr"

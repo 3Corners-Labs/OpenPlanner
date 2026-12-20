@@ -14,6 +14,7 @@ costs bounded memory and still raises its event. Nothing is persisted: a restart
 counts again, and every finding is still in the log.
 """
 
+from bisect import insort
 from collections import deque
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -59,9 +60,12 @@ class WafBurstWatch:
             value_of(self._max_callers),
             lambda times: not times or times[-1] <= at - period,
         )
+        # The time is the proxy's own, read from its log: after a roll or a restart a line can
+        # come later than a newer one, so the times stay sorted and the period ends at the
+        # newest of them, not at the one that came last.
         times = self._seen.setdefault(caller, deque())
-        times.append(at)
-        while times and times[0] <= at - period:
+        insort(times, at)
+        while times and times[0] <= times[-1] - period:
             times.popleft()
         if len(times) < value_of(self._findings):
             return None

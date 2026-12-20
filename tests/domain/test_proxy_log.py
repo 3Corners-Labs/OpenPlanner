@@ -213,6 +213,14 @@ def test_a_waf_finding_keeps_its_checked_fields_and_the_caller_pseudonym() -> No
     )
 
 
+def test_a_finding_with_an_error_text_beside_it_is_still_a_finding() -> None:
+    line = parse_line(_finding(error="Zx9TokenThatMustNeverReachALog0123"), PSEUDONYMS, NOW)
+
+    assert line is not None
+    assert line.finding is not None
+    assert "Zx9Token" not in line.message
+
+
 def test_a_finding_of_a_child_of_the_waf_logger_is_a_finding() -> None:
     line = parse_line(_finding(logger="http.handlers.waf.rules"), PSEUDONYMS, NOW)
 

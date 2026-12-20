@@ -53,6 +53,11 @@ def test_every_pass_runs_the_standards_through_edge_checks() -> None:
     assert "tls_version_checks" in edge
     assert "hsts_checks" in edge
     assert "waf_check" in edge  # ADR 0129 step 4: in every certificate mode
+    waf = _body("waf_check")
+    # The finding judged is the attack's own: an injection on a management path, nothing else.
+    assert "booking.test:18443/b/" in waf
+    assert '\\"attack\\":\\"sqli\\"' in waf
+    assert '\\"path_class\\":\\"booking-management\\"' in waf
     passes = len(re.findall(r"^edge_checks$", SCRIPT, re.MULTILINE))
     assert passes == 4  # ACME, the portal's certificate, own files, the internal authority
 
