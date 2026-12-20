@@ -278,6 +278,7 @@ def test_production_install_from_scratch(host: Host) -> None:
     result = host.run("--mode", "production", "--non-interactive", **PRODUCTION)
 
     assert result.returncode == 0, result.stderr
+    assert "grep:" not in result.stderr  # no configuration given: nothing is searched
     env = host.settings(".env")
     assert env["ENVIRONMENT"] == "prod"
     assert env["PUBLIC_BASE_URL"] == "https://afspraak.example.nl"

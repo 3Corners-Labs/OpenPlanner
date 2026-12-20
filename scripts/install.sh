@@ -202,7 +202,7 @@ parse_args() {
   [[ -z $PASSPHRASE_FILE ]] || [[ -f $PASSPHRASE_FILE && -r $PASSPHRASE_FILE ]] \
     || die "cannot read the passphrase file $PASSPHRASE_FILE (its first line is the passphrase)"
   [[ -z $CONFIGURATION ]] || config_kind
-  if [[ -z $PASSPHRASE_FILE ]] && grep -q '"sealed"' "$CONFIGURATION"; then
+  if [[ -n $CONFIGURATION && -z $PASSPHRASE_FILE ]] && grep -q '"sealed"' "$CONFIGURATION"; then
     die "the configuration document holds sealed secrets: give --passphrase-file (its first line is the passphrase)"
   fi
 }
