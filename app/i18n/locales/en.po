@@ -15585,3 +15585,12 @@ msgstr "Conversations an agent handles at once"
 
 msgid "admin.provisioning.apply_not_ready"
 msgstr "Apply needs a comparison that could read the whole contact center. Compare again; when Unknown is shown, give the Service App cjp:config_read and the Contact Center admin role."
+
+msgid "admin.proxy.protocol.title"
+msgstr "PROXY protocol"
+
+msgid "admin.proxy.protocol.intro"
+msgstr "Load balancers at layer 4 that hand the visitor's address on with the PROXY protocol (PROXY_PROTOCOL_NETWORKS in proxy.env). From them the proxy takes the address from the header; a header from any other address refuses the connection. Only the server operator changes this list."
+
+msgid "admin.proxy.protocol.none"
+msgstr "The proxy reads no PROXY protocol."

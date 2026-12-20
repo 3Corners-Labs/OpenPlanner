@@ -125,3 +125,14 @@ def test_keeping_some_networks_names_the_others_as_the_host_wrote_them() -> None
 
 def test_a_network_the_host_does_not_trust_cannot_be_kept_into_trust() -> None:
     assert untrusted_text(("192.0.2.10",), {"192.0.2.10", "0.0.0.0/0"}) == ""
+
+
+def test_the_balancers_that_send_the_proxy_protocol_are_read_and_may_be_absent() -> None:
+    """ADR 0129 step 2b; a report of a 2a proxy has no such line, and reads as none."""
+    named = read_report(report_text(protocol_networks="10.20.40.0/28 192.0.2.20"))
+    older = read_report(report_text().replace("proxy_protocol_networks=\n", ""))
+
+    assert named is not None
+    assert named.protocol_networks == ("10.20.40.0/28", "192.0.2.20")
+    assert older is not None
+    assert older.protocol_networks == ()
