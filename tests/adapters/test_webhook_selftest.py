@@ -342,3 +342,13 @@ async def test_the_portals_delivery_survives_the_report_it_is_kept_in() -> None:
     assert portal.outcome is Outcome.PORTAL_REFUSES
     assert portal.ok
     assert portal.expected == (Outcome.PORTAL_REFUSES, Outcome.UNREACHABLE)
+
+
+async def test_the_portal_is_not_asked_without_the_video_platforms_secret() -> None:
+    """Without it the address does not exist, so a 404 from the portal would prove nothing."""
+    async with _portal_answering(404) as http:
+        results = await self_test(
+            http, BASE, webex_secret=None, wxcc_secret=SECRET, now=NOW, portal_base=PORTAL
+        )
+
+    assert [r.endpoint for r in results] == ["wxcc", "wxcc"]

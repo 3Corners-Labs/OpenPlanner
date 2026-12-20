@@ -150,6 +150,9 @@ async def self_test(
         key = wxcc_secret if signed and wxcc_secret else secrets.token_hex(16)
         headers = sign_wxcc(body, key, stamp)
         results.append(await _deliver(http, base, wxcc_path, "wxcc", signed, body, headers))
+    # Only with the Webex secret: the probe asks whether the portal's name serves the address of
+    # the video platform, which exists only while it has a secret; without one the application
+    # answers 404 itself, and a 404 from the portal's name would prove nothing.
     if portal_base and webex_secret is not None:
         results.append(await _probe_portal(http, portal_base.rstrip("/")))
     return results

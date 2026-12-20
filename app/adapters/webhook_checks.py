@@ -58,8 +58,9 @@ class WebhookTargets:
             or an organisation's own ``/webhooks/webex/{organisation}`` (ADR 0131 point 7).
         wxcc_paths: The contact center's addresses that are this scope's own; the first is
             where it registers (the installation's alias and address, or an organisation's own).
-        portal_base: The portal's name when the webhooks have one of their own, else ``None``:
-            the delivery test asks it whether it still serves them (ADR 0124 point 11).
+        portal_base: The portal's public address (``PUBLIC_BASE_URL``) when the webhooks have a
+            name of their own, else ``None``: the delivery test asks it whether it still serves
+            them (ADR 0124 point 11). Only the Webex address is asked, so only with its secret.
     """
 
     webex_base_url: str

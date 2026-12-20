@@ -147,12 +147,17 @@ def _trusted(forwarded_allow_ips: str | None) -> tuple[str, ...]:
 
 
 def origin_of(url: str) -> str:
-    """Return ``scheme://host[:port]`` of ``url``, without path, query or credentials."""
+    """Return ``scheme://host[:port]`` of ``url``, without path, query or credentials.
+
+    The port of the scheme (443 for https, 80 for http) is left out: ``https://a.example:443`` and
+    ``https://a.example`` are one origin.
+    """
     parts = urlsplit(url)
     host = parts.hostname or ""
     if ":" in host:
         host = f"[{host}]"
-    port = f":{parts.port}" if parts.port else ""
+    default = {"https": 443, "http": 80}.get(parts.scheme)
+    port = f":{parts.port}" if parts.port and parts.port != default else ""
     return f"{parts.scheme}://{host}{port}"
 
 
