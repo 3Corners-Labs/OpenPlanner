@@ -531,8 +531,7 @@ async def run_worker(
                     await backfill_usage(backfill)  # ADR 0117: bounded, until complete
                     await close_slots(slot_closer)  # ADR 0117 step 3; logs, never raises
                     await roll_up_usage(usage)  # ADR 0117; logs a failure, never raises
-                    await _check_releases(updates)
-                    await _run_data_migrations(data_migrations)  # ADR 0116 point 8
+                    await _check_releases(updates, data_migrations)
                     await _watch_maintenance(maintenance)
                     await _watch_certificate(tls)
                     await _watch_address(address)
@@ -583,13 +582,18 @@ def _apply(current: Settings) -> None:
     configure_clock(current.time_format)
 
 
-async def _check_releases(updates: UpdateService) -> None:
-    """Look up the latest release when due; a failure is logged and never stops the loop."""
+async def _check_releases(updates: UpdateService, data_migrations: DataMigrationRunner) -> None:
+    """Look up the latest release when due, then run one batch of the data migrations.
+
+    Both belong to the update path (ADR 0116 point 8); a failure of either is logged and never
+    stops the loop.
+    """
     try:
         if await updates.check_if_due():
             log.info("updates.checked", current=str(updates.current or "none"))
     except Exception as exc:  # e.g. schema not migrated yet
         log.warning("updates.check_failed", error=type(exc).__name__)
+    await _run_data_migrations(data_migrations)
 
 
 async def _run_data_migrations(runner: DataMigrationRunner) -> None:
