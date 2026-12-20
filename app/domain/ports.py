@@ -51,8 +51,6 @@ from app.domain.channels import ChannelKind, ReminderRule
 from app.domain.checks import Finding, GroupCheck
 from app.domain.closure import Closure
 from app.domain.configuration_changes import Change, ConfigurationSnapshot
-from app.domain.configuration_document import Document
-from app.domain.configuration_package import PackageSummary
 from app.domain.configuration_values import Secret
 from app.domain.connection_health import (
     HealthEntry,
@@ -982,33 +980,6 @@ class ProxyVolume(Protocol):
 
     def read_report(self) -> str | None:
         """Return the proxy's report as written, or ``None`` when there is none."""
-        ...
-
-
-class ConfigurationTransfer(Protocol):
-    """Reads configuration packages (ADR 0089), SQLite files, for one release (ADR 0099).
-
-    The adapter opens a package with its passphrase, seals its secrets under the
-    installation's key and returns it as a document. It never logs or returns a passphrase or
-    an opened value outside the document's secrets.
-    """
-
-    async def inspect(self, package: bytes, passphrase: str) -> PackageSummary:
-        """Return what ``package`` holds, once ``passphrase`` opens it.
-
-        Raises:
-            DomainError: ``configuration_package_invalid`` for anything that is not a package
-                of the known format; ``configuration_passphrase_wrong``.
-        """
-        ...
-
-    async def to_document(self, package: bytes, passphrase: str) -> tuple[Document, PackageSummary]:
-        """Return the package as a ``replace`` document of the platform, and its summary.
-
-        Raises:
-            DomainError: The codes of ``inspect``; ``configuration_package_version`` when the
-                schema revisions differ; ``integration_not_ready`` without a settings key.
-        """
         ...
 
 

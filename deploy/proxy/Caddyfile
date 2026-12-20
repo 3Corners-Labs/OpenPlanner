@@ -69,14 +69,15 @@ http://{$TLS_DOMAIN}:8080 {
 	request_body @public {
 		max_size 64KB
 	}
-	# A configuration package (ADR 0089) is larger than any form. The portal import and the agent
-	# API import get the ceiling of configuration_package_max_mb (512 MiB) here; the app enforces
-	# the configured limit. Caddy applies every matching limit, so @other must list all paths.
-	@package path /admin/settings/package/import /api/agent/v1/configuration
+	# A configuration document (ADR 0099) is larger than any form. The portal's plan upload (the
+	# platform's and an organisation's) and the agent API's document routes get the ceiling of
+	# configuration_package_max_mb (512 MiB) here; the app enforces the configured limit. Caddy
+	# applies every matching limit, so @other must list all paths.
+	@package path /admin/settings/configuration/plan /admin/organisations/*/configuration/plan /api/agent/v1/configuration /api/agent/v1/configuration/plan /api/agent/v1/configuration/apply
 	request_body @package {
 		max_size 512MiB
 	}
-	@other not path /g/* /b/* /admin/settings/package/import /api/agent/v1/configuration
+	@other not path /g/* /b/* /admin/settings/configuration/plan /admin/organisations/*/configuration/plan /api/agent/v1/configuration /api/agent/v1/configuration/plan /api/agent/v1/configuration/apply
 	request_body @other {
 		max_size 1MB
 	}
