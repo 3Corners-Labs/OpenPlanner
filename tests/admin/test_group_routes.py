@@ -276,6 +276,23 @@ async def test_group_switches_to_the_own_queue(site: Site) -> None:
     assert "dispatch_kind" in (await audit_log(site, limit=5))[-1].detail
 
 
+async def test_a_group_cannot_return_to_the_contact_center_without_a_connection(
+    site: Site,
+) -> None:
+    """ADR 0043 point 1: the organisation has no connection, so the switch is refused, with
+    the reason linked to the field; the group stays on its own queue."""
+    await site.login_as(SUPER)
+    own_queue = {**SETTINGS_FORM, "dispatch_kind": "openplanner_queue"}
+    assert (await save_settings(site, own_queue)).status_code == 303
+
+    refused = await save_settings(site, SETTINGS_FORM)
+
+    assert refused.status_code == 422
+    assert '<a href="#dispatch_kind">Deze organisatie heeft geen koppeling' in refused.text
+    after = (await site.client.get(f"{GROUP}/settings")).text
+    assert '<option value="openplanner_queue" selected' in after
+
+
 @pytest.mark.parametrize(
     ("kind", "minutes", "error"),
     [

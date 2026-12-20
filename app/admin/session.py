@@ -249,8 +249,8 @@ def _sid(request: Request) -> str | None:
 
 
 LIVE_POLL_HEADER = "x-live-poll"
-"""Request header the page scripts set on their automatic polls (``live-region.js``,
-``update-progress.js``): such a request is no sign of activity. A client that forges it only
+"""Request header the page scripts set on their automatic polls (``live-region.js``):
+such a request is no sign of activity. A client that forges it only
 stops its own session from being kept alive."""
 
 

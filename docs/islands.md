@@ -21,8 +21,7 @@ second, simpler net. Neither can prove that a script is safe, only catch the usu
   name) is never trusted.
 - The browser only ever receives what the person may see: scope filtering and suppression are on
   the server; nothing hidden is sent and hidden again.
-- Live updates use the one mechanism `live-region.js` (`update-progress.js` still polls on its own
-  until ADR 0072 step 2 moves it); focus is never lost; a change is announced in
+- Live updates use the one mechanism `live-region.js` (ADR 0072 step 2 moved the updates page onto it); focus is never lost; a change is announced in
   a polite live region and never by moving focus.
 - WCAG 2.2 AA: keyboard path for everything a pointer does, no hover-only content, targets of at
   least 24 × 24 px, `prefers-reduced-motion` and `forced-colors` honoured.
@@ -83,21 +82,11 @@ subresource integrity (entry below).
 - **Live regions:** the region's own `[data-live-announce]`, or the element named in `data-announce`.
 - **Without the script:** the page shows the state it loaded with and offers a *Refresh* link.
 - **Used by:** the participant's waiting page, the own queue, a claimed booking, the agenda day view,
-  the overview alerts, the wallboard (ADR 0117 step 13).
+  the overview alerts, the wallboard (ADR 0117 step 13), the open update request's steps on the updates
+  page (ADR 0048, ADR 0072 step 2: every 5 s, fixed, `PROGRESS_POLL_SECONDS`).
 - **Open (ADR 0118 step 3):** the stale marker, the pause control and announce-on-change are built for the
   wallboard only (they act on regions that opt in); the other pages adopt them, and the tests of the
   mechanism itself, in that step.
-
-### `update-progress.js`
-
-- **ADR:** 0048; ADR 0072 step 2 plans to move it onto `live-region.js`.
-- **Server renders:** `[data-update-progress]` with the host updater's steps and a poll URL, and
-  `[data-update-announce]`.
-- **Does:** every 5 seconds asks the poll URL, replaces the list when the updater reported something,
-  announces the new status line, moves focus that was inside the replaced part to the card's heading,
-  keeps asking while the web container restarts, and stops when the request ended or the session ended.
-- **Keyboard:** none of its own.
-- **Without the script:** the steps as loaded, with a *Refresh status* link.
 
 ### `calendar.js`
 
