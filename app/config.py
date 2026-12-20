@@ -157,6 +157,12 @@ class _SecretFiles(PydanticBaseSettingsSource):
         return values
 
 
+CALL_PAGE_HELD = (
+    "EMBEDDED_CALL_ENABLED needs EMBEDDED_CALL_PRODUCTION_ALLOWED in production (ADR 0123 point 18)"
+)
+"""The hold of ADR 0123 point 18, in the start-up check's words."""
+
+
 @dataclass(frozen=True)
 class ProductionProblem:
     """One reason production refuses to start, with a stable code for the portal's text.
@@ -481,6 +487,10 @@ class Settings(BaseSettings):
     # conditions of its point 18 are met; the connect values are how long and how often the page
     # tries before it says it cannot connect. Class C, platform.
     embedded_call_enabled: bool = False
+    # Class B (ADR 0123 point 18): the host's record that the conditions of point 18 are met (the
+    # supplier's answers, the DPIA, the accessibility pass, the guest's messaging risk). In
+    # production the switch above stays off without it, from the environment or the portal.
+    embedded_call_production_allowed: bool = False
     embedded_call_connect_seconds: int = Field(default=30, ge=10, le=90)
     embedded_call_connect_attempts: int = Field(default=3, ge=1, le=5)
     # ADR 0123 point 6: guest tokens one booking may ask for in an hour (step 4a). Class C.
@@ -501,6 +511,11 @@ class Settings(BaseSettings):
     # Without a login for this many days, a person is marked dormant in the staff list
     # (class D, organisation; one value for every organisation until the portal stores it).
     staff_dormant_after_days: int = Field(default=90, ge=14, le=365)
+    # ADR 0046 point 9b: suspend a person who has not logged in for this many days, before the
+    # retention erases the record (class D, organisation). On unless an organisation switches
+    # it off.
+    staff_auto_suspend_enabled: bool = True
+    staff_auto_suspend_after_days: int = Field(default=180, ge=30, le=730)
     admin_timezone: str = "Europe/Amsterdam"
     oidc_discovery_url: str | None = None
     # The issuer the discovery document and every ID token must carry, compared exactly. Empty:
@@ -656,6 +671,10 @@ class Settings(BaseSettings):
     app_image_digest: str = Field(default="", pattern=r"^(sha256:[0-9a-f]{64})?$")
     update_repository: str | None = None
     update_check_token: SecretStr | None = None
+    # ADR 0116 point 11 (class B, tied to the host's network): where a host without GitHub reads
+    # the release index of the bundle it was given: an https address or a file on the worker's
+    # volume (``file:///app/data/release-index.json``). Empty: the releases of UPDATE_REPOSITORY.
+    update_index_url: str | None = None
     # ADR 0059, 0065: UPDATE_CHANNEL (class C) says whether release candidates are offered too;
     # UPDATE_AUTO_APPLY (C) lets the worker request an update itself. The superuser sets both
     # in the portal; here they are the code defaults and, when set, the environment lock.
@@ -681,6 +700,10 @@ class Settings(BaseSettings):
     # host restart) otherwise blocks every later request for ever. An update takes minutes;
     # the updater's own health wait is 5 minutes.
     update_stalled_minutes: int = Field(default=120, ge=15, le=1440)
+    # Long data migrations (ADR 0116 point 8, class C): rows per batch under the write lock, and
+    # how long a failed step waits before the worker tries it again.
+    data_migration_batch_rows: int = Field(default=500, ge=50, le=10000)
+    data_migration_retry_minutes: int = Field(default=15, ge=1, le=1440)
 
     # Maintenance mode (ADR 0038). MAINTENANCE_MODE (class B, deployment: needed while the
     # database is unavailable or being restored) switches it on from the environment; the
@@ -808,6 +831,8 @@ class Settings(BaseSettings):
             and not (self.smtp_starttls or self.smtp_implicit_tls)
         ):
             return "SMTP_USERNAME needs SMTP_STARTTLS or SMTP_TLS"
+        if self.environment == "prod" and self.call_page_held:
+            return CALL_PAGE_HELD
         return None
 
     @field_validator("rate_limit_storage_uri")
@@ -917,6 +942,12 @@ class Settings(BaseSettings):
             "SESSION_SECRET",
             "SESSION_SECRET is required in production",
         )
+        check(
+            self.call_page_held,
+            "embedded_call_held",
+            "EMBEDDED_CALL_PRODUCTION_ALLOWED",
+            CALL_PAGE_HELD,
+        )
         for name in type(self).model_fields:
             value = getattr(self, name)
             check(
@@ -993,6 +1024,27 @@ class Settings(BaseSettings):
         return bool(self.smtp_host) and not (self.smtp_starttls or self.smtp_implicit_tls)
 
     @property
+    def call_page_held(self) -> bool:
+        """Whether the call page is switched on without the host's record of ADR 0123 point 18.
+
+        Production refuses it, at start and when the portal saves it; elsewhere *System status*
+        lists it with what production refuses.
+        """
+        return self.embedded_call_enabled and not self.embedded_call_production_allowed
+
+    @property
+    def held_portal_values(self) -> dict[str, frozenset[object]]:
+        """Return the portal values this installation holds back, by key.
+
+        In production the call page's switch, stored in the portal, does not apply without the
+        host's record of ADR 0123 point 18: that one value is ignored and flagged, and every
+        other portal value still applies.
+        """
+        if self.environment == "prod" and not self.embedded_call_production_allowed:
+            return {"embedded_call_enabled": frozenset({True})}
+        return {}
+
+    @property
     def smtp_plaintext_allowed(self) -> bool:
         """Whether mail without TLS may go out: outside production, or by the host's decision.
 
@@ -1030,6 +1082,18 @@ class Settings(BaseSettings):
         ):
             raise ValueError("UPDATE_REPOSITORY must be owner/name")
         return value
+
+    @field_validator("update_index_url")
+    @classmethod
+    def _index_is_https_or_a_file(cls, value: str | None) -> str | None:
+        """Accept an https address or an absolute ``file:///`` path without ``..``."""
+        if not value:
+            return None
+        if value.startswith("https://") and len(value) > len("https://"):
+            return value
+        if value.startswith("file:///") and ".." not in value.split("/"):
+            return value
+        raise ValueError("UPDATE_INDEX_URL must be an https:// address or a file:/// path")
 
     @field_validator("keycloak_admin_url")
     @classmethod

@@ -54,6 +54,36 @@ HOST_ACTOR = "host"
 NOTES_CHARS = 4000
 """How much of a release's notes is kept, as plain text (ADR 0067 point 3)."""
 
+_LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
+_PULL = re.compile(r"https://github\.com/[^/\s]+/[^/\s]+/pull/(\d+)")
+_BY = re.compile(r"\s+by\s+@[\w\[\]-]+(?=\s+in\s+\(#\d+\)\s*$)")
+_HEADING = re.compile(r"^#+\s*|\*\*")
+
+
+def plain_notes(body: str) -> str:
+    """Reduce GitHub's generated notes to the PR titles and numbers, one per line.
+
+    ``* feat(x): title by @user in https://github.com/o/r/pull/12`` becomes
+    ``feat(x): title (#12)``; headings, the "Full Changelog" line, links and authors go.
+    Anything else is kept as its plain text. At most ``NOTES_CHARS``.
+    """
+    lines = []
+    for raw in body.splitlines():
+        text = raw.strip()
+        if not text or text.lower().startswith("**full changelog"):
+            continue
+        text = _HEADING.sub("", text).strip()
+        if text.lower() == "what's changed":
+            continue
+        text = text.lstrip("*- ").strip()
+        text = _PULL.sub(r"(#\1)", text)
+        text = _BY.sub("", text).replace(" in (#", " (#")
+        text = _LINK.sub(r"\1", text)
+        if text:
+            lines.append(text)
+    return "\n".join(lines)[:NOTES_CHARS]
+
+
 HISTORY_ACTIONS = frozenset({"system.update", VERSION_ACTION})
 """The audit actions the updates page shows as its history (ADR 0067 point 5)."""
 
@@ -645,3 +675,13 @@ def recent_outcome(history: Sequence[UpdateRequest], now: datetime) -> UpdateReq
     if latest is None or latest.finished_at is None or now >= latest.finished_at + OUTCOME_SHOWN:
         return None
     return latest
+
+
+def parse_moment(raw: object) -> datetime | None:
+    """Parse a release's publication time (RFC 3339, ``Z``); ``None`` when absent or odd."""
+    if not isinstance(raw, str):
+        return None
+    try:
+        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None

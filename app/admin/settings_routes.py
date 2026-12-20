@@ -67,7 +67,7 @@ from app.admin.address_view import address_view
 from app.admin.authz import AdminContext, RequirePermission, can_function
 from app.admin.backup_view import backup_view
 from app.admin.configuration_view import DOCUMENT_KEY, document_block
-from app.admin.forms import CODE_MESSAGES, done_message, raise_refusal, read_form, redirect_done
+from app.admin.forms import done_message, raise_refusal, read_form, redirect_done, refusal_message
 from app.admin.identity_view import identity_view
 from app.admin.load_view import load_view
 from app.admin.pages import Locale, SameOrigin, admin_moment
@@ -172,6 +172,7 @@ class SettingRow:
     expires: bool = False
     error: str | None = None
     secret: bool = False
+    secret_set: bool = False
     adoptable: bool = False
     adopted: bool = False
     boolean: bool = False
@@ -487,7 +488,7 @@ async def render_tab(
     errors = {}
     if refusal is not None:
         key, error = refusal
-        errors[key] = _(CODE_MESSAGES.get(error.code, "error.invalid_request"))
+        errors[key] = _(refusal_message(key, error))
     values: dict[str, object] = {
         "refused": live.refused,
         "done": done_message(request, locale.gettext),
@@ -751,6 +752,7 @@ def setting_row_for(
         expires=state.spec.key == LOG_LEVEL,
         error=error,
         secret=state.spec.secret,
+        secret_set=state.spec.secret and state.is_set,
         adoptable=manage and editable(state.spec) and state.locked and state.spec.key not in stored,
         adopted=state.locked and state.spec.key in stored,
         boolean=state.spec.kind is Kind.BOOL,

@@ -222,6 +222,22 @@ async def test_a_storage_event_explains_itself_to_the_superuser_only(site: Site)
     assert "free_space_low" not in hidden
 
 
+async def test_an_event_of_the_register_reads_in_the_language_of_the_reader(site: Site) -> None:
+    # ADR 0103 step 5: the audit page renders the register through app/i18n, never a code.
+    async with site_uow(site).locked() as tx:
+        await tx.add_audit_event(
+            AuditEvent(NOW, "sub-super", "idp.created", Outcome.SUCCESS, "", "demo")
+        )
+
+    await site.login_as(SUPER)
+    dutch = (await site.client.get("/admin/audit")).text
+    english = (await site.client.get("/admin/audit?lang=en")).text
+
+    assert "Identiteitsprovider toegevoegd" in dutch
+    assert "Identity provider added" in english
+    assert "idp.created" not in dutch
+
+
 async def test_a_security_event_explains_itself_to_the_superuser_only(site: Site) -> None:
     # ADR 0034, AU-4: rejected webhooks are global, with the number held back.
     async with site_uow(site).locked() as tx:

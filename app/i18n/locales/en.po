@@ -338,6 +338,21 @@ msgstr "hh:mm"
 msgid "form.optional"
 msgstr "(optional)"
 
+msgid "form.secret.set"
+msgstr "Set"
+
+msgid "form.secret.not_set"
+msgstr "Not set"
+
+msgid "form.secret.set_note"
+msgstr "Never shown."
+
+msgid "form.secret.replace"
+msgstr "Replace"
+
+msgid "form.secret.new"
+msgstr "New {label}"
+
 msgid "form.honeypot"
 msgstr "Leave this field empty"
 
@@ -3110,9 +3125,6 @@ msgstr "Password"
 msgid "admin.channels.smtp_password_hint"
 msgstr "Needed when you enter a username. The password is stored encrypted and never shown again."
 
-msgid "admin.channels.secret_hint_set"
-msgstr "A secret is stored. Leave this field empty to keep it, or enter a new one to replace it."
-
 msgid "admin.channels.sender_address"
 msgstr "Sender address"
 
@@ -4470,6 +4482,36 @@ msgstr "Integrations"
 
 msgid "admin.updates.history"
 msgstr "History"
+
+msgid "admin.updates.data.heading"
+msgstr "Data migrations"
+
+msgid "admin.updates.data.lead"
+msgstr "After an update the worker finishes these data steps in the background, in small batches. A later update that builds on one waits until it is done."
+
+msgid "admin.updates.data.name"
+msgstr "Step"
+
+msgid "admin.updates.data.state"
+msgstr "State"
+
+msgid "admin.updates.data.progress"
+msgstr "Progress"
+
+msgid "admin.updates.data.state.pending"
+msgstr "Running"
+
+msgid "admin.updates.data.state.failed"
+msgstr "Failed, tried again automatically"
+
+msgid "admin.updates.data.count"
+msgstr "{done} of {total} rows ({percent} %)"
+
+msgid "admin.updates.data.count_unknown"
+msgstr "{done} rows so far"
+
+msgid "admin.updates.data.error"
+msgstr "Last error: {code}"
 
 msgid "admin.updates.versions"
 msgstr "From → to"
@@ -6511,6 +6553,9 @@ msgstr "the rc update channel is not allowed in production: production follows r
 msgid "admin.settings.problem.update_auto_apply"
 msgstr "automatic updates need an update window in production: without one, a superuser starts every update."
 
+msgid "admin.settings.problem.embedded_call_held"
+msgstr "the call in the organisation's own page is on, but the host has not recorded with EMBEDDED_CALL_PRODUCTION_ALLOWED that the conditions for production use are met."
+
 msgid "authz.permission.settings_platform_view"
 msgstr "View system status and advanced settings"
 
@@ -6793,6 +6838,12 @@ msgstr "Minutes between two version checks"
 msgid "settings.field.update_stalled_minutes.label"
 msgstr "Minutes before a silent update is ended"
 
+msgid "settings.field.data_migration_batch_rows.label"
+msgstr "Rows per data migration batch"
+
+msgid "settings.field.data_migration_retry_minutes.label"
+msgstr "Minutes before a failed data migration is retried"
+
 msgid "settings.field.update_line.label"
 msgstr "Follow one minor only (X.Y)"
 
@@ -6810,6 +6861,12 @@ msgstr "Show \"Appointments via OpenPlanner\" at the bottom"
 
 msgid "settings.field.staff_dormant_after_days.label"
 msgstr "Staff member dormant after (days)"
+
+msgid "settings.field.staff_auto_suspend_enabled.label"
+msgstr "Suspend staff automatically after a long absence"
+
+msgid "settings.field.staff_auto_suspend_after_days.label"
+msgstr "Suspend automatically after (days without a login)"
 
 msgid "settings.field.shortfall_horizon_days.label"
 msgstr "Shortfall look-ahead (days)"
@@ -6897,6 +6954,9 @@ msgstr "This value is outside the portal bounds."
 
 msgid "admin.form.error.setting_combination"
 msgstr "This value contradicts another setting (for example critical storage not below low storage)."
+
+msgid "admin.form.error.embedded_call_production_hold"
+msgstr "In production this switch stays off until the host records with EMBEDDED_CALL_PRODUCTION_ALLOWED that the conditions for production use are met."
 
 msgid "admin.form.error.setting_expiry"
 msgstr "Enter the hours after which the log level falls back: 1 to 24."
@@ -7210,9 +7270,6 @@ msgstr "Not given"
 msgid "admin.booking.contact_deleted"
 msgstr "The personal data of this booking have been deleted."
 
-msgid "admin.settings.secret_hint"
-msgstr "Leave empty to keep the current value; it is never shown."
-
 msgid "admin.settings.adopt"
 msgstr "Manage this here from now on"
 
@@ -7454,6 +7511,27 @@ msgstr "Failed"
 
 msgid "admin.booking.retry"
 msgstr "Try again"
+
+msgid "admin.booking.gap.not_a_video_call"
+msgstr "This appointment belongs to a service without a video call: no meeting is made."
+
+msgid "admin.booking.gap.no_video_host"
+msgstr "There is no meeting because this group has no Webex host. Enter the Webex host (email address) in the group's integration, then plan the task below again."
+
+msgid "admin.booking.gap.no_provider"
+msgstr "There is no meeting because there is no Webex connection to make it with: the organisation has none of its own and the installation has no Service App. Set up one of them and plan the task below again."
+
+msgid "admin.booking.gap.job_pending"
+msgstr "The meeting is being made; the task below is planned or running."
+
+msgid "admin.booking.gap.job_failed"
+msgstr "The task that makes the meeting failed. Its reason is on the task below; fix that and use Try again there."
+
+msgid "admin.booking.gap.job_done_without_meeting"
+msgstr "The task that makes the meeting finished, but the appointment has no meeting. Run the check on Integrations and plan the task again."
+
+msgid "admin.booking.gap.no_job"
+msgstr "There is no meeting and no task to make it. Plan the task again."
 
 msgid "admin.booking.no_jobs"
 msgstr "There are no jobs for this booking."
@@ -13008,6 +13086,123 @@ msgstr "Skills and capacity"
 msgid "admin.skills_capacity.lead"
 msgstr "Skills decide who may pick up a request; capacity pools decide where the time comes from. You manage both here."
 
+msgid "admin.skills_capacity.see_chain"
+msgstr "See how it fits together"
+
+msgid "admin.chain.title"
+msgstr "How it fits together"
+
+msgid "admin.chain.lead"
+msgstr "Per service: which flows exist, which pool each draws on, which skills it needs and what the contact center receives. This page shows what is set up and prescribes no set-up."
+
+msgid "admin.chain.back"
+msgstr "Back to skills and capacity"
+
+msgid "admin.chain.sent.heading"
+msgstr "What a contact center receives"
+
+msgid "admin.chain.sent.lead"
+msgstr "For a flow that goes to the contact center, the platform gets these flow variables to route on. What it does with them is the organisation's own choice in its flow there."
+
+msgid "admin.chain.sent.group"
+msgstr "The service's routing value: what the platform's flow uses to choose the queue."
+
+msgid "admin.chain.sent.skills"
+msgstr "The contact-center codes of the skills the booking needs, sorted and comma-separated. All of them are needed at once (and, not or). Absent when no skill is needed."
+
+msgid "admin.chain.sent.interaction"
+msgstr "The kind of contact (telephone, in person, none). Sent only for a kind other than video."
+
+msgid "admin.chain.sent.mapped_term"
+msgstr "Mapped variables"
+
+msgid "admin.chain.sent.mapped"
+msgstr "The variables the service itself maps to subjects and preferences (language, channel), with the value per code."
+
+msgid "admin.chain.routing_value"
+msgstr "Routing value (openplannerGroup):"
+
+msgid "admin.chain.table"
+msgstr "Flows of {service}"
+
+msgid "admin.chain.col.flow"
+msgstr "Flow"
+
+msgid "admin.chain.col.reached"
+msgstr "Reached by"
+
+msgid "admin.chain.col.pool"
+msgstr "Pool"
+
+msgid "admin.chain.col.needs"
+msgstr "Needs"
+
+msgid "admin.chain.col.goes_to"
+msgstr "Goes to"
+
+msgid "admin.chain.col.received"
+msgstr "What the contact center receives"
+
+msgid "admin.chain.col.open"
+msgstr "Open points"
+
+msgid "admin.chain.none"
+msgstr "None"
+
+msgid "admin.chain.no_skills"
+msgstr "No skills"
+
+msgid "admin.chain.subject_adds"
+msgstr "Subject {subject} adds: {skills}"
+
+msgid "admin.chain.subject_sends"
+msgstr "Subject {subject}:"
+
+msgid "admin.chain.not_sent"
+msgstr "not sent"
+
+msgid "admin.chain.own_queue"
+msgstr "Nothing: the work stays in the own queue"
+
+msgid "admin.chain.nothing_open"
+msgstr "Nothing open"
+
+msgid "admin.chain.no_flows"
+msgstr "This service has no flow yet."
+
+msgid "admin.chain.mappings"
+msgstr "Mapped variables"
+
+msgid "admin.chain.no_values"
+msgstr "no values"
+
+msgid "admin.chain.no_services"
+msgstr "You see no services of this organisation."
+
+msgid "admin.chain.unused.heading"
+msgstr "Not used by a flow"
+
+msgid "admin.chain.unused.lead"
+msgstr "This is not an error: a skill or pool may be ready for later, or for a flow of a service you do not see."
+
+msgid "admin.chain.unused.skills"
+msgstr "Skills"
+
+msgid "admin.chain.unused.pools"
+msgstr "Pools"
+
+msgid "admin.chain.unused.none"
+msgstr "None"
+
+msgid "admin.chain.hint.skill_unmapped"
+msgstr "Skill {skill} has no contact-center code."
+
+msgid "admin.chain.hint.pool_lacks_skill"
+msgstr "The pool does not guarantee {skill}."
+
+msgid "admin.chain.hint.no_pool"
+msgstr "The flow has no pool."
+
 msgid "admin.skills_capacity.back"
 msgstr "Back to skills and capacity"
 
@@ -15221,7 +15416,7 @@ msgid "admin.webex.client_secret"
 msgstr "Client secret"
 
 msgid "admin.webex.client_secret_hint"
-msgstr "Needed for a new connection and for another client ID or host. Otherwise an empty field keeps the stored value."
+msgstr "Needed for a new connection and for another client ID or host. Otherwise the stored value stays when you leave this empty."
 
 msgid "admin.webex.refresh_token"
 msgstr "Refresh token"
@@ -15423,6 +15618,66 @@ msgstr "The connection lacks the client secret or the refresh token, so OpenPlan
 
 msgid "admin.provisioning.problem.unreadable"
 msgstr "The contact center could not be read ({error}). It needs cjp:config_read and the Contact Center admin role."
+
+msgid "admin.staff.export"
+msgstr "Download as CSV (for an access review)"
+
+msgid "admin.staff.export.refused.too_many"
+msgstr "There are too many staff members for one file. Narrow the list with a filter and try again."
+
+msgid "admin.staff.export.column.name"
+msgstr "Name"
+
+msgid "admin.staff.export.column.email"
+msgstr "Email address"
+
+msgid "admin.staff.export.column.status"
+msgstr "Status"
+
+msgid "admin.staff.export.column.provider"
+msgstr "Identity provider"
+
+msgid "admin.staff.export.column.role"
+msgstr "Role"
+
+msgid "admin.staff.export.column.organisation"
+msgstr "Organisation"
+
+msgid "admin.staff.export.column.group"
+msgstr "Group"
+
+msgid "admin.staff.export.column.first_login"
+msgstr "First login"
+
+msgid "admin.staff.export.column.last_login"
+msgstr "Last login"
+
+msgid "admin.staff.export.column.last_seen"
+msgstr "Last seen"
+
+msgid "admin.staff.export.column.dormant"
+msgstr "Dormant"
+
+msgid "admin.staff.export.column.unrecognised"
+msgstr "Rights not recognised (count)"
+
+msgid "admin.staff.export.status.active"
+msgstr "Active"
+
+msgid "admin.staff.export.status.suspended"
+msgstr "Suspended"
+
+msgid "admin.staff.export.status.erased"
+msgstr "Erased"
+
+msgid "admin.staff.export.yes"
+msgstr "Yes"
+
+msgid "admin.staff.export.no"
+msgstr "No"
+
+msgid "audit.event.staff_exported"
+msgstr "Staff list exported"
 
 msgid "admin.settings.tab.proxy"
 msgstr "Proxy"
@@ -15639,3 +15894,177 @@ msgstr "No lines from the proxy yet. A proxy from before this release, or one wi
 
 msgid "settings.field.proxy_log_lines_shown.label"
 msgstr "Number of the proxy's lines on System status"
+
+# ADR 0103 step 5: the portal's label of every registered event that is not a right,
+# an API scope or an older audit.event key.
+
+msgid "log.event.proxy.line"
+msgstr "Proxy log line"
+
+msgid "log.event.proxy.security"
+msgstr "Proxy security notice"
+
+msgid "log.event.alert.delivery_failed"
+msgstr "Alert not delivered"
+
+msgid "log.event.webhook.subscription_gap"
+msgstr "Gap in the webhook subscription"
+
+msgid "log.event.webhook.organisation_registered"
+msgstr "Webhooks registered"
+
+msgid "log.event.webhook.previous_secrets_removed"
+msgstr "Previous webhook secrets removed"
+
+msgid "log.event.webhook.previous_secrets_failed"
+msgstr "Removing previous webhook secrets failed"
+
+msgid "log.event.webhook.refusal_alert"
+msgstr "Many refused webhook deliveries"
+
+msgid "log.event.agent_api.invalid_request"
+msgstr "Machine API: invalid request"
+
+msgid "log.event.agent_api.refused"
+msgstr "Machine API: caller refused"
+
+msgid "log.event.idp.discovery_failed"
+msgstr "Identity provider discovery failed"
+
+msgid "log.event.idp.discovery_refused"
+msgstr "Identity provider address refused"
+
+msgid "log.event.oidc.discovery_failed"
+msgstr "Login provider discovery failed"
+
+msgid "log.event.oidc.invalid_token"
+msgstr "Login: ID token refused"
+
+msgid "log.event.oidc.issuer_mismatch"
+msgstr "Login: issuer does not match"
+
+msgid "log.event.oidc.mfa_missing"
+msgstr "Login: no second factor shown"
+
+msgid "log.event.oidc.no_role"
+msgstr "Login: no known role"
+
+msgid "log.event.oidc.no_scope"
+msgstr "Login: role without organisation or group"
+
+msgid "log.event.oidc.subject_refused"
+msgstr "Login: subject refused"
+
+msgid "log.event.oidc.response_issuer_mismatch"
+msgstr "Login: answer from another issuer"
+
+msgid "log.event.oidc.token_exchange_failed"
+msgstr "Login: token exchange failed"
+
+msgid "log.event.oidc.too_many_entitlements"
+msgstr "Login: too many entitlements"
+
+msgid "log.event.admin.login.mfa_missing"
+msgstr "Login refused: no second factor"
+
+msgid "log.event.settings.secret_file_readable"
+msgstr "Secret file readable by others"
+
+msgid "log.event.widget.origin_refused"
+msgstr "Widget: origin refused"
+
+msgid "log.event.booking_rows.rollup"
+msgstr "Old booking rows merged into daily counts"
+
+msgid "log.event.closure.retention_notice"
+msgstr "Closure near its maximum retention"
+
+msgid "log.event.group.erased"
+msgstr "Deleted group erased"
+
+msgid "log.event.idp.created"
+msgstr "Identity provider added"
+
+msgid "log.event.idp.deleted"
+msgstr "Identity provider deleted"
+
+msgid "log.event.idp.disabled"
+msgstr "Identity provider switched off"
+
+msgid "log.event.idp.enabled"
+msgstr "Identity provider switched on"
+
+msgid "log.event.idp.updated"
+msgstr "Identity provider changed"
+
+msgid "log.event.idp.key_rotated"
+msgstr "Identity provider secret replaced"
+
+msgid "log.event.idp.test_login"
+msgstr "Test login through an identity provider"
+
+msgid "log.event.idp.domain_check"
+msgstr "Login domain checked again"
+
+msgid "log.event.idp.domain_claimed"
+msgstr "Login domain claimed"
+
+msgid "log.event.idp.domain_failed"
+msgstr "Login domain: TXT record not found"
+
+msgid "log.event.idp.domain_removed"
+msgstr "Login domain removed"
+
+msgid "log.event.idp.domain_verified"
+msgstr "Login domain verified"
+
+msgid "log.event.dispatch.fallback"
+msgstr "Fallback to the own queue"
+
+msgid "log.event.integration.health"
+msgstr "Health of a connection changed"
+
+msgid "log.event.integration.webhooks_missing"
+msgstr "Task states the webhooks did not bring"
+
+msgid "log.event.logging.destination"
+msgstr "Log destination"
+
+msgid "log.event.public_address"
+msgstr "Public address check"
+
+msgid "log.event.chat.limit_reached"
+msgstr "Chat message ceiling reached"
+
+msgid "log.event.contact_center.held_twice"
+msgstr "Booking held by a task and the own queue"
+
+msgid "log.event.retention.sweep"
+msgstr "Retention sweep"
+
+msgid "log.event.simulator.event"
+msgstr "Simulated provider event played"
+
+msgid "log.event.simulator.prepare"
+msgstr "Simulated booking prepared"
+
+msgid "log.event.wallboard.session_started"
+msgstr "Display screen opened"
+
+msgid "log.event.wallboard.session_refused"
+msgstr "Display screen refused"
+
+msgid "log.event.queue.not_picked_up"
+msgstr "Booking not picked up"
+
+msgid "log.event.booking.details_corrected"
+msgstr "Participant corrected details"
+
+msgid "log.event.system.version"
+msgstr "Running version changed"
+
+msgid "log.event.tls.certificate"
+msgstr "Certificate check"
+
+msgid "log.event.staff.suspended_inactive"
+msgstr "Staff suspended after a long absence"

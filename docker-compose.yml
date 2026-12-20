@@ -400,7 +400,8 @@ networks:
       config:
         - subnet: 172.31.240.0/28
           # Fixed addresses below .8: the proxy .2, web .3, the bundled identity provider .4
-          # (ADR 0125 step 2; .5 is Pebble's in scripts/check-proxy.sh). Dynamic ones (the worker)
+          # (ADR 0125 step 2; .5 is Pebble's and .6 the identity provider stand-in's of pass 3 in
+          # scripts/check-proxy.sh). Dynamic ones (the worker)
           # come from the upper half, so no container is ever handed a fixed one while its owner
           # is down.
           ip_range: 172.31.240.8/29

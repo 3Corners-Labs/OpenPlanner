@@ -2129,6 +2129,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         optional=True,
     ),
     S(
+        "update_index_url",
+        K.STRING,
+        None,
+        _B,
+        T.UPDATES,
+        "Where a host without GitHub reads the release index of its bundle (ADR 0116 point 11): "
+        "an `https://` address or a `file:///` path on the worker's volume. Empty: the releases "
+        "of `UPDATE_REPOSITORY`. Tied to the host's network, so not in the portal.",
+        optional=True,
+    ),
+    S(
         "update_check_token",
         K.SECRET,
         None,
@@ -2201,6 +2212,28 @@ REGISTRY: tuple[SettingSpec, ...] = (
         minimum=15,
         maximum=1440,
     ),
+    S(
+        "data_migration_batch_rows",
+        K.INT,
+        500,
+        _C,
+        T.UPDATES,
+        "Rows a long data migration handles in one batch under the write lock (ADR 0116 point "
+        "8); a smaller batch holds the lock for a shorter time and takes more rounds.",
+        minimum=50,
+        maximum=10000,
+    ),
+    S(
+        "data_migration_retry_minutes",
+        K.INT,
+        15,
+        _C,
+        T.UPDATES,
+        "Minutes a failed data migration waits before the worker tries its next batch again "
+        "(ADR 0116 point 8).",
+        minimum=1,
+        maximum=1440,
+    ),
     # D. Organisation: the value per organisation; the superuser's or the environment's value
     # is the default for organisations without one.
     S(
@@ -2238,6 +2271,26 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Days without a login after which a person is marked dormant in the staff list (ADR 0046).",
         minimum=14,
         maximum=365,
+    ),
+    S(
+        "staff_auto_suspend_enabled",
+        K.BOOL,
+        True,
+        _D,
+        T.STAFF,
+        "Whether the portal suspends a person of this organisation who has not logged in for the "
+        "period below, before their record is erased (ADR 0046 point 9b). On by default.",
+    ),
+    S(
+        "staff_auto_suspend_after_days",
+        K.INT,
+        180,
+        _D,
+        T.STAFF,
+        "Days without a login after which a person is suspended automatically; keep it below the "
+        "retention of staff records (ADR 0046 point 9b).",
+        minimum=30,
+        maximum=730,
     ),
     S(
         "shortfall_horizon_days",
@@ -2675,6 +2728,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Whether groups on this installation may let participants join the call in the "
         "organisation's own page instead of the Webex app; off until the conditions of "
         "ADR 0123 point 18 are met.",
+    ),
+    S(
+        "embedded_call_production_allowed",
+        K.BOOL,
+        False,
+        _B,
+        T.WEBEX,
+        "The host's record that the conditions of ADR 0123 point 18 are met; in production "
+        "EMBEDDED_CALL_ENABLED stays off without it, and saving it in the portal is refused. "
+        "Never in the portal.",
     ),
     S(
         "embedded_call_connect_seconds",

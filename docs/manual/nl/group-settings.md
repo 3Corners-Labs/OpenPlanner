@@ -436,8 +436,9 @@ tenzij u hieronder een andere weg toestaat. Het medewerkersdeel verandert niet: 
 openen de vergadering vanuit de taak, zoals altijd.
 
 De derde keuze is alleen te kiezen als de beheerder van de installatie de gesprekspagina heeft
-aangezet (de platforminstelling *embedded_call_enabled*), en pas nadat de controle van de Service
-App op **Koppelingen** een gast bij het videoplatform heeft kunnen aanmaken (de gastrechten van de
+aangezet (de platforminstelling *embedded_call_enabled*; op een productie-installatie kan dat pas
+nadat de host heeft vastgelegd dat aan de voorwaarden voor productiegebruik is voldaan), en pas
+nadat de controle van de Service App op **Koppelingen** een gast bij het videoplatform heeft kunnen aanmaken (de gastrechten van de
 Service App). Dat is nodig voor het hele team: zonder die rechten kan geen deelnemer meedoen. Staat
 de platforminstelling later uit, dan blijft uw keuze staan, maar de deelnemers van dit team worden
 dan voorlopig doorgestuurd naar Webex, direct in de browser. De teksten in de bevestiging, op de pagina voor het gesprek en op de proefgesprekpagina

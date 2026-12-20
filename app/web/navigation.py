@@ -483,6 +483,9 @@ OBJECTS = (
                         Permission.ORGANISATION_VIEW,
                         "tasks",
                         (
+                            # ADR 0121 step 4d: the read-only overview of how skills, pools and
+                            # flows fit together, a sub-page of the same tab.
+                            f"{_ORGANISATION}/skills/chain",
                             f"{_ORGANISATION}/skills/{{skill_id}}",
                             f"{_ORGANISATION}/skills/{{skill_id}}/archive",
                             f"{_ORGANISATION}/capacity/{{pool_id}}",

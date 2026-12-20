@@ -164,6 +164,8 @@ SETTING_LABELS: dict[str, str] = {
     "update_auto_apply": "settings.field.update_auto_apply.label",
     "update_check_minutes": "settings.field.update_check_minutes.label",
     "update_stalled_minutes": "settings.field.update_stalled_minutes.label",
+    "data_migration_batch_rows": "settings.field.data_migration_batch_rows.label",
+    "data_migration_retry_minutes": "settings.field.data_migration_retry_minutes.label",
     "update_line": "settings.field.update_line.label",
     "update_window": "settings.field.update_window.label",
     "update_check_token": "settings.field.update_check_token.label",  # nosec B105 - an i18n key
@@ -171,6 +173,8 @@ SETTING_LABELS: dict[str, str] = {
     "admin_timezone": "settings.field.admin_timezone.label",
     "product_footer": "settings.field.product_footer.label",
     "staff_dormant_after_days": "settings.field.staff_dormant_after_days.label",
+    "staff_auto_suspend_enabled": "settings.field.staff_auto_suspend_enabled.label",
+    "staff_auto_suspend_after_days": "settings.field.staff_auto_suspend_after_days.label",
     "shortfall_horizon_days": "settings.field.shortfall_horizon_days.label",
     "treatment_buffer_minutes": "settings.field.treatment_buffer_minutes.label",
     "assignment_start_lease_minutes": "settings.field.assignment_start_lease_minutes.label",
@@ -280,6 +284,7 @@ PROBLEM_LABELS: dict[str, str] = {
     "oidc_incomplete": "admin.settings.problem.oidc_incomplete",
     "update_channel": "admin.settings.problem.update_channel",
     "update_auto_apply": "admin.settings.problem.update_auto_apply",
+    "embedded_call_held": "admin.settings.problem.embedded_call_held",
 }
 """What production would refuse, by the code of ``Settings.production_problems``."""
 

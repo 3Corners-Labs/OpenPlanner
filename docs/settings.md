@@ -90,6 +90,8 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `WEBHOOK_SOURCE_NETWORKS_REQUIRED` | bool | `false` | Whether an inbound webhook address without allowed networks refuses every call. Class B because whether a list is mandatory is a protection, and a protection is not switched off from the portal (ADR 0124 point 3). |
 | `OIDC_CLAIM_MODE` | enum | `legacy` | Where rights come from: legacy (three claims), shadow (compare), entitlements (ADR 0049); moving back to legacy weakens a protection, so env only. |
 | `SMTP_PLAINTEXT_RELAY_ALLOWED` | bool | `false` | Allow mail without TLS in production, for a relay on a trusted network (ADR 0091); otherwise saving it is refused and System status reports it. Never in the portal. |
+| `UPDATE_INDEX_URL` | string | — | Where a host without GitHub reads the release index of its bundle (ADR 0116 point 11): an `https://` address or a `file:///` path on the worker's volume. Empty: the releases of `UPDATE_REPOSITORY`. Tied to the host's network, so not in the portal. |
+| `EMBEDDED_CALL_PRODUCTION_ALLOWED` | bool | `false` | The host's record that the conditions of ADR 0123 point 18 are met; in production EMBEDDED_CALL_ENABLED stays off without it, and saving it in the portal is refused. Never in the portal. |
 
 ## C. Platform (portal, *Advanced settings*; lockable by env)
 
@@ -218,6 +220,8 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `UPDATE_WINDOW` | string | `""` | — | `settings.platform.manage` | When automatic updates happen, in `admin_timezone`: up to 7 ranges such as `mon 02:00-04:00, sat 01:00-05:00`, each at least 30 minutes (ADR 0116 point 9); empty is any time. A superuser's click is immediate. |
 | `UPDATE_CHECK_MINUTES` | int | `60` | 5–1440 | `settings.platform.manage` | Minutes between two release checks by the worker (ADR 0067); "Check now" on the updates page asks for one ahead of time. |
 | `UPDATE_STALLED_MINUTES` | int | `120` | 15–1440 | `settings.platform.manage` | Minutes a request the host updater claimed may stay silent (no step reported) before the application ends it as failed (`updater_stalled`), so it stops blocking later updates. |
+| `DATA_MIGRATION_BATCH_ROWS` | int | `500` | 50–10000 | `settings.platform.manage` | Rows a long data migration handles in one batch under the write lock (ADR 0116 point 8); a smaller batch holds the lock for a shorter time and takes more rounds. |
+| `DATA_MIGRATION_RETRY_MINUTES` | int | `15` | 1–1440 | `settings.platform.manage` | Minutes a failed data migration waits before the worker tries its next batch again (ADR 0116 point 8). |
 | `PLANNER_CHANGES_ALERT_PER_HOUR` | int | `50` | 5–1000 | `settings.platform.manage` | Changes by one planner per hour above which a system event warns (ADR 0044). |
 | `CONTACT_REVEALS_ALERT_PER_HOUR` | int | `20` | 5–500 | `settings.platform.manage` | Requests for participants' contact details by one person per hour above which a system event warns (ADR 0044 §2). |
 | `QUEUE_REFRESH_SECONDS` | int | `10` | 5–60 | `settings.platform.manage` | Seconds between two refreshes of the own queue, a claimed booking and the participant's waiting page (ADR 0072). |
@@ -268,6 +272,8 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `ADMIN_TIMEZONE` | string | `Europe/Amsterdam` | — | `settings.organisation.manage` | IANA time zone of the admin portal. |
 | `PRODUCT_FOOTER` | bool | `true` | — | `settings.organisation.manage` | "Appointments via OpenPlanner" with the product mark at the foot of the booking pages and in the HTML part of emails (ADR 0060 §6). |
 | `STAFF_DORMANT_AFTER_DAYS` | int | `90` | 14–365 | `settings.organisation.manage` | Days without a login after which a person is marked dormant in the staff list (ADR 0046). |
+| `STAFF_AUTO_SUSPEND_ENABLED` | bool | `true` | — | `settings.organisation.manage` | Whether the portal suspends a person of this organisation who has not logged in for the period below, before their record is erased (ADR 0046 point 9b). On by default. |
+| `STAFF_AUTO_SUSPEND_AFTER_DAYS` | int | `180` | 30–730 | `settings.organisation.manage` | Days without a login after which a person is suspended automatically; keep it below the retention of staff records (ADR 0046 point 9b). |
 | `SHORTFALL_HORIZON_DAYS` | int | `14` | 1–60 | `settings.organisation.manage` | Days ahead the shortfall notice on group pages and the dashboard looks (ADR 0044). |
 | `TREATMENT_BUFFER_MINUTES` | int | `0` | 0–120 | `settings.organisation.manage` | Wrap-up minutes added to every appointment of a shared capacity pool; read when an appointment is admitted and fixed into its commitment (ADR 0122). |
 | `ASSIGNMENT_START_LEASE_MINUTES` | int | `5` | 1–30 | `settings.organisation.manage` | Minutes a claimed request without video may wait for its start before it goes back to the queue; fixed into the work item at the claim (ADR 0121 step 5). |

@@ -197,7 +197,13 @@ async def list_registrations(
 
 
 async def _webex_items(client: AuthorizedClient, base_url: str) -> list[dict[str, Any]]:
-    """Return every org-owned webhook, following ``Link: rel=next`` on the same https host."""
+    """Return every org-owned webhook, following ``Link: rel=next`` on the same https host.
+
+    Raises:
+        IntegrationError: ``incomplete_listing`` when a page remains that is not read: the next
+            link is not https on the same host, or ``MAX_PAGES`` pages were read. A partial
+            listing would show the webhooks past it as missing.
+    """
     base = base_url.rstrip("/")
     host = httpx.URL(base).host
     url: str | None = f"{base}/webhooks"
@@ -205,15 +211,18 @@ async def _webex_items(client: AuthorizedClient, base_url: str) -> list[dict[str
     items: list[dict[str, Any]] = []
     for _ in range(MAX_PAGES):
         if url is None:
-            break
+            return items
         response = await client.request("GET", url, params=params)
         items += _items(response.json(), "items")
         following = response.links.get("next", {}).get("url")
         next_url = httpx.URL(following) if following else None
-        same_host = next_url and next_url.scheme == "https" and next_url.host == host
-        url = str(next_url) if same_host else None
+        if next_url is None:
+            return items
+        if next_url.scheme != "https" or next_url.host != host:
+            raise IntegrationError("incomplete_listing", retryable=False)
+        url = str(next_url)
         params = None
-    return items
+    raise IntegrationError("incomplete_listing", retryable=False)
 
 
 def _items(body: Any, key: str) -> list[dict[str, Any]]:

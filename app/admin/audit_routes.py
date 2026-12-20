@@ -139,6 +139,7 @@ from app.web.authz_labels import (
     ROLE_LABELS,
 )
 from app.web.locale import RequestLocale
+from app.web.log_event_labels import LOG_EVENT_LABELS
 from app.web.organisation_settings import settings_for
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
@@ -191,6 +192,7 @@ EVENT_LABELS: dict[str, str] = {
     staff.SUSPENDED_EVENT: "audit.event.staff_suspended",
     staff.REINSTATED_EVENT: "audit.event.staff_reinstated",
     staff.ERASED_EVENT: "audit.event.staff_erased",
+    staff.EXPORTED_EVENT: "audit.event.staff_exported",
     staff.SCREEN_NAME_EVENT: "audit.event.staff_screen_name_changed",
     # Admin sessions (ADR 0098): the system ended one, a person ended theirs, an administrator
     # ended a person's, or all were ended at once.
@@ -594,11 +596,18 @@ def _detail_label(detail: str, _: BoundGettext) -> str:
 
 
 def _action_label(action: str, _: BoundGettext) -> str:
-    """Translate a permission; event keys such as ``admin.login`` have their own labels."""
+    """Translate an action: an event of the register, an API scope or a permission.
+
+    An event key such as ``admin.login`` has its own label (``EVENT_LABELS``, or
+    ``LOG_EVENT_LABELS`` for the rest of the register, ADR 0103 step 5); an unknown action is
+    shown as its code.
+    """
     if action in EVENT_LABELS:
         return _(EVENT_LABELS[action])
     if action in API_SCOPES:
         return _(API_SCOPE_LABELS[ApiScope(action)])
+    if action in LOG_EVENT_LABELS:
+        return _(LOG_EVENT_LABELS[action])
     try:
         return _(PERMISSION_LABELS[Permission(action)])
     except ValueError:

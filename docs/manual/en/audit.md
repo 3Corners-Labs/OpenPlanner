@@ -12,7 +12,7 @@ The log never contains participants' data: no names, email addresses or phone nu
 - **When**: the time in the portal's time zone, with the same time in UTC below it. That UTC
   time is what you find in exports and on the log platform.
 - **Who**: the admin, *System* for what the platform did itself, or *not signed in*.
-- **What**: the action, with what changed (field names only, never values), the booking it
+- **What**: the action in your language (the portal never shows the English log line), with what changed (field names only, never values), the booking it
   concerns and the link **Whole chain**.
 - **Outcome**: success, denied, failed, will be retried or skipped, with the reason or error
   code.

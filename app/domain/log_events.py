@@ -984,6 +984,15 @@ _OPERATIONS = (
         "Webex Connect took the message; `correlation_id` is its reference.",
     ),
     _e(
+        "staff.suspend_failed",
+        _OPS,
+        "warning",
+        "error",
+        "Staff away for too long could not be suspended: {error}.",
+        "Housekeeping could not suspend inactive staff (ADR 0046 point 9b).",
+        _FAILED,
+    ),
+    _e(
         "staff.erase_failed",
         _OPS,
         "warning",
@@ -1514,6 +1523,36 @@ _OPERATIONS = (
         "fields",
         "The widget sent an invalid request (fields {fields}).",
         "A booking or availability request did not validate; only the field names are logged.",
+    ),
+    _e(
+        "data_migration.failed",
+        _OPS,
+        "warning",
+        "done error step",
+        "The data migration {step} failed after {done} rows: {error}.",
+        "A long data step (ADR 0116 point 8) failed in its last batch; nothing of that batch "
+        "was kept, and the worker tries it again after `data_migration_retry_minutes`.",
+        "Read the error type; fix the cause (a full disk, a locked database) and wait for the "
+        "retry. A contract migration refuses to run until the step is done.",
+    ),
+    _e(
+        "data_migration.progress",
+        _OPS,
+        "info",
+        "done finished step total",
+        "The data migration {step}: {done} of {total} rows; finished: {finished}.",
+        "A batch of a long data step (ADR 0116 point 8) was handled; `finished` says whether it "
+        "was the last.",
+    ),
+    _e(
+        "data_migration.round_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The data migrations could not be run this round: {error}.",
+        "Reading or writing the progress of the long data steps failed (for example before the "
+        "schema is migrated); the worker goes on and tries again next round.",
+        _CHECK_HOST,
     ),
     _e(
         "worker.heartbeat_failed",
@@ -2355,12 +2394,31 @@ _AUDIT = (
         _ADMIN_SEEN,
     ),
     _e(
+        "staff.suspended_inactive",
+        _AUD,
+        "info outcome",
+        "staff",
+        "Staff suspended after a long absence.",
+        "Housekeeping suspended staff away longer than their organisation allows "
+        "(ADR 0046 point 9b).",
+    ),
+    _e(
         "staff.erased",
         _AUD,
         "info outcome",
         "staff",
         "Staff erased after their retention.",
         "Suspended staff past their retention were erased (ADR 0046).",
+    ),
+    _e(
+        "staff.exported",
+        _AUD,
+        "outcome",
+        "",
+        "The staff list was exported as CSV.",
+        "`detail` holds `rows:<n>` of people; a refused export (too many) has reason "
+        "`too_many_rows` (ADR 0046 point 6).",
+        _ADMIN_SEEN,
     ),
     _e(
         "staff.membership_changed",
@@ -2396,7 +2454,9 @@ _AUDIT = (
         "outcome",
         "",
         "A staff member was suspended.",
-        "The person can no longer sign in; their sessions ended.",
+        "The person can no longer sign in; their sessions ended. The worker does it too, with "
+        "reason `inactive`, for a person away longer than the organisation allows "
+        "(ADR 0046 point 9b).",
         _ADMIN_SEEN,
     ),
     _e(

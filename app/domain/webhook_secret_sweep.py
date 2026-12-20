@@ -50,6 +50,8 @@ class PreviousSecretSweep:
 
         No permission is asked and nothing is audited per record: the caller is the worker, the
         record keeps its current secret, and the rotation that made the previous one was audited.
+        Each store is swept on its own: one that fails does not keep the other from running; the
+        first failure is raised afterwards.
         """
         stores = [s for s in (self._connections, self._webex) if s is not None]
         if not stores:
@@ -57,4 +59,12 @@ class PreviousSecretSweep:
         async with self._uow.read() as tx:
             organisations = await tx.list_organisations(Scope(everything=True))
         ids, now, overlap = [o.id for o in organisations], self._clock.now(), self._overlap()
-        return sum([await s.drop_expired_previous(ids, now, overlap) for s in stores])
+        removed, failure = 0, None
+        for store in stores:
+            try:
+                removed += await store.drop_expired_previous(ids, now, overlap)
+            except Exception as error:  # noqa: BLE001 - kept, raised once the other store ran
+                failure = failure or error
+        if failure is not None:
+            raise failure
+        return removed

@@ -13,6 +13,7 @@ import pytest
 
 from tests.fakes import updater_host
 from tests.fakes.updater_host import digest
+from tests.support.bundle import make_bundle
 
 SCRIPT = Path(__file__).parents[2] / "scripts" / "updater" / "openplanner-update.sh"
 BASH = shutil.which("bash") or "/bin/bash"
@@ -56,6 +57,7 @@ class Host:
             "OPENPLANNER_UPDATER_CONFIG": str(self.root / "updater.env"),
             "FAKE_HOST_DIR": str(self.fakes),
             "FAKE_PIN_FILE": str(self.pin_file),
+            "OPENPLANNER_BUNDLE_LIB": str(SCRIPT.parents[1] / "bundle-lib.sh"),
         }
         return subprocess.run(  # noqa: S603 - fixed argv, no shell
             [BASH, str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60, check=False
@@ -761,3 +763,167 @@ def test_a_stop_that_is_no_version_is_refused(host: Host) -> None:
 
     assert reports(host)[-1] == cli("update-report", "7", "failed", "upgrade_path_required")
     assert not host.marker.exists()
+
+
+# Offline: releases from bundles in a directory instead of the registry (ADR 0116 point 11) -----
+
+
+@pytest.fixture
+def bundles(host: Host) -> Path:
+    """A source directory for the updater, with the bundle of 1.4.0 in it."""
+    directory = host.root / "bundles"
+    directory.mkdir()
+    with (host.root / "updater.env").open("a") as env:
+        env.write(f"UPDATE_SOURCE=file://{directory}\n")
+    make_bundle(directory, "1.4.0")
+    return directory
+
+
+INDEX_COPY = "docker compose cp {stage}/index.json web:/srv/data/release-index.json"
+
+
+def test_an_update_from_a_bundle_loads_and_pins_the_tag_and_never_pulls(
+    host: Host, bundles: Path
+) -> None:
+    host.given("claim", "7 update 1.4.0 1.3.0\n")
+
+    host.run()
+
+    commands = host.commands()
+    assert host.pinned() == f"{IMAGE}:1.4.0"
+    assert reports(host)[-1] == cli("update-report", "7", "succeeded")
+    assert not any(c.startswith(("docker pull", "cosign verify ")) for c in commands)
+    assert any(c.startswith("cosign verify-blob ") for c in commands)
+    assert host.index(INDEX_COPY.format(stage=host.root / "state" / "bundle-1.4.0"))
+    assert any(c.startswith("docker load -i ") for c in commands)
+    assert host.index(cli("backup-db", "request-7")) < host.index(UP, pinned=f"{IMAGE}:1.4.0")
+    assert not (
+        host.root / "state" / "bundle-1.4.0"
+    ).exists()  # nothing left of the unpacked bundle
+
+
+def test_an_update_whose_bundle_does_not_verify_changes_nothing(host: Host, bundles: Path) -> None:
+    host.given("claim", "7 update 1.4.0 1.3.0\n")
+    host.given("fail", "cosign\n")
+
+    host.run()
+
+    assert host.pinned() == OLD
+    assert reports(host)[-1] == cli("update-report", "7", "failed", "signature_invalid")
+    assert not any(c.startswith("docker load") for c in host.commands())
+    assert UP not in host.commands()
+
+
+def test_an_update_without_its_bundle_is_not_found(host: Host, bundles: Path) -> None:
+    host.given("claim", "7 update 1.5.0 1.3.0\n")
+
+    host.run()
+
+    assert reports(host)[-1] == cli("update-report", "7", "failed", "image_not_found")
+    assert host.pinned() == OLD
+
+
+def test_a_bundle_is_announced_once_by_its_head_alone(host: Host, bundles: Path) -> None:
+    host.run()
+    host.run()
+
+    announced = [c for c in host.commands() if c.startswith("docker compose cp ")]
+    assert len(announced) == 1
+    assert announced[0].endswith("/index.json web:/srv/data/release-index.json")
+    assert (host.root / "state" / "announced-1.4.0").exists()
+    assert not any(c.startswith("docker load") for c in host.commands())
+    assert host.pinned() == OLD
+
+
+def test_a_bundle_that_does_not_verify_is_not_announced_and_not_read_again(
+    host: Host, bundles: Path
+) -> None:
+    host.given("fail", "cosign\n")
+
+    host.run()
+    host.run()
+
+    assert not any(c.startswith("docker compose cp ") for c in host.commands())
+    assert not (host.root / "state" / "announced-1.4.0").exists()
+    assert len([c for c in host.commands() if c.startswith("cosign verify-blob")]) == 1
+    assert (host.root / "state" / "rejected-1.4.0").read_text().isdigit()
+
+
+def test_an_older_bundle_never_replaces_the_index_of_a_newer_release(
+    host: Host, bundles: Path
+) -> None:
+    make_bundle(bundles, "1.5.0")
+    host.run()
+    (bundles / "openplanner-bundle-1.5.0.tar").unlink()  # only the old one is left
+
+    host.run()
+
+    announced = [c for c in host.commands() if c.startswith("docker compose cp ")]
+    assert len(announced) == 1
+    assert (host.root / "state" / "announced-1.5.0").exists()
+    assert not (host.root / "state" / "announced-1.4.0").exists()
+
+
+def test_a_bundle_that_will_not_verify_does_not_hide_the_real_one(
+    host: Host, bundles: Path
+) -> None:
+    (bundles / "openplanner-bundle-99.0.0.tar").write_bytes(b"not a bundle")
+
+    host.run()
+
+    assert (host.root / "state" / "announced-1.4.0").exists()
+    assert (host.root / "state" / "rejected-99.0.0").exists()
+
+
+def test_a_failing_load_is_an_updater_error_not_a_bad_signature(host: Host, bundles: Path) -> None:
+    host.given("claim", "7 update 1.4.0 1.3.0\n")
+    host.given("fail", "load\n")
+
+    host.run()
+
+    assert reports(host)[-1] == cli("update-report", "7", "failed", "updater_error")
+    assert host.pinned() == OLD
+
+
+def test_an_update_source_that_is_no_directory_url_stops_the_updater(host: Host) -> None:
+    with (host.root / "updater.env").open("a") as env:
+        env.write("UPDATE_SOURCE=https://elsewhere.example/\n")
+
+    result = host.run()
+
+    assert result.returncode == 1
+    assert "UPDATE_SOURCE" in result.stderr
+    assert host.commands() == []
+
+
+def test_the_bundle_image_that_runs_is_never_pruned(host: Host, bundles: Path) -> None:
+    host.given("images", f"{IMAGE}:1.4.0\n{IMAGE}:1.2.0\n")
+    host.given("claim", "7 update 1.4.0 1.3.0\n")
+
+    host.run()
+
+    removed = [c for c in host.commands() if c.startswith("docker rmi")]
+    assert removed == [f"docker rmi {IMAGE}:1.2.0"]
+
+
+def test_a_web_container_that_is_down_is_retried_not_rejected(host: Host, bundles: Path) -> None:
+    host.given("fail", "compose-cp\n")
+    host.run()
+    assert not (host.root / "state" / "announced-1.4.0").exists()
+    assert not (host.root / "state" / "rejected-1.4.0").exists()
+
+    host.given("fail", "")
+    host.run()
+
+    assert (host.root / "state" / "announced-1.4.0").exists()
+
+
+def test_a_bundle_that_vanished_while_listing_does_not_stop_the_run(
+    host: Host, bundles: Path
+) -> None:
+    (bundles / "openplanner-bundle-9.0.0.tar").symlink_to(bundles / "gone.tar")  # dangling
+
+    result = host.run()
+
+    assert result.returncode == 0
+    assert (host.root / "state" / "announced-1.4.0").exists()

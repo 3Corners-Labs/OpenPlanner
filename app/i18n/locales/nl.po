@@ -338,6 +338,21 @@ msgstr "uu:mm"
 msgid "form.optional"
 msgstr "(optioneel)"
 
+msgid "form.secret.set"
+msgstr "Ingesteld"
+
+msgid "form.secret.not_set"
+msgstr "Niet ingesteld"
+
+msgid "form.secret.set_note"
+msgstr "Wordt nooit getoond."
+
+msgid "form.secret.replace"
+msgstr "Vervangen"
+
+msgid "form.secret.new"
+msgstr "Nieuw {label}"
+
 msgid "form.honeypot"
 msgstr "Laat dit veld leeg"
 
@@ -3110,9 +3125,6 @@ msgstr "Wachtwoord"
 msgid "admin.channels.smtp_password_hint"
 msgstr "Nodig als u een gebruikersnaam invult. Het wachtwoord wordt versleuteld opgeslagen en nooit meer getoond."
 
-msgid "admin.channels.secret_hint_set"
-msgstr "Er is een geheim opgeslagen. Laat dit veld leeg om het te houden, of vul een nieuw in om het te vervangen."
-
 msgid "admin.channels.sender_address"
 msgstr "Afzenderadres"
 
@@ -4470,6 +4482,36 @@ msgstr "Koppelingen"
 
 msgid "admin.updates.history"
 msgstr "Geschiedenis"
+
+msgid "admin.updates.data.heading"
+msgstr "Datamigraties"
+
+msgid "admin.updates.data.lead"
+msgstr "Na een update maakt de worker deze datastappen op de achtergrond af, in kleine porties. Een latere update die erop voortbouwt wacht tot een stap klaar is."
+
+msgid "admin.updates.data.name"
+msgstr "Stap"
+
+msgid "admin.updates.data.state"
+msgstr "Status"
+
+msgid "admin.updates.data.progress"
+msgstr "Voortgang"
+
+msgid "admin.updates.data.state.pending"
+msgstr "Bezig"
+
+msgid "admin.updates.data.state.failed"
+msgstr "Mislukt, wordt vanzelf opnieuw geprobeerd"
+
+msgid "admin.updates.data.count"
+msgstr "{done} van {total} rijen ({percent} %)"
+
+msgid "admin.updates.data.count_unknown"
+msgstr "Tot nu toe {done} rijen"
+
+msgid "admin.updates.data.error"
+msgstr "Laatste fout: {code}"
 
 msgid "admin.updates.versions"
 msgstr "Van → naar"
@@ -6511,6 +6553,9 @@ msgstr "het updatekanaal rc mag in productie niet gekozen zijn: productie volgt 
 msgid "admin.settings.problem.update_auto_apply"
 msgstr "automatische updates hebben in productie een updatevenster nodig: zonder venster start een superuser elke update."
 
+msgid "admin.settings.problem.embedded_call_held"
+msgstr "het gesprek in de eigen pagina staat aan, maar de host heeft met EMBEDDED_CALL_PRODUCTION_ALLOWED niet vastgelegd dat aan de voorwaarden voor productiegebruik is voldaan."
+
 msgid "authz.permission.settings_platform_view"
 msgstr "Systeemstatus en geavanceerde instellingen bekijken"
 
@@ -6793,6 +6838,12 @@ msgstr "Minuten tussen twee versiecontroles"
 msgid "settings.field.update_stalled_minutes.label"
 msgstr "Minuten voordat een stille update wordt beëindigd"
 
+msgid "settings.field.data_migration_batch_rows.label"
+msgstr "Rijen per portie van een datamigratie"
+
+msgid "settings.field.data_migration_retry_minutes.label"
+msgstr "Minuten voor een mislukte datamigratie opnieuw wordt geprobeerd"
+
 msgid "settings.field.update_line.label"
 msgstr "Alleen één minorversie volgen (X.Y)"
 
@@ -6810,6 +6861,12 @@ msgstr "Toon \"Afspraken via OpenPlanner\" onderaan"
 
 msgid "settings.field.staff_dormant_after_days.label"
 msgstr "Medewerker inactief na (dagen)"
+
+msgid "settings.field.staff_auto_suspend_enabled.label"
+msgstr "Medewerkers automatisch schorsen na lange afwezigheid"
+
+msgid "settings.field.staff_auto_suspend_after_days.label"
+msgstr "Automatisch schorsen na (dagen zonder login)"
 
 msgid "settings.field.shortfall_horizon_days.label"
 msgstr "Tekorten vooruitkijken (dagen)"
@@ -6897,6 +6954,9 @@ msgstr "Deze waarde past niet binnen de grenzen van het portaal."
 
 msgid "admin.form.error.setting_combination"
 msgstr "Deze waarde spreekt een andere instelling tegen (bijvoorbeeld kritieke opslag niet onder weinig opslag)."
+
+msgid "admin.form.error.embedded_call_production_hold"
+msgstr "In productie blijft deze schakelaar uit tot de host met EMBEDDED_CALL_PRODUCTION_ALLOWED vastlegt dat aan de voorwaarden voor productiegebruik is voldaan."
 
 msgid "admin.form.error.setting_expiry"
 msgstr "Geef het aantal uren op waarna het logniveau terugvalt: 1 tot en met 24."
@@ -7210,9 +7270,6 @@ msgstr "Niet opgegeven"
 msgid "admin.booking.contact_deleted"
 msgstr "De persoonsgegevens van deze afspraak zijn verwijderd."
 
-msgid "admin.settings.secret_hint"
-msgstr "Leeg laten houdt de huidige waarde; die wordt nooit getoond."
-
 msgid "admin.settings.adopt"
 msgstr "Beheer dit voortaan hier"
 
@@ -7467,6 +7524,27 @@ msgstr "Mislukt"
 
 msgid "admin.booking.retry"
 msgstr "Opnieuw proberen"
+
+msgid "admin.booking.gap.not_a_video_call"
+msgstr "Deze afspraak hoort bij een dienst zonder videogesprek: er wordt geen meeting aangemaakt."
+
+msgid "admin.booking.gap.no_video_host"
+msgstr "Er is geen meeting, want deze groep heeft geen Webex-host. Vul bij de koppeling van de groep de Webex-host (e-mailadres) in; daarna kun je de taak hieronder opnieuw plannen."
+
+msgid "admin.booking.gap.no_provider"
+msgstr "Er is geen meeting, want er is geen Webex-verbinding om hem mee aan te maken: de organisatie heeft geen eigen verbinding en de installatie heeft geen Service App. Richt een van beide in en plan de taak hieronder opnieuw."
+
+msgid "admin.booking.gap.job_pending"
+msgstr "De meeting wordt aangemaakt; de taak hieronder is gepland of loopt."
+
+msgid "admin.booking.gap.job_failed"
+msgstr "De taak die de meeting aanmaakt is mislukt. De reden staat bij de taak hieronder; los die op en gebruik daar Opnieuw proberen."
+
+msgid "admin.booking.gap.job_done_without_meeting"
+msgstr "De taak die de meeting aanmaakt is klaar, maar de afspraak heeft geen meeting. Gebruik de controle op Koppelingen en plan de taak opnieuw."
+
+msgid "admin.booking.gap.no_job"
+msgstr "Er is geen meeting en er staat geen taak om hem aan te maken. Plan de taak opnieuw."
 
 msgid "admin.booking.no_jobs"
 msgstr "Er zijn geen taken voor deze afspraak."
@@ -13021,6 +13099,123 @@ msgstr "Vaardigheden en capaciteit"
 msgid "admin.skills_capacity.lead"
 msgstr "Vaardigheden bepalen wie een verzoek mag oppakken; capaciteitspools bepalen waaruit de tijd komt. Beide beheert u hier."
 
+msgid "admin.skills_capacity.see_chain"
+msgstr "Bekijk hoe het samenhangt"
+
+msgid "admin.chain.title"
+msgstr "Hoe het samenhangt"
+
+msgid "admin.chain.lead"
+msgstr "Per dienst: welke flows er zijn, uit welke pool ze putten, welke vaardigheden ze vragen en wat het contact center ontvangt. Dit overzicht toont wat is ingericht en schrijft geen opzet voor."
+
+msgid "admin.chain.back"
+msgstr "Terug naar vaardigheden en capaciteit"
+
+msgid "admin.chain.sent.heading"
+msgstr "Wat een contact center ontvangt"
+
+msgid "admin.chain.sent.lead"
+msgstr "Bij een flow die naar het contact center gaat, krijgt het platform deze flowvariabelen mee om verder te routeren. Wat het platform ermee doet, bepaalt de organisatie in de eigen flow daar."
+
+msgid "admin.chain.sent.group"
+msgstr "De routeringswaarde van de dienst: waarmee de flow van het platform de wachtrij kiest."
+
+msgid "admin.chain.sent.skills"
+msgstr "De contact-center-codes van de vaardigheden die de afspraak vraagt, gesorteerd en kommagescheiden. Alle codes zijn tegelijk nodig (en, niet of). Afwezig als er geen vaardigheid nodig is."
+
+msgid "admin.chain.sent.interaction"
+msgstr "De soort contact (telefoon, op locatie, geen). Alleen bij een andere soort dan video."
+
+msgid "admin.chain.sent.mapped_term"
+msgstr "Gekoppelde variabelen"
+
+msgid "admin.chain.sent.mapped"
+msgstr "De variabelen die de dienst zelf koppelt aan onderwerpen en voorkeuren (taal, kanaal), met de waarde per code."
+
+msgid "admin.chain.routing_value"
+msgstr "Routeringswaarde (openplannerGroup):"
+
+msgid "admin.chain.table"
+msgstr "Flows van {service}"
+
+msgid "admin.chain.col.flow"
+msgstr "Flow"
+
+msgid "admin.chain.col.reached"
+msgstr "Bereikbaar via"
+
+msgid "admin.chain.col.pool"
+msgstr "Pool"
+
+msgid "admin.chain.col.needs"
+msgstr "Vraagt om"
+
+msgid "admin.chain.col.goes_to"
+msgstr "Gaat naar"
+
+msgid "admin.chain.col.received"
+msgstr "Wat het contact center ontvangt"
+
+msgid "admin.chain.col.open"
+msgstr "Open punten"
+
+msgid "admin.chain.none"
+msgstr "Geen"
+
+msgid "admin.chain.no_skills"
+msgstr "Geen vaardigheden"
+
+msgid "admin.chain.subject_adds"
+msgstr "Onderwerp {subject} voegt toe: {skills}"
+
+msgid "admin.chain.subject_sends"
+msgstr "Onderwerp {subject}:"
+
+msgid "admin.chain.not_sent"
+msgstr "niet meegestuurd"
+
+msgid "admin.chain.own_queue"
+msgstr "Niets: het werk blijft in de eigen wachtrij"
+
+msgid "admin.chain.nothing_open"
+msgstr "Niets open"
+
+msgid "admin.chain.no_flows"
+msgstr "Deze dienst heeft nog geen flow."
+
+msgid "admin.chain.mappings"
+msgstr "Gekoppelde variabelen"
+
+msgid "admin.chain.no_values"
+msgstr "geen waarden"
+
+msgid "admin.chain.no_services"
+msgstr "U ziet geen diensten van deze organisatie."
+
+msgid "admin.chain.unused.heading"
+msgstr "Niet gebruikt door een flow"
+
+msgid "admin.chain.unused.lead"
+msgstr "Dit is geen fout: een vaardigheid of pool kan klaarstaan voor later, of voor een flow van een dienst die u niet ziet."
+
+msgid "admin.chain.unused.skills"
+msgstr "Vaardigheden"
+
+msgid "admin.chain.unused.pools"
+msgstr "Pools"
+
+msgid "admin.chain.unused.none"
+msgstr "Geen"
+
+msgid "admin.chain.hint.skill_unmapped"
+msgstr "Vaardigheid {skill} heeft geen contact-center-code."
+
+msgid "admin.chain.hint.pool_lacks_skill"
+msgstr "De pool garandeert {skill} niet."
+
+msgid "admin.chain.hint.no_pool"
+msgstr "De flow heeft geen pool."
+
 msgid "admin.skills_capacity.back"
 msgstr "Terug naar vaardigheden en capaciteit"
 
@@ -15234,7 +15429,7 @@ msgid "admin.webex.client_secret"
 msgstr "Client secret"
 
 msgid "admin.webex.client_secret_hint"
-msgstr "Nodig bij een nieuwe verbinding en bij een andere client ID of host. Een leeg veld laat anders de bewaarde waarde staan."
+msgstr "Nodig bij een nieuwe verbinding en bij een andere client ID of host. Anders blijft de bewaarde waarde staan als u niets invult."
 
 msgid "admin.webex.refresh_token"
 msgstr "Refresh token"
@@ -15436,6 +15631,66 @@ msgstr "De koppeling mist het client secret of de refresh token, dus OpenPlanner
 
 msgid "admin.provisioning.problem.unreadable"
 msgstr "Het contactcenter kon niet gelezen worden ({error}). Nodig zijn cjp:config_read en de beheerrol voor Contact Center."
+
+msgid "admin.staff.export"
+msgstr "Download als CSV (voor een toegangsreview)"
+
+msgid "admin.staff.export.refused.too_many"
+msgstr "Er zijn te veel medewerkers voor één bestand. Beperk de lijst met een filter en probeer het opnieuw."
+
+msgid "admin.staff.export.column.name"
+msgstr "Naam"
+
+msgid "admin.staff.export.column.email"
+msgstr "E-mailadres"
+
+msgid "admin.staff.export.column.status"
+msgstr "Status"
+
+msgid "admin.staff.export.column.provider"
+msgstr "Identiteitsprovider"
+
+msgid "admin.staff.export.column.role"
+msgstr "Rol"
+
+msgid "admin.staff.export.column.organisation"
+msgstr "Organisatie"
+
+msgid "admin.staff.export.column.group"
+msgstr "Groep"
+
+msgid "admin.staff.export.column.first_login"
+msgstr "Eerste login"
+
+msgid "admin.staff.export.column.last_login"
+msgstr "Laatste login"
+
+msgid "admin.staff.export.column.last_seen"
+msgstr "Laatst actief"
+
+msgid "admin.staff.export.column.dormant"
+msgstr "Lang niet ingelogd"
+
+msgid "admin.staff.export.column.unrecognised"
+msgstr "Niet herkende rechten (aantal)"
+
+msgid "admin.staff.export.status.active"
+msgstr "Actief"
+
+msgid "admin.staff.export.status.suspended"
+msgstr "Geschorst"
+
+msgid "admin.staff.export.status.erased"
+msgstr "Gewist"
+
+msgid "admin.staff.export.yes"
+msgstr "Ja"
+
+msgid "admin.staff.export.no"
+msgstr "Nee"
+
+msgid "audit.event.staff_exported"
+msgstr "Medewerkerslijst geëxporteerd"
 
 msgid "admin.settings.tab.proxy"
 msgstr "Proxy"
@@ -15652,3 +15907,177 @@ msgstr "Nog geen regels van de proxy. Een proxy van vóór deze release, of zond
 
 msgid "settings.field.proxy_log_lines_shown.label"
 msgstr "Aantal regels van de proxy op Systeemstatus"
+
+# ADR 0103 step 5: the portal's label of every registered event that is not a right,
+# an API scope or an older audit.event key.
+
+msgid "log.event.proxy.line"
+msgstr "Regel uit het proxy-log"
+
+msgid "log.event.proxy.security"
+msgstr "Beveiligingsmelding van de proxy"
+
+msgid "log.event.alert.delivery_failed"
+msgstr "Melding niet bezorgd"
+
+msgid "log.event.webhook.subscription_gap"
+msgstr "Hiaat in het webhook-abonnement"
+
+msgid "log.event.webhook.organisation_registered"
+msgstr "Webhooks geregistreerd"
+
+msgid "log.event.webhook.previous_secrets_removed"
+msgstr "Vorige webhook-geheimen verwijderd"
+
+msgid "log.event.webhook.previous_secrets_failed"
+msgstr "Vorige webhook-geheimen verwijderen mislukt"
+
+msgid "log.event.webhook.refusal_alert"
+msgstr "Veel geweigerde webhook-leveringen"
+
+msgid "log.event.agent_api.invalid_request"
+msgstr "Machine-API: ongeldig verzoek"
+
+msgid "log.event.agent_api.refused"
+msgstr "Machine-API: aanroeper geweigerd"
+
+msgid "log.event.idp.discovery_failed"
+msgstr "Ontdekken van identiteitsprovider mislukt"
+
+msgid "log.event.idp.discovery_refused"
+msgstr "Adres van identiteitsprovider geweigerd"
+
+msgid "log.event.oidc.discovery_failed"
+msgstr "Ontdekken van loginprovider mislukt"
+
+msgid "log.event.oidc.invalid_token"
+msgstr "Login: ID-token geweigerd"
+
+msgid "log.event.oidc.issuer_mismatch"
+msgstr "Login: issuer komt niet overeen"
+
+msgid "log.event.oidc.mfa_missing"
+msgstr "Login: geen tweede factor getoond"
+
+msgid "log.event.oidc.no_role"
+msgstr "Login: geen bekende rol"
+
+msgid "log.event.oidc.no_scope"
+msgstr "Login: rol zonder organisatie of groep"
+
+msgid "log.event.oidc.subject_refused"
+msgstr "Login: subject geweigerd"
+
+msgid "log.event.oidc.response_issuer_mismatch"
+msgstr "Login: antwoord van een andere issuer"
+
+msgid "log.event.oidc.token_exchange_failed"
+msgstr "Login: tokenuitwisseling mislukt"
+
+msgid "log.event.oidc.too_many_entitlements"
+msgstr "Login: te veel rechten (entitlements)"
+
+msgid "log.event.admin.login.mfa_missing"
+msgstr "Login geweigerd: geen tweede factor"
+
+msgid "log.event.settings.secret_file_readable"
+msgstr "Geheimbestand leesbaar voor anderen"
+
+msgid "log.event.widget.origin_refused"
+msgstr "Widget: herkomst geweigerd"
+
+msgid "log.event.booking_rows.rollup"
+msgstr "Oude boekingsrijen samengevoegd tot dagtellingen"
+
+msgid "log.event.closure.retention_notice"
+msgstr "Sluiting nadert de maximale bewaartermijn"
+
+msgid "log.event.group.erased"
+msgstr "Verwijderde groep gewist"
+
+msgid "log.event.idp.created"
+msgstr "Identiteitsprovider toegevoegd"
+
+msgid "log.event.idp.deleted"
+msgstr "Identiteitsprovider verwijderd"
+
+msgid "log.event.idp.disabled"
+msgstr "Identiteitsprovider uitgezet"
+
+msgid "log.event.idp.enabled"
+msgstr "Identiteitsprovider aangezet"
+
+msgid "log.event.idp.updated"
+msgstr "Identiteitsprovider gewijzigd"
+
+msgid "log.event.idp.key_rotated"
+msgstr "Geheim van identiteitsprovider vervangen"
+
+msgid "log.event.idp.test_login"
+msgstr "Testlogin via een identiteitsprovider"
+
+msgid "log.event.idp.domain_check"
+msgstr "Logindomein opnieuw gecontroleerd"
+
+msgid "log.event.idp.domain_claimed"
+msgstr "Logindomein geclaimd"
+
+msgid "log.event.idp.domain_failed"
+msgstr "Logindomein: TXT-record niet gevonden"
+
+msgid "log.event.idp.domain_removed"
+msgstr "Logindomein verwijderd"
+
+msgid "log.event.idp.domain_verified"
+msgstr "Logindomein geverifieerd"
+
+msgid "log.event.dispatch.fallback"
+msgstr "Terugval op de eigen wachtrij"
+
+msgid "log.event.integration.health"
+msgstr "Gezondheid van een koppeling gewijzigd"
+
+msgid "log.event.integration.webhooks_missing"
+msgstr "Taakstatussen die de webhooks niet brachten"
+
+msgid "log.event.logging.destination"
+msgstr "Logbestemming"
+
+msgid "log.event.public_address"
+msgstr "Controle van het openbare adres"
+
+msgid "log.event.chat.limit_reached"
+msgstr "Berichtenlimiet van een chat bereikt"
+
+msgid "log.event.contact_center.held_twice"
+msgstr "Boeking tegelijk bij een taak en de eigen wachtrij"
+
+msgid "log.event.retention.sweep"
+msgstr "Controle op bewaartermijnen"
+
+msgid "log.event.simulator.event"
+msgstr "Gesimuleerde provider-gebeurtenis afgespeeld"
+
+msgid "log.event.simulator.prepare"
+msgstr "Gesimuleerde boeking voorbereid"
+
+msgid "log.event.wallboard.session_started"
+msgstr "Weergavescherm geopend"
+
+msgid "log.event.wallboard.session_refused"
+msgstr "Weergavescherm geweigerd"
+
+msgid "log.event.queue.not_picked_up"
+msgstr "Boeking niet opgepakt"
+
+msgid "log.event.booking.details_corrected"
+msgstr "Deelnemer corrigeerde gegevens"
+
+msgid "log.event.system.version"
+msgstr "Draaiende versie gewijzigd"
+
+msgid "log.event.tls.certificate"
+msgstr "Certificaatcontrole"
+
+msgid "log.event.staff.suspended_inactive"
+msgstr "Medewerker geschorst na lange afwezigheid"

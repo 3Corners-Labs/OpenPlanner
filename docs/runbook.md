@@ -624,6 +624,7 @@ Moving docker01 from plain http to this took these steps, all without root, beca
    `internal-ca` and the `idp` service on the `edge` network.
 2. `proxy.env` with `TLS_DOMAIN`, `TLS_INTERNAL=true` and `IDP_UPSTREAM`: then `idp:8080`, since
    ADR 0125 step 2 the provider's fixed address `172.31.240.4:8080`, which the installer writes.
+   From step 3 the proxy refuses a name there.
 3. `docker-compose.override.yml`: `proxy` and `idp` under the profile the installer set
    (`profiles: !override [dev]`), the proxy image pinned by hand
    (`ghcr.io/3corners-labs/openplanner-proxy:<rc>`; the updater pins it only when
@@ -981,6 +982,16 @@ There is no login bypass, fallback IdP or local account. Diagnose and act from t
    reinstating and cancelling wait until someone can log in to the portal (*Noodsluiting*).
    The notices are shown to participants and mailed: plain text, no names or other personal data.
 
+### Staff who stayed away (ADR 0046 point 9b)
+
+The worker suspends a person who has not logged in for 180 days (class D, per organisation:
+*staff_auto_suspend_after_days*, 30 to 730), before the retention erases the record. The step
+is **on by default**, and the first daily run after an update that brings it suspends everyone
+who has already been away longer than that; a superuser is never suspended. If that is not wanted,
+switch *staff_auto_suspend_enabled* off per organisation in the portal before updating. A
+suspended person is reinstated on the staff page (*Staff*), by an administrator whose scope covers them, and gets a
+fresh period from that moment.
+
 ## Creating an organisation's contact-center setup (ADR 0132 step 2)
 
 The page *Inrichting* under an organisation's contact-center card compares what its groups need
@@ -1231,8 +1242,10 @@ it is never in production, ADR 0125 point 5.) Before this step the hops used the
 `scripts/check-proxy.sh` (pass 4) shows it on a real Docker host.
 
 *Moving a host.* After a portal update, bring the checkout to the same release and run the
-installer (`docs/install.md`, *Upgrading*); until then the proxy finds web by its name as before
-and says so in its log. The installer writes `IDP_UPSTREAM` with the address, renders the
+installer (`docs/install.md`, *Upgrading*). Since step 3 the proxy no longer finds web by its
+name: without `WEB_UPSTREAM` from the checkout's `docker-compose.yml`, or with a name in it or in
+`IDP_UPSTREAM`, it refuses to start and says which, so bring the checkout to the release first
+when the update comes from the portal. The installer writes `IDP_UPSTREAM` with the address, renders the
 login, the directory and the database host again and replaces both client secrets
 (`KC_OPENPLANNER_CLIENT_SECRET`, `KC_DIRECTORY_CLIENT_SECRET`) unless the render script made them
 since this step (`KC_CLIENT_SECRETS_PINNED=true` in `secrets/keycloak.env`): whatever answered the
@@ -2455,6 +2468,49 @@ A line lives as long as its minor is in the support window (`N-1` from 1.0.0, `S
 or longer as a paid extended line. Deleting a line means an administrator switches the
 ruleset `release lines` off for it, as on `main` (it has no bypass); its tags stay.
 
+
+### Offline updates (ADR 0116 point 11)
+
+For an installation without a route to GitHub or the registry. Every release `vX.Y.Z` carries
+`openplanner-bundle-X.Y.Z.tar`: the application and proxy images (`docker save`), both SBOMs, the
+Helm chart, the release notes, `index.json` (the release and the support lines the portal shows)
+and `SHA256SUMS` with its Sigstore signature. The release job signs `SHA256SUMS` keyless with the
+identity that signs the images, so the host checks the bundle with the same certificate identity as
+a pull from the registry (ADR 0006), without a network: `cosign verify-blob` needs Sigstore's trusted
+root on the host. The updater runs with `HOME=/var/lib/openplanner-updater`, so fill its cache while
+online with `sudo HOME=/var/lib/openplanner-updater cosign initialize` (and as the operator for the
+installer), or keep the file `trusted_root.json` and set `BUNDLE_TRUSTED_ROOT=/path/to/it` in
+`/etc/openplanner/updater.env` (and in the installer's environment). Without a trusted root every
+bundle fails as `signature_invalid`. **The bundle brings no trust of its own**; an altered file, an
+extra file, a link or a path that leaves the directory, a missing signature or a signature of another
+workflow all stop the run before anything is loaded.
+
+First install: `./scripts/install.sh --mode production --bundle /path/openplanner-bundle-X.Y.Z.tar
+--update-source /var/lib/openplanner-bundles`. The installer verifies, loads the images, pins them
+by tag, writes `UPDATE_INDEX_URL=file:///srv/data/release-index.json` to `.env`, copies the index
+into the data volume after the start, and leaves host packages alone (`--no-packages` is implied: install
+Docker, Compose and cosign yourself).
+
+Each later release: put `openplanner-bundle-X.Y.Z.tar` into the update source directory. Within a
+minute the host updater reads only the signed head of the newest bundle (it is the first part of
+the archive), verifies it and copies the index to the worker, so *Updates* in the portal offers the
+release (`announced release X.Y.Z from its bundle` in `journalctl -u openplanner-updater`). The
+update itself is requested in the portal as always; the updater then unpacks the whole bundle,
+verifies it, loads the images and pins them by tag (`repository:X.Y.Z`); it never pulls. The
+updater copies the bundle first, so a source directory that others can write cannot change it
+between the check and the unpacking. Only a bundle newer than every announced release replaces the
+release index (an old signed bundle cannot bring old support lines back), and a bundle that fails is
+not read again until its size changes. A refusal
+is reported as `signature_invalid` (not verified) or `image_not_found` (no bundle for that
+version, or one that does not hold it).
+
+A registry mirror needs no bundle: push the images there and point `UPDATE_IMAGE` at it.
+
+**Not proven yet.** The verification has been tested against fake `cosign`, `docker` and `tar`
+only. ADR 0116 requires that offline verification is proven on a disconnected VM, with a real
+release bundle, before it is promised to a customer; until that is done and written down here, do
+not promise it.
+
 ### Release candidates (ADR 0059)
 
 Every merge to `main` is also a **release candidate** `vX.Y.Z-rc.N`: `X.Y.Z` is the number
@@ -2586,6 +2642,19 @@ CronJob of the chart with the same steps, reasons and portal reports, switched o
 journal, `updater.env` or `.env.update`, read there the run's log
 (`kubectl -n <namespace> logs job/<newest <release>-updater-…>`), the chart's `updater.*` values
 and the Deployment's `openplanner.nl/*` annotations.
+
+### An update stops with `data_migration_pending`
+
+A contract migration (a drop, a rename or a tightening) starts with `refuse_while_pending` of
+`migrations/data_migration_guard.py` and refuses while the data step it depends on is not done
+(ADR 0116 point 8). The updater reports the update as failed and returns to the previous
+version, which is the safe outcome. Open `/admin/updates`: the card *Data migrations* shows the
+step and its progress. A step that failed names its error type there and in the worker's log
+(`data_migration.failed`, with the `step` and the error type only); fix the cause (a full disk, a locked database), and
+the worker tries it again after `data_migration_retry_minutes`. When the card has gone, request
+the update again. The refusal also names a step that has no row at all: the update jumped over
+the minor that introduced it, so update through that minor first. Never mark a step done by hand: the row is the proof that every row was
+handled.
 
 ### Installing the host updater
 
@@ -3606,6 +3675,20 @@ redirect.
 The SDK file is committed and in every image since ADR 0123 step 2b (the product owner's decision
 of 2026-12-19, point 18). `embedded_call_enabled` stays off on a production installation until the
 other conditions of point 18 are met.
+
+**Recording that point 18 is met (production only, ADR 0123 step 2c).** On a production
+installation the code holds the call page: with `EMBEDDED_CALL_ENABLED` on in the environment the
+web container does not start, the portal refuses to save the switch, and a value stored earlier
+is ignored (its row on *Advanced settings* flags it; every other portal value still applies). The host lifts the hold by
+setting `EMBEDDED_CALL_PRODUCTION_ALLOWED=true` in the environment of `web` and `worker` and
+restarting them, and only when the organisation has, in writing: whether a page may leave the
+supplier's name out; the DPIA updated for the call page; the contact center's retention and
+deletion of chat transcripts (before chat is used); the manual accessibility pass of step 8 in
+`docs/a11y-audit.md` (before a service hides the supplier's app); and either the supplier's way
+to deny messaging to guests, shown to hold on the lab tenant, or the organisation's written
+acceptance of that risk. Keep those documents with the change record of the host; the setting
+itself is the record that they exist. Removing the variable and restarting puts the hold back;
+a service that chose the page then falls back to the browser link, as when the switch is off.
 
 ## Troubleshooting with the audit log (ADR 0031)
 
