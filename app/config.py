@@ -36,6 +36,7 @@ from app.domain.settings_registry import PHONE_REGIONS, REGISTRY, SettingClass
 from app.domain.source_networks import MAX_WEBHOOK_NETWORKS, valid_source_networks
 from app.domain.staff_directory import ADMIN_URL_PATTERN
 from app.domain.system_log import EventRetention
+from app.domain.tenancy import OPEN_STEPS, TenancyMode, hosting_allows_shared, valid_country
 from app.domain.update_policy import valid_line, valid_window
 from app.domain.updates import valid_release
 from app.domain.user_names import DEFAULT_SUFFIX, valid_suffix
@@ -621,6 +622,13 @@ class Settings(BaseSettings):
     # Simulator for platform events on admin booking pages; off unless switched on, refused in
     # production (docs/runbook.md, section 10).
     simulator_enabled: bool = False
+    # ADR 0138 point 3 (class B): one data controller (single, today's installation) or several
+    # sharing it (shared, the SaaS variant). It moves the trust boundary of the installation, so
+    # it is the host's; production refuses shared while a condition of ADR 0138 is open.
+    tenancy_mode: TenancyMode = TenancyMode.SINGLE
+    # ADR 0138 point 21 (class B): the ISO 3166-1 alpha-2 code of the country the installation
+    # runs in; shared mode needs a member state of the European Union. Tied to the host.
+    hosting_country: str | None = None
     rate_limit_bookings: str = "10/hour"
     rate_limit_reads: str = "60/minute"
     # Links that match no booking, per IP address and path-independent (ADR 0011, 0042 §7).
@@ -849,6 +857,21 @@ class Settings(BaseSettings):
             raise ValueError("rate_limit_storage_uri names an unknown store")
         return value
 
+    @field_validator("hosting_country", mode="before")
+    @classmethod
+    def _valid_country(cls, value: object) -> object:
+        """Refuse a ``HOSTING_COUNTRY`` that is no ISO 3166-1 alpha-2 code (ADR 0138).
+
+        Empty means not stated and is kept as ``None``; lower case is read as upper case.
+        """
+        if value is None or value == "":
+            return None
+        if not isinstance(value, str) or not valid_country(value.strip().upper()):
+            raise ValueError(
+                "HOSTING_COUNTRY must be empty or a two-letter country code such as NL"
+            )
+        return value.strip().upper()
+
     @field_validator("update_window")
     @classmethod
     def _valid_window(cls, value: str) -> str:
@@ -914,6 +937,19 @@ class Settings(BaseSettings):
             "simulator_enabled",
             "SIMULATOR_ENABLED",
             "SIMULATOR_ENABLED is not allowed in production",
+        )
+        shared = self.tenancy_mode is TenancyMode.SHARED
+        check(
+            shared and bool(OPEN_STEPS),
+            "tenancy_shared_unfinished",
+            "TENANCY_MODE",
+            "TENANCY_MODE=shared is not allowed in production until ADR 0138 is built",
+        )
+        check(
+            shared and not hosting_allows_shared(self.hosting_country),
+            "tenancy_hosting_country",
+            "HOSTING_COUNTRY",
+            "TENANCY_MODE=shared needs HOSTING_COUNTRY in the European Union (ADR 0138)",
         )
         check(
             self.update_channel != "release",

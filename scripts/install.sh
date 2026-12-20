@@ -8,7 +8,7 @@
 #                        [--idp bundled|own] [--acme-staging] [--no-updater] [--upgrade-docker] [--no-packages]
 #                        [--bundle FILE] [--update-source DIR]
 #                        [--configuration FILE [--passphrase-file PATH]] [--trusted-proxies 'CIDR,...']
-#                        [--proxy-protocol 'CIDR,...']
+#                        [--proxy-protocol 'CIDR,...'] [--tenancy single|shared]
 #
 #   0. host packages   Ubuntu/Debian: curl, flock, Compose plugin and cosign at their newest
 #                      version on every run; Docker Engine from Docker's own repository when
@@ -122,6 +122,8 @@ MODE='' VERSION='' REPOSITORY='' INTERACTIVE=1 ACME_STAGING=0 UPDATER=1 PACKAGES
 TLS='' OWN_CERT=0 INTERNAL_CA=0
 # ADR 0106 step 5: bundled | own; empty decides by the pin file, then the mode.
 IDP=''
+# ADR 0138: the tenancy the host asks for; empty leaves TENANCY_MODE as .env has it (single).
+TENANCY=''
 TRUSTED_PROXIES='' TRUSTED_SET=0 # --trusted-proxies: the edge in front of the proxy (ADR 0129)
 PROXY_PROTOCOL='' PROXY_PROTOCOL_SET=0 # --proxy-protocol: layer-4 load balancers (ADR 0129 step 2b)
 CERTS_DIR=$DIR/certs
@@ -163,6 +165,7 @@ parse_args() {
       --own-certificate) OWN_CERT=1 ;;
       --internal-ca) INTERNAL_CA=1 ;;
       --idp) IDP=${2:?--idp needs bundled or own} && shift ;;
+      --tenancy) TENANCY=${2:?--tenancy needs single or shared} && shift ;;
       --trusted-proxies) TRUSTED_PROXIES=${2?--trusted-proxies needs a list (an empty one clears it)} TRUSTED_SET=1 && shift ;;
       --proxy-protocol) PROXY_PROTOCOL=${2?--proxy-protocol needs a list (an empty one clears it)} PROXY_PROTOCOL_SET=1 && shift ;;
       --no-updater) UPDATER=0 ;;
@@ -186,6 +189,15 @@ parse_args() {
     *) die "--mode must be production, test or lab, not '$MODE'" ;;
   esac
   [[ -z $BUNDLE ]] || [[ -f $BUNDLE && -r $BUNDLE ]] || die "cannot read the bundle $BUNDLE"
+  # ADR 0138 point 4: a shared installation is refused before anything is written.
+  case $TENANCY in
+    '' | single) ;;
+    shared)
+      [[ $MODE != production ]] \
+        || die "--tenancy shared is refused in production until ADR 0138 is built"
+      ;;
+    *) die "--tenancy must be single or shared, not '$TENANCY'" ;;
+  esac
   [[ -z $UPDATE_SOURCE ]] || [[ -d $UPDATE_SOURCE && $UPDATE_SOURCE == /* && $UPDATE_SOURCE =~ ^[A-Za-z0-9._/-]+$ ]] \
     || die "--update-source needs an absolute directory (letters, digits, . _ - /)"
   # ADR 0067: a release candidate may be pinned on a test or lab host; production runs releases.
@@ -553,11 +565,15 @@ new_env() {
   else
     ask_installation_name
   fi
+  [[ $TENANCY != shared ]] \
+    || ask HOSTING_COUNTRY "Country this installation runs in (ISO code; shared needs the EU)" NL
   ask UPDATE_CHECK_TOKEN "GitHub token with read access to $REPOSITORY (empty: public repository)" '' optional-secret
   {
     printf '# Written by scripts/install.sh (%s mode). Every setting: .env.example.\n' "$MODE"
     printf '# Holds secrets: mode 600, never copied off this host. Keys: secrets/secrets.env.\n'
     put ENVIRONMENT "$environment"
+    put TENANCY_MODE "$TENANCY"
+    put HOSTING_COUNTRY "${HOSTING_COUNTRY:-}"
     # ADR 0106 point 4: with the bundled provider the second factor is asked for, in every mode.
     [[ $IDP != bundled ]] || put ADMIN_MFA_REQUIRED true
     put PUBLIC_BASE_URL "$PUBLIC_BASE_URL"
@@ -678,6 +694,7 @@ check_env() {
         || problems+=("$key is missing")
     done
     [[ $(value "$ENV_FILE" SIMULATOR_ENABLED) != true ]] || problems+=("SIMULATOR_ENABLED=true is refused in production")
+    [[ $(value "$ENV_FILE" TENANCY_MODE) != shared ]] || problems+=("TENANCY_MODE=shared is refused in production until ADR 0138 is built")
     [[ $(value "$ENV_FILE" UPDATE_CHANNEL) != rc ]] || problems+=("UPDATE_CHANNEL=rc is refused in production (ADR 0067)")
     [[ $(value "$ENV_FILE" UPDATE_AUTO_APPLY) != true ]] || problems+=("UPDATE_AUTO_APPLY=true is refused in production (ADR 0067)")
     case $(login_value OIDC_DISCOVERY_URL) in
@@ -690,6 +707,10 @@ check_env() {
   elif [[ $environment == prod ]]; then
     problems+=("ENVIRONMENT=prod in $MODE mode: use --mode production")
   fi
+  local tenancy
+  tenancy=$(value "$ENV_FILE" TENANCY_MODE)
+  [[ -z $TENANCY || ${tenancy:-single} == "$TENANCY" ]] \
+    || problems+=("TENANCY_MODE is ${tenancy:-single} in .env and --tenancy asks $TENANCY: change .env yourself (ADR 0138)")
   [[ -n $(value "$ENV_FILE" UPDATE_REPOSITORY) ]] \
     || warn "UPDATE_REPOSITORY is not set: the portal will not offer updates"
   if ((${#problems[@]})); then

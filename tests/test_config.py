@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from app.config import Settings
 from app.domain.event_schema import Envelope
 from app.domain.settings_registry import BY_KEY
+from app.domain.tenancy import TenancyMode
 from app.domain.web_transport import BUNDLED_IDP_ADDRESS, BUNDLED_IDP_DISCOVERY_URL
 from app.i18n.dates import ClockStyle
 
@@ -82,6 +83,10 @@ def test_production_is_the_default_and_refuses_development_defaults(
 
     with pytest.raises(ValueError, match="SIMULATOR_ENABLED"):
         Settings(**production, simulator_enabled=True)  # type: ignore[arg-type]
+    # ADR 0138 point 3: no installation shared by several controllers until ADR 0138 is built.
+    with pytest.raises(ValueError, match="TENANCY_MODE=shared is not allowed in production"):
+        Settings(**production, tenancy_mode="shared", hosting_country="NL")  # type: ignore[arg-type]
+    assert Settings(**production, tenancy_mode="single").tenancy_mode is TenancyMode.SINGLE  # type: ignore[arg-type]
     # ADR 0059: production follows releases, on a superuser's click.
     with pytest.raises(ValueError, match="UPDATE_CHANNEL"):
         Settings(**production, update_channel="rc")  # type: ignore[arg-type]
@@ -275,6 +280,42 @@ def test_a_development_installation_lists_what_production_would_refuse() -> None
     ]
     assert problems[0].variable == "SIMULATOR_ENABLED"
     assert problems[0].message == "SIMULATOR_ENABLED is not allowed in production"
+
+
+def test_single_is_the_default_tenancy_and_the_country_is_not_stated(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ADR 0138: an installation is one controller's unless the host says otherwise."""
+    monkeypatch.delenv("TENANCY_MODE", raising=False)
+    monkeypatch.delenv("HOSTING_COUNTRY", raising=False)
+    settings = Settings(environment="test")
+    assert settings.tenancy_mode is TenancyMode.SINGLE
+    assert settings.hosting_country is None
+    assert Settings(environment="test", hosting_country="").hosting_country is None
+    assert Settings(environment="test", hosting_country=" nl ").hosting_country == "NL"
+
+
+@pytest.mark.parametrize("country", ["Netherlands", "NLD", "N1"])
+def test_a_hosting_country_is_a_two_letter_code(country: str) -> None:
+    with pytest.raises(ValidationError, match="HOSTING_COUNTRY"):
+        Settings(environment="test", hosting_country=country)
+
+
+def test_a_shared_test_installation_lists_both_tenancy_conditions() -> None:
+    """ADR 0138 points 3 and 21: System status names what production would refuse."""
+    problems = Settings(
+        environment="test", tenancy_mode=TenancyMode.SHARED, hosting_country="CH"
+    ).production_problems()
+
+    tenancy = [p for p in problems if p.variable in ("TENANCY_MODE", "HOSTING_COUNTRY")]
+    assert [(p.code, p.variable) for p in tenancy] == [
+        ("tenancy_shared_unfinished", "TENANCY_MODE"),
+        ("tenancy_hosting_country", "HOSTING_COUNTRY"),
+    ]
+    inside = Settings(environment="test", tenancy_mode=TenancyMode.SHARED, hosting_country="NL")
+    assert "tenancy_hosting_country" not in {p.code for p in inside.production_problems()}
+    single = Settings(environment="test", hosting_country="CH").production_problems()
+    assert not {p.code for p in single} & {"tenancy_shared_unfinished", "tenancy_hosting_country"}
 
 
 def test_production_refuses_with_the_first_problem_in_the_same_words() -> None:

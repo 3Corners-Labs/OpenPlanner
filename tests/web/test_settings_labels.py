@@ -28,6 +28,7 @@ def test_every_production_problem_has_a_label() -> None:
     everything_wrong = Settings(
         environment="dev",
         simulator_enabled=True,
+        tenancy_mode="shared",  # ADR 0138: refused in production while a step is open
         update_channel="rc",  # ADR 0067: production follows releases
         update_auto_apply=True,
         webhook_base_url="http://tunnel.example",

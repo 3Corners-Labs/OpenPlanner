@@ -6514,6 +6514,12 @@ msgstr "D · organisation"
 msgid "admin.settings.problem.simulator_enabled"
 msgstr "the simulator is not allowed in production."
 
+msgid "admin.settings.problem.tenancy_shared_unfinished"
+msgstr "shared mode for several data controllers is not allowed in production until ADR 0138 is built."
+
+msgid "admin.settings.problem.tenancy_hosting_country"
+msgstr "shared mode needs a hosting country in the European Union."
+
 msgid "admin.settings.problem.management_token_key"
 msgstr "MANAGEMENT_TOKEN_KEY is required in production."
 

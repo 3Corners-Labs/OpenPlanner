@@ -1,9 +1,10 @@
 # 0138. A shared multi-tenant installation for SaaS, with BP-4 reversed under conditions
 
 Status: accepted (2026-12-20), requested by the product owner, who decided every point below in
-the conversation of 2026-12-20, each as recommended. Partly built: steps 0 and 1 (the switch
-`TENANCY_MODE`, its refusal in production while a condition is open, the installer's preflight
-and the threat model) in the pull request that adds this ADR; the rest is planned (see *Build
+the conversation of 2026-12-20, each as recommended. Partly built: steps 0 and 1 (the switches
+`TENANCY_MODE` and `HOSTING_COUNTRY`, the refusal of `shared` in production while a step is
+open, the installer's option `--tenancy`, the threat model and the data flow) in the pull
+request that adds this ADR (#1052); the rest is planned (see *Build
 status*). Reverses the threat model's BP-4 (one installation per data controller) for an
 installation in shared mode. Amends ADR 0014 and ADR 0039 (the superuser holds no permission
 that shows personal data in shared mode), ADR 0032 point 11 (no installation contact center in
@@ -84,20 +85,26 @@ bundled identity provider.
    and `shared`, the application refuses to start while any condition of this ADR is open
    (`Settings.production_problems`, one code per condition, ADR 0042 §11):
    - `tenancy_shared_unfinished` while a build step that shared mode needs has not landed
-     (step 1 only: removed by the last step that closes a condition);
-   - `tenancy_contact_center_installation` while the installation has a contact-center
-     dispatcher of its own (point 9);
-   - `tenancy_agreement_missing` while either URL of point 1 is empty;
+     (`app.domain.tenancy.OPEN_STEPS`, kept equal to the planned rows of *Build status* by a
+     test; each step removes its number);
    - `tenancy_hosting_country` while `HOSTING_COUNTRY` is not a member state of the EU
      (point 21);
+   - `tenancy_contact_center_installation` while the installation has a contact-center
+     dispatcher of its own (point 9; step 4);
+   - `tenancy_agreement_missing` while either URL of point 1 is empty (step 4);
    - `tenancy_evaluation_signup` while `EVALUATION_SIGNUP_ENABLED` is on (a demo installation
-     is one controller, ADR 0137 point 1; a SaaS installation is production anyway).
+     is one controller, ADR 0137 point 1; step 4).
    A development or test installation shows the same codes on *System status*.
-4. **The installer checks it first.** `scripts/install.sh --tenancy shared` runs the same
-   checks as a preflight and stops before anything is written.
-5. **No way back with more than one controller.** Switching `shared` back to `single` is
-   refused at start while more than one organisation exists (code `tenancy_single_with_tenants`);
-   a shared installation that is down to one organisation may become single.
+4. **The installer checks it first.** `scripts/install.sh --tenancy single|shared` writes
+   `TENANCY_MODE` (and, for `shared`, `HOSTING_COUNTRY`, default `NL`) into a new `.env` and
+   never switches an existing one: a different value there is reported for a person to change.
+   In production it refuses `--tenancy shared`, and a `.env` with `TENANCY_MODE=shared`, before
+   anything is written or started while a step is open; the last step replaces that refusal by
+   the application's own conditions of point 3.
+5. **No way back with more than one controller.** The installation records in its database
+   that it has run in shared mode. Starting it as `single` afterwards is refused while more
+   than one organisation exists (code `tenancy_single_with_tenants`, step 5); a shared
+   installation that is down to one organisation may become single.
 
 ### Isolation
 
@@ -254,16 +261,16 @@ Each setting arrives with the step that reads it.
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR accepted, every point decided by the product owner | #NNN | merged |
-| 1 | `TENANCY_MODE` and `HOSTING_COUNTRY` (class B) in `app/config.py` and the settings registry; the refusal in production with `tenancy_shared_unfinished`, `tenancy_hosting_country`, `tenancy_evaluation_signup` and `tenancy_single_with_tenants`, the lines on *System status*; `--tenancy` in the installer's preflight; `.env.example`; `docs/settings.md`; BP-4 reversed under the conditions of this ADR in `docs/threat-model.md` and the operator's processor role in `docs/dataflow.md`. In the same PR as this ADR | #NNN | merged |
+| 0 | ADR accepted, every point decided by the product owner | #1052 | merged |
+| 1 | `app/domain/tenancy.py` (`TenancyMode`, `OPEN_STEPS`, the member states of the EU); `TENANCY_MODE` and `HOSTING_COUNTRY` (class B) in `app/config.py` and the settings registry; the refusal in production with `tenancy_shared_unfinished` and `tenancy_hosting_country` and their lines on *System status* (nl, en); `--tenancy` in the installer (point 4) and `docs/install.md`; `.env.example`; `docs/settings.md`; the shared-mode paragraph, criterion 1 and the abuse case in `docs/threat-model.md`; *Controller and processor* in `docs/dataflow.md`. In the same PR as this ADR | #1052 | merged |
 | 2 | The tenant context and the second lock in the SQL adapter (point 6); the isolation sweeps in the merge queue for every PR (point 7) | | planned |
 | 3 | The reduced superuser row in shared mode and support access (points 11, 12): matrix, grant record and migration, the tenant's screen, audit, `docs/authorization.md`, the manual | | planned |
-| 4 | Integrations (points 9, 10): the refusal `tenancy_contact_center_installation`, the platform-service labels on *Koppelingen*, the agreement URLs and `tenancy_agreement_missing` | | planned |
-| 5 | The four states on the organisation (point 18), migration and transitions, reusing ADR 0137's suspension | | planned |
+| 4 | Integrations (points 9, 10): the refusals `tenancy_contact_center_installation` and `tenancy_evaluation_signup`, the platform-service labels on *Koppelingen*, the agreement URLs and `tenancy_agreement_missing` | | planned |
+| 5 | The four states on the organisation (point 18), migration and transitions, reusing ADR 0137's suspension; the recorded mode and `tenancy_single_with_tenants` (point 5) | | planned |
 | 6 | Quotas per tenant, the buckets per organisation and the fair worker (points 14 to 16) | | planned |
 | 7 | Shared catalogues and creation (points 17, 19): the organisation-bound `configuration:transfer`, the criteria on the creation form | | planned |
 | 8 | Exit and erasure (point 20): the export, the notice, the erasure job with the identity provider's accounts, the confirmation | | planned |
-| 9 | Audit (point 13): the operator's actions marked in the tenant's audit; the runbook, the manual topics; the last step removes `tenancy_shared_unfinished` | | planned |
+| 9 | Audit (point 13): the operator's actions marked in the tenant's audit; the runbook, the manual topics; the installer's checks of point 3 in place of its blanket refusal; with this step `OPEN_STEPS` is empty and `tenancy_shared_unfinished` no longer fires | | planned |
 
 ## Consequences
 

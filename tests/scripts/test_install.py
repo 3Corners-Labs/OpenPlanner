@@ -1884,3 +1884,78 @@ def test_an_index_address_of_the_operator_is_kept_and_said_so(host: Host) -> Non
 
     assert host.settings(".env")["UPDATE_INDEX_URL"] == "https://mirror.example.nl/index.json"
     assert "the worker keeps reading it" in result.stderr
+
+
+def test_a_shared_installation_is_refused_in_production_before_anything_is_written(
+    host: Host,
+) -> None:
+    """ADR 0138 point 4: the preflight stops a shared production host while steps are open."""
+    result = host.run(
+        "--mode", "production", "--tenancy", "shared", "--non-interactive", **PRODUCTION
+    )
+
+    assert result.returncode == 1
+    assert "--tenancy shared is refused in production until ADR 0138 is built" in result.stderr
+    assert not host.file(".env").exists()
+    assert not host.ran(" up -d")
+
+
+def test_an_unknown_tenancy_is_refused(host: Host) -> None:
+    result = host.run("--mode", "test", "--tenancy", "both", "--non-interactive")
+
+    assert result.returncode == 1
+    assert "--tenancy must be single or shared, not 'both'" in result.stderr
+
+
+def test_a_shared_test_installation_records_the_mode_and_the_country(host: Host) -> None:
+    """ADR 0138 points 3 and 21: the mode and the hosting country go into .env."""
+    result = host.run(
+        "--mode",
+        "test",
+        "--version",
+        "1.4.0",
+        "--tenancy",
+        "shared",
+        "--non-interactive",
+        TLS_DOMAIN="test.example.nl",
+        ACME_EMAIL="ops@example.nl",
+    )
+
+    assert result.returncode == 0, result.stderr
+    env = host.settings(".env")
+    assert env["TENANCY_MODE"] == "shared"
+    assert env["HOSTING_COUNTRY"] == "NL"
+
+
+def test_a_new_installation_without_the_option_stays_single(host: Host) -> None:
+    result = host.run("--mode", "production", "--non-interactive", **PRODUCTION)
+
+    assert result.returncode == 0, result.stderr
+    assert "TENANCY_MODE" not in host.settings(".env")  # the default, single (ADR 0138)
+
+
+def test_a_shared_env_in_production_and_a_changed_tenancy_need_a_person(host: Host) -> None:
+    """ADR 0138: an existing .env is never switched by the option; production refuses shared."""
+    host.file(".env").write_text(
+        "ENVIRONMENT=prod\nPUBLIC_BASE_URL=https://afspraak.example.nl\nTENANCY_MODE=shared\n"
+    )
+
+    shared = host.run("--mode", "production", "--non-interactive", **PRODUCTION)
+
+    assert shared.returncode == 1
+    assert "TENANCY_MODE=shared is refused in production until ADR 0138 is built" in shared.stderr
+    assert not host.ran(" up -d")
+
+    host.file(".env").write_text("ENVIRONMENT=test\nPUBLIC_BASE_URL=https://test.example.nl\n")
+    changed = host.run(
+        "--mode",
+        "test",
+        "--tenancy",
+        "shared",
+        "--non-interactive",
+        TLS_DOMAIN="test.example.nl",
+        ACME_EMAIL="ops@example.nl",
+    )
+
+    assert changed.returncode == 1
+    assert "TENANCY_MODE is single in .env and --tenancy asks shared" in changed.stderr

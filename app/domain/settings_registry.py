@@ -706,6 +706,26 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Platform-event simulator on admin booking pages; refused in production.",
     ),
     S(
+        "tenancy_mode",
+        K.ENUM,
+        "single",
+        _B,
+        T.SWITCHES,
+        "One data controller (`single`) or several sharing the installation (`shared`, ADR "
+        "0138); production refuses `shared` while a condition of ADR 0138 is open.",
+        choices=("single", "shared"),
+    ),
+    S(
+        "hosting_country",
+        K.STRING,
+        "",
+        _B,
+        T.HOST,
+        "ISO 3166-1 alpha-2 code of the country the installation runs in; `shared` needs a "
+        "member state of the European Union (ADR 0138).",
+        optional=True,
+    ),
+    S(
         "agent_api_enabled",
         K.BOOL,
         False,
