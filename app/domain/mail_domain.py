@@ -221,7 +221,11 @@ def sender_target(address: str, selector: str | None) -> tuple[str, str] | None:
 async def check_domain(
     resolver: "MailDomainResolver", domain: str, selector: str | None
 ) -> DomainReport:
-    """Look up the three records of ``domain`` and judge each."""
+    """Look up the three records of ``domain`` and judge each.
+
+    An empty ``selector`` is the same as none: DKIM is then *not checked*, never unknown.
+    """
+    selector = selector or None
     spf = assess_spf(await resolver.txt_records(domain))
     dkim = assess_dkim(
         await resolver.txt_records(f"{selector}._domainkey.{domain}") if selector else None,

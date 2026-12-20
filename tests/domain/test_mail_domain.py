@@ -125,6 +125,16 @@ async def test_check_domain_without_selector_skips_the_dkim_lookup() -> None:
     assert report.finding is Verdict.NOT_CHECKED
 
 
+async def test_an_empty_selector_is_no_selector() -> None:
+    resolver = FakeTxtResolver({"demo.nl": (SPF_OK,), "_dmarc.demo.nl": (DMARC_OK,)})
+
+    report = await check_domain(resolver, "demo.nl", "")
+
+    assert resolver.asked == ["demo.nl", "_dmarc.demo.nl"]
+    assert report.checks[1].verdict is Verdict.NOT_CHECKED
+    assert report.finding is Verdict.NOT_CHECKED
+
+
 async def test_a_failed_lookup_is_unknown_not_missing() -> None:
     resolver = FakeTxtResolver({"demo.nl": None, "_dmarc.demo.nl": (DMARC_OK,)})
 
