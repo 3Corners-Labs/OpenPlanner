@@ -71,6 +71,9 @@ class Delivered(StrEnum):
     """Verified at a paused address and dropped (point 9)."""
     UNKNOWN_WORK = "unknown_work"
     """Verified, about work this connection did not create (point 12); answered 204."""
+    TEST = "test"
+    """A delivery test of the page (ADR 0131 point 11): signed with the address's own secret and
+    carrying the self-test prefix. Answered 204, never counted as unknown work."""
 
 
 class AlertGroup(StrEnum):

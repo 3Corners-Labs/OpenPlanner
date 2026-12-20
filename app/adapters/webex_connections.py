@@ -20,11 +20,19 @@ connection, then the tokens beside a connection of the same Service App, then th
 that stops half-way is finished by the next.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Protocol
 
+from app.adapters.contact_center_connections import (
+    PREVIOUS_KEY,
+    drop_previous,
+    new_webhook_secret,
+    secrets_of,
+    tidied,
+    write_secrets,
+)
 from app.adapters.db.credentials import Secrets
 from app.adapters.db.record_names import (
     contact_center_credential_name,
@@ -33,8 +41,13 @@ from app.adapters.db.record_names import (
     webex_tokens_name,
 )
 from app.domain.contact_center import ContactCenterKind
-from app.domain.integration_check import organisation_service_app_report
+from app.domain.integration_check import (
+    organisation_health_report,
+    organisation_registrations_report,
+    organisation_service_app_report,
+)
 from app.domain.webex_connection import MovePlan, WebexConnection, WebexConnectionChange
+from app.domain.webhook_secrets import WebhookSecrets, rotated
 
 API_VERSION_PATH = "/v1"
 """The path of the Webex API under a host: the form takes the host only (ADR 0032's shape)."""
@@ -55,12 +68,16 @@ class WebexCredentials:
         client_secret: The client secret; ``""`` when none is stored.
         refresh_token: The refresh token; ``""`` when none is stored.
         api_base_url: The Webex API host; ``None`` uses the installation's.
+        webhook_secret_at: When the webhook secret was made or last rotated; ``None`` without one.
+        has_previous_webhook_secret: Whether the secret before the last rotation is still kept.
     """
 
     client_id: str
     client_secret: str = field(repr=False)
     refresh_token: str = field(repr=False)
     api_base_url: str | None = None
+    webhook_secret_at: datetime | None = None
+    has_previous_webhook_secret: bool = False
 
     @property
     def view(self) -> WebexConnection:
@@ -70,6 +87,8 @@ class WebexCredentials:
             self.api_base_url,
             has_client_secret=bool(self.client_secret),
             has_refresh_token=bool(self.refresh_token),
+            webhook_secret_at=self.webhook_secret_at,
+            has_previous_webhook_secret=self.has_previous_webhook_secret,
         )
 
 
@@ -120,12 +139,68 @@ class SealedWebexConnections:
         record = await self._store.get(webex_credential_name(organisation_id))
         if record is None:
             return None
+        held = secrets_of(record)
         return WebexCredentials(
             _text(record, "client_id"),
             _text(record, "client_secret"),
             _text(record, "refresh_token"),
             _text(record, "api_base_url") or None,
+            held.rotated_at if held is not None else None,
+            held is not None and held.previous is not None,
         )
+
+    async def webhook_secrets(self, organisation_id: int) -> WebhookSecrets | None:
+        """Return the current and previous webhook secret of the Meetings address, or ``None``.
+
+        ``None`` while the connection has none yet. For the webhook gate and the delivery test
+        only (ADR 0131 point 7): never shown, and whether the previous one still counts is
+        decided by the gate's clock (``app.domain.webhook_secrets``).
+        """
+        record = await self._store.get(webex_credential_name(organisation_id))
+        return secrets_of(record) if record is not None else None
+
+    async def ensure_webhook_secret(self, organisation_id: int, now: datetime) -> None:
+        """Make the webhook secret of a connection that has none; a connection never gets two.
+
+        Read and written where it is read (``update``), so two callers make one secret between
+        them. Nothing happens without a connection.
+        """
+
+        def apply(record: dict[str, object] | None) -> dict[str, object] | None:
+            if record is None or secrets_of(record) is not None:
+                return None
+            write_secrets(record, WebhookSecrets(new_webhook_secret(), None, now))
+            return record
+
+        await self._store.update(webex_credential_name(organisation_id), apply, now)
+
+    async def rotate_webhook_secret(self, organisation_id: int, now: datetime) -> None:
+        """Replace the webhook secret; the one that was current keeps verifying for the overlap.
+
+        As for a contact-center connection (ADR 0124 point 8): the secret that was current is
+        kept, sealed, as the previous one, and the one before it is gone. A connection without
+        a secret gets its first, with no previous. Nothing happens without a connection.
+        """
+
+        def apply(record: dict[str, object] | None) -> dict[str, object] | None:
+            if record is None:
+                return None
+            write_secrets(record, rotated(secrets_of(record), new_webhook_secret(), now))
+            return record
+
+        await self._store.update(webex_credential_name(organisation_id), apply, now)
+
+    async def drop_expired_previous(
+        self, organisation_ids: Sequence[int], now: datetime, overlap: timedelta
+    ) -> int:
+        """Remove the previous webhook secrets whose overlap has ended; return how many."""
+        names = {webex_credential_name(i): i for i in organisation_ids}
+        removed = 0
+        for name, record in (await self._store.get_many(list(names))).items():
+            removed += await drop_previous(
+                self._store, name, record, secrets_of, PREVIOUS_KEY, now, overlap
+            )
+        return removed
 
     async def save(
         self, organisation_id: int, change: WebexConnectionChange, now: datetime
@@ -144,7 +219,11 @@ class SealedWebexConnections:
             await self._forget(organisation_id)
 
         def apply(stored: dict[str, object] | None) -> dict[str, object]:
-            record = dict(stored or {})
+            record = tidied(dict(stored or {}), now)
+            new_app = (record.get("client_id"), record.get("api_base_url")) != (
+                change.client_id,
+                change.api_base_url,
+            )
             record["client_id"] = change.client_id
             if change.api_base_url is None:
                 record.pop("api_base_url", None)
@@ -154,6 +233,11 @@ class SealedWebexConnections:
                 record["client_secret"] = change.client_secret
             if change.refresh_token is not None:
                 record["refresh_token"] = change.refresh_token
+            if new_app or secrets_of(record) is None:
+                # A new connection gets its webhook secret at once; another Service App or host
+                # gets a new one with no previous: an overlap is for a rotation, not for a move,
+                # and what the old Webex organisation holds must stop verifying.
+                write_secrets(record, WebhookSecrets(new_webhook_secret(), None, now))
             return record
 
         await self._store.update(webex_credential_name(organisation_id), apply, now)
@@ -166,9 +250,14 @@ class SealedWebexConnections:
         await self._store.delete(webex_credential_name(organisation_id))
 
     async def _forget(self, organisation_id: int) -> None:
-        """Delete what the connection's Service App was given: its tokens and its last check."""
+        """Delete what the connection's Service App was given: its tokens and its last checks."""
         await self._store.delete(webex_tokens_name(organisation_id))
-        await self._reports.delete(organisation_service_app_report(organisation_id))
+        for name in (
+            organisation_service_app_report(organisation_id),
+            organisation_registrations_report(organisation_id),
+            organisation_health_report(organisation_id),
+        ):
+            await self._reports.delete(name)
 
     async def move_plan(self, organisation_id: int) -> MovePlan:
         """Return what the start-up move does for the organisation's contact-center record."""

@@ -143,6 +143,33 @@ veranderen. Meldt het contactcenter zich met deze verbinding aan, dan worden ook
 naar Webex Contact Center gecontroleerd. De uitkomst blijft op de kaart staan met per aanroep
 een oordeel en een hint, zoals op **Platform → Koppelingen**.
 
+**Webhooks.** Webex meldt wat er in de vergaderingen van deze organisatie gebeurt (begonnen,
+afgelopen, iemand kwam of ging weg) op een eigen adres, `/webhooks/webex/{organisatie}`, met een
+geheim dat alleen voor deze organisatie geldt. OpenPlanner maakt het geheim bij het opslaan van de
+verbinding en toont het nooit; de kaart toont het adres, wanneer het geheim is gemaakt en, na een
+nieuw geheim, tot wanneer het vorige nog verifieert. Vier knoppen:
+
+- **Webhooks registreren** maakt de ontbrekende webhooks aan bij de Webex-organisatie van deze
+  organisatie, één set per hostaccount van haar groepen met video, en de inschrijving van het
+  contactcenter als dat zich met deze verbinding aanmeldt. Bestaande Meetings-webhooks krijgen het huidige geheim en geen enkele wordt verwijderd (de inschrijving van het contactcenter wordt vernieuwd, zoals op de eigen kaart), dus dit herstelt ook een nieuw geheim dat Webex weigerde. Er wordt
+  niets geregistreerd als geen enkele groep video en een hostaccount heeft; de kaart zegt dat.
+- **Nieuw webhookgeheim maken** vervangt het geheim en werkt de webhooks bij Webex in plaats bij.
+  Het vorige geheim blijft de overlap verifiëren, zodat geen bericht wordt geweigerd. Weigert
+  Webex de aanpassing, dan zegt de kaart dat: druk op **Webhooks registreren**, dat geeft de
+  webhooks het nieuwe geheim (maak niet eerst nog een geheim: dat laat het geheim vervallen dat
+  Webex nog heeft).
+- **Registraties controleren** toont de webhooks bij Webex en laat alleen die op de eigen
+  adressen van deze organisatie zien. Wat de installatie of een andere organisatie bij dezelfde
+  Webex-organisatie registreerde, wordt nooit als verouderd getoond en nooit aangeraakt.
+- **Aflevering testen** stuurt een ondertekend en een niet-ondertekend testbericht naar het
+  openbare adres, zoals Webex dat doet. Het ondertekende moet worden aangenomen, het
+  niet-ondertekende geweigerd. In het overzicht van bezorgingen staat het als test, nooit als
+  onbekend werk, en het geeft geen melding.
+
+Dezelfde controles draaien voor een groep van deze organisatie op haar eigen knop **Koppeling
+controleren**. Oude registraties opruimen vanaf de server staat in het runbook
+(`webhooks-reset --organisation`).
+
 **Webex-verbinding verwijderen** wist de verbinding, haar tokens en de laatste controle. Een
 contactcenter dat zich ermee aanmeldde, gebruikt daarna weer zijn eigen client ID en geheimen,
 als die er nog zijn. Nieuwe vergaderingen gaan via de Service App van de installatie; een

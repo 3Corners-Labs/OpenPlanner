@@ -330,6 +330,12 @@ class ContactCenterWebhook(InboundWebhook):
 WEBEX_PATH = "/webhooks/webex"
 """The address of the video platform's webhooks."""
 
+
+def webex_organisation_path(organisation: str) -> str:
+    """Return an organisation's Meetings address (ADR 0131 point 7): ``/webhooks/webex/{org}``."""
+    return f"{WEBEX_PATH}/{organisation}"
+
+
 CONTACT_CENTER_PATH = "/webhooks/contact-center"
 """The prefix of every contact-center platform's webhook address (ADR 0032 point 6)."""
 

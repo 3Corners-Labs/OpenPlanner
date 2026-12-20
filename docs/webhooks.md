@@ -240,7 +240,13 @@ own `rejected_<status>` code. None of the three is retried.
 
 ## Webhook addresses
 
-Webex calls `<WEBHOOK_BASE_URL>/webhooks/webex`. An organisation with its own contact-center
+Webex calls `<WEBHOOK_BASE_URL>/webhooks/webex`. An organisation with its own Webex connection
+(ADR 0131) is called at `<WEBHOOK_BASE_URL>/webhooks/webex/{org}`, verified with a secret that
+OpenPlanner generates for that connection (class of the connection's record, never shown; a new one
+overlaps the old for `webhook_secret_overlap_minutes`); the meeting is looked up among that
+organisation's own bookings only (`bookings.video_connection` equals the organisation), and an
+organisation without a connection, or a slug that does not exist, answers `404` and is counted
+under the platform, never under the slug. An organisation with its own contact-center with its own contact-center
 connection (ADR 0032 point 10) is called at `<WEBHOOK_BASE_URL>/webhooks/contact-center/{kind}/{org}`,
 verified with that organisation's generated secret; the task is looked up among its bookings only,
 and an organisation without that connection answers `404`. Otherwise a contact-center platform calls
@@ -409,6 +415,7 @@ default, comma or line separated). Which list governs an address:
 | Address | List |
 |---|---|
 | `/webhooks/webex` | the installation's video default |
+| `/webhooks/webex/{org}` | the installation's video default (no list of its own yet) |
 | `/webhooks/contact-center/{kind}` and `/webhooks/wxcc` (installation-wide) | the installation's contact-center default |
 | `/webhooks/contact-center/{kind}/{org}` | the connection's own list if it has one (it *replaces* the default), else the contact-center default |
 
@@ -645,7 +652,25 @@ never extends. System status (*Address and proxy*) shows a finding when a previo
 after its overlap, or equals the current secret: remove it from the environment. The procedure is in
 the runbook (*Rotating secrets*).
 
-## Inbound: Webex webhooks (`POST /webhooks/webex`)
+## Inbound: Webex webhooks (`POST /webhooks/webex`, `POST /webhooks/webex/{org}`)
+
+**An organisation's own address (ADR 0131 point 7, 8, 11).** The organisation's Webex card on
+*Koppelingen* shows the address and when its secret was made, and has four buttons, all
+`integrations.manage` and audited: **Webhooks registreren** (creates the missing webhooks, gives the existing ones the current secret in place, at the
+organisation's own Webex organisation, one set per host account of its groups with video, and the
+contact center's subscription when it signs in with this connection, renewed as its own card does; no Meetings webhook is ever deleted),
+**Nieuw webhookgeheim maken** (rotation: the webhooks are updated in place with
+`update_webex_secrets`, the old secret verifies for the overlap), **Registraties controleren**
+(lists the webhooks and classifies them against the organisation's own addresses only: one at the
+installation's address or another organisation's is foreign and neither shown as stale nor ever
+touched) and **Aflevering testen**. The delivery test sends a signed and an unsigned event through
+the public address. A signed event whose meeting id starts with `openplanner-selftest-` is
+recognised only after its signature verified and only at an organisation's own address: it is
+answered `204`, noted in the ledger as the outcome `test` and never counted as work of another
+connection (it raises no alert). An unsigned event with the prefix is an ordinary refusal, and at
+the installation's address the prefix means nothing. The command line does the same for one
+organisation: `python -m app.cli webhooks-reset --organisation SLUG [--yes]` deletes only stale
+registrations at that organisation's own addresses (a dry run without `--yes`).
 
 Registered org-owned for `meetings` (`started`, `ended`) and `meetingParticipants` (`joined`,
 `left`), **one set per group host account** with the filter `hostEmail=<host>` and a secret.

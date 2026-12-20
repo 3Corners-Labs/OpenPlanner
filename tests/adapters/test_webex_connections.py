@@ -1,8 +1,9 @@
 """The organisations' own Webex connections, sealed in one record each (ADR 0131 points 1, 3)."""
 
 from collections.abc import Awaitable, Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 
+from app.adapters.db.record_names import organisation_reports
 from app.adapters.webex_connections import SealedWebexConnections, api_base_of
 from app.domain.webex_connection import MovePlan, WebexConnectionChange
 from tests.fakes.integrations import FakeReports, FakeSecrets
@@ -25,17 +26,25 @@ async def test_one_record_holds_the_connection_and_the_view_shows_no_secret() ->
 
     await connections.save(1, CHANGE, NOW)
 
-    assert secrets.values["webex:1"] == {
+    record = dict(secrets.values["webex:1"])
+    made = record.pop("webhook_secret")
+    assert isinstance(made, str)
+    assert len(made) >= 43
+    assert record == {
         "client_id": "client",
         "client_secret": "client-secret",
         "refresh_token": "refresh",
+        "webhook_secret_at": NOW.isoformat(),
     }
     shown = await connections.get(1)
     assert shown is not None
     assert shown.complete
     assert shown.api_base_url is None
+    assert shown.webhook_secret_at == NOW
+    assert not shown.has_previous_webhook_secret
     assert "client-secret" not in repr(shown)
     assert "client-secret" not in repr(await connections.credentials(1))
+    assert made not in repr(shown) + repr(await connections.credentials(1))
 
 
 async def test_a_blank_secret_keeps_the_stored_one_and_the_tokens_stay() -> None:
@@ -74,6 +83,18 @@ async def test_deleting_removes_the_connection_and_its_tokens() -> None:
     await connections.delete(1)
 
     assert secrets.values == {}
+
+
+async def test_deleting_also_removes_the_stored_checks_so_a_reused_id_shows_none() -> None:
+    """The registration check holds host accounts and webhook ids: they go with the connection."""
+    reports = FakeReports()
+    connections = SealedWebexConnections(FakeSecrets(), reports)
+    await connections.save(1, CHANGE, NOW)
+
+    await connections.delete(1)
+
+    assert {"webhook_registrations:1", "webhook_health:1"} <= set(reports.deleted)
+    assert set(organisation_reports(1)) <= set(reports.deleted)
 
 
 async def test_a_webex_cc_record_is_adopted_once_with_its_tokens_and_keeps_its_copy() -> None:
@@ -135,7 +156,8 @@ async def test_the_last_check_goes_with_the_service_app_it_was_about() -> None:
     await connections.save(1, WebexConnectionChange("other-client", None, "s", "r"), NOW)
     await connections.delete(1)
 
-    assert reports.deleted == ["service_app_check:1", "service_app_check:1"]
+    assert reports.deleted.count("service_app_check:1") == 2
+    assert set(reports.deleted) == set(organisation_reports(1))
 
 
 async def test_a_connection_saved_during_the_move_never_gets_the_contact_centers_tokens() -> None:
@@ -241,3 +263,69 @@ async def test_a_move_that_stopped_half_way_is_finished_and_never_overwrites() -
     assert secrets.values["webex-tokens:1"] == {"access_token": "already-there"}
     assert secrets.values["webex:1"]["client_id"] == "cc-client"
     assert secrets.values["contact-center:1"]["moved_to_webex"] is True
+
+
+async def test_a_new_connection_has_its_webhook_secret_and_a_save_keeps_it() -> None:
+    connections = SealedWebexConnections(FakeSecrets(), FakeReports())
+    await connections.save(1, CHANGE, NOW)
+    first = await connections.webhook_secrets(1)
+
+    await connections.save(1, WebexConnectionChange("client", "https://webex.example.com"), NOW)
+    moved = await connections.webhook_secrets(1)
+    await connections.save(1, WebexConnectionChange("client", "https://webex.example.com"), NOW)
+
+    assert first is not None
+    assert first.previous is None
+    assert first.rotated_at == NOW
+    # A save of the same Service App keeps the secret; another host is another Webex organisation:
+    # a new secret, and no overlap, because a move is not a rotation (ADR 0131 point 7).
+    assert moved is not None
+    assert moved.current != first.current
+    assert moved.previous is None
+    assert await connections.webhook_secrets(1) == moved
+
+
+async def test_a_rotation_keeps_the_secret_before_it_for_the_overlap_only() -> None:
+    secrets = FakeSecrets()
+    connections = SealedWebexConnections(secrets, FakeReports())
+    await connections.save(1, CHANGE, NOW)
+    first = await connections.webhook_secrets(1)
+    later = NOW + timedelta(minutes=10)
+
+    await connections.rotate_webhook_secret(1, later)
+    rotated = await connections.webhook_secrets(1)
+    shown = await connections.get(1)
+
+    assert first is not None
+    assert rotated is not None
+    assert rotated.current != first.current
+    assert rotated.previous == first.current
+    assert rotated.rotated_at == later
+    assert shown is not None
+    assert shown.has_previous_webhook_secret
+    overlap = timedelta(minutes=60)
+    assert await connections.drop_expired_previous([1], later + timedelta(minutes=30), overlap) == 0
+    assert await connections.drop_expired_previous([1], later + timedelta(minutes=61), overlap) == 1
+    ended = await connections.webhook_secrets(1)
+    assert ended is not None
+    assert ended.previous is None
+    assert ended.current == rotated.current
+
+
+async def test_a_connection_without_a_secret_gets_one_once_and_nothing_without_a_connection() -> (
+    None
+):
+    secrets = FakeSecrets()
+    connections = SealedWebexConnections(secrets, FakeReports())
+    await connections.ensure_webhook_secret(1, NOW)
+    assert await connections.webhook_secrets(1) is None
+    secrets.values["webex:1"] = {"client_id": "client", "client_secret": "s", "refresh_token": "r"}
+
+    await connections.ensure_webhook_secret(1, NOW)
+    made = await connections.webhook_secrets(1)
+    await connections.ensure_webhook_secret(1, NOW + timedelta(minutes=1))
+
+    assert made is not None
+    assert await connections.webhook_secrets(1) == made
+    await connections.rotate_webhook_secret(2, NOW)
+    assert await connections.webhook_secrets(2) is None

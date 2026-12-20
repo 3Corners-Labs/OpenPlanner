@@ -9,7 +9,6 @@ re-renders the whole page with its errors, so that route lives with the page in
 ADR 0039 keeps for the superuser; the secrets are write-only and never rendered.
 """
 
-from datetime import timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Request
@@ -18,7 +17,13 @@ from starlette.responses import HTMLResponse, Response
 from app.adapters.contact_centers import DESCRIPTORS, INBOUND
 from app.admin import forms
 from app.admin.authz import AdminContext
-from app.admin.channel_fields import Manage, integrations_url, secret_field, value_of
+from app.admin.channel_fields import (
+    Manage,
+    integrations_url,
+    secret_field,
+    secret_state,
+    value_of,
+)
 from app.admin.delivery_status import delivery_view
 from app.admin.forms import Field, FormData, moment_label
 from app.admin.pages import Locale, SameOrigin
@@ -39,7 +44,6 @@ from app.domain.errors import DomainError
 from app.domain.networks import NetworkList
 from app.domain.source_networks import MAX_WEBHOOK_NETWORKS
 from app.domain.webhook_ledger import AddressKey
-from app.domain.webhook_secrets import WebhookSecrets
 from app.domain.webhook_sources import source_list_that_applies
 from app.i18n import BoundGettext
 from app.web.locale import RequestLocale
@@ -216,16 +220,20 @@ async def connection_view(
     signed_in = await service.signed_in_by_webex(context.principal, org)
     settings = request.app.state.settings
     base = settings.webhook_base
-    made = stored.webhook_secret_at if stored else None
-    overlap = timedelta(minutes=settings.webhook_secret_overlap_minutes)
-    # The card never sees a secret: the placeholders stand in so that the one rule answers.
-    shape = WebhookSecrets("", "-" if stored and stored.has_previous_webhook_secret else None, made)
-    until = shape.previous_valid_until(request.app.state.clock.now(), overlap)
-    messages_made = stored.message_secret_at if stored else None
-    message_shape = WebhookSecrets(
-        "", "-" if stored and stored.has_previous_message_secret else None, messages_made
+    made, previous_until = secret_state(
+        request,
+        locale,
+        tz,
+        stored.webhook_secret_at if stored else None,
+        has_previous=bool(stored and stored.has_previous_webhook_secret),
     )
-    message_until = message_shape.previous_valid_until(request.app.state.clock.now(), overlap)
+    messages_made, message_until = secret_state(
+        request,
+        locale,
+        tz,
+        stored.message_secret_at if stored else None,
+        has_previous=bool(stored and stored.has_previous_message_secret),
+    )
     own = stored.allowed_networks if stored else NetworkList()
     sources = card_finding(
         _,
@@ -240,17 +248,15 @@ async def connection_view(
         "fields": _connection_fields(form, stored, _, signed_in),
         "signed_in": signed_in,
         "webhook": INBOUND[stored.kind].organisation_url(base, org) if stored else "",
-        "secret_made": moment_label(made, tz, locale.code) if made else "",
+        "secret_made": made,
         "messages_webhook": (
             INBOUND[stored.kind].messages_url(base, org)
             if stored and stored.kind in INBOUND
             else ""
         ),
-        "message_made": moment_label(messages_made, tz, locale.code) if messages_made else "",
-        "message_previous_until": (
-            moment_label(message_until, tz, locale.code) if message_until else ""
-        ),
-        "previous_until": moment_label(until, tz, locale.code) if until else "",
+        "message_made": messages_made,
+        "message_previous_until": message_until,
+        "previous_until": previous_until,
         "overlap_minutes": settings.webhook_secret_overlap_minutes,
         "registration": stored.registration.value if stored and stored.registration else "",
         "sources": sources,

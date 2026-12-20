@@ -19,11 +19,13 @@ from app.adapters.crypto import SecretBox
 from app.adapters.db.credentials import CredentialStore
 from app.adapters.db.probes import ProbeReports
 from app.adapters.db.reports import ReportStore
+from app.adapters.db.uow import SqlUnitOfWork
 from app.adapters.group_check import PlatformChecker
 from app.adapters.organisation_dispatch import OrganisationWxcc, ServiceAppTarget
 from app.adapters.webex_auth import AuthorizedClient, ServiceAppConfig, WebexTokens
 from app.adapters.webex_connections import SealedWebexConnections, oauth_url_of
 from app.adapters.webex_meetings import WebexMeetings
+from app.adapters.webex_webhooks import OrganisationWebexWebhooks
 from app.adapters.webhook_checks import webhook_targets
 from app.adapters.wxcc import WxccTasks, wxcc_tasks
 from app.config import Settings
@@ -56,6 +58,8 @@ class Integrations:
     cannot name the adapter's token holder.
     ``provisioning`` reads each organisation's tenant for the page *Inrichting* (ADR 0132); the
     same adapter as ``organisations``.
+    ``webex_webhooks`` registers, checks, tests and cleans an organisation's own Meetings and
+    contact-center webhooks at its own Webex organisation (ADR 0131 points 7, 8 and 11).
     """
 
     tokens: WebexTokens | None = None
@@ -65,6 +69,7 @@ class Integrations:
     organisations: OrganisationConnections | None = None
     organisation_check: Callable[[int], Awaitable[ServiceAppTarget | None]] | None = None
     provisioning: ContactCenterProvisioning | None = None
+    webex_webhooks: OrganisationWebexWebhooks | None = None
 
     @property
     def dispatch_configured(self) -> bool:
@@ -165,6 +170,7 @@ def build_integrations(
     )
     organisations = _organisation_dispatchers(settings, engine, http, clock, security, request_log)
     check = organisations.service_app_target if organisations else None
+    webhooks = _organisation_webhooks(settings, engine, http, organisations, request_log)
 
     def checker_of(tokens: WebexTokens | None, dispatcher: WxccTasks | None) -> PlatformChecker:
         """Return the group check: the installation's sides, and each organisation's own."""
@@ -180,6 +186,7 @@ def build_integrations(
             or (lambda: timedelta(seconds=settings.integration_probe_timeout_seconds)),
             uses_page=uses_page or call_page_rule(lambda: settings.embedded_call_enabled),
             organisations=organisations,
+            organisation_webhooks=webhooks,
         )
 
     if not client_id or secret is None or refresh is None:
@@ -188,6 +195,7 @@ def build_integrations(
             organisation_check=check,
             checker=checker_of(None, None) if organisations else None,
             provisioning=organisations,
+            webex_webhooks=webhooks,
         )
     config = ServiceAppConfig(
         client_id=client_id,
@@ -206,8 +214,45 @@ def build_integrations(
         {ContactCenterKind.WEBEX_CC: dispatcher} if dispatcher else {}
     )
     return Integrations(
-        tokens, video, dispatchers, checker, organisations, check, provisioning=organisations
+        tokens,
+        video,
+        dispatchers,
+        checker,
+        organisations,
+        check,
+        provisioning=organisations,
+        webex_webhooks=webhooks,
     )
+
+
+def _organisation_webhooks(
+    settings: Settings,
+    engine: AsyncEngine,
+    http: httpx.AsyncClient,
+    organisations: OrganisationWxcc | None,
+    request_log: RequestLog | None,
+) -> OrganisationWebexWebhooks | None:
+    """Return the organisations' own webhook registration and checks, or ``None`` without a key."""
+    store = sealed_store(engine, settings)
+    if store is None or organisations is None:
+        return None
+    return OrganisationWebexWebhooks(
+        organisations,
+        SealedWebexConnections(store, ReportStore(engine)),
+        SealedConnections(store),
+        http,
+        ReportStore(engine),
+        settings.webhook_base,
+        request_log,
+        slug_of=lambda organisation_id: _slug_of(engine, organisation_id),
+    )
+
+
+async def _slug_of(engine: AsyncEngine, organisation_id: int) -> str | None:
+    """Return the slug of an organisation, or ``None`` when it does not exist."""
+    async with SqlUnitOfWork(engine).read() as tx:
+        organisation = await tx.get_organisation_by_id(organisation_id)
+    return organisation.slug if organisation else None
 
 
 def _organisation_dispatchers(

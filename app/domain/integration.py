@@ -177,8 +177,13 @@ class IntegrationService:
         event_key: str = "",
         scope: str,
         body_identity: str,
+        organisation_id: int | None = None,
     ) -> EventOutcome:
         """Record a meeting event once per event (``event_key``, else its body's identity).
+
+        With ``organisation_id`` (an organisation's own Meetings address, ADR 0131 point 7) the
+        meeting is looked up only among that organisation's bookings, and only a meeting its own
+        Webex connection made (``Booking.video_connection``): any other is unknown here.
 
         ``scope`` is the memory's scope of the address the event came in at
         (``webhook_replay.scope_of``) and ``body_identity`` the identity of its verified body
@@ -197,6 +202,12 @@ class IntegrationService:
             trial = booking is None
             if booking is None:
                 booking = await tx.get_booking_by_trial_meeting(series)
+            if booking is not None and organisation_id is not None:
+                group = await tx.get_group_by_id(booking.group_id)
+                if booking.video_connection != organisation_id or (
+                    group is None or group.organisation_id != organisation_id
+                ):
+                    booking = None
             if booking is None or booking.id is None:
                 return EventOutcome.UNKNOWN
             if trial:

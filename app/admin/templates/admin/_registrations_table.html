@@ -1,0 +1,30 @@
+{#- The last registration listing of a check: when, what failed to list, each registration with its state and what is missing (ADR 0082 point 7, ADR 0131 point 11). Set `checks` (a CheckView) before including; platform Koppelingen and an organisation's Webex card share it. Include it only when a listing exists (`checks.listed_at`). -#}
+<p>{{ _("admin.integrations.checked_at", date=checks.listed_at, base=checks.listed_base) }}</p>
+{% for line in checks.failed %}<div class="alert alert--error"><p>{{ line }}</p></div>{% endfor %}
+{% if checks.registrations %}
+<div class="table-scroll">
+<table class="data-table">
+  <caption class="visually-hidden">{{ _("admin.integrations.registrations") }}</caption>
+  <thead><tr><th scope="col">{{ _("admin.integrations.col.state") }}</th><th scope="col">{{ _("admin.integrations.col.platform") }}</th><th scope="col">{{ _("admin.integrations.col.event") }}</th><th scope="col">{{ _("admin.integrations.col.filter") }}</th><th scope="col">{{ _("admin.integrations.col.status") }}</th><th scope="col">{{ _("admin.integrations.col.secret") }}</th><th scope="col">{{ _("admin.integrations.col.target") }}</th></tr></thead>
+  <tbody>
+    {% for row in checks.registrations %}
+    <tr>
+      <td><span class="chip{% if row.tone %} chip--{{ row.tone }}{% endif %}">{{ row.state }}</span>{% if row.reason %}<br>{{ row.reason }}{% endif %}</td>
+      <td>{{ row.platform }}</td>
+      <th scope="row">{{ row.label }}</th>
+      <td>{% if row.filter %}<code>{{ row.filter }}</code>{% else %}–{% endif %}</td>
+      <td>{{ row.status }}</td>
+      <td>{{ row.secret }}</td>
+      <td><code>{{ row.target }}</code></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p>{{ _("admin.integrations.none_found") }}</p>
+{% endif %}
+{% if checks.missing %}
+<h3>{{ _("admin.integrations.missing") }}</h3>
+<ul>{% for item in checks.missing %}<li><code>{{ item }}</code></li>{% endfor %}</ul>
+{% endif %}

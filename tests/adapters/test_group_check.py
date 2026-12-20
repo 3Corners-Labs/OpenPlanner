@@ -15,11 +15,13 @@ import pytest
 
 from app.adapters import group_check
 from app.adapters.diagnostics import CheckResult
-from app.adapters.group_check import PlatformChecker
+from app.adapters.group_check import OrganisationProbe, PlatformChecker
+from app.adapters.registrations import Listing, ListingError
 from app.adapters.webex_auth import AuthorizedClient, ServiceAppConfig, WebexTokens
 from app.adapters.webex_meetings import WebexMeetings
 from app.adapters.webhook_checks import WebhookTargets
 from app.adapters.webhook_registration import WEBEX_EVENTS
+from app.adapters.webhook_selftest import Delivery, Outcome
 from app.adapters.wxcc_config import parse_flow
 from app.domain.call_client import call_page_rule
 from app.domain.calls import EventKind
@@ -27,7 +29,12 @@ from app.domain.checks import CheckArea, CheckStatus, Finding
 from app.domain.ports import IntegrationError
 from app.domain.scheduling import JoinClient
 from tests.fakes.clock import FixedClock
-from tests.fakes.integrations import FakeCheckSides, FakeDispatcher, FakeProbes
+from tests.fakes.integrations import (
+    FakeCheckSides,
+    FakeDispatcher,
+    FakeOrganisationWebhooks,
+    FakeProbes,
+)
 from tests.fakes.tokens import MemoryTokenStore, webex_client
 from tests.support.domain import make_group, webex_routing
 from tests.support.wxcc_config import FLOW_DOC, recorded_config
@@ -998,10 +1005,114 @@ async def test_the_probe_meetings_go_through_the_organisations_own_connection() 
     assert {r.headers["authorization"] for r in meetings} == {"Bearer org-token"}
     assert sides.asked == [GROUP.organisation_id]
     assert codes["webex.host_ok"] is CheckStatus.OK
-    # Its own webhook addresses are step 4: told, never checked against the installation's.
-    assert codes["webhooks.organisation_later"] is CheckStatus.WARN
+    # Its own address is unknown to this checker: told, never checked at the installation's.
+    assert codes["webhooks.no_secret"] is CheckStatus.WARN
     assert "webhooks.webex_ok" not in codes
     assert not [r for r in platforms.requests if str(r.url).startswith(BASE)]
+
+
+def _own_webhooks_checker(
+    probe: OrganisationProbe | None,
+) -> tuple[PlatformChecker, FakeOrganisationWebhooks, Platforms]:
+    """The checker of an organisation on its own connection, with its webhook address's probe."""
+    platforms = Platforms()
+    clock = FixedClock(NOW)
+    tokens, http = webex_client(platforms, clock)
+    own_tokens = WebexTokens(
+        ServiceAppConfig("org-client", "s", "r"),
+        httpx.AsyncClient(transport=httpx.MockTransport(_own_token)),
+        MemoryTokenStore(),
+        clock,
+    )
+    sides = FakeCheckSides(
+        {GROUP.organisation_id: WebexMeetings(AuthorizedClient(http, own_tokens), WEBEX, clock)}
+    )
+    webhooks = FakeOrganisationWebhooks({} if probe is None else {GROUP.organisation_id: probe})
+    checker = PlatformChecker(
+        http,
+        tokens,
+        CONFIG,
+        clock,
+        uses_page=call_page_rule(lambda: False),
+        organisations=sides,
+        organisation_webhooks=webhooks,
+    )
+    return checker, webhooks, platforms
+
+
+def _delivered(signed_ok: bool = True) -> list[Delivery]:
+    """The two test events of the organisation's Meetings address."""
+    return [
+        Delivery(
+            "webex/demo",
+            True,
+            204 if signed_ok else 401,
+            Outcome.DELIVERED if signed_ok else Outcome.SIGNATURE_REFUSED,
+        ),
+        Delivery("webex/demo", False, 401, Outcome.REFUSED),
+    ]
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_a_group_on_its_own_connection_is_checked_at_its_organisations_own_address() -> None:
+    probe = OrganisationProbe(Listing(), _delivered(), True, "https://hooks.voorbeeld.nl")
+    checker, webhooks, platforms = _own_webhooks_checker(probe)
+
+    codes = _codes(await checker.check_group(GROUP, [GROUP]))
+
+    assert webhooks.asked == [(GROUP.organisation_id, (GROUP.video_host_email or "").lower())]
+    assert codes["webhooks.webex_ok"] is CheckStatus.OK
+    assert codes["webhooks.delivery_ok"] is CheckStatus.OK
+    assert "webhooks.organisation_later" not in codes
+    # Nothing was listed or sent at the installation's own address.
+    assert not [r for r in platforms.requests if str(r.url).startswith(BASE)]
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_a_failing_delivery_or_a_missing_registration_at_its_own_address_is_reported() -> (
+    None
+):
+    probe = OrganisationProbe(
+        Listing(missing=[f"webex meetings.started [{GROUP.video_host_email}]"]),
+        _delivered(signed_ok=False),
+        True,
+        "https://hooks.voorbeeld.nl",
+    )
+    checker, _, _ = _own_webhooks_checker(probe)
+
+    codes = _codes(await checker.check_group(GROUP, [GROUP]))
+
+    assert codes["webhooks.webex_missing"] is CheckStatus.WARN
+    assert codes["webhooks.delivery_failed"] is CheckStatus.FAIL
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_its_own_address_needs_https_and_a_secret_to_be_checked() -> None:
+    plain = OrganisationProbe(Listing(), _delivered(), False, "http://hooks.voorbeeld.nl")
+    checker, _, _ = _own_webhooks_checker(plain)
+    assert _codes(await checker.check_group(GROUP, [GROUP]))["webhooks.not_https"] is (
+        CheckStatus.FAIL
+    )
+
+    bare, _, _ = _own_webhooks_checker(None)  # no secret yet: nothing to test with
+    assert _codes(await bare.check_group(GROUP, [GROUP]))["webhooks.no_secret"] is (
+        CheckStatus.WARN
+    )
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_a_listing_that_failed_at_its_own_address_is_reported() -> None:
+    probe = OrganisationProbe(
+        Listing(errors=[ListingError("webex", "http_401")]),
+        _delivered(),
+        True,
+        "https://hooks.voorbeeld.nl",
+    )
+    checker, _, _ = _own_webhooks_checker(probe)
+
+    codes = _codes(await checker.check_group(GROUP, [GROUP]))
+
+    assert codes["webhooks.listing_refused"] is CheckStatus.FAIL
 
 
 async def test_without_the_installation_a_group_on_its_own_connection_is_still_checked() -> None:

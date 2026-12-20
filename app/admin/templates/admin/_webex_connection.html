@@ -31,6 +31,51 @@
   {% if wx.report.checked_at %}
   {{ check_report(wx.report, _("admin.webex.check_title")) }}
   {% endif %}
+  <h3 id="webex-webhooks-heading">{{ _("admin.webex.webhooks_title") }}</h3>
+  <p>{{ _("admin.webex.webhooks_lead") }}</p>
+  <p><code>{{ wx.webhook }}</code></p>
+  {% if wx.secret_made %}<p class="hint">{{ _("admin.webex.secret_made", at=wx.secret_made) }}</p>{% else %}<p class="hint">{{ _("admin.webex.secret_none") }}</p>{% endif %}
+  {% if wx.previous_until %}<p class="hint" id="webex-previous-until">{{ _("admin.webex.previous_until", at=wx.previous_until) }}</p>{% endif %}
+  {% if wx.complete %}
+  <form method="post" action="{{ base }}/webex/register" aria-labelledby="webex-webhooks-heading">
+    <p id="webex-register-lead">{{ _("admin.webex.register_lead") }}</p>
+    <button type="submit" class="button" aria-describedby="webex-register-lead">{{ _("admin.webex.register") }}</button>
+  </form>
+  <form method="post" action="{{ base }}/webex/webhook-secret">
+    <p id="webex-rotate-lead">{% if wx.overlap_minutes %}{{ _("admin.webex.rotate_lead", minutes=wx.overlap_minutes) }}{% else %}{{ _("admin.webex.rotate_lead_now") }}{% endif %}</p>
+    {% if wx.previous_until %}<p id="webex-rotate-again">{{ _("admin.webex.rotate_again") }}</p>{% endif %}
+    <button type="submit" class="button button--secondary" aria-describedby="webex-rotate-lead{% if wx.previous_until %} webex-rotate-again{% endif %}">{{ _("admin.webex.rotate") }}</button>
+  </form>
+  {% else %}
+  <p class="hint">{{ _("admin.webex.webhooks_incomplete") }}</p>
+  {% endif %}
+  {% set delivery = wx.delivery %}{% set delivery_id = "webex-delivery-heading" %}
+  {% include "admin/_delivery_status.html" %}
+  <h3 id="webex-registrations-heading">{{ _("admin.integrations.registrations") }}</h3>
+  <p>{{ _("admin.webex.registrations_lead") }}</p>
+  {% if wx.complete %}
+  <form method="post" action="{{ base }}/webex/registrations-check" aria-labelledby="webex-registrations-heading">
+    <button type="submit" class="button button--secondary">{{ _("admin.integrations.registrations_button") }}</button>
+  </form>
+  {% endif %}
+  {% set checks = wx.checks %}
+  {% if checks.listed_at %}
+  {% include "admin/_registrations_table.html" %}
+  {% else %}
+  <p class="hint">{{ _("admin.webex.not_checked") }}</p>
+  {% endif %}
+  <h3 id="webex-test-heading">{{ _("admin.integrations.delivery") }}</h3>
+  <p>{{ _("admin.webex.delivery_lead") }}</p>
+  {% if wx.can_test %}
+  <form method="post" action="{{ base }}/webex/delivery-test" aria-labelledby="webex-test-heading">
+    <button type="submit" class="button button--secondary">{{ _("admin.integrations.delivery_button") }}</button>
+  </form>
+  {% endif %}
+  {% if checks.tested_at %}
+  {% include "admin/_deliveries_table.html" %}
+  {% else %}
+  <p class="hint">{{ _("admin.webex.not_tested") }}</p>
+  {% endif %}
   <form method="post" action="{{ base }}/webex/delete">
     <p>{{ _("admin.webex.remove_lead") }}</p>
     <button type="submit" class="button button--secondary">{{ _("admin.webex.remove") }}</button>

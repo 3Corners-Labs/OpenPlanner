@@ -17,6 +17,8 @@ unknown work, points 10 and 12) and noted as its platform's latest inbound event
 *Koppelingen* and *System status* (ADR 0082 point 5).
 
     POST /webhooks/webex                   meetings started/ended, participants joined/left
+    POST /webhooks/webex/{org}             the same for an organisation's own Webex connection
+                                           (ADR 0131 point 7)
     POST /webhooks/contact-center/{kind}/{org}  an organisation's own connection (ADR 0032)
     POST /webhooks/contact-center/{kind}/{org}/messages  the deliveries of a conversation's
                                            messages, with a secret of their own (ADR 0124 point 15)
@@ -54,6 +56,7 @@ from app.web.webhook_gate import (
     messages_address,
     organisation_address,
     webex_address,
+    webex_organisation_address,
     webhook_gate,
 )
 from app.web.webhook_ledger import note_outcome
@@ -62,6 +65,9 @@ router = APIRouter(include_in_schema=False)
 log = structlog.get_logger()
 
 WebexDelivery = Annotated[Delivery[InboundWebhook], Depends(webhook_gate(webex_address))]
+WebexOrganisationDelivery = Annotated[
+    Delivery[InboundWebhook], Depends(webhook_gate(webex_organisation_address))
+]
 InstallationDelivery = Annotated[
     Delivery[ContactCenterWebhook], Depends(webhook_gate(installation_address))
 ]
@@ -83,6 +89,22 @@ def _service(request: Request) -> IntegrationService:
 @router.post(WEBEX_PATH)
 async def webex(request: Request, delivery: WebexDelivery) -> Response:
     """Record a Webex meeting or participant event."""
+    return await _record_meeting_event(request, delivery)
+
+
+@router.post(WEBEX_PATH + "/{org}")
+async def webex_organisation(request: Request, delivery: WebexOrganisationDelivery) -> Response:
+    """Record a meeting or participant event of an organisation's own Webex connection.
+
+    Verified with that organisation's webhook secret; the meeting is looked up in its bookings
+    only, among the meetings its own connection made (ADR 0131 point 7, ADR 0124 point 12).
+    An unknown organisation, or one without a connection or a secret, is a 404.
+    """
+    return await _record_meeting_event(request, delivery)
+
+
+async def _record_meeting_event(request: Request, delivery: Delivery[InboundWebhook]) -> Response:
+    """Parse and record one verified Meetings webhook; the address decides whose bookings count."""
     inbound = delivery.address.inbound
     event = inbound.parse(delivery.payload)
     outcome = EventOutcome.IGNORED
@@ -94,6 +116,7 @@ async def webex(request: Request, delivery: WebexDelivery) -> Response:
             event_key=event.event_key,
             scope=scope_of(delivery.address.organisation_id),
             body_identity=delivery.body_identity,
+            organisation_id=delivery.address.organisation_id,
         )
         log.info(
             "webhook.webex",

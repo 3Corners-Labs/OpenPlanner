@@ -2,8 +2,9 @@
 
 from pydantic import SecretStr
 
-from app.adapters.webhook_checks import WebhookTargets, video_hosts, webhook_targets
+from app.adapters.webhook_checks import WebhookTargets, webhook_targets
 from app.config import Settings
+from app.domain.webex_connection import video_hosts
 from tests.support.domain import make_group
 
 

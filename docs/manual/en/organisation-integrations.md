@@ -137,6 +137,30 @@ token, and every kind of call OpenPlanner makes, without changing anything. When
 center signs in with this connection, the calls to Webex Contact Center are checked too. The
 result stays on the card with a verdict and a hint per call, as on **Platform → Integrations**.
 
+**Webhooks.** Webex reports what happens in this organisation's meetings (started, ended, someone
+joined or left) at an address of its own, `/webhooks/webex/{organisation}`, with a secret that is
+valid for this organisation only. OpenPlanner makes the secret when it saves the connection and
+never shows it; the card shows the address, when the secret was made and, after a new secret, until
+when the previous one still verifies. Four buttons:
+
+- **Register webhooks** creates the missing webhooks at this organisation's Webex organisation,
+  one set per host account of its groups with video, and the contact center's subscription when
+  it signs in with this connection. It gives the existing Meetings webhooks the current secret and deletes none (the contact center's subscription is renewed, as on its own card), so it also repairs a new secret that Webex refused. Nothing is registered when no group has
+  video and a host account; the card says so.
+- **Make a new webhook secret** replaces the secret and updates the webhooks at Webex in place.
+  The previous secret keeps verifying for the overlap, so no message is refused. If Webex refuses
+  the update, the card says so: press **Register webhooks**, which gives the webhooks the new
+  secret (do not make another secret first: that ends the one Webex still holds).
+- **Check registrations** lists the webhooks at Webex and shows only those at this organisation's
+  own addresses. What the installation or another organisation registered at the same Webex
+  organisation is never shown as stale and never touched.
+- **Test delivery** sends a signed and an unsigned test message through the public address, as
+  Webex would. The signed message must be accepted and the unsigned one refused. It appears in the
+  delivery overview as a test and never as unknown work, and raises no alert.
+
+The same checks run for a group of this organisation on its own **Check connection** button. To
+clean up old registrations from the server, see the runbook (`webhooks-reset --organisation`).
+
 **Remove Webex connection** erases the connection, its tokens and the last check. A contact
 center that signed in with it then uses its own client ID and secrets again, if it still has
 them. New meetings go through the installation's Service App; a meeting this connection made, and

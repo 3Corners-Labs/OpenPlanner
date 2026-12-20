@@ -35,7 +35,6 @@ from app.adapters.webhook_checks import (
     can_list_registrations,
     check_registrations,
     run_delivery_test,
-    video_hosts,
     webhook_targets,
 )
 from app.adapters.webhook_selftest import Outcome, deliveries_passed
@@ -54,6 +53,7 @@ from app.domain.integration_check import (
     IntegrationCheckService,
 )
 from app.domain.ports import Clock
+from app.domain.webex_connection import video_hosts
 from app.i18n import BoundGettext
 from app.web.check_labels import (
     AREA_LABELS,

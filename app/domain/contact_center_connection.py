@@ -379,6 +379,27 @@ class ContactCenterConnectionService:
         await connections.rotate_webhook_secret(organisation_id, self._clock.now())
         return await self._register(principal, organisation_id, organisation)
 
+    async def register_when_signed_in_by_webex(
+        self, principal: Principal, organisation: str
+    ) -> Registration | None:
+        """Register the organisation's address at its platform again, with the secret it has.
+
+        The button *Webhooks registreren* of the organisation's Webex card (ADR 0131 point 8)
+        uses it for a contact center that signs in with the Webex connection.
+
+        Returns:
+            The outcome, or ``None`` when the organisation has no such contact center (no
+            connection, another kind, or a Webex connection that is not complete).
+
+        Raises:
+            DomainError: ``not_permitted`` or ``organisation_not_found``.
+        """
+        organisation_id = await self._authorize(principal, organisation)
+        stored = await self._ready().get(organisation_id)
+        if stored is None or await self._webex_of(organisation_id, stored.kind) is None:
+            return None
+        return await self._register(principal, organisation_id, organisation)
+
     async def remove(self, principal: Principal, organisation: str) -> None:
         """Remove the connection; the organisation falls back to the installation's.
 

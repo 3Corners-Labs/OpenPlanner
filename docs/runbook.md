@@ -1289,8 +1289,28 @@ organisation's contact center is `webex_cc`.
   hand.
 - The group check of a group in such an organisation runs its probe meetings with the
   organisation's tokens and its probe task through the organisation's contact center (else the
-  installation's). It does not check that organisation's webhook addresses yet (ADR 0131 step
-  4); it says so with a warning.
+  installation's), and checks the organisation's own Meetings address: the registrations of the
+  group's host account and a signed and an unsigned test event (ADR 0131 step 4). The contact
+  center's own registrations are checked on the card, not by the group check.
+- **Webhooks of the organisation (ADR 0131 point 8).** The card shows the address
+  `<WEBHOOK_BASE_URL>/webhooks/webex/{org}` and when its secret was made. The secret is made
+  with the connection and never shown. After saving the Service App, press **Webhooks
+  registreren**: it creates the missing webhooks (one set per host account of the groups with
+  video, plus the contact center's subscription when it signs in with this connection, renewed
+  as its own card does), gives the existing Meetings webhooks the current secret in place and
+  never deletes one. **Nieuw webhookgeheim maken** rotates: the webhooks at Webex are updated in place, and
+  the old secret still verifies for `webhook_secret_overlap_minutes`; a failed update says so on
+  the card, and the old secret keeps working for the overlap: press **Webhooks registreren**,
+  which gives the webhooks the new secret; do not rotate again first. **Registraties
+  controleren** and **Aflevering testen** show only the organisation's own addresses; a
+  registration of the installation or another organisation at the same Webex organisation is
+  never listed as stale and never touched. A refused delivery test names its outcome (for
+  instance the source networks, `WEBHOOK_SOURCE_NETWORKS_VIDEO`, refusing the test's own
+  address).
+- **Cleaning up** stale registrations of one organisation, from the host:
+  `docker compose exec web python -m app.cli webhooks-reset --organisation SLUG` is a dry run;
+  add `--yes` to delete. It reads the organisation's Webex connection and removes nothing at the
+  installation's or another organisation's address.
 - At start-up the `web` process copies the OAuth fields of every `webex_cc` contact-center
   record without a Webex connection into one, with the tokens already issued, once, audited as
   `integration.moved`. A failure logs `webex.move_failed` and is tried again at the next start;

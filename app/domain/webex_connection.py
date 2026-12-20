@@ -12,13 +12,31 @@ in a later step of the ADR.
 ``signs_in_with_webex`` the one rule for whether a contact center signs in with it (points 2-3).
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
 
 from app.domain.contact_center import ContactCenterKind, check_service_app
+from app.domain.scheduling import Group
 
 WEBEX_FIELD = "webex_connection."
 """Prefix of the field a refusal names: ``webex_connection.<field>``."""
+
+
+def video_hosts(groups: Iterable[Group]) -> list[str]:
+    """Return the host accounts of the groups with video, lower-cased, once each, in order.
+
+    One Webex webhook set is registered per account (ADR 0131 point 8); the registration, the
+    check and ``webhooks-reset --organisation`` all take it from here so they agree on the set.
+    """
+    return sorted(
+        {
+            g.video_host_email.strip().lower()
+            for g in groups
+            if g.video_enabled and g.video_host_email
+        }
+    )
 
 
 @dataclass(frozen=True)
@@ -31,12 +49,19 @@ class WebexConnection:
             default).
         has_client_secret: Whether a client secret is stored.
         has_refresh_token: Whether a refresh token is stored.
+        webhook_secret_at: When the webhook secret of the organisation's Meetings address
+            (ADR 0131 point 7) was made or last rotated; ``None``: no secret yet, so the
+            address does not exist. The secret itself is never shown.
+        has_previous_webhook_secret: Whether the secret before the last rotation is still kept
+            (it verifies for ``webhook_secret_overlap_minutes``).
     """
 
     client_id: str
     api_base_url: str | None
     has_client_secret: bool
     has_refresh_token: bool
+    webhook_secret_at: datetime | None = None
+    has_previous_webhook_secret: bool = False
 
     @property
     def complete(self) -> bool:

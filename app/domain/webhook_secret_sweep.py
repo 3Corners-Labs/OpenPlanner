@@ -14,7 +14,7 @@ from collections.abc import Callable
 from datetime import timedelta
 
 from app.domain.authorization import Scope
-from app.domain.ports import Clock, ContactCenterConnections, UnitOfWork
+from app.domain.ports import Clock, ContactCenterConnections, UnitOfWork, WebexConnections
 
 
 class PreviousSecretSweep:
@@ -25,6 +25,8 @@ class PreviousSecretSweep:
         clock: Current time.
         connections: The sealed connections; ``None`` without a settings key (nothing is sealed).
         overlap: The live overlap (``webhook_secret_overlap_minutes``), read at each run.
+        webex: The organisations' own Webex connections (ADR 0131 point 7), whose Meetings
+            address keeps its previous secret the same way; ``None`` without a settings key.
     """
 
     def __init__(
@@ -33,8 +35,10 @@ class PreviousSecretSweep:
         clock: Clock,
         connections: ContactCenterConnections | None,
         overlap: Callable[[], timedelta],
+        webex: WebexConnections | None = None,
     ) -> None:
         """Store the collaborators."""
+        self._webex = webex
         self._uow = uow
         self._clock = clock
         self._connections = connections
@@ -46,10 +50,14 @@ class PreviousSecretSweep:
         No permission is asked and nothing is audited per record: the caller is the worker, the
         record keeps its current secret, and the rotation that made the previous one was audited.
         """
-        if self._connections is None:
+        if self._connections is None and self._webex is None:
             return 0
         async with self._uow.read() as tx:
             organisations = await tx.list_organisations(Scope(everything=True))
-        return await self._connections.drop_expired_previous(
-            [o.id for o in organisations], self._clock.now(), self._overlap()
-        )
+        ids = [o.id for o in organisations]
+        now, overlap = self._clock.now(), self._overlap()
+        removed = 0
+        for sealed in (self._connections, self._webex):
+            if sealed is not None:
+                removed += await sealed.drop_expired_previous(ids, now, overlap)
+        return removed

@@ -122,6 +122,10 @@ DONE_MESSAGES: dict[str, str] = {
     "checked": "admin.done.checked",
     "webex_not_ready": "admin.done.webex_not_ready",
     "webex_refused": "admin.done.webex_refused",
+    "webex_webhooks_registered": "admin.done.webex_webhooks_registered",
+    "webex_webhooks_not_ready": "admin.done.webex_webhooks_not_ready",
+    "webex_webhooks_failed": "admin.done.webex_webhooks_failed",
+    "webex_secret_rotated": "admin.done.webex_secret_rotated",
     # ADR 0082 point 9: alert targets, the test alert and the bot token.
     "alert_target_added": "admin.done.alert_target_added",
     "alert_target_removed": "admin.done.alert_target_removed",

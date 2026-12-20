@@ -5,13 +5,17 @@ one page under one permission (ADR 0131 point 9); their write-only secret inputs
 same way.
 """
 
+from datetime import datetime, timedelta
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
-from fastapi import Depends
+from fastapi import Depends, Request
 
 from app.admin.authz import AdminContext, RequirePermission
-from app.admin.forms import Field, FormData
+from app.admin.forms import Field, FormData, moment_label
 from app.domain.authorization import Permission
+from app.domain.webhook_secrets import WebhookSecrets
+from app.web.locale import RequestLocale
 
 Manage = Annotated[
     AdminContext,
@@ -25,6 +29,29 @@ Manage = Annotated[
 def integrations_url(org: str) -> str:
     """Return the *Koppelingen* page of organisation ``org``."""
     return f"/admin/organisations/{org}/integrations"
+
+
+def secret_state(
+    request: Request,
+    locale: RequestLocale,
+    tz: ZoneInfo,
+    made: datetime | None,
+    *,
+    has_previous: bool,
+) -> tuple[str, str]:
+    """Return when a webhook secret was made and until when the previous one still verifies.
+
+    Both are written in the organisation's timezone, ``""`` for none (ADR 0124 point 8). The card
+    never sees a secret: placeholders stand in so that the one rule of ``WebhookSecrets`` answers.
+    """
+    settings = request.app.state.settings
+    overlap = timedelta(minutes=settings.webhook_secret_overlap_minutes)
+    shape = WebhookSecrets("", "-" if has_previous else None, made)
+    until = shape.previous_valid_until(request.app.state.clock.now(), overlap)
+    return (
+        moment_label(made, tz, locale.code) if made else "",
+        moment_label(until, tz, locale.code) if until else "",
+    )
 
 
 def value_of(form: FormData, name: str, stored: object) -> str:

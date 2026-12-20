@@ -318,3 +318,38 @@ async def test_a_subscription_at_the_neutral_address_is_openplanners() -> None:
 
     [found] = [r for r in listing.registrations if r.id == "sub-neutral"]
     assert (found.state, found.reason) == (State.STALE, Reason.OTHER_TARGET)
+
+
+ORGANISATION_TARGET = f"{BASE}/webhooks/webex/demo"
+
+
+async def test_the_installations_check_never_takes_an_organisations_webhooks_for_its_own() -> None:
+    """ADR 0131 point 8: both may live in one Webex organisation; the reset keeps them."""
+    own = _webex("Y2-demo", "meetings", "ended", target=ORGANISATION_TARGET)
+    other = {
+        "id": "sub-demo",
+        "name": "OpenPlanner task events",
+        "destinationUrl": f"{BASE}/webhooks/contact-center/webex_cc/demo",
+        "eventTypes": ["task:new", "task:connected", "task:ended", "task:failed"],
+    }
+
+    listing = await _list(Recorder(webex=[own], wxcc=[other]))
+
+    states = {r.id: r.state for r in listing.registrations}
+    assert states["Y2-demo"] is State.FOREIGN
+    assert states["sub-demo"] is State.FOREIGN
+
+
+async def test_an_organisations_check_treats_another_origin_with_its_path_as_foreign() -> None:
+    """Another installation with the same slug in a shared Webex organisation is not touched."""
+    mine = _webex("Y2-mine", "meetings", "ended", target=ORGANISATION_TARGET)
+    staging = _webex("Y2-staging", "meetings", "ended", target=f"{OLD_TUNNEL}/webhooks/webex/demo")
+    expected = Expected(webex_target=ORGANISATION_TARGET, wxcc_target=None, hosts=(HOST,), own=True)
+
+    listing = await list_registrations(
+        authorized_client(Recorder(webex=[mine, staging], wxcc=[])), WEBEX, None, expected
+    )
+
+    states = {r.id: r.state for r in listing.registrations}
+    assert states["Y2-mine"] is State.CURRENT
+    assert states["Y2-staging"] is State.FOREIGN

@@ -61,7 +61,7 @@ from app.adapters.registrations import Expected, Listing, list_registrations
 from app.adapters.webex_auth import AuthorizedClient, WebexTokens
 from app.adapters.webex_meetings import WebexMeetings
 from app.adapters.webhook_checks import WebhookTargets
-from app.adapters.webhook_selftest import self_test
+from app.adapters.webhook_selftest import Delivery, self_test
 from app.adapters.wxcc import channel_and_address
 from app.adapters.wxcc_config import GroupRouting, check_group, fetch_config, region_check
 from app.domain.call_client import UsesCallPage, chosen_client
@@ -111,6 +111,33 @@ class WxccSide:
     tokens: WebexTokens
     wxcc_base_url: str
     dispatcher: ContactCenterDispatcher | None
+
+
+@dataclass(frozen=True)
+class OrganisationProbe:
+    """What an organisation's own Meetings address showed for one host account (point 13).
+
+    Attributes:
+        listing: The registrations at its Webex organisation, classified for its own address.
+        deliveries: The signed and unsigned test events sent through that address.
+        https: Whether the public webhook base is https, as Webex needs.
+        base: The public webhook base the test went through.
+    """
+
+    listing: Listing
+    deliveries: list[Delivery]
+    https: bool
+    base: str
+
+
+class OrganisationWebhooks(Protocol):
+    """An organisation's own webhook addresses, for the group check (ADR 0131 point 13)."""
+
+    async def probe(
+        self, organisation_id: int, host: str, now: datetime
+    ) -> OrganisationProbe | None:
+        """Return what its own Meetings address shows; ``None`` without a connection or secret."""
+        ...
 
 
 class CheckSides(Protocol):
@@ -194,12 +221,14 @@ class PlatformChecker:
         sleep: Sleep = asyncio.sleep,
         uses_page: UsesCallPage | None = None,
         organisations: CheckSides | None = None,
+        organisation_webhooks: OrganisationWebhooks | None = None,
     ) -> None:
         """Store the collaborators."""
         self._http = http
         self._tokens = tokens
         self._client = AuthorizedClient(http, tokens, request_log) if tokens else None
         self._organisations = organisations
+        self._organisation_webhooks = organisation_webhooks
         self._config = config
         self._clock = clock
         self._request_log = request_log
@@ -538,13 +567,17 @@ class PlatformChecker:
     async def _webhooks(self, group: Group, sides: _Sides) -> list[Finding]:
         """Check this group's registrations and that signed events reach OpenPlanner.
 
-        The installation's addresses only: a group on an organisation's own connection is told
-        that its own addresses are not checked here (ADR 0131 step 4 adds that check). With only
-        its contact center its own, the installation's Webex side is still checked, without the
-        installation's contact-center registration and test event.
+        A group on its organisation's own Meetings connection is checked at the organisation's own
+        address and secret (ADR 0131 point 13). Otherwise the installation's addresses: with only
+        its contact center the organisation's own, the installation's Webex side is still checked,
+        without the installation's contact-center registration and test event, and the finding
+        says that the contact center's own registrations are checked on *Koppelingen*.
         """
         later = Finding(CheckArea.WEBHOOKS, "webhooks.organisation_later", CheckStatus.WARN)
-        if sides.own_meetings or self._client is None:
+        if sides.own_meetings:
+            own = await self._own_webhooks(group)
+            return [*own, later] if sides.own_wxcc else own
+        if self._client is None:
             return [later]
         client, config = self._client, self._config
         if sides.own_wxcc:
@@ -570,21 +603,51 @@ class PlatformChecker:
             wxcc_secret=config.wxcc_secret,
             now=self._clock.now(),
         )
-        if not deliveries:
-            findings.append(Finding(CheckArea.WEBHOOKS, "webhooks.no_secret", CheckStatus.WARN))
-        failed = [d for d in deliveries if not d.ok]
-        findings += [
-            Finding(
-                CheckArea.WEBHOOKS,
-                "webhooks.delivery_failed",
-                CheckStatus.FAIL,
-                (("endpoint", d.endpoint), ("outcome", d.outcome.value)),
-            )
-            for d in failed
-        ]
-        if deliveries and not failed:
-            findings.append(Finding(CheckArea.WEBHOOKS, "webhooks.delivery_ok", CheckStatus.OK))
+        findings += _delivery_findings(deliveries)
         return [*findings, later] if sides.own_wxcc else findings
+
+    async def _own_webhooks(self, group: Group) -> list[Finding]:
+        """Check the organisation's own Meetings address for this group's host account."""
+        host = (group.video_host_email or "").strip().lower()
+        probe = (
+            await self._organisation_webhooks.probe(group.organisation_id, host, self._clock.now())
+            if self._organisation_webhooks
+            else None
+        )
+        if probe is None:
+            return [Finding(CheckArea.WEBHOOKS, "webhooks.no_secret", CheckStatus.WARN)]
+        if not probe.https:
+            return [
+                Finding(
+                    CheckArea.WEBHOOKS,
+                    "webhooks.not_https",
+                    CheckStatus.FAIL,
+                    (("base", probe.base),),
+                )
+            ]
+        return [
+            *_registration_findings(probe.listing, host, False),
+            *_delivery_findings(probe.deliveries),
+        ]
+
+
+def _delivery_findings(deliveries: list[Delivery]) -> list[Finding]:
+    """Turn the test events' results into findings: none sent, which failed, or all well."""
+    area = CheckArea.WEBHOOKS
+    if not deliveries:
+        return [Finding(area, "webhooks.no_secret", CheckStatus.WARN)]
+    failed = [d for d in deliveries if not d.ok]
+    if not failed:
+        return [Finding(area, "webhooks.delivery_ok", CheckStatus.OK)]
+    return [
+        Finding(
+            area,
+            "webhooks.delivery_failed",
+            CheckStatus.FAIL,
+            (("endpoint", d.endpoint), ("outcome", d.outcome.value)),
+        )
+        for d in failed
+    ]
 
 
 def _registration_findings(listing: Listing, host: str, wxcc_expected: bool) -> list[Finding]:

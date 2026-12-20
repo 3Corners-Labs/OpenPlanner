@@ -45,6 +45,9 @@ Host updater (ADR 0029; run inside the ``web`` container by ``scripts/updater``)
         maintenance mode of the whole installation (ADR 0038)
     ``python -m app.cli webhooks-list``  list every registration: current, stale or foreign
     ``python -m app.cli webhooks-reset [--yes] [--reregister]``  delete stale registrations
+    ``python -m app.cli webhooks-reset --organisation SLUG [--yes]``  the same for one
+        organisation's own Webex addresses only (ADR 0131 point 8); nothing at the installation's
+        address or another organisation's is touched
     ``python -m app.cli webhooks-health``  token expiry and a signed delivery self-test
 
 Settings (ADR 0042 §10; changes audited as ``system:cli``):
@@ -174,7 +177,6 @@ from app.adapters.webhook_checks import (
     can_list_registrations,
     check_registrations,
     run_delivery_test,
-    video_hosts,
     webhook_targets,
 )
 from app.adapters.webhook_registration import (
@@ -242,6 +244,7 @@ from app.domain.update_policy import upgrade_stop
 from app.domain.update_service import UpdateService
 from app.domain.updates import OUTCOMES, REPORTED_STEPS, Version
 from app.domain.usage_backfill_service import UsageBackfill
+from app.domain.webex_connection import video_hosts
 from app.i18n import Translator, load_catalogues
 from app.keys import client_pseudonym_key, management_token_key
 from app.web import navigation
@@ -1081,6 +1084,55 @@ async def _webhooks_reset(
     return report, ok
 
 
+async def _organisation_webhooks_reset(
+    settings: Settings,
+    slug: str,
+    transport: httpx.AsyncBaseTransport | None = None,
+    *,
+    confirmed: bool,
+) -> tuple[str, bool]:
+    """Delete one organisation's stale registrations at its own addresses (ADR 0131 point 8).
+
+    A dry run unless ``confirmed``. The adapter classifies only what is at the organisation's own
+    addresses as its own (``Expected.own``), so the installation's registrations and every other
+    organisation's stay as they are, also when they share one Webex organisation. The verdict is
+    whether nothing was refused or failed.
+    """
+    engine = create_engine(settings.database_url)
+    try:
+        async with httpx.AsyncClient(timeout=15.0, transport=transport) as http:
+            wired = build_integrations(settings, engine, http, SystemClock())
+            async with SqlUnitOfWork(engine).read() as tx:
+                organisation = await tx.get_organisation(slug)
+                groups = (
+                    await tx.list_groups(Scope(organisations=frozenset({slug})))
+                    if organisation
+                    else []
+                )
+            if organisation is None:
+                return f"No organisation {slug}.\n", False
+            if wired.webex_webhooks is None:
+                return (
+                    "No settings key: no organisation has a Webex connection; nothing to do.\n",
+                    False,
+                )
+            lines = await wired.webex_webhooks.reset(
+                organisation.id,
+                slug,
+                video_hosts(summary.group for summary in groups),
+                SystemClock().now(),
+                confirmed=confirmed,
+            )
+    finally:
+        await engine.dispose()
+    if lines is None:
+        return f"{slug} has no complete Webex connection or webhook secret; nothing to do.\n", False
+    ok = not any(": refused" in line or ": failed" in line for line in lines)
+    if not confirmed:
+        lines.append("Dry run: nothing deleted. Run again with --yes to delete.")
+    return "".join(f"{line}\n" for line in lines), ok
+
+
 async def _webhooks_health(
     settings: Settings, transport: httpx.AsyncBaseTransport | None = None
 ) -> tuple[str, bool]:
@@ -1822,6 +1874,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     reset = commands.add_parser("webhooks-reset", help="delete stale registrations (dry run)")
     reset.add_argument("--yes", action="store_true", help="really delete them")
     reset.add_argument(
+        "--organisation",
+        metavar="SLUG",
+        help="only this organisation's own Webex addresses (ADR 0131)",
+    )
+    reset.add_argument(
         "--reregister", action="store_true", help="with --yes: run register-webhooks afterwards"
     )
     commands.add_parser("webhooks-health", help="token expiry and a signed delivery self-test")
@@ -1993,6 +2050,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.command == "webhooks-list":
         return _write(asyncio.run(_webhooks_list(Settings())))
+    if args.command == "webhooks-reset" and args.organisation:
+        if args.reregister:
+            sys.stderr.write("--reregister is for the installation; use the card's button.\n")
+            return 2
+        return _write(
+            asyncio.run(
+                _organisation_webhooks_reset(Settings(), args.organisation, confirmed=args.yes)
+            )
+        )
     if args.command == "webhooks-reset":
         return _write(
             asyncio.run(_webhooks_reset(Settings(), confirmed=args.yes, reregister=args.reregister))

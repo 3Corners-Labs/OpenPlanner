@@ -5189,7 +5189,7 @@ msgid "admin.check.wxcc.probe.left"
 msgstr "Probe work item {task} could not be ended ({error}): end it in Agent Desktop, or add the scope cjp:user."
 
 msgid "admin.check.webhooks.organisation_later"
-msgstr "This service uses the organisation's own connection. The registrations and delivery at the organisation's own addresses are not checked here yet."
+msgstr "This service's contact center uses the organisation's own connection. Its registrations and delivery at the organisation's own addresses are checked on the organisation's Integrations page, not here."
 
 msgid "admin.check.webhooks.not_https"
 msgstr "The webhook address {base} is not https: Webex and Webex Contact Center cannot deliver."
@@ -15249,3 +15249,69 @@ msgstr "The connection lacks the client secret or the refresh token, so OpenPlan
 
 msgid "admin.provisioning.problem.unreadable"
 msgstr "The contact center could not be read ({error}). It needs cjp:config_read and the Contact Center admin role."
+
+msgid "admin.done.webex_webhooks_registered"
+msgstr "The webhooks of this organisation were created at its Webex organisation. Check the registrations to see that everything is right."
+
+msgid "admin.done.webex_webhooks_not_ready"
+msgstr "Nothing was registered: the connection has no webhook secret, or there is no group with video and a host account that needs a webhook."
+
+msgid "admin.done.webex_webhooks_failed"
+msgstr "Webex refused a registration or could not be reached. Check the registrations, then press Register webhooks; do not make a new secret first."
+
+msgid "admin.done.webex_secret_rotated"
+msgstr "A new webhook secret was made and updated at Webex. The previous one keeps verifying for a while."
+
+msgid "admin.delivery.outcome.test"
+msgstr "Test message of the delivery test, not work"
+
+msgid "admin.integrations.outcome.network"
+msgstr "Refused by the source networks: allow the address of the test or change the list."
+
+msgid "admin.webex.webhooks_title"
+msgstr "Webhooks"
+
+msgid "admin.webex.webhooks_lead"
+msgstr "Webex reports events of this organisation's meetings at this address, with a secret that is valid for this organisation only. OpenPlanner makes the secret itself; it is never shown."
+
+msgid "admin.webex.secret_made"
+msgstr "Secret made on {at}."
+
+msgid "admin.webex.secret_none"
+msgstr "No secret has been made yet. Register the webhooks to make one."
+
+msgid "admin.webex.previous_until"
+msgstr "The previous secret still verifies until {at}."
+
+msgid "admin.webex.register_lead"
+msgstr "Creates the missing webhooks at this organisation's Webex organisation, one set per host account of the groups with video, and renews the contact center's subscription when it signs in with this connection, as its own card does. No webhook is deleted."
+
+msgid "admin.webex.register"
+msgstr "Register webhooks"
+
+msgid "admin.webex.rotate_lead"
+msgstr "Makes a new secret and updates the webhooks at Webex in place. The current secret keeps verifying for {minutes} minutes, so no message is refused on the way."
+
+msgid "admin.webex.rotate_lead_now"
+msgstr "Makes a new secret and updates the webhooks at Webex in place. The current secret stops verifying afterwards."
+
+msgid "admin.webex.rotate_again"
+msgstr "A second new secret within that time ends the one from before it at once."
+
+msgid "admin.webex.rotate"
+msgstr "Make a new webhook secret"
+
+msgid "admin.webex.webhooks_incomplete"
+msgstr "Save the client secret and the refresh token first; without those two OpenPlanner cannot register webhooks."
+
+msgid "admin.webex.registrations_lead"
+msgstr "Shows only the webhooks at this organisation's own addresses. Webhooks of the installation or of other organisations at the same Webex organisation stay out of view and are never touched."
+
+msgid "admin.webex.not_checked"
+msgstr "The registrations have not been checked yet."
+
+msgid "admin.webex.delivery_lead"
+msgstr "Sends a signed and an unsigned test message to this organisation's public addresses, as Webex would. The signed message is answered and noted as a test, never as unknown work."
+
+msgid "admin.webex.not_tested"
+msgstr "The delivery has not been tested yet."

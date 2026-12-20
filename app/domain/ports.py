@@ -556,6 +556,24 @@ class ConnectionRegistrar(Protocol):
         ...
 
 
+class WebexRegistrar(Protocol):
+    """Registers an organisation's Meetings webhooks at its own Webex organisation (ADR 0131)."""
+
+    async def register(
+        self,
+        organisation_id: int,
+        organisation: str,
+        hosts: Sequence[str],
+    ) -> Registration:
+        """Create the missing webhooks, one set per host account, at the organisation's address.
+
+        The existing ones get the current secret in place, so a new secret and a repair of a
+        failed one are the same call. Only registrations at the organisation's own address are
+        made or changed; nothing is ever deleted (point 8).
+        """
+        ...
+
+
 class ContactCenterProvisioning(Protocol):
     """What a platform needs for an organisation's groups, and what its tenant holds (ADR 0132).
 
@@ -630,6 +648,30 @@ class WebexConnections(Protocol):
 
     async def delete(self, organisation_id: int) -> None:
         """Remove the organisation's connection, its secrets and its access tokens."""
+        ...
+
+    async def webhook_secrets(self, organisation_id: int) -> WebhookSecrets | None:
+        """Return the secrets of the organisation's Meetings address, or ``None`` without one.
+
+        For the webhook gate only (ADR 0131 point 7): never shown.
+        """
+        ...
+
+    async def ensure_webhook_secret(self, organisation_id: int, now: datetime) -> None:
+        """Make the webhook secret of a connection that has none; nothing without a connection."""
+        ...
+
+    async def rotate_webhook_secret(self, organisation_id: int, now: datetime) -> None:
+        """Replace the webhook secret: the one that was current becomes the previous one.
+
+        As for a contact-center connection (ADR 0124 point 8; ``webhook_secrets.rotated``).
+        """
+        ...
+
+    async def drop_expired_previous(
+        self, organisation_ids: Sequence[int], now: datetime, overlap: timedelta
+    ) -> int:
+        """Remove the previous secrets whose overlap has ended at ``now``; return how many went."""
         ...
 
     async def move_plan(self, organisation_id: int) -> MovePlan:

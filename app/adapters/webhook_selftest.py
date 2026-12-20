@@ -24,9 +24,26 @@ from typing import Any
 import httpx
 
 from app.adapters.diagnostics import CheckResult
-from app.adapters.webhooks import WXCC_INBOUND, event_body, sign_webex, sign_wxcc
+from app.adapters.webhooks import (
+    WEBEX_PATH,
+    WXCC_INBOUND,
+    InboundWebhook,
+    event_body,
+    sign_webex,
+    sign_wxcc,
+)
 
 SELFTEST_PREFIX = "openplanner-selftest-"
+
+
+def is_self_test(inbound: InboundWebhook, payload: dict[str, Any]) -> bool:
+    """Whether a verified body is one of this module's test events (ADR 0131 point 11).
+
+    Read by the gate only after the signature verified: an unsigned event with the prefix is an
+    ordinary refusal, so a stranger cannot make an address answer 204 by naming a test.
+    """
+    event = inbound.parse(payload)
+    return event is not None and event.target_id.startswith(SELFTEST_PREFIX)
 
 
 class Outcome(StrEnum):
@@ -37,6 +54,7 @@ class Outcome(StrEnum):
     SIGNATURE_REFUSED = "signature_refused"
     UNSIGNED_ACCEPTED = "unsigned_accepted"
     NOT_FOUND = "not_found"
+    NETWORK = "network"
     RATE_LIMITED = "rate_limited"
     PROXY_ERROR = "proxy_error"
     UNREACHABLE = "unreachable"
@@ -51,6 +69,8 @@ HINTS = {
     Outcome.UNSIGNED_ACCEPTED: "an event with a wrong signature was accepted: verification is off",
     Outcome.NOT_FOUND: "not found: the web container has no secret for this endpoint, or "
     "WEBHOOK_BASE_URL does not reach OpenPlanner",
+    Outcome.NETWORK: "refused for the network: this server's address is not on the list of "
+    "allowed source networks (the list holds the platform's ranges)",
     Outcome.RATE_LIMITED: "rate limited: try again in a minute",
     Outcome.PROXY_ERROR: "proxy or tunnel error: is the tunnel running and pointing at web:8000?",
     Outcome.UNREACHABLE: "unreachable: check DNS and the tunnel for WEBHOOK_BASE_URL",
@@ -83,28 +103,28 @@ async def self_test(
     webex_secret: str | None,
     wxcc_secret: str | None,
     now: datetime,
+    webex_path: str = WEBEX_PATH,
+    wxcc_path: str = WXCC_INBOUND.registered_path,
 ) -> list[Delivery]:
-    """Send the test events for every endpoint whose secret is configured here."""
+    """Send the test events for every endpoint whose secret is configured here.
+
+    The paths are the installation's by default; an organisation's own addresses are passed for
+    its page (ADR 0131 point 11).
+    """
     base = base_url.rstrip("/")
     results = []
     for signed in (True, False) if webex_secret is not None else ():
         body = event_body({"resource": "meetings", "event": "ended", "data": {"id": _test_id()}})
         key = webex_secret if signed and webex_secret else secrets.token_hex(16)
         headers = sign_webex(body, key)
-        results.append(
-            await _deliver(http, f"{base}/webhooks/webex", "webex", signed, body, headers)
-        )
+        results.append(await _deliver(http, f"{base}{webex_path}", "webex", signed, body, headers))
     for signed in (True, False) if wxcc_secret is not None else ():
         stamp = int(now.timestamp() * 1000)
         data = {"taskId": _test_id()}
         body = event_body({"type": "task:ended", "comciscotimestamp": stamp, "data": data})
         key = wxcc_secret if signed and wxcc_secret else secrets.token_hex(16)
         headers = sign_wxcc(body, key, stamp)
-        results.append(
-            await _deliver(
-                http, f"{base}{WXCC_INBOUND.registered_path}", "wxcc", signed, body, headers
-            )
-        )
+        results.append(await _deliver(http, f"{base}{wxcc_path}", "wxcc", signed, body, headers))
     return results
 
 
@@ -140,6 +160,8 @@ def _outcome(status: int, signed: bool) -> Outcome:
         return Outcome.DELIVERED if signed else Outcome.UNSIGNED_ACCEPTED
     if status == 401:
         return Outcome.SIGNATURE_REFUSED if signed else Outcome.REFUSED
+    if status == 403:
+        return Outcome.NETWORK
     if status == 404:
         return Outcome.NOT_FOUND
     if status == 429:

@@ -81,6 +81,10 @@ class Expected:
     webex_target: str
     wxcc_target: str | None
     hosts: tuple[str, ...]
+    own: bool = False
+    """The targets are one organisation's own addresses (ADR 0131 point 11): only a registration
+    at that address is its, so one at the installation's or another organisation's address is
+    foreign here and never touched; a Webex organisation can hold all of them."""
 
 
 @dataclass(frozen=True)
@@ -134,29 +138,52 @@ async def list_registrations(
     client: AuthorizedClient, webex_base_url: str, wxcc_base_url: str | None, expected: Expected
 ) -> Listing:
     """List and classify Webex webhooks and (with a WxCC host) WxCC subscriptions."""
-    hosts = sorted({h.strip().lower() for h in expected.hosts if h.strip()})
-    registrations: list[Registration] = []
-    missing: list[str] = []
-    errors: list[ListingError] = []
+    listing = await list_webex_webhooks(client, webex_base_url, expected)
+    if wxcc_base_url:
+        listing = merged(listing, await list_wxcc_subscriptions(client, wxcc_base_url, expected))
+    return listing
+
+
+def _hosts_of(expected: Expected) -> list[str]:
+    """Return the host accounts the groups use: lower case, without blanks, once each."""
+    return sorted({h.strip().lower() for h in expected.hosts if h.strip()})
+
+
+async def list_webex_webhooks(
+    client: AuthorizedClient, webex_base_url: str, expected: Expected
+) -> Listing:
+    """List and classify the org-owned Webex webhooks."""
+    hosts = _hosts_of(expected)
     try:
         items = await _webex_items(client, webex_base_url)
     except IntegrationError as error:
-        errors.append(ListingError("webex", error.code))
-    else:
-        found = _classify_webex(items, expected.webex_target, hosts)
-        registrations += found
-        missing += _missing_webex(found, hosts)
-    if wxcc_base_url:
-        try:
-            listed = await client.request("GET", f"{wxcc_base_url.rstrip('/')}/v2/subscriptions")
-        except IntegrationError as error:
-            errors.append(ListingError("wxcc", error.code))
-        else:
-            found = _classify_wxcc(_items(listed.json(), "data"), expected.wxcc_target)
-            registrations += found
-            if expected.wxcc_target and not any(r.state is State.CURRENT for r in found):
-                missing.append("wxcc task events")
-    return Listing(registrations, missing, errors)
+        return Listing(errors=[ListingError("webex", error.code)])
+    found = _classify_webex(items, expected.webex_target, hosts, own=expected.own)
+    return Listing(found, _missing_webex(found, hosts), [])
+
+
+async def list_wxcc_subscriptions(
+    client: AuthorizedClient, wxcc_base_url: str, expected: Expected
+) -> Listing:
+    """List and classify the WxCC subscriptions, with the client that signs in to WxCC."""
+    try:
+        listed = await client.request("GET", f"{wxcc_base_url.rstrip('/')}/v2/subscriptions")
+    except IntegrationError as error:
+        return Listing(errors=[ListingError("wxcc", error.code)])
+    found = _classify_wxcc(_items(listed.json(), "data"), expected.wxcc_target, own=expected.own)
+    missing = []
+    if expected.wxcc_target and not any(r.state is State.CURRENT for r in found):
+        missing.append("wxcc task events")
+    return Listing(found, missing, [])
+
+
+def merged(first: Listing, second: Listing) -> Listing:
+    """Return the two listings as one: the registrations, what is missing and the failures."""
+    return Listing(
+        first.registrations + second.registrations,
+        first.missing + second.missing,
+        first.errors + second.errors,
+    )
 
 
 async def _webex_items(client: AuthorizedClient, base_url: str) -> list[dict[str, Any]]:
@@ -186,7 +213,7 @@ def _items(body: Any, key: str) -> list[dict[str, Any]]:
 
 
 def _classify_webex(
-    items: Iterable[dict[str, Any]], target: str, hosts: list[str]
+    items: Iterable[dict[str, Any]], target: str, hosts: list[str], *, own: bool = False
 ) -> list[Registration]:
     """Give each Webex webhook its state."""
     filters = {f"hostemail={h}" for h in hosts}
@@ -198,7 +225,12 @@ def _classify_webex(
         url = str(item.get("targetUrl") or "")
         host_filter = str(item.get("filter") or "")
         status = str(item.get("status") or "")
-        ours = _path(url).endswith("/webhooks/webex") or _named(item)
+        ours = (
+            _same_address(url, target)
+            if own
+            else _path(url).endswith("/webhooks/webex")
+            or (_named(item) and not _organisation_address(url))
+        )
         if not ours:
             reason = Reason.FOREIGN
         elif url != target:
@@ -220,7 +252,9 @@ def _classify_webex(
     return found
 
 
-def _classify_wxcc(items: Iterable[dict[str, Any]], target: str | None) -> list[Registration]:
+def _classify_wxcc(
+    items: Iterable[dict[str, Any]], target: str | None, *, own: bool = False
+) -> list[Registration]:
     """Give each WxCC subscription its state."""
     found = []
     current = False
@@ -229,7 +263,12 @@ def _classify_wxcc(items: Iterable[dict[str, Any]], target: str | None) -> list[
         types = item.get("eventTypes")
         event_types = [str(t) for t in types] if isinstance(types, list) else []
         status = str(item.get("status") or "")
-        ours = _path(url).endswith(WXCC_INBOUND.paths) or _named(item)
+        ours = (
+            target is not None and _same_address(url, target)
+            if own
+            else _path(url).endswith(WXCC_INBOUND.paths)
+            or (_named(item) and not _organisation_address(url))
+        )
         if not ours:
             reason = Reason.FOREIGN
         elif url != target:
@@ -278,6 +317,30 @@ def _registration(
 def _named(item: dict[str, Any]) -> bool:
     """Whether the registration carries OpenPlanner's name."""
     return str(item.get("name") or "").startswith("OpenPlanner")
+
+
+ORGANISATION_ADDRESS = re.compile(
+    r"/webhooks/(?:webex|wxcc)/[^/]+$|/webhooks/contact-center/[^/]+/[^/]+(?:/messages)?$"
+)
+
+
+def _organisation_address(url: str) -> bool:
+    """Whether ``url`` is an organisation's own webhook address (ADR 0131, ADR 0032).
+
+    The installation's check never counts it as its own, even when the registration carries
+    OpenPlanner's name: both may live in one Webex organisation.
+    """
+    return ORGANISATION_ADDRESS.search(_path(url)) is not None
+
+
+def _same_address(url: str, target: str) -> bool:
+    """Whether ``url`` is ``target``'s path at the same origin (another installation is foreign)."""
+    one, other = urlsplit(url), urlsplit(target)
+    return (one.scheme, one.netloc.lower(), _path(url)) == (
+        other.scheme,
+        other.netloc.lower(),
+        _path(target),
+    )
 
 
 def _path(url: str) -> str:

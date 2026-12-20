@@ -3,6 +3,10 @@
     view(org)   ─► WebexConnection | None
     save(org)   ─► audit ─► sealed record          (a blank secret keeps the stored one)
     remove(org) ─► audit ─► record and its tokens deleted
+    webhook_target(slug) ─► the organisation's Meetings address, found or missing   (point 7)
+    rotate_webhook_secret(org) ─► audit ─► new secret, the one before kept as the previous one
+                                   ─► the existing webhooks updated in place        (points 7, 8)
+    register_webhooks(org) ─► audit ─► the missing webhooks made, one set per host   (point 8)
     move()      ─► per organisation without one: the OAuth fields of its ``webex_cc``
                    contact-center record copied once, audited ``integration.moved`` (point 3)
 
@@ -11,11 +15,16 @@ the superuser) and audited by field name, never by value. The secrets are sealed
 (ADR 0008); this service never sees one.
 """
 
+from collections.abc import Callable
+
 from app.domain.admin import AdminService, record_change
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
 from app.domain.authorization import Permission, Principal, Scope
+from app.domain.contact_center import Registration
+from app.domain.contact_center_connection import WebhookTarget
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.ports import Clock, UnitOfWork, WebexConnections
+from app.domain.ports import Clock, UnitOfWork, WebexConnections, WebexRegistrar
+from app.domain.scheduling import is_slug
 from app.domain.webex_connection import (
     WEBEX_FIELD,
     GroupLink,
@@ -25,6 +34,7 @@ from app.domain.webex_connection import (
     WebexConnectionChange,
     WebexUsage,
     meetings_via,
+    video_hosts,
 )
 
 PERMISSION = Permission.INTEGRATIONS_MANAGE
@@ -43,6 +53,9 @@ class WebexConnectionService:
         admin: Decides permissions.
         connections: The sealed connections; ``None`` without a settings key, when nothing can
             be sealed.
+        registrar: Returns what registers the Meetings webhooks at the organisation's Webex
+            organisation (the integrations are rebuilt when the settings change); returning
+            ``None``: nothing can be registered.
     """
 
     def __init__(
@@ -51,8 +64,10 @@ class WebexConnectionService:
         clock: Clock,
         admin: AdminService,
         connections: WebexConnections | None,
+        registrar: Callable[[], WebexRegistrar | None] | None = None,
     ) -> None:
         """Store the collaborators."""
+        self._registrar = registrar or (lambda: None)
         self._uow = uow
         self._clock = clock
         self._admin = admin
@@ -146,6 +161,99 @@ class WebexConnectionService:
         await self._audit(principal, organisation, f"{AUDIT_KEY}.remove")
         await connections.delete(organisation_id)
 
+    async def webhook_target(self, slug: str) -> WebhookTarget:
+        """Return whether an organisation's Meetings webhook address exists (ADR 0131 point 7).
+
+        It exists when ``slug`` names an organisation with a Webex connection that has its
+        webhook secret. No permission is asked: the caller is the video platform, authenticated
+        by the signature that this secret verifies.
+
+        Args:
+            slug: The organisation's slug as it came in the address; any text.
+
+        Returns:
+            The organisation's id and secrets when the address exists. Otherwise ``found`` is
+            false, and ``organisation`` names the slug only when that organisation exists, so a
+            slug a caller made up is never handed on.
+        """
+        if self._connections is None or not is_slug(slug):
+            return WebhookTarget()
+        organisation_id = await self._admin.organisation_id(slug)
+        if organisation_id is None:
+            return WebhookTarget()
+        secrets = await self._connections.webhook_secrets(organisation_id)
+        if secrets is None:
+            return WebhookTarget(organisation=slug)
+        return WebhookTarget(organisation_id, secrets, slug)
+
+    async def rotate_webhook_secret(self, principal: Principal, organisation: str) -> Registration:
+        """Generate a new webhook secret; the old one keeps verifying for the overlap.
+
+        The secret that was current is kept, sealed, as the previous one for
+        ``webhook_secret_overlap_minutes`` (ADR 0124 point 8). The existing webhooks are given the
+        new secret in place, so no event is refused on the way (the video platform changes a
+        webhook's secret without making it anew).
+
+        Raises:
+            DomainError: ``not_permitted``, ``organisation_not_found``, ``integration_not_ready``
+                (no settings key); ``invalid_configuration`` naming ``webex_connection.connection``
+                when the organisation has no connection.
+        """
+        organisation_id = await self._authorize(principal, organisation)
+        connections = self._ready()
+        if await connections.get(organisation_id) is None:
+            raise DomainError(ErrorCode.INVALID_CONFIGURATION, f"{WEBEX_FIELD}connection")
+        await self._audit(principal, organisation, f"{AUDIT_KEY}.rotate_webhook_secret")
+        await connections.rotate_webhook_secret(organisation_id, self._clock.now())
+        return await self._register(principal, organisation_id, organisation)
+
+    async def register_webhooks(self, principal: Principal, organisation: str) -> Registration:
+        """Register the organisation's Meetings webhooks at its Webex organisation (point 8).
+
+        One set per host account of its groups with video, at its own address; the secret is made
+        first when the connection has none (a connection made before this step). It creates what
+        is missing and gives the existing ones the current secret in place, so it also heals a
+        rotation whose update at Webex failed. It never deletes, and never touches a registration
+        at another address.
+
+        Raises:
+            DomainError: as ``rotate_webhook_secret``.
+        """
+        organisation_id = await self._authorize(principal, organisation)
+        connections = self._ready()
+        if await connections.get(organisation_id) is None:
+            raise DomainError(ErrorCode.INVALID_CONFIGURATION, f"{WEBEX_FIELD}connection")
+        await connections.ensure_webhook_secret(organisation_id, self._clock.now())
+        return await self._register(principal, organisation_id, organisation)
+
+    async def video_hosts(self, principal: Principal, organisation: str) -> list[str]:
+        """Return the host accounts of the organisation's video groups, for its checks.
+
+        Raises:
+            DomainError: Without ``integrations.manage`` for the organisation.
+        """
+        await self._authorize(principal, organisation)
+        return await self._video_hosts(organisation)
+
+    async def _video_hosts(self, organisation: str) -> list[str]:
+        """Return the lower-cased host accounts of the organisation's groups that have video."""
+        async with self._uow.read() as tx:
+            groups = await tx.list_groups(Scope(organisations=frozenset({organisation})))
+        return video_hosts(summary.group for summary in groups)
+
+    async def _register(
+        self, principal: Principal, organisation_id: int, organisation: str
+    ) -> Registration:
+        """Register the organisation's address at its Webex organisation and audit the outcome."""
+        registrar = self._registrar()
+        hosts = await self._video_hosts(organisation)
+        if registrar is None or not hosts:
+            outcome = Registration.NOT_READY
+        else:
+            outcome = await registrar.register(organisation_id, organisation, hosts)
+        await self._audit(principal, organisation, f"{AUDIT_KEY}.register,outcome:{outcome.value}")
+        return outcome
+
     async def move_contact_center_fields(self) -> int:
         """Make a connection from each ``webex_cc`` contact-center record not moved yet (point 3).
 
@@ -183,6 +291,8 @@ class WebexConnectionService:
                     )
                 moved += 1
             await self._connections.move(organisation.id, plan, now)
+            if plan is MovePlan.MAKE:  # its address works from the start, as for a new one
+                await self._connections.ensure_webhook_secret(organisation.id, now)
         return moved
 
     def _ready(self) -> WebexConnections:

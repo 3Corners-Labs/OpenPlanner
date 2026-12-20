@@ -53,6 +53,16 @@ def organisation_service_app_report(organisation_id: int) -> str:
     return f"{SERVICE_APP_REPORT}:{organisation_id}"
 
 
+def organisation_registrations_report(organisation_id: int) -> str:
+    """Return the name of the report of an organisation's own registration check (ADR 0131)."""
+    return f"webhook_registrations:{organisation_id}"
+
+
+def organisation_health_report(organisation_id: int) -> str:
+    """Return the name of the report of an organisation's own delivery test (ADR 0131)."""
+    return f"webhook_health:{organisation_id}"
+
+
 SERVICE_APP_CHECK_EVENT = "integration.service_app_check"
 """Audit action of the Service App check from *Koppelingen* (ADR 0082 point 3); the reason is
 ``passed`` or ``failed``."""

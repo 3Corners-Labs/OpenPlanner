@@ -51,6 +51,7 @@ OUTCOME_LABELS: dict[Outcome, str] = {
     Outcome.RATE_LIMITED: "admin.integrations.outcome.rate_limited",
     Outcome.PROXY_ERROR: "admin.integrations.outcome.proxy_error",
     Outcome.UNREACHABLE: "admin.integrations.outcome.unreachable",
+    Outcome.NETWORK: "admin.integrations.outcome.network",
     Outcome.UNEXPECTED: "admin.integrations.outcome.unexpected",
 }
 

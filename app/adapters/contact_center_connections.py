@@ -96,7 +96,7 @@ def message_secrets_of(record: dict[str, object]) -> WebhookSecrets | None:
     )
 
 
-def _write_secrets(record: dict[str, object], secrets: WebhookSecrets) -> None:
+def write_secrets(record: dict[str, object], secrets: WebhookSecrets) -> None:
     """Put ``secrets`` into ``record``; a missing previous secret leaves no field behind."""
     record["webhook_secret"] = secrets.current
     record["webhook_secret_at"] = secrets.rotated_at.isoformat() if secrets.rotated_at else None
@@ -106,7 +106,7 @@ def _write_secrets(record: dict[str, object], secrets: WebhookSecrets) -> None:
         record[PREVIOUS_KEY] = secrets.previous
 
 
-def _tidied(record: dict[str, object], now: datetime) -> dict[str, object]:
+def tidied(record: dict[str, object], now: datetime) -> dict[str, object]:
     """Drop a previous secret that no setting could keep alive any more, at a write."""
     held = secrets_of(record)
     if held is not None and held.previous is not None:
@@ -117,6 +117,46 @@ def _tidied(record: dict[str, object], now: datetime) -> dict[str, object]:
         if settled(messages, now, OVERLAP_MAX).previous is None:
             record.pop(MESSAGE_PREVIOUS_KEY, None)
     return record
+
+
+async def drop_previous(
+    store: Secrets,
+    name: str,
+    record: dict[str, object],
+    read: Callable[[dict[str, object]], WebhookSecrets | None],
+    key: str,
+    now: datetime,
+    overlap: timedelta,
+) -> int:
+    """Remove the previous secret ``key`` of one stored record if its overlap has ended.
+
+    The one rule for every sealed record that holds webhook secrets (a contact-center connection,
+    an organisation's Webex connection): the record is changed where it is read, so a rotation
+    that happens meanwhile is not overwritten.
+
+    Returns:
+        1 when the secret was removed, else 0.
+    """
+    held = read(record)
+    if held is None or held.previous is None:
+        return 0
+    if settled(held, now, overlap).previous is not None:
+        return 0
+    dropped = False
+
+    def apply(current: dict[str, object] | None) -> dict[str, object] | None:
+        nonlocal dropped
+        found = read(current) if current else None
+        if current is None or found is None or found.previous is None:
+            return None
+        if settled(found, now, overlap).previous is not None:
+            return None  # rotated again in the meantime: its overlap is running
+        current.pop(key, None)
+        dropped = True
+        return current
+
+    await store.update(name, apply, now)
+    return int(dropped)
 
 
 @dataclass(frozen=True)
@@ -221,7 +261,7 @@ class SealedConnections:
         """
 
         def apply(stored: dict[str, object] | None) -> dict[str, object]:
-            record = _tidied(dict(stored or {}), now)
+            record = tidied(dict(stored or {}), now)
             moved = (record.get("api_base_url"), record.get("client_id")) != (
                 change.api_base_url,
                 change.client_id,
@@ -263,7 +303,7 @@ class SealedConnections:
         def apply(record: dict[str, object] | None) -> dict[str, object] | None:
             if record is None:
                 return None
-            _tidied(record, now)
+            tidied(record, now)
             record["inbound_enabled"] = enabled
             return record
 
@@ -282,7 +322,7 @@ class SealedConnections:
         def apply(record: dict[str, object] | None) -> dict[str, object] | None:
             if record is None:
                 return None
-            _tidied(record, now)
+            tidied(record, now)
             if state is None:
                 record.pop("registration", None)
             else:
@@ -302,7 +342,7 @@ class SealedConnections:
         def apply(record: dict[str, object] | None) -> dict[str, object] | None:
             if record is None:
                 return None
-            _write_secrets(record, rotated(secrets_of(record), new_webhook_secret(), now))
+            write_secrets(record, rotated(secrets_of(record), new_webhook_secret(), now))
             return record
 
         await self._change(organisation_id, apply, now)
@@ -349,39 +389,8 @@ class SealedConnections:
                 (secrets_of, PREVIOUS_KEY),
                 (message_secrets_of, MESSAGE_PREVIOUS_KEY),
             ):
-                removed += await self._drop_previous(name, record, read, key, now, overlap)
+                removed += await drop_previous(self._store, name, record, read, key, now, overlap)
         return removed
-
-    async def _drop_previous(
-        self,
-        name: str,
-        record: dict[str, object],
-        read: Callable[[dict[str, object]], WebhookSecrets | None],
-        key: str,
-        now: datetime,
-        overlap: timedelta,
-    ) -> int:
-        """Remove the previous secret ``key`` of one stored record if its overlap has ended."""
-        held = read(record)
-        if held is None or held.previous is None:
-            return 0
-        if settled(held, now, overlap).previous is not None:
-            return 0
-        dropped = False
-
-        def apply(current: dict[str, object] | None) -> dict[str, object] | None:
-            nonlocal dropped
-            found = read(current) if current else None
-            if current is None or found is None or found.previous is None:
-                return None
-            if settled(found, now, overlap).previous is not None:
-                return None  # rotated again in the meantime: its overlap is running
-            current.pop(key, None)
-            dropped = True
-            return current
-
-        await self._store.update(name, apply, now)
-        return int(dropped)
 
     async def delete(self, organisation_id: int) -> None:
         """Remove the organisation's connection, its secrets and the access tokens it was given."""

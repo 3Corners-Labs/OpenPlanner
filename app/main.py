@@ -823,7 +823,11 @@ def create_app(
         # signs in with.
         app.state.webex_connections = webex_connections(app.state.engine, settings)
         app.state.webex_connection_service = WebexConnectionService(
-            uow, clock, app.state.admin_service, app.state.webex_connections
+            uow,
+            clock,
+            app.state.admin_service,
+            app.state.webex_connections,
+            lambda: app.state.integrations.webex_webhooks,
         )
         app.state.contact_center_connection_service = ContactCenterConnectionService(
             uow,

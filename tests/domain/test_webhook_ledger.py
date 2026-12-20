@@ -102,6 +102,7 @@ def test_every_outcome_is_counted_per_address_and_the_times_are_kept() -> None:
         "duplicate": 1,
         "paused": 1,
         "unknown_work": 1,
+        "test": 1,
         "invalid_signature": 2,
         "malformed": 1,
     }

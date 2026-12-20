@@ -7,7 +7,11 @@ home, free of imports from the unit of work so every adapter can use it.
 """
 
 from app.domain.channels import ChannelKind
-from app.domain.integration_check import organisation_service_app_report
+from app.domain.integration_check import (
+    organisation_health_report,
+    organisation_registrations_report,
+    organisation_service_app_report,
+)
 
 
 def bot_credential_name(organisation_id: int | None) -> str:
@@ -53,10 +57,15 @@ def organisation_records(organisation_id: int) -> tuple[str, ...]:
 def organisation_reports(organisation_id: int) -> tuple[str, ...]:
     """Return the names of the stored reports that belong to an organisation.
 
-    Its own Service App check (ADR 0131). Both ways an organisation is erased (the portal's
-    delete and a configuration package) delete them, so a reused id never shows another's.
+    Its own Service App check, its registration check and its delivery test (ADR 0131). Both
+    ways an organisation is erased (the portal's delete and a configuration package) delete
+    them, so a reused id never shows another's host accounts or webhook ids.
     """
-    return (organisation_service_app_report(organisation_id),)
+    return (
+        organisation_service_app_report(organisation_id),
+        organisation_registrations_report(organisation_id),
+        organisation_health_report(organisation_id),
+    )
 
 
 def channel_secret_name(organisation_id: int, channel: ChannelKind) -> str:

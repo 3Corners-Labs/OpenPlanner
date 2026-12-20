@@ -51,6 +51,7 @@ from fastapi import Depends, Request
 from starlette.responses import Response
 
 from app.adapters.contact_centers import inbound, messages
+from app.adapters.webhook_selftest import is_self_test
 from app.adapters.webhooks import (
     WEBEX_INBOUND,
     WXCC_INBOUND,
@@ -63,6 +64,7 @@ from app.domain.inbound_gate import MAX_BODY_BYTES, Refusal, accepts_content_typ
 from app.domain.networks import NetworkList
 from app.domain.ports import Clock
 from app.domain.security_log import WEBHOOK_REJECTED
+from app.domain.webex_connection_service import WebexConnectionService
 from app.domain.webhook_ledger import AddressKey, Delivered
 from app.domain.webhook_overlap import Match, verify_with_overlap
 from app.domain.webhook_replay import body_identity
@@ -169,6 +171,10 @@ class WebhookRefused(Exception):  # noqa: N818 - reads as an outcome, like HTTPE
 
 class WebhookPaused(Exception):  # noqa: N818 - reads as an outcome, like HTTPException
     """A verified event for a paused address; the application answers 204 and drops it."""
+
+
+class WebhookTested(Exception):  # noqa: N818 - reads as an outcome, like HTTPException
+    """A verified delivery test of an organisation's address; answered 204, noted as a test."""
 
 
 async def webhook_paused_response(request: Request, exc: Exception) -> Response:
@@ -365,6 +371,11 @@ def webhook_gate[W: InboundWebhook](
             # Accepted exactly like any other; only a count tells the card the platform has not
             # taken up the new secret yet.
             await note_previous_secret(request, key_of(address))
+        if address.organisation_id is not None and is_self_test(address.inbound, inspected.payload):
+            # A page's delivery test (ADR 0131 point 11): only now, with the signature verified,
+            # is the self-test prefix read. Never unknown work, so it cannot raise the alarm.
+            await note_delivered(request, key_of(address), Delivered.TEST)
+            raise WebhookTested
         if address.paused:
             # Verified, so a stranger cannot get a 204 this way; dropped before any handling.
             log.info("webhook.paused", source=source, organisation=organisation)
@@ -382,6 +393,28 @@ async def webex_address(request: Request) -> Address[InboundWebhook] | Unresolve
     if secrets is None:
         return Unresolved(WEBEX_INBOUND.source)
     return Address(WEBEX_INBOUND, secrets, sources=video_networks(request))
+
+
+async def webex_organisation_address(
+    request: Request, org: str
+) -> Address[InboundWebhook] | Unresolved:
+    """Resolve ``/webhooks/webex/{org}``: an organisation's own Meetings address (ADR 0131 pt 7).
+
+    The rule of when it exists is the Webex connection service's (``webhook_target``); this only
+    reads the path and calls it. The connection has no list of networks of its own: the
+    installation's default for the video platform applies.
+    """
+    service: WebexConnectionService = request.app.state.webex_connection_service
+    target = await service.webhook_target(org)
+    if not target.found or target.secrets is None:
+        return Unresolved(WEBEX_INBOUND.source, target.organisation)
+    return Address(
+        WEBEX_INBOUND,
+        target.secrets,
+        target.organisation_id,
+        target.organisation,
+        video_networks(request),
+    )
 
 
 async def _installation(

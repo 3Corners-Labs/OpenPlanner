@@ -1,7 +1,7 @@
 # 0124. One gate for inbound webhooks, also behind a reverse proxy
 
-Status: accepted, partly built (2026-11-13), requested by the product owner. Steps 0 to 4 and
-5a are built (see *Build status*); 5b to 7 are planned, 8 and 9 are follow-ups. Extends ADR 0032 (a contact-center
+Status: accepted, partly built (2026-11-13), requested by the product owner. Steps 0 to 4,
+5a and 8 are built (see *Build status*); 5b to 7 are planned, 9 is a follow-up. Extends ADR 0032 (a contact-center
 connection per organisation), ADR 0034 and ADR 0053 (security events), ADR 0064 and ADR 0086
 (the proxy and the public address). ADR 0123 (chat through the contact center) depends on it.
 
@@ -276,7 +276,7 @@ counts per minute.
 | 5b | The bundled proxy: the webhook rule, the host of its own, `WEBHOOK_PROXY_NETWORKS`, `check-proxy.sh`; a way to pin a cluster's ingress as single addresses (shape 1 of point 4) | | planned |
 | 6 | The contract for an organisation's own proxy in the runbook and the Kubernetes guide; the signed test delivery that reports the source address it saw; the contract says why a content delivery network (shape 2) and a supplier calling a public name from a private address (shape 3) cannot use a list; the threat model's abuse cases, each with its test | | planned |
 | 7 | The outbound guard for an API host typed in the portal, at use | | planned |
-| 8 | An address per organisation for the video platform's webhooks | | follow-up |
+| 8 | An address per organisation for the video platform's webhooks: `/webhooks/webex/{org}` through this gate (ADR 0131 step 4) | #PRNUM | merged |
 | 9 | Dropping the installation-wide contact-center addresses (ADR 0032 point 11) | | follow-up |
 
 Step 1 merges in the same pull request as this ADR (ADR 0119).
