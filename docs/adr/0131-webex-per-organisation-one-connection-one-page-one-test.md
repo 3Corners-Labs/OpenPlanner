@@ -111,7 +111,7 @@ That causes four problems:
    - one Webex webhook set per host account of its groups, at its own address;
    - for a `webex_cc` connection, its subscription.
 
-   It deletes no Meetings webhook (the contact center's subscription is renewed as on its own card) and never touches a registration at another address, so it cannot affect
+   It never deletes and never touches a registration at another address, so it cannot affect
    another organisation or the installation. Cleaning up stays on the command line, now
    scoped: `webhooks-reset --organisation {slug}`. Registering the installation's own
    webhooks stays on the command line (`register-webhooks`).
