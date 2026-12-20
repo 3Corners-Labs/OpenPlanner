@@ -415,6 +415,7 @@ CODE_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.ORGANISATION_NOT_FOUND: "admin.form.error.organisation",
     ErrorCode.GROUP_HAS_FUTURE_BOOKINGS: "admin.form.error.future_bookings",
     ErrorCode.CONTACT_CENTER_UNAVAILABLE: "admin.form.error.contact_center_unavailable",
+    ErrorCode.OWN_QUEUE_IN_USE: "admin.form.error.own_queue_in_use",
     ErrorCode.DATABASE_BUSY: "error.database_busy",
     ErrorCode.HOLIDAY_CALENDAR_IN_USE: "admin.form.error.calendar_in_use",
     ErrorCode.CLOSURE_EXISTS: "admin.form.error.closure_exists",

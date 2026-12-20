@@ -174,3 +174,21 @@ def test_the_production_hold_of_the_call_page_names_its_own_rule() -> None:
     )
     invalid = DomainError(ErrorCode.SETTING_INVALID, "embedded_call_enabled")
     assert refusal_message("embedded_call_enabled", invalid) == "admin.form.error.setting_invalid"
+
+
+@pytest.mark.parametrize(
+    ("code", "text"),
+    [
+        (ErrorCode.OWN_QUEUE_IN_USE, "houdt zijn eigen wachtrij"),
+        (ErrorCode.CONTACT_CENTER_UNAVAILABLE, "geen koppeling"),
+    ],
+)
+def test_the_refusals_of_the_kind_of_dispatch_are_linked_to_their_field_with_their_own_sentence(
+    code: ErrorCode, text: str
+) -> None:
+    """ADR 0043: without a message of its own the settings form said only the general sentence."""
+    form = _form({})
+
+    form.refusal(DomainError(code, "dispatch_kind"))
+
+    assert text in (form.error_for("dispatch_kind") or "")

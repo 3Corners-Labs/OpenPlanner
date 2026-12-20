@@ -100,7 +100,6 @@ from app.domain.channel_service import ChannelSettingsService
 from app.domain.client_pseudonym import ClientPseudonyms
 from app.domain.closure_service import ClosureService
 from app.domain.contact_center_connection import ContactCenterConnectionService
-from app.domain.contact_center_dispatch import DispatcherChoice
 from app.domain.contact_center_provisioning import ProvisioningValues
 from app.domain.contact_center_provisioning_service import ContactCenterProvisioningService
 from app.domain.contact_service import ContactService
@@ -571,6 +570,7 @@ def create_app(
         app.state.wallboard_link_service = WallboardLinkService(
             uow,
             app.state.admin_service,
+            SystemLog(uow, clock),
             clock,
             lambda organisation: (
                 per_organisation(organisation).reporting_wallboard_display_links_enabled
@@ -694,6 +694,9 @@ def create_app(
             settings=live,
             discovery=discovery_fetcher or GuardedDiscoveryFetcher(http, allow_private=lab),
             locked=app.state.live_settings.locked,
+            contact_center_available=lambda organisation_id: (
+                app.state.integrations.dispatcher_choice().available(organisation_id)
+            ),
         )
         app.state.reviewed_documents = ReviewedDocuments()
         app.state.certificate_status = CertificateStatus(uow)
@@ -724,9 +727,9 @@ def create_app(
             clock,
             app.state.admin_service,
             # ADR 0043 point 1: a group can choose the contact center only where one is reachable.
-            lambda organisation_id: DispatcherChoice(
-                app.state.integrations.dispatchers, app.state.integrations.organisations
-            ).available(organisation_id),
+            lambda organisation_id: app.state.integrations.dispatcher_choice().available(
+                organisation_id
+            ),
         )
         # ADR 0117 point 9: a team member's usage facts, only while the organisation has them on.
         staff_usage = StaffUsage(
@@ -771,9 +774,7 @@ def create_app(
         app.state.call_chat_service = CallChatService(
             uow,
             uses_page,
-            lambda: DispatcherChoice(
-                app.state.integrations.dispatchers, app.state.integrations.organisations
-            ),
+            lambda: app.state.integrations.dispatcher_choice(),
             clock,
         )
         # ADR 0082 points 5 and 7: the last inbound webhooks and the health of the connections.

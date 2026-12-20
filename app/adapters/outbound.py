@@ -213,25 +213,25 @@ class GuardedTransport(httpx.AsyncBaseTransport):
         self._allow_private = allow_private
         self._resolve = resolve
 
-    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-        """Check the request's host, then send it to the address that was checked."""
+    async def handle_async_request(self, outgoing: httpx.Request) -> httpx.Response:
+        """Check the outgoing request's host, then send it to the address that was checked."""
         try:
             address = await checked_address(
-                request.url, resolve=self._resolve, allow_private=self._allow_private
+                outgoing.url, resolve=self._resolve, allow_private=self._allow_private
             )
         except OutboundRefusedError as refused:
-            log.warning("outbound.refused", reason=refused.reason, host=request.url.host)
-            raise OutboundBlockedError(refused.reason, request) from refused
-        url, host, extensions = pinned(request.url, address)
+            log.warning("outbound.refused", reason=refused.reason, host=outgoing.url.host)
+            raise OutboundBlockedError(refused.reason, outgoing) from refused
+        url, host, extensions = pinned(outgoing.url, address)
         aimed = httpx.Request(
-            request.method,
+            outgoing.method,
             url,
             headers=[
-                *((k, v) for k, v in request.headers.multi_items() if k.lower() != "host"),
+                *((k, v) for k, v in outgoing.headers.multi_items() if k.lower() != "host"),
                 *host.items(),
             ],
-            stream=request.stream,
-            extensions={**request.extensions, **extensions},
+            stream=outgoing.stream,
+            extensions={**outgoing.extensions, **extensions},
         )
         return await self._inner.handle_async_request(aimed)
 

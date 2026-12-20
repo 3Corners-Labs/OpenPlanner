@@ -94,9 +94,8 @@ _ADDRESS_FROM_REQUEST = re.compile(
     r"|\burl_for\("
     r"|\brequest\.url\b(?!\.(?:path|scheme|netloc|query)\b)"
 )
-_OUTGOING = {"adapters/http_trace.py", "adapters/outbound.py"}
-"""Reads the URL of a request the app *sent* (the trace of an integration call, the guard's check
-of the host of a request about to go out, ADR 0124 point 12)."""
+_OUTGOING = {"adapters/http_trace.py"}
+"""Reads the URL of a request the app *sent* (the trace of an integration call)."""
 
 
 def test_no_module_builds_an_absolute_url_from_the_request() -> None:

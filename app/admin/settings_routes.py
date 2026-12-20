@@ -52,6 +52,7 @@ The block *Configuration package* carries the JSON document (ADR 0099, see
 from the form and never echoed, logged or stored.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated
@@ -70,6 +71,7 @@ from app.admin.configuration_view import DOCUMENT_KEY, document_block
 from app.admin.forms import done_message, raise_refusal, read_form, redirect_done, refusal_message
 from app.admin.identity_view import identity_view
 from app.admin.load_view import load_view
+from app.admin.login_suffix_notes import suffix_notes
 from app.admin.pages import Locale, SameOrigin, admin_moment
 from app.admin.pages import page as _page
 from app.admin.proxy_view import certificate_source, proxy_lines, proxy_view, source_view
@@ -95,7 +97,7 @@ from app.domain.settings_registry import (
     SettingClass,
     Topic,
 )
-from app.domain.settings_service import LOG_LEVEL, SettingsService, editable
+from app.domain.settings_service import LOG_LEVEL, LOGIN_SUFFIX, SettingsService, editable
 from app.domain.tls import Finding
 from app.domain.tls_check import CertificateStatus
 from app.web.locale import RequestLocale
@@ -176,6 +178,7 @@ class SettingRow:
     adoptable: bool = False
     adopted: bool = False
     boolean: bool = False
+    notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -556,6 +559,7 @@ async def render_tab(
                 manage=manage,
                 errors=errors,
                 stored=_stored(live),
+                notes={LOGIN_SUFFIX: await suffix_notes(request, locale)},
                 screen_key=screen_key,
                 held=held,
             ),
@@ -698,13 +702,15 @@ def _sections(
     manage: bool = False,
     errors: dict[str, str] | None = None,
     stored: frozenset[str] = frozenset(),
+    notes: Mapping[str, tuple[str, ...]] | None = None,
     screen_key: str,
     held: frozenset[str] = frozenset(),
 ) -> list[TopicSection]:
     """Group the class C and D settings by topic, in the order the register declares.
 
     ``stored`` names the keys the portal holds a value for, so a locked one that was taken
-    over says which variable to remove. ``screen_key`` names the screen whose topics are shown.
+    over says which variable to remove; ``notes`` are lines a row shows under its value.
+    ``screen_key`` names the screen whose topics are shown.
     ``held`` names keys the host keeps outside the portal (``PROXY_PORTAL_LOCKED``, ADR 0129):
     their rows are shown without a field.
     """
@@ -721,6 +727,7 @@ def _sections(
                 manage=manage and state.spec.key not in held,
                 error=errors.get(state.spec.key),
                 stored=stored,
+                notes=(notes or {}).get(state.spec.key, ()),
             )
         )
     return topic_sections(screen_key, by_topic, locale)
@@ -733,6 +740,7 @@ def setting_row_for(
     manage: bool,
     error: str | None = None,
     stored: frozenset[str] = frozenset(),
+    notes: tuple[str, ...] = (),
 ) -> SettingRow:
     """Build the row of one class C or D setting (Advanced settings and the Updates card)."""
     _ = locale.gettext
@@ -756,6 +764,7 @@ def setting_row_for(
         adoptable=manage and editable(state.spec) and state.locked and state.spec.key not in stored,
         adopted=state.locked and state.spec.key in stored,
         boolean=state.spec.kind is Kind.BOOL,
+        notes=notes,
     )
 
 
