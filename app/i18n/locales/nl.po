@@ -13262,7 +13262,7 @@ msgid "admin.capacity.lead"
 msgstr "Een capaciteitspool is de tijd waaruit flows putten, met de vaardigheden die iedere getelde medewerker van de pool heeft."
 
 msgid "admin.capacity.count_warning"
-msgstr "Let op bij het tellen. Een pool belooft dat iedere getelde medewerker alle vaardigheden van de pool heeft. Tel dezelfde persoon niet in twee pools op hetzelfde moment: het portaal kan dat nog niet voor u controleren."
+msgstr "Let op bij het tellen. Een pool belooft dat iedere getelde medewerker alle vaardigheden van de pool heeft. Tel dezelfde persoon niet in twee pools, of in een pool en in de eigen bezetting van een dienst, op hetzelfde moment: het portaal kan dat niet voor u controleren."
 
 msgid "admin.capacity.count"
 msgstr "Capaciteitspools ({count})"
@@ -14265,6 +14265,33 @@ msgstr "Bestaande afspraken blijven staan; er wordt niets verplaatst of geannule
 
 msgid "admin.pool_staffing.shortfall_row"
 msgstr "{when}: {units} ingeroosterd, {load} plekken bezet"
+
+msgid "admin.pool_staffing.shortfall_holders"
+msgstr "Bezet door {holders}."
+
+msgid "admin.pool_staffing.holder_item"
+msgstr "{service}: {count}"
+
+msgid "admin.pool_staffing.holder_without_appointment"
+msgstr "werk zonder afspraak"
+
+msgid "admin.pool_staffing.holder_unknown"
+msgstr "een dienst die niet meer in gebruik is"
+
+msgid "admin.pool_staffing.double_count_notice"
+msgstr "Een pool telt mensen, geen namen. Telt u iemand hier en ook in de eigen bezetting van een dienst of in een andere pool, dan rekent OpenPlanner met twee mensen waar er één is."
+
+msgid "admin.pool_staffing.overlap_heading"
+msgstr "Eigen bezetting van diensten op deze pool"
+
+msgid "admin.pool_staffing.overlap_lead"
+msgstr "Diensten met een flow op deze pool die ook eigen wekelijkse bezetting hebben op hetzelfde moment als de pool. Het portaal kan niet zien of dezelfde mensen dubbel geteld zijn; controleer deze uren."
+
+msgid "admin.pool_staffing.overlap_row"
+msgstr "{service} heeft op {weekday} {opens}–{closes} ook eigen bezetting."
+
+msgid "admin.pool_staffing.overlap_none"
+msgstr "Geen enkele dienst met een flow op deze pool heeft wekelijkse eigen bezetting op hetzelfde moment als de pool."
 
 msgid "admin.pool_staffing.shortfall_more"
 msgstr "En nog {count} andere."
