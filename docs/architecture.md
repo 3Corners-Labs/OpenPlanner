@@ -162,7 +162,11 @@ flowchart TB
   fixed address on the `edge` network, the only address `web` accepts `X-Forwarded-For` from.
   It hands web one address, the visitor's: the peer, or behind an edge named in
   `PROXY_TRUSTED_NETWORKS` the first untrusted address of its `X-Forwarded-For`, read right to
-  left (ADR 0129, the proxy as the security shell).
+  left (ADR 0129, the proxy as the security shell). The superuser narrows that list and
+  shortens the proxy's timeouts on *Advanced settings › Proxy*: `web` writes a validated
+  document to `portal-certs`, the proxy's watcher renders it within the floors and locks of
+  `proxy.env`, reloads, keeps the last good configuration when a reload fails, and writes its
+  report to the volume `proxy-status`, which `web` reads (ADR 0129 step 2a).
   `edge` is dual-stack, so Docker forwards visitors over IPv6 to the proxy with NAT and their
   own address reaches the rate limits; web listens on IPv4 only, so the proxy reaches it from
   that one trusted address.
@@ -171,7 +175,7 @@ flowchart TB
   it asks the public address for `/api/v1/instance` with a nonce it stored first, and judges the
   round trip (does the name reach this installation, over https, with the proxy trusted;
   ADR 0086), shown in the *Address and proxy* part above the certificate. The superuser
-  chooses the source there (ADR 0070): Let's Encrypt, or an own certificate whose key `web`
+  chooses the source on the *Proxy* sub-tab (ADR 0070, ADR 0129 step 2a): Let's Encrypt, or an own certificate whose key `web`
   makes in the `portal-certs` volume (a signing request for the CA; the chain comes back
   through the portal, the key never enters the database) and whose pair the entrypoint's
   watcher reloads Caddy with on change. Without the profile (`--no-tls`), a

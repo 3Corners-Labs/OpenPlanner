@@ -15339,3 +15339,96 @@ msgstr "The connection lacks the client secret or the refresh token, so OpenPlan
 
 msgid "admin.provisioning.problem.unreadable"
 msgstr "The contact center could not be read ({error}). It needs cjp:config_read and the Contact Center admin role."
+
+msgid "admin.settings.tab.proxy"
+msgstr "Proxy"
+
+msgid "admin.settings.tls.source.moved"
+msgstr "The certificate's source and the bundled proxy's settings are under"
+
+msgid "admin.proxy.title"
+msgstr "Bundled proxy"
+
+msgid "admin.proxy.not_applicable"
+msgstr "This installation runs without the bundled proxy (a reverse proxy of its own, or --no-tls). These settings do not apply here."
+
+msgid "admin.proxy.intro"
+msgstr "The proxy applies the portal's settings within what the host allows in proxy.env: the portal can only withdraw trust and only shorten timeouts. Below is what the proxy itself reports."
+
+msgid "admin.proxy.state"
+msgstr "State"
+
+msgid "admin.proxy.finding.applied"
+msgstr "The proxy runs with the portal's latest settings."
+
+msgid "admin.proxy.finding.none"
+msgstr "The proxy runs with the host's settings; nothing is chosen in the portal."
+
+msgid "admin.proxy.finding.refused"
+msgstr "The proxy refused the portal's settings (line {reason}); the last good ones stay."
+
+msgid "admin.proxy.finding.reload_failed"
+msgstr "Caddy refused the new configuration; the last good one stays. The proxy container's log says why."
+
+msgid "admin.proxy.finding.pending"
+msgstr "The proxy has not picked up the latest change yet. It does so within TLS_PORTAL_POLL_SECONDS (10 seconds by default); refresh the page after that."
+
+msgid "admin.proxy.finding.no_report"
+msgstr "The proxy has written no readable report. Is a proxy image from before this release still running, or is the proxy-status volume missing? Until then the trusted networks cannot be changed here."
+
+msgid "admin.proxy.written_at"
+msgstr "The proxy's report"
+
+msgid "admin.proxy.networks.title"
+msgstr "Trusted edge"
+
+msgid "admin.proxy.networks.intro"
+msgstr "The reverse proxies, WAFs and load balancers in front of the proxy that the host names (PROXY_TRUSTED_NETWORKS). From a ticked network the proxy takes the visitor's address out of X-Forwarded-For. Untick a network to stop trusting it; the host names a new one in proxy.env."
+
+msgid "admin.proxy.networks.legend"
+msgstr "Networks the proxy trusts"
+
+msgid "admin.proxy.networks.none"
+msgstr "The host trusts no edge in front of the proxy: every peer is the visitor."
+
+msgid "admin.proxy.networks.trusted"
+msgstr "trusted"
+
+msgid "admin.proxy.networks.not_trusted"
+msgstr "not trusted"
+
+msgid "admin.proxy.locked"
+msgstr "The host keeps this to itself (PROXY_PORTAL_LOCKED in proxy.env, or a variable in web's environment); the portal cannot change it here."
+
+msgid "admin.proxy.timeouts.title"
+msgstr "Timeouts the proxy applies"
+
+msgid "admin.proxy.timeouts.name"
+msgstr "Timeout"
+
+msgid "admin.proxy.timeouts.applied"
+msgstr "Applied (seconds)"
+
+msgid "admin.proxy.timeouts.host_max"
+msgstr "At most, per the host (seconds)"
+
+msgid "admin.form.error.proxy_not_reporting"
+msgstr "The proxy has written no report, so which networks the host trusts is not known. Check the proxy container and the proxy-status volume."
+
+msgid "settings.topic.proxy"
+msgstr "Proxy: timeouts"
+
+msgid "settings.field.proxy_untrusted_networks.label"
+msgstr "The host's networks the proxy no longer trusts (as the host wrote them)"
+
+msgid "settings.field.proxy_read_header_timeout_seconds.label"
+msgstr "Seconds the proxy waits for a request's headers (at most what the host allows)"
+
+msgid "settings.field.proxy_read_body_timeout_seconds.label"
+msgstr "Seconds the proxy takes to read a whole request (at most what the host allows)"
+
+msgid "settings.field.proxy_write_timeout_seconds.label"
+msgstr "Seconds the proxy takes to write an answer (at most what the host allows)"
+
+msgid "settings.field.proxy_idle_timeout_seconds.label"
+msgstr "Seconds the proxy keeps an idle connection open (at most what the host allows)"

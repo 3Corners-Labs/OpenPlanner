@@ -180,6 +180,23 @@ exactly that one address. The proxy's log says at start which networks it trusts
 length 0, a name or more than 32 entries stop it. The edge must send `X-Forwarded-For` and
 `X-Forwarded-Proto`, and speak https to the bundled proxy.
 
+**The proxy's settings in the portal (ADR 0129 step 2a).** *Advanced settings › Proxy* shows
+the proxy's own report: whether it runs with the portal's last settings, which networks it
+trusts and which timeouts it applies. The portal can only stop trusting an entry of
+`PROXY_TRUSTED_NETWORKS` and shorten a timeout below the host's `PROXY_MAX_*_SECONDS`.
+`web` writes the document `proxy-settings` to `portal-certs`; the proxy's watcher reads it every
+`TLS_PORTAL_POLL_SECONDS` and reloads Caddy.
+
+- *The proxy refused the settings (line …)*: a document this image cannot read, usually a proxy
+  image older than web. The proxy keeps its last good configuration; update the proxy image.
+- *Caddy refused the new configuration*: the reload failed and the last good configuration
+  stays; `docker compose logs proxy` says why.
+- *No readable report*: the proxy image predates step 2a or the volume `proxy-status` is
+  missing (`docker compose up -d proxy web` creates it). Until then the networks cannot be
+  changed in the portal.
+- To take a part out of the portal's hands, set `PROXY_PORTAL_LOCKED=networks`, `timeouts` or
+  `all` in `proxy.env` and restart the proxy; the portal then shows it read-only.
+
 *Advanced settings* → *System status* → **Address and proxy** shows what the installation
 believes about its own address: the shape (bundled proxy, own reverse proxy, no proxy), the
 public address and the webhook address, the proxy address that `FORWARDED_ALLOW_IPS` trusts, the

@@ -444,6 +444,7 @@ CODE_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.TLS_SOURCE_NOT_APPLICABLE: "admin.form.error.tls_source_not_applicable",
     ErrorCode.TLS_KEY_MISSING: "admin.form.error.tls_key_missing",
     ErrorCode.TLS_VOLUME_UNWRITABLE: "admin.form.error.tls_volume_unwritable",
+    ErrorCode.PROXY_NOT_REPORTING: "admin.form.error.proxy_not_reporting",
     ErrorCode.LOGIN_LOCKOUT: "admin.form.error.login_lockout",
 }
 

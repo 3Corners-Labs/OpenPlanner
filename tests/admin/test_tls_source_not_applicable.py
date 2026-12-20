@@ -9,11 +9,12 @@ URL = "/admin/settings"
 async def test_behind_an_own_proxy_the_block_only_says_so(site: Site) -> None:
     await site.login_as(SUPER)
 
-    text = (await site.client.get(URL)).text
+    text = (await site.client.get(f"{URL}/proxy")).text
+    status = (await site.client.get(URL)).text
 
     assert "Niet van toepassing: HTTPS eindigt bij een eigen reverse proxy" in text
     assert 'action="/admin/settings/tls/certificate"' not in text
-    assert 'action="/admin/settings/tls/check"' in text  # the status is still theirs to refresh
+    assert 'action="/admin/settings/tls/check"' in status  # the status is still theirs to refresh
 
 
 async def test_uploads_and_choices_are_refused(site: Site) -> None:

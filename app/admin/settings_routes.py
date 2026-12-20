@@ -74,6 +74,7 @@ from app.admin.forms import CODE_MESSAGES, done_message, raise_refusal, read_for
 from app.admin.identity_view import identity_view
 from app.admin.pages import Locale, SameOrigin, admin_moment
 from app.admin.pages import page as _page
+from app.admin.proxy_view import certificate_source, proxy_view, source_view
 from app.admin.session import save_login_trial
 from app.admin.uploads import read_uploads
 from app.admin.usage_view import usage_view
@@ -89,14 +90,9 @@ from app.domain.log_destination_service import LogDestinationService
 from app.domain.log_destinations import State
 from app.domain.login_domains import DomainState
 from app.domain.login_mapping import LOGIN_KEYS, validate_mapping
-from app.domain.own_certificate import (
-    MAX_PEM_BYTES,
-    SOURCE_KEY,
-    SOURCES,
-    OwnCertificate,
-    SourceStatus,
-)
+from app.domain.own_certificate import SOURCE_KEY, SOURCES
 from app.domain.privacy import DATA_FIELDS, ENTITY, Classification
+from app.domain.proxy_settings import NETWORKS_KEY
 from app.domain.settings_registry import (
     BY_KEY,
     LOG_LEVEL_MAX_EXPIRY_HOURS,
@@ -107,7 +103,6 @@ from app.domain.settings_registry import (
 from app.domain.settings_service import LOG_LEVEL, SettingsService, editable
 from app.domain.tls import Finding
 from app.domain.tls_check import CertificateStatus
-from app.domain.tls_source import CertificateSourceService
 from app.web.locale import RequestLocale
 from app.web.navigation import screen, topic_anchor
 from app.web.protection import RejectedRequest
@@ -126,12 +121,14 @@ router = APIRouter(prefix="/admin", include_in_schema=False)
 URL = "/admin/settings"
 VALUES_URL = f"{URL}/values"
 PACKAGE_URL = f"{URL}/package"
+PROXY_URL = f"{URL}/proxy"
 
 
 class Tab(StrEnum):
     """The sub-tabs of Advanced settings (ADR 0101); the value names the template."""
 
     STATUS = "admin/settings.html"
+    PROXY = "admin/settings_proxy.html"
     VALUES = "admin/settings_values.html"
     PACKAGE = "admin/settings_package.html"
 
@@ -143,6 +140,13 @@ Change = Annotated[
 ]
 
 _ENVIRONMENT_ONLY = (SettingClass.BOOTSTRAP, SettingClass.DEPLOYMENT)
+
+TOPIC_TABS = {"platform.settings.values": Tab.VALUES, "platform.settings.proxy": Tab.PROXY}
+"""The sub-tabs that show platform settings by topic, by their key in the navigation register;
+which topic lives on which of them is the register's (ADR 0047), never this module's."""
+SHOWN_APART = frozenset({SOURCE_KEY, NETWORKS_KEY})
+"""Portal settings with a block of their own instead of a row in their topic: the certificate
+source (ADR 0070) and the proxy's trusted networks (ADR 0129 step 2)."""
 
 
 @dataclass(frozen=True)
@@ -193,59 +197,10 @@ class CertificateView:
 
 _DANGER = (Finding.EXPIRED, Finding.NOT_YET_VALID)
 
-TLS_URL = f"{URL}#tls-heading"
-CERTIFICATE_FIELDS = ("chain", "key")
-REMOVE_KEY = "tls_certificate"
-"""The error key of the remove form (the upload's errors sit at ``chain`` or ``key``)."""
 PACKAGE_KEY = "package"
 """The error key of the configuration package block (ADR 0089)."""
 PACKAGE_FIELDS = ("passphrase", "confirm")
 """The text fields next to the uploaded package."""
-CSR_KEY = "tls_csr"
-"""The error key of the request form."""
-
-
-@dataclass(frozen=True)
-class UploadedView:
-    """The own certificate uploaded in the portal, as the source form shows it (ADR 0070)."""
-
-    fingerprint: str
-    subject: str
-    issuer: str
-    names: str
-    valid_until: str
-    uploaded_at: str
-
-
-@dataclass(frozen=True)
-class SourceView:
-    """The certificate source block: the setting, the key on this host, the chain, the forms.
-
-    Attributes:
-        applicable: Whether the bundled proxy runs; otherwise only a note is shown.
-        source: The effective source (``acme`` or ``own``).
-        choices: The sources to choose from.
-        locked: Whether the environment locks the source (the host manages it).
-        variable: The locking variable's name.
-        editable: Whether the forms are shown (manage permission, not locked).
-        uploaded: The stored chain, if any.
-        key_missing: A chain is stored but its key is not on this host (restored elsewhere).
-        pending_csr: A signing request waiting for its certificate, if any.
-        removable: Whether the chain may be removed (not in use).
-        errors: Refusals by field: the source, the chain, the key or the removal.
-    """
-
-    applicable: bool
-    source: str
-    choices: tuple[str, ...]
-    locked: bool
-    variable: str
-    editable: bool
-    uploaded: UploadedView | None
-    key_missing: bool
-    pending_csr: str | None
-    removable: bool
-    errors: dict[str, str]
 
 
 @dataclass(frozen=True)
@@ -390,7 +345,7 @@ async def change_topic(
     changed = 0
     for state in live.states():
         spec = state.spec
-        if spec.topic.value != topic or spec.key not in form.values or spec.key == SOURCE_KEY:
+        if spec.topic.value != topic or spec.key not in form.values or spec.key in SHOWN_APART:
             continue
         raw = form.value(spec.key, secret=spec.secret)  # None: a blank secret is kept
         if raw is None or (not spec.secret and raw == input_value(state)):
@@ -400,10 +355,13 @@ async def change_topic(
             await _service(request).change(context.principal, spec.key, raw, hours=hours)
         except DomainError as error:
             raise_refusal(error)
-            return await render_tab(request, locale, context, Tab.VALUES, (spec.key, error), 422)
+            refused = (spec.key, error)
+            return await render_tab(request, locale, context, _tab(spec.key), refused, 422)
         changed += 1
-    anchor = topic_anchor(Topic(topic))[1:] if topic in {t.value for t in Topic} else ""
-    return redirect_done(VALUES_URL, "saved" if changed else "unchanged", anchor=anchor)
+    known = topic in {t.value for t in Topic}
+    anchor = topic_anchor(Topic(topic))[1:] if known else ""
+    home = screen(_screen_of(Topic(topic) if known else None)).path
+    return redirect_done(home, "saved" if changed else "unchanged", anchor=anchor)
 
 
 @router.post("/settings/{key}", response_class=HTMLResponse)
@@ -419,7 +377,7 @@ async def change_setting(
     hours = _hours(form.text("hours"))
     try:
         if key == SOURCE_KEY:  # ADR 0070: `own` needs an upload, and the proxy is told at once
-            await (await _source(request)).choose(context.principal, value)
+            await (await certificate_source(request)).choose(context.principal, value)
         else:
             await _service(request).change(context.principal, key, value, hours=hours)
     except DomainError as error:
@@ -439,34 +397,8 @@ async def reset_setting(
         raise_refusal(error)
         return await render_tab(request, locale, context, _tab(key), (key, error), 409)
     if key == SOURCE_KEY:
-        await (await _source(request)).sync(SOURCES[0])  # back to the default: ACME
+        await (await certificate_source(request)).sync(SOURCES[0])  # back to the default: ACME
     return redirect_done(_home(key), "saved", anchor=_anchor(key))
-
-
-@router.post("/settings/tls/csr", response_class=HTMLResponse)
-async def request_certificate(
-    request: Request, locale: Locale, _: SameOrigin, context: Change
-) -> Response:
-    """Make a new key on this host and its signing request (ADR 0070)."""
-    try:
-        await (await _source(request)).generate_csr(context.principal)
-    except DomainError as error:
-        raise_refusal(error)
-        return await render_tab(request, locale, context, Tab.STATUS, (CSR_KEY, error), 422)
-    return redirect_done(URL, "csr_generated", anchor="tls-heading")
-
-
-@router.get("/settings/tls/csr.pem", response_class=PlainTextResponse)
-async def download_request(request: Request, context: Manage) -> Response:
-    """Return the pending signing request as a file to hand to the CA (public data)."""
-    status = await (await _source(request)).status()
-    if status.pending_csr is None:
-        raise RejectedRequest(404)
-    return PlainTextResponse(
-        status.pending_csr,
-        media_type="application/pkcs10",
-        headers={"content-disposition": 'attachment; filename="openplanner.csr"'},
-    )
 
 
 @router.get("/settings/tls/ca.crt", response_class=PlainTextResponse)
@@ -486,43 +418,11 @@ async def download_internal_root(request: Request, context: View) -> Response:
     )
 
 
-@router.post("/settings/tls/certificate", response_class=HTMLResponse)
-async def upload_certificate(
-    request: Request, locale: Locale, _: SameOrigin, context: Change
-) -> Response:
-    """Store an uploaded chain; with a key, import an existing certificate (ADR 0070)."""
-    uploads = await read_uploads(request, CERTIFICATE_FIELDS, MAX_PEM_BYTES)
-    try:
-        await (await _source(request)).upload(
-            context.principal, uploads.files["chain"], uploads.files["key"] or None
-        )
-    except DomainError as error:
-        raise_refusal(error)
-        refusal = (error.field or "chain", error)
-        return await render_tab(request, locale, context, Tab.STATUS, refusal, 422)
-    return redirect_done(URL, "certificate_uploaded", anchor="tls-heading")
-
-
-@router.post("/settings/tls/certificate/remove", response_class=HTMLResponse)
-async def remove_certificate(
-    request: Request, locale: Locale, _: SameOrigin, context: Change
-) -> Response:
-    """Remove the own certificate; refused while the source is ``own`` (ADR 0070)."""
-    try:
-        removed = await (await _source(request)).remove(context.principal)
-    except DomainError as error:
-        raise_refusal(error)
-        return await render_tab(request, locale, context, Tab.STATUS, (REMOVE_KEY, error), 409)
-    return redirect_done(
-        URL, "certificate_removed" if removed else "unchanged", anchor="tls-heading"
-    )
-
-
 @router.post("/settings/tls/check", response_class=HTMLResponse)
 async def check_certificate(request: Request, _: SameOrigin, context: Change) -> Response:
     """Probe the public address now and store the outcome (ADR 0070, *Check now*)."""
     try:
-        await (await _source(request)).check_now(context.principal)
+        await (await certificate_source(request)).check_now(context.principal)
     except DomainError as error:
         raise_refusal(error)
         raise
@@ -592,26 +492,26 @@ def _service(request: Request) -> SettingsService:
     return service
 
 
-async def _source(request: Request) -> CertificateSourceService:
-    """Return the certificate source service (ADR 0070), with the portal values reloaded first.
+def _screen_of(topic: Topic | None) -> str:
+    """Return the key of the sub-tab the register gives ``topic`` (*Settings* if none)."""
+    declared = (key for key in TOPIC_TABS if topic in screen(key).topics)
+    return next(declared, "platform.settings.values")
 
-    A change in the portal applies to the processes within ten seconds; the service's rules
-    (``own`` in use, the lock) must see it at once, so the reload happens here.
-    """
-    live: LiveSettings = request.app.state.live_settings
-    await live.refresh()
-    service: CertificateSourceService = request.app.state.certificate_source
-    return service
+
+def _key_screen(key: str) -> str:
+    """Return the key of the sub-tab a setting's form lives on: the one that declares its topic."""
+    spec = BY_KEY.get(key)
+    return _screen_of(spec.topic if spec is not None else None)
 
 
 def _tab(key: str) -> Tab:
-    """Return the sub-tab a setting's form lives on: the certificate source is on the status."""
-    return Tab.STATUS if key == SOURCE_KEY else Tab.VALUES
+    """Return the sub-tab a setting's form lives on."""
+    return TOPIC_TABS[_key_screen(key)]
 
 
 def _home(key: str) -> str:
     """Return the path of the sub-tab a setting's form lives on."""
-    return URL if key == SOURCE_KEY else VALUES_URL
+    return screen(_key_screen(key)).path
 
 
 def _anchor(key: str) -> str:
@@ -672,7 +572,6 @@ async def render_tab(
                 context.principal
             ),
             "rotation": await _rotation(request),
-            "source": await _source_view(request, locale, states, manage=manage, errors=errors),
             "status": [
                 StatusRow(
                     s.spec.env, _(CLASS_LABELS[s.spec.class_]), _(SOURCE_LABELS[s.source]), s.is_set
@@ -688,14 +587,30 @@ async def render_tab(
             ],
             "data_fields": data_field_rows(locale),
         }
-    elif tab is Tab.VALUES:
+    elif tab in TOPIC_TABS.values():
+        editable = manage
+        if tab is Tab.PROXY:
+            proxy = proxy_view(request, locale, states, manage=manage, errors=errors)
+            editable = manage and not proxy.timeouts_locked  # the host keeps them (proxy.env)
+            values |= {
+                "source": await source_view(request, locale, states, manage=manage, errors=errors),
+                "proxy": proxy,
+            }
+        else:
+            values["login_form"] = _login_form(context, current, live, errors, locale)
+        screen_key = next(key for key, shown in TOPIC_TABS.items() if shown is tab)
         values |= {
+            "sections_manage": editable,
             "sections": _sections(
-                states, locale, manage=manage, errors=errors, stored=_stored(live)
+                states,
+                locale,
+                manage=editable,
+                errors=errors,
+                stored=_stored(live),
+                screen_key=screen_key,
             ),
             "max_hours": LOG_LEVEL_MAX_EXPIRY_HOURS,
             "trace_max_hours": current.trace_level_max_hours,
-            "login_form": _login_form(context, current, live, errors, locale),
         }
     else:
         values["document"] = document_block(
@@ -830,51 +745,6 @@ async def _certificate(request: Request, locale: RequestLocale) -> CertificateVi
     )
 
 
-async def _source_view(
-    request: Request,
-    locale: RequestLocale,
-    states: list[SettingState],
-    *,
-    manage: bool,
-    errors: dict[str, str],
-) -> SourceView:
-    """Describe the certificate source block (ADR 0070) from the setting's state."""
-    service = await _source(request)
-    state = next(s for s in states if s.spec.key == SOURCE_KEY)
-    status = await service.status() if service.applicable() else SourceStatus(None, False, None)
-    uploaded = status.uploaded
-    keys = (SOURCE_KEY, REMOVE_KEY, CSR_KEY, *CERTIFICATE_FIELDS)
-    return SourceView(
-        service.applicable(),
-        str(state.value),
-        state.spec.choices,
-        state.locked,
-        state.spec.env,
-        manage and not state.locked,
-        None if uploaded is None else _uploaded_view(request, locale, uploaded),
-        status.key_missing,
-        status.pending_csr,
-        uploaded is not None and state.value != SOURCES[1],
-        {k: v for k, v in errors.items() if k in keys},
-    )
-
-
-def _uploaded_view(
-    request: Request, locale: RequestLocale, uploaded: OwnCertificate
-) -> UploadedView:
-    """Write the uploaded certificate's public data for the page."""
-    days = uploaded.certificate.days_left(request.app.state.clock.now())
-    return UploadedView(
-        uploaded.fingerprint_text(),
-        uploaded.certificate.subject,
-        uploaded.certificate.issuer,
-        ", ".join(uploaded.certificate.names),
-        f"{admin_moment(request, locale, uploaded.certificate.not_after)} "
-        f"({locale.gettext('admin.settings.tls.days_left', days=days)})",
-        admin_moment(request, locale, uploaded.uploaded_at),
-    )
-
-
 def _sections(
     states: list[SettingState],
     locale: RequestLocale,
@@ -882,24 +752,25 @@ def _sections(
     manage: bool = False,
     errors: dict[str, str] | None = None,
     stored: frozenset[str] = frozenset(),
+    screen_key: str,
 ) -> list[TopicSection]:
     """Group the class C and D settings by topic, in the order the register declares.
 
     ``stored`` names the keys the portal holds a value for, so a locked one that was taken
-    over says which variable to remove.
+    over says which variable to remove. ``screen_key`` names the screen whose topics are shown.
     """
     _ = locale.gettext
     errors = errors or {}
     by_topic: dict[Topic, list[SettingRow]] = {}
     for state in states:
-        if not state.spec.in_portal or state.spec.key == SOURCE_KEY:  # its own block (ADR 0070)
+        if not state.spec.in_portal or state.spec.key in SHOWN_APART:  # a block of its own
             continue
         by_topic.setdefault(state.spec.topic, []).append(
             setting_row_for(
                 state, locale, manage=manage, error=errors.get(state.spec.key), stored=stored
             )
         )
-    return topic_sections("platform.settings.values", by_topic, locale)
+    return topic_sections(screen_key, by_topic, locale)
 
 
 def setting_row_for(
