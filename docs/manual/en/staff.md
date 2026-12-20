@@ -215,3 +215,9 @@ account shows no second factor*. Set up multi-factor authentication at your iden
 (with the bundled Keycloak: the first login asks for an authenticator app) and sign in again.
 Still refused? Ask the IdP team; the refusal is in the audit log as `mfa_required`, without
 any personal data.
+
+Forgot your password? With the bundled Keycloak choose *Forgot password* at the login and follow
+the link in the email. After the new password Keycloak asks for the code from your authenticator
+app (or your security key): the link alone is not enough, so someone who reads your mail cannot
+take over your account. No second factor yet, or lost it as well? Ask the superuser to reset
+your password or your authenticator app.

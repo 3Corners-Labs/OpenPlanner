@@ -348,6 +348,40 @@ def test_the_realm_asks_for_a_second_factor_and_says_so_in_the_token() -> None:
     assert realm["resetPasswordAllowed"] is True  # self-service reset at the login prompt
 
 
+def test_forgot_password_asks_for_the_second_factor_the_user_already_has() -> None:
+    """ADR 0100 point 7: the mailed link alone never resets an account.
+
+    Keycloak's built-in ``reset credentials`` flow ends in a conditional ``Reset OTP``: with
+    only the mailbox, someone set a new password and registered an OTP of their own
+    (Keycloak 26.8.1 trial, 2026-12-20). The realm's own flow always asks for an existing OTP
+    or security key, offers no setup and removes none, so a user without one cannot reset
+    by mail.
+    """
+    realm = json.loads(TEMPLATE.read_text(encoding="utf-8"))
+    flows = {f["alias"]: f for f in realm["authenticationFlows"]}
+    reset = flows["openplanner reset"]
+    steps = reset["authenticationExecutions"]
+    second = flows["openplanner reset second factor"]["authenticationExecutions"]
+
+    assert realm["resetCredentialsFlow"] == "openplanner reset"
+    assert reset["topLevel"] is True
+    assert [e.get("authenticator", e.get("flowAlias")) for e in steps] == [
+        "reset-credentials-choose-user",
+        "reset-credential-email",
+        "reset-password",
+        "openplanner reset second factor",
+    ]
+    assert {e["requirement"] for e in steps} == {"REQUIRED"}
+    assert {e["authenticator"]: e["requirement"] for e in second} == {
+        "auth-otp-form": "ALTERNATIVE",
+        "webauthn-authenticator": "ALTERNATIVE",
+    }
+    executions = [*steps, *second]
+    assert not any(e["userSetupAllowed"] for e in executions)
+    authenticators = {e.get("authenticator") for e in executions}
+    assert not authenticators & {"reset-otp", "conditional-user-configured"}
+
+
 def test_the_otp_policy_is_the_one_every_authenticator_app_reads() -> None:
     """TOTP with SHA1, 6 digits and 30 seconds (RFC 6238 defaults).
 

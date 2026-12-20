@@ -1088,12 +1088,92 @@ def test_the_realms_mail_server_is_set_after_the_start_without_a_password_in_an_
     assert "mail server: smtp.example.nl" in result.stderr + result.stdout
 
 
+RESET = "authentication/flows/openplanner%20reset/executions"
+SECOND = "authentication/flows/openplanner%20reset%20second%20factor/executions"
+
+
+def _reset_bodies(host: Host) -> list[dict[str, object]]:
+    """The requirement bodies the installer sent for the reset flow's steps, in order."""
+    lines = (host.fakes / "idp-stdin.jsonl").read_text().splitlines()
+    calls = [json.loads(line) for line in lines]
+    return [
+        json.loads(call["stdin"])
+        for call in calls
+        if call["args"][:1] == ["update"] and call["args"][1] in {RESET, SECOND}
+    ]
+
+
+def test_a_realm_from_before_gets_the_reset_flow_that_asks_for_the_second_factor(
+    host: Host,
+) -> None:
+    """ADR 0100 point 7: a realm imported before the flow existed gets it after the start."""
+    result = host.run("--mode", "test", "--non-interactive", **WITHOUT_MAIL)
+
+    assert result.returncode == 0, result.stderr
+    assert host.after_start("create authentication/flows -r openplanner -f -")
+    for provider in (
+        "reset-credentials-choose-user",
+        "reset-credential-email",
+        "reset-password",
+    ):
+        assert host.ran(f"create {RESET}/execution -r openplanner -s provider={provider}")
+    assert host.ran(f"create {RESET}/flow -r openplanner -s alias=openplanner reset second factor")
+    for provider in ("auth-otp-form", "webauthn-authenticator"):
+        assert host.ran(f"create {SECOND}/execution -r openplanner -s provider={provider}")
+    # The order of the template goes with each requirement: Keycloak sets 0 when it is left out.
+    assert _reset_bodies(host) == [
+        {"id": "e-choose", "requirement": "REQUIRED", "priority": 10},
+        {"id": "e-mail", "requirement": "REQUIRED", "priority": 20},
+        {"id": "e-password", "requirement": "REQUIRED", "priority": 30},
+        {"id": "e-second", "requirement": "REQUIRED", "priority": 40},
+        {"id": "e-otp", "requirement": "ALTERNATIVE", "priority": 10},
+        {"id": "e-key", "requirement": "ALTERNATIVE", "priority": 20},
+    ]
+    assert host.ran("update realms/openplanner -s resetCredentialsFlow=openplanner reset")
+    assert not host.ran("delete authentication/flows")
+    assert "Forgot password asks for the second factor" in result.stderr + result.stdout
+
+
+def test_a_half_built_reset_flow_is_removed_before_it_is_built_again(host: Host) -> None:
+    host.given("idp-flows", "id-reset,reset credentials\nid-half,openplanner reset\n")
+
+    result = host.run("--mode", "test", "--non-interactive", **WITHOUT_MAIL)
+
+    assert result.returncode == 0, result.stderr
+    assert host.ran("delete authentication/flows/id-half -r openplanner")
+    assert host.ran("update realms/openplanner -s resetCredentialsFlow=openplanner reset")
+
+
+def test_a_realm_that_uses_the_reset_flow_is_left_alone(host: Host) -> None:
+    host.given("idp-reset-flow", "openplanner reset\n")
+
+    result = host.run("--mode", "test", "--non-interactive", **WITHOUT_MAIL)
+
+    assert result.returncode == 0, result.stderr
+    assert host.ran("get realms/openplanner --fields resetCredentialsFlow")
+    assert not host.ran("authentication/flows")
+    assert not host.ran("resetCredentialsFlow=")
+
+
+def test_a_refused_reset_step_keeps_keycloaks_flow_and_says_the_mailbox_alone_passes(
+    host: Host,
+) -> None:
+    host.given("fail", "idp-reset-flow\n")
+
+    result = host.run("--mode", "test", "--non-interactive", **WITHOUT_MAIL)
+
+    assert result.returncode == 0, result.stderr
+    assert not host.ran("resetCredentialsFlow=")
+    assert "Forgot password still uses Keycloak's own flow" in result.stderr
+    assert host.ran("update realms/master")  # the console step still runs
+
+
 def test_without_an_smtp_host_the_install_says_keycloak_cannot_mail(host: Host) -> None:
     result = host.run("--mode", "test", "--non-interactive", **WITHOUT_MAIL)
 
     assert result.returncode == 0, result.stderr
     assert "Keycloak cannot mail invitations" in result.stderr
-    assert not host.ran("realms/openplanner")
+    assert not host.ran("update realms/openplanner -f -")  # no mail server is sent
 
 
 def test_the_admin_console_is_put_on_the_loopback_after_the_start_adr_0126(host: Host) -> None:

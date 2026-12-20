@@ -2,7 +2,10 @@
 
 Status: accepted (2026-11-01), requested by the product owner after the question about MFA,
 step-up and four-eyes during ADR 0095. Refines ADR 0013 (OIDC) and ADR 0090 (bundled identity
-provider). Partly built in PR #357 (step 2, the self-service reset limited to the domain suffix and the realm SMTP, is open); see *Build status*.
+provider). Built: steps 1 and 3 in PR #357, step 2 (the reset flow that asks for the second
+factor, realm SMTP from ADR 0106 step 5) in PR #1100. Later on request, on purpose: self-service
+limited to the domain suffix, step-up per action, four-eyes and an MFA step of OpenPlanner's own
+(points 5, 7 and 9); see *Build status*.
 
 ## Context
 
@@ -54,10 +57,20 @@ version: only MFA, configured at the IdP, requested and checked by OpenPlanner.
 7. **Self-service at the bundled Keycloak.** The realm sets `resetPasswordAllowed`, so the
    login prompt offers *Forgot password*, and a user changes the password and registers the
    authenticator app again (delete the old OTP, add a new one) under *Signing in* in the
-   Keycloak account console. Both are the IdP's, not OpenPlanner's. Not built here: limiting
-   this to users whose email domain suffix is active on the bundled Keycloak (ADR 0083 domain
-   routing), and the realm's outgoing mail (SMTP) that the reset link needs; both are a
-   follow-up and are listed in *Build status*.
+   Keycloak account console. Both are the IdP's, not OpenPlanner's. *Forgot password* runs the
+   realm's own flow `openplanner reset` (step 2): the mailed link, a new password, then the OTP
+   or security key the user already has; it offers no setup of a new one and removes none.
+   Keycloak's built-in `reset credentials` flow ends in a conditional *Reset OTP*: with only the
+   mailbox, someone set a new password and registered an OTP of their own and then logged in with
+   a second factor (Keycloak 26.8.1, 2026-12-20). With the realm's flow that stops at the existing
+   OTP, and a user without a second factor cannot reset by mail at all (the same refusal as a
+   wrong password, so no account is revealed); such a user goes to the superuser (point 8). A
+   realm is imported once, so the installer gives a realm made before step 2 the same flow
+   (`idp_reset_flow` in `scripts/install.sh`). The realm's outgoing mail (SMTP) that the link needs
+   is set by the installer (`idp_mail`, ADR 0106 step 5, PR #483). Limiting *Forgot password* to
+   users whose email domain suffix is active on the bundled Keycloak (ADR 0083 domain routing) is
+   later, on request: the bundled realm holds the platform's own staff, and the filter needs a
+   Keycloak extension.
 8. **Locked out** (lost authenticator, a policy that sends no `amr`): fixed at the IdP; no
    break-glass login (ADR 0042 §8). `docs/runbook.md` says how, with the bundled Keycloak and
    with the host CLI.
@@ -81,13 +94,15 @@ version: only MFA, configured at the IdP, requested and checked by OpenPlanner.
 | Step | What | PR | State |
 |---|---|---|---|
 | 3 | Per-provider MFA policy `off`/`record`/`require` and accepted values for organisation providers (point 5): migration 0082, Login sub-tab, security event, test login | #357 | merged |
-| 2 | Self-service reset limited to the active domain suffix; realm SMTP | | follow-up |
+| 2 | *Forgot password* asks for the existing OTP or security key: flow `openplanner reset` in the realm template and `idp_reset_flow` in the installer for a realm made before it (point 7); realm SMTP came with ADR 0106 step 5 (#483) | #1100 | merged |
 | 1 | `app/domain/mfa.py`, `acr_values` and the check in `app/adapters/oidc.py`, the two settings, login message, Keycloak realm flow, runbook, threat model, manual | #357 | merged |
 
 ## Consequences
 
 An installation that turns the switch on while its IdP does not emit `amr`/`acr` stops logging
-in until the IdP team maps its MFA policy or the switch is turned off again. The Keycloak flow in the
-realm template is checked by a structure test; a live run on the bundled `idp` belongs to
-the next host test. `docs/settings.md`, `.env.example`, `docs/runbook.md`,
+in until the IdP team maps its MFA policy or the switch is turned off again. The Keycloak flows in the
+realm template are checked by a structure test; the reset flow and the installer's steps were run
+against Keycloak 26.8.1 (2026-12-20); a live run on the bundled `idp` belongs to the next host
+test. A staff member without a second factor cannot use *Forgot password*; the superuser resets
+the password in the admin console (`docs/runbook.md`). `docs/settings.md`, `.env.example`, `docs/runbook.md`,
 `docs/threat-model.md`, `docs/manual/{nl,en}/staff.md` and `organisation-login.md` are updated.

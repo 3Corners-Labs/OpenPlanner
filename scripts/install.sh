@@ -1142,6 +1142,7 @@ idp_after_start() {
   local IDP_DEADLINE=$((SECONDS + HEALTH_TIMEOUT))
   idp_client_secrets
   idp_mail
+  idp_reset_flow
   idp_console
 }
 
@@ -1201,6 +1202,71 @@ idp_mail() {
     return 0
   fi
   log "the bundled identity provider's mail server: $host (Keycloak mails invitations and resets itself)"
+}
+
+# ADR 0100 point 7: *Forgot password* asks for the second factor the user already has. Keycloak's
+# built-in flow lets the mailed link alone set a password and a new OTP; the realm template names
+# the flow `openplanner reset` instead, but a realm is imported once, so a realm made before it gets
+# the same flow here: built again from nothing (a half-built one from a failed run is removed
+# first, its sub-flow with it), then made the realm's reset flow. A realm that already uses it is
+# left alone. Any failure leaves Keycloak's own flow in place and says so.
+RESET_FLOW="openplanner reset"
+RESET_SECOND="openplanner reset second factor"
+idp_reset_flow() {
+  local current old
+  current=$(idp_kcadm '' get realms/openplanner --fields resetCredentialsFlow --format csv --noquotes) || current=
+  [[ $current != "$RESET_FLOW" ]] || return 0
+  old=$(idp_kcadm '' get authentication/flows -r openplanner --fields id,alias --format csv --noquotes \
+    | sed -n "s/^\([A-Za-z0-9-]*\),$RESET_FLOW\$/\1/p") || old=
+  if [[ -z $current ]] \
+    || { [[ -n $old ]] && ! idp_kcadm '' delete "authentication/flows/$old" -r openplanner >/dev/null; } \
+    || ! idp_kcadm "{\"alias\":\"$RESET_FLOW\",\"description\":\"Forgot password: the mailed link, a new password, then the second factor the user already has (ADR 0100 point 7)\",\"providerId\":\"basic-flow\",\"topLevel\":true,\"builtIn\":false}" \
+      create authentication/flows -r openplanner -f - >/dev/null \
+    || ! idp_reset_add "$RESET_FLOW" execution -s provider=reset-credentials-choose-user \
+    || ! idp_reset_add "$RESET_FLOW" execution -s provider=reset-credential-email \
+    || ! idp_reset_add "$RESET_FLOW" execution -s provider=reset-password \
+    || ! idp_reset_add "$RESET_FLOW" flow -s "alias=$RESET_SECOND" -s type=basic-flow -s provider=registration-page-form \
+    || ! idp_reset_add "$RESET_SECOND" execution -s provider=auth-otp-form \
+    || ! idp_reset_add "$RESET_SECOND" execution -s provider=webauthn-authenticator \
+    || ! idp_reset_requirements "$RESET_FLOW" 4 \
+    || ! idp_reset_requirements "$RESET_SECOND" 2 \
+    || ! idp_kcadm '' update realms/openplanner -s "resetCredentialsFlow=$RESET_FLOW" >/dev/null; then
+    warn "the bundled identity provider did not take the flow '$RESET_FLOW' within ${HEALTH_TIMEOUT}s: Forgot password still uses Keycloak's own flow, which the mailbox alone passes; run this script again (docs/runbook.md, Bundled identity provider)"
+    return 0
+  fi
+  log "the bundled identity provider's Forgot password asks for the second factor the user already has (ADR 0100)"
+}
+
+# idp_reset_add FLOW KIND ARGS...: add a step (KIND execution or flow) to FLOW; Keycloak adds it
+# switched off, idp_reset_requirements switches it on.
+idp_reset_add() {
+  local flow=${1// /%20} kind=$2
+  shift 2
+  idp_kcadm '' create "authentication/flows/$flow/executions/$kind" -r openplanner "$@" >/dev/null
+}
+
+# idp_reset_requirements FLOW COUNT: give each of FLOW's own COUNT steps the requirement and the
+# order of the realm template (Keycloak sets the order to 0 when a body leaves it out). Status 1
+# when a step is unknown or the count differs.
+idp_reset_requirements() {
+  local path="authentication/flows/${1// /%20}/executions" rows id name provider level want seen=0
+  rows=$(idp_kcadm '' get "$path" -r openplanner --fields id,displayName,providerId,level --format csv --noquotes) || return 1
+  while IFS=, read -r id name provider level; do
+    [[ $level == 0 ]] || continue
+    case ${provider:-$name} in
+      reset-credentials-choose-user) want='"REQUIRED","priority":10' ;;
+      reset-credential-email) want='"REQUIRED","priority":20' ;;
+      reset-password) want='"REQUIRED","priority":30' ;;
+      "$RESET_SECOND") want='"REQUIRED","priority":40' ;;
+      auth-otp-form) want='"ALTERNATIVE","priority":10' ;;
+      webauthn-authenticator) want='"ALTERNATIVE","priority":20' ;;
+      *) return 1 ;;
+    esac
+    [[ $id =~ ^[A-Za-z0-9-]+$ ]] || return 1
+    idp_kcadm "{\"id\":\"$id\",\"requirement\":$want}" update "$path" -r openplanner -f - >/dev/null || return 1
+    seen=$((seen + 1))
+  done <<<"$rows"
+  ((seen == $2))
 }
 
 # ADR 0125 step 2: Keycloak takes the client secrets that new_client_secrets had rendered. It

@@ -47,7 +47,11 @@ Behaviour is set through files in ``FAKE_HOST_DIR``:
   (kcadm.sh as realm master's admin, ADR 0126) with its ARGS and what reached it on stdin, where
   the installer hands Keycloak's admin CLI its values (ADR 0125 step 2). ``get clients`` prints
   ``id-of-<clientId>``; ``fail`` may list ``idp-exec`` (every call exits 1: Keycloak never
-  answers) or ``idp-secrets`` (Keycloak refuses a client's new secret).
+  answers), ``idp-secrets`` (Keycloak refuses a client's new secret) or ``idp-reset-flow``
+  (Keycloak refuses a step of the reset flow, ADR 0100).
+- ``idp-reset-flow``: the realm's reset flow (default ``reset credentials``, Keycloak's own);
+  ``idp-flows``: its top-level flows as ``id,alias`` lines (default the built-in two). The
+  executions of ``openplanner reset`` and its sub-flow list the steps the installer adds.
 
 ``apt-get``, ``usermod`` and ``systemctl`` only record their call; ``curl -o`` writes a small
 stand-in for the downloaded file, with a matching checksum unless ``fail`` lists ``checksum``.
@@ -175,6 +179,38 @@ def _idp(command: list[str]) -> int:
         print(f"id-of-{query.removeprefix('clientId=')}")
     elif args[:1] == ["update"] and args[1].startswith("clients/"):
         return _failing("idp-secrets")
+    elif "authentication/flows" in args[1] or "resetCredentialsFlow" in " ".join(args):
+        return _idp_flows(args)
+    return 0
+
+
+RESET_STEPS = {
+    "openplanner%20reset": [
+        "e-choose,Choose User,reset-credentials-choose-user,0",
+        "e-mail,Send Reset Email,reset-credential-email,0",
+        "e-password,Reset Password,reset-password,0",
+        "e-second,openplanner reset second factor,,0",
+        "e-otp,OTP Form,auth-otp-form,1",
+        "e-key,WebAuthn Authenticator,webauthn-authenticator,1",
+    ],
+    "openplanner%20reset%20second%20factor": [
+        "e-otp,OTP Form,auth-otp-form,0",
+        "e-key,WebAuthn Authenticator,webauthn-authenticator,0",
+    ],
+}
+"""What ``get .../executions --format csv`` lists once the installer added the steps (ADR 0100)."""
+
+
+def _idp_flows(args: list[str]) -> int:
+    """Answer the reset-flow step of the installer (ADR 0100 point 7) as Keycloak 26.8 does."""
+    if args[:2] == ["get", "realms/openplanner"]:
+        print("\n".join(_given("idp-reset-flow", ["reset credentials"])))
+    elif args[:2] == ["get", "authentication/flows"]:
+        print("\n".join(_given("idp-flows", ["id-browser,browser", "id-reset,reset credentials"])))
+    elif args[0] == "get" and args[1].endswith("/executions"):
+        print("\n".join(RESET_STEPS[args[1].split("/")[2]]))
+    elif args[0] in {"create", "update"} and "authentication/flows" in args[1]:
+        return _failing("idp-reset-flow")
     return 0
 
 
