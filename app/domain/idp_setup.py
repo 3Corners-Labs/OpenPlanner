@@ -24,7 +24,15 @@ from enum import StrEnum
 
 from app.domain.identity import PLATFORM
 from app.domain.identity_providers import OrganisationProvider
-from app.domain.login_domains import DomainClaim, DomainState, covers, domain_of, route
+from app.domain.login_domains import (
+    DomainClaim,
+    DomainState,
+    Suffixes,
+    covers,
+    domain_of,
+    on_suffix,
+    route,
+)
 
 STEP_KEYS = ("host_switch", "register", "enable", "domain", "verify")
 """The steps in the order the work is done; the page translates each key."""
@@ -179,7 +187,7 @@ def check_route(
     address: str,
     providers: Sequence[OrganisationProvider],
     claims: Iterable[DomainClaim],
-    suffix: str,
+    suffix: Suffixes,
     *,
     routing: bool,
 ) -> RouteCheck:
@@ -189,14 +197,15 @@ def check_route(
         address: What a person would type on the login page.
         providers: Every provider of the installation (a domain belongs to one of them).
         claims: Every claimed domain of the installation.
-        suffix: The bundled provider's reserved suffix (``bundled_idp_login_suffix``).
+        suffix: The bundled provider's reserved suffix (``bundled_idp_login_suffix``), or that
+            one with the retired ones that still count (ADR 0106 point 10).
         routing: ``ORGANISATION_IDPS_ENABLED``.
     """
     claim_list = list(claims)
     domain = domain_of(address)
     if not domain:
         return RouteCheck(PLATFORM, RouteReason.NO_DOMAIN, "")
-    if covers(suffix, domain):
+    if on_suffix(domain, suffix):
         return RouteCheck(PLATFORM, RouteReason.RESERVED_SUFFIX, domain)
     key = route(address, claim_list, suffix)
     if key == PLATFORM:

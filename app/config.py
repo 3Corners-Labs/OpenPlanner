@@ -560,8 +560,9 @@ class Settings(BaseSettings):
     oidc_role_auditor: str = "openplanner-auditor"
     oidc_role_agent: str = "openplanner-agent"
     # ADR 0049: one claim with role and scope per value. The mode is class B: moving back to
-    # ``legacy`` weakens a protection, which the portal may never do.
-    oidc_claim_mode: Literal["legacy", "shadow", "entitlements"] = "legacy"
+    # ``legacy`` weakens a protection, which the portal may never do. ``entitlements`` is the
+    # default since step 4d (E4); ``legacy`` stays one release as the rollback.
+    oidc_claim_mode: Literal["legacy", "shadow", "entitlements"] = "entitlements"
     oidc_entitlement_claim: str = "openplanner_entitlements"
     oidc_entitlement_prefix: str = "openplanner"
     oidc_entitlements_max_values: int = Field(default=200, ge=20, le=1000)

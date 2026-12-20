@@ -96,6 +96,7 @@ STATE_TABLES = frozenset(
         "release_listing",
         "report_digest_runs",
         "report_subscriptions",
+        "retired_login_suffixes",
         "request_personal_data",
         "running_versions",
         "service_requests",

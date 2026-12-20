@@ -89,7 +89,7 @@ from app.domain.identity_providers import GeneratedKey, OrganisationProvider, Si
 from app.domain.images import ImageFile, ImageText
 from app.domain.job_plan import JobCounts, JobSummary, JobType, PlannedJob
 from app.domain.log_destinations import DestinationStatus, LogDestination
-from app.domain.login_domains import DomainClaim
+from app.domain.login_domains import DomainClaim, RetiredSuffix
 from app.domain.maintenance import MaintenanceState
 from app.domain.own_certificate import HostKeys, OwnCertificate, ParsedChain, ParsedKey
 from app.domain.participant_links import LinkSession
@@ -2810,6 +2810,18 @@ class Transaction(Protocol):
 
     async def delete_login_domain(self, claim_id: int) -> bool:
         """Remove one domain claim; ``False`` if there was none."""
+        ...
+
+    async def retired_login_suffixes(self) -> list[RetiredSuffix]:
+        """Return the platform suffixes that were replaced and may still be carried (ADR 0106)."""
+        ...
+
+    async def retire_login_suffix(self, suffix: str, since: datetime) -> None:
+        """Remember a replaced platform suffix; one already remembered keeps its first date."""
+        ...
+
+    async def forget_login_suffix(self, suffix: str) -> bool:
+        """Stop remembering a retired suffix; ``False`` if it was not remembered."""
         ...
 
     async def get_signing_keys(self, provider_key: str) -> list[SigningKey]:

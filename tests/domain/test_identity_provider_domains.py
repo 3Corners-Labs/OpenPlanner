@@ -10,6 +10,7 @@ import pytest
 
 from app.domain.admin import AdminService
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.identity import PLATFORM
 from app.domain.identity_provider_service import (
     DOMAIN_CLAIMED_EVENT,
     DOMAIN_FAILED_EVENT,
@@ -17,12 +18,14 @@ from app.domain.identity_provider_service import (
     DOMAIN_VERIFIED_EVENT,
     IdentityProviderService,
 )
+from app.domain.idp_setup import RouteReason
 from app.domain.login_domains import DomainState
 from tests.fakes.clock import FixedClock
 from tests.fakes.dns import FakeTxtResolver
 from tests.fakes.identity_providers import FakeDiscoveryFetcher, FakeSigningKeys
 from tests.fakes.persistence import InMemoryUnitOfWork
 from tests.support.admin import AUDITOR, ORG_ADMIN, SUPER
+from tests.support.domain import NOW
 from tests.support.organisation_providers import OTHER_DISCOVERY, PLATFORM_DISCOVERY, draft
 
 
@@ -165,3 +168,19 @@ async def test_deleting_the_provider_releases_its_domains(
     await domains.delete(SUPER, "demo", "org-a")
 
     assert not await domains.suffix_conflicts("acme-a.nl")
+
+
+async def test_a_retired_suffix_is_reserved_and_routed_like_the_current_one(
+    domains: IdentityProviderService, uow: InMemoryUnitOfWork
+) -> None:
+    # ADR 0106 point 10: accounts still carry the suffix that was replaced.
+    async with uow.locked() as tx:
+        await tx.retire_login_suffix("oud.internal", NOW)
+
+    with pytest.raises(DomainError) as refused:
+        await domains.claim_domain(SUPER, "demo", "org-a", "demo.oud.internal")
+    found = await domains.check_route(SUPER, "demo", "jan@demo.oud.internal")
+
+    assert refused.value.code is ErrorCode.IDP_DOMAIN_RESERVED
+    assert (found.provider, found.reason) == (PLATFORM, RouteReason.RESERVED_SUFFIX)
+    assert await domains.login_provider("jan@demo.oud.internal") is None

@@ -106,7 +106,8 @@ otherwise win over the one in `.env`, removes the `/idp` route from `proxy.env` 
 In `production` Keycloak runs in production mode (`start`, not `start-dev`) on its own
 PostgreSQL container `idp-db` (the application's database stays SQLite), the second factor is
 required (`ADMIN_MFA_REQUIRED=true`), and the volumes `idp-data` and `idp-db-data` belong in the
-backup (runbook, *Bundled identity provider*). A production host that already has a login of
+backup (runbook, *Bundled identity provider*); the updater keeps a dump of `idp-db` with every
+rollback copy and puts it back with a rollback (ADR 0106 step 5c). A production host that already has a login of
 its own in `.env` (or names one in the environment of the run) stays on `own`; `--idp bundled`
 moves it, and the users are re-invited. Without the HTTPS proxy the bundled provider answers on the
 host only (`127.0.0.1:8080`): logging in from another machine needs `--tls-domain`. The choice is
@@ -351,6 +352,11 @@ candidate directly.
 - **The application and proxy images**: "Update now" in the admin portal (`/admin/updates`);
   the host updater pulls and verifies both, backs up and switches, with automatic rollback
   (runbook, *Updates from the admin portal*). The proxy restarts with the new version.
+- **Where admin rights come from** (`OIDC_CLAIM_MODE`, ADR 0049 step 4d): the default is now
+  `entitlements`. A host whose identity provider sends only the three legacy claims has to put
+  `OIDC_CLAIM_MODE=legacy` in `.env` **before** the update, or no admin can log in afterwards
+  (runbook, *Switching over*; with Helm, `env.OIDC_CLAIM_MODE=legacy`). The bundled Keycloak
+  of a new installation sends the entitlement claim.
 - **Compose file and scripts** change with the release too. After a portal update, bring the
   checkout to the same tag and run the installer, which also reinstalls the updater (and, from
   ADR 0125 step 2, moves the hops on the host to their fixed addresses; a production host whose
