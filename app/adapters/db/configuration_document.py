@@ -36,6 +36,7 @@ from app.domain.configuration_tree import Entity
 from app.domain.configuration_v1_names import GROUP_KIND
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.login_domains import RetiredSuffix
+from app.domain.tenant_context import platform_work
 
 WRITERS: dict[str, Writer] = {
     **config_platform.WRITERS,
@@ -64,6 +65,14 @@ class _Transaction(Protocol):
     async def retired_login_suffixes(self) -> list[RetiredSuffix]: ...
 
     async def bump_settings_version(self) -> int: ...
+
+    async def _read_configuration(
+        self,
+        now: datetime,
+        locked_settings: frozenset[str],
+        *,
+        secrets: bool,
+    ) -> ConfigurationSnapshot: ...
 
 
 def _present(children: dict[str, tuple[Entity, ...]]) -> dict[str, tuple[Entity, ...]]:
@@ -95,7 +104,21 @@ class ConfigurationDocumentQueries:
         """Return the configuration tree, the usage facts and the settings version.
 
         Without ``secrets`` the readers get no settings key, so no sealed value is opened.
+        Platform work (ADR 0138 point 6): the tree is the whole installation's, and the
+        document's own scope (ADR 0099 point 5) cuts it to the caller's organisation in the
+        domain before anything leaves; the changes of a plan are written under the lock.
         """
+        with platform_work():
+            return await self._read_configuration(now, locked_settings, secrets=secrets)
+
+    async def _read_configuration(
+        self: _Transaction,
+        now: datetime,
+        locked_settings: frozenset[str],
+        *,
+        secrets: bool,
+    ) -> ConfigurationSnapshot:
+        """Read the tree of ``read_configuration``."""
         session = self._session
         box = self._box if secrets else None
         platform = await config_platform.read_platform(session, box)

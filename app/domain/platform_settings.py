@@ -26,6 +26,7 @@ from app.domain.privacy_statement import valid_privacy_url
 from app.domain.proxy_settings import valid_networks
 from app.domain.settings_registry import Kind, SettingSpec, within_bounds
 from app.domain.source_networks import valid_source_networks
+from app.domain.tenant_context import platform_work
 from app.domain.update_policy import valid_line, valid_window
 from app.domain.user_names import valid_suffix
 
@@ -269,8 +270,14 @@ class PlatformSettingsStore:
     async def refresh(self) -> bool:
         """Read the stored values again if ``settings_version`` moved; return whether it did.
 
-        The first call always loads.
+        The first call always loads. Platform work (ADR 0138 point 6): one copy for the
+        process, with every organisation's values; a request reads only its own from it.
         """
+        with platform_work():
+            return await self._reload()
+
+    async def _reload(self) -> bool:
+        """Read the values for ``refresh``."""
         async with self._uow.read() as tx:
             version = await tx.settings_version()
             if self._loaded and version == self.current.version:

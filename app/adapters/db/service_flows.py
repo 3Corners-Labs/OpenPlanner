@@ -72,6 +72,7 @@ from app.domain.service_flows import (
     check_revision_editable,
     check_state_change,
 )
+from app.domain.tenant_context import platform_work
 
 _Key = tuple[int, int]
 
@@ -471,11 +472,12 @@ class ServiceFlowQueries:
 
         ``based_on`` is the revision whose choices may stay even when archived since.
         """
-        pool_row = (
-            await self._session.get(CapacityPoolRow, revision.capacity_pool_id)
-            if revision.capacity_pool_id is not None
-            else None
-        )
+        with platform_work():  # ADR 0138 point 6: read to refuse another organisation's pool
+            pool_row = (
+                await self._session.get(CapacityPoolRow, revision.capacity_pool_id)
+                if revision.capacity_pool_id is not None
+                else None
+            )
         check_flow_references(
             group.organisation_id,
             revision,

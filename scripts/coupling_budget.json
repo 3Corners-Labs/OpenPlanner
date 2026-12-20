@@ -25,8 +25,8 @@
       "symbol": "run_worker",
       "path": "app/jobs/worker.py",
       "kind": "efferent",
-      "ceiling": 141,
-      "reason": "The one place that wires the worker loop; a new job registers itself"
+      "ceiling": 142,
+      "reason": "The one place that wires the worker loop; a new job registers itself; 142 since the housekeeping round runs as platform work (ADR 0138 point 6)"
     }
   ]
 }

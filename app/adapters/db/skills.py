@@ -40,6 +40,7 @@ from app.domain.errors import DomainError, ErrorCode, missing_object
 from app.domain.service_flows import FlowState
 from app.domain.skills import Skill, SkillUsage, check_skill_save, check_staff_grant
 from app.domain.staff import StaffStatus
+from app.domain.tenant_context import platform_work
 
 
 def skill_from_row(row: SkillRow) -> Skill:
@@ -62,7 +63,8 @@ async def load_skills(session: AsyncSession, ids: Collection[int]) -> dict[int, 
     """
     if not ids:
         return {}
-    rows = await session.scalars(select(SkillRow).where(SkillRow.id.in_(ids)))
+    with platform_work():  # ADR 0138 point 6: read to refuse another organisation's skill
+        rows = list(await session.scalars(select(SkillRow).where(SkillRow.id.in_(ids))))
     return {row.id: skill_from_row(row) for row in rows}
 
 

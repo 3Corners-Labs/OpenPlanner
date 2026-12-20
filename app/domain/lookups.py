@@ -60,8 +60,8 @@ async def group_booking(tx: Transaction, slug: str, booking_id: int) -> tuple[Bo
         DomainError: ``booking_not_found`` (also for another group's booking, or an unknown
             group).
     """
-    booking = await tx.get_booking(booking_id)
     group = await tx.get_group(slug)
-    if booking is None or group is None or booking.group_id != group.id:
+    booking = None if group is None else await tx.get_booking(booking_id, group_id=group.id)
+    if booking is None or group is None:
         raise DomainError(ErrorCode.BOOKING_NOT_FOUND)
     return booking, group

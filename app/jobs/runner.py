@@ -72,6 +72,8 @@ from app.domain.purge import purge_booking
 from app.domain.request_dispatch import RequestDispatch
 from app.domain.request_work import RequestWork
 from app.domain.system_log import EventRetention, SystemLog
+from app.adapters.tenant_audit import TenantAudit
+from app.domain.tenant_context import tenant_scope
 from app.domain.tunable import value_of
 from app.i18n import DEFAULT_LOCALE
 from app.i18n.dates import clock_scope, use_clock
@@ -260,9 +262,13 @@ class JobRunner:
         return len(jobs)
 
     async def _run_jobs(self, jobs: list[ClaimedJob], now: datetime) -> None:
-        """Run the claimed jobs one by one, each in its own trace."""
+        """Run the claimed jobs one by one, each in its own trace and tenant context.
+
+        A job's context is unbound: its booking binds it to the booking's organisation, and a
+        row of another organisation is refused (ADR 0138 point 6).
+        """
         for job in jobs:
-            with trace_scope():
+            with trace_scope(), tenant_scope() as guard:
                 await self._bind(job)
                 started = self._clock.now()
                 ticks = perf_counter()
@@ -274,6 +280,7 @@ class JobRunner:
                     ms=int((perf_counter() - ticks) * 1000),
                 )
                 await self._debug(job, self._clock.now() - started)
+                await TenantAudit(self._uow, self._clock).record(guard)
 
     async def _debug(self, job: ClaimedJob, took: timedelta) -> None:
         """Write a debug event for the job when its group is in diagnostic mode (ADR 0040)."""

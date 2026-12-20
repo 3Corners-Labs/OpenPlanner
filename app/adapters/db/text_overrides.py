@@ -15,6 +15,7 @@ from collections.abc import Callable
 import structlog
 
 from app.domain.ports import UnitOfWork
+from app.domain.tenant_context import platform_work
 
 log = structlog.get_logger()
 
@@ -76,9 +77,12 @@ class CachedTextOverrides:
         if self._loaded_at is not None and now - self._loaded_at < REFRESH_SECONDS:
             return
         try:
-            async with self._uow.read() as tx:
-                self._texts = await tx.get_all_organisation_texts()
-                self._group_terms = await tx.get_all_group_terms()
+            # Platform work (ADR 0138 point 6): one copy for the process, every organisation's
+            # texts in it; a page reads only its own organisation's from the copy.
+            with platform_work():
+                async with self._uow.read() as tx:
+                    self._texts = await tx.get_all_organisation_texts()
+                    self._group_terms = await tx.get_all_group_terms()
         except Exception as exc:  # a missing table or a busy database must not fail a page
             log.warning("i18n.overrides_refresh_failed", error=type(exc).__name__)
         self._loaded_at = now

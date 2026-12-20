@@ -56,6 +56,7 @@ from app.domain.roles import RoleService
 from app.domain.scheduling import GroupSummary
 from app.domain.skill_service import SkillService
 from app.domain.staff_screen_names import StaffScreenNames
+from app.domain.tenant_context import TenantContext, narrow_tenant
 from app.web.locale import RequestLocale, request_locale
 from app.web.organisation_settings import follow
 
@@ -361,6 +362,8 @@ class RequirePermission:
             )
         if not authorization.decision.allowed:
             raise AccessDenied
+        # ADR 0138 point 6: from here the second lock admits the person's organisations only.
+        narrow_tenant(TenantContext.for_principal(principal), principal.subject)
         if authorization.group is None:
             await _scope_to_organisation(service, principal, authorization, locale)
         if request.method not in READ_METHODS:

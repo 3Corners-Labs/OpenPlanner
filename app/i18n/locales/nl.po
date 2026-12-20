@@ -4198,6 +4198,12 @@ msgstr "Te veel verzoeken"
 msgid "audit.event.request_rejected"
 msgstr "Verzoek geweigerd"
 
+msgid "audit.event.tenancy_audit_failed"
+msgstr "Grensmelding niet vastgelegd"
+
+msgid "audit.event.tenancy_boundary"
+msgstr "Grens tussen organisaties bewaakt"
+
 msgid "audit.event.token_rejected"
 msgstr "Onbekende sleutel of link"
 

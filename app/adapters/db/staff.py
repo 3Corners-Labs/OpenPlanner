@@ -50,6 +50,7 @@ from app.domain.staff import (
     StaffMember,
     StaffStatus,
 )
+from app.domain.tenant_context import platform_work
 
 
 class _Transaction(Protocol):
@@ -318,23 +319,30 @@ class StaffQueries:
         return [_member(row, memberships[row.id], refusals[row.id]) for row in rows]
 
     async def get_directory(self: _Transaction) -> Directory:
-        """Return the role keys, organisations and groups a claim value can name (ADR 0049)."""
-        organisations = [
-            OrganisationRef(slug, idp_key or slug)
-            for slug, idp_key in await self._session.execute(
-                select(OrganisationRow.slug, OrganisationRow.idp_key).order_by(OrganisationRow.slug)
-            )
-        ]
-        groups = [
-            GroupRef(slug, idp_key or slug, organisation)
-            for slug, idp_key, organisation in await self._session.execute(
-                select(GroupRow.slug, GroupRow.idp_key, OrganisationRow.slug)
-                .join(OrganisationRow, OrganisationRow.id == GroupRow.organisation_id)
-                .order_by(GroupRow.slug)
-            )
-        ]
-        catalogue = RoleCatalogue(tuple(await self.get_custom_roles()))
-        return Directory.of(catalogue, organisations, groups)
+        """Return the role keys, organisations and groups a claim value can name (ADR 0049).
+
+        Platform work (ADR 0138 point 6): a claim is resolved before anyone knows which
+        organisations the person works for, so the directory lists them all.
+        """
+        with platform_work():
+            organisations = [
+                OrganisationRef(slug, idp_key or slug)
+                for slug, idp_key in await self._session.execute(
+                    select(OrganisationRow.slug, OrganisationRow.idp_key).order_by(
+                        OrganisationRow.slug
+                    )
+                )
+            ]
+            groups = [
+                GroupRef(slug, idp_key or slug, organisation)
+                for slug, idp_key, organisation in await self._session.execute(
+                    select(GroupRow.slug, GroupRow.idp_key, OrganisationRow.slug)
+                    .join(OrganisationRow, OrganisationRow.id == GroupRow.organisation_id)
+                    .order_by(GroupRow.slug)
+                )
+            ]
+            catalogue = RoleCatalogue(tuple(await self.get_custom_roles()))
+            return Directory.of(catalogue, organisations, groups)
 
     async def list_grant_holders(self: _Transaction, scope: Scope) -> list[GrantHolders]:
         """Return, per grant on an organisation in ``scope``, how many people last held it."""

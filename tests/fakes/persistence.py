@@ -1288,8 +1288,11 @@ class InMemoryTransaction(ServiceRequestStore):
     async def get_booking_by_public_ref(self, public_ref: str) -> Booking | None:
         return next((b for b in self.state.bookings.values() if b.public_ref == public_ref), None)
 
-    async def get_booking(self, booking_id: int) -> Booking | None:
-        return self.state.bookings.get(booking_id)
+    async def get_booking(self, booking_id: int, *, group_id: int | None = None) -> Booking | None:
+        booking = self.state.bookings.get(booking_id)
+        if booking is None or (group_id is not None and booking.group_id != group_id):
+            return None
+        return booking
 
     async def fallback_bookings(self, group_id: int, after: datetime) -> list[Booking]:
         return sorted(

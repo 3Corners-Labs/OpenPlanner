@@ -1,5 +1,9 @@
 """ASGI middleware that runs every HTTP request in its own trace (ADR 0040, part 2).
 
+Every request also runs in its own tenant context (ADR 0138 point 6), unbound until an admin
+route or the machine API narrows it; the rows the second lock refused are written as security
+audit events when the request is over (``app.state.tenant_audit``).
+
 Each request gets a fresh trace id, so its log lines and the audit events it writes share one
 ``trace.id``. An incoming ``traceparent`` is ignored on purpose: a public client could
 otherwise make its requests share a trace with someone else's and muddle a trace filter. Admin
@@ -20,6 +24,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.domain.event_context import bind_level, trace_scope
 from app.domain.scheduling import is_slug
+from app.domain.tenant_context import tenant_scope
 from app.logging import tracer
 
 
@@ -44,10 +49,14 @@ class TraceMiddleware:
                 status = int(message["status"])
             await send(message)
 
-        with trace_scope():
+        with trace_scope(), tenant_scope() as guard:
             try:
                 await self.app(scope, receive, send_traced)
             finally:
+                # ADR 0138 point 6: the rows the second lock refused become security events.
+                audit = getattr(getattr(scope.get("app"), "state", None), "tenant_audit", None)
+                if audit is not None:
+                    await audit.record(guard)
                 route = scope.get("route")
                 tracer.trace(
                     "http.request",
