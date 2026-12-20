@@ -224,6 +224,36 @@ def test_the_seal_key_and_the_certificate_sit_where_the_config_reads_them() -> N
     assert "tls_disable" not in config
 
 
+def test_the_config_uses_what_openbao_2_7_still_has() -> None:
+    """The first live run (2026-12-20) refused `storage "file"`; mlock has no setting any more."""
+    config = (STORE / "openbao.hcl").read_text()
+    code = "\n".join(line for line in config.splitlines() if not line.lstrip().startswith("#"))
+
+    assert 'storage "raft"' in code
+    assert 'storage "file"' not in code
+    assert "disable_mlock" not in code
+    assert "api_addr" in code
+    assert "cluster_addr" in code  # raft wants both, even for one node
+
+
+def test_the_token_period_fits_under_the_stores_lease_ceiling() -> None:
+    """Without `max_lease_ttl` the seed's year-long period was capped at 768 h by the store."""
+    seed = SEED.read_text()
+    period = re.search(r"TOKEN_PERIOD=\$\{TOKEN_PERIOD:-(\d+)h\}", seed)
+    ceiling = re.search(r'^max_lease_ttl\s*=\s*"(\d+)h"', (STORE / "openbao.hcl").read_text(), re.M)
+
+    assert period
+    assert ceiling
+    assert int(ceiling.group(1)) >= int(period.group(1))
+
+
+def test_the_smoke_script_builds_json_bodies_outside_command_substitutions() -> None:
+    """The `sh` of macOS (bash 3.2) garbles escaped quotes inside "$(...)"."""
+    script = SMOKE.read_text()
+
+    assert not re.findall(r'"\$\(api [^\n]*\{\\"', script)
+
+
 def test_the_cluster_store_is_reachable_from_the_openplanner_pods_only() -> None:
     policy = _manifests("NetworkPolicy")[0]
     ingress = policy["spec"]["ingress"]
