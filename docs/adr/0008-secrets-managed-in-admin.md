@@ -1,9 +1,9 @@
 # 0008. Integration secrets managed in the admin UI, encrypted at rest
 
-Status: accepted (2026-10-23). Refines the "secrets via env only" rule in CLAUDE.md. Partly built, checked on 2026-10-30; see `docs/adr-status.md` for what is built.
-Refined by ADR 0042; extended by ADR 0089 and ADR 0094. §2 (a key id per value, rotation by
-re-encrypting) superseded by ADR 0094 §2–3: sealed values carry no key id today
-(`app/adapters/crypto.py`).
+Status: accepted (2026-10-23). Refines the "secrets via env only" rule in CLAUDE.md. Built, checked on 2026-12-20 against `app/adapters/crypto.py` and `docs/adr-status.md`.
+Refined by ADR 0042; extended by ADR 0089, ADR 0094 and ADR 0099. §2's key id per value and rotation
+by re-encrypting were built by ADR 0094 §2–3 (a key id after the nonce, `SETTINGS_ENCRYPTION_KEY_PREVIOUS`,
+`python -m app.cli rekey`). Secrets that live in an external store instead are ADR 0134.
 
 ## Context
 
@@ -24,6 +24,13 @@ secrets, API keys). CLAUDE.md so far allowed secrets only in the environment or 
 4. **Audit and logging.** Every change writes an audit event (actor, organisation, setting
    name, never the value). Secret values never reach logs, error messages or job payloads.
 5. **Scope.** Only the superuser role may change integration settings (HANDOVER §6).
+
+## Build status
+
+| Step | What | PR | State |
+|---|---|---|---|
+| 1 | AES-256-GCM sealing (`app/adapters/crypto.py`), write-only inputs, audit, `integrations.manage` locked to the superuser (§1–§5) | #10, #19, #106 | built |
+| 2 | Key id per value and rotation by re-encrypting (§2): previous keys, `rekey`, key-rotation counters | #388, #392 | built |
 
 ## Consequences
 
