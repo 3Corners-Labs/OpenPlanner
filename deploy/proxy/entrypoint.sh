@@ -80,7 +80,8 @@ publish_root() {
   done
 }
 
-# upstream NAME VALUE: a numeric address and a port, a.b.c.d:port. A name is refused, not just
+# upstream NAME VALUE: a numeric host and a port, shaped like a.b.c.d:port (Caddy still refuses an
+# impossible address or port). A name is refused, not just
 # named: this host's DNS may answer it while its container is down, and what answers receives the
 # traffic (ADR 0125 step 3, after the warning of step 2). The value goes into the Caddyfile, so
 # anything else is refused too, and so is a value without a port, which Caddy would fail on later.
