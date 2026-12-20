@@ -1,15 +1,15 @@
-"""Plans and billing of a tenant (ADR 0145): the rules, without the payment provider.
+"""Plans and billing of a tenant (ADR 0146): the rules, without the payment provider.
 
 A *plan* is a set of the six quotas of ADR 0138 point 14, of which services and staff seats
-are the priced ones (fixed bundles, ADR 0145 point 7); the amounts live only at the provider.
+are the priced ones (fixed bundles, ADR 0146 point 7); the amounts live only at the provider.
 What the provider says about a tenant's subscription is normalised into a ``BillingSubscription``,
 and ``tenant_state`` derives from it, and from the dunning periods, which of ADR 0138's four
 states the tenant is in. The derivation is a pure function of what was *fetched* from the
-provider (ADR 0145 point 11): applying it twice changes nothing, and an event's body never
+provider (ADR 0146 point 11): applying it twice changes nothing, and an event's body never
 decides a state.
 
-Nothing here holds personal data: a subscription is references, a state and dates (ADR 0145
-point 4). The provider itself is behind ``BillingProvider`` in ``app.domain.ports``.
+Nothing here holds personal data: a subscription is references, a state and dates (ADR 0146
+point 4). The provider itself comes behind a ``BillingProvider`` port with its adapter (step 3).
 """
 
 from dataclasses import dataclass
@@ -22,7 +22,7 @@ from app.domain.tenancy import TenantState
 
 
 class Term(StrEnum):
-    """How long one paid period of a subscription runs (ADR 0145 point 5)."""
+    """How long one paid period of a subscription runs (ADR 0146 point 5)."""
 
     YEAR = "year"
     """The default: one payment a year, cheaper than twelve monthly ones."""
@@ -30,7 +30,7 @@ class Term(StrEnum):
 
 
 class BillingMode(StrEnum):
-    """How a tenant pays (ADR 0145 point 13)."""
+    """How a tenant pays (ADR 0146 point 13)."""
 
     PSP = "psp"
     """Through the payment provider; its state drives the tenant's state."""
@@ -39,7 +39,7 @@ class BillingMode(StrEnum):
 
 
 class SubscriptionStatus(StrEnum):
-    """A provider's subscription state, normalised by the adapter (ADR 0145 point 11)."""
+    """A provider's subscription state, normalised by the adapter (ADR 0146 point 11)."""
 
     PENDING = "pending"
     """The first payment has not been made: a checkout that was not completed."""
@@ -52,27 +52,13 @@ class SubscriptionStatus(StrEnum):
     """Cancelled by the customer, and the paid period is over."""
 
 
-class BillingEventKind(StrEnum):
-    """The provider's events that OpenPlanner accepts (ADR 0145 point 11, fixed on purpose).
-
-    Every accepted event only makes OpenPlanner fetch the subscription or checkout it names;
-    any other event is answered and counted as unknown.
-    """
-
-    CHECKOUT_COMPLETED = "checkout_completed"
-    SUBSCRIPTION_CHANGED = "subscription_changed"
-    """Created, updated or deleted: the adapter maps all three here."""
-    INVOICE_PAID = "invoice_paid"
-    INVOICE_PAYMENT_FAILED = "invoice_payment_failed"
-
-
 @dataclass(frozen=True)
 class PlanLimits:
     """The six quotas of ADR 0138 point 14 that a plan sets.
 
     Attributes:
         services: Services of the tenant (priced).
-        staff_seats: Staff seats of the tenant (priced, ADR 0145 point 8).
+        staff_seats: Staff seats of the tenant (priced, ADR 0146 point 8).
         bookings_per_day: Fair-use limit.
         emails_per_day: Fair-use limit.
         sms_per_day: Fair-use limit.
@@ -89,7 +75,7 @@ class PlanLimits:
 
 @dataclass(frozen=True)
 class Plan:
-    """One fixed bundle of the plan table (ADR 0145 points 6 and 7).
+    """One fixed bundle of the plan table (ADR 0146 points 6 and 7).
 
     Attributes:
         code: Stable code, of the grammar every code shares (``routing.SUBJECT_CODE``).
@@ -123,7 +109,7 @@ class Use:
 
     Attributes:
         services: Its services.
-        staff_seats: Its staff seats (ADR 0145 point 8).
+        staff_seats: Its staff seats (ADR 0146 point 8).
     """
 
     services: int
@@ -136,7 +122,7 @@ def fits(limits: PlanLimits, use: Use) -> bool:
 
 
 class ChangeTiming(StrEnum):
-    """When a change of plan or term applies (ADR 0145 point 15)."""
+    """When a change of plan or term applies (ADR 0146 point 15)."""
 
     NOW = "now"
     """An upgrade: at once, prorated by the provider."""
@@ -178,7 +164,7 @@ def plan_change(
 
 @dataclass(frozen=True)
 class DunningPeriods:
-    """The timeline from the first failed payment, in days (ADR 0145 point 14).
+    """The timeline from the first failed payment, in days (ADR 0146 point 14).
 
     A plain value: the rules that combine the periods (reminders ascending and before the
     restriction, the suspension at least a week after it) belong with the settings, in
@@ -195,7 +181,7 @@ class DunningPeriods:
 
 @dataclass(frozen=True)
 class BillingSubscription:
-    """A tenant's subscription as fetched from the provider (ADR 0145 point 4).
+    """A tenant's subscription as fetched from the provider (ADR 0146 point 4).
 
     Attributes:
         status: The normalised status.
@@ -226,20 +212,6 @@ class BillingSubscription:
             raise DomainError(ErrorCode.INVALID_CONFIGURATION, "unpaid_since")
 
 
-STRICTNESS: tuple[TenantState, ...] = (
-    TenantState.ACTIVE,
-    TenantState.RESTRICTED,
-    TenantState.SUSPENDED,
-    TenantState.TERMINATED,
-)
-"""The four states from the least to the most restricted."""
-
-
-def stricter(first: TenantState, second: TenantState) -> TenantState:
-    """Return the more restricted of two states."""
-    return max(first, second, key=STRICTNESS.index)
-
-
 def tenant_state(
     *,
     mode: BillingMode,
@@ -249,9 +221,9 @@ def tenant_state(
     synced_at: datetime,
     stale_after: timedelta,
     now: datetime,
-    held: TenantState = TenantState.ACTIVE,
+    held: TenantState,
 ) -> TenantState:
-    """Return the state a tenant is in, from what was fetched (ADR 0145 points 11 to 16).
+    """Return the state a tenant is in, from what was fetched (ADR 0146 points 11 to 16).
 
     The state stays as it is for a tenant on contract, after a stale sync (an outage of the
     provider never restricts a tenant) and once it is terminated. An ended subscription
@@ -267,18 +239,19 @@ def tenant_state(
         synced_at: When the subscription was last fetched successfully.
         stale_after: ``billing_sync_stale_hours``: an older sync changes nothing (point 12).
         now: The current time.
-        held: The state the superuser set by hand (ADR 0138 point 18), if any.
+        held: The state the superuser set by hand (ADR 0138 point 18); ``active`` when none.
+            Required, so that no caller drops the superuser's state by leaving it out.
     """
     stale = now - synced_at > stale_after
     if mode is BillingMode.CONTRACT or stale or current is TenantState.TERMINATED:
         return current
-    return stricter(_from_payment(subscription, periods, now), held)
+    return _from_payment(subscription, periods, now).stricter(held)
 
 
 def _from_payment(
     subscription: BillingSubscription, periods: DunningPeriods, now: datetime
 ) -> TenantState:
-    """Return the state that the payment alone leads to (ADR 0145 points 14 and 16)."""
+    """Return the state that the payment alone leads to (ADR 0146 points 14 and 16)."""
     if subscription.status is SubscriptionStatus.ENDED:
         return TenantState.TERMINATED
     unpaid_since = subscription.unpaid_since
@@ -290,55 +263,3 @@ def _from_payment(
     if unpaid >= timedelta(days=periods.restrict_after):
         return TenantState.RESTRICTED
     return TenantState.ACTIVE
-
-
-@dataclass(frozen=True)
-class CheckoutStart:
-    """A hosted checkout the provider opened (ADR 0145 points 18 and 19).
-
-    Attributes:
-        url: Where the buyer goes; used for one redirect and never stored or logged.
-        reference: The provider's reference of the checkout, kept to fetch its result.
-    """
-
-    url: str
-    reference: str
-
-
-@dataclass(frozen=True)
-class PaidCheckout:
-    """The references a paid checkout made at the provider.
-
-    Attributes:
-        customer: The provider's customer reference.
-        subscription: The provider's subscription reference.
-    """
-
-    customer: str
-    subscription: str
-
-
-@dataclass(frozen=True)
-class CheckoutResult:
-    """What a checkout led to, as fetched from the provider.
-
-    Attributes:
-        paid: The references it made once the first payment was made; ``None`` before.
-    """
-
-    paid: PaidCheckout | None = None
-
-
-@dataclass(frozen=True)
-class FetchedSubscription:
-    """One subscription of the reconciliation's listing (ADR 0145 point 12).
-
-    Attributes:
-        reference: The provider's subscription reference.
-        tenant: The opaque reference OpenPlanner gave the tenant at the provider (point 4).
-        subscription: Its normalised state.
-    """
-
-    reference: str
-    tenant: str
-    subscription: BillingSubscription

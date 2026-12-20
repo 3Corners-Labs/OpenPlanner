@@ -270,7 +270,7 @@ import-linter enforces these arrows in CI (ADR 0005):
 flowchart LR
     subgraph domain [app.domain]
         service[BookingService · AdminService · ApiAccessService · UpdateService]
-        ports{{"ports.py<br/>Clock · Transaction · UnitOfWork ·<br/>MessageSender · VideoProvider ·<br/>ContactCenterDispatcher · IdentityProvider ·<br/>ReleaseSource · LogDestinationSender ·<br/>AlertSender · BillingProvider"}}
+        ports{{"ports.py<br/>Clock · Transaction · UnitOfWork ·<br/>MessageSender · VideoProvider ·<br/>ContactCenterDispatcher · IdentityProvider ·<br/>ReleaseSource · LogDestinationSender ·<br/>AlertSender"}}
         service --> ports
     end
 

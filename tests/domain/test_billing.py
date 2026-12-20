@@ -1,11 +1,10 @@
-"""Tests for the rules of plans and billing (ADR 0145), without the payment provider."""
+"""Tests for the rules of plans and billing (ADR 0146), without the payment provider."""
 
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from app.domain.billing import (
-    BillingEventKind,
     BillingMode,
     BillingSubscription,
     ChangeTiming,
@@ -20,9 +19,7 @@ from app.domain.billing import (
     tenant_state,
 )
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.ports import BillingProvider, IntegrationError
 from app.domain.tenancy import TenantState
-from tests.fakes.billing import FakeBillingProvider
 
 NOW = datetime(2027, 3, 1, 9, tzinfo=UTC)
 PERIODS = DunningPeriods(restrict_after=21, suspend_after=51)
@@ -52,6 +49,7 @@ def state(
     mode: BillingMode = BillingMode.PSP,
     current: TenantState = TenantState.ACTIVE,
     synced_hours_ago: float = 1,
+    held: TenantState = TenantState.ACTIVE,
 ) -> TenantState:
     """Return ``tenant_state`` at ``NOW`` with the default timeline."""
     return tenant_state(
@@ -62,6 +60,7 @@ def state(
         synced_at=NOW - timedelta(hours=synced_hours_ago),
         stale_after=STALE,
         now=NOW,
+        held=held,
     )
 
 
@@ -78,7 +77,7 @@ def state(
     ],
 )
 def test_an_unpaid_tenant_follows_the_timeline(days: float, expected: TenantState) -> None:
-    """ADR 0145 point 14: restricted on day 21, suspended on day 51, never terminated."""
+    """ADR 0146 point 14: restricted on day 21, suspended on day 51, never terminated."""
     assert state(unpaid(days)) is expected
 
 
@@ -123,28 +122,8 @@ def test_the_state_is_the_same_however_often_it_is_derived() -> None:
 def test_a_payment_never_loosens_what_the_superuser_set(held: TenantState) -> None:
     """A tenant the superuser restricted or suspended by hand stays so when it pays."""
     paid = BillingSubscription(SubscriptionStatus.ACTIVE, "team-y", NOW + timedelta(days=365))
-    derived = tenant_state(
-        mode=BillingMode.PSP,
-        current=held,
-        subscription=paid,
-        periods=PERIODS,
-        synced_at=NOW,
-        stale_after=STALE,
-        now=NOW,
-        held=held,
-    )
-    assert derived is held
-    late = tenant_state(
-        mode=BillingMode.PSP,
-        current=TenantState.RESTRICTED,
-        subscription=unpaid(60),
-        periods=PERIODS,
-        synced_at=NOW,
-        stale_after=STALE,
-        now=NOW,
-        held=TenantState.RESTRICTED,
-    )
-    assert late is TenantState.SUSPENDED
+    assert state(paid, current=held, held=held) is held
+    assert state(unpaid(60), current=held, held=held) is TenantState.SUSPENDED
 
 
 @pytest.mark.parametrize("status", [SubscriptionStatus.PENDING, SubscriptionStatus.PAST_DUE])
@@ -206,36 +185,3 @@ def test_a_plan_code_is_a_code_like_every_other(code: str) -> None:
 
 def test_a_plan_names_its_price_per_term() -> None:
     assert (TEAM.price(Term.YEAR), TEAM.price(Term.MONTH)) == ("team-y", "team-m")
-
-
-def test_the_accepted_events_are_a_closed_list() -> None:
-    assert {kind.value for kind in BillingEventKind} == {
-        "checkout_completed",
-        "subscription_changed",
-        "invoice_paid",
-        "invoice_payment_failed",
-    }
-
-
-async def test_the_fake_provider_is_a_billing_provider() -> None:
-    """The fake later steps test with keeps the port's contract: references in, states out."""
-    fake = FakeBillingProvider()
-    provider: BillingProvider = fake
-    start = await provider.start_checkout(
-        "t-1", "team-y", "https://a.invalid/ok", "https://a.invalid/no"
-    )
-    assert (await provider.fetch_checkout(start.reference)).paid is None
-    reference = fake.pay(start.reference, NOW + timedelta(days=365))
-    paid = (await provider.fetch_checkout(start.reference)).paid
-    assert paid is not None
-    assert paid.subscription == reference
-    assert (await provider.fetch_subscription(reference)).status is SubscriptionStatus.ACTIVE
-    await provider.change_price(reference, "large-y", ChangeTiming.NOW)
-    await provider.cancel_at_period_end(reference)
-    listed = await provider.list_subscriptions()
-    assert [
-        (s.tenant, s.subscription.price, s.subscription.ends_at_period_end) for s in listed
-    ] == [("t-1", "large-y", True)]
-    fake.down = True
-    with pytest.raises(IntegrationError, match="unreachable"):
-        await provider.fetch_subscription(reference)

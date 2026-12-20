@@ -67,8 +67,10 @@ class TenancyMode(StrEnum):
 class TenantState(StrEnum):
     """The four states of a tenant (ADR 0138 point 18, fixed on purpose).
 
-    They are the contract between the tenancy and the billing of ADR 0145: billing derives
+    They are the contract between the tenancy and the billing of ADR 0146: billing derives
     which one a tenant in billing mode ``psp`` is in, and ADR 0138 step 5 stores and applies it.
+
+    Declared from the least to the most restricted.
     """
 
     ACTIVE = "active"
@@ -78,6 +80,11 @@ class TenantState(StrEnum):
     """Logins refused, participant pages answer 404."""
     TERMINATED = "terminated"
     """Suspended, and erased after the grace period; a tenant never leaves it."""
+
+    def stricter(self, other: "TenantState") -> "TenantState":
+        """Return the more restricted of this state and ``other``."""
+        order = list(TenantState)
+        return max(self, other, key=order.index)
 
 
 def hosting_allows_shared(country: str | None) -> bool:

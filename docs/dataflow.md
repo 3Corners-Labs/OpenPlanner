@@ -32,7 +32,7 @@ refuses `shared` until every build step of ADR 0138 has landed (`tenancy_shared_
 the column *Legal basis owner* of the tables below then reads "the tenant" for every
 organisation of the installation.
 
-## Billing provider (ADR 0145)
+## Billing provider (ADR 0146)
 
 Only an installation in shared mode has a billing provider (Stripe first). The buyer of a
 subscription (the tenant's billing contact, its address and VAT number, the payment method) is

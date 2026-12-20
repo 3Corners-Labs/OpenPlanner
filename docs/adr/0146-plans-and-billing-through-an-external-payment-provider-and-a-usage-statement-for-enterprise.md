@@ -1,4 +1,4 @@
-# 0145. Plans and billing through an external payment provider, and a usage statement for Enterprise
+# 0146. Plans and billing through an external payment provider, and a usage statement for Enterprise
 
 Status: accepted (2026-12-20), requested by the product owner, who decided every point below in
 the conversation of 2026-12-20, each as recommended except point 17 (self-service ordering,
@@ -182,7 +182,9 @@ Providers compared for the first adapter:
     - Never automatically `terminated`.
     A payment that the provider confirms sets the tenant `active` again at once, from
     `restricted` or `suspended`, unless the superuser restricted or suspended it by hand (ADR
-    0138 point 18): a payment never makes a tenant less restricted than the superuser did. Each
+    0138 point 18): a payment never makes a tenant less restricted than the superuser did. That state is
+    stored apart from the derived one, with its actor (ADR 0138 step 5); billing never writes
+    it, and every derivation takes it. Each
     change is an audit event of the tenant with the system as
     actor on behalf of the provider. The provider is set to leave an unpaid subscription open,
     not to cancel it (runbook).
@@ -192,7 +194,9 @@ Providers compared for the first adapter:
     limit at the switch, nothing new can be added (point 8) until it fits. The provider's
     customer portal is set up without plan switching, so every change passes these rules; and
     the tenant's plan is always the one whose price reference the fetched subscription runs on,
-    so a change made at the provider all the same is read back, not trusted. A new price for a
+    so a change made at the provider all the same is read back, not trusted. A price that
+    matches no plan keeps the stored plan, changes no state and alerts the superuser; it never
+    falls back to another plan. A new price for a
     plan applies to an existing tenant from its first renewal at least
     `billing_price_notice_days` after the superuser set it; *Abonnement* shows it and the
     staff with `billing.manage` get one mail.
@@ -290,9 +294,9 @@ setting arrives with the step that reads it.
 | Step | What | PR | State |
 |---|---|---|---|
 | 0 | ADR accepted, every point decided by the product owner | #1117 | merged |
-| 1 | The domain: `app/domain/billing.py` (`Plan` and `PlanLimits` as a limit set, `Use` and `fits`, `BillingSubscription` with the normalised `SubscriptionStatus` and its `unpaid_since` checked against the status, `tenant_state`: the timeline of point 14 as a pure function from what was fetched, the periods and the superuser's own state to one of ADR 0138's states, `DunningPeriods`, `plan_change` with the rules of point 15, `BillingEventKind`, `BillingMode`, `Term`, the checkout results); `TenantState` (ADR 0138 point 18) in `app/domain/tenancy.py`; `BillingProvider` in `app/domain/ports.py` and its fake in `tests/fakes/billing.py`; the error codes `plan_change_same` and `plan_change_does_not_fit` (nl, en); the flow *Billing provider* with its abuse cases in `docs/threat-model.md`; *Billing provider* in `docs/dataflow.md`; `tests/domain/test_billing.py`. In the same PR as this ADR | #1117 | merged |
+| 1 | The domain: `app/domain/billing.py` (`Plan` and `PlanLimits` as a limit set, `Use` and `fits`, `BillingSubscription` with the normalised `SubscriptionStatus` and its `unpaid_since` checked against the status, `tenant_state`: the timeline of point 14 as a pure function from what was fetched, the periods and the superuser's own state (a required argument) to one of ADR 0138's states, `DunningPeriods`, `plan_change` with the rules of point 15, `BillingMode`, `Term`); `TenantState` (ADR 0138 point 18) with its order of strictness in `app/domain/tenancy.py`; the error codes `plan_change_same` and `plan_change_does_not_fit` (nl, en); the flow *Billing provider* with its abuse cases in `docs/threat-model.md`; *Billing provider* in `docs/dataflow.md`; `tests/domain/test_billing.py`. In the same PR as this ADR | #1117 | merged |
 | 2 | The plan table and its migration, *Platform › Plannen*, `plans.manage`, a tenant's quota from its plan (with ADR 0138 steps 5 and 6); the staff seat of point 8 as one count in the adapter, refused at the limit | | planned |
-| 3 | The Stripe adapter on `httpx`, the connection card, `/webhooks/billing/stripe` through the gate, `billing_accounts`, the fetch after every event, the reconciliation job | | planned |
+| 3 | `BillingProvider` in `app/domain/ports.py` with the checkout results, the closed list of accepted events and the fake in `tests/fakes/billing.py`; the Stripe adapter on `httpx`, the connection card, `/webhooks/billing/stripe` through the gate, `billing_accounts`, the fetch after every event, the reconciliation job; a price that matches no plan alerts; the provider's settings in `docs/runbook.md` (customer portal without plan switching, an unpaid subscription left open) | | planned |
 | 4 | *Abonnement*: `billing.view`, `billing.manage`, the role `billing_admin`, checkout for a tenant created by the superuser, the customer portal, plan changes and cancellation; `docs/authorization.md`; the manual topics | | planned |
 | 5 | The timeline on the tenant's state: its settings with their combined rules in `Settings.cross_field_problem` (reminders ascending and before the restriction, the suspension at least a week after it) and `Settings.dunning_periods()`; banners, reminder mails with the date of the restriction, `restricted` and `suspended`, back to `active` on payment, the stale-sync guard and its alert | | planned |
 | 6 | The order page with double opt-in, its limits, the pending order on the privacy list, the tenant created after payment | | planned |
