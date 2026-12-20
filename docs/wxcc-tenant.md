@@ -360,7 +360,9 @@ policy (5000 characters, no attachments). They are constants in
   `TEAM_BASED`, as in the reference's example).
 - *Apply*'s flows (ADR 0132 step 3): whether the API's `v2/flows:import` takes the document
   `wxcc_sample_flow` writes (Flow Designer's own export format), whether `flows/{id}:publish`
-  publishes it as is, whether the flows listing answers under `/flows` or `/v2/flows`, and the
+  publishes it as is, whether the flows listing answers under `/flows` or `/v2/flows` and pages
+  with `page` and `pageSize` (the executor sends `size`; a listing that never ends leaves the
+  flows unknown, so *Apply* makes nothing rather than a double), and the
   words of a custom messaging Queue Contact and of `associatedChannels` (`CUSTOM_MESSAGING`,
   `customMessaging`, copied from the work item's). An entry point is made with its asset,
   channel, flow and the service level, without `maximumActiveContacts`, which the tenant
