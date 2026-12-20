@@ -325,6 +325,31 @@ ul, ol { padding: 0; margin: 0; }
 .release-list .tag { font-family: var(--font); margin: 0; }
 @media (max-width: 40rem) { .release-grid { grid-template-columns: 1fr; } }
 
+/* Release notes (ADR 0144): the versions beside the notes, newest first. */
+.notes__title { font-size: clamp(2rem, 4.4vw, 3rem); }
+.notes__layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 3rem; margin: 2.5rem 0; align-items: start; }
+.notes__toc { position: sticky; top: 6.5rem; max-height: calc(100vh - 8rem); overflow: auto; padding: .25rem; font-size: .95rem; }
+.notes__toc h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.notes__toc ul { list-style: none; display: grid; gap: .1rem; font-family: var(--mono); }
+.notes__toc a { display: block; padding: .3rem .5rem; border-radius: var(--radius-s); text-decoration: none; }
+.notes__toc a:hover { background: var(--accent-subtle); }
+.notes__list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; max-width: 46rem; }
+/* A note may name a setting or an address: one long word that must break on a narrow screen. */
+.entry { scroll-margin-top: 6.5rem; padding-bottom: 2.5rem; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.entry h2 { display: flex; flex-wrap: wrap; gap: .75rem; align-items: baseline; font-family: var(--mono); font-size: 1.6rem; margin-bottom: .2em; }
+.entry h2 a { color: inherit; text-decoration: none; }
+.entry h2 a:hover { text-decoration: underline; }
+.entry h2 .tag { font-family: var(--font); margin: 0; }
+.entry__meta { color: var(--muted); font-size: .95rem; margin: 0; }
+.entry__kind { margin: 1.4rem 0 .5rem; font-size: 1.05rem; }
+.entry ul { padding-left: 1.2rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; }
+.entry__pr { font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.entry__kind--upgrade + ul { padding: .8rem 1rem .8rem 2.2rem; border-left: 4px solid var(--slot); background: var(--slot-subtle); border-radius: var(--radius-s); }
+@media (max-width: 56rem) {
+  .notes__layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .notes__toc { position: static; max-height: 13rem; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); }
+}
+
 /* Closing call */
 .cta__box .btn:hover { background: rgb(255 255 255 / .15); }
 

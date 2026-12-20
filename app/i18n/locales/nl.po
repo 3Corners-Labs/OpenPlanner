@@ -1255,6 +1255,12 @@ msgstr "De eigen pagina van de organisatie is te kiezen zodra de controle van de
 msgid "admin.field.join_client_embedded_held_unchecked"
 msgstr "De laatste controle van de Service App kon geen gast aanmaken. Deelnemers van deze groep krijgen onze pagina nog, maar komen er mogelijk niet in het gesprek. Herstel de gastrechten van de Service App en voer de controle op Koppelingen opnieuw uit; zet de groep anders voorlopig op 'Direct in de browser'."
 
+msgid "admin.field.join_client_embedded_own_unchecked"
+msgstr "De eigen pagina van de organisatie is te kiezen zodra de controle van de eigen Service App van de organisatie, op het tabblad Koppelingen van de organisatie, is geslaagd met de gastrechten."
+
+msgid "admin.field.join_client_embedded_own_held_unchecked"
+msgstr "De laatste controle van de eigen Service App van de organisatie kon geen gast aanmaken. Deelnemers van deze groep krijgen onze pagina nog, maar komen er mogelijk niet in het gesprek. Herstel de gastrechten van die Service App en voer de controle op het tabblad Koppelingen van de organisatie opnieuw uit; zet de groep anders voorlopig op 'Direct in de browser'."
+
 msgid "admin.field.embedded_call_webex_option"
 msgstr "Weg naar Webex naast onze pagina"
 
@@ -1278,6 +1284,9 @@ msgstr "Het gesprek in de eigen pagina van de organisatie staat voor deze instal
 
 msgid "admin.form.error.embedded_guest_check"
 msgstr "Nog niet: voer eerst de controle van de Service App op Koppelingen uit; die moet een gast bij het videoplatform hebben aangemaakt."
+
+msgid "admin.form.error.embedded_own_guest_check"
+msgstr "Nog niet: voer eerst de controle van de eigen Service App uit op het tabblad Koppelingen van de organisatie; die moet een gast bij het videoplatform hebben aangemaakt."
 
 msgid "admin.field.trial_call_minutes"
 msgstr "Proefgesprek blijft open (minuten)"
@@ -4357,6 +4366,9 @@ msgstr "De boekingspagina's zijn tijdens de update enkele seconden niet bereikba
 msgid "admin.updates.release_notes"
 msgstr "Wat is er nieuw (release notes)"
 
+msgid "admin.updates.release_page"
+msgstr "Deze versie op GitHub"
+
 msgid "admin.updates.choose_lead"
 msgstr "Kies hieronder welke versie je installeert; de nieuwste staat bovenaan. Terug naar een oudere versie kan alleen via Vorige versie terugzetten."
 
@@ -4725,10 +4737,10 @@ msgid "help.releases.title"
 msgstr "Release notes"
 
 msgid "help.releases.lead"
-msgstr "Wat er in elke versie van OpenPlanner is veranderd, tot en met de versie die hier draait."
+msgstr "Wat er per versie nieuw, verbeterd en opgelost is, tot en met de versie die hier draait."
 
 msgid "help.releases.english"
-msgstr "De release notes worden in het Engels geschreven en staan hieronder in het Engels."
+msgstr "De changelog van oudere versies is in het Engels geschreven."
 
 msgid "help.releases.versions"
 msgstr "Versies"
@@ -4743,13 +4755,37 @@ msgid "help.releases.released"
 msgstr "Uitgebracht op {date}"
 
 msgid "help.releases.candidate"
-msgstr "Dit is een releasekandidaat. Wat er sinds de laatste release is veranderd, staat hier zodra de release is geschreven."
+msgstr "Deze releasekandidaat bracht zelf geen notities. Wat de eerdere kandidaten brachten, staat hieronder."
 
 msgid "help.releases.none"
 msgstr "Bij deze versie zijn geen notities geschreven."
 
 msgid "help.releases.missing"
 msgstr "Deze installatie bevat geen release notes."
+
+msgid "help.releases.kind.upgrade"
+msgstr "Let op bij het bijwerken"
+
+msgid "help.releases.kind.new"
+msgstr "Nieuw"
+
+msgid "help.releases.kind.improved"
+msgstr "Verbeterd"
+
+msgid "help.releases.kind.fixed"
+msgstr "Opgelost"
+
+msgid "help.releases.kind.security"
+msgstr "Beveiliging"
+
+msgid "help.releases.kind.known"
+msgstr "Bekende problemen"
+
+msgid "help.releases.changelog"
+msgstr "Volledige changelog van deze versie (Engels)"
+
+msgid "help.releases.public"
+msgstr "Alle versies, ook nieuwere dan deze installatie, op de website"
 
 msgid "help.components.title"
 msgstr "Open-sourcecomponenten"
@@ -6876,6 +6912,9 @@ msgstr "Alleen één minorversie volgen (X.Y)"
 
 msgid "settings.field.update_window.label"
 msgstr "Venster voor automatische updates"
+
+msgid "settings.field.release_notes_url.label"
+msgstr "Adres van de publieke release notes"
 
 msgid "settings.field.time_format.label"
 msgstr "Tijdnotatie"
@@ -16072,6 +16111,46 @@ msgstr "Nog geen regels van de proxy. Een proxy van vóór deze release, of zond
 
 msgid "settings.field.proxy_log_lines_shown.label"
 msgstr "Aantal regels van de proxy op Systeemstatus"
+
+# ADR 0129 step 4: the WAF.
+msgid "settings.field.proxy_waf_mode.label"
+msgstr "WAF-modus"
+
+msgid "settings.field.waf_burst_findings.label"
+msgstr "WAF-bevindingen van één beller voor een melding"
+
+msgid "settings.field.waf_burst_minutes.label"
+msgstr "Periode voor die WAF-bevindingen (minuten)"
+
+msgid "admin.proxy.waf.title"
+msgstr "Web application firewall (WAF)"
+
+msgid "admin.proxy.waf.intro"
+msgstr "De proxy controleert elk verzoek met OWASP Coraza en de OWASP Core Rule Set (paranoia-niveau 1). Detecteren logt de bevindingen; blokkeren weigert daarnaast een verzoek dat de drempel haalt. De proxy draait minstens de modus van de host (PROXY_MIN_WAF_MODE); hier kunt u die alleen verhogen. Webhooks, het configuratiepakket, de tekstvelden van het portaal en wachtwoorden bij het inloggen vallen erbuiten. Een bevinding komt in het beveiligingslog en hieronder bij de regels van de proxy, met regel, aanvalsklasse, padklasse en de beller als pseudoniem; nooit het pad, de query of de inhoud."
+
+msgid "admin.proxy.waf.applied"
+msgstr "Modus nu: {mode}. Ondergrens van de host: {floor}."
+
+msgid "admin.proxy.waf.none"
+msgstr "Deze proxy heeft nog geen WAF: zijn image is van voor deze versie."
+
+msgid "admin.proxy.waf.mode.off"
+msgstr "uit"
+
+msgid "admin.proxy.waf.mode.detect"
+msgstr "detecteren"
+
+msgid "admin.proxy.waf.mode.block"
+msgstr "blokkeren"
+
+msgid "log.event.waf.burst"
+msgstr "Veel WAF-bevindingen van één beller"
+
+msgid "log.event.proxy.waf.finding"
+msgstr "WAF-bevinding van de proxy"
+
+msgid "admin.audit.reason.many_findings"
+msgstr "Eén beller had meer WAF-bevindingen dan de grens binnen de periode (waf_burst_findings binnen waf_burst_minutes)."
 
 # ADR 0103 step 5: the portal's label of every registered event that is not a right,
 # an API scope or an older audit.event key.

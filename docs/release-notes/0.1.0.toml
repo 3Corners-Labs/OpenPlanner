@@ -1,0 +1,47 @@
+version = "0.1.0"
+released = 2026-10-27
+
+[[note]]
+kind = "new"
+nl = "Deelnemers boeken een sessie op een eigen pagina per groep, met maandkalender, tijden per dagdeel, eerste beschikbare tijd en een filter op weekdag en tijdstip. Ze kunnen via een beheerlink annuleren of verplaatsen en krijgen bevestiging, wijziging, herinnering en annulering per email."
+en = "Participants book a session on a page per group, with a month calendar, times by part of the day, a first-available shortcut and a filter on weekday and time. They can cancel or reschedule through a management link and receive confirmation, change, reminder and cancellation emails."
+
+[[note]]
+kind = "new"
+nl = "Het beheerportaal werkt met OIDC-login en een rechtenmatrix: menu en acties volgen de rol van de beheerder. Overzicht, groepen, eigen rechten en een auditlog zijn beschikbaar."
+en = "The admin portal uses OIDC login and a permission matrix: the menu and actions follow the administrator's role. Overview, groups, my rights and an audit log are available."
+
+[[note]]
+kind = "new"
+nl = "Groepen en planning beheert u in het portal: groepen aanmaken, instellingen, wekelijkse openingstijden met capaciteit en uitzonderingen per datum, met een voorbeeld van wat deelnemers zien. Wijzigingen worden vastgelegd in de audit."
+en = "Groups and planning are managed in the portal: create groups, edit settings, set weekly opening hours with capacity and per-date exceptions, and preview what participants see. Changes are recorded in the audit log."
+
+[[note]]
+kind = "new"
+nl = "Voor elke boeking wordt een Webex-meeting aangemaakt namens de host van de groep, met medewerkers als cohost en deelnemers in de lobby. Bij annulering wordt de meeting verwijderd."
+en = "A Webex meeting is created for every booking on behalf of the group's host, with staff as cohost and participants in the lobby. The meeting is deleted when the booking is cancelled."
+
+[[note]]
+kind = "new"
+nl = "Een taak in Webex Contact Center wordt vijf minuten voor de start aangemaakt met referentie, voornaam, starttijd, groep en meetinglink. Per groep is een routeringswaarde voor de flow in te stellen."
+en = "A Webex Contact Center task is created five minutes before the start with reference, first name, start time, group and meeting link. A routing value for the flow can be set per group."
+
+[[note]]
+kind = "new"
+nl = "Een deelnemer kan direct een videogesprek starten zolang het team open is. Is er geen medewerker beschikbaar, dan zegt de wachtpagina dat eerlijk."
+en = "A participant can start a video call right away while the team is open. When no staff member is available, the waiting page says so honestly."
+
+[[note]]
+kind = "new"
+nl = "Per organisatie stelt u een eigen SMTP-server en een Webex Connect sms-dienst in, met wachtwoord en sleutel versleuteld en alleen te schrijven. Per groep stelt u herinneringen in (email of sms, 5 minuten tot 30 dagen vooraf) en bewerkt u de berichtteksten per taal."
+en = "Per organisation you configure an own SMTP server and a Webex Connect SMS service, with the password and key encrypted and write-only. Per group you set reminders (email or SMS, 5 minutes to 30 days ahead) and edit the message texts per language."
+
+[[note]]
+kind = "new"
+nl = "Huisstijl per organisatie: weergavenaam, accentkleur en logo op elke pagina voor deelnemers. De knop Koppeling controleren toetst per groep de Webex-host, de routering en de webhooks."
+en = "Branding per organisation: display name, accent colour and logo on every participant page. The Check connection button tests the Webex host, the routing and the webhooks per group."
+
+[[note]]
+kind = "new"
+nl = "Persoonsgegevens van een boeking worden 24 uur na afloop of annulering automatisch verwijderd. Wijzigen kan alleen met een login van maximaal 60 minuten oud, en op elke beheerpagina staat buiten productie de omgeving."
+en = "Personal data of a booking is deleted automatically 24 hours after the session or cancellation. Changes need a login of at most 60 minutes old, and every admin page shows the environment outside production."

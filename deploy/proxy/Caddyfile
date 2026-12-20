@@ -13,11 +13,21 @@
 	# ACME HTTP-01 challenges on port 80 are still answered.
 	auto_https disable_redirects
 	admin 127.0.0.1:2019
+	# The WAF (ADR 0129 step 4, waf.caddy) runs after the body limits, so Coraza never buffers
+	# more than a route allows, and before every handler that answers.
+	order coraza_waf after request_body
+	# Every log of the proxy writes through the encoder waf_finding (waflog/): a line of the WAF
+	# keeps its rule and loses the request (URI, query, headers, matched data), so neither stderr
+	# nor proxy.log ever holds a token or what a participant typed. Other lines are JSON as before.
+	log default {
+		output stderr
+		format waf_finding
+	}
 	# The proxy's own lines, also as JSON on its volume, where OpenPlanner's worker reads them,
 	# masks them and passes them to the system and security logs (ADR 0129 step 3). entrypoint.sh
 	# renders the `log openplanner` block only when the volume is writable, so a host without it
 	# still starts. Never an access log: there is none, and http.log.access is left out should
-	# one be added. The default log to stderr (docker compose logs proxy) stays as it is.
+	# one be added. The default log to stderr (docker compose logs proxy) stays, in the same format.
 	{$PROXY_LOG_DIRECTIVE}
 	servers {
 		protocols h1 h2
@@ -113,6 +123,9 @@
 
 {$TLS_DOMAIN}:8443 {
 	{$TLS_DIRECTIVE}
+	# The WAF (ADR 0129 step 4): entrypoint.sh renders WAF_DIRECTIVE as `import
+	# /etc/caddy/waf.caddy <engine>` for the modes detect and block, empty for off.
+	{$WAF_DIRECTIVE}
 	# No access log: request paths carry management tokens (/b/{token}).
 	# Public form posts are small; the limit keeps oversized bodies away from the app.
 	@public path /g/* /b/*
@@ -155,6 +168,12 @@
 	# longer writes the request's URI, with a management token (/b/{token}), to the log.
 	handle_errors {
 		import error_headers
+		# The WAF reads a body through the route's limit: past it, Coraza's read fails and
+		# coraza-caddy answers 500. It is the same refusal as before the WAF, so it stays 413.
+		# vars_regexp, not a CEL expression: it reads a missing message as empty and cannot fail,
+		# where a failing matcher here makes Caddy log the request, URI included, at error level.
+		@body_too_large vars_regexp {http.error.message} "request body too large"
+		respond @body_too_large 413
 	}
 }
 

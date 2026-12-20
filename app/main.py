@@ -30,6 +30,7 @@ from app.adapters.db.text_overrides import CachedTextOverrides
 from app.adapters.db.uow import SqlUnitOfWork
 from app.adapters.discovery import GuardedDiscoveryFetcher
 from app.adapters.event_sink import StdoutEventSink
+from app.adapters.guest_checks import GuestChecks
 from app.adapters.heartbeat import read_heartbeat
 from app.adapters.http_trace import traced_transport
 from app.adapters.idp_registry import OrganisationProviders
@@ -692,6 +693,7 @@ def create_app(
             contact_center_available=lambda organisation_id: (
                 app.state.integrations.dispatcher_choice().available(organisation_id)
             ),
+            guest_check=lambda organisation_id: app.state.guest_checks.of(organisation_id),
         )
         app.state.reviewed_documents = ReviewedDocuments()
         app.state.certificate_status = CertificateStatus(uow)
@@ -862,6 +864,11 @@ def create_app(
         # ADR 0131: each organisation's own Webex connection, which a webex_cc contact center
         # signs in with.
         app.state.webex_connections = webex_connections(app.state.engine, settings)
+        # ADR 0123 point 17 with ADR 0131 point 4: the Service App check that counts for an
+        # organisation's guests, which the group form and the configuration package both read.
+        app.state.guest_checks = GuestChecks(
+            app.state.webex_connections, ReportStore(app.state.engine)
+        )
         # ADR 0131 point 8: Webhooks registreren also registers the contact center's address;
         # its service is made below, so it is read when the button is pressed.
         app.state.contact_center_connection_service = ContactCenterConnectionService(
