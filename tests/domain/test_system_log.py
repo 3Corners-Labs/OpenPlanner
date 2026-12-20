@@ -49,6 +49,7 @@ async def test_a_booking_event_lands_on_the_bookings_group(uow: InMemoryUnitOfWo
 async def test_an_event_about_an_organisation_lands_on_that_organisation(
     uow: InMemoryUnitOfWork,
 ) -> None:
+    uow.state.organisation_slugs[2] = "other"  # a real organisation that is not the group's
     await SystemLog(uow, FixedClock(NOW)).record(
         "wallboard.refusal_alert", Outcome.FAILURE, organisation_slug="demo", reason="network"
     )
