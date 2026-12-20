@@ -27,6 +27,7 @@ def test_every_topic_source_and_class_has_a_label() -> None:
 def test_every_production_problem_has_a_label() -> None:
     everything_wrong = Settings(
         environment="dev",
+        database_url="postgresql+asyncpg://openplanner:pw@db.example.nl/openplanner",
         simulator_enabled=True,
         tenancy_mode="shared",  # ADR 0138: refused in production while a step is open
         evaluation_signup_enabled=True,  # ADR 0137: a demo installation only

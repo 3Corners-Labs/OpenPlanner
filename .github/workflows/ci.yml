@@ -123,6 +123,39 @@ jobs:
       - name: pytest -m matrix
         run: make matrix
 
+  # ADR 0143 point 14: the write lock, the unit of work and the writers that select before they
+  # insert, against a real PostgreSQL server. The server is a service container; the tests
+  # skip without TEST_POSTGRESQL_URL, so the `python` job above runs them as skipped.
+  postgresql:
+    name: PostgreSQL contract and race tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only-password # not a secret: a throwaway database in this job
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      TEST_POSTGRESQL_URL: postgresql+asyncpg://postgres:ci-only-password@127.0.0.1:5432/postgres # gitleaks:allow
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: uv sync --locked
+      - name: pytest on PostgreSQL
+        run: >-
+          uv run pytest -q -p no:cacheprovider --no-cov
+          tests/postgresql tests/adapters/db/test_booking_lock_contract.py
+
   duplication:
     name: copy-paste detection
     runs-on: ubuntu-26.04
@@ -494,7 +527,7 @@ jobs:
   # annotation that nobody reads. Runs after every other job, also when one of them failed.
   deprecations:
     name: no deprecation warnings
-    needs: [python, matrix, duplication, dependencies, semgrep, gitleaks, container, e2e, upgrade-matrix]
+    needs: [python, matrix, postgresql, duplication, dependencies, semgrep, gitleaks, container, e2e, upgrade-matrix]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -507,6 +540,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The PostgreSQL job (ADR 0143) is no required check of its own: this required job
+      # carries it, so a red or skipped PostgreSQL job stops the merge queue.
+      - name: the PostgreSQL job passed
+        env:
+          POSTGRESQL_RESULT: ${{ needs.postgresql.result }}
+        run: test "$POSTGRESQL_RESULT" = success
       - name: deprecation annotations of this run
         env:
           GH_TOKEN: ${{ github.token }}

@@ -5,6 +5,7 @@ import itertools
 import pytest
 
 from app.domain.authorization import (
+    ADMIN_ONLY_PERMISSIONS,
     API_SCOPES,
     EVALUATION_WITHHELD,
     LEVELS,
@@ -13,6 +14,8 @@ from app.domain.authorization import (
     MATRIX,
     PII_PERMISSIONS,
     REACH,
+    READ_PERMISSIONS,
+    REQUIRES,
     ApiScope,
     ClientGrant,
     Decision,
@@ -103,6 +106,7 @@ def test_matrix_follows_handover_section_6() -> None:
         Permission.IDP_MAPPING_VIEW,  # ADR 0049
         Permission.IDP_MAPPING_MANAGE,  # ADR 0049
         Permission.IDENTITY_PROVIDERS_VIEW,  # ADR 0083
+        Permission.INTEGRATIONS_VIEW,  # ADR 0131 O2 (PO 2026-12-20): own connections, read only
         Permission.SOFTWARE_VIEW,  # PO 2026-12-19: the components, administrators only
     }
     assert MATRIX[Role.GROUP_ADMIN] == {
@@ -618,3 +622,23 @@ def test_a_target_reads_as_a_place() -> None:
     assert target_text(OWN_GROUP) == "demo/demo"
     assert target_text(OWN_ORG) == "demo"
     assert target_text(Target.everything()) == "everything"
+
+
+def test_the_organisation_admin_reads_its_own_integrations_but_cannot_change_them() -> None:
+    """ADR 0131 O2 (PO, 2026-12-20): ``integrations.view`` at the organisation level, read only."""
+    admin = ORG
+
+    assert decide(admin, Permission.INTEGRATIONS_VIEW, OWN_ORG).allowed
+    assert not decide(admin, Permission.INTEGRATIONS_VIEW, OTHER_ORG).allowed
+    assert not decide(admin, Permission.INTEGRATIONS_MANAGE, OWN_ORG).allowed  # still locked
+    assert LEVELS[Permission.INTEGRATIONS_VIEW] is Level.ORGANISATION
+    assert Permission.INTEGRATIONS_VIEW in READ_PERMISSIONS
+    assert Permission.INTEGRATIONS_VIEW not in LOCKED_PERMISSIONS
+
+
+def test_integrations_view_stays_with_the_administrators_and_the_superuser() -> None:
+    held = {role for role, granted in MATRIX.items() if Permission.INTEGRATIONS_VIEW in granted}
+
+    assert held == {Role.SUPERUSER, Role.ORG_ADMIN, Role.EVALUATION_ADMIN}
+    assert Permission.INTEGRATIONS_VIEW in ADMIN_ONLY_PERMISSIONS  # no copy of the auditor
+    assert REQUIRES[Permission.INTEGRATIONS_MANAGE] == {Permission.INTEGRATIONS_VIEW}
