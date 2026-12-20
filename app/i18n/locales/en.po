@@ -15971,7 +15971,7 @@ msgid "admin.provisioning.apply_disabled"
 msgstr "This installation makes nothing in a contact center: the switch CONTACT_CENTER_PROVISIONING_WRITE is off. The page only compares; set up the contact center by hand."
 
 msgid "admin.provisioning.apply_lead"
-msgstr "Apply makes the {count} missing objects with the prefix {prefix}, in the order of this page. It changes and deletes nothing that exists. Entry points come later, with their flow. The prefix is fixed afterwards."
+msgstr "Apply makes the {count} missing objects with the prefix {prefix}, in the order of this page. It changes and deletes nothing that exists. The prefix is fixed afterwards."
 
 msgid "admin.provisioning.apply"
 msgstr "Apply"
@@ -15987,6 +15987,57 @@ msgstr "Refused"
 
 msgid "admin.provisioning.outcome.blocked"
 msgstr "Skipped"
+
+msgid "admin.provisioning.outcome.removed"
+msgstr "Removed"
+
+msgid "admin.provisioning.outcome.gone"
+msgstr "Already gone"
+
+msgid "admin.provisioning.outcome.kept"
+msgstr "Left in place: its name no longer carries the prefix"
+
+msgid "admin.provisioning.remove_result"
+msgstr "Outcome of Remove"
+
+msgid "admin.provisioning.remove_title"
+msgstr "Remove"
+
+msgid "admin.provisioning.remove_lead"
+msgstr "Remove deletes the {count} objects OpenPlanner made with the prefix {prefix}, the last one made first. A flow is exported first and then offered as a download. What someone else made, or what now has a name without the prefix, stays. Type the prefix to confirm."
+
+msgid "admin.provisioning.remove_confirm"
+msgstr "Prefix"
+
+msgid "admin.provisioning.remove"
+msgstr "Remove"
+
+msgid "admin.provisioning.remove_disabled"
+msgstr "This installation deletes nothing from a contact center: the switch CONTACT_CENTER_PROVISIONING_WRITE is off. Delete the objects by hand in Control Hub."
+
+msgid "admin.provisioning.remove_stop.disabled"
+msgstr "Nothing was removed: this installation writes into no contact center."
+
+msgid "admin.provisioning.remove_stop.nothing"
+msgstr "Nothing was removed: OpenPlanner made nothing for this organisation."
+
+msgid "admin.provisioning.remove_stop.not_confirmed"
+msgstr "Nothing was removed: the prefix typed is not this organisation's."
+
+msgid "admin.provisioning.remove_stop.not_ready"
+msgstr "Nothing was removed: the contact center could not be read whole, or OpenPlanner cannot sign in to it. Try again; if it says Unknown, give the Service App cjp:config_read."
+
+msgid "admin.provisioning.remove_stop.failed"
+msgstr "The contact center refused an object, or a flow could not be exported; the objects after it were not tried. What is not removed yet stays recorded. Resolve the reason and choose Remove again."
+
+msgid "admin.provisioning.exports"
+msgstr "Exported flows"
+
+msgid "admin.provisioning.exports_hint"
+msgstr "Save these files now: OpenPlanner does not keep the export. Flow Designer imports a flow again."
+
+msgid "admin.provisioning.export_download"
+msgstr "Download {name} (JSON)"
 
 msgid "admin.provisioning.stop.disabled"
 msgstr "Nothing was made: this installation makes nothing in a contact center."

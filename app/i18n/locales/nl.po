@@ -15984,7 +15984,7 @@ msgid "admin.provisioning.apply_disabled"
 msgstr "Deze installatie maakt niets in een contactcenter: de schakelaar CONTACT_CENTER_PROVISIONING_WRITE staat uit. De pagina vergelijkt alleen; richt het contactcenter met de hand in."
 
 msgid "admin.provisioning.apply_lead"
-msgstr "Toepassen maakt de {count} ontbrekende objecten met de prefix {prefix}, in de volgorde van deze pagina. Het wijzigt en verwijdert niets dat er al staat. De ingangen (entry points) komen later, met hun flow. Daarna ligt de prefix vast."
+msgstr "Toepassen maakt de {count} ontbrekende objecten met de prefix {prefix}, in de volgorde van deze pagina. Het wijzigt en verwijdert niets dat er al staat. Daarna ligt de prefix vast."
 
 msgid "admin.provisioning.apply"
 msgstr "Toepassen"
@@ -16000,6 +16000,57 @@ msgstr "Geweigerd"
 
 msgid "admin.provisioning.outcome.blocked"
 msgstr "Overgeslagen"
+
+msgid "admin.provisioning.outcome.removed"
+msgstr "Verwijderd"
+
+msgid "admin.provisioning.outcome.gone"
+msgstr "Was al weg"
+
+msgid "admin.provisioning.outcome.kept"
+msgstr "Blijft staan: de naam draagt de prefix niet meer"
+
+msgid "admin.provisioning.remove_result"
+msgstr "Resultaat van Verwijderen"
+
+msgid "admin.provisioning.remove_title"
+msgstr "Verwijderen"
+
+msgid "admin.provisioning.remove_lead"
+msgstr "Verwijderen haalt de {count} objecten weg die OpenPlanner met de prefix {prefix} heeft gemaakt, het laatst gemaakte eerst. Een flow wordt eerst geëxporteerd en daarna als download aangeboden. Wat iemand anders maakte, of wat inmiddels een naam zonder de prefix heeft, blijft staan. Typ de prefix om te bevestigen."
+
+msgid "admin.provisioning.remove_confirm"
+msgstr "Prefix"
+
+msgid "admin.provisioning.remove"
+msgstr "Verwijderen"
+
+msgid "admin.provisioning.remove_disabled"
+msgstr "Deze installatie verwijdert niets uit een contactcenter: de schakelaar CONTACT_CENTER_PROVISIONING_WRITE staat uit. Verwijder de objecten met de hand in Control Hub."
+
+msgid "admin.provisioning.remove_stop.disabled"
+msgstr "Er is niets verwijderd: deze installatie schrijft niet in een contactcenter."
+
+msgid "admin.provisioning.remove_stop.nothing"
+msgstr "Er is niets verwijderd: OpenPlanner heeft voor deze organisatie niets gemaakt."
+
+msgid "admin.provisioning.remove_stop.not_confirmed"
+msgstr "Er is niets verwijderd: de getypte prefix is niet die van deze organisatie."
+
+msgid "admin.provisioning.remove_stop.not_ready"
+msgstr "Er is niets verwijderd: het contactcenter kon niet helemaal gelezen worden, of OpenPlanner kan er niet inloggen. Probeer het opnieuw; staat er Onbekend, geef de Service App dan cjp:config_read."
+
+msgid "admin.provisioning.remove_stop.failed"
+msgstr "Het contactcenter weigerde een object, of een flow kon niet worden geëxporteerd; de objecten erna zijn niet geprobeerd. Wat nog niet verwijderd is, blijft vastgelegd. Los de reden op en kies opnieuw Verwijderen."
+
+msgid "admin.provisioning.exports"
+msgstr "Geëxporteerde flows"
+
+msgid "admin.provisioning.exports_hint"
+msgstr "Bewaar deze bestanden nu: OpenPlanner bewaart de export niet. Met Flow Designer importeert u een flow weer."
+
+msgid "admin.provisioning.export_download"
+msgstr "{name} downloaden (JSON)"
 
 msgid "admin.provisioning.stop.disabled"
 msgstr "Er is niets gemaakt: deze installatie maakt niets in een contactcenter."

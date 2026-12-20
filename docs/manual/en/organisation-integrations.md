@@ -337,7 +337,7 @@ organisation's groups need in the contact center beside what is already there: s
 profile, site, teams, queues, channels, assets, flows and entry points. Opened, the page shows only what
 is needed. **Compare with the contact center** reads the contact center, with the organisation's
 own Service App, and shows for each object whether it is there. Comparing creates, changes and
-deletes nothing; **Apply** (below) makes what is missing.
+deletes nothing; **Apply** (below) makes what is missing and **Remove** deletes what OpenPlanner made.
 
 What OpenPlanner needs follows from its own data:
 
@@ -400,6 +400,29 @@ nothing and shows the new plan. When the contact center refuses an object, it st
 stays recorded, the contact center's reason is in the result, and an object that refers to
 something missing is skipped. Every object made or refused goes to the audit log, with its kind,
 name and the contact center's id. OpenPlanner renews an expired token itself, once per request.
+
+#### Remove
+
+Once OpenPlanner has made something here, the page shows **Remove**, if this installation writes
+(`CONTACT_CENTER_PROVISIONING_WRITE`). Type the prefix and choose **Remove**: OpenPlanner then
+deletes what it made and recorded with **Apply**, the last made first, so entry points, flows,
+assets, channels, queues, teams, site, multimedia profile and skills. Another prefix deletes
+nothing.
+
+An object is found by the contact center's id, not by its name. What someone else made, with the
+prefix too, stays. An object whose name no longer carries the prefix stays as well (*Left in
+place*) and stays recorded; give it its name back and the next Remove deletes it. An object that
+is already gone only has its record forgotten (*Already gone*).
+
+A flow is exported first. The outcome offers each exported flow as a download (JSON); save it at
+once, as OpenPlanner does not keep the export. Flow Designer imports a flow again. A flow that
+cannot be exported is not deleted.
+
+When the contact center refuses an object, a team that someone else's queue still uses, say, Remove
+stops: what came after it was not tried and stays recorded, and the reason is in the outcome. Every
+object removed, found gone or refused goes to the audit log, with its kind, name and the contact
+center's id. Once nothing is recorded, the prefix can be chosen on the card again. Remove never
+touches users or their assignments.
 
 ## What is recorded
 
