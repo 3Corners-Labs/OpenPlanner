@@ -1,0 +1,29 @@
+# The application's side of the test store (ADR 0134 step 2b): `web` and `worker` join the store's
+# network and mount the two token volumes read-only. Use it next to the base file and with the
+# profile that runs the store:
+#
+#   docker compose -f docker-compose.yml -f deploy/secret-store/compose.app.yml \
+#     --profile secret-store up -d
+#
+# What the application finds:
+#   /run/secret-store  SECRET_STORE_FILES_DIR (ADR 0134 point 4): `secret-store-token`, the read-only
+#                      token of the integration secrets, and `secret-store-ca.pem`, the CA of the
+#                      store's certificate. A store connection names these two by file name only.
+#   /run/key-service   `key-service-token`, the token that may only decrypt with the settings key
+#                      (ADR 0133 point 5; KEY_SERVICE_TOKEN_FILE). Outside the directory above, so
+#                      the portal's superuser cannot name it as the login of a connection.
+# The store is at https://172.31.240.34:8200 (the certificate names that address), never at a name.
+# Not part of the production shape: the production files are never overridden by this one.
+services:
+  web:
+    networks:
+      secret-store:
+    volumes:
+      - secret-store-files:/run/secret-store:ro
+      - secret-store-key-files:/run/key-service:ro
+  worker:
+    networks:
+      secret-store:
+    volumes:
+      - secret-store-files:/run/secret-store:ro
+      - secret-store-key-files:/run/key-service:ro

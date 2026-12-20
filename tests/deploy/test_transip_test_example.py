@@ -7,24 +7,19 @@ range admits everyone.
 """
 
 import ipaddress
-from pathlib import Path
-
-import yaml
 
 from app.domain.inbound_gate import MAX_BODY_BYTES
 from app.domain.public_address import INSTANCE_PATH
-from tests.deploy.helm_render import ROOT, documents, needs_helm, render
+from tests.deploy.helm_render import ROOT, documents, load_documents, needs_helm, render
 
 EXAMPLE = ROOT / "deploy" / "kubernetes" / "transip-test"
 MIDDLEWARES = "traefik.ingress.kubernetes.io/router.middlewares"
 
 
-def _load(path: Path) -> list[dict]:  # type: ignore[type-arg]
-    return [d for d in yaml.safe_load_all(path.read_text()) if d]
-
-
 def _manifests(kind: str) -> list[dict]:  # type: ignore[type-arg]
-    found = [d for path in sorted((EXAMPLE / "manifests").glob("*.yaml")) for d in _load(path)]
+    found = [
+        d for path in sorted((EXAMPLE / "manifests").glob("*.yaml")) for d in load_documents(path)
+    ]
     return [d for d in found if d["kind"] == kind]
 
 
@@ -113,12 +108,12 @@ def test_machine_paths_over_plain_http_are_refused_not_redirected() -> None:
         for r in allow["sourceRange"]
     )
     # The redirect is the lowest router on port 80, so this route and the ACME challenge win.
-    (values,) = _load(EXAMPLE / "values" / "traefik.yaml")
+    (values,) = load_documents(EXAMPLE / "values" / "traefik.yaml")
     assert values["ports"]["web"]["http"]["redirections"]["entryPoint"]["priority"] == 1
 
 
 def test_the_controller_keeps_no_access_log_and_trusts_the_load_balancer_alone() -> None:
-    (values,) = _load(EXAMPLE / "values" / "traefik.yaml")
+    (values,) = load_documents(EXAMPLE / "values" / "traefik.yaml")
     assert values["accessLog"]["enabled"] is False
     for port in ("web", "websecure"):
         trusted = values["ports"][port]["proxyProtocol"]["trustedIPs"]

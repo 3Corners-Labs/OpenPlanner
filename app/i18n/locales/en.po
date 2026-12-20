@@ -13255,7 +13255,7 @@ msgid "admin.capacity.lead"
 msgstr "A capacity pool is the time that flows draw on, with the skills every counted member of staff of the pool holds."
 
 msgid "admin.capacity.count_warning"
-msgstr "Mind the counting. A pool promises that every counted member of staff has all of the pool's skills. Do not count the same person in two pools at the same time: the portal cannot check that for you yet."
+msgstr "Mind the counting. A pool promises that every counted member of staff has all of the pool's skills. Do not count the same person in two pools, or in a pool and in a service's own staffing, at the same time: the portal cannot check that for you."
 
 msgid "admin.capacity.count"
 msgstr "Capacity pools ({count})"
@@ -14258,6 +14258,33 @@ msgstr "Existing appointments stay; nothing is moved or cancelled. Adjust the st
 
 msgid "admin.pool_staffing.shortfall_row"
 msgstr "{when}: {units} staffed, {load} places held"
+
+msgid "admin.pool_staffing.shortfall_holders"
+msgstr "Held by {holders}."
+
+msgid "admin.pool_staffing.holder_item"
+msgstr "{service}: {count}"
+
+msgid "admin.pool_staffing.holder_without_appointment"
+msgstr "work without an appointment"
+
+msgid "admin.pool_staffing.holder_unknown"
+msgstr "a service that is no longer in use"
+
+msgid "admin.pool_staffing.double_count_notice"
+msgstr "A pool counts people, not names. If you count someone here and also in a service's own staffing or in another pool, OpenPlanner plans for two people where there is one."
+
+msgid "admin.pool_staffing.overlap_heading"
+msgstr "Own staffing of services on this pool"
+
+msgid "admin.pool_staffing.overlap_lead"
+msgstr "Services with a flow on this pool that also have weekly staffing of their own at the same time as the pool. The portal cannot tell whether the same people are counted twice; check these hours."
+
+msgid "admin.pool_staffing.overlap_row"
+msgstr "{service} also has its own staffing on {weekday} {opens}–{closes}."
+
+msgid "admin.pool_staffing.overlap_none"
+msgstr "No service with a flow on this pool has weekly staffing of its own at the same time as the pool."
 
 msgid "admin.pool_staffing.shortfall_more"
 msgstr "And {count} more."
