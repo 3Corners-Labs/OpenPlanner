@@ -150,3 +150,16 @@ async def test_the_last_flush_follows_a_stop_that_came_during_one() -> None:
     await task
 
     assert len(flushes) >= 2
+
+
+async def test_cancelling_the_loop_still_writes_the_last_counts() -> None:
+    service, recorder, _ = make()
+    task = asyncio.ensure_future(service.run(asyncio.Event(), lambda _: None))
+    await asyncio.sleep(0.01)
+    recorder.record(wait_seconds=0.0, held_seconds=0.02, busy=False)
+
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert (await service.summary()).writes == 1

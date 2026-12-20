@@ -2557,6 +2557,7 @@ async def locked_session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
     started: float | None = None
     waited = 0.0
     busy = False
+    began = False
     try:
         async with engine.connect() as raw:
             started = perf_counter()  # the pool's delay is not the lock's
@@ -2566,6 +2567,7 @@ async def locked_session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
             async with AsyncSession(bind=connection, expire_on_commit=False) as session:
                 try:
                     async with session.begin():
+                        began = True
                         yield session
                 except OperationalError as exc:
                     if _is_lock_timeout(exc):
@@ -2575,7 +2577,7 @@ async def locked_session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
                 finally:
                     waited = float(info.get(LOCK_WAIT_INFO, 0.0))
     finally:
-        if started is not None:
+        if started is not None and (began or busy):  # a failed start never held the lock
             total = perf_counter() - started
             RECORDER.record(
                 wait_seconds=total if busy else waited,

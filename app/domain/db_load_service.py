@@ -91,11 +91,13 @@ class LoadService:
         A failed flush goes to ``on_error`` and the loop goes on: measurements never stop a
         process.
         """
-        while not stop.is_set():
-            with suppress(TimeoutError):
-                await asyncio.wait_for(stop.wait(), FLUSH_EVERY.total_seconds())
+        try:
+            while not stop.is_set():
+                with suppress(TimeoutError):
+                    await asyncio.wait_for(stop.wait(), FLUSH_EVERY.total_seconds())
+                await self._flush_reporting(on_error)
+        finally:  # a stop, or the task being cancelled: write what came in meanwhile
             await self._flush_reporting(on_error)
-        await self._flush_reporting(on_error)  # whatever came in while the last one ran
 
     async def _flush_reporting(self, on_error: Callable[[Exception], None]) -> None:
         """Flush once; hand a failure to ``on_error``, and let neither it nor that raise."""

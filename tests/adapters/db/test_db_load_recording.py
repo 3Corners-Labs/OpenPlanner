@@ -6,7 +6,8 @@ from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.adapters.db.engine import create_engine
 from app.adapters.db.uow import SqlUnitOfWork, locked_session
@@ -92,3 +93,17 @@ async def test_a_failing_transaction_is_still_recorded(engine: AsyncEngine) -> N
 
     [cell] = RECORDER.drain("web")
     assert (cell.writes, cell.busy) == (1, 0)
+
+
+async def test_a_start_that_fails_never_held_the_lock(
+    engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(self: AsyncSession) -> None:
+        raise OperationalError("BEGIN", {}, Exception("disk I/O error"))
+
+    monkeypatch.setattr(AsyncSession, "begin", refuse)
+
+    with pytest.raises(OperationalError):
+        await _write(engine)
+
+    assert RECORDER.drain("web") == []
