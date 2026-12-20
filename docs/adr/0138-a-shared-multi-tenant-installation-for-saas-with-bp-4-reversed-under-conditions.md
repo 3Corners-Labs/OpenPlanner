@@ -4,7 +4,8 @@ Status: accepted (2026-12-20), requested by the product owner, who decided every
 the conversation of 2026-12-20, each as recommended. Partly built: steps 0 and 1 (the switches
 `TENANCY_MODE` and `HOSTING_COUNTRY`, the refusal of `shared` in production while a step is
 open, the installer's option `--tenancy`, the threat model and the data flow) in the pull
-request that adds this ADR (#1052); the rest is planned (see *Build
+request that adds this ADR (#1052); step 2 (the tenant context and the second lock, the
+isolation sweeps in the merge queue) in #1113; the rest is planned (see *Build
 status*). Reverses the threat model's BP-4 (one installation per data controller) for an
 installation in shared mode. Amends ADR 0014 and ADR 0039 (the superuser holds no permission
 that shows personal data in shared mode), ADR 0032 point 11 (no installation contact center in
@@ -263,7 +264,7 @@ Each setting arrives with the step that reads it.
 |---|---|---|---|
 | 0 | ADR accepted, every point decided by the product owner | #1052 | merged |
 | 1 | `app/domain/tenancy.py` (`TenancyMode`, `OPEN_STEPS`, the member states of the EU); `TENANCY_MODE` and `HOSTING_COUNTRY` (class B) in `app/config.py` and the settings registry; the refusal in production with `tenancy_shared_unfinished` and `tenancy_hosting_country` and their lines on *System status* (nl, en); `--tenancy` in the installer (point 4) and `docs/install.md`; `.env.example`; `docs/settings.md`; the shared-mode paragraph, criterion 1 and the abuse case in `docs/threat-model.md`; *Controller and processor* in `docs/dataflow.md`. In the same PR as this ADR | #1052 | merged |
-| 2 | The tenant context and the second lock in the SQL adapter (point 6); the isolation sweeps in the merge queue for every PR (point 7) | | planned |
+| 2 | The tenant context and the second lock in the SQL adapter (point 6): `app/domain/tenant_context.py`, `app/adapters/db/tenant_lock.py`, `app/adapters/tenant_audit.py`, the context at every edge (request, job, worker round, admin and API authorisation), `tenant_boundary` answered as not found, the events `tenancy.boundary` and `tenancy.audit_failed`; the isolation sweeps in the merge queue for every PR (point 7), already so in `ci.yml` and now held by `tests/test_isolation_sweeps.py` | #1113 | merged |
 | 3 | The reduced superuser row in shared mode and support access (points 11, 12): matrix, grant record and migration, the tenant's screen, audit, `docs/authorization.md`, the manual | | planned |
 | 4 | Integrations (points 9, 10): the refusals `tenancy_contact_center_installation` and `tenancy_evaluation_signup`, the platform-service labels on *Koppelingen*, the agreement URLs and `tenancy_agreement_missing` | | planned |
 | 5 | The four states on the organisation (point 18), migration and transitions, reusing ADR 0137's suspension; the recorded mode and `tenancy_single_with_tenants` (point 5) | | planned |

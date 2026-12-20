@@ -705,6 +705,18 @@ Listings never ask "may I see this row?" one by one: the matrix turns the permis
 `Scope`, and the SQL adapter filters with it. A test checks exhaustively that the scope and the
 single decision never disagree.
 
+Behind the filter sits a second lock (ADR 0138 point 6), independent of it. Every request and
+job carries a tenant context (`app/domain/tenant_context.py`): unbound at the edge, narrowed to
+the principal's organisations after an allowed decision, *platform* for the superuser and the
+worker's housekeeping. Three SQLAlchemy events in `app/adapters/db/tenant_lock.py` check every
+row a select returns, an update or delete touches and an insert or flush writes, through each
+table's link to its organisation (derived from the metadata). A row of another organisation
+stops the statement with `tenant_boundary`, answered as not found; the edge then writes the
+security event `tenancy.boundary` (`app/adapters/tenant_audit.py`). Reads that cross
+organisations by design (the process-wide caches, the configuration document, the reference
+checks that refuse another organisation's skill or pool) declare themselves with
+`platform_work()`.
+
 A change (WP7b) adds two steps to the authorised request: the route needs a login of at most
 60 minutes (ADR 0015), and `PlanningService` authorises again before it validates the whole
 schedule, writes and audits in one locked transaction.
