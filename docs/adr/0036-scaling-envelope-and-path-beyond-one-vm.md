@@ -77,3 +77,13 @@ change:
 Point 5 has no step here: it is not decided by this ADR. The step beyond one VM (an external
 database and more than one `web`, backlog SC-6) is its own ADR, written when a trigger of point 2
 holds; the product owner expects that on 2026-12-19.
+
+## Consequences
+
+- The decision of 2026-10-23 stands; this ADR explains its limits and gives reviewers a
+  concrete answer to "does it scale?".
+- The three seams cost little and are testable now: the contract test for the write lock runs
+  against the SQL unit of work and the in-memory fake alike.
+- A client with a hard high-availability requirement today cannot be served by this shape; the
+  answer is to take the step in point 5 first, not to stretch one VM.
+- `docs/runbook.md` gets the triggers and where to read the measurements.
