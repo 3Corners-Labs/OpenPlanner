@@ -4,7 +4,9 @@ For one group it walks the chain a call depends on and turns every link into a `
 
     webex     a probe meeting is scheduled for the host exactly as a booking would schedule
               one (same adapter, same body: licence, scope, host, time zone and options in one
-              go) and deleted at once (ADR 0065); a refusal carries Webex's reason. For a group
+              go) and deleted at once (ADR 0065); a refusal carries Webex's reason, and after a
+              401 or 403, which Webex words the same for every cause, up to three reads tell
+              whether the Service App, its write scope or the host is refused. For a group
               that opens the web app (ADR 0075) the probe's link is visited once, anonymously,
               before it is deleted: Webex must carry ``launchApp=true`` through its redirect.
               Then a second probe with the trial call's options (entry before the host, ADR
@@ -90,6 +92,7 @@ from app.domain.ports import (
     RequestRecord,
 )
 from app.domain.scheduling import Group, JoinClient
+from app.domain.scheduling_refusal import RefusalCause
 from app.domain.webex_connection import meeting_hosts
 
 PROBE_TITLE = "OpenPlanner controle"
@@ -109,6 +112,15 @@ PROBE_TIMEOUT = timedelta(seconds=60)
 """Default wait for the probe's events (``integration_probe_timeout_seconds``)."""
 
 Sleep = Callable[[float], Awaitable[None]]
+
+
+def refusal_finding(cause: RefusalCause) -> str:
+    """Return the finding for a cause of a refused probe meeting (``scheduling_refusal``).
+
+    ``webex.refused.<cause>``; a cause that stayed unknown keeps the general
+    ``webex.host_refused``. ``app.web.check_labels`` has a text for each, which a test checks.
+    """
+    return "webex.host_refused" if cause is RefusalCause.UNKNOWN else f"webex.refused.{cause}"
 
 
 @dataclass(frozen=True)
@@ -285,22 +297,41 @@ class PlatformChecker:
         try:
             probe = await meetings.create_meeting(request)
         except IntegrationError as error:
-            if error.code == "rejected_404":
-                code = "webex.host_unknown"
-            elif error.code in ("rejected_403", "unauthorized"):
-                code = "webex.host_refused"
-            elif error.code.startswith("rejected_") or error.code == "unexpected_response":
-                code = "webex.schedule_refused"
-            else:
-                code = "webex.unreachable"
-            params = (("host", host), ("error", error.code), ("reason", error.reason or "-"))
-            return [Finding(CheckArea.WEBEX, code, CheckStatus.FAIL, params)], None
+            return [await self._refused_probe(meetings, host, error)], None
         findings = [Finding(CheckArea.WEBEX, "webex.host_ok", CheckStatus.OK, (("host", host),))]
         findings += await self._browser_link(group, probe.link)
         findings += await self._delete_probe(meetings, probe.id, host, "webex.probe_left")
         if group.trial_call_enabled:
             findings += await self._trial_probe(meetings, group, host, start)
         return findings, probe.link
+
+    async def _refused_probe(
+        self, meetings: WebexMeetings, host: str, error: IntegrationError
+    ) -> Finding:
+        """Return the finding for a probe meeting that was not scheduled.
+
+        Webex's 401 and 403 say the same for a missing scope, a missing authorisation and a host
+        it may not act for, so after one of them the adapter's reads work out which it is
+        (``scheduling_refusal``) and the finding names that cause. A cause that stays unknown
+        keeps the general finding.
+        """
+        params: tuple[tuple[str, str], ...] = (
+            ("host", host),
+            ("error", error.code),
+            ("reason", error.reason or "-"),
+        )
+        if error.code == "rejected_404":
+            code = "webex.host_unknown"
+        elif error.code in ("rejected_403", "unauthorized"):
+            refusal = await meetings.scheduling_refusal(host)
+            code = refusal_finding(refusal.cause)
+            if refusal.sites:
+                params += (("sites", ", ".join(refusal.sites)),)
+        elif error.code.startswith("rejected_") or error.code == "unexpected_response":
+            code = "webex.schedule_refused"
+        else:
+            code = "webex.unreachable"
+        return Finding(CheckArea.WEBEX, code, CheckStatus.FAIL, params)
 
     async def _guest(self, group: Group, meetings: WebexMeetings | None) -> list[Finding]:
         """Mint the one fixed guest of the checks for a group that uses the call page (point 17).

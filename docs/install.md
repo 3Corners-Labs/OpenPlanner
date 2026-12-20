@@ -106,7 +106,8 @@ otherwise win over the one in `.env`, removes the `/idp` route from `proxy.env` 
 In `production` Keycloak runs in production mode (`start`, not `start-dev`) on its own
 PostgreSQL container `idp-db` (the application's database stays SQLite), the second factor is
 required (`ADMIN_MFA_REQUIRED=true`), and the volumes `idp-data` and `idp-db-data` belong in the
-backup (runbook, *Bundled identity provider*). A production host that already has a login of
+backup (runbook, *Bundled identity provider*); the updater keeps a dump of `idp-db` with every
+rollback copy and puts it back with a rollback (ADR 0106 step 5c). A production host that already has a login of
 its own in `.env` (or names one in the environment of the run) stays on `own`; `--idp bundled`
 moves it, and the users are re-invited. Without the HTTPS proxy the bundled provider answers on the
 host only (`127.0.0.1:8080`): logging in from another machine needs `--tls-domain`. The choice is

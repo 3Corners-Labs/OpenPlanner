@@ -380,3 +380,20 @@ async def test_the_failure_state_has_a_sentence_for_a_call_that_was_lost_and_for
     for kind, sentence in sentences.items():
         assert re.search(rf'data-call-failure="{kind}"[^>]*>{re.escape(sentence)}<', failed.raw)
     assert [b.text for b in failed.buttons()] == ["Try again"]
+
+
+async def test_no_picture_is_a_stop_of_the_tab_key(call_settings: Settings) -> None:
+    """Firefox makes a video focusable; a picture is nothing to operate, so none is a tab stop.
+
+    Found by the keyboard gate of ADR 0123 step 8a: Tab from the lobby's heading stopped on the
+    participant's own picture and stayed there.
+    """
+    async with embedded_app_client(
+        call_settings.model_copy(update=_ALWAYS), FixedClock(NOW)
+    ) as client:
+        base = await open_link(client, await booked(client))
+        raw = (await client.get(f"{base}/call")).text
+
+    videos = re.findall(r"<video\b[^>]*>", raw)
+    assert len(videos) >= 3
+    assert all('tabindex="-1"' in video for video in videos), videos
