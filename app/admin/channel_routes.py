@@ -191,10 +191,9 @@ def _smtp_fields(form: FormData, stored: ChannelSettings | None, _: BoundGettext
         secret_field(
             "smtp_credential",
             _("admin.channels.smtp_password"),
-            _("admin.channels.secret_hint_set")
-            if stored and stored.secret_set
-            else _("admin.channels.smtp_password_hint"),
+            _("admin.channels.smtp_password_hint"),
             form,
+            is_set=bool(stored and stored.secret_set),
             required=False,
         ),
         Field(
@@ -264,11 +263,10 @@ def _sms_fields(form: FormData, stored: ChannelSettings | None, _: BoundGettext)
         secret_field(
             "sms_api_key",
             _("admin.channels.sms_api_key"),
-            _("admin.channels.secret_hint_set")
-            if stored and stored.secret_set
-            else _("admin.channels.sms_api_key_hint"),
+            _("admin.channels.sms_api_key_hint"),
             form,
-            required=not (stored and stored.secret_set),
+            is_set=bool(stored and stored.secret_set),
+            required=True,
         ),
         Field(
             "sms_sender_id",

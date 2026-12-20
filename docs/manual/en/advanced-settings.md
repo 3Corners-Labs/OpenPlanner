@@ -4,7 +4,7 @@ This screen shows how the installation is configured and where each value comes 
 with **Advanced settings** in the menu. The superuser and the Compliance and privacy role can
 view it. The superuser can change some of the settings; the auditor only reads.
 
-Secret values, such as passwords and keys, are never shown: only whether they are set.
+Secret values, such as passwords and keys, are never shown: only whether they are set. A stored secret shows **Set** with a **Replace** disclosure; a missing one shows **Not set** and the input.
 
 The screen has three tabs under its title:
 

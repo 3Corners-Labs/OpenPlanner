@@ -34,15 +34,26 @@ def value_of(form: FormData, name: str, stored: object) -> str:
     return "" if stored is None else str(stored)
 
 
-def secret_field(name: str, label: str, hint: str, form: FormData, required: bool) -> Field:
-    """Return a write-only secret input: always empty, never echoed back."""
+def secret_field(
+    name: str, label: str, hint: str, form: FormData, *, is_set: bool, required: bool
+) -> Field:
+    """Return a write-only secret input (ADR 0133 point 1): never echoed back.
+
+    Args:
+        name: Input name and id.
+        label: Visible label.
+        hint: What the secret is for; the state ("set" or "not set") is the field's own.
+        form: The submitted form, for an error of this field.
+        is_set: Whether a secret is stored. Then the input waits behind *Replace*.
+        required: Whether a secret is needed; never when one is stored (a blank keeps it).
+    """
     return Field(
         name,
         label,
-        "password",
+        "secret",
         "",
         hint=hint,
         error=form.error_for(name),
-        required=required,
-        attributes={"autocomplete": "new-password", "spellcheck": "false"},
+        required=required and not is_set,
+        secret_set=is_set,
     )

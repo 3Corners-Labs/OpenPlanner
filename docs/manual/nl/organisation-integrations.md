@@ -4,7 +4,7 @@ Op dit scherm legt de superuser elke koppeling van een organisatie met een ander
 mailserver (SMTP) voor e-mail, de sms-gateway voor sms, de eigen Webex-verbinding, het eigen
 contactcenter en de meldingen aan het team. U opent het via **Organisaties → organisatie → Overzicht → Koppelingen**; het oude adres
 van het scherm **Kanalen** leidt hierheen. Wachtwoorden en API-sleutels zijn alleen te schrijven:
-het veld is altijd leeg, en een leeg veld laat het opgeslagen geheim staan (ADR 0022). Een
+een opgeslagen geheim staat als **Ingesteld** op het scherm, met een uitklapper **Vervangen** die het invoerveld opent; een geheim dat nog ontbreekt toont **Niet ingesteld** en het veld meteen (ADR 0022, ADR 0133). Een
 wachtwoord wordt opgeslagen precies zoals u het typt, met spaties aan het begin of eind. Een
 API-sleutel gaat in een HTTP-header mee: alleen de letters A–Z, cijfers en leestekens, zonder spatie
 aan het begin of eind; het scherm weigert een andere sleutel met een melding bij het veld. De
@@ -108,7 +108,7 @@ de **Client secret** en het **Refresh token** dat de beheerder van de Webex-orga
 die de Service App goedkeurde. De **Webex API-host** is alleen nodig voor een andere host dan de
 openbare: alleen `https://` met een hostnaam, zonder pad; een host op deze server of in een intern
 netwerk weigert het portaal. Een nieuwe verbinding vraagt beide geheimen. De geheimen worden
-versleuteld bewaard en nooit meer getoond; een leeg veld laat het opgeslagen geheim staan. Wijzigt
+versleuteld bewaard en nooit meer getoond; de uitklapper **Vervangen** opent het veld voor een nieuw geheim, en wie niets invult, laat het opgeslagen geheim staan. Wijzigt
 u de client ID of de host, dan is dat een andere Service App: vul dan beide geheimen opnieuw in.
 Het portaal stuurt de bewaarde geheimen nooit naar een andere Service App of host.
 
@@ -164,7 +164,7 @@ dat een andere omgeving (tenant) is dan die van de installatie. Kies het **Platf
 **API-adres** van uw regio in (alleen https), de **Client-ID** van de Service App en het
 **Clientgeheim**. Het **Refresh-token** is het token dat de Service App kreeg toen de beheerder
 van uw omgeving haar toestemming gaf. De geheimen worden versleuteld bewaard en nooit meer
-getoond; een leeg veld laat het bewaarde geheim staan.
+getoond; **Vervangen** opent het veld voor een nieuw geheim, en zonder invoer blijft het bewaarde geheim staan.
 
 Na het opslaan ziet u het **Webhookadres** van deze organisatie. Het contactcenter meldt daar de
 status van taken. OpenPlanner controleert elke melding met een geheim dat de server zelf maakt;

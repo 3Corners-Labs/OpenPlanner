@@ -11,8 +11,61 @@
     {%- if f.described_by %} aria-describedby="{{ f.described_by }}"{% endif %}>
 {%- endmacro %}
 
+{#- A write-only secret (ADR 0133 point 1): its state as written words, and the input only where
+    it is needed. A stored secret shows "set" and the input waits behind a native disclosure
+    (no script needed); a missing one shows "not set" and the input open. Never a value. -#}
+{% macro secret_state(is_set) -%}
+<p class="secret__state">
+  {%- if is_set %}<span class="chip chip--success">{{ _("form.secret.set") }}</span> <span class="muted">{{ _("form.secret.set_note") }}</span>
+  {%- else %}<span class="chip">{{ _("form.secret.not_set") }}</span>{% endif -%}
+</p>
+{%- endmacro %}
+
+{% macro secret_control(id, name, label, is_set, described="", refused=false, required=false) -%}
+{{ secret_state(is_set) }}
+{%- if is_set %}
+<details class="secret__replace"{% if refused %} open{% endif %}>
+  <summary>{{ _("form.secret.replace") }}<span class="visually-hidden"> {{ label }}</span></summary>
+  <label for="{{ id }}" class="secret__label">{{ _("form.secret.new", label=label) }}</label>
+  {{ secret_input(id, name, described, refused, false) }}
+</details>
+{%- else %}
+{{ secret_input(id, name, described, refused, required) }}
+{%- endif %}
+{%- endmacro %}
+
+{% macro secret_input(id, name, described, invalid, required) -%}
+<input id="{{ id }}" name="{{ name }}" type="password" value="" autocomplete="new-password" spellcheck="false"
+  {%- if required %} required{% endif %}
+  {%- if invalid %} aria-invalid="true"{% endif %}
+  {%- if described %} aria-describedby="{{ described }}"{% endif %}>
+{%- endmacro %}
+
 {#- One accessible input: visible label, hint and error linked with aria-describedby. -#}
 {% macro field(f) -%}
+{%- if f.kind == "secret" %}{{ secret_field(f) }}{% else %}{{ plain_field(f) }}{% endif -%}
+{%- endmacro %}
+
+{#- A secret input of a card form: its name, the state, then the hint. -#}
+{% macro secret_field(f) -%}
+<div class="field{% if f.error %} field--error{% endif %}">
+  {%- if f.secret_set %}
+  <span class="field__label">{{ f.label }}</span>
+  {%- else %}
+  <label for="{{ f.name }}">{{ f.label }}
+    {%- if not f.required %} <span class="optional">{{ _("form.optional") }}</span>{% endif %}</label>
+  {%- endif %}
+  {{ secret_control(f.name, f.name, f.label, f.secret_set, f.described_by, f.error is not none, f.required) }}
+  {%- if f.hint %}
+  <p class="hint" id="{{ f.name }}-hint">{{ f.hint }}</p>
+  {%- endif %}
+  {%- if f.error %}
+  {{ error_message(f.error, f.name ~ "-error") }}
+  {%- endif %}
+</div>
+{%- endmacro %}
+
+{% macro plain_field(f) -%}
 <div class="field{% if f.kind == "textarea" %} field--wide{% endif %}{% if f.error %} field--error{% endif %}">
   <label for="{{ f.name }}">{{ f.label }}
     {%- if f.kind == "time" %} <span class="field__format">{{ _("form.time_format") }}</span>
