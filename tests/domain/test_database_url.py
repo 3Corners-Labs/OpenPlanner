@@ -57,3 +57,19 @@ def test_the_url_may_not_choose_tls_for_itself() -> None:
     assert tls_parameters(REMOTE + "?ssl=disable&application_name=x") == ["ssl"]
     assert tls_parameters(REMOTE + "?sslmode=require") == ["sslmode"]
     assert tls_parameters(REMOTE) == []
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "postgresql+asyncpg://u:p@localhost:5432,db.example.nl:5432/db",
+        "postgresql+asyncpg://u:p@127.0.0.1/db?host=db.example.nl",
+        "postgresql+asyncpg://u:p@[::1]:5432,[2001:db8::1]:5432/db",
+    ],
+)
+def test_a_second_remote_host_makes_the_database_not_local(url: str) -> None:
+    assert not is_local(url)
+
+
+def test_an_ipv6_loopback_with_a_port_is_local() -> None:
+    assert is_local("postgresql+asyncpg://u:p@[::1]:5432/db")

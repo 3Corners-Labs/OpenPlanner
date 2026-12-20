@@ -3,7 +3,7 @@
 SQLite takes its write lock with ``BEGIN IMMEDIATE`` (``app.adapters.db.engine``). PostgreSQL has no
 such thing, so every writer takes one advisory lock for the length of its transaction. Writers stay
 serialised database-wide, whatever process or host they run on, and the many select-then-insert
-pre-checks that rely on that keep working. The same statement sets the transaction's limits.
+pre-checks that rely on that keep working. The transaction's limits are set first.
 """
 
 from time import perf_counter
@@ -45,6 +45,9 @@ async def apply_limits(session: AsyncSession) -> None:
     Writers and readers alike, so a change in the portal reaches both at once.
     """
     limits = database_limits()
+    # A wait for the lock never outlasts the statement limit, so the busy refusal (55P03) comes
+    # first and is not hidden behind a cancelled statement (57014).
+    lock_ms = min(limits.lock_timeout_ms, limits.statement_timeout_s * 1000)
     await session.execute(
         text(
             "SELECT set_config('lock_timeout', :lock, true), "
@@ -52,7 +55,7 @@ async def apply_limits(session: AsyncSession) -> None:
             "set_config('idle_in_transaction_session_timeout', :idle, true)"
         ),
         {
-            "lock": str(limits.lock_timeout_ms),
+            "lock": str(lock_ms),
             "statement": str(limits.statement_timeout_s * 1000),
             "idle": str(limits.idle_in_transaction_timeout_s * 1000),
         },

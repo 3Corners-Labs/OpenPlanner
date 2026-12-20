@@ -502,6 +502,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The PostgreSQL job (ADR 0141) is no required check of its own: this required job
+      # carries it, so a red or skipped PostgreSQL job stops the merge queue.
+      - name: the PostgreSQL job passed
+        env:
+          POSTGRESQL_RESULT: ${{ needs.postgresql.result }}
+        run: test "$POSTGRESQL_RESULT" = success
       - name: deprecation annotations of this run
         env:
           GH_TOKEN: ${{ github.token }}

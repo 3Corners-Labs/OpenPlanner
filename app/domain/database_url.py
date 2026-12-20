@@ -43,13 +43,31 @@ def dialect(url: str) -> str:
     return _split(url).scheme.partition("+")[0]
 
 
+def _bare(hostport: str) -> str:
+    """Return the host of ``host``, ``host:port`` or ``[ipv6]:port``, lower case."""
+    if hostport.startswith("["):
+        return hostport[1:].partition("]")[0].lower()
+    return hostport.partition(":")[0].lower()
+
+
+def _hosts(parts: SplitResult) -> list[str]:
+    """Return every host the URL names: those of the netloc (comma separated) and ``host=``."""
+    _, _, hostport = parts.netloc.rpartition("@")
+    named = [_bare(h) for h in hostport.split(",") if h]
+    for value in _query(parts).get("host", []):
+        named.extend(h for h in value.split(",") if h)
+    return named
+
+
 def is_local(url: str) -> bool:
-    """Return whether the database is on this machine (no TLS needed)."""
-    parts = _split(url)
-    if (parts.hostname or "").lower() in LOCAL_HOSTS:
-        return True
-    # A Unix socket is given as ``?host=/var/run/postgresql`` and has no network hop.
-    return any(value.startswith("/") for value in _query(parts).get("host", []))
+    """Return whether every host of the database is on this machine (no TLS needed).
+
+    A URL that names several hosts, or a ``host=`` next to the one in the netloc, is local only
+    when each of them is, so a second remote host cannot be reached without TLS.
+    """
+    hosts = _hosts(_split(url))
+    # A Unix socket is given as ``host=/var/run/postgresql`` and has no network hop.
+    return bool(hosts) and all(h in LOCAL_HOSTS or h.startswith("/") for h in hosts)
 
 
 def _query(parts: SplitResult) -> dict[str, list[str]]:
