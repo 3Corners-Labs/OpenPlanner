@@ -5,8 +5,9 @@
  * placed by the end-to-end stack): connecting, the lobby, the call, the call with the chat, the
  * failure, left and ended.
  *
- * For each state: nothing scrolls sideways at 320 px (WCAG 1.4.10, also 400 % zoom on 1280 px) and
- * axe finds nothing; with forced colours and reduced motion axe finds nothing; every visible control
+ * For each state: nothing scrolls sideways at 320 px and axe finds nothing (WCAG 1.4.10: 320 CSS
+ * pixels is what 400 % zoom leaves of a 1280 px window, so one width covers both, as in
+ * islands.spec.ts); with forced colours and reduced motion axe finds nothing; every visible control
  * of the state is reached with Tab alone and focus is never lost; and from the first load to the
  * state no script is refused by the call page's content security policy and the page throws nothing.
  * "Scripts off" does not apply here: these states exist only with the page's scripts.
@@ -122,18 +123,28 @@ for (const reach of STATES) {
     test('forced colours and reduced motion: no violations', async ({ browser, browserName }) => {
       test.skip(browserName !== 'chromium', 'forced colours are emulated in Chromium');
       const context = await browser.newContext({ locale: 'en-US', forcedColors: 'active', reducedMotion: 'reduce' });
-      const page = await context.newPage();
-      await reachState(page, reach);
-      expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
-      await expectNoAxeViolations(page);
-      await context.close();
+      try {
+        const page = await context.newPage();
+        await reachState(page, reach);
+        expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
+        await expectNoAxeViolations(page);
+      } finally {
+        await context.close();
+      }
     });
 
     test('keyboard: Tab reaches every visible control of the state and focus is never lost', async ({ page }) => {
       await reachState(page, reach);
+      // The page moves focus to the new state's heading: it is never left on the document.
+      await expect(heading(page, reach.heading)).toBeFocused();
       const wanted = await visibleControls(page);
       expect(wanted.length).toBeGreaterThan(0);
       const seen = new Set<string>();
+      // Past the last control focus goes to the browser's own controls (the document has it then)
+      // and comes back at the top: that is one way round. More than one run on the document
+      // before every control was reached means focus was lost in the page.
+      let outside = 0;
+      let wasOutside = false;
       for (let i = 0; i < 120 && wanted.some((w) => !seen.has(w)); i += 1) {
         await page.keyboard.press('Tab');
         const id = await page.evaluate(() => {
@@ -141,10 +152,16 @@ for (const reach of STATES) {
           if (!el || el === document.body) return '';
           return `${el.tagName}|${el.getAttribute('href') ?? el.id ?? ''}|${el.textContent?.trim() ?? ''}`;
         });
-        if (id === '') continue; // focus passed through the browser's own controls and comes back
+        if (id === '') {
+          if (!wasOutside) outside += 1;
+          wasOutside = true;
+          continue;
+        }
+        wasOutside = false;
         seen.add(id);
       }
       expect(wanted.filter((w) => !seen.has(w))).toEqual([]);
+      expect(outside, 'focus fell to the document more than once on the way round').toBeLessThanOrEqual(1);
     });
 
     test('no script is refused by the content security policy and the page throws nothing', async ({ page, browserName }) => {
