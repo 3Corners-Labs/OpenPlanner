@@ -1773,9 +1773,10 @@ code, action and start, the caller's IP address; in the admin portal the client 
 
 ## Flow: updates from the admin portal (ADR 0029)
 
-Worker: `GET https://api.github.com/repos/{UPDATE_REPOSITORY}/releases?per_page=30` (every
-`update_check_minutes`, or at the next poll after "Check now"; the channel is applied in the
-domain, ADR 0059 and 0067).
+Worker: `GET https://api.github.com/repos/{UPDATE_REPOSITORY}/releases?per_page=100&page=N`,
+following `Link: next` up to 10 pages (every `update_check_minutes`, or at the next poll after
+"Check now"; the newest are chosen by version, never by the API's order; the channel is applied
+in the domain, ADR 0059 and 0067).
 Admin (superuser): `GET /admin/updates`, `POST /admin/updates/check`, `/update`, `/restore`,
 `/requests/{id}/cancel`, `/snooze`, and `GET /admin/updates/progress?seen=` polled by the
 page's script (ADR 0048). Host updater: `python -m app.cli update-claim`, `update-progress`,
