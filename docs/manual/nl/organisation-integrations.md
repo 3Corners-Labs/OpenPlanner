@@ -4,7 +4,7 @@ Op dit scherm legt de superuser elke koppeling van een organisatie met een ander
 mailserver (SMTP) voor e-mail, de sms-gateway voor sms, de eigen Webex-verbinding, het eigen
 contactcenter en de meldingen aan het team. U opent het via **Organisaties → organisatie → Overzicht → Koppelingen**; het oude adres
 van het scherm **Kanalen** leidt hierheen. Wachtwoorden en API-sleutels zijn alleen te schrijven:
-een opgeslagen geheim staat als **Ingesteld** op het scherm, met een uitklapper **Vervangen** die het invoerveld opent; een geheim dat nog ontbreekt toont **Niet ingesteld** en het veld meteen (ADR 0022, ADR 0133). Een
+een opgeslagen geheim staat als **Ingesteld** op het scherm, met een uitklapper **Vervangen** die het invoerveld opent; een geheim dat nog ontbreekt toont **Niet ingesteld** en het veld meteen (ADR 0022, ADR 0135). Een
 wachtwoord wordt opgeslagen precies zoals u het typt, met spaties aan het begin of eind. Een
 API-sleutel gaat in een HTTP-header mee: alleen de letters A–Z, cijfers en leestekens, zonder spatie
 aan het begin of eind; het scherm weigert een andere sleutel met een melding bij het veld. De

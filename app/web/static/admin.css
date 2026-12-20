@@ -3583,7 +3583,7 @@ op-report-chart {
   }
 }
 
-/* A write-only secret (ADR 0133 point 1): its state in words, the input behind "Replace". */
+/* A write-only secret (ADR 0135 point 1): its state in words, the input behind "Replace". */
 .admin .secret__state {
   margin: 0 0 0.4rem;
 }

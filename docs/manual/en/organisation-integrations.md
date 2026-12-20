@@ -4,7 +4,7 @@ On this screen the superuser records every connection of an organisation to anot
 mail server (SMTP) for email, the SMS gateway for text messages, the organisation's own Webex
 connection, its own contact center and the alerts to the team. You open it through **Organisations → organisation → Overview →
 Integrations**; the old address of the **Channels** screen leads here. Passwords and API keys are
-write-only: a stored secret shows as **Set**, with a **Replace** disclosure that opens the input; a secret that is still missing shows **Not set** and the input straight away (ADR 0022, ADR 0133). A
+write-only: a stored secret shows as **Set**, with a **Replace** disclosure that opens the input; a secret that is still missing shows **Not set** and the input straight away (ADR 0022, ADR 0135). A
 password is stored exactly as you type it, spaces at the start or end included. An API key travels
 in an HTTP header: only the letters A–Z, digits and punctuation, without a space at its start or
 end; the screen refuses another key with a message at the field. The installation's own integrations

@@ -11,7 +11,7 @@
     {%- if f.described_by %} aria-describedby="{{ f.described_by }}"{% endif %}>
 {%- endmacro %}
 
-{#- A write-only secret (ADR 0133 point 1): its state as written words, and the input only where
+{#- A write-only secret (ADR 0135 point 1): its state as written words, and the input only where
     it is needed. A stored secret shows "set" and the input waits behind a native disclosure
     (no script needed); a missing one shows "not set" and the input open. Never a value. -#}
 {% macro secret_state(is_set) -%}

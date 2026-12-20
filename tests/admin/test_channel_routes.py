@@ -135,7 +135,7 @@ async def test_smtp_is_saved_and_the_password_never_shown(site: Site) -> None:
 async def test_a_stored_password_reads_as_set_with_a_replace_control_not_an_empty_field(
     site: Site,
 ) -> None:
-    """ADR 0133 point 1: a secret that exists is announced, and typing waits behind *Vervangen*."""
+    """ADR 0135 point 1: a secret that exists is announced, and typing waits behind *Vervangen*."""
     await site.login_as(SUPER)
 
     before = (await site.client.get(PAGE)).text
@@ -152,7 +152,7 @@ async def test_a_stored_password_reads_as_set_with_a_replace_control_not_an_empt
 
 
 async def test_an_api_key_is_required_only_while_none_is_stored(site: Site) -> None:
-    """ADR 0133 point 1: a stored key is kept by a blank input, so the input is not required."""
+    """ADR 0135 point 1: a stored key is kept by a blank input, so the input is not required."""
     await site.login_as(SUPER)
 
     before = (await site.client.get(PAGE)).text

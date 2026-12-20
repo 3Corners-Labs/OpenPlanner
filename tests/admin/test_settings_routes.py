@@ -267,7 +267,7 @@ async def test_a_secret_is_written_but_never_shown(site: Site) -> None:
 async def test_a_secret_reads_as_set_with_a_replace_control_and_unset_as_an_open_field(
     site: Site,
 ) -> None:
-    """ADR 0133 point 1: no empty field next to the word "set"; typing waits behind *Vervangen*."""
+    """ADR 0135 point 1: no empty field next to the word "set"; typing waits behind *Vervangen*."""
     await site.login_as(SUPER)
 
     before = (await site.client.get("/admin/settings/values")).text
@@ -334,7 +334,7 @@ async def test_a_bearer_token_with_an_outer_space_is_refused_at_its_row(site: Si
 
 
 async def test_a_refused_replacement_of_a_stored_secret_reopens_the_input(site: Site) -> None:
-    """ADR 0133 point 1: the error sits beside an open input, not behind a closed *Vervangen*."""
+    """ADR 0135 point 1: the error sits beside an open input, not behind a closed *Vervangen*."""
     await site.login_as(SUPER)
     await site.client.post(
         "/admin/settings/update_check_token", data={"value": "ghp_x"}, headers=SAME_ORIGIN

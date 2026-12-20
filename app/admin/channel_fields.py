@@ -37,7 +37,7 @@ def value_of(form: FormData, name: str, stored: object) -> str:
 def secret_field(
     name: str, label: str, hint: str, form: FormData, *, is_set: bool, required: bool
 ) -> Field:
-    """Return a write-only secret input (ADR 0133 point 1): never echoed back.
+    """Return a write-only secret input (ADR 0135 point 1): never echoed back.
 
     Args:
         name: Input name and id.
