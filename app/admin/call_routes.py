@@ -31,6 +31,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, Response
 
+from app.adapters.live_settings import LiveSettings
 from app.admin.authz import AdminContext, RequirePermission, can_function
 from app.admin.forms import moment_label, raise_refusal, read_form, redirect_done
 from app.admin.group_routes import group_page
@@ -40,12 +41,20 @@ from app.domain.audit import AuditEvent, Outcome
 from app.domain.authorization import Permission
 from app.domain.booking import Booking
 from app.domain.call_retry import CallRetryService
-from app.domain.calls import BookingOverview, CallStatus, EventKind, not_picked_up
+from app.domain.calls import (
+    BookingEvent,
+    BookingOverview,
+    CallStatus,
+    EventKind,
+    not_picked_up,
+    trial_nobody_entered,
+)
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.form_fields import Purpose, labelled_answers
 from app.domain.integration import IntegrationService
 from app.domain.job_plan import RETRYABLE_JOBS, JobStatus, JobSummary, JobType
 from app.domain.participant_contact import ParticipantContactService
+from app.domain.ports import Clock
 from app.domain.request_log import request_fields
 from app.domain.scheduling import Group
 from app.domain.services import BookingService
@@ -284,6 +293,18 @@ def participant_contacts(request: Request) -> ParticipantContactService:
     return service
 
 
+def _trial_nobody_entered(request: Request, group: Group, events: list[BookingEvent]) -> bool:
+    """Return whether the trial link was followed and nobody entered (ADR 0076 step 2).
+
+    The period is the group's organisation's ``trial_entry_wait_minutes`` (class D), read
+    without changing the settings or the time format the request follows.
+    """
+    clock: Clock = request.app.state.clock
+    live: LiveSettings = request.app.state.live_settings
+    wait = timedelta(minutes=live.for_organisation(group.organisation_id).trial_entry_wait_minutes)
+    return trial_nobody_entered(events, clock.now(), wait)
+
+
 @router.get("/groups/{slug}/bookings/{booking_id}", response_class=HTMLResponse)
 async def booking_detail(
     request: Request,
@@ -352,6 +373,7 @@ async def booking_detail(
                 code,
             ),
             "end_not_possible": any(e.kind is EventKind.END_NOT_POSSIBLE for e in timeline.events),
+            "trial_nobody_entered": _trial_nobody_entered(request, group, timeline.events),
             "back": f"/admin/groups/{slug}/agenda?day={booking.start.astimezone(tz).date()}",
             "simulator": simulator_view(
                 request,

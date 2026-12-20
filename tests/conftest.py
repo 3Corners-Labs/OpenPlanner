@@ -13,7 +13,6 @@ from pathlib import Path
 import httpx
 import pytest
 from alembic.config import Config
-from pydantic import SecretStr
 
 from app.config import Settings
 from app.domain.audit import AuditEvent
@@ -24,8 +23,9 @@ from tests.fakes.smtp import FakeSmtpServer
 from tests.support.admin_site import Site, running_site
 from tests.support.app_client import app_client
 from tests.support.audit_watch import checked_by_its_alert
-from tests.support.database import migrated_database
+from tests.support.database import seeded_database
 from tests.support.git_repository import Git, repository
+from tests.support.settings import settings_for
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = str(ROOT / "app") + "/"
@@ -79,20 +79,7 @@ def _no_service_name() -> Iterator[None]:
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
-    return Settings(
-        environment="test",
-        database_url=f"sqlite+aiosqlite:///{tmp_path / 'test.db'}",
-        worker_heartbeat_path=tmp_path / "worker.heartbeat",
-        worker_poll_seconds=0.01,
-        management_token_key=SecretStr("t" * 32),
-        dev_token_key_path=tmp_path / "dev-token.key",
-        dev_settings_key_path=tmp_path / "dev-settings.key",
-        session_secret=SecretStr("x" * 32),
-        rate_limit_enabled=False,
-        # Storage grades (ADR 0040) must not depend on the free space of the test machine.
-        storage_low_free_percent=0.002,
-        storage_critical_free_percent=0.001,
-    )
+    return settings_for(tmp_path)
 
 
 @pytest.fixture
@@ -109,7 +96,8 @@ async def client(settings: Settings) -> AsyncIterator[httpx.AsyncClient]:
 
 @pytest.fixture
 def admin_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
-    return migrated_database(tmp_path, monkeypatch, "admin")
+    """A database at head with the demo data, copied from a template seeded once (ADR 0058)."""
+    return seeded_database(tmp_path, monkeypatch, "admin")
 
 
 @pytest.fixture

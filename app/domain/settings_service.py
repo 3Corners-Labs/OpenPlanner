@@ -60,6 +60,7 @@ EDITABLE_TOPICS = frozenset(
         Topic.WEBEX,
         Topic.CONFIRMATION,
         Topic.PARTICIPANT_LINK,
+        Topic.PROXY,
     }
 )
 """The topics of class C settings the portal changes: step 4, and mail, updates and the Webex

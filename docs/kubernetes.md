@@ -104,6 +104,69 @@ rendering the chart; the first real cluster run is step 3 of the ADR.
    Then open `https://<host>/admin/`. What to do next (organisations, groups, integrations) is in
    `docs/runbook.md`.
 
+## Secrets from a secret manager (ADR 0133)
+
+The chart reads its secrets only through `existingSecret` (*Install*, step 1) and hands each key
+to the application as a file (`X_FILE`). The application does not know where the Secret came
+from, so anything that fills it works: a central secret manager that rotates the values, audits
+who reads them and keeps them out of a manifest in Git. The operator that does this on
+Kubernetes and OpenShift is the External Secrets Operator, which has providers for Vault and
+OpenBao, AWS Secrets Manager, Azure Key Vault, Google Secret Manager and others. Install it and
+a `SecretStore` for your provider as its documentation says; this page covers what OpenPlanner
+needs of the Secret.
+
+```yaml
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: openplanner-secrets
+  namespace: openplanner
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: SecretStore, name: central-vault}   # in this namespace, yours
+  target:
+    name: openplanner-secrets        # the name of `existingSecret`
+    creationPolicy: Orphan           # the Secret stays if this object is ever removed
+  data:
+    - {secretKey: SETTINGS_ENCRYPTION_KEY, remoteRef: {key: openplanner-bootstrap/prod, property: settings_encryption_key}}
+    - {secretKey: MANAGEMENT_TOKEN_KEY,    remoteRef: {key: openplanner-bootstrap/prod, property: management_token_key}}
+    - {secretKey: SESSION_SECRET,          remoteRef: {key: openplanner-bootstrap/prod, property: session_secret}}
+    - {secretKey: OIDC_CLIENT_SECRET,      remoteRef: {key: openplanner-bootstrap/prod, property: oidc_client_secret}}
+```
+
+What goes wrong most often:
+
+- **The value is the file's content, bare.** Store each value without a line break and do not
+  wrap it in a template that adds one. The application removes one line feed (and a carriage
+  return before it) at the end of the file, nothing else.
+- **The Secret has to exist before the pods can start.** `helm install` renders, but the pods
+  wait in `ContainerCreating` until `openplanner-secrets` exists. Check
+  `kubectl -n openplanner get externalsecret` for `SecretSynced` first.
+- **A changed value reaches the application at its next start, and any start picks up what the
+  manager holds at that moment.** The kubelet updates the mounted file after a refresh, but the
+  process reads its secrets once, at start. For a planned change: force a sync (annotate the
+  ExternalSecret with `force-sync=$(date +%s)`), see `SecretSynced` with a new refresh time, and
+  only then restart `web` and `worker` together (`kubectl -n openplanner rollout restart
+  deployment/openplanner`). Two deployments on different values cannot open what the other
+  sealed. An unplanned pod restart does the same with whatever the manager holds, so a new
+  `SETTINGS_ENCRYPTION_KEY` there without `SETTINGS_ENCRYPTION_KEY_PREVIOUS` locks the stored
+  secrets until it is put back. Keep that value in its own object with a tight ACL and no
+  rotation schedule, or pin its version (`remoteRef.version` for a versioned engine).
+- **A rotation of `SETTINGS_ENCRYPTION_KEY` needs two more keys for a while.** Add
+  `SETTINGS_ENCRYPTION_KEY_PREVIOUS` (and, for the management link key,
+  `MANAGEMENT_TOKEN_KEY_PREVIOUS`) to the `data` list above and to `secretKeys` in the values
+  file (a `helm upgrade`), then follow *Rotating secrets* in `docs/runbook.md`.
+- **Scope the store.** A namespaced `SecretStore` (as above) with a role bound to the
+  `openplanner` namespace keeps other namespaces from reading the same path. A
+  `ClusterSecretStore` needs `conditions` for the same. Keep the bootstrap secrets under their
+  own prefix or mount, apart from anything an installation later reads at run time.
+- **Do not let the manager and a person both own a value.** Once the manager fills the Secret,
+  nobody edits it with `kubectl`: the next refresh overwrites it.
+
+A pod that mounts the manager directly (the Secrets Store CSI driver, the Vault Agent
+injector), a key service that holds the settings key, and the secrets an organisation's
+administrator types in the portal are ADR 0133 (steps 2 to 4) and ADR 0134.
+
 ## Upgrade
 
 ```sh

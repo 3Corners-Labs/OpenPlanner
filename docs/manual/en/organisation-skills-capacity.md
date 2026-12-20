@@ -57,6 +57,16 @@ That is done on the page of the member of staff: **Staff → person → Skills**
 from the next request that is picked up or started. Every change on this screen and on the
 person's page goes to the [audit log](audit.md) with the skill codes, never with a name.
 
+### What a person may pick up, and why
+
+Below the skills, the person's page has the table **What this person may pick up**, per
+organisation. It lists every flow that is active now, per service, with the skills the work
+needs and the answer **Yes**, or **No: lacks** followed by the missing skills. A subject that
+adds skills to a flow has a row of its own. The table is about skills only: it does not say
+whether the person may open a service's queue, which follows from their rights. A flow that is
+still a draft or has been archived is not listed. You see the table with the right to view
+staff; it changes with the skills you give, from the next page load.
+
 ## Capacity pools
 
 For each pool the list shows the skills every counted member of staff holds, and the flows that

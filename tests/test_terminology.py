@@ -85,11 +85,14 @@ EXEMPT_FILES = (
 )
 """Files that must name a word to refuse it; their words are written in pieces as well."""
 
+VENDORED = "app/web/static/vendor/"
+"""A supplier's file, unchanged and pinned by its checksum (ADR 0123 step 2b): not our text."""
+
 SKIP_SUFFIXES = (".png", ".jpg", ".webp", ".woff", ".woff2", ".ico", ".gz", ".zip", ".pdf", ".svg")
 
 
 def tracked_text_files() -> Iterator[Path]:
-    """Yield every tracked text file except the lock file and the binaries."""
+    """Yield every tracked text file except the lock file, the binaries and vendored files."""
     git = shutil.which("git") or "git"
     listed = subprocess.run(  # noqa: S603
         [git, "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True
@@ -97,6 +100,8 @@ def tracked_text_files() -> Iterator[Path]:
     for raw in listed:
         name = raw.decode()
         if not name or name == "uv.lock" or name.endswith(SKIP_SUFFIXES):
+            continue
+        if name.startswith(VENDORED) and not name.endswith("/manifest.json"):
             continue
         if name in EXEMPT_FILES or name == "tests/test_terminology.py":
             continue

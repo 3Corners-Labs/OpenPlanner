@@ -22,7 +22,7 @@ from app.adapters.db.models import (
 )
 from app.domain.authorization import Scope
 from app.domain.booking import BookingStatus
-from app.domain.job_plan import JobType
+from app.domain.job_plan import JobType, stored_job_values
 from app.domain.retention import (
     DueBooking,
     GroupRetentionCounts,
@@ -92,7 +92,7 @@ class RetentionQueries:
             .where(
                 BookingRow.group_id.in_(ids),
                 holding,
-                JobRow.type == JobType.PURGE_PII.value,
+                JobRow.type.in_(stored_job_values([JobType.PURGE_PII])),
                 JobRow.status == "failed",
             )
             .group_by(BookingRow.group_id)

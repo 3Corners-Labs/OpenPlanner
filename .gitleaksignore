@@ -13,3 +13,9 @@ d431514d569531900815a84ba87e759c6d3edad6:tests/admin/test_group_routes.py:generi
 # nothing from the request (ADR 0124 step 1, PR #791), reachable in history (commit 7973c4bf);
 # marked `gitleaks:allow` on later commits.
 7973c4bf8d3c91925096a05d25b687c57695fa86:tests/api/test_webhook_gate.py:generic-api-key:175
+# The call page's SDK (ADR 0123 step 2b), the supplier's minified bundle, unchanged (its bytes are
+# pinned by the manifest's checksum): one line holds the whole file, and two matches of
+# generic-api-key on it are no secret (a method name in a class table, and the name of a
+# password-based encryption algorithm in the bundled crypto library). Without a commit, so it
+# holds for every commit that carries the file; the other rules still scan it.
+app/web/static/vendor/webex/meetings.min.js:generic-api-key:2

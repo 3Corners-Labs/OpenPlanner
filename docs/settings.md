@@ -60,6 +60,13 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `TLS_PROXY_BUNDLED` | bool | `false` | The bundled HTTPS proxy runs, so the portal manages the certificate source (docker-compose.yml sets it from OPENPLANNER_TLS; ADR 0072). |
 | `TLS_PORTAL_CERTIFICATE_DIR` | path | `portal-certs` | The volume shared with the proxy that holds the own certificate's private key, its request and the served pair; never under data/ (ADR 0072). |
 | `TLS_PORTAL_POLL_SECONDS` | int | `10` | How often the proxy looks for a changed certificate from the portal (proxy.env, ADR 0072). |
+| `PROXY_STATUS_DIR` | path | `proxy-status` | The volume the bundled proxy writes its report to, read-only for web; what it applies of the portal's proxy settings, and why not (ADR 0129 step 2). |
+| `PROXY_TRUSTED_NETWORKS` | string | `""` | The reverse proxies, WAFs and load balancers in front of the bundled proxy (proxy.env, ADR 0129): addresses or CIDR ranges, at most 32, never a range of length 0. The widest trust there is: the portal can only stop trusting entries of it. |
+| `PROXY_PORTAL_LOCKED` | string | `""` | What the host keeps to itself, so the proxy ignores the portal's value (proxy.env, ADR 0129 step 2): `networks`, `timeouts`, or `all`, space or comma separated. |
+| `PROXY_MAX_READ_HEADER_SECONDS` | int | `10` | The longest the proxy waits for a request's headers (proxy.env, ADR 0129 step 2); the portal can only shorten it. |
+| `PROXY_MAX_READ_BODY_SECONDS` | int | `30` | The longest the proxy takes to read a whole request (proxy.env, ADR 0129 step 2); the portal can only shorten it. |
+| `PROXY_MAX_WRITE_SECONDS` | int | `60` | The longest the proxy takes to write an answer (proxy.env, ADR 0129 step 2); the portal can only shorten it. |
+| `PROXY_MAX_IDLE_SECONDS` | int | `120` | The longest the proxy keeps an idle connection open (proxy.env, ADR 0129 step 2); the portal can only shorten it. |
 | `WORKER_HEARTBEAT_PATH` | path | `data/worker.heartbeat` | Heartbeat file the worker healthcheck reads. |
 | `WORKER_HEARTBEAT_MAX_AGE_SECONDS` | float | `120.0` | Age after which the worker healthcheck fails. |
 | `APP_VERSION` | string | `""` | Baked into release images (ADR 0029). |
@@ -179,7 +186,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `OIDC_ENTITLEMENT_CLAIM` | string | `openplanner_entitlements` | — | `settings.login.manage` | Claim holding the entitlements, one value per role and target (ADR 0049). |
 | `OIDC_ENTITLEMENT_PREFIX` | string | `openplanner` | — | `settings.login.manage` | Prefix of every entitlement value; separates installations that share one IdP. |
 | `OIDC_ENTITLEMENTS_MAX_VALUES` | int | `200` | 20–1000 | `settings.login.manage` | Values in the entitlement claim above which the login is refused (ADR 0049). |
-| `IDP_MAPPING_REFUSED_WINDOW_DAYS` | int | `30` | 7–365 | `settings.platform.manage` | How far back the identity provider mapping page lists refused values (ADR 0049). |
+| `IDP_MAPPING_REFUSED_WINDOW_DAYS` | int | `30` | 7–365 | `settings.platform.manage` | How far back the identity provider mapping page lists refused values and System status counts shadow mismatches (ADR 0049). |
 | `IDP_MAX_PER_ORGANISATION` | int | `2` | 1–5 | `settings.login.manage` | Identity providers an organisation may register (ADR 0083); two allows moving from one to the next without a gap. |
 | `IDP_DOMAIN_GRACE_DAYS` | int | `7` | 0–30 | `settings.login.manage` | Days a verified login domain keeps routing after its TXT record went missing; then it stops (ADR 0083 point 12). |
 | `IDP_DOMAIN_RECHECK_HOURS` | int | `24` | 1–168 | `settings.login.manage` | Hours between the worker's re-checks of the TXT record of each routing login domain (ADR 0083 point 12). |
@@ -220,6 +227,11 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `MAX_FLOWS_PER_SERVICE` | int | `20` | 3–100 | `settings.platform.manage` | Flows a service may keep at most, archived ones and the existing flows of a service not counted (ADR 0121). |
 | `BOOKING_CONFIRM_MIN_MINUTES` | int | `15` | 5–120 | `settings.platform.manage` | Less time to confirm than this: confirm until the change deadline, no reminder. |
 | `PARTICIPANT_LINK_SESSION_HOURS` | int | `24` | 20–168 | `settings.platform.manage` | Hours after its last use that a participant's browser may still use a booking it opened from the emailed link (ADR 0093); the email link always works again. |
+| `PROXY_UNTRUSTED_NETWORKS` | string | `""` | — | `settings.platform.manage` | Entries of the host's PROXY_TRUSTED_NETWORKS that the bundled proxy no longer trusts, as the host wrote them; the portal can only narrow the host's list (ADR 0129 step 2). |
+| `PROXY_READ_HEADER_TIMEOUT_SECONDS` | int | `10` | 2–10 | `settings.platform.manage` | Seconds the bundled proxy waits for a request's headers; it applies at most PROXY_MAX_READ_HEADER_SECONDS of the host (ADR 0129 step 2). |
+| `PROXY_READ_BODY_TIMEOUT_SECONDS` | int | `30` | 10–30 | `settings.platform.manage` | Seconds the bundled proxy takes to read a whole request; it applies at most PROXY_MAX_READ_BODY_SECONDS of the host (ADR 0129 step 2). |
+| `PROXY_WRITE_TIMEOUT_SECONDS` | int | `60` | 10–60 | `settings.platform.manage` | Seconds the bundled proxy takes to write an answer; it applies at most PROXY_MAX_WRITE_SECONDS of the host (ADR 0129 step 2). |
+| `PROXY_IDLE_TIMEOUT_SECONDS` | int | `120` | 10–120 | `settings.platform.manage` | Seconds the bundled proxy keeps an idle connection open; it applies at most PROXY_MAX_IDLE_SECONDS of the host (ADR 0129 step 2). |
 | `EMBEDDED_CALL_ENABLED` | bool | `false` | — | `settings.platform.manage` | Whether groups on this installation may let participants join the call in the organisation's own page instead of the Webex app; off until the conditions of ADR 0123 point 18 are met. |
 | `EMBEDDED_CALL_CONNECT_SECONDS` | int | `30` | 10–90 | `settings.platform.manage` | Seconds the call page waits for one attempt at registering or joining before it tries again (ADR 0123). |
 | `EMBEDDED_CALL_CONNECT_ATTEMPTS` | int | `3` | 1–5 | `settings.platform.manage` | Attempts the call page makes before it says it cannot connect (ADR 0123). |
@@ -253,6 +265,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `ASSIGNMENT_START_LEASE_MINUTES` | int | `5` | 1–30 | `settings.organisation.manage` | Minutes a claimed request without video may wait for its start before it goes back to the queue; fixed into the work item at the claim (ADR 0121 step 5). |
 | `REQUEST_UNRESOLVED_HOURS` | int | `24` | 1–168 | `settings.organisation.manage` | Hours after an appointment's end before work that never started expires and started work is marked for recovery; fixed into the request when it is made (ADR 0121 step 5). |
 | `ON_DEMAND_ADMISSION_LOOKAHEAD_MINUTES` | int | `120` | 15–480 | `settings.organisation.manage` | Minutes ahead within which a start must fit before someone without an appointment is taken into the line of a pool; read at every intake (ADR 0121 step 7). |
+| `TRIAL_ENTRY_WAIT_MINUTES` | int | `3` | 1–30 | `settings.organisation.manage` | Minutes after a participant followed the link of the trial call before the booking page flags that nobody entered the meeting, usually a guest in the lobby or on an app question (ADR 0076 step 2). |
 | `QUEUE_WAIT_WARNING_MINUTES` | int | `8` | 2–60 | `settings.organisation.manage` | Longest wait in an own queue, in minutes, above which a warning alert is raised; one alert per crossing, ended when the wait is back under it (ADR 0061 OV-7). |
 | `QUEUE_WAIT_TARGET_MINUTES` | int | `5` | 1–60 | `settings.organisation.manage` | Target for the longest wait, shown in the queue widget; not above the warning threshold (ADR 0061 OV-7). |
 | `PLANNER_REBOOK_DAYS` | int | `14` | 1–30 | `settings.organisation.manage` | Days after the original start after which an unanswered request to rebook lapses. |

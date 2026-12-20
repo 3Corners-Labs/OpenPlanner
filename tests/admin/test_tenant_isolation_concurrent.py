@@ -53,7 +53,10 @@ TWELVE_HOUR = re.compile(r"\b\d{1,2}:\d{2}\s?[ap]\.?m\.?", re.IGNORECASE)
 """A 12-hour clock time: ``9:00 a.m.`` in Dutch, ``9:00 AM`` in English (Babel)."""
 PNG = b"\x89PNG\r\n\x1a\n"
 FALLBACK = SmtpConfig(
-    host="smtp.platform-fallback.example", port=25, sender="no-reply@platform.example"
+    host="smtp.platform-fallback.example",
+    port=25,
+    sender="no-reply@platform.example",
+    plaintext_allowed=True,
 )
 """The environment's SMTP server, used by an organisation without its own."""
 Check = Callable[[httpx.Response], None]
@@ -467,7 +470,7 @@ async def test_the_worker_renders_both_organisations_mails_at_once(
             SqlJobQueue(app.state.engine),
             uow,
             proof.clock,
-            ConfiguredSenders(uow, http, lambda: FALLBACK),
+            ConfiguredSenders(uow, http, lambda: FALLBACK, plaintext_allowed=True),
             MessageComposer(
                 Translator(load_catalogues(), CachedTextOverrides(uow)),
                 management_token_key(settings),

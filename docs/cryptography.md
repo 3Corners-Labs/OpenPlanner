@@ -20,6 +20,12 @@ the code changes, this document changes in the same pull request. `docs/threat-m
   exactly as long as you may still restore such a backup, and no longer.
 - Bootstrap keys are class A (ADR 0042): environment variables or `X_FILE` only, never the
   database or the portal.
+- **Where a bootstrap key comes from is not the application's business** (ADR 0133). A key made by
+  `app.cli init`, or one that a secret manager fills into the file or the Kubernetes Secret
+  (`docs/kubernetes.md`, *Secrets from a secret manager*), is read once at start. Holding the
+  settings key in a key service (a wrapped data key) is ADR 0133 steps 3 and 4, and reading the
+  secrets an administrator types in the portal from an external store is ADR 0134; neither is
+  built.
 
 ## Overview
 

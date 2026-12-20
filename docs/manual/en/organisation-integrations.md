@@ -35,7 +35,7 @@ when the server asks for it, a user name with password. A login without STARTTLS
 refused: the password would travel readable over the line. In production a server without
 STARTTLS or TLS (*none*) is refused as well: the mail holds names, addresses and join links. Only
 the server operator can allow an exception, with the host setting `SMTP_PLAINTEXT_RELAY_ALLOWED`;
-an older server of that kind is shown as an error on the overview until it is changed.
+an older server of that kind is shown as an error on the overview and is no longer used for sending: the mail is not sent and the test email says why. Change the server to STARTTLS or TLS.
 
 The **sender address** is what participants see in their inbox. Use an address in the
 organisation's own domain, for example `appointments@city.example`, with a **sender name**

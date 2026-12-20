@@ -6,8 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.adapters.crypto import SecretBox
-from app.adapters.db.log_destinations import LogDestinationCredentialStore, secret_name
+from app.adapters.db.log_destinations import LogDestinationCredentialStore
 from app.adapters.db.models import LogDestinationRow, LogDestinationStatusRow
+from app.adapters.db.record_names import log_destination_secret_name as secret_name
 from app.adapters.db.uow import SqlUnitOfWork
 from app.domain.audit import Category
 from app.domain.authorization import Scope
