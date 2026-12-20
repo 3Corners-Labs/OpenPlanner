@@ -164,8 +164,8 @@ never C or D). The refresh interval of live fragments stays the existing `QUEUE_
 |---|---|---|---|
 | 0 | ADR proposed; the Status line of ADR 0016; the admin-UI and Playwright lines of `CLAUDE.md`; the row in `docs/adr-status.md` | #559 | merged |
 | 1 | `docs/islands.md` with the four existing scripts; the test that every script is listed and the size pytest (extend `tests/web/test_static.py`); the semgrep rule on `innerHTML` and friends; the XSS abuse case; the upload content-type test; the CLAUDE.md detail moves there (already short since step 0) | #560 | merged |
-| 2 | Playwright gates for pages marked `island`: scripts off, keyboard map, 320 px and zoom, forced colours, reduced motion, CSP console; `e2e/pages.json` flag | #654; the admin pages with a live region or a chart flagged in PR_NUM | merged |
-| 3 | `live-region.js` rules of point 4 (stale marker, pause control, announce only on change) and their tests | #703 (wallboard), PR_NUM (every region: `live_controls()` in `app/web/templates/_live.html`, `aria-busy`, a final state hides the button, `e2e/tests/live-region.spec.ts`, `tests/web/test_live_regions.py`) | merged |
+| 2 | Playwright gates for pages marked `island`: scripts off, keyboard map, 320 px and zoom, forced colours, reduced motion, CSP console; `e2e/pages.json` flag | #654; the admin pages with a live region or a chart flagged in #1138 | merged |
+| 3 | `live-region.js` rules of point 4 (stale marker, pause control, announce only on change) and their tests | #703 (wallboard), #1138 (every region: `live_controls()` in `app/web/templates/_live.html`, `aria-busy`, a final state hides the button, `e2e/tests/live-region.spec.ts`, `tests/web/test_live_regions.py`) | merged |
 | 4 | The first new island (`op-chart` of ADR 0117 step 12) built to this ADR, with its entry and manual pass | #689 (`<op-report-chart>`, `report-charts.js`), #972 (`op-copy-link`) | merged |
 
 Each step is one PR and answers the eight review questions. Steps 1 to 3 add no endpoint, take no
