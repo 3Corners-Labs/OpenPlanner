@@ -1,9 +1,10 @@
 # 0120. `pull_request_target` only for the decision gate, allowed by an event policy; the backport starts from the merge
 
-Status: accepted (2026-11-09, `po:approved` on #699), requested by the product owner. Partly
-built: step 1 (the backport on `push`, the event policy in the guardrail baseline, the audit of
-gate runs that GitHub did not start, the runbook) is in the pull request that adds this ADR;
-step 2, the product owner's setting in GitHub, is due before 2026-12-02. Keeps ADR 0078
+Status: accepted (2026-11-09, `po:approved` on #699), requested by the product owner. Built
+(steps 0 to 3), see *Build status*: step 1 (the backport on `push`, the event policy in the
+guardrail baseline, the audit of gate runs that GitHub did not start, the runbook) was in the
+pull request that added this ADR; step 2, the product owner's setting in GitHub, was done on
+2026-12-19; step 3 makes the audit read each policy by itself. Keeps ADR 0078
 point 3, ADR 0088 and ADR 0104 as they are (the gate still runs from the base); extends
 ADR 0109 (the baseline records the event policy); amends ADR 0116 point 3 (a `backport:X.Y`
 label set after the merge needs a dispatch).
@@ -217,7 +218,8 @@ merges on green after review, not after `po:approved`.
 |---|---|---|---|
 | 0 | ADR proposed | #699 | merged |
 | 1 | `backport.yml` on `push` to `main` and `workflow_dispatch`, with a job without secrets that runs `scripts/release_line.py backports` over the gate's own walk (`decision_gate.queue_commits`, now public), and the job with the key as a matrix of its entries (point 2; the subcommand `backport-lines` is gone); `actions_policies` in `.github/guardrails.json` and `known_unseen`, its read in `scripts/guardrail-fetch.sh` and its comparison in `scripts/guardrail_audit.py` with `--full` for an administrator (points 4 and 5); the gate's runs that GitHub did not start as a finding, read with the workflow's token (`guardrail-audit.yml` with `actions: read`, point 6); tests for points 2 to 6; runbook (*The decision gate did not start*, *Guardrail drift*, *Maintenance lines*), CONTRIBUTING.md, release checklist, threat model, the Status lines of ADR 0109 and 0116 | #699 | merged |
-| 2 | The product owner creates the event policy `decision gate`, reads it back and checks that the gate starts (point 8); confirmed by the brownout of 2026-11-16 | GitHub setting | planned |
+| 2 | The product owner creates the event policy `decision gate`, reads it back and checks that the gate starts (point 8); done on 2026-12-19 (policy id 35997, active, one workflow file, `pull_request_target` and `merge_group`), and every gate run since then started, on a pull request and in the merge queue; the brownout of 2026-11-16 had passed unchecked, since nothing merged between 2026-12-02 and 2026-12-18 (the policy was missing until then) | GitHub setting | built (2026-12-19) |
+| 3 | `scripts/guardrail-fetch.sh` reads each policy by itself: the list answer of `GET …/actions/policies` leaves `conditions` and `rules` null (read on 2026-12-19), so the comparison of point 4 reported a policy that was there as changed; test with a fake `gh` that answers like GitHub | #969 | merged |
 
 ## Consequences
 

@@ -6,6 +6,7 @@
   "scripts": {
     "test": "playwright test --pass-with-no-tests",
     "lighthouse": "node --experimental-strip-types scripts/lighthouse.mjs",
+    "bundled-idp": "playwright test -c bundled-idp/playwright.config.ts",
     "tour": "playwright test -c tour/playwright.config.ts",
     "tour:captions": "node tour/captions.mjs"
   },

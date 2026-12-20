@@ -71,10 +71,10 @@ from app.admin.authz import AdminContext, RequirePermission, can_function
 from app.admin.backup_view import backup_view
 from app.admin.configuration_view import DOCUMENT_KEY, document_block
 from app.admin.forms import CODE_MESSAGES, done_message, raise_refusal, read_form, redirect_done
+from app.admin.identity_view import identity_view
 from app.admin.pages import Locale, SameOrigin, admin_moment
 from app.admin.pages import page as _page
 from app.admin.session import save_login_trial
-from app.admin.staff_directory_routes import directory_service
 from app.admin.uploads import read_uploads
 from app.admin.usage_view import usage_view
 from app.config import Settings
@@ -105,7 +105,6 @@ from app.domain.settings_registry import (
     Topic,
 )
 from app.domain.settings_service import LOG_LEVEL, SettingsService, editable
-from app.domain.staff_directory import DirectoryState
 from app.domain.tls import Finding
 from app.domain.tls_check import CertificateStatus
 from app.domain.tls_source import CertificateSourceService
@@ -660,7 +659,13 @@ async def render_tab(
             "usage": await usage_view(request, locale, current),
             "certificate": await _certificate(request, locale),
             "log_summary": await _log_summary(request, context),
-            "directory": await _directory_status(request, locale),
+            "identity": await identity_view(
+                request,
+                locale,
+                discovery_url=current.oidc_discovery_url,
+                issuer=current.oidc_issuer,
+                superuser=manage,
+            ),
             "internal_ca": internal_ca.root_file(current) is not None,
             "organisation_idps": await _organisation_idps(request),
             "claims": await request.app.state.idp_mapping_service.claim_comparison(
@@ -719,32 +724,6 @@ class LogSummary:
     total: int
     enabled: int
     failing: int
-
-
-_DIRECTORY_TEXTS = {
-    DirectoryState.CONNECTED: "admin.settings.directory.connected",
-    DirectoryState.UNREACHABLE: "admin.settings.directory.unreachable",
-    DirectoryState.SWITCHED_OFF: "admin.settings.directory.switched_off",
-    DirectoryState.INCOMPLETE: "admin.settings.directory.incomplete",
-    DirectoryState.ABSENT: "admin.settings.directory.absent",
-}
-"""The sentence per state of the staff directory (ADR 0106 point 3)."""
-
-
-@dataclass(frozen=True)
-class DirectoryStatus:
-    """The staff directory on System status: its state and the sentence that explains it."""
-
-    state: DirectoryState
-    text: str
-
-
-async def _directory_status(request: Request, locale: RequestLocale) -> DirectoryStatus:
-    """Return whether staff can be managed in the portal, naming missing settings only."""
-    service = directory_service(request)
-    state = await service.state()
-    text = locale.gettext(_DIRECTORY_TEXTS[state], names=", ".join(service.missing))
-    return DirectoryStatus(state, text)
 
 
 @dataclass(frozen=True)

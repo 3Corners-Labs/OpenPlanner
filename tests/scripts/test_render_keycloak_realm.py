@@ -17,6 +17,7 @@ import pytest
 
 from app.domain.web_transport import BUNDLED_IDP_DISCOVERY_URL, BUNDLED_IDP_UPSTREAM
 from tests.support.compose import fixed_address
+from tests.support.env_files import read_env
 
 REPO = Path(__file__).parents[2]
 SCRIPT = REPO / "scripts/render-keycloak-realm.sh"
@@ -50,12 +51,6 @@ def render(
         text=True,
         check=False,
     )
-
-
-def read_env(path: Path) -> dict[str, str]:
-    """The ``KEY=value`` pairs of an env file."""
-    pairs = (line.split("=", 1) for line in path.read_text().splitlines() if "=" in line)
-    return {key: value for key, value in pairs}
 
 
 def mode(path: Path) -> int:

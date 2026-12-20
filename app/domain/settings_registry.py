@@ -2179,6 +2179,18 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=24,
     ),
     S(
+        "trial_entry_wait_minutes",
+        K.INT,
+        3,
+        _D,
+        T.PLANNER,
+        "Minutes after a participant followed the link of the trial call before the booking "
+        "page flags that nobody entered the meeting, usually a guest in the lobby or on an app "
+        "question (ADR 0076 step 2).",
+        minimum=1,
+        maximum=30,
+    ),
+    S(
         "queue_wait_warning_minutes",
         K.INT,
         8,

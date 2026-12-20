@@ -88,6 +88,10 @@ SNOOZE_KEY = "update_snoozed_until"
 
 URL = "/admin/updates"
 PROGRESS_URL = "/admin/updates/progress"
+PROGRESS_POLL_SECONDS = 5
+"""How often the open request's steps are asked for. Fixed on purpose (ADR 0072 step 2): the
+fragment is cheap (204 while nothing changed), the host updater reports a step every few seconds
+and ``live-region.js`` never asks faster than its own minimum of 5 s."""
 CHANNEL_KEY = "update_channel"
 AUTO_APPLY_KEY = "update_auto_apply"
 SETTINGS_LINK = "/admin/settings/values" + topic_anchor(Topic.UPDATES)
@@ -209,6 +213,7 @@ class ProgressView:
         status: One line for the live region: the current step, or the outcome.
         reason: The updater's reason for a rollback or failure, translated.
         unclaimed: Whether no updater seems to pick the request up.
+        poll_seconds: The interval ``live-region.js`` asks the fragment's poll URL at.
     """
 
     request: UpdateRequest
@@ -218,6 +223,7 @@ class ProgressView:
     status: str
     reason: str
     unclaimed: bool
+    poll_seconds: int = PROGRESS_POLL_SECONDS
 
 
 def _step_label(_: BoundGettext, request: UpdateRequest) -> str:
