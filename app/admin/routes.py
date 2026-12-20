@@ -12,8 +12,9 @@ ones are listed in ``PUBLIC_ADMIN_PATHS`` and the route-coverage test checks bot
 The overview (``/admin/``, ADR 0061) lives in ``overview_routes``, the audit log in
 ``audit_routes``, the retention overview in ``retention_routes``, the staff directory in
 ``staff_routes``, System status and Advanced settings in ``settings_routes`` (the *Proxy* sub-tab
-in ``proxy_routes``), groups and their planning in ``group_routes``, organisations in
-``organisation_routes`` and their branding in ``branding_routes``.
+in ``proxy_routes``), groups and their planning in ``group_routes`` (their staffing and exceptions
+in ``group_staffing_routes``), organisations in ``organisation_routes`` and their branding in
+``branding_routes``.
 """
 
 import hmac
@@ -52,6 +53,7 @@ from app.admin import (
     form_routes,
     group_list_routes,
     group_routes,
+    group_staffing_routes,
     help_routes,
     holiday_routes,
     idp_mapping_routes,
@@ -915,6 +917,7 @@ def register_admin(app: FastAPI) -> None:
         profile_routes.router,
         staff_status_routes.router,
         group_routes.router,
+        group_staffing_routes.router,
         call_routes.router,
         agenda_routes.router,
         planner_routes.router,

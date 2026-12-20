@@ -27,11 +27,14 @@ yet; the page shows the shortfalls its own bookings would cause, of which there 
 a flow books on the pool.
 """
 
-from typing import Annotated
+from dataclasses import dataclass
+from datetime import time
+from typing import Annotated, NoReturn
 
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, Response
 
+from app.admin import staffing_flows as flows
 from app.admin.authz import AdminContext, RequirePermission, pool_planning_service
 from app.admin.forms import Field, FormData, done_message, read_form, redirect_done
 from app.admin.pages import Locale, SameOrigin, org_page
@@ -58,13 +61,14 @@ from app.admin.staffing_views import (
     read_rule,
     rule_values,
     split_fields,
-    week,
 )
+from app.admin.week_card import week_card
 from app.domain.authorization import Permission
 from app.domain.capacity import CapacityPool
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.pool_planning import override_version, rule_version
-from app.domain.scheduling import Organisation
+from app.domain.pool_planning import PoolPlanningService, override_version, rule_version
+from app.domain.pool_staffing import zone_or_none
+from app.domain.scheduling import Organisation, ScheduleOverride, ScheduleRule
 from app.web.locale import RequestLocale
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
@@ -89,23 +93,6 @@ def _staffing_path(org: str, pool_id: int) -> str:
 def _exceptions_path(org: str, pool_id: int) -> str:
     """Return the address of the pool's exceptions page."""
     return f"{_pool_path(org, pool_id)}/exceptions"
-
-
-def _refused(form: FormData, error: DomainError, locale: RequestLocale) -> None:
-    """Add the form error of a refusal; a missing pool, block or exception raises the 404."""
-    refuse(form, error, locale, "")
-
-
-def _changed(error: DomainError) -> bool:
-    """Whether the refusal says the row changed since the form was loaded."""
-    return error.code is ErrorCode.POOL_STAFFING_CHANGED
-
-
-def _notice(locale: RequestLocale, error: DomainError) -> FormData:
-    """Return an empty form that carries the refusal ``error`` as its error summary."""
-    form = FormData({}, locale.gettext)
-    form.refusal(error)
-    return form
 
 
 def _page(
@@ -144,6 +131,171 @@ def _page(
     )
 
 
+# --- the pool as a home of the shared staffing flow ------------------------------------------
+
+
+@dataclass(frozen=True)
+class _PoolHome:
+    """A counted pool as the place whose blocks and exceptions the shared flow edits.
+
+    Every change goes to ``PoolPlanningService``, which authorises again and checks the version
+    the form was loaded from; a row that changed since answers 409 with the row as it is now.
+    """
+
+    request: Request
+    locale: RequestLocale
+    context: AdminContext
+    org: str
+    pool_id: int
+
+    @property
+    def staffing_path(self) -> str:
+        """Return the address of the pool's staffing page."""
+        return _staffing_path(self.org, self.pool_id)
+
+    @property
+    def exceptions_path(self) -> str:
+        """Return the address of the pool's exceptions page."""
+        return _exceptions_path(self.org, self.pool_id)
+
+    def new_form(self) -> FormData:
+        """Return an empty form with the page's translator."""
+        return FormData({}, self.locale.gettext)
+
+    def read_rule(self, form: FormData) -> ScheduleRule | None:
+        """Return the block the form describes (a pool's block has no subjects)."""
+        return read_rule(form)
+
+    def read_override(self, form: FormData) -> ScheduleOverride | None:
+        """Return the exception the form describes."""
+        return read_override(form)
+
+    def refuse(self, form: FormData, error: DomainError) -> None:
+        """Add the form error of a refusal; a missing pool, block or exception raises the 404."""
+        refuse(form, error, self.locale, "")
+
+    def fail(self, error: DomainError) -> NoReturn:
+        """Raise the response of a refusal of a request without a form."""
+        raise_unknown(error)
+
+    def is_stale(self, error: DomainError) -> bool:
+        """Return whether the refusal says the row changed since the form was loaded."""
+        return error.code is ErrorCode.POOL_STAFFING_CHANGED
+
+    @property
+    def _service(self) -> PoolPlanningService:
+        """Return the use case, as the principal of this request."""
+        return pool_planning_service(self.request)
+
+    async def add_rule(self, rule: ScheduleRule) -> None:
+        """Add a weekly block."""
+        await self._service.add_rule(self.context.principal, self.org, self.pool_id, rule)
+
+    async def update_rule(self, rule_id: int, rule: ScheduleRule, expected: str) -> bool:
+        """Change a block that the form loaded as ``expected``."""
+        return await self._service.update_rule(
+            self.context.principal, self.org, self.pool_id, rule_id, rule, expected
+        )
+
+    async def split_rule(
+        self, rule_id: int, at: time, capacity: int, label: str | None, expected: str
+    ) -> None:
+        """Split a block in two."""
+        await self._service.split_rule(
+            self.context.principal, self.org, self.pool_id, rule_id, at, capacity, label, expected
+        )
+
+    async def remove_rule(self, rule_id: int, expected: str) -> None:
+        """Remove a block that the form loaded as ``expected``."""
+        await self._service.remove_rule(
+            self.context.principal, self.org, self.pool_id, rule_id, expected
+        )
+
+    async def add_override(self, override: ScheduleOverride) -> None:
+        """Add an exception."""
+        await self._service.add_override(self.context.principal, self.org, self.pool_id, override)
+
+    async def update_override(
+        self, override_id: int, override: ScheduleOverride, expected: str
+    ) -> bool:
+        """Change an exception that the form loaded as ``expected``."""
+        return await self._service.update_override(
+            self.context.principal, self.org, self.pool_id, override_id, override, expected
+        )
+
+    async def remove_override(self, override_id: int, expected: str) -> None:
+        """Remove an exception that the form loaded as ``expected``."""
+        await self._service.remove_override(
+            self.context.principal, self.org, self.pool_id, override_id, expected
+        )
+
+    async def staffing_page(self, form: FormData, status: int) -> HTMLResponse:
+        """Render the week with the add-block form ``form``."""
+        return await _staffing_response(
+            self.request,
+            self.locale,
+            self.context,
+            self.org,
+            self.pool_id,
+            block=form,
+            status=status,
+        )
+
+    async def block_page(
+        self, rule_id: int, form: FormData, status: int, conflict: DomainError | None
+    ) -> HTMLResponse:
+        """Render the change form of a block."""
+        return await _block_page(
+            self.request,
+            self.locale,
+            self.context,
+            self.org,
+            self.pool_id,
+            rule_id,
+            form,
+            status,
+            conflict,
+        )
+
+    async def split_page(
+        self, rule_id: int, form: FormData, status: int, conflict: DomainError | None
+    ) -> HTMLResponse:
+        """Render the split form of a block."""
+        return await _split_page(
+            self.request,
+            self.locale,
+            self.context,
+            self.org,
+            self.pool_id,
+            rule_id,
+            form,
+            status,
+            conflict,
+        )
+
+    async def exceptions_page(self, form: FormData, status: int) -> HTMLResponse:
+        """Render the exceptions with the add-exception form ``form``."""
+        return await _exceptions_response(
+            self.request, self.locale, self.context, self.org, self.pool_id, form, status
+        )
+
+    async def exception_page(
+        self, override_id: int, form: FormData, status: int, conflict: DomainError | None
+    ) -> HTMLResponse:
+        """Render the change form of an exception."""
+        return await _exception_page(
+            self.request,
+            self.locale,
+            self.context,
+            self.org,
+            self.pool_id,
+            override_id,
+            form,
+            status,
+            conflict,
+        )
+
+
 # --- time zone and weekly blocks -------------------------------------------------------------
 
 
@@ -179,8 +331,15 @@ async def _staffing_response(
             "timezone": found.timezone,
             "timezone_field": timezone_field(zone, locale, found.timezone),
             "max_waiting_field": max_waiting_field(zone, locale, found.max_waiting),
-            "week": week(found.rules, locale, rule_version),
-            "staffing_base": _staffing_path(org, pool_id),
+            **week_card(
+                request,
+                locale,
+                base=_staffing_path(org, pool_id),
+                zone=zone_or_none(found.timezone),
+                rules=found.rules,
+                overrides=found.overrides,
+                version=rule_version,
+            ),
             "fields": hours_fields(block, locale, POOL_HINTS),
             "shortfalls": shortfall_list(
                 found.shortfalls,
@@ -219,11 +378,11 @@ async def set_timezone(
             context.principal, org, pool_id, form.text(TIMEZONE_FIELD)
         )
     except DomainError as error:
-        _refused(form, error, locale)
+        refuse(form, error, locale, "")
         return await _staffing_response(
             request, locale, context, org, pool_id, zone=form, status=422
         )
-    return redirect_done(_staffing_path(org, pool_id), "saved" if changed else "unchanged")
+    return redirect_done(_staffing_path(org, pool_id), "zone_changed" if changed else "unchanged")
 
 
 @router.post("/organisations/{org}/capacity/{pool_id}/waiting", response_class=HTMLResponse)
@@ -239,7 +398,7 @@ async def set_max_waiting(
                 context.principal, org, pool_id, limit
             )
         except DomainError as error:
-            _refused(form, error, locale)
+            refuse(form, error, locale, "")
         else:
             return redirect_done(_staffing_path(org, pool_id), "saved" if changed else "unchanged")
     return await _staffing_response(request, locale, context, org, pool_id, zone=form, status=422)
@@ -250,16 +409,8 @@ async def add_block(
     request: Request, locale: Locale, org: str, pool_id: int, _: SameOrigin, context: Manage
 ) -> Response:
     """Add a weekly block of the pool."""
-    form = await read_form(request, locale)
-    rule = read_rule(form)
-    if rule is not None:
-        try:
-            await pool_planning_service(request).add_rule(context.principal, org, pool_id, rule)
-        except DomainError as error:
-            _refused(form, error, locale)
-        else:
-            return redirect_done(_staffing_path(org, pool_id), "added")
-    return await _staffing_response(request, locale, context, org, pool_id, block=form, status=422)
+    home = _PoolHome(request, locale, context, org, pool_id)
+    return await flows.add_block(home, await read_form(request, locale))
 
 
 def _form_page(
@@ -382,22 +533,8 @@ async def update_block(
     context: Manage,
 ) -> Response:
     """Change a weekly block; existing appointments stay (decision P3)."""
-    form = await read_form(request, locale)
-    rule = read_rule(form)
-    if rule is not None:
-        try:
-            changed = await pool_planning_service(request).update_rule(
-                context.principal, org, pool_id, rule_id, rule, form.text("expected")
-            )
-        except DomainError as error:
-            if _changed(error):
-                return await _block_page(
-                    request, locale, context, org, pool_id, rule_id, form, conflict=error
-                )
-            _refused(form, error, locale)
-        else:
-            return redirect_done(_staffing_path(org, pool_id), "saved" if changed else "unchanged")
-    return await _block_page(request, locale, context, org, pool_id, rule_id, form, 422)
+    home = _PoolHome(request, locale, context, org, pool_id)
+    return await flows.update_block(home, rule_id, await read_form(request, locale))
 
 
 async def _split_page(
@@ -466,23 +603,8 @@ async def split_block(
     context: Manage,
 ) -> Response:
     """Split a weekly block in two touching blocks; the domain validates and audits."""
-    form = await read_form(request, locale)
-    at, capacity = form.clock("split_at"), form.integer("capacity")
-    label = form.optional_text("label")
-    if not form.errors and at is not None and capacity is not None:
-        try:
-            await pool_planning_service(request).split_rule(
-                context.principal, org, pool_id, rule_id, at, capacity, label, form.text("expected")
-            )
-        except DomainError as error:
-            if _changed(error):
-                return await _split_page(
-                    request, locale, context, org, pool_id, rule_id, form, conflict=error
-                )
-            _refused(form, error, locale)
-        else:
-            return redirect_done(_staffing_path(org, pool_id), "saved")
-    return await _split_page(request, locale, context, org, pool_id, rule_id, form, 422)
+    home = _PoolHome(request, locale, context, org, pool_id)
+    return await flows.split_block(home, rule_id, await read_form(request, locale))
 
 
 @router.post(
@@ -499,18 +621,8 @@ async def remove_block(
     context: Manage,
 ) -> Response:
     """Remove a weekly block, if it is still the one the page showed."""
-    form = await read_form(request, locale)
-    try:
-        await pool_planning_service(request).remove_rule(
-            context.principal, org, pool_id, rule_id, form.text("expected")
-        )
-    except DomainError as error:
-        if not _changed(error):
-            raise_unknown(error)
-        return await _staffing_response(
-            request, locale, context, org, pool_id, block=_notice(locale, error), status=409
-        )
-    return redirect_done(_staffing_path(org, pool_id), "removed")
+    home = _PoolHome(request, locale, context, org, pool_id)
+    return await flows.remove_block(home, rule_id, await read_form(request, locale))
 
 
 # --- exceptions ------------------------------------------------------------------------------
@@ -564,18 +676,8 @@ async def add_exception(
     request: Request, locale: Locale, org: str, pool_id: int, _: SameOrigin, context: Manage
 ) -> Response:
     """Close a date or give it its own blocks."""
-    form = await read_form(request, locale)
-    override = read_override(form)
-    if override is not None:
-        try:
-            await pool_planning_service(request).add_override(
-                context.principal, org, pool_id, override
-            )
-        except DomainError as error:
-            _refused(form, error, locale)
-        else:
-            return redirect_done(_exceptions_path(org, pool_id), "added")
-    return await _exceptions_response(request, locale, context, org, pool_id, form, 422)
+    home = _PoolHome(request, locale, context, org, pool_id)
+    return await flows.add_exception(home, await read_form(request, locale))
 
 
 async def _exception_page(
@@ -648,24 +750,8 @@ async def update_exception(
     context: Manage,
 ) -> Response:
     """Change an exception; existing appointments stay (decision P3)."""
-    form = await read_form(request, locale)
-    override = read_override(form)
-    if override is not None:
-        try:
-            changed = await pool_planning_service(request).update_override(
-                context.principal, org, pool_id, override_id, override, form.text("expected")
-            )
-        except DomainError as error:
-            if _changed(error):
-                return await _exception_page(
-                    request, locale, context, org, pool_id, override_id, form, conflict=error
-                )
-            _refused(form, error, locale)
-        else:
-            return redirect_done(
-                _exceptions_path(org, pool_id), "saved" if changed else "unchanged"
-            )
-    return await _exception_page(request, locale, context, org, pool_id, override_id, form, 422)
+    home = _PoolHome(request, locale, context, org, pool_id)
+    return await flows.update_exception(home, override_id, await read_form(request, locale))
 
 
 @router.post(
@@ -682,15 +768,5 @@ async def remove_exception(
     context: Manage,
 ) -> Response:
     """Remove an exception, if it is still the one the page showed."""
-    form = await read_form(request, locale)
-    try:
-        await pool_planning_service(request).remove_override(
-            context.principal, org, pool_id, override_id, form.text("expected")
-        )
-    except DomainError as error:
-        if not _changed(error):
-            raise_unknown(error)
-        return await _exceptions_response(
-            request, locale, context, org, pool_id, _notice(locale, error), status=409
-        )
-    return redirect_done(_exceptions_path(org, pool_id), "removed")
+    home = _PoolHome(request, locale, context, org, pool_id)
+    return await flows.remove_exception(home, override_id, await read_form(request, locale))

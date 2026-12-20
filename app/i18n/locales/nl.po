@@ -1468,6 +1468,15 @@ msgstr "Deze tijden overlappen met een bestaand tijdblok op die dag."
 msgid "admin.form.error.override_conflict"
 msgstr "Voor deze datum bestaat al een afwijkende bezetting die hiermee botst."
 
+msgid "admin.done.zone_changed"
+msgstr "De tijdzone is opgeslagen. De weekblokken behouden hun lokale tijden en vallen daardoor op andere momenten dan eerder."
+
+msgid "admin.hours.week_zone"
+msgstr "De tijden zijn lokale tijden in {zone}."
+
+msgid "admin.hours.gap_notice"
+msgstr "Op {day} gaan de klokken in {zone} vooruit van {starts} naar {ends}. Deze blokken van die dag raken het uur dat niet bestaat: {blocks}. Een blok dat daarin eindigt, eindigt om {starts}; een blok dat daarin begint, begint om {ends}; een blok dat er helemaal in valt, vindt niet plaats."
+
 msgid "admin.hours.title"
 msgstr "Bezetting per week"
 

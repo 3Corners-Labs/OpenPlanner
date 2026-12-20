@@ -377,7 +377,7 @@ same commit and rollback behaviour as the SQL one.
 | Machine API for bots: clients, credentials, tokens, scopes (ADR 0023) | `app/domain/api_clients.py`, `app/domain/api_access.py`, `app/adapters/db/api_clients.py` |
 | Machine API over HTTP: token endpoint, `RequireScope`, routes, JSON errors, docs page | `app/api/agent/` |
 | API clients and switches in the admin portal (superuser) | `app/admin/api_routes.py` |
-| Group and planning screens, admin forms, shared page plumbing | `app/admin/group_routes.py`, `app/admin/forms.py`, `app/admin/pages.py` |
+| Group and planning screens, admin forms, shared page plumbing | `app/admin/group_routes.py`, `app/admin/group_staffing_routes.py` (with the pool's `pool_staffing_routes.py` on `app/admin/staffing_flows.py`), `app/admin/forms.py`, `app/admin/pages.py` |
 | Admin design (fixed look, no JavaScript, ADR 0016) | `app/web/static/admin.css`, `app/admin/templates/admin/` |
 | Manual and context-sensitive help (ADR 0033) | `docs/manual/`, `app/web/help.py`, `app/admin/help_routes.py`, `with_manual` in `app/admin/pages.py` |
 | Generated matrix document | `app/web/authz_report.py`, `app/cli.py` (`authz-matrix`) |

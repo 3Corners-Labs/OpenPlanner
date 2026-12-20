@@ -69,6 +69,7 @@ DONE_MESSAGES: dict[str, str] = {
     "completed": "admin.done.work_completed",
     "checked_in": "admin.done.checked_in",
     "saved": "admin.done.saved",
+    "zone_changed": "admin.done.zone_changed",
     # ADR 0096: the admin's own overview layout.
     "widget_added": "admin.done.widget_added",
     "widget_moved": "admin.done.widget_moved",

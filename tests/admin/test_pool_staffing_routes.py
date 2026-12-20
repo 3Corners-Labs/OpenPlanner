@@ -94,11 +94,11 @@ async def test_the_zone_is_saved_and_confirmed_and_a_wrong_zone_is_refused(site:
     wrong = await post_form(site, f"{path}/timezone", {"timezone": "Mars/Olympus"})
     page = (await site.client.get(saved.headers["location"])).text
 
-    assert saved.headers["location"] == f"{path}/staffing?done=saved"
+    assert saved.headers["location"] == f"{path}/staffing?done=zone_changed"
     assert again.headers["location"] == f"{path}/staffing?done=unchanged"
     assert wrong.status_code == 422
     assert 'href="#timezone"' in wrong.text
-    assert "De wijzigingen zijn opgeslagen." in page
+    assert "behouden hun lokale tijden" in page
     assert '<option value="Europe/Amsterdam" selected>' in page
     assert 'aria-labelledby="add-heading"' in page
     assert await details(site) == [
@@ -573,3 +573,32 @@ async def test_the_waiting_limit_is_saved_cleared_and_a_wrong_one_refused(site: 
     assert (wrong.status_code, too_many.status_code) == (422, 422)
     assert 'href="#max_waiting"' in wrong.text
     assert cleared.headers["location"] == f"{path}/staffing?done=saved"
+
+
+async def test_the_week_card_says_which_zone_the_times_are_read_in(site: Site) -> None:
+    path = await staffed(site, zone="Europe/Amsterdam")
+    await post_form(site, f"{path}/staffing", BLOCK)
+
+    page = (await site.client.get(f"{path}/staffing")).text
+    english = (await site.client.get(f"{path}/staffing?lang=en")).text
+
+    assert "De tijden zijn lokale tijden in Europe/Amsterdam." in page
+    assert "The times are local times in Europe/Amsterdam." in english
+
+
+async def test_a_block_in_the_hour_that_does_not_exist_is_announced_on_the_week_card(
+    site: Site,
+) -> None:
+    path = await staffed(site, zone="Europe/Amsterdam")
+    quiet = (await site.client.get(f"{path}/staffing?lang=en")).text
+    night = {"weekday": "6", "opens": "01:00", "closes": "04:00", "capacity": "1"}
+    added = await post_form(site, f"{path}/staffing", night)
+
+    page = (await site.client.get(f"{path}/staffing?lang=en")).text
+    other_day = await post_form(site, f"{path}/staffing", BLOCK)
+
+    assert "go forward from" not in quiet
+    assert added.status_code == 303 and other_day.status_code == 303
+    assert "the clocks in Europe/Amsterdam go forward from 02:00 to 03:00" in page
+    assert "01:00–04:00" in page.split("go forward from")[1].split("</p>")[0]
+    assert "09:00–12:00" not in page.split("go forward from")[1].split("</p>")[0]
