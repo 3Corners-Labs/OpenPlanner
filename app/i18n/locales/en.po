@@ -6541,6 +6541,12 @@ msgstr "D · organisation"
 msgid "admin.settings.problem.simulator_enabled"
 msgstr "the simulator is not allowed in production."
 
+msgid "admin.settings.problem.tenancy_shared_unfinished"
+msgstr "shared mode for several data controllers is not allowed in production until every step of its design is built."
+
+msgid "admin.settings.problem.tenancy_hosting_country"
+msgstr "shared mode needs a hosting country in the European Union."
+
 msgid "admin.settings.problem.evaluation_signup_enabled"
 msgstr "the sign-up of evaluation organisations is not allowed in production."
 
@@ -8946,7 +8952,7 @@ msgid "admin.idp.client_secret"
 msgstr "Client secret"
 
 msgid "admin.idp.client_secret_hint"
-msgstr "Only with a client secret. Stored encrypted and never shown; leaving it empty keeps the stored secret."
+msgstr "Only with a client secret. Stored encrypted and never shown; it can be replaced, not read back."
 
 msgid "admin.idp.scopes"
 msgstr "Scopes"
@@ -9198,7 +9204,7 @@ msgid "admin.logging.secret"
 msgstr "Token or key"
 
 msgid "admin.logging.secret_hint"
-msgstr "Splunk HEC token, Elastic API key or bearer token. Write-only: the field stays empty, and an empty field keeps the stored one. Syslog takes none."
+msgstr "Splunk HEC token, Elastic API key or bearer token. Write-only: the value is never shown, only replaced. Syslog takes none."
 
 msgid "admin.logging.secret_set"
 msgstr "Stored (not shown)"
@@ -10423,6 +10429,9 @@ msgstr "No organisation has an identity provider of its own."
 msgid "admin.settings.claims.title"
 msgstr "Rights from the identity provider"
 
+msgid "admin.settings.claims.deprecated"
+msgstr "The claim mode {mode} is deprecated: it stops working in the release after the one that made entitlements the default, and the host then refuses to start. Have the identity provider send the entitlement claim and set OIDC_CLAIM_MODE to entitlements."
+
 msgid "admin.settings.claims.not_measured"
 msgstr "Not measured: the claim mode is {mode}. Set OIDC_CLAIM_MODE to shadow to compare the entitlement claim with the three claims."
 
@@ -10890,12 +10899,6 @@ msgstr "Webex bot"
 
 msgid "admin.alerts.bot.lead"
 msgstr "Alerts to a Webex space go through a bot of your own that may only send messages."
-
-msgid "admin.alerts.bot.set"
-msgstr "Token set"
-
-msgid "admin.alerts.bot.not_set"
-msgstr "No token"
 
 msgid "admin.alerts.bot.token"
 msgstr "Bot token"

@@ -47,6 +47,10 @@ services:
       PROXY_TRUSTED_NETWORKS: ${PROXY_TRUSTED_NETWORKS:-}
       # Then this host as a load balancer at layer 4 with the PROXY protocol (ADR 0129 step 2b).
       PROXY_PROTOCOL_NETWORKS: ${PROXY_PROTOCOL_NETWORKS:-}
+      # Last pass: the webhook rule on a host of its own, admitting some networks only (ADR 0124
+      # point 11).
+      WEBHOOK_BASE_URL: ${PROXY_WEBHOOK_BASE_URL:-}
+      WEBHOOK_PROXY_NETWORKS: ${PROXY_WEBHOOK_NETWORKS:-}
     volumes:
       - ${PEBBLE_CERTS:?set by scripts/check-proxy.sh}:/pebble:ro
     depends_on:
