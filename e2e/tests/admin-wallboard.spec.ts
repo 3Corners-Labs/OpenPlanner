@@ -99,3 +99,81 @@ test('pausing stops the asking and says so, resuming asks again', async ({ page 
   await expect(pause).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(() => asked).toBeGreaterThan(before);
 });
+
+test.describe('a display link and its screen (ADR 0117 point 20)', () => {
+  const ORG = '/admin/organisations/demo';
+  test.describe.configure({ timeout: 150_000 });
+
+  /** Switch the organisation's display links on and make one through the form; returns the page that shows its address. */
+  async function makeLink(page: Page): Promise<string> {
+    // The organisation's own admin: a superuser follows the platform values, so the form would show
+    // the organisation's switch as it was before it was set.
+    await loginAs(page, 'orgadmin', `${ORG}/usage`);
+    const origin = new URL(page.url()).origin;
+    const switched = await page.request.post(`${ORG}/settings/reporting_wallboard_display_links_enabled`, {
+      form: { value: 'true' },
+      headers: { origin },
+      maxRedirects: 0,
+    });
+    expect(switched.status()).toBe(303);
+    // The web process follows a stored value on its next reload of the portal values, not at once.
+    await expect(async () => {
+      await page.goto(`${ORG}/usage?view=wallboard`);
+      await expect(page.locator('#link-name')).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 90_000, intervals: [3_000] });
+    await page.locator('#link-name').fill('e2e screen');
+    await page.getByRole('button', { name: /Link maken|Make link/ }).click();
+    return page.locator('#display-link').inputValue();
+  }
+
+  test('the copy button appears with the script, says what happened, and the address stays a field', async ({
+    browser,
+    browserName,
+  }) => {
+    // Only Chromium takes the clipboard permissions by name; the others say 'copied' or, when they
+    // refuse the write, 'selected': both are the island's two honest answers.
+    const chromium = browserName === 'chromium';
+    const context = await browser.newContext(chromium ? { permissions: ['clipboard-read', 'clipboard-write'] } : {});
+    const page = await context.newPage();
+    const address = await makeLink(page);
+    expect(address).toContain('/display/start/');
+
+    const button = page.locator('[data-copy-button]');
+    await expect(button).toBeVisible();
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-copy-status]')).toHaveText(
+      chromium ? /gekopieerd|copied/i : /gekopieerd|copied|geselecteerd|selected/i,
+    );
+    if (chromium) expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
+    await expectNoAxeViolations(page);
+    await context.close();
+  });
+
+  test('with scripts off the address is a field and the copy button stays hidden', async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    const address = await makeLink(page);
+    expect(address).toContain('/display/start/');
+
+    await expect(page.locator('#display-link')).toBeVisible();
+    await expect(page.locator('[data-copy-button]')).toBeHidden();
+    await context.close();
+  });
+
+  test('the screen of a display link has no axe violations and no menu', async ({ browser }) => {
+    const admin = await browser.newContext();
+    const address = await makeLink(await admin.newPage());
+
+    const screen = await browser.newContext();
+    const page = await screen.newPage();
+    // The address is built on the public address of the installation; the stack under test is the one at hand.
+    await page.goto(new URL(address).pathname);
+    await expect(page).toHaveURL(/\/display$/);
+    await expect(page.locator('.admin-nav')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screen.close();
+    await admin.close();
+  });
+});

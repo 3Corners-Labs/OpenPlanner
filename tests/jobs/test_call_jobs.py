@@ -121,7 +121,7 @@ async def test_an_unknown_outcome_of_a_create_is_skipped_never_retried(setup: Se
     await setup.runner(FakeQueue([job(bid, JobType.DISPATCH_CONTACT_CENTER_TASK)])).run_due()
 
     assert (queue.retried, queue.failed, setup.dispatcher.items) == ([], [], [])
-    assert _skips(setup) == [("job.dispatch_wxcc_task", "outcome_unknown")] * 2
+    assert _skips(setup) == [("job.dispatch_contact_center_task", "outcome_unknown")] * 2
 
 
 async def test_final_failure_is_recorded(setup: Setup) -> None:

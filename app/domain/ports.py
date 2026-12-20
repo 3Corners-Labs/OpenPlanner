@@ -17,7 +17,7 @@ from app.domain.admin_sessions import AdminSession, EndReason
 from app.domain.agenda import ShortfallAcceptance
 from app.domain.alert_model import AlertTarget, DeliveryState, RenderedAlert
 from app.domain.api_clients import AccessToken, ApiClient, ApiSettings
-from app.domain.audit import AuditEntry, AuditEvent, AuditFilter, Category
+from app.domain.audit import AuditEntry, AuditEvent, AuditFilter, Category, Outcome
 from app.domain.authorization import CustomRole, Scope
 from app.domain.auto_rebooking import ShortfallWatch
 from app.domain.booking import (
@@ -53,6 +53,7 @@ from app.domain.closure import Closure
 from app.domain.configuration_changes import Change, ConfigurationSnapshot
 from app.domain.configuration_document import Document
 from app.domain.configuration_package import PackageSummary
+from app.domain.configuration_values import Secret
 from app.domain.connection_health import (
     HealthEntry,
     InboundEvent,
@@ -100,6 +101,7 @@ from app.domain.scheduling import (
     ScheduleOverride,
     ScheduleRule,
 )
+from app.domain.secret_references import StoreConnection
 from app.domain.service_flows import FlowRevision, FlowState, ServiceFlow
 from app.domain.service_requests import (
     HandlingState,
@@ -728,6 +730,36 @@ class ContactCenterConnections(Protocol):
         """Return the current and previous secret of the message address; ``None`` without one.
 
         For the webhook gate (ADR 0124 point 15); never shown again.
+        """
+        ...
+
+
+class SecretStore(Protocol):
+    """A store of secret objects the superuser connected, one adapter per kind (ADR 0134).
+
+    It fetches one object and knows nothing of our fields: choosing the attribute is the
+    domain's (``app.domain.secret_references``). It never returns the store's own error text.
+    """
+
+    async def read_object(
+        self,
+        connection: StoreConnection,
+        path: str,
+        version: int | None,
+        attributes: Collection[str],
+    ) -> Mapping[str, Secret]:
+        """Return the wanted attributes of the object at ``path`` under the connection's mount.
+
+        Args:
+            connection: Which store, and where its mount is.
+            path: The path composed by ``StoreConnection.path_for``.
+            version: A pinned version, or ``None`` for the latest.
+            attributes: The attributes wanted; the others are dropped at once.
+
+        Raises:
+            SecretStoreError: ``not_found``, ``forbidden``, ``unreachable`` or ``malformed``
+                (an attribute that is not text, or an answer that is too large). A wanted
+                attribute that is absent is not an error here: it is left out of the answer.
         """
         ...
 
@@ -2407,10 +2439,20 @@ class Transaction(Protocol):
         """Forget the group's watches of the slots starting at ``starts``."""
         ...
 
-    async def count_audit_successes(self, actor: str, action: str, since: datetime) -> int:
-        """Return how many successful events with ``action`` ``actor`` has had since then.
+    async def count_audit_events(
+        self,
+        action: str,
+        since: datetime,
+        *,
+        actor: str | None = None,
+        outcome: Outcome | None = None,
+    ) -> int:
+        """Return how many events with ``action`` happened since then.
 
-        A refusal or a failure never counts (``app.domain.activity_alert``).
+        ``actor`` and ``outcome`` narrow the count when given. The count is installation-wide
+        and takes no scope: the caller has checked the permission that allows it (a count of one
+        person's successes for ``app.domain.activity_alert``, the shadow mismatches of ADR 0049
+        for System status).
         """
         ...
 

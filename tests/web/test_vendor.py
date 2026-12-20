@@ -1,18 +1,21 @@
 """The vendored SDK of the call page (ADR 0123 point 3): manifest, size gate and checksum.
 
-The file itself is not committed until Cisco's written answer on the licence (point 18), so each
-gate also runs against a file written by the test, and against the real one when an installation
-has placed it.
+The file is committed and ships in the image (step 2b, the product owner's decision of
+2026-12-19 on point 18). Each gate runs against the real file and, for the ways it can go wrong,
+against a file written by the test.
 """
 
 import gzip
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from app.adapters.vendored_files import Manifest, file_matches, load
-from scripts.vendor import manifests
+from scripts.vendor import ROOT, manifests
 from tests.support.vendored import write_vendored
 
 WEBEX = Path("app/web/static/vendor/webex")
@@ -62,15 +65,19 @@ def test_the_manifest_names_the_pinned_version_and_the_file() -> None:
     assert manifest.version == "3.13.0"
     assert manifest.file == "meetings.min.js"
     assert "umd/meetings.min.js" in manifest.source
-    assert manifest.sha256 is None or len(manifest.sha256) == 64
+    assert manifest.sha256 is not None
+    assert len(manifest.sha256) == 64
 
 
-def test_the_manifest_has_no_checksum_while_the_file_is_not_placed() -> None:
+def test_the_manifest_carries_a_checksum_of_the_pinned_version_and_the_file_matches_it() -> None:
     raw = json.loads((WEBEX / "manifest.json").read_text())
+    manifest = load(WEBEX / "manifest.json")
 
-    assert set(raw) == {"name", "version", "source", "file"} | ({"checksum"} & set(raw))
-    if not (WEBEX / "meetings.min.js").exists():
-        assert "checksum" not in raw
+    assert set(raw) == {"name", "version", "source", "file", "checksum"}
+    # A Renovate pull request moves ``version`` alone, so it fails here until the file and its
+    # checksum are replaced in the same change (the runbook, the call page's SDK).
+    assert manifest.checksum_is_current
+    assert file_matches(manifest)
 
 
 def test_every_vendored_folder_passes_and_there_is_one() -> None:
@@ -124,17 +131,81 @@ def _git(*args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def test_the_file_is_not_committed_until_the_licence_answer() -> None:
+def test_the_file_is_committed() -> None:
     tracked = _git("ls-files", "--", FILE).stdout.split()
 
-    assert tracked == [], "ADR 0123 point 3: the SDK is not committed until Cisco has answered"
+    assert tracked == [FILE], "ADR 0123 step 2b: the SDK file is part of the repository"
 
 
-def test_the_file_is_ignored_by_git() -> None:
-    assert _git("check-ignore", "--", FILE).returncode == 0
+def test_the_file_is_not_ignored_by_git() -> None:
+    # ``--no-index`` asks the ignore rules themselves; without it a tracked file is never reported.
+    assert _git("check-ignore", "--no-index", "--", FILE).returncode == 1
 
 
-def test_a_locally_built_image_cannot_carry_a_hand_placed_file() -> None:
+def _docker_pattern(pattern: str) -> re.Pattern[str]:
+    """Return ``pattern`` of a ``.dockerignore`` line as a regular expression."""
+    out, index = "", 0
+    while index < len(pattern):
+        if pattern.startswith("**/", index):
+            out, index = out + "(?:.*/)?", index + 3
+        elif pattern.startswith("**", index):
+            out, index = out + ".*", index + 2
+        else:
+            char = pattern[index]
+            out += {"*": "[^/]*", "?": "[^/]"}.get(char, re.escape(char))
+            index += 1
+    return re.compile(out)
+
+
+def _docker_ignores(path: str, lines: list[str]) -> bool:
+    """Whether the ``.dockerignore`` ``lines`` leave ``path`` out of the build context.
+
+    The last rule that matches the path or one of its folders wins, as in Docker; ``*`` and ``?``
+    stay inside one path segment and ``**`` crosses them, as in Docker's patterns.
+    """
+    parts = Path(path).parts
+    candidates = ["/".join(parts[:end]) for end in range(1, len(parts) + 1)]
+    ignored = False
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        pattern = line.removeprefix("!").strip("/")
+        rule = _docker_pattern(pattern)
+        if any(rule.fullmatch(candidate) for candidate in candidates):
+            ignored = not line.startswith("!")
+    return ignored
+
+
+def test_the_image_carries_the_file() -> None:
     lines = Path(".dockerignore").read_text().splitlines()
 
-    assert FILE in lines, "ADR 0123 point 3: the SDK is in no image before the licence answer"
+    assert not _docker_ignores(FILE, lines), "ADR 0123 step 2b: the SDK ships in the image"
+
+
+@pytest.mark.parametrize("rule", [FILE, "**/*.min.js", "app/web/static/vendor/", "**/vendor"])
+def test_a_rule_that_drops_the_file_is_seen(rule: str) -> None:
+    assert _docker_ignores(FILE, ["*", "!app/", rule])
+
+
+def test_a_negation_that_does_not_reach_the_file_does_not_bring_it_back() -> None:
+    # Docker's ``*`` stays inside one segment: ``app/*/vendor/*.js`` names no file at this depth.
+    assert _docker_ignores(FILE, ["*", "!app/", "app/web/static/vendor/", "!app/*/vendor/*.js"])
+    assert not _docker_ignores(FILE, ["*", "!app/", "app/web/static/vendor/", "!app/**/*.js"])
+
+
+def test_a_negation_brings_a_file_back_from_an_excluded_folder() -> None:
+    # Unlike git, Docker walks into an excluded folder when an exception may match inside it, so
+    # the file is in the context (the base ``.dockerignore`` itself works so: ``*`` then ``!app/``).
+    assert not _docker_ignores(FILE, ["*", "!app/", "app/web/static/vendor/", f"!{FILE}"])
+
+
+def test_only_the_vendored_files_are_exempt_from_semgrep_and_jscpd() -> None:
+    # A supplier's file is exempt by name; anything else placed in the vendor folder is scanned.
+    files = {m.vendored.relative_to(ROOT).as_posix() for m in manifests()}
+    makefile = Path("Makefile").read_text()
+    workflow = Path(".github/workflows/ci.yml").read_text()
+    jscpd = json.loads(Path(".jscpd.json").read_text())["ignore"]
+    for text in (makefile, workflow):
+        assert set(re.findall(r"--exclude (\S+)", text)) == files
+    assert {entry for entry in jscpd if "vendor" in entry} == files

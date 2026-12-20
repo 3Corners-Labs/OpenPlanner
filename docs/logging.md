@@ -160,7 +160,7 @@ failure `error`. The fields in braces fill the message; `actor`, `organisation`,
 | `api.token` | outcome | – | Machine API token issued: {outcome}. | A machine API client got an access token. | Nothing. |
 | `audit.export` | outcome | – | The audit log was exported. | An admin downloaded a CSV of the audit log (ADR 0040 point 10). | Nothing; the audit log shows who did it. |
 | `auth.ambiguous_claims` | outcome | – | A login carried claims that map to more than one organisation. | The login is refused because the scope is ambiguous. | Fix the user's claims at the identity provider. |
-| `auth.entitlement_mismatch` | outcome | – | A login's entitlements do not match its organisation's provider. | An organisation's identity provider sent entitlements for another organisation (ADR 0083). | Check the entitlement prefix and the provider's mapping. |
+| `auth.entitlement_mismatch` | outcome | – | In shadow mode a login's entitlement claim gave other rights than its three claims. | The identity provider's entitlement values differ from its role, organisation and group claims (ADR 0049 point 13). | Compare both in the audit event's detail and correct the entitlement values at the identity provider. |
 | `auth.entitlement_refused` | outcome | – | A login's entitlement was refused: {reason}. | An entitlement value did not match the installation's prefix or a known role. | Check the entitlement values at the identity provider. |
 | `group.idp_key_changed` | outcome | – | A group's identity provider key changed. | The group's staff now sign in through another provider. | Nothing; the audit log shows who did it. |
 | `idp.created` | outcome | – | An identity provider was added. | An organisation registered a login provider (ADR 0083). | Nothing; the audit log shows who did it. |
@@ -381,7 +381,7 @@ Three kinds of action are generated, not listed:
 - **a machine API scope** (`availability:read`, `reports:read`, `configuration:transfer`, `bookings:request_change`): a client of the machine API used, or was denied, that
   scope (ADR 0023).
 - **a worker job**, `job.<type>`: the outcome of one job, shown on the booking's timeline;
-  the types are `create_video_room`, `delete_video_room`, `delete_trial_call`, `send_confirmation`, `send_change`, `send_reminder`, `send_cancellation`, `dispatch_wxcc_task`, `end_wxcc_task`, `purge_pii`, `send_suspension`, `send_closure_update`, `send_reinstatement`, `send_rebook_request`, `send_rebook_reminder`, `send_rebook_lapsed`, `lapse_rebook`, `send_confirm_request`, `send_confirm_reminder`, `expire_unconfirmed`, `send_unconfirmed_lapsed`, `send_team_invite`, `send_team_cancel`, `send_reschedule_proposal`, `send_proposal_reminder`, `expire_proposal`, `send_proposal_released`, `send_change_request`, `send_refusal`, `rename_guest`.
+  the types are `create_video_room`, `delete_video_room`, `delete_trial_call`, `send_confirmation`, `send_change`, `send_reminder`, `send_cancellation`, `dispatch_contact_center_task`, `end_wxcc_task`, `purge_pii`, `send_suspension`, `send_closure_update`, `send_reinstatement`, `send_rebook_request`, `send_rebook_reminder`, `send_rebook_lapsed`, `lapse_rebook`, `send_confirm_request`, `send_confirm_reminder`, `expire_unconfirmed`, `send_unconfirmed_lapsed`, `send_team_invite`, `send_team_cancel`, `send_reschedule_proposal`, `send_proposal_reminder`, `expire_proposal`, `send_proposal_released`, `send_change_request`, `send_refusal`, `rename_guest`.
 
 ## Where the lines go
 
@@ -412,6 +412,6 @@ Three kinds of action are generated, not listed:
 | `LOG_LEVEL` | C | `INFO` | `TRACE`–`CRITICAL`, expires |
 | `TRACE_LEVEL_MAX_HOURS` | C | 4 | 1–24 |
 | `SQL_SLOW_MS` | C | 200 | 10–10 000 |
-| `INSTALLATION_NAME` | B | empty | `[A-Za-z0-9_.-]{0,64}` |
+| `INSTALLATION_NAME` | B | empty (installer: host name) | `[A-Za-z0-9_.-]{0,64}` |
 
 The full list with every class is in `docs/settings.md`.

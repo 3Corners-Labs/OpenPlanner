@@ -9312,6 +9312,12 @@ msgstr "{count} mislukt"
 msgid "admin.settings.logging.open"
 msgstr "Logbestemmingen openen"
 
+msgid "admin.settings.logging.unnamed_chip"
+msgstr "Installatienaam ontbreekt"
+
+msgid "admin.settings.logging.unnamed"
+msgstr "Naam van deze installatie is leeg: een logplatform dat regels van meer installaties ontvangt, kan ze niet uit elkaar houden. Zet INSTALLATION_NAME in de omgeving van de web- en worker-containers (de installer schrijft de hostnaam in .env)."
+
 msgid "admin.settings.keys.title"
 msgstr "Sleutelrotatie"
 
@@ -10288,6 +10294,21 @@ msgstr "{routing} geverifieerd, {failing} record verdwenen, {pending} wacht, {la
 
 msgid "admin.settings.org_idps.none"
 msgstr "Geen organisatie heeft een eigen identity provider."
+
+msgid "admin.settings.claims.title"
+msgstr "Rechten uit de identiteitsprovider"
+
+msgid "admin.settings.claims.not_measured"
+msgstr "Niet gemeten: de claimmodus is {mode}. Zet OIDC_CLAIM_MODE op shadow om de rechtenclaim naast de drie claims te leggen."
+
+msgid "admin.settings.claims.mismatches"
+msgstr "Afwijkingen in de afgelopen {days} dagen"
+
+msgid "admin.settings.claims.some"
+msgstr "Bij deze inlogs gaf de rechtenclaim andere rechten dan de drie claims. Zie het auditlogboek (auth.entitlement_mismatch) voor de waarden; schakel pas om als er een volle werkweek lang geen nieuwe afwijking is bijgekomen."
+
+msgid "admin.settings.claims.none"
+msgstr "Geen afwijkingen: de rechtenclaim geeft dezelfde rechten als de drie claims."
 
 msgid "admin.settings.tls.internal_ca"
 msgstr "Het certificaat komt van de interne certificaatautoriteit van de proxy (lab). Een browser vertrouwt het pas nadat u het rootcertificaat eenmalig op uw computer hebt geïnstalleerd."
@@ -11625,6 +11646,15 @@ msgstr "Geldig tot {date}."
 
 msgid "reports.display.created.back"
 msgstr "Terug naar het wallboard"
+
+msgid "reports.display.created.copy"
+msgstr "Kopieer adres"
+
+msgid "reports.display.created.copied"
+msgstr "Adres gekopieerd. Het wordt niet opnieuw getoond."
+
+msgid "reports.display.created.selected"
+msgstr "Adres geselecteerd. Druk op Ctrl+C of Cmd+C om het te kopiëren."
 
 msgid "reports.display.title"
 msgstr "Displaylinks"
@@ -13143,6 +13173,39 @@ msgstr "Vaardigheden opslaan"
 
 msgid "admin.staff.skills.none"
 msgstr "Geen vaardigheden."
+
+msgid "admin.staff.pick_up.heading"
+msgstr "Wat deze persoon mag oppakken"
+
+msgid "admin.staff.pick_up.intro"
+msgstr "Per flow die nu actief is: of {name} het werk mag oppakken, en zo niet, welke vaardigheid ontbreekt. Dit gaat alleen over vaardigheden. Of {name} de wachtrij van een dienst mag openen, volgt uit de rechten."
+
+msgid "admin.staff.pick_up.service"
+msgstr "Dienst"
+
+msgid "admin.staff.pick_up.flow"
+msgstr "Flow"
+
+msgid "admin.staff.pick_up.needs"
+msgstr "Vraagt om"
+
+msgid "admin.staff.pick_up.verdict"
+msgstr "Mag oppakken"
+
+msgid "admin.staff.pick_up.subject"
+msgstr "onderwerp {subject}"
+
+msgid "admin.staff.pick_up.no_skills"
+msgstr "Geen vaardigheden"
+
+msgid "admin.staff.pick_up.may"
+msgstr "Ja"
+
+msgid "admin.staff.pick_up.may_not"
+msgstr "Nee: mist {skills}"
+
+msgid "admin.staff.pick_up.none"
+msgstr "Er is geen actieve flow in deze organisatie."
 
 msgid "admin.done.skill_created"
 msgstr "De vaardigheid is toegevoegd."

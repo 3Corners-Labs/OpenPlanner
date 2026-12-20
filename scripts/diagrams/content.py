@@ -468,6 +468,7 @@ LAYERS = (
                 "PemReader · CertificateVolume · ProxyVolume",
                 "EventSink · LogDestinationSender",
                 "ReleaseSource",
+                "SecretStore",
                 "Clock",
             )
         ),
