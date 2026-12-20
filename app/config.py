@@ -502,6 +502,9 @@ class Settings(BaseSettings):
     # platform) and the longest one (class D, organisation).
     embedded_call_chat_per_minute: int = Field(default=20, ge=5, le=60)
     embedded_call_chat_max_chars: int = Field(default=1000, ge=200, le=4000)
+    # ADR 0136: how long the echo test of the test call records the microphone, in seconds
+    # (class D, organisation).
+    test_call_echo_seconds: int = Field(default=5, ge=3, le=10)
     # ADR 0046, staff directory. An admin's "last seen" is written at most once per this many
     # seconds (class C, platform; ADR 0042 registry).
     staff_last_seen_interval_seconds: int = Field(default=300, ge=60, le=3600)
@@ -554,8 +557,9 @@ class Settings(BaseSettings):
     oidc_role_auditor: str = "openplanner-auditor"
     oidc_role_agent: str = "openplanner-agent"
     # ADR 0049: one claim with role and scope per value. The mode is class B: moving back to
-    # ``legacy`` weakens a protection, which the portal may never do.
-    oidc_claim_mode: Literal["legacy", "shadow", "entitlements"] = "legacy"
+    # ``legacy`` weakens a protection, which the portal may never do. ``entitlements`` is the
+    # default since step 4d (E4); ``legacy`` stays one release as the rollback.
+    oidc_claim_mode: Literal["legacy", "shadow", "entitlements"] = "entitlements"
     oidc_entitlement_claim: str = "openplanner_entitlements"
     oidc_entitlement_prefix: str = "openplanner"
     oidc_entitlements_max_values: int = Field(default=200, ge=20, le=1000)
@@ -618,6 +622,9 @@ class Settings(BaseSettings):
     # Simulator for platform events on admin booking pages; off unless switched on, refused in
     # production (docs/runbook.md, section 10).
     simulator_enabled: bool = False
+    # ADR 0137 point 2 (class B): opens the public sign-up of evaluation organisations on a demo
+    # installation; off unless switched on, refused in production.
+    evaluation_signup_enabled: bool = False
     rate_limit_bookings: str = "10/hour"
     rate_limit_reads: str = "60/minute"
     # Links that match no booking, per IP address and path-independent (ADR 0011, 0042 §7).
@@ -911,6 +918,12 @@ class Settings(BaseSettings):
             "simulator_enabled",
             "SIMULATOR_ENABLED",
             "SIMULATOR_ENABLED is not allowed in production",
+        )
+        check(
+            self.evaluation_signup_enabled,
+            "evaluation_signup_enabled",
+            "EVALUATION_SIGNUP_ENABLED",
+            "EVALUATION_SIGNUP_ENABLED is not allowed in production (ADR 0137)",
         )
         check(
             self.update_channel != "release",

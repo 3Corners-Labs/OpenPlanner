@@ -6,6 +6,8 @@
  */
 import { defineConfig, devices } from '@playwright/test';
 
+import { SITE_URL } from './site';
+
 export default defineConfig({
   testDir: './tests',
   // ADR 0121 gate item G06: the immediate request pages need a request and a claim first.
@@ -19,11 +21,20 @@ export default defineConfig({
     // Dutch browser by default; specs that test detection override it.
     locale: 'nl-NL',
   },
-  webServer: {
-    command: 'node host/serve.mjs',
-    url: process.env.WIDGET_HOST_URL ?? 'http://localhost:8001/',
-    reuseExistingServer: true,
-  },
+  webServer: [
+    {
+      command: 'node host/serve.mjs',
+      url: process.env.WIDGET_HOST_URL ?? 'http://localhost:8001/',
+      reuseExistingServer: true,
+    },
+    {
+      // ADR 0087 step 2: the public website's build (site/dist), for tests/site.spec.ts.
+      command: 'node host/serve-site.mjs',
+      // /__up answers 200 even without a build, so the start never depends on it; the spec says so.
+      url: `${SITE_URL}/__up`,
+      reuseExistingServer: true,
+    },
+  ],
   projects: [
     {
       name: 'chromium',

@@ -905,9 +905,9 @@ It prints the mode, every grant and every refused value with its reason.
 
 **Switching over.** `OIDC_CLAIM_MODE` (environment, restart `web`):
 
-1. `legacy` (default): the three claims decide. A login whose claims are ambiguous (two roles
-   of one reach while that reach's claim names more than one organisation or group) is
-   refused with `ambiguous_claims` and audited: that combination handed out rights nobody gave.
+1. `legacy` (the rollback, and the default before ADR 0049 step 4d): the three claims decide.
+   A login whose claims are ambiguous (two roles of one reach while that reach's claim names
+   more than one organisation or group) is refused with `ambiguous_claims` and audited: that combination handed out rights nobody gave.
    Before the first release with this check, look for such admins in PingFederate and either
    give them entitlements or split their roles.
 2. `shadow`: the three claims still decide; every login also parses the entitlement claim and
@@ -915,7 +915,15 @@ It prints the mode, every grant and every refused value with its reason.
    working week; no mismatch means PingFederate is right. System status shows the count of the
    last `idp_mapping_refused_window_days` (default 30), so you need not read the audit log to see
    whether it is zero.
-3. `entitlements`: only the entitlement claim decides. Rollback: set `legacy` and restart.
+3. `entitlements` (the default since step 4d): only the entitlement claim decides. An
+   installation whose identity provider does not send the entitlement claim yet **cannot log in
+   to the admin portal after the update** until the IdP team has the claim in place: set
+   `OIDC_CLAIM_MODE=legacy` in `.env` before updating, move to `shadow` once the claim is
+   sent, and to `entitlements` when `shadow` has run clean for a full working week. The
+   bundled Keycloak sends the claim when its realm was imported from a template with the
+   `openplanner_entitlements` mapper and the user has the `entitlements` attribute (Keycloak
+   imports the realm once); check a user with `oidc-check --claims`. Rollback: set `legacy`
+   and restart. `legacy` and `shadow` go away in a later release.
 
 The prefix (`OIDC_ENTITLEMENT_PREFIX`, default `openplanner`) separates installations that
 share one PingFederate: give acceptance `openplanner-acc`, and production values never work
@@ -1217,8 +1225,16 @@ docker compose --env-file .env.update exec -T idp-db pg_dump -U keycloak keycloa
 Restore into an empty `idp-db`: stop `idp`, `gunzip -c idp-<date>.sql.gz | docker compose
 --env-file .env.update exec -T idp-db psql -U keycloak keycloak`, start `idp`. The dump holds
 accounts and password hashes: keep it on the host's backup volume, never copy it off. The
-updater's own rollback copy covers the application's database only; the Keycloak dump is taken
-by you (a nightly job on the host) until the updater does it (ADR 0106 step 5c).
+updater takes this dump itself with every update and restore (ADR 0106 step 5c): it lies next to
+the application's rollback copy in `data/backups` as `request-<id>.sql.gz` (mode 600, deleted
+after 24 hours, counted with it on System status), and a rollback puts both back, stopping
+`idp` while it does. If the dump cannot be taken the update stops before anything changes
+(`backup_failed`); if the provider cannot be put back the rollback ends as `restore_failed` with
+maintenance on, and you restore by hand as above. A running version from before this step
+cannot keep the dump: the updater's log then says *this version cannot keep the identity
+provider's dump*, and that one update has no copy of the provider's accounts, so take the dump
+above first. For disaster recovery the nightly dump on the host stays your job: the rollback copy
+lives a day.
 
 **Data.** The named volume `idp-data` holds the staff accounts and their password hashes:
 back it up with the database volume, and treat it as personal data (`docs/dataflow.md`).
@@ -2509,7 +2525,111 @@ A registry mirror needs no bundle: push the images there and point `UPDATE_IMAGE
 **Not proven yet.** The verification has been tested against fake `cosign`, `docker` and `tar`
 only. ADR 0116 requires that offline verification is proven on a disconnected VM, with a real
 release bundle, before it is promised to a customer; until that is done and written down here, do
-not promise it.
+not promise it. The steps are in *Proof on a disconnected VM*, below.
+
+#### Proof on a disconnected VM (ADR 0116 step 7a)
+
+One person, one VM, about two hours. Nothing here is automated: the point is that the real
+`cosign`, `docker` and GNU `tar` accept a real bundle without a network. Write every result in
+the table at the end.
+
+**What to bring**
+
+- A real bundle `openplanner-bundle-X.Y.Z.tar` of a published `vX.Y.Z` (not a candidate: the
+  bundle version is plain `X.Y.Z`). For the update scenario (D) also the bundle of the release
+  before it, and a second, older one for the replay check (F) when one exists.
+- A Linux VM with Docker, Compose, bash, GNU `tar` (not BSD) and `cosign` installed, and the
+  repository checkout of `vX.Y.Z` (for `scripts/install.sh`). Copy everything by USB or `scp`.
+- Sigstore's `trusted_root.json`, fetched while the VM could still reach the network (or on
+  another machine), kept on the VM and named in `BUNDLE_TRUSTED_ROOT` (see above). Without it
+  every bundle is refused as `signature_invalid`; that is scenario G, not a failure of the proof.
+
+**A. The VM is disconnected.** Block the VM's route to the internet (unplug, or a firewall rule
+that drops everything but your own SSH or console), then show it:
+
+```sh
+docker pull ghcr.io/<owner>/<repo>:X.Y.Z   # must fail: no route, no registry
+curl -sS --max-time 10 https://github.com                # must fail
+```
+
+Keep the output. A proof on a VM that can still reach the registry proves nothing.
+
+**B. Look at the signed head.** The first members of the archive are the signed head; list them
+without any tool of ours:
+
+```sh
+mkdir -p /tmp/head && tar -xf openplanner-bundle-X.Y.Z.tar -C /tmp/head SHA256SUMS SHA256SUMS.sigstore.json
+cat /tmp/head/SHA256SUMS | head -n 3
+```
+
+The real verification is part of step C: the installer runs `cosign verify-blob` with the release
+workflow's identity and the trusted root, and refuses the bundle if it fails. Expected here: the
+three files open, `SHA256SUMS` lists the images and the other members.
+
+**C. First install.**
+
+```sh
+cd openplanner && sudo mkdir -p /var/lib/openplanner-bundles && sudo cp /path/openplanner-bundle-X.Y.Z.tar /var/lib/openplanner-bundles/
+BUNDLE_TRUSTED_ROOT=/path/trusted_root.json ./scripts/install.sh --mode production \
+  --bundle /var/lib/openplanner-bundles/openplanner-bundle-X.Y.Z.tar \
+  --update-source /var/lib/openplanner-bundles
+docker compose ps                        # web and worker healthy
+docker compose exec web python -m app.cli version   # X.Y.Z
+docker images | grep openplanner         # tags X.Y.Z, no digests pulled
+```
+
+Expected: the images are loaded and pinned by tag, `.env` holds `UPDATE_INDEX_URL=file:///srv/data/release-index.json`,
+and `/admin/updates` shows *Running now* `X.Y.Z` and the release notes from the bundle.
+
+**D. Update from the previous release.** Install the *previous* release's bundle as in C (so a
+real N-1 runs), then put the newer bundle in the update source and wait about a minute:
+
+```sh
+sudo cp /path/openplanner-bundle-X.Y.Z.tar /var/lib/openplanner-bundles/
+sudo journalctl -u openplanner-updater -n 20     # announced release X.Y.Z from its bundle
+ls /var/lib/openplanner-updater/                 # announced-X.Y.Z
+```
+
+Then request the update in the portal (*Updates*). Expected: the request moves through backup,
+loading from the bundle, pin by tag, health check; `Running now` becomes `X.Y.Z`; the journal
+shows no pull. Rollback after a failed health check is ADR 0029's and is not repeated here.
+
+**E. Altered bundle is refused.** Change one byte inside a member and keep the member order:
+
+```sh
+mkdir /tmp/alt && tar -xf openplanner-bundle-X.Y.Z.tar -C /tmp/alt
+printf x >> /tmp/alt/index.json
+tar -cf /tmp/openplanner-bundle-X.Y.Z.tar -C /tmp/alt $(tar -tf openplanner-bundle-X.Y.Z.tar)
+```
+
+Put it in the update source under the same name, as a release the host has not announced yet
+(so after removing `announced-X.Y.Z` on a test host, or for a newer version number). Expected:
+the journal says *the bundle for X.Y.Z could not be announced (not signed, or altered)*, the file
+`rejected-X.Y.Z` appears in `/var/lib/openplanner-updater/`, and nothing is loaded. A request
+for that version ends as `signature_invalid`.
+
+**F. An older bundle does not announce.** With `X.Y.Z` already announced, copy the older bundle
+into the update source. Expected: no `announced release` line for it, and the portal's release
+list does not go back to the older support lines.
+
+**G. No signature, no trust.** Remove `SHA256SUMS.sigstore.json` from a copy of the bundle (repack
+as in E, without it), and, separately, point `BUNDLE_TRUSTED_ROOT` at a missing file. Expected:
+both are refused as in E, and none of the images in the bundle is loaded (`docker images`
+unchanged).
+
+**Results** (fill in; a failed row is a defect to fix before the bundle is promised):
+
+| Scenario | Release / bundle | Date, who, VM | Result |
+|---|---|---|---|
+| A disconnected | | | |
+| C first install | | | |
+| D update from N-1 | | | |
+| E altered bundle | | | |
+| F older bundle | | | |
+| G no signature or root | | | |
+
+When every row passes, replace *Not proven yet* above with the date and release, set row 7a of
+ADR 0116 to `merged` with the PR that records the results, and update its Status line.
 
 ### Release candidates (ADR 0059)
 

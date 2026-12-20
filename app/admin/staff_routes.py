@@ -51,7 +51,6 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, Response
 
-from app.adapters.live_settings import LiveSettings
 from app.admin import staff_export as staff_export_file
 from app.admin.audit_routes import audit_views
 from app.admin.authz import (
@@ -99,7 +98,7 @@ from app.domain.scheduling import GroupSummary
 from app.domain.staff import StaffFilter, StaffMember, StaffStatus
 from app.web.authz_labels import ROLE_LABELS
 from app.web.locale import RequestLocale
-from app.web.organisation_settings import settings_for
+from app.web.organisation_settings import settings_for, settings_of_organisation
 from app.web.protection import RejectedRequest
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
@@ -181,12 +180,11 @@ def _screen_name_organisations(request: Request, members: list[StaffMember]) -> 
 
     Each organisation's setting is read once for the page, not once per person.
     """
-    live: LiveSettings = request.app.state.live_settings
     slugs = {slug for member in members for slug in member.organisations}
     return frozenset(
         slug
         for slug in slugs
-        if live.for_organisation(live.organisation_id(slug)).embedded_call_staff_name
+        if settings_of_organisation(request, slug).embedded_call_staff_name
         == StaffNameMode.SCREEN_NAME.value
     )
 

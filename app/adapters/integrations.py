@@ -30,6 +30,7 @@ from app.adapters.wxcc import WxccTasks, wxcc_tasks
 from app.config import Settings
 from app.domain.call_client import UsesCallPage, call_page_rule
 from app.domain.contact_center import ContactCenterKind
+from app.domain.contact_center_dispatch import DispatcherChoice
 from app.domain.ports import (
     Clock,
     ContactCenterDispatchers,
@@ -72,7 +73,11 @@ class Integrations:
     @property
     def dispatch_configured(self) -> bool:
         """Whether tasks can go anywhere: the installation's dispatcher or an organisation's."""
-        return bool(self.dispatchers) or self.organisations is not None
+        return self.dispatcher_choice().configured
+
+    def dispatcher_choice(self) -> DispatcherChoice:
+        """Return the choice between an organisation's own dispatcher and the installation's."""
+        return DispatcherChoice(self.dispatchers, self.organisations)
 
 
 def webex_fingerprint(settings: Settings) -> str:

@@ -10,10 +10,11 @@ existing pool (the staffing of a service itself) have no staffing pages.
 
 A pool counts people, not names. Do not count the same person in a pool and in a service's own
 staffing, or in two pools, at the same moment: the portal plans for two people where there is one,
-and it cannot check that for you yet.
+and it cannot check that for you. What it can see, it shows: see *Own staffing of services on this
+pool* below.
 
-No booking reads a pool's staffing yet. You can already enter it, change it and see the
-shortfalls; flows start to use it in a later version.
+Flows of services that draw on the pool book on its staffing as soon as an administrator
+activates them; the weekly blocks and exceptions on these pages are what they offer.
 
 ## Time zone
 
@@ -27,7 +28,16 @@ When more places are held in the pool than people are counted, the page lists th
 the coming days, with how many people are counted and how many places are held. How far ahead is
 the organisation setting **Shortfall look-ahead (days)** (default 14). Nothing is moved or
 cancelled: existing appointments stay, whatever you change in the staffing. Adjust the staffing,
-or move appointments yourself.
+or move appointments yourself. Each line also says which services hold the places at the start of
+that stretch, with how many places each, so you know whose agenda to open.
+
+## Own staffing of services on this pool
+
+The page lists, per weekday, the services with a flow on this pool that also have weekly staffing
+of their own at the same time as the pool, for example "Service X also has its own staffing on
+Tuesday 11:00–12:00". It compares the weekly blocks of both, in the same time, whatever each
+one's time zone; exceptions and holidays are not looked at. It is a warning, not a check: the
+portal does not know whether the same people are counted in both. Nothing is blocked.
 
 ## Weekly blocks
 

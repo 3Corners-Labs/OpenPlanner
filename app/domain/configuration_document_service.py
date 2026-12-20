@@ -31,10 +31,13 @@ from app.domain.configuration_plan import Plan, plan_document
 from app.domain.configuration_schema import Format
 from app.domain.configuration_tree import Entity, any_field
 from app.domain.configuration_v1 import FORMATS, V1
+from app.domain.configuration_v1_names import GROUP_KIND
 from app.domain.configuration_values import Json, Sealed
 from app.domain.configuration_visibility import visible_to
+from app.domain.contact_center_dispatch import ContactCenterAvailable
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.ports import Clock, UnitOfWork
+from app.domain.scheduling import DispatchKind
 
 MIN_PASSPHRASE_LENGTH = 16
 """A passphrase protects every secret of a document: a protection, never a setting (ADR 0008)."""
@@ -143,6 +146,10 @@ class ConfigurationDocumentService:
         max_bytes: The largest document accepted (``configuration_package_max_mb``).
         max_changes: The most changes one apply may hold (``configuration_apply_max_changes``).
         issuer_of: Fetches a provider's discovery document; needed to create or move one.
+        contact_center_available: Whether an organisation has a contact center reachable (ADR 0043
+            point 1); a document that switches one of its groups to the contact center is
+            refused where it has none, as the group's settings form does. ``None`` (the host
+            command, which has no integrations) leaves the check out.
         plaintext_export: Whether the host allows an export without encryption
             (``CONFIGURATION_PLAINTEXT_EXPORT_ALLOWED``, ADR 0099 point 8a); read on each use.
         formats: The format versions this release reads.
@@ -163,6 +170,7 @@ class ConfigurationDocumentService:
         max_bytes: Callable[[], int],
         max_changes: Callable[[], int],
         issuer_of: IssuerOf | None = None,
+        contact_center_available: ContactCenterAvailable | None = None,
         plaintext_export: Callable[[], bool] = lambda: False,
         formats: Mapping[str, Format] = FORMATS,
     ) -> None:
@@ -179,6 +187,7 @@ class ConfigurationDocumentService:
         self._max_bytes = max_bytes
         self._max_changes = max_changes
         self._issuer_of = issuer_of
+        self._contact_center_available = contact_center_available
         self._plaintext_export = plaintext_export
         self._formats = formats
 
@@ -294,7 +303,7 @@ class ConfigurationDocumentService:
         """
         async with self._uow.read() as tx:
             snapshot = await tx.read_configuration(self._clock.now(), self._locked())
-        return self._plan(actor, document, snapshot)
+        return await self._connected(self._plan(actor, document, snapshot))
 
     async def apply(
         self,
@@ -336,6 +345,7 @@ class ConfigurationDocumentService:
             first = self._plan(
                 actor, document, await tx.read_configuration(self._clock.now(), self._locked())
             )
+        first = await self._connected(first)
         if not first.ok:
             return await self._refused(actor, document, first)
         if plan_hash is not None and plan_hash != first.digest:
@@ -415,6 +425,7 @@ class ConfigurationDocumentService:
                 now=self._clock.now(),
                 settings={**context.settings, **portal},
                 guest_check_passed=snapshot.usage.guest_check_passed,
+                retired_suffixes=snapshot.retired_suffixes,
             ),
             settings_version=snapshot.version,
             max_changes=self._max_changes(),
@@ -458,6 +469,37 @@ class ConfigurationDocumentService:
             except DomainError as error:
                 refusals.append(Refusal(change.path, error.code, error.field))
         return issuers, (*plan.refusals, *refusals) if refusals else ()
+
+    async def _connected(self, plan: Plan) -> Plan:
+        """Refuse a plan that switches a group to a contact center where none is reachable.
+
+        The group's settings form refuses the same switch (ADR 0043 point 1). Only a switch counts:
+        a group that stays on the contact center, or is created with the default, needs nothing.
+        The answer is read once per plan, before the write lock, as the issuer fetch is.
+        """
+        available = self._contact_center_available
+        if available is None or not plan.ok:
+            return plan
+        reachable: dict[str, bool] = {}
+        refusals: list[Refusal] = []
+        for change in plan.changes:
+            if not (
+                change.kind == GROUP_KIND
+                and change.action is ChangeAction.UPDATE
+                and change.organisation is not None
+                and "dispatch_kind" in change.fields
+                and change.values.get("dispatch_kind") == DispatchKind.CONTACT_CENTER.value
+            ):
+                continue
+            if change.organisation not in reachable:
+                async with self._uow.read() as tx:
+                    found = await tx.get_organisation(change.organisation)
+                reachable[change.organisation] = found is not None and await available(found.id)
+            if not reachable[change.organisation]:
+                refusals.append(
+                    Refusal(change.path, ErrorCode.CONTACT_CENTER_UNAVAILABLE, "dispatch_kind")
+                )
+        return replace(plan, refusals=tuple(refusals)) if refusals else plan
 
     async def _refused(self, actor: Actor, document: Document, plan: Plan) -> ApplyResult:
         """Audit a refused apply and return its plan; a plan with too many changes raises.

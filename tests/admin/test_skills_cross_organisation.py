@@ -13,8 +13,8 @@ from tests.support.authorization_matrix import ROLES
 from tests.support.skill_seed import add_pool, add_skill, staff_id
 
 DEMO, OTHER = "/admin/organisations/demo", "/admin/organisations/andere"
-MANAGES_DEMO = {"superuser", "org_admin (demo)"}
-MANAGES_ANDERE = {"superuser", "org_admin (andere)"}
+MANAGES_DEMO = {"superuser", "org_admin (demo)", "evaluation_admin (demo)"}
+MANAGES_ANDERE = {"superuser", "org_admin (andere)", "evaluation_admin (andere)"}
 
 
 @pytest.mark.matrix
@@ -49,7 +49,7 @@ async def test_an_id_of_another_organisation_is_not_found_for_every_role(
         response = await site.client.post(f"/admin/staff/{otto}/skills/{org}", headers=SAME_ORIGIN)
         if role not in managers:
             assert response.status_code == 403, (role, org)
-        elif role == "org_admin (demo)":
+        elif role in {"org_admin (demo)", "evaluation_admin (demo)"}:
             assert response.status_code == 404, (role, org)
         else:
             assert response.status_code == 303, (role, org)

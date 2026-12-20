@@ -273,7 +273,7 @@ async def test_a_second_trial_removes_the_expired_one_and_binds_its_own_cleanup(
     assert [j.pinned_start for j in cleanup] == [first.expires_at, second.expires_at]
 
 
-# --- the trial call on the call page (ADR 0123 point 9, step 6b) -------------------------------
+# --- the test call in the call page (ADR 0136) ------------------------------------------------
 
 
 def _with_page(setup: Setup, *, enabled: bool = True) -> Setup:
@@ -285,14 +285,42 @@ def _with_page(setup: Setup, *, enabled: bool = True) -> Setup:
     return setup
 
 
-async def test_a_trial_meeting_of_a_service_that_uses_the_page_has_no_chat() -> None:
+async def test_the_test_call_of_a_service_that_uses_the_page_makes_no_meeting() -> None:
     setup = _with_page(await Setup(join_client=JoinClient.EMBEDDED).booked())
 
-    view = await setup.service.open(setup.token)
+    before = await setup.service.view(setup.token)
+    opened = await setup.service.open(setup.token)
 
-    assert view.call_page is True
-    assert [r.chat_enabled for r in setup.video.created] == [False]
-    assert setup.video.created[0].join_before_host is True  # the rest of the trial is unchanged
+    assert before.call_page is True
+    assert before.state is TrialState.AVAILABLE
+    assert opened == before  # nothing to open: no meeting, no count, no job
+    assert setup.video.created == []
+    assert setup.uow.state.bookings[setup.booking_id].trial is None
+    assert setup.uow.state.bookings[setup.booking_id].trial_count == 0
+    assert EventKind.TRIAL_CREATED not in setup.events()
+
+
+async def test_the_test_call_needs_no_host_and_no_connection() -> None:
+    setup = _with_page(await Setup(join_client=JoinClient.EMBEDDED).booked())
+    setup.service = TrialCallService(
+        setup.uow,
+        None,  # no Service App at all
+        IntegrationService(setup.uow, setup.clock, AdminService(setup.uow, setup.clock)),
+        setup.clock,
+        call_page_rule(lambda: True),
+    )
+
+    view = await setup.service.view(setup.token)
+
+    assert view.state is TrialState.AVAILABLE
+
+
+async def test_the_test_call_has_no_limit_on_the_number_of_tries() -> None:
+    setup = _with_page(await Setup(join_client=JoinClient.EMBEDDED).booked())
+    booking = setup.uow.state.bookings[setup.booking_id]
+    setup.uow.state.bookings[setup.booking_id] = replace(booking, trial_count=99)
+
+    assert (await setup.service.view(setup.token)).state is TrialState.AVAILABLE
 
 
 @pytest.mark.parametrize(
@@ -303,7 +331,7 @@ async def test_a_trial_meeting_of_a_service_that_uses_the_page_has_no_chat() -> 
         (JoinClient.EMBEDDED, False),  # held, while the platform switch is off
     ],
 )
-async def test_any_other_trial_meeting_keeps_the_chat_and_the_old_ways(
+async def test_any_other_trial_call_stays_a_meeting_with_the_chat(
     client: JoinClient, enabled: bool
 ) -> None:
     setup = _with_page(await Setup(join_client=client).booked(), enabled=enabled)
@@ -312,28 +340,34 @@ async def test_any_other_trial_meeting_keeps_the_chat_and_the_old_ways(
 
     assert view.call_page is False
     assert [r.chat_enabled for r in setup.video.created] == [True]
-    assert await setup.service.enter_page(setup.token) is None
+    assert await setup.service.enter_test_call(setup.token) is None
     assert EventKind.TRIAL_JOINED not in setup.events()
 
 
-async def test_entering_the_page_is_recorded_only_while_the_trial_call_is_open() -> None:
+async def test_opening_the_test_call_is_recorded_once_per_booking_without_content() -> None:
     setup = _with_page(await Setup(join_client=JoinClient.EMBEDDED).booked())
-    assert await setup.service.enter_page(setup.token) is None  # nothing opened yet
-    await setup.service.open(setup.token)
 
-    view = await setup.service.enter_page(setup.token)
-    setup.clock.advance(timedelta(minutes=31))
-    after = await setup.service.enter_page(setup.token)
+    first = await setup.service.enter_test_call(setup.token)
+    again = await setup.service.enter_test_call(setup.token)
 
-    assert view is not None
-    assert view.state is TrialState.ACTIVE
-    assert after is None
+    assert first is not None
+    assert again is not None
     joined = [
         e
         for e in setup.uow.state.booking_events[setup.booking_id]
         if e.kind is EventKind.TRIAL_JOINED
     ]
-    assert [e.detail for e in joined] == ["embedded"]
+    assert [e.detail for e in joined] == ["own_page"]
+
+
+async def test_the_test_call_is_off_once_the_appointment_has_started() -> None:
+    setup = _with_page(await Setup(join_client=JoinClient.EMBEDDED).booked())
+    booking = setup.uow.state.bookings[setup.booking_id]
+    setup.clock.advance(booking.start - setup.clock.now() + timedelta(minutes=1))
+
+    assert (await setup.service.view(setup.token)).state is TrialState.TOO_LATE
+    assert await setup.service.enter_test_call(setup.token) is None
+    assert EventKind.TRIAL_JOINED not in setup.events()
 
 
 # --- through the organisation's own Webex connection (ADR 0131 step 3) --------------------------
