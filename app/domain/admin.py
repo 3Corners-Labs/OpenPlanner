@@ -453,7 +453,7 @@ class AdminService:
         """
         scope = scope_for(principal, Permission.STAFF_VIEW)
         members = await self.staff(principal, narrow)
-        if len(members) > limits.max_rows:
+        if sum(len(m.grants()) for m in members) > limits.max_rows:  # one CSV row per grant
             await self._record_staff_export(principal, scope, narrow, Outcome.FAILURE, 0)
             raise ExportRefused(ExportRefusal.TOO_MANY_ROWS)
         await self._record_staff_export(principal, scope, narrow, Outcome.SUCCESS, len(members))

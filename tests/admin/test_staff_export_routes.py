@@ -133,3 +133,19 @@ def test_an_erased_person_has_neither_name_nor_address_and_a_person_without_plac
         ("Erased staff member", "", "Erased", ""),
         ("Sanne", "", "Active", "Superuser"),
     ]
+
+
+async def test_an_export_with_more_rows_than_the_limit_is_refused_and_audited(site: Site) -> None:
+    # The limit counts the rows of the file (one per grant), not the people.
+    for principal in (GROUP_ADMIN, ORG_ADMIN, SUPER):
+        await site.login_as(principal)
+    live = site.app.state.live_settings  # the request follows the live settings
+    live.settings = live.settings.model_copy(update={"audit_export_max_rows": 1})
+
+    response = await site.client.get(URL, follow_redirects=False)
+
+    assert response.status_code == 303
+    assert response.headers["location"].startswith("/admin/staff")
+    assert "refused=too_many_rows" in response.headers["location"]
+    failures = [row for row in await audit_rows(site) if row[1] == EXPORTED_EVENT]
+    assert [(row[2], row[3]) for row in failures] == [("failure", "too_many_rows")]

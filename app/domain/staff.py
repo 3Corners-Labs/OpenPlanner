@@ -186,6 +186,19 @@ class StaffMember:
             m.group for m in self.memberships if m.organisation == organisation and m.group
         )
 
+    def grants(self) -> list[tuple[str, str, str]]:
+        """Return ``(role, organisation, group)`` per grant, for the access review export.
+
+        A membership is one grant; a role no membership carries (the superuser's) is one with
+        empty places; a person with nothing at all is one empty row, so nobody drops out.
+        """
+        grants = [(m.role, m.organisation, m.group or "") for m in self.memberships]
+        placed = {role for role, _, _ in grants}
+        grants += [
+            (role.value, "", "") for role in Role if role in self.roles and role.value not in placed
+        ]
+        return grants or [("", "", "")]
+
     def erased(self, at: datetime) -> "StaffMember":
         """Return the record with every personal and access detail removed (ADR 0046 point 9).
 

@@ -82,23 +82,13 @@ def rows(
               else "admin.staff.export.no"),
             len(member.refused),
         ]  # fmt: skip
-        for role, organisation, group in _grants(member):
+        for role, organisation, group in member.grants():
             place: list[Cell] = [
                 organisations.get(organisation, organisation) if organisation else "",
                 groups.get(group, group) if group else "",
             ]
             out.append([*common[:4], _role(role, _), *place, *times])
     return out
-
-
-def _grants(member: StaffMember) -> list[tuple[str, str, str]]:
-    """Return ``(role, organisation, group)`` per grant; a role with no place has empty ones."""
-    grants = [(m.role, m.organisation, m.group or "") for m in member.memberships]
-    placed = {role for role, _, _ in grants}
-    grants += [
-        (role.value, "", "") for role in Role if role in member.roles and role.value not in placed
-    ]
-    return grants or [("", "", "")]
 
 
 def _role(key: str, _: BoundGettext) -> str:

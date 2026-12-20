@@ -69,7 +69,7 @@ introduce local passwords or a second place to grant rights.
    (role, organisation, group), with name, address, status, identity provider, first and last
    login, last seen, dormant and the count of unrecognised rights; an erased person has neither
    name nor address. The shared writer of `app/domain/csv_export.py` escapes formulas. The limit
-   is `audit_export_max_rows` (people; more is refused with a message, never cut short). Built in
+   is `audit_export_max_rows` (rows of the file, one per grant; more is refused with a message, never cut short). Built in
    step 2d.
 
 ### MACD
