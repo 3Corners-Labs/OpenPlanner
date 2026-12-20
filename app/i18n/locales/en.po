@@ -3910,6 +3910,9 @@ msgstr "The mail server refuses the sender address. Use an address this account 
 msgid "admin.channels.test_failed.recipient_refused"
 msgstr "The mail server refuses the address you are sending the test email to."
 
+msgid "admin.channels.test_failed.plaintext_refused"
+msgstr "The server is set to send without TLS, and the host does not allow that in production. Choose STARTTLS or TLS, or ask the host to set SMTP_PLAINTEXT_RELAY_ALLOWED for a relay on a trusted network."
+
 msgid "admin.channels.test_failed.rejected"
 msgstr "The mail server rejected the message (code {status})."
 

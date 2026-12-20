@@ -1962,12 +1962,13 @@ stored encrypted with `SETTINGS_ENCRYPTION_KEY`; without that key they cannot be
   neither STARTTLS nor TLS.
 
   *Upgrading.* A plain configuration saved before this rule (an organisation's stored server
-  or the `SMTP_*` fallback without `SMTP_STARTTLS`/`SMTP_TLS`) keeps sending in the first minor
-  release that ships it. **System status** on the overview shows it as an error (*Mail*, with
-  the count). Fix it by switching the server to STARTTLS or TLS under **Berichtkanalen** (or
-  set `SMTP_STARTTLS=true` / `SMTP_TLS=true`), or record the exception with
-  `SMTP_PLAINTEXT_RELAY_ALLOWED=true`. From the next minor release on, sending refuses it like
-  saving does.
+  or the `SMTP_*` fallback without `SMTP_STARTTLS`/`SMTP_TLS`) kept sending in the first minor
+  release that shipped it, and **System status** showed it as an error (*Mail*, with the count).
+  Since the next minor release, sending refuses it like saving does: no connection is opened, the
+  job fails at once as `plaintext_refused`, and the test email says why. Fix it by switching the
+  server to STARTTLS or TLS under **Berichtkanalen** (or set `SMTP_STARTTLS=true` /
+  `SMTP_TLS=true`), or record the exception with `SMTP_PLAINTEXT_RELAY_ALLOWED=true`. Outside
+  production nothing is refused.
 - **SMS.** Choose the provider (ADR 0028), then enter its API address, API key, the sender
   and the country code for national numbers (31). For **Webex Connect**: create a service
   with an SMS number or alphanumeric sender, copy the service key (service → Messaging API)
@@ -1982,6 +1983,7 @@ the test uses the saved settings. Each test is audited (`smtp.test.ok` or `smtp.
 Failed deliveries are retried after 1, 5 and 15 minutes (timeouts, 429, 5xx, SMTP 4xx,
 `unreachable`) and then marked `failed` in the `jobs` table (`last_error` holds the exception
 type or code). Refusals fail at once: `unauthorized` (wrong SMS API key or SMTP login),
+`plaintext_refused` (production, a server without TLS and no `SMTP_PLAINTEXT_RELAY_ALLOWED`, ADR 0091),
 `tls_failed` (wrong security setting for the port, or an invalid certificate), `not_supported`
 (the server offers no STARTTLS or login), `sender_refused` (the account may not send from the
 sender address), `recipient_refused`, `rejected_<status>` (for example an invalid number or

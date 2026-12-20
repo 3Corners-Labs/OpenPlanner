@@ -3910,6 +3910,9 @@ msgstr "De mailserver weigert het afzenderadres. Gebruik een adres waarvandaan d
 msgid "admin.channels.test_failed.recipient_refused"
 msgstr "De mailserver weigert het adres waarnaar u het testbericht stuurt."
 
+msgid "admin.channels.test_failed.plaintext_refused"
+msgstr "De server is ingesteld zonder TLS en de host staat dat in productie niet toe. Kies STARTTLS of TLS, of vraag de host SMTP_PLAINTEXT_RELAY_ALLOWED te zetten voor een relay op een vertrouwd netwerk."
+
 msgid "admin.channels.test_failed.rejected"
 msgstr "De mailserver weigerde het bericht (code {status})."
 
