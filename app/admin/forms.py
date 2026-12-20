@@ -460,6 +460,23 @@ CODE_MESSAGES: dict[ErrorCode, str] = {
 }
 
 
+COMBINATION_MESSAGES: dict[str, str] = {
+    "embedded_call_enabled": "admin.form.error.embedded_call_production_hold",
+}
+"""A refused combination that has its own words, by the key that was saved (ADR 0123 point 18)."""
+
+
+def refusal_message(key: str, error: DomainError) -> str:
+    """Return the message key for a refused change of ``key``, shown at its row.
+
+    A combination the rules refuse names its own rule where it has one, so the superuser reads
+    what to do instead of the general sentence.
+    """
+    if error.code is ErrorCode.SETTING_COMBINATION and key in COMBINATION_MESSAGES:
+        return COMBINATION_MESSAGES[key]
+    return CODE_MESSAGES.get(error.code, "error.invalid_request")
+
+
 @dataclass(frozen=True)
 class Option:
     """One choice of a select or radio group."""

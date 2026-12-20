@@ -28,12 +28,14 @@ def test_every_production_problem_has_a_label() -> None:
     everything_wrong = Settings(
         environment="dev",
         simulator_enabled=True,
+        evaluation_signup_enabled=True,  # ADR 0137: a demo installation only
         update_channel="rc",  # ADR 0067: production follows releases
         update_auto_apply=True,
         webhook_base_url="http://tunnel.example",
         webex_client_id="client",
         oidc_discovery_url="http://idp.example",
         settings_encryption_key=SecretStr(DEV_ONLY_SECRET_PREFIX + "x" * 32),
+        embedded_call_enabled=True,  # ADR 0123 point 18: without the host's record
     )
 
     assert {p.code for p in everything_wrong.production_problems()} == set(PROBLEM_LABELS)

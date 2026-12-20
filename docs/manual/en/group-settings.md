@@ -390,25 +390,36 @@ in `docs/wxcc-sample-flow.md`.
 <!-- field: trial_call_enabled -->
 ### Trial call for the participant
 
-With **Yes** the participant can try, before the appointment and in a real Webex meeting, whether
-camera, microphone, speakers and browser work. It is not a separate test on our page: it is the
-same Webex site and the same Webex environment as the call itself, so a problem shows up now.
-The participant is alone in it; nobody from the team joins and no task is created. The link is in
-the confirmation, the reminder, on the appointment page and on the page for the call. It only
-works with a **Webex host**. The trial call uses the host's Webex site, which must allow
-participants to enter before the host. **Check the integration** shows whether it does.
+With **Yes** the participant can try, before the appointment, whether camera, microphone,
+speakers and browser work. The participant is alone in it; nobody from the team joins and no task
+is created. The link is in the confirmation, the reminder, on the appointment page and on the page
+for the call. It comes in two kinds, depending on how the team's participants join (*How the
+participant gets into the call*):
+
+- **In a page of your organisation's own:** the trial call runs in that page, in the participant's
+  browser, and makes no Webex meeting. It shows the device check and an **echo test**: the
+  participant says a sentence, hears the recording played back and says whether they heard
+  themself. The recording stays in the browser and is deleted when the page closes. It needs no
+  Webex host, and the two settings below do not apply to it. How long the recording lasts is the
+  organisation's setting *Length of the recording of the echo test*.
+- **Through Webex's own page:** a real Webex meeting, on the same Webex site as the call itself.
+  It only works with a **Webex host**. The trial call uses the host's Webex site, which must allow
+  participants to enter before the host. **Check the integration** shows whether it does.
 
 <!-- field: trial_call_minutes -->
 ### Trial call stays open (minutes)
 
 How long one trial call stays open, from 10 to 60 minutes. Default 30. After that the Webex
-meeting is deleted; the participant can open a new trial call.
+meeting is deleted; the participant can open a new trial call. Applies only to a trial call that
+is a Webex meeting, not to the test call in the organisation's own page.
 
 <!-- field: trial_calls_per_booking -->
 ### Trial calls per appointment
 
 How often one appointment may open a trial call, from 1 to 5. Default 3. Each trial call is a
-meeting in Webex; this number stops one appointment from creating them without end.
+meeting in Webex; this number stops one appointment from creating them without end. Applies only
+to a trial call that is a Webex meeting, not to the test call in the organisation's own page,
+which makes none and can be repeated.
 
 <!-- field: join_client -->
 ### How the participant gets into the call
@@ -425,17 +436,18 @@ another way below. The staff side does not change: your staff open the meeting f
 always.
 
 The third choice can be made only when the installation's administrator has switched on the call
-page (the platform setting *embedded_call_enabled*), and only after the Service App check on
-**Integrations** has been able to create a guest at the video platform (the Service App's guest
+page (the platform setting *embedded_call_enabled*; on a production installation only after the
+host has recorded that the conditions for production use are met), and only after the Service App
+check on **Integrations** has been able to create a guest at the video platform (the Service App's guest
 scopes). That is needed for the whole team: without those scopes no participant can join. If the
 platform setting is switched off later, your choice stays, but the participants of this team are
 sent to Webex in the meantime, straight into the browser. The texts in the confirmation, on the call page and on the trial call page follow this choice.
 Webex can change the behaviour of the direct browser link itself; if the participant does see the
 choice between app and browser anyway, set it to **Webex lets the participant choose**.
 
-A service that uses the call page gets meetings without the video platform's own chat (the trial
-call too), because the chat beside the page is our own. The trial call of such a service opens on
-the call page. The integration check also reports for such a service whether the site's closed-captions
+A service that uses the call page gets meetings without the video platform's own chat, because the
+chat beside the page is our own. The trial call of such a service is a test call in that page
+and makes no meeting. The integration check also reports for such a service whether the site's closed-captions
 option is on (a warning when it is not). That does not say that live captions work in the call
 page: try that in a real call. *Conversation* as the kind of task can be chosen only for a
 service that uses the call page; as long as the service does not use it, it makes work items.

@@ -5,7 +5,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.admin.forms import Field, FormData
+from app.admin.forms import Field, FormData, refusal_message
+from app.domain.errors import DomainError, ErrorCode
 from app.i18n import Translator, load_catalogues
 
 AMSTERDAM = ZoneInfo("Europe/Amsterdam")
@@ -159,3 +160,17 @@ def test_value_reads_a_secret_as_typed_and_anything_else_trimmed() -> None:
     assert form.value("a", secret=False) == "x"
     assert form.value("b", secret=True) is None  # a blank secret keeps the stored one
     assert form.value("b", secret=False) == ""
+
+
+def test_the_production_hold_of_the_call_page_names_its_own_rule() -> None:
+    """ADR 0123 point 18: the refusal says what the host records, not the general sentence."""
+    combination = DomainError(ErrorCode.SETTING_COMBINATION, "embedded_call_enabled")
+
+    assert refusal_message("embedded_call_enabled", combination) == (
+        "admin.form.error.embedded_call_production_hold"
+    )
+    assert refusal_message("storage_critical_free_percent", combination) == (
+        "admin.form.error.setting_combination"
+    )
+    invalid = DomainError(ErrorCode.SETTING_INVALID, "embedded_call_enabled")
+    assert refusal_message("embedded_call_enabled", invalid) == "admin.form.error.setting_invalid"

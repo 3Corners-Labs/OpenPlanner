@@ -35,7 +35,7 @@ from tests.support.admin_site import (
     running_site,
     site_uow,
 )
-from tests.support.configuration_package import PACKAGE_PASSPHRASE
+from tests.support.configuration_fixtures import PACKAGE_PASSPHRASE
 from tests.support.principals import principal
 from tests.support.secret_markup import behind_replace, open_for_typing
 

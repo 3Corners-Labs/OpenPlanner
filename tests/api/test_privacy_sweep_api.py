@@ -17,7 +17,7 @@ from app.config import Settings
 from app.domain.change_request_service import ChangeRequestService
 from app.domain.services import BookingService, ContactInput
 from tests.support.agent_api import BASE, OPEN_ROUTES, TRANSFER, Agent, agent_api
-from tests.support.configuration_package import PASSPHRASE
+from tests.support.configuration_fixtures import PASSPHRASE
 from tests.support.domain import SLOT_0900, book_confirmed
 from tests.support.privacy_sweep import MARKERS
 from tests.support.routes import all_routes, scoped_routes

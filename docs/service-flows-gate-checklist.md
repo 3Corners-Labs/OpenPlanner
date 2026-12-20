@@ -48,7 +48,7 @@ the PR that did it.
 | Item | What | Source | Blocks | Owner | Status |
 |---|---|---|---|---|---|
 | G01 | Interval accounting across the flows of one pool and staffing of counted pools: built by ADR 0122 steps 1 to 5; the row of ADR 0121 is closed against ADR 0122 once G03 is done (assumption of step 8: nothing else is meant by it) | 0121/3b | yes | build | done (#807) |
-| G02 | The double-counting overlap list and the shortfall per service for a reader who may see it (the notice where numbers are typed exists) | 0122/4 | no | build | planned |
+| G02 | The double-counting overlap list and the shortfall per service for a reader who may see it. Built (#984): `app/domain/pool_overlap.py` on the pool's staffing page, the fixed notice beside the week | 0122/4 | no | build | done (#984) |
 | G03 | Closing and reporting of pool bookings: `ended_slots`, usage closing and the facts skip pool slots until then, so a pool booking would never close. Built: a pool slot is closed by the pool rule of `app/domain/slot_close.py` | 0122/5 | yes | build | done (#807) |
 | G04 | The agent API's change-request check judges a requested time on the pool of a matched pool booking, without telling the caller whether anything matched | 0122/5 | yes | build | done (#808) |
 | G05 | A list of work in recovery for supervisors, and an alert while any exists (design R9). Built: *Work in recovery* on the queue page, alert `requests.recovery`; recovery work keeps its unit (A34) | 0121/5e | yes | build | done (#809) |

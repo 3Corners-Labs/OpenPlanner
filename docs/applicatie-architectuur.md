@@ -2007,8 +2007,6 @@ Wat na `v0.7.0-rc.27` nog openstaat, zoals `docs/adr-status.md` en de ADR's het 
 - De proxy als beveiligingsschil (ADR 0129): een WAF met Coraza
   en de Core Rule Set (stap 4) en een publiek adres per organisatie (stap 5). ADR 0126, stap 2: de
   testhost neemt de release en zet de console op de loopback.
-- De proxy weigert een naam in `WEB_UPSTREAM` en `IDP_UPSTREAM` en schrapt de terugval op
-  `web:8000`, een minor na de release met de vaste adressen (ADR 0125, stap 3).
 - Hosting: de eerste echte run op OpenStack en STACKIT (`docs/openstack.md`, `docs/stackit.md`) en
   de pre-pentest-oefening op een extern gehoste beta, met de resultaten in die documenten.
 - Eilanden op pagina's: browsertests en regels voor `live-region.js` (ADR 0118).
@@ -2163,7 +2161,7 @@ document. Zo'n ontwerp vult ten minste dit in:
 | Overlap (van een webhooksecret) | Het venster na een rotatie waarin het vorige secret nog verifieert (`WEBHOOK_SECRET_OVERLAP_MINUTES`, ADR 0124) |
 | PII | Persoonsgegevens; in dit document de velden uit `app/domain/privacy.py` |
 | Poort, adapter | Een Protocol in het domein en zijn implementatie op een extern systeem |
-| Proefgesprek (trial call) | Een echte Webex-meeting waarin de deelnemer vooraf camera en microfoon test |
+| Proefgesprek (trial call) | Een echte Webex-meeting waarin de deelnemer vooraf camera en microfoon test; voor een dienst met de eigen gesprekspagina een testgesprek in die pagina zonder meeting, met een echotest (ADR 0136) |
 | Purge | Het verwijderen van de persoonsgegevens van een afspraak of verzoek |
 | PVC, RWO | Persistent volume claim met toegang `ReadWriteOnce`: een volume dat één node tegelijk aankoppelt |
 | RCS | Rich Communication Services, de opvolger van sms in de berichtenapp van de telefoon |
