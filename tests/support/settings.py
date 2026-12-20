@@ -19,6 +19,11 @@ def settings_for(tmp_path: Path) -> Settings:
         dev_settings_key_path=tmp_path / "dev-settings.key",
         session_secret=SecretStr("x" * 32),
         rate_limit_enabled=False,
+        # The fake identity provider and the login fixtures still send the three legacy claims;
+        # the default is ``entitlements`` (ADR 0049 step 4d), so the tests that log in that way
+        # pin ``legacy`` here and the ones about the default or the entitlement claim set their
+        # own mode (``mode_site``, ``entitled``). A test of the default builds ``Settings()``.
+        oidc_claim_mode="legacy",
         # Storage grades (ADR 0040) must not depend on the free space of the test machine.
         storage_low_free_percent=0.002,
         storage_critical_free_percent=0.001,

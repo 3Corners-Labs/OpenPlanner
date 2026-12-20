@@ -60,8 +60,8 @@ _REQUIRED = {
     "last_name": "admin.staff.invite.error.last_name",
 }
 """The inputs an invitation needs, with the message when one is missing."""
-_GRANTABLE = (Role.ORG_ADMIN, Role.GROUP_ADMIN, Role.AUDITOR, Role.AGENT)
-"""Roles an admin may hand out; the superuser role is added for the superuser."""
+_GRANTABLE = tuple(r for r in Role if r is not Role.SUPERUSER)
+"""Roles an admin may hand out: every built-in role but the superuser, added for the superuser."""
 
 
 def directory_service(request: Request) -> StaffDirectoryService:

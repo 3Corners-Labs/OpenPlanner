@@ -940,6 +940,9 @@ msgstr "Compliance and privacy (read-only)"
 msgid "authz.role.agent"
 msgstr "{Agent}"
 
+msgid "authz.role.evaluation_admin"
+msgstr "Evaluation admin"
+
 msgid "authz.level.global"
 msgstr "Portal"
 
@@ -6513,6 +6516,9 @@ msgstr "D · organisation"
 
 msgid "admin.settings.problem.simulator_enabled"
 msgstr "the simulator is not allowed in production."
+
+msgid "admin.settings.problem.evaluation_signup_enabled"
+msgstr "the sign-up of evaluation organisations is not allowed in production."
 
 msgid "admin.settings.problem.management_token_key"
 msgstr "MANAGEMENT_TOKEN_KEY is required in production."
@@ -15482,7 +15488,7 @@ msgid "admin.webex.state.incomplete"
 msgstr "Incomplete"
 
 msgid "admin.webex.state.installation"
-msgstr "Through the installation (for now)"
+msgstr "Through the installation (default)"
 
 msgid "admin.webex.state.unused"
 msgstr "Not used"
@@ -16149,6 +16155,9 @@ msgstr "Display screen opened"
 
 msgid "log.event.wallboard.session_refused"
 msgstr "Display screen refused"
+
+msgid "log.event.wallboard.refusal_alert"
+msgstr "Display screen refused for the first time"
 
 msgid "log.event.queue.not_picked_up"
 msgstr "Booking not picked up"

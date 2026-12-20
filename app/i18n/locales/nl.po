@@ -940,6 +940,9 @@ msgstr "Compliance en privacy (alleen lezen)"
 msgid "authz.role.agent"
 msgstr "{Agent}"
 
+msgid "authz.role.evaluation_admin"
+msgstr "Beheerder proefomgeving"
+
 msgid "authz.level.global"
 msgstr "Portaal"
 
@@ -6513,6 +6516,9 @@ msgstr "D · organisatie"
 
 msgid "admin.settings.problem.simulator_enabled"
 msgstr "de simulator mag in productie niet aan staan."
+
+msgid "admin.settings.problem.evaluation_signup_enabled"
+msgstr "de aanmelding van proeforganisaties mag in productie niet aan staan."
 
 msgid "admin.settings.problem.management_token_key"
 msgstr "MANAGEMENT_TOKEN_KEY is in productie verplicht."
@@ -15495,7 +15501,7 @@ msgid "admin.webex.state.incomplete"
 msgstr "Onvolledig"
 
 msgid "admin.webex.state.installation"
-msgstr "Via de installatie (tijdelijk)"
+msgstr "Via de installatie (standaard)"
 
 msgid "admin.webex.state.unused"
 msgstr "Niet gebruikt"
@@ -16162,6 +16168,9 @@ msgstr "Weergavescherm geopend"
 
 msgid "log.event.wallboard.session_refused"
 msgstr "Weergavescherm geweigerd"
+
+msgid "log.event.wallboard.refusal_alert"
+msgstr "Weergavescherm voor het eerst geweigerd"
 
 msgid "log.event.queue.not_picked_up"
 msgstr "Boeking niet opgepakt"

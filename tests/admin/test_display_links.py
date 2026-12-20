@@ -11,6 +11,7 @@ from datetime import timedelta
 import httpx
 import pytest
 
+from app.domain.audit import Outcome, Source
 from tests.support.admin_site import (
     AUDITOR,
     GROUP_ADMIN,
@@ -307,6 +308,63 @@ async def test_the_network_list_applies_at_the_start_and_the_link_stays_valid(
     assert len(refusals) == 1  # one deduplicated event, however often it asks
     assert "192.0.2.7" not in " ".join(e.detail + e.reason for e in refusals)
     assert refusals[0].reason == "network"
+
+
+async def test_the_first_refusal_of_a_link_raises_one_warning_for_the_organisation(
+    site: Site,
+) -> None:
+    """ADR 0117 point 20: a system event next to the audit event, once per link, no address."""
+    await site.login_as(ORG_ADMIN)
+    await _switch_on(site)
+    await _set(site, "reporting_wallboard_link_networks", "10.20.0.0/16")
+    token = await _make(site)
+
+    async with _screen(site, "192.0.2.7") as wrong:
+        await wrong.get(f"/display/start/{token}")
+        site.clock.advance(timedelta(hours=1, minutes=1))
+        await wrong.get(f"/display/start/{token}")  # a second audit event, no second warning
+
+    events = await audit_log(site)
+    refused = [e for e in events if e.action == "wallboard.session_refused"]
+    warned = [e for e in events if e.action == "wallboard.refusal_alert"]
+    assert len(refused) == 2
+    assert len(warned) == 1
+    assert (warned[0].outcome, warned[0].reason) == (Outcome.FAILURE, "network")
+    assert (warned[0].source, warned[0].organisation) == (Source.SYSTEM, "demo")
+    assert "192.0.2.7" not in f"{warned[0].detail} {warned[0].reason}"
+    assert re.fullmatch(r"link:\d+", warned[0].detail)
+
+
+async def test_a_pinned_screen_from_another_address_raises_the_warning_on_a_poll(
+    site: Site,
+) -> None:
+    await site.login_as(ORG_ADMIN)
+    await _switch_on(site)
+    token = await _make(site, pin="on")
+    async with _screen(site, "10.20.4.31") as screen:
+        await screen.get(f"/display/start/{token}")
+        cookie = screen.cookies.get("op_display", path="/display")
+    assert cookie is not None
+
+    async with _screen(site, "10.20.4.32") as moved:
+        moved.cookies.set("op_display", cookie, path="/display")
+        await moved.get("/display/live")
+
+    warned = [e for e in await audit_log(site) if e.action == "wallboard.refusal_alert"]
+    assert [e.reason for e in warned] == ["pin"]
+
+
+async def test_a_used_up_or_revoked_link_is_no_reason_for_the_warning(site: Site) -> None:
+    await site.login_as(ORG_ADMIN)
+    await _switch_on(site)
+    token = await _make(site)
+    async with _screen(site, "10.20.4.31") as screen:
+        assert (await screen.get(f"/display/start/{token}")).status_code == 303
+    async with _screen(site, "10.20.4.32") as late:
+        await late.get(f"/display/start/{token}")  # used already: refused as any unknown link
+
+    actions = [e.action for e in await audit_log(site)]
+    assert "wallboard.refusal_alert" not in actions
 
 
 async def test_a_link_may_only_narrow_the_default_networks(site: Site) -> None:

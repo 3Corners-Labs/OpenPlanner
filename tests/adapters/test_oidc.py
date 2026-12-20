@@ -523,7 +523,9 @@ def test_a_login_holding_every_role_value_holds_every_built_in_role() -> None:
 
     principal = login_claims(claims, mapping)
 
-    assert principal.roles == frozenset(Role)
+    # ADR 0137: the evaluation admin comes from an entitlement of the bundled provider only,
+    # never from the legacy role claim.
+    assert principal.roles == frozenset(Role) - {Role.EVALUATION_ADMIN}
     assert (principal.organisations, principal.groups) == ({"demo"}, {"demo"})
     assert principal.role_claims == frozenset()  # every value is a built-in role, none is left
 

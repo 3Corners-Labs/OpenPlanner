@@ -59,6 +59,7 @@ def test_kill_switches_and_keys_never_reach_the_portal() -> None:
         "rate_limit_enabled",
         "agent_api_enabled",
         "simulator_enabled",
+        "evaluation_signup_enabled",
         "settings_encryption_key",
         "settings_encryption_key_previous",
         "management_token_key",
