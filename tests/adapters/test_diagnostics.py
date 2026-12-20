@@ -9,6 +9,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 import httpx
+from structlog.testing import capture_logs
 
 from app.adapters.diagnostics import (
     NIL_TASK_ID,
@@ -20,7 +21,14 @@ from app.adapters.diagnostics import (
 )
 from app.domain.guest_access import CHECK_SUBJECT, NEUTRAL_TERM
 from tests.fakes.clock import FixedClock
-from tests.fakes.tokens import ACCESS_TOKEN, webex_client, webex_tokens
+from tests.fakes.tokens import (
+    ACCESS_TOKEN,
+    REVOKED_REASON,
+    REVOKED_REFRESH_TOKEN,
+    revoked_tokens,
+    webex_client,
+    webex_tokens,
+)
 
 WEBEX = "https://webexapis.com/v1"
 WXCC = "https://api.wxcc-eu1.cisco.com"
@@ -126,6 +134,49 @@ async def test_a_401_retries_once_with_a_fresh_token() -> None:
 
     assert calls == ["/v1/meetings", "/v1/meetings"]
     assert results[-1].ok
+
+
+async def test_a_refused_refresh_after_a_401_is_a_failed_line_not_a_crash() -> None:
+    # The Service App was re-authorised in Control Hub: the cached token answers 401 and
+    # Webex refuses the refresh (seen on the test host on 2026-12-20).
+    tokens, http = revoked_tokens(CLOCK)
+
+    with capture_logs() as logs:
+        results = await run_checks(http, tokens, probes(WEBEX, WXCC), CLOCK)
+
+    assert results[0] == CheckResult("token refresh", None, True, "ok")
+    refused = results[1]
+    assert (refused.name, refused.status, refused.ok, refused.required) == (
+        "GET /meetings",
+        None,
+        False,
+        True,
+    )
+    assert "generate new tokens for the Service App" in refused.hint
+    assert len(results) == 2, "the check stops at the refused refresh"
+    assert not passed(results)
+    shown = f"{format_report(results)}{logs}"
+    for secret in (ACCESS_TOKEN, REVOKED_REFRESH_TOKEN, REVOKED_REASON):
+        assert secret not in shown
+
+
+async def test_a_refused_refresh_fails_even_a_secondary_probe() -> None:
+    tokens, http = revoked_tokens(CLOCK)
+    v1_only = [p for p in probes(WEBEX, WXCC) if not p.required]
+
+    results = await run_checks(http, tokens, v1_only, CLOCK)
+
+    assert [(r.ok, r.required) for r in results[1:]] == [(False, True)]
+    assert not passed(results)
+
+
+async def test_a_refused_first_refresh_names_the_new_tokens_too() -> None:
+    tokens, http = revoked_tokens(CLOCK, first_refresh=False)
+
+    results = await run_checks(http, tokens, probes(WEBEX, WXCC), CLOCK)
+
+    assert [(r.name, r.status, r.ok) for r in results] == [("token refresh", None, False)]
+    assert "generate new tokens for the Service App" in results[0].hint
 
 
 def test_report_has_status_and_hint_but_no_token_or_body() -> None:

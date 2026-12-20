@@ -12,13 +12,13 @@ from typing import Any
 import httpx
 
 from app.adapters.db.reports import ReportStore
-from app.adapters.diagnostics import CheckResult, passed, probes, run_checks
+from app.adapters.diagnostics import CheckResult, passed, probes, run_checks, token_failure
 from app.adapters.vendored_files import STATIC_VENDOR, FileTrust, VendoredFile
 from app.adapters.webex_auth import WebexTokens
 from app.adapters.wxcc_config import region_check
 from app.domain.guest_access import GUEST_FACT, GUEST_PROBE
 from app.domain.integration_check import SERVICE_APP_REPORT
-from app.domain.ports import Clock
+from app.domain.ports import Clock, IntegrationError
 
 NOT_CONFIGURED = CheckResult(
     "token refresh",
@@ -86,9 +86,19 @@ async def service_app_check(
         clock,
     )
     if wxcc_base_url and results[0].ok:
-        token = await tokens.access_token()
-        results.append((await region_check(http, token, wxcc_base_url))[0])
+        results.append(await _region_line(http, tokens, wxcc_base_url))
     return [*results, *_sdk_lines(embedded_call_enabled, sdk)]
+
+
+async def _region_line(
+    http: httpx.AsyncClient, tokens: WebexTokens, wxcc_base_url: str
+) -> CheckResult:
+    """Return the WxCC region check's line; a token Webex will not hand out fails it."""
+    try:
+        token = await tokens.access_token()
+    except IntegrationError as error:
+        return token_failure("WxCC region", error)
+    return (await region_check(http, token, wxcc_base_url))[0]
 
 
 def _sdk_lines(embedded_call_enabled: bool, sdk: VendoredFile | None) -> list[CheckResult]:

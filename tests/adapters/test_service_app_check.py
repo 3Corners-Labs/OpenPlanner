@@ -15,7 +15,13 @@ from app.adapters.service_app_check import (
 from app.adapters.vendored_files import VendoredFile
 from app.domain.guest_access import GUEST_FACT, GUEST_PROBE
 from tests.fakes.clock import FixedClock
-from tests.fakes.tokens import webex_tokens
+from tests.fakes.tokens import (
+    ACCESS_TOKEN,
+    REVOKED_REASON,
+    REVOKED_REFRESH_TOKEN,
+    revoked_tokens,
+    webex_tokens,
+)
 from tests.support.vendored import write_vendored
 
 WEBEX = "https://webexapis.com/v1"
@@ -52,6 +58,21 @@ async def test_the_probes_run_and_the_region_check_follows_a_working_token() -> 
     assert results[0].name == "token refresh"
     assert results[-1].name == "WxCC region"
     assert "/v2/tasks" in seen
+
+
+async def test_revoked_tokens_give_a_stored_failure_without_a_secret() -> None:
+    tokens, http = revoked_tokens(CLOCK)
+
+    results = await service_app_check(http, tokens, WEBEX, WXCC, CLOCK, embedded_call_enabled=True)
+    body = report_body(results, wxcc_checked=True)
+
+    assert body["passed"] is False
+    assert body[GUEST_FACT] is False
+    failed = [r for r in results_from_report(body) if not r.ok]
+    assert failed[0].status is None
+    assert "generate new tokens for the Service App" in failed[0].hint
+    for secret in (ACCESS_TOKEN, REVOKED_REFRESH_TOKEN, REVOKED_REASON):
+        assert secret not in str(body)
 
 
 async def test_the_guest_token_is_asked_for_only_when_the_embedded_call_is_on() -> None:

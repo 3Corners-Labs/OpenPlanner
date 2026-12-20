@@ -63,3 +63,34 @@ def authorized_client(
     """Return a client on ``webex_tokens``: its API calls carry the bearer and go to ``handler``."""
     tokens, http = webex_tokens(handler, FixedClock(datetime(2026, 1, 1, 8, 0, tzinfo=UTC)))
     return AuthorizedClient(http, tokens)
+
+
+REVOKED_REFRESH_TOKEN = "refresh-token-value-never-printed"  # noqa: S105 - test value
+"""The refresh token of ``revoked_tokens``: a report or log line that shows it leaks it."""
+
+REVOKED_REASON = "invalid_grant: the refresh token was revoked in Control Hub (reason-text)"
+"""Webex's own words on the refused refresh: they stay out of the report and the logs."""
+
+
+def revoked_tokens(
+    clock: FixedClock, *, first_refresh: bool = True
+) -> tuple[WebexTokens, httpx.AsyncClient]:
+    """Return tokens whose Service App was re-authorised in Control Hub, and the shared client.
+
+    The token endpoint hands out ``ACCESS_TOKEN`` once (``first_refresh``) and refuses every
+    later refresh with a 400 and ``REVOKED_REASON``; every API call answers 401, as the old
+    access token is dead. Without ``first_refresh`` the very first refresh is refused already.
+    """
+    handed_out: list[str] = []
+
+    def route(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/access_token":
+            if first_refresh and not handed_out:
+                handed_out.append(ACCESS_TOKEN)
+                return httpx.Response(200, json={"access_token": ACCESS_TOKEN, "expires_in": 3600})
+            return httpx.Response(400, json={"error": REVOKED_REASON})
+        return httpx.Response(401, json={"message": REVOKED_REASON})
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(route))
+    config = ServiceAppConfig("c", "s", REVOKED_REFRESH_TOKEN)
+    return WebexTokens(config, http, MemoryTokenStore(), clock), http
