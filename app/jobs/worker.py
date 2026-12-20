@@ -538,7 +538,9 @@ def staff_absence_allowed(live: LiveSettings, organisation: str | None) -> timed
     """Return how long an absence one organisation lets last, or ``None`` when it is off.
 
     ``None`` as the organisation is the platform's own value, for a person without one; an
-    organisation the settings do not know falls back to the platform's value (ADR 0046 point 9b).
+    organisation the settings do not know falls back to the platform's value. The period never
+    reaches the platform retention (one day less at most), so a person is suspended before the
+    retention erases the record, whatever an organisation sets (ADR 0046 point 9b).
     """
     own = (
         live.settings
@@ -547,7 +549,8 @@ def staff_absence_allowed(live: LiveSettings, organisation: str | None) -> timed
     )
     if not own.staff_auto_suspend_enabled:
         return None
-    return timedelta(days=own.staff_auto_suspend_after_days)
+    days = min(own.staff_auto_suspend_after_days, live.settings.staff_retention_days - 1)
+    return timedelta(days=days)
 
 
 def _apply(current: Settings) -> None:

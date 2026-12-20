@@ -272,3 +272,11 @@ async def test_an_organisation_that_switches_the_suspension_off_has_no_period() 
 
     assert staff_absence_allowed(live, "demo") is None
     assert staff_absence_allowed(live, "andere") == timedelta(days=180)
+
+
+async def test_the_absence_period_stays_below_the_retention_so_suspension_comes_first() -> None:
+    live = await _with_organisations({7: {"staff_auto_suspend_after_days": 730}})
+
+    assert live.settings.staff_retention_days == 365
+    assert staff_absence_allowed(live, "demo") == timedelta(days=364)
+    assert staff_absence_allowed(live, "andere") == timedelta(days=180)

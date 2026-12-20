@@ -150,7 +150,7 @@ points 9 and the retention setting.
 | `staff_dormant_after_days` | D organisation | 90 | 14–365 | `settings.organisation.manage` | Marks a person dormant in the list. |
 | `staff_retention_days` | C platform | 365 | 90–1825 | `settings.platform.manage` | Erase name and email after this long without a login. |
 | `staff_auto_suspend_enabled` | D organisation | true | – | `settings.organisation.manage` | Suspend a person automatically after a long absence (point 9b). |
-| `staff_auto_suspend_after_days` | D organisation | 180 | 30–730 | `settings.organisation.manage` | Days without a login (or reinstatement) before the suspension. |
+| `staff_auto_suspend_after_days` | D organisation | 180 | 30–730 | `settings.organisation.manage` | Days without a login (or reinstatement) before the suspension; never more than `staff_retention_days` minus one day, so the suspension always comes before the erasure. |
 | `SCIM_ENABLED` | B deployment | false | — | env | Kill switch for an inbound endpoint. |
 | `scim_rate_limit_per_minute` | C platform | 120 | 30–1200 | `settings.platform.manage` | Per token. |
 | `scim_allowed_sources` | C platform | empty (any) | CIDR list | `scim.manage` | Optional IP allow-list. |
