@@ -330,7 +330,7 @@ portal_narrows_the_edge() { # portal_narrows_the_edge PEER: ADR 0129 step 2a, th
   seen="$(on_the_wire trusted_request)"
   echo "$seen" | sed 's/^/  after the portal dropped the edge, to web: /'
   echo "$seen" | grep -qi "^x-forwarded-for: $1\$" \
-    || fail "after the portal dropped the edge, web still gets an address the edge named"
+    || fail "after the portal dropped the edge, web did not get exactly the peer address"
   # A document with Caddyfile syntax is refused and the last good configuration stays.
   proxy_document "'version=1\\nserial=ab\\nuntrusted_networks=$1; respond 200\\n'"
   for _ in $(seq 1 20); do
