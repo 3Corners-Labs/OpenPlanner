@@ -2,14 +2,14 @@
 
 ``syft`` lists what it finds in the image: Python packages and system packages. A vendored
 JavaScript file carries no package metadata, so a scan of the image never lists it. This script
-adds one component per vendored manifest to the SBOM that syft wrote, with three outcomes:
+adds one component per vendored manifest to the SBOM that syft wrote, with two outcomes:
 
-- the file is absent: nothing is added and the script says so (exit 0);
 - the file is placed and its bytes are the ones the manifest's checksum of the pinned version
   names (``app.adapters.vendored_files.file_matches``): the component is added;
-- the file is placed but anything differs (no checksum, a checksum of another version, other
-  bytes): the SBOM is left as it was and the script FAILS (exit 1) with the reason. A wrong file
-  in a build context is not passed over.
+- the file is missing, or anything differs (no checksum, a checksum of another version, other
+  bytes): the SBOM is left as it was and the script FAILS (exit 1) with the reason. Since ADR 0123
+  step 2b every image carries the SDK file, so a build context without it is wrong too, and a
+  wrong file in a build context is not passed over.
 
 The SBOM must not list a package that no image contains (it is attested, and ``grype`` would
 fail every pull request for it). Since ADR 0123 step 2b the SDK file is committed and in every
@@ -36,11 +36,9 @@ class Outcome:
     """What ``add_vendored`` did with each manifest, by package name.
 
     Attributes:
-        absent: The file is not placed; nothing was added.
-        wrong: The file is placed but is not the one the manifest names; nothing was added.
+        wrong: The file is missing or is not the one the manifest names; nothing was added.
     """
 
-    absent: list[str] = field(default_factory=list)
     wrong: list[str] = field(default_factory=list)
 
 
@@ -74,9 +72,7 @@ def add_vendored(sbom: dict[str, list[dict[str, object]]], root: Path = ROOT) ->
     listed = {entry.get("bom-ref") for entry in components}
     outcome = Outcome()
     for manifest in manifests(root):
-        if not manifest.placed:
-            outcome.absent.append(manifest.name)
-        elif not file_matches(manifest):
+        if not file_matches(manifest):
             outcome.wrong.append(manifest.name)
         elif (entry := component(manifest, root))["bom-ref"] not in listed:
             components.append(entry)
@@ -91,12 +87,10 @@ def main(argv: list[str], root: Path = ROOT) -> int:
     path = Path(argv[1])
     sbom = json.loads(path.read_text(encoding="utf-8"))
     outcome = add_vendored(sbom, root)
-    for name in outcome.absent:
-        print(f"vendored {name}: file not placed; not listed")
     if outcome.wrong:
         for name in outcome.wrong:
             print(
-                f"vendored {name}: the placed file is not the one its manifest names "
+                f"vendored {name}: the file is missing or not the one its manifest names "
                 "(no checksum, a checksum of another version, or other bytes); SBOM not changed",
                 file=sys.stderr,
             )

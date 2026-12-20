@@ -101,13 +101,13 @@ def test_the_report_says_what_only_a_real_meeting_shows() -> None:
     assert "nothing" in report([])
 
 
-def test_without_a_placed_file_it_is_skipped_with_the_reason(
+def test_a_missing_file_fails_with_the_reason(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     write_vendored(tmp_path / "app/web/static/vendor/webex", file="meetings.min.js", name="webex")
 
-    assert main(["x"], root=tmp_path) == 0
-    assert "not placed" in capsys.readouterr().out
+    assert main(["x"], root=tmp_path) == 1
+    assert "missing" in capsys.readouterr().err
 
 
 def test_a_given_file_is_scanned_and_a_finding_fails(

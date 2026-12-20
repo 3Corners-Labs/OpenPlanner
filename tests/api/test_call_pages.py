@@ -17,7 +17,7 @@ from app.web.security_policy import (
     SCRIPT_CSP,
 )
 from tests.fakes.clock import FixedClock
-from tests.support.call_page import SUPPLIER, Page, embedded_app_client, names_the_supplier
+from tests.support.call_page import Page, embedded_app_client, names_the_supplier
 from tests.support.domain import NOW
 from tests.support.participant import booked, open_link
 
@@ -143,7 +143,7 @@ async def test_the_page_has_no_supplier_name_in_any_locale_and_any_state(
         # The hidden states are in the markup, the shared texts and the contact block with them.
         assert page.state_names() == STATES
         for name in page.state_names():
-            assert not any(word in page.state(name).raw.lower() for word in SUPPLIER)
+            assert not names_the_supplier(page.state(name).raw)
         assert not names_the_supplier(page.raw)
 
 

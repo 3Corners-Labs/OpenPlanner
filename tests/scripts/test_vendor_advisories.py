@@ -32,7 +32,7 @@ def test_no_advisory_passes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
 
 
 def test_an_advisory_fails_and_is_named(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    answer = {"vulns": [{"id": "GHSA-bbbb"}, {"id": "GHSA-aaaa"}]}
+    answer: dict[str, object] = {"vulns": [{"id": "GHSA-bbbb"}, {"id": "GHSA-aaaa"}]}
 
     assert main(_root(tmp_path), lambda _: answer) == 1
     assert "GHSA-aaaa, GHSA-bbbb" in capsys.readouterr().err
@@ -45,5 +45,12 @@ def test_no_answer_is_not_a_pass(tmp_path: Path) -> None:
     assert main(_root(tmp_path), ask) == 2
 
 
-def test_an_answer_of_the_wrong_shape_is_not_a_pass(tmp_path: Path) -> None:
-    assert main(_root(tmp_path), lambda _: {"vulns": "none"}) == 2
+WRONG_SHAPES: list[object] = [{"vulns": "none"}, [], {"vulns": [{"summary": "no id"}]}]
+
+
+@pytest.mark.parametrize("answer", WRONG_SHAPES)
+def test_an_answer_of_the_wrong_shape_is_not_a_pass(tmp_path: Path, answer: object) -> None:
+    def ask(query: dict[str, object]) -> dict[str, object]:
+        return answer  # type: ignore[return-value]  # the database may answer anything
+
+    assert main(_root(tmp_path), ask) == 2

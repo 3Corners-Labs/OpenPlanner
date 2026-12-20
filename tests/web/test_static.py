@@ -1,5 +1,4 @@
 import gzip
-import json
 import re
 from pathlib import Path
 
@@ -80,14 +79,8 @@ def _listed() -> set[str]:
 
 def test_the_islands_document_lists_every_script_and_only_those() -> None:
     present = {path.relative_to(STATIC).as_posix() for path in [*SCRIPTS, *VENDORED]}
-    # A vendored file is listed by its manifest (ADR 0123 point 3), never a script of ours.
-    expected_later = {
-        f"vendor/{path.parent.name}/{json.loads(path.read_text())['file']}"
-        for path in VENDOR.glob("*/manifest.json")
-    }
-
     assert present - _listed() == set(), "add these scripts to docs/islands.md"
-    assert _listed() - present - expected_later == set(), "docs/islands.md names a gone script"
+    assert _listed() - present == set(), "docs/islands.md names a gone script"
 
 
 @pytest.mark.parametrize("path", SCRIPTS, ids=str)

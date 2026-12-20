@@ -52,10 +52,15 @@ def ask_osv(query: dict[str, object]) -> dict[str, object]:
 def advisories(name: str, version: str, ask: Ask = ask_osv) -> list[str]:
     """Return the identifiers of the advisories of npm package ``name`` at ``version``."""
     answer = ask({"package": {"name": name, "ecosystem": "npm"}, "version": version})
+    if not isinstance(answer, dict):
+        raise ValueError("the answer is not an object")
     found = answer.get("vulns") or []
     if not isinstance(found, list):
         raise ValueError("the answer's vulns is not a list")
-    return sorted(str(item.get("id")) for item in found if isinstance(item, dict))
+    ids = [item.get("id") if isinstance(item, dict) else None for item in found]
+    if not all(isinstance(found_id, str) for found_id in ids):
+        raise ValueError("an advisory of the answer has no identifier")
+    return sorted(str(found_id) for found_id in ids)
 
 
 def main(root: Path = ROOT, ask: Ask = ask_osv) -> int:

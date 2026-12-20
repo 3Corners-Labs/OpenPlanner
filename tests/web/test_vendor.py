@@ -9,7 +9,10 @@ import gzip
 import json
 import os
 import subprocess
+from fnmatch import fnmatch
 from pathlib import Path
+
+import pytest
 
 from app.adapters.vendored_files import Manifest, file_matches, load
 from scripts.vendor import manifests
@@ -135,11 +138,36 @@ def test_the_file_is_committed() -> None:
 
 
 def test_the_file_is_not_ignored_by_git() -> None:
-    assert _git("check-ignore", "--", FILE).returncode == 1
+    # ``--no-index`` asks the ignore rules themselves; without it a tracked file is never reported.
+    assert _git("check-ignore", "--no-index", "--", FILE).returncode == 1
+
+
+def _docker_ignores(path: str, lines: list[str]) -> bool:
+    """Whether the ``.dockerignore`` ``lines`` leave ``path`` out of the build context.
+
+    The last rule that matches the path or one of its folders wins, as in Docker. ``fnmatch``
+    lets ``*`` cross a ``/``, so this errs towards "left out": it never passes a rule that drops
+    the file.
+    """
+    parts = Path(path).parts
+    candidates = ["/".join(parts[:end]) for end in range(1, len(parts) + 1)]
+    ignored = False
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        pattern = line.removeprefix("!").strip("/")
+        if any(fnmatch(c, pattern) or fnmatch(c, pattern.replace("**/", "")) for c in candidates):
+            ignored = not line.startswith("!")
+    return ignored
 
 
 def test_the_image_carries_the_file() -> None:
     lines = Path(".dockerignore").read_text().splitlines()
 
-    assert "!app/" in lines
-    assert not any("vendor" in line for line in lines), "ADR 0123 step 2b: the SDK ships"
+    assert not _docker_ignores(FILE, lines), "ADR 0123 step 2b: the SDK ships in the image"
+
+
+@pytest.mark.parametrize("rule", [FILE, "**/*.min.js", "app/web/static/vendor/", "**/vendor"])
+def test_a_rule_that_drops_the_file_is_seen(rule: str) -> None:
+    assert _docker_ignores(FILE, ["*", "!app/", rule])

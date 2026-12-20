@@ -47,23 +47,24 @@ def test_a_placed_file_that_matches_its_checksum_is_listed(tmp_path: Path) -> No
     outcome = add_vendored(sbom, _root(tmp_path, placed=DATA))
 
     entry = sbom["components"][1]
-    assert (outcome.absent, outcome.wrong) == ([], [])
+    assert outcome.wrong == []
     assert entry["purl"] == "pkg:npm/webex@3.13.0"
     assert entry["version"] == "3.13.0"
     assert entry["hashes"] == [{"alg": "SHA-256", "content": hashlib.sha256(DATA).hexdigest()}]
     assert entry["externalReferences"][0]["url"].endswith("/webex/-/webex-3.13.0.tgz")  # type: ignore[index]
 
 
-def test_an_absent_file_adds_nothing_and_the_command_succeeds(
+def test_a_missing_file_fails_and_leaves_the_sbom_alone(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = _root(tmp_path, placed=None, checksum_version=None)
     path = _sbom(tmp_path)
 
-    assert main(["vendor_sbom", str(path)], root) == 0
+    # Since ADR 0123 step 2b every image carries the SDK: a build context without it is wrong.
+    assert main(["vendor_sbom", str(path)], root) == 1
 
     assert json.loads(path.read_text())["components"] == []
-    assert "vendored webex: file not placed; not listed" in capsys.readouterr().out
+    assert "vendored webex: the file is missing" in capsys.readouterr().err
 
 
 def test_the_command_lists_a_matching_file(tmp_path: Path) -> None:

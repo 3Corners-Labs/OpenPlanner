@@ -24,8 +24,8 @@ from tests.support.app_client import app_client
 
 VOID = frozenset({"meta", "link", "input", "br", "img", "source", "hr", "wbr"})
 HEADINGS = frozenset({"h1", "h2", "h3"})
-SUPPLIER = ("webex", "cisco")
-"""Words a participant never reads on our pages (ADR 0123 point 5)."""
+SUPPLIER = ("webex", "cisco", "wbx2")
+"""Words that name the supplier or its product; no participant reads them (ADR 0123 point 5)."""
 _SDK_ADDRESS = re.compile(r' data-call-sdk="/static/vendor/webex/[^"]*"')
 
 
