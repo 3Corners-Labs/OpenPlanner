@@ -369,15 +369,15 @@ async def test_a_resumed_address_is_no_longer_shown_as_paused(site: Site) -> Non
 
 
 async def test_the_card_stays_behind_the_connection_right(site: Site) -> None:
-    """Only someone who may manage the connection sees its card: the page's own permission."""
+    """Only someone who may manage the connection sees its card; reading the page is not that."""
     await _connect(site)
     await _send(site, STRANGER, 1, secret=FORGED)
     await site.login_as(ORG_ADMIN)
 
     page: httpx.Response = await site.client.get(PAGE)
 
-    assert page.status_code == 403
-    assert "Geziene bezorgingen" not in page.text
+    assert page.status_code == 200  # ADR 0131 O2: the organisation admin reads the page ...
+    assert "Geziene bezorgingen" not in page.text  # ... but never the card's deliveries
 
 
 async def test_an_administrator_of_one_organisation_sees_nothing_of_another(site: Site) -> None:

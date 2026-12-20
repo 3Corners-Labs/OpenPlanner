@@ -354,17 +354,36 @@ async def test_a_pinned_screen_from_another_address_raises_the_warning_on_a_poll
     assert [e.reason for e in warned] == ["pin"]
 
 
-async def test_a_used_up_or_revoked_link_is_no_reason_for_the_warning(site: Site) -> None:
+async def test_a_used_up_link_is_refused_and_no_reason_for_the_warning(site: Site) -> None:
     await site.login_as(ORG_ADMIN)
     await _switch_on(site)
     token = await _make(site)
     async with _screen(site, "10.20.4.31") as screen:
         assert (await screen.get(f"/display/start/{token}")).status_code == 303
     async with _screen(site, "10.20.4.32") as late:
-        await late.get(f"/display/start/{token}")  # used already: refused as any unknown link
+        replay = await late.get(f"/display/start/{token}")  # used already: refused as unknown
 
-    actions = [e.action for e in await audit_log(site)]
-    assert "wallboard.refusal_alert" not in actions
+    events = await audit_log(site)
+    assert replay.status_code == 403
+    assert [e.reason for e in events if e.action == "wallboard.session_refused"] == ["link"]
+    assert "wallboard.refusal_alert" not in [e.action for e in events]
+
+
+async def test_a_revoked_link_is_refused_and_no_reason_for_the_warning(site: Site) -> None:
+    await site.login_as(ORG_ADMIN)
+    await _switch_on(site)
+    token = await _make(site)
+    async with _screen(site) as screen:
+        await screen.get(f"/display/start/{token}")
+        page = (await site.client.get(BOARD_PAGE)).text
+        link_id = re.search(r"wallboard/links/(\d+)/revoke", page)
+        assert link_id is not None
+        await site.client.post(f"{CREATE}/{link_id.group(1)}/revoke", headers=SAME_ORIGIN)
+
+        poll = await screen.get("/display/live")
+
+    assert poll.status_code == 403
+    assert "wallboard.refusal_alert" not in [e.action for e in await audit_log(site)]
 
 
 async def test_a_link_may_only_narrow_the_default_networks(site: Site) -> None:

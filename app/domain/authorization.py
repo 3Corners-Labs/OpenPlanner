@@ -98,6 +98,9 @@ class Permission(StrEnum):
     AUDIT_EXPORT = "audit.export"
     DIAGNOSTICS_MANAGE = "diagnostics.manage"
     INTEGRATIONS_MANAGE = "integrations.manage"
+    INTEGRATIONS_VIEW = "integrations.view"
+    """ADR 0131 O2: read the own organisation's *Koppelingen* (the state of each connection it
+    set up and what uses it); no form, no test, no secret, nothing of the installation."""
     BRANDING_MANAGE = "branding.manage"
     HOLIDAYS_MANAGE = "holidays.manage"
     HOLIDAYS_ASSIGN = "holidays.assign"
@@ -172,6 +175,8 @@ LEVELS: dict[Permission, Level] = {
     Permission.ORGANISATION_VIEW: Level.ORGANISATION,
     Permission.HOLIDAYS_MANAGE: Level.GLOBAL,
     Permission.INTEGRATIONS_MANAGE: Level.ORGANISATION,
+    # ADR 0131 O2 (PO, 2026-12-20): the organisation's own connections, read only.
+    Permission.INTEGRATIONS_VIEW: Level.ORGANISATION,
     Permission.BRANDING_MANAGE: Level.ORGANISATION,
     Permission.HOLIDAYS_ASSIGN: Level.ORGANISATION,
     Permission.GROUP_CREATE: Level.ORGANISATION,
@@ -280,9 +285,10 @@ PII_PERMISSIONS = frozenset(
 """ADR 0039: permissions that show personal data (participants', and with ADR 0117 point 9 the
 load of a named team member); never held by the auditor or a read-only copy of a role."""
 
-ADMIN_ONLY_PERMISSIONS = frozenset({Permission.SOFTWARE_VIEW})
-"""Reading permissions for administrators only (PO, 2026-12-19: the component versions); never
-held by the auditor nor by a copy of a read-only template, though they show no personal data."""
+ADMIN_ONLY_PERMISSIONS = frozenset({Permission.SOFTWARE_VIEW, Permission.INTEGRATIONS_VIEW})
+"""Reading permissions for administrators only (PO, 2026-12-19: the component versions;
+PO, 2026-12-20: the organisation's connections, ADR 0131 O2); never held by the auditor nor by
+a copy of a read-only template, though they show no personal data."""
 
 MAINTENANCE_WRITABLE = frozenset(
     {Permission.INTEGRATIONS_MANAGE, Permission.SYSTEM_UPDATE, Permission.SYSTEM_MAINTENANCE}
@@ -309,6 +315,7 @@ READ_PERMISSIONS = frozenset(
         Permission.SETTINGS_PLATFORM_VIEW,
         Permission.IDP_MAPPING_VIEW,
         Permission.IDENTITY_PROVIDERS_VIEW,
+        Permission.INTEGRATIONS_VIEW,
         Permission.LOGGING_VIEW,
         Permission.SOFTWARE_VIEW,
     }
@@ -326,6 +333,8 @@ REQUIRES: dict[Permission, frozenset[Permission]] = {
     # ADR 0044: a planner changes bookings they can see in the group's agenda.
     Permission.BOOKINGS_MANAGE: frozenset({Permission.BOOKINGS_VIEW, Permission.GROUP_VIEW}),
     Permission.ORGANISATION_CLOSURE: frozenset({Permission.CLOSURE_MANAGE}),
+    # ADR 0131 O2: a form on *Koppelingen* presumes seeing the page.
+    Permission.INTEGRATIONS_MANAGE: frozenset({Permission.INTEGRATIONS_VIEW}),
     # ADR 0049: changing a group's IdP value presumes seeing the mapping.
     Permission.IDP_MAPPING_MANAGE: frozenset({Permission.IDP_MAPPING_VIEW}),
     # ADR 0095: changing people presumes seeing them.
@@ -427,6 +436,9 @@ _ORG_ADMIN = EVERY_ADMIN | {
     Permission.IDP_MAPPING_MANAGE,
     # ADR 0083 point 4: the status of the own organisation's identity providers.
     Permission.IDENTITY_PROVIDERS_VIEW,
+    # ADR 0131 O2: the connections the organisation set up itself, read only (forms and checks
+    # stay with the superuser, ``integrations.manage``).
+    Permission.INTEGRATIONS_VIEW,
     # The installed components and their versions (PO, 2026-12-19: administrators only).
     Permission.SOFTWARE_VIEW,
 }
