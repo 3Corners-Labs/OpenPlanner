@@ -1417,6 +1417,9 @@ msgstr "Vul een aantal minuten in van 0 tot 120."
 msgid "admin.form.error.phone_mode"
 msgstr "Kies of het telefoonnummer verborgen, optioneel of verplicht is."
 
+msgid "admin.form.error.contact_center_unavailable"
+msgstr "Deze organisatie heeft geen koppeling met een contactcenter. Leg die eerst vast onder Kanalen van de organisatie, of kies de eigen wachtrij van OpenPlanner."
+
 msgid "admin.form.error.own_queue_in_use"
 msgstr "Deze dienst houdt zijn eigen wachtrij zolang een actieve flow daarheen verdeelt. Archiveer die flow eerst, of laat hem naar het contactcenter verdelen."
 
@@ -2376,6 +2379,9 @@ msgstr "Taak als geannuleerd gemarkeerd"
 
 msgid "call.event.waiting_left"
 msgstr "Deelnemer stopte met wachten"
+
+msgid "admin.booking.trial_nobody_entered"
+msgstr "Link van het proefgesprek gevolgd, niemand kwam binnen. Waarschijnlijk wacht de deelnemer in de lobby of ziet de deelnemer de vraag over de app. Zie het verloop hieronder."
 
 msgid "admin.booking.end_not_possible"
 msgstr "De afspraak is geannuleerd en de taak is via de v2-API als geannuleerd gemarkeerd (Soort: cancelled; zie de tijdlijn), maar WxCC liet OpenPlanner de taak niet beëindigen. Beëindig de taak in Agent Desktop als die nog openstaat."
@@ -3903,6 +3909,9 @@ msgstr "De mailserver weigert het afzenderadres. Gebruik een adres waarvandaan d
 
 msgid "admin.channels.test_failed.recipient_refused"
 msgstr "De mailserver weigert het adres waarnaar u het testbericht stuurt."
+
+msgid "admin.channels.test_failed.plaintext_refused"
+msgstr "De server is ingesteld zonder TLS en de host staat dat in productie niet toe. Kies STARTTLS of TLS, of vraag de host SMTP_PLAINTEXT_RELAY_ALLOWED te zetten voor een relay op een vertrouwd netwerk."
 
 msgid "admin.channels.test_failed.rejected"
 msgstr "De mailserver weigerde het bericht (code {status})."
@@ -9309,6 +9318,12 @@ msgstr "{count} mislukt"
 msgid "admin.settings.logging.open"
 msgstr "Logbestemmingen openen"
 
+msgid "admin.settings.logging.unnamed_chip"
+msgstr "Installatienaam ontbreekt"
+
+msgid "admin.settings.logging.unnamed"
+msgstr "Naam van deze installatie is leeg: een logplatform dat regels van meer installaties ontvangt, kan ze niet uit elkaar houden. Zet INSTALLATION_NAME in de omgeving van de web- en worker-containers (de installer schrijft de hostnaam in .env)."
+
 msgid "admin.settings.keys.title"
 msgstr "Sleutelrotatie"
 
@@ -9986,6 +10001,21 @@ msgstr "Niet gekoppeld: de ingebouwde identiteitsprovider draait, maar op de ser
 msgid "admin.settings.directory.absent"
 msgstr "Niet van toepassing: medewerkers worden bij de identiteitsprovider van de organisatie beheerd en hier alleen getoond."
 
+msgid "admin.settings.provider.title"
+msgstr "Identiteitsprovider van het platform"
+
+msgid "admin.settings.provider.bundled"
+msgstr "De meegeleverde identiteitsprovider (Keycloak) verzorgt de aanmelding van medewerkers."
+
+msgid "admin.settings.provider.own"
+msgstr "Een eigen identiteitsprovider op {host} verzorgt de aanmelding van medewerkers."
+
+msgid "admin.settings.provider.none"
+msgstr "Geen identiteitsprovider ingesteld: medewerkers kunnen niet aanmelden."
+
+msgid "admin.settings.provider.console"
+msgstr "De beheerconsole van de provider is niet openbaar. Open hem op de server of via een SSH-tunnel: zie het runbook, Opening the admin console."
+
 msgid "settings.field.bundled_idp_login_suffix.label"
 msgstr "Achtervoegsel van de inlognaam (ingebouwde identiteitsprovider)"
 
@@ -10018,6 +10048,9 @@ msgstr "Overzicht ververst zichzelf"
 
 msgid "settings.field.overview_poll_seconds.label"
 msgstr "Overzicht verversen (seconden)"
+
+msgid "settings.field.trial_entry_wait_minutes.label"
+msgstr "Wachttijd voor de melding dat niemand in het proefgesprek kwam (minuten)"
 
 msgid "settings.field.queue_wait_warning_minutes.label"
 msgstr "Melding bij wachttijd boven (minuten)"
@@ -10312,6 +10345,21 @@ msgstr "{routing} geverifieerd, {failing} record verdwenen, {pending} wacht, {la
 
 msgid "admin.settings.org_idps.none"
 msgstr "Geen organisatie heeft een eigen identity provider."
+
+msgid "admin.settings.claims.title"
+msgstr "Rechten uit de identiteitsprovider"
+
+msgid "admin.settings.claims.not_measured"
+msgstr "Niet gemeten: de claimmodus is {mode}. Zet OIDC_CLAIM_MODE op shadow om de rechtenclaim naast de drie claims te leggen."
+
+msgid "admin.settings.claims.mismatches"
+msgstr "Afwijkingen in de afgelopen {days} dagen"
+
+msgid "admin.settings.claims.some"
+msgstr "Bij deze inlogs gaf de rechtenclaim andere rechten dan de drie claims. Zie het auditlogboek (auth.entitlement_mismatch) voor de waarden; schakel pas om als er een volle werkweek lang geen nieuwe afwijking is bijgekomen."
+
+msgid "admin.settings.claims.none"
+msgstr "Geen afwijkingen: de rechtenclaim geeft dezelfde rechten als de drie claims."
 
 msgid "admin.settings.tls.internal_ca"
 msgstr "Het certificaat komt van de interne certificaatautoriteit van de proxy (lab). Een browser vertrouwt het pas nadat u het rootcertificaat eenmalig op uw computer hebt geïnstalleerd."
@@ -11649,6 +11697,15 @@ msgstr "Geldig tot {date}."
 
 msgid "reports.display.created.back"
 msgstr "Terug naar het wallboard"
+
+msgid "reports.display.created.copy"
+msgstr "Kopieer adres"
+
+msgid "reports.display.created.copied"
+msgstr "Adres gekopieerd. Het wordt niet opnieuw getoond."
+
+msgid "reports.display.created.selected"
+msgstr "Adres geselecteerd. Druk op Ctrl+C of Cmd+C om het te kopiëren."
 
 msgid "reports.display.title"
 msgstr "Displaylinks"
@@ -13167,6 +13224,39 @@ msgstr "Vaardigheden opslaan"
 
 msgid "admin.staff.skills.none"
 msgstr "Geen vaardigheden."
+
+msgid "admin.staff.pick_up.heading"
+msgstr "Wat deze persoon mag oppakken"
+
+msgid "admin.staff.pick_up.intro"
+msgstr "Per flow die nu actief is: of {name} het werk mag oppakken, en zo niet, welke vaardigheid ontbreekt. Dit gaat alleen over vaardigheden. Of {name} de wachtrij van een dienst mag openen, volgt uit de rechten."
+
+msgid "admin.staff.pick_up.service"
+msgstr "Dienst"
+
+msgid "admin.staff.pick_up.flow"
+msgstr "Flow"
+
+msgid "admin.staff.pick_up.needs"
+msgstr "Vraagt om"
+
+msgid "admin.staff.pick_up.verdict"
+msgstr "Mag oppakken"
+
+msgid "admin.staff.pick_up.subject"
+msgstr "onderwerp {subject}"
+
+msgid "admin.staff.pick_up.no_skills"
+msgstr "Geen vaardigheden"
+
+msgid "admin.staff.pick_up.may"
+msgstr "Ja"
+
+msgid "admin.staff.pick_up.may_not"
+msgstr "Nee: mist {skills}"
+
+msgid "admin.staff.pick_up.none"
+msgstr "Er is geen actieve flow in deze organisatie."
 
 msgid "admin.done.skill_created"
 msgstr "De vaardigheid is toegevoegd."

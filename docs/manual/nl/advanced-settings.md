@@ -27,6 +27,19 @@ Draait de installatie niet als productie (bijvoorbeeld een testomgeving), dan st
 wat productie zou weigeren: een ontbrekende sleutel of een adres zonder https. Productie start
 nooit met een van deze punten.
 
+### Rechten uit de identiteitsprovider
+
+In `legacy`- en `shadow`-modus (`OIDC_CLAIM_MODE`) staat onder de organisatie-providers het blok
+*Rechten uit de identiteitsprovider*. In `shadow`-modus staat er hoeveel inlogs in de afgelopen
+dagen (het venster van de instelling *Niet-herkende waarden tonen over (dagen)*, standaard 30) een
+andere set rechten gaven via de rechtenclaim dan via de drie claims. Bij 0 staat er dat de
+rechtenclaim hetzelfde geeft; anders staat er een waarschuwing en verwijst het blok naar het
+auditlogboek (`auth.entitlement_mismatch`) voor de waarden. Schakel pas om naar `entitlements`
+als er een volle werkweek lang geen nieuwe afwijking is bijgekomen (het auditlogboek toont
+wanneer elke afwijking plaatsvond). In `legacy`-modus staat er dat er niet gemeten
+wordt; in `entitlements`-modus verschijnt het blok niet. Er staan alleen aantallen, nooit
+namen of waarden.
+
 ### Sleutelrotatie
 
 Zolang `SETTINGS_ENCRYPTION_KEY_PREVIOUS` of `MANAGEMENT_TOKEN_KEY_PREVIOUS` is gezet, toont

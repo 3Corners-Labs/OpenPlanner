@@ -12,9 +12,13 @@
   {% if log_summary %}
   <h3 id="logging-heading">{{ _("admin.settings.logging.title") }}</h3>
   <p>{% if log_summary.total == 0 %}{{ _("admin.settings.logging.none") }}{% else %}{{ _("admin.settings.logging.summary", total=log_summary.total, enabled=log_summary.enabled) }}{% if log_summary.failing %} <span class="chip chip--danger">{{ _("admin.settings.logging.failing", count=log_summary.failing) }}</span>{% endif %}{% endif %} <a href="/admin/logging">{{ _("admin.settings.logging.open") }}</a></p>
+  {% if log_summary.unnamed %}<p><span class="chip chip--warning">{{ _("admin.settings.logging.unnamed_chip") }}</span> {{ _("admin.settings.logging.unnamed") }}</p>{% endif %}
   {% endif %}
+  <h3 id="provider-heading">{{ _("admin.settings.provider.title") }}</h3>
+  <p>{{ identity.provider.text }}</p>
+  {% if identity.provider.console_hint %}<p class="muted">{{ identity.provider.console_hint }}</p>{% endif %}
   <h3 id="directory-heading">{{ _("admin.settings.directory.title") }}</h3>
-  <p>{% if directory.state in ("unreachable", "incomplete") %}<span class="chip chip--warning">{{ _("admin.settings.directory.chip") }}</span> {% endif %}{{ directory.text }}</p>
+  <p>{% if identity.directory.state in ("unreachable", "incomplete") %}<span class="chip chip--warning">{{ _("admin.settings.directory.chip") }}</span> {% endif %}{{ identity.directory.text }}</p>
   <h3 id="org-idps-heading">{{ _("admin.settings.org_idps.title") }}</h3>
   <p>{% if organisation_idps.switched_on %}{{ _("admin.settings.org_idps.on") }}{% else %}{{ _("admin.settings.org_idps.off") }}{% endif %}</p>
   {% if organisation_idps.providers %}
@@ -41,6 +45,21 @@
   </div>
   {% else %}
   <p class="muted">{{ _("admin.settings.org_idps.none") }}</p>
+  {% endif %}
+  {% if claims.mode.value != "entitlements" %}
+  <h3 id="claims-heading">{{ _("admin.settings.claims.title") }}</h3>
+  {% if claims.mismatches is none %}
+  <p>{{ _("admin.settings.claims.not_measured", mode=claims.mode.value) }}</p>
+  {% else %}
+  <dl class="facts" aria-labelledby="claims-heading">
+    <div><dt>{{ _("admin.settings.claims.mismatches", days=claims.window_days) }}</dt><dd>{{ claims.mismatches }}</dd></div>
+  </dl>
+  {% if claims.mismatches %}
+  <p><span class="chip chip--warning">{{ _("admin.settings.directory.chip") }}</span> {{ _("admin.settings.claims.some") }}</p>
+  {% else %}
+  <p>{{ _("admin.settings.claims.none") }}</p>
+  {% endif %}
+  {% endif %}
   {% endif %}
   {% if rotation.active %}
   <h3 id="keys-heading">{{ _("admin.settings.keys.title") }}</h3>

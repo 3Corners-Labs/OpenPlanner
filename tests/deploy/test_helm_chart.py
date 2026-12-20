@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 from app.config import loose_secret_files
 from app.domain.public_address import INSTANCE_PATH
@@ -218,6 +219,98 @@ def test_egress_refuses_to_guess_where_the_pod_may_go(
     )
     assert result.returncode != 0
     assert message in result.stderr
+
+
+OPENSHIFT = {"openshift.enabled": "true"}
+FIXED_IDS = ("runAsUser", "runAsGroup", "fsGroup")
+
+
+def test_openshift_leaves_the_user_and_group_to_the_platform() -> None:
+    # SCC restricted-v2 (ADR 0130) assigns a uid and an fsGroup from the namespace range and
+    # rejects a pod that names one outside it.
+    pod = _docs(**OPENSHIFT)["Deployment"]["spec"]["template"]["spec"]
+    for field in FIXED_IDS:
+        assert field not in pod["securityContext"]
+    assert pod["securityContext"]["runAsNonRoot"] is True
+    assert pod["securityContext"]["seccompProfile"] == {"type": "RuntimeDefault"}
+    for container in pod["containers"]:
+        for field in FIXED_IDS:
+            assert field not in container["securityContext"]
+        assert container["securityContext"]["allowPrivilegeEscalation"] is False
+        assert container["securityContext"]["capabilities"] == {"drop": ["ALL"]}
+        assert container["securityContext"]["readOnlyRootFilesystem"] is True
+
+
+def test_openshift_serves_through_a_route_not_an_ingress() -> None:
+    docs = _docs(**OPENSHIFT)
+    assert "Ingress" not in docs
+    route = docs["Route"]
+    assert route["apiVersion"] == "route.openshift.io/v1"
+    assert route["spec"]["host"] == "planner.example.nl"
+    assert route["spec"]["to"] == {"kind": "Service", "name": "t", "weight": 100}
+    assert route["spec"]["port"] == {"targetPort": "http"}
+    assert route["spec"]["tls"] == {
+        "termination": "edge",
+        "insecureEdgeTerminationPolicy": "Redirect",
+    }
+
+
+def test_without_openshift_nothing_changes() -> None:
+    docs = _docs()
+    assert "Route" not in docs
+    assert "Ingress" in docs
+    assert docs["Deployment"]["spec"]["template"]["spec"]["securityContext"]["fsGroup"] == 10001
+
+
+def test_openshift_with_web_tls_re_encrypts_and_names_the_ca() -> None:
+    tls = {"webTls.enabled": "true", "webTls.secretName": "w", **OPENSHIFT}
+    result = _template(**tls)
+    assert result.returncode != 0
+    assert "openshift.route.destinationCACertificate is required" in result.stderr
+    route = _docs(
+        {"openshift.route.destinationCACertificate": "-----BEGIN CERTIFICATE-----"}, **tls
+    )["Route"]
+    assert route["spec"]["tls"]["termination"] == "reencrypt"
+    assert route["spec"]["tls"]["destinationCACertificate"] == "-----BEGIN CERTIFICATE-----"
+
+
+def test_openshift_without_the_ingress_publishes_nothing() -> None:
+    docs = _docs(**{"ingress.enabled": "false"}, **OPENSHIFT)
+    assert "Route" not in docs
+    assert "Ingress" not in docs
+
+
+def test_openshift_refuses_a_certificate_the_route_would_ignore() -> None:
+    # Ignored in silence, the router would serve its default certificate under the public name.
+    result = _template(**{"ingress.tlsSecretName": "openplanner-tls"}, **OPENSHIFT)
+    assert result.returncode != 0
+    assert "ingress.tlsSecretName is not used by a Route" in result.stderr
+
+
+def test_the_values_documented_for_openshift_open_its_dns_port_and_labels() -> None:
+    # OpenShift's DNS pods listen on 5353: a policy that opens 53 stops all name resolution.
+    section = (CHART.parents[2] / "docs" / "kubernetes.md").read_text().split("## OpenShift (")[1]
+    values = yaml.safe_load(section.split("```yaml")[1].split("```")[0])
+    result = _docs({"networkPolicy": values["networkPolicy"]}, **OPENSHIFT)
+    spec = result["NetworkPolicy"]["spec"]
+    router = spec["ingress"][0]["from"][0]["namespaceSelector"]["matchLabels"]
+    assert router == {"policy-group.network.openshift.io/ingress": ""}
+    dns = spec["egress"][0]
+    assert dns["to"] == [
+        {
+            "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "openshift-dns"}},
+            "podSelector": {"matchLabels": {"dns.operator.openshift.io/daemonset-dns": "default"}},
+        }
+    ]
+    assert dns["ports"] == [{"port": 5353, "protocol": "UDP"}, {"port": 5353, "protocol": "TCP"}]
+
+
+def test_the_images_writable_paths_are_group_zero_writable() -> None:
+    # A random uid has group 0 (restricted-v2), so the volume paths of the image must be
+    # writable by that group (ADR 0130).
+    dockerfile = (Path(__file__).parents[2] / "Dockerfile").read_text()
+    assert "chgrp 0 /srv/data /srv/portal-certs" in dockerfile
+    assert "chmod g=u /srv/data /srv/portal-certs" in dockerfile
 
 
 WEBHOOK_HOST = {
@@ -485,6 +578,18 @@ def test_the_updater_container_keeps_the_images_hardening() -> None:
     assert context["readOnlyRootFilesystem"] is True
     assert context["allowPrivilegeEscalation"] is False
     assert context["capabilities"] == {"drop": ["ALL"]}
+
+
+def test_on_openshift_the_updater_also_leaves_its_ids_to_the_platform() -> None:
+    # restricted-v2 refuses a Job's pod that names its own uid or fsGroup, as it does the app's.
+    pod = _updater_pod(**OPENSHIFT)
+    for field in FIXED_IDS:
+        assert field not in pod["securityContext"]
+    assert pod["securityContext"]["runAsNonRoot"] is True
+    assert pod["securityContext"]["seccompProfile"] == {"type": "RuntimeDefault"}
+    for container in pod["containers"]:
+        for field in FIXED_IDS:
+            assert field not in container["securityContext"]
 
 
 def test_the_updaters_rights_are_namespaced_and_name_this_deployment() -> None:

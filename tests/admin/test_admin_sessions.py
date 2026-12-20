@@ -244,7 +244,7 @@ async def test_a_click_after_a_poll_still_counts_as_activity(site: Site) -> None
     assert (await site.client.get("/admin/rights", headers=poll)).status_code == 200
 
 
-def test_both_page_pollers_mark_their_requests_as_automatic() -> None:
+def test_the_page_poller_marks_its_requests_as_automatic() -> None:
     static = Path(__file__).resolve().parents[2] / "app" / "web" / "static"
-    for script in ("live-region.js", "update-progress.js"):
-        assert "X-Live-Poll" in (static / script).read_text(encoding="utf-8"), script
+    assert "X-Live-Poll" in (static / "live-region.js").read_text(encoding="utf-8")
+    assert not (static / "update-progress.js").exists()  # one mechanism (ADR 0072 step 2)

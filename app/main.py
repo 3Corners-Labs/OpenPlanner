@@ -52,7 +52,7 @@ from app.adapters.log_shipping import LogShipper, LogTester, SenderFactory, ship
 from app.adapters.mail_dns import DnsTxtResolver
 from app.adapters.oidc import Guard, OidcConfig, OidcIdentityProvider, claim_mapping
 from app.adapters.releases import update_service
-from app.adapters.senders import ConfiguredSenders, fallback_mail, fallback_sender
+from app.adapters.senders import configured_senders, fallback_sender
 from app.adapters.signing_keys import EcSigningKeys
 from app.adapters.staff_addresses import StoredAddresses
 from app.adapters.vendored_files import STATIC_VENDOR, VendoredFile
@@ -156,6 +156,7 @@ from app.domain.security_log import SecurityLog
 from app.domain.settings_service import SettingsService
 from app.domain.simulation import SimulationService
 from app.domain.skill_service import SkillService
+from app.domain.staff_directory import ProviderKind, provider_kind
 from app.domain.staff_directory_service import DirectorySettings, StaffDirectoryService
 from app.domain.staff_lifecycle import StaffLifecycleService
 from app.domain.staff_usage import StaffUsage
@@ -172,7 +173,6 @@ from app.domain.video_choice import VideoChoice
 from app.domain.wallboard_link import parse_networks
 from app.domain.wallboard_link_service import WallboardLinkService
 from app.domain.wallboard_service import WallboardService
-from app.domain.web_transport import BUNDLED_REALM_PATH
 from app.domain.webex_connection_service import WebexConnectionService
 from app.i18n import Translator, load_catalogues
 from app.i18n.dates import configure_clock
@@ -274,7 +274,10 @@ def _directory_missing(settings: Settings) -> tuple[str, ...]:
         "KEYCLOAK_ADMIN_URL": bool(settings.keycloak_admin_url),
         "KEYCLOAK_DIRECTORY_CLIENT_SECRET": settings.keycloak_directory_client_secret is not None,
     }
-    bundled = BUNDLED_REALM_PATH in (settings.oidc_discovery_url or "") or any(present.values())
+    bundled = (
+        provider_kind(settings.oidc_discovery_url, directory_configured=any(present.values()))
+        is ProviderKind.BUNDLED
+    )
     return tuple(name for name, ok in present.items() if bundled and not ok)
 
 
@@ -711,7 +714,16 @@ def create_app(
             environment=settings.maintenance_mode,
             cache=lambda: timedelta(seconds=live().maintenance_cache_seconds),
         )
-        app.state.planning_service = PlanningService(uow, clock, app.state.admin_service)
+
+        app.state.planning_service = PlanningService(
+            uow,
+            clock,
+            app.state.admin_service,
+            # ADR 0043 point 1: a group can choose the contact center only where one is reachable.
+            lambda organisation_id: DispatcherChoice(
+                app.state.integrations.dispatchers, app.state.integrations.organisations
+            ).available(organisation_id),
+        )
         # ADR 0117 point 9: a team member's usage facts, only while the organisation has them on.
         staff_usage = StaffUsage(
             agent_pseudonym_keys(settings),
@@ -830,7 +842,7 @@ def create_app(
             lambda: timedelta(hours=live().diagnostic_mode_hours),
         )
         # Test emails go through exactly the senders the worker uses (ADR 0022).
-        senders = ConfiguredSenders(uow, http, lambda: fallback_mail(live()))
+        senders = configured_senders(uow, http, live)
         # The sender domain check looks up the fallback sender's domain when an organisation
         # has no SMTP settings of its own (ADR 0073).
         app.state.channel_service = ChannelSettingsService(

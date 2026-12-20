@@ -1797,7 +1797,10 @@ REGISTRY: tuple[SettingSpec, ...] = (
         30,
         _C,
         T.STAFF,
-        "How far back the identity provider mapping page lists refused values (ADR 0049).",
+        (
+            "How far back the identity provider mapping page lists refused values and System "
+            "status counts shadow mismatches (ADR 0049)."
+        ),
         minimum=7,
         maximum=365,
     ),
@@ -2206,6 +2209,18 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "(ADR 0096).",
         minimum=4,
         maximum=24,
+    ),
+    S(
+        "trial_entry_wait_minutes",
+        K.INT,
+        3,
+        _D,
+        T.PLANNER,
+        "Minutes after a participant followed the link of the trial call before the booking "
+        "page flags that nobody entered the meeting, usually a guest in the lobby or on an app "
+        "question (ADR 0076 step 2).",
+        minimum=1,
+        maximum=30,
     ),
     S(
         "queue_wait_warning_minutes",

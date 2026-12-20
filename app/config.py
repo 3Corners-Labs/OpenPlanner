@@ -379,6 +379,9 @@ class Settings(BaseSettings):
     overview_poll_seconds: int = Field(default=10, ge=5, le=60)
     # ADR 0096: the most widgets a personal overview layout may hold. Class C platform.
     overview_max_widgets: int = Field(default=12, ge=4, le=24)
+    # ADR 0076 step 2: how long after the trial link was followed the booking page flags that
+    # nobody entered the meeting. Class D organisation.
+    trial_entry_wait_minutes: int = Field(default=3, ge=1, le=30)
     # ADR 0061 OV-7: the longest wait in an own queue above which a warning alert is raised,
     # and the target the queue widget compares against. Class D organisation.
     queue_wait_warning_minutes: int = Field(default=8, ge=1, le=120)
@@ -966,6 +969,15 @@ class Settings(BaseSettings):
     def smtp_fallback_plaintext(self) -> bool:
         """Whether the mail fallback (``SMTP_HOST``) would send without TLS (ADR 0091)."""
         return bool(self.smtp_host) and not (self.smtp_starttls or self.smtp_implicit_tls)
+
+    @property
+    def smtp_plaintext_allowed(self) -> bool:
+        """Whether mail without TLS may go out: outside production, or by the host's decision.
+
+        The one home of the rule of ADR 0091 point 4: in production only the host setting
+        ``SMTP_PLAINTEXT_RELAY_ALLOWED`` allows a relay without TLS.
+        """
+        return self.environment != "prod" or self.smtp_plaintext_relay_allowed
 
     @property
     def smtp_implicit_tls(self) -> bool:

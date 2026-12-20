@@ -46,7 +46,7 @@ from app.adapters.log_senders import build_sender
 from app.adapters.log_shipping import LogShipper, ship_settings
 from app.adapters.mail_dns import DnsTxtResolver
 from app.adapters.releases import update_service
-from app.adapters.senders import ConfiguredSenders, fallback_mail, fallback_sender
+from app.adapters.senders import configured_senders, fallback_mail, fallback_sender
 from app.adapters.staff_addresses import StoredAddresses
 from app.config import Settings, environment, loose_secret_files
 from app.domain.address_check import AddressWatch
@@ -267,7 +267,7 @@ async def run_worker(
                 SqlJobQueue(engine),
                 uow,
                 clock,
-                ConfiguredSenders(uow, http, lambda: fallback_mail(live.settings)),
+                configured_senders(uow, http, lambda: live.settings),
                 MessageComposer(
                     Translator(load_catalogues(), CachedTextOverrides(uow)),
                     management_token_key(settings),
@@ -432,7 +432,7 @@ async def run_worker(
         uow,
         clock,
         ConfiguredAlertSenders(
-            ConfiguredSenders(uow, http, lambda: fallback_mail(live.settings)),
+            configured_senders(uow, http, lambda: live.settings),
             lambda: fallback_sender(live.settings),
             alert_bots(engine, settings),
             http,
@@ -459,7 +459,7 @@ async def run_worker(
             lambda: live.settings.reporting_min_cell_size,
             lambda organisation: live.for_organisation(organisation).reporting_org_min_cell_size,
         ),
-        ConfiguredSenders(uow, http, lambda: fallback_mail(live.settings)),
+        configured_senders(uow, http, lambda: live.settings),
         StoredAddresses(uow, DirectoryAddresses(directory_from_settings(settings))),
         lambda content, locale: compose_digest(content, digest_texts.gettext, locale),
         settings.public_base_url,

@@ -209,6 +209,7 @@ from app.domain.job_plan import (
     JobSummary,
     JobType,
     PlannedJob,
+    stored_job_values,
 )
 from app.domain.participant_links import new_public_ref
 from app.domain.ports import EventSink
@@ -2116,7 +2117,7 @@ class SqlTransaction(
             delete(JobRow).where(
                 JobRow.booking_id == booking_id,
                 JobRow.status == _PENDING,
-                JobRow.type.not_in(sorted(t.value for t in OUTLIVES_PURGE)),
+                JobRow.type.not_in(stored_job_values(OUTLIVES_PURGE)),
             )
         )
         await self.add_jobs(booking_id, jobs)
@@ -2144,7 +2145,7 @@ class SqlTransaction(
             delete(JobRow).where(
                 JobRow.booking_id == booking_id,
                 JobRow.status == _PENDING,
-                JobRow.type.in_(sorted(t.value for t in types)),
+                JobRow.type.in_(stored_job_values(types)),
             )
         )
 
@@ -2154,7 +2155,7 @@ class SqlTransaction(
             update(JobRow)
             .where(
                 JobRow.booking_id == booking_id,
-                JobRow.type == job_type.value,
+                JobRow.type.in_(stored_job_values([job_type])),
                 JobRow.status == _PENDING,
             )
             .values(status=_RUNNING, claimed_at=now, attempts=JobRow.attempts + 1)
@@ -2167,7 +2168,7 @@ class SqlTransaction(
             update(JobRow)
             .where(
                 JobRow.booking_id == booking_id,
-                JobRow.type == job_type.value,
+                JobRow.type.in_(stored_job_values([job_type])),
                 JobRow.status == _RUNNING,
             )
             .values(status=_DONE if done else _PENDING, last_error=None)
@@ -2298,19 +2299,25 @@ class SqlTransaction(
                 )
             )
 
-    async def count_audit_successes(self, actor: str, action: str, since: datetime) -> int:
-        """Return how many successful events with ``action`` ``actor`` has had since then."""
-        count = await self._session.scalar(
+    async def count_audit_events(
+        self,
+        action: str,
+        since: datetime,
+        *,
+        actor: str | None = None,
+        outcome: Outcome | None = None,
+    ) -> int:
+        """Return how many events with ``action`` happened since then, narrowed by actor/outcome."""
+        query = (
             select(func.count())
             .select_from(AuditEventRow)
-            .where(
-                AuditEventRow.actor == actor,
-                AuditEventRow.action == action,
-                AuditEventRow.outcome == Outcome.SUCCESS.value,
-                AuditEventRow.at >= since,
-            )
+            .where(AuditEventRow.action == action, AuditEventRow.at >= since)
         )
-        return int(count or 0)
+        if actor is not None:
+            query = query.where(AuditEventRow.actor == actor)
+        if outcome is not None:
+            query = query.where(AuditEventRow.outcome == outcome.value)
+        return int(await self._session.scalar(query) or 0)
 
     async def get_closures(self, group_id: int, now: datetime) -> list[Closure]:
         """Return the group's closures that have not ended at ``now``, earliest first."""

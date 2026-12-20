@@ -76,7 +76,10 @@ the provider's own message.
 A yellow notice that the bundled identity provider is **not fully connected** means Keycloak
 runs but the server lacks a setting; the notice names which. The server administrator fixes it
 (runbook, *Bundled identity provider*); until then the buttons are missing. The superuser also
-sees the state on **System status**, under *Staff management*.
+sees the state on **System status**, under *Staff management*. Every administrator who reads
+System status sees above it whose identity provider signs staff in (*Identity provider of the
+platform*); the superuser also gets a pointer to the runbook (*Opening the admin console*),
+because the provider's own admin console is not published.
 
 ## Filters
 
@@ -91,6 +94,15 @@ sees the state on **System status**, under *Staff management*.
 
 Click a name. You see their access, the times and their recent activity from the audit log:
 logins, logouts and changes, within your own organisations or groups.
+
+## What a person may pick up
+
+The section **What this person may pick up** on a person's page answers, per organisation, which
+active flows of the services you may see the person can take work from, and, when not, which
+skills are missing. A *No* is always followed by the missing skills; a subject that adds skills
+to a flow has a row of its own. The table is about skills only: whether the person may open a
+service's queue at all follows from their rights. Skills are given on the same page, under
+**Skills**; the full explanation is in [Skills and capacity](organisation-skills-capacity.md).
 
 ## Times
 

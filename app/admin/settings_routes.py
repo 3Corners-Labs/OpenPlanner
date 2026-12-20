@@ -71,11 +71,11 @@ from app.admin.authz import AdminContext, RequirePermission, can_function
 from app.admin.backup_view import backup_view
 from app.admin.configuration_view import DOCUMENT_KEY, document_block
 from app.admin.forms import CODE_MESSAGES, done_message, raise_refusal, read_form, redirect_done
+from app.admin.identity_view import identity_view
 from app.admin.load_view import load_view
 from app.admin.pages import Locale, SameOrigin, admin_moment
 from app.admin.pages import page as _page
 from app.admin.session import save_login_trial
-from app.admin.staff_directory_routes import directory_service
 from app.admin.uploads import read_uploads
 from app.admin.usage_view import usage_view
 from app.config import Settings
@@ -106,7 +106,6 @@ from app.domain.settings_registry import (
     Topic,
 )
 from app.domain.settings_service import LOG_LEVEL, SettingsService, editable
-from app.domain.staff_directory import DirectoryState
 from app.domain.tls import Finding
 from app.domain.tls_check import CertificateStatus
 from app.domain.tls_source import CertificateSourceService
@@ -661,10 +660,19 @@ async def render_tab(
             "usage": await usage_view(request, locale, current),
             "load": await load_view(request, locale, current),
             "certificate": await _certificate(request, locale),
-            "log_summary": await _log_summary(request, context),
-            "directory": await _directory_status(request, locale),
+            "log_summary": await _log_summary(request, context, current),
+            "identity": await identity_view(
+                request,
+                locale,
+                discovery_url=current.oidc_discovery_url,
+                issuer=current.oidc_issuer,
+                superuser=manage,
+            ),
             "internal_ca": internal_ca.root_file(current) is not None,
             "organisation_idps": await _organisation_idps(request),
+            "claims": await request.app.state.idp_mapping_service.claim_comparison(
+                context.principal
+            ),
             "rotation": await _rotation(request),
             "source": await _source_view(request, locale, states, manage=manage, errors=errors),
             "status": [
@@ -713,37 +721,20 @@ async def _rotation(request: Request) -> RotationStatus:
 
 @dataclass(frozen=True)
 class LogSummary:
-    """How many log destinations there are, are on and are failing (ADR 0085)."""
+    """How many log destinations there are, are on and are failing (ADR 0085).
+
+    Attributes:
+        total: Destinations configured.
+        enabled: Destinations switched on.
+        failing: Switched-on destinations that fail now.
+        unnamed: A destination exists but ``INSTALLATION_NAME`` is empty, so a platform that
+            receives several installations cannot tell their lines apart (ADR 0103 point 11).
+    """
 
     total: int
     enabled: int
     failing: int
-
-
-_DIRECTORY_TEXTS = {
-    DirectoryState.CONNECTED: "admin.settings.directory.connected",
-    DirectoryState.UNREACHABLE: "admin.settings.directory.unreachable",
-    DirectoryState.SWITCHED_OFF: "admin.settings.directory.switched_off",
-    DirectoryState.INCOMPLETE: "admin.settings.directory.incomplete",
-    DirectoryState.ABSENT: "admin.settings.directory.absent",
-}
-"""The sentence per state of the staff directory (ADR 0106 point 3)."""
-
-
-@dataclass(frozen=True)
-class DirectoryStatus:
-    """The staff directory on System status: its state and the sentence that explains it."""
-
-    state: DirectoryState
-    text: str
-
-
-async def _directory_status(request: Request, locale: RequestLocale) -> DirectoryStatus:
-    """Return whether staff can be managed in the portal, naming missing settings only."""
-    service = directory_service(request)
-    state = await service.state()
-    text = locale.gettext(_DIRECTORY_TEXTS[state], names=", ".join(service.missing))
-    return DirectoryStatus(state, text)
+    unnamed: bool
 
 
 @dataclass(frozen=True)
@@ -787,7 +778,9 @@ async def _organisation_idps(request: Request) -> OrganisationIdps:
     return OrganisationIdps(service.routing, tuple(rows))
 
 
-async def _log_summary(request: Request, context: AdminContext) -> LogSummary | None:
+async def _log_summary(
+    request: Request, context: AdminContext, current: Settings
+) -> LogSummary | None:
     """Return the log destinations' summary for System status, or ``None`` without the right.
 
     The summary needs ``logging.view``; an admin without it sees no row, and nothing is asked
@@ -806,7 +799,10 @@ async def _log_summary(request: Request, context: AdminContext) -> LogSummary | 
         if d.enabled
     )
     return LogSummary(
-        len(overview.destinations), sum(d.enabled for d in overview.destinations), failing
+        len(overview.destinations),
+        sum(d.enabled for d in overview.destinations),
+        failing,
+        unnamed=bool(overview.destinations) and not current.installation_name,
     )
 
 

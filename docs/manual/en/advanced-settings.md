@@ -25,6 +25,19 @@ When the installation does not run as production (for example a test environment
 screen also lists what production would refuse: a missing key or an address without https.
 Production never starts with any of these.
 
+### Rights from the identity provider
+
+In `legacy` and `shadow` mode (`OIDC_CLAIM_MODE`) the block *Rights from the identity provider*
+sits below the organisation providers. In `shadow` mode it shows how many logins in the last
+days (the setting *Show unrecognised values for (days)*, 30 by default) got
+other rights from the entitlement claim than from the three claims. At 0 it says the
+entitlement claim gives the same rights; otherwise a warning appears and the block points to
+the audit log (`auth.entitlement_mismatch`) for the values. Switch to `entitlements` only when
+no new difference has appeared for a full working week (the audit log shows when each one
+happened). In `legacy` mode the block says nothing is
+measured; in `entitlements` mode it does not appear. Only numbers appear, never names or
+values.
+
 ### Key rotation
 
 While `SETTINGS_ENCRYPTION_KEY_PREVIOUS` or `MANAGEMENT_TOKEN_KEY_PREVIOUS` is set, a block

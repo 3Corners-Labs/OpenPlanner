@@ -21,8 +21,7 @@ second, simpler net. Neither can prove that a script is safe, only catch the usu
   name) is never trusted.
 - The browser only ever receives what the person may see: scope filtering and suppression are on
   the server; nothing hidden is sent and hidden again.
-- Live updates use the one mechanism `live-region.js` (`update-progress.js` still polls on its own
-  until ADR 0072 step 2 moves it); focus is never lost; a change is announced in
+- Live updates use the one mechanism `live-region.js` (ADR 0072 step 2 moved the updates page onto it); focus is never lost; a change is announced in
   a polite live region and never by moving focus.
 - WCAG 2.2 AA: keyboard path for everything a pointer does, no hover-only content, targets of at
   least 24 × 24 px, `prefers-reduced-motion` and `forced-colors` honoured.
@@ -83,21 +82,11 @@ subresource integrity (entry below).
 - **Live regions:** the region's own `[data-live-announce]`, or the element named in `data-announce`.
 - **Without the script:** the page shows the state it loaded with and offers a *Refresh* link.
 - **Used by:** the participant's waiting page, the own queue, a claimed booking, the agenda day view,
-  the overview alerts, the wallboard (ADR 0117 step 13).
+  the overview alerts, the wallboard (ADR 0117 step 13), the open update request's steps on the updates
+  page (ADR 0048, ADR 0072 step 2: every 5 s, fixed, `PROGRESS_POLL_SECONDS`).
 - **Open (ADR 0118 step 3):** the stale marker, the pause control and announce-on-change are built for the
   wallboard only (they act on regions that opt in); the other pages adopt them, and the tests of the
   mechanism itself, in that step.
-
-### `update-progress.js`
-
-- **ADR:** 0048; ADR 0072 step 2 plans to move it onto `live-region.js`.
-- **Server renders:** `[data-update-progress]` with the host updater's steps and a poll URL, and
-  `[data-update-announce]`.
-- **Does:** every 5 seconds asks the poll URL, replaces the list when the updater reported something,
-  announces the new status line, moves focus that was inside the replaced part to the card's heading,
-  keeps asking while the web container restarts, and stops when the request ended or the session ended.
-- **Keyboard:** none of its own.
-- **Without the script:** the steps as loaded, with a *Refresh status* link.
 
 ### `calendar.js`
 
@@ -171,6 +160,28 @@ subresource integrity (entry below).
 - **Without the script:** the chart, its table and the day links as the server drew them.
 - **Used by:** the *Usage* pages of an organisation and a group (script CSP on these pages only).
 - **Size:** about 3 KB gzipped.
+
+### `copy-link.js`
+
+- **ADR:** 0117 point 20 (the copy button of the shown-once display link), 0118. An ES module defining the
+  custom element `op-copy-link`.
+- **Server renders:** `<op-copy-link data-done data-selected>` around the read-only field of the new link
+  (`[data-copy-source]`), a button `[data-copy-button]` (rendered `hidden`) and a polite status element
+  `[data-copy-status]`. The two sentences are in the page's language; the script has no text of its own.
+- **Does:** reveals the button. A click selects the field and writes its value to the clipboard, then
+  says `data-done`. Where the browser refuses the clipboard (an insecure address, a denied permission)
+  the field stays selected and the status says `data-selected` (how to copy it by hand). The sentence is
+  set with `textContent`; the address is read from the field and goes nowhere else.
+- **Keyboard:** the button is reachable with Tab and works with Enter and Space; focus is never moved.
+- **Live regions:** the status element is polite; it is cleared and set again so a second click is read out too.
+- **Browser features:** custom elements, ES modules, the async clipboard API (optional, with the
+  selection as the fallback; all Baseline widely available).
+- **Without the script:** the field and the sentence that the address is shown once; the button stays hidden.
+- **Used by:** the page that answers the form of a new display link (`wallboard_link_created.html`, script
+  CSP on that page only). That page is the answer to a POST and cannot be listed in `e2e/pages.json`, so the
+  island gates of `islands.spec.ts` do not reach it; `e2e/tests/admin-wallboard.spec.ts` makes a link and runs
+  the keyboard path and axe on it.
+- **Size:** under 1 KB gzipped.
 
 ### `call-page.js`
 
@@ -380,9 +391,9 @@ to another at run time goes through `app` and may reach a file loaded later.
 - **Without the script:** the page says the call is not available and links back to the join page; the
   service-app check reports why (the line *Call page SDK file*).
 - **Used by:** the call page only (`CALL_CSP`).
-- **Size:** about 919 KB gzipped, with its own gate of 1.2 MB (`tests/web/test_vendor.py`); exempt from
-  the budgets above. The file is not in the repository until Cisco has answered on the licence
-  (ADR 0123 point 18); the manifest next to it names the version and the checksum.
+- **Size:** 915 KB gzipped (3.13.0), with its own gate of 1.2 MB (`tests/web/test_vendor.py`); exempt
+  from the budgets above. Committed and in the image since ADR 0123 step 2b; the manifest next to it
+  names the version and the checksum.
 
 ### `call-captions.js`
 

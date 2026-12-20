@@ -182,7 +182,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `OIDC_ENTITLEMENT_CLAIM` | string | `openplanner_entitlements` | — | `settings.login.manage` | Claim holding the entitlements, one value per role and target (ADR 0049). |
 | `OIDC_ENTITLEMENT_PREFIX` | string | `openplanner` | — | `settings.login.manage` | Prefix of every entitlement value; separates installations that share one IdP. |
 | `OIDC_ENTITLEMENTS_MAX_VALUES` | int | `200` | 20–1000 | `settings.login.manage` | Values in the entitlement claim above which the login is refused (ADR 0049). |
-| `IDP_MAPPING_REFUSED_WINDOW_DAYS` | int | `30` | 7–365 | `settings.platform.manage` | How far back the identity provider mapping page lists refused values (ADR 0049). |
+| `IDP_MAPPING_REFUSED_WINDOW_DAYS` | int | `30` | 7–365 | `settings.platform.manage` | How far back the identity provider mapping page lists refused values and System status counts shadow mismatches (ADR 0049). |
 | `IDP_MAX_PER_ORGANISATION` | int | `2` | 1–5 | `settings.login.manage` | Identity providers an organisation may register (ADR 0083); two allows moving from one to the next without a gap. |
 | `IDP_DOMAIN_GRACE_DAYS` | int | `7` | 0–30 | `settings.login.manage` | Days a verified login domain keeps routing after its TXT record went missing; then it stops (ADR 0083 point 12). |
 | `IDP_DOMAIN_RECHECK_HOURS` | int | `24` | 1–168 | `settings.login.manage` | Hours between the worker's re-checks of the TXT record of each routing login domain (ADR 0083 point 12). |
@@ -254,6 +254,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `ASSIGNMENT_START_LEASE_MINUTES` | int | `5` | 1–30 | `settings.organisation.manage` | Minutes a claimed request without video may wait for its start before it goes back to the queue; fixed into the work item at the claim (ADR 0121 step 5). |
 | `REQUEST_UNRESOLVED_HOURS` | int | `24` | 1–168 | `settings.organisation.manage` | Hours after an appointment's end before work that never started expires and started work is marked for recovery; fixed into the request when it is made (ADR 0121 step 5). |
 | `ON_DEMAND_ADMISSION_LOOKAHEAD_MINUTES` | int | `120` | 15–480 | `settings.organisation.manage` | Minutes ahead within which a start must fit before someone without an appointment is taken into the line of a pool; read at every intake (ADR 0121 step 7). |
+| `TRIAL_ENTRY_WAIT_MINUTES` | int | `3` | 1–30 | `settings.organisation.manage` | Minutes after a participant followed the link of the trial call before the booking page flags that nobody entered the meeting, usually a guest in the lobby or on an app question (ADR 0076 step 2). |
 | `QUEUE_WAIT_WARNING_MINUTES` | int | `8` | 2–60 | `settings.organisation.manage` | Longest wait in an own queue, in minutes, above which a warning alert is raised; one alert per crossing, ended when the wait is back under it (ADR 0061 OV-7). |
 | `QUEUE_WAIT_TARGET_MINUTES` | int | `5` | 1–60 | `settings.organisation.manage` | Target for the longest wait, shown in the queue widget; not above the warning threshold (ADR 0061 OV-7). |
 | `PLANNER_REBOOK_DAYS` | int | `14` | 1–30 | `settings.organisation.manage` | Days after the original start after which an unanswered request to rebook lapses. |
