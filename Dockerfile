@@ -68,6 +68,8 @@ COPY --from=widget /widget/dist/openplanner-booking.js ./widget/dist/openplanner
 COPY docs/manual ./docs/manual
 # The release notes of the help (app.web.release_notes), at the same place as in the repository.
 COPY CHANGELOG.md ./CHANGELOG.md
+# ADR 0144: the release notes for readers; the candidate's build adds stamps.json to the folder.
+COPY docs/release-notes ./docs/release-notes
 # The data volume (SQLite database, worker heartbeat) and the portal-certs volume (the own
 # certificate handed to the proxy, ADR 0070) are the only writable paths. They are also writable
 # for group 0: OpenShift's SCC restricted-v2 runs the image under a random uid that is a member

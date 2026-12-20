@@ -64,13 +64,15 @@ def plain_notes(body: str) -> str:
     """Reduce GitHub's generated notes to the PR titles and numbers, one per line.
 
     ``* feat(x): title by @user in https://github.com/o/r/pull/12`` becomes
-    ``feat(x): title (#12)``; headings, the "Full Changelog" line, links and authors go.
-    Anything else is kept as its plain text. At most ``NOTES_CHARS``.
+    ``feat(x): title (#12)``; headings, the "Full Changelog" line, links and authors go, and
+    so does a comment (the notes as data for the website, ADR 0144). Anything else is kept as
+    its plain text: the release notes for readers that open the text, in English. At most
+    ``NOTES_CHARS``.
     """
     lines = []
     for raw in body.splitlines():
         text = raw.strip()
-        if not text or text.lower().startswith("**full changelog"):
+        if not text or text.lower().startswith("**full changelog") or text.startswith("<!--"):
             continue
         text = _HEADING.sub("", text).strip()
         if text.lower() == "what's changed":

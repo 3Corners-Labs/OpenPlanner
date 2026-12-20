@@ -2234,6 +2234,18 @@ REGISTRY: tuple[SettingSpec, ...] = (
         optional=True,
     ),
     S(
+        "release_notes_url",
+        K.URL,
+        "https://openplanner.nl/release-notes/",
+        _C,
+        T.UPDATES,
+        "Where the release notes for readers are (ADR 0144): the updates page and the help "
+        "link every version to its heading on that page. Empty: no link, for an installation "
+        "whose administrators cannot reach it.",
+        https_only=True,
+        optional=True,
+    ),
+    S(
         "update_check_minutes",
         K.INT,
         60,

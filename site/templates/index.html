@@ -37,41 +37,10 @@
 <body>
 <a class="skip" href="#main">{{ c.skip }}</a>
 
-<svg class="sprite" aria-hidden="true" focusable="false">
-  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
-  <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></symbol>
-  <symbol id="i-queue" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="4" rx="1"/><rect x="4" y="10" width="16" height="4" rx="1"/><rect x="4" y="16" width="16" height="4" rx="1"/></symbol>
-  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
-  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.5 9 8 11 4.5-2 8-6 8-11V5z"/><path d="m9 12 2 2 4-4"/></symbol>
-  <symbol id="i-brush" viewBox="0 0 24 24"><path d="M14 3l7 7-9 9H5v-7z"/><path d="M5 19 3 21"/></symbol>
-  <symbol id="i-message" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
-  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></symbol>
-  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
-  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 4h4v16H7zM13 4h4v16h-4z"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
-  <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.8c-2.8.6-3.4-1.2-3.4-1.2-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5a3.9 3.9 0 0 1 1-2.7c-.1-.3-.5-1.3.1-2.7 0 0 .9-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .6 1.4.2 2.4.1 2.7a3.9 3.9 0 0 1 1 2.7c0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></symbol>
-</svg>
+{% include "_sprite.html" %}
 
-<header class="top">
-  <div class="wrap top__row">
-    <a class="brand" href="{{ c.path }}">
-      <span class="brand__mark">{{ mark }}</span>
-      <span class="brand__name">Open<b>Planner</b></span>
-    </a>
-    <nav class="top__nav" aria-label="{{ c.nav_github }}">
-      <ul>
-        {%- for item in c.nav %}
-        <li><a href="{{ item.href }}">{{ item.label }}</a></li>
-        {%- endfor %}
-      </ul>
-    </nav>
-    <div class="top__tools">
-      <a class="lang" href="{{ c.other.path }}" lang="{{ c.other.lang }}" hreflang="{{ c.other.lang }}" aria-label="{{ c.other.aria }}">{{ c.other.label }}</a>
-      <a class="btn btn--ghost btn--small btn--github" href="https://github.com/3Corners-Labs/OpenPlanner"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>{{ c.nav_github }}</a>
-      <a class="btn btn--primary btn--small" href="#get-involved">{{ c.nav_start }}</a>
-    </div>
-  </div>
-</header>
+{% set home = "" %}{% set other_path = c.other.path %}
+{% include "_header.html" %}
 
 <main id="main">
 
@@ -544,6 +513,7 @@
     <p class="notice">{{ c.releases.no_data }}</p>
     {%- endif %}
     <p class="actions">
+      <a class="btn btn--primary" href="{{ c.notes.path }}">{{ c.releases.notes }}</a>
       <a class="btn" href="https://github.com/3Corners-Labs/OpenPlanner/releases">{{ c.releases.all }}</a>
       <a class="btn btn--ghost" href="https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/install.md">{{ c.releases.install }}</a>
     </p>
@@ -575,21 +545,6 @@
 
 </main>
 
-<footer class="foot">
-  <div class="wrap foot__grid">
-    <div>
-      <a class="brand" href="{{ c.path }}"><span class="brand__mark">{{ mark }}</span><span class="brand__name">Open<b>Planner</b></span></a>
-      <p>{{ c.footer.tagline }}</p>
-    </div>
-    <ul class="foot__links">
-      {%- for l in c.footer.links %}
-      <li><a href="{{ l.href }}">{{ l.label }}</a></li>
-      {%- endfor %}
-      <li><a href="{{ c.other.path }}" lang="{{ c.other.lang }}" hreflang="{{ c.other.lang }}">{{ c.other.label }}</a></li>
-    </ul>
-    <p class="foot__legal">{{ c.footer.nocookies }}<br>{{ c.footer.license }}</p>
-    <p class="foot__disclaimer">{{ c.footer.disclaimer }}</p>
-  </div>
-</footer>
+{% include "_footer.html" %}
 </body>
 </html>
