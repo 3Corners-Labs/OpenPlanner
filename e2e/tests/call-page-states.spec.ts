@@ -95,18 +95,36 @@ async function reachState(page: Page, reach: Reach): Promise<void> {
   await expect(heading(page, reach.heading)).toBeVisible({ timeout: 40_000 });
 }
 
-/** The visible, enabled controls of the page as it stands, by a key that Tab's walk also gives. */
-async function visibleControls(page: Page): Promise<string[]> {
+/**
+ * Mark the visible, enabled controls of the page as it stands, each by its own number
+ * (`data-gate-stop`), and return their names by number. An element is told apart by itself, not by
+ * its text: two links to the same address with the same words are two stops.
+ */
+async function markControls(page: Page): Promise<Record<string, string>> {
   return page.evaluate(() => {
-    const key = (el: Element): string => `${el.tagName}|${el.getAttribute('href') ?? el.id ?? ''}|${el.textContent?.trim() ?? ''}`;
-    return Array.from(document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]'))
+    const names: Record<string, string> = {};
+    Array.from(document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]'))
       .filter((el) => {
         const h = el as HTMLElement;
         if ((h as HTMLButtonElement).disabled || h.tabIndex < 0) return false;
         const r = h.getBoundingClientRect();
         return r.width > 0 && r.height > 0 && getComputedStyle(h).visibility !== 'hidden';
       })
-      .map(key);
+      .forEach((el, i) => {
+        (el as HTMLElement).dataset.gateStop = String(i);
+        names[String(i)] = `${el.tagName} ${el.textContent?.trim() ?? ''}`.trim();
+      });
+    return names;
+  });
+}
+
+/** The number of the focused element; one that was not marked gets a number of its own; '' is the document. */
+async function focusedStop(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null;
+    if (!el || el === document.body) return '';
+    if (!el.dataset.gateStop) el.dataset.gateStop = `unmarked ${el.tagName}`;
+    return el.dataset.gateStop;
   });
 }
 
@@ -138,27 +156,28 @@ for (const reach of STATES) {
       // The page moves focus to the new state's heading: it is never left on the document.
       const title = heading(page, reach.heading);
       await expect(title).toBeFocused();
-      const wanted = await visibleControls(page);
-      expect(wanted.length).toBeGreaterThan(0);
+      const names = await markControls(page);
+      expect(Object.keys(names).length).toBeGreaterThan(0);
       // From the heading forwards to the end of the page and backwards to its top: Tab does not
       // wrap round reliably (Firefox leaves the page for a varying number of presses, helpers.ts).
-      // Each walk stops where focus leaves the page, so focus that falls to the document halfway
-      // leaves the controls after it unseen and fails the check.
+      // Each walk stops where focus leaves the page or comes back to a stop it had, so focus that
+      // falls to the document or is caught halfway leaves the controls after it unseen.
       const seen = new Set<string>();
       for (const key of ['Tab', 'Shift+Tab']) {
         await title.focus();
+        const walk = new Set<string>();
         for (let i = 0; i < 60; i += 1) {
           await page.keyboard.press(key);
-          const id = await page.evaluate(() => {
-            const el = document.activeElement;
-            if (!el || el === document.body) return '';
-            return `${el.tagName}|${el.getAttribute('href') ?? el.id ?? ''}|${el.textContent?.trim() ?? ''}`;
-          });
-          if (id === '' || seen.has(id)) break;
-          seen.add(id);
+          const stop = await focusedStop(page);
+          if (stop === '' || walk.has(stop)) break;
+          walk.add(stop);
+          seen.add(stop);
         }
       }
-      expect(wanted.filter((w) => !seen.has(w))).toEqual([]);
+      const missed = Object.keys(names).filter((n) => !seen.has(n)).map((n) => names[n]);
+      expect(missed).toEqual([]);
+      // A stop that is no visible control is a place where keyboard focus vanishes from sight.
+      expect([...seen].filter((stop) => stop.startsWith('unmarked'))).toEqual([]);
     });
 
     test('no script is refused by the content security policy and the page throws nothing', async ({ page, browserName }) => {
