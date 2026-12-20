@@ -1,0 +1,4 @@
+[[note]]
+kind = "new"
+nl = "Bij de meegeleverde identiteitsprovider wijzigt u het e-mailadres van een medewerker in het portaal: op de pagina van de medewerker en in de lijst met uitgenodigde mensen. De medewerker bevestigt het nieuwe adres via een e-mail; wie nog niet had ingelogd, krijgt de uitnodiging opnieuw."
+en = "With the bundled identity provider you change a staff member's e-mail address in the portal: on the staff member's page and in the list of invited people. The staff member confirms the new address through an e-mail; someone who had not logged in yet gets the invitation again."

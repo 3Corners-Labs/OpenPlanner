@@ -9666,7 +9666,7 @@ msgid "admin.staff.manage.disabled"
 msgstr "Disabled"
 
 msgid "admin.staff.manage.elsewhere"
-msgstr "This person also works outside your organisations. Roles elsewhere are left alone; only the superuser can disable them."
+msgstr "This person also works outside your organisations. Roles elsewhere are left alone; only the superuser can disable them or change their e-mail address."
 
 msgid "admin.done.staff_invited"
 msgstr "The invitation has been sent."
@@ -10437,6 +10437,30 @@ msgstr "User name"
 
 msgid "admin.staff.manage.user_name.hint"
 msgstr "The staff member logs in with the user name or with the e-mail address. Invitations, password resets and calendar invitations go to the e-mail address."
+
+msgid "admin.staff.email.title"
+msgstr "Change e-mail address"
+
+msgid "admin.staff.email.intro"
+msgstr "The staff member gets an e-mail at the new address with a link to confirm it. Someone who has not logged in yet gets the invitation again; someone who is disabled gets no e-mail. The user name does not change. If the e-mail did not arrive, enter the current address again: while it is not confirmed, the link is sent again."
+
+msgid "admin.staff.email.current"
+msgstr "Current e-mail address"
+
+msgid "admin.staff.email.new"
+msgstr "New e-mail address"
+
+msgid "admin.staff.email.new.hint"
+msgstr "Invitations, password resets and calendar invitations go to this address from then on."
+
+msgid "admin.staff.email.submit"
+msgstr "Change e-mail address"
+
+msgid "admin.staff.manage.email_unconfirmed"
+msgstr "Not confirmed yet"
+
+msgid "admin.done.staff_email_changed"
+msgstr "The e-mail address has been changed and counts as not confirmed until the staff member follows the link in the e-mail."
 
 msgid "admin.staff.provider"
 msgstr "Login service"

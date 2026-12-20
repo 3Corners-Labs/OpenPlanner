@@ -146,7 +146,7 @@ class KeycloakDirectory:
     async def get_user(self, user_id: str) -> DirectoryUser | None:
         """Return one person, or ``None`` when the provider does not know the id."""
         try:
-            response = await self._call("GET", f"/users/{user_id}")
+            response = await self._call("GET", _user_path(user_id))
         except DirectoryError as error:
             if error.code == "not_found":
                 return None
@@ -184,7 +184,7 @@ class KeycloakDirectory:
 
     async def _representation(self, user_id: str) -> dict[str, Any]:
         """Return the person's full representation, which a PUT must send back whole."""
-        response = await self._call("GET", f"/users/{user_id}")
+        response = await self._call("GET", _user_path(user_id))
         body: dict[str, Any] = response.json()
         return body
 
@@ -193,12 +193,19 @@ class KeycloakDirectory:
         body = await self._representation(user_id)
         attributes = dict(body.get("attributes") or {})
         attributes[ENTITLEMENTS_ATTRIBUTE] = sorted(values)
-        await self._call("PUT", f"/users/{user_id}", json={**body, "attributes": attributes})
+        await self._call("PUT", _user_path(user_id), json={**body, "attributes": attributes})
 
     async def set_enabled(self, user_id: str, enabled: bool) -> None:
         """Enable or disable the person."""
         body = await self._representation(user_id)
-        await self._call("PUT", f"/users/{user_id}", json={**body, "enabled": enabled})
+        await self._call("PUT", _user_path(user_id), json={**body, "enabled": enabled})
+
+    async def set_email(self, user_id: str, email: str) -> None:
+        """Replace the address and mark it unconfirmed; the user name is sent back as it was."""
+        body = await self._representation(user_id)
+        await self._call(
+            "PUT", _user_path(user_id), json={**body, "email": email, "emailVerified": False}
+        )
 
     async def send_actions_email(
         self, user_id: str, actions: Collection[StaffAction], lifespan_seconds: int
@@ -207,7 +214,7 @@ class KeycloakDirectory:
         try:
             await self._call(
                 "PUT",
-                f"/users/{user_id}/execute-actions-email",
+                _user_path(user_id) + "/execute-actions-email",
                 params={"lifespan": lifespan_seconds},
                 json=[_ACTIONS[a] for a in actions],
             )
@@ -215,6 +222,20 @@ class KeycloakDirectory:
             if error.code == "failed":
                 raise DirectoryError("mail") from error
             raise
+
+
+def _user_path(user_id: str) -> str:
+    """Return the admin API path of one person, with the id as a single path segment.
+
+    The id comes from a form; unencoded, ``./`` and ``../`` in it would be resolved by the HTTP
+    client and reach another person's record, and an empty one would name the whole list.
+
+    Raises:
+        DirectoryError: With code ``not_found`` for an id that is no path segment of its own.
+    """
+    if user_id in {"", ".", ".."}:
+        raise DirectoryError("not_found")
+    return f"/users/{quote(user_id, safe='')}"
 
 
 def _user(item: dict[str, Any]) -> DirectoryUser:
@@ -228,6 +249,7 @@ def _user(item: dict[str, Any]) -> DirectoryUser:
         last_name=str(item.get("lastName", "")),
         enabled=bool(item.get("enabled", True)),
         entitlements=frozenset(attributes.get(ENTITLEMENTS_ATTRIBUTE, [])),
+        email_verified=bool(item.get("emailVerified", False)),
     )
 
 
@@ -265,7 +287,7 @@ class DirectoryAddresses:
                 None  # only the bundled provider's own people: another provider's sub is no id here
             )
         try:
-            user = await self._directory.get_user(quote(subject, safe=""))
+            user = await self._directory.get_user(subject)
         except DirectoryError:
             return None
         return user.email if user is not None and user.enabled and user.email else None

@@ -1,4 +1,5 @@
 from collections.abc import Collection
+from dataclasses import replace
 
 from app.domain.staff_directory import DirectoryError, DirectoryUser, NewStaffMember, StaffAction
 
@@ -10,6 +11,7 @@ class FakeStaffDirectory:
         self.users: dict[str, DirectoryUser] = {u.id: u for u in users}
         self.mails: list[tuple[str, frozenset[StaffAction], int]] = []
         self.fail: str | None = None
+        self.mail_fails = False
         self._next = 1
 
     def _check(self) -> None:
@@ -71,10 +73,21 @@ class FakeStaffDirectory:
             user.entitlements,
         )
 
+    async def set_email(self, user_id: str, email: str) -> None:
+        self._check()
+        user = self.users.get(user_id)
+        if user is None:
+            raise DirectoryError("not_found")
+        if any(u.email.lower() == email.lower() for u in self.users.values() if u.id != user_id):
+            raise DirectoryError("conflict")
+        self.users[user_id] = replace(user, email=email, email_verified=False)
+
     async def send_actions_email(
         self, user_id: str, actions: Collection[StaffAction], lifespan_seconds: int
     ) -> None:
         self._check()
+        if self.mail_fails:
+            raise DirectoryError("mail")
         if user_id not in self.users:
             raise DirectoryError("not_found")
         self.mails.append((user_id, frozenset(actions), lifespan_seconds))

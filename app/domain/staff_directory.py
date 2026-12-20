@@ -63,6 +63,14 @@ class StaffAction(StrEnum):
     VERIFY_EMAIL = "verify_email"
 
 
+class AddressChange(StrEnum):
+    """What asking for a new address of a person came to."""
+
+    CHANGED = "changed"
+    LINK_SENT = "link_sent"
+    UNCHANGED = "unchanged"
+
+
 class DirectoryState(StrEnum):
     """Whether the portal can manage staff at the platform provider (ADR 0106 point 3).
 
@@ -139,6 +147,8 @@ class DirectoryUser:
         last_name: Family name.
         enabled: Whether the person can log in.
         entitlements: Their entitlement claim values, as stored.
+        email_verified: Whether the person confirmed ``email`` through a link mailed to it; an
+            address that an admin just set is not, until they do.
     """
 
     id: str
@@ -148,6 +158,7 @@ class DirectoryUser:
     last_name: str = field(repr=False)
     enabled: bool = True
     entitlements: frozenset[str] = frozenset()
+    email_verified: bool = True
 
 
 @dataclass(frozen=True)

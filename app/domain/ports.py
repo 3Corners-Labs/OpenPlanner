@@ -1168,6 +1168,14 @@ class StaffDirectory(Protocol):
         """Enable or disable the person; a disabled person cannot log in."""
         ...
 
+    async def set_email(self, user_id: str, email: str) -> None:
+        """Replace the person's address and hold it as unconfirmed; the user name stays.
+
+        Raises:
+            DirectoryError: With code ``conflict`` when someone else has the address.
+        """
+        ...
+
     async def send_actions_email(
         self, user_id: str, actions: Collection[StaffAction], lifespan_seconds: int
     ) -> None:

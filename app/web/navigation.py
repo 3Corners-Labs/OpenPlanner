@@ -866,11 +866,16 @@ ANSWERS_ON: dict[str, str] = {
     "/admin/rights/profile/screen-name": "/admin/rights/profile",
     "/admin/staff/{member_id}/screen-name": "/admin/staff/{member_id}",
     "/admin/staff/{member_id}/skills/{org}": "/admin/staff/{member_id}",
+    # ADR 0095 step 6: the form that changes a person's address opens by a POST, because the
+    # provider's id of a person never stands in an address; it lives where the invitation does.
+    "/admin/staff/directory/email/form": "/admin/staff/invite",
+    "/admin/staff/directory/email": "/admin/staff/invite",
 }
-"""POST routes that answer a refused form with a page (422) at an address that is not the page's.
+"""POST routes that answer with a page at an address that is not the page's.
 
-The register declares pages (GET routes) only, so such a response has no home of its own; it
-takes the home of the page it re-shows, and so keeps its side-navigation entry and its tab row.
+Mostly a refused form (422); also a form that opens by a POST. The register declares pages (GET
+routes) only, so such a response has no home of its own; it takes the home of the page it
+re-shows or stands next to, and so keeps its side-navigation entry and its tab row.
 Belongs here: a form whose address differs from the page it answers on. Does not: a form that
 posts to its page's own address (it has the page's home already), or one that only redirects.
 Each key must be a POST route that is no page of the register, each value a registered page

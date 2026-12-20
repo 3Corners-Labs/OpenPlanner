@@ -100,6 +100,8 @@ TOPICS = (
             "/admin/staff/invite",
             "/admin/staff/{member_id}",
             "/admin/staff/{member_id}/screen-name",
+            "/admin/staff/directory/email/form",
+            "/admin/staff/directory/email",
         ),
         Permission.STAFF_VIEW,
     ),

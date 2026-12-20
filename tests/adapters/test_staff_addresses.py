@@ -35,7 +35,7 @@ async def test_no_directory_an_unknown_person_a_disabled_one_or_a_broken_provide
     assert await DirectoryAddresses(_Directory({}, broken=True)).address_of("u1") is None  # type: ignore[arg-type]
 
 
-async def test_only_the_bundled_providers_own_people_are_looked_up_and_the_id_is_quoted() -> None:
+async def test_only_the_bundled_providers_own_people_are_looked_up() -> None:
     asked: list[str] = []
 
     class Spy(_Directory):
@@ -43,8 +43,8 @@ async def test_only_the_bundled_providers_own_people_are_looked_up_and_the_id_is
             asked.append(user_id)
             return await super().get_user(user_id)
 
-    addresses = DirectoryAddresses(Spy({"u%2F..%2Fother": _user()}))  # type: ignore[arg-type]
+    addresses = DirectoryAddresses(Spy({"u1": _user()}))  # type: ignore[arg-type]
 
     assert await addresses.address_of("idp:org-a:someone") is None
-    assert await addresses.address_of("u/../other") == "olga@voorbeeld.nl"
-    assert asked == ["u%2F..%2Fother"]
+    assert await addresses.address_of("u1") == "olga@voorbeeld.nl"
+    assert asked == ["u1"]

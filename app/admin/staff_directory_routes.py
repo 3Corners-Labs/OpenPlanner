@@ -9,11 +9,13 @@ capability; the screens then show no action and the routes answer 403 like any r
     POST /admin/staff/directory/grants/add   staff.manage, fresh login
     POST /admin/staff/directory/grants/remove  staff.manage, fresh login
     POST /admin/staff/directory/enabled      staff.manage, fresh login
+    POST /admin/staff/directory/email/form   staff.manage, fresh login: the form of the next one
+    POST /admin/staff/directory/email        staff.manage, fresh login
     POST /admin/staff/directory/reset        staff.reset_password, fresh login
 
 A person is addressed by a hidden form field, never in the URL: the provider's identifier
-stays out of links and logs. Every refusal comes back as one message with a code, never with
-what the provider said.
+stays out of links and logs. That is why the form that changes an address opens by a POST.
+Every refusal comes back as one message with a code, never with what the provider said.
 """
 
 import re
@@ -38,7 +40,7 @@ from app.admin.pages import page as _page
 from app.domain.authorization import Grant, Permission, Principal, Role
 from app.domain.errors import DomainError
 from app.domain.scheduling import GroupSummary
-from app.domain.staff_directory import NewStaffMember
+from app.domain.staff_directory import AddressChange, NewStaffMember
 from app.domain.staff_directory_service import ManagedPerson, StaffDirectoryService
 from app.web.authz_labels import ROLE_LABELS
 from app.web.errors import FormError
@@ -60,6 +62,12 @@ _REQUIRED = {
     "last_name": "admin.staff.invite.error.last_name",
 }
 """The inputs an invitation needs, with the message when one is missing."""
+_EMAIL_DONE = {
+    AddressChange.CHANGED: "staff_email_changed",
+    AddressChange.LINK_SENT: "staff_reset_sent",
+    AddressChange.UNCHANGED: "staff_unchanged",
+}
+"""The message after asking for a new address, by what it came to."""
 _GRANTABLE = tuple(r for r in Role if r is not Role.SUPERUSER)
 """Roles an admin may hand out: every built-in role but the superuser, added for the superuser."""
 
@@ -91,6 +99,10 @@ class ManageView:
     can_reset: bool
     username: str = ""
     """The name the person logs in with (ADR 0106); shown next to the address, which differs."""
+    email_verified: bool = True
+    """Whether the person confirmed the address; an address an admin just set is not yet."""
+    can_change_email: bool = False
+    """Whether this admin may change the address (``StaffDirectoryService.may_set_address``)."""
 
 
 def grant_from_key(key: str) -> Grant | None:
@@ -145,6 +157,8 @@ def manage_view(
         person.works_elsewhere,
         can,
         person.user.username,
+        person.user.email_verified,
+        StaffDirectoryService.may_set_address(context.principal, person),
     )
 
 
@@ -291,7 +305,7 @@ async def invite(request: Request, locale: Locale, _: SameOrigin, context: _MANA
     form = await read_form(request, locale)
     wish = wish_of(form)
     for name, message in _REQUIRED.items():
-        if not form.text(name) or (name == "email" and "@" not in form.text(name)):
+        if not form.text(name):
             form.errors.append(FormError(name, locale.gettext(message)))
     if wish is None:
         form.errors.append(FormError("role", locale.gettext("admin.staff.invite.error.role")))
@@ -321,16 +335,23 @@ async def _act(
         await action
     except DomainError as error:
         raise_refusal(error)
-        form = FormData({}, locale.gettext)
-        form.refusal(error)
-        return _page(
-            request,
-            locale,
-            "admin/staff_directory_error.html",
-            principal,
-            {"errors": form.errors, "back": back},
-        )
+        return _refusal_page(request, locale, principal, back, error)
     return redirect_done(back, done)
+
+
+def _refusal_page(
+    request: Request, locale: RequestLocale, principal: Principal, back: str, error: DomainError
+) -> HTMLResponse:
+    """Render a refusal as a page with its one message and nothing about the person."""
+    form = FormData({}, locale.gettext)
+    form.refusal(error)
+    return _page(
+        request,
+        locale,
+        "admin/staff_directory_error.html",
+        principal,
+        {"errors": form.errors, "back": back},
+    )
 
 
 async def _subject_and_back(request: Request, locale: RequestLocale) -> tuple[FormData, str, str]:
@@ -395,6 +416,73 @@ async def set_enabled(
         "staff_enabled" if enabled else "staff_disabled",
         directory_service(request).set_enabled(context.principal, subject, enabled),
     )
+
+
+def _email_response(
+    request: Request,
+    locale: RequestLocale,
+    context: AdminContext,
+    person: ManagedPerson,
+    form: FormData,
+    back: str,
+    status: int,
+) -> HTMLResponse:
+    """Render the form that changes the address of ``person``, with what was typed."""
+    _ = locale.gettext
+    response = _page(
+        request,
+        locale,
+        "admin/staff_email.html",
+        context.principal,
+        {
+            "subject": person.user.id,
+            "user_name": person.user.username,
+            "current": person.user.email,
+            "back": back,
+            "email_field": Field(
+                "email",
+                _("admin.staff.email.new"),
+                value=form.text("email"),
+                hint=_("admin.staff.email.new.hint"),
+                error=form.error_for("email"),
+                attributes={"type": "email", "autocomplete": "off", "spellcheck": "false"},
+            ),
+            "errors": form.errors,
+        },
+    )
+    response.status_code = status
+    return response
+
+
+@router.post("/staff/directory/email/form", response_class=HTMLResponse)
+async def email_form(request: Request, locale: Locale, _: SameOrigin, context: _MANAGE) -> Response:
+    """Show the form that changes a person's address; who it is comes in the body."""
+    form, subject, back = await _subject_and_back(request, locale)
+    try:
+        person = await directory_service(request).address_holder(context.principal, subject)
+    except DomainError as error:
+        raise_refusal(error)
+        return _refusal_page(request, locale, context.principal, back, error)
+    return _email_response(request, locale, context, person, form, back, 200)
+
+
+@router.post("/staff/directory/email", response_class=HTMLResponse)
+async def change_email(
+    request: Request, locale: Locale, _: SameOrigin, context: _MANAGE
+) -> Response:
+    """Replace a person's address; a refused address comes back at its input."""
+    form, subject, back = await _subject_and_back(request, locale)
+    service = directory_service(request)
+    try:
+        changed = await service.set_email(context.principal, subject, form.text("email"))
+    except DomainError as error:
+        raise_refusal(error)
+        person = await service.person(context.principal, subject)
+        if person is None:
+            return _refusal_page(request, locale, context.principal, back, error)
+        form.refusal(error)
+        return _email_response(request, locale, context, person, form, back, 422)
+    return redirect_done(back, _EMAIL_DONE[changed])
 
 
 @router.post("/staff/directory/reset", response_class=HTMLResponse)

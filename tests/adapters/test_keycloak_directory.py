@@ -138,6 +138,61 @@ async def test_disabling_a_person_sets_enabled_false() -> None:
     )
 
 
+async def test_a_new_address_is_sent_unconfirmed_with_the_rest_of_the_person() -> None:
+    server = Server()
+    server.routes[("GET", "/users/u-1")] = httpx.Response(200, json={**USER, "emailVerified": True})
+    server.routes[("PUT", "/users/u-1")] = httpx.Response(204)
+
+    await directory(server).set_email("u-1", "new@example.test")
+
+    sent = json.loads(next(r for r in server.requests if r.method == "PUT").content)
+    assert (sent["email"], sent["emailVerified"]) == ("new@example.test", False)
+    assert sent["username"] == USER["username"]
+    assert sent["attributes"] == USER["attributes"]
+
+
+async def test_a_new_address_someone_else_has_is_a_conflict_without_the_providers_message() -> None:
+    server = Server()
+    server.routes[("GET", "/users/u-1")] = httpx.Response(200, json=USER)
+    server.routes[("PUT", "/users/u-1")] = httpx.Response(
+        409, json={"errorMessage": "User exists with same email new@example.test"}
+    )
+
+    with pytest.raises(DirectoryError) as caught:
+        await directory(server).set_email("u-1", "new@example.test")
+
+    assert caught.value.code == "conflict"
+    assert "new@" not in str(caught.value)
+
+
+async def test_the_person_says_whether_the_address_is_confirmed() -> None:
+    server = Server()
+    server.routes[("GET", "/users/u-1")] = httpx.Response(
+        200, json={**USER, "emailVerified": False}
+    )
+
+    found = await directory(server).get_user("u-1")
+
+    assert found is not None
+    assert not found.email_verified
+
+
+async def test_an_id_from_a_form_stays_one_path_segment() -> None:
+    """Abuse case: ``../`` in the hidden field must not reach another person's record."""
+    server = Server()
+    server.routes[("GET", "/users/u-1")] = httpx.Response(200, json=USER)
+    server.routes[("PUT", "/users/u-1")] = httpx.Response(204)
+    kc = directory(server)
+
+    assert await kc.get_user("x/../u-1") is None
+    for spelling in ("./u-1", "x/../u-1", "", ".", ".."):
+        with pytest.raises(DirectoryError) as caught:
+            await kc.set_email(spelling, "new@example.test")
+        assert caught.value.code == "not_found", spelling
+    assert not [r for r in server.requests if r.method == "PUT"]
+    assert not [r for r in server.requests if r.url.raw_path.endswith(b"/users/u-1")]
+
+
 async def test_the_actions_mail_names_the_actions_and_the_lifespan() -> None:
     server = Server()
     server.routes[("PUT", "/users/u-1/execute-actions-email")] = httpx.Response(204)
