@@ -2805,6 +2805,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=4000,
     ),
     S(
+        "test_call_echo_seconds",
+        K.INT,
+        5,
+        _D,
+        T.DISPLAY,
+        "How long the echo test of the test call records the participant's microphone before "
+        "it plays the recording back, in seconds (ADR 0136).",
+        minimum=3,
+        maximum=10,
+    ),
+    S(
         "embedded_call_display_name",
         K.ENUM,
         "first_name",
