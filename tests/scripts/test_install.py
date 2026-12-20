@@ -1795,7 +1795,26 @@ def test_an_edge_list_refuses_anything_but_addresses(host: Host, flag: str, vari
     result = host.run("--mode", "test", "--non-interactive", flag, "edge.example.nl", **PRODUCTION)
 
     assert result.returncode != 0
-    assert "--trusted-proxies takes IP addresses and CIDR ranges" in result.stderr
+    assert f"{flag} takes IP addresses and CIDR ranges" in result.stderr
+    assert variable not in host.settings("proxy.env")
+
+
+def test_the_two_edge_lists_stand_apart(host: Host) -> None:
+    """ADR 0129 step 2b: each list keeps its own comment, once; clearing one keeps the other."""
+    args = ("--mode", "test", "--idp", "own", "--non-interactive")
+
+    first = host.run(
+        *args, "--proxy-protocol", "10.20.40.0/28", "--trusted-proxies", "192.0.2.10", **PRODUCTION
+    )
+    again = host.run(*args, "--proxy-protocol", "10.20.40.0/28", **PRODUCTION)
+    text = host.file("proxy.env").read_text()
+    cleared = host.run(*args, "--proxy-protocol", "", **PRODUCTION)
+
+    assert first.returncode == again.returncode == cleared.returncode == 0, cleared.stderr
+    assert text.count("send the PROXY protocol") == 1
+    assert text.count("in front of this proxy (ADR 0129)") == 1
+    assert "PROXY_PROTOCOL_NETWORKS" not in host.settings("proxy.env")
+    assert host.settings("proxy.env").get("PROXY_TRUSTED_NETWORKS") == "192.0.2.10"
 
 
 # Offline: --bundle takes the release from a bundle instead of the registry (ADR 0116 point 11) --
@@ -1894,24 +1913,3 @@ def test_an_index_address_of_the_operator_is_kept_and_said_so(host: Host) -> Non
 
     assert host.settings(".env")["UPDATE_INDEX_URL"] == "https://mirror.example.nl/index.json"
     assert "the worker keeps reading it" in result.stderr
-
-    assert f"{flag} takes IP addresses and CIDR ranges" in result.stderr
-    assert variable not in host.settings("proxy.env")
-
-
-def test_the_two_edge_lists_stand_apart(host: Host) -> None:
-    """ADR 0129 step 2b: each list keeps its own comment, once; clearing one keeps the other."""
-    args = ("--mode", "test", "--idp", "own", "--non-interactive")
-
-    first = host.run(
-        *args, "--proxy-protocol", "10.20.40.0/28", "--trusted-proxies", "192.0.2.10", **PRODUCTION
-    )
-    again = host.run(*args, "--proxy-protocol", "10.20.40.0/28", **PRODUCTION)
-    text = host.file("proxy.env").read_text()
-    cleared = host.run(*args, "--proxy-protocol", "", **PRODUCTION)
-
-    assert first.returncode == again.returncode == cleared.returncode == 0, cleared.stderr
-    assert text.count("send the PROXY protocol") == 1
-    assert text.count("in front of this proxy (ADR 0129)") == 1
-    assert "PROXY_PROTOCOL_NETWORKS" not in host.settings("proxy.env")
-    assert host.settings("proxy.env").get("PROXY_TRUSTED_NETWORKS") == "192.0.2.10"
