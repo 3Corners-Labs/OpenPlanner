@@ -4,7 +4,7 @@
 JavaScript file carries no package metadata, so a scan of the image never lists it. This script
 adds one component per vendored manifest to the SBOM that syft wrote, with three outcomes:
 
-- the file is absent: nothing is added and the script says so (exit 0). This is the state today;
+- the file is absent: nothing is added and the script says so (exit 0);
 - the file is placed and its bytes are the ones the manifest's checksum of the pinned version
   names (``app.adapters.vendored_files.file_matches``): the component is added;
 - the file is placed but anything differs (no checksum, a checksum of another version, other
@@ -12,10 +12,9 @@ adds one component per vendored manifest to the SBOM that syft wrote, with three
   in a build context is not passed over.
 
 The SBOM must not list a package that no image contains (it is attested, and ``grype`` would
-fail every pull request for it). Note that ``.dockerignore`` keeps the file out of every image
-today (ADR 0123 point 3), so the component can only appear once row 2b of the ADR removes that
-line: the two go together. The component carries an npm package URL, so ``grype`` reports
-advisories of that version once it ships.
+fail every pull request for it). Since ADR 0123 step 2b the SDK file is committed and in every
+image, so its component is listed. It carries an npm package URL, so ``grype`` reports advisories
+of that version.
 
 Usage: ``python3 -m scripts.vendor_sbom sbom.cdx.json`` from the repository root (CI and the
 publish action; standard library only). Running it twice changes nothing.

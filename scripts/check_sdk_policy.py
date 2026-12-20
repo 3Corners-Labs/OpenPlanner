@@ -27,9 +27,9 @@ violations, shows that. A clean report here narrows that run; it does not replac
     python3 -m scripts.check_sdk_policy [FILE]
 
 Without ``FILE`` the file of the vendored manifest is read. When it is not placed the script
-says so and exits 0 (the file is not committed, ADR 0123 point 3). Exit 1 when anything is
-found; the report names the kind and a short excerpt, never the file's whole text. Standard
-library only.
+says so and exits 0 (a checkout or image without the file, ADR 0123 point 3). Exit 1 when
+anything is found; the report names the kind and a short excerpt, never the file's whole
+text. Standard library only.
 """
 
 import re

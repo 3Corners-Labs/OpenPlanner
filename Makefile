@@ -95,7 +95,7 @@ migrations:
 semgrep:
 	uvx semgrep --test --config .semgrep/rules.yml .semgrep/rules.py
 	uvx semgrep --test --config .semgrep/rules.yml .semgrep/rules.js
-	uvx semgrep scan --error --config p/python --config p/owasp-top-ten --config p/secrets --metrics=off --config .semgrep/rules.yml app/
+	uvx semgrep scan --error --config p/python --config p/owasp-top-ten --config p/secrets --metrics=off --config .semgrep/rules.yml --exclude app/web/static/vendor app/
 
 # renovate: datasource=npm depName=jscpd
 JSCPD_VERSION := 5.4.2

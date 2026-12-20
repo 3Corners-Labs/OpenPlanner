@@ -6,6 +6,7 @@ one part, what the page refers to and whether it holds inline code. It is a read
 browser: ``hidden`` means the attribute, as the page's script sees it.
 """
 
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
@@ -23,6 +24,19 @@ from tests.support.app_client import app_client
 
 VOID = frozenset({"meta", "link", "input", "br", "img", "source", "hr", "wbr"})
 HEADINGS = frozenset({"h1", "h2", "h3"})
+SUPPLIER = ("webex", "cisco")
+"""Words a participant never reads on our pages (ADR 0123 point 5)."""
+_SDK_ADDRESS = re.compile(r' data-call-sdk="/static/vendor/webex/[^"]*"')
+
+
+def names_the_supplier(markup: str) -> bool:
+    """Whether ``markup`` names the video supplier anywhere but in the SDK file's address.
+
+    The address of the vendored SDK names its folder (``vendor/webex/``, ADR 0123 step 2b): an
+    address the browser loads after the click, never a word the participant reads.
+    """
+    text = _SDK_ADDRESS.sub("", markup).lower()
+    return any(word in text for word in SUPPLIER)
 
 
 @dataclass

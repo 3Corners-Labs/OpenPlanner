@@ -80,8 +80,7 @@ def _listed() -> set[str]:
 
 def test_the_islands_document_lists_every_script_and_only_those() -> None:
     present = {path.relative_to(STATIC).as_posix() for path in [*SCRIPTS, *VENDORED]}
-    # A vendored file may be listed before it is placed (ADR 0123 point 3: not committed until
-    # the licence answer), never a script of ours.
+    # A vendored file is listed by its manifest (ADR 0123 point 3), never a script of ours.
     expected_later = {
         f"vendor/{path.parent.name}/{json.loads(path.read_text())['file']}"
         for path in VENDOR.glob("*/manifest.json")

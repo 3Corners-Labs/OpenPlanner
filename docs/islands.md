@@ -369,9 +369,9 @@ to another at run time goes through `app` and may reach a file loaded later.
 - **Without the script:** the page says the call is not available and links back to the join page; the
   service-app check reports why (the line *Call page SDK file*).
 - **Used by:** the call page only (`CALL_CSP`).
-- **Size:** about 919 KB gzipped, with its own gate of 1.2 MB (`tests/web/test_vendor.py`); exempt from
-  the budgets above. The file is not in the repository until Cisco has answered on the licence
-  (ADR 0123 point 18); the manifest next to it names the version and the checksum.
+- **Size:** 915 KB gzipped (3.13.0), with its own gate of 1.2 MB (`tests/web/test_vendor.py`); exempt
+  from the budgets above. Committed and in the image since ADR 0123 step 2b; the manifest next to it
+  names the version and the checksum.
 
 ### `call-captions.js`
 

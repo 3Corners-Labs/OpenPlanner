@@ -6,7 +6,7 @@ import pytest
 
 from app.adapters.vendored_files import load
 from scripts.vendor import VENDOR_DIRECTORY, manifests
-from scripts.vendor_sbom import add_vendored, main
+from scripts.vendor_sbom import Outcome, add_vendored, main
 from tests.support.vendored import write_vendored
 
 DATA = b"console.log(1);"
@@ -108,14 +108,12 @@ def test_the_usage_is_checked(tmp_path: Path) -> None:
     assert main(["vendor_sbom"]) == 2
 
 
-def test_the_repository_manifest_is_absent_and_adds_nothing() -> None:
+def test_the_repository_file_ships_and_is_listed() -> None:
     found = manifests()
 
     assert [m.name for m in found] == ["webex"]
     assert load(found[0].path) == found[0]
-    if found[0].placed:
-        pytest.skip("an installation placed the file (ADR 0123 point 3)")
     sbom: Sbom = {}
     outcome = add_vendored(sbom)
-    assert sbom["components"] == []
-    assert outcome.wrong == []
+    assert [c["purl"] for c in sbom["components"]] == [f"pkg:npm/webex@{found[0].version}"]
+    assert outcome == Outcome()

@@ -1,8 +1,8 @@
 """The vendored SDK of the call page (ADR 0123 point 3): manifest, size gate and checksum.
 
-The file itself is not committed until Cisco's written answer on the licence (point 18), so each
-gate also runs against a file written by the test, and against the real one when an installation
-has placed it.
+The file is committed and ships in the image (step 2b, the product owner's decision of
+2026-12-19 on point 18). Each gate runs against the real file and, for the ways it can go wrong,
+against a file written by the test.
 """
 
 import gzip
@@ -62,15 +62,19 @@ def test_the_manifest_names_the_pinned_version_and_the_file() -> None:
     assert manifest.version == "3.13.0"
     assert manifest.file == "meetings.min.js"
     assert "umd/meetings.min.js" in manifest.source
-    assert manifest.sha256 is None or len(manifest.sha256) == 64
+    assert manifest.sha256 is not None
+    assert len(manifest.sha256) == 64
 
 
-def test_the_manifest_has_no_checksum_while_the_file_is_not_placed() -> None:
+def test_the_manifest_carries_a_checksum_of_the_pinned_version_and_the_file_matches_it() -> None:
     raw = json.loads((WEBEX / "manifest.json").read_text())
+    manifest = load(WEBEX / "manifest.json")
 
-    assert set(raw) == {"name", "version", "source", "file"} | ({"checksum"} & set(raw))
-    if not (WEBEX / "meetings.min.js").exists():
-        assert "checksum" not in raw
+    assert set(raw) == {"name", "version", "source", "file", "checksum"}
+    # A Renovate pull request moves ``version`` alone, so it fails here until the file and its
+    # checksum are replaced in the same change (the runbook, the call page's SDK).
+    assert manifest.checksum_is_current
+    assert file_matches(manifest)
 
 
 def test_every_vendored_folder_passes_and_there_is_one() -> None:
@@ -124,17 +128,18 @@ def _git(*args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def test_the_file_is_not_committed_until_the_licence_answer() -> None:
+def test_the_file_is_committed() -> None:
     tracked = _git("ls-files", "--", FILE).stdout.split()
 
-    assert tracked == [], "ADR 0123 point 3: the SDK is not committed until Cisco has answered"
+    assert tracked == [FILE], "ADR 0123 step 2b: the SDK file is part of the repository"
 
 
-def test_the_file_is_ignored_by_git() -> None:
-    assert _git("check-ignore", "--", FILE).returncode == 0
+def test_the_file_is_not_ignored_by_git() -> None:
+    assert _git("check-ignore", "--", FILE).returncode == 1
 
 
-def test_a_locally_built_image_cannot_carry_a_hand_placed_file() -> None:
+def test_the_image_carries_the_file() -> None:
     lines = Path(".dockerignore").read_text().splitlines()
 
-    assert FILE in lines, "ADR 0123 point 3: the SDK is in no image before the licence answer"
+    assert "!app/" in lines
+    assert not any("vendor" in line for line in lines), "ADR 0123 step 2b: the SDK ships"

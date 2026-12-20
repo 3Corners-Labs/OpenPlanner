@@ -1,0 +1,86 @@
+"""Fail when a vendored front-end package has a known advisory at its pinned version (ADR 0123).
+
+A vendored file is one bundle that carries its own dependencies, which no scan of our packages
+sees (``pip-audit`` reads Python packages; ``grype`` reads the SBOM, where the bundle is one npm
+component). This asks the OSV database (https://osv.dev, which carries the GitHub advisories for
+npm) whether the package of each manifest has an advisory at the version the manifest pins, and
+fails when it does, so a vulnerable SDK is found within a week and not at the next upgrade.
+
+Run weekly from ``.github/workflows/freshness.yml`` (ADR 0123 point 3, step 2b) and by hand::
+
+    python3 -m scripts.vendor_advisories
+
+Exit 0 when no manifest has an advisory, 1 when one has (the advisories are named), 2 when the
+database could not be asked (no answer is not "no advisory"). Standard library only.
+"""
+
+import json
+import sys
+import urllib.request
+from collections.abc import Callable
+from pathlib import Path
+
+from scripts.vendor import ROOT, manifests
+
+OSV_QUERY = "https://api.osv.dev/v1/query"
+"""The OSV query endpoint: one package at one version per request."""
+TIMEOUT_SECONDS = 30
+"""How long one question may take; a weekly job, so patience is cheap."""
+
+Ask = Callable[[dict[str, object]], dict[str, object]]
+"""Send one OSV query and return its decoded answer."""
+
+
+def ask_osv(query: dict[str, object]) -> dict[str, object]:
+    """Send ``query`` to the OSV database and return its answer.
+
+    Raises:
+        OSError: The database could not be reached or answered badly.
+        ValueError: The answer is not JSON.
+    """
+    request = urllib.request.Request(  # the fixed https address above, never a variable one
+        OSV_QUERY,
+        data=json.dumps(query).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310 - fixed https address
+        answer: dict[str, object] = json.loads(response.read())
+    return answer
+
+
+def advisories(name: str, version: str, ask: Ask = ask_osv) -> list[str]:
+    """Return the identifiers of the advisories of npm package ``name`` at ``version``."""
+    answer = ask({"package": {"name": name, "ecosystem": "npm"}, "version": version})
+    found = answer.get("vulns") or []
+    if not isinstance(found, list):
+        raise ValueError("the answer's vulns is not a list")
+    return sorted(str(item.get("id")) for item in found if isinstance(item, dict))
+
+
+def main(root: Path = ROOT, ask: Ask = ask_osv) -> int:
+    """Ask for every vendored manifest under ``root``; return the exit status."""
+    status = 0
+    for manifest in manifests(root):
+        try:
+            found = advisories(manifest.name, manifest.version, ask)
+        except (OSError, ValueError) as error:
+            print(
+                f"{manifest.name}@{manifest.version}: no answer ({type(error).__name__})",
+                file=sys.stderr,
+            )
+            return 2
+        if found:
+            print(
+                f"{manifest.name}@{manifest.version}: advisories {', '.join(found)}; move to a "
+                "version without them (docs/runbook.md, the call page's SDK)",
+                file=sys.stderr,
+            )
+            status = 1
+        else:
+            print(f"{manifest.name}@{manifest.version}: no known advisory")
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())
