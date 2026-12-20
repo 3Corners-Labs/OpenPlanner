@@ -31,6 +31,9 @@ SQLITE_BUSY_TIMEOUT_MS = 5000
 BEGIN_MODE_OPTION = "sqlite_begin"
 """Execution option that selects the ``BEGIN`` variant of the next transaction."""
 
+LOCK_WAIT_INFO = "openplanner_lock_wait"
+"""Key under which a connection keeps how long its last ``BEGIN IMMEDIATE`` waited (seconds)."""
+
 BeginMode = Literal["DEFERRED", "IMMEDIATE"]
 
 log = structlog.get_logger()
@@ -107,7 +110,10 @@ def _sqlite_begin(conn: Connection) -> None:
     mode: BeginMode = conn.get_execution_options().get(BEGIN_MODE_OPTION, "DEFERRED")
     if mode not in ("DEFERRED", "IMMEDIATE"):
         raise ValueError(f"unsupported {BEGIN_MODE_OPTION}: {mode!r}")
+    started = perf_counter()
     conn.exec_driver_sql(f"BEGIN {mode}")
+    if mode == "IMMEDIATE":
+        conn.info[LOCK_WAIT_INFO] = perf_counter() - started
 
 
 def create_engine(database_url: str, busy_timeout_ms: int = SQLITE_BUSY_TIMEOUT_MS) -> AsyncEngine:

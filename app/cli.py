@@ -45,6 +45,8 @@ Host updater (ADR 0029; run inside the ``web`` container by ``scripts/updater``)
         maintenance mode of the whole installation (ADR 0038)
     ``python -m app.cli webhooks-list``  list every registration: current, stale or foreign
     ``python -m app.cli webhooks-reset [--yes] [--reregister]``  delete stale registrations
+    ``python -m app.cli webhooks-list|webhooks-reset --organisation SLUG [--yes]``  the same for
+        one organisation's own addresses (ADR 0131 point 8)
     ``python -m app.cli webhooks-health``  token expiry and a signed delivery self-test
 
 Settings (ADR 0042 §10; changes audited as ``system:cli``):
@@ -103,15 +105,7 @@ from app.adapters.bootstrap import (
     write_secrets,
 )
 from app.adapters.clock import SystemClock
-from app.adapters.db.backup import (
-    backup_database,
-    database_path,
-    prune_backups,
-    restore_database,
-)
-from app.adapters.db.configuration_package import (
-    environment_values,
-)
+from app.adapters.db.backup import database_backup, database_path
 from app.adapters.db.demonstration_stack import IMMEDIATE_FORM, seed_demonstration_stack
 from app.adapters.db.engine import create_engine
 from app.adapters.db.gated_records import write_gated_records
@@ -154,7 +148,6 @@ from app.adapters.outbound import (
 )
 from app.adapters.registrations import (
     Listing,
-    delete_stale,
     format_listing,
 )
 from app.adapters.releases import update_service
@@ -173,8 +166,9 @@ from app.adapters.webhook_checks import (
     WebhookTargets,
     can_list_registrations,
     check_registrations,
+    installation_side,
+    reset_stale,
     run_delivery_test,
-    video_hosts,
     webhook_targets,
 )
 from app.adapters.webhook_registration import (
@@ -189,28 +183,19 @@ from app.adapters.wxcc import DESCRIPTOR, channel_and_address, wxcc_mapping
 from app.adapters.wxcc_config import GroupRouting, check_groups, fetch_config, region_check
 from app.adapters.wxcc_sample_flow import Route, sample_flow
 from app.cli_config import add_arguments as add_document_arguments
-from app.cli_config import package_service
-from app.cli_config import passphrase_from as _passphrase
 from app.cli_config import render_schema as render_config_schema
 from app.cli_config import run as run_document
 from app.cli_config import write_private as _write_private
+from app.cli_webhooks import organisation_command
 from app.config import Settings, environment
 from app.domain.address_check import AddressWatch
 from app.domain.admin import AdminService
 from app.domain.admin_session_service import AdminSessionService
 from app.domain.admin_sessions import EndReason
 from app.domain.audit import Outcome
-from app.domain.authorization import Grant, Principal, Role, RoleCatalogue, Scope
+from app.domain.authorization import Grant, Permission, Principal, Role, RoleCatalogue, Scope
 from app.domain.client_pseudonym import ClientPseudonyms
 from app.domain.closure_service import ClosureInput, ClosureService, GroupOutcome
-from app.domain.configuration_document_service import Actor
-from app.domain.configuration_package import (
-    COUNTED_TABLES,
-    PackageSummary,
-)
-from app.domain.configuration_package import (
-    PERMISSION as PLATFORM_MANAGE,
-)
 from app.domain.default_flows_service import ensure_all_default_flows
 from app.domain.entitlements import ClaimMode, resolve
 from app.domain.errors import DomainError
@@ -242,6 +227,7 @@ from app.domain.update_policy import upgrade_stop
 from app.domain.update_service import UpdateService
 from app.domain.updates import OUTCOMES, REPORTED_STEPS, Version
 from app.domain.usage_backfill_service import UsageBackfill
+from app.domain.webex_connection import meeting_hosts
 from app.i18n import Translator, load_catalogues
 from app.keys import client_pseudonym_key, management_token_key
 from app.web import navigation
@@ -447,7 +433,7 @@ async def _register_webhooks(
             targets.webex_base_url,
             targets.webex_target,
             targets.webex_secret,
-            hosts=video_hosts(await _groups(settings)),
+            hosts=meeting_hosts(await _groups(settings)),
         )
         target, wxcc_base, wxcc_secret = (
             targets.wxcc_target,
@@ -600,7 +586,9 @@ async def _updates(settings: Settings) -> AsyncIterator[UpdateService]:
     engine = create_engine(settings.database_url)
     try:
         async with httpx.AsyncClient(timeout=15.0) as http:
-            local = settings.model_copy(update={"update_repository": None})
+            local = settings.model_copy(
+                update={"update_repository": None, "update_index_url": None}
+            )
             yield update_service(local, SqlUnitOfWork(engine), SystemClock(), http)
     finally:
         await engine.dispose()
@@ -805,7 +793,7 @@ async def _rekey(settings: Settings) -> tuple[str, int]:
         clock = SystemClock()
         await AdminService(SqlUnitOfWork(engine), clock).record(
             CONFIG_ACTOR,
-            PLATFORM_MANAGE.value,
+            Permission.SETTINGS_PLATFORM_MANAGE.value,
             Outcome.SUCCESS,
             detail=f"{REKEY_DETAIL},resealed:{counts.resealed},current:{counts.current}",
         )
@@ -982,28 +970,21 @@ def _tls_lines(check: CertificateCheck, now: datetime) -> str:
     return "".join(f"{name:<12}{value}\n" for name, value in rows)
 
 
-def _backup_dir(settings: Settings) -> tuple[Path, Path]:
-    """Return the database file and its backup directory (``data/backups``)."""
-    database = database_path(settings.database_url)
-    return database, database.parent / "backups"
-
-
 def _backup(settings: Settings, name: str | None, *, prune: bool) -> str:
     """Back up the database as ``name`` (if given) and delete expired backups (if asked)."""
-    database, directory = _backup_dir(settings)
+    backups = database_backup(settings.database_url)
     lines = []
     if name is not None:
-        backup_database(database, directory, name)
+        backups.backup(name)
         lines.append(f"backup written: {name}\n")
     if prune:
-        lines.append(f"old backups deleted: {prune_backups(directory, datetime.now(UTC))}\n")
+        lines.append(f"old backups deleted: {backups.prune(datetime.now(UTC))}\n")
     return "".join(lines)
 
 
 def _restore(settings: Settings, name: str) -> str:
     """Put backup ``name`` back; the web and worker containers must be stopped."""
-    database, directory = _backup_dir(settings)
-    restore_database(database, directory, name)
+    database_backup(settings.database_url).restore(name)
     return f"restored {name}\n"
 
 
@@ -1013,9 +994,8 @@ async def _listing(
     """List and classify every registration and store the result for the admin portal."""
     async with _reports(settings) as reports:
         return await check_registrations(
-            client,
-            targets,
-            video_hosts(await _groups(settings)),
+            installation_side(targets, client),
+            meeting_hosts(await _groups(settings)),
             reports,
             SystemClock().now(),
         )
@@ -1037,6 +1017,19 @@ async def _webhooks_list(
     return header + format_listing(listing), ok
 
 
+async def _organisation_webhooks(
+    settings: Settings, args: argparse.Namespace, transport: httpx.AsyncBaseTransport | None = None
+) -> tuple[str, bool]:
+    """Run ``webhooks-list`` or ``webhooks-reset --organisation`` (``app.cli_webhooks``)."""
+    engine = create_engine(settings.database_url)
+    try:
+        async with httpx.AsyncClient(timeout=15.0, transport=transport) as http:
+            built = build_integrations(settings, engine, http, SystemClock())
+            return await organisation_command(engine, built.organisation_webhooks, args)
+    finally:
+        await engine.dispose()
+
+
 async def _webhooks_reset(
     settings: Settings,
     transport: httpx.AsyncBaseTransport | None = None,
@@ -1055,24 +1048,17 @@ async def _webhooks_reset(
     async with _service_app(settings, transport) as (http, tokens):
         if not can_list_registrations(tokens, targets):
             return NOT_CONFIGURED, False
-        client = AuthorizedClient(http, tokens)
-        listing = await _listing(settings, client, targets)
-        lines = [f"{len(listing.stale)} stale registration(s)."]
-        lines += [f"{e.platform} listing: refused ({e.code})" for e in listing.errors]
-        lines += await delete_stale(
-            client,
-            targets.webex_base_url,
-            targets.wxcc_base_url,
-            listing,
-            confirmed=confirmed,
-        )
-        if confirmed:
-            await _listing(settings, client, targets)
-    ok = not any(": refused" in line or ": failed" in line for line in lines)
-    if not confirmed:
-        lines.append("Dry run: nothing deleted. Run again with --yes to delete.")
-        if reregister:
-            lines.append("--reregister runs register-webhooks only together with --yes.")
+        side = installation_side(targets, AuthorizedClient(http, tokens))
+        async with _reports(settings) as reports:
+            lines, ok = await reset_stale(
+                side,
+                meeting_hosts(await _groups(settings)),
+                reports,
+                SystemClock().now(),
+                confirmed=confirmed,
+            )
+    if not confirmed and reregister:
+        lines.append("--reregister runs register-webhooks only together with --yes.")
     report = "".join(f"{line}\n" for line in lines)
     if confirmed and reregister:
         registered = await _register_webhooks(settings, transport)
@@ -1422,83 +1408,21 @@ CONFIG_ACTOR = "system:cli"
 
 
 def _config_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    """Add ``config export|plan|apply|import|show|env``: the configuration on the host.
-
-    ``export``, ``plan`` and ``apply`` work on the JSON document (ADR 0099); ``import``,
-    ``show`` and ``env`` still read a SQLite package (ADR 0089) for one release.
-    """
+    """Add ``config export|plan|apply``: the configuration document on the host (ADR 0099)."""
     config_cmd = commands.add_parser(
         "config", help="export, plan and apply the configuration as a JSON document (ADR 0099)"
     )
     actions = config_cmd.add_subparsers(dest="action", required=True)
     export_cmd = actions.add_parser("export", help="write the configuration as a document")
     export_cmd.add_argument("path", type=Path, help="the document file to write (mode 600)")
-    show_cmd = actions.add_parser("show", help="what a SQLite package holds")
-    show_cmd.add_argument("path", type=Path, help="the package file")
-    import_cmd = actions.add_parser(
-        "import", help="apply a SQLite package as a replacing document (read for one release)"
-    )
-    import_cmd.add_argument("path", type=Path, help="the package file")
     plan_cmd = actions.add_parser("plan", help="what a configuration document would change")
     apply_cmd = actions.add_parser("apply", help="apply a configuration document (ADR 0099)")
     add_document_arguments(export_cmd, plan_cmd, apply_cmd)
-    env_cmd = actions.add_parser("env", help="write the package's login variables as an env file")
-    env_cmd.add_argument("path", type=Path, help="the package file")
-    env_cmd.add_argument(
-        "--out",
-        type=Path,
-        required=True,
-        help="the env file to write (600), or - for standard output (the installer's one-off "
-        "container, whose filesystem is read-only; ADR 0089 point 8)",
-    )
-    for sub in (show_cmd, import_cmd, env_cmd):
-        sub.add_argument(
-            "--passphrase-file",
-            type=Path,
-            required=True,
-            metavar="PATH",
-            help="a file whose first line is the passphrase (never on the command line)",
-        )
-
-
-def _summary_lines(summary: PackageSummary) -> str:
-    """Return a package summary as the ``show`` and ``import`` commands print it."""
-    rows = [
-        ("exported", summary.created_at.isoformat()),
-        ("from", summary.installation or "(no installation name)"),
-        ("version", summary.app_version or "(development)"),
-        ("revision", summary.revision),
-        *((name, str(summary.counts.get(name, 0))) for name in COUNTED_TABLES),
-        ("secrets", str(summary.secrets)),
-        ("environment", ", ".join(summary.environment) or "(none)"),
-    ]
-    return "".join(f"{name:<20}{value}\n" for name, value in rows)
 
 
 async def _config(settings: Settings, args: argparse.Namespace) -> tuple[str, int]:
     """Run a ``config`` command; return the report and exit code. Never prints a secret."""
-    if args.action in ("export", "plan", "apply"):
-        return await run_document(settings, args)
-    passphrase = _passphrase(args.passphrase_file) or ""
-    async with httpx.AsyncClient(timeout=10.0) as http:
-        service, engine, transfer = package_service(settings, http)
-        try:
-            package = await asyncio.to_thread(Path(args.path).read_bytes)
-            if args.action == "show":
-                return _summary_lines(await service.inspect(package, passphrase)), 0
-            if args.action == "env":
-                values = environment_values(package, passphrase, transfer.work_dir)
-                lines = "".join(f"{key}={value}\n" for key, value in values.items())
-                if str(args.out) == "-":
-                    return lines, 0
-                _write_private(args.out, lines.encode())
-                return f"env file written: {args.out} ({len(values)} variables)\n", 0
-            summary = await service.import_(Actor.host(), package, passphrase)
-            return "configuration imported\n" + _summary_lines(summary), 0
-        except DomainError as error:
-            return f"Refused ({error.code.value}).\n", 2
-        finally:
-            await engine.dispose()
+    return await run_document(settings, args)
 
 
 def _closure_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -1818,8 +1742,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--reason", choices=sorted(r.value for r in MaintenanceReason), default="other"
     )
     maintenance_cmd.add_argument("--by", choices=HOST_ACTORS, default=HOST_ACTORS[0])
-    commands.add_parser("webhooks-list", help="list registrations: current, stale or foreign")
+    listed = commands.add_parser(
+        "webhooks-list", help="list registrations: current, stale or foreign"
+    )
     reset = commands.add_parser("webhooks-reset", help="delete stale registrations (dry run)")
+    for scoped in (listed, reset):
+        scoped.add_argument("--organisation", help="only this organisation's own addresses")
     reset.add_argument("--yes", action="store_true", help="really delete them")
     reset.add_argument(
         "--reregister", action="store_true", help="with --yes: run register-webhooks afterwards"
@@ -1991,6 +1919,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "maintenance":
         sys.stdout.write(asyncio.run(_maintenance(Settings(), args.action, args.reason, args.by)))
         return 0
+    if args.command in ("webhooks-list", "webhooks-reset") and args.organisation:
+        return _write(asyncio.run(_organisation_webhooks(Settings(), args)))
     if args.command == "webhooks-list":
         return _write(asyncio.run(_webhooks_list(Settings())))
     if args.command == "webhooks-reset":

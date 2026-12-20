@@ -18,6 +18,9 @@
     <div><dt>{{ _("admin.agenda.participants") }}</dt><dd>{{ status.participants }}</dd></div>
   </dl>
 </section>
+{% if gap %}
+<div class="alert alert--{{ gap.tone }}" role="note" id="meeting-gap" data-gap-tone="{{ gap.tone }}"><p>{{ gap.text }}</p></div>
+{% endif %}
 <section class="card" id="contact" aria-labelledby="contact-heading">
   <div class="card__header">
     <h2 id="contact-heading">{{ _("admin.booking.contact") }}</h2>
@@ -51,6 +54,9 @@
 {% endif %}
 {% if end_not_possible %}
 <div class="alert alert--info"><p>{{ _("admin.booking.end_not_possible") }}</p></div>
+{% endif %}
+{% if trial_nobody_entered %}
+<div class="alert alert--warning" role="status"><p>{{ _("admin.booking.trial_nobody_entered") }}</p></div>
 {% endif %}
 <section class="card" aria-labelledby="timeline-heading">
   <h2 id="timeline-heading">{{ _("admin.booking.timeline") }}</h2>

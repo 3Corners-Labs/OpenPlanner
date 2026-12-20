@@ -63,7 +63,7 @@ the PR that did it.
 | G14 | The own queue shows work the contact center holds as held, not as open. Built: the row says *held by the contact center*, offers no claim, is never next and never "not picked up" | 0121/28 | cc | build | done (#894) |
 | G15 | See on the test host that Webex Contact Center's task events carry the origin, so a late task is matched. The last item before `CONTACT_CENTER_FLOWS_READY` flips: a person does it on the test host with a real tenant, by the procedure in `docs/runbook.md` (*Checklist G15: does a task event carry the origin?*), and records the result here | 0121/29 | cc | operator | follow-up (enforced by code until done) |
 | G16 | Immediate work dispatched to the contact center: a reference for work without a booking and the matching of its late events | 0121/30 | no | build | follow-up |
-| G17 | The staff detail's table "what this person may pick up, and why" | 0121/4c | no | build | planned |
+| G17 | The staff detail's table "what this person may pick up, and why". Built: `PickUpLine` and `pick_up_lines` in `app/domain/pick_up.py`, `SkillService.staff_pick_up` (`staff.view`), the section *What this person may pick up* on the staff page (`app/admin/pick_up_views.py`) | 0121/4c | no | build | done (#975) |
 | G18 | The participant's choice between several flows of a service (one default per path and an explicit `flow` work without it) | 0121/5c | no | build | follow-up |
 | G19 | Manual topics say *Dienst / Service* (next major release) | 0121/9 | no | po | follow-up |
 | G20 | Internal names follow the vocabulary (`Group` to `ServiceOffering`), by expand/contract | 0121/11 | no | build | follow-up |

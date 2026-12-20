@@ -27,15 +27,15 @@ import logging
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from functools import partial
-from pathlib import Path
 
 import structlog
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.adapters.db.backup import backup_directory, prune_backups
+from app.adapters.db.backup import DatabaseBackup, database_backup
 from app.adapters.db.maintenance import checkpoint_wal, measure_storage, reclaim_free_pages
 from app.domain.alerts import open_conditions
 from app.domain.booking_rollup import RollupResult
+from app.domain.db_load_service import FLUSH_EVERY, PRUNE_EVERY, LoadService
 from app.domain.ports import Clock, UnitOfWork
 from app.domain.request_watch import WatchResult
 from app.domain.retention_sweep import SweepResult
@@ -113,6 +113,9 @@ class Housekeeping:
             ``SWEEP_EVERY``.
         clean_sessions: Deletes the ended and expired admin sessions and returns the count;
             called once per ``SESSIONS_EVERY``.
+        suspend_staff: Suspends the people who stayed away longer than their organisation allows
+            and returns the count (ADR 0046 point 9b); called once per ``STAFF_EVERY``, before
+            the erasing.
         erase_staff: Erases the staff records past ``staff_retention_days`` and returns the
             count; called once per ``STAFF_EVERY``.
         prune_requests: Deletes the bots' change requests past
@@ -120,8 +123,8 @@ class Housekeeping:
             called once per ``REQUESTS_EVERY``.
         auto_proposals: Sends the rebooking assistant's proposals for the groups that let it and
             returns how many went (ADR 0057 point 6); called once per ``AUTO_EVERY``.
-        backups: The directory of the update back-ups (``data/backups``), or ``None`` to leave
-            them to the updater; pruned once per ``BACKUPS_EVERY``.
+        backups: The database's update back-ups (ADR 0036), or ``None`` to leave them to the
+            updater; pruned once per ``BACKUPS_EVERY``.
         rollup: Merges old booking rows into daily counts and deletes them (ADR 0102 step 4);
             called once per ``ROLLUP_EVERY``.
         watch_requests: The watchdog round of requests (ADR 0121 step 5); called once per
@@ -142,14 +145,19 @@ class Housekeeping:
         sweep: Callable[[], Awaitable[SweepResult]] | None = None,
         clean_sessions: Callable[[], Awaitable[int]] | None = None,
         erase_staff: Callable[[], Awaitable[int]] | None = None,
-        backups: Path | None = None,
+        backups: DatabaseBackup | None = None,
         rollup: Callable[[], Awaitable[RollupResult]] | None = None,
         prune_requests: Callable[[], Awaitable[int]] | None = None,
         auto_proposals: Callable[[], Awaitable[int]] | None = None,
         watch_requests: Callable[[], Awaitable[WatchResult]] | None = None,
         drop_secrets: Callable[[], Awaitable[int]] | None = None,
+        suspend_staff: Callable[[], Awaitable[int]] | None = None,
+        load: LoadService | None = None,
     ) -> None:
         """Store the collaborators; nothing has been logged, reclaimed or erased yet."""
+        self._load = load
+        self._load_flushed_at: datetime | None = None
+        self._load_pruned_at: datetime | None = None
         self._drop_secrets = drop_secrets
         self._secrets_dropped_at: datetime | None = None
         self._watch_requests = watch_requests
@@ -160,6 +168,8 @@ class Housekeeping:
         self._requests_pruned_at: datetime | None = None
         self._rollup = rollup
         self._rolled_up_at: datetime | None = None
+        self._suspend_staff = suspend_staff
+        self._staff_suspended_at: datetime | None = None
         self._erase_staff = erase_staff
         self._staff_erased_at: datetime | None = None
         self._clean_sessions = clean_sessions
@@ -197,6 +207,8 @@ class Housekeeping:
         auto_proposals: Callable[[], Awaitable[int]] | None = None,
         watch_requests: Callable[[], Awaitable[WatchResult]] | None = None,
         drop_secrets: Callable[[], Awaitable[int]] | None = None,
+        suspend_staff: Callable[[], Awaitable[int]] | None = None,
+        load: LoadService | None = None,
     ) -> "Housekeeping":
         """Return housekeeping that measures the SQLite file of ``database_url``."""
         return cls(
@@ -210,12 +222,14 @@ class Housekeeping:
             sweep,
             clean_sessions,
             erase_staff,
-            _backup_directory(database_url),
+            _backups_of(database_url),
             rollup,
             prune_requests,
             auto_proposals,
             watch_requests,
             drop_secrets,
+            suspend_staff,
+            load,
         )
 
     async def run(self) -> None:
@@ -226,6 +240,7 @@ class Housekeeping:
         await self._erase_groups(now)
         await self._sweep_retention(now)
         await self._clean_admin_sessions(now)
+        await self._suspend_staff_records(now)
         await self._erase_staff_records(now)
         await self._prune_change_requests(now)
         await self._send_auto_proposals(now)
@@ -233,6 +248,24 @@ class Housekeeping:
         await self._drop_previous_secrets(now)
         self._prune_backups(now)
         await self._roll_up_bookings(now)
+        await self._record_load(now)
+
+    async def _record_load(self, now: datetime) -> None:
+        """Write the worker's write-lock measurements and prune old hours (ADR 0036 point 4)."""
+        if self._load is None:
+            return
+        if self._load_flushed_at is None or now - self._load_flushed_at >= FLUSH_EVERY:
+            self._load_flushed_at = now
+            try:
+                await self._load.flush()
+            except Exception as exc:  # never stop the loop over housekeeping
+                log.warning("db_load.flush_failed", error=type(exc).__name__)
+        if self._load_pruned_at is None or now - self._load_pruned_at >= PRUNE_EVERY:
+            self._load_pruned_at = now
+            try:
+                await self._load.prune()
+            except Exception as exc:  # never stop the loop over housekeeping
+                log.warning("db_load.prune_failed", error=type(exc).__name__)
 
     async def _drop_previous_secrets(self, now: datetime) -> None:
         """Remove previous webhook secrets past their overlap, once per ``SECRETS_EVERY``."""
@@ -257,12 +290,27 @@ class Housekeeping:
             return
         self._backups_pruned_at = now
         try:
-            deleted = prune_backups(self._backups, now)
+            deleted = self._backups.prune(now)
         except Exception as exc:  # never stop the loop over housekeeping
             log.warning("backups.prune_failed", error=type(exc).__name__)
         else:
             if deleted:
                 log.info("backups.pruned", backups=deleted)
+
+    async def _suspend_staff_records(self, now: datetime) -> None:
+        """Suspend staff who stayed away too long, at most once per ``STAFF_EVERY``."""
+        if self._suspend_staff is None:
+            return
+        if self._staff_suspended_at is not None and now - self._staff_suspended_at < STAFF_EVERY:
+            return
+        self._staff_suspended_at = now
+        try:
+            suspended = await self._suspend_staff()
+        except Exception as exc:  # never stop the loop over housekeeping
+            log.warning("staff.suspend_failed", error=type(exc).__name__)
+        else:
+            if suspended:
+                log.info("staff.suspended_inactive", staff=suspended)
 
     async def _erase_staff_records(self, now: datetime) -> None:
         """Erase staff records past their retention, at most once per ``STAFF_EVERY``."""
@@ -492,9 +540,9 @@ async def _open_storage(uow: UnitOfWork) -> str:
     return found[0].reason if found else ""
 
 
-def _backup_directory(database_url: str) -> Path | None:
-    """Return the back-up directory next to the SQLite file, or ``None`` for another database."""
+def _backups_of(database_url: str) -> DatabaseBackup | None:
+    """Return the update back-ups of the database, or ``None`` for one without an implementation."""
     try:
-        return backup_directory(database_url)
+        return database_backup(database_url)
     except ValueError:
         return None

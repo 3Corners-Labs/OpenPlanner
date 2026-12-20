@@ -9,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.adapters.crypto import SecretBox
 from app.adapters.db.config_platform import WRITERS, read_platform
-from app.adapters.db.log_destinations import secret_name
 from app.adapters.db.models import (
     ApiSettingsRow,
     HolidayCalendarRow,
@@ -20,6 +19,7 @@ from app.adapters.db.models import (
     PlatformSettingRow,
     RoleRow,
 )
+from app.adapters.db.record_names import log_destination_secret_name as secret_name
 from app.domain.configuration_changes import Change, ChangeAction, RuleContext, Usage
 from app.domain.configuration_document import Document, Mode, Scope, parse_document, to_json
 from app.domain.configuration_plan import plan_document

@@ -22,6 +22,7 @@ from datetime import UTC, datetime, timedelta
 from app.domain.admin import AdminService, record_change, require
 from app.domain.audit import AuditEntry, AuditEvent, AuditFilter, Outcome, Source
 from app.domain.authorization import Permission, Principal, Scope, Target, decide
+from app.domain.data_migrations import DataMigrationProgress, unfinished
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.ports import Clock, IntegrationError, ReleaseSource, Transaction, UnitOfWork
 from app.domain.update_policy import (
@@ -123,6 +124,8 @@ class UpdateOverview:
         window: When automatic updates happen (``update_window``).
         next_window: When the window opens next (now when it is open); ``None`` without one.
         support: The running line's entry of ``support.json``; ``None`` when unknown.
+        data_migrations: The long data migrations that are not finished (ADR 0116 point 8),
+            with their progress; empty when none is pending or failed.
     """
 
     enabled: bool
@@ -144,6 +147,7 @@ class UpdateOverview:
     window: UpdateWindow = ANY_TIME
     next_window: datetime | None = None
     support: SupportLine | None = None
+    data_migrations: list[DataMigrationProgress] = field(default_factory=list)
 
 
 class UpdateService:
@@ -384,6 +388,7 @@ class UpdateService:
             history = await tx.get_update_requests()
             versions = await tx.get_running_versions(2)
             listing = await tx.get_release_listing()
+            migrations = await tx.data_migration_progress()
         current = open_request(history)
         outside = versions[0] if len(versions) > 1 and versions[0].request_id is None else None
         on_this_channel = on_line(on_channel(listing, self._channel()), self._line())
@@ -408,6 +413,7 @@ class UpdateService:
             window=window,
             next_window=window.next_opening(now),
             support=line_support(check.support if check and check.support else (), self._current),
+            data_migrations=unfinished(migrations),
         )
 
     async def history(self, principal: Principal, limit: int = 30) -> list[AuditEntry]:

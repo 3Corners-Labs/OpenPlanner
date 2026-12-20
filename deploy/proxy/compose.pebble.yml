@@ -45,6 +45,8 @@ services:
       IDP_UPSTREAM: ${PROXY_IDP_UPSTREAM:-}
       # First pass, once: this host as a trusted edge in front of the proxy (ADR 0129).
       PROXY_TRUSTED_NETWORKS: ${PROXY_TRUSTED_NETWORKS:-}
+      # Then this host as a load balancer at layer 4 with the PROXY protocol (ADR 0129 step 2b).
+      PROXY_PROTOCOL_NETWORKS: ${PROXY_PROTOCOL_NETWORKS:-}
     volumes:
       - ${PEBBLE_CERTS:?set by scripts/check-proxy.sh}:/pebble:ro
     depends_on:

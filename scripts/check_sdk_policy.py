@@ -26,10 +26,10 @@ violations, shows that. A clean report here narrows that run; it does not replac
 
     python3 -m scripts.check_sdk_policy [FILE]
 
-Without ``FILE`` the file of the vendored manifest is read. When it is not placed the script
-says so and exits 0 (the file is not committed, ADR 0123 point 3). Exit 1 when anything is
-found; the report names the kind and a short excerpt, never the file's whole text. Standard
-library only.
+Without ``FILE`` the file of the vendored manifest is read; since ADR 0123 step 2b it is
+committed, so a missing file fails (exit 1) like a finding. Exit 1 when anything is found;
+the report names the kind and a short excerpt, never the file's whole text. Standard library
+only.
 """
 
 import re
@@ -132,11 +132,18 @@ def main(argv: list[str], root: Path = ROOT) -> int:
     if len(argv) == 2:
         path = Path(argv[1])
     else:
-        placed = [m.vendored for m in manifests(root) if m.name == "webex" and m.placed]
-        if not placed:
-            print("skipped: the SDK file is not placed (ADR 0123 point 3), nothing to scan")
-            return 0
-        path = placed[0]
+        sdk = [m for m in manifests(root) if m.name == "webex"]
+        if not sdk:
+            print(
+                "no vendored manifest named webex: nothing says which file to scan", file=sys.stderr
+            )
+            return 1
+        if not sdk[0].placed:
+            print(
+                "the SDK file is missing; it is committed since ADR 0123 step 2b", file=sys.stderr
+            )
+            return 1
+        path = sdk[0].vendored
     findings = scan(path.read_text(encoding="utf-8", errors="replace"))
     print(report(findings))
     return 1 if findings else 0

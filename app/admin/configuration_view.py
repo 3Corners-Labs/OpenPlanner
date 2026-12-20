@@ -15,7 +15,7 @@ from app.admin.forms import CODE_MESSAGES
 from app.config import Settings
 from app.domain.configuration_changes import ChangeAction
 from app.domain.configuration_document import Scope
-from app.domain.configuration_package import MIN_PASSPHRASE_LENGTH
+from app.domain.configuration_document_service import MIN_PASSPHRASE_LENGTH
 from app.domain.configuration_plan import Plan
 from app.domain.configuration_v1_names import PLATFORM_SECRET_KIND
 from app.domain.configuration_v1_platform import WEBEX_SERVICE_APP

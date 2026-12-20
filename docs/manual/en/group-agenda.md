@@ -60,6 +60,17 @@ center task goes wrong:
 - **Timeline**: what happened to the meeting and the task. Each event shows the version of
   OpenPlanner that wrote it, so on a test environment that updates often you can tell an error
   of an older version. *Version unknown* means it was written before OpenPlanner kept it.
+- **Trial call, nobody entered**: a warning above the timeline. It shows when the participant
+  followed the trial call's link and, after the wait set for the organisation (see its settings),
+  Webex has reported nobody in the call, usually a guest in the lobby or on the question about the
+  app. A staff member in the trial call does not count as the participant. The warning goes as
+  soon as the participant enters.
+- **No meeting yet**: when an active booking has no meeting, a note above the contact card says
+  why: the service has no video, the group has no Webex host, there is no Webex connection to
+  make it with (the organisation has none of its own and the installation has no Service App),
+  the job is planned or running, it failed, it finished without a meeting, or no job is on
+  record. All but the first two are warnings; fix the cause named and use **Try again** on the
+  job (ADR 0139).
 - **Background jobs**: every job of the booking (video meeting, contact center task, messages,
   removing personal data) with its planned time, state, attempts and error code. A failed video
   meeting or contact center task has a **Try again** button, shown to those who may change the

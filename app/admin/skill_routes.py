@@ -9,6 +9,7 @@ organisation, and an archived one, answer like a missing one.
 
     GET  /admin/organisations/{org}/skills                       organisation.view  both lists
     POST /admin/organisations/{org}/skills                       skills.manage      add a skill
+    GET  /admin/organisations/{org}/skills/chain                 organisation.view  how it fits
     GET  /admin/organisations/{org}/skills/{skill_id}            skills.manage      edit the labels
     POST /admin/organisations/{org}/skills/{skill_id}            skills.manage      save it
     GET  /admin/organisations/{org}/skills/{skill_id}/archive    skills.manage      confirmation
@@ -27,6 +28,7 @@ from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, Response
 
 from app.admin.authz import AdminContext, RequirePermission, skill_service
+from app.admin.chain_views import service_rows
 from app.admin.forms import FormData, read_form, redirect_done
 from app.admin.pages import Locale, SameOrigin, org_page, with_manual
 from app.admin.skill_inputs import raise_unknown, refuse
@@ -115,6 +117,28 @@ async def add_skill(
             request, locale, context.principal, org, skill_form=form, status=422
         )
     return redirect_done(url(org), "skill_created", anchor=SKILLS_ANCHOR)
+
+
+@router.get("/organisations/{org}/skills/chain", response_class=HTMLResponse)
+async def chain(request: Request, locale: Locale, org: str, context: View) -> Response:
+    """Show how the organisation's skills, pools and flows fit together (ADR 0121 step 4d)."""
+    try:
+        found = await skill_service(request).chain(context.principal, org)
+    except DomainError as error:
+        raise_unknown(error)
+    return org_page(
+        request,
+        locale,
+        context.principal,
+        found.organisation,
+        "admin/organisation_chain.html",
+        {
+            "services": service_rows(found.chain, locale),
+            "free_skills": [s.labels.get(locale.code) or s.code for s in found.chain.free_skills],
+            "free_pools": [p.name for p in found.chain.free_pools],
+            "skills_url": url(org),
+        },
+    )
 
 
 @router.get("/organisations/{org}/skills/{skill_id}", response_class=HTMLResponse)

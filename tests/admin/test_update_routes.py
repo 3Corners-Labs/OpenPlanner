@@ -3,10 +3,12 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy import text
 
 from app.adapters.db.engine import create_engine
 from app.adapters.db.uow import SqlUnitOfWork
 from app.config import Settings
+from app.domain.data_migrations import DataMigrationProgress, MigrationState
 from app.domain.update_service import UpdateService
 from app.domain.updates import (
     LineStatus,
@@ -96,6 +98,47 @@ async def test_picker_marks_docs_lines_and_a_version_that_changes_no_behaviour(
     assert NO_BEHAVIOUR not in newest  # a feature is built in 1.4.0
     assert docs_only.count(DOCS_CHIP) == 1
     assert NO_BEHAVIOUR in docs_only
+
+
+async def test_page_lists_unfinished_data_migrations_with_their_progress(
+    site: Site, admin_db: str
+) -> None:
+    engine = create_engine(admin_db)
+    try:
+        async with engine.begin() as connection:
+            for name in ("backfill_example", "other_step"):
+                await connection.execute(
+                    text(
+                        "INSERT INTO data_migrations (name, state, done, error) "
+                        "VALUES (:n, 'pending', 0, '')"
+                    ),
+                    {"n": name},
+                )
+        async with SqlUnitOfWork(engine).locked() as tx:
+            await tx.save_data_migration(
+                DataMigrationProgress(
+                    "backfill_example", MigrationState.PENDING, done=250, total=1000, updated_at=NOW
+                )
+            )
+            await tx.save_data_migration(
+                DataMigrationProgress("other_step", MigrationState.FAILED, error="OperationalError")
+            )
+    finally:
+        await engine.dispose()
+    await site.login_as(SUPER)
+
+    page = (await site.client.get("/admin/updates")).text
+
+    assert "<code>backfill_example</code>" in page
+    assert "250 van 1000 rijen (25 %)" in page
+    assert '<progress value="25" max="100"' in page
+    assert "Mislukt, wordt vanzelf opnieuw geprobeerd" in page
+    assert "Laatste fout: OperationalError" in page
+
+
+async def test_page_has_no_data_migration_section_when_all_are_done(site: Site) -> None:
+    await site.login_as(SUPER)
+    assert "data-heading" not in (await site.client.get("/admin/updates")).text
 
 
 @pytest.mark.usefixtures("released")

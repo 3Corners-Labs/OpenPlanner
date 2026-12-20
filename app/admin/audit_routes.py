@@ -139,6 +139,7 @@ from app.web.authz_labels import (
     ROLE_LABELS,
 )
 from app.web.locale import RequestLocale
+from app.web.log_event_labels import LOG_EVENT_LABELS
 from app.web.organisation_settings import settings_for
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
@@ -162,7 +163,8 @@ EVENT_LABELS: dict[str, str] = {
     "job.send_change": "audit.job.send_change",
     "job.send_reminder": "audit.job.send_reminder",
     "job.send_cancellation": "audit.job.send_cancellation",
-    "job.dispatch_wxcc_task": "audit.job.dispatch_wxcc_task",
+    "job.dispatch_wxcc_task": "audit.job.dispatch_wxcc_task",  # events of before ADR 0032
+    "job.dispatch_contact_center_task": "audit.job.dispatch_wxcc_task",
     "job.end_wxcc_task": "audit.job.end_wxcc_task",
     "job.purge_pii": "audit.job.purge_pii",
     "job.send_suspension": "audit.job.send_suspension",
@@ -190,6 +192,7 @@ EVENT_LABELS: dict[str, str] = {
     staff.SUSPENDED_EVENT: "audit.event.staff_suspended",
     staff.REINSTATED_EVENT: "audit.event.staff_reinstated",
     staff.ERASED_EVENT: "audit.event.staff_erased",
+    staff.EXPORTED_EVENT: "audit.event.staff_exported",
     staff.SCREEN_NAME_EVENT: "audit.event.staff_screen_name_changed",
     # Admin sessions (ADR 0098): the system ended one, a person ended theirs, an administrator
     # ended a person's, or all were ended at once.
@@ -229,12 +232,14 @@ EVENT_LABELS: dict[str, str] = {
 """Readable label per event key that is not a permission."""
 
 DETAIL_LABELS: dict[str, str] = {
-    # ADR 0089: the configuration package, exported or imported.
+    # ADR 0089: the configuration package, exported or imported (an import is no longer made,
+    # but earlier events keep their label).
     "configuration.export": "admin.audit.detail.configuration_export",
     "configuration.import": "admin.audit.detail.configuration_import",
     # ADR 0068: a meeting or work item job planned again from the booking page.
     "retry.create_video_room": "admin.audit.detail.retry_create_video_room",
-    "retry.dispatch_wxcc_task": "admin.audit.detail.retry_dispatch_wxcc_task",
+    "retry.dispatch_wxcc_task": "admin.audit.detail.retry_dispatch_wxcc_task",  # events before 0.7
+    "retry.dispatch_contact_center_task": "admin.audit.detail.retry_dispatch_wxcc_task",
     # ADR 0084: the group was archived (action group.delete).
     "archived": "admin.audit.detail.archived",
     "deleted": "admin.audit.detail.deleted",
@@ -591,11 +596,18 @@ def _detail_label(detail: str, _: BoundGettext) -> str:
 
 
 def _action_label(action: str, _: BoundGettext) -> str:
-    """Translate a permission; event keys such as ``admin.login`` have their own labels."""
+    """Translate an action: an event of the register, an API scope or a permission.
+
+    An event key such as ``admin.login`` has its own label (``EVENT_LABELS``, or
+    ``LOG_EVENT_LABELS`` for the rest of the register, ADR 0103 step 5); an unknown action is
+    shown as its code.
+    """
     if action in EVENT_LABELS:
         return _(EVENT_LABELS[action])
     if action in API_SCOPES:
         return _(API_SCOPE_LABELS[ApiScope(action)])
+    if action in LOG_EVENT_LABELS:
+        return _(LOG_EVENT_LABELS[action])
     try:
         return _(PERMISSION_LABELS[Permission(action)])
     except ValueError:

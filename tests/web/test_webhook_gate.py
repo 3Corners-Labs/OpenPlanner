@@ -107,6 +107,7 @@ def test_every_webhook_route_goes_through_the_gate(settings: Settings) -> None:
 
     assert {r.path for r in routes} == {
         "/webhooks/webex",
+        "/webhooks/webex/{org}",
         "/webhooks/wxcc",
         "/webhooks/contact-center/{kind}",
         "/webhooks/contact-center/{kind}/{org}",

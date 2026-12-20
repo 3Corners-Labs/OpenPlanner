@@ -57,6 +57,16 @@ That is done on the page of the member of staff: **Staff → person → Skills**
 from the next request that is picked up or started. Every change on this screen and on the
 person's page goes to the [audit log](audit.md) with the skill codes, never with a name.
 
+### What a person may pick up, and why
+
+Below the skills, the person's page has the table **What this person may pick up**, per
+organisation. It lists every flow that is active now, per service, with the skills the work
+needs and the answer **Yes**, or **No: lacks** followed by the missing skills. A subject that
+adds skills to a flow has a row of its own. The table is about skills only: it does not say
+whether the person may open a service's queue, which follows from their rights. A flow that is
+still a draft or has been archived is not listed. You see the table with the right to view
+staff; it changes with the skills you give, from the next page load.
+
 ## Capacity pools
 
 For each pool the list shows the skills every counted member of staff holds, and the flows that
@@ -109,3 +119,40 @@ ticked here.
 still draws on, in a draft or a published revision, cannot be archived: the page then names the
 flows. Take the pool out of those flows first. An archived pool can no longer be changed. Every
 change goes to the [audit log](audit.md).
+
+## How it fits together
+
+Skills, pools and flows are set up on different screens: skills and pools here, flows on the
+service's *Flows* tab, a person's skills on the staff page. **See how it fits together** (top of
+this page) reads them together and changes nothing. It is shown to everyone who may read the
+organisation, and lists the services you may see.
+
+Per service, one row per flow: how a participant reaches it (appointment, on demand, or both), the
+pool it draws on, the skills it needs (and what a subject adds to them), where the work goes and
+what the contact center then receives. The last column lists **open points**: a skill that has no
+contact-center code while the flow goes to the contact center, a pool that does not guarantee a
+skill the flow needs, a flow without a pool. They are the same facts the flow's readiness list
+judges when you activate it; an unusual set-up is not an open point. How your organisation, team
+or service sets up its flows and mappings is your own choice.
+
+### What the contact center receives
+
+For a flow that goes to the contact center, the platform gets flow variables to route on:
+
+- `openplannerGroup`: the service's routing value (the slug when you set none). The platform's
+  flow uses it to choose the queue.
+- `openplannerSkills`: the contact-center codes of the skills the booking needs, sorted and
+  comma-separated. All of them are needed at once. It is absent when no skill is needed, and a
+  needed skill without a code makes the dispatch refuse. A subject that adds skills sends the flow's
+  skills and its own together.
+- `openplannerInteraction`: the kind of contact, only for a kind other than video.
+- The variables the service maps to its subjects and to the language and channel preference, with
+  the value per code.
+
+What the platform does with them, for example choosing a queue or a team, is set in its own flow.
+A flow on the own queue sends nothing to a contact center.
+
+### Not used by a flow
+
+Below the services the page lists skills and pools that no flow in the services you see uses. That
+is not an error: they may be ready for later, or used by a service you do not see.

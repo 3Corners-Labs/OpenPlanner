@@ -144,10 +144,7 @@ def hosts_section(
         Row("contact center (WXCC_API_BASE_URL)", _optional_host(settings.wxcc_api_base_url)),
         Row("identity provider, platform", _optional_host(settings.oidc_discovery_url)),
         Row("mail fallback (SMTP_HOST)", settings.smtp_host or "not set"),
-        Row(
-            "release list",
-            RELEASE_API if settings.update_repository else "not read (UPDATE_REPOSITORY not set)",
-        ),
+        Row("release list", _release_source(settings)),
     ]
     rows += [
         Row(f"identity provider, organisation {slug}", host_of(url)) for slug, url in providers
@@ -285,6 +282,18 @@ def _channel_row(slug: str, found: ChannelSettings) -> Row:
     if isinstance(config, SmsSettings):
         return Row(f"SMS, organisation {slug}", host_of(config.api_base_url))
     return Row(f"channel {found.channel.value}, organisation {slug}", "configured")
+
+
+def _release_source(settings: Settings) -> str:
+    """Name where the release list is read: the index address, the API, or nowhere."""
+    if settings.update_index_url:
+        index = settings.update_index_url
+        return (
+            "a file on this host (UPDATE_INDEX_URL)"
+            if index.startswith("file:")
+            else host_of(index)
+        )
+    return RELEASE_API if settings.update_repository else "not read (UPDATE_REPOSITORY not set)"
 
 
 def _optional_host(address: str | None) -> str:

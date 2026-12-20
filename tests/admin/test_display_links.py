@@ -90,6 +90,54 @@ async def test_only_the_organisation_admin_makes_links(site: Site) -> None:
     ).status_code == 200
 
 
+async def test_the_superuser_sees_the_organisations_own_values_not_the_platforms(
+    site: Site,
+) -> None:
+    """The page reads the organisation's own values, as the service does, whoever looks."""
+    await site.login_as(ORG_ADMIN)
+    await _switch_on(site)
+    await _set(site, "reporting_wallboard_link_networks", "10.20.0.0/16")
+
+    await site.login_as(SUPER)
+    page = (await site.client.get(BOARD_PAGE)).text
+
+    assert "Displaylinks staan uit voor deze organisatie." not in page
+    assert f'action="{CREATE}"' in page
+    assert "10.20.0.0/16" in page
+
+
+async def test_the_superuser_still_sees_the_off_notice_of_an_organisation_that_has_it_off(
+    site: Site,
+) -> None:
+    await site.login_as(SUPER)
+
+    page = (await site.client.get(BOARD_PAGE)).text
+
+    assert "Displaylinks staan uit voor deze organisatie." in page
+    assert f'action="{CREATE}"' not in page
+
+
+async def test_the_new_link_has_a_hidden_copy_button_under_the_pages_own_script(site: Site) -> None:
+    """The markup: a hidden button, the script and its CSP; the reveal runs in the e2e spec."""
+    await site.login_as(ORG_ADMIN)
+    await _switch_on(site)
+
+    response = await site.client.post(
+        CREATE, data={"name": "TV teamruimte", "days": "7"}, headers=SAME_ORIGIN
+    )
+    island = response.text.split("<op-copy-link", 1)[1].split("</op-copy-link>")[0]
+    board = await site.client.get(BOARD_PAGE)
+
+    assert "Kopieer adres" in island
+    assert re.search(r"<button[^>]*data-copy-button hidden", island)
+    assert "readonly" in island  # without the script the address is still copied by hand
+    assert "Adres gekopieerd" in island
+    assert "Adres geselecteerd" in island
+    assert re.search(r'<script type="module" src="[^"]*copy-link[^"]*"></script>', response.text)
+    assert "script-src 'self'" in response.headers["content-security-policy"]
+    assert "copy-link" not in board.text  # only the page that shows a new address loads it
+
+
 async def test_the_link_is_shown_once_and_nowhere_else(site: Site) -> None:
     await site.login_as(ORG_ADMIN)
     await _switch_on(site)
