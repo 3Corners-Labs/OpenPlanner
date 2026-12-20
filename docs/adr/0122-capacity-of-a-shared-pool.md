@@ -48,7 +48,7 @@ Configuration of one object, not a setting (like a service's `direct_call_max_co
 | 2 | Settings: `treatment_buffer_minutes` in `app/domain/settings_registry.py`; `MAX_BUFFER_MINUTES` moves there or is derived from it, with a test that the two agree | #754 | merged |
 | 3 | Pool time zone and staffing in the configuration package | #759 | merged |
 | 4 | Pool staffing screens: time zone, weekly blocks, exceptions, shortfall list, double-counting notice | #760 | merged |
-| 4 | Double-counting overlap list (`app/domain/pool_overlap.py`: services with a flow on the pool and weekly staffing of their own at the same time, per weekday), the shortfall per service (`Commitment.group_id`, `shares_at`), the fixed notice in both languages and the manual topic. A reader of the page holds `capacity.manage` on the organisation, which sees every service of it, so no service is counted without being named | #967 | merged |
+| 4 | Double-counting overlap list (`app/domain/pool_overlap.py`: services with a flow on the pool and weekly staffing of their own at the same time, per weekday), the shortfall per service (`Commitment.group_id`, `shares_at`), the fixed notice in both languages and the manual topic. A reader of the page holds `capacity.manage` on the organisation, which sees every service of it, so no service is counted without being named | #982 | merged |
 | 4 | One staffing route factory shared by the service and the pool tabs (the flows of `pool_staffing_routes.py` and of `group_routes.py` / `planning.py` are duplicated) | | follow-up |
 | 4 | `_week.html` takes its base path from one variable for both tabs | | follow-up |
 | 4 | A zone change shown on the week card, and a notice for the daylight saving gap | | follow-up |
