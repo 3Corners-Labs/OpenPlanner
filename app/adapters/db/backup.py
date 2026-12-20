@@ -11,6 +11,10 @@ Where the installation bundles Keycloak on its own PostgreSQL (``idp-db``, ADR 0
 the updater also keeps that database's ``pg_dump`` as ``NAME.sql.gz`` next to ``NAME.db``
 (ADR 0106 step 5c): the staff accounts and their password hashes roll back with the
 application's data, are private and expire in the same way, and count as one backup.
+
+Callers reach backups through ``DatabaseBackup`` (ADR 0036 point 3): ``database_backup`` gives
+the one for a ``DATABASE_URL``, so another database brings its own implementation and no caller
+names SQLite.
 """
 
 import gzip
@@ -18,8 +22,10 @@ import re
 import sqlite3
 import zlib
 from contextlib import closing
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Protocol
 
 from sqlalchemy.engine import make_url
 
@@ -212,3 +218,63 @@ def oldest_backup(directory: Path) -> BackupAge | None:
     for path, written in times.items():
         newest[_name_of(path)] = max(written, newest.get(_name_of(path), 0.0))
     return BackupAge(len(newest), datetime.fromtimestamp(min(newest.values()), tz=UTC))
+
+
+class DatabaseBackup(Protocol):
+    """What the updater, the CLI, the worker and the portal need from a database's backups."""
+
+    def backup(self, name: str) -> None:
+        """Write a consistent copy as ``name``; raise ``ValueError`` if it is no plain word."""
+
+    def restore(self, name: str) -> None:
+        """Put backup ``name`` back (the application stopped); ``FileNotFoundError`` if none."""
+
+    def prune(self, now: datetime) -> int:
+        """Delete backups older than ``BACKUP_LIFETIME`` and return how many."""
+
+    def oldest(self) -> BackupAge | None:
+        """Return how many backups there are and when the oldest was written, or ``None``."""
+
+
+@dataclass(frozen=True)
+class SqliteBackup:
+    """``DatabaseBackup`` for a SQLite file: copies in ``directory``, mode 600.
+
+    Attributes:
+        database: The SQLite file.
+        directory: Where the copies live (``data/backups`` next to the file).
+    """
+
+    database: Path
+    directory: Path
+
+    def backup(self, name: str) -> None:
+        """Write a consistent copy of the database as ``name``."""
+        backup_database(self.database, self.directory, name)
+
+    def restore(self, name: str) -> None:
+        """Put backup ``name`` back into the database file."""
+        restore_database(self.database, self.directory, name)
+
+    def prune(self, now: datetime) -> int:
+        """Delete backups past their lifetime; return how many."""
+        return prune_backups(self.directory, now)
+
+    def oldest(self) -> BackupAge | None:
+        """Return the count and the age of the oldest backup, or ``None``."""
+        return oldest_backup(self.directory)
+
+
+def database_backup(database_url: str) -> DatabaseBackup:
+    """Return the backups of the database ``database_url`` names.
+
+    Raises:
+        ValueError: If there is no backup implementation for that kind of database yet.
+    """
+    url = make_url(database_url)
+    if url.get_backend_name() == "sqlite" and url.database in (None, "", ":memory:"):
+        raise ValueError("no backup for an in-memory database: it has no file to copy")
+    try:
+        return SqliteBackup(database_path(database_url), backup_directory(database_url))
+    except ValueError:
+        raise ValueError("no backup for this kind of database yet (ADR 0036)") from None

@@ -70,6 +70,7 @@ from app.admin.backup_view import backup_view
 from app.admin.configuration_view import DOCUMENT_KEY, document_block
 from app.admin.forms import CODE_MESSAGES, done_message, raise_refusal, read_form, redirect_done
 from app.admin.identity_view import identity_view
+from app.admin.load_view import load_view
 from app.admin.login_suffix_notes import suffix_notes
 from app.admin.pages import Locale, SameOrigin, admin_moment
 from app.admin.pages import page as _page
@@ -506,6 +507,7 @@ async def render_tab(
             "proxy_lines": proxy_lines(request, locale, current.proxy_log_lines_shown),
             "backups": backup_view(request, locale, current),
             "usage": await usage_view(request, locale, current),
+            "load": await load_view(request, locale, current.load_p95_warn_ms),
             "certificate": await _certificate(request, locale),
             "log_summary": await _log_summary(request, context, current),
             "identity": await identity_view(

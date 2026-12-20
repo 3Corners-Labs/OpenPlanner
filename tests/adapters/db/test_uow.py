@@ -1,13 +1,11 @@
 import asyncio
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from datetime import UTC
 
 import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.adapters.db.engine import BEGIN_MODE_OPTION, create_engine
+from app.adapters.db.engine import create_engine
 from app.adapters.db.models import BookingRow, JobRow, SlotRow
 from app.adapters.db.uow import SqlUnitOfWork
 from app.domain.booking import BookingStatus, Claim
@@ -28,6 +26,7 @@ from tests.support.domain import (
     participant,
 )
 from tests.support.seed_rows import close_day, seed_group
+from tests.support.write_lock import hold_write_lock
 
 
 @pytest.fixture
@@ -35,17 +34,6 @@ def service(engine: AsyncEngine) -> BookingService:
     return BookingService(
         SqlUnitOfWork(engine), FixedClock(NOW), TEST_TOKEN_KEY, treatment_buffer=0
     )
-
-
-@asynccontextmanager
-async def hold_write_lock(engine: AsyncEngine) -> AsyncIterator[None]:
-    """Hold SQLite's write lock on a separate connection for the duration of the block."""
-    async with engine.connect() as raw:
-        conn = await raw.execution_options(**{BEGIN_MODE_OPTION: "IMMEDIATE"})
-        await conn.begin()
-        await conn.exec_driver_sql("SELECT 1")
-        yield
-        await conn.rollback()
 
 
 async def count(engine: AsyncEngine, statement) -> int:  # type: ignore[no-untyped-def]
