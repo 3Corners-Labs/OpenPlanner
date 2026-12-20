@@ -114,6 +114,7 @@ from app.domain.security_log import (
     DATABASE_FAILED,
     HONEYPOT,
     INVALID_SIGNATURE,
+    MANY_FINDINGS,
     ORIGIN_MISMATCH,
     RATE_LIMITED,
     REQUEST_REJECTED,
@@ -444,6 +445,7 @@ REASON_LABELS: dict[str, str] = {
     ORIGIN_MISMATCH: "admin.audit.reason.origin_mismatch",
     UNKNOWN_TOKEN: "admin.audit.reason.unknown_token",
     UNKNOWN_MANAGEMENT_LINK: "admin.audit.reason.unknown_management_link",
+    MANY_FINDINGS: "admin.audit.reason.many_findings",  # ADR 0129 step 4
 }
 """Readable explanation per known reason; any other code (an error code) is shown as is."""
 

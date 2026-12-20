@@ -113,3 +113,42 @@ def test_a_changed_file_is_read_again(tmp_path: Path) -> None:
     os.utime(path, ns=(path.stat().st_atime_ns, path.stat().st_mtime_ns + 1_000_000))
 
     assert load_catalogues(tmp_path)["nl"]["home.title"] == "Hallo"
+
+
+def test_parse_po_returns_the_translated_entries_of_an_uploaded_file() -> None:
+    data = PO.format(locale="de", title="Termin").encode()
+
+    assert po.parse_po(data) == {"home.title": "Termin", "home.intro": "Intro"}
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        b'garbage line\nmsgid "a"\nmsgstr "x"\n',
+        b"\xff\xfe not a catalogue",
+        b'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=bogus\\n"\n\n'
+        b'msgid "a"\nmsgstr "x"\n',
+        b'msgid "a"\nmsgid_plural "b"\nmsgstr[0] "x"\nmsgstr[1] "y"\n',
+    ],
+)
+def test_parse_po_refuses_a_malformed_or_plural_file(data: bytes) -> None:
+    with pytest.raises(ValueError, match="uploaded"):
+        po.parse_po(data, "uploaded")
+
+
+def test_render_po_writes_the_effective_text_with_the_source_as_a_comment_and_reads_back() -> None:
+    source = {"a.key": "Bron {name}", "b.key": "Tweede", "c.key": "Derde"}
+    current = {"a.key": "Quelle {name}", "c.key": "Dritte\nregel"}
+
+    data = po.render_po("de", source, current)
+    text = data.decode()
+
+    assert '"Language: de\\n"' in text
+    assert "#. nl: Bron {name}" in text
+    assert po.parse_po(data) == current  # an empty msgstr is "not translated" and not read back
+
+
+def test_render_po_leaves_the_comment_out_for_the_default_locale() -> None:
+    data = po.render_po("nl", {"a.key": "Bron"}, {"a.key": "Bron"}).decode()
+
+    assert "#. nl:" not in data

@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Category, Outcome, Source
-from app.domain.client_pseudonym import MANY_CLIENTS
+from app.domain.client_pseudonym import MANY_CLIENTS, admit
 from app.domain.errors import ErrorCode
 from app.domain.ports import Clock, UnitOfWork
 from app.domain.tenant_context import TenantGuard, platform_work
@@ -76,6 +76,12 @@ LINK_REQUIRED = "link_required"
 
 TENANT_BOUNDARY = "tenancy.boundary"
 """The second lock refused a row of another organisation (ADR 0138 point 6)."""
+
+WAF_BURST = "waf.burst"
+"""One caller had many findings of the proxy's WAF in a short time (ADR 0129 step 4)."""
+
+MANY_FINDINGS = "many_findings"
+"""Reason of ``waf.burst``: ``waf_burst_findings`` within ``waf_burst_minutes``."""
 
 
 @dataclass
@@ -135,13 +141,16 @@ class SecurityLog:
             Whether an event was written (``False``: only counted).
         """
         now = self._clock.now()
-        key = (action, reason, detail, client)
-        if key not in self._windows and len(self._windows) >= value_of(self._max_sources):
-            self._drop_expired(now)
-            if len(self._windows) >= value_of(self._max_sources):
-                key = (action, reason, detail, MANY_CLIENTS)
+        length = value_of(self._window)
+        key = admit(
+            self._windows,
+            (action, reason, detail, client),
+            (action, reason, detail, MANY_CLIENTS),
+            value_of(self._max_sources),
+            lambda window: now - window.started >= length,
+        )
         window = self._windows.get(key)
-        if window is not None and now - window.started < value_of(self._window):
+        if window is not None and now - window.started < length:
             window.suppressed += 1
             return False
         held_back = window.suppressed if window is not None else 0
@@ -165,13 +174,6 @@ class SecurityLog:
                 )
             )
         return True
-
-    def _drop_expired(self, now: datetime) -> None:
-        """Forget windows that ended; their held-back counts are lost (logged per line)."""
-        for key in [
-            k for k, w in self._windows.items() if now - w.started >= value_of(self._window)
-        ]:
-            del self._windows[key]
 
 
 async def record_breaches(guard: TenantGuard, security: SecurityLog) -> None:

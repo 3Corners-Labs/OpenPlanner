@@ -169,7 +169,13 @@ flowchart TB
   `proxy.env`, reloads, keeps the last good configuration when a reload fails, and writes its
   report to the volume `proxy-status`, which `web` reads (ADR 0129 step 2a). Its own log lines
   go there too (`proxy.log`); the worker passes them on masked as `proxy.line` and
-  `proxy.security`, and System status shows the latest (ADR 0129 step 3).
+  `proxy.security`, and System status shows the latest (ADR 0129 step 3). Every request passes
+  the proxy's WAF (OWASP Coraza with the Core Rule Set, paranoia level 1) except webhooks and
+  the configuration package; `PROXY_MIN_WAF_MODE` is the least mode (`detect` by default), the
+  portal can raise it to `block`. A finding leaves the proxy reduced by its own log encoder
+  (`deploy/proxy/waflog`) to rule, classes and address; the worker logs it as
+  `proxy.waf.finding` with the caller pseudonym and raises `waf.burst` when one caller has many
+  (ADR 0129 step 4).
   `edge` is dual-stack, so Docker forwards visitors over IPv6 to the proxy with NAT and their
   own address reaches the rate limits; web listens on IPv4 only, so the proxy reaches it from
   that one trusted address.

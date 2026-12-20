@@ -59,8 +59,14 @@ controle is aangevraagd.
 
 ## Bijwerken
 
-Is er een nieuwere versie, dan zegt een kaart dat, met de toelichting bij de release. Twee
-dingen om te weten:
+Is er een nieuwere versie, dan zegt een kaart dat, met de toelichting bij de release. Onder
+elke versie opent **Wat is er nieuw (release notes)** de publieke pagina bij die versie: wat er
+nieuw, verbeterd en opgelost is, en onder *Let op bij het bijwerken* wat u eerst moet doen. Lees
+dat deel voordat u bijwerkt. **Deze versie op GitHub** opent de release zelf. Wat de versie die
+hier draait heeft gebracht, staat onder *Help → Release notes*, zonder het portaal te verlaten.
+Het adres van de publieke pagina is de instelling *Adres van de publieke release notes*
+(Geavanceerde instellingen, onderwerp Updates); is die leeg, dan staat er alleen de link naar
+GitHub. Twee dingen om te weten:
 
 - De boekingspagina's zijn tijdens de update enkele seconden niet bereikbaar. Kies een rustig
   moment.

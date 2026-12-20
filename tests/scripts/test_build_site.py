@@ -2,24 +2,31 @@
 
 import json
 import re
+from datetime import UTC, date, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
 
 import scripts.build_site as build_site
+from app.domain.release_notes import Kind, Library, Note, Notes
+from app.domain.updates import Version
 from scripts.build_site import (
     LOCALES,
     ROOT,
     SITE,
+    NoteEntry,
+    NoteLine,
     Recording,
     Releases,
     Screen,
     build,
     llms_text,
     load_content,
+    note_entries,
     parse_releases,
     recording,
+    sitemap,
 )
 
 RAW_RELEASES = [
@@ -96,6 +103,31 @@ def test_parse_releases_picks_latest_candidate_and_recent_and_skips_drafts_and_f
     assert releases.candidate.tag == "v0.4.0-rc.3"
     assert [r.tag for r in releases.recent] == ["v0.4.0-rc.3", "v0.4.0-rc.2", "v0.3.0", "v0.2.0"]
     assert releases.latest.date == "2026-10-20"
+
+
+def test_candidates_of_one_day_are_ordered_by_their_moment_not_by_their_tag() -> None:
+    """Several candidates come out on one day; as text rc.99 would sort above rc.104."""
+
+    def item(number: int, at: str) -> dict[str, object]:
+        tag = f"v0.7.0-rc.{number}"
+        url = f"https://github.com/3Corners-Labs/OpenPlanner/releases/tag/{tag}"
+        return {"tag_name": tag, "html_url": url, "published_at": at, "prerelease": True}
+
+    releases = parse_releases(
+        [
+            item(99, "2026-12-20T09:00:00Z"),
+            item(104, "2026-12-20T17:00:00Z"),
+            item(100, "2026-12-20T11:00:00Z"),
+        ]
+    )
+
+    assert releases.candidate is not None
+    assert releases.candidate.tag == "v0.7.0-rc.104"
+    assert [r.tag for r in releases.recent] == ["v0.7.0-rc.104", "v0.7.0-rc.100", "v0.7.0-rc.99"]
+
+    # A tag that is listed twice is shown once, as its newest entry.
+    twice = parse_releases([item(99, "2026-12-20T09:00:00Z"), item(99, "2026-12-21T09:00:00Z")])
+    assert [(r.tag, r.date) for r in twice.recent] == [("v0.7.0-rc.99", "2026-12-21")]
 
 
 def test_both_locales_have_the_same_keys() -> None:
@@ -421,3 +453,174 @@ def test_the_page_offers_three_ways_in_and_a_start_command(dist: Path, locale: s
     assert 'href="#get-involved"' in html
     assert "./scripts/try.sh" in html
     assert "good+first+issue" in html
+
+
+# The release notes pages (ADR 0144).
+
+NOTES = Library(
+    (
+        Notes(
+            Version(0, 6, 0),
+            date(2026, 11, 14),
+            (
+                Note(Kind.SECURITY, "Strenger <b>.", "Stricter <b>."),
+                Note(Kind.UPGRADE, "Zet eerst de schakelaar.", "Set the switch first."),
+            ),
+        ),
+    ),
+    (
+        Note(Kind.FIXED, "Opgelost.", "Fixed.", 12, Version(0, 7, 0, 3), date(2026, 12, 20)),
+        Note(Kind.NEW, "Wacht nog.", "Still waiting."),
+    ),
+)
+
+
+@pytest.fixture(scope="module")
+def noted(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    out = tmp_path_factory.mktemp("noted")
+    build(out, None, "0123456789abcdef", notes=NOTES)
+    return out
+
+
+def test_the_entries_of_the_page_carry_the_locales_text_and_their_links() -> None:
+    waiting, candidate, release = note_entries(NOTES.entries, "nl")
+
+    assert waiting == NoteEntry(
+        label="",
+        anchor="unreleased",
+        candidate=False,
+        day="",
+        url="",
+        groups=(("new", (NoteLine("Wacht nog.", None),)),),
+    )
+    assert candidate == NoteEntry(
+        label="0.7.0-rc.3",
+        anchor="v0.7.0-rc.3",
+        candidate=True,
+        day="2026-12-20",
+        url="https://github.com/3Corners-Labs/OpenPlanner/releases/tag/v0.7.0-rc.3",
+        groups=(("fixed", (NoteLine("Opgelost.", 12),)),),
+    )
+    assert release.candidate is False
+    assert [kind for kind, _ in release.groups] == ["upgrade", "security"]
+    assert note_entries(NOTES.entries, "en")[1].groups[0][1][0].text == "Fixed."
+
+
+def test_a_preview_from_a_sub_path_finds_its_assets_from_every_page(tmp_path: Path) -> None:
+    build(tmp_path, None, "", base="./", notes=NOTES)
+
+    for path, root in (
+        ("", "./"),
+        ("en", "../"),
+        ("release-notes", "../"),
+        ("en/release-notes", "../../"),
+    ):
+        html = (tmp_path / path / "index.html").read_text(encoding="utf-8")
+        assert f'href="{root}static/site.css"' in html, path
+
+
+def test_the_kinds_have_one_list() -> None:
+    """ADR 0144: the page's headings, both languages, are the kinds of the domain, in order."""
+    for locale in LOCALES:
+        assert list(load_content(locale)["notes"]["labels"]["kinds"]) == [k.value for k in Kind]
+
+
+@pytest.mark.parametrize(
+    ("locale", "path", "other"),
+    [("nl", "release-notes", "/en/release-notes/"), ("en", "en/release-notes", "/release-notes/")],
+)
+def test_the_release_notes_page_lists_every_version_in_its_locale(
+    noted: Path, locale: str, path: str, other: str
+) -> None:
+    html = (noted / path / "index.html").read_text(encoding="utf-8")
+    labels = load_content(locale)["notes"]["labels"]
+
+    assert f'<html lang="{locale}">' in html
+    assert f'<link rel="canonical" href="https://openplanner.nl/{path}/">' in html
+    assert f'class="lang" href="{other}"' in html
+    # Newest first: what waits, the candidate, the release.
+    order = [
+        html.index('id="unreleased"'),
+        html.index('id="v0.7.0-rc.3"'),
+        html.index('id="v0.6.0"'),
+    ]
+    assert order == sorted(order)
+    assert '<a href="#v0.7.0-rc.3">0.7.0-rc.3</a>' in html
+    assert f'<span class="tag">{labels["candidate"]}</span>' in html
+    assert '<time datetime="2026-12-20">2026-12-20</time>' in html
+    assert 'href="https://github.com/3Corners-Labs/OpenPlanner/releases/tag/v0.6.0"' in html
+    assert 'href="https://github.com/3Corners-Labs/OpenPlanner/pull/12"' in html
+    assert "releases/tag/vNone" not in html, "what no version carries has no release to link"
+    for kind in ("upgrade", "new", "fixed", "security"):
+        assert f'entry__kind--{kind}">{labels["kinds"][kind]}</h3>' in html
+    assert ("Opgelost." if locale == "nl" else "Fixed.") in html
+    assert "&lt;b&gt;" in html
+    assert "<b>." not in html
+    # The menu leads back to the main page; the script gets its labels as data.
+    home = "/" if locale == "nl" else "/en/"
+    assert f'href="{home}#features"' in html
+    assert "data-notes data-labels='{" in html
+
+
+@pytest.mark.parametrize("path", ["release-notes", "en/release-notes"])
+def test_the_release_notes_page_keeps_the_sites_rules(noted: Path, path: str) -> None:
+    html = (noted / path / "index.html").read_text(encoding="utf-8")
+
+    assert "connect-src https://api.github.com;" in html
+    assert "<style" not in html
+    assert " style=" not in html
+    assert (
+        re.findall(
+            r'(?:src|href)="(?:https?:)?//(?!github\.com/|openplanner\.nl/|3corners\.nl")[^"]*"',
+            html,
+        )
+        == []
+    )
+    assert html.count("<h1") == 1
+
+
+def test_a_site_without_notes_says_so(tmp_path: Path) -> None:
+    build(tmp_path, None, "", notes=Library())
+
+    html = (tmp_path / "release-notes" / "index.html").read_text(encoding="utf-8")
+
+    assert load_content("nl")["notes"]["empty"] in html
+    assert "<article" not in html
+
+
+def test_the_main_page_and_the_crawlers_files_point_to_the_release_notes(noted: Path) -> None:
+    assert 'href="/release-notes/"' in (noted / "index.html").read_text(encoding="utf-8")
+    assert 'href="/en/release-notes/"' in (noted / "en" / "index.html").read_text(encoding="utf-8")
+    assert "https://openplanner.nl/en/release-notes/" in (noted / "llms.txt").read_text()
+    pages = (noted / "sitemap.xml").read_text()
+    for address in ("/release-notes/", "/en/release-notes/"):
+        assert f"<loc>https://openplanner.nl{address}</loc>" in pages
+    assert 'hreflang="en" href="https://openplanner.nl/en/release-notes/"' in pages
+
+
+def test_the_sitemap_pairs_each_page_with_its_other_language() -> None:
+    text = sitemap(datetime(2026, 12, 20, tzinfo=UTC), [("/a/", "/en/a/")])
+
+    assert text.count("<url>") == 2
+    assert "<loc>https://openplanner.nl/a/</loc><lastmod>2026-12-20</lastmod>" in text
+    assert text.count('hreflang="x-default" href="https://openplanner.nl/a/"') == 2
+
+
+def test_the_repositorys_own_notes_build_into_a_page(dist: Path) -> None:
+    """The checkout's notes: every release of the changelog is a heading on the page."""
+    html = (dist / "release-notes" / "index.html").read_text(encoding="utf-8")
+
+    assert 'id="v0.6.0"' in html
+    assert 'id="v0.1.0"' in html
+
+
+def test_the_script_adds_later_versions_from_github_as_text_only() -> None:
+    script = (SITE / "static" / "site.js").read_text(encoding="utf-8")
+    part = script.split("Release notes published after the page was built")[1].split(
+        "The interactive booking demo"
+    )[0]
+
+    assert "openplanner-release-notes\\/1" in part, "the block app.domain.release_notes writes"
+    assert "innerHTML" not in part
+    assert "insertAdjacentHTML" not in part
+    assert "textContent" in part

@@ -1,0 +1,35 @@
+# The WAF of ADR 0129 step 4: OWASP Coraza with the OWASP Core Rule Set at paranoia level 1,
+# imported by the https site when the proxy's WAF mode is not off. entrypoint.sh renders
+# WAF_DIRECTIVE as `import /etc/caddy/waf.caddy <engine>`: DetectionOnly for detect, On for
+# block. The global option `order coraza_waf after request_body` runs it after the body limits,
+# so Coraza never buffers more than a route allows.
+#
+# Left out entirely, before Coraza reads a byte of the body: the webhook routes, whose JSON is
+# checked by signature (ADR 0124), and the import of the configuration package (ADR 0099; the
+# same paths as @package in the Caddyfile). Caddy's path matcher cleans the path first, so
+# /webhooks/../admin is the portal and is inspected.
+#
+# Coraza's audit log stays off and its debug log at errors only. Its findings reach the proxy's
+# logs through the encoder waf_finding (waflog/), which keeps the rule, never the request: no
+# path, query, header, cookie or body (ADR 0129 point 5). The body limit matches the largest
+# request_body limit of the Caddyfile (1MB), held in memory so the read-only filesystem is
+# never asked for a temporary file; past it the rest passes on unread (ProcessPartial) and
+# Caddy's own limit refuses it. The response is not inspected.
+@waf not path /webhooks/* /admin/settings/configuration/plan /admin/organisations/*/configuration/plan /api/agent/v1/configuration /api/agent/v1/configuration/plan /api/agent/v1/configuration/apply
+coraza_waf @waf {
+	load_owasp_crs
+	directives `
+		Include @coraza.conf-recommended
+		SecRuleEngine {args[0]}
+		SecRequestBodyAccess On
+		SecRequestBodyLimit 1048576
+		SecRequestBodyInMemoryLimit 1048576
+		SecRequestBodyLimitAction ProcessPartial
+		SecResponseBodyAccess Off
+		SecAuditEngine Off
+		SecDebugLogLevel 1
+		Include @crs-setup.conf.example
+		Include /etc/caddy/waf-exclusions.conf
+		Include @owasp_crs/*.conf
+	`
+}

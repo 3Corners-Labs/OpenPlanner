@@ -1,0 +1,32 @@
+version = "0.5.0"
+released = 2026-11-06
+
+[[note]]
+kind = "new"
+nl = "Er is een Helm-chart om OpenPlanner op Kubernetes te proberen, met het netwerkbeleid voor uitgaand verkeer en zonder verouderde ingress als standaard."
+en = "A Helm chart is available to try OpenPlanner on Kubernetes, with an outbound network policy and no retired ingress as the default."
+
+[[note]]
+kind = "fixed"
+nl = "Achter de meegeleverde proxy blijft het IPv6-adres van een bezoeker bewaard, en logregels van onderliggende bibliotheken bevatten geen clientadres of ruw pad meer."
+en = "Behind the bundled proxy the IPv6 address of a visitor is kept, and log lines from underlying libraries no longer carry the client address or raw path."
+
+[[note]]
+kind = "fixed"
+nl = "De updatepagina vindt de nieuwste release ook als release candidates de eerste pagina van de lijst vullen."
+en = "The updates page finds the latest release even when release candidates fill the first page of the listing."
+
+[[note]]
+kind = "fixed"
+nl = "Bij het roteren van sleutels tellen geblokkeerde boekingen als open zolang hun link nog verstuurd kan worden, en de certificaatcontrole zoekt de interne CA bij elke controle opnieuw op."
+en = "When rotating keys, held bookings count as open while their link can still be sent, and the certificate check looks up the internal CA at every probe."
+
+[[note]]
+kind = "fixed"
+nl = "Het opruimen van een proefgesprek raakt alleen het eigen gesprek, en een vervangen proefgesprek wordt verwijderd. Een configuratie-import controleert de installatie opnieuw binnen zijn schrijfslot."
+en = "Cleaning up a trial call touches only its own trial, and a replaced trial is removed. A configuration import rechecks the installation inside its write lock."
+
+[[note]]
+kind = "fixed"
+nl = "De widget accepteert boekingen tot de limieten van het formulier zelf, en de rechtenmatrix beschrijft nu juist dat annuleren kan tot de start en verplaatsen tot de wijzigingsdeadline."
+en = "The widget accepts bookings up to the form's own limits, and the permission matrix now correctly says cancel until the start and move until the change deadline."
