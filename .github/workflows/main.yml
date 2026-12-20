@@ -109,7 +109,7 @@ jobs:
           else
             echo "::notice::no release candidate: a later merge is already a candidate, or the last release tag is not published yet"
           fi
-      # ADR 0142: which candidate first carried each unreleased release note, read from the
+      # ADR 0144: which candidate first carried each unreleased release note, read from the
       # tags; the image ships the file (docs/release-notes/stamps.json) for the help's page.
       - name: stamp the release notes with their candidates
         if: steps.candidate.outputs.version != ''
@@ -168,7 +168,7 @@ jobs:
           # The checkout's own header carries GITHUB_TOKEN; empty it so the app's token is used.
           git -c "http.https://github.com/.extraheader=" \
             push "https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/v$VERSION"
-          # ADR 0142: the candidate's text opens with its release notes for readers, which the
+          # ADR 0144: the candidate's text opens with its release notes for readers, which the
           # website reads; without notes it is GitHub's list of pull requests alone.
           # The tag is pushed: a failure here must not leave it without its pre-release.
           python3 -m scripts.release_notes announce --version "$VERSION" > "$RUNNER_TEMP/notes.md" \
@@ -283,7 +283,7 @@ jobs:
           # ADR 0116: a patch from a line is never GitHub's latest release.
           LATEST: ${{ steps.where.outputs.latest }}
         run: |
-          # ADR 0142: the release's text opens with its release notes for readers, above the
+          # ADR 0144: the release's text opens with its release notes for readers, above the
           # verify commands.
           python3 -m scripts.release_notes announce --version "$VERSION" > announcement.md \
             || { echo "::warning::no release notes in the text of $GITHUB_REF_NAME"; : > announcement.md; }

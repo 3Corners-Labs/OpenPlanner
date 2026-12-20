@@ -62,7 +62,7 @@ jobs:
           version: ${{ env.UV_VERSION }}
           python-version: ${{ env.PYTHON_VERSION }}
       - run: uv sync --locked
-      # ADR 0142: every release notes file reads, and a pull request that changes what an
+      # ADR 0144: every release notes file reads, and a pull request that changes what an
       # installation does (feat, fix, security, perf) adds its note, or says in its
       # description why it needs none. A pull request is checked out merged into its base, so
       # the first parent is the base; the merge queue and main only read the files.

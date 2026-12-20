@@ -6,7 +6,7 @@
  * link, the demo from the first day to the confirmation, the tour's controls), reduced motion
  * honoured (2.2.2, 2.3.1), content that reflows at 320 px (1.4.10), and the privacy rules of point 3:
  * no cookie, no storage, and no request to an origin other than the page's own and GitHub's public
- * release list (ADR 0110). The release notes pages (ADR 0142) are held to the same bar with their own
+ * release list (ADR 0110). The release notes pages (ADR 0144) are held to the same bar with their own
  * tests: the versions published after the build are added from GitHub's answer, as text. Lighthouse reads the same pages in scripts/lighthouse.mjs.
  *
  * GitHub is answered by the test, never reached: the live release list is filled from a fixed answer,
@@ -36,7 +36,7 @@ const RELEASES = [
     published_at: '2030-02-02T10:00:00Z',
     prerelease: true,
     draft: false,
-    // ADR 0142: a release's text opens with its notes as data (app.domain.release_notes, `announcement`).
+    // ADR 0144: a release's text opens with its notes as data (app.domain.release_notes, `announcement`).
     // The second note has a kind the page does not know and must be left out; the first carries markup
     // that must arrive as text.
     body:

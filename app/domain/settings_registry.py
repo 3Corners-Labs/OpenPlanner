@@ -2205,7 +2205,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "https://openplanner.nl/release-notes/",
         _C,
         T.UPDATES,
-        "Where the release notes for readers are (ADR 0142): the updates page and the help "
+        "Where the release notes for readers are (ADR 0144): the updates page and the help "
         "link every version to its heading on that page. Empty: no link, for an installation "
         "whose administrators cannot reach it.",
         https_only=True,

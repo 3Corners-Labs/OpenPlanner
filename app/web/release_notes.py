@@ -1,4 +1,4 @@
-"""The release notes in the portal: one heading per release or release candidate (ADR 0142).
+"""The release notes in the portal: one heading per release or release candidate (ADR 0144).
 
 Two sources ship in the image next to the manual (Dockerfile), so the portal shows the notes of
 everything up to the version that runs without asking anyone:
@@ -29,7 +29,7 @@ CHANGELOG = Path(__file__).resolve().parents[2] / "CHANGELOG.md"
 """The changelog in the repository; the image ships it at the same place (Dockerfile)."""
 
 FIRST_NOTED = Version(0, 7, 0)
-"""The first release whose changelog section is written from its notes (ADR 0142)."""
+"""The first release whose changelog section is written from its notes (ADR 0144)."""
 
 
 @dataclass(frozen=True)

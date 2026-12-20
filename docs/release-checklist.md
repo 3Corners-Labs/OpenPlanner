@@ -33,7 +33,7 @@ copy the checklist into the release PR's conversation or an issue titled `Releas
 
 ## B. Documentation (same PR as the release, or earlier)
 
-- [ ] Release notes (ADR 0142): `docs/release-notes/X.Y.Z.toml` in the release PR reads well in
+- [ ] Release notes (ADR 0144): `docs/release-notes/X.Y.Z.toml` in the release PR reads well in
       Dutch and English, every *upgrade* note says what to do, nothing is listed that is not
       built. `CHANGELOG.md` is written from it by the release PR; correct the notes file, not
       the changelog.

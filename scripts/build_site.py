@@ -2,7 +2,7 @@
 
 The site is one page per locale (``/`` Dutch, ``/en/`` English) rendered from
 ``site/templates/index.html`` with the texts of ``site/content/<locale>.json``, the release
-notes per locale (``/release-notes/``, ``/en/release-notes/``; ADR 0142) rendered from
+notes per locale (``/release-notes/``, ``/en/release-notes/``; ADR 0144) rendered from
 ``docs/release-notes`` with ``site/templates/release-notes.html``, plus the
 static files, the brand mark from the application (one source for the logo, ADR 0060) and
 what search engines and AI crawlers read: ``sitemap.xml``, ``robots.txt``, ``llms.txt`` and the

@@ -2345,7 +2345,7 @@ The job `release PR` then:
    `CHANGELOG.md` to `## X.Y.Z (date)` with a fresh empty `## Unreleased` above it;
    gathers the release notes of `docs/release-notes/unreleased/` into
    `docs/release-notes/X.Y.Z.toml` and writes their English text into that changelog
-   section (ADR 0142; nobody writes the changelog by hand);
+   section (ADR 0144; nobody writes the changelog by hand);
 3. pushes `release/vX.Y.Z`, opens the PR `chore(release): vX.Y.Z` with the PR template filled
    in (the dispatcher's login is in it: that is the recorded instruction) and enables
    auto-merge.

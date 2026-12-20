@@ -694,7 +694,7 @@ class Settings(BaseSettings):
     # production only with a window set.
     update_line: str = ""
     update_window: str = ""
-    # ADR 0142 (class C): where the release notes for readers are. The updates page links
+    # ADR 0144 (class C): where the release notes for readers are. The updates page links
     # every offered version to its heading there. Empty: no link, the release on GitHub only.
     release_notes_url: str | None = "https://openplanner.nl/release-notes/"
     # ADR 0116 point 6 (class B, build: baked into the image next to APP_VERSION): a database

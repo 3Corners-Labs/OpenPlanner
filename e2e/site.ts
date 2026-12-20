@@ -25,7 +25,7 @@ export const SITE_PAGES: readonly SitePage[] = [
 ];
 
 /**
- * The release notes per version and per release candidate (ADR 0142): a page of its own in each
+ * The release notes per version and per release candidate (ADR 0144): a page of its own in each
  * language, without the demo and the tour, so tests/site.spec.ts walks it with its own tests.
  * Lighthouse reads both lists.
  */

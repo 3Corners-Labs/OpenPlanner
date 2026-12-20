@@ -608,7 +608,7 @@ async def test_posting_a_locked_channel_is_refused(site: Site) -> None:
 
 @pytest.mark.usefixtures("listed")
 async def test_every_offered_version_links_to_its_notes_on_the_public_page(site: Site) -> None:
-    """ADR 0142: the notes for readers are one click away, next to the release on GitHub."""
+    """ADR 0144: the notes for readers are one click away, next to the release on GitHub."""
     await site.login_as(SUPER)
 
     page = (await site.client.get("/admin/updates")).text

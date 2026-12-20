@@ -146,7 +146,7 @@ async def test_release_notes_mark_the_running_release(site: Site) -> None:
 
 
 async def test_release_notes_are_in_the_admins_language_by_kind(site: Site) -> None:
-    """ADR 0142: the notes for readers, Dutch by default, with the older changelog below."""
+    """ADR 0144: the notes for readers, Dutch by default, with the older changelog below."""
     set_settings(site, app_version="0.6.0")
     await site.login_as(GROUP_ADMIN)
 

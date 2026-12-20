@@ -1,4 +1,4 @@
-# 0142. Release notes for readers, per version and per release candidate
+# 0144. Release notes for readers, per version and per release candidate
 
 Status: accepted (2026-12-20), requested by the product owner in the conversation of
 2026-12-20. Built: steps 0 and 1 in the pull request that adds this ADR (ADR 0119); see *Build

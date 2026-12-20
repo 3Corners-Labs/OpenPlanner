@@ -5,7 +5,7 @@ Every admin may read every topic, because the manual is public; the list only of
 screens the admin can open, from the matrix.
 
 The help also says what runs, for transparency: the release notes of every release and release
-candidate up to the running one (``app.web.release_notes``, ADR 0142) and the open-source
+candidate up to the running one (``app.web.release_notes``, ADR 0144) and the open-source
 components with their versions and licences (``app.adapters.installed_software``). Every admin
 may read the release notes, which are public with the code; the components only an
 administrator (``software.view``, PO 2026-12-19), because an exact version list of an

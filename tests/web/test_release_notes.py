@@ -149,7 +149,7 @@ def test_the_shipped_notes_name_the_version_in_pyproject() -> None:
 
 
 def test_every_shipped_release_has_notes_for_readers() -> None:
-    """ADR 0142: no release is a heading with only an English changelog."""
+    """ADR 0144: no release is a heading with only an English changelog."""
     shipped = read().released
 
     assert {str(file.version) for file in shipped} >= {"0.1.0", "0.6.0"}

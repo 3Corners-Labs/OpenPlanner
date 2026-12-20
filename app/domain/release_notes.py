@@ -1,4 +1,4 @@
-"""Release notes for the reader of a release: what is new, improved or fixed (ADR 0142).
+"""Release notes for the reader of a release: what is new, improved or fixed (ADR 0144).
 
 A note is one or two sentences for the person who runs or uses an installation, in Dutch and in
 English, with its kind. It is written in the pull request that causes it, in a file of its own

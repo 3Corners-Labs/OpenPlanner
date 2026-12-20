@@ -1,7 +1,7 @@
 /* openplanner.nl (ADR 0087): progressive enhancement only. Without this file the page is
    complete. It adds the interactive booking demo, the stepping of the animated tour, the
    reveal of sections on scroll, the live release list and, on the release notes page, the
-   notes of what was published after the page was built (ADR 0142). It sets no cookie and uses
+   notes of what was published after the page was built (ADR 0144). It sets no cookie and uses
    no storage; its one request is the public release list from api.github.com (ADR 0110). */
 (function () {
   "use strict";
@@ -149,7 +149,7 @@
       .catch(function () { /* the list built into the page stays */ });
   }
 
-  /* ---- Release notes published after the page was built (ADR 0142) -------- */
+  /* ---- Release notes published after the page was built (ADR 0144) -------- */
   /* A release's text on GitHub opens with its notes as JSON in a comment
      (app/domain/release_notes.py, `announcement`). A version the page does not show yet
      is added from it, in its place by version, with text nodes only. */

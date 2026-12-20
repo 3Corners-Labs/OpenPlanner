@@ -300,7 +300,7 @@ def test_the_author_suffix_of_a_bot_goes_too() -> None:
 
 
 def test_the_notes_for_the_website_are_no_line_and_the_readers_lines_stay() -> None:
-    """ADR 0142: a release's text opens with its notes as data in a comment, then in English."""
+    """ADR 0144: a release's text opens with its notes as data in a comment, then in English."""
     body = (
         "<!-- openplanner-release-notes/1 "
         '{"notes":[{"kind":"fixed","nl":"a","en":"b","pr":12}]} -->\n'

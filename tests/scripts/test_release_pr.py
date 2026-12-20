@@ -389,7 +389,7 @@ def test_the_next_release_on_main_takes_over_the_lines_changelog(
     assert changelog.index("## 0.3.1") < changelog.index("## 0.3.0")
 
 
-# The release notes of ADR 0142: gathered by the release, written into the changelog.
+# The release notes of ADR 0144: gathered by the release, written into the changelog.
 
 NOTE = '[[note]]\nkind = "fixed"\nnl = "De lijst klopt weer."\nen = "The list is right again."\n'
 LINE_NOTES = (

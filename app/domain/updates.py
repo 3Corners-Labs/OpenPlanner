@@ -65,7 +65,7 @@ def plain_notes(body: str) -> str:
 
     ``* feat(x): title by @user in https://github.com/o/r/pull/12`` becomes
     ``feat(x): title (#12)``; headings, the "Full Changelog" line, links and authors go, and
-    so does a comment (the notes as data for the website, ADR 0142). Anything else is kept as
+    so does a comment (the notes as data for the website, ADR 0144). Anything else is kept as
     its plain text: the release notes for readers that open the text, in English. At most
     ``NOTES_CHARS``.
     """

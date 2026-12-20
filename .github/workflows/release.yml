@@ -113,7 +113,7 @@ jobs:
           BASE: ${{ github.ref_name }}
         run: |
           python3 -m scripts.release_pr prepare --version "$VERSION" --base "$BASE" --body "$RUNNER_TEMP/body.md" --actor "$GITHUB_ACTOR"
-          # ADR 0142: the release's notes file is new and the gathered files are gone.
+          # ADR 0144: the release's notes file is new and the gathered files are gone.
           git add -A docs/release-notes
       # ADR 0116 point 9: the support index on main follows every release; on a line the line's
       # copy is refreshed and the next release on main supersedes it.

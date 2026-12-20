@@ -2,7 +2,7 @@
 
 This module is the one reader and writer of that shape. The release PR
 (``scripts/release_pr.py``) writes the release's notes into the unreleased section
-(``with_notes``, ADR 0142), releases it and merges the sections of a maintenance line; the
+(``with_notes``, ADR 0144), releases it and merges the sections of a maintenance line; the
 portal's release notes (``app.web.release_notes``) show the sections of the releases from
 before those notes. A release is ``## 0.6.0 (2026-11-14)`` (the date may be missing in old
 entries), and what merged after the last release is ``## Unreleased``. Any other ``##``
@@ -119,7 +119,7 @@ def release(text: str, version: str, released: str) -> str:
 
 
 def with_notes(text: str, notes: str) -> str:
-    """Return ``text`` with ``notes`` at the end of its unreleased section (ADR 0142).
+    """Return ``text`` with ``notes`` at the end of its unreleased section (ADR 0144).
 
     ``notes`` is the section body the release notes give (``app.domain.release_notes``);
     without notes the text stays as it is.

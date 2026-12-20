@@ -430,7 +430,7 @@ def test_the_page_offers_three_ways_in_and_a_start_command(dist: Path, locale: s
     assert "good+first+issue" in html
 
 
-# The release notes pages (ADR 0142).
+# The release notes pages (ADR 0144).
 
 NOTES = Library(
     (
@@ -495,7 +495,7 @@ def test_a_preview_from_a_sub_path_finds_its_assets_from_every_page(tmp_path: Pa
 
 
 def test_the_kinds_have_one_list() -> None:
-    """ADR 0142: the page's headings, both languages, are the kinds of the domain, in order."""
+    """ADR 0144: the page's headings, both languages, are the kinds of the domain, in order."""
     for locale in LOCALES:
         assert list(load_content(locale)["notes"]["labels"]["kinds"]) == [k.value for k in Kind]
 

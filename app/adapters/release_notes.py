@@ -1,4 +1,4 @@
-"""The release notes files on disk: ``docs/release-notes`` of a checkout or an image (ADR 0142).
+"""The release notes files on disk: ``docs/release-notes`` of a checkout or an image (ADR 0144).
 
 The folder holds one file per release (``X.Y.Z.toml``), the files of what is not released yet
 (``unreleased/*.toml``) and, in a built image, ``stamps.json``: per unreleased file the release

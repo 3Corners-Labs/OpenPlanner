@@ -53,7 +53,7 @@ portal-certs/
 site/dist/
 .claude/launch.json
 site/static/media/
-# ADR 0142: which candidate first carried each unreleased note; the build writes it for the image
+# ADR 0144: which candidate first carried each unreleased note; the build writes it for the image
 docs/release-notes/stamps.json
 
 # role-manuals skill: its build tooling is installed locally (npm ci), never committed

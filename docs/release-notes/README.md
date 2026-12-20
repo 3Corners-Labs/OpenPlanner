@@ -2,7 +2,7 @@
 
 What a reader gets to see of a release: on <https://openplanner.nl/release-notes/>, in the
 portal under *Help → Release notes*, in the text of the release on GitHub and in
-`CHANGELOG.md` (ADR 0142). This folder is their one source.
+`CHANGELOG.md` (ADR 0144). This folder is their one source.
 
 | Path | What |
 | --- | --- |

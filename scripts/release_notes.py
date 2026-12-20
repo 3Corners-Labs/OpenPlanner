@@ -1,10 +1,10 @@
-"""The release notes files: check them, find each note's candidate, announce a version (ADR 0142).
+"""The release notes files: check them, find each note's candidate, announce a version (ADR 0144).
 
 A note is written with the change that causes it, in ``docs/release-notes/unreleased/`` (its
 shape: ``app.domain.release_notes``). This script is what the workflows and the release run:
 
 - ``check [--base REF (--pull FILE | --title TITLE)]``: every file is readable; with a base
-  and a title also the rule of ADR 0142: a pull request that changes what an installation
+  and a title also the rule of ADR 0144: a pull request that changes what an installation
   does (``feat``, ``fix``, ``security``, ``perf``; not a dependency update, scope ``deps``)
   adds or changes a note, or says in its description ``Release note: none (reason)``.
   ``--pull`` is the pull request as GitHub's API gives it now (``title``, ``body``), so a
@@ -164,7 +164,7 @@ def _check(args: argparse.Namespace) -> None:
     raise NoteError(
         f"`{title}` changes what an installation does and has no release note: add a "
         f"file to {NOTES / UNRELEASED}/ (see {NOTES}/README.md), or write `Release note: none "
-        "(reason)` in the description (ADR 0142)"
+        "(reason)` in the description (ADR 0144)"
     )
 
 

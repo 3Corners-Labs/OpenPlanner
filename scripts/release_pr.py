@@ -11,7 +11,7 @@ number is here and tested in ``tests/scripts/test_release_pr.py``:
 - ``prepare --version X.Y.Z --body FILE [--base release/X.Y]``: sets the version in
   ``pyproject.toml`` and ``uv.lock``, the version and the date in ``publiccode.yml`` (ADR 0054),
   gathers the unreleased release notes into ``docs/release-notes/X.Y.Z.toml`` and writes them
-  into *Unreleased* in ``CHANGELOG.md`` (ADR 0142), moves *Unreleased* under
+  into *Unreleased* in ``CHANGELOG.md`` (ADR 0144), moves *Unreleased* under
   ``## X.Y.Z (date)``, takes over the released sections and the release notes files of every
   maintenance line on ``origin`` that ``main`` lacks, and writes the pull request body, the PR
   template filled in, to ``FILE``.
@@ -370,7 +370,7 @@ def _line_changelogs(target: Target) -> list[str]:
 
 
 def _take_line_notes(target: Target) -> None:
-    """Copy the release notes files of the lines' releases that ``main`` lacks (ADR 0142)."""
+    """Copy the release notes files of the lines' releases that ``main`` lacks (ADR 0144)."""
     folder = release_notes.NOTES.as_posix()
     for ref in _line_refs(target):
         for name in git("ls-tree", "--name-only", ref, f"{folder}/").splitlines():

@@ -325,7 +325,7 @@ ul, ol { padding: 0; margin: 0; }
 .release-list .tag { font-family: var(--font); margin: 0; }
 @media (max-width: 40rem) { .release-grid { grid-template-columns: 1fr; } }
 
-/* Release notes (ADR 0142): the versions beside the notes, newest first. */
+/* Release notes (ADR 0144): the versions beside the notes, newest first. */
 .notes__title { font-size: clamp(2rem, 4.4vw, 3rem); }
 .notes__layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 3rem; margin: 2.5rem 0; align-items: start; }
 .notes__toc { position: sticky; top: 6.5rem; max-height: calc(100vh - 8rem); overflow: auto; padding: .25rem; font-size: .95rem; }
