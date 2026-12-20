@@ -21,10 +21,9 @@
 #                      backup first), then checked; the rest is reported
 #      secrets/        secrets.env: the bootstrap keys, apart from .env (ADR 0042 §9); moved
 #                      there from .env once, generated when missing, never overwritten
-#                      config.env: with --configuration (ADR 0089 point 8) the login of the
-#                      package (OIDC_*), read by a one-off container of the pinned image before
-#                      .env is asked for; so step 4 then runs first, and the login questions
-#                      are left out. Compose reads it before .env, so .env wins.
+#                      config.env: the login (OIDC_*) that an earlier installer took from a
+#                      SQLite package (ADR 0089); no longer written (ADR 0099 step 5), still
+#                      read when it is there. Compose reads it before .env, so .env wins.
 #   3. proxy.env       with the HTTPS proxy (production and test by default, a lab with
 #                      --tls-domain; ADR 0064): TLS_DOMAIN and ACME_EMAIL, or with
 #                      --own-certificate the files in certs/; same rules; with --internal-ca
@@ -59,9 +58,8 @@
 #                      with --configuration: then the file is copied into web and applied
 #                      (every organisation, group, channel, provider and integration). A JSON
 #                      document (ADR 0099) is planned first and applied with the hash of that
-#                      plan; an old SQLite package (ADR 0089) is converted to a replacing
-#                      document and applied. A refusal (a rule, a right, another revision, a
-#                      wrong passphrase) stops the script
+#                      plan. A SQLite package (ADR 0089) is no longer read (ADR 0099 step 5).
+#                      A refusal (a rule, a right, a wrong passphrase) stops the script
 #   6. host updater    /usr/local/sbin, systemd units, /etc/openplanner/updater.env pointing at
 #                      this directory, a drop-in that opens only this directory under /home
 #
@@ -69,7 +67,7 @@
 # Non-interactive runs take every answer from environment variables of the same name as the
 # setting (PUBLIC_BASE_URL, TLS_DOMAIN, OIDC_CLIENT_SECRET, ...), and the configuration file's two
 # paths from OPENPLANNER_CONFIGURATION and OPENPLANNER_PASSPHRASE_FILE. A document needs the
-# passphrase only when it holds sealed secrets, a SQLite package always.
+# passphrase only when it holds sealed secrets.
 set -Eeuo pipefail
 
 DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
@@ -79,7 +77,8 @@ ENV_FILE=$DIR/.env
 PROXY_ENV=$DIR/proxy.env
 PIN_FILE=$DIR/.env.update
 SECRETS_FILE=$DIR/secrets/secrets.env
-# The login from a configuration package (ADR 0089 point 8); Compose reads it before .env.
+# The login an earlier installer took from a SQLite package (ADR 0089 point 8, no longer written);
+# Compose reads it before .env.
 CONFIG_ENV=$DIR/secrets/config.env
 # ADR 0125 step 2: the proxy reaches the bundled identity provider at its fixed address on the
 # edge network, never by the name idp, which this host's DNS could answer while the container is
@@ -93,8 +92,7 @@ BUNDLED_IDP_UPSTREAM=$BUNDLED_IDP_ADDRESS:$BUNDLED_IDP_PORT
 # the new ones (new_client_secrets, idp_client_secrets): a run that stops in between leaves it,
 # and the next run finishes the job with the same secrets instead of making a second pair.
 ROTATION_MARK=$DIR/secrets/keycloak-secrets.pending
-# Where the package or document is copied for the web container, and its name inside the container.
-PACKAGE_IN_WEB=/srv/data/configuration-package.sqlite
+# Where the document is copied for the web container, and its name inside the container.
 DOCUMENT_IN_WEB=/srv/data/configuration-document.json
 # The keys `python -m app.cli init` generates (app/adapters/bootstrap.py); a test keeps them equal.
 BOOTSTRAP_KEYS=(SETTINGS_ENCRYPTION_KEY MANAGEMENT_TOKEN_KEY SESSION_SECRET)
@@ -127,9 +125,9 @@ IDP=''
 TRUSTED_PROXIES='' TRUSTED_SET=0 # --trusted-proxies: the edge in front of the proxy (ADR 0129)
 PROXY_PROTOCOL='' PROXY_PROTOCOL_SET=0 # --proxy-protocol: layer-4 load balancers (ADR 0129 step 2b)
 CERTS_DIR=$DIR/certs
-# --configuration FILE --passphrase-file PATH (ADR 0089 point 8, ADR 0099); PACKAGE_DIR is the
-# readable copy made for the containers, removed on exit. CONFIG_KIND is what FILE is, found by
-# its content: sqlite (an ADR 0089 package) or document (JSON, ADR 0099).
+# --configuration FILE --passphrase-file PATH (ADR 0099); PACKAGE_DIR is the readable copy made
+# for the containers, removed on exit. CONFIG_KIND is what FILE is, found by its content:
+# document (JSON, ADR 0099); a SQLite package of ADR 0089 is refused (step 5).
 CONFIGURATION=${OPENPLANNER_CONFIGURATION:-} PASSPHRASE_FILE=${OPENPLANNER_PASSPHRASE_FILE:-} PACKAGE_DIR=''
 CONFIG_KIND=''
 OWN_CERT_FILE=/certs/fullchain.pem OWN_KEY_FILE=/certs/privkey.pem
@@ -214,9 +212,9 @@ parse_args() {
   REPOSITORY=${REPOSITORY:-$(value "$ENV_FILE" UPDATE_REPOSITORY)}
   REPOSITORY=${REPOSITORY:-3Corners-Labs/OpenPlanner}
   [[ $REPOSITORY =~ $REPOSITORY_RE ]] || die "--repository must be owner/name"
-  # ADR 0089 point 8: a package is read with its passphrase, which never travels on a command
-  # line (ps, shell history) or in this script's output; it comes from a file, like the CLI's.
-  # A JSON document (ADR 0099) needs one only when it holds sealed secrets.
+  # The passphrase never travels on a command line (ps, shell history) or in this script's
+  # output; it comes from a file, like the CLI's. A JSON document (ADR 0099) needs one only when
+  # it holds sealed secrets.
   [[ -z $CONFIGURATION && -n $PASSPHRASE_FILE ]] \
     && die "--configuration and --passphrase-file go together (or OPENPLANNER_CONFIGURATION and OPENPLANNER_PASSPHRASE_FILE)"
   [[ -z $CONFIGURATION ]] || [[ -f $CONFIGURATION && -r $CONFIGURATION ]] \
@@ -224,25 +222,24 @@ parse_args() {
   [[ -z $PASSPHRASE_FILE ]] || [[ -f $PASSPHRASE_FILE && -r $PASSPHRASE_FILE ]] \
     || die "cannot read the passphrase file $PASSPHRASE_FILE (its first line is the passphrase)"
   [[ -z $CONFIGURATION ]] || config_kind
-  if [[ $CONFIG_KIND == sqlite && -z $PASSPHRASE_FILE ]]; then
-    die "--configuration and --passphrase-file go together (a SQLite package is opened with its passphrase)"
-  fi
-  if [[ $CONFIG_KIND == document && -z $PASSPHRASE_FILE ]] && grep -q '"sealed"' "$CONFIGURATION"; then
+  if [[ -n $CONFIGURATION && -z $PASSPHRASE_FILE ]] && grep -q '"sealed"' "$CONFIGURATION"; then
     die "the configuration document holds sealed secrets: give --passphrase-file (its first line is the passphrase)"
   fi
 }
 
-# What --configuration names, by its content: a SQLite package starts with the SQLite header
-# (ADR 0089), a document is JSON, so its first character that is not white space is a brace.
+# What --configuration names, by its content: a document is JSON, so its first character that is
+# not white space is a brace. A SQLite package (ADR 0089, header "SQLite format 3") is refused
+# with the way out, since it is no longer read (ADR 0099 step 5).
 config_kind() {
   local start
   if [[ $(head -c 15 "$CONFIGURATION") == 'SQLite format 3' ]]; then
-    CONFIG_KIND=sqlite
-    return 0
+    die "$CONFIGURATION is a SQLite configuration package, which this release no longer reads (ADR 0099 step 5)" \
+      "  Convert it first: on an installation of release 0.6 apply it with 'config import', then 'config export' writes the document." \
+      "  Or start from a document: python -m app.cli config export PATH."
   fi
   start=$(head -c 4096 "$CONFIGURATION")
   [[ $start =~ ^[[:space:]]*\{ ]] \
-    || die "$CONFIGURATION is neither a configuration document (JSON) nor a SQLite configuration package"
+    || die "$CONFIGURATION is not a configuration document (JSON)"
   CONFIG_KIND=document
 }
 
@@ -528,12 +525,12 @@ new_env() {
   # Behind a proxy of your own, rate limits must see the visitor's address (ADR 0030 §6).
   ((TLS)) || [[ $MODE == lab ]] \
     || ask FORWARDED_ALLOW_IPS "Address of your reverse proxy, for X-Forwarded-For (empty: none)" '' optional
-  # The login: from the package's file when it holds one (ADR 0089 point 8), else asked.
+  # The login: from secrets/config.env when an earlier installer wrote one, else asked.
   if [[ $IDP == bundled ]]; then
     log "the login (OIDC_*) comes from the bundled identity provider (secrets/keycloak-app.env); not asked"
     OIDC_DISCOVERY_URL='' OIDC_CLIENT_ID='' OIDC_CLIENT_SECRET=''
   elif [[ -n $(value "$CONFIG_ENV" OIDC_DISCOVERY_URL) ]]; then
-    log "the login (OIDC_*) comes from the configuration package; not asked"
+    log "the login (OIDC_*) comes from secrets/config.env; not asked"
     OIDC_DISCOVERY_URL='' OIDC_CLIENT_ID='' OIDC_CLIENT_SECRET=''
   else
     ask OIDC_DISCOVERY_URL "OIDC discovery URL of the identity provider (empty: no admin portal)" "$oidc_default" optional
@@ -565,7 +562,7 @@ new_env() {
     [[ $IDP != bundled ]] || put ADMIN_MFA_REQUIRED true
     put PUBLIC_BASE_URL "$PUBLIC_BASE_URL"
     put FORWARDED_ALLOW_IPS "${FORWARDED_ALLOW_IPS:-}"
-    [[ -z $OIDC_DISCOVERY_URL ]] && [[ -f $CONFIG_ENV ]] && printf '# The login (OIDC_*): secrets/config.env, from the configuration package; a value here wins.\n'
+    [[ -z $OIDC_DISCOVERY_URL ]] && [[ -f $CONFIG_ENV ]] && printf '# The login (OIDC_*): secrets/config.env, from an earlier install; a value here wins.\n'
     put OIDC_DISCOVERY_URL "$OIDC_DISCOVERY_URL"
     [[ -z ${IDP_ISSUER:-} ]] || put OIDC_ISSUER "$IDP_ISSUER"
     put OIDC_CLIENT_ID "${OIDC_CLIENT_ID:-}"
@@ -700,22 +697,11 @@ check_env() {
   fi
 }
 
-# 2a. The configuration package (ADR 0089 point 8) ----------------------------------------------
+# 2a. The configuration document (ADR 0099) -----------------------------------------------------
 
-# The package is read by the application itself (the pinned image, so step 4 has run). The web
-# container runs as uid 10001 with a read-only filesystem, so it gets a copy it can read in a
-# directory of its own (a package without its passphrase holds no secret in clear text, ADR
-# 0089 point 3) and prints the login to standard output; the passphrase goes in on standard
-# input, never on the command line.
-package_copy() {
-  PACKAGE_DIR=$(mktemp -d "$DIR/.package.XXXXXX")
-  chmod 755 "$PACKAGE_DIR"
-  install -m 644 "$CONFIGURATION" "$PACKAGE_DIR/package.sqlite"
-  trap 'rm -rf "$PACKAGE_DIR" "$BUNDLE_STAGE"' EXIT
-}
-
-# The document goes into web from a readable copy too: `docker compose cp` keeps the owner and
-# the mode of the operator's file (a 600 document the web user cannot read otherwise).
+# The document goes into web from a readable copy: `docker compose cp` keeps the owner and the
+# mode of the operator's file (a 600 document the web user cannot read otherwise); the web
+# container runs as uid 10001 with a read-only filesystem.
 document_copy() {
   PACKAGE_DIR=$(mktemp -d "$DIR/.package.XXXXXX")
   chmod 755 "$PACKAGE_DIR"
@@ -723,57 +709,7 @@ document_copy() {
   trap 'rm -rf "$PACKAGE_DIR" "$BUNDLE_STAGE"' EXIT
 }
 
-package_env() {
-  local lines line key val
-  log "reading the login from the configuration package $CONFIGURATION"
-  if ! lines=$(compose run --rm --no-deps -T -v "$PACKAGE_DIR:/package:ro" web \
-    python -m app.cli config env /package/package.sqlite --passphrase-file /dev/stdin --out - \
-    <"$PASSPHRASE_FILE"); then
-    die "cannot read the configuration package:" "${lines:-  (no output; see docker compose logs)}"
-  fi
-  # Quoted as .env is (put), so Compose takes the values literally; checked before writing.
-  local content=''
-  while IFS= read -r line; do
-    [[ $line == *=* ]] || continue
-    key=${line%%=*} val=${line#*=}
-    [[ $val != *"'"* ]] || die "the package's $key contains a quote, which .env files cannot hold"
-    content+=$(put "$key" "$val")$'\n'
-  done <<<"$lines"
-  install -d -m 700 "$(dirname "$CONFIG_ENV")"
-  {
-    printf '# Written by scripts/install.sh from a configuration package (ADR 0089). Holds the\n'
-    printf '# login (OIDC_*): mode 600. Compose reads it before .env, so a value in .env wins.\n'
-    printf '%s' "$content"
-  } | write_private "$CONFIG_ENV"
-  if [[ -n $(value "$CONFIG_ENV" OIDC_DISCOVERY_URL) ]]; then
-    log "login written to $CONFIG_ENV"
-  else
-    log "the package holds no login; the identity provider is asked for (or taken from the environment)"
-  fi
-}
-
-# 5a. After health: the package into web, imported, the copy removed whatever the outcome.
-import_package() {
-  local report code=0
-  log "importing the configuration package"
-  compose cp "$PACKAGE_DIR/package.sqlite" "web:$PACKAGE_IN_WEB"
-  report=$(compose exec -T web python -m app.cli config import "$PACKAGE_IN_WEB" \
-    --passphrase-file /dev/stdin <"$PASSPHRASE_FILE") || code=$?
-  compose exec -T web rm -f "$PACKAGE_IN_WEB" || warn "could not remove $PACKAGE_IN_WEB from the web container"
-  if ((code)); then
-    case $report in
-      *configuration_package_version*) die "the configuration package was refused: it was exported from another version of OpenPlanner; export it again from an installation on this version" "  $report" ;;
-      *configuration_passphrase_wrong*) die "the configuration package was refused: wrong passphrase" ;;
-      *not_permitted* | *configuration_object_in_use* | *discovery_refused* | *integration_not_ready*)
-        die "the configuration package was refused by the rules of the configuration document it converts to (ADR 0099 point 14)" "  $report" ;;
-      *) die "the configuration package was refused (exit $code)" "${report:+  $report}" ;;
-    esac
-  fi
-  printf '%s\n' "$report" | sed 's/^/    /'
-  log "configuration imported; web and worker reload the settings within ten seconds"
-}
-
-# 5b. After health: a configuration document (ADR 0099) into web, planned, then applied with the
+# 2b. After health: a configuration document (ADR 0099) into web, planned, then applied with the
 # hash of that plan, the copy removed whatever the outcome. The passphrase, when the document
 # holds sealed secrets, goes in on standard input, never on the command line.
 document_cli() {
@@ -1357,25 +1293,14 @@ main() {
   parse_args "$@"
   ensure_packages
   preflight
-  if [[ $CONFIG_KIND == sqlite ]]; then
-    # The package is read by the pinned image, so the release comes first (ADR 0089 point 8).
-    # A document carries no login, so it needs none of this: the login is asked for as usual.
-    pin_release
-    package_copy
-    package_env
-    settings
-  else
-    settings
-    pin_release
-    [[ $CONFIG_KIND != document ]] || document_copy
-  fi
+  # A document carries no login: the login is asked for as usual.
+  settings
+  pin_release
+  [[ $CONFIG_KIND != document ]] || document_copy
   bundle_index_setting
   start
   publish_bundle_index
-  case $CONFIG_KIND in
-    sqlite) import_package ;;
-    document) apply_document ;;
-  esac
+  [[ $CONFIG_KIND != document ]] || apply_document
   if ((UPDATER)); then
     install_updater
   else

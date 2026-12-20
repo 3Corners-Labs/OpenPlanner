@@ -2960,51 +2960,35 @@ audit event (`configuration.export,secrets,plain`, with the outcome and never a 
 file as the secrets themselves: do not leave it in Downloads, a mailbox or git, and switch the
 setting off again when you are done.
 
-## Configuration package (ADR 0089)
+## The SQLite configuration package is gone (ADR 0089, ADR 0099 step 5)
 
-The SQLite package of ADR 0089 is **no longer written** (ADR 0099 step 4): export the
-configuration as a JSON document (*Configuration document* above; on the host
-`python -m app.cli config export --format json`). A package that already exists is still read
-for one release: it is opened with its passphrase, its secrets are sealed under this
-installation's key, and it is converted into a `replace` document of the platform that is
-planned and applied like any other (rights per change, the in-use rules, one write
-transaction, an audit event per change). On the host:
+The SQLite package of ADR 0089 is neither written (since ADR 0099 step 4) nor read (since step 5):
+the portal's import form, `PUT /api/agent/v1/configuration/package`, the host commands
+`config show`, `config env` and `config import`, and the installer's package route are removed. The
+configuration travels as a JSON document (*Configuration document* above). A package that still
+exists is converted once, on an installation of release 0.6:
 
 ```sh
 cd ~/openplanner
 printf '%s\n' 'the passphrase of the package' > secrets/package.passphrase
 chmod 600 secrets/package.passphrase
 docker compose --env-file .env.update cp ./config.sqlite web:/srv/data/config.sqlite
-docker compose --env-file .env.update exec web python -m app.cli config show /srv/data/config.sqlite --passphrase-file /dev/stdin < secrets/package.passphrase
 docker compose --env-file .env.update exec web python -m app.cli config import /srv/data/config.sqlite --passphrase-file /dev/stdin < secrets/package.passphrase
+docker compose --env-file .env.update exec web python -m app.cli config export /srv/data/config.json --passphrase-file /dev/stdin < secrets/package.passphrase
 ```
 
-`config env PACKAGE --passphrase-file PATH --out FILE` writes the package's `OIDC_*` variables
-(the login) as an env file, for a `.env` that is not yet filled in (`--out -` prints them,
-for the installer's one-off container). An import is no longer refused because the installation
-is in use; the document's own rules decide: what is in use (a group with bookings, an active
-closure, a shortfall acceptance, API access) is never deleted and refuses the whole import, and
-a package of another version of OpenPlanner is refused (use a document instead). Where it creates or moves an identity provider it needs the
-provider to answer its discovery address, because the issuer is
-fetched, not stored. Delete the package and the passphrase file when done: together they are
-every secret of the platform. Both commands are audited as `system:cli`.
+Then copy `config.json` out of the container and delete the package, the document's copy in the
+container and the passphrase file: together they are every secret of the platform. The package's
+login (`OIDC_*`) is not part of a document: the installer asks for the identity provider, or uses
+the bundled one. A host whose earlier installer wrote `secrets/config.env` keeps it: Compose and
+the installer still read it, and a value in `.env` wins.
 
-A new host does all of this in one go: `./scripts/install.sh --mode production
---configuration PACKAGE --passphrase-file PATH` (ADR 0089 point 8; `docs/install.md`,
-*Installing from a SQLite configuration package*). It writes the login to `secrets/config.env`,
-which Compose reads before `.env` (a value in `.env` wins), leaves the identity provider's
-questions out, and imports the package once web is healthy (converted to a replacing document
-and applied by the rules of the portal, ADR 0099 point 14). Running it again with the two
-options writes `config.env` again and imports again; a run without them leaves `config.env`
-as it is. Removing `config.env` and running the installer again asks the login questions as
-before.
-
-The same command installs from a JSON document: `./scripts/install.sh --mode production
+A new host installs from a document in one go: `./scripts/install.sh --mode production
 --configuration DOCUMENT.json` (add `--passphrase-file PATH` when it holds sealed secrets;
 `docs/install.md`, *Installing from a configuration document*). The installer plans it in the
 web container, prints the plan and its hash, and applies it with `--plan-hash` once web is
-healthy; a plan with a refusal stops it with nothing applied. A document carries no login, so
-the identity provider is asked for as usual.
+healthy; a plan with a refusal stops it with nothing applied. Given a SQLite package it stops at
+once, before anything is written.
 
 ## Guardrail drift (ADR 0109)
 

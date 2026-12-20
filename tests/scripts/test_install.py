@@ -280,6 +280,7 @@ def test_production_install_from_scratch(host: Host) -> None:
     result = host.run("--mode", "production", "--non-interactive", **PRODUCTION)
 
     assert result.returncode == 0, result.stderr
+    assert "grep:" not in result.stderr  # no configuration given: nothing is searched
     env = host.settings(".env")
     assert env["ENVIRONMENT"] == "prod"
     assert env["PUBLIC_BASE_URL"] == "https://afspraak.example.nl"
@@ -923,26 +924,28 @@ def test_the_channel_flag_is_gone(host: Host) -> None:
     assert not host.file(".env").exists()
 
 
-# A configuration package (ADR 0089 step 4): the login comes from the package, the rest after
-# the web container is healthy.
+# A configuration document (ADR 0099) with its passphrase file; the SQLite package of ADR 0089 is
+# no longer read (step 5). An earlier installer may have written secrets/config.env from one: it
+# is still read.
 
 
 CONFIG_ENV = "secrets/config.env"
+LEGACY_LOGIN = (
+    "OIDC_DISCOVERY_URL='https://idp.example.nl/.well-known/openid-configuration'\n"
+    "OIDC_CLIENT_ID='openplanner-admin'\n"
+    "OIDC_CLIENT_SECRET='secret-from-the-package'\n"
+    "OIDC_SCOPES='openid profile email'\n"
+)
 
 
 def _package(host: Host) -> dict[str, str]:
-    package = host.root / "openplanner-configuration-test.sqlite"
-    package.write_bytes(b"SQLite format 3\0a package")
-    package.chmod(0o600)
+    document = host.root / "openplanner-configuration-test.json"
+    document.write_text('{"format": "openplanner.config/v1"}')
+    document.chmod(0o600)
     passphrase = host.root / "passphrase"
     passphrase.write_text("a passphrase of sixteen chars\n")
     passphrase.chmod(0o600)
-    return {"--configuration": str(package), "--passphrase-file": str(passphrase)}
-
-
-def _with_package(host: Host, *args: str, **settings: str) -> subprocess.CompletedProcess[str]:
-    options = [item for pair in _package(host).items() for item in pair]
-    return host.run(*args, *options, "--non-interactive", **settings)
+    return {"--configuration": str(document), "--passphrase-file": str(passphrase)}
 
 
 HOST_SETTINGS = {k: v for k, v in PRODUCTION.items() if not k.startswith("OIDC_")}
@@ -952,12 +955,17 @@ WITHOUT_MAIL = {k: v for k, v in HOST_SETTINGS.items() if not k.startswith("SMTP
 
 def test_the_configuration_and_passphrase_options_go_together(host: Host) -> None:
     options = _package(host)
-    for option, path in options.items():
-        result = host.run("--mode", "production", option, path, "--non-interactive", **PRODUCTION)
-
-        assert result.returncode == 1
-        assert "--configuration and --passphrase-file go together" in result.stderr
-        assert not host.file(".env").exists()
+    alone = host.run(
+        "--mode",
+        "production",
+        "--passphrase-file",
+        options["--passphrase-file"],
+        "--non-interactive",
+        **PRODUCTION,
+    )
+    assert alone.returncode == 1
+    assert "--configuration and --passphrase-file go together" in alone.stderr
+    assert not host.file(".env").exists()
 
     missing = host.run(
         "--mode",
@@ -973,74 +981,32 @@ def test_the_configuration_and_passphrase_options_go_together(host: Host) -> Non
     assert "cannot read the passphrase file" in missing.stderr
 
 
-def test_the_package_answers_the_login_questions_and_is_imported_once_healthy(
-    host: Host,
-) -> None:
-    result = _with_package(host, "--mode", "production", **HOST_SETTINGS)
+def test_a_sqlite_package_is_refused_early_with_the_way_out(host: Host) -> None:
+    package = host.root / "openplanner-configuration-test.sqlite"
+    package.write_bytes(b"SQLite format 3\0a package")
+    package.chmod(0o600)
+    passphrase = _package(host)["--passphrase-file"]
 
-    assert result.returncode == 0, result.stderr
-    # The login values from the package, in their own file, quoted as the installer quotes.
-    assert mode(host.file(CONFIG_ENV)) == 0o600
-    assert host.settings(CONFIG_ENV) == {
-        "OIDC_DISCOVERY_URL": "https://idp.example.nl/.well-known/openid-configuration",
-        "OIDC_CLIENT_ID": "openplanner-admin",
-        "OIDC_CLIENT_SECRET": "secret-from-the-package",
-        "OIDC_SCOPES": "openid profile email",
-    }
-    env = host.settings(".env")
-    assert not {key for key in env if key.startswith("OIDC_")}
-    assert env["PUBLIC_BASE_URL"] == "https://afspraak.example.nl"
-    commands = host.commands()
-    # The package is read by a one-off container before .env exists; the passphrase never on
-    # the command line, the package copy readable by the container's user and removed again.
-    env_read = next(c for c in commands if "app.cli config env" in c)
-    assert "run --rm --no-deps -T" in env_read
-    assert "--passphrase-file /dev/stdin" in env_read
-    assert "a passphrase of sixteen chars" not in " ".join(commands)
-    assert not list(host.checkout.glob(".package.*"))
-    # The import waits for health and uses a copy inside the container.
-    assert host.after_start("app.cli config import")
-    assert any(c.endswith("web:/srv/data/configuration-package.sqlite") for c in commands)
-    assert host.ran("exec -T web rm -f /srv/data/configuration-package.sqlite")
-    assert "organisations       2" in result.stdout
-    assert "secret-from-the-package" not in result.stdout + result.stderr
-
-
-def test_a_refused_import_stops_the_installation_with_a_clear_error(host: Host) -> None:
-    host.given("fail", "config-import\n")
-
-    result = _with_package(host, "--mode", "production", **HOST_SETTINGS)
+    result = host.run(
+        "--mode",
+        "production",
+        "--configuration",
+        str(package),
+        "--passphrase-file",
+        passphrase,
+        "--non-interactive",
+        **PRODUCTION,
+    )
 
     assert result.returncode == 1
-    assert "configuration_object_in_use" in result.stderr
-    assert "converts to" in result.stderr
-    assert host.ran("exec -T web rm -f /srv/data/configuration-package.sqlite")
-    assert not host.ran("openplanner-updater.timer")
-
-
-def test_a_package_without_a_login_leaves_the_questions_to_the_environment(host: Host) -> None:
-    host.given("config-env", "")
-
-    result = _with_package(host, "--mode", "production", **PRODUCTION)
-
-    assert result.returncode == 0, result.stderr
-    assert host.settings(CONFIG_ENV) == {}
-    assert host.settings(".env")["OIDC_CLIENT_SECRET"] == "client-secret-from-the-idp"
-
-
-def test_a_wrong_passphrase_stops_before_anything_is_written(host: Host) -> None:
-    host.given("fail", "config-env\n")
-
-    result = _with_package(host, "--mode", "production", **HOST_SETTINGS)
-
-    assert result.returncode == 1
-    assert "configuration_passphrase_wrong" in result.stderr
-    assert not host.file(CONFIG_ENV).exists()
+    assert "no longer reads" in result.stderr
+    assert "config import" in result.stderr  # the way out: release 0.6 converts it
     assert not host.file(".env").exists()
+    assert not host.ran("app.cli config")
     assert not host.ran(" up -d")
 
 
-def test_non_interactive_runs_take_the_package_from_the_environment(host: Host) -> None:
+def test_non_interactive_runs_take_the_document_from_the_environment(host: Host) -> None:
     options = _package(host)
 
     result = host.run(
@@ -1049,23 +1015,28 @@ def test_non_interactive_runs_take_the_package_from_the_environment(host: Host) 
         "--non-interactive",
         OPENPLANNER_CONFIGURATION=options["--configuration"],
         OPENPLANNER_PASSPHRASE_FILE=options["--passphrase-file"],
-        **HOST_SETTINGS,
+        **PRODUCTION,
     )
 
     assert result.returncode == 0, result.stderr
-    assert host.settings(CONFIG_ENV)["OIDC_CLIENT_SECRET"] == "secret-from-the-package"
-    assert host.ran("app.cli config import")
+    assert host.ran("app.cli config apply")
+    assert not host.file(CONFIG_ENV).exists()
 
 
-def test_the_login_in_config_env_satisfies_the_production_checks(host: Host) -> None:
-    # A rerun without the package: .env has no OIDC_*, config.env has them; nothing to report.
-    assert _with_package(host, "--mode", "production", **HOST_SETTINGS).returncode == 0
-    (host.fakes / "calls.jsonl").unlink()
+def test_the_login_in_an_old_config_env_still_satisfies_the_production_checks(
+    host: Host,
+) -> None:
+    # An earlier installer took the login from a package: .env has no OIDC_*, config.env has them.
+    config_env = host.file(CONFIG_ENV)
+    config_env.parent.mkdir(parents=True, exist_ok=True)
+    config_env.write_text(LEGACY_LOGIN)
+    config_env.chmod(0o600)
 
-    result = host.run("--non-interactive")
+    result = host.run("--mode", "production", "--non-interactive", **HOST_SETTINGS)
 
     assert result.returncode == 0, result.stderr
     assert not host.ran("app.cli config")
+    assert not {key for key in host.settings(".env") if key.startswith("OIDC_")}
     assert host.settings(CONFIG_ENV)["OIDC_CLIENT_SECRET"] == "secret-from-the-package"
 
     # An explicit .env still wins: the check follows it and reports what is missing there.
@@ -1738,11 +1709,11 @@ def test_a_wrong_passphrase_for_a_document_is_named(host: Host) -> None:
     assert not host.ran("app.cli config apply")
 
 
-def test_a_file_that_is_neither_a_document_nor_a_package_is_refused_early(host: Host) -> None:
+def test_a_file_that_is_not_a_document_is_refused_early(host: Host) -> None:
     result = _install_document(host, "not a configuration\n")
 
     assert result.returncode == 1
-    assert "neither a configuration document" in result.stderr
+    assert "is not a configuration document" in result.stderr
     assert not host.file(".env").exists()
 
 
