@@ -588,7 +588,7 @@ rapportage, diensten en flows en de webhookpoort staan er nog niet op (R-11).
 | Platform | B13 | Opslag | SQLite in WAL-modus op één volume, Alembic-migraties (alleen `web` migreert), secrets AES-256-GCM verzegeld en alleen-schrijven, sleutelrotatie zonder verlies, configuratie als JSON-document | gebouwd; configuratiedocument deels (ADR 0099) |
 | Platform | B14 | Taal en huisstijl | Nederlands standaard, Engels verplicht; taalkeuze via `?lang=`, cookie, browser, organisatie; teksten per organisatie en dienst; huisstijl per organisatie via tokens met contrastcontrole | gebouwd |
 | Platform | B15 | Rand en beveiliging | Caddy met automatisch vernieuwde certificaten of eigen certificaat, strikte responsheaders, CSRF via Fetch Metadata, rate limits, honeypot, uitgaande bewaker, één poort voor inkomende webhooks | gebouwd; webhookpoort deels (ADR 0124); proxy als beveiligingsschil deels (ADR 0126, 0129) |
-| Platform | B16 | Updates en levering | Ondertekende images met SBOM, releasekandidaten, versiekeuze in het portaal, host-updater met back-up en terugdraaien, configuratiedocument, onderhoudslijnen | gebouwd; onderdelen deels (ADR 0067, 0089, 0116), updates op Kubernetes niet (ADR 0114) |
+| Platform | B16 | Updates en levering | Ondertekende images met SBOM, releasekandidaten, versiekeuze in het portaal, host-updater met back-up en terugdraaien, configuratiedocument, onderhoudslijnen | gebouwd; onderdelen deels (ADR 0089, 0116), updates op Kubernetes niet (ADR 0114) |
 | Platform | (geen nummer) | Logging en health | JSON-regels in één eventschema, PII-masker, trace-id per verzoek en taak, logbestemmingen, `/healthz`, `/readyz`, heartbeat van de worker | gebouwd |
 
 ### 5.2 Niveau 2: lagen en pakketten
@@ -1498,8 +1498,9 @@ klasse A en B alleen in de omgeving.
 Niet gelezen worden een UPN-claim, groepen uit een directory en het access token. De scopes zijn
 `openid profile email` (`OIDC_SCOPES`, A).
 
-**Rol en bereik.** `OIDC_CLAIM_MODE` (B) kiest waar rechten vandaan komen: `legacy` (de drie
-claims hierboven, standaard), `shadow` (vergelijkt beide en meldt verschillen) of `entitlements`.
+**Rol en bereik.** `OIDC_CLAIM_MODE` (B) kiest waar rechten vandaan komen: `entitlements` (één claim,
+standaard sinds ADR 0049 stap 4d), `shadow` (de drie claims hierboven beslissen, beide worden
+vergeleken en verschillen gemeld) of `legacy` (de drie claims, de terugval).
 Een provider van een organisatie werkt altijd in de entitlementmodus en alleen binnen die
 organisatie. Een entitlement heeft de vorm `<voorvoegsel>:<rol>[:<organisatie>[/<dienst>]]`. De
 organisatie en de dienst zijn de sleutels aan de kant van de IdP (`idp_key`), die beginnen als
@@ -1883,6 +1884,7 @@ release is sinds ADR 0128 optioneel en af en toe; geen release wacht erop.
 
 De stand volgt `docs/adr-status.md` in de stand van rc.27 van 0.7.0. "Deels" betekent dat ten minste
 één stap van het besluit nog niet in de code staat; het overzicht zegt welke.
+ADR 0067 is sinds 20 december 2026 gebouwd: de laatste stap, de controle op de testhost, is gedaan.
 
 | Thema | Besluiten | Stand in rc.27 van 0.7.0 |
 |---|---|---|
@@ -1895,7 +1897,7 @@ De stand volgt `docs/adr-status.md` in de stand van rc.27 van 0.7.0. "Deels" bet
 | Identiteit | 0013 OIDC, 0046 medewerkersdirectory en SCIM, 0049 claim, 0083 provider per organisatie, 0090 meegeleverde provider, 0095 medewerkers in de provider, 0097 issuer, 0098 serversessies, 0100 tweede factor, 0106 standaard meegeleverd | deels: 0046, 0049, 0090, 0095, 0100, 0106; de rest gebouwd |
 | Privacy en beveiliging | 0008 secrets, 0023 machine-API, 0053 securityevents, 0091 versleutelde hops, 0092 uploads, 0094 cryptografie-inventaris, 0102 retentie, 0125 hops naar de meegeleverde provider, 0126 de route van de provider alleen voor het inloggen, 0129 de proxy als beveiligingsschil | deels: 0008, 0091, 0125 (stap 1 en 2 gebouwd, stap 3 volgt), 0126 (stap 1 gebouwd; stap 2 is de uitrol op de testhost), 0129 (stap 1, 2a, 2b en 3 gebouwd: de instellingen van de proxy op het subtabblad *Proxy*, het PROXY-protocol en de logregels van de proxy via OpenPlanner; stap 4 en 5 gepland); de rest gebouwd |
 | Logging en rapportage | 0031 audit per niveau, 0034 events naar logplatform, 0040 schema en opslag, 0085 logbestemmingen, 0103 zelfbeschrijvende regels, 0117 rapportage zonder persoonsgegevens | deels: 0103, 0117; de rest gebouwd |
-| Levering en beheer | 0006 ondertekening, 0029 updates, 0030 HTTPS, 0048 live voortgang, 0050 installer, 0052 releases, 0059 kandidaten, 0064 HTTPS standaard, 0067 versiebeheer, 0070 certificaatbron, 0079 release als workflow, 0086 publiek adres, 0089 configuratiepakket, 0099 configuratie als JSON, 0108 publieke images, 0112 interne CA, 0114 Kubernetes, 0116 één editie en geteste upgradepaden | deels: 0067, 0089, 0099, 0114, 0116; de rest gebouwd |
+| Levering en beheer | 0006 ondertekening, 0029 updates, 0030 HTTPS, 0048 live voortgang, 0050 installer, 0052 releases, 0059 kandidaten, 0064 HTTPS standaard, 0067 versiebeheer, 0070 certificaatbron, 0079 release als workflow, 0086 publiek adres, 0089 configuratiepakket, 0099 configuratie als JSON, 0108 publieke images, 0112 interne CA, 0114 Kubernetes, 0116 één editie en geteste upgradepaden | deels: 0089, 0099, 0114, 0116; de rest gebouwd |
 | Schaal | 0036 schaalgrenzen en naden | niet gebouwd (de triggers zijn beleid) |
 | Website | 0087, 0110, 0111, 0113 | deels; 0111 deels vervangen door 0113 |
 

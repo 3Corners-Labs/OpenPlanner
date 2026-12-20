@@ -10,7 +10,9 @@
 #   scripts/secret-store-test.sh check      check a running store
 #   scripts/secret-store-test.sh down       remove the project and its volumes
 #
-# Environment: SECRET_STORE_PORT (host port on the loopback, default 18200), KEEP=1 (do not remove
+# Environment: SECRET_STORE_PORT (host port on the loopback, default 18200), DOCKER_WAIT_SECONDS
+# (how long `docker info` may take before the run is skipped, default 60: Docker Desktop can need
+# 20 s and more), KEEP=1 (do not remove
 # after the default run). The project name is fixed, so a sibling stack of this checkout is never
 # touched: `down` removes only this one. The store also has a fixed network and a fixed port, so
 # two runs cannot share a host: `all` and `up` refuse to start while the project still has a
@@ -20,6 +22,7 @@ set -eu
 
 cd "$(dirname "$0")/.."
 PORT=${SECRET_STORE_PORT:-18200}
+DOCKER_WAIT_SECONDS=${DOCKER_WAIT_SECONDS:-60}
 COMPOSE_PROJECT_NAME=openplanner-secret-store-test
 export COMPOSE_PROJECT_NAME SECRET_STORE_PORT="$PORT"
 URL="https://127.0.0.1:$PORT"
@@ -44,7 +47,7 @@ require_docker() {
 	command -v docker >/dev/null 2>&1 || skip "docker is not installed"
 	command -v curl >/dev/null 2>&1 || skip "curl is not installed"
 	if command -v timeout >/dev/null 2>&1; then
-		timeout 20 docker info >/dev/null 2>&1 || skip "the Docker daemon does not answer"
+		timeout "$DOCKER_WAIT_SECONDS" docker info >/dev/null 2>&1 || skip "the Docker daemon does not answer"
 	else
 		docker info >/dev/null 2>&1 || skip "the Docker daemon does not answer"
 	fi
@@ -65,7 +68,12 @@ refuse_a_second_run() {
 }
 
 start() {
-	compose build secret-store-tls >/dev/null
+	# Quiet when it works; the whole build output when it does not.
+	if ! build_log=$(compose build secret-store-tls 2>&1); then
+		printf '%s\n' "$build_log" >&2
+		echo "secret-store-test: the image build failed (output above)" >&2
+		exit 1
+	fi
 	compose run --rm -T secret-store-seed
 }
 

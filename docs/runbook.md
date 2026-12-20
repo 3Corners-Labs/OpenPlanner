@@ -905,9 +905,9 @@ It prints the mode, every grant and every refused value with its reason.
 
 **Switching over.** `OIDC_CLAIM_MODE` (environment, restart `web`):
 
-1. `legacy` (default): the three claims decide. A login whose claims are ambiguous (two roles
-   of one reach while that reach's claim names more than one organisation or group) is
-   refused with `ambiguous_claims` and audited: that combination handed out rights nobody gave.
+1. `legacy` (the rollback, and the default before ADR 0049 step 4d): the three claims decide.
+   A login whose claims are ambiguous (two roles of one reach while that reach's claim names
+   more than one organisation or group) is refused with `ambiguous_claims` and audited: that combination handed out rights nobody gave.
    Before the first release with this check, look for such admins in PingFederate and either
    give them entitlements or split their roles.
 2. `shadow`: the three claims still decide; every login also parses the entitlement claim and
@@ -915,7 +915,15 @@ It prints the mode, every grant and every refused value with its reason.
    working week; no mismatch means PingFederate is right. System status shows the count of the
    last `idp_mapping_refused_window_days` (default 30), so you need not read the audit log to see
    whether it is zero.
-3. `entitlements`: only the entitlement claim decides. Rollback: set `legacy` and restart.
+3. `entitlements` (the default since step 4d): only the entitlement claim decides. An
+   installation whose identity provider does not send the entitlement claim yet **cannot log in
+   to the admin portal after the update** until the IdP team has the claim in place: set
+   `OIDC_CLAIM_MODE=legacy` in `.env` before updating, move to `shadow` once the claim is
+   sent, and to `entitlements` when `shadow` has run clean for a full working week. The
+   bundled Keycloak sends the claim when its realm was imported from a template with the
+   `openplanner_entitlements` mapper and the user has the `entitlements` attribute (Keycloak
+   imports the realm once); check a user with `oidc-check --claims`. Rollback: set `legacy`
+   and restart. `legacy` and `shadow` go away in a later release.
 
 The prefix (`OIDC_ENTITLEMENT_PREFIX`, default `openplanner`) separates installations that
 share one PingFederate: give acceptance `openplanner-acc`, and production values never work
@@ -1217,8 +1225,16 @@ docker compose --env-file .env.update exec -T idp-db pg_dump -U keycloak keycloa
 Restore into an empty `idp-db`: stop `idp`, `gunzip -c idp-<date>.sql.gz | docker compose
 --env-file .env.update exec -T idp-db psql -U keycloak keycloak`, start `idp`. The dump holds
 accounts and password hashes: keep it on the host's backup volume, never copy it off. The
-updater's own rollback copy covers the application's database only; the Keycloak dump is taken
-by you (a nightly job on the host) until the updater does it (ADR 0106 step 5c).
+updater takes this dump itself with every update and restore (ADR 0106 step 5c): it lies next to
+the application's rollback copy in `data/backups` as `request-<id>.sql.gz` (mode 600, deleted
+after 24 hours, counted with it on System status), and a rollback puts both back, stopping
+`idp` while it does. If the dump cannot be taken the update stops before anything changes
+(`backup_failed`); if the provider cannot be put back the rollback ends as `restore_failed` with
+maintenance on, and you restore by hand as above. A running version from before this step
+cannot keep the dump: the updater's log then says *this version cannot keep the identity
+provider's dump*, and that one update has no copy of the provider's accounts, so take the dump
+above first. For disaster recovery the nightly dump on the host stays your job: the rollback copy
+lives a day.
 
 **Data.** The named volume `idp-data` holds the staff accounts and their password hashes:
 back it up with the database volume, and treat it as personal data (`docs/dataflow.md`).
