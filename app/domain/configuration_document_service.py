@@ -19,7 +19,6 @@ from typing import Protocol
 from app.domain.admin import AdminService
 from app.domain.audit import AuditEvent, Outcome
 from app.domain.authorization import Permission, Principal, Target, decide
-from app.domain.call_client import embedded_blocker
 from app.domain.configuration_changes import (
     Change,
     ChangeAction,
@@ -37,7 +36,7 @@ from app.domain.configuration_values import Json, Sealed
 from app.domain.configuration_visibility import visible_to
 from app.domain.contact_center_dispatch import ContactCenterAvailable
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.guest_access import NO_GUEST_CHECK, GuestCheck, GuestCheckOf
+from app.domain.guest_access import NO_GUEST_CHECK, GuestCheckOf
 from app.domain.ports import Clock, UnitOfWork
 from app.domain.scheduling import DispatchKind, JoinClient
 
@@ -130,6 +129,44 @@ class ApplyResult:
     def applied(self) -> bool:
         """Whether the plan was written."""
         return self.version is not None
+
+
+@dataclass(frozen=True)
+class _OutsideRule:
+    """A rule of ``ConfigurationDocumentService._outside``: read once per organisation of a plan.
+
+    Attributes:
+        applies: Whether a group's change is one the rule looks at.
+        allows: Whether the organisation (by id; ``None`` when not stored yet) allows it.
+        code: The refusal's code.
+        field: The field the refusal names.
+    """
+
+    applies: Callable[[Change], bool]
+    allows: Callable[[int | None], Awaitable[bool]]
+    code: ErrorCode
+    field: str
+
+
+def _switches_to_contact_center(change: Change) -> bool:
+    """Whether a group's change switches it to the contact center; a new group needs nothing."""
+    return (
+        change.action is ChangeAction.UPDATE
+        and "dispatch_kind" in change.fields
+        and change.values.get("dispatch_kind") == DispatchKind.CONTACT_CENTER.value
+    )
+
+
+def _chooses_embedded(change: Change) -> bool:
+    """Whether a group's change chooses ``embedded`` afresh.
+
+    A change names only the fields it writes (all given ones on create), so a group that
+    already holds ``embedded`` is no new choice.
+    """
+    return (
+        "join_client" in change.fields
+        and change.values.get("join_client") == JoinClient.EMBEDDED.value
+    )
 
 
 class ConfigurationDocumentService:
@@ -478,82 +515,75 @@ class ConfigurationDocumentService:
         return issuers, (*plan.refusals, *refusals) if refusals else ()
 
     async def _outside(self, plan: Plan) -> Plan:
-        """Run the rules that read beyond the snapshot: the contact center, the guest check."""
-        return await self._guest_checked(await self._connected(plan))
+        """Refuse what the rules that read beyond the snapshot refuse, the settings form's own.
 
-    async def _guest_checked(self, plan: Plan) -> Plan:
-        """Refuse a plan that newly sets a group to ``embedded`` without a guest minted for it.
-
-        The check that counts is the one of the Service App that mints the guests of the group's
-        organisation (``GuestCheckOf``), read once per organisation of the plan, before the write
-        lock, as ``_connected`` reads. A group that already holds ``embedded`` is no new choice:
-        its change does not name ``join_client``. The platform switch is refused in the plan
-        itself (``configuration_v1_group``), so only the guest check can refuse here.
+        A group switched to the contact center needs one reachable (ADR 0043 point 1); a group
+        newly set to ``embedded`` needs a guest minted by the Service App check that counts for
+        its organisation (ADR 0123 point 17, ADR 0131 point 4; the platform switch is refused in
+        the plan itself, ``configuration_v1_group``). Each answer is read once per organisation
+        of the plan, and the organisation's id once for all of them, before the write lock, as
+        the issuer fetch is: a check that changes in between is seen by the next document. An
+        organisation the document creates (no id yet) has no contact center and no connection of
+        its own, so the installation's guest check counts for it.
         """
         if not plan.ok:
             return plan
-        found: dict[str | None, GuestCheck] = {}
+        ids: dict[str, int | None] = {}
         refusals: list[Refusal] = []
-        for change in plan.changes:
-            if not (
-                change.kind == GROUP_KIND
-                and "join_client" in change.fields
-                and change.values.get("join_client") == JoinClient.EMBEDDED.value
-            ):
-                continue
-            if change.organisation not in found:
-                found[change.organisation] = await self._guest_check_of(change.organisation)
-            # The plan stands, so the switch is on: the plan refuses a new embedded without it.
-            blocker = embedded_blocker(
-                platform_enabled=True, guest_check=found[change.organisation]
-            )
-            if blocker is not None:
-                refusals.append(
-                    Refusal(change.path, ErrorCode.INVALID_CONFIGURATION, "join_client")
-                )
+        for rule in self._outside_rules():
+            answers: dict[str, bool] = {}
+            for change in plan.changes:
+                slug = change.organisation
+                if change.kind != GROUP_KIND or slug is None or not rule.applies(change):
+                    continue
+                if slug not in answers:
+                    if slug not in ids:
+                        ids[slug] = await self._organisation_id(slug)
+                    answers[slug] = await rule.allows(ids[slug])
+                if not answers[slug]:
+                    refusals.append(Refusal(change.path, rule.code, rule.field))
         return replace(plan, refusals=tuple(refusals)) if refusals else plan
 
-    async def _guest_check_of(self, organisation: str | None) -> GuestCheck:
-        """Return the check that counts for an organisation by slug; one not stored has none."""
-        if self._guest_check is None:
-            return NO_GUEST_CHECK
-        organisation_id = None
-        if organisation is not None:
-            async with self._uow.read() as tx:
-                stored = await tx.get_organisation(organisation)
-            organisation_id = stored.id if stored is not None else None
-        return await self._guest_check(organisation_id)
-
-    async def _connected(self, plan: Plan) -> Plan:
-        """Refuse a plan that switches a group to a contact center where none is reachable.
-
-        The group's settings form refuses the same switch (ADR 0043 point 1). Only a switch counts:
-        a group that stays on the contact center, or is created with the default, needs nothing.
-        The answer is read once per plan, before the write lock, as the issuer fetch is.
-        """
+    def _outside_rules(self) -> list[_OutsideRule]:
+        """Return the rules ``_outside`` runs; the contact center's only with its answer."""
+        rules: list[_OutsideRule] = []
         available = self._contact_center_available
-        if available is None or not plan.ok:
-            return plan
-        reachable: dict[str, bool] = {}
-        refusals: list[Refusal] = []
-        for change in plan.changes:
-            if not (
-                change.kind == GROUP_KIND
-                and change.action is ChangeAction.UPDATE
-                and change.organisation is not None
-                and "dispatch_kind" in change.fields
-                and change.values.get("dispatch_kind") == DispatchKind.CONTACT_CENTER.value
-            ):
-                continue
-            if change.organisation not in reachable:
-                async with self._uow.read() as tx:
-                    found = await tx.get_organisation(change.organisation)
-                reachable[change.organisation] = found is not None and await available(found.id)
-            if not reachable[change.organisation]:
-                refusals.append(
-                    Refusal(change.path, ErrorCode.CONTACT_CENTER_UNAVAILABLE, "dispatch_kind")
+        if available is not None:
+
+            async def reachable(organisation_id: int | None) -> bool:
+                return organisation_id is not None and await available(organisation_id)
+
+            rules.append(
+                _OutsideRule(
+                    _switches_to_contact_center,
+                    reachable,
+                    ErrorCode.CONTACT_CENTER_UNAVAILABLE,
+                    "dispatch_kind",
                 )
-        return replace(plan, refusals=tuple(refusals)) if refusals else plan
+            )
+        rules.append(
+            _OutsideRule(
+                _chooses_embedded,
+                self._guest_minted,
+                ErrorCode.INVALID_CONFIGURATION,
+                "join_client",
+            )
+        )
+        return rules
+
+    async def _organisation_id(self, slug: str) -> int | None:
+        """Return the id of the organisation ``slug``; ``None`` when it is not stored yet."""
+        async with self._uow.read() as tx:
+            found = await tx.get_organisation(slug)
+        return found.id if found is not None else None
+
+    async def _guest_minted(self, organisation_id: int | None) -> bool:
+        """Return whether the check that counts for the organisation minted a guest.
+
+        Without a reader nothing did (``NO_GUEST_CHECK``), so no document sets ``embedded``.
+        """
+        check = await self._guest_check(organisation_id) if self._guest_check else NO_GUEST_CHECK
+        return check.passed
 
     async def _refused(self, actor: Actor, document: Document, plan: Plan) -> ApplyResult:
         """Audit a refused apply and return its plan; a plan with too many changes raises.

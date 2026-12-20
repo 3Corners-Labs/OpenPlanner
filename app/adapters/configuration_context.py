@@ -69,8 +69,8 @@ def document_service(
     settings: Callable[[], Settings],
     discovery: DiscoveryFetcher,
     locked: Callable[[], frozenset[str]] = locked_settings,
+    guest_check: GuestCheckOf,
     contact_center_available: ContactCenterAvailable | None = None,
-    guest_check: GuestCheckOf | None = None,
 ) -> ConfigurationDocumentService:
     """Build the service that exports, plans and applies configuration documents (ADR 0099).
 
@@ -89,8 +89,7 @@ def document_service(
             (ADR 0043 point 1); the portal and the machine API pass it, the host command has no
             integrations and leaves the check out.
         guest_check: The Service App check that counts for an organisation's guests (ADR 0123
-            point 17; ``GuestChecks.of``). The portal and the host command both pass it; without
-            it no document may newly choose ``embedded``.
+            point 17; ``GuestChecks.of``), which the portal and the host command both read.
     """
     return ConfigurationDocumentService(
         uow,

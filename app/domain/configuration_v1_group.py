@@ -338,29 +338,19 @@ def _check_embedded(group: Group, current: Mapping[str, Value] | None, ctx: Rule
     Choosing ``embedded`` needs the platform switch on (ADR 0123 point 18) and a guest token minted
     by the Service App check that counts for the group's organisation (point 17). The switch is
     checked here; the guest check is read per organisation by the service once the plan stands
-    (``ConfigurationDocumentService``), as the form reads it. Keeping ``embedded`` needs neither,
-    so a document that repeats a group's stored value is accepted as it is. A document may not
-    turn the switch on and choose ``embedded`` in one go: the switch is audited and the check runs
-    after it, so each is its own step.
+    (``ConfigurationDocumentService._outside``), as the form reads it. Keeping ``embedded`` needs
+    neither, so a document that repeats a group's stored value is accepted as it is. A document
+    may not turn the switch on and choose ``embedded`` in one go: the switch is audited and the
+    check runs after it, so each is its own step.
 
     Raises:
         DomainError: ``invalid_configuration`` naming ``join_client``.
     """
-    if _newly_embedded(group.join_client.value, current) and (
-        ctx.settings.get("embedded_call_enabled") is not True
-    ):
-        raise invalid("join_client")
-
-
-def _newly_embedded(join_client: Value, current: Mapping[str, Value] | None) -> bool:
-    """Whether a group chooses ``embedded`` afresh: it asks for it and does not hold it yet.
-
-    ``current`` is the group as it is stored (``None`` for a new group). The one test of the
-    package's two checks of that choice: the platform switch here and the guest check in the
-    service.
-    """
     already = current is not None and current.get("join_client") == JoinClient.EMBEDDED.value
-    return join_client == JoinClient.EMBEDDED.value and not already
+    if group.join_client is not JoinClient.EMBEDDED or already:
+        return
+    if ctx.settings.get("embedded_call_enabled") is not True:
+        raise invalid("join_client")
 
 
 def _check_group(

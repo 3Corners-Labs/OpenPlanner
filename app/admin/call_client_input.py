@@ -62,14 +62,15 @@ BLOCKER_MESSAGES: dict[EmbeddedBlocker, str] = {
 """The plain sentence of each reason ``embedded`` is refused. The platform switch's is kept for
 completeness: the form does not offer ``embedded`` while the switch is off, so only the
 configuration package reaches that reason (``EmbeddedBlocker.PLATFORM_SWITCH``)."""
-UNCHECKED_HINTS: dict[tuple[bool, bool], str] = {
-    (False, False): "admin.field.join_client_embedded_unchecked",
-    (True, False): "admin.field.join_client_embedded_held_unchecked",
-    (False, True): "admin.field.join_client_embedded_own_unchecked",
-    (True, True): "admin.field.join_client_embedded_own_held_unchecked",
+UNCHECKED_HINTS: dict[tuple[bool, EmbeddedBlocker], str] = {
+    (False, EmbeddedBlocker.GUEST_CHECK): "admin.field.join_client_embedded_unchecked",
+    (True, EmbeddedBlocker.GUEST_CHECK): "admin.field.join_client_embedded_held_unchecked",
+    (False, EmbeddedBlocker.OWN_GUEST_CHECK): "admin.field.join_client_embedded_own_unchecked",
+    (True, EmbeddedBlocker.OWN_GUEST_CHECK): "admin.field.join_client_embedded_own_held_unchecked",
 }
-"""The note on the client's select while the check that counts minted no guest, by (the group
-holds ``embedded``, the check is the organisation's own): each names the page where it runs."""
+"""The note on the client's select while the switch is on and the check that counts minted no
+guest, by whether the group holds ``embedded`` and the reason: each names the page where that
+check runs."""
 
 
 @dataclass(frozen=True)
@@ -139,10 +140,12 @@ def with_call_client_fields(
     """
     held = current.join_client is JoinClient.EMBEDDED
     hint = _("admin.field.join_client_hint")
+    blocker = offer.blocker
+    note = UNCHECKED_HINTS.get((held, blocker)) if blocker is not None else None
     if held and not offer.enabled:
         hint = f"{hint} {_('admin.field.join_client_embedded_off')}"
-    elif offer.enabled and not offer.guest_check.passed:
-        hint = f"{hint} {_(UNCHECKED_HINTS[(held, offer.guest_check.own)])}"
+    elif note is not None:
+        hint = f"{hint} {_(note)}"
     extra = [
         Field(
             CLIENT_FIELD,

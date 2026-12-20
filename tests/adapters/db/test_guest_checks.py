@@ -1,4 +1,8 @@
-"""Which Service App check counts for an organisation's guests (ADR 0123 point 17, ADR 0131 4)."""
+"""Which Service App check counts for an organisation's guests (ADR 0123 point 17, ADR 0131 4).
+
+``app.adapters.guest_checks`` reads the stored checks through ``ReportStore``, so it is tested
+here, on a migrated database, next to the store.
+"""
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 

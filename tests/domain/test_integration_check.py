@@ -15,10 +15,11 @@ from app.domain.integration_check import (
     NOT_CONFIGURED,
     SERVICE_APP_REPORT,
     CheckReport,
+    CountedCheck,
     IntegrationCheckService,
     IntegrationWatch,
     check_due,
-    counted_service_app_report,
+    counted_service_app,
     organisation_service_app_report,
     report_for,
 )
@@ -343,8 +344,11 @@ def test_the_guests_check_is_the_one_of_the_service_app_that_mints_them() -> Non
     """ADR 0123 point 17 with ADR 0131 point 4: the organisation's own once its meetings are."""
     complete = WebexConnection("c", None, has_client_secret=True, has_refresh_token=True)
     incomplete = replace(complete, has_refresh_token=False)
+    installation = CountedCheck(SERVICE_APP_REPORT, own=False)
 
-    assert counted_service_app_report(7, None) == SERVICE_APP_REPORT
-    assert counted_service_app_report(7, incomplete) == SERVICE_APP_REPORT
-    assert counted_service_app_report(7, complete) == organisation_service_app_report(7)
-    assert counted_service_app_report(None, None) == SERVICE_APP_REPORT  # not stored yet
+    assert counted_service_app(7, None) == installation
+    assert counted_service_app(7, incomplete) == installation
+    assert counted_service_app(7, complete) == CountedCheck(
+        organisation_service_app_report(7), own=True
+    )
+    assert counted_service_app(None, complete) == installation  # not stored yet

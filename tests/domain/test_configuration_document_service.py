@@ -695,14 +695,13 @@ TO_EMBEDDED = {
 SWITCH_ON = {"embedded_call_enabled": True}
 
 
-def _checks(**by_organisation: GuestCheck) -> tuple[list[int | None], object]:
-    """Return the organisations asked and a reader of the check that counts for each."""
+def _checks(acme: GuestCheck = NO_GUEST_CHECK) -> tuple[list[int | None], object]:
+    """Return the organisations asked and a reader of the check that counts for ``acme`` (1)."""
     asked: list[int | None] = []
-    found = {1: by_organisation.get("acme"), None: by_organisation.get("new")}
 
     async def of(organisation_id: int | None) -> GuestCheck:
         asked.append(organisation_id)
-        return found.get(organisation_id) or NO_GUEST_CHECK
+        return acme if organisation_id == 1 else NO_GUEST_CHECK
 
     return asked, of
 

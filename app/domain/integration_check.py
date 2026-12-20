@@ -54,10 +54,24 @@ def organisation_service_app_report(organisation_id: int) -> str:
     return f"{SERVICE_APP_REPORT}:{organisation_id}"
 
 
-def counted_service_app_report(
+@dataclass(frozen=True)
+class CountedCheck:
+    """The Service App check that counts for an organisation's guests (``counted_service_app``).
+
+    Attributes:
+        report: The name of its stored report.
+        own: Whether it is the organisation's own connection's check; otherwise the
+            installation's.
+    """
+
+    report: str
+    own: bool
+
+
+def counted_service_app(
     organisation_id: int | None, connection: WebexConnection | None
-) -> str:
-    """Return the name of the Service App check that counts for the organisation's guests.
+) -> CountedCheck:
+    """Return the Service App check that counts for the organisation's guests, decided once.
 
     ADR 0123 point 17 with ADR 0131 point 4: the check of the Service App that mints the guests of
     the organisation's call page. That is its own connection's check once its new meetings go
@@ -65,8 +79,8 @@ def counted_service_app_report(
     installation's otherwise; an organisation not stored yet (``None``) has no connection.
     """
     if organisation_id is not None and meets_through_own(connection):
-        return organisation_service_app_report(organisation_id)
-    return SERVICE_APP_REPORT
+        return CountedCheck(organisation_service_app_report(organisation_id), own=True)
+    return CountedCheck(SERVICE_APP_REPORT, own=False)
 
 
 SERVICE_APP_CHECK_EVENT = "integration.service_app_check"

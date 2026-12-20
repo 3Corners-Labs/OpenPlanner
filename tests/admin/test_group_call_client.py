@@ -165,15 +165,15 @@ async def test_an_organisation_on_its_own_connection_is_refused_on_its_own_faile
     await _check(site, guest=True)
     await _check(site, guest=False, name=organisation_service_app_report(1))
 
-    page = (await site.client.get(f"{GROUP}/settings?lang=en")).text
     response = await save_settings(site, {**SETTINGS_FORM, "name": "X", CLIENT: "embedded"})
+    page = (await site.client.get(f"{GROUP}/settings?lang=en")).text
 
+    assert response.status_code == 422
+    assert f'<a href="#{CLIENT}">' in response.text
+    assert "tabblad Koppelingen van de organisatie" in response.text  # where the counted check runs
     assert "on the organisation&#39;s Integrations tab" in page or (
         "on the organisation's Integrations tab" in page
     )
-    assert response.status_code == 422
-    assert f'<a href="#{CLIENT}">' in response.text
-    assert "tabblad Koppelingen van de organisatie" in response.text  # the page where it runs
     stored = await _stored(site)
     assert stored.join_client is JoinClient.BROWSER
     assert stored.name != "X"  # nothing at all was saved

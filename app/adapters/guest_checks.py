@@ -6,14 +6,13 @@ the one that proves the guest scopes; any other organisation's guests are minted
 installation's Service App, whose check is on the platform's *Koppelingen*. ``GuestChecks.of`` is
 the one reader of that fact: the group settings form and the configuration package both ask it
 before a service may choose ``embedded``. The choice of report is
-``counted_service_app_report``, on the same rule (``meets_through_own``) the meetings follow.
+``counted_service_app``, on the same rule (``meets_through_own``) the meetings follow.
 """
 
 from app.adapters.db.reports import ReportStore
 from app.adapters.webex_connections import SealedWebexConnections
 from app.domain.guest_access import GuestCheck, guest_check_passed
-from app.domain.integration_check import counted_service_app_report
-from app.domain.webex_connection import meets_through_own
+from app.domain.integration_check import counted_service_app
 
 
 class GuestChecks:
@@ -41,8 +40,9 @@ class GuestChecks:
             if self._connections is not None and organisation_id is not None
             else None
         )
-        stored = await self._reports.get(counted_service_app_report(organisation_id, connection))
+        counted = counted_service_app(organisation_id, connection)
+        stored = await self._reports.get(counted.report)
         return GuestCheck(
-            own=meets_through_own(connection),
+            own=counted.own,
             passed=guest_check_passed(stored.body if stored is not None else None),
         )

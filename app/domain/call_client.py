@@ -148,7 +148,7 @@ def embedded_blocker(*, platform_enabled: bool, guest_check: GuestCheck) -> Embe
     """Return what stops a service from being saved as ``embedded``, ``None`` when nothing does.
 
     ``guest_check`` is the check that counts for the service's organisation
-    (``counted_service_app_report``); its reason names whose check it is, so the refusal points
+    (``counted_service_app``); its reason names whose check it is, so the refusal points
     at the page where it runs. Applies to choosing ``embedded``, never to keeping it: a service
     that already holds it can still change its other settings.
     """
