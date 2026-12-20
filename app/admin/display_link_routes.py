@@ -32,6 +32,7 @@ from app.domain.errors import DomainError, ErrorCode
 from app.domain.wallboard_link import LinkStatus, WallboardLink, status_of
 from app.domain.wallboard_link_service import WallboardLinkService
 from app.web.organisation_settings import settings_for
+from app.web.security_policy import PageKind
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
 
@@ -189,6 +190,7 @@ async def link_create(
             "link_expires": admin_moment(request, locale, created.link.expires_at),
             "back": back,
         },
+        kind=PageKind.SCRIPTED,
     )
     response.headers["cache-control"] = "no-store"
     response.headers["referrer-policy"] = "no-referrer"

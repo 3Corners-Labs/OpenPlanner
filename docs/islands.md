@@ -161,6 +161,28 @@ subresource integrity (entry below).
 - **Used by:** the *Usage* pages of an organisation and a group (script CSP on these pages only).
 - **Size:** about 3 KB gzipped.
 
+### `copy-link.js`
+
+- **ADR:** 0117 point 20 (the copy button of the shown-once display link), 0118. An ES module defining the
+  custom element `op-copy-link`.
+- **Server renders:** `<op-copy-link data-done data-selected>` around the read-only field of the new link
+  (`[data-copy-source]`), a button `[data-copy-button]` (rendered `hidden`) and a polite status element
+  `[data-copy-status]`. The two sentences are in the page's language; the script has no text of its own.
+- **Does:** reveals the button. A click selects the field and writes its value to the clipboard, then
+  says `data-done`. Where the browser refuses the clipboard (an insecure address, a denied permission)
+  the field stays selected and the status says `data-selected` (how to copy it by hand). The sentence is
+  set with `textContent`; the address is read from the field and goes nowhere else.
+- **Keyboard:** the button is reachable with Tab and works with Enter and Space; focus is never moved.
+- **Live regions:** the status element is polite; it is cleared and set again so a second click is read out too.
+- **Browser features:** custom elements, ES modules, the async clipboard API (optional, with the
+  selection as the fallback; all Baseline widely available).
+- **Without the script:** the field and the sentence that the address is shown once; the button stays hidden.
+- **Used by:** the page that answers the form of a new display link (`wallboard_link_created.html`, script
+  CSP on that page only). That page is the answer to a POST and cannot be listed in `e2e/pages.json`, so the
+  island gates of `islands.spec.ts` do not reach it; `e2e/tests/admin-wallboard.spec.ts` makes a link and runs
+  the keyboard path and axe on it.
+- **Size:** under 1 KB gzipped.
+
 ### `call-page.js`
 
 The call page's script is twelve files that share one object, `window.openplannerCall` (no build step,
