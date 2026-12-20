@@ -1,0 +1,79 @@
+{#- The certificate source of the bundled proxy (ADR 0070), on the *Proxy* sub-tab (ADR 0129
+    step 2). Expects ``source`` (``app.admin.proxy_view.SourceView``). -#}
+{% from "_error_message.html" import error_message %}
+<h2 id="tls-source-heading">{{ _("admin.settings.tls.source.title") }}</h2>
+{% if not source.applicable %}
+<p>{{ _("admin.settings.tls.source.not_applicable") }}</p>
+{% else %}
+<p>{{ _("admin.settings.tls.source.intro") }}</p>
+<dl class="facts" aria-labelledby="tls-source-heading">
+  <div><dt>{{ _("admin.settings.tls.source.current") }}</dt><dd>{% if source.source == "own" %}{{ _("admin.settings.tls.source.own") }}{% else %}{{ _("admin.settings.tls.source.acme") }}{% endif %}</dd></div>
+</dl>
+{% if source.locked %}<p>{{ _("admin.settings.locked") }}: <code>{{ source.variable }}</code>. {{ _("admin.settings.tls.source.locked") }}</p>{% endif %}
+<h3 id="tls-uploaded-heading">{{ _("admin.settings.tls.source.uploaded_title") }}</h3>
+{% if source.uploaded %}
+<dl class="facts" aria-labelledby="tls-uploaded-heading">
+  <div><dt>{{ _("admin.settings.tls.source.fingerprint") }}</dt><dd><code>{{ source.uploaded.fingerprint }}</code></dd></div>
+  <div><dt>{{ _("admin.settings.tls.source.subject") }}</dt><dd>{{ source.uploaded.subject }}</dd></div>
+  <div><dt>{{ _("admin.settings.tls.issuer") }}</dt><dd>{{ source.uploaded.issuer }}</dd></div>
+  <div><dt>{{ _("admin.settings.tls.source.names") }}</dt><dd>{{ source.uploaded.names }}</dd></div>
+  <div><dt>{{ _("admin.settings.tls.valid_until") }}</dt><dd>{{ source.uploaded.valid_until }}</dd></div>
+  <div><dt>{{ _("admin.settings.tls.source.uploaded_at") }}</dt><dd>{{ source.uploaded.uploaded_at }}</dd></div>
+  <div><dt>{{ _("admin.settings.tls.source.key_on_host") }}</dt><dd>{% if source.key_missing %}<span class="chip chip--danger">{{ _("admin.settings.tls.source.key_missing") }}</span> {{ _("admin.settings.tls.source.key_missing_hint") }}{% else %}{{ _("admin.settings.tls.source.key_present") }}{% endif %}</dd></div>
+</dl>
+{% else %}
+<p>{{ _("admin.settings.tls.source.none_uploaded") }}</p>
+{% endif %}
+{% if source.editable %}
+{{ error_message(source.errors.get("tls_certificate_source"), "error-tls_certificate_source") }}
+<form method="post" action="/admin/settings/tls_certificate_source" novalidate class="setting-form" id="setting-tls_certificate_source">
+  <label for="value-tls_certificate_source">{{ _("admin.settings.tls.source.choose") }}</label>
+  <select id="value-tls_certificate_source" name="value"{% if source.errors.get("tls_certificate_source") %} aria-invalid="true" aria-describedby="error-tls_certificate_source"{% endif %}>
+    <option value="acme"{% if source.source == "acme" %} selected{% endif %}>{{ _("admin.settings.tls.source.acme") }}</option>
+    <option value="own"{% if source.source == "own" %} selected{% endif %}>{{ _("admin.settings.tls.source.own") }}</option>
+  </select>
+  <button type="submit" class="button button--small">{{ _("admin.settings.save") }}</button>
+</form>
+<h3 id="tls-csr-heading">{{ _("admin.settings.tls.source.csr_title") }}</h3>
+<p class="hint" id="tls-csr-hint">{{ _("admin.settings.tls.source.csr_hint") }}</p>
+{% if source.pending_csr %}
+<div class="field">
+  <label for="tls-csr">{{ _("admin.settings.tls.source.csr_pending") }}</label>
+  <textarea id="tls-csr" readonly rows="8" aria-describedby="tls-csr-hint">{{ source.pending_csr }}</textarea>
+</div>
+<p><a href="/admin/settings/tls/csr.pem">{{ _("admin.settings.tls.source.csr_download") }}</a></p>
+{% endif %}
+<form method="post" action="/admin/settings/tls/csr" class="setting-form">
+  {{ error_message(source.errors.get("tls_csr"), "error-tls_csr") }}
+  <button type="submit" class="button button--secondary button--small">{{ _("admin.settings.tls.source.csr_generate") }}</button>
+</form>
+<form method="post" action="/admin/settings/tls/certificate" enctype="multipart/form-data" novalidate aria-labelledby="tls-upload-heading">
+  <h3 id="tls-upload-heading">{{ _("admin.settings.tls.source.upload_title") }}</h3>
+  <p class="hint" id="tls-upload-hint">{{ _("admin.settings.tls.source.upload_hint") }}</p>
+  <div class="field{% if source.errors.get("chain") %} field--error{% endif %}">
+    <label for="tls-chain">{{ _("admin.settings.tls.source.chain_file") }}</label>
+    {{ error_message(source.errors.get("chain"), "error-tls-chain") }}
+    <input id="tls-chain" name="chain" type="file" accept=".pem,.crt,.cer,application/x-pem-file" required aria-describedby="tls-upload-hint{% if source.errors.get("chain") %} error-tls-chain{% endif %}"{% if source.errors.get("chain") %} aria-invalid="true"{% endif %}>
+  </div>
+  <div class="field{% if source.errors.get("key") %} field--error{% endif %}">
+    <label for="tls-key">{{ _("admin.settings.tls.source.key_file") }}</label>
+    <p class="hint" id="tls-key-hint">{{ _("admin.settings.tls.source.key_hint") }}</p>
+    {{ error_message(source.errors.get("key"), "error-tls-key") }}
+    <input id="tls-key" name="key" type="file" accept=".pem,.key,application/x-pem-file" aria-describedby="tls-key-hint{% if source.errors.get("key") %} error-tls-key{% endif %}"{% if source.errors.get("key") %} aria-invalid="true"{% endif %}>
+  </div>
+  <div class="form-actions">
+    <button type="submit" class="button">{{ _("admin.settings.tls.source.upload") }}</button>
+  </div>
+</form>
+{% if source.uploaded %}
+<form method="post" action="/admin/settings/tls/certificate/remove" class="setting-form">
+  {{ error_message(source.errors.get("tls_certificate"), "error-tls_certificate") }}
+  {% if source.removable %}
+  <button type="submit" class="button button--secondary button--small">{{ _("admin.settings.tls.source.remove") }}</button>
+  {% else %}
+  <p class="muted">{{ _("admin.settings.tls.source.in_use") }}</p>
+  {% endif %}
+</form>
+{% endif %}
+{% endif %}
+{% endif %}

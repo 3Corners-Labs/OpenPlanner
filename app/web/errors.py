@@ -133,6 +133,8 @@ ERROR_KEYS: dict[ErrorCode, str] = {
     ErrorCode.TLS_SOURCE_NOT_APPLICABLE: "admin.form.error.tls_source_not_applicable",
     ErrorCode.TLS_KEY_MISSING: "admin.form.error.tls_key_missing",
     ErrorCode.TLS_VOLUME_UNWRITABLE: "admin.form.error.tls_volume_unwritable",
+    # ADR 0129 step 2a: the proxy wrote no report, so its host list is unknown.
+    ErrorCode.PROXY_NOT_REPORTING: "admin.form.error.proxy_not_reporting",
     # ADR 0089: the configuration package.
     ErrorCode.CONFIGURATION_PASSPHRASE_SHORT: "admin.form.error.configuration_passphrase_short",
     ErrorCode.CONFIGURATION_PASSPHRASE_WRONG: "admin.form.error.configuration_passphrase_wrong",

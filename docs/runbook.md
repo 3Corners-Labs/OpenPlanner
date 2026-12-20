@@ -180,6 +180,23 @@ exactly that one address. The proxy's log says at start which networks it trusts
 length 0, a name or more than 32 entries stop it. The edge must send `X-Forwarded-For` and
 `X-Forwarded-Proto`, and speak https to the bundled proxy.
 
+**The proxy's settings in the portal (ADR 0129 step 2a).** *Advanced settings › Proxy* shows
+the proxy's own report: whether it runs with the portal's last settings, which networks it
+trusts and which timeouts it applies. The portal can only stop trusting an entry of
+`PROXY_TRUSTED_NETWORKS` and shorten a timeout below the host's `PROXY_MAX_*_SECONDS`.
+`web` writes the document `proxy-settings` to `portal-certs`; the proxy's watcher reads it every
+`TLS_PORTAL_POLL_SECONDS` and reloads Caddy.
+
+- *The proxy refused the settings (line …)*: a document this image cannot read, usually a proxy
+  image older than web. The proxy keeps its last good configuration; update the proxy image.
+- *Caddy refused the new configuration*: the reload failed and the last good configuration
+  stays; `docker compose logs proxy` says why.
+- *No readable report*: the proxy image predates step 2a or the volume `proxy-status` is
+  missing (`docker compose up -d proxy web` creates it). Until then the networks cannot be
+  changed in the portal.
+- To take a part out of the portal's hands, set `PROXY_PORTAL_LOCKED=networks`, `timeouts` or
+  `all` in `proxy.env` and restart the proxy; the portal then shows it read-only.
+
 *Advanced settings* → *System status* → **Address and proxy** shows what the installation
 believes about its own address: the shape (bundled proxy, own reverse proxy, no proxy), the
 public address and the webhook address, the proxy address that `FORWARDED_ALLOW_IPS` trusts, the
@@ -3388,7 +3405,8 @@ booking's chat read and name read each have the bound above.
 ## The call page's SDK does not work (ADR 0123 step 4c)
 
 The call page (`/b/m/{ref}/call`, only while `embedded_call_enabled` is on) joins a call with the
-video supplier's SDK file, vendored under `app/web/static/vendor/webex/` and never installed. The
+video supplier's SDK file, vendored under `app/web/static/vendor/webex/`, never installed, and
+shipped in the image since ADR 0123 step 2b. The
 supplier supports only its latest version and says an older one may stop working after about
 eighteen months, so this entry is part of running the product. A service chooses the page with
 `join_client = embedded` (Group → Settings → Video, step 6a); only the participants of such a
@@ -3399,7 +3417,7 @@ redirect.
 
 | Where | What it says | What it means |
 |---|---|---|
-| *Koppelingen* → Service App check, line *Call page SDK file* (also `python -m app.cli wxcc-check`) | `not placed` | the file is not in the folder: after the device check the participant gets the state "the call is not available in this page yet", with the other way and the contact details as `embedded_call_webex_option` allows, and no token is asked |
+| *Koppelingen* → Service App check, line *Call page SDK file* (also `python -m app.cli wxcc-check`) | `not placed` | the file is not in the folder (the image carries it, so something removed it, or an image older than step 2b runs): after the device check the participant gets the state "the call is not available in this page yet", with the other way and the contact details as `embedded_call_webex_option` allows, and no token is asked |
 | the same line | `no checksum of the pinned version` | the manifest's checksum is of another version than its `version`: a Renovate update moved `version` alone. The page does not offer the file |
 | the same line | `the file differs from the manifest's checksum` | the bytes are not the ones the manifest names (a partial copy, another version, a swapped file). The page does not offer the file |
 | the participant's page | "The call is not available in this page yet", at once after the device check, though the check line says the file is whole | the browser refused the file (its checksum is not the one the page named: a proxy, a cache or a half-copied file) or it did not load; trying again would not help, so the page does not try, mints no token, and offers the other way and the contact details as `embedded_call_webex_option` allows. Place the file again and clear caches in front of the application |
@@ -3423,23 +3441,32 @@ redirect.
    `always`. A service that has not set its own follows the organisation's value
    (`embedded_call_webex_option`, Organisation settings). With `hidden` the participant sees the
    organisation's contact details instead and `/join/go` leads back to the page.
-4. **The checksum finding.** Put the file back that the manifest names, or replace the file and its
-   checksum together: take the file of the pinned version from the supplier's published package
-   (`umd/meetings.min.js`), place it as `meetings.min.js`, run `shasum -a 256` on it and write
-   the version and the hash into `checksum` of `manifest.json`. The check turns green without a
-   restart (the page re-reads the file when it or the manifest changes).
+4. **The checksum finding.** The image carries the right file, so on an installation the finding
+   means the image is not the published one: install the release's image again. In the repository
+   (a Renovate pull request, or a new version by hand), replace the file and its checksum
+   together: take `umd/meetings.min.js` of the pinned version from the supplier's published
+   package (`npm pack webex@<version>`, check the tarball against the `integrity` that
+   `npm view webex@<version> dist.integrity` names), place it as `meetings.min.js`, run
+   `shasum -a 256` on it and write the version and the hash into `checksum` of `manifest.json`.
+   `tests/web/test_vendor.py` fails until both match.
 5. **Before you place a new version**, scan it: `python3 -m scripts.check_sdk_policy` lists the hosts
    outside the page's policy, any blob worker, WebAssembly and `eval` in the file. A finding is a
    candidate, not proof; the proof is a join into a real meeting with the browser's console open:
    a policy violation shows there, and the call must still work.
-6. **A new version has to be tried in a real meeting** before it ships (step 2b, the ADR's point
-   18): the stand-in of the end-to-end tests proves the page's own behaviour, not the SDK's.
+6. **A new version has to be tried in a real meeting** before a production group uses it (the
+   ADR's step 8 and point 18): the stand-in of the end-to-end tests proves the page's own
+   behaviour, not the SDK's.
 7. **Yearly at least**, move to the supplier's latest version: Renovate opens the pull request (the
    version only); the file and its checksum are replaced in the same change.
+8. **The weekly advisory check failed** (workflow `freshness`, job *The vendored SDK has no known
+   advisory*, or `python3 -m scripts.vendor_advisories` by hand): the pinned version of the
+   package has a known advisory in the OSV database. Read it; move to a version without it as in
+   item 7, and until then judge whether the call page stays on (item 2). Exit 2 means the
+   database did not answer: run it again later, it is not a pass.
 
-The SDK file is in no image until the supplier has answered on its licence (ADR 0123 point 3, step
-2b): an installation that tries the page places the file itself, and `embedded_call_enabled` stays
-off everywhere else.
+The SDK file is committed and in every image since ADR 0123 step 2b (the product owner's decision
+of 2026-12-19, point 18). `embedded_call_enabled` stays off on a production installation until the
+other conditions of point 18 are met.
 
 ## Troubleshooting with the audit log (ADR 0031)
 
@@ -3523,7 +3550,7 @@ Every line on stdout is one JSON object in the field names of `openplanner.event
 | `message` | a readable sentence, e.g. `Disk space is low: 6% free, database 1 MB (free_space_low).` |
 | `labels.<name>` | the action's own fields, e.g. `labels.free_percent` |
 | `service.name`, `service.version` | `web` or `worker`, and `APP_VERSION` |
-| `installation` | `INSTALLATION_NAME`, when set |
+| `installation` | `INSTALLATION_NAME` (the installer writes the host's short name; *System status* warns while it is empty and a log destination exists) |
 | `trace.id` | one id per HTTP request or worker job; the audit events it writes carry the same id |
 | `organisation`, `group` | slugs of the tenant the request or job is about, once known |
 

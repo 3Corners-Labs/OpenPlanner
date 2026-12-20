@@ -287,6 +287,9 @@ failure `error`. The fields in braces fill the message; `actor`, `organisation`,
 | `login.suffixes_release_failed` | `warning` | `error` | The release of replaced login suffixes did not run: {error}. | The worker could not count the accounts on a replaced platform suffix; none is forgotten (ADR 0106 point 10). | Look at the container log around it; repeated failures point at the host or the database. |
 | `login.suffixes_released` | `info` | `count` | {count} replaced platform login suffixes that no account carries any more are forgotten. | The worker found no account on a replaced platform suffix and stopped routing it (ADR 0106 point 10). | Nothing. |
 | `maintenance.watch_failed` | `warning` | `error` | The maintenance check did not run: {error}. | The worker could not check whether maintenance mode is overdue. | Look at the container log around it; repeated failures point at the host or the database. |
+| `proxy.document.write_failed` | `warning` | `error` | The proxy's settings document could not be written: {error}. | The portal-certs volume is missing or not writable by web. | Check the volume portal-certs (docker-compose.yml); the proxy keeps its last settings. |
+| `proxy.document.written` | `info` | – | The proxy's settings document was written to the certificate volume. | The portal's proxy settings changed; the proxy applies them within its poll interval (ADR 0129 step 2a). | Nothing. |
+| `proxy.report.unreadable` | `warning` | `error` | The proxy's report could not be read: {error}. | The proxy-status volume is missing or not readable by web. | Check the volume proxy-status (docker-compose.yml); *Advanced settings › Proxy* shows no report until then. |
 | `queue.unpicked_found` | `info` | `bookings` | {bookings} own-queue bookings were not picked up in time. | Nobody claimed these bookings `not_picked_up_minutes` after their start; each is a `queue.not_picked_up` system event (ADR 0043 point 8). | None; the bookings show as not picked up in the queue, the agenda and the overview. |
 | `queue.unpicked_watch_failed` | `warning` | `error` | The not-picked-up check did not run: {error}. | The worker could not look for own-queue bookings nobody claimed in time (ADR 0043). | Look at the container log around it; repeated failures point at the host or the database. |
 | `queue.wait_crossed` | `info` | `groups` | {groups} own queues crossed their wait threshold. | The longest wait of these queues went above or back under `queue_wait_warning_minutes`; each crossing is a `queue.wait` system event. | None; the alert is on the overview. |
@@ -411,6 +414,6 @@ Three kinds of action are generated, not listed:
 | `LOG_LEVEL` | C | `INFO` | `TRACE`–`CRITICAL`, expires |
 | `TRACE_LEVEL_MAX_HOURS` | C | 4 | 1–24 |
 | `SQL_SLOW_MS` | C | 200 | 10–10 000 |
-| `INSTALLATION_NAME` | B | empty | `[A-Za-z0-9_.-]{0,64}` |
+| `INSTALLATION_NAME` | B | empty (installer: host name) | `[A-Za-z0-9_.-]{0,64}` |
 
 The full list with every class is in `docs/settings.md`.
