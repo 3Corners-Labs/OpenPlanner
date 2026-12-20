@@ -29,7 +29,12 @@ For one group it walks the chain a call depends on and turns every link into a `
               its ``task:new`` and ``task:ended`` arrive (``ProbeRegistry``), which proves the
               token, the scopes, the asset, the flow, the subscription and the webhook path
               in one go. The flow's ``probe`` branch ends it; without that branch OpenPlanner
-              ends it itself (End Task) and warns
+              ends it itself (End Task) and warns. A service whose task is a conversation
+              (ADR 0123 point 17, step 7d) gets the chain of ``wxcc_conversation_check``
+              instead: feature, channel, asset, entry point, the message address and its signed
+              test delivery, the subscription's message events, a flow that queues before any
+              message, the queue's team and its staff's capacity and sessions. No probe task is
+              sent for it: nothing a staff member sees is made
     webhooks  WEBHOOK_BASE_URL is https; this host's Webex webhooks and the WxCC subscription
               exist and are current (``registrations``); a signed test event is delivered and a
               wrongly signed one refused (``webhook_selftest``)
@@ -70,8 +75,14 @@ from app.adapters.webhook_checks import (
     list_side,
     send_test_events,
 )
+from app.adapters.webhooks import WXCC_MESSAGES
 from app.adapters.wxcc import channel_and_address
 from app.adapters.wxcc_config import GroupRouting, check_group, fetch_config, region_check
+from app.adapters.wxcc_conversation_check import (
+    SESSION_DEFAULT_DAYS,
+    ConversationTargets,
+    conversation_findings,
+)
 from app.domain.call_client import UsesCallPage, chosen_client
 from app.domain.calls import (
     BROWSER_LINK_PARAMS,
@@ -82,6 +93,7 @@ from app.domain.calls import (
     probe_task,
 )
 from app.domain.checks import CheckArea, CheckStatus, Finding
+from app.domain.contact_center import TaskKind, task_kind_in_force
 from app.domain.guest_access import CHECK_SUBJECT, NEUTRAL_TERM
 from app.domain.ports import (
     Clock,
@@ -207,6 +219,8 @@ class PlatformChecker:
             group through the installation's.
         webhooks: Each organisation's own webhook addresses (ADR 0131 point 13); ``None``: a
             group on its organisation's own connection is told they were not checked.
+        session_days: How many days of staff sessions the chain of a conversation looks at
+            (``contact_center_check_session_days``, ADR 0123 step 7d).
     """
 
     def __init__(
@@ -224,8 +238,10 @@ class PlatformChecker:
         uses_page: UsesCallPage | None = None,
         organisations: CheckSides | None = None,
         webhooks: WebhookSides | None = None,
+        session_days: Callable[[], int] = lambda: SESSION_DEFAULT_DAYS,
     ) -> None:
         """Store the collaborators."""
+        self._session_days = session_days
         self._http = http
         self._tokens = tokens
         self._client = AuthorizedClient(http, tokens, request_log) if tokens else None
@@ -252,13 +268,22 @@ class PlatformChecker:
         if sides.meetings is None and sides.wxcc is None:
             return None
         webex, link = await self._webex(group, sides.meetings)
+        own_hooks = await self._own_hooks(group, sides, organisation)
         return [
             *webex,
             *await self._guest(group, sides.meetings),
             *await self._captions(group, link, sides.meetings),
-            *await self._wxcc(group, peers, link, sides.wxcc, own=sides.own_wxcc),
-            *await self._webhook_findings(group, sides, organisation),
+            *await self._wxcc(group, peers, link, sides, own_hooks, organisation),
+            *await self._webhook_findings(group, sides, own_hooks),
         ]
+
+    async def _own_hooks(
+        self, group: Group, sides: _Sides, organisation: str
+    ) -> WebhookSide | None:
+        """Return the organisation's own webhook side when a part goes through its own."""
+        if not (sides.own_meetings or sides.own_wxcc) or self._webhooks is None:
+            return None
+        return await self._webhooks.side(group.organisation_id, organisation)
 
     async def _sides(self, organisation_id: int) -> _Sides:
         """Return the sides the organisation's bookings use: its own, else the installation's."""
@@ -483,15 +508,17 @@ class PlatformChecker:
         group: Group,
         peers: Sequence[Group],
         link: str | None,
-        side: WxccSide | None,
-        *,
-        own: bool,
+        sides: _Sides,
+        own_hooks: WebhookSide | None,
+        organisation: str,
     ) -> list[Finding]:
         """Walk the WxCC routing chain of the group's work items, then send a probe through it.
 
         An organisation's own contact center without a dispatcher (its sign-in is incomplete)
         says that the probe was not sent; the installation's sends none when dispatching is off.
+        A group whose task is a conversation gets that chain instead, and no probe.
         """
+        side, own = sides.wxcc, sides.own_wxcc
         if side is None:
             return [Finding(CheckArea.WXCC, "wxcc.not_configured", CheckStatus.SKIPPED)]
         base = side.wxcc_base_url
@@ -499,6 +526,7 @@ class PlatformChecker:
         if mapping is None:
             return [Finding(CheckArea.WXCC, "wxcc.no_mapping", CheckStatus.WARN)]
         channel, address = mapping
+        conversation = self._task_kind(group) is TaskKind.CONVERSATION
         routing = GroupRouting(group.slug, channel, address, group.routing_value)
         sharing = sorted(
             p.slug
@@ -509,7 +537,20 @@ class PlatformChecker:
             token = await side.tokens.access_token()
             region, host, org = await region_check(self._http, token, base)
             findings = [_finding(CheckArea.WXCC, region)]
-            if host and org:
+            if host and org and conversation:
+                targets = self._conversation_targets(
+                    routing, side, own_hooks, organisation, own=own
+                )
+                findings += await conversation_findings(
+                    self._http,
+                    token,
+                    host,
+                    org,
+                    targets,
+                    now=self._clock.now(),
+                    session_days=self._session_days(),
+                )
+            elif host and org:
                 config = await fetch_config(self._http, token, host, org)
                 findings += [
                     _finding(CheckArea.WXCC, r) for r in check_group(routing, config, sharing)
@@ -523,6 +564,8 @@ class PlatformChecker:
                     (("error", error.code),),
                 )
             ]
+        if conversation:
+            return findings
         branch = any(f.code == "wxcc.probe.ok" for f in findings)
         if own and side.dispatcher is None:
             return [
@@ -530,6 +573,41 @@ class PlatformChecker:
                 Finding(CheckArea.WXCC, "wxcc.probe.no_dispatcher", CheckStatus.SKIPPED),
             ]
         return findings + await self._probe_task(group, link, branch, side.dispatcher)
+
+    def _task_kind(self, group: Group) -> TaskKind:
+        """Return the kind of task the group's bookings make now (ADR 0123 point 8)."""
+        routing = group.contact_center
+        kind = routing.task_kind if routing is not None else TaskKind.FORM
+        return task_kind_in_force(kind, self._uses_page(group))
+
+    def _conversation_targets(
+        self,
+        routing: GroupRouting,
+        side: WxccSide,
+        own_hooks: WebhookSide | None,
+        organisation: str,
+        *,
+        own: bool,
+    ) -> ConversationTargets:
+        """Return where a conversation's chain must lead back to: its organisation's addresses.
+
+        The message address exists only for an organisation's own connection (ADR 0124 point
+        15); its secret and the subscription's address come from that side's targets.
+        """
+        targets = own_hooks.targets if own_hooks is not None else None
+        subscription = self._config.wxcc_target
+        if own:
+            subscription = targets.wxcc_target if targets is not None else None
+        return ConversationTargets(
+            channel=routing.channel,
+            business_address=routing.business_address,
+            wxcc_base_url=side.wxcc_base_url,
+            webhook_base=self._config.base,
+            subscription=subscription,
+            message_path=WXCC_MESSAGES.messages_path(organisation) if own else None,
+            message_secret=targets.message_secret if targets is not None else None,
+            secrets_read=targets is not None or not own,
+        )
 
     async def _probe_task(
         self,
@@ -592,7 +670,7 @@ class PlatformChecker:
         return findings
 
     async def _webhook_findings(
-        self, group: Group, sides: _Sides, organisation: str
+        self, group: Group, sides: _Sides, own: WebhookSide | None
     ) -> list[Finding]:
         """Check this group's registrations and that signed events reach OpenPlanner.
 
@@ -604,11 +682,6 @@ class PlatformChecker:
         installation = self._installation_side(sides)
         scopes = [installation] if installation is not None else []
         if sides.own_meetings or sides.own_wxcc:
-            own = (
-                await self._webhooks.side(group.organisation_id, organisation)
-                if self._webhooks is not None
-                else None
-            )
             if own is None:
                 findings.append(
                     Finding(CheckArea.WEBHOOKS, "webhooks.organisation_unchecked", CheckStatus.WARN)

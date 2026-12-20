@@ -777,6 +777,9 @@ class Settings(BaseSettings):
     # Class C: how long the group check waits for the webhook events of its probe work item
     # (ADR 0082 point 2).
     integration_probe_timeout_seconds: int = Field(default=60, ge=10, le=300)
+    # Class C: how many days of staff sessions the group check of a conversation task looks at
+    # for a login to the messaging channel (ADR 0123 step 7d).
+    contact_center_check_session_days: int = Field(default=7, ge=1, le=30)
     # Class C (ADR 0082 points 6 and 7): how often the worker reconciles stale tasks and
     # recomputes the health of the connections, how long a task may go without a change, and
     # the health thresholds.

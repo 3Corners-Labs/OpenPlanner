@@ -43,6 +43,12 @@ class FakeTenant:
     part of their path after the organisation's id (``/v2/user``); ``forbidden`` listings that
     answer 403 under either version, by resource (``team``); ``garbled`` listings that answer
     200 with something that is not a listing.
+
+    For the group check's chain of a conversation (ADR 0123 step 7d) it also answers the event
+    subscriptions (``subscriptions``), a create of a task (``task_status``: what the platform
+    says to a body it cannot take, 400 with the messaging feature, 403 without; every body is
+    kept in ``tasks``) and the Search API's sessions of a team (``sessions`` by team id, in the
+    shape of ``agentSession``; ``search_status`` other than 200 refuses the search).
     """
 
     def __init__(self) -> None:
@@ -57,6 +63,11 @@ class FakeTenant:
         self.unlisted: set[str] = set()
         self.forbidden: set[str] = set()
         self.garbled: set[str] = set()
+        self.subscriptions: list[dict[str, Any]] = []
+        self.task_status = 400
+        self.tasks: list[Any] = []
+        self.sessions: dict[str, list[dict[str, Any]]] = {}
+        self.search_status = 200
 
     def add(self, resource: str, **fields: Any) -> dict[str, Any]:
         """Put an object in the tenant, as if it was made earlier; return it with its id."""
@@ -82,9 +93,14 @@ class FakeTenant:
         if request.headers.get("Authorization") != f"Bearer {TOKEN}":
             return httpx.Response(401)
         if path == "/v2/subscriptions":
-            return httpx.Response(200, json={"meta": {"orgId": ORG}, "data": []})
+            return httpx.Response(200, json={"meta": {"orgId": ORG}, "data": self.subscriptions})
+        if path == "/v2/tasks" and request.method == "POST":
+            self.tasks.append(_body(request))
+            return httpx.Response(self.task_status, json={"error": {"key": self.task_status}})
         if self.host is not None and request.url.host != self.host:
             return httpx.Response(404)
+        if path == "/search" and request.method == "POST":
+            return self._search(_body(request))
         if request.method == "GET" and path.split(ORG, 1)[-1] in self.unlisted:
             return httpx.Response(404)
         body = _body(request)
@@ -102,6 +118,14 @@ class FakeTenant:
             if found["resource"] in self.garbled:
                 return httpx.Response(200, text="<html>maintenance</html>")
         return self._object(request, found["resource"], found["id"], body)
+
+    def _search(self, body: Any) -> httpx.Response:
+        """Answer an ``agentSession`` query with the sessions of the team it filters on."""
+        if self.search_status != 200:
+            return httpx.Response(self.search_status, json={"errors": [{"message": "refused"}]})
+        team = re.search(r'teamId: \{equals: "([^"]+)"\}', str(body.get("query", "")))
+        sessions = self.sessions.get(team.group(1), []) if team else []
+        return httpx.Response(200, json={"data": {"agentSession": {"agentSessions": sessions}}})
 
     def _object(
         self, request: httpx.Request, resource: str, ident: str | None, body: Any

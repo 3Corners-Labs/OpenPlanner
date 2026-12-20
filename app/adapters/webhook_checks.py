@@ -15,7 +15,7 @@ and its own clients (``WebhookSide``), and stored under its own report names
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TypeGuard
 
@@ -57,6 +57,9 @@ class WebhookTargets:
             or an organisation's own ``/webhooks/webex/{organisation}`` (ADR 0131 point 7).
         wxcc_paths: The contact center's addresses that are this scope's own; the first is
             where it registers (the installation's alias and address, or an organisation's own).
+        message_secret: The secret of an organisation's address of a conversation's messages
+            (ADR 0124 point 15), ``None`` for the installation or before one is made. Only the
+            group check's conversation chain sends to it (ADR 0123 step 7d).
     """
 
     webex_base_url: str
@@ -66,6 +69,7 @@ class WebhookTargets:
     wxcc_secret: str | None
     webex_path: str = WEBEX_PATH
     wxcc_paths: tuple[str, ...] = (WXCC_INBOUND.registered_path, WXCC_INBOUND.path)
+    message_secret: str | None = field(default=None, repr=False)
 
     @property
     def base(self) -> str:
@@ -106,6 +110,7 @@ def organisation_targets(
     *,
     webex_secret: str | None,
     wxcc_secret: str | None,
+    message_secret: str | None = None,
 ) -> WebhookTargets:
     """Return an organisation's own webhook targets (ADR 0131 points 7 and 11).
 
@@ -120,6 +125,7 @@ def organisation_targets(
         wxcc_secret=wxcc_secret,
         webex_path=webex_organisation_path(organisation),
         wxcc_paths=(WXCC_INBOUND.organisation_path(organisation),),
+        message_secret=message_secret,
     )
 
 

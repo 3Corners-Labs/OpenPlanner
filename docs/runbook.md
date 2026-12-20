@@ -2014,6 +2014,24 @@ runs what sections 6–8 check, but for that one group:
   `wxcc.probe.ended_here` (warning): no branch, OpenPlanner ended the probe itself;
   `wxcc.probe.left` (warning): it could not (no `cjp:user`), end it in Agent Desktop. The
   probe's requests are request events at the group's level, like the probe meeting's.
+- **A conversation task** (ADR 0123 step 7d): for a service whose task is a conversation (and
+  while the call page is on) the work item's chain and its probe are replaced by the
+  conversation's chain; no probe task is sent, because it would reach a staff member. Each code is
+  `wxcc.conversation.<link>.<state>`; a link that cannot be read is a warning, never an OK:
+
+  | Code | Level | What to do |
+  |---|---|---|
+  | `feature.ok` / `feature.off` / `feature.unknown` | ok / error / warning | a create that can never be valid is refused for its body (on) or with 403 (the messaging feature `wxcc_digital_byoc` is off, or no `cjp:task_write`): ask the supplier to switch the feature on |
+  | `channel.ok` / `channel.missing` / `channel.wrong_type` | ok / error / error | the service's channel must be a custom messaging channel, not the work item's |
+  | `asset.ok` / `asset.missing` / `asset.wrong_channel` | ok / error / error | an asset with the business address on that channel |
+  | `entry.ok` / `entry.missing` / `entry.no_flow` / `entry.inactive` | ok / error | an active custom messaging entry point on the asset, with a flow |
+  | `address.ok` / `address.other` / `address.unknown` / `address.no_connection` / `address.unchecked` | ok / error / warning / error / warning | the asset's webhook address must be `{WEBHOOK_BASE_URL}/webhooks/contact-center/webex_cc/{org}/messages` (section *Chat messages of a conversation task*); it exists only on the organisation's own connection |
+  | `delivery.ok` / `delivery.failed` / `delivery.no_secret` | ok / error / error | a test message signed with the message secret arrives and a wrongly signed one is refused; make the secret on the card first |
+  | `subscription.ok` / `subscription.missing` / `subscription.no_messages` / `subscription.unknown` | ok / error / warning / warning | an active subscription at the organisation's address with `task-message:appended` and `task-message:append-failed`; *Register webhooks* registers the four task events only, so add the two message events to the subscription through the API until it does |
+  | `flow.ok` / `flow.messages_first` / `flow.no_queue` / `flow.wrong_queue` / `flow.not_exported` / `flow.unknown` | ok / error / error / error / error / warning | the published flow queues at once to a custom messaging queue: no greeting or wait for a first message before the queue |
+  | `team.ok` / `team.missing` / `team.unknown` | ok / error / warning | the queue's distribution group names a team |
+  | `staff.ok` / `staff.none` / `staff.no_capacity` / `staff.unknown` | ok / error / error / warning | a member of that team whose multimedia profile (own, else the team's) allows custom messaging |
+  | `sessions.ok` / `sessions.none` / `sessions.unknown` | ok / warning / warning | a session of the team in the last `CONTACT_CENTER_CHECK_SESSION_DAYS` (platform setting, default 7, 1-30) logged in to custom messaging, read through the Search API |
 - **Webhooks:** `WEBHOOK_BASE_URL` is https; this host's webhooks and the WxCC subscription
   exist on the current address; a signed self-test event arrives.
 - **Worker:** alive, version, claims the meeting jobs (group with a host) and the work item

@@ -5278,6 +5278,129 @@ msgstr "Proef-work item {task} kwam binnen (task:new); omdat de flow geen tak vo
 msgid "admin.check.wxcc.probe.left"
 msgstr "Proef-work item {task} kon niet worden beëindigd ({error}): beëindig het in Agent Desktop, of voeg de scope cjp:user toe."
 
+msgid "admin.check.wxcc.conversation.feature.ok"
+msgstr "Het contactcenter heeft de berichtenfunctie: het neemt gesprekstaken aan."
+
+msgid "admin.check.wxcc.conversation.feature.off"
+msgstr "Het contactcenter weigert gesprekstaken (403): de berichtenfunctie (wxcc_digital_byoc) staat niet aan voor de organisatie, of de Service App mag geen taken maken (cjp:task_write). Vraag de leverancier de functie aan te zetten."
+
+msgid "admin.check.wxcc.conversation.feature.unknown"
+msgstr "Of het contactcenter de berichtenfunctie heeft, viel niet vast te stellen (antwoord {status})."
+
+msgid "admin.check.wxcc.conversation.channel.ok"
+msgstr "Custom messaging-kanaal {channel} bestaat."
+
+msgid "admin.check.wxcc.conversation.channel.missing"
+msgstr "Er is geen kanaal met de naam {channel}. Bestaande custom messaging-kanalen: {available}."
+
+msgid "admin.check.wxcc.conversation.channel.wrong_type"
+msgstr "Kanaal {channel} is geen custom messaging-kanaal maar {type}: een gesprek heeft een eigen kanaal nodig."
+
+msgid "admin.check.wxcc.conversation.asset.ok"
+msgstr "Asset {asset} op dat kanaal heeft het business address."
+
+msgid "admin.check.wxcc.conversation.asset.missing"
+msgstr "Er is geen berichten-asset met business address {address}."
+
+msgid "admin.check.wxcc.conversation.asset.wrong_channel"
+msgstr "Asset {asset} heeft het business address maar staat niet op kanaal {channel}."
+
+msgid "admin.check.wxcc.conversation.entry.ok"
+msgstr "Entry point {entry} is actief en start een flow."
+
+msgid "admin.check.wxcc.conversation.entry.missing"
+msgstr "Asset {asset} heeft geen custom messaging-entry point."
+
+msgid "admin.check.wxcc.conversation.entry.no_flow"
+msgstr "Entry point {entry} heeft geen flow."
+
+msgid "admin.check.wxcc.conversation.entry.inactive"
+msgstr "Entry point {entry} staat uit."
+
+msgid "admin.check.wxcc.conversation.address.ok"
+msgstr "Asset {asset} levert zijn berichten af op het chatadres van OpenPlanner."
+
+msgid "admin.check.wxcc.conversation.address.other"
+msgstr "Asset {asset} levert zijn berichten elders af: zet het webhookadres op {address}. Zolang het elders heen wijst, mislukt een berichtstap van de flow en eindigt het gesprek."
+
+msgid "admin.check.wxcc.conversation.address.unknown"
+msgstr "Het contactcenter laat niet zien waar asset {asset} zijn berichten aflevert: controleer dat het webhookadres {address} is."
+
+msgid "admin.check.wxcc.conversation.address.no_connection"
+msgstr "Een gesprek heeft de eigen contactcenterkoppeling van de organisatie nodig: alleen daar bestaat het chatadres."
+
+msgid "admin.check.wxcc.conversation.address.unchecked"
+msgstr "Het chatadres van de organisatie kon hier niet worden gecontroleerd."
+
+msgid "admin.check.wxcc.conversation.delivery.ok"
+msgstr "Een ondertekend testbericht kwam aan op {address}, en een verkeerd ondertekend werd geweigerd."
+
+msgid "admin.check.wxcc.conversation.delivery.failed"
+msgstr "Testbericht naar {address}: {outcome}."
+
+msgid "admin.check.wxcc.conversation.delivery.no_secret"
+msgstr "Het chatadres heeft nog geen geheim: maak er een bij Chatberichten op de kaart van de koppeling, en zet het adres {address} en het geheim op de asset."
+
+msgid "admin.check.wxcc.conversation.subscription.ok"
+msgstr "Het abonnement op events wijst naar OpenPlanner en bevat de berichtevents."
+
+msgid "admin.check.wxcc.conversation.subscription.missing"
+msgstr "Er is geen actief abonnement op events op {address}: OpenPlanner hoort niet dat een gesprek is aangeboden, aangenomen of beëindigd."
+
+msgid "admin.check.wxcc.conversation.subscription.no_messages"
+msgstr "Het abonnement op events mist {events}: berichten van de deelnemer blijven op Verzonden staan, en een bericht dat na het einde wordt geweigerd valt niet op."
+
+msgid "admin.check.wxcc.conversation.subscription.unknown"
+msgstr "De abonnementen op events konden niet worden opgevraagd."
+
+msgid "admin.check.wxcc.conversation.flow.ok"
+msgstr "De flow zet het gesprek direct in de queue {queues}."
+
+msgid "admin.check.wxcc.conversation.flow.not_exported"
+msgstr "De flow van entry point {entry} kon niet worden gelezen."
+
+msgid "admin.check.wxcc.conversation.flow.unknown"
+msgstr "De volgorde van de stappen in de flow van entry point {entry} kon niet worden gelezen."
+
+msgid "admin.check.wxcc.conversation.flow.messages_first"
+msgstr "De flow van entry point {entry} stuurt of wacht op een bericht vóór de queue: haal de begroeting en het wachten op een eerste bericht weg, zodat het gesprek direct in de queue komt."
+
+msgid "admin.check.wxcc.conversation.flow.no_queue"
+msgstr "De flow van entry point {entry} komt bij geen enkele bekende queue."
+
+msgid "admin.check.wxcc.conversation.flow.wrong_queue"
+msgstr "Deze queues zijn geen custom messaging-queues: {queues}."
+
+msgid "admin.check.wxcc.conversation.team.ok"
+msgstr "Queue {queue} wordt bediend door {teams}."
+
+msgid "admin.check.wxcc.conversation.team.missing"
+msgstr "Queue {queue} wordt door geen enkel team bediend: geen medewerker krijgt het gesprek aangeboden."
+
+msgid "admin.check.wxcc.conversation.team.unknown"
+msgstr "De teams konden niet worden opgevraagd."
+
+msgid "admin.check.wxcc.conversation.staff.ok"
+msgstr "{count} medewerkers van {teams} kunnen een gesprek aannemen volgens hun multimediaprofiel."
+
+msgid "admin.check.wxcc.conversation.staff.none"
+msgstr "{teams} heeft geen medewerkers."
+
+msgid "admin.check.wxcc.conversation.staff.no_capacity"
+msgstr "Geen medewerker van {teams} kan een gesprek aannemen: hun multimediaprofiel staat geen custom messaging toe."
+
+msgid "admin.check.wxcc.conversation.staff.unknown"
+msgstr "De medewerkers van {teams} of hun multimediaprofielen konden niet worden opgevraagd."
+
+msgid "admin.check.wxcc.conversation.sessions.ok"
+msgstr "{count} sessies van de afgelopen {days} dagen waren aangemeld voor custom messaging."
+
+msgid "admin.check.wxcc.conversation.sessions.none"
+msgstr "Geen sessie van {teams} in de afgelopen {days} dagen was aangemeld voor custom messaging: medewerkers melden zich mogelijk aan zonder het kanaal."
+
+msgid "admin.check.wxcc.conversation.sessions.unknown"
+msgstr "De sessies van de afgelopen {days} dagen konden niet worden gelezen (search-API)."
+
 msgid "admin.check.webhooks.organisation_unchecked"
 msgstr "Deze dienst gebruikt de eigen koppeling van de organisatie, maar de eigen webhookadressen konden hier niet worden gecontroleerd."
 
@@ -7689,6 +7812,9 @@ msgstr "Gearchiveerde dienst wissen na (dagen)"
 
 msgid "settings.field.integration_probe_timeout_seconds.label"
 msgstr "Wachten op de events van het proef-work item (seconden)"
+
+msgid "settings.field.contact_center_check_session_days.label"
+msgstr "Sessies van medewerkers die de controle van een gesprek bekijkt (dagen)"
 
 msgid "settings.field.job_overdue_minutes.label"
 msgstr "Taak achterstallig na (minuten)"

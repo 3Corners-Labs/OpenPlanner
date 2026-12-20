@@ -15,7 +15,9 @@ secrets themselves never leave this process; only the HMAC is in a header.
     POST {base}/webhooks/wxcc   X-WebexCC-Signature (HMAC-SHA256)    task:ended, +timestamp
 
 An organisation's own addresses (ADR 0131 point 11) are tested the same way, at their own paths
-and with their own secrets. There the gate recognises a signed test event by its id
+and with their own secrets, and so is its address of a conversation's messages (ADR 0123 step 7d,
+``message_self_test``): a ``task-message:append-failed`` that names a test task, signed with the
+message secret. There the gate recognises a signed test event by its id
 (``is_self_test``) and records it as a test, never as unknown work; a list of networks that
 applies to the address refuses this server's own call for the network (``network_refused``).
 """
@@ -127,6 +129,33 @@ async def self_test(
         headers = sign_wxcc(body, key, stamp)
         results.append(await _deliver(http, base, wxcc_path, "wxcc", signed, body, headers))
     return results
+
+
+async def message_self_test(
+    http: httpx.AsyncClient, base_url: str, path: str, secret: str, *, now: datetime
+) -> list[Delivery]:
+    """Send a signed and a wrongly signed message event to an organisation's message address.
+
+    The address of a conversation's messages (ADR 0124 point 15) checks WxCC's signature under
+    the connection's message secret. The event is a refused message of a task no booking has
+    (``task-message:append-failed`` names only the task), so it carries no text and the gate
+    records it as a test (``is_self_test``).
+    """
+    base = base_url.rstrip("/")
+    results = []
+    for signed in (True, False):
+        stamp = int(now.timestamp() * 1000)
+        data = {"taskId": _test_id()}
+        payload = {"type": MESSAGE_TEST_EVENT, "comciscotimestamp": stamp, "data": data}
+        body = event_body(payload)
+        key = secret if signed else secrets.token_hex(16)
+        headers = sign_wxcc(body, key, stamp)
+        results.append(await _deliver(http, base, path, "messages", signed, body, headers))
+    return results
+
+
+MESSAGE_TEST_EVENT = "task-message:append-failed"
+"""The message event the test sends: the one kind that names a task and no text."""
 
 
 def _test_id() -> str:

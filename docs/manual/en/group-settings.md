@@ -351,6 +351,42 @@ was created but no *task:new* came back, look at the **Webhooks** part of the sa
 - Both OK and still no event: the subscription is for another organisation or region. Check
   that the region line of this check is OK and run `register-webhooks` again.
 
+<!-- field: wxcc_conversation -->
+### Checking a conversation task
+
+When the service's *Kind of contact-center task* is **Conversation** (and the call page is on for
+the installation), **Check integration** walks the conversation's own chain instead of the work
+item's, and sends no probe: a test conversation would reach a staff member. Each link is a line
+with OK, Warning or Error:
+
+1. **The messaging feature.** OpenPlanner asks the contact center for a conversation it can never
+   accept. Refused for its content means the feature is on; refused for the feature (403) means the
+   supplier still has to switch the messaging feature on for the organisation.
+2. **Channel, asset and entry point.** The service's channel is a *Custom messaging* channel
+   (Control Hub > Contact Center > **Digital settings** > **Custom Channels**), an asset on it has
+   the service's business address (**Assets**), and an active entry point of that type serves the
+   asset and starts a flow (**Customer experience** > **Channels**).
+3. **The chat address.** The asset's webhook address is OpenPlanner's chat address of the
+   organisation, `…/webhooks/contact-center/webex_cc/{organisation}/messages`, and that address
+   takes a message signed with its secret. Make the secret under *Chat messages* on the contact
+   center's card ([Connections](organisation-integrations.md)) and set the address and the secret
+   on the asset. The address exists only on the organisation's own connection.
+4. **The event subscription.** An active subscription points at the organisation's own address and
+   includes `task-message:appended` and `task-message:append-failed`. Without them the
+   participant's messages stay *Sent* and a message refused after the end is not noticed.
+5. **The flow.** The entry point's published flow reaches a *Custom messaging* queue without a
+   message step first: no greeting, no wait for a first message. A message step that cannot reach
+   OpenPlanner ends the conversation before anyone sees it.
+6. **The team.** That queue hands its contacts to a team the contact center holds.
+7. **The staff.** Staff of that team can take a conversation: their multimedia profile (their own,
+   else the team's) allows *Custom messaging*. The check also looks whether their sessions of the
+   last days (platform setting *Staff sessions the check of a conversation looks at*, default 7)
+   were logged in to the channel; none is a warning, as staff may sign in without it.
+
+A line that says something *could not be read* is a warning, never an OK: the contact center did
+not answer that question. Nothing is created that a staff member sees, and the test messages go to
+OpenPlanner's own address only.
+
 <!-- field: wxcc_channel -->
 ### WxCC work item channel
 
