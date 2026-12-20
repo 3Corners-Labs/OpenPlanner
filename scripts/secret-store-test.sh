@@ -80,8 +80,18 @@ with_scheme() {
 # is_loopback ADDRESS: true for a proxy on the host's own loopback address, which a build container
 # cannot reach (inside it, 127.0.0.1 is the container itself).
 is_loopback() {
-	case ${1#*://} in
-	localhost | localhost:* | localhost/* | 127.* | "[::1]"* | ::1) return 0 ;;
+	host=${1#*://}
+	host=${host##*@} # the user and password, which may hold an @ themselves
+	host=${host%%/*}
+	case $host in
+	"["*) host=${host%%]*}] ;; # [::1]:3128 is [::1]
+	*) host=${host%%:*} ;;
+	esac
+	host=$(printf '%s' "$host" | tr 'A-Z' 'a-z')
+	case $host in
+	localhost | localhost.localdomain | "[::1]") return 0 ;;
+	*[!0-9.]*) return 1 ;; # a name such as 127.0.0.1.example.com is not an address
+	127.*) return 0 ;;
 	*) return 1 ;;
 	esac
 }

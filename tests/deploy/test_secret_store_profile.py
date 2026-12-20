@@ -399,7 +399,9 @@ def _run_up_with_fake_docker(
     log = tmp_path / "build-args"
     (tmp_path / "docker").write_text(FAKE_DOCKER)
     (tmp_path / "docker").chmod(0o755)
-    path = _tools_dir(tmp_path, "sh", "dirname", "mktemp", "rm", "curl", optional=("timeout",))
+    path = _tools_dir(
+        tmp_path, "sh", "dirname", "mktemp", "rm", "curl", "tr", optional=("timeout",)
+    )
     result = subprocess.run(  # noqa: S603
         [str(path / "sh"), str(SMOKE), "up"],
         env={
@@ -431,15 +433,34 @@ def test_the_build_gets_the_proxy_of_the_docker_daemon_with_a_scheme(tmp_path: P
     assert args.index("secret-store-tls") == len(args) - 1
 
 
-def test_a_proxy_on_the_hosts_loopback_address_is_not_passed_into_the_build(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "proxy",
+    [
+        "http://127.0.0.1:3128",
+        "localhost:3129",
+        "http://user:xxxxx@localhost:3128",  # Docker shows the user and hides the password
+        "http://us@er:xxxxx@127.0.0.1:3128",  # an @ inside the password
+        "HTTP://LocalHost:3128/",
+        "http://[::1]:3128",
+        "127.1.2.3:3128",
+    ],
+)
+def test_a_proxy_on_the_hosts_loopback_address_is_not_passed_into_the_build(
+    tmp_path: Path, proxy: str
+) -> None:
     # Inside a build, 127.0.0.1 is the container itself: the proxy would only break the build.
-    result, args = _run_up_with_fake_docker(
-        tmp_path, "http://127.0.0.1:3128|localhost:3129|*.local"
-    )
+    result, args = _run_up_with_fake_docker(tmp_path, f"{proxy}|{proxy}|*.local")
 
     assert result.returncode == 0, result.stderr
     assert not [arg for arg in args if arg.startswith(("HTTP_PROXY=", "HTTPS_PROXY="))]
     assert "NO_PROXY=*.local" in args
+
+
+def test_a_proxy_whose_name_only_starts_like_an_address_is_still_passed_on(tmp_path: Path) -> None:
+    result, args = _run_up_with_fake_docker(tmp_path, "127.0.0.1.example.test:3128||")
+
+    assert result.returncode == 0, result.stderr
+    assert "HTTP_PROXY=http://127.0.0.1.example.test:3128" in args
 
 
 def test_the_build_has_no_proxy_arguments_when_the_daemon_has_none(tmp_path: Path) -> None:
