@@ -2521,6 +2521,55 @@ ended` and the rollback goes on; run the command by hand afterwards.
 A request that stays at "Waiting for the updater" is not picked up: check
 `systemctl list-timers openplanner-updater.timer` and the journal.
 
+### Update rings (ADR 0116 point 12)
+
+Installations take a release one group at a time, so a problem shows on the first group before it
+reaches the next. A ring is not a feature of the application: it is a convention of this
+runbook and two settings per installation, `UPDATE_CHANNEL` and `UPDATE_WINDOW` (plus
+`UPDATE_LINE` where an installation stays on a minor). Nothing orders the rings by itself: the
+release is the same for all of them, and what differs is when an installation takes it.
+
+| Ring | Which installations | Channel | When it takes a version |
+|---|---|---|---|
+| 0 | The lab host (docker01) | `rc` | Every merge to `main`, within the check interval; auto-apply on (*Test host on the rc channel*) |
+| 1 | Our demo, and the test and evaluation installations that people outside the team use | `release` | The hour after the release is published: auto-apply on, `UPDATE_WINDOW` open from that hour |
+| 2 | A dedicated installation of an organisation | `release` | Inside its own window (see *Line, window and upgrade path*) |
+| 3 | Shared cells of a hosted model, the canary cell first | `release` | Inside the cell's window, after the canary cell has run the release for the agreed time |
+
+How to put an installation in a ring (superuser, `settings.platform.manage`, on
+`/admin/updates` or the settings page, topic *Updates*; the environment variable locks the value
+if the operator wants it fixed):
+
+1. Set the channel: `rc` for ring 0, `release` for every other ring. `rc` is not usable with
+   `ENVIRONMENT=prod`, whatever is stored (ADR 0067).
+2. Set `UPDATE_WINDOW` to the ranges where the installation may update itself, in
+   `ADMIN_TIMEZONE`, for example `tue 09:00-11:00` for ring 1 after a release on a Tuesday
+   morning. Leave it empty for ring 0, where any time is right.
+3. Switch auto-apply on (rings 0 and 1, and a ring 2 or 3 that updates itself). In production
+   auto-apply has no effect without a window.
+4. Where an installation follows one minor only (an extended or the previous line, ADR 0116 point
+   3), set `UPDATE_LINE` to `X.Y`.
+
+Moving between rings means changing these settings. Nobody installs anything on the host, because
+the installer mode (`test`, `lab` or `production`) only decides whom the updater trusts (ADR
+0067 point 2).
+
+**Evaluation installations are ring 1, not a channel of their own.** An installation that people
+outside the team try out, such as a hosted environment for evaluators, wants something calmer than
+every merge. It follows `release` with a window right after the release, so it is one step behind
+ring 0 and never on a candidate. There is no `beta` value of `UPDATE_CHANNEL`, on purpose: SemVer
+orders `X.Y.Z-beta.N` before `X.Y.Z-rc.N`, so a candidate promoted to a beta would count as older
+than the one it came from, and the updater only goes forward (ADR 0059 point 5). A calmer train
+than the rc channel would need its own ADR (a promotion step in the release workflow, a tag
+that sorts after `rc`, the production rule and the signing identity).
+
+What a ring does not give: there is no share of traffic inside one installation, because there is
+one writer on one database file (ADR 0036), and nothing watches a ring and holds the next one
+back. The person who releases looks at ring 0 and ring 1 (*Step 5: check what runs*) and, for a
+hosted model, decides when the canary cell may take it. Ring 3 belongs to a hosted model with
+shared cells, which is decided but not built (ADR 0116); the other rings run on what exists
+today.
+
 ### The cluster updater (Kubernetes)
 
 | Request | What differs from the host |
