@@ -3676,6 +3676,20 @@ The SDK file is committed and in every image since ADR 0123 step 2b (the product
 of 2026-12-19, point 18). `embedded_call_enabled` stays off on a production installation until the
 other conditions of point 18 are met.
 
+**Recording that point 18 is met (production only, ADR 0123 step 2c).** On a production
+installation the code holds the call page: with `EMBEDDED_CALL_ENABLED` on in the environment the
+web container does not start, the portal refuses to save the switch, and a value stored earlier
+is ignored (its row on *Advanced settings* flags it; every other portal value still applies). The host lifts the hold by
+setting `EMBEDDED_CALL_PRODUCTION_ALLOWED=true` in the environment of `web` and `worker` and
+restarting them, and only when the organisation has, in writing: whether a page may leave the
+supplier's name out; the DPIA updated for the call page; the contact center's retention and
+deletion of chat transcripts (before chat is used); the manual accessibility pass of step 8 in
+`docs/a11y-audit.md` (before a service hides the supplier's app); and either the supplier's way
+to deny messaging to guests, shown to hold on the lab tenant, or the organisation's written
+acceptance of that risk. Keep those documents with the change record of the host; the setting
+itself is the record that they exist. Removing the variable and restarting puts the hold back;
+a service that chose the page then falls back to the browser link, as when the switch is off.
+
 ## Troubleshooting with the audit log (ADR 0031)
 
 Every admin has an audit log under **Audit log** that lists only their own level: a group admin

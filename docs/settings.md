@@ -91,6 +91,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `OIDC_CLAIM_MODE` | enum | `legacy` | Where rights come from: legacy (three claims), shadow (compare), entitlements (ADR 0049); moving back to legacy weakens a protection, so env only. |
 | `SMTP_PLAINTEXT_RELAY_ALLOWED` | bool | `false` | Allow mail without TLS in production, for a relay on a trusted network (ADR 0091); otherwise saving it is refused and System status reports it. Never in the portal. |
 | `UPDATE_INDEX_URL` | string | — | Where a host without GitHub reads the release index of its bundle (ADR 0116 point 11): an `https://` address or a `file:///` path on the worker's volume. Empty: the releases of `UPDATE_REPOSITORY`. Tied to the host's network, so not in the portal. |
+| `EMBEDDED_CALL_PRODUCTION_ALLOWED` | bool | `false` | The host's record that the conditions of ADR 0123 point 18 are met; in production EMBEDDED_CALL_ENABLED stays off without it, and saving it in the portal is refused. Never in the portal. |
 
 ## C. Platform (portal, *Advanced settings*; lockable by env)
 

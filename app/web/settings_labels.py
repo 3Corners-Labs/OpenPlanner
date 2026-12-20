@@ -284,6 +284,7 @@ PROBLEM_LABELS: dict[str, str] = {
     "oidc_incomplete": "admin.settings.problem.oidc_incomplete",
     "update_channel": "admin.settings.problem.update_channel",
     "update_auto_apply": "admin.settings.problem.update_auto_apply",
+    "embedded_call_held": "admin.settings.problem.embedded_call_held",
 }
 """What production would refuse, by the code of ``Settings.production_problems``."""
 

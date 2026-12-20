@@ -6553,6 +6553,9 @@ msgstr "het updatekanaal rc mag in productie niet gekozen zijn: productie volgt 
 msgid "admin.settings.problem.update_auto_apply"
 msgstr "automatische updates hebben in productie een updatevenster nodig: zonder venster start een superuser elke update."
 
+msgid "admin.settings.problem.embedded_call_held"
+msgstr "het gesprek in de eigen pagina staat aan, maar de host heeft met EMBEDDED_CALL_PRODUCTION_ALLOWED niet vastgelegd dat aan de voorwaarden voor productiegebruik is voldaan."
+
 msgid "authz.permission.settings_platform_view"
 msgstr "Systeemstatus en geavanceerde instellingen bekijken"
 
@@ -6951,6 +6954,9 @@ msgstr "Deze waarde past niet binnen de grenzen van het portaal."
 
 msgid "admin.form.error.setting_combination"
 msgstr "Deze waarde spreekt een andere instelling tegen (bijvoorbeeld kritieke opslag niet onder weinig opslag)."
+
+msgid "admin.form.error.embedded_call_production_hold"
+msgstr "In productie blijft deze schakelaar uit tot de host met EMBEDDED_CALL_PRODUCTION_ALLOWED vastlegt dat aan de voorwaarden voor productiegebruik is voldaan."
 
 msgid "admin.form.error.setting_expiry"
 msgstr "Geef het aantal uren op waarna het logniveau terugvalt: 1 tot en met 24."
