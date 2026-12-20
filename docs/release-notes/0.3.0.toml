@@ -1,0 +1,67 @@
+version = "0.3.0"
+released = 2026-10-29
+
+[[note]]
+kind = "upgrade"
+nl = "In productie worden placeholder-geheimen voor ontwikkeling nu geweigerd. Controleer dat een productie-installatie echte geheimen gebruikt voordat u bijwerkt."
+en = "In production, placeholder secrets meant for development are now refused. Check that a production installation uses real secrets before you update."
+
+[[note]]
+kind = "new"
+nl = "Sluitingen krijgen eigen inhoud: een kop per taal, een eigen contactblok per team en een afbeelding met tekstalternatief. Is een team gesloten, dan toont de pagina de sluitingspagina in plaats van de kalender, ook bij /g/{slug}/closure."
+en = "Closures get their own content: a heading per language, a team's own contact block and an image with a text alternative. While a team is closed, its page shows the closure page instead of the calendar, also at /g/{slug}/closure."
+
+[[note]]
+kind = "new"
+nl = "Sluitingsscenario's per organisatie en per team: een vaste naam, teksten, contactblok en afbeelding om bij het sluiten van een team of organisatie te kopiëren. Latere wijzigingen veranderen een lopende sluiting niet, en de sluitingsmails dragen kop, tekst en contactmogelijkheden."
+en = "Closure scenarios per organisation and per team: a fixed name, texts, contact block and image to copy when closing a team or organisation. Later edits never change a running closure, and the closure emails carry the heading, notice and contact options."
+
+[[note]]
+kind = "new"
+nl = "U kunt de boekingspagina insluiten op de eigen website met het element openplanner-booking, het toegankelijke boekingsformulier als Web Component. Per organisatie staat u exacte https-origins toe onder Insluiten, per groep is er een eigen schakelaar die standaard uit staat."
+en = "You can embed the booking page on your own website with the openplanner-booking element, an accessible Web Component. Per organisation you allow exact https origins under Embedding, and each group has its own switch that is off by default."
+
+[[note]]
+kind = "new"
+nl = "Platforminstellingen en instellingen per organisatie wijzigt u in het portal onder Geavanceerde instellingen, met een vergrendeling vanuit de omgeving en direct effect. Geheimen voor het opstarten kunnen uit een bestand komen."
+en = "Platform settings and per-organisation settings are changed in the portal under Advanced settings, with a lock from the environment and live effect. Bootstrap secrets can be read from a file."
+
+[[note]]
+kind = "new"
+nl = "Een planner ziet in de groepsagenda per tijdvak de medewerkers en tekorten, kan boekingen verplaatsen of annuleren en deelnemers vragen een nieuwe tijd te kiezen, per boeking of per tekort-tijdvak."
+en = "A planner sees the staff and shortfalls per slot in the group agenda, can move or cancel bookings and can ask participants to choose a new time, one by one or per short slot."
+
+[[note]]
+kind = "new"
+nl = "Een eigen wachtrij met claim en vrijgave, en een verzendwijze per groep met een wijzigingsdeadline voor deelnemers."
+en = "An own queue with claim and release, and a dispatch option per group with a change deadline for participants."
+
+[[note]]
+kind = "new"
+nl = "Een onderhoudsmodus zet de installatie alleen-lezen met een onderhoudspagina voor deelnemers, en blokkeert schrijven via de machine-API. Rond back-up, update en herstel gaat hij vanzelf aan, en knoppen die geweigerd worden zijn uitgeschakeld."
+en = "A maintenance mode makes the installation read-only with a maintenance page for participants and refuses writes through the machine API. It switches on by itself around backup, update and restore, and refused buttons are disabled."
+
+[[note]]
+kind = "new"
+nl = "Updates tonen live voortgang per stap, en het updatescherm laat de exacte versie van de draaiende image zien. De hostinstaller installeert, herstelt en controleert een host, en nieuwe CLI-commando's helpen bij een uitsluiting."
+en = "Updates show live progress per step, and the updates screen shows the exact version of the running image. The host installer installs, repairs and rechecks a host, and new CLI commands help with a lockout."
+
+[[note]]
+kind = "new"
+nl = "Het auditlog heeft vaste gebeurtenissen met filters op niveau, categorie, periode en trace en een CSV-export. Het kan naar een logplatform worden doorgestuurd en legt pogingen op openbare ingangen vast, met diagnostische modus en bewaartermijn per categorie."
+en = "The audit log has a fixed event format with filters on level, category, period and trace and a CSV export. It can be shipped to a log platform and records attempts on public entry points, with diagnostic mode and retention per category."
+
+[[note]]
+kind = "new"
+nl = "Eigen rollen binnen vaste grenzen, met een rolbewerker en wijzigingsgeschiedenis, en een medewerkersoverzicht dat bij de login wordt aangemaakt. Een groep krijgt zijn webadres automatisch uit zijn naam."
+en = "Custom roles within fixed bounds, with a role editor and change history, and a staff directory created at login. A group gets its web address from its name automatically."
+
+[[note]]
+kind = "improved"
+nl = "Het menu in het portal is gegroepeerd en u kunt een thema kiezen."
+en = "The portal menu is grouped and you can choose a theme."
+
+[[note]]
+kind = "security"
+nl = "Een installatie in productie weigert placeholder-geheimen. Pogingen op openbare ingangen komen als beveiligingsgebeurtenis in het auditlog."
+en = "A production installation refuses placeholder secrets. Attempts on public entry points appear as security events in the audit log."

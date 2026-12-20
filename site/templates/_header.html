@@ -1,0 +1,22 @@
+{#- The top bar of every page. `home` is empty on the main page and its path on any other,
+    so the menu's anchors lead back to it; `other_path` is this page in the other language. -#}
+<header class="top">
+  <div class="wrap top__row">
+    <a class="brand" href="{{ c.path }}">
+      <span class="brand__mark">{{ mark }}</span>
+      <span class="brand__name">Open<b>Planner</b></span>
+    </a>
+    <nav class="top__nav" aria-label="{{ c.nav_github }}">
+      <ul>
+        {%- for item in c.nav %}
+        <li><a href="{{ home }}{{ item.href }}">{{ item.label }}</a></li>
+        {%- endfor %}
+      </ul>
+    </nav>
+    <div class="top__tools">
+      <a class="lang" href="{{ other_path }}" lang="{{ c.other.lang }}" hreflang="{{ c.other.lang }}" aria-label="{{ c.other.aria }}">{{ c.other.label }}</a>
+      <a class="btn btn--ghost btn--small btn--github" href="https://github.com/3Corners-Labs/OpenPlanner"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>{{ c.nav_github }}</a>
+      <a class="btn btn--primary btn--small" href="{{ home }}#get-involved">{{ c.nav_start }}</a>
+    </div>
+  </div>
+</header>

@@ -1,0 +1,199 @@
+[[note]]
+kind = "new"
+nl = "De deelnemer kan in het gesprek in de eigen pagina een bericht sturen aan de medewerker en de antwoorden lezen in een zijbalk; elk bericht toont Verzonden, Afgeleverd of Niet afgeleverd. Dit werkt voor een service met het soort taak gesprek, ook als camera of microfoon niet beschikbaar is."
+en = "In the embedded call a participant can write to the staff member and read the answers in a side bar; each message shows Sent, Delivered or Not delivered. This works for a service whose kind of task is conversation, also when the camera or microphone is not available."
+pr = 887
+since = "0.7.0-rc.14"
+date = 2026-11-15
+
+[[note]]
+kind = "new"
+nl = "Chatberichten worden samen met de gegevens van de afspraak verwijderd. Een platformbeheerder stelt in hoe vaak de pagina naar nieuwe berichten kijkt en hoeveel berichten een deelnemer per minuut mag sturen, en de organisatie de maximale lengte van een bericht."
+en = "Chat messages are deleted together with the appointment's data. The platform administrator sets how often the page looks for new messages and how many messages a participant may send per minute, and the organisation sets the longest message."
+pr = 887
+since = "0.7.0-rc.14"
+date = 2026-11-15
+
+[[note]]
+kind = "new"
+nl = "Werk dat het contact center vasthoudt staat in de eigen wachtrij als Bij het contactcenter. Het kan daar niet worden opgepakt of ingecheckt en telt niet mee als volgende, wachtend of niet opgepakt."
+en = "Work that the contact center holds shows in the own queue as Held by the contact center. It cannot be picked up or checked in there and does not count as next, waiting or not picked up."
+pr = 894
+since = "0.7.0-rc.19"
+date = 2026-11-15
+
+[[note]]
+kind = "fixed"
+nl = "Als de bewaking een poging bij het contact center laat verlopen of annuleert, wordt de bijbehorende taak nu ook bij het contact center beëindigd. Een taak die te laat arriveert voor een verlopen poging wordt eveneens beëindigd."
+en = "When the watchdog expires or cancels a contact-center attempt, the task is now also ended at the contact center. A task that arrives late for an expired attempt is ended as well."
+pr = 893
+since = "0.7.0-rc.21"
+date = 2026-11-16
+
+[[note]]
+kind = "improved"
+nl = "Een flow die werk naar de eigen wachtrij stuurt, kan alleen worden geactiveerd als de service zelf een eigen wachtrij heeft. De controle noemt de reden en verwijst naar de instellingen van de service."
+en = "A flow that sends work to the own queue can only be activated when its service has an own queue. The check names the reason and points to the service's settings."
+pr = 895
+since = "0.7.0-rc.22"
+date = 2026-11-16
+
+[[note]]
+kind = "new"
+nl = "Onder Gebruik, Capaciteit van een organisatie staat het gebruik van elke pool in eenheidsuren: ingeroosterde uren voor afspraken, afspraken, bezetting en niet geboekte uren. Alleen uren die voorbij zijn tellen mee en een pool met weinig afspraken toont alleen de bezetting."
+en = "Under Usage, Capacity of an organisation, each pool shows its utilisation in unit-hours: staffed hours for appointments, appointments, utilisation and unbooked hours. Only hours that have passed count, and a pool with few appointments shows its staffing only."
+pr = 897
+since = "0.7.0-rc.23"
+date = 2026-11-16
+
+[[note]]
+kind = "new"
+nl = "Een beheerder kan nu flows op de eigen wachtrij activeren voor een service met een eigen wachtrij; een update activeert niets en flows naar het contact center blijven geweigerd. Stel voor een flow op aanvraag eerst de wachtlimiet van de pool in, want een nieuwe pool heeft er geen."
+en = "An administrator can now activate flows on the own queue for a service that has an own queue; an update activates nothing and flows to the contact center stay refused. For an on-demand flow, first set the pool's waiting limit, because a new pool has none."
+pr = 826
+since = "0.7.0-rc.24"
+date = 2026-11-16
+
+[[note]]
+kind = "improved"
+nl = "Een service houdt zijn eigen wachtrij zolang een actieve flow er werk naartoe stuurt. De melding vraagt om die flow eerst te archiveren of het werk naar het contact center te laten sturen."
+en = "A service keeps its own queue while an active flow sends work there. The message asks you to archive that flow first or let it send its work to the contact center."
+pr = 826
+since = "0.7.0-rc.24"
+date = 2026-11-16
+
+[[note]]
+kind = "new"
+nl = "Een nieuwe flow kan een videogesprek zijn: elke afspraak in de pool krijgt één Webex-meeting, die in de eigen wachtrij wordt opgepakt en afgehandeld. Voor activeren heeft de service een Webex-host nodig; een afspraak van een flow zonder video krijgt geen meeting en geen deelnamelink."
+en = "A new flow can be a video call: each appointment in the pool gets one Webex meeting, handled in the own queue like other work. Activating it needs a service with a Webex host, and an appointment of a flow without video gets no meeting and no join link."
+pr = 906
+since = "0.7.0-rc.25"
+date = 2026-11-16
+
+[[note]]
+kind = "fixed"
+nl = "Een afspraak krijgt bij het contact center hoogstens één taak, van één soort, en nooit een tweede aanbod. Staat er nog een taak open voor werk dat ook de eigen wachtrij vasthoudt, dan krijgt de superuser de melding Contact center: twee keer vastgehouden."
+en = "An appointment gets at most one task at the contact center, of one kind, and never a second offer. If a task is still live for work the own queue also holds, the superuser gets the alert Contact center: held twice."
+pr = 908
+since = "0.7.0-rc.27"
+date = 2026-11-16
+
+[[note]]
+kind = "security"
+nl = "Beveiligingsupdates voor een aantal onderdelen: pakketten in het basisimage en in het proxy-image, de Go-toolchain van de proxy en enkele ontwikkelhulpmiddelen. Werk bij naar deze versie of nieuwer."
+en = "Security updates for several components: packages in the base image and the proxy image, the proxy's Go toolchain and some development tools. Update to this version or newer."
+pr = 924
+since = "0.7.0-rc.28"
+date = 2026-12-18
+
+[[note]]
+kind = "new"
+nl = "De Helm chart kan een eigen host voor webhooks aanbieden die alleen de webhookroutes bedient, met per route een eigen toegestane-adressenlijst aan de rand. Een voorbeeldconfiguratie voor een testcluster op TransIP is toegevoegd; de chart weigert een te brede lijst vertrouwde proxy's."
+en = "The Helm chart can offer a host of its own that serves webhook routes only, with an allow-list per route at the edge. An example configuration for a TransIP test cluster is added, and the chart refuses a trusted-proxy list that is too wide."
+pr = 925
+since = "0.7.0-rc.31"
+date = 2026-12-19
+
+[[note]]
+kind = "fixed"
+nl = "Bij een kanaal waar het wachtwoord of de API-sleutel ontbreekt, zegt het scherm nu dat het ontbreekt. Eerder noemde het ten onrechte de limiet van 512 tekens."
+en = "When a channel is missing its password or API key, the screen now says it is missing. Before, it wrongly named the limit of 512 characters."
+pr = 927
+since = "0.7.0-rc.31"
+date = 2026-12-19
+
+[[note]]
+kind = "fixed"
+nl = "Een geheim zoals een SMTP-wachtwoord wordt bewaard zoals ingetypt, ook met een spatie aan het begin of eind. Eerder werd die spatie weggehaald, waardoor de login mislukte terwijl het kanaal als ingesteld stond."
+en = "A secret such as an SMTP password is now kept exactly as typed, also with a space at its start or end. Before, the space was dropped, so the login failed while the channel showed as configured."
+pr = 930
+since = "0.7.0-rc.33"
+date = 2026-12-19
+
+[[note]]
+kind = "improved"
+nl = "Een API-sleutel van een sms-gateway met een spatie aan het begin of eind wordt bij het invoeren geweigerd, met een melding bij het veld. Zo'n sleutel kan niet in een HTTP-header worden verstuurd en zou elk bericht laten mislukken."
+en = "An SMS gateway API key with a space at its start or end is refused at the field, with a message. Such a key cannot travel in an HTTP header and would make every message fail."
+pr = 930
+since = "0.7.0-rc.33"
+date = 2026-12-19
+
+[[note]]
+kind = "new"
+nl = "Op Kubernetes voert een updater uit de chart de updates uit het portal uit, met dezelfde stappen en meldingen als de host-updater. Hij staat standaard uit en gaat aan met de chartwaarde updater.enabled."
+en = "On Kubernetes an updater from the chart carries out the portal's updates, with the same steps and reports as the host updater. It is off by default and is switched on with the chart value updater.enabled."
+pr = 928
+since = "0.7.0-rc.33"
+date = 2026-12-19
+
+[[note]]
+kind = "new"
+nl = "Op de pagina Koppelingen van het platform controleert de superuser de registraties van webhooks en test de aflevering met de knoppen Registraties controleren en Aflevering testen, zonder de command line. De pagina begint met de volgorde van testen en waarschuwt als het webhookadres geen https is."
+en = "On the platform Integrations page the superuser checks webhook registrations and tests delivery with the buttons Check registrations and Test delivery, without the command line. The page opens with the order of testing and warns when the webhook address is not https."
+pr = 929
+since = "0.7.0-rc.34"
+date = 2026-12-19
+
+[[note]]
+kind = "new"
+nl = "In het handboek van het portal staan onder Hulp de releasenotes (met de draaiende versie gemarkeerd) en een overzicht van de open-sourcecomponenten met versie, licentie en projectadres."
+en = "Under Help in the portal's manual you find the release notes, with the running version marked, and an overview of the open-source components with version, licence and project address."
+pr = 937
+since = "0.7.0-rc.36"
+date = 2026-12-19
+
+[[note]]
+kind = "improved"
+nl = "Het scherm met kanalen van een organisatie heet nu Koppelingen en bereikt u via Organisaties, de organisatie, Overzicht. Het oude adres van Kanalen leidt ernaartoe en bovenaan staat de volgorde waarin u de koppelingen test."
+en = "An organisation's Channels screen is now called Integrations, under Organisations, the organisation, Overview. The old Channels address leads there, and the top lists the order in which to test the integrations."
+pr = 936
+since = "0.7.0-rc.37"
+date = 2026-12-19
+
+[[note]]
+kind = "fixed"
+nl = "Bij het opstarten op Kubernetes meldden web en worker een waarschuwing over leesbare geheimbestanden, terwijl alleen de applicatie ze kan lezen. Leesrechten voor de eigen groep van het proces worden nu geaccepteerd; andere rechten worden nog gemeld."
+en = "On Kubernetes, web and worker warned at start-up about readable secret files although only the application can read them. Read access for the process's own group is now accepted; other permissions are still reported."
+pr = 926
+since = "0.7.0-rc.38"
+date = 2026-12-19
+
+[[note]]
+kind = "improved"
+nl = "De pagina met open-sourcecomponenten is alleen voor beheerders, onder het nieuwe recht software.view. Een kopie van de alleen-lezen rol kan dit recht niet krijgen."
+en = "The open-source components page is for administrators only, under the new permission software.view. A copy of the read-only role cannot be given it."
+pr = 938
+since = "0.7.0-rc.39"
+date = 2026-12-19
+
+[[note]]
+kind = "new"
+nl = "Bij een eigen contact center toont de kaart de link De inrichting bekijken. Die pagina toont wat de groepen van de organisatie nodig hebben (skills, teams, queues, kanalen, assets, entry points) en vergelijkt dat met het contact center zonder iets aan te maken, te wijzigen of te verwijderen."
+en = "With a contact center of its own, the card shows the link View the setup. That page lists what the organisation's groups need (skills, teams, queues, channels, assets, entry points) and compares it with the contact center without creating, changing or deleting anything."
+pr = 933
+since = "0.7.0-rc.40"
+date = 2026-12-19
+
+[[note]]
+kind = "new"
+nl = "Een organisatie kan onder Koppelingen een eigen Webex-verbinding (Service App) opslaan, met een controle van de verbinding. Een bestaande Service App van een eigen contact center wordt bij de start van deze versie eenmalig naar die kaart verplaatst."
+en = "An organisation can store its own Webex connection (Service App) under Integrations, with a check of the connection. An existing Service App of an own contact center is moved to that card once when this version starts."
+pr = 944
+since = "0.7.0-rc.41"
+date = 2026-12-19
+
+[[note]]
+kind = "new"
+nl = "Meetings, gasten van het gesprek in de eigen pagina en de groepscontrole van een organisatie lopen via haar eigen complete Webex-verbinding, anders via die van de installatie. Een afspraak onthoudt welke verbinding de meeting maakte; de kaart toont de groepen en het aantal meetings die elders zijn gemaakt."
+en = "An organisation's meetings, embedded-call guests and group check go through its own complete Webex connection, otherwise through the installation's. An appointment remembers which connection made its meeting, and the card lists the groups and the number of upcoming meetings made elsewhere."
+pr = 950
+since = "0.7.0-rc.42"
+date = 2026-12-19
+
+[[note]]
+kind = "new"
+nl = "De Helm chart draait onder OpenShift met de standaard restricted-v2 beveiligingscontext. Met de chartwaarde openshift.enabled zet de chart geen vaste gebruiker of groep en maakt hij een Route in plaats van een Ingress."
+en = "The Helm chart runs under OpenShift's default restricted-v2 security context. With the chart value openshift.enabled it sets no fixed user or group and renders a Route instead of an Ingress."
+pr = 911
+since = "0.7.0-rc.43"
+date = 2026-12-19

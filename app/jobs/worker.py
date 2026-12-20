@@ -426,9 +426,16 @@ async def run_worker(
         warn_within=lambda: timedelta(days=live.settings.tls_expiry_warning_days),
         repeat=lambda: timedelta(hours=live.settings.tls_alert_repeat_hours),
     )
-    # ADR 0129 step 3: the bundled proxy's own lines, masked, into this process's log.
+    # ADR 0129 steps 3 and 4: the bundled proxy's own lines, masked, into this process's log,
+    # and a security event when one caller has many WAF findings.
     proxy_lines = ProxyLogForwarder.on_volume(
-        settings.proxy_status_dir, client_pseudonym_key(settings), clock
+        settings.proxy_status_dir,
+        client_pseudonym_key(settings),
+        clock,
+        security,
+        burst_findings=lambda: live.settings.waf_burst_findings,
+        burst_period=lambda: timedelta(minutes=live.settings.waf_burst_minutes),
+        max_callers=lambda: live.settings.security_event_max_sources,
     )
     # ADR 0086: the round trip to the public address, on the certificate's cycle.
     address = AddressWatch(
@@ -553,7 +560,8 @@ async def run_worker(
                     await _watch_unpicked(unpicked)
                     await _watch_recovery(recovery)
                 settings.worker_heartbeat_path.write_text(clock.now().isoformat())
-            proxy_lines.run()  # reads a file, not the database; logs a failure, never raises
+            # Reads a file; only a burst writes to the database, and a failure is logged.
+            await proxy_lines.run()
             with suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), timeout=live.settings.worker_poll_seconds)
     finally:
