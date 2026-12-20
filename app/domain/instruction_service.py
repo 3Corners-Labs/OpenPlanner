@@ -73,11 +73,11 @@ class InstructionService:
             return await tx.get_instruction_ref(slug, locale, kind)
 
     async def read_range(
-        self, slug: str, locale: str, kind: InstructionKind, first: int, last: int
+        self, slug: str, locale: str, kind: InstructionKind, digest: str, first: int, last: int
     ) -> bytes:
-        """Return bytes ``first`` to ``last`` (inclusive) of one file of the instruction."""
+        """Return bytes ``first`` to ``last`` (inclusive) of the file with ``digest``, or empty."""
         async with self._uow.read() as tx:
-            return await tx.read_instruction_range(slug, locale, kind, first, last)
+            return await tx.read_instruction_range(slug, locale, kind, digest, first, last)
 
     async def set_file(
         self, principal: Principal, slug: str, locale: str, kind: InstructionKind, data: bytes

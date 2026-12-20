@@ -663,10 +663,16 @@ class InMemoryTransaction(ServiceRequestStore):
         return file.ref if file else None
 
     async def read_instruction_range(
-        self, organisation_slug: str, locale: str, kind: InstructionKind, first: int, last: int
+        self,
+        organisation_slug: str,
+        locale: str,
+        kind: InstructionKind,
+        digest: str,
+        first: int,
+        last: int,
     ) -> bytes:
         file = await self.get_instruction_file(organisation_slug, locale, kind)
-        return file.data[first : last + 1] if file else b""
+        return file.data[first : last + 1] if file and file.digest == digest else b""
 
     async def list_instruction(self, organisation_slug: str) -> tuple[InstructionRef, ...]:
         organisation = await self.get_organisation(organisation_slug)

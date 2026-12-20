@@ -70,9 +70,12 @@ async def instruction(request: Request, slug: str, locale: str, kind: str) -> Re
     found = await service.ref(slug, locale, which)
     if found is None or found.size == 0:
         return Response(status_code=404)
+    version = request.query_params.get("v")
+    if version is not None and version != found.digest:
+        return Response(status_code=404)  # the address names a file that was replaced
 
     async def read(first: int, last: int) -> bytes:
-        return await service.read_range(slug, locale, which, first, last)
+        return await service.read_range(slug, locale, which, found.digest, first, last)
 
     return await ranged_response(
         request, found.size, found.media_type, {"cache-control": CACHE}, read

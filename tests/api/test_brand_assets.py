@@ -9,6 +9,7 @@ from app.adapters.db.engine import create_engine
 from app.adapters.db.uow import SqlUnitOfWork
 from app.config import Settings
 from app.domain.branding import Branding, FontFile, FontRef, FontRole, HeaderStyle, Logo
+from app.domain.instruction import InstructionFile, InstructionKind
 from app.domain.scheduling import Organisation
 from app.domain.theme import Theme
 from app.web.branding import theme_css
@@ -234,3 +235,16 @@ async def test_a_head_request_and_an_absurd_range_header_are_answered_not_failed
     assert head.headers["accept-ranges"] == "bytes"
     assert absurd.status_code == 200  # the header is not understood: the whole file
     assert absurd.content == MP4
+
+
+async def test_an_address_naming_a_replaced_file_is_gone_not_served_with_other_bytes(
+    site: httpx.AsyncClient, demo_settings: Settings
+) -> None:
+    await store_instruction(demo_settings.database_url)
+    current = InstructionFile.from_upload("nl", InstructionKind.VIDEO, MP4, 1_000_000).digest
+
+    fresh = await site.get(f"/o/demo/instruction/nl/video?v={current}")
+    stale = await site.get("/o/demo/instruction/nl/video?v=0000000000000000")
+
+    assert fresh.status_code == 200
+    assert stale.status_code == 404

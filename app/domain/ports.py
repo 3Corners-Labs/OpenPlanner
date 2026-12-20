@@ -1515,9 +1515,18 @@ class Transaction(Protocol):
         ...
 
     async def read_instruction_range(
-        self, organisation_slug: str, locale: str, kind: InstructionKind, first: int, last: int
+        self,
+        organisation_slug: str,
+        locale: str,
+        kind: InstructionKind,
+        digest: str,
+        first: int,
+        last: int,
     ) -> bytes:
-        """Return bytes ``first`` to ``last`` (inclusive) of one instruction file."""
+        """Return bytes ``first`` to ``last`` (inclusive) of the file with this ``digest``.
+
+        Empty when the file was replaced meanwhile, so one address never serves two files.
+        """
         ...
 
     async def list_instruction(self, organisation_slug: str) -> tuple[InstructionRef, ...]:

@@ -32,6 +32,12 @@ class InstructionView:
     paragraphs: tuple[str, ...]
 
 
+def split_paragraphs(text: str) -> tuple[str, ...]:
+    """Return the paragraphs of a transcript: split on a blank line, any line ending."""
+    unified = text.replace("\r\n", "\n").replace("\r", "\n")
+    return tuple(part.strip() for part in unified.split("\n\n") if part.strip())
+
+
 async def instruction_view(
     request: Request, organisation: Organisation, locale: str
 ) -> InstructionView | None:
@@ -54,9 +60,5 @@ async def instruction_view(
         lang=locale,
         video=address(InstructionKind.VIDEO),
         captions=address(InstructionKind.CAPTIONS),
-        paragraphs=tuple(
-            part.strip()
-            for part in transcript.text.replace("\r\n", "\n").split("\n\n")
-            if part.strip()
-        ),
+        paragraphs=split_paragraphs(transcript.text),
     )

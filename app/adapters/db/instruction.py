@@ -87,14 +87,18 @@ class InstructionQueries:
         organisation_slug: str,
         locale: str,
         kind: InstructionKind,
+        digest: str,
         first: int,
         last: int,
     ) -> bytes:
-        """Return bytes ``first`` to ``last`` (inclusive) of one instruction file; empty if none."""
+        """Return bytes ``first`` to ``last`` (inclusive) of the file with ``digest``, or empty."""
         found = await self._session.scalar(
             select(func.substr(OrganisationInstructionRow.data, first + 1, last - first + 1))
             .join(OrganisationRow, OrganisationInstructionRow.organisation_id == OrganisationRow.id)
-            .where(*_of(organisation_slug, locale, kind))  # type: ignore[arg-type]
+            .where(
+                *_of(organisation_slug, locale, kind),  # type: ignore[arg-type]
+                OrganisationInstructionRow.digest == digest,
+            )
         )
         return bytes(found) if found is not None else b""
 
