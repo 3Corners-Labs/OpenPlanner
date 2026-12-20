@@ -12,14 +12,15 @@ published sample flows. It holds what the runbook asks of a flow (``docs/wxcc-sa
                           └ default ─► Queue Contact <fallback queue> ─► End Flow
 
 A conversation (ADR 0123, a custom messaging task) queues at once, without the probe and the Screen
-Pop (``conversation=True``):
+Pop (``kind=TaskKind.CONVERSATION``):
 
     NewContact ─► Case openplannerGroup ─ <value> ─► Queue Contact <queue> ─► End Flow
 
 ``openplannerGroup`` is a flow variable that OpenPlanner fills through ``flowSettings``;
 ``kind`` and ``meetingLink`` come from the work item data in the start node's media payload.
-*Apply* imports this layout as OpenPlanner's flow (ADR 0132 step 3); ``wxcc-sample-flow`` prints
-it for an administrator who imports by hand.
+*Apply* imports this layout as OpenPlanner's flow (ADR 0132 step 3), with End Flow on the default
+branch so that a group without a branch reaches no other group's queue; ``wxcc-sample-flow``
+prints it for an administrator who imports by hand.
 Set Contact Priority for direct calls is left to the admin: no export holds that activity's
 id. The flow carries routing values and queue names only, never participant data.
 """
@@ -31,6 +32,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.adapters.wxcc import PROBE_KIND, ROUTING_KEY
+from app.domain.contact_center import TaskKind
 
 WORK_ITEM_DATA = "NewContact.MediaPayload.workItemData"
 """Where a flow reads the work item's data: the start node's media payload (Cisco's Work Item
@@ -69,6 +71,8 @@ WORK_ITEM_CHANNEL = ("WORK_ITEM", "Work Item", "workItem")
 CUSTOM_MESSAGING_CHANNEL = ("CUSTOM_MESSAGING", "Custom Messaging", "customMessaging")
 """A Queue Contact's channel type, its label, and the word ``associatedChannels`` uses. The
 messaging words follow the work item's; no flow of that kind has been exported yet."""
+CHANNELS = {TaskKind.FORM: WORK_ITEM_CHANNEL, TaskKind.CONVERSATION: CUSTOM_MESSAGING_CHANNEL}
+"""The channel type of a flow's queues, by the task kind it is for."""
 
 # Layout of the canvas: a column per step (pixels).
 COLUMNS = (60, 330, 600, 900, 1170, 1470, 1740)
@@ -212,7 +216,7 @@ def _case(expression: str, values: Sequence[str]) -> dict[str, Any]:
 
 
 def _queue(
-    queue: str, queue_ids: Mapping[str, str], channel: tuple[str, str, str] = WORK_ITEM_CHANNEL
+    queue: str, queue_ids: Mapping[str, str], channel: tuple[str, str, str]
 ) -> dict[str, Any]:
     """Return the properties of a Queue Contact on ``queue``, of the channel type ``channel``."""
     kind, label, _ = channel
@@ -324,11 +328,10 @@ def _event_flows() -> dict[str, Any]:
 def sample_flow(
     name: str,
     routes: Sequence[Route],
-    fallback_queue: str,
+    fallback_queue: str | None,
     queue_ids: Mapping[str, str] | None = None,
     channels: Sequence[tuple[str, str]] = (),
-    *,
-    conversation: bool = False,
+    kind: TaskKind = TaskKind.FORM,
     description: str = "OpenPlanner work items: probe, Screen Pop, queue per group",
 ) -> dict[str, Any]:
     """Return the sample flow for ``routes``, with ``fallback_queue`` on the default branch.
@@ -336,14 +339,15 @@ def sample_flow(
     Args:
         name: Flow name in Flow Designer (unique in the organisation).
         routes: One Case branch per routing value, in order; values must be unique.
-        fallback_queue: Queue of the default branch (a routing value without a branch).
+        fallback_queue: Queue of the default branch (a routing value without a branch);
+            ``None`` ends the flow there, so such a task reaches no other group's queue.
         queue_ids: Id of each queue by name, from the organisation's configuration; a queue
             without an id is still shown by name and chosen again in Flow Designer.
         channels: Id and name of each channel that starts the flow; the flow must name them,
             or Flow Designer refuses its queues ("the channel type does not match what triggers
             the flow").
-        conversation: Whether the flow is for custom messaging tasks (ADR 0123): no probe, no
-            Screen Pop, queues of that channel type.
+        kind: The task kind the flow is for: a conversation (ADR 0123) has no probe and no
+            Screen Pop, and queues of the custom messaging type.
         description: The flow's description; *Apply* writes its version in it (ADR 0132).
 
     Raises:
@@ -353,7 +357,7 @@ def sample_flow(
     if len(set(values)) != len(values):
         raise ValueError("duplicate routing value")
     ids = queue_ids or {}
-    channel = CUSTOM_MESSAGING_CHANNEL if conversation else WORK_ITEM_CHANNEL
+    channel = CHANNELS[kind]
     flow = _Flow()
     n = len(routes)
     flow.add(
@@ -371,7 +375,7 @@ def sample_flow(
         (COLUMNS[0], 40),
         ["out"],
     )
-    if not conversation:
+    if kind is TaskKind.FORM:
         _probe_and_screen_pop(flow)
     flow.add(
         "CaseGroup",
@@ -390,16 +394,17 @@ def sample_flow(
             (COLUMNS[5], 40 + 140 * i),
             ["default", "failure"],
         )
-    flow.add(
-        "QueueDefault",
-        "action",
-        "action",
-        _queue(fallback_queue, ids, channel),
-        (COLUMNS[5], 40 + 140 * n),
-        ["default", "failure"],
-    )
+    if fallback_queue is not None:
+        flow.add(
+            "QueueDefault",
+            "action",
+            "action",
+            _queue(fallback_queue, ids, channel),
+            (COLUMNS[5], 40 + 140 * n),
+            ["default", "failure"],
+        )
     flow.add("EndFlow", "end", "end", _end(), (COLUMNS[6], 40 + 70 * n), [])
-    if conversation:
+    if kind is TaskKind.CONVERSATION:
         flow.link("NewContact", "out", "CaseGroup")
     else:
         flow.link("NewContact", "out", "CaseKind")
@@ -409,8 +414,11 @@ def sample_flow(
     for i in range(n):
         flow.link("CaseGroup", str(i), f"Queue_{i}")
         flow.link(f"Queue_{i}", "default", "EndFlow")
-    flow.link("CaseGroup", "default", "QueueDefault")
-    flow.link("QueueDefault", "default", "EndFlow")
+    if fallback_queue is None:
+        flow.link("CaseGroup", "default", "EndFlow")
+    else:
+        flow.link("CaseGroup", "default", "QueueDefault")
+        flow.link("QueueDefault", "default", "EndFlow")
     return _document(name, description, flow, [(*pair, channel[2]) for pair in channels])
 
 

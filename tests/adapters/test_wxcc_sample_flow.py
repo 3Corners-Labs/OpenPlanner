@@ -16,6 +16,7 @@ from app.adapters.wxcc_config import (
     parse_flow,
 )
 from app.adapters.wxcc_sample_flow import Route, sample_flow
+from app.domain.contact_center import TaskKind
 
 ADDRESS = "videoafspraak@example.video"
 CHANNEL = "videoafspraak-prototype"
@@ -137,7 +138,7 @@ def test_a_conversation_flow_queues_at_once_on_custom_messaging_queues() -> None
         ROUTES,
         "ORG_fallback",
         channels=[("ch-2", "chat")],
-        conversation=True,
+        kind=TaskKind.CONVERSATION,
         description="OpenPlanner flow 1 abc",
     )
 

@@ -1007,11 +1007,14 @@ at once, set the switch back to `false` and restart `web`.
 Since step 3 *Apply* also imports OpenPlanner's flow for each task kind into the organisation's
 Flow Designer project, publishes it, and makes an entry point per asset that starts the group's
 flow. A group whose field *Eigen WxCC-flow* names a flow keeps that flow: OpenPlanner reads it by
-name and never imports, publishes or changes it; check its branches with **Check
-integration** on the group. When groups are added after the first *Apply*, OpenPlanner's flow shows as *out of
+name and never imports, publishes or changes it; check its branches with **Check integration**
+on the group. When groups are added after the first *Apply*, OpenPlanner's flow shows as *out of
 date*: *Apply* does not yet publish a new version (step 3b) and makes no new entry point onto it,
-so give the new group its branch and entry point by hand in Control Hub. A flow that was imported
-but whose publish was refused is recorded; publish it in Flow Designer before the first task.
+so give the new group its branch (and entry point) by hand in Control Hub. Until then a task of
+the new group ends in the flow's default branch, which ends the flow: it reaches no queue, not
+another group's either, and shows as not taken. A flow that was imported but whose publish was
+refused is recorded as made and shows as *present*, so the next *Apply* makes its entry point:
+publish it in Flow Designer before the first task.
 
 ## Identity providers of organisations (ADR 0083)
 

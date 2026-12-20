@@ -317,6 +317,12 @@ opnieuw op **Koppeling controleren**.
 <!-- field: wxcc_flow -->
 ### De WxCC-flow van deze groep
 
+Laat **Eigen WxCC-flow** leeg en de groep gebruikt de flow van OpenPlanner, die **Toepassen**
+bij de contactcenterinrichting van de organisatie importeert en publiceert
+([Koppelingen](organisation-integrations.md), *Inrichting*); die heeft de drie onderdelen
+hieronder al. Vul hier alleen een flow in als de organisatie een eigen flow houdt: OpenPlanner
+start het entry point van de groep daarop en importeert, publiceert of wijzigt hem nooit.
+
 **Koppeling controleren** leest de flow achter het entry point van de asset en waarschuwt bij
 drie onderdelen die de beheerder van het contactcenter in Flow Designer toevoegt:
 
@@ -357,15 +363,6 @@ aanroept. Is de proef aangemaakt maar kwam er geen *task:new* terug, kijk dan bi
 
 De naam van het kanaal voor work items in Webex Contact Center, zoals de beheerder van het
 contactcenter het heeft ingericht ([Contactcenter inrichten](contact-center-setup.md), stap 2).
-
-<!-- field: wxcc_flow -->
-### Eigen WxCC-flow (optioneel)
-
-Laat dit leeg en de groep gebruikt de flow van OpenPlanner, die **Toepassen** bij de
-contactcenterinrichting van de organisatie importeert en publiceert
-([Koppelingen](organisation-integrations.md), *Inrichting*). Vul hier alleen een flow in als de
-organisatie een eigen flow houdt: OpenPlanner start het entry point van de groep daarop,
-controleert hem met **Koppeling controleren**, en importeert, publiceert of wijzigt hem nooit.
 
 <!-- field: wxcc_routing_value -->
 ### Routeringswaarde voor de WxCC-flow

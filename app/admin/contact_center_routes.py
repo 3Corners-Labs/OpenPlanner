@@ -571,6 +571,6 @@ def _line_view(line: PlanLine, _: BoundGettext) -> dict[str, object]:
         "groups": line.groups,
         "carries_prefix": line.carries_prefix,
         # A group's own flow is read and compared, never made (ADR 0132 point 6).
-        "own": line.wanted is not None and line.wanted.foreign,
+        "own": line.organisation_makes,
         "outdated": line.state is ObjectState.OUTDATED,
     }

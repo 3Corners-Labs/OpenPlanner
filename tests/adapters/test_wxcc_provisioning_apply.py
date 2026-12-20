@@ -14,8 +14,9 @@ from structlog.testing import capture_logs
 
 from app.adapters.contact_center_connections import SealedConnections
 from app.adapters.organisation_dispatch import OrganisationWxcc
+from app.adapters.webex_auth import AuthorizedClient
 from app.adapters.wxcc import BUSINESS_ADDRESS, DESCRIPTOR
-from app.adapters.wxcc_provisioning import DISPLAY_NAMES, WxccWriter, payload, wanted
+from app.adapters.wxcc_provisioning import DISPLAY_NAMES, WxccWriter, wanted
 from app.domain.contact_center import ConnectionChange, ContactCenterRouting, TaskKind
 from app.domain.contact_center_provisioning import (
     GroupNeeds,
@@ -221,6 +222,22 @@ async def test_a_conversation_asset_without_a_message_address_is_never_sent() ->
 HOOK = f"{HOOKS}/webhooks/contact-center/webex_cc/demo/messages"
 
 
+class Tokens:
+    """A token source that always answers the fake tenant's token."""
+
+    async def access_token(self, *, refresh: bool = False) -> str:
+        """Return the token."""
+        return TOKEN
+
+
+def writing(
+    answer: Callable[[httpx.Request], httpx.Response], webhook: tuple[str, str] | None = None
+) -> WxccWriter:
+    """Return a writer for organisation ``o`` whose tenant answers with ``answer``."""
+    http = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    return WxccWriter(AuthorizedClient(http, Tokens()), "https://x/organization/o", webhook)
+
+
 def echoing(secret: str) -> Callable[[httpx.Request], httpx.Response]:
     """A tenant that refuses every create, naming what it was sent, address and secret included."""
 
@@ -232,18 +249,9 @@ def echoing(secret: str) -> Callable[[httpx.Request], httpx.Response]:
 
 
 async def test_a_refusal_keeps_the_platforms_reason_but_never_the_webhook_values() -> None:
-    from app.adapters.webex_auth import AuthorizedClient
-
     secret = "geheim-0123456789abcdef"  # gitleaks:allow
 
-    class Tokens:
-        async def access_token(self, *, refresh: bool = False) -> str:
-            return TOKEN
-
-    http = httpx.AsyncClient(transport=httpx.MockTransport(echoing(secret)))
-    writer = WxccWriter(
-        AuthorizedClient(http, Tokens()), "https://x/organization/o", (HOOK, secret)
-    )
+    writer = writing(echoing(secret), (HOOK, secret))
     asset = next(
         item
         for item in wanted("DEMO", GROUPS, [])
@@ -259,19 +267,12 @@ async def test_a_refusal_keeps_the_platforms_reason_but_never_the_webhook_values
 
 
 async def test_a_create_without_an_id_in_the_answer_is_unexpected() -> None:
-    from app.adapters.webex_auth import AuthorizedClient
-
-    class Tokens:
-        async def access_token(self, *, refresh: bool = False) -> str:
-            return TOKEN
-
     def located(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/skill"):
             return httpx.Response(201, headers={"Location": "/organization/o/skill/s-9"})
         return httpx.Response(201, json={"name": "no id"})
 
-    http = httpx.AsyncClient(transport=httpx.MockTransport(located))
-    writer = WxccWriter(AuthorizedClient(http, Tokens()), "https://x/organization/o")
+    writer = writing(located)
     skill, profile = wanted("DEMO", GROUPS, ["intake"])[:2]
 
     assert await writer.create(skill, {}, VALUES) == "s-9"
@@ -281,8 +282,6 @@ async def test_a_create_without_an_id_in_the_answer_is_unexpected() -> None:
 
 
 async def test_a_flow_the_organisation_owns_is_never_sent() -> None:
-    from app.adapters.webex_auth import AuthorizedClient
-
     own = Wanted(ObjectKind.FLOW, "Eigen flow", "eigen flow", groups=("balie",), foreign=True)
     sent: list[httpx.Request] = []
 
@@ -290,37 +289,23 @@ async def test_a_flow_the_organisation_owns_is_never_sent() -> None:
         sent.append(request)
         return httpx.Response(201, json={"id": "f-1"})
 
-    class Tokens:
-        async def access_token(self, *, refresh: bool = False) -> str:
-            return TOKEN
+    writer = writing(answer)
 
-    http = httpx.AsyncClient(transport=httpx.MockTransport(answer))
-    writer = WxccWriter(AuthorizedClient(http, Tokens()), "https://x/organization/o")
-
-    with pytest.raises(IntegrationError) as built:
-        payload(own, {}, VALUES)
     with pytest.raises(IntegrationError) as created:
         await writer.create(own, {}, VALUES)
 
-    assert built.value.code == created.value.code == "unsupported_kind"
+    assert created.value.code == "unsupported_kind"
     assert sent == []
 
 
 async def test_a_flow_imported_but_not_published_is_an_ambiguous_refusal() -> None:
-    from app.adapters.webex_auth import AuthorizedClient
-
-    class Tokens:
-        async def access_token(self, *, refresh: bool = False) -> str:
-            return TOKEN
-
     def answer(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith(":import"):
             assert request.url.params["flowType"] == "FLOW"
             return httpx.Response(201, json={"flow": {"id": "f-7"}})
         return httpx.Response(400, json={"error": {"reason": "not valid"}})
 
-    http = httpx.AsyncClient(transport=httpx.MockTransport(answer))
-    writer = WxccWriter(AuthorizedClient(http, Tokens()), "https://x/organization/o")
+    writer = writing(answer)
     flow = next(item for item in wanted("DEMO", GROUPS, []) if item.kind is ObjectKind.FLOW)
     ids = {need: f"id-{number}" for number, need in enumerate(flow.needs)}
 

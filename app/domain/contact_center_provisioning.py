@@ -221,6 +221,11 @@ class PlanLine:
     found_id: str | None = None
     wanted: Wanted | None = field(default=None, compare=False)
 
+    @property
+    def organisation_makes(self) -> bool:
+        """Whether only the organisation makes it, whatever its name (``Wanted.foreign``)."""
+        return self.wanted is not None and self.wanted.foreign
+
 
 @dataclass(frozen=True)
 class ProvisioningPlan:
@@ -468,9 +473,7 @@ def to_create(plan: ProvisioningPlan) -> list[PlanLine]:
     return [
         line
         for line in plan.lines
-        if line.state is ObjectState.MISSING
-        and line.carries_prefix
-        and not (line.wanted is not None and line.wanted.foreign)
+        if line.state is ObjectState.MISSING and line.carries_prefix and not line.organisation_makes
     ]
 
 

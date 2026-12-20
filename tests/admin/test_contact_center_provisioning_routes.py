@@ -136,7 +136,7 @@ async def test_flows_show_the_groups_own_and_an_out_of_date_one_of_ours(site: Si
     assert "Verouderd" in page
     assert "met de hand in Control Hub" in page
     assert "1 aanwezig, 1 ontbreekt, 0 in de weg, 0 onbekend, 1 verouderd" in page
-    assert "The group's own flow" in english
+    assert "own flow: OpenPlanner checks it" in english
     assert "Out of date" in english
 
 

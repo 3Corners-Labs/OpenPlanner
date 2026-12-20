@@ -11,13 +11,14 @@ from app.adapters.contact_center_connections import SealedConnections
 from app.adapters.organisation_dispatch import OrganisationWxcc
 from app.adapters.wxcc import BUSINESS_ADDRESS, CHANNEL, DESCRIPTOR, FLOW
 from app.adapters.wxcc_config import MAX_PAGES, bearer
-from app.adapters.wxcc_provisioning import FLOW_FAMILY, read_inventory, wanted
+from app.adapters.wxcc_provisioning import FLOW_FAMILY, payload, read_inventory, wanted
 from app.domain.contact_center import ConnectionChange, ContactCenterRouting, TaskKind
 from app.domain.contact_center_provisioning import (
     GroupNeeds,
     Inventory,
     ObjectKind,
     ObjectState,
+    ProvisioningValues,
     Wanted,
     compare,
 )
@@ -31,6 +32,7 @@ EU1 = "https://api.wxcc-eu1.cisco.com"
 EU2 = "api.wxcc-eu2.cisco.com"
 OAUTH = "https://webexapis.com/v1/access_token"
 ADDRESS = "afspraken@voorbeeld.nl"
+VALUES = ProvisioningValues(60, 3600, 1, 2)
 
 
 def group(
@@ -367,10 +369,22 @@ def test_openplanners_flow_has_a_branch_per_group_of_its_kind_to_its_queue() -> 
     (flow,) = flows_of(objects).values()
     assert flow.name == "DEMO_openplanner_flow"
     # A group without an address yet keeps its branch, so its address later changes nothing.
-    assert flow.spec_values("route") == [
-        "balie\nDEMO_openplanner_balie",
-        "loket-1\nDEMO_openplanner_loket",
+    document = payload(flow, {need: f"id-{need[1]}" for need in flow.needs}, VALUES)
+    activities = {a["name"]: a["properties"] for a in document["process"]["activities"].values()}
+    assert activities["CaseGroup"]["menuLinks_input"] == ["balie", "loket-1"]
+    assert [activities[f"Queue_{i}"]["destination"] for i in range(2)] == [
+        "id-DEMO_openplanner_balie",
+        "id-DEMO_openplanner_loket",
     ]
+    # A value without a branch (a group added since) ends the flow, in no other group's queue.
+    assert "QueueDefault" not in activities
+    names = {key: a["name"] for key, a in document["process"]["activities"].items()}
+    (default,) = [
+        link
+        for link in document["process"]["links"]
+        if names[link["sourceActivityId"]] == "CaseGroup" and link.get("conditionExpr") == "default"
+    ]
+    assert names[default["targetActivityId"]] == "EndFlow"
     assert flow.groups == ("balie", "loket")
     assert (ObjectKind.QUEUE, "DEMO_openplanner_balie") in flow.needs
     assert (ObjectKind.CHANNEL, "DEMO-openplanner-video") in flow.needs
@@ -427,6 +441,16 @@ def test_a_field_that_names_openplanners_flow_is_openplanners_flow() -> None:
 
     (flow,) = flows_of(objects).values()
     assert (flow.name, flow.foreign) == ("DEMO_openplanner_flow", False)
+
+
+def test_naming_the_other_kinds_flow_of_openplanner_puts_the_entry_point_in_the_way() -> None:
+    # That flow has no branch for a group of another kind: its tasks would go nowhere.
+    objects = wanted(
+        "DEMO", [group("balie", address=ADDRESS, flow="DEMO_openplanner_chat_flow")], []
+    )
+
+    assert entry_of(objects).conflict
+    assert flows_of(objects) == {}
 
 
 def test_groups_that_share_an_entry_point_but_not_a_flow_are_in_its_way() -> None:
