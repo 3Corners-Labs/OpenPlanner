@@ -10,7 +10,7 @@ import pytest
 from app.adapters.contact_center_connections import SealedConnections
 from app.adapters.organisation_dispatch import OrganisationWxcc
 from app.adapters.wxcc import BUSINESS_ADDRESS, CHANNEL, DESCRIPTOR
-from app.adapters.wxcc_config import MAX_PAGES
+from app.adapters.wxcc_config import MAX_PAGES, bearer
 from app.adapters.wxcc_provisioning import read_inventory, wanted
 from app.domain.contact_center import ConnectionChange, ContactCenterRouting, TaskKind
 from app.domain.contact_center_provisioning import (
@@ -81,6 +81,25 @@ def test_a_conversation_gets_a_custom_messaging_queue_channel_and_chain() -> Non
     assert by_kind[ObjectKind.ENTRY_POINT].name == "DEMO_openplanner_chat"
 
 
+def test_a_channel_a_form_and_a_conversation_share_is_in_the_way_and_never_made() -> None:
+    objects = wanted(
+        "DEMO",
+        [
+            group("balie", channel="Eigen kanaal", address=ADDRESS),
+            group("inloop", TaskKind.CONVERSATION, channel="Eigen kanaal", address=ADDRESS),
+        ],
+        [],
+    )
+
+    channels = [item for item in objects if item.kind is ObjectKind.CHANNEL]
+    assert [(item.name, item.groups, item.conflict) for item in channels] == [
+        ("Eigen kanaal", ("balie", "inloop"), True)
+    ]
+    lines = compare(objects, Inventory(()), "DEMO")
+    channel = next(line for line in lines if line.kind is ObjectKind.CHANNEL)
+    assert channel.state is ObjectState.IN_THE_WAY
+
+
 def test_groups_share_a_channel_and_asset_by_channel_and_address() -> None:
     objects = wanted(
         "DEMO",
@@ -128,7 +147,7 @@ def client(tenant: FakeTenant) -> httpx.AsyncClient:
 async def test_the_tenant_is_read_in_its_region_and_reduced_to_names_and_keys() -> None:
     tenant = lab()
 
-    inventory = await read_inventory(client(tenant), TOKEN, EU1)
+    inventory = await read_inventory(bearer(client(tenant), TOKEN), EU1)
 
     held = {(found.kind, found.name): found for found in inventory.found}
     assert set(held) == {
@@ -150,7 +169,7 @@ async def test_the_tenant_is_read_in_its_region_and_reduced_to_names_and_keys() 
 
 async def test_the_plan_of_a_hand_made_chain_finds_it_and_names_what_is_in_the_way() -> None:
     needs = [group("balie", channel="Handwerk", address=ADDRESS), group("loket")]
-    inventory = await read_inventory(client(lab()), TOKEN, EU1)
+    inventory = await read_inventory(bearer(client(lab()), TOKEN), EU1)
 
     lines = compare(wanted("DEMO", needs, ["intake", "advies"]), inventory, "DEMO")
 
@@ -180,7 +199,7 @@ async def test_a_plain_list_is_read_past_a_capped_page() -> None:
     for number in range(5):
         tenant.add("skill", name=f"DEMO_extra_{number}", skillType="BOOLEAN")
 
-    inventory = await read_inventory(client(tenant), TOKEN, EU1)
+    inventory = await read_inventory(bearer(client(tenant), TOKEN), EU1)
 
     skills = [f.name for f in inventory.found if f.kind is ObjectKind.SKILL]
     assert len(skills) == 6
@@ -192,7 +211,7 @@ async def test_a_listing_longer_than_the_reader_reads_is_unknown() -> None:
     for number in range(MAX_PAGES):
         tenant.add("site", name=f"Site {number}")
 
-    inventory = await read_inventory(client(tenant), TOKEN, EU1)
+    inventory = await read_inventory(bearer(client(tenant), TOKEN), EU1)
 
     assert ObjectKind.SITE in inventory.unreadable
     assert not any(f.kind is ObjectKind.SITE for f in inventory.found)
@@ -211,7 +230,7 @@ async def test_what_is_matched_through_an_unread_kind_is_unknown_too(
     tenant = lab()
     tenant.forbidden = {refused}
 
-    inventory = await read_inventory(client(tenant), TOKEN, EU1)
+    inventory = await read_inventory(bearer(client(tenant), TOKEN), EU1)
     lines = compare(
         wanted("DEMO", [group("balie", channel="Handwerk", address=ADDRESS)], []), inventory, "DEMO"
     )
@@ -227,9 +246,12 @@ async def test_a_refused_token_a_garbled_answer_and_an_unknown_region_raise_with
     garbled.garbled = {"site"}
 
     cases = [
-        (read_inventory(client(lab()), "another-token-0123456789", EU1), "organisation_unknown"),
-        (read_inventory(client(nowhere), TOKEN, EU1), "region_unknown"),
-        (read_inventory(client(garbled), TOKEN, EU1), "unexpected_response"),
+        (
+            read_inventory(bearer(client(lab()), "another-token-0123456789"), EU1),
+            "organisation_unknown",
+        ),
+        (read_inventory(bearer(client(nowhere), TOKEN), EU1), "region_unknown"),
+        (read_inventory(bearer(client(garbled), TOKEN), EU1), "unexpected_response"),
     ]
     for call, code in cases:
         with pytest.raises(IntegrationError) as refused:
@@ -244,7 +266,7 @@ async def test_an_unreachable_platform_is_retryable() -> None:
     http = httpx.AsyncClient(transport=httpx.MockTransport(down))
 
     with pytest.raises(IntegrationError) as refused:
-        await read_inventory(http, TOKEN, EU1)
+        await read_inventory(bearer(http, TOKEN), EU1)
 
     assert refused.value.code == "unreachable"
     assert refused.value.retryable
@@ -301,7 +323,7 @@ async def test_an_entry_point_that_is_switched_off_is_in_the_way() -> None:
     tenant.objects["entry-point"][0]["active"] = False
     needs = [group("balie", channel="Handwerk", address=ADDRESS)]
 
-    inventory = await read_inventory(client(tenant), TOKEN, EU1)
+    inventory = await read_inventory(bearer(client(tenant), TOKEN), EU1)
     lines = compare(wanted("DEMO", needs, []), inventory, "DEMO")
 
     entry = next(line for line in lines if line.kind is ObjectKind.ENTRY_POINT)

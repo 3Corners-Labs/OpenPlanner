@@ -1,0 +1,163 @@
+"""The proxy's own lines, read and masked before they reach any log (ADR 0129 step 3)."""
+
+import json
+from datetime import UTC, datetime
+
+import pytest
+
+from app.domain.client_pseudonym import ClientPseudonyms
+from app.domain.proxy_log import (
+    LINE_MAX,
+    MESSAGE_MAX,
+    ProxyLineKind,
+    mask,
+    parse_line,
+    parse_lines,
+)
+
+PSEUDONYMS = ClientPseudonyms(b"k" * 32)
+NOW = datetime(2026, 12, 20, 9, 0, tzinfo=UTC)
+
+
+def caller(address: str) -> str:
+    return f"caller:{PSEUDONYMS.of(address)}"
+
+
+@pytest.mark.parametrize(
+    ("text", "masked"),
+    [
+        (
+            "http: TLS handshake error from 203.0.113.9:51234: EOF",
+            f"http: TLS handshake error from {caller('203.0.113.9')}: EOF",
+        ),
+        ("from [2001:db8::7]:443 refused", f"from {caller('2001:db8::7')} refused"),
+        ("error:2001:db8::7 refused", f"error:{caller('2001:db8::7')} refused"),
+        ("::ffff:203.0.113.9 came", f"{caller('203.0.113.9')} came"),  # one caller, two spellings
+        ("GET /m/0123456789abcdef failed", "GET <path> failed"),  # no token in a path survives
+        ("uri=/m/x and path:/m/y", "uri=<path> and path:<path>"),
+        ("for booking.test/m/x refused", "for booking.test<path> refused"),  # inside a word
+        (
+            "map[uri:/m/x] and [::1]/m/y and ../m/z",
+            f"map[uri:<path> and {caller('::1')}<path> and ..<path>",
+        ),
+        ("asked %2Fm%2Fx here", "asked <path> here"),  # an encoded path too
+        (
+            "from 203.0.113.9:8443/m/x",
+            f"from {caller('203.0.113.9')}<path>",
+        ),  # the address before the path
+        ("connection from 203.0.113.9.", f"connection from {caller('203.0.113.9')}."),
+        ("version 1.2.3.4.5 is no address", "version 1.2.3.4.5 is no address"),
+        ("key aBcDeF0123456789ghij0 seen", "key <token> seen"),
+        ("see https://acme.example/dir?token=x now", "see <url> now"),
+        ("line\nbreak\x07bell", "line break bell"),
+        ("at 12:30:45 on 2.11.7", "at 12:30:45 on 2.11.7"),  # a time and a version: no address
+        ("ratio 1/2", "ratio 1<path>"),  # strict: every slash starts a path
+    ],
+)
+def test_a_message_keeps_no_address_path_or_url_in_clear(text: str, masked: str) -> None:
+    assert mask(text, PSEUDONYMS) == masked
+
+
+def test_a_long_message_is_cut() -> None:
+    masked = mask("word " * MESSAGE_MAX, PSEUDONYMS)
+
+    assert len(masked) == MESSAGE_MAX
+    assert masked.endswith("…")
+
+
+def test_of_a_caddy_line_only_time_level_logger_and_the_masked_message_are_kept() -> None:
+    text = json.dumps(
+        {
+            "level": "error",
+            "ts": 1766221200.5,
+            "logger": "http.handlers.reverse_proxy",
+            "msg": "aborting with incomplete response",
+            "error": "write tcp 172.31.240.2:8443->203.0.113.9:51234: broken pipe",
+            "request": {"remote_ip": "203.0.113.9", "uri": "/m/0123456789abcdef"},
+        }
+    )
+
+    line = parse_line(text, PSEUDONYMS, NOW)
+
+    assert line is not None
+    assert line.at == datetime.fromtimestamp(1766221200.5, UTC)
+    assert line.level == "error"
+    assert line.logger == "http.handlers.reverse_proxy"
+    assert "203.0.113.9" not in line.message
+    assert "0123456789abcdef" not in line.message  # the request field is never read
+    assert line.message.startswith("aborting with incomplete response: write tcp caller:")
+    assert line.kind is ProxyLineKind.SYSTEM
+
+
+@pytest.mark.parametrize(
+    ("logger", "kind"),
+    [
+        ("tls.handshake", ProxyLineKind.SECURITY),
+        ("proxy.refused", ProxyLineKind.SECURITY),
+        ("http.handlers.waf", ProxyLineKind.SECURITY),
+        ("http.stdlib", ProxyLineKind.SECURITY),  # Go's "TLS handshake error from ..."
+        ("tls.obtain", ProxyLineKind.SYSTEM),
+        ("entrypoint", ProxyLineKind.SYSTEM),
+    ],
+)
+def test_security_lines_are_told_apart_by_their_logger(logger: str, kind: ProxyLineKind) -> None:
+    line = parse_line(json.dumps({"logger": logger, "msg": "x"}), PSEUDONYMS, NOW)
+
+    assert line is not None
+    assert line.kind is kind
+
+
+@pytest.mark.parametrize(
+    ("level", "mapped"),
+    [
+        ("warn", "warning"),
+        ("WARN", "warning"),
+        ("panic", "critical"),
+        ("fatal", "critical"),
+        ("debug", "debug"),
+        ("chatty", "info"),
+        (None, "info"),
+    ],
+)
+def test_the_proxys_levels_map_onto_ours(level: str | None, mapped: str) -> None:
+    line = parse_line(json.dumps({"level": level, "msg": "x"}), PSEUDONYMS, NOW)
+
+    assert line is not None
+    assert line.level == mapped
+
+
+@pytest.mark.parametrize("logger", ["Bad Logger", "a" * 65, "tls/obtain", 7, None])
+def test_a_logger_outside_the_alphabet_is_written_as_caddy(logger: object) -> None:
+    line = parse_line(json.dumps({"logger": logger, "msg": "x"}), PSEUDONYMS, NOW)
+
+    assert line is not None
+    assert line.logger == "caddy"
+
+
+@pytest.mark.parametrize("ts", ["yesterday", True, 1e30, None])
+def test_a_line_without_a_usable_time_gets_the_time_of_reading(ts: object) -> None:
+    line = parse_line(json.dumps({"ts": ts, "msg": "x"}), PSEUDONYMS, NOW)
+
+    assert line is not None
+    assert line.at == NOW
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "not json",
+        "[1, 2]",
+        json.dumps({"level": "info"}),
+        json.dumps({"msg": "   "}),
+        json.dumps({"msg": 7}),
+        json.dumps({"msg": "x" * LINE_MAX}),
+    ],
+)
+def test_what_is_no_line_of_the_proxy_is_skipped(text: str) -> None:
+    assert parse_line(text, PSEUDONYMS, NOW) is None
+
+
+def test_lines_keep_their_order_and_skip_the_others() -> None:
+    texts = [json.dumps({"msg": "first"}), "garbage", json.dumps({"msg": "second"})]
+
+    assert [line.message for line in parse_lines(texts, PSEUDONYMS, NOW)] == ["first", "second"]

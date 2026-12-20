@@ -167,7 +167,9 @@ flowchart TB
   shortens the proxy's timeouts on *Advanced settings › Proxy*: `web` writes a validated
   document to `portal-certs`, the proxy's watcher renders it within the floors and locks of
   `proxy.env`, reloads, keeps the last good configuration when a reload fails, and writes its
-  report to the volume `proxy-status`, which `web` reads (ADR 0129 step 2a).
+  report to the volume `proxy-status`, which `web` reads (ADR 0129 step 2a). Its own log lines
+  go there too (`proxy.log`); the worker passes them on masked as `proxy.line` and
+  `proxy.security`, and System status shows the latest (ADR 0129 step 3).
   `edge` is dual-stack, so Docker forwards visitors over IPv6 to the proxy with NAT and their
   own address reaches the rate limits; web listens on IPv4 only, so the proxy reaches it from
   that one trusted address.

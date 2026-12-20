@@ -47,6 +47,7 @@ from app.adapters.log_senders import build_sender
 from app.adapters.log_shipping import LogShipper, LogTester, SenderFactory, ship_settings
 from app.adapters.mail_dns import DnsTxtResolver
 from app.adapters.oidc import Guard, OidcConfig, OidcIdentityProvider, claim_mapping
+from app.adapters.proxy_log import FileProxyLog
 from app.adapters.proxy_volume import FileProxyVolume
 from app.adapters.releases import update_service
 from app.adapters.senders import configured_senders, fallback_sender
@@ -99,6 +100,7 @@ from app.domain.client_pseudonym import ClientPseudonyms
 from app.domain.closure_service import ClosureService
 from app.domain.contact_center_connection import ContactCenterConnectionService
 from app.domain.contact_center_dispatch import DispatcherChoice
+from app.domain.contact_center_provisioning import ProvisioningValues
 from app.domain.contact_center_provisioning_service import ContactCenterProvisioningService
 from app.domain.contact_service import ContactService
 from app.domain.csv_export import ExportLimits
@@ -250,6 +252,8 @@ def _wire_bundled_proxy(
         values=lambda: chosen_values(app.state.live_settings.states()),
     )
     app.state.proxy_settings.sync()
+    # ADR 0129 step 3: System status shows the proxy's latest lines, masked, from its volume.
+    app.state.proxy_log = FileProxyLog(settings.proxy_status_dir)
 
 
 def oidc_provider(
@@ -880,6 +884,9 @@ def create_app(
             app.state.admin_service,
             app.state.contact_center_connections,
             lambda: app.state.integrations.provisioning,
+            clock,
+            lambda: live().contact_center_provisioning_write,
+            lambda organisation: _provisioning_values(per_organisation(organisation)),
         )
         app.state.alert_target_service = AlertTargetService(
             uow,
@@ -1109,3 +1116,13 @@ def create_app(
         app.mount(AGENT_API_PREFIX, agent_api)
     app.mount("/static", VersionedStaticFiles(ASSETS), name="static")
     return app
+
+
+def _provisioning_values(settings: Settings) -> ProvisioningValues:
+    """Return an organisation's settings for the objects *Apply* makes (ADR 0132 step 2)."""
+    return ProvisioningValues(
+        settings.contact_center_queue_service_level_seconds,
+        settings.contact_center_queue_max_wait_seconds,
+        settings.contact_center_agent_capacity_form,
+        settings.contact_center_agent_capacity_conversation,
+    )
