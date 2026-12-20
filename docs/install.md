@@ -303,6 +303,7 @@ earlier installer gave a `secrets/config.env` keeps working: the file is still r
 | `--own-certificate` | `proxy.env` names `certs/fullchain.pem` and `certs/privkey.pem` instead of ACME (runbook, *Own certificate*); locks the portal's certificate source (`TLS_CERTIFICATE_SOURCE=own` in `.env`, ADR 0070) |
 | `--internal-ca` | `proxy.env` gets `TLS_INTERNAL=true`: Caddy's own certificate authority, for a lab without a public name (runbook, *Internal certificate authority for a lab*, ADR 0112); locks the portal's certificate source; refused with `--own-certificate`, warned in production |
 | `--idp bundled\|own` | the bundled Keycloak (default) or your own provider; remembered (*The identity provider*) |
+| `--tenancy single\|shared` | the installation serves one data controller (`single`, the default) or several (`shared`, ADR 0138): writes `TENANCY_MODE` and, for `shared`, `HOSTING_COUNTRY` into a new `.env`; never changes an existing one (a different value there is reported); `shared` is refused in production until ADR 0138 is built |
 | `--acme-staging` | with the HTTPS proxy: the first `proxy.env` points at Let's Encrypt's staging CA |
 | `--upgrade-docker` | also upgrade Docker Engine (restarts every container on the host) |
 | `--no-packages` | leave the host's packages alone; only check them |

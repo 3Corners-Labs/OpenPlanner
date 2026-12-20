@@ -6544,6 +6544,12 @@ msgstr "the simulator is not allowed in production."
 msgid "admin.settings.problem.database_postgresql"
 msgstr "PostgreSQL is not allowed in production until backup and retention by the database service are built."
 
+msgid "admin.settings.problem.tenancy_shared_unfinished"
+msgstr "shared mode for several data controllers is not allowed in production until every step of its design is built."
+
+msgid "admin.settings.problem.tenancy_hosting_country"
+msgstr "shared mode needs a hosting country in the European Union."
+
 msgid "admin.settings.problem.evaluation_signup_enabled"
 msgstr "the sign-up of evaluation organisations is not allowed in production."
 

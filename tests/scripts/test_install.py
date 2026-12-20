@@ -15,6 +15,7 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from app.adapters.bootstrap import GENERATED
 from app.config import Settings
 from app.domain.settings_registry import BY_KEY
+from app.domain.tenancy import EU_MEMBER_STATES
 from app.domain.web_transport import BUNDLED_IDP_DISCOVERY_URL, BUNDLED_IDP_UPSTREAM
 from tests.fakes import updater_host
 from tests.fakes.updater_host import digest
@@ -1884,3 +1885,153 @@ def test_an_index_address_of_the_operator_is_kept_and_said_so(host: Host) -> Non
 
     assert host.settings(".env")["UPDATE_INDEX_URL"] == "https://mirror.example.nl/index.json"
     assert "the worker keeps reading it" in result.stderr
+
+
+def test_a_shared_installation_is_refused_in_production_before_anything_is_written(
+    host: Host,
+) -> None:
+    """ADR 0138 point 4: the preflight stops a shared production host while steps are open."""
+    result = host.run(
+        "--mode", "production", "--tenancy", "shared", "--non-interactive", **PRODUCTION
+    )
+
+    assert result.returncode == 1
+    assert "--tenancy shared is refused in production until ADR 0138 is built" in result.stderr
+    assert not host.file(".env").exists()
+    assert not host.ran(" up -d")
+
+
+def test_an_unknown_tenancy_is_refused(host: Host) -> None:
+    result = host.run("--mode", "test", "--tenancy", "both", "--non-interactive")
+
+    assert result.returncode == 1
+    assert "--tenancy must be single or shared, not 'both'" in result.stderr
+
+
+def test_a_shared_test_installation_records_the_mode_and_the_country(host: Host) -> None:
+    """ADR 0138 points 3 and 21: the mode and the hosting country go into .env."""
+    result = host.run(
+        "--mode",
+        "test",
+        "--version",
+        "1.4.0",
+        "--tenancy",
+        "shared",
+        "--non-interactive",
+        TLS_DOMAIN="test.example.nl",
+        ACME_EMAIL="ops@example.nl",
+    )
+
+    assert result.returncode == 0, result.stderr
+    env = host.settings(".env")
+    assert env["TENANCY_MODE"] == "shared"
+    assert env["HOSTING_COUNTRY"] == "NL"
+
+
+def test_a_new_installation_without_the_option_stays_single(host: Host) -> None:
+    result = host.run("--mode", "production", "--non-interactive", **PRODUCTION)
+
+    assert result.returncode == 0, result.stderr
+    assert "TENANCY_MODE" not in host.settings(".env")  # the default, single (ADR 0138)
+
+
+def test_a_shared_env_in_production_and_a_changed_tenancy_need_a_person(host: Host) -> None:
+    """ADR 0138: an existing .env is never switched by the option; production refuses shared."""
+    host.file(".env").write_text(
+        "ENVIRONMENT=prod\nPUBLIC_BASE_URL=https://afspraak.example.nl\nTENANCY_MODE=shared\n"
+    )
+
+    shared = host.run("--mode", "production", "--non-interactive", **PRODUCTION)
+
+    assert shared.returncode == 1
+    assert "TENANCY_MODE=shared is refused in production until ADR 0138 is built" in shared.stderr
+    assert not host.ran(" up -d")
+
+    host.file(".env").write_text("ENVIRONMENT=test\nPUBLIC_BASE_URL=https://test.example.nl\n")
+    changed = host.run(
+        "--mode",
+        "test",
+        "--tenancy",
+        "shared",
+        "--non-interactive",
+        TLS_DOMAIN="test.example.nl",
+        ACME_EMAIL="ops@example.nl",
+    )
+
+    assert changed.returncode == 1
+    assert "TENANCY_MODE is single in .env and --tenancy asks shared" in changed.stderr
+
+
+def test_a_hosting_country_that_is_no_code_stops_before_anything_is_written(host: Host) -> None:
+    result = host.run(
+        "--mode",
+        "test",
+        "--tenancy",
+        "shared",
+        "--non-interactive",
+        TLS_DOMAIN="test.example.nl",
+        ACME_EMAIL="ops@example.nl",
+        HOSTING_COUNTRY="Netherlands",
+    )
+
+    assert result.returncode == 1
+    assert "HOSTING_COUNTRY must be a two-letter country code" in result.stderr
+    assert not host.file(".env").exists()
+
+
+def test_a_shared_installation_outside_the_european_union_stops_before_anything_is_written(
+    host: Host,
+) -> None:
+    result = host.run(
+        "--mode",
+        "test",
+        "--tenancy",
+        "shared",
+        "--non-interactive",
+        TLS_DOMAIN="test.example.nl",
+        ACME_EMAIL="ops@example.nl",
+        HOSTING_COUNTRY="us",
+    )
+
+    assert result.returncode == 1
+    assert "HOSTING_COUNTRY=US: a shared installation runs in a member state" in result.stderr
+    assert not host.file(".env").exists()
+
+
+def test_the_installer_knows_the_member_states_of_the_domain() -> None:
+    text = (REPO / "scripts" / "install.sh").read_text(encoding="utf-8")
+    listed = re.search(r"^EU_MEMBER_STATES='([A-Z ]+)'$", text, re.MULTILINE)
+
+    assert listed is not None
+    assert set(listed.group(1).split()) == EU_MEMBER_STATES
+
+
+def test_help_lists_every_option_line_of_the_header() -> None:
+    result = subprocess.run(  # noqa: S603 - our own script, fixed arguments
+        ["/bin/bash", str(REPO / "scripts" / "install.sh"), "--help"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert "--proxy-protocol" in result.stdout
+    assert "--tenancy single|shared" in result.stdout
+    assert "0. host packages" not in result.stdout
+
+
+def test_a_tenancy_mode_the_application_does_not_know_needs_a_person(host: Host) -> None:
+    host.file(".env").write_text(
+        "ENVIRONMENT=test\nPUBLIC_BASE_URL=https://test.example.nl\nTENANCY_MODE=Shared\n"
+    )
+
+    result = host.run(
+        "--mode",
+        "test",
+        "--non-interactive",
+        TLS_DOMAIN="test.example.nl",
+        ACME_EMAIL="ops@example.nl",
+    )
+
+    assert result.returncode == 1
+    assert "TENANCY_MODE=Shared: it must be single or shared" in result.stderr
+    assert not host.ran(" up -d")

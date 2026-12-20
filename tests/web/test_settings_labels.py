@@ -29,6 +29,7 @@ def test_every_production_problem_has_a_label() -> None:
         environment="dev",
         database_url="postgresql+asyncpg://openplanner:pw@db.example.nl/openplanner",
         simulator_enabled=True,
+        tenancy_mode="shared",  # ADR 0138: refused in production while a step is open
         evaluation_signup_enabled=True,  # ADR 0137: a demo installation only
         update_channel="rc",  # ADR 0067: production follows releases
         update_auto_apply=True,
