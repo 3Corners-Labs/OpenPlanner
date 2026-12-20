@@ -29,14 +29,13 @@ from app.web.security_policy import CALL_CSP
 from tests.fakes.clock import FixedClock
 from tests.fakes.integrations import FakeDispatcher, FakeVideo, webex_cc
 from tests.support.app_client import app_client
-from tests.support.call_page import Page, set_group
+from tests.support.call_page import Page, names_the_supplier, set_group
 from tests.support.domain import NOW
 from tests.support.participant import SAME_ORIGIN, book, confirm_newest, open_link
 
 HOST = "host@example.nl"
 CROSS_SITE = {"origin": "https://elsewhere.example", "sec-fetch-site": "cross-site"}
 TRIAL_LINK = "https://site.webex.com/m/1"
-SUPPLIER = ("webex", "cisco")
 
 
 @dataclass
@@ -121,9 +120,8 @@ async def test_the_trial_page_leads_to_the_call_page_and_never_names_the_platfor
 
     assert f'href="{site.base}/test/call"' in trial.text
     assert f'href="{site.base}/test/go"' not in trial.text
-    for text in (trial.text, page.text):
-        visible = text.lower()
-        assert not any(name in visible for name in SUPPLIER)
+    assert not names_the_supplier(trial.text)
+    assert not names_the_supplier(page.text)
     assert "nothing to install" in trial.text
     assert trial.headers["content-security-policy"] != CALL_CSP  # the trial page is no call page
 

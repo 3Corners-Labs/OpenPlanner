@@ -2,7 +2,7 @@
 
 Status: accepted (2026-10-30), requested by the product owner. Amends CLAUDE.md
 ("Code style and quality gates", *Per PR*) and point 2 of ADR 0012. Keeps ADR 0006 and
-ADR 0051 as they are. Partly built; see `docs/adr-status.md` for what is built. Point 5
+ADR 0051 as they are. Built; see *Build status*. Point 5
 (who adds a pull request to the queue) is amended by ADR 0078: auto-merge does. §7 amended by
 ADR 0059 (§2: release candidates are published without waiting for mutation testing).
 
@@ -91,6 +91,14 @@ Alternatives considered:
 7. **Unchanged:** the runs on merge to `main` (ZAP baseline, mutmut, signing; `main.yml`),
    the weekly and daily jobs, and every threshold in CLAUDE.md. Only *when* a gate runs
    changes, not *whether*.
+
+## Build status
+
+| Step | What | PR | State |
+|---|---|---|---|
+| 1 | Two lanes in `ci.yml`, the `matrix` marker, the job `authorisation matrix`, `make fast`, `make matrix`, `make check`; the label `ci:full` and the required check in the ruleset of `main` (GitHub settings, checked 2026-12-19) | #122 | merged |
+| 1b | Catalogues parsed once per process; the maintenance sweep trimmed to ADR 0038 | #124 | merged |
+| 2 | Point 6: the demo data is seeded once into a template database (`tests/support/database.py`, `seeded_database`; the `admin_db` fixture copies it) and the reads of the sweep (GET, and the anonymous sweep) share one app per worker, each case in a browser of its own. The cases and their expected statuses are unchanged; the 1,920 reads pass. The matrix job's time against the 3-minute target is read from the merge queue run of this PR, not measured here | #987 | merged |
 
 ## Settings
 

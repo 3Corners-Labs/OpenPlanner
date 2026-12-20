@@ -135,3 +135,41 @@ async def test_results_round_trip_through_the_stored_report() -> None:
         results = await self_test(http, BASE, webex_secret=SECRET, wxcc_secret=SECRET, now=NOW)
 
     assert deliveries_from_report(deliveries_to_report(results)) == results
+
+
+async def test_a_list_of_networks_is_reported_as_the_refusal_it_is() -> None:
+    """ADR 0131 point 11: a 403 is the source check, never bypassed by the test."""
+
+    def route(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(route)) as http:
+        results = await self_test(
+            http,
+            BASE,
+            webex_secret=SECRET,
+            wxcc_secret=SECRET,
+            now=NOW,
+            webex_path="/webhooks/webex/demo",
+            wxcc_path="/webhooks/contact-center/webex_cc/demo",
+        )
+
+    assert {r.outcome for r in results} == {Outcome.NETWORK_REFUSED}
+    assert [r.address for r in results] == [
+        "/webhooks/webex/demo",
+        "/webhooks/webex/demo",
+        "/webhooks/contact-center/webex_cc/demo",
+        "/webhooks/contact-center/webex_cc/demo",
+    ]
+    assert deliveries_from_report(deliveries_to_report(results)) == results
+
+
+async def test_the_installations_addresses_keep_their_short_report() -> None:
+    def route(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(204)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(route)) as http:
+        results = await self_test(http, BASE, webex_secret=SECRET, wxcc_secret=None, now=NOW)
+
+    assert {r.path for r in results} == {""}
+    assert {r.address for r in results} == {"/webhooks/webex"}

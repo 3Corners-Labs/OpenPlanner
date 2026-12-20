@@ -90,5 +90,5 @@ def test_the_real_folder_of_the_application_is_read_as_it_is_laid_out() -> None:
     manifest = json.loads((STATIC_VENDOR / "webex" / "manifest.json").read_text())
 
     assert manifest["name"] == "webex"
-    # Placed or not, the verdict is one of the four, never an error.
-    assert isinstance(VendoredFile(STATIC_VENDOR / "webex").trust(), FileTrust)
+    # The SDK file ships with the application (ADR 0123 step 2b) and is the manifest's.
+    assert VendoredFile(STATIC_VENDOR / "webex").trust() is FileTrust.TRUSTED

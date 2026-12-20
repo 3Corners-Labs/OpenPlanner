@@ -23,6 +23,7 @@ from zoneinfo import available_timezones
 from app.domain.authorization import Scope
 from app.domain.ports import UnitOfWork
 from app.domain.privacy_statement import valid_privacy_url
+from app.domain.proxy_settings import valid_networks
 from app.domain.settings_registry import Kind, SettingSpec, within_bounds
 from app.domain.source_networks import valid_source_networks
 from app.domain.update_policy import valid_line, valid_window
@@ -126,11 +127,13 @@ CHECKED_KEYS: Mapping[str, Callable[[str], bool]] = {
     "update_window": valid_window,
     "webhook_source_networks_video": valid_source_networks,
     "webhook_source_networks_contact_center": valid_source_networks,
+    "proxy_untrusted_networks": valid_networks,
 }
 """String settings with a format of their own, and the check of it: an IANA time zone this
 installation knows, an organisation's privacy statement address (ADR 0123 step 6b), a lower-case
 domain name (ADR 0106 point 5), a line ``X.Y`` and an update window (ADR 0116 point 9), and a list
-of at most 32 networks (ADR 0124 point 3)."""
+of at most 32 networks (ADR 0124 point 3), and the host's networks the bundled proxy stops
+trusting (ADR 0129 step 2)."""
 
 PRODUCTION_REFUSED: Mapping[str, frozenset[object]] = {
     "update_channel": frozenset({"rc"}),

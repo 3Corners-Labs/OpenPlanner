@@ -8,6 +8,7 @@ home, free of imports from the unit of work so every adapter can use it.
 
 from app.domain.channels import ChannelKind
 from app.domain.integration_check import organisation_service_app_report
+from app.domain.secret_references import SecretField
 
 
 def bot_credential_name(organisation_id: int | None) -> str:
@@ -50,15 +51,72 @@ def organisation_records(organisation_id: int) -> tuple[str, ...]:
     )
 
 
+REGISTRATIONS_REPORT = "webhook_registrations"
+"""The installation's registration check (``app.adapters.db.reports``)."""
+HEALTH_REPORT = "webhook_health"
+"""The installation's delivery test."""
+
+
+def organisation_report(name: str, organisation_id: int) -> str:
+    """Return the name of an organisation's own report of kind ``name`` (ADR 0131 point 11).
+
+    ``REGISTRATIONS_REPORT`` and ``HEALTH_REPORT`` are the installation's; an organisation's
+    registration check and delivery test keep theirs under ``{name}:{organisation id}``.
+    """
+    return f"{name}:{organisation_id}"
+
+
 def organisation_reports(organisation_id: int) -> tuple[str, ...]:
     """Return the names of the stored reports that belong to an organisation.
 
-    Its own Service App check (ADR 0131). Both ways an organisation is erased (the portal's
-    delete and a configuration package) delete them, so a reused id never shows another's.
+    Its own Service App check, registration check and delivery test (ADR 0131). Both ways an
+    organisation is erased (the portal's delete and a configuration package) delete them, so a
+    reused id never shows another's.
     """
-    return (organisation_service_app_report(organisation_id),)
+    return (
+        organisation_service_app_report(organisation_id),
+        organisation_report(REGISTRATIONS_REPORT, organisation_id),
+        organisation_report(HEALTH_REPORT, organisation_id),
+    )
 
 
 def channel_secret_name(organisation_id: int, channel: ChannelKind) -> str:
     """Return the record name a channel secret is sealed under."""
     return f"channel:{organisation_id}:{channel.value}"
+
+
+def idp_secret_name(key: str) -> str:
+    """Return the record name an identity provider's client secret is sealed under."""
+    return f"idp:{key}:secret"
+
+
+def log_destination_secret_name(destination_id: int) -> str:
+    """Return the record name a log destination's credential is sealed under."""
+    return f"logdest:{destination_id}:secret"
+
+
+def secret_record_name(field: SecretField, owner: int | str) -> str:
+    """Return the record name a secret field is sealed under, for the owner it belongs to.
+
+    The one tie between a field that may come from a secret store (ADR 0134 point 8) and the
+    record it replaces: the resolver of the store asks here, and a test checks every field.
+
+    Args:
+        field: The secret field.
+        owner: An organisation's id for a channel, the contact-center or the Webex connection;
+            the provider's key for an identity provider; the destination's id for a log
+            destination.
+    """
+    match field:
+        case SecretField.EMAIL_CHANNEL:
+            return channel_secret_name(int(owner), ChannelKind.EMAIL)
+        case SecretField.SMS_CHANNEL:
+            return channel_secret_name(int(owner), ChannelKind.SMS)
+        case SecretField.CONTACT_CENTER_CLIENT:
+            return contact_center_credential_name(int(owner))
+        case SecretField.WEBEX_CLIENT:
+            return webex_credential_name(int(owner))
+        case SecretField.IDP_CLIENT:
+            return idp_secret_name(str(owner))
+        case SecretField.LOG_DESTINATION:
+            return log_destination_secret_name(int(owner))

@@ -2,7 +2,9 @@
 
 Status: accepted (2026-11-01, `po:approved` on #298), requested by the product owner. Extends
 ADR 0013 (OIDC admin login), ADR 0050 (host installer) and ADR 0089 (configuration package).
-Partly built (step 1 merged in #300); see *Build status*.
+Amended by ADR 0106 (point 1: the bundled Keycloak is the default in every installer mode),
+ADR 0112 (point 3 and step 2: the login is served by the proxy under `/idp`) and ADR 0126
+(point 3: the admin console on the host only). Built: steps 1 to 3 merged (#300, #483, #960).
 
 ## Context
 
@@ -64,7 +66,7 @@ Renovate (ADR 0051); the realm template is code.
 | 0 | ADR proposed | #298 | merged |
 | 1 | Compose profile `idp`, realm template in `deploy/keycloak/`, `scripts/render-keycloak-realm.sh`, `secrets/keycloak.env`, runbook *Bundled identity provider* | #300 | merged |
 | 2 | Installer: default for `test` and `lab`, `--idp bundled\|own` for every mode (production keeps `own` until ADR 0106 point 4), `docs/install.md` | #483 | merged |
-| 3 | `docs/runbook.md` (managing staff in the bundled Keycloak, resetting `super`), e2e against the template realm | | planned |
+| 3 | `docs/runbook.md` (managing staff in the bundled Keycloak, resetting `super`: *Bundled identity provider*, written with ADR 0095 and 0106), e2e against the template realm (`scripts/run-bundled-idp-stack.sh`, `e2e/bundled-idp/`, the chromium accessibility job of `ci.yml`) | #361, #425, #960 | merged |
 
 ## Consequences
 

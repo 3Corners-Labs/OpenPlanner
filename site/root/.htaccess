@@ -1,12 +1,20 @@
 # openplanner.nl on Apache (TransIP web hosting), ADR 0087. Response headers the page cannot set
-# itself. HSTS and the redirect to HTTPS are added once the certificate for openplanner.nl is in
-# place (ADR 0087 step 4); sending them before would lock visitors out.
+# itself. The certificate for openplanner.nl is in place and the host redirects http to https, so
+# HSTS is on (ADR 0113 step 4b) and www goes to the apex.
 DirectoryIndex index.html
 Options -Indexes
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP_HOST} ^www\.openplanner\.nl$ [NC]
+  RewriteRule ^ https://openplanner.nl%{REQUEST_URI} [R=301,L]
+</IfModule>
 AddType text/markdown .md
 AddType text/plain .txt
 <IfModule mod_headers.c>
   Header always set Content-Security-Policy "default-src 'self'; connect-src https://api.github.com; img-src 'self' data:; media-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  # A year, no includeSubDomains (other names of the domain are other hosts) and no preload.
+  # Browsers ignore the header over plain http, so it is set without a condition.
+  Header always set Strict-Transport-Security "max-age=31536000"
   Header always set Referrer-Policy "no-referrer"
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "DENY"

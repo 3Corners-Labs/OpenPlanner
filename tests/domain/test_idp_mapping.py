@@ -1,11 +1,12 @@
 """The identity provider mapping (ADR 0049 points 4 and 17): overview, export, group IdP value."""
 
 from dataclasses import replace
+from datetime import timedelta
 
 import pytest
 
-from app.domain.admin import AdminService
-from app.domain.audit import Outcome
+from app.domain.admin import ENTITLEMENT_MISMATCH_EVENT, AdminService
+from app.domain.audit import AuditEvent, Outcome
 from app.domain.authorization import Grant, Principal, Role
 from app.domain.entitlements import ClaimMode
 from app.domain.errors import DomainError, ErrorCode
@@ -25,9 +26,9 @@ from tests.support.domain import NOW
 SETTINGS = MappingSettings(ClaimMode.ENTITLEMENTS, "openplanner_entitlements", "openplanner", 30)
 
 
-def mapping(uow: InMemoryUnitOfWork) -> IdpMappingService:
+def mapping(uow: InMemoryUnitOfWork, settings: MappingSettings = SETTINGS) -> IdpMappingService:
     clock = FixedClock(NOW)
-    return IdpMappingService(uow, clock, AdminService(uow, clock), lambda: SETTINGS)
+    return IdpMappingService(uow, clock, AdminService(uow, clock), lambda: settings)
 
 
 @pytest.fixture
@@ -100,6 +101,34 @@ async def test_the_mapping_page_needs_its_permission(uow: InMemoryUnitOfWork) ->
     assert (await mapping(uow).overview(AUDITOR)).organisations
     with pytest.raises(DomainError) as caught:
         await mapping(uow).overview(GROUP_ADMIN)
+    assert caught.value.code is ErrorCode.NOT_PERMITTED
+
+
+SHADOW = replace(SETTINGS, mode=ClaimMode.SHADOW)
+
+
+async def test_only_shadow_mode_counts_mismatches_inside_the_window(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    uow.state.audit.append(
+        AuditEvent(NOW - timedelta(days=29), "s-1", ENTITLEMENT_MISMATCH_EVENT, Outcome.FAILURE, "")
+    )
+    uow.state.audit.append(
+        AuditEvent(NOW - timedelta(days=31), "s-2", ENTITLEMENT_MISMATCH_EVENT, Outcome.FAILURE, "")
+    )
+
+    shadow = await mapping(uow, SHADOW).claim_comparison(AUDITOR)
+    other = await mapping(uow).claim_comparison(SUPER)
+
+    assert (shadow.mode, shadow.mismatches, shadow.window_days) == (ClaimMode.SHADOW, 1, 30)
+    assert (other.mode, other.mismatches) == (ClaimMode.ENTITLEMENTS, None)
+
+
+async def test_the_mismatch_count_needs_the_right_to_read_system_status(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    with pytest.raises(DomainError) as caught:
+        await mapping(uow, SHADOW).claim_comparison(ORG_ADMIN)
     assert caught.value.code is ErrorCode.NOT_PERMITTED
 
 

@@ -32,6 +32,8 @@ class ErrorCode(StrEnum):
     ORGANISATION_NOT_FOUND = "organisation_not_found"
     SLUG_TAKEN = "slug_taken"
     GROUP_HAS_FUTURE_BOOKINGS = "group_has_future_bookings"
+    CONTACT_CENTER_UNAVAILABLE = "contact_center_unavailable"
+    """A group would switch to the contact center, but its organisation has none (ADR 0043)."""
     OWN_QUEUE_IN_USE = "own_queue_in_use"
     """The service would leave its own queue while an active flow dispatches to it (ADR 0121)."""
     GROUP_ARCHIVED = "group_archived"
@@ -148,6 +150,8 @@ class ErrorCode(StrEnum):
     TLS_SOURCE_NOT_APPLICABLE = "tls_source_not_applicable"
     TLS_KEY_MISSING = "tls_key_missing"
     TLS_VOLUME_UNWRITABLE = "tls_volume_unwritable"
+    PROXY_NOT_REPORTING = "proxy_not_reporting"
+    """ADR 0129: the bundled proxy has written no readable report, so its list is not known."""
     CONFIGURATION_PASSPHRASE_SHORT = "configuration_passphrase_short"  # noqa: S105  # nosec B105 - a code
     CONFIGURATION_PASSPHRASE_WRONG = "configuration_passphrase_wrong"  # noqa: S105  # nosec B105 - a code
     CONFIGURATION_PLAINTEXT_DISABLED = "configuration_plaintext_disabled"

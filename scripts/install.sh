@@ -437,6 +437,45 @@ public_address() {
   fi
 }
 
+# host_short_name: the host's name up to the first dot, cut down to what INSTALLATION_NAME
+# accepts ([A-Za-z0-9_.-], 64 characters); empty when nothing is left (ADR 0103 point 11).
+host_short_name() {
+  local name
+  name=$(hostname 2>/dev/null) || name=''
+  name=${name%%.*}
+  name=$(printf '%s' "$name" | tr -c 'A-Za-z0-9_.-' '-')
+  printf '%s' "${name:0:64}"
+}
+
+# ask_installation_name: the name from the environment, else the answer, else the host's short
+# name; it must fit the setting, or the application refuses to start (pattern of
+# INSTALLATION_NAME). The one place that decides the name, for a new .env and an old one.
+ask_installation_name() {
+  ask INSTALLATION_NAME "Name of this installation in every log line" "$(host_short_name)" optional
+  [[ $INSTALLATION_NAME =~ ^[A-Za-z0-9_.-]{0,64}$ ]] \
+    || die "INSTALLATION_NAME may hold letters, digits, '.', '_' and '-' only, 64 at most"
+}
+
+# name_installation: an installation from before ADR 0103 has no name, so every line it logs
+# says "installation": "" and a log platform cannot tell it from another. Add the host's name once;
+# a name that is there (in .env or the configuration package's file) is never touched.
+name_installation() {
+  # A name in .env is in use, and so is one in the configuration package's file: .env never
+  # gets a competing name, not even where it holds an empty INSTALLATION_NAME= line.
+  [[ -z $(value "$ENV_FILE" INSTALLATION_NAME) ]] || return 0
+  [[ -z $(value "$CONFIG_ENV" INSTALLATION_NAME) ]] || return 0
+  ask_installation_name
+  [[ -n $INSTALLATION_NAME ]] || return 0
+  # Only a key is added (or an empty one filled), so nothing is lost and no backup is needed.
+  # shellcheck disable=SC2016 # an awk program
+  write_private "$ENV_FILE" awk -v name="$INSTALLATION_NAME" '
+    /^INSTALLATION_NAME=/ { next }
+    { print }
+    END { printf "INSTALLATION_NAME=\047%s\047\n", name }' "$ENV_FILE" \
+    || die "could not rewrite $ENV_FILE; it is as it was"
+  log "INSTALLATION_NAME=$INSTALLATION_NAME written to $ENV_FILE, so a log platform can tell this installation apart"
+}
+
 new_env() {
   local environment=test smtp_default='' oidc_default=''
   log "writing $ENV_FILE"
@@ -477,6 +516,12 @@ new_env() {
     [[ -z $SMTP_USERNAME ]] || ask SMTP_PASSWORD "SMTP password" '' secret
     ask MAIL_FROM "Sender address" "OpenPlanner <noreply@${TLS_DOMAIN:-openplanner.invalid}>"
   fi
+  if [[ -n $(value "$CONFIG_ENV" INSTALLATION_NAME) ]]; then
+    log "the installation's name (INSTALLATION_NAME) comes from the configuration package; not asked"
+    INSTALLATION_NAME=''
+  else
+    ask_installation_name
+  fi
   ask UPDATE_CHECK_TOKEN "GitHub token with read access to $REPOSITORY (empty: public repository)" '' optional-secret
   {
     printf '# Written by scripts/install.sh (%s mode). Every setting: .env.example.\n' "$MODE"
@@ -497,6 +542,7 @@ new_env() {
     put SMTP_USERNAME "${SMTP_USERNAME:-}"
     put SMTP_PASSWORD "${SMTP_PASSWORD:-}"
     put MAIL_FROM "${MAIL_FROM:-}"
+    put INSTALLATION_NAME "$INSTALLATION_NAME"
     put UPDATE_REPOSITORY "$REPOSITORY"
     put UPDATE_CHECK_TOKEN "$UPDATE_CHECK_TOKEN"
     printf '# Webex and WxCC: docs/runbook.md, "Webex meetings and Webex Contact Center".\n'
@@ -755,6 +801,8 @@ settings() {
     fresh=1
   fi
   bootstrap_keys "$fresh"
+  # After the keys have moved: their backup must hold the .env as the operator left it.
+  ((fresh)) || name_installation
   check_env
   render_idp
   ((TLS)) || return 0

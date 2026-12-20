@@ -110,6 +110,11 @@ Een wijziging geldt voor afspraken die nog niet zijn doorgezet. Een afspraak die
 het contactcenter staat, blijft daar. Lukt het contactcenter niet (storing van Webex Connect of
 Webex Contact Center), dan kunt u de groep tijdelijk op de eigen wachtrij zetten.
 
+Terug naar **Contactcenter** kiezen kan alleen als de organisatie een contactcenter heeft om naartoe
+te sturen: een eigen koppeling onder **Kanalen** van de organisatie, of de koppeling van de
+installatie. Anders weigert OpenPlanner de keuze en blijft de groep op de eigen wachtrij. Een groep
+die al op **Contactcenter** staat, blijft gewoon te wijzigen.
+
 <!-- field: dispatch_fallback -->
 ### Terugval als het contactcenter uitvalt
 

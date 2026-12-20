@@ -43,6 +43,21 @@ class DispatcherChoice:
         """Whether any task can be dispatched at all, by the installation or an organisation."""
         return bool(self._installation) or self._organisations is not None
 
+    async def available(self, organisation_id: int) -> bool:
+        """Return whether a task of ``organisation_id`` has a dispatcher to go to (ADR 0043).
+
+        True with a connection of the organisation's own, whether or not it can dispatch yet
+        (its tasks then wait), or with the installation's dispatcher as the fallback.
+        """
+        if self._installation:
+            return True
+        if self._organisations is None:
+            return False
+        for kind in ContactCenterKind:
+            if await self._organisations.own(organisation_id, kind) is not None:
+                return True
+        return False
+
     async def for_organisation(
         self, organisation_id: int, kind: ContactCenterKind
     ) -> ContactCenterDispatcher | None:

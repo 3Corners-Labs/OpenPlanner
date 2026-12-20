@@ -1,9 +1,10 @@
 """The admin site of the HTTP tests: the app in-process with the demo data, and its admins.
 
-``running_site`` seeds the demo data and runs the app with a fake identity provider, clock and
-DNS resolver; ``Site`` is what it yields, and ``Site.browser`` is the same site in another
-browser. The fixtures that start one are ``site`` and ``admin_db`` in ``tests/conftest.py`` (the
-admin and the web tests share them) and the variants in ``tests/admin/conftest.py``. The admins
+``running_site`` runs the app on a database with the demo data (``seeded_database``, in
+``tests/support/database.py``) with a fake identity provider, clock and DNS resolver; ``Site`` is
+what it yields, and ``Site.browser`` is the same site in another browser. The fixtures that
+start one are ``site`` and ``admin_db`` in ``tests/conftest.py`` (the admin and the web tests
+share them) and the variants in ``tests/admin/conftest.py``. The admins
 below log in through ``Site.login_as``; a form post, the site's database and its audit log come
 with them.
 """
@@ -14,8 +15,6 @@ from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI
 
-from app.adapters.db.engine import create_engine
-from app.adapters.db.seed import seed_demo
 from app.adapters.db.uow import SqlUnitOfWork
 from app.adapters.integrations import Integrations
 from app.config import Settings
@@ -144,10 +143,7 @@ async def running_site(
     integrations: Integrations | None = None,
     directory: FakeStaffDirectory | None = None,
 ) -> AsyncIterator[Site]:
-    """Seed the demo data and run the app, with explicit integration adapters if given."""
-    engine = create_engine(admin_db)
-    await seed_demo(engine)
-    await engine.dispose()
+    """Run the app on ``admin_db`` (a seeded database), with explicit integrations if given."""
     idp, clock, dns = FakeIdentityProvider(), FixedClock(NOW), FakeTxtResolver()
     discovery, providers = FakeDiscoveryFetcher(), FakeOrganisationProviders()
     log_senders = FakeFactory()
