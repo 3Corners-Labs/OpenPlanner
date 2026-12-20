@@ -13023,6 +13023,123 @@ msgstr "Skills and capacity"
 msgid "admin.skills_capacity.lead"
 msgstr "Skills decide who may pick up a request; capacity pools decide where the time comes from. You manage both here."
 
+msgid "admin.skills_capacity.see_chain"
+msgstr "See how it fits together"
+
+msgid "admin.chain.title"
+msgstr "How it fits together"
+
+msgid "admin.chain.lead"
+msgstr "Per service: which flows exist, which pool each draws on, which skills it needs and what the contact center receives. This page shows what is set up and prescribes no set-up."
+
+msgid "admin.chain.back"
+msgstr "Back to skills and capacity"
+
+msgid "admin.chain.sent.heading"
+msgstr "What a contact center receives"
+
+msgid "admin.chain.sent.lead"
+msgstr "For a flow that goes to the contact center, the platform gets these flow variables to route on. What it does with them is the organisation's own choice in its flow there."
+
+msgid "admin.chain.sent.group"
+msgstr "The service's routing value: what the platform's flow uses to choose the queue."
+
+msgid "admin.chain.sent.skills"
+msgstr "The contact-center codes of the skills the booking needs, sorted and comma-separated. All of them are needed at once (and, not or). Absent when no skill is needed."
+
+msgid "admin.chain.sent.interaction"
+msgstr "The kind of contact (telephone, in person, none). Sent only for a kind other than video."
+
+msgid "admin.chain.sent.mapped_term"
+msgstr "Mapped variables"
+
+msgid "admin.chain.sent.mapped"
+msgstr "The variables the service itself maps to subjects and preferences (language, channel), with the value per code."
+
+msgid "admin.chain.routing_value"
+msgstr "Routing value (openplannerGroup):"
+
+msgid "admin.chain.table"
+msgstr "Flows of {service}"
+
+msgid "admin.chain.col.flow"
+msgstr "Flow"
+
+msgid "admin.chain.col.reached"
+msgstr "Reached by"
+
+msgid "admin.chain.col.pool"
+msgstr "Pool"
+
+msgid "admin.chain.col.needs"
+msgstr "Needs"
+
+msgid "admin.chain.col.goes_to"
+msgstr "Goes to"
+
+msgid "admin.chain.col.received"
+msgstr "What the contact center receives"
+
+msgid "admin.chain.col.open"
+msgstr "Open points"
+
+msgid "admin.chain.none"
+msgstr "None"
+
+msgid "admin.chain.no_skills"
+msgstr "No skills"
+
+msgid "admin.chain.subject_adds"
+msgstr "Subject {subject} adds: {skills}"
+
+msgid "admin.chain.subject_sends"
+msgstr "Subject {subject}:"
+
+msgid "admin.chain.not_sent"
+msgstr "not sent"
+
+msgid "admin.chain.own_queue"
+msgstr "Nothing: the work stays in the own queue"
+
+msgid "admin.chain.nothing_open"
+msgstr "Nothing open"
+
+msgid "admin.chain.no_flows"
+msgstr "This service has no flow yet."
+
+msgid "admin.chain.mappings"
+msgstr "Mapped variables"
+
+msgid "admin.chain.no_values"
+msgstr "no values"
+
+msgid "admin.chain.no_services"
+msgstr "You see no services of this organisation."
+
+msgid "admin.chain.unused.heading"
+msgstr "Not used by a flow"
+
+msgid "admin.chain.unused.lead"
+msgstr "This is not an error: a skill or pool may be ready for later, or for a flow of a service you do not see."
+
+msgid "admin.chain.unused.skills"
+msgstr "Skills"
+
+msgid "admin.chain.unused.pools"
+msgstr "Pools"
+
+msgid "admin.chain.unused.none"
+msgstr "None"
+
+msgid "admin.chain.hint.skill_unmapped"
+msgstr "Skill {skill} has no contact-center code."
+
+msgid "admin.chain.hint.pool_lacks_skill"
+msgstr "The pool does not guarantee {skill}."
+
+msgid "admin.chain.hint.no_pool"
+msgstr "The flow has no pool."
+
 msgid "admin.skills_capacity.back"
 msgstr "Back to skills and capacity"
 
