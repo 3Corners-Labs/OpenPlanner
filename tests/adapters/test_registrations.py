@@ -17,6 +17,7 @@ from app.adapters.registrations import (
     listing_from_report,
     listing_to_report,
 )
+from app.adapters.webhook_registration import webex_webhook_items
 from tests.fakes.tokens import authorized_client
 
 WEBEX = "https://webexapis.com/v1"
@@ -353,3 +354,36 @@ async def test_an_organisations_check_treats_another_origin_with_its_path_as_for
     states = {r.id: r.state for r in listing.registrations}
     assert states["Y2-mine"] is State.CURRENT
     assert states["Y2-staging"] is State.FOREIGN
+
+
+async def test_the_same_address_spelled_another_way_is_still_current() -> None:
+    """A trailing slash or a capital in the host is the same address, not a stale one."""
+    spelled = _webex("Y2-spelled", "meetings", "ended", target=f"{BASE.upper()}/webhooks/webex/")
+    expected = Expected(webex_target=f"{BASE}/webhooks/webex", wxcc_target=None, hosts=(HOST,))
+
+    listing = await list_registrations(
+        authorized_client(Recorder(webex=[spelled], wxcc=[])), WEBEX, None, expected
+    )
+
+    [found] = [r for r in listing.registrations if r.id == "Y2-spelled"]
+    assert found.reason is not Reason.OTHER_TARGET
+
+
+async def test_a_webhook_beyond_the_first_page_is_listed_for_a_rotation_too() -> None:
+    """The registration and a rotation match against every page, not only the first hundred."""
+    later = _webex("Y2-later", "meetings", "ended")
+    pages = {
+        None: (
+            [_webex("Y2-first", "meetings", "started")],
+            f'<{WEBEX}/webhooks?page=2>; rel="next"',
+        ),
+        "2": ([later], None),
+    }
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        items, link = pages[request.url.params.get("page")]
+        return httpx.Response(200, json={"items": items}, headers={"Link": link} if link else {})
+
+    found = await webex_webhook_items(authorized_client(serve), WEBEX)
+
+    assert [i["id"] for i in found] == ["Y2-first", "Y2-later"]

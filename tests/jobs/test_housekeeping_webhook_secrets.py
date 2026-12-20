@@ -127,3 +127,29 @@ async def test_without_a_settings_key_the_sweep_does_nothing() -> None:
     sweep = PreviousSecretSweep(InMemoryUnitOfWork(State()), FixedClock(NOW), None, lambda: OVERLAP)
 
     assert await sweep.run() == 0
+
+
+async def test_one_stores_failure_does_not_skip_the_other_sweep() -> None:
+    class Failing:
+        async def drop_expired_previous(self, ids: list[int], now: object, overlap: object) -> int:
+            raise RuntimeError("unseal failed")
+
+    class Counting:
+        calls = 0
+
+        async def drop_expired_previous(self, ids: list[int], now: object, overlap: object) -> int:
+            Counting.calls += 1
+            return 2
+
+    sweep = PreviousSecretSweep(
+        InMemoryUnitOfWork(State()),
+        FixedClock(NOW),
+        Failing(),  # type: ignore[arg-type]
+        lambda: OVERLAP,
+        Counting(),  # type: ignore[arg-type]
+    )
+
+    with pytest.raises(RuntimeError, match="unseal failed"):
+        await sweep.run()
+
+    assert Counting.calls == 1

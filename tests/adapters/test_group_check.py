@@ -1008,7 +1008,10 @@ async def test_the_probe_meetings_go_through_the_organisations_own_connection() 
     # Its own address is unknown to this checker: told, never checked at the installation's.
     assert codes["webhooks.no_secret"] is CheckStatus.WARN
     assert "webhooks.webex_ok" not in codes
-    assert not [r for r in platforms.requests if str(r.url).startswith(BASE)]
+    # Nothing at the installation's Meetings address; only its contact center is checked there.
+    assert {r.url.path for r in platforms.requests if str(r.url).startswith(BASE)} <= {
+        "/webhooks/wxcc"
+    }
 
 
 def _own_webhooks_checker(
@@ -1064,8 +1067,12 @@ async def test_a_group_on_its_own_connection_is_checked_at_its_organisations_own
     assert codes["webhooks.webex_ok"] is CheckStatus.OK
     assert codes["webhooks.delivery_ok"] is CheckStatus.OK
     assert "webhooks.organisation_later" not in codes
-    # Nothing was listed or sent at the installation's own address.
-    assert not [r for r in platforms.requests if str(r.url).startswith(BASE)]
+    # The installation's Meetings address is not touched; its contact center, which this group
+    # still uses, is checked there (the organisation has no connection of its own for it).
+    sent = [r.url.path for r in platforms.requests if str(r.url).startswith(BASE)]
+    assert sent
+    assert set(sent) == {"/webhooks/wxcc"}
+    assert codes["webhooks.wxcc_ok"] is CheckStatus.OK
 
 
 @pytest.mark.usefixtures("wxcc_ok")

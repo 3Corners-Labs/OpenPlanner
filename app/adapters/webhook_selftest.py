@@ -20,6 +20,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -69,7 +70,7 @@ HINTS = {
     Outcome.UNSIGNED_ACCEPTED: "an event with a wrong signature was accepted: verification is off",
     Outcome.NOT_FOUND: "not found: the web container has no secret for this endpoint, or "
     "WEBHOOK_BASE_URL does not reach OpenPlanner",
-    Outcome.NETWORK: "refused for the network: this server's address is not on the list of "
+    Outcome.NETWORK: "refused (403): most likely this server's address is not on the list of "
     "allowed source networks (the list holds the platform's ranges)",
     Outcome.RATE_LIMITED: "rate limited: try again in a minute",
     Outcome.PROXY_ERROR: "proxy or tunnel error: is the tunnel running and pointing at web:8000?",
@@ -89,6 +90,13 @@ class Delivery:
     outcome: Outcome
     detail: str = ""
     """The network error's class name for an unreachable endpoint."""
+    path: str = ""
+    """The path the event was sent to (an organisation's own, ADR 0131); empty if unknown."""
+
+    @property
+    def shown_path(self) -> str:
+        """The path to show: the one used, else the installation's ``/webhooks/{endpoint}``."""
+        return self.path or f"/webhooks/{self.endpoint}"
 
     @property
     def ok(self) -> bool:
@@ -150,8 +158,11 @@ async def _deliver(
             follow_redirects=False,
         )
     except httpx.HTTPError as error:
-        return Delivery(endpoint, signed, None, Outcome.UNREACHABLE, type(error).__name__)
-    return Delivery(endpoint, signed, response.status_code, _outcome(response.status_code, signed))
+        return Delivery(
+            endpoint, signed, None, Outcome.UNREACHABLE, type(error).__name__, urlsplit(url).path
+        )
+    outcome = _outcome(response.status_code, signed)
+    return Delivery(endpoint, signed, response.status_code, outcome, "", urlsplit(url).path)
 
 
 def _outcome(status: int, signed: bool) -> Outcome:
@@ -180,7 +191,7 @@ def delivery_checks(results: list[Delivery]) -> list[CheckResult]:
     """Return the deliveries as ``wxcc-check``-style result lines."""
     checks = []
     for r in results:
-        name = f"POST /webhooks/{r.endpoint} ({'signed' if r.signed else 'wrong signature'})"
+        name = f"POST {r.shown_path} ({'signed' if r.signed else 'wrong signature'})"
         hint = HINTS[r.outcome] + (f" ({r.detail})" if r.detail else "")
         checks.append(CheckResult(name, r.status, r.ok, hint))
     return checks

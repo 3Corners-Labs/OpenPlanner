@@ -95,6 +95,8 @@ LISTED = ("current", "attention")
 
 REGISTERED_DONE = {
     Registration.REGISTERED: "webex_webhooks_registered",
+    Registration.UNTOUCHED: "webex_webhooks_registered",
+    Registration.REPLACED: "webex_webhooks_registered",
     Registration.NOT_READY: "webex_webhooks_not_ready",
 }
 """The confirmation after *Webhooks registreren*; anything else is ``webex_webhooks_failed``."""
@@ -104,6 +106,21 @@ ROTATED_DONE = {
     Registration.NOT_READY: "webex_webhooks_not_ready",
 }
 """The confirmation after a new secret; a registration that did not happen says so, as above."""
+
+
+def worse(meetings: Registration, contact_center: Registration | None) -> Registration:
+    """Return the outcome the one confirmation shows for the Meetings and the contact center.
+
+    A failure or refusal of either is shown. Where Meetings had nothing to register (no host
+    account yet) the contact center's result stands, so a subscription that was made is not
+    reported as "not ready".
+    """
+    failed = (Registration.FAILED, Registration.REFUSED)
+    if contact_center is None or meetings in failed:
+        return meetings
+    if contact_center in failed:
+        return contact_center
+    return meetings if meetings is not Registration.NOT_READY else contact_center
 
 
 def webex_service(request: Request) -> WebexConnectionService:
@@ -306,14 +323,17 @@ async def register_webex_webhooks(
     """
     try:
         outcome = await webex_service(request).register_webhooks(context.principal, org)
-        wxcc = await connection_service(request).register_when_signed_in_by_webex(
-            context.principal, org
-        )
-        outcome = outcome if wxcc is None or outcome is not Registration.REGISTERED else wxcc
     except DomainError as error:
         forms.raise_refusal(error)
         return _back(org, "webex_refused")
-    return _back(org, REGISTERED_DONE.get(outcome, "webex_webhooks_failed"))
+    try:
+        wxcc = await connection_service(request).register_when_signed_in_by_webex(
+            context.principal, org
+        )
+    except DomainError as error:  # the Meetings result stands: it was done
+        forms.raise_refusal(error)
+        wxcc = None
+    return _back(org, REGISTERED_DONE.get(worse(outcome, wxcc), "webex_webhooks_failed"))
 
 
 @router.post("/organisations/{org}/integrations/webex/webhook-secret")

@@ -135,3 +135,23 @@ async def test_results_round_trip_through_the_stored_report() -> None:
         results = await self_test(http, BASE, webex_secret=SECRET, wxcc_secret=SECRET, now=NOW)
 
     assert deliveries_from_report(deliveries_to_report(results)) == results
+
+
+async def test_each_delivery_names_the_path_it_was_sent_to() -> None:
+    """An organisation's own address is shown as such, not as the installation's."""
+
+    def route(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(204)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(route)) as http:
+        results = await self_test(
+            http,
+            BASE,
+            webex_secret=SECRET,
+            wxcc_secret=None,
+            now=NOW,
+            webex_path="/webhooks/webex/demo",
+        )
+
+    assert {r.shown_path for r in results} == {"/webhooks/webex/demo"}
+    assert Delivery("webex", True, 204, Outcome.DELIVERED).shown_path == "/webhooks/webex"

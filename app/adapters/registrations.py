@@ -28,14 +28,15 @@ from enum import StrEnum
 from typing import Any
 from urllib.parse import urlsplit
 
-import httpx
-
 from app.adapters.webex_auth import AuthorizedClient
-from app.adapters.webhook_registration import WEBEX_EVENTS, WXCC_EVENT_TYPES
+from app.adapters.webhook_registration import (
+    WEBEX_EVENTS,
+    WXCC_EVENT_TYPES,
+    webex_webhook_items,
+)
 from app.adapters.webhooks import WXCC_INBOUND
 from app.domain.ports import IntegrationError
 
-MAX_PAGES = 10
 API_ID = re.compile(r"[A-Za-z0-9_=-]{1,256}")
 INACTIVE = frozenset({"inactive", "disabled", "suspended"})
 
@@ -155,7 +156,7 @@ async def list_webex_webhooks(
     """List and classify the org-owned Webex webhooks."""
     hosts = _hosts_of(expected)
     try:
-        items = await _webex_items(client, webex_base_url)
+        items = await webex_webhook_items(client, webex_base_url)
     except IntegrationError as error:
         return Listing(errors=[ListingError("webex", error.code)])
     found = _classify_webex(items, expected.webex_target, hosts, own=expected.own)
@@ -186,26 +187,6 @@ def merged(first: Listing, second: Listing) -> Listing:
     )
 
 
-async def _webex_items(client: AuthorizedClient, base_url: str) -> list[dict[str, Any]]:
-    """Return every org-owned webhook, following ``Link: rel=next`` on the same https host."""
-    base = base_url.rstrip("/")
-    host = httpx.URL(base).host
-    url: str | None = f"{base}/webhooks"
-    params: dict[str, str] | None = {"max": "100", "ownedBy": "org"}
-    items: list[dict[str, Any]] = []
-    for _ in range(MAX_PAGES):
-        if url is None:
-            break
-        response = await client.request("GET", url, params=params)
-        items += _items(response.json(), "items")
-        following = response.links.get("next", {}).get("url")
-        next_url = httpx.URL(following) if following else None
-        same_host = next_url and next_url.scheme == "https" and next_url.host == host
-        url = str(next_url) if same_host else None
-        params = None
-    return items
-
-
 def _items(body: Any, key: str) -> list[dict[str, Any]]:
     """Return the list of objects under ``key``; anything else is ignored."""
     found = body.get(key) if isinstance(body, dict) else None
@@ -233,7 +214,7 @@ def _classify_webex(
         )
         if not ours:
             reason = Reason.FOREIGN
-        elif url != target:
+        elif not _same_address(url, target):
             reason = Reason.OTHER_TARGET
         elif not host_filter:
             reason = Reason.UNFILTERED
@@ -271,7 +252,7 @@ def _classify_wxcc(
         )
         if not ours:
             reason = Reason.FOREIGN
-        elif url != target:
+        elif target is None or not _same_address(url, target):
             reason = Reason.OTHER_TARGET
         elif not set(WXCC_EVENT_TYPES) <= set(event_types):
             reason = Reason.UNUSED_EVENT

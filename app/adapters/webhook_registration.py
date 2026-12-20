@@ -25,7 +25,9 @@ safe.
 import re
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
+from typing import Any
 
+import httpx
 import structlog
 
 from app.adapters.webex_auth import AuthorizedClient
@@ -78,6 +80,37 @@ class _Hook:
         return f"hostEmail={self.host}"
 
 
+MAX_PAGES = 10
+"""The most pages of Webex's webhook listing that are followed (100 webhooks each)."""
+
+
+async def webex_webhook_items(client: AuthorizedClient, base_url: str) -> list[dict[str, Any]]:
+    """Return every org-owned webhook, following ``Link: rel=next`` on the same https host.
+
+    The one listing a registration, a rotation and the registration check match against: a hook
+    beyond the first page would otherwise look missing, be created again (409) and keep its old
+    secret.
+    """
+    base = base_url.rstrip("/")
+    host = httpx.URL(base).host
+    url: str | None = f"{base}/webhooks"
+    params: dict[str, str] | None = {"max": "100", "ownedBy": "org"}
+    items: list[dict[str, Any]] = []
+    for _ in range(MAX_PAGES):
+        if url is None:
+            break
+        response = await client.request("GET", url, params=params)
+        body = response.json()
+        found = body.get("items") if isinstance(body, dict) else None
+        items += [i for i in found if isinstance(i, dict)] if isinstance(found, list) else []
+        following = response.links.get("next", {}).get("url")
+        next_url = httpx.URL(following) if following else None
+        same_host = next_url and next_url.scheme == "https" and next_url.host == host
+        url = str(next_url) if same_host else None
+        params = None
+    return items
+
+
 _OnExisting = Callable[[_Hook, dict[str, object]], Awaitable[str]]
 """What is done for a webhook that exists: its report line."""
 
@@ -97,16 +130,14 @@ async def _webex_report(
     if not accounts:
         report.append("webex: no group has a video host account; no webhooks registered")
     try:
-        listed = (
-            await client.request("GET", f"{base}/webhooks", params={"max": "100", "ownedBy": "org"})
-        ).json()
+        listed = await webex_webhook_items(client, base)
     except IntegrationError as error:
         if error.retryable:
             raise
         # Without the listing every webhook is created; Webex answers 409 for existing ones.
         report.append(f"webhook listing: refused ({error.code}): {_webex_hint('meetings', error)}")
-        listed = {}
-    ours = [item for item in listed.get("items", []) if item.get("targetUrl") == target_url]
+        listed = []
+    ours = [item for item in listed if item.get("targetUrl") == target_url]
     existing = {(i.get("resource"), i.get("event"), i.get("filter") or ""): i for i in ours}
     held = set(existing)
     for host in accounts:

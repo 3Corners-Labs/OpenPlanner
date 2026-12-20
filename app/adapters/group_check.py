@@ -57,7 +57,12 @@ from urllib.parse import parse_qsl, urlsplit
 import httpx
 
 from app.adapters.diagnostics import CheckResult
-from app.adapters.registrations import Expected, Listing, list_registrations
+from app.adapters.registrations import (
+    Expected,
+    Listing,
+    list_registrations,
+    list_wxcc_subscriptions,
+)
 from app.adapters.webex_auth import AuthorizedClient, WebexTokens
 from app.adapters.webex_meetings import WebexMeetings
 from app.adapters.webhook_checks import WebhookTargets
@@ -576,7 +581,9 @@ class PlatformChecker:
         later = Finding(CheckArea.WEBHOOKS, "webhooks.organisation_later", CheckStatus.WARN)
         if sides.own_meetings:
             own = await self._own_webhooks(group)
-            return [*own, later] if sides.own_wxcc else own
+            if sides.own_wxcc:
+                return [*own, later]
+            return [*own, *await self._installation_wxcc_webhooks()]
         if self._client is None:
             return [later]
         client, config = self._client, self._config
@@ -605,6 +612,31 @@ class PlatformChecker:
         )
         findings += _delivery_findings(deliveries)
         return [*findings, later] if sides.own_wxcc else findings
+
+    async def _installation_wxcc_webhooks(self) -> list[Finding]:
+        """Check the installation's contact-center side only (not this group's Meetings).
+
+        For a group whose Meetings run on the organisation's own connection but whose contact
+        center is the installation's: that subscription and its test event still matter.
+        """
+        config = self._config
+        if self._client is None or not config.https or config.wxcc_base_url is None:
+            return []
+        wxcc_target = config.wxcc_target
+        listing = await list_wxcc_subscriptions(
+            self._client, config.wxcc_base_url, Expected(config.webex_target, wxcc_target, ())
+        )
+        findings = _registration_findings(listing, "", wxcc_target is not None)
+        if config.wxcc_secret:
+            deliveries = await self_test(
+                self._http,
+                config.base,
+                webex_secret=None,
+                wxcc_secret=config.wxcc_secret,
+                now=self._clock.now(),
+            )
+            findings += _delivery_findings(deliveries)
+        return findings
 
     async def _own_webhooks(self, group: Group) -> list[Finding]:
         """Check the organisation's own Meetings address for this group's host account."""

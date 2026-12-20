@@ -188,7 +188,7 @@ def check_view(
         tested_base=str(tested.body.get("base", "")) if tested else "",
         deliveries=[
             DeliveryRow(
-                endpoint=f"/webhooks/{d.endpoint}",
+                endpoint=d.shown_path,
                 kind=_(
                     "admin.integrations.delivery.signed"
                     if d.signed

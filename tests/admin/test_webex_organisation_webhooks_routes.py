@@ -6,6 +6,7 @@ from sqlalchemy import update
 
 from app.adapters.db.models import GroupRow
 from app.adapters.webhook_selftest import Delivery, Outcome
+from app.admin.webex_routes import worse
 from app.domain.contact_center import Registration
 from tests.fakes.integrations import FakeWebexRegistrar
 from tests.support.admin_site import ORG_ADMIN, SAME_ORIGIN, SUPER, Site, audit_rows
@@ -158,3 +159,14 @@ async def test_a_contact_center_signed_in_with_the_connection_is_registered_by_t
     assert fake.calls == [(1, "demo", (HOST,))]
     assert organisations.registered == [(1, "demo")]  # the subscription was renewed
     assert location.endswith("done=webex_webhooks_failed#webex")  # and its refusal is shown
+
+
+def test_the_confirmation_shows_a_failure_and_never_hides_a_made_subscription() -> None:
+    done, failed, refused = Registration.REGISTERED, Registration.FAILED, Registration.REFUSED
+    unready = Registration.NOT_READY
+
+    assert worse(done, None) is done
+    assert worse(unready, done) is done  # no host account yet, the subscription was made
+    assert worse(done, refused) is refused
+    assert worse(failed, done) is failed
+    assert worse(unready, unready) is unready

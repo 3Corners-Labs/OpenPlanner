@@ -57,7 +57,14 @@ class PreviousSecretSweep:
         ids = [o.id for o in organisations]
         now, overlap = self._clock.now(), self._overlap()
         removed = 0
+        failure: Exception | None = None
         for sealed in (self._connections, self._webex):
-            if sealed is not None:
+            if sealed is None:
+                continue
+            try:
                 removed += await sealed.drop_expired_previous(ids, now, overlap)
+            except Exception as error:
+                failure = failure or error
+        if failure is not None:
+            raise failure
         return removed

@@ -321,3 +321,28 @@ async def test_the_move_gives_a_made_connection_its_secret(
     await service.move_contact_center_fields()
 
     assert (await service.webhook_target("demo")).found
+
+
+async def test_the_move_makes_a_secret_that_a_stopped_start_did_not(
+    service: WebexConnectionService, connections: FakeWebexConnections
+) -> None:
+    """The record was marked moved but the secret failed: the next start makes it."""
+    connections.unmoved = {1}
+    await service.move_contact_center_fields()
+    connections.secrets.clear()
+
+    await service.move_contact_center_fields()
+
+    assert (await service.webhook_target("demo")).found
+
+
+async def test_making_the_missing_secret_is_audited_before_it_is_made(
+    service: WebexConnectionService, uow: InMemoryUnitOfWork, connections: FakeWebexConnections
+) -> None:
+    await service.save(SUPER, "demo", CHANGE)
+    connections.secrets.clear()
+
+    await service.register_webhooks(SUPER, "demo")
+
+    details = [e.detail for e in uow.state.audit]
+    assert any(d.endswith("webhook_secret,made") for d in details)

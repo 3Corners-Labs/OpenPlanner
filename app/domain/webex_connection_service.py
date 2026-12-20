@@ -223,7 +223,9 @@ class WebexConnectionService:
         connections = self._ready()
         if await connections.get(organisation_id) is None:
             raise DomainError(ErrorCode.INVALID_CONFIGURATION, f"{WEBEX_FIELD}connection")
-        await connections.ensure_webhook_secret(organisation_id, self._clock.now())
+        if await connections.webhook_secrets(organisation_id) is None:
+            await self._audit(principal, organisation, f"{AUDIT_KEY}.webhook_secret,made")
+            await connections.ensure_webhook_secret(organisation_id, self._clock.now())
         return await self._register(principal, organisation_id, organisation)
 
     async def video_hosts(self, principal: Principal, organisation: str) -> list[str]:
@@ -275,6 +277,8 @@ class WebexConnectionService:
             now = self._clock.now()
             plan = await self._connections.move_plan(organisation.id)
             if plan is MovePlan.NOTHING:
+                # a move stopped before its secret was made: the next start makes it (a no-op else)
+                await self._connections.ensure_webhook_secret(organisation.id, now)
                 continue
             if plan is MovePlan.MAKE:
                 async with self._uow.locked() as tx:
