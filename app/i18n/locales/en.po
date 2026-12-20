@@ -15639,3 +15639,174 @@ msgstr "No lines from the proxy yet. A proxy from before this release, or one wi
 
 msgid "settings.field.proxy_log_lines_shown.label"
 msgstr "Number of the proxy's lines on System status"
+
+# ADR 0103 step 5: the portal's label of every registered event that is not a right,
+# an API scope or an older audit.event key.
+
+msgid "log.event.proxy.line"
+msgstr "Proxy log line"
+
+msgid "log.event.proxy.security"
+msgstr "Proxy security notice"
+
+msgid "log.event.alert.delivery_failed"
+msgstr "Alert not delivered"
+
+msgid "log.event.webhook.subscription_gap"
+msgstr "Gap in the webhook subscription"
+
+msgid "log.event.webhook.organisation_registered"
+msgstr "Webhooks registered"
+
+msgid "log.event.webhook.previous_secrets_removed"
+msgstr "Previous webhook secrets removed"
+
+msgid "log.event.webhook.previous_secrets_failed"
+msgstr "Removing previous webhook secrets failed"
+
+msgid "log.event.webhook.refusal_alert"
+msgstr "Many refused webhook deliveries"
+
+msgid "log.event.agent_api.invalid_request"
+msgstr "Machine API: invalid request"
+
+msgid "log.event.agent_api.refused"
+msgstr "Machine API: caller refused"
+
+msgid "log.event.idp.discovery_failed"
+msgstr "Identity provider discovery failed"
+
+msgid "log.event.idp.discovery_refused"
+msgstr "Identity provider address refused"
+
+msgid "log.event.oidc.discovery_failed"
+msgstr "Login provider discovery failed"
+
+msgid "log.event.oidc.invalid_token"
+msgstr "Login: ID token refused"
+
+msgid "log.event.oidc.issuer_mismatch"
+msgstr "Login: issuer does not match"
+
+msgid "log.event.oidc.mfa_missing"
+msgstr "Login: no second factor shown"
+
+msgid "log.event.oidc.no_role"
+msgstr "Login: no known role"
+
+msgid "log.event.oidc.no_scope"
+msgstr "Login: role without organisation or group"
+
+msgid "log.event.oidc.subject_refused"
+msgstr "Login: subject refused"
+
+msgid "log.event.oidc.response_issuer_mismatch"
+msgstr "Login: answer from another issuer"
+
+msgid "log.event.oidc.token_exchange_failed"
+msgstr "Login: token exchange failed"
+
+msgid "log.event.oidc.too_many_entitlements"
+msgstr "Login: too many entitlements"
+
+msgid "log.event.admin.login.mfa_missing"
+msgstr "Login refused: no second factor"
+
+msgid "log.event.settings.secret_file_readable"
+msgstr "Secret file readable by others"
+
+msgid "log.event.widget.origin_refused"
+msgstr "Widget: origin refused"
+
+msgid "log.event.booking_rows.rollup"
+msgstr "Old booking rows merged into daily counts"
+
+msgid "log.event.closure.retention_notice"
+msgstr "Closure near its maximum retention"
+
+msgid "log.event.group.erased"
+msgstr "Deleted group erased"
+
+msgid "log.event.idp.created"
+msgstr "Identity provider added"
+
+msgid "log.event.idp.deleted"
+msgstr "Identity provider deleted"
+
+msgid "log.event.idp.disabled"
+msgstr "Identity provider switched off"
+
+msgid "log.event.idp.enabled"
+msgstr "Identity provider switched on"
+
+msgid "log.event.idp.updated"
+msgstr "Identity provider changed"
+
+msgid "log.event.idp.key_rotated"
+msgstr "Identity provider secret replaced"
+
+msgid "log.event.idp.test_login"
+msgstr "Test login through an identity provider"
+
+msgid "log.event.idp.domain_check"
+msgstr "Login domain checked again"
+
+msgid "log.event.idp.domain_claimed"
+msgstr "Login domain claimed"
+
+msgid "log.event.idp.domain_failed"
+msgstr "Login domain: TXT record not found"
+
+msgid "log.event.idp.domain_removed"
+msgstr "Login domain removed"
+
+msgid "log.event.idp.domain_verified"
+msgstr "Login domain verified"
+
+msgid "log.event.dispatch.fallback"
+msgstr "Fallback to the own queue"
+
+msgid "log.event.integration.health"
+msgstr "Health of a connection changed"
+
+msgid "log.event.integration.webhooks_missing"
+msgstr "Task states the webhooks did not bring"
+
+msgid "log.event.logging.destination"
+msgstr "Log destination"
+
+msgid "log.event.public_address"
+msgstr "Public address check"
+
+msgid "log.event.chat.limit_reached"
+msgstr "Chat message ceiling reached"
+
+msgid "log.event.contact_center.held_twice"
+msgstr "Booking held by a task and the own queue"
+
+msgid "log.event.retention.sweep"
+msgstr "Retention sweep"
+
+msgid "log.event.simulator.event"
+msgstr "Simulated provider event played"
+
+msgid "log.event.simulator.prepare"
+msgstr "Simulated booking prepared"
+
+msgid "log.event.wallboard.session_started"
+msgstr "Display screen opened"
+
+msgid "log.event.wallboard.session_refused"
+msgstr "Display screen refused"
+
+msgid "log.event.queue.not_picked_up"
+msgstr "Booking not picked up"
+
+msgid "log.event.booking.details_corrected"
+msgstr "Participant corrected details"
+
+msgid "log.event.system.version"
+msgstr "Running version changed"
+
+msgid "log.event.tls.certificate"
+msgstr "Certificate check"
