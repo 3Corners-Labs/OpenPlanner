@@ -12,7 +12,7 @@ Het log bevat nooit gegevens van deelnemers: geen namen, e-mailadressen of telef
 - **Wanneer**: het tijdstip in de tijdzone van het portaal, met daaronder dezelfde tijd in UTC.
   Die UTC-tijd vindt u terug in exports en op het logplatform.
 - **Wie**: de beheerder, *Systeem* voor wat het platform zelf deed, of *niet ingelogd*.
-- **Wat**: de handeling, met wat er veranderd is (alleen de namen van velden, nooit waarden),
+- **Wat**: de handeling in uw taal (het portaal toont nooit de Engelse logregel), met wat er veranderd is (alleen de namen van velden, nooit waarden),
   de afspraak waar het om gaat en de link **Hele keten**.
 - **Resultaat**: gelukt, geweigerd, mislukt, wordt opnieuw geprobeerd of overgeslagen, met
   de reden of foutcode.

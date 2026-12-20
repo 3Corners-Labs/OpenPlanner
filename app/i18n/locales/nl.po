@@ -15907,3 +15907,177 @@ msgstr "Nog geen regels van de proxy. Een proxy van vóór deze release, of zond
 
 msgid "settings.field.proxy_log_lines_shown.label"
 msgstr "Aantal regels van de proxy op Systeemstatus"
+
+# ADR 0103 step 5: the portal's label of every registered event that is not a right,
+# an API scope or an older audit.event key.
+
+msgid "log.event.proxy.line"
+msgstr "Regel uit het proxy-log"
+
+msgid "log.event.proxy.security"
+msgstr "Beveiligingsmelding van de proxy"
+
+msgid "log.event.alert.delivery_failed"
+msgstr "Melding niet bezorgd"
+
+msgid "log.event.webhook.subscription_gap"
+msgstr "Hiaat in het webhook-abonnement"
+
+msgid "log.event.webhook.organisation_registered"
+msgstr "Webhooks geregistreerd"
+
+msgid "log.event.webhook.previous_secrets_removed"
+msgstr "Vorige webhook-geheimen verwijderd"
+
+msgid "log.event.webhook.previous_secrets_failed"
+msgstr "Vorige webhook-geheimen verwijderen mislukt"
+
+msgid "log.event.webhook.refusal_alert"
+msgstr "Veel geweigerde webhook-leveringen"
+
+msgid "log.event.agent_api.invalid_request"
+msgstr "Machine-API: ongeldig verzoek"
+
+msgid "log.event.agent_api.refused"
+msgstr "Machine-API: aanroeper geweigerd"
+
+msgid "log.event.idp.discovery_failed"
+msgstr "Ontdekken van identiteitsprovider mislukt"
+
+msgid "log.event.idp.discovery_refused"
+msgstr "Adres van identiteitsprovider geweigerd"
+
+msgid "log.event.oidc.discovery_failed"
+msgstr "Ontdekken van loginprovider mislukt"
+
+msgid "log.event.oidc.invalid_token"
+msgstr "Login: ID-token geweigerd"
+
+msgid "log.event.oidc.issuer_mismatch"
+msgstr "Login: issuer komt niet overeen"
+
+msgid "log.event.oidc.mfa_missing"
+msgstr "Login: geen tweede factor getoond"
+
+msgid "log.event.oidc.no_role"
+msgstr "Login: geen bekende rol"
+
+msgid "log.event.oidc.no_scope"
+msgstr "Login: rol zonder organisatie of groep"
+
+msgid "log.event.oidc.subject_refused"
+msgstr "Login: subject geweigerd"
+
+msgid "log.event.oidc.response_issuer_mismatch"
+msgstr "Login: antwoord van een andere issuer"
+
+msgid "log.event.oidc.token_exchange_failed"
+msgstr "Login: tokenuitwisseling mislukt"
+
+msgid "log.event.oidc.too_many_entitlements"
+msgstr "Login: te veel rechten (entitlements)"
+
+msgid "log.event.admin.login.mfa_missing"
+msgstr "Login geweigerd: geen tweede factor"
+
+msgid "log.event.settings.secret_file_readable"
+msgstr "Geheimbestand leesbaar voor anderen"
+
+msgid "log.event.widget.origin_refused"
+msgstr "Widget: herkomst geweigerd"
+
+msgid "log.event.booking_rows.rollup"
+msgstr "Oude boekingsrijen samengevoegd tot dagtellingen"
+
+msgid "log.event.closure.retention_notice"
+msgstr "Sluiting nadert de maximale bewaartermijn"
+
+msgid "log.event.group.erased"
+msgstr "Verwijderde groep gewist"
+
+msgid "log.event.idp.created"
+msgstr "Identiteitsprovider toegevoegd"
+
+msgid "log.event.idp.deleted"
+msgstr "Identiteitsprovider verwijderd"
+
+msgid "log.event.idp.disabled"
+msgstr "Identiteitsprovider uitgezet"
+
+msgid "log.event.idp.enabled"
+msgstr "Identiteitsprovider aangezet"
+
+msgid "log.event.idp.updated"
+msgstr "Identiteitsprovider gewijzigd"
+
+msgid "log.event.idp.key_rotated"
+msgstr "Geheim van identiteitsprovider vervangen"
+
+msgid "log.event.idp.test_login"
+msgstr "Testlogin via een identiteitsprovider"
+
+msgid "log.event.idp.domain_check"
+msgstr "Logindomein opnieuw gecontroleerd"
+
+msgid "log.event.idp.domain_claimed"
+msgstr "Logindomein geclaimd"
+
+msgid "log.event.idp.domain_failed"
+msgstr "Logindomein: TXT-record niet gevonden"
+
+msgid "log.event.idp.domain_removed"
+msgstr "Logindomein verwijderd"
+
+msgid "log.event.idp.domain_verified"
+msgstr "Logindomein geverifieerd"
+
+msgid "log.event.dispatch.fallback"
+msgstr "Terugval op de eigen wachtrij"
+
+msgid "log.event.integration.health"
+msgstr "Gezondheid van een koppeling gewijzigd"
+
+msgid "log.event.integration.webhooks_missing"
+msgstr "Taakstatussen die de webhooks niet brachten"
+
+msgid "log.event.logging.destination"
+msgstr "Logbestemming"
+
+msgid "log.event.public_address"
+msgstr "Controle van het openbare adres"
+
+msgid "log.event.chat.limit_reached"
+msgstr "Berichtenlimiet van een chat bereikt"
+
+msgid "log.event.contact_center.held_twice"
+msgstr "Boeking tegelijk bij een taak en de eigen wachtrij"
+
+msgid "log.event.retention.sweep"
+msgstr "Controle op bewaartermijnen"
+
+msgid "log.event.simulator.event"
+msgstr "Gesimuleerde provider-gebeurtenis afgespeeld"
+
+msgid "log.event.simulator.prepare"
+msgstr "Gesimuleerde boeking voorbereid"
+
+msgid "log.event.wallboard.session_started"
+msgstr "Weergavescherm geopend"
+
+msgid "log.event.wallboard.session_refused"
+msgstr "Weergavescherm geweigerd"
+
+msgid "log.event.queue.not_picked_up"
+msgstr "Boeking niet opgepakt"
+
+msgid "log.event.booking.details_corrected"
+msgstr "Deelnemer corrigeerde gegevens"
+
+msgid "log.event.system.version"
+msgstr "Draaiende versie gewijzigd"
+
+msgid "log.event.tls.certificate"
+msgstr "Certificaatcontrole"
+
+msgid "log.event.staff.suspended_inactive"
+msgstr "Medewerker geschorst na lange afwezigheid"
