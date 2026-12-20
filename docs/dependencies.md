@@ -147,5 +147,5 @@ image is used as published. **Maintenance
 check, 2026-12-20:** the registry lists 2.7.4 as the newest 2.x release, in a line of minor
 releases (2.6.x to 2.7.x) that continues; it speaks the Vault KV v2 and Transit API that the
 adapters need. Pinned by tag and digest in `docker-compose.yml` and in the cluster manifest, and
-moved together by Renovate (one group, `renovate.json`). The static seal and the file storage are
+moved together by Renovate (one group, `renovate.json`). The static seal and the one-node raft storage are
 test choices: a production store is the customer's own, and this image is never offered as one.

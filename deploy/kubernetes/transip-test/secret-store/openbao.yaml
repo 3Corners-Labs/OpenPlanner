@@ -1,6 +1,6 @@
 # The test store of ADR 0133 and ADR 0134 (step 2b) on the test cluster: OpenBao (MPL-2.0), a
 # separate service in the namespace of OpenPlanner, reachable from the OpenPlanner pods only.
-# One replica, file storage on a volume, HTTPS with a certificate from cert-manager's own CA, a
+# One replica, raft storage on a volume, HTTPS with a certificate from cert-manager's own CA, a
 # static seal so a restarted pod opens itself. A test store, never a production one.
 #
 # Not applied with manifests/ (that directory is the kick-start of the webhooks): the steps are in

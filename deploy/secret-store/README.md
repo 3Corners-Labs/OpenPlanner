@@ -9,7 +9,7 @@ runs the same store (`deploy/kubernetes/transip-test/README.md`).
 
 | File | What |
 |---|---|
-| `openbao.hcl` | The server: file storage, HTTPS only, a static seal so a restart needs no person, no UI |
+| `openbao.hcl` | The server: one-node raft storage, HTTPS only, a static seal so a restart needs no person, no UI |
 | `policies/app-secrets.hcl` | The running application: read under `openplanner/` in the KV mount `secret`, nothing else (ADR 0134 point 14) |
 | `policies/app-key.hcl` | The running application's second identity: decrypt with the one settings key (ADR 0133 point 5) |
 | `policies/operator-key.hcl` | The operator on the host's command line: wrap a data key, rewrap it, read the key's version; no decrypt (ADR 0133 points 3 to 5) |

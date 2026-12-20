@@ -23,7 +23,7 @@ replace every `example.nl` name and every documentation address (`192.0.2.0/24`)
 tests: KV version 2 for the integration secrets of ADR 0134, the Transit engine for the settings
 key of ADR 0133, fake data for two organisations. It is a separate service, not part of the chart
 and not applied with `manifests/`; the same store runs on a developer's machine as the compose
-profile `secret-store` (`deploy/secret-store/README.md`). One replica with file storage and a
+profile `secret-store` (`deploy/secret-store/README.md`). One replica with raft storage and a
 static seal: a test store, never a production one. **What the application can do with it is not
 built yet**: the adapter and the resolver are ADR 0134 step 2, and the chart cannot mount the two
 token Secrets until its volume options exist (ADR 0133 step 2). Until then the store is for the

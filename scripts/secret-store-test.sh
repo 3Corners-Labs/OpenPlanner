@@ -114,22 +114,27 @@ check() {
 	report "app cannot write under the base" 403 "$(api "$app" POST secret/data/openplanner/acme/new '{"data":{"a":"b"}}')"
 	report "app cannot use transit" 403 "$(api "$app" POST transit/decrypt/openplanner-settings '{"ciphertext":"x"}')"
 
-	# One Transit decrypt: wrapped by the operator, opened by the application's key identity.
+	# One Transit decrypt: wrapped by the operator, opened by the application's key identity. The
+	# JSON bodies are built before the calls: the `sh` of macOS (bash 3.2) garbles a body with
+	# escaped quotes inside "$(...)".
 	context=$(printf 'installation-one' | base64 | tr -d '\n')
-	report "operator wraps a data key" 200 "$(api "$operator" POST transit/datakey/wrapped/openplanner-settings "{\"context\":\"$context\"}")"
+	other=$(printf 'installation-two' | base64 | tr -d '\n')
+	context_body="{\"context\":\"$context\"}"
+	report "operator wraps a data key" 200 "$(api "$operator" POST transit/datakey/wrapped/openplanner-settings "$context_body")"
 	wrapped=$(field ciphertext)
 	[ -n "$wrapped" ] || report "  the wrapped key is returned" present absent
-	report "app key identity opens it with the context" 200 "$(api "$appkey" POST transit/decrypt/openplanner-settings "{\"ciphertext\":\"$wrapped\",\"context\":\"$context\"}")"
+	open_body="{\"ciphertext\":\"$wrapped\",\"context\":\"$context\"}"
+	other_body="{\"ciphertext\":\"$wrapped\",\"context\":\"$other\"}"
+	report "app key identity opens it with the context" 200 "$(api "$appkey" POST transit/decrypt/openplanner-settings "$open_body")"
 	opened=$(field plaintext)
 	report "  the plain data key is 32 bytes" 44 "${#opened}"
-	other=$(printf 'installation-two' | base64 | tr -d '\n')
-	report "  another installation's context does not open it" 400 "$(api "$appkey" POST transit/decrypt/openplanner-settings "{\"ciphertext\":\"$wrapped\",\"context\":\"$other\"}")"
-	report "operator rewraps it" 200 "$(api "$operator" POST transit/rewrap/openplanner-settings "{\"ciphertext\":\"$wrapped\",\"context\":\"$context\"}")"
+	report "  another installation's context does not open it" 400 "$(api "$appkey" POST transit/decrypt/openplanner-settings "$other_body")"
+	report "operator rewraps it" 200 "$(api "$operator" POST transit/rewrap/openplanner-settings "$open_body")"
 	report "operator reads the key's version" 200 "$(api "$operator" GET transit/keys/openplanner-settings)"
 	# What the key identities may not do.
-	report "operator cannot decrypt" 403 "$(api "$operator" POST transit/decrypt/openplanner-settings "{\"ciphertext\":\"$wrapped\",\"context\":\"$context\"}")"
-	report "app key identity cannot wrap" 403 "$(api "$appkey" POST transit/datakey/wrapped/openplanner-settings "{\"context\":\"$context\"}")"
-	report "app key identity cannot rewrap" 403 "$(api "$appkey" POST transit/rewrap/openplanner-settings "{\"ciphertext\":\"$wrapped\",\"context\":\"$context\"}")"
+	report "operator cannot decrypt" 403 "$(api "$operator" POST transit/decrypt/openplanner-settings "$open_body")"
+	report "app key identity cannot wrap" 403 "$(api "$appkey" POST transit/datakey/wrapped/openplanner-settings "$context_body")"
+	report "app key identity cannot rewrap" 403 "$(api "$appkey" POST transit/rewrap/openplanner-settings "$open_body")"
 	report "app key identity cannot read a secret" 403 "$(api "$appkey" GET secret/data/openplanner/acme/contact-center)"
 	report "operator cannot rotate the key" 403 "$(api "$operator" POST transit/keys/openplanner-settings/rotate)"
 
