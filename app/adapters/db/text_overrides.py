@@ -93,7 +93,7 @@ class CachedTextOverrides:
                 texts = await tx.get_all_organisation_texts()
                 group_terms = await tx.get_all_group_terms()
                 global_texts, languages = self._global, self._languages
-                try:  # the newest tables (migrations 0127, 0128): a failure here must not stop
+                try:  # the newest tables (migrations 0128, 0129): a failure here must not stop
                     global_texts = await tx.get_global_texts()  # the other texts
                     languages = {
                         language.code: language.autonym

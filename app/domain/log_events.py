@@ -1302,6 +1302,25 @@ _OPERATIONS = (
         _CHECK_HOST,
     ),
     _e(
+        "login.suffixes_released",
+        _OPS,
+        "info",
+        "count",
+        "{count} replaced platform login suffixes that no account carries any more are forgotten.",
+        "The worker found no account on a replaced platform suffix and stopped routing it "
+        "(ADR 0106 point 10).",
+    ),
+    _e(
+        "login.suffixes_release_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The release of replaced login suffixes did not run: {error}.",
+        "The worker could not count the accounts on a replaced platform suffix; none is forgotten "
+        "(ADR 0106 point 10).",
+        _CHECK_HOST,
+    ),
+    _e(
         "tls.watch_failed",
         _OPS,
         "warning",

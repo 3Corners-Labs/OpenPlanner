@@ -11,8 +11,8 @@ The previous image does not know the table and serves the shipped languages only
 Downgrade drops the table; the languages are gone, and their texts in ``global_texts`` stay
 unreachable until the language is added again.
 
-Revision ID: 0128
-Revises: 0127
+Revision ID: 0129
+Revises: 0128
 Create Date: 2026-12-20 14:00:00.000000
 """
 
@@ -21,8 +21,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0128"
-down_revision: str | None = "0127"
+revision: str = "0129"
+down_revision: str | None = "0128"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

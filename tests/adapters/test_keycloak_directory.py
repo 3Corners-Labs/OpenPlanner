@@ -59,6 +59,27 @@ async def test_it_asks_for_a_token_with_the_service_account_and_sends_it() -> No
     assert users_call.headers["authorization"] == "Bearer t"
 
 
+async def test_it_lists_every_page_of_a_large_realm() -> None:
+    # A silent first page would make a release of a login suffix believe nobody carries it.
+    people = [{**USER, "id": f"u-{n}", "username": f"p{n}@example.test"} for n in range(501)]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if str(request.url) == TOKEN_URL:
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 60})
+        first = int(request.url.params["first"])
+        size = int(request.url.params["max"])
+        return httpx.Response(200, json=people[first : first + size])
+
+    listing = KeycloakDirectory(
+        ADMIN_URL,
+        "openplanner-directory",
+        "secret-value",
+        client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+
+    assert len(await listing.list_users()) == len(people)
+
+
 async def test_it_creates_a_person_without_a_password() -> None:
     server = Server()
     server.routes[("POST", "/users")] = httpx.Response(
