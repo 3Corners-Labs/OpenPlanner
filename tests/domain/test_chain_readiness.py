@@ -58,6 +58,13 @@ def test_a_group_with_a_passing_check_and_a_living_worker_is_ready() -> None:
     assert readiness.check_age == timedelta(minutes=30)
 
 
+def test_a_check_stamped_ahead_of_the_clock_is_not_a_negative_age() -> None:
+    readiness = _readiness(check=_check(WEBEX_OK, age=timedelta(minutes=-2)))
+
+    assert readiness.check_age == timedelta(0)
+    assert readiness.verdict is Verdict.READY
+
+
 def test_a_group_that_was_never_checked_is_unverified_not_refused() -> None:
     readiness = _readiness(check=None)
 

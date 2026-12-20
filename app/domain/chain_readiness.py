@@ -113,7 +113,7 @@ def chain_readiness(
         now: Current time.
     """
     checked_at = check.checked_at if check else None
-    age = now - checked_at if checked_at else None
+    age = max(now - checked_at, timedelta(0)) if checked_at else None  # a skewed clock: never < 0
     blocker = meeting_blocker(group, video_flow=True, provider=provider)
     if blocker is MeetingGap.NO_VIDEO_HOST:
         return ChainReadiness(Verdict.NOT_APPLICABLE, (), checked_at, age)
