@@ -280,7 +280,14 @@ PUBLIC_SCOPED = frozenset(
         "GET /o/{slug}/theme.css",
     }
 )
-QUERY_SCOPED = frozenset({"GET /admin/audit", "GET /admin/audit/export.csv", "GET /admin/staff"})
+QUERY_SCOPED = frozenset(
+    {
+        "GET /admin/audit",
+        "GET /admin/audit/export.csv",
+        "GET /admin/staff",
+        "GET /admin/staff/export.csv",
+    }
+)
 """Admin lists whose scope comes from the principal; ``group`` or ``organisation`` in the query
 only narrows. ``test_privacy_sweep_exports`` proves a narrowing cannot widen."""
 

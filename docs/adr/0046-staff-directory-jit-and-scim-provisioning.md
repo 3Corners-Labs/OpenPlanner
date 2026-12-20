@@ -6,7 +6,9 @@ Builds on ADR 0014, 0031 and 0039. Amended on 2026-11-01 (re-evaluation): §8 an
 a person's sessions) move to ADR 0098 §3 and §9b, the single home for admin sessions, once 0098
 is accepted; 0098 uses this ADR's `staff.manage` at organisation level, not a new permission.
 For the bundled identity provider only, ADR 0095 amends U1: there the portal may also create
-staff and grant roles, under the same `staff.manage`. Partly built; see `docs/adr-status.md` for what is built.
+staff and grant roles, under the same `staff.manage`. Amended on 2026-12-19 (product owner): U4 (when SCIM is built) and point 11 (the source of SCIM is no
+particular product), and a new point 9b (suspend automatically before erasing). Partly built;
+see `docs/adr-status.md` for what is built.
 
 ## Context
 
@@ -62,8 +64,13 @@ introduce local passwords or a second place to grant rights.
    Superusers are listed only to superusers.
 5. **Detail page** per person: the same data plus their audit trail (logins, membership
    changes, actions) from `audit_events`, limited to the viewer's scope.
-6. **Export** of the listing as CSV for an access review, same permission, audited
-   (`staff.exported`). Not in step 1.
+6. **Export** of the listing as CSV for an access review, same permission (`staff.view`) and same
+   scope and filter as the list, audited (`staff.exported`, detail `rows:<n>`). One row per grant
+   (role, organisation, group), with name, address, status, identity provider, first and last
+   login, last seen, dormant and the count of unrecognised rights; an erased person has neither
+   name nor address. The shared writer of `app/domain/csv_export.py` escapes formulas. The limit
+   is `audit_export_max_rows` (rows of the file, one per grant; more is refused with a message, never cut short). Built in
+   step 2d.
 
 ### MACD
 
@@ -87,6 +94,17 @@ The IdP decides membership and roles. The portal therefore implements MACD as fo
    is suspended or deprovisioned. The subject stays, so the audit log still resolves to
    "erased person". Erasure also happens automatically after `staff_retention_days` without
    a login.
+9b. **Suspend automatically before erasing** (class D, per organisation, on by default at 180 days, decided by the product owner on 2026-12-19). With
+    `staff_auto_suspend_enabled` on, the worker suspends, once a day, an active person whose last
+    login (or last reinstatement, whichever is later) lies `staff_auto_suspend_after_days` back.
+    A person of several organisations is suspended only when every one of them has switched it on
+    and the longest of their periods has passed, so no organisation is overruled; a person without
+    an organisation follows the platform's value. A superuser is never suspended this way: there is
+    no other way back in (no break-glass login, ADR 0013). The event is `staff.suspended` with actor
+    `system`, reason `inactive`, and the sessions end as in point 7. Reinstating is a person's
+    decision (`staff.manage`) and gives a fresh period to log in. Erasing (point 9) is unchanged and
+    still follows `staff_retention_days`; keep the suspension period below it, or the record is
+    erased first.
 10. **Server-side session check.** The session cookie gains the login time it already holds;
     each admin request compares it with the record's `sessions_valid_after` and status. This
     is one indexed read per request, alongside the role catalogue already loaded (ADR 0039).
@@ -94,8 +112,9 @@ The IdP decides membership and roles. The portal therefore implements MACD as fo
 ### SCIM 2.0 (optional, second step)
 
 11. **Inbound SCIM 2.0** (RFC 7643/7644) at `/scim/v2/Users` and `/scim/v2/Groups`, so
-    PingFederate's outbound provisioning (or Entra ID) can push changes the moment they
-    happen. Supported: create, replace, patch (`active`, `displayName`, `emails`, group
+    that a source can push changes the moment they happen. The source is not decided: it is
+    the outgoing provisioning of an identity provider or a dedicated SCIM provider, and the
+    endpoint serves both the same way (the standard, no behaviour of one product). Supported: create, replace, patch (`active`, `displayName`, `emails`, group
     membership), delete, filter `userName eq` and `externalId eq`. Not supported: bulk,
     sort, `/Me`, password attributes.
 12. **What SCIM sets.** Group objects in SCIM map to claim values: an organisation slug, a
@@ -103,7 +122,8 @@ The IdP decides membership and roles. The portal therefore implements MACD as fo
     claims. `active=false` or `DELETE` sets status `deprovisioned` and ends sessions
     immediately. At login the ID-token claims still win for the session; a mismatch with the
     SCIM state is audited (`staff.claims_mismatch`) and the stricter of the two applies.
-13. **Authentication.** A bearer token per IdP connection, created by the superuser
+13. **Authentication.** A bearer token per connection, which hangs on an organisation (and so on its
+    identity provider, ADR 0083), never on a product, created by the superuser
     (`scim.manage`, locked), shown once, stored as hash (like API clients, ADR 0023),
     rotatable, with an optional source-IP allow-list. Rate limited. Every request is an
     audit event with source `system`.
@@ -129,6 +149,8 @@ points 9 and the retention setting.
 | `staff_last_seen_interval_seconds` | C platform | 300 | 60–3600 | `settings.platform.manage` | Write throttle for `last_seen_at`. |
 | `staff_dormant_after_days` | D organisation | 90 | 14–365 | `settings.organisation.manage` | Marks a person dormant in the list. |
 | `staff_retention_days` | C platform | 365 | 90–1825 | `settings.platform.manage` | Erase name and email after this long without a login. |
+| `staff_auto_suspend_enabled` | D organisation | true | – | `settings.organisation.manage` | Suspend a person automatically after a long absence (point 9b). |
+| `staff_auto_suspend_after_days` | D organisation | 180 | 30–730 | `settings.organisation.manage` | Days without a login (or reinstatement) before the suspension; never more than `staff_retention_days` minus one day, so the suspension always comes before the erasure. |
 | `SCIM_ENABLED` | B deployment | false | — | env | Kill switch for an inbound endpoint. |
 | `scim_rate_limit_per_minute` | C platform | 120 | 30–1200 | `settings.platform.manage` | Per token. |
 | `scim_allowed_sources` | C platform | empty (any) | CIDR list | `scim.manage` | Optional IP allow-list. |
@@ -145,7 +167,7 @@ rule that the stricter of claims and SCIM state applies.
 - `docs/dataflow.md`, `docs/threat-model.md` (SCIM endpoint: token theft, mass deprovisioning,
   privilege escalation by mapping a group to the superuser value; the superuser claim value
   can never be set through SCIM), `docs/authorization.md`, `docs/manual/{nl,en}/staff`,
-  `docs/runbook.md` (PingFederate SCIM provisioner) and `docs/api.md` are updated in the
+  `docs/runbook.md` (a SCIM source) and `docs/api.md` are updated in the
   implementing PRs.
 - New abuse cases with tests: an `org_admin` suspends a superuser or someone outside their
   organisations; a suspended subject keeps working with an old cookie; a SCIM request without
@@ -155,8 +177,13 @@ rule that the stricter of claims and SCIM state applies.
   separate claims, someone who is `org_admin` in one organisation and `auditor` in another
   becomes `org_admin` in both. The directory makes this visible but does not fix it; pairing
   role and scope in one claim value is a separate decision (a separate ADR, still to be written).
-- Delivery in three PRs: (1) staff table, JIT upsert, overview and detail; (2) suspend, end
-  sessions, erase, retention job; (3) SCIM.
+- Delivery in PRs: (1) staff table, JIT upsert, overview and detail; (2) suspend, end sessions,
+  erase, retention job; (2d) the CSV export and the automatic suspension (point 9b); (3) SCIM.
+- The step is on by default. On the first daily run after the update, everyone who has been away
+  longer than 180 days is suspended at once (a superuser is not); an organisation that does not
+  want that switches it off before updating. Nothing is lost: a reinstated person logs in as before.
+- A person who is away long and is suspended by the worker has to be reinstated by an
+  administrator with `staff.manage`. That is the intent; the manual says so.
 
 ## Decision points (settled 2026-10-28)
 
@@ -165,7 +192,7 @@ rule that the stricter of claims and SCIM state applies.
 | U1 | Is the IdP the only place to grant roles and memberships (portal: view, suspend, end sessions, erase)? | Yes. A second grant path breaks ADR 0013/0039 and the access review. |
 | U2 | Does "staff" mean admin-portal users only, or also contact-center agents (who never log in here)? | Admin-portal users only; agents live in WxCC. |
 | U3 | May a `group_admin` see the staff of their own groups? | Yes, read-only. |
-| U4 | Build SCIM now or after the JIT overview? | After: PRs 1–2 first, SCIM when the PingFederate provisioner is confirmed (O3). |
+| U4 | Build SCIM now or after the JIT overview? | After: PRs 1–2 first. SCIM is built once the first source is confirmed, outgoing provisioning of an identity provider or a dedicated SCIM provider (amended 2026-12-19; O3). The connection hangs on the organisation, not on a product. |
 
 ## Build status
 
@@ -175,8 +202,9 @@ rule that the stricter of claims and SCIM state applies.
 | 2a | End sessions (points 8 and 10): moved to ADR 0098 (the server-side register, `staff.manage` on a person's page) | #350, #381, #399 | built |
 | 2b | Suspend and reinstate (point 7): `staff.status`, login refused, sessions ended in the same transaction, a superuser only touched by a superuser, `staff.suspended` / `staff.reinstated` | #402 | merged |
 | 2c | Erase (point 9): `staff.erase` (superuser, locked), automatic after `staff_retention_days` in the worker's daily housekeeping, `staff.erased`, "erased staff member" in the audit log | #402 | merged |
-| 2d | CSV export of the listing for an access review (point 6, `staff.exported`) | | follow-up |
-| 3 | SCIM 2.0 (points 11 to 14) | | planned |
+| 2d | CSV export of the listing for an access review (point 6, `staff.exported`): `app/admin/staff_export.py`, `GET /admin/staff/export.csv`, `AdminService.export_staff` | 983 | merged |
+| 2e | Suspend automatically before erasing (point 9b): `staff_auto_suspend_enabled` and `staff_auto_suspend_after_days` (class D), `StaffLifecycleService.suspend_inactive`, the worker's daily housekeeping | 983 | merged |
+| 3 | SCIM 2.0 (points 11 to 14); waits for the first confirmed source | | planned |
 
 Settled while building step 2: the subject of an erased record stays, as the ADR says (point 9),
 so the audit log still resolves to "an erased person"; it is a pseudonym that goes with the

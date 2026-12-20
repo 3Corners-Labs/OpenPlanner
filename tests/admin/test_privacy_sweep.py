@@ -223,6 +223,7 @@ PATHS: dict[str, str] = {
         "/admin/organisations/demo/closure/scenarios/{org_scenario}/image"
     ),
     "/admin/roles/{role_id}": "/admin/roles/{role}",
+    "/admin/staff/export.csv": "/admin/staff/export.csv",
     "/admin/staff/{member_id}": "/admin/staff/{member}",
     "/admin/help/{topic}": "/admin/help/advanced-settings",
     "/admin/holidays/{calendar}": "/admin/holidays/nationaal",

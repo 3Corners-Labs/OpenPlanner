@@ -2150,6 +2150,7 @@ fieldset.card {
 }
 
 .admin .field label,
+.admin .field .field__label,
 .admin .field legend {
   display: block;
   margin-bottom: 0.3rem;
@@ -2975,7 +2976,8 @@ fieldset.card {
 }
 
 /* Help (ADR 0033): the page link, the (i) disclosure under a field and the manual itself. */
-.more summary {
+.more summary,
+.admin .secret__replace summary {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
@@ -2988,7 +2990,8 @@ fieldset.card {
   max-width: 40rem;
 }
 
-.more summary {
+.more summary,
+.admin .secret__replace summary {
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 0.15em;
@@ -3588,4 +3591,14 @@ op-report-chart {
   .wb__bar {
     fill: CanvasText;
   }
+}
+
+/* A write-only secret (ADR 0135 point 1): its state in words, the input behind "Replace". */
+.admin .secret__state {
+  margin: 0 0 0.4rem;
+}
+
+.admin .secret__replace .secret__label {
+  margin-top: 0.5rem;
+  font-weight: 400;
 }
