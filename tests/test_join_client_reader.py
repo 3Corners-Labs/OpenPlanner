@@ -56,6 +56,10 @@ HOLDERS = {
         "the configuration package's flow rules read each group's own client for the rule that a"
         " flow's conversation needs the call page; the rule itself is call_client's"
     ),
+    "app/domain/configuration_checks.py": (
+        "the configuration package's one platform-switch refusal of a new ``embedded``, which"
+        " names the field; whether it is new is call_client's ``newly_embedded``"
+    ),
     "app/admin/flow_inputs.py": "the flow editor reads its select onto the draft, no decision",
     "app/admin/flow_call_views.py": (
         "the flow editor's select and its 'as the service' label, which names the service's value"
