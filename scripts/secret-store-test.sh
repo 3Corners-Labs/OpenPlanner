@@ -87,7 +87,7 @@ is_loopback() {
 	"["*) host=${host%%]*}] ;; # [::1]:3128 is [::1]
 	*) host=${host%%:*} ;;
 	esac
-	host=$(printf '%s' "$host" | tr 'A-Z' 'a-z')
+	host=$(printf '%s' "$host" | tr '[:upper:]' '[:lower:]')
 	case $host in
 	localhost | localhost.localdomain | "[::1]") return 0 ;;
 	*[!0-9.]*) return 1 ;; # a name such as 127.0.0.1.example.com is not an address
