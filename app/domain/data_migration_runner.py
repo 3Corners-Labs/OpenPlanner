@@ -23,7 +23,7 @@ from app.domain.data_migrations import (
     DataMigrationProgress,
     MigrationState,
 )
-from app.domain.errors import DomainError
+from app.domain.errors import DomainError, ErrorCode
 from app.domain.ports import Clock, Transaction, UnitOfWork
 
 
@@ -91,23 +91,52 @@ class DataMigrationRunner:
         due = self._due(rows, now)
         if due is None:
             return None
+        saved = await self._attempt(due, now)
+        return saved
+
+    async def _attempt(
+        self, due: DataMigrationProgress, now: datetime
+    ) -> DataMigrationProgress | None:
+        """Run one batch of ``due`` and save the outcome; ``None`` when the round is skipped."""
         started = due.started_at or now
         try:
             async with self._uow.locked() as tx:
+                # Read again under the lock: another worker may have moved the row on.
+                current = next(
+                    (row for row in await tx.data_migration_progress() if row.name == due.name),
+                    None,
+                )
+                if current is None or not self._runnable(current, now):
+                    return None
                 outcome = await self._migrations[due.name].batch(tx, max(1, self._batch_rows()))
-                saved = self._after(due, outcome, started, now)
+                saved = self._after(current, outcome, started, now)
                 await tx.save_data_migration(saved)
+                return saved
+        except DomainError as exc:
+            if exc.code is ErrorCode.DATABASE_BUSY:
+                return None  # the write lock was taken: not the step's fault, next round
+            return await self._failed(due, exc, started, now)
         except Exception as exc:  # a failing step must not stop the worker loop
-            saved = replace(
-                due,
-                state=MigrationState.FAILED,
-                error=_code(exc),
-                started_at=started,
-                updated_at=now,
-            )
-            async with self._uow.locked() as tx:
-                await tx.save_data_migration(saved)
+            return await self._failed(due, exc, started, now)
+
+    async def _failed(
+        self, due: DataMigrationProgress, exc: Exception, started: datetime, now: datetime
+    ) -> DataMigrationProgress:
+        """Record the failure of the last batch (which kept nothing) and return the row."""
+        saved = replace(
+            due, state=MigrationState.FAILED, error=_code(exc), started_at=started, updated_at=now
+        )
+        async with self._uow.locked() as tx:
+            await tx.save_data_migration(saved)
         return saved
+
+    def _runnable(self, row: DataMigrationProgress, now: datetime) -> bool:
+        """Say whether ``row`` is pending, or failed and past its wait."""
+        if row.state is MigrationState.PENDING:
+            return True
+        return row.state is MigrationState.FAILED and (
+            row.updated_at is None or now - row.updated_at >= self._retry_after()
+        )
 
     @staticmethod
     def _after(
@@ -131,15 +160,8 @@ class DataMigrationRunner:
         self, rows: Sequence[DataMigrationProgress], now: datetime
     ) -> DataMigrationProgress | None:
         """Return the first known row that is pending, or failed and past its wait."""
-        wait = self._retry_after()
         for row in rows:
-            if row.name not in self._migrations:
-                continue  # a step of a newer or an older image: not ours to run
-            if row.state is MigrationState.PENDING:
-                return row
-            if row.state is MigrationState.FAILED and (
-                row.updated_at is None or now - row.updated_at >= wait
-            ):
+            if row.name in self._migrations and self._runnable(row, now):
                 return row
         return None
 

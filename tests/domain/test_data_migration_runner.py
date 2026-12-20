@@ -130,12 +130,35 @@ async def test_a_failure_is_kept_as_a_code_and_retried_after_the_wait(clock: Fix
 
 async def test_a_domain_error_is_kept_by_its_own_code(clock: FixedClock) -> None:
     uow, step = pending("backfill_example"), CountingMigration("backfill_example", 5)
-    step.fail = DomainError(ErrorCode.DATABASE_BUSY)
+    step.fail = DomainError(ErrorCode.INVALID_CONFIGURATION)
 
     failed = await runner(uow, [step], clock).run_round()
 
     assert failed is not None
-    assert failed.error == ErrorCode.DATABASE_BUSY.value
+    assert failed.error == ErrorCode.INVALID_CONFIGURATION.value
+
+
+async def test_a_busy_database_skips_the_round_and_is_no_failure(clock: FixedClock) -> None:
+    uow, step = pending("backfill_example"), CountingMigration("backfill_example", 5)
+    step.fail = DomainError(ErrorCode.DATABASE_BUSY)
+
+    assert await runner(uow, [step], clock).run_round() is None
+    assert row(uow, "backfill_example").state is MigrationState.PENDING
+
+    step.fail = None
+    assert (await runner(uow, [step], clock).run_round()) is not None
+
+
+async def test_a_row_another_worker_finished_meanwhile_is_not_run_again(clock: FixedClock) -> None:
+    uow, step = InMemoryUnitOfWork(), CountingMigration("backfill_example", 5)
+    uow.state.data_migrations = [
+        DataMigrationProgress("backfill_example", MigrationState.DONE, done=5, total=5)
+    ]
+    stale = DataMigrationProgress("backfill_example", MigrationState.PENDING)
+
+    # the runner read the row as pending before it took the lock; under the lock it is done
+    assert await runner(uow, [step], clock)._attempt(stale, NOW) is None  # noqa: SLF001
+    assert step.limits == []
 
 
 async def test_a_failed_batch_keeps_nothing_of_its_progress(clock: FixedClock) -> None:

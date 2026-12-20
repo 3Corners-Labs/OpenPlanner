@@ -2,6 +2,7 @@
 
 import sqlite3
 from contextlib import closing
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -10,7 +11,10 @@ from alembic.config import Config
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.adapters.db.uow import SqlUnitOfWork
-from app.domain.data_migrations import DataMigrationProgress, MigrationState
+from app.domain.data_migration_runner import DataMigrationRunner
+from app.domain.data_migrations import BatchOutcome, DataMigrationProgress, MigrationState
+from app.domain.ports import Transaction
+from tests.fakes.clock import FixedClock
 from tests.support.database import ROOT
 from tests.support.domain import NOW
 
@@ -56,6 +60,39 @@ async def test_failure_and_finish_are_kept(engine: AsyncEngine, database_url: st
             await tx.save_data_migration(progress)
         async with SqlUnitOfWork(engine).read() as tx:
             assert await tx.data_migration_progress() == [progress]
+
+
+class WritesThenFails:
+    """A batch that writes through its transaction and then raises."""
+
+    name = "writes_then_fails"
+
+    async def batch(self, tx: Transaction, limit: int) -> BatchOutcome:
+        await tx.save_data_migration(
+            DataMigrationProgress("victim", MigrationState.DONE, done=99, total=99)
+        )
+        raise RuntimeError("after the write")
+
+
+async def test_a_failed_batch_leaves_nothing_it_wrote_on_the_sql_adapter(
+    engine: AsyncEngine, database_url: str
+) -> None:
+    _insert(database_url, "writes_then_fails")
+    _insert(database_url, "victim")
+    uow = SqlUnitOfWork(engine)
+    runner = DataMigrationRunner(
+        uow, [WritesThenFails()], FixedClock(NOW), lambda: 10, lambda: timedelta(minutes=15)
+    )
+
+    failed = await runner.run_round()
+
+    assert failed is not None
+    assert (failed.state, failed.error) == (MigrationState.FAILED, "RuntimeError")
+    async with uow.read() as tx:
+        rows = {row.name: row for row in await tx.data_migration_progress()}
+    assert rows["victim"].state is MigrationState.PENDING
+    assert rows["victim"].done == 0
+    assert rows["writes_then_fails"].state is MigrationState.FAILED
 
 
 def _config(path: Path, monkeypatch: pytest.MonkeyPatch) -> Config:
@@ -178,3 +215,33 @@ def test_an_installation_with_rows_to_fill_stops_at_the_contract_step(
         database.execute("UPDATE data_migrations SET state = 'done'")
         database.commit()
     command.upgrade(config, "9002")
+
+
+def test_the_guard_checks_the_data_again_when_asked_and_replaces_a_stale_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from alembic.operations import Operations
+    from alembic.runtime.migration import MigrationContext
+    from migrations.data_migration_guard import refuse_while_pending, register_step
+
+    db = tmp_path / "guard.db"
+    command.upgrade(_config(db, monkeypatch), "0124")
+    with closing(sqlite3.connect(db)) as database:
+        database.execute("CREATE TABLE example_rows (id INTEGER PRIMARY KEY, example_new INTEGER)")
+        database.commit()
+    from sqlalchemy import create_engine
+
+    engine = create_engine(f"sqlite:///{db}")
+    work = "SELECT 1 FROM example_rows WHERE example_new IS NULL"
+    with engine.begin() as connection, Operations.context(MigrationContext.configure(connection)):
+        register_step("backfill_example", work)  # no rows: done
+        refuse_while_pending("backfill_example", work_exists=work)
+        connection.exec_driver_sql("INSERT INTO example_rows (id) VALUES (1)")  # a rollback's row
+        with pytest.raises(RuntimeError, match="data_migration_pending: backfill_example"):
+            refuse_while_pending("backfill_example", work_exists=work)
+        refuse_while_pending("backfill_example")  # the recorded state alone still says done
+        register_step("backfill_example", work)  # downgrade and upgrade again: replaced
+        state = connection.exec_driver_sql("SELECT state FROM data_migrations").fetchall()
+        assert state == [("pending",)]
+        with pytest.raises(ValueError, match="1 to 64 characters"):
+            register_step("x" * 65, work)

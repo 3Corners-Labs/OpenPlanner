@@ -23,11 +23,20 @@ passes on a fresh database, and stops on an installation whose data step is not 
 the update as failed and rolls back, and the worker of the running version finishes the step. A
 name without a row counts as pending: the expand migration was never run, so the step was never
 prepared (an upgrade that jumps over the minor that introduced it must step through it).
+
+``done`` is a recorded fact, not a re-check: a rollback to the previous image can write rows the
+new column does not have. A contract migration that must not tighten over such rows passes the
+same query to ``refuse_while_pending`` (``work_exists=``), which then refuses while it finds one.
+
+Every migration of later minors calls this file, so a change to it changes what merged migrations
+do: keep its behaviour stable (``tests/adapters/db/test_data_migrations.py`` pins it).
 """
 
 import sqlalchemy as sa
 from alembic import op
 
+MAX_NAME_LENGTH = 64
+"""The width of the column; SQLite would not enforce it."""
 PENDING_CODE = "data_migration_pending"
 """The code the refusal carries, shown by the updater's log and the portal."""
 
@@ -38,24 +47,33 @@ def register_step(name: str, work_exists: str) -> None:
     Args:
         name: The step's stable name (at most 64 characters), as its class names it.
         work_exists: A ``SELECT`` that returns a row when the step has something to handle.
-            It runs once, here, against the schema this migration has just changed.
+            It runs once, here, against the schema this migration has just changed. It is a
+            literal of the migration, never built from input, and holds no ``:word`` (that
+            would be read as a bind parameter).
     """
+    if not 0 < len(name) <= MAX_NAME_LENGTH:
+        raise ValueError(f"a data step's name is 1 to {MAX_NAME_LENGTH} characters, not {name!r}")
     connection = op.get_bind()
     pending = connection.execute(sa.text(work_exists)).first() is not None
+    # Replaced, not kept: after a downgrade and upgrade of the expand migration the column is
+    # empty again, so an old ``done`` would be a lie.
     connection.execute(
         sa.text(
-            "INSERT OR IGNORE INTO data_migrations (name, state, done, error) "
+            "INSERT OR REPLACE INTO data_migrations (name, state, done, error) "
             "VALUES (:name, :state, 0, '')"
         ),
         {"name": name, "state": "pending" if pending else "done"},
     )
 
 
-def refuse_while_pending(*names: str) -> None:
+def refuse_while_pending(*names: str, work_exists: str | None = None) -> None:
     """Raise ``RuntimeError("data_migration_pending: <name>")`` unless every name is done.
 
     Args:
         *names: The data migrations the contract step depends on.
+        work_exists: The step's own query again (as in ``register_step``): the contract step
+            then also refuses while a row is waiting, which catches rows written after the step
+            was marked done (a rollback to the previous image).
 
     Raises:
         RuntimeError: Naming the first one that is not ``done``.
@@ -66,3 +84,5 @@ def refuse_while_pending(*names: str) -> None:
     for name in names:
         if name not in done:
             raise RuntimeError(f"{PENDING_CODE}: {name}")
+    if work_exists is not None and connection.execute(sa.text(work_exists)).first() is not None:
+        raise RuntimeError(f"{PENDING_CODE}: {names[0] if names else 'unknown'}")
