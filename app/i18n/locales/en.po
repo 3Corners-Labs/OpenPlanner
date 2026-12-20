@@ -9299,6 +9299,12 @@ msgstr "{count} failing"
 msgid "admin.settings.logging.open"
 msgstr "Open Log destinations"
 
+msgid "admin.settings.logging.unnamed_chip"
+msgstr "Installation name missing"
+
+msgid "admin.settings.logging.unnamed"
+msgstr "The name of this installation is empty, so a log platform that receives lines from several installations cannot tell them apart. Set INSTALLATION_NAME in the environment of the web and worker containers (the installer writes it into .env from the host name)."
+
 msgid "admin.settings.keys.title"
 msgstr "Key rotation"
 
