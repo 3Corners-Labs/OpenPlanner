@@ -8,8 +8,9 @@ from app.domain.admin import AdminService
 from app.domain.contact_center import ConnectionChange, ContactCenterKind, Registration
 from app.domain.contact_center_connection import ContactCenterConnectionService
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.integration_overview import Installation
 from app.domain.networks import NetworkList
-from app.domain.webex_connection import WebexConnection
+from app.domain.webex_connection import ConnectionState, WebexConnection
 from tests.fakes.clock import FixedClock
 from tests.fakes.integrations import (
     FakeContactCenterConnections,
@@ -22,6 +23,7 @@ from tests.support.domain import NOW
 
 WXCC = ContactCenterKind.WEBEX_CC
 HOST = "https://api.wxcc-eu1.cisco.com"
+INSTALLATION = Installation(service_app=True, contact_center=True, mail=True)
 
 
 def change(**overrides: object) -> ConnectionChange:
@@ -150,6 +152,7 @@ async def test_only_the_superuser_may_touch_it(
         service.rotate_webhook_secret(who, "demo"),  # type: ignore[arg-type]
         service.remove(who, "demo"),  # type: ignore[arg-type]
         service.set_inbound(who, "demo", enabled=False),  # type: ignore[arg-type]
+        service.card(who, "demo", INSTALLATION),  # type: ignore[arg-type]
     ):
         with pytest.raises(DomainError) as refused:
             await call
@@ -596,7 +599,7 @@ async def test_without_a_complete_webex_connection_a_client_id_is_needed(
         await service.save(SUPER, "demo", change(client_id=None))
 
     assert refused.value.field == "contact_center_connection.client_id"
-    assert not await service.signed_in_by_webex(SUPER, "demo")
+    assert not (await service.card(SUPER, "demo", INSTALLATION)).signed_in_by_webex
 
 
 async def test_a_complete_webex_connection_gives_its_client_and_another_drops_own_secrets(
@@ -615,4 +618,20 @@ async def test_a_complete_webex_connection_gives_its_client_and_another_drops_ow
     assert stored.client_id == "webex-client"
     assert not stored.has_client_secret
     assert not stored.has_refresh_token
-    assert await service.signed_in_by_webex(SUPER, "demo")
+    assert (await service.card(SUPER, "demo", INSTALLATION)).signed_in_by_webex
+
+
+async def test_the_state_follows_the_stored_connection_and_names_no_unknown_organisation(
+    service: ContactCenterConnectionService,
+) -> None:
+    """ADR 0131 point 10: the card's state, as the platform's overview says it (point 12)."""
+    assert (await service.card(SUPER, "demo", INSTALLATION)).state is ConnectionState.INSTALLATION
+    await service.save(SUPER, "demo", change())
+    card = await service.card(SUPER, "demo", INSTALLATION)
+    assert card.state is ConnectionState.OWN
+    assert card.stored is not None
+    assert not card.signed_in_by_webex
+
+    with pytest.raises(DomainError) as refused:
+        await service.card(SUPER, "nowhere", INSTALLATION)
+    assert refused.value.code is ErrorCode.ORGANISATION_NOT_FOUND

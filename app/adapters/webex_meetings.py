@@ -16,6 +16,7 @@ becomes the moment of the request. The booking keeps its own start.
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -24,6 +25,14 @@ from app.domain.booking import MeetingRef
 from app.domain.calls import CallState, MeetingRequest, MeetingStatus
 from app.domain.guest_access import GuestAccess
 from app.domain.ports import Clock, IntegrationError
+from app.domain.scheduling_refusal import (
+    HOST_ANSWERED,
+    HostAccount,
+    RefusalCause,
+    reads_account,
+    reads_host,
+    refusal_cause,
+)
 
 MEETING_OPTIONS: dict[str, Any] = {
     "allowAnyUserToBeCoHost": True,
@@ -97,6 +106,44 @@ MEETING_STATES: dict[str, CallState] = {
 
 PARTICIPANT_LIMIT = "100"
 """Page size of the participant list; a group call has a handful of participants."""
+
+
+HOST_ROLE = "host"
+"""The account type of a user who may host on a meeting site (the other is ``attendee``)."""
+
+
+@dataclass(frozen=True)
+class SchedulingRefusal:
+    """Why Webex refuses meetings for a host, as far as the reads after the refusal can tell.
+
+    Attributes:
+        cause: The cause ``app.domain.scheduling_refusal`` made of the answers.
+        sites: The meeting sites the host is a host on, when the cause is the site.
+    """
+
+    cause: RefusalCause
+    sites: tuple[str, ...] = ()
+
+
+def _host_sites(person: dict[str, Any]) -> tuple[str, ...]:
+    """Return the meeting sites a person of the People API is a host on.
+
+    The People reference shows ``siteUrls`` as ``site#role`` and as ``{siteUrl, accountType}``,
+    and no answer has been recorded yet (``docs/webhooks.md``): both are read until one has,
+    and anything else is left out.
+    """
+    listed = person.get("siteUrls")
+    found = []
+    for entry in listed if isinstance(listed, list) else []:
+        site: object = None
+        role: object = None
+        if isinstance(entry, str):
+            site, _, role = entry.partition("#")
+        elif isinstance(entry, dict):
+            site, role = entry.get("siteUrl"), entry.get("accountType")
+        if role == HOST_ROLE and isinstance(site, str) and site:
+            found.append(site)
+    return tuple(found)
 
 
 def guest_token_request(subject: str, display_name: str) -> dict[str, str]:
@@ -183,6 +230,62 @@ class WebexMeetings:
         )
         items = participants.json().get("items", []) if participants.status_code == 200 else []
         return _aggregate(state, [i for i in items if isinstance(i, dict)])
+
+    async def scheduling_refusal(self, host_email: str) -> SchedulingRefusal:
+        """Work out why Webex refused a meeting for ``host_email``; asked only after a refusal.
+
+        Webex's 403 is one sentence for a missing scope, a missing authorisation and a host it
+        may not act for, and a token's scopes cannot be read. Up to three reads that change
+        nothing tell the causes apart (``refusal_cause``, which also says which read follows
+        which answer): meetings without a host, the host's meetings, and the host's account.
+        The last needs the optional scope ``spark-admin:people_read``; without it the cause
+        is the host or the write scope, without more. Only the account's meeting sites are
+        read from the answer; nothing of it is logged or kept. No read raises: an answer that
+        is not clear leaves the cause unknown.
+        """
+        app_read, _ = await self._read("meetings", {"max": "1"})
+        host_read = account = None
+        if reads_host(app_read):
+            host_read, _ = await self._read("meetings", {"max": "1", "hostEmail": host_email})
+        if reads_account(host_read):
+            account = await self._account(host_email)
+        cause = refusal_cause(app_read, host_read, account)
+        sites = account.host_sites if account and cause is RefusalCause.HOST_SITE else ()
+        return SchedulingRefusal(cause, sites)
+
+    async def _read(self, resource: str, params: dict[str, str]) -> tuple[int | None, object]:
+        """Send one read after a refusal; return its status and its body, if that is JSON.
+
+        A token Webex refuses also after a refresh ends the client's request as
+        ``unauthorized``: that is the 401 it got, and it is returned as such. Without a clear
+        answer (busy, unreachable) the status is ``None``. A refusal is what the read asks
+        about, so the statuses of ``HOST_ANSWERED`` are answers, not failures, and the read is
+        sent uncounted: neither a healthy nor a failed request of the connection (ADR 0082
+        point 7); the refused meeting itself already counted.
+        """
+        try:
+            response = await self._client.request(
+                "GET",
+                f"{self._base}/{resource}",
+                params=params,
+                ok=tuple(sorted(HOST_ANSWERED)),
+                counted=False,
+            )
+        except IntegrationError as error:
+            return (HTTPStatus.UNAUTHORIZED if error.code == "unauthorized" else None), None
+        try:
+            return response.status_code, response.json()
+        except ValueError:
+            return response.status_code, None
+
+    async def _account(self, host_email: str) -> HostAccount | None:
+        """Return the account Webex lists for the address; ``None`` when it may not be read."""
+        status, body = await self._read("people", {"email": host_email, "max": "1"})
+        items = body.get("items") if isinstance(body, dict) else None
+        if status != HTTPStatus.OK or not isinstance(items, list):
+            return None
+        people = [item for item in items if isinstance(item, dict)]
+        return HostAccount(bool(people), _host_sites(people[0]) if people else ())
 
     async def guest_access(self, subject: str, display_name: str) -> GuestAccess:
         """Mint a guest token for ``subject``: the one place that calls ``POST /guests/token``.
