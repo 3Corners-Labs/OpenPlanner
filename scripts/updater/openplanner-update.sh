@@ -35,6 +35,13 @@
 # and their password hashes must match the application's data (ADR 0106 step 5c). A running
 # version from before the command cannot keep it: that one update goes on without, and says so.
 #
+# Offline (ADR 0116 point 11): with UPDATE_SOURCE=file:///DIR in updater.env the releases come
+# from release bundles in DIR (openplanner-bundle-<version>.tar) instead of the registry. Each
+# run announces the newest unannounced bundle (its signed head is verified and its release index
+# copied to the worker, so the portal offers the release); an update request unpacks the bundle,
+# verifies its signature against the same certificate identity, loads the two images and pins
+# them by tag. Never a pull, never the network. scripts/bundle-lib.sh does the work.
+#
 # Maintenance mode (ADR 0038) keeps participants and admins from writing what a rollback would
 # lose. It is switched on before the backup, so a restored backup has it on as well. An update
 # or restore that ends as `failed` after the switch leaves it on: participants see the maintenance
@@ -64,6 +71,16 @@ STATE_DIR=${STATE_DIR:-/var/lib/openplanner-updater}
 PIN_FILE="$COMPOSE_DIR/.env.update"
 STATE_FILE="$STATE_DIR/previous.env"
 OIDC_ISSUER=https://token.actions.githubusercontent.com
+# ADR 0116 point 11: bundles in a directory instead of the registry; the library is installed
+# next to this script by scripts/install.sh, owned by root, never read from the checkout.
+UPDATE_SOURCE=${UPDATE_SOURCE:-}
+BUNDLE_LIB=${OPENPLANNER_BUNDLE_LIB:-/usr/local/sbin/openplanner-bundle-lib.sh}
+if [[ -n $UPDATE_SOURCE ]]; then
+  [[ $UPDATE_SOURCE =~ ^file:///[A-Za-z0-9._/-]+$ ]] || { echo "UPDATE_SOURCE must be file:///DIRECTORY" >&2; exit 1; }
+  BUNDLE_DIR=${UPDATE_SOURCE#file://}
+  # shellcheck source=scripts/bundle-lib.sh
+  . "$BUNDLE_LIB"
+fi
 
 log() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 compose() { docker compose --project-directory "$COMPOSE_DIR" --env-file "$PIN_FILE" "$@"; }
@@ -204,12 +221,19 @@ put_back() { # put_back BACKUP IMAGE [PROXY_IMAGE]: restore the backup, run the 
 }
 
 resolve() { # resolve IMAGE VERSION: pull the release image and print its digest reference
+  # From a bundle the image was loaded, and verified with the bundle, by bundle_fetch: its pin
+  # is the tag.
+  if [[ -n $UPDATE_SOURCE ]]; then
+    printf '%s:%s\n' "$1" "$2"
+    return 0
+  fi
   docker pull -q "$1:$2" >/dev/null 2>&1 || return 1
   docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$1:$2" \
     | grep -m1 "^$1@sha256:"
 }
 
 verified() { # verified DIGEST: signed by this repository's release workflow (ADR 0006)
+  [[ -z $UPDATE_SOURCE ]] || return 0 # bundle_fetch verified the whole bundle
   cosign verify "$1" \
     --certificate-identity-regexp "$CERT_IDENTITY_REGEXP" \
     --certificate-oidc-issuer "$OIDC_ISSUER" >/dev/null 2>&1
@@ -226,11 +250,12 @@ prune_images() { # remove our releases that neither run nor are kept for a resto
   if [[ -f $STATE_FILE ]]; then
     keep+="$(state PREVIOUS_IMAGE) $(state PREVIOUS_PROXY_IMAGE) "
   fi
+  # Images of a bundle are pinned by tag, so their tag is the name to keep.
   for repository in "${repositories[@]}"; do
     docker image ls --format '{{.Repository}}@{{.Digest}} {{.Repository}}:{{.Tag}}' \
       "$repository" 2>/dev/null \
       | while read -r reference name; do
-        [[ $keep == *" $reference "* ]] && continue
+        [[ $keep == *" $reference "* || $keep == *" $name "* ]] && continue
         # An image without a tag is removed by its digest.
         [[ $name == "$repository:<none>" ]] && name=$reference
         # Data from docker, never shell: only a well-formed reference of this repository.
@@ -241,12 +266,67 @@ prune_images() { # remove our releases that neither run nor are kept for a resto
   done
 }
 
+bundle_fetch() { # bundle_fetch ID VERSION: unpack, verify and load the bundle; reports a refusal
+  local code=0 stage="$STATE_DIR/bundle-$2"
+  bundle_stage "$(bundle_file "$BUNDLE_DIR" "$2")" "$stage" "$CERT_IDENTITY_REGEXP" "$2" || code=$?
+  if ((code == 0)); then
+    bundle_load "$stage" "$UPDATE_IMAGE" "$UPDATE_PROXY_IMAGE" "$PROXY" || code=3
+  fi
+  if ((code == 0)); then
+    bundle_publish_index "$stage" || log "could not copy the release index"
+  fi
+  rm -rf "$stage"
+  case $code in
+    0) return 0 ;;
+    2) report "$1" failed image_not_found ;;
+    3) report "$1" failed updater_error ;;
+    *) report "$1" failed signature_invalid ;;
+  esac
+  return 1
+}
+
+# Announce the newest bundle in the source directory that is newer than every release announced
+# before: its signed head is verified and its release index goes to the worker. An older bundle
+# never replaces the index (a replay would bring back old support lines), and one that failed is
+# not read again until its size changes (a web container that is down is retried, not rejected).
+bundle_announce_newest() {
+  local file version newest size stage="$STATE_DIR/bundle-announce"
+  newest=$(find "$STATE_DIR" -maxdepth 1 -name 'announced-*' 2>/dev/null | sed 's|.*/announced-||' | sort -V | tail -n 1) || true
+  while IFS= read -r file; do
+    version=${file##*/openplanner-bundle-}
+    version=${version%.tar}
+    [[ $version =~ $STOP_RE ]] || continue
+    if [[ -n $newest ]]; then
+      [[ $version != "$newest" && $(printf '%s\n%s\n' "$newest" "$version" | sort -V | tail -n 1) == "$version" ]] || break
+    fi
+    size=$(wc -c <"$file" 2>/dev/null | tr -d ' ') || continue  # gone or unreadable: next one
+    [[ $(cat "$STATE_DIR/rejected-$version" 2>/dev/null || true) != "$size" ]] || continue
+    if bundle_announce "$file" "$stage" "$CERT_IDENTITY_REGEXP" \
+      && [[ $(bundle_value "$stage" VERSION) == "$version" ]]; then
+      # Verified. A web container that is down is a reason to try again next run, not to reject.
+      if bundle_publish_index "$stage"; then
+        : >"$STATE_DIR/announced-$version"
+        log "announced release $version from its bundle"
+      else
+        log "the bundle for $version is verified, but the web container did not take its release index; trying again"
+      fi
+      break
+    fi
+    printf '%s' "$size" >"$STATE_DIR/rejected-$version"
+    log "the bundle for $version could not be announced (not signed, or altered); it is read again when its size changes"
+  done < <(find "$BUNDLE_DIR" -maxdepth 1 -name 'openplanner-bundle-*.tar' 2>/dev/null | sort -rV)
+  rm -rf "$stage"
+}
+
 do_update() { # do_update ID TARGET FROM
   local id=$1 target=$2 from=$3 previous previous_proxy digest proxy_digest='' revision stop
   local backup="request-$1"
   previous=$(pinned)
   previous_proxy=$(pinned_proxy)
   step "$id" pulling
+  if [[ -n $UPDATE_SOURCE ]]; then
+    bundle_fetch "$id" "$target" || return 0
+  fi
   if ! digest=$(resolve "$UPDATE_IMAGE" "$target") \
     || { ((PROXY)) && ! proxy_digest=$(resolve "$UPDATE_PROXY_IMAGE" "$target"); }; then
     report "$id" failed image_not_found
@@ -384,7 +464,11 @@ main() {
   app backup-db --prune >/dev/null || log "could not prune old backups"
   local claim id action target from
   claim=$(app update-claim) || { log "could not ask for requests"; exit 1; }
-  [[ -n $claim ]] || exit 0
+  if [[ -z $claim ]]; then
+    # Nothing waits for the updater: the time to read the source directory (ADR 0116 point 11).
+    [[ -z $UPDATE_SOURCE ]] || bundle_announce_newest
+    exit 0
+  fi
   read -r id action target from <<<"$claim"
   if ! [[ $id =~ ^[0-9]{1,9}$ ]]; then
     log "unexpected claim from the container; ignored"

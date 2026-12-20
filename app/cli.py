@@ -595,7 +595,9 @@ async def _updates(settings: Settings) -> AsyncIterator[UpdateService]:
     engine = create_engine(settings.database_url)
     try:
         async with httpx.AsyncClient(timeout=15.0) as http:
-            local = settings.model_copy(update={"update_repository": None})
+            local = settings.model_copy(
+                update={"update_repository": None, "update_index_url": None}
+            )
             yield update_service(local, SqlUnitOfWork(engine), SystemClock(), http)
     finally:
         await engine.dispose()

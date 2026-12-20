@@ -144,3 +144,11 @@ versie naar welke, en door wie: een persoon, het systeem (automatische updates),
 de server of de server zelf buiten het portaal. Is de versie buiten het portaal gewisseld (door
 het installatieprogramma of met de hand op de server), dan meldt een bericht dat. Dezelfde
 gebeurtenissen staan in de auditlog; een link gaat naar de update-gebeurtenissen daar.
+
+## Installaties zonder internet
+
+Een installatie zonder route naar GitHub haalt releases uit releasebundels (het runbook,
+*Offline updates*): de updater op de server kondigt de nieuwste bundel in zijn bronmap aan, en
+deze pagina biedt die release dan aan zoals elke andere. Aanvraag, back-up, gezondheidscontrole en
+terugdraaien zijn hetzelfde. Een bundel die is gewijzigd of niet is ondertekend door de
+release-workflow wordt geweigerd (`signature_invalid`); er wordt niets van geladen.

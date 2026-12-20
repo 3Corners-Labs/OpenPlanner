@@ -10,7 +10,7 @@ Behaviour is set through files in ``FAKE_HOST_DIR``:
 - ``revision``: what ``alembic current`` prints as the revision.
 - ``fail``: one operation per line that exits 1 (``pull``, ``cosign``, ``image-ls``, ``rmi``,
   ``backup-db``, ``restore-db``, ``sessions``, ``downgrade``, ``docker-info``, ``update-progress``,
-  ``maintenance``;
+  ``maintenance``, ``compose-cp`` (``docker compose cp``: the web container is down);
   ``pull-proxy`` and ``cosign-proxy`` fail only for the proxy image, ADR 0064).
 - ``compose-version``: what ``docker compose version --short`` prints (default 2.40.3).
 - ``engine-version``: what ``docker version --format {{.Server.Version}}`` prints (default 29.1.3).
@@ -33,6 +33,8 @@ Behaviour is set through files in ``FAKE_HOST_DIR``:
   for one without a tag; ``docker image ls`` lists them, ``docker rmi`` only records the call.
 - ``unhealthy``: one image reference per line; the worker (or, for a proxy image, the proxy)
   reports ``unhealthy`` while it is pinned.
+- ``load`` in ``fail``: ``docker load`` exits 1 (a release bundle's image archive, ADR 0116
+  point 11); otherwise it prints ``Loaded image ID: sha256:<hash of the archive>``.
 - ``cosign-version``: the installed cosign (default v3.1.4, the latest the fake GitHub offers).
 - ``installed``: Debian packages ``dpkg -s`` finds; ``upgradable``: ``apt list --upgradable``.
 - ``docker-key``: the fingerprint of Docker's release key (default the real one).
@@ -208,6 +210,8 @@ def _provider_dump(command: list[str]) -> int:
 def _compose(args: list[str]) -> int:
     """Handle ``docker compose --project-directory D --env-file F <command>``."""
     command = args[5:]
+    if command[:1] == ["cp"] and _failing("compose-cp"):  # the web container is down
+        return 1
     if command[:3] == ["exec", "-T", "idp"]:  # kcadm.sh inside the bundled provider
         return _idp(command[3:])
     if command[:3] == ["exec", "-T", "idp-db"]:  # pg_dump and psql of the provider's database
@@ -279,6 +283,10 @@ def _docker(args: list[str]) -> int:
         return _failing("pull") or (_is_proxy(args[-1]) and _failing("pull-proxy"))
     if args[0] == "rmi":
         return _failing("rmi")
+    if args[0] == "load":  # a release bundle's image archive (ADR 0116 point 11)
+        if _failing("load"):
+            return 1
+        print("Loaded image ID: sha256:" + hashlib.sha256(Path(args[-1]).read_bytes()).hexdigest())
     if args[:2] == ["image", "ls"]:
         if _failing("image-ls"):
             return 1
@@ -357,6 +365,8 @@ def main() -> int:
         return _curl(args)
     if tool in ("dpkg", "apt", "gpg"):
         return _packages(tool, args)
+    if tool == "sha256sum" and args[:1] == ["-c"]:
+        return 0  # a bundle's sums: the real check is tested with the real tool (test_bundle_lib)
     if tool == "sha256sum":
         print(f"{hashlib.sha256(Path(args[0]).read_bytes()).hexdigest()}  {args[0]}")
     if tool == "id":

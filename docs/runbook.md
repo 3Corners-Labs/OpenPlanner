@@ -2473,6 +2473,49 @@ A line lives as long as its minor is in the support window (`N-1` from 1.0.0, `S
 or longer as a paid extended line. Deleting a line means an administrator switches the
 ruleset `release lines` off for it, as on `main` (it has no bypass); its tags stay.
 
+
+### Offline updates (ADR 0116 point 11)
+
+For an installation without a route to GitHub or the registry. Every release `vX.Y.Z` carries
+`openplanner-bundle-X.Y.Z.tar`: the application and proxy images (`docker save`), both SBOMs, the
+Helm chart, the release notes, `index.json` (the release and the support lines the portal shows)
+and `SHA256SUMS` with its Sigstore signature. The release job signs `SHA256SUMS` keyless with the
+identity that signs the images, so the host checks the bundle with the same certificate identity as
+a pull from the registry (ADR 0006), without a network: `cosign verify-blob` needs Sigstore's trusted
+root on the host. The updater runs with `HOME=/var/lib/openplanner-updater`, so fill its cache while
+online with `sudo HOME=/var/lib/openplanner-updater cosign initialize` (and as the operator for the
+installer), or keep the file `trusted_root.json` and set `BUNDLE_TRUSTED_ROOT=/path/to/it` in
+`/etc/openplanner/updater.env` (and in the installer's environment). Without a trusted root every
+bundle fails as `signature_invalid`. **The bundle brings no trust of its own**; an altered file, an
+extra file, a link or a path that leaves the directory, a missing signature or a signature of another
+workflow all stop the run before anything is loaded.
+
+First install: `./scripts/install.sh --mode production --bundle /path/openplanner-bundle-X.Y.Z.tar
+--update-source /var/lib/openplanner-bundles`. The installer verifies, loads the images, pins them
+by tag, writes `UPDATE_INDEX_URL=file:///srv/data/release-index.json` to `.env`, copies the index
+into the data volume after the start, and leaves host packages alone (`--no-packages` is implied: install
+Docker, Compose and cosign yourself).
+
+Each later release: put `openplanner-bundle-X.Y.Z.tar` into the update source directory. Within a
+minute the host updater reads only the signed head of the newest bundle (it is the first part of
+the archive), verifies it and copies the index to the worker, so *Updates* in the portal offers the
+release (`announced release X.Y.Z from its bundle` in `journalctl -u openplanner-updater`). The
+update itself is requested in the portal as always; the updater then unpacks the whole bundle,
+verifies it, loads the images and pins them by tag (`repository:X.Y.Z`); it never pulls. The
+updater copies the bundle first, so a source directory that others can write cannot change it
+between the check and the unpacking. Only a bundle newer than every announced release replaces the
+release index (an old signed bundle cannot bring old support lines back), and a bundle that fails is
+not read again until its size changes. A refusal
+is reported as `signature_invalid` (not verified) or `image_not_found` (no bundle for that
+version, or one that does not hold it).
+
+A registry mirror needs no bundle: push the images there and point `UPDATE_IMAGE` at it.
+
+**Not proven yet.** The verification has been tested against fake `cosign`, `docker` and `tar`
+only. ADR 0116 requires that offline verification is proven on a disconnected VM, with a real
+release bundle, before it is promised to a customer; until that is done and written down here, do
+not promise it.
+
 ### Release candidates (ADR 0059)
 
 Every merge to `main` is also a **release candidate** `vX.Y.Z-rc.N`: `X.Y.Z` is the number
