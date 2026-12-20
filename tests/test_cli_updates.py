@@ -206,3 +206,23 @@ def test_main_refuses_a_missing_provider_dump(
 
     assert main(["restore-idp", "request-3"]) == 1
     assert "no provider dump" in capsys.readouterr().err
+
+
+def test_main_says_whether_the_dump_could_not_be_written_or_read(
+    configured: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", configured.database_url)
+    monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(DUMP)))
+
+    def full_disk(*_: object) -> str:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("app.cli._backup_idp", full_disk)
+    assert main(["backup-idp", "request-4"]) == 1
+    assert "cannot be written (No space left on device)" in capsys.readouterr().err
+
+    monkeypatch.setattr("app.cli._restore_idp", full_disk)
+    assert main(["restore-idp", "request-4"]) == 1
+    assert "cannot be read (No space left on device)" in capsys.readouterr().err

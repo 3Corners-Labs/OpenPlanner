@@ -178,15 +178,20 @@ def _name_of(backup: Path) -> str:
     return backup.name.removesuffix(_DUMP_SUFFIX).removesuffix(_SUFFIX)
 
 
-def _newest(files: list[Path]) -> float:
-    """Return the newest modification time of ``files``; a vanished file counts as expired."""
-    times = []
+def _mtimes(files: list[Path]) -> dict[Path, float]:
+    """Return the modification time of each of ``files``; one that vanished is left out."""
+    times: dict[Path, float] = {}
     for path in files:
         try:
-            times.append(path.stat().st_mtime)
+            times[path] = path.stat().st_mtime
         except FileNotFoundError:
             continue
-    return max(times, default=0.0)
+    return times
+
+
+def _newest(files: list[Path]) -> float:
+    """Return the newest modification time of ``files``; a vanished file counts as expired."""
+    return max(_mtimes(files).values(), default=0.0)
 
 
 def oldest_backup(directory: Path) -> BackupAge | None:
@@ -196,9 +201,8 @@ def oldest_backup(directory: Path) -> BackupAge | None:
     """
     if not directory.is_dir():
         return None
-    files = _files(directory)
-    if not files:
+    times = _mtimes(_files(directory))  # a pruner may delete files between listing and reading
+    if not times:
         return None
-    names = {_name_of(f) for f in files}
-    oldest = min(f.stat().st_mtime for f in files)
-    return BackupAge(len(names), datetime.fromtimestamp(oldest, tz=UTC))
+    names = {_name_of(f) for f in times}
+    return BackupAge(len(names), datetime.fromtimestamp(min(times.values()), tz=UTC))

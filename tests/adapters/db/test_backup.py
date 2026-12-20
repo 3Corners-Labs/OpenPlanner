@@ -258,6 +258,20 @@ def test_an_unreadable_provider_dump_is_not_called_damaged(tmp_path: Path) -> No
         path.chmod(0o600)
 
 
+def test_the_status_survives_a_file_pruned_between_listing_and_reading(
+    database: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    directory = tmp_path / "backups"
+    kept = backup_database(database, directory, "kept")
+    gone = directory / "gone.db"
+    monkeypatch.setattr(backup_module, "_files", lambda _directory: [gone, kept])
+
+    found = oldest_backup(directory)
+
+    assert found is not None
+    assert found.count == 1
+
+
 def test_a_database_and_its_provider_dump_count_as_one_backup(
     database: Path, tmp_path: Path
 ) -> None:
