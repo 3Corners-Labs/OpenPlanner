@@ -150,6 +150,8 @@ class ErrorCode(StrEnum):
     TLS_SOURCE_NOT_APPLICABLE = "tls_source_not_applicable"
     TLS_KEY_MISSING = "tls_key_missing"
     TLS_VOLUME_UNWRITABLE = "tls_volume_unwritable"
+    PROXY_NOT_REPORTING = "proxy_not_reporting"
+    """ADR 0129: the bundled proxy has written no readable report, so its list is not known."""
     CONFIGURATION_PASSPHRASE_SHORT = "configuration_passphrase_short"  # noqa: S105  # nosec B105 - a code
     CONFIGURATION_PASSPHRASE_WRONG = "configuration_passphrase_wrong"  # noqa: S105  # nosec B105 - a code
     CONFIGURATION_PLAINTEXT_DISABLED = "configuration_plaintext_disabled"

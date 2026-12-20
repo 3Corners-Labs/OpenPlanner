@@ -107,6 +107,11 @@ SETTING_LABELS: dict[str, str] = {
         "settings.field.webhook_source_networks_contact_center.label"
     ),
     "webhook_refusal_alert_count": "settings.field.webhook_refusal_alert_count.label",
+    "proxy_untrusted_networks": "settings.field.proxy_untrusted_networks.label",
+    "proxy_read_header_timeout_seconds": "settings.field.proxy_read_header_timeout_seconds.label",
+    "proxy_read_body_timeout_seconds": "settings.field.proxy_read_body_timeout_seconds.label",
+    "proxy_write_timeout_seconds": "settings.field.proxy_write_timeout_seconds.label",
+    "proxy_idle_timeout_seconds": "settings.field.proxy_idle_timeout_seconds.label",
     "webhook_secret_overlap_minutes": "settings.field.webhook_secret_overlap_minutes.label",
     "rate_limit_agent_calls": "settings.field.rate_limit_agent_calls.label",
     "admin_session_hours": "settings.field.admin_session_hours.label",
@@ -235,6 +240,7 @@ TOPIC_LABELS: dict[Topic, str] = {
     Topic.BOOKING_FORM: "settings.topic.booking_form",
     Topic.CONFIRMATION: "settings.topic.confirmation",
     Topic.PARTICIPANT_LINK: "settings.topic.participant_link",
+    Topic.PROXY: "settings.topic.proxy",
 }
 """The heading of every topic."""
 
