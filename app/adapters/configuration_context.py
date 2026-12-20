@@ -35,6 +35,7 @@ def rule_context(settings: Settings) -> RuleContext:
         settings={
             "embedding_max_origins": settings.embedding_max_origins,
             "max_font_unpacked_bytes": settings.max_font_unpacked_bytes,
+            "max_instruction_video_bytes": settings.max_instruction_video_bytes,
             "idp_max_per_organisation": settings.idp_max_per_organisation,
             "booking_form_max_custom_fields": settings.booking_form_max_custom_fields,
             "bundled_idp_login_suffix": settings.bundled_idp_login_suffix,
