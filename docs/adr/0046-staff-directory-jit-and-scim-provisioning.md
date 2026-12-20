@@ -202,8 +202,8 @@ rule that the stricter of claims and SCIM state applies.
 | 2a | End sessions (points 8 and 10): moved to ADR 0098 (the server-side register, `staff.manage` on a person's page) | #350, #381, #399 | built |
 | 2b | Suspend and reinstate (point 7): `staff.status`, login refused, sessions ended in the same transaction, a superuser only touched by a superuser, `staff.suspended` / `staff.reinstated` | #402 | merged |
 | 2c | Erase (point 9): `staff.erase` (superuser, locked), automatic after `staff_retention_days` in the worker's daily housekeeping, `staff.erased`, "erased staff member" in the audit log | #402 | merged |
-| 2d | CSV export of the listing for an access review (point 6, `staff.exported`): `app/admin/staff_export.py`, `GET /admin/staff/export.csv`, `AdminService.export_staff` | PRNUMBER | merged |
-| 2e | Suspend automatically before erasing (point 9b): `staff_auto_suspend_enabled` and `staff_auto_suspend_after_days` (class D), `StaffLifecycleService.suspend_inactive`, the worker's daily housekeeping | PRNUMBER | merged |
+| 2d | CSV export of the listing for an access review (point 6, `staff.exported`): `app/admin/staff_export.py`, `GET /admin/staff/export.csv`, `AdminService.export_staff` | 983 | merged |
+| 2e | Suspend automatically before erasing (point 9b): `staff_auto_suspend_enabled` and `staff_auto_suspend_after_days` (class D), `StaffLifecycleService.suspend_inactive`, the worker's daily housekeeping | 983 | merged |
 | 3 | SCIM 2.0 (points 11 to 14); waits for the first confirmed source | | planned |
 
 Settled while building step 2: the subject of an erased record stays, as the ADR says (point 9),
