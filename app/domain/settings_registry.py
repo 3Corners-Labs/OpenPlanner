@@ -610,7 +610,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         _B,
         T.SWITCHES,
         "Public sign-up of evaluation organisations on a demo installation; refused in "
-        "production (ADR 0135).",
+        "production (ADR 0137).",
     ),
     S(
         "agent_api_enabled",

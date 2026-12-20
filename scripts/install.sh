@@ -601,7 +601,7 @@ check_env() {
         || problems+=("$key is missing")
     done
     [[ $(value "$ENV_FILE" SIMULATOR_ENABLED) != true ]] || problems+=("SIMULATOR_ENABLED=true is refused in production")
-    [[ $(value "$ENV_FILE" EVALUATION_SIGNUP_ENABLED) != true ]] || problems+=("EVALUATION_SIGNUP_ENABLED=true is refused in production (ADR 0135)")
+    [[ $(value "$ENV_FILE" EVALUATION_SIGNUP_ENABLED) != true ]] || problems+=("EVALUATION_SIGNUP_ENABLED=true is refused in production (ADR 0137)")
     [[ $(value "$ENV_FILE" UPDATE_CHANNEL) != rc ]] || problems+=("UPDATE_CHANNEL=rc is refused in production (ADR 0067)")
     [[ $(value "$ENV_FILE" UPDATE_AUTO_APPLY) != true ]] || problems+=("UPDATE_AUTO_APPLY=true is refused in production (ADR 0067)")
     case $(login_value OIDC_DISCOVERY_URL) in

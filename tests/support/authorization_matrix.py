@@ -25,7 +25,7 @@ ROLES = {
     "auditor (demo)": AUDITOR,
     "agent (demo)": AGENT,
     "no role": NO_ROLE,
-    # ADR 0135 point 10: the evaluation admin, own and other organisation.
+    # ADR 0137 point 10: the evaluation admin, own and other organisation.
     "evaluation_admin (demo)": EVALUATION_ADMIN,
     "evaluation_admin (andere)": EVALUATION_OUTSIDER,
 }
@@ -44,7 +44,7 @@ def statuses(*codes: int) -> dict[str, int]:
 #   agent (demo) · no role · evaluation_admin (demo) · evaluation_admin (andere). The auditor
 #   (ADR 0039) reads: overview, rights, matrix, log, retention, staff, manual, group page, and
 #   the settings (ADR 0042). The agent (ADR 0043) reads overview, rights, matrix, manual and
-#   group page, and works the own queue of its groups. The evaluation admin (ADR 0135 point 9)
+#   group page, and works the own queue of its groups. The evaluation admin (ADR 0137 point 9)
 #   answers as the organisation admin does, except on the IdP mapping, the organisation's
 #   identity providers, the installed software and the wallboard links, which it never holds.
 EXPECTED: dict[str, dict[str, dict[str, int]]] = {

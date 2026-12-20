@@ -69,7 +69,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `INSTALLATION_NAME` | string | `""` | Name of this installation in every log line and event record (ADR 0040/0034). |
 | `WEBEX_API_BASE_URL` | url | `https://webexapis.com/v1` | Webex API endpoint; changed only for test doubles. |
 | `SIMULATOR_ENABLED` | bool | `false` | Platform-event simulator on admin booking pages; refused in production. |
-| `EVALUATION_SIGNUP_ENABLED` | bool | `false` | Public sign-up of evaluation organisations on a demo installation; refused in production (ADR 0135). |
+| `EVALUATION_SIGNUP_ENABLED` | bool | `false` | Public sign-up of evaluation organisations on a demo installation; refused in production (ADR 0137). |
 | `AGENT_API_ENABLED` | bool | `false` | Machine API for contact-center bots; off means the routes do not exist (ADR 0023). |
 | `RATE_LIMIT_ENABLED` | bool | `true` | Off switch for every rate limit; never in the portal. |
 | `LOG_SHIPPING_ENABLED` | bool | `true` | Kill switch of the log destinations (ADR 0085); off stops every one, never in the portal. |

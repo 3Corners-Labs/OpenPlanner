@@ -581,7 +581,7 @@ class Settings(BaseSettings):
     # Simulator for platform events on admin booking pages; off unless switched on, refused in
     # production (docs/runbook.md, section 10).
     simulator_enabled: bool = False
-    # ADR 0135 point 2 (class B): opens the public sign-up of evaluation organisations on a demo
+    # ADR 0137 point 2 (class B): opens the public sign-up of evaluation organisations on a demo
     # installation; off unless switched on, refused in production.
     evaluation_signup_enabled: bool = False
     rate_limit_bookings: str = "10/hour"
@@ -849,7 +849,7 @@ class Settings(BaseSettings):
             self.evaluation_signup_enabled,
             "evaluation_signup_enabled",
             "EVALUATION_SIGNUP_ENABLED",
-            "EVALUATION_SIGNUP_ENABLED is not allowed in production (ADR 0135)",
+            "EVALUATION_SIGNUP_ENABLED is not allowed in production (ADR 0137)",
         )
         check(
             self.update_channel != "release",

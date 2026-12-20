@@ -64,7 +64,7 @@ class Role(StrEnum):
     AGENT = "agent"
     """ADR 0043: works the own queue of its groups (NL: medewerker)."""
     EVALUATION_ADMIN = "evaluation_admin"
-    """ADR 0135: the administrator of an evaluation organisation on a demo installation."""
+    """ADR 0137: the administrator of an evaluation organisation on a demo installation."""
 
 
 class Reach(StrEnum):
@@ -366,7 +366,7 @@ EVALUATION_WITHHELD = frozenset(
         Permission.REPORTS_WALLBOARD_LINK_MANAGE,
     }
 )
-"""ADR 0135 point 9: what an organisation admin holds and an evaluation admin does not."""
+"""ADR 0137 point 9: what an organisation admin holds and an evaluation admin does not."""
 
 # HANDOVER §6: own organisation: groups, rules, overrides, texts, bookings of its groups;
 # ADR 0025: which of the superuser's holiday calendars its groups follow.
@@ -426,7 +426,7 @@ _ORG_ADMIN = EVERY_ADMIN | {
     # The installed components and their versions (PO, 2026-12-19: administrators only).
     Permission.SOFTWARE_VIEW,
 }
-"""What the organisation admin holds; the evaluation admin of ADR 0135 holds it less five."""
+"""What the organisation admin holds; the evaluation admin of ADR 0137 holds it less five."""
 
 MATRIX: dict[Role, frozenset[Permission]] = {
     # HANDOVER §6: everything, including organisations, IdP, SMTP and WxCC credentials.
@@ -482,7 +482,7 @@ MATRIX: dict[Role, frozenset[Permission]] = {
     },
     # ADR 0043: picks up bookings in the own queue of its groups; sees first names only.
     Role.AGENT: EVERY_ADMIN | {Permission.GROUP_VIEW, Permission.QUEUE_WORK},
-    # ADR 0135 point 9: the administrator of an evaluation organisation on a demo installation.
+    # ADR 0137 point 9: the administrator of an evaluation organisation on a demo installation.
     Role.EVALUATION_ADMIN: _ORG_ADMIN - EVALUATION_WITHHELD,
 }
 

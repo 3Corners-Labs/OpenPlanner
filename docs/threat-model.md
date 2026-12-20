@@ -254,7 +254,7 @@ inside one controller on one installation stay allowed. Organisations of differe
 never share an installation. The shared items below are therefore accepted as shared **within one
 controller**, and are not accepted across controllers.
 
-**Exception for a demo installation (ADR 0135, product owner, 20 December 2026).** An
+**Exception for a demo installation (ADR 0137, product owner, 20 December 2026).** An
 installation with `EVALUATION_SIGNUP_ENABLED` on is one controller too: its operator. People
 outside the operator who sign up there get an evaluation organisation as guests under terms of
 use, with test data only and no real participants. The switch is refused in production
@@ -888,14 +888,14 @@ outside: the code (anyone). It is a code of the grammar of a subject code, not p
 | Tampering | An archived, draft or wrong-path flow (a direct flow on the appointment page) is booked | `resolve_explicit` takes only an active flow that offers the entry path | `tests/domain/test_flow_resolution.py::test_an_archived_or_draft_flow_is_refused`, `test_a_flow_that_does_not_offer_the_path_is_refused` |
 | Information disclosure | The flow of a booking tells something personal | Only the numeric flow id and revision are stored on the booking; both are no personal data and not in a log, an event or an external payload | `tests/adapters/db/test_booking_flow.py` |
 
-## Flow: evaluation sign-up on a demo installation (ADR 0135)
+## Flow: evaluation sign-up on a demo installation (ADR 0137)
 
 Public, on an installation with `EVALUATION_SIGNUP_ENABLED` on: `GET` and `POST /aanmelden` and
 the confirmation link (step 2), which creates an evaluation organisation, its template and its
 first staff member (step 3). Inputs from outside: name, e-mail address, organisation name, the
 confirmation token. Admin: the role `evaluation_admin` (step 1), which holds what an
 organisation admin holds except the IdP mapping, the organisation's identity providers, the
-installed software and the wallboard links. Each row names the step of ADR 0135 that brings its
+installed software and the wallboard links. Each row names the step of ADR 0137 that brings its
 test; a row without a test yet says *planned*.
 
 | STRIDE | Threat | Mitigation | Test |

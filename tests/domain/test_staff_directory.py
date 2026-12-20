@@ -42,7 +42,7 @@ def test_an_organisation_admin_may_not_grant_in_another_organisation() -> None:
 
 
 def test_an_evaluation_admin_never_grants_an_organisation_admin() -> None:
-    """ADR 0135 point 12: invitations stay inside the evaluation admin's own rights."""
+    """ADR 0137 point 12: invitations stay inside the evaluation admin's own rights."""
     evaluator = Principal("e", "E", frozenset({Grant("evaluation_admin", "demo")}))
 
     assert exceeds_own_rights(evaluator, Grant("org_admin", "demo"))
@@ -52,7 +52,7 @@ def test_an_evaluation_admin_never_grants_an_organisation_admin() -> None:
 
 
 def test_a_permission_for_administrators_only_is_not_handed_out_through_another_role() -> None:
-    """ADR 0135 point 12: a group admin holds the installed software, the evaluation admin not."""
+    """ADR 0137 point 12: a group admin holds the installed software, the evaluation admin not."""
     evaluator = Principal("e", "E", frozenset({Grant("evaluation_admin", "demo")}))
 
     assert exceeds_own_rights(evaluator, Grant("group_admin", "demo", "team"))

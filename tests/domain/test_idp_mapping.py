@@ -62,7 +62,7 @@ async def test_the_overview_lists_the_exact_values_within_the_scope(
     assert [(line.role, line.value, line.holders) for line in demo.lines] == [
         ("org_admin", "openplanner:org_admin:demo", 1),
         ("auditor", "openplanner:auditor:demo", 0),
-        # ADR 0135: a built-in role, listed on every installation.
+        # ADR 0137: a built-in role, listed on every installation.
         ("evaluation_admin", "openplanner:evaluation_admin:demo", 0),
     ]
     assert [(line.value, line.holders) for line in demo.groups[0].lines] == [

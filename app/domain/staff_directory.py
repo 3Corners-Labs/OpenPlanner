@@ -209,7 +209,7 @@ def exceeds_own_rights(principal: Principal, grant: Grant) -> bool:
     organisation's data, and the built-in auditor holds some an organisation admin does not,
     yet an organisation admin may grant that role (ADR 0039). The exception is a permission for
     administrators only (``ADMIN_ONLY_PERMISSIONS``): an admin who does not hold it, such as the
-    evaluation admin of ADR 0135, cannot hand it out through another role.
+    evaluation admin of ADR 0137, cannot hand it out through another role.
     """
     role = _BUILT_IN.get(grant.role)
     if role is None:

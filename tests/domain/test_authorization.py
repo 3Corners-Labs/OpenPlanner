@@ -216,7 +216,7 @@ def test_every_role_has_a_reach_and_only_the_superuser_reaches_everything() -> N
 
 
 def test_an_evaluation_admin_holds_what_an_organisation_admin_holds_except_five() -> None:
-    """ADR 0135 point 9: the withheld permissions are named, the rest follows the org admin."""
+    """ADR 0137 point 9: the withheld permissions are named, the rest follows the org admin."""
     assert {
         Permission.IDP_MAPPING_VIEW,
         Permission.IDP_MAPPING_MANAGE,
@@ -233,7 +233,7 @@ def test_an_evaluation_admin_holds_what_an_organisation_admin_holds_except_five(
 
 
 def test_an_evaluation_admin_acts_only_in_the_own_organisation() -> None:
-    """ADR 0135 point 10: isolation is the scope of the role, nothing else."""
+    """ADR 0137 point 10: isolation is the scope of the role, nothing else."""
     evaluator = principal(
         "e", "Evaluator", frozenset({Role.EVALUATION_ADMIN}), frozenset({"demo"}), frozenset()
     )
