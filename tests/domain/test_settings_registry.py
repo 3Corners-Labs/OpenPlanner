@@ -1,5 +1,7 @@
 """The settings registry: classes, permissions, bounds and lookup (ADR 0042)."""
 
+from dataclasses import replace
+
 import pytest
 
 from app.domain.settings_registry import (
@@ -190,3 +192,11 @@ def test_every_period_a_rate_accepts_has_words_and_the_words_hash() -> None:
         "per day",
     ]
     assert hash(words) == hash(BoundsWords())
+
+
+def test_a_bound_on_one_side_reads_as_at_most_or_at_least() -> None:
+    base = BY_KEY["worker_poll_seconds"]
+
+    assert bounds_text(replace(base, minimum=None, maximum=10)) == "≤ 10"
+    assert bounds_text(replace(base, minimum=5, maximum=None)) == "≥ 5"
+    assert bounds_text(replace(base, minimum=5, maximum=10)) == "5–10"

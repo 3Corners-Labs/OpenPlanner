@@ -292,7 +292,12 @@ def bounds_text(spec: SettingSpec, words: BoundsWords = ENGLISH) -> str:
     if spec.minimum is None and spec.maximum is None:
         return ""
     low, high = _number(spec.minimum), _number(spec.maximum)
-    text = f"{low}–{high}" if spec.maximum is not None else f"≥ {low}"
+    if spec.minimum is None:
+        text = f"≤ {high}"
+    elif spec.maximum is None:
+        text = f"≥ {low}"
+    else:
+        text = f"{low}–{high}"
     period = parse_rate(str(spec.default)) if spec.kind is Kind.RATE else None
     if period:
         text += f" {words.period(period[1])}"
