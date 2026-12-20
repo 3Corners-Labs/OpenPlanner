@@ -379,6 +379,15 @@ SECTIONS = (
                         Permission.SETTINGS_PLATFORM_MANAGE,
                         "export",
                     ),
+                    # ADR 0004 §7: the platform's own wording of every text, one task of its own.
+                    Screen(
+                        "platform.texts",
+                        "admin.settings.tab.texts",
+                        "/admin/settings/texts",
+                        Permission.TEXTS_GLOBAL_MANAGE,
+                        "agenda",
+                        ("/admin/settings/texts/{text_locale}",),
+                    ),
                 ),
             ),
         ),

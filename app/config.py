@@ -253,6 +253,9 @@ class Settings(BaseSettings):
     # ADR 0089, ADR 0099 (class C, platform): the largest configuration document the portal and the
     # API accept, in MB; fonts and closure images make up most of a document. The name stays.
     configuration_package_max_mb: int = Field(default=64, ge=1, le=512)
+    # ADR 0004 §7 (class C, platform): the largest ``.po`` file the portal accepts as the texts of
+    # one language, in MB; the shipped Dutch catalogue is about 0.5 MB with its source comments.
+    text_import_max_mb: int = Field(default=4, ge=1, le=16)
     # ADR 0099 (class C, platform): an apply whose plan holds more changes is refused, a guard
     # against a mistaken `replace` document.
     configuration_apply_max_changes: int = Field(default=500, ge=1, le=10_000)

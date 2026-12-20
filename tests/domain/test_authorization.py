@@ -189,6 +189,7 @@ def test_locked_permissions_belong_to_the_superuser_only() -> None:
         Permission.IDENTITY_PROVIDERS_MANAGE,  # ADR 0083 point 4
         Permission.LOGGING_MANAGE,  # ADR 0085: credentials of a log platform
         Permission.STAFF_ERASE,  # ADR 0046 point 9: erasing a person is the superuser's
+        Permission.TEXTS_GLOBAL_MANAGE,  # ADR 0004 §7: the platform's own wording
     } == LOCKED_PERMISSIONS
     for permission in LOCKED_PERMISSIONS:
         assert [role for role in Role if permission in MATRIX[role]] == [Role.SUPERUSER]

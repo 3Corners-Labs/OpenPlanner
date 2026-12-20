@@ -1465,6 +1465,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=8_000_000,
     ),
     S(
+        "text_import_max_mb",
+        K.INT,
+        4,
+        _C,
+        T.OPERATIONS,
+        "Largest .po file (MB) the portal accepts as the texts of one language (ADR 0004).",
+        minimum=1,
+        maximum=16,
+    ),
+    S(
         "configuration_package_max_mb",
         K.INT,
         64,

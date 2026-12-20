@@ -13,18 +13,20 @@ from app.config import AGENT_API_PREFIX, Settings
 REPO = Path(__file__).parents[2]
 CADDYFILE = (REPO / "deploy/proxy/Caddyfile").read_text()
 UNITS = {"KB": 1000, "MB": 1000**2, "KiB": 1024, "MiB": 1024**2}
-IMPORT_PATHS = (
-    "/admin/settings/configuration/plan",
-    "/admin/organisations/acme/configuration/plan",
-    f"{AGENT_API_PREFIX}/configuration",
-    f"{AGENT_API_PREFIX}/configuration/plan",
-    f"{AGENT_API_PREFIX}/configuration/apply",
-)
+IMPORT_PATHS = {
+    "/admin/settings/configuration/plan": "configuration_package_max_mb",
+    "/admin/organisations/acme/configuration/plan": "configuration_package_max_mb",
+    f"{AGENT_API_PREFIX}/configuration": "configuration_package_max_mb",
+    f"{AGENT_API_PREFIX}/configuration/plan": "configuration_package_max_mb",
+    f"{AGENT_API_PREFIX}/configuration/apply": "configuration_package_max_mb",
+    "/admin/settings/texts/de/import": "text_import_max_mb",  # ADR 0004 §7
+}
+"""Every upload path with the setting whose ceiling its body limit has to leave room for."""
 
 
-def _ceiling() -> int:
-    """Return the largest document the settings allow, in bytes."""
-    field = Settings.model_fields["configuration_package_max_mb"]
+def _ceiling(setting: str) -> int:
+    """Return the largest upload the ``setting`` allows, in bytes."""
+    field = Settings.model_fields[setting]
     upper = next(m.le for m in field.metadata if hasattr(m, "le"))
     return int(upper) * 1024 * 1024
 
@@ -49,11 +51,11 @@ def _limit(path: str) -> int | None:
     return min(sizes) if sizes else None
 
 
-def test_every_document_upload_path_takes_a_document_of_the_settings_ceiling() -> None:
-    for path in IMPORT_PATHS:
+def test_every_import_path_takes_an_upload_of_its_settings_ceiling() -> None:
+    for path, setting in IMPORT_PATHS.items():
         limit = _limit(path)
         assert limit is not None
-        assert limit >= _ceiling(), path
+        assert limit >= _ceiling(setting), path
 
 
 def test_other_paths_keep_the_small_limits() -> None:

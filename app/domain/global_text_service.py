@@ -1,0 +1,282 @@
+"""Global texts: the platform's own wording of every text, in every language (ADR 0004 §4, §7).
+
+The superuser (``texts.global.manage``) replaces the shipped text of any catalogue key in one
+locale, for every organisation that has no wording of its own for it (organisation texts, ADR
+0074, come first in the lookup chain). A whole language can be written outside the code: the
+superuser downloads a ``.po`` file for a translator and uploads the translated file. Every
+change asks ``AdminService.authorize`` first, is validated whole-or-nothing and is audited in
+the same transaction with the keys, never the texts.
+
+    view    texts.global.manage   the locales with their completeness, a locale's own texts
+    save    texts.global.manage   store or, with ``None``, remove texts of one locale
+    export  texts.global.manage   the Dutch source and the text in effect, for a ``.po`` file
+    import  texts.global.manage   store the entries of an uploaded ``.po`` file
+
+The shipped Dutch catalogue is the source: a text of any locale must use exactly the placeholders
+of the Dutch text of the same key (the shipped catalogues are held to the same rule by
+``tests/i18n/test_catalogues.py``), so the templates keep receiving the values they ask for.
+"""
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+
+from app.domain.admin import AdminService, record_change, require
+from app.domain.authorization import Permission, Principal
+from app.domain.errors import DomainError, ErrorCode
+from app.domain.message_texts import used_placeholders
+from app.domain.ports import Clock, UnitOfWork
+
+_PERMISSION = Permission.TEXTS_GLOBAL_MANAGE
+SOURCE_LOCALE = "nl"
+"""The shipped catalogue every other one is held to: the default locale (ADR 0004 §4)."""
+
+MAX_TEXT_LENGTH = 2000
+"""Longest text, as for a group's and an organisation's texts (ADR 0004 §8)."""
+
+_CONTROL_CHARACTERS = frozenset(chr(c) for c in range(32) if chr(c) != "\n") | {"\x7f"}
+
+
+@dataclass(frozen=True)
+class LocaleSummary:
+    """How complete one locale is, for the overview.
+
+    Attributes:
+        locale: The locale code.
+        total: The keys of the Dutch catalogue.
+        translated: Keys with a text in this locale, shipped or global.
+        overridden: Keys with a global text in this locale.
+    """
+
+    locale: str
+    total: int
+    translated: int
+    overridden: int
+
+
+@dataclass(frozen=True)
+class TextExport:
+    """What a translator's ``.po`` file is made of.
+
+    Attributes:
+        source: Every key of the Dutch catalogue with its text.
+        current: The text in effect per key in the locale; keys without a text are absent.
+    """
+
+    source: Mapping[str, str]
+    current: Mapping[str, str]
+
+
+@dataclass(frozen=True)
+class ImportResult:
+    """What an import did.
+
+    Attributes:
+        changed: Entries stored as a global text (new or different).
+        removed: Global texts removed because the entry equals the shipped text.
+        unchanged: Entries that needed no change.
+    """
+
+    changed: int
+    removed: int
+    unchanged: int
+
+
+class GlobalTextService:
+    """Application service for the platform's global texts.
+
+    Args:
+        uow: Opens database transactions.
+        clock: Current time, for audit events.
+        admin: Authorises changes and audits refusals.
+        shipped: The shipped catalogue per locale; Dutch is the source of every key.
+        on_change: Called after texts were stored, so this process shows them at once.
+    """
+
+    def __init__(
+        self,
+        uow: UnitOfWork,
+        clock: Clock,
+        admin: AdminService,
+        shipped: Mapping[str, Mapping[str, str]],
+        *,
+        on_change: Callable[[], None] | None = None,
+    ) -> None:
+        """Store the collaborators."""
+        self._uow = uow
+        self._clock = clock
+        self._admin = admin
+        self._shipped = shipped
+        self._on_change = on_change
+
+    async def summaries(self, principal: Principal) -> list[LocaleSummary]:
+        """Return every locale with its completeness, Dutch first.
+
+        Raises:
+            DomainError: ``not_permitted``.
+        """
+        await self._authorize(principal)
+        async with self._uow.read() as tx:
+            stored = await tx.get_global_texts()
+        source = self._shipped[SOURCE_LOCALE]
+        result: list[LocaleSummary] = []
+        for locale in self._locales():
+            effective = self._effective(locale, stored)
+            result.append(
+                LocaleSummary(
+                    locale,
+                    len(source),
+                    sum(1 for key in source if key in effective),
+                    sum(1 for stored_locale, _ in stored if stored_locale == locale),
+                )
+            )
+        return result
+
+    async def overrides(self, principal: Principal, locale: str) -> dict[str, str]:
+        """Return the global texts of ``locale`` by key.
+
+        Raises:
+            DomainError: ``not_permitted``; ``invalid_configuration`` for an unknown locale.
+        """
+        await self._authorize(principal)
+        self._check_locale(locale)
+        async with self._uow.read() as tx:
+            stored = await tx.get_global_texts()
+        return {
+            key: text for (stored_locale, key), text in stored.items() if stored_locale == locale
+        }
+
+    async def export(self, principal: Principal, locale: str) -> TextExport:
+        """Return the Dutch source and the text in effect of ``locale``, for a ``.po`` file.
+
+        Raises:
+            DomainError: ``not_permitted``; ``invalid_configuration`` for an unknown locale.
+        """
+        await self._authorize(principal)
+        self._check_locale(locale)
+        async with self._uow.read() as tx:
+            stored = await tx.get_global_texts()
+        return TextExport(self._shipped[SOURCE_LOCALE], self._effective(locale, stored))
+
+    async def save(
+        self, principal: Principal, locale: str, texts: Mapping[str, str | None]
+    ) -> list[str]:
+        """Store the global texts of one locale; ``None`` brings a key's shipped text back.
+
+        A text equal to the shipped one is the same as ``None``. Every text is validated before
+        anything is stored, so a form is saved whole or not at all. Returns the keys that
+        changed, in the order given.
+
+        Raises:
+            DomainError: ``not_permitted``; ``invalid_configuration`` with field ``locale``,
+                the key of the first text that is invalid or not in the catalogue.
+        """
+        await self._authorize(principal)
+        self._check_locale(locale)
+        wanted = self._clean_all(locale, texts)
+        async with self._uow.locked() as tx:
+            current = await tx.get_global_texts()
+            changed = [k for k, v in wanted.items() if current.get((locale, k)) != v]
+            for key in changed:
+                await tx.save_global_text(locale, key, wanted[key])
+            if changed:
+                detail = f"texts.{locale}:" + ",".join(changed)
+                await record_change(
+                    tx, self._clock.now(), principal, _PERMISSION, None, None, detail[:255]
+                )
+        if changed and self._on_change is not None:
+            self._on_change()
+        return changed
+
+    async def import_texts(
+        self, principal: Principal, locale: str, entries: Mapping[str, str]
+    ) -> ImportResult:
+        """Store the translated entries of an uploaded ``.po`` file as global texts.
+
+        An entry equal to the shipped text removes the global text of its key; keys the file
+        leaves out stay as they are. A file that is not entirely valid changes nothing.
+
+        Raises:
+            DomainError: ``not_permitted``; ``invalid_configuration`` with field ``locale``
+                or the key of the first text that is invalid or not in the catalogue.
+        """
+        await self._authorize(principal)
+        self._check_locale(locale)
+        wanted = self._clean_all(locale, entries)
+        async with self._uow.locked() as tx:
+            current = await tx.get_global_texts()
+            stored = removed = 0
+            for key, text in wanted.items():
+                if current.get((locale, key)) == text:
+                    continue
+                await tx.save_global_text(locale, key, text)
+                if text is None:
+                    removed += 1
+                else:
+                    stored += 1
+            if stored or removed:
+                detail = f"texts.{locale}:import,changed:{stored},removed:{removed}"
+                await record_change(
+                    tx, self._clock.now(), principal, _PERMISSION, None, None, detail
+                )
+        if (stored or removed) and self._on_change is not None:
+            self._on_change()
+        return ImportResult(stored, removed, len(wanted) - stored - removed)
+
+    def _clean_all(self, locale: str, texts: Mapping[str, str | None]) -> dict[str, str | None]:
+        """Return the texts to store per key, ``None`` where the shipped text applies.
+
+        Raises:
+            DomainError: ``invalid_configuration`` for a key off the catalogue or a bad text.
+        """
+        source = self._shipped[SOURCE_LOCALE]
+        shipped = self._shipped.get(locale, {})
+        wanted: dict[str, str | None] = {}
+        for key, text in texts.items():
+            if key not in source:
+                raise DomainError(ErrorCode.INVALID_CONFIGURATION, key)
+            cleaned = None if text is None else _clean(key, text, source[key])
+            wanted[key] = None if cleaned is None or cleaned == shipped.get(key) else cleaned
+        return wanted
+
+    def _effective(self, locale: str, stored: Mapping[tuple[str, str], str]) -> dict[str, str]:
+        """Return the text in effect per key of ``locale``: the global text, else the shipped."""
+        effective = dict(self._shipped.get(locale, {}))
+        effective.update({key: t for (loc, key), t in stored.items() if loc == locale})
+        return effective
+
+    def _locales(self) -> list[str]:
+        """Return the locales texts can be written in, Dutch first."""
+        others = sorted(locale for locale in self._shipped if locale != SOURCE_LOCALE)
+        return [SOURCE_LOCALE, *others]
+
+    def _check_locale(self, locale: str) -> None:
+        """Raise ``invalid_configuration`` (field ``locale``) for a locale without a home."""
+        if locale not in self._locales():
+            raise DomainError(ErrorCode.INVALID_CONFIGURATION, "locale")
+
+    async def _authorize(self, principal: Principal) -> None:
+        """Raise ``not_permitted`` unless the matrix grants the permission."""
+        require(await self._admin.authorize(principal, _PERMISSION))
+
+
+def _clean(key: str, text: str, source: str) -> str:
+    """Return the trimmed ``text`` of ``key`` if it may replace the Dutch ``source``.
+
+    Rules (ADR 0004 §8): not blank, within ``MAX_TEXT_LENGTH``, no control characters, a line
+    break only where the source text has one, and exactly the placeholders of the source.
+
+    Raises:
+        DomainError: ``invalid_configuration`` with the key as field.
+    """
+    cleaned = text.strip().replace("\r\n", "\n")
+    names = used_placeholders(cleaned)
+    if (
+        not cleaned
+        or len(cleaned) > MAX_TEXT_LENGTH
+        or any(char in _CONTROL_CHARACTERS for char in cleaned)
+        or ("\n" in cleaned and "\n" not in source)
+        or names is None
+        or names != used_placeholders(source)
+    ):
+        raise DomainError(ErrorCode.INVALID_CONFIGURATION, key)
+    return cleaned

@@ -1,0 +1,308 @@
+"""The platform's own texts (ADR 0004 §7): who may open the screen, what is stored and shown."""
+
+import pytest
+
+from app.i18n import load_catalogues
+from app.i18n.po import parse_po
+from tests.support.admin_site import (
+    AUDITOR,
+    GROUP_ADMIN,
+    ORG_ADMIN,
+    SAME_ORIGIN,
+    SUPER,
+    Site,
+    audit_events,
+)
+
+TEXTS = "/admin/settings/texts"
+INTRO = "Kies een moment; een gesprek duurt {minutes} minuten."
+PO_HEADER = (
+    'msgid ""\nmsgstr ""\n"Language: en\\n"\n"Content-Type: text/plain; charset=UTF-8\\n"\n\n'
+)
+
+
+def _po(*entries: tuple[str, str]) -> bytes:
+    return (PO_HEADER + "".join(f'msgid "{k}"\nmsgstr "{v}"\n\n' for k, v in entries)).encode()
+
+
+async def test_the_languages_page_lists_every_language_with_its_completeness(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    page = (await site.client.get(TEXTS)).text
+
+    assert 'href="/admin/settings/texts/nl"' in page
+    assert 'href="/admin/settings/texts/en"' in page
+    assert "Nederlands" in page
+    assert "English" in page
+    assert "%" in page
+
+
+async def test_the_texts_tab_sits_in_the_advanced_settings_row(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    page = (await site.client.get("/admin/settings/values")).text
+
+    assert f'href="{TEXTS}"' in page
+
+
+async def test_a_section_lists_its_texts_with_the_shipped_text_and_the_dutch_source(
+    site: Site,
+) -> None:
+    await site.login_as(SUPER)
+
+    english = (await site.client.get(f"{TEXTS}/en?section=group")).text
+
+    assert 'name="group.intro"' in english
+    assert "Choose a day and time" in english  # as shipped in English
+    assert "Nederlands: Kies een dag en tijd voor een videogesprek." in english
+    assert "{minutes}" in english  # the placeholders it may use
+    assert 'name="_section" value="group"' in english
+    dutch = (await site.client.get(f"{TEXTS}/nl?section=group")).text
+    assert "Nederlands: " not in dutch  # no second copy of the source beside the Dutch text
+
+
+async def test_a_search_finds_a_text_by_its_key_or_by_a_word_of_it(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    by_key = (await site.client.get(f"{TEXTS}/nl?q=booked.lapse")).text
+    by_word = (await site.client.get(f"{TEXTS}/en?q=Choose+a+day")).text
+
+    assert 'name="booked.lapse"' in by_key
+    assert 'name="group.intro"' in by_word
+
+
+async def test_a_long_section_is_paged_and_the_pages_link_to_each_other(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    first = (await site.client.get(f"{TEXTS}/nl?section=reports")).text
+    second = (await site.client.get(f"{TEXTS}/nl?section=reports&page=2")).text
+
+    assert 'rel="next"' in first
+    assert 'rel="prev"' not in first
+    assert 'rel="prev"' in second
+    assert first.count("<textarea") + first.count('type="text" value') <= 25 + 3
+
+
+async def test_a_saved_text_shows_for_every_organisation_at_once(site: Site) -> None:
+    await site.login_as(SUPER)
+    assert "Kies een dag en tijd" in (await site.client.get("/g/demo")).text
+
+    saved = await site.client.post(
+        f"{TEXTS}/nl",
+        data={"group.intro": INTRO, "_section": "group", "_page": "1", "_q": ""},
+        headers=SAME_ORIGIN,
+    )
+
+    assert saved.headers["location"] == f"{TEXTS}/nl?section=group&done=texts_saved"
+    after = (await site.client.get("/g/demo")).text
+    assert "Kies een moment; een gesprek duurt 30 minuten." in after
+    english = (await site.client.get("/g/demo?lang=en")).text
+    assert "Choose a day and time" in english  # the other language is untouched
+    editor = (await site.client.get(saved.headers["location"])).text
+    assert INTRO in editor
+
+
+async def test_the_organisations_own_text_still_beats_the_platform_text(site: Site) -> None:
+    await site.login_as(SUPER)
+    await site.client.post(f"{TEXTS}/nl", data={"group.intro": INTRO}, headers=SAME_ORIGIN)
+    await site.client.post(
+        "/admin/organisations/demo/texts/nl",
+        data={"group.intro": "Onze eigen tekst, {minutes} minuten."},
+        headers=SAME_ORIGIN,
+    )
+
+    page = (await site.client.get("/g/demo")).text
+
+    assert "Onze eigen tekst, 30 minuten." in page
+    assert "Kies een moment" not in page
+
+
+async def test_a_platform_text_is_escaped_on_the_participant_page(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    await site.client.post(
+        f"{TEXTS}/nl",
+        data={"group.intro": "<script>alert(1)</script> {minutes}"},
+        headers=SAME_ORIGIN,
+    )
+
+    page = (await site.client.get("/g/demo")).text
+    assert "<script>alert(1)</script>" not in page
+    assert "&lt;script&gt;alert(1)&lt;/script&gt; 30" in page
+
+
+async def test_the_shipped_text_or_an_empty_field_brings_the_shipped_text_back(site: Site) -> None:
+    await site.login_as(SUPER)
+    await site.client.post(f"{TEXTS}/nl", data={"booked.text": "Eigen"}, headers=SAME_ORIGIN)
+    assert "Eigen" in (await site.client.get(f"{TEXTS}/nl?section=booked")).text
+
+    await site.client.post(f"{TEXTS}/nl", data={"booked.text": ""}, headers=SAME_ORIGIN)
+
+    page = (await site.client.get(f"{TEXTS}/nl?section=booked")).text
+    assert "Eigen tekst van het platform." not in page
+    assert "We hebben u een e-mail gestuurd." in page
+
+
+async def test_other_placeholders_are_refused_and_the_form_keeps_what_was_typed(
+    site: Site,
+) -> None:
+    await site.login_as(SUPER)
+
+    response = await site.client.post(
+        f"{TEXTS}/nl",
+        data={"group.intro": "Hoi {minutes} {ssn}", "_section": "group", "_page": "1", "_q": ""},
+        headers=SAME_ORIGIN,
+    )
+
+    assert response.status_code == 422
+    assert 'href="#group.intro"' in response.text
+    assert "Hoi {minutes} {ssn}" in response.text
+    assert "{minutes}" in response.text  # the allowed placeholders are listed
+    assert "Hoi {minutes} {ssn}" not in (await site.client.get("/g/demo")).text
+
+
+async def test_a_query_in_the_return_address_cannot_add_parameters(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    saved = await site.client.post(
+        f"{TEXTS}/nl", data={"_q": "a&done=evil#x", "booked.text": "Eigen"}, headers=SAME_ORIGIN
+    )
+
+    assert saved.headers["location"] == f"{TEXTS}/nl?q=a%26done%3Devil%23x&done=texts_saved"
+
+
+async def test_an_unknown_key_in_the_form_is_ignored(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    saved = await site.client.post(
+        f"{TEXTS}/nl", data={"no.such.key": "gekaapt", "admin.title": "x"}, headers=SAME_ORIGIN
+    )
+
+    assert saved.status_code == 303
+    assert "gekaapt" not in (await site.client.get("/")).text
+
+
+async def test_an_unknown_language_is_not_found(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    assert (await site.client.get(f"{TEXTS}/xx")).status_code == 404
+    assert (await site.client.post(f"{TEXTS}/xx", data={}, headers=SAME_ORIGIN)).status_code == 404
+    assert (await site.client.post(f"{TEXTS}/xx/export", headers=SAME_ORIGIN)).status_code == 404
+
+
+@pytest.mark.parametrize("principal", [ORG_ADMIN, GROUP_ADMIN, AUDITOR])
+async def test_only_the_superuser_opens_or_changes_the_platform_texts(
+    site: Site, principal
+) -> None:  # type: ignore[no-untyped-def]
+    await site.login_as(principal)
+
+    for path in (TEXTS, f"{TEXTS}/nl"):
+        assert (await site.client.get(path)).status_code == 403
+    for path in (f"{TEXTS}/nl", f"{TEXTS}/nl/export", f"{TEXTS}/nl/import"):
+        denied = await site.client.post(path, data={"booked.text": "x"}, headers=SAME_ORIGIN)
+        assert denied.status_code == 403
+
+
+async def test_a_change_needs_a_cross_site_safe_request(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    for path in (f"{TEXTS}/nl", f"{TEXTS}/nl/export", f"{TEXTS}/nl/import"):
+        response = await site.client.post(
+            path, data={"booked.text": "x"}, headers={"sec-fetch-site": "cross-site"}
+        )
+        assert response.status_code == 403
+
+
+async def test_a_change_is_audited_with_the_keys_and_never_the_text(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    await site.client.post(f"{TEXTS}/en", data={"booked.title": "Confirm it"}, headers=SAME_ORIGIN)
+
+    events = [(a, b, str(c)) for a, b, c, _ in await audit_events(site)]
+    assert ("sub-super", "texts.global.manage", "success") in events
+    assert all("Confirm it" not in str(event) for event in events)
+
+
+async def test_the_export_is_a_po_file_of_every_key_that_reads_back_unchanged(site: Site) -> None:
+    await site.login_as(SUPER)
+    await site.client.post(f"{TEXTS}/en", data={"booked.title": "Confirm it"}, headers=SAME_ORIGIN)
+
+    response = await site.client.post(f"{TEXTS}/en/export", headers=SAME_ORIGIN)
+
+    assert response.status_code == 200
+    assert response.headers["content-disposition"] == 'attachment; filename="texts-en.po"'
+    assert response.headers["cache-control"] == "no-store"
+    entries = parse_po(response.content)
+    assert entries["booked.title"] == "Confirm it"  # the platform text is the text in effect
+    shipped = load_catalogues()
+    assert entries["group.intro"] == shipped["en"]["group.intro"]
+    assert b"#. nl: " in response.content  # the Dutch text beside each text
+
+
+async def test_an_import_stores_the_translated_lines_and_shows_them(site: Site) -> None:
+    await site.login_as(SUPER)
+    shipped = load_catalogues()["en"]
+
+    response = await site.client.post(
+        f"{TEXTS}/en/import",
+        files={
+            "file": (
+                "texts-en.po",
+                _po(("booked.title", "Done!"), ("booked.text", shipped["booked.text"])),
+                "text/x-gettext-translation",
+            )
+        },
+        headers=SAME_ORIGIN,
+    )
+
+    assert response.status_code == 303, response.text
+    assert response.headers["location"] == f"{TEXTS}/en?done=texts_imported&count=1"
+    assert "1 teksten gewijzigd" in (await site.client.get(response.headers["location"])).text
+    editor = (await site.client.get(f"{TEXTS}/en?section=booked")).text
+    assert "Done!" in editor
+
+
+async def test_an_import_with_one_bad_line_stores_nothing_and_names_the_key(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    response = await site.client.post(
+        f"{TEXTS}/en/import",
+        files={
+            "file": (
+                "x.po",
+                _po(("booked.title", "Fine"), ("group.intro", "No placeholder")),
+                "text/plain",
+            )
+        },
+        headers=SAME_ORIGIN,
+    )
+
+    assert response.status_code == 422
+    assert "group.intro" in response.text
+    editor = (await site.client.get(f"{TEXTS}/en?section=booked")).text
+    assert "Fine" not in editor
+
+
+@pytest.mark.parametrize("data", [b"", b"garbage\nmsgid x", b"\xff\xfe\x00"])
+async def test_a_file_that_is_not_a_po_file_is_refused(site: Site, data: bytes) -> None:
+    await site.login_as(SUPER)
+
+    response = await site.client.post(
+        f"{TEXTS}/nl/import", files={"file": ("x.po", data, "text/plain")}, headers=SAME_ORIGIN
+    )
+
+    assert response.status_code == 422
+    assert "geen geldig .po-bestand" in response.text
+
+
+async def test_a_file_over_the_limit_is_refused(site: Site) -> None:
+    await site.login_as(SUPER)
+    limit = site.app.state.settings.text_import_max_mb * 1024 * 1024
+
+    response = await site.client.post(
+        f"{TEXTS}/nl/import",
+        files={"file": ("x.po", b"x" * (limit + 1), "text/plain")},
+        headers=SAME_ORIGIN,
+    )
+
+    assert response.status_code in (413, 422)

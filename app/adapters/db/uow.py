@@ -70,6 +70,7 @@ from app.adapters.db.models import (
     ClosureNoticeRow,
     ClosureRow,
     DiagnosticModeRow,
+    GlobalTextRow,
     GroupContactCenterRow,
     GroupContactsRow,
     GroupHolidayCalendarRow,
@@ -1851,6 +1852,23 @@ class SqlTransaction(
         """Return every organisation's texts by ``(organisation id, locale, key)``."""
         rows = await self._session.scalars(select(OrganisationTextRow))
         return {(row.organisation_id, row.locale, row.key): row.text for row in rows}
+
+    async def get_global_texts(self) -> dict[tuple[str, str], str]:
+        """Return the platform's own texts by ``(locale, key)``."""
+        rows = await self._session.scalars(select(GlobalTextRow))
+        return {(row.locale, row.key): row.text for row in rows}
+
+    async def save_global_text(self, locale: str, key: str, text: str | None) -> None:
+        """Store or, with ``None``, delete the platform's text of a key in a locale."""
+        if text is None:
+            await self._session.execute(
+                delete(GlobalTextRow).where(
+                    GlobalTextRow.locale == locale, GlobalTextRow.key == key
+                )
+            )
+            return
+        await self._session.merge(GlobalTextRow(locale=locale, key=key, text=text))
+        await self._session.flush()
 
     async def get_all_group_terms(self) -> dict[tuple[int, str, str], str]:
         """Return every group's own agent term words by ``(group id, locale, key)``."""

@@ -34,6 +34,7 @@ stays open to every role as usual.
 | View system status and advanced settings (`settings.platform.view`) | Portal | – | yes | – | – | yes | – |
 | Change platform settings (`settings.platform.manage`) | Portal | locked | yes | – | – | – | – |
 | Change the login mapping (claims and roles) (`settings.login.manage`) | Portal | locked | yes | – | – | – | – |
+| Change the platform's texts in every language (`texts.global.manage`) | Portal | locked | yes | – | – | – | – |
 | Register and change identity providers (`identity_providers.manage`) | Portal | locked | yes | – | – | – | – |
 | See the log destinations and their status (`logging.view`) | Portal | – | yes | – | – | yes | – |
 | Create, change, test and delete log destinations (`logging.manage`) | Portal | locked | yes | – | – | – | – |

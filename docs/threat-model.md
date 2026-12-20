@@ -1924,6 +1924,28 @@ allow-listed key. No personal data is stored or logged.
 | Tampering | The name of a role misleads: the organisation admin named "Group admin", or the group admin named like the organisation admin, to hide who may do what | A name may not equal, ignoring case, the shipped name of another role or the other name of the form; the shipped name stays visible in brackets next to every name that stands beside rights (matrix, *My rights*); the audit log and `docs/authorization.md` keep the shipped names | `tests/domain/test_role_names.py::test_a_name_may_not_be_the_name_of_another_role_whatever_the_case`, `tests/admin/test_role_name_routes.py::test_a_name_of_another_role_is_refused_whatever_its_case`, `tests/admin/test_role_name_routes.py::test_the_chosen_name_shows_next_to_the_rights_with_the_standard_name` |
 | Elevation | The superuser or the auditor is renamed to hide a platform role or the auditor's read-only promise | Only `authz.role.org_admin` and `authz.role.group_admin` are on the allow-list; the form ignores other keys | `tests/admin/test_role_name_routes.py::test_the_superuser_and_the_auditor_cannot_be_renamed` |
 
+## Flow: the platform's own texts and .po files (ADR 0004 §7)
+
+Superuser only: `GET /admin/settings/texts`, `GET` and `POST /admin/settings/texts/{locale}`,
+`POST /admin/settings/texts/{locale}/export` and `/import` (`texts.global.manage`, locked to the
+superuser; recent login for changes). Storage: `global_texts`. The texts are read into the same
+per-process cache as the organisation texts and shown to every participant and staff member of
+the language, below an organisation's own text. Inputs from outside: the locale, a key and a text
+per field, and an uploaded `.po` file. No personal data is stored or logged.
+
+| STRIDE | Threat | Mitigation | Test |
+|---|---|---|---|
+| Tampering (XSS) | Markup or a script in a text, rendered on a page or in the HTML mail | Plain text only; Jinja2 autoescape on pages and in the HTML part; the text is never a template (ADR 0009) | `tests/admin/test_global_text_routes.py::test_a_platform_text_is_escaped_on_the_participant_page` |
+| Tampering | A text pulls in other data (`{email}`, `{x.__class__}`) or drops a value a page needs | A text uses exactly the placeholders of the Dutch text of its key; the formatter has no attribute access; malformed braces are refused | `tests/domain/test_global_text_service.py::test_a_text_that_breaks_a_rule_is_refused_and_nothing_is_stored`, `tests/admin/test_global_text_routes.py::test_other_placeholders_are_refused_and_the_form_keeps_what_was_typed` |
+| Tampering | A key that is no catalogue key, or a line break in a one-line text, smuggled in by a form or a file | Only keys of the Dutch catalogue; a line break only where the Dutch text has one; no control characters; at most 2000 characters | `tests/domain/test_global_text_service.py::test_an_unknown_key_or_locale_is_refused`, `::test_a_line_break_is_kept_where_the_shipped_text_has_one` |
+| Tampering | A `.po` file with one good and one bad line stores half | The file is validated whole before anything is stored; one invalid line refuses it | `tests/domain/test_global_text_service.py::test_an_import_is_refused_whole_for_one_bad_or_unknown_entry`, `tests/admin/test_global_text_routes.py::test_an_import_with_one_bad_line_stores_nothing_and_names_the_key` |
+| Denial of service | A huge or malformed upload exhausts memory or the parser | The declared body is checked before it is read, the file is read up to the limit plus one byte (`text_import_max_mb`, 1 to 16 MB), and the proxy limits the path to 16 MiB; plural entries and a non-gettext file are refused | `tests/admin/test_global_text_routes.py::test_a_file_over_the_limit_is_refused`, `::test_a_file_that_is_not_a_po_file_is_refused`, `tests/scripts/test_proxy_body_limits.py::test_every_import_path_takes_an_upload_of_its_settings_ceiling` |
+| Denial of service | Every key of a page is stored for every locale | At most one row per catalogue key and locale; the cache holds a few thousand short texts | `tests/adapters/db/test_messaging_queries.py::test_every_shipped_key_fits_the_key_column_of_the_global_texts` |
+| Elevation | An organisation admin, a group admin or the auditor changes or reads the platform's texts | One `RequirePermission(texts.global.manage)` on every route; the permission is in `LOCKED_PERMISSIONS`; `GlobalTextService` authorises again and audits the refusal | `tests/admin/test_global_text_routes.py::test_only_the_superuser_opens_or_changes_the_platform_texts`, `tests/domain/test_global_text_service.py::test_only_the_superuser_may_open_or_change_the_global_texts`, `tests/domain/test_authorization.py::test_locked_permissions_belong_to_the_superuser_only` |
+| Tampering (CSRF) | A cross-site form changes a text, or makes the browser upload a file | Fetch Metadata check on every POST; recent login for a change | `tests/admin/test_global_text_routes.py::test_a_change_needs_a_cross_site_safe_request` |
+| Tampering | The return address after a save carries a crafted `q` that adds a parameter | The address is built with `urlencode` | `tests/admin/test_global_text_routes.py::test_a_query_in_the_return_address_cannot_add_parameters` |
+| Repudiation | Who changed the wording of the whole platform | Audit event with the locale and the key names (an import: the counts), never the texts | `tests/domain/test_global_text_service.py::test_a_saved_text_is_stored_audited_with_keys_only_and_announced`, `tests/admin/test_global_text_routes.py::test_a_change_is_audited_with_the_keys_and_never_the_text` |
+
 ## Flow: secrets of class C and taking values over (ADR 0042 step 6, §12)
 
 Admin (superuser, recent login): `POST /admin/settings/{key}` for the fallback mail server's

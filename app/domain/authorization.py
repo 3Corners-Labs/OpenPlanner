@@ -146,6 +146,7 @@ class Permission(StrEnum):
     SETTINGS_LOGIN_MANAGE = "settings.login.manage"
     SETTINGS_ORGANISATION_MANAGE = "settings.organisation.manage"
     TEXTS_ORGANISATION_MANAGE = "texts.organisation.manage"
+    TEXTS_GLOBAL_MANAGE = "texts.global.manage"
     IDP_MAPPING_VIEW = "idp_mapping.view"
     IDP_MAPPING_MANAGE = "idp_mapping.manage"
     IDENTITY_PROVIDERS_VIEW = "identity_providers.view"
@@ -229,6 +230,8 @@ LEVELS: dict[Permission, Level] = {
     Permission.SETTINGS_ORGANISATION_MANAGE: Level.ORGANISATION,
     # ADR 0004, 0009: the organisation's own wording of participant pages and messages.
     Permission.TEXTS_ORGANISATION_MANAGE: Level.ORGANISATION,
+    # ADR 0004 §7: the platform's own wording of every text, in every language (superuser).
+    Permission.TEXTS_GLOBAL_MANAGE: Level.GLOBAL,
     # ADR 0049 point 17: the entitlement values the IdP must send, per organisation.
     Permission.IDP_MAPPING_VIEW: Level.ORGANISATION,
     # ADR 0049 point 4: the IdP value of a group; not for a group admin.
@@ -259,6 +262,7 @@ LOCKED_PERMISSIONS = frozenset(
         Permission.IDENTITY_PROVIDERS_MANAGE,
         Permission.LOGGING_MANAGE,
         Permission.STAFF_ERASE,
+        Permission.TEXTS_GLOBAL_MANAGE,
     }
 )
 """ADR 0039: permissions that affect more than one organisation or touch secrets; superuser only."""

@@ -1,9 +1,10 @@
 # 0004. Internationalisation as a self-contained module
 
-Status: accepted (2026-10-23). Supersedes the `*_nl` / `*_en` columns in HANDOVER §3. Partly built, checked on 2026-10-31: the module, catalogues, negotiation and organisation overrides (ADR 0074) run; the global override layer and `.po` export and import are not built (`docs/adr-status.md`).
+Status: accepted (2026-10-23). Supersedes the `*_nl` / `*_en` columns in HANDOVER §3. Partly built, checked on 2026-12-20: the module, catalogues, negotiation, organisation overrides (ADR 0074), the global override layer and `.po` export and import for the shipped languages (step 4a) run; adding and enabling languages in the portal (step 4b) is not built (`docs/adr-status.md`).
 Note (2026-11-01 review): the §4 lookup chain as built is ADR 0074 §4 (group text →
-organisation override → catalogue); the global layer is not built. §9's revision counter is
-replaced by the 5-second re-read of ADR 0074 §5.
+organisation override → catalogue); the global layer was built in step 4a (2026-12-20), so
+the chain is now complete as written in §4. §9's revision counter is replaced by the
+5-second re-read of ADR 0074 §5.
 
 ## Context
 
@@ -114,7 +115,41 @@ without a restart.
 | 1 | Core, `nl`/`en` catalogues, negotiation, switcher (§1–§6) | #1, #19, #85 | built |
 | 2 | Group texts (`group_texts`, §7 last bullet) | #29 | built |
 | 3 | Organisation overrides: store, cached source, editor (§4 step 1, §7 org_admin, §9) | #168 | merged |
-| 4 | Global (superuser) overrides, enable locales, `.po` export and import (§4 step 2, §7); also the open step 2 of ADR 0074, still wanted (product owner, 2026-12-19); the revision counter is replaced by the 5 s re-read of ADR 0074 §5 | | follow-up |
+| 4a | Global (superuser) overrides and `.po` export and import for the shipped languages (§4 step 2, §7); migration 0124; also the open step 2 of ADR 0074 (product owner, 2026-12-19); the revision counter is replaced by the 5 s re-read of ADR 0074 §5 | (this PR) | merged |
+| 4b | Enable and add languages in the portal: `locales` table, a dynamic list of languages, the switcher label from `language.autonym` (§7 first bullet) | | follow-up |
+| 4c | The platform's texts in the configuration package (ADR 0099): a kind under `platform` with a texts map; until then `global_texts` is listed as state and only the `.po` export moves them | | follow-up |
+
+## Built in step 4a
+
+- **Where:** Platform › Advanced settings › Texts (`/admin/settings/texts`, ADR 0047, ADR 0101), a
+  sub-tab of the existing screen; no new top-level entry. Permission `texts.global.manage`,
+  locked to the superuser (ADR 0014); a change needs a recent login.
+- **Store:** table `global_texts(locale, key, text)`, migration 0124, expand only. A text equal
+  to the shipped text counts as "no override" and is deleted.
+- **Rules per text** (the rules of §8, enforced by `GlobalTextService`): plain text, at most
+  2000 characters, no control characters, a line break only where the Dutch text has one,
+  exactly the placeholders of the Dutch text. A save or an import is whole or nothing.
+- **Editor:** because the catalogue holds about 5000 keys per language, the screen shows
+  sections (first segment of the key, two for `admin.*`), a search and 25 texts per page. A
+  `.po` file is the way to change many texts at once.
+- **`.po` file:** export writes every key with the text in effect and the Dutch source as a
+  comment; import takes the translated lines of one language, refuses plural entries, a file
+  that is no gettext file and any invalid line, and names the first key that failed. The audit
+  event of a save names the keys and the one of an import the counts, never a text.
+- **Limits of this step:** the configuration package does not carry the texts yet (step 4c); the languages are the shipped `nl` and `en`; adding one is step 4b.
+  The widget's `lang` attribute and the contact-language fields stay `nl` or `en` and fall
+  back for any other language; the endpoint `/api/v1/i18n/{locale}` of §5 does not exist
+  (the widget bundles its texts).
+
+## Settings
+
+| Key | Class | Default | Bounds | Permission |
+|---|---|---|---|---|
+| `text_import_max_mb` | C | 4 | 1–16 | `settings.platform.manage` |
+
+Fixed, with reason: the 2000 characters per text and the 25 texts per page (display and
+storage shape, not tunable policy), and the 16 MiB ceiling of the proxy for the import path
+(the upper bound of the setting, ADR 0042 §7).
 
 ## Consequences
 
