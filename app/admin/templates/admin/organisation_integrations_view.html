@@ -1,0 +1,22 @@
+{% extends "admin/layout.html" %}
+{% block title %}{{ _("admin.org_integrations.title") }} · {{ organisation.name }} – {{ _("admin.title") }}{% endblock %}
+{% block content %}
+{% include "admin/_organisation_header.html" %}
+<h2 class="section-title">{{ _("admin.org_integrations.title") }}</h2>
+<p>{{ _("admin.org_integrations.view.lead") }}</p>
+{#- ADR 0131 O2: state and use only. No form, no test, no secret, no address. -#}
+{% for service in services %}
+<section class="card" id="{{ service.key }}" aria-labelledby="{{ service.key }}-heading">
+  <div class="card__header">
+    <h2 id="{{ service.key }}-heading">{{ service.title }} <span class="chip{% if service.tone %} chip--{{ service.tone }}{% endif %}">{{ service.state }}</span></h2>
+    <p class="card__lead">{{ service.lead }}</p>
+  </div>
+  {% if service.groups %}
+  <h3 id="{{ service.key }}-used-heading">{{ _("admin.org_integrations.view.used_by") }}</h3>
+  <ul aria-labelledby="{{ service.key }}-used-heading">
+    {% for group in service.groups %}<li><a href="{{ group.href }}">{{ group.name }}</a></li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}
