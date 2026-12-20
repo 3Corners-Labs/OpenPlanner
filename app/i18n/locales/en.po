@@ -15479,7 +15479,7 @@ msgid "admin.webex.state.incomplete"
 msgstr "Incomplete"
 
 msgid "admin.webex.state.installation"
-msgstr "Through the installation (for now)"
+msgstr "Through the installation (default)"
 
 msgid "admin.webex.state.unused"
 msgstr "Not used"
