@@ -20,6 +20,7 @@ import phonenumbers
 from app.domain.authorization import Permission
 from app.domain.call_page import OtherWayOffer
 from app.domain.guest_access import DisplayNameMode, StaffNameMode
+from app.domain.proxy_settings import PORTAL_WAF_MODES
 from app.domain.tenancy import TenancyMode
 
 
@@ -300,11 +301,69 @@ REGISTRY: tuple[SettingSpec, ...] = (
     ),
     S(
         "database_url",
-        K.STRING,
+        K.SECRET,
         "sqlite+aiosqlite:///data/booking.db",
         _A,
         T.BOOTSTRAP,
-        "The database the portal settings live in.",
+        "The database the portal settings live in: SQLite (`sqlite+aiosqlite:`) or an external "
+        "PostgreSQL (`postgresql+asyncpg:`, ADR 0143). The address may carry a password, so it is "
+        "a secret. A PostgreSQL host other than this machine is reached over TLS with the host "
+        "name checked; the URL may not choose that itself.",
+    ),
+    S(
+        "database_ssl_root_cert",
+        K.PATH,
+        None,
+        _B,
+        T.STORAGE,
+        "File with the CA certificate that signs the PostgreSQL host's certificate; empty uses "
+        "the system's (ADR 0143). Tied to the host.",
+        optional=True,
+    ),
+    S(
+        "database_pool_size",
+        K.INT,
+        10,
+        _B,
+        T.STORAGE,
+        "Database connections each `web` and `worker` process keeps open. Tied to the database's "
+        "own connection limit (ADR 0143).",
+        minimum=1,
+        maximum=100,
+    ),
+    S(
+        "database_lock_timeout_ms",
+        K.INT,
+        5000,
+        _C,
+        T.STORAGE,
+        "How long a writer waits for the write lock before the request is refused as busy "
+        "(milliseconds). A change reaches a writer at once on PostgreSQL and every connection "
+        "opened after it on SQLite (ADR 0143).",
+        minimum=1000,
+        maximum=60_000,
+    ),
+    S(
+        "database_statement_timeout_s",
+        K.INT,
+        30,
+        _C,
+        T.STORAGE,
+        "PostgreSQL only: a statement running longer than this is ended by the server, so one "
+        "stuck query cannot hold the write lock for everyone. A change is live (ADR 0143).",
+        minimum=5,
+        maximum=300,
+    ),
+    S(
+        "database_idle_in_transaction_timeout_s",
+        K.INT,
+        60,
+        _C,
+        T.STORAGE,
+        "PostgreSQL only: a transaction that does nothing for this long is ended by the server, "
+        "so a hung process releases the write lock (ADR 0143).",
+        minimum=10,
+        maximum=600,
     ),
     S(
         "settings_encryption_key",
@@ -607,7 +666,19 @@ REGISTRY: tuple[SettingSpec, ...] = (
         _B,
         T.HOST,
         "What the host keeps to itself, so the proxy ignores the portal's value (proxy.env, ADR "
-        "0129 step 2): `networks`, `timeouts`, or `all`, space or comma separated.",
+        "0129 steps 2 and 4): `networks`, `timeouts`, `waf`, or `all`, space or comma separated.",
+        in_config=False,
+    ),
+    S(
+        "proxy_min_waf_mode",
+        K.ENUM,
+        "detect",
+        _B,
+        T.HOST,
+        "The WAF's mode the host requires at least (proxy.env, ADR 0129 step 4): "
+        "`off`, `detect` (findings logged, nothing refused) or `block`. The portal's "
+        "proxy_waf_mode can only raise it; `off` is the host's kill switch, never the portal's.",
+        choices=("off", "detect", "block"),
         in_config=False,
     ),
     S(
@@ -1584,6 +1655,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=8_000_000,
     ),
     S(
+        "text_import_max_mb",
+        K.INT,
+        4,
+        _C,
+        T.OPERATIONS,
+        "Largest .po file (MB) the portal accepts as the texts of one language (ADR 0004).",
+        minimum=1,
+        maximum=16,
+    ),
+    S(
         "configuration_package_max_mb",
         K.INT,
         64,
@@ -2246,6 +2327,18 @@ REGISTRY: tuple[SettingSpec, ...] = (
         optional=True,
     ),
     S(
+        "release_notes_url",
+        K.URL,
+        "https://openplanner.nl/release-notes/",
+        _C,
+        T.UPDATES,
+        "Where the release notes for readers are (ADR 0144): the updates page and the help "
+        "link every version to its heading on that page. Empty: no link, for an installation "
+        "whose administrators cannot reach it.",
+        https_only=True,
+        optional=True,
+    ),
+    S(
         "update_check_minutes",
         K.INT,
         60,
@@ -2763,6 +2856,40 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "PROXY_MAX_IDLE_SECONDS of the host (ADR 0129 step 2).",
         minimum=10,
         maximum=120,
+    ),
+    S(
+        "proxy_waf_mode",
+        K.ENUM,
+        "detect",
+        _C,
+        T.PROXY,
+        "The bundled proxy's WAF (OWASP Coraza with the Core Rule Set, ADR 0129 step 4): detect "
+        "logs its findings, block also refuses a request whose score reaches the threshold. It "
+        "applies at least the host's PROXY_MIN_WAF_MODE; the portal can raise it, never switch it "
+        "off.",
+        choices=PORTAL_WAF_MODES,
+    ),
+    S(
+        "waf_burst_findings",
+        K.INT,
+        30,
+        _C,
+        T.PROXY,
+        "WAF findings of one caller within waf_burst_minutes that raise a security event "
+        "(ADR 0129 step 4); the caller is named by its pseudonym, never its address.",
+        minimum=5,
+        maximum=1000,
+    ),
+    S(
+        "waf_burst_minutes",
+        K.INT,
+        5,
+        _C,
+        T.PROXY,
+        "The period in minutes over which the WAF findings of one caller are counted for "
+        "waf_burst_findings (ADR 0129 step 4).",
+        minimum=1,
+        maximum=60,
     ),
     S(
         "proxy_log_lines_shown",

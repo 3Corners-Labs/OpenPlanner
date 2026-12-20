@@ -38,6 +38,7 @@ from app.adapters.webex_auth import AuthorizedClient, WebexTokens
 from app.adapters.webhook_selftest import Delivery, deliveries_to_report, self_test
 from app.adapters.webhooks import WEBEX_PATH, WXCC_INBOUND, WXCC_MESSAGES, webex_organisation_path
 from app.config import Settings
+from app.domain.public_address import webhooks_have_own_origin
 
 
 @dataclass(frozen=True)
@@ -61,6 +62,9 @@ class WebhookTargets:
             15); ``None`` for the installation, which has none.
         message_secret: That address's secret, ``None`` before one is made. Only the group
             check of a conversation tests it (ADR 0123 step 7d).
+        portal_base: The portal's public address (``PUBLIC_BASE_URL``) when the webhooks have a
+            name of their own, else ``None``: the delivery test asks it whether it still serves
+            them (ADR 0124 point 11). Only the Webex address is asked, so only with its secret.
     """
 
     webex_base_url: str
@@ -72,6 +76,7 @@ class WebhookTargets:
     wxcc_paths: tuple[str, ...] = (WXCC_INBOUND.registered_path, WXCC_INBOUND.path)
     message_path: str | None = None
     message_secret: str | None = field(default=None, repr=False)
+    portal_base: str | None = None
 
     @property
     def base(self) -> str:
@@ -182,12 +187,14 @@ def webhook_targets(settings: Settings) -> WebhookTargets:
     registered with it and nothing is tested.
     """
     webex, wxcc = settings.webex_webhook_secret, settings.wxcc_webhook_secret
+    own_name = webhooks_have_own_origin(settings.public_base_url, settings.webhook_base_url)
     return WebhookTargets(
         webex_base_url=settings.webex_api_base_url,
         wxcc_base_url=settings.wxcc_api_base_url,
         webhook_base=settings.webhook_base,
         webex_secret=(webex.get_secret_value() or None) if webex else None,
         wxcc_secret=(wxcc.get_secret_value() or None) if wxcc else None,
+        portal_base=settings.public_base_url if own_name else None,
     )
 
 
@@ -274,6 +281,7 @@ async def send_test_events(
         wxcc_path=targets.wxcc_paths[0],
         message_path=targets.message_path if messages else None,
         message_secret=targets.message_secret if messages else None,
+        portal_base=targets.portal_base,
     )
 
 

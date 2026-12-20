@@ -50,13 +50,39 @@ jobs:
     # The suite has grown to about 14300 tests: 17 to 21 minutes on a pull request, but a merge-queue
     # run of the same suite was cancelled at the old limit of 30. 45 leaves room for the next steps.
     timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: read   # the release notes step reads the pull request's title and description
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2   # the release notes step compares with the first parent
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: ${{ env.UV_VERSION }}
           python-version: ${{ env.PYTHON_VERSION }}
       - run: uv sync --locked
+      # ADR 0144: every release notes file reads, and a pull request that changes what an
+      # installation does (feat, fix, security, perf) adds its note, or says in its
+      # description why it needs none. A pull request is checked out merged into its base, so
+      # the first parent is the base; the merge queue and main only read the files.
+      # The title and the description are read as they are now, not as the event had them:
+      # a run that is started again then sees a description that was changed after a failure.
+      - name: release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            uv run python -m scripts.release_notes check
+            exit 0
+          fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" > "$RUNNER_TEMP/pull.json"; then
+            # GitHub not answering must not fail the lint job: the event's own copy, and say so.
+            echo "::notice::the pull request could not be read from the API; its title and description are those of the event, a reason added since is not seen"
+            jq .pull_request "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/pull.json"
+          fi
+          uv run python -m scripts.release_notes check --base "HEAD^1" --pull "$RUNNER_TEMP/pull.json"
       - name: ruff
         run: make lint
       - name: shellcheck (host scripts, updater)
@@ -96,6 +122,39 @@ jobs:
       - run: uv sync --locked
       - name: pytest -m matrix
         run: make matrix
+
+  # ADR 0143 point 14: the write lock, the unit of work and the writers that select before they
+  # insert, against a real PostgreSQL server. The server is a service container; the tests
+  # skip without TEST_POSTGRESQL_URL, so the `python` job above runs them as skipped.
+  postgresql:
+    name: PostgreSQL contract and race tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only-password # not a secret: a throwaway database in this job
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      TEST_POSTGRESQL_URL: postgresql+asyncpg://postgres:ci-only-password@127.0.0.1:5432/postgres # gitleaks:allow
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: uv sync --locked
+      - name: pytest on PostgreSQL
+        run: >-
+          uv run pytest -q -p no:cacheprovider --no-cov
+          tests/postgresql tests/adapters/db/test_booking_lock_contract.py
 
   duplication:
     name: copy-paste detection
@@ -468,7 +527,7 @@ jobs:
   # annotation that nobody reads. Runs after every other job, also when one of them failed.
   deprecations:
     name: no deprecation warnings
-    needs: [python, matrix, duplication, dependencies, semgrep, gitleaks, container, e2e, upgrade-matrix]
+    needs: [python, matrix, postgresql, duplication, dependencies, semgrep, gitleaks, container, e2e, upgrade-matrix]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -481,6 +540,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The PostgreSQL job (ADR 0143) is no required check of its own: this required job
+      # carries it, so a red or skipped PostgreSQL job stops the merge queue.
+      - name: the PostgreSQL job passed
+        env:
+          POSTGRESQL_RESULT: ${{ needs.postgresql.result }}
+        run: test "$POSTGRESQL_RESULT" = success
       - name: deprecation annotations of this run
         env:
           GH_TOKEN: ${{ github.token }}

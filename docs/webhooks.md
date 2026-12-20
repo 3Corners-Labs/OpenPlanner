@@ -546,6 +546,14 @@ the list:
 3. *A supplier that calls a public name from a private address* (split DNS): the caller is then
    private while the public address is public, so a call is refused as `source_unknown`.
 
+A signed test delivery (`webhooks-health`, *Test delivery* on *Koppelingen*) is answered with the
+address the application saw the call come from (the header `X-OpenPlanner-Source`, only for a
+verified test event of OpenPlanner's own), and the page and the command show it beside the
+delivery: the way to see whether the chain keeps the caller's address before a list is relied on.
+When the webhooks have a name of their own, the test also asks the portal's name for the video
+platform's address with a wrong signature, which must answer 404 (`docs/runbook.md`, *Webhooks
+behind your own proxy or ingress*).
+
 After you set a list, send a test delivery (`webhooks-health`) and read the card: *Last accepted*
 shows that a delivery came through, and a refusal for the network shows as *Last refused* with
 its reason in words, so a list that locks the supplier out is seen there, as well as in the events.

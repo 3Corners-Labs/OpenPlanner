@@ -89,7 +89,7 @@ from app.domain.login_domains import DomainState
 from app.domain.login_mapping import LOGIN_KEYS, validate_mapping
 from app.domain.own_certificate import SOURCE_KEY, SOURCES
 from app.domain.privacy import DATA_FIELDS, ENTITY, Classification
-from app.domain.proxy_settings import NETWORKS_KEY, TIMEOUTS
+from app.domain.proxy_settings import NETWORKS_KEY
 from app.domain.settings_registry import (
     BY_KEY,
     LOG_LEVEL_MAX_EXPIRY_HOURS,
@@ -543,8 +543,7 @@ async def render_tab(
         held: frozenset[str] = frozenset()
         if tab is Tab.PROXY:
             proxy = proxy_view(request, locale, states, manage=manage, errors=errors)
-            if proxy.timeouts_locked:  # the host keeps them (proxy.env); the other rows stay
-                held = frozenset(TIMEOUTS)
+            held = proxy.held  # the host keeps them (proxy.env); the other rows stay
             values |= {
                 "source": await source_view(request, locale, states, manage=manage, errors=errors),
                 "proxy": proxy,

@@ -331,6 +331,10 @@ class ContactCenterWebhook(InboundWebhook):
 WEBEX_PATH = "/webhooks/webex"
 """The address of the video platform's webhooks."""
 
+SOURCE_HEADER = "x-openplanner-source"
+"""The header a verified test event is answered with: the address the application saw the call
+come from (ADR 0124 point 11). Only the holder of the secret gets it, and it is its own address."""
+
 SELFTEST_PREFIX = "openplanner-selftest-"
 """The start of the id of every test event OpenPlanner sends itself (``webhook_selftest``)."""
 

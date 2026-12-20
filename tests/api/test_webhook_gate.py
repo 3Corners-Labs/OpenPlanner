@@ -815,3 +815,26 @@ async def test_two_forwarded_for_lines_that_disagree_are_judged_by_the_least_saf
     assert counted is not None
     assert counted.count == 2  # both calls: the watch judged them the way the gate did
     assert await _refusals(database_url) == [("source_unknown", "source:webex")]
+
+
+async def test_only_the_answer_to_a_verified_test_event_names_the_source(
+    client: httpx.AsyncClient,
+) -> None:
+    """ADR 0124 point 11: a real event, a refused call and a test event are told apart."""
+    from app.adapters.webhooks import SELFTEST_PREFIX, SOURCE_HEADER  # noqa: PLC0415
+
+    real = wxcc_body("task:connected", at=NOW)
+    refused = await client.post(
+        "/webhooks/wxcc", content=real, headers=_wxcc_headers(real) | {"x-webexcc-signature": "0"}
+    )
+    plain = await client.post("/webhooks/wxcc", content=real, headers=_wxcc_headers(real))
+    test_body = wxcc_body("task:ended", at=NOW, taskId=f"{SELFTEST_PREFIX}0123")
+    tested = await client.post(
+        "/webhooks/wxcc", content=test_body, headers=_wxcc_headers(test_body)
+    )
+
+    assert (refused.status_code, plain.status_code, tested.status_code) == (401, 204, 204)
+    assert SOURCE_HEADER not in refused.headers
+    assert SOURCE_HEADER not in plain.headers
+    assert tested.headers[SOURCE_HEADER] == "127.0.0.1"
+    assert refused.content == plain.content == tested.content == b""

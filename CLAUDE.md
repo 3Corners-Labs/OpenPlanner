@@ -12,7 +12,7 @@ Lightweight group-booking platform: organisations offer sessions to groups of pa
 
 ## Stack (do not introduce alternatives without an ADR)
 - Python 3.12, FastAPI, SQLAlchemy 2.x (async), Alembic, Pydantic v2.
-- Database: SQLite in WAL mode (`DATABASE_URL=sqlite+aiosqlite:///data/booking.db`). Postgres is not a target (decided 2026-10-23); changing that needs an ADR. No raw SQL outside `app/adapters/db/`.
+- Database: SQLite in WAL mode is the default (`DATABASE_URL=sqlite+aiosqlite:///data/booking.db`); PostgreSQL is the external database for installations that need it (ADR 0143, built step by step; it runs in development and test, and in production from its step 5). No third database; changing that needs an ADR. No raw SQL outside `app/adapters/db/`.
 - Jobs: own `jobs` table + worker loop in `app/jobs/`. No Celery, Redis, APScheduler.
 - Admin UI: Jinja2, server-rendered pages; every task and number works without JavaScript, and a page may add *islands* (own same-origin scripts that enhance server-rendered content, `script-src 'self'`, no front-end package without its own ADR, one live-update mechanism `live-region.js`, never HTMX, no SPA framework, the server decides what the browser may see); details in ADR 0118 and `docs/islands.md`.
 - Widget: one Web Component in vanilla JS under `widget/`, bundled with esbuild in CI only. No React/Vue. Shadow DOM; all colours, spacing, radius and font read from `--booking-*` CSS custom properties with NL Design System defaults; `font-family: inherit`; interactive elements exposed via `part="..."`. The host site styles the widget only through those tokens and parts; document them in `docs/widget.md`. No inline styles, no `!important`.
@@ -104,7 +104,7 @@ Weekly: Renovate updates (security updates immediately, majors as their own PR),
   7. Which admin screen or setting is new or moved, where does it live in the admin structure (scope → object → tab, ADR 0047), and why does it fit there? A new section, top-level entry or seventh tab needs an ADR.
 - If a `security-review` skill exists in `.claude/skills/`, run it before opening the PR and paste its findings into the description.
 - Licence (ADR 0054): EUPL-1.2 only, declared for every file in `REUSE.toml`; CI runs `reuse lint`. A file copied from elsewhere gets its own annotation there. Outside contributions come under `docs/cla.md`.
-- Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `security:`). `CHANGELOG.md` updated from commits on release.
+- Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `security:`). Release notes (ADR 0144): a PR titled `feat`, `fix`, `security` or `perf` (not scope `deps`) adds a note file `docs/release-notes/unreleased/<name>.toml` (kind, `nl`, `en`; one or two sentences for the operator or staff member, no ADR or step numbers; guide in `docs/release-notes/README.md`), or says `Release note: none (reason)` in its description; CI fails otherwise. Never write in `CHANGELOG.md` by hand: the release PR gathers the notes into `docs/release-notes/X.Y.Z.toml` and writes the changelog section from them.
 - Neutral repository (ADR 0115): no client names and no sector words anywhere (code, tests, docs, ADRs, texts, commit messages, branch names). Say participant (*deelnemer*); examples use `acme`, `voorbeeld.nl`, `demo`. `tests/test_terminology.py` fails on a violation; external standards are cited exactly and listed there.
 - One ADR per decision in `docs/adr/NNNN-title.md` (status, context, decision, settings, consequences; start from `docs/adr/template.md`). Numbered, never rewritten; superseded ADRs are marked.
 - Every PR description: what, why, how tested, screenshots for UI, i18n checked (nl/en), migration reversible (yes/no).
@@ -127,6 +127,7 @@ Weekly: Renovate updates (security updates immediately, majors as their own PR),
 - `docs/dataflow.md`, `docs/threat-model.md` — privacy and security inputs.
 - `docs/api.md` — generated from OpenAPI; `docs/webhooks.md` — payloads to/from Webex Meetings and Webex Contact Center.
 - `docs/widget.md` — how a website embeds the widget, CSP requirements, attributes.
+- `docs/release-notes/` — the release notes per version and per release candidate (ADR 0144): one file per PR under `unreleased/`, one file per release; shown at `openplanner.nl/release-notes/` and in the portal under Help.
 - `docs/agent-api.md` — how a contact-center bot connects to the machine API (ADR 0023).
 - `docs/manual/{nl,en}/` — admin manual, one topic per screen, shown in the portal and behind each field's (i) (ADR 0033). A PR that adds or changes an admin screen updates its topic; participants get help in the page itself, never a link out.
 
