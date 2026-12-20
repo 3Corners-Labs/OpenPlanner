@@ -1,0 +1,226 @@
+# The test store of ADR 0133 and ADR 0134 (step 2b) on the test cluster: OpenBao (MPL-2.0), a
+# separate service in the namespace of OpenPlanner, reachable from the OpenPlanner pods only.
+# One replica, file storage on a volume, HTTPS with a certificate from cert-manager's own CA, a
+# static seal so a restarted pod opens itself. A test store, never a production one.
+#
+# Not applied with manifests/ (that directory is the kick-start of the webhooks): the steps are in
+# README.md next to this file. The config, the seed script and the policies come from
+# deploy/secret-store/ as ConfigMaps (`kubectl create configmap --from-file`), so there is one
+# copy of each, shared with the compose profile.
+#
+# The image is the one of docker-compose.yml; tests/deploy/test_secret_store_profile.py keeps the
+# two equal, and Renovate moves both (renovate.json).
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: openbao-selfsigned
+  namespace: openplanner
+spec:
+  selfSigned: {}
+---
+# The authority of the store's certificate. Its Secret holds the CA's key: it signs one
+# certificate and never leaves the namespace.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: openbao-ca
+  namespace: openplanner
+spec:
+  isCA: true
+  commonName: OpenPlanner test store CA
+  secretName: openbao-ca
+  duration: 8760h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: openbao-selfsigned
+    kind: Issuer
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: openbao-ca
+  namespace: openplanner
+spec:
+  ca:
+    secretName: openbao-ca
+---
+# The store's certificate. The application verifies it against `ca.crt` of this Secret, which
+# goes to a store connection as a CA file inside SECRET_STORE_FILES_DIR (README.md, step 4).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: openbao-tls
+  namespace: openplanner
+spec:
+  secretName: openbao-tls
+  duration: 2160h
+  renewBefore: 360h
+  commonName: openbao
+  dnsNames:
+    - openbao
+    - openbao.openplanner
+    - openbao.openplanner.svc
+    - openbao.openplanner.svc.cluster.local
+    - localhost
+  ipAddresses:
+    - 127.0.0.1
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  usages: [server auth, digital signature, key encipherment]
+  issuerRef:
+    name: openbao-ca
+    kind: Issuer
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: openbao
+  namespace: openplanner
+  labels:
+    app.kubernetes.io/name: openbao
+spec:
+  selector:
+    app.kubernetes.io/name: openbao
+  ports:
+    - name: https
+      port: 8200
+      targetPort: 8200
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: openbao
+  namespace: openplanner
+  labels:
+    app.kubernetes.io/name: openbao
+spec:
+  serviceName: openbao
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: openbao
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: openbao
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        # The image's `openbao` user and group (alpine adduser -S: uid 100; addgroup: gid 1000);
+        # check with `kubectl exec openbao-0 -- id` after the first start (README.md).
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: openbao
+          image: ghcr.io/openbao/openbao:2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
+          command: ["bao", "server", "-config=/openbao/config/openbao.hcl"]
+          env:
+            # For `kubectl exec openbao-0 -- ...`: the seed script and a person's `bao` command.
+            - {name: BAO_ADDR, value: "https://127.0.0.1:8200"}
+            - {name: BAO_CACERT, value: /openbao/tls/ca.crt}
+          ports:
+            - {name: https, containerPort: 8200}
+          readinessProbe:
+            # The server answers (unsealed, or sealed because it is not initialised yet): `bao
+            # status` exits 1 only when there is no answer.
+            exec:
+              command: ["sh", "-c", "bao status >/dev/null 2>&1; [ $? -ne 1 ]"]
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: config, mountPath: /openbao/config, readOnly: true}
+            - {name: tls, mountPath: /openbao/tls, readOnly: true}
+            - {name: data, mountPath: /openbao/file}
+            # The root token and the operator's tokens (scripts/secret-store-seed.sh): on a claim of
+            # its own so a rerun finds them, never in a Secret the application mounts. (No subPath:
+            # the kubelet makes such a directory without write rights for the group.)
+            - {name: admin, mountPath: /admin}
+            - {name: seed, mountPath: /seed, readOnly: true}
+            - {name: policies, mountPath: /policies, readOnly: true}
+            # The two token files the seed step writes; `kubectl exec ... cat` hands them to the
+            # Secrets of README.md, step 4.
+            - {name: files, mountPath: /run/secret-store}
+            - {name: keys, mountPath: /run/key-service}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: config
+          configMap:
+            name: openbao-config
+        - name: seed
+          configMap:
+            name: openbao-seed
+        - name: policies
+          configMap:
+            name: openbao-policies
+        - name: tls
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: openbao-tls
+                  items:
+                    - {key: tls.crt, path: server.pem}
+                    - {key: tls.key, path: server-key.pem}
+                    - {key: ca.crt, path: ca.crt}
+              - secret:
+                  name: openbao-seal
+                  items:
+                    - {key: seal.key, path: seal.key}
+        - name: files
+          emptyDir: {}
+        - name: keys
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: transip-fast-storage
+        resources:
+          requests:
+            storage: 1Gi
+    - metadata:
+        name: admin
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: transip-fast-storage
+        resources:
+          requests:
+            storage: 100Mi
+---
+# Reachable from the OpenPlanner pods only (the chart's labels), on the one port; the store opens
+# no connection of its own, so there is no egress at all (the volume and the certificate need none).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: openbao
+  namespace: openplanner
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: openbao
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: openplanner
+      ports:
+        - {port: 8200, protocol: TCP}
+  egress: []

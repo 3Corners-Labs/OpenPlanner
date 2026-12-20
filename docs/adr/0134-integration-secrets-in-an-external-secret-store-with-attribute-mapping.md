@@ -1,8 +1,8 @@
 # 0134. Integration secrets in an external secret store, with attribute mapping
 
 Status: proposed (2026-12-19), requested by the product owner in the conversation of
-2026-12-19. Partly built: steps 0 and 1 in the pull request that adds this ADR (ADR 0119);
-steps 2 to 7 are planned; see *Build status*.
+2026-12-19. Partly built: steps 0 and 1 in the pull request that adds this ADR (ADR 0119) and step 2b, the
+test store; steps 2 to 7 are planned; see *Build status*.
 
 This ADR extends ADR 0008 (integration secrets sealed in the database, write-only), refined by
 ADR 0042 and amended by ADR 0094, and sits next to ADR 0133 (bootstrap secrets and the settings
@@ -233,7 +233,7 @@ and the list of eligible fields (a property of the code that reads them).
 | 0 | ADR proposed | #971 | merged |
 | 1 | The domain, with no adapter yet: `SecretReference`, `StoreConnection`, `SecretField` and the path composition with its checks (`app/domain/secret_references.py`), the reading per field (`app/domain/secret_resolution.py`), the `SecretStore` port, `parse_https_origin` as the one address rule (`app/domain/networks.py`, now also used by the SMS address), `secret_record_name` and the two record-name builders that moved there (`app/adapters/db/record_names.py`), a fake store in `tests/fakes/`, and the tests that carry the abuse cases of points 4 and 5 (traversal, another organisation's base, a malformed address, a missing attribute). In the same PR as this ADR | #971 | merged |
 | 2 | The Vault and OpenBao adapter through `guarded_request` (point 13), the tables for connections and references (migration), the resolver in front of the sealed readers, `secret_stores_enabled`, the C settings and `SECRET_STORE_FILES_DIR` with their registry entries, the test read, the check that no field is referenced twice, the abuse-case tests that need the adapter (redirect, oversize answer, store error text, a login file outside the directory, a stale value after `forbidden`, a cache entry of another organisation) | | planned |
-| 2b | A store of our own for tests (product owner, 2026-12-19): OpenBao (MPL-2.0, a separate service, not a dependency) under a compose profile with a seed script, the same on the test cluster, so that the adapter's contract tests, the end-to-end run of the screens and ADR 0133's Transit adapter run against a real store; the licence and the maintenance check in `docs/dependencies.md` | | planned |
+| 2b | A store of our own for tests (product owner, 2026-12-19): OpenBao (MPL-2.0, a separate service, not a dependency) under the compose profile `secret-store` with a seed script, the same on the test cluster, so that the adapter's contract tests, the end-to-end run of the screens and ADR 0133's Transit adapter run against a real store: the config, four policies and the compose override in `deploy/secret-store/`, the seed, certificate and smoke scripts in `scripts/`, the cluster manifest in `deploy/kubernetes/transip-test/secret-store/`, `tests/deploy/test_secret_store_profile.py`; the licence and the maintenance check in `docs/dependencies.md` | #972 | merged |
 | 3 | The screens: the connection card on platform *Koppelingen*, the source control on the fields of the integration cards, the manual topics (`nl`, `en`), the entries in `docs/admin-map.md` and `docs/authorization.md` | | planned |
 | 4 | System status counters per connection, the health reason on the integration (ADR 0082), the configuration document (ADR 0099) carries references, `docs/dataflow.md`, `docs/threat-model.md`, `docs/cryptography.md`, the runbook | | planned |
 | 5 | AWS Secrets Manager (dependency review first) | | planned |

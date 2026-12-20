@@ -1,0 +1,309 @@
+"""The test store of ADR 0134 step 2b: compose profile, policies, seed script, cluster manifest.
+
+OpenBao runs only under the profile ``secret-store`` and on the test cluster, never in the
+production shape. These tests keep the pieces equal where they must be (the image, the address,
+the directory of the login files), keep the policies as narrow as ADR 0133 point 5 and ADR 0134
+point 14 say, and keep the identities apart. ``scripts/secret-store-test.sh`` proves it against a
+real store; it runs here only when ``OPENPLANNER_SECRET_STORE_SMOKE=1`` and Docker answers.
+"""
+
+import ipaddress
+import json
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from scripts.secret_store_tls import STORE_ADDRESS
+from tests.deploy.helm_render import load_documents
+from tests.support.compose import REPO, compose_file, fixed_address
+
+STORE = REPO / "deploy" / "secret-store"
+POLICIES = STORE / "policies"
+SEED = REPO / "scripts" / "secret-store-seed.sh"
+SMOKE = REPO / "scripts" / "secret-store-test.sh"
+CLUSTER = REPO / "deploy" / "kubernetes" / "transip-test" / "secret-store" / "openbao.yaml"
+PROFILE = "secret-store"
+SERVICES = ("secret-store-tls", "secret-store", "secret-store-seed")
+IMAGE = re.compile(r"^ghcr\.io/openbao/openbao:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$")
+FILES_DIR = "/run/secret-store"
+"""SECRET_STORE_FILES_DIR's default (ADR 0134 point 4, settings table)."""
+KEY_DIR = "/run/key-service"
+ADR_0134 = (
+    REPO / "docs/adr/0134-integration-secrets-in-an-external-secret-store-with-attribute-mapping.md"
+)
+COMPOSE: dict[str, Any] = compose_file()
+APP: dict[str, Any] = compose_file("deploy/secret-store/compose.app.yml")
+
+
+def _capabilities(policy: str) -> dict[str, set[str]]:
+    """Return a policy file's paths with their capabilities."""
+    found = re.findall(r'path\s+"([^"]+)"\s*\{\s*capabilities\s*=\s*\[([^\]]*)\]', policy)
+    return {path: set(re.findall(r'"(\w+)"', caps)) for path, caps in found}
+
+
+def _policy(name: str) -> dict[str, set[str]]:
+    return _capabilities((POLICIES / f"{name}.hcl").read_text())
+
+
+def _manifests(kind: str) -> list[dict[str, Any]]:
+    return [d for d in load_documents(CLUSTER) if d["kind"] == kind]
+
+
+def test_the_store_runs_only_under_its_own_profile() -> None:
+    for name in SERVICES:
+        assert COMPOSE["services"][name]["profiles"] == [PROFILE]
+    # Nothing of the production shape depends on it, and web and worker are not changed by it.
+    for name, service in COMPOSE["services"].items():
+        assert not set(service.get("depends_on") or {}) & set(SERVICES) or name in SERVICES
+        if name in ("web", "worker"):
+            assert "secret-store" not in (service.get("networks") or {})
+
+
+def test_the_image_is_pinned_by_tag_and_digest_and_is_the_clusters_too() -> None:
+    images = {COMPOSE["services"][n]["image"] for n in ("secret-store", "secret-store-seed")}
+    cluster = _manifests("StatefulSet")[0]["spec"]["template"]["spec"]["containers"][0]["image"]
+
+    assert len(images) == 1
+    assert IMAGE.match(images.pop())
+    assert cluster == COMPOSE["services"]["secret-store"]["image"]
+
+
+def test_the_store_address_is_the_one_the_tls_script_and_the_seed_step_use() -> None:
+    """The address itself is checked with every other fixed hop (tests/test_docker_compose.py)."""
+    subnet = ipaddress.ip_network(
+        COMPOSE["networks"]["secret-store"]["ipam"]["config"][0]["subnet"]
+    )
+    others = [
+        ipaddress.ip_network(c["subnet"])
+        for name, n in COMPOSE["networks"].items()
+        if name != "secret-store"
+        for c in n.get("ipam", {}).get("config", [])
+        if ":" not in c["subnet"]
+    ]
+
+    assert fixed_address("secret-store", "secret-store") == ipaddress.ip_address(STORE_ADDRESS)
+    assert not any(subnet.overlaps(other) for other in others)
+    assert COMPOSE["services"]["secret-store-seed"]["environment"]["BAO_ADDR"] == (
+        f"https://{STORE_ADDRESS}:8200"
+    )
+
+
+DOCKER = shutil.which("docker")
+
+
+@pytest.mark.skipif(DOCKER is None, reason="docker is not installed")
+def test_the_override_keeps_the_networks_web_and_worker_already_have() -> None:
+    """Base `web` lists its networks as a mapping, `worker` as a list: both must merge."""
+    result = subprocess.run(  # noqa: S603
+        [
+            str(DOCKER),
+            "compose",
+            "-f",
+            "docker-compose.yml",
+            "-f",
+            "deploy/secret-store/compose.app.yml",
+            "config",
+            "--format",
+            "json",
+        ],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    if result.returncode != 0:
+        pytest.skip("docker compose cannot render the files here")
+    merged = json.loads(result.stdout)["services"]
+
+    for name in ("web", "worker"):
+        assert set(merged[name]["networks"]) == {"default", "edge", "secret-store"}
+
+
+def test_the_published_port_is_on_the_loopback_only() -> None:
+    ports = COMPOSE["services"]["secret-store"]["ports"]
+
+    assert ports
+    assert all(p.startswith("127.0.0.1:") for p in ports)
+
+
+def test_the_application_gets_the_two_token_directories_and_never_the_admin_one() -> None:
+    for name in ("web", "worker"):
+        service = APP["services"][name]
+        targets = {v.split(":")[1]: v for v in service["volumes"]}
+
+        assert set(targets) == {FILES_DIR, KEY_DIR}
+        assert all(v.endswith(":ro") for v in targets.values())
+        assert "secret-store-admin" not in " ".join(service["volumes"])
+        assert service["networks"] == {"secret-store": None}
+    assert not Path(KEY_DIR).is_relative_to(FILES_DIR)  # the key's token is not nameable
+    assert FILES_DIR in ADR_0134.read_text()  # the default of SECRET_STORE_FILES_DIR
+
+
+def test_the_seed_step_writes_each_identity_where_its_reader_looks() -> None:
+    volumes = COMPOSE["services"]["secret-store-seed"]["volumes"]
+    script = SEED.read_text()
+
+    assert f"secret-store-files:{FILES_DIR}" in volumes
+    assert f"secret-store-key-files:{KEY_DIR}" in volumes
+    assert "secret-store-admin:/admin" in volumes
+    assert f"FILES_DIR=${{FILES_DIR:-{FILES_DIR}}}" in script
+    assert f"KEY_DIR=${{KEY_DIR:-{KEY_DIR}}}" in script
+
+
+def test_there_is_one_policy_file_per_identity() -> None:
+    names = sorted(p.stem for p in POLICIES.glob("*.hcl"))
+
+    assert names == ["app-key", "app-secrets", "bootstrap-reader", "operator-key"]
+
+
+def test_the_running_application_reads_under_its_base_path_only_adr_0134_point_14() -> None:
+    assert _policy("app-secrets") == {"secret/data/openplanner/*": {"read"}}
+
+
+def test_the_bootstrap_prefix_is_outside_the_base_the_application_may_read() -> None:
+    (base,) = _policy("app-secrets")
+    (bootstrap,) = _policy("bootstrap-reader")
+
+    assert _policy("bootstrap-reader") == {bootstrap: {"read"}}
+    assert not bootstrap.startswith(base.removesuffix("*"))
+    assert base.removesuffix("*") not in bootstrap
+
+
+def test_the_pod_may_only_decrypt_with_the_one_key_adr_0133_point_5() -> None:
+    assert _policy("app-key") == {"transit/decrypt/openplanner-settings": {"update"}}
+
+
+def test_the_operator_may_wrap_and_rewrap_but_not_decrypt_adr_0133_point_5() -> None:
+    policy = _policy("operator-key")
+
+    assert policy == {
+        "transit/datakey/wrapped/openplanner-settings": {"update"},
+        "transit/rewrap/openplanner-settings": {"update"},
+        "transit/keys/openplanner-settings": {"read"},
+    }
+    assert not any("decrypt" in path or "rotate" in path for path in policy)
+
+
+def test_no_policy_has_a_wildcard_in_the_middle_a_delete_or_sudo() -> None:
+    for file in POLICIES.glob("*.hcl"):
+        for path, caps in _capabilities(file.read_text()).items():
+            assert "*" not in path.removesuffix("*"), file.name
+            assert not caps & {"delete", "sudo", "create", "list", "patch"}, file.name
+
+
+def test_the_seeded_values_are_obvious_fakes_for_two_organisations() -> None:
+    script = SEED.read_text()
+    values = re.findall(r"\b\w+=(fake-[\w-]+)", script)
+
+    assert "openplanner/acme/" in script
+    assert "openplanner/demo/" in script
+    assert len(values) == len(set(values))  # no two objects share a value
+    assert not re.findall(r"\b(?:secret|key|token|password)\w*=(?!fake-)\w{8,}", script)
+
+
+def test_the_seal_key_and_the_certificate_sit_where_the_config_reads_them() -> None:
+    config = (STORE / "openbao.hcl").read_text()
+    projected = [
+        item["path"]
+        for source in _manifests("StatefulSet")[0]["spec"]["template"]["spec"]["volumes"]
+        if source["name"] == "tls"
+        for entry in source["projected"]["sources"]
+        for item in entry["secret"]["items"]
+    ]
+
+    for name in ("server.pem", "server-key.pem", "seal.key"):
+        assert f"/openbao/tls/{name}" in config
+        assert name in projected  # the cluster's projected volume has the same file names
+    assert 'listener "tcp"' in config
+    assert "tls_disable" not in config
+
+
+def test_the_cluster_store_is_reachable_from_the_openplanner_pods_only() -> None:
+    policy = _manifests("NetworkPolicy")[0]
+    ingress = policy["spec"]["ingress"]
+
+    assert policy["spec"]["policyTypes"] == ["Ingress", "Egress"]
+    assert policy["spec"]["egress"] == []
+    assert len(ingress) == 1
+    assert ingress[0]["from"] == [
+        {"podSelector": {"matchLabels": {"app.kubernetes.io/name": "openplanner"}}}
+    ]  # no namespaceSelector: the same namespace only
+    assert ingress[0]["ports"] == [{"port": 8200, "protocol": "TCP"}]
+    assert policy["spec"]["podSelector"] == _manifests("StatefulSet")[0]["spec"]["selector"]
+
+
+def test_the_cluster_store_is_one_replica_without_privileges() -> None:
+    spec = _manifests("StatefulSet")[0]["spec"]["template"]["spec"]
+    container = spec["containers"][0]
+
+    assert _manifests("StatefulSet")[0]["spec"]["replicas"] == 1
+    assert spec["securityContext"]["runAsNonRoot"] is True
+    assert container["securityContext"]["allowPrivilegeEscalation"] is False
+    assert container["securityContext"]["readOnlyRootFilesystem"] is True
+    assert container["securityContext"]["capabilities"] == {"drop": ["ALL"]}
+    assert spec["automountServiceAccountToken"] is False
+
+
+def test_every_object_the_cluster_manifest_needs_from_outside_is_in_its_readme() -> None:
+    readme = (CLUSTER.parent.parent / "README.md").read_text()
+    spec = _manifests("StatefulSet")[0]["spec"]["template"]["spec"]
+    needed = {v["configMap"]["name"] for v in spec["volumes"] if "configMap" in v}
+    needed |= {
+        s["secret"]["name"]
+        for v in spec["volumes"]
+        if "projected" in v
+        for s in v["projected"]["sources"]
+    }
+
+    assert needed == {
+        "openbao-config",
+        "openbao-seed",
+        "openbao-policies",
+        "openbao-tls",
+        "openbao-seal",
+    }
+    for name in needed - {"openbao-tls"}:  # made by the Certificate of the manifest itself
+        assert name in readme
+
+
+def test_the_smoke_test_skips_cleanly_without_docker(tmp_path: Path) -> None:
+    for tool in ("sh", "dirname", "mktemp", "rm"):
+        found = shutil.which(tool)
+        assert found
+        (tmp_path / tool).symlink_to(found)
+
+    result = subprocess.run(  # noqa: S603
+        [str(tmp_path / "sh"), str(SMOKE)],
+        env={"PATH": str(tmp_path), "TMPDIR": os.environ.get("TMPDIR", str(tmp_path))},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0
+    assert "skipped" in result.stdout
+
+
+@pytest.mark.skipif(
+    os.environ.get("OPENPLANNER_SECRET_STORE_SMOKE") != "1" or not shutil.which("docker"),
+    reason="set OPENPLANNER_SECRET_STORE_SMOKE=1 with Docker running to start the real store",
+)
+def test_the_store_comes_up_and_every_identity_does_only_its_own_work() -> None:
+    result = subprocess.run(  # noqa: S603
+        ["/bin/sh", str(SMOKE)], capture_output=True, text=True, check=False, timeout=900
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "skipped" not in result.stdout
+    assert "all checks passed" in result.stdout
+
+
+def test_no_installer_or_production_file_turns_the_test_store_on() -> None:
+    for path in ("scripts/install.sh", "deploy/helm/openplanner/values.yaml"):
+        assert PROFILE not in (REPO / path).read_text(), path

@@ -121,6 +121,8 @@ container is down (ADR 0125 step 2; runbook, *Fixed addresses on the host*).
   `172.31.240.0/28` (the network `edge`) and `172.31.240.16/28` (`idp-store`, between the
   bundled identity provider and its database), and `fdf2:d3f5:96ab::/64` for `edge`'s IPv6. A
   Docker network or VPN route of the host that holds one of them stops `docker compose up`.
+  The test store of ADR 0134 (profile `secret-store`, never in production) takes a third one,
+  `172.31.240.32/28`, only where it runs.
 
 Everything else the script installs or brings up to date:
 

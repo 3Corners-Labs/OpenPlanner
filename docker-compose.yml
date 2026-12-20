@@ -282,6 +282,94 @@ services:
       - no-new-privileges:true
     logging: *logging
 
+  # A secret store of our own for tests (ADR 0134 step 2b, ADR 0133 step 2b; deploy/secret-store/
+  # README.md): `docker compose --profile secret-store up -d`, or scripts/secret-store-test.sh.
+  # OpenBao (MPL-2.0) is a separate service, never part of the production shape and never a
+  # dependency of the application. The application reaches it only with
+  # deploy/secret-store/compose.app.yml, which adds the network and the two token volumes to web
+  # and worker. Three steps in order: the certificate and the seal key, the store, the seed.
+  secret-store-tls:
+    # The application's own image: it has `cryptography`, the OpenBao image has no `openssl`.
+    build: .
+    image: ${OPENPLANNER_IMAGE:-openplanner:local}
+    profiles: [secret-store]
+    # Root only to own the empty volumes it writes; no capability, nothing else.
+    user: "0:0"
+    command: ["python", "-I", "/make/secret_store_tls.py", "/out/store", "/out/files"]
+    volumes:
+      - ./scripts/secret_store_tls.py:/make/secret_store_tls.py:ro
+      - secret-store-tls:/out/store
+      - secret-store-files:/out/files
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+    logging: *logging
+
+  secret-store:
+    image: ghcr.io/openbao/openbao:2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
+    profiles: [secret-store]
+    # A fixed address on its own network, where the seed step and the application reach it: never
+    # the name `secret-store` (ADR 0125 step 2). The certificate names this address.
+    networks:
+      secret-store:
+        ipv4_address: 172.31.240.34
+    command: ["bao", "server", "-config=/openbao/config/openbao.hcl"]
+    depends_on:
+      secret-store-tls:
+        condition: service_completed_successfully
+    volumes:
+      - ./deploy/secret-store/openbao.hcl:/openbao/config/openbao.hcl:ro
+      - secret-store-tls:/openbao/tls:ro
+      - secret-store-data:/openbao/file
+    # The host's loopback only: the smoke test and a person with a browser-free `bao` read it here.
+    ports:
+      - "127.0.0.1:${SECRET_STORE_PORT:-8200}:8200"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    logging: *logging
+
+  secret-store-seed:
+    image: ghcr.io/openbao/openbao:2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
+    profiles: [secret-store]
+    networks:
+      secret-store:
+    entrypoint: ["/bin/sh", "/seed/seed.sh"]
+    command: []
+    depends_on:
+      - secret-store
+    environment:
+      BAO_ADDR: https://172.31.240.34:8200
+      BAO_CACERT: /run/secret-store/secret-store-ca.pem
+    # Root, to write the token files with their modes into the volumes (and nothing else).
+    user: "0:0"
+    volumes:
+      - ./scripts/secret-store-seed.sh:/seed/seed.sh:ro
+      - ./deploy/secret-store/policies:/policies:ro
+      # Read by the application (secret-store-token, secret-store-ca.pem); the directory of
+      # SECRET_STORE_FILES_DIR (ADR 0134 point 4).
+      - secret-store-files:/run/secret-store
+      # The application's key token (ADR 0133 point 5): outside that directory on purpose.
+      - secret-store-key-files:/run/key-service
+      # The root token and the operator's tokens: never mounted into web or worker.
+      - secret-store-admin:/admin
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+    logging: *logging
+
 networks:
   # Between the TLS proxy and web. Fixed so web can trust exactly the proxy's address.
   # Dual-stack, so a visitor over IPv6 keeps their address: Docker forwards ports 80 and 443 to
@@ -312,6 +400,14 @@ networks:
       config:
         - subnet: 172.31.240.16/28
           ip_range: 172.31.240.24/29
+  # The test store of ADR 0134 step 2b (profile `secret-store`) and the application that reads it
+  # (deploy/secret-store/compose.app.yml). Fixed address below .40: the store .34; dynamic ones
+  # come from the upper half. Not internal, so the store's port can be published on the loopback.
+  secret-store:
+    ipam:
+      config:
+        - subnet: 172.31.240.32/28
+          ip_range: 172.31.240.40/29
 
 volumes:
   data:
@@ -320,3 +416,8 @@ volumes:
   internal-ca:
   idp-data:
   idp-db-data:
+  secret-store-tls:
+  secret-store-data:
+  secret-store-files:
+  secret-store-key-files:
+  secret-store-admin:
