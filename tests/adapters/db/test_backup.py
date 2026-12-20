@@ -272,14 +272,49 @@ def test_the_status_survives_a_file_pruned_between_listing_and_reading(
     assert found.count == 1
 
 
+def test_a_backup_rewritten_during_the_sweep_is_not_pruned(
+    database: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    directory = tmp_path / "backups"
+    db_copy = backup_database(database, directory, "same")
+    dump = backup_provider_dump(directory, "same", DUMP)
+    real = backup_module._newest
+    calls: list[int] = []
+
+    def stale_at_first_look(files: list[Path]) -> float:
+        calls.append(1)
+        return 0.0 if len(calls) == 1 else real(files)  # the writer refreshed it after that
+
+    monkeypatch.setattr(backup_module, "_newest", stale_at_first_look)
+
+    assert prune_backups(directory, NOW) == 0
+    assert db_copy.exists()
+    assert dump.exists()
+
+
+def test_the_age_of_a_backup_is_that_of_its_newest_file(database: Path, tmp_path: Path) -> None:
+    directory = tmp_path / "backups"
+    db_copy = backup_database(database, directory, "request-7")
+    dump = backup_provider_dump(directory, "request-7", DUMP)
+    old = (NOW - timedelta(days=40)).timestamp()
+    os.utime(db_copy, (old, old))
+    os.utime(dump, (NOW.timestamp(), NOW.timestamp()))
+
+    found = oldest_backup(directory)
+
+    assert found is not None
+    assert found.oldest_since == NOW
+
+
 def test_a_database_and_its_provider_dump_count_as_one_backup(
     database: Path, tmp_path: Path
 ) -> None:
     directory = tmp_path / "backups"
-    backup_database(database, directory, "request-7")
+    db_copy = backup_database(database, directory, "request-7")
     dump = backup_provider_dump(directory, "request-7", DUMP)
     written = NOW - timedelta(hours=30)
-    os.utime(dump, (written.timestamp(), written.timestamp()))
+    for path in (db_copy, dump):
+        os.utime(path, (written.timestamp(), written.timestamp()))
 
     found = oldest_backup(directory)
 

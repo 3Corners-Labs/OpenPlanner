@@ -164,6 +164,8 @@ def prune_backups(directory: Path, now: datetime) -> int:
     stale.extend([leftover] for leftover in _leftovers(directory) if _newest([leftover]) < cutoff)
     deleted = 0
     for files in stale:
+        if _newest(files) >= cutoff:  # rewritten since the sweep began: it is a new backup
+            continue
         for backup in files:
             try:
                 backup.unlink()
@@ -204,5 +206,7 @@ def oldest_backup(directory: Path) -> BackupAge | None:
     times = _mtimes(_files(directory))  # a pruner may delete files between listing and reading
     if not times:
         return None
-    names = {_name_of(f) for f in times}
-    return BackupAge(len(names), datetime.fromtimestamp(min(times.values()), tz=UTC))
+    newest: dict[str, float] = {}  # a backup is as old as its newest file, as in prune_backups
+    for path, written in times.items():
+        newest[_name_of(path)] = max(written, newest.get(_name_of(path), 0.0))
+    return BackupAge(len(newest), datetime.fromtimestamp(min(newest.values()), tz=UTC))

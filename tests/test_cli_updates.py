@@ -3,6 +3,7 @@ and restore."""
 
 import io
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -226,3 +227,32 @@ def test_main_says_whether_the_dump_could_not_be_written_or_read(
     monkeypatch.setattr("app.cli._restore_idp", full_disk)
     assert main(["restore-idp", "request-4"]) == 1
     assert "cannot be read (No space left on device)" in capsys.readouterr().err
+
+
+class _Broken:
+    """A standard stream that fails on the side the test names."""
+
+    def read(self) -> bytes:
+        raise OSError(5, "Input/output error")
+
+    def write(self, _: bytes) -> int:
+        raise OSError(32, "Broken pipe")
+
+    def flush(self) -> None:
+        return None
+
+
+def test_main_names_the_side_of_the_transfer_that_failed(
+    configured: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", configured.database_url)
+    monkeypatch.setattr("sys.stdin", SimpleNamespace(buffer=_Broken()))
+    assert main(["backup-idp", "request-5"]) == 1
+    assert "cannot be read (Input/output error)" in capsys.readouterr().err
+
+    monkeypatch.setattr("app.cli._restore_idp", lambda *_: DUMP)
+    monkeypatch.setattr("sys.stdout", SimpleNamespace(flush=lambda: None, buffer=_Broken()))
+    assert main(["restore-idp", "request-5"]) == 1
+    assert "cannot be written (Broken pipe)" in capsys.readouterr().err

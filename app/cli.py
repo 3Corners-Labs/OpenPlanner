@@ -1040,12 +1040,17 @@ def _provider_dump(settings: Settings, args: argparse.Namespace) -> int:
     A dump that is cut short, a missing one or a bad name is a refusal on standard error and
     exit code 1, never a trace: the updater reads the code, and the names are the updater's own.
     """
+    verb = "read"  # what was being done when an OSError came: reading or writing, either side
     try:
         if args.command == "backup-idp":
-            sys.stdout.write(_backup_idp(settings, args.name, sys.stdin.buffer.read()))
+            dump = sys.stdin.buffer.read()
+            verb = "written"
+            sys.stdout.write(_backup_idp(settings, args.name, dump))
         else:
+            dump = _restore_idp(settings, args.name)
+            verb = "written"
             sys.stdout.flush()
-            sys.stdout.buffer.write(_restore_idp(settings, args.name))
+            sys.stdout.buffer.write(dump)
             sys.stdout.buffer.flush()
     except FileNotFoundError:
         sys.stderr.write("no provider dump with that name\n")
@@ -1054,7 +1059,6 @@ def _provider_dump(settings: Settings, args: argparse.Namespace) -> int:
         sys.stderr.write(f"refused: {error}\n")
         return 1
     except OSError as error:  # say which way it failed, without the path
-        verb = "written" if args.command == "backup-idp" else "read"
         sys.stderr.write(f"refused: the dump cannot be {verb} ({error.strerror})\n")
         return 1
     return 0
