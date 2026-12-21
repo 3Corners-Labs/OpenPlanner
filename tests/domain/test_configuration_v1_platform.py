@@ -901,7 +901,7 @@ def test_a_language_an_organisation_uses_as_its_default_is_neither_switched_off_
     off = {"platform": {"languages": [{"code": "de", "autonym": "Deutsch", "enabled": False}]}}
     removed = {"platform": {"languages": [{"code": "de", "action": "delete"}]}}
     freed = {
-        "platform": {"languages": [{"code": "de", "action": "delete"}]},
+        "platform": {"languages": [{"code": "de", "autonym": "Deutsch", "enabled": False}]},
         "organisations": [{"slug": "acme", "default_locale": "nl"}],
     }
 
