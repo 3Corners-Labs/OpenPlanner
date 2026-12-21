@@ -156,6 +156,7 @@ from app.adapters.outbound import (
     OutboundRefusedError,
     Resolver,
     guarded_request,
+    provider_client,
     system_resolver,
 )
 from app.adapters.registrations import (
@@ -390,7 +391,9 @@ async def _service_app(
     engine = engine_for(settings)
     try:
         async with httpx.AsyncClient(timeout=15.0, transport=transport) as http:
-            integrations = build_integrations(settings, engine, http, SystemClock())
+            integrations = build_integrations(
+                settings, engine, http, SystemClock(), provider_http=http
+            )
             yield http, integrations.tokens
     finally:
         await engine.dispose()
@@ -1098,8 +1101,14 @@ async def _organisation_webhooks(
     """Run ``webhooks-list`` or ``webhooks-reset --organisation`` (``app.cli_webhooks``)."""
     engine = engine_for(settings)
     try:
-        async with httpx.AsyncClient(timeout=15.0, transport=transport) as http:
-            built = build_integrations(settings, engine, http, SystemClock())
+        async with (
+            httpx.AsyncClient(timeout=15.0, transport=transport) as http,
+            # An organisation's own hosts: through the outbound guard (ADR 0124 point 12).
+            provider_client(15.0, lab=settings.lab, transport=transport) as provider,
+        ):
+            built = build_integrations(
+                settings, engine, http, SystemClock(), provider_http=provider
+            )
             return await organisation_command(engine, built.organisation_webhooks, args)
     finally:
         await engine.dispose()
@@ -1288,7 +1297,7 @@ async def _idp_check(
         await engine.dispose()
     if provider is None:
         return f"no identity provider with key {key!r}\n", False
-    lab = settings.environment != "prod"
+    lab = settings.lab
     async with httpx.AsyncClient(timeout=15.0, transport=transport) as http:
         try:
             await guarded_request(

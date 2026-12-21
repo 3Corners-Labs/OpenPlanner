@@ -5,7 +5,7 @@ Run with ``uvicorn app.main:create_app --factory``.
 
 import asyncio
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager, suppress
+from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from datetime import timedelta
 from functools import partial
 
@@ -48,6 +48,7 @@ from app.adapters.log_senders import build_sender
 from app.adapters.log_shipping import LogShipper, LogTester, SenderFactory, ship_settings
 from app.adapters.mail_dns import DnsTxtResolver
 from app.adapters.oidc import Guard, OidcConfig, OidcIdentityProvider, claim_mapping
+from app.adapters.outbound import provider_client
 from app.adapters.proxy_log import FileProxyLog
 from app.adapters.proxy_volume import FileProxyVolume
 from app.adapters.releases import update_service
@@ -373,6 +374,9 @@ def create_app(
     clock = clock or SystemClock()
     token_key = management_token_key(settings)
     http = httpx.AsyncClient(timeout=10.0, transport=traced_transport(None))
+    # ADR 0124 point 12: the platform APIs, whose host an organisation types in the portal, are
+    # reached through the outbound guard at every use; the rest keeps the plain client.
+    provider_http = provider_client(10.0, lab=settings.lab)
     configure_clock(settings.time_format)
     configure_rate_limits(
         RateLimits.from_settings(settings),
@@ -383,12 +387,13 @@ def create_app(
     agent_api = create_agent_api() if settings.agent_api_enabled else None
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def serving(app: FastAPI) -> AsyncIterator[None]:
         set_service("web")
         configure_logging(settings.log_level, envelope=settings.event_envelope)
         warn_loose_secret_files(loose_secret_files(environment()))
         app.state.engine = engine_for(settings)
-        app.state.http = http  # ADR 0082: the Service App check runs the probes from here
+        app.state.http = http  # the plain client: the delivery test through our own address
+        app.state.provider_http = provider_http  # ADR 0082: the Service App check's probes
         # ADR 0034: committed audit events also go to stdout for the log platform.
         uow = SqlUnitOfWork(
             app.state.engine,
@@ -438,6 +443,7 @@ def create_app(
                 request_log,
                 probe_timeout=lambda: timedelta(seconds=live().integration_probe_timeout_seconds),
                 uses_page=uses_page,
+                provider_http=provider_http,
                 session_days=lambda: live().contact_center_check_session_days,
             )
             app.state.integrations = wired
@@ -630,7 +636,7 @@ def create_app(
             organisation_idps=lambda: settings.organisation_idps_enabled,
         )
         # ADR 0083 step 2: organisation identity providers, their adapters and registration.
-        lab = settings.environment != "prod"
+        lab = settings.lab
         providers = organisation_providers or OrganisationProviders(
             ProviderCredentialStore(app.state.engine, secret_box(settings)),
             http,
@@ -820,7 +826,7 @@ def create_app(
             clock,
             app.state.admin_service,
             max_origins=lambda: live().embedding_max_origins,
-            allow_local=settings.environment != "prod",
+            allow_local=settings.lab,
         )
         app.state.holiday_service = HolidayService(uow, clock, app.state.admin_service)
         app.state.skill_service = SkillService(
@@ -861,7 +867,7 @@ def create_app(
             lambda: timedelta(hours=live().diagnostic_mode_hours),
         )
         # Test emails go through exactly the senders the worker uses (ADR 0022).
-        senders = configured_senders(uow, http, live)
+        senders = configured_senders(uow, provider_http, live)
         # The sender domain check looks up the fallback sender's domain when an organisation
         # has no SMTP settings of its own (ADR 0073).
         app.state.channel_service = ChannelSettingsService(
@@ -1091,7 +1097,7 @@ def create_app(
             clock,
             app.state.admin_service,
             app.state.integration_service,
-            enabled=settings.simulator_enabled and settings.environment != "prod",
+            enabled=settings.simulator_enabled and settings.lab,
         )
         # Started last, so a failing start-up above never leaves it running.
         load_stop = asyncio.Event()
@@ -1115,8 +1121,23 @@ def create_app(
             reloader.cancel()
             with suppress(asyncio.CancelledError):
                 await reloader
-            await http.aclose()
-            await app.state.engine.dispose()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        """Run the app, and close the clients and the engine however the start or run ends."""
+
+        async def dispose_engine() -> None:
+            engine = getattr(app.state, "engine", None)
+            if engine is not None:  # a start that failed before the engine existed has none
+                await engine.dispose()
+
+        # Each close runs even when another one raises.
+        async with AsyncExitStack() as closing:
+            closing.push_async_callback(http.aclose)
+            closing.push_async_callback(provider_http.aclose)
+            closing.push_async_callback(dispose_engine)
+            async with serving(app):
+                yield
 
     # Swagger UI and ReDoc load scripts from a CDN; only the JSON spec is served.
     app = FastAPI(title="OpenPlanner", lifespan=lifespan, docs_url=None, redoc_url=None)

@@ -193,6 +193,18 @@ _TRACE_POINTS = (
         never="the URL, a query, a header, a body",
     ),
     _e(
+        "outbound.refused",
+        _OPS,
+        "warning",
+        "reason host",
+        "The outbound guard refused a request to {host}: {reason}.",
+        "A platform API host that an administrator typed in the portal failed the guard at use "
+        "(`app/adapters/outbound.py`, ADR 0124 point 12): `not_https`, `no_host`, "
+        "`credentials_in_url`, `unresolvable` or `not_public`. Nothing was sent.",
+        "Correct the API host on the organisation's connection; it must be https and public.",
+        never="the URL, a query, a header, a body",
+    ),
+    _e(
         "sql.slow",
         _OPS,
         "trace",
