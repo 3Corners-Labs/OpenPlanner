@@ -2097,7 +2097,8 @@ allow-listed key. No personal data is stored or logged.
 
 Superuser only: `GET /admin/settings/texts`, `GET` and `POST /admin/settings/texts/{locale}`,
 `POST /admin/settings/texts/{locale}/export` and `/import`, and (step 4b) `POST
-/admin/settings/texts/languages` and `.../languages/{code}/enable|disable|remove`
+/admin/settings/texts/languages` and `.../languages/{code}/enable|disable|remove`, and
+(step 4c) the `platform.languages` and `platform.texts` of a configuration document
 (`texts.global.manage`, locked to the
 superuser; recent login for changes). Storage: `global_texts` and `languages` (a code, the language's own name and an on/off flag; no
 personal data). The texts are read into the same
@@ -2120,6 +2121,9 @@ per field, and an uploaded `.po` file. No personal data is stored or logged.
 | Denial of service | Languages added without end, each read into every process at every refresh | At most `languages_max` added languages (class C, 1 to 30, default 10); each holds only the texts the superuser writes | `tests/domain/test_language_service.py::test_no_more_languages_than_the_limit` |
 | Elevation | A visitor reaches a language that is off, or an organisation writes texts in it | Negotiation, the language choice, the organisation default and the organisation text screens read only the enabled languages; a `?lang=` or cookie value for a language that is off is ignored | `tests/admin/test_global_text_routes.py::test_switching_a_language_off_serves_dutch_again_and_keeps_the_texts`, `::test_an_organisation_can_write_texts_in_a_language_that_is_on`, `tests/domain/test_language_service.py::test_a_language_an_organisation_uses_as_its_default_stays_on`; the worker and other replicas follow a switch within the 5 s re-read, and a booking that stores the language keeps its texts in mail until then |
 | Repudiation | Who changed the wording of the whole platform | Audit event with the locale and the key names (an import: the counts, a language change: its code and the number of texts), never the texts or a language's name | `tests/domain/test_global_text_service.py::test_a_saved_text_is_stored_audited_with_keys_only_and_announced`, `tests/admin/test_global_text_routes.py::test_a_change_is_audited_with_the_keys_and_never_the_text` |
+| Tampering | A configuration document writes a text or a language the screen would refuse, or a text in a language that is not there | A document is planned with the screen's own rules: `clean_global_text` against the Dutch catalogue (`RuleContext.source_texts`), `clean_code` and `clean_autonym`, a code Babel has data for, a text's language served or added by the same document; nothing is written when one part is refused | `tests/domain/test_configuration_v1_platform.py::test_a_text_the_texts_screen_would_refuse_is_refused`, `::test_a_text_needs_a_served_language_or_one_the_document_adds`, `::test_a_language_the_portal_would_refuse_is_refused` |
+| Denial of service | A document adds languages past the limit, or removes the default language of an organisation | `languages_max` is held when a document adds one; switching off or removing a language an organisation has as its default is refused (`in_use`) | `tests/domain/test_configuration_v1_platform.py::test_no_more_languages_than_the_limit_allows`, `::test_a_language_an_organisation_uses_as_its_default_is_neither_switched_off_nor_removed` |
+| Elevation | An organisation admin changes the platform's texts through the organisation's own document | The organisation document has no `platform`; the kinds ask `texts.global.manage` (superuser) on every change, and the apply route needs a recent login | `tests/domain/test_configuration_v1_platform.py::test_a_language_and_its_texts_come_in_one_document_with_the_texts_permission` |
 
 ## Flow: secrets of class C and taking values over (ADR 0042 step 6, §12)
 

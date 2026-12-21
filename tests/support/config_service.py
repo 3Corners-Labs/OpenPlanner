@@ -20,6 +20,7 @@ from app.domain.configuration_changes import RuleContext
 from app.domain.configuration_document import Scope
 from app.domain.configuration_document_service import Actor, ConfigurationDocumentService
 from tests.fakes.clock import FixedClock
+from tests.support.catalogue import SOURCE_TEXTS
 
 NOW = datetime(2026, 11, 8, 12, 0, tzinfo=UTC)
 CLOCK = NOW + timedelta(days=1)
@@ -40,7 +41,7 @@ def service(engine: AsyncEngine, key: bytes = b"a") -> ConfigurationDocumentServ
         PassphraseSealing(),
         installation="test",
         app_version="0.0.0",
-        context=lambda: RuleContext(),
+        context=lambda: RuleContext(source_texts=SOURCE_TEXTS),
         locked=lambda: frozenset(),
         max_bytes=lambda: 8 * 1024 * 1024,
         max_changes=lambda: 500,

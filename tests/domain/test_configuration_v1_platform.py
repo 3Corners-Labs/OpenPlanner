@@ -54,7 +54,11 @@ ORGANISATION = Kind(
     key=("slug",),
     permission=Permission.ORGANISATION_MANAGE,
     anchor=Anchor.ORGANISATION,
-    fields=(text("slug", required=True), strings("holiday_calendars")),
+    fields=(
+        text("slug", required=True),
+        strings("holiday_calendars"),
+        text("default_locale", default="nl"),
+    ),
     collections=(
         Collection("groups", GROUP, Shape.ENTITIES),
         Collection("identity_providers", PROVIDER, Shape.ENTITIES),
@@ -702,6 +706,8 @@ def test_every_platform_table_is_covered_and_no_column_is_left_over() -> None:
         "role",
         "holiday_calendar",
         "holiday",
+        "platform_language",
+        "platform_text",
     } <= names
     assert Format(
         "x", Kind("r", collections=(Collection("platform", PLATFORM, Shape.SINGLE),))
@@ -714,6 +720,8 @@ def test_every_platform_table_is_covered_and_no_column_is_left_over() -> None:
         "roles",
         "holiday_calendars",
         "holidays",
+        "languages",
+        "global_texts",
     }
     assert (
         uncovered_columns(
@@ -733,3 +741,213 @@ def test_a_day_longer_than_a_date_is_refused_when_the_document_is_read() -> None
 
     with pytest.raises(DomainError):
         parse(data)
+
+
+# --- languages and the platform's texts (ADR 0004 step 4c) -------------------------------
+
+DUTCH = {
+    "booking.form.email.label": "E-mailadres",
+    "booking.confirm.title": "Welkom {name}",
+}
+TEXTS = "platform.texts"
+
+
+def language_context(**settings: object) -> RuleContext:
+    return RuleContext(
+        source_texts=DUTCH,
+        settings=settings,
+        language_name=lambda code: {"de": "German", "fr": "French"}.get(code),
+    )
+
+
+def language(code: str, autonym: str, *, enabled: bool = False) -> Entity:
+    return entity("platform_language", (code,), {"autonym": autonym, "enabled": enabled})
+
+
+def stored_text(locale: str, key: str, text_value: str) -> Entity:
+    return entity("platform_text", (locale, key), {"text": text_value})
+
+
+def test_a_language_and_its_texts_come_in_one_document_with_the_texts_permission() -> None:
+    recorder = Recorder()
+    data = {
+        "platform": {
+            "languages": [{"code": "de", "autonym": "Deutsch", "enabled": True}],
+            "texts": {"de": {"booking.form.email.label": "E-Mail-Adresse"}},
+        }
+    }
+
+    result = plan(data, context=language_context(), may_change=recorder)
+
+    assert result.ok
+    assert [(c.kind, c.address) for c in result.changes] == [
+        ("platform_language", ("de",)),
+        ("platform_text", ("de", "booking.form.email.label")),
+    ]
+    assert {p for p, _ in recorder.asked} == {Permission.TEXTS_GLOBAL_MANAGE}
+    assert to_json(parse(data))["platform"] == data["platform"]
+
+
+def test_a_text_is_cleaned_like_the_texts_screen_cleans_it() -> None:
+    data = {"platform": {"texts": {"nl": {"booking.confirm.title": "  Hallo {name} "}}}}
+
+    result = plan(data, context=language_context())
+
+    assert [c.values["text"] for c in result.changes] == ["Hallo {name}"]
+
+
+@pytest.mark.parametrize(
+    ("key", "text_value", "field"),
+    [
+        ("not.a.key", "x", "key"),
+        ("booking.confirm.title", "Welkom", "booking.confirm.title"),
+        ("booking.confirm.title", "Welkom {naam}", "booking.confirm.title"),
+        ("booking.form.email.label", "a\nb", "booking.form.email.label"),
+    ],
+)
+def test_a_text_the_texts_screen_would_refuse_is_refused(
+    key: str, text_value: str, field: str
+) -> None:
+    result = plan({"platform": {"texts": {"nl": {key: text_value}}}}, context=language_context())
+
+    assert [(r.code, r.field) for r in result.refusals][0] == (
+        ErrorCode.INVALID_CONFIGURATION,
+        field,
+    )
+
+
+def test_a_text_needs_a_served_language_or_one_the_document_adds() -> None:
+    text_data = {"de": {"booking.form.email.label": "E-Mail"}}
+    state = current(platform(languages=(language("fr", "Français"),)))
+
+    unknown = plan({"platform": {"texts": text_data}}, context=language_context())
+    added = plan(
+        {"platform": {"texts": text_data, "languages": [{"code": "de", "autonym": "Deutsch"}]}},
+        context=language_context(),
+    )
+    switched_off = plan(
+        {"platform": {"texts": {"fr": {"booking.form.email.label": "Courriel"}}}},
+        state,
+        context=language_context(),
+    )
+
+    assert refusals(unknown) == [
+        ("platform.texts[de][booking.form.email.label]", ErrorCode.INVALID_CONFIGURATION, "locale")
+    ]
+    assert added.ok
+    assert switched_off.ok
+
+
+@pytest.mark.parametrize(
+    ("code", "autonym", "field"),
+    [
+        ("nl", "Nederlands", "code"),
+        ("en", "English", "code"),
+        ("Deutsch", "Deutsch", "code"),
+        ("xx", "Xx", "code"),
+        ("de", "", "autonym"),
+        ("de", "Deu{tsch}", "autonym"),
+        ("de", "Deutsch\nzwei", "autonym"),
+    ],
+)
+def test_a_language_the_portal_would_refuse_is_refused(code: str, autonym: str, field: str) -> None:
+    result = plan(
+        {"platform": {"languages": [{"code": code, "autonym": autonym}]}},
+        context=language_context(),
+    )
+
+    assert result.refusals
+    assert (result.refusals[0].code, result.refusals[0].field) == (
+        ErrorCode.INVALID_CONFIGURATION,
+        field,
+    )
+
+
+def test_a_language_is_trimmed_and_added_switched_off_unless_the_document_says_otherwise() -> None:
+    result = plan(
+        {"platform": {"languages": [{"code": "de", "autonym": "  Deutsch "}]}},
+        context=language_context(),
+    )
+
+    assert [(c.values["autonym"], c.values["enabled"]) for c in result.changes] == [
+        ("Deutsch", False)
+    ]
+
+
+def test_no_more_languages_than_the_limit_allows() -> None:
+    state = current(platform(languages=(language("fr", "Français"),)))
+    data = {"platform": {"languages": [{"code": "de", "autonym": "Deutsch"}]}}
+
+    full = plan(data, state, context=language_context(languages_max=1))
+    room = plan(data, state, context=language_context(languages_max=2))
+    restated = plan(
+        {"platform": {"languages": [{"code": "fr", "autonym": "Français"}]}},
+        state,
+        context=language_context(languages_max=1),
+    )
+
+    assert refusals(full) == [("platform.languages", ErrorCode.INVALID_CONFIGURATION, "limit")]
+    assert room.ok
+    assert restated.ok
+
+
+def test_a_language_an_organisation_uses_as_its_default_is_neither_switched_off_nor_removed() -> (
+    None
+):
+    state = current(
+        platform(languages=(language("de", "Deutsch", enabled=True),)),
+        (entity("organisation", ("acme",), {"default_locale": "de"}),),
+    )
+    off = {"platform": {"languages": [{"code": "de", "autonym": "Deutsch", "enabled": False}]}}
+    removed = {"platform": {"languages": [{"code": "de", "action": "delete"}]}}
+    freed = {
+        "platform": {"languages": [{"code": "de", "action": "delete"}]},
+        "organisations": [{"slug": "acme", "default_locale": "nl"}],
+    }
+
+    assert refusals(plan(off, state, context=language_context())) == [
+        ("platform.languages[de]", ErrorCode.INVALID_CONFIGURATION, "in_use")
+    ]
+    assert refusals(plan(removed, state, context=language_context())) == [
+        ("platform.languages[de]", ErrorCode.INVALID_CONFIGURATION, "in_use")
+    ]
+    assert plan(freed, state, context=language_context()).ok
+
+
+def test_a_language_nobody_uses_may_be_switched_off_and_removed_in_one_document() -> None:
+    state = current(
+        platform(
+            languages=(language("de", "Deutsch", enabled=True),),
+            texts=(stored_text("de", "booking.form.email.label", "E-Mail"),),
+        )
+    )
+
+    result = plan(
+        {"platform": {"languages": [{"code": "de", "action": "delete"}]}},
+        state,
+        context=language_context(),
+    )
+
+    assert result.ok
+    assert [(c.kind, c.action) for c in result.changes][0] == (
+        "platform_language",
+        ChangeAction.DELETE,
+    )
+
+
+def test_the_installation_the_rules_run_in_decides_which_texts_it_knows() -> None:
+    without = plan({"platform": {"texts": {"nl": {"booking.form.email.label": "x"}}}})
+
+    assert [(r.code, r.field) for r in without.refusals] == [
+        (ErrorCode.INVALID_CONFIGURATION, "key")
+    ]
+
+
+def test_the_languages_and_texts_tables_are_covered_and_no_column_is_left_over() -> None:
+    kinds = {k.name: k for k in Format("x", ROOT).kinds()}
+
+    assert {"platform_language", "platform_text"} <= kinds.keys()
+    assert kinds["platform_language"].tables == {"languages"}
+    assert kinds["platform_text"].tables == {"global_texts"}
+    assert uncovered_columns([kinds["platform_language"], kinds["platform_text"]]) == {}
+    assert {c.name for c in PLATFORM.collections} >= {"languages", "texts"}

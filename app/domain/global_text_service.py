@@ -252,7 +252,11 @@ class GlobalTextService:
         for key, text in texts.items():
             if key not in source:
                 raise DomainError(ErrorCode.INVALID_CONFIGURATION, key)
-            cleaned = None if text is None or not text.strip() else _clean(key, text, source[key])
+            cleaned = (
+                None
+                if text is None or not text.strip()
+                else clean_global_text(key, text, source[key])
+            )
             wanted[key] = None if cleaned is None or cleaned == shipped.get(key) else cleaned
         return wanted
 
@@ -301,7 +305,7 @@ def _import_detail(locale: str, stored: list[str], removed: list[str]) -> str:
     return f"texts.{locale}:import,changed:{len(stored)},removed:{len(removed)}"
 
 
-def _clean(key: str, text: str, source: str) -> str:
+def clean_global_text(key: str, text: str, source: str) -> str:
     """Return the trimmed ``text`` of ``key`` if it may replace the Dutch ``source``.
 
     The rules of every text (``check_text``, ADR 0004 §8) with the placeholders of ``source``,

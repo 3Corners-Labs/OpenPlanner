@@ -1,6 +1,6 @@
 # 0004. Internationalisation as a self-contained module
 
-Status: accepted (2026-10-23). Supersedes the `*_nl` / `*_en` columns in HANDOVER §3. Partly built, checked on 2026-12-20: the module, catalogues, negotiation, organisation overrides (ADR 0074), the global override layer and `.po` export and import for the shipped languages (step 4a) run; adding and enabling languages in the portal (step 4b) is built; the platform's texts in the configuration package (step 4c) are not (`docs/adr-status.md`).
+Status: accepted (2026-10-23). Supersedes the `*_nl` / `*_en` columns in HANDOVER §3. Partly built, checked on 2026-12-21: the module, catalogues, negotiation, organisation overrides (ADR 0074), the global override layer and `.po` export and import for the shipped languages (step 4a) run; adding and enabling languages in the portal (step 4b) and the platform's texts and languages in the configuration package (step 4c) are built; the widget text endpoint of §5 is not (`docs/adr-status.md`).
 Note (2026-11-01 review): the §4 lookup chain as built is ADR 0074 §4 (group text →
 organisation override → catalogue); the global layer was built in step 4a (2026-12-20), so
 the chain is now complete as written in §4. §9's revision counter is replaced by the
@@ -117,7 +117,7 @@ without a restart.
 | 3 | Organisation overrides: store, cached source, editor (§4 step 1, §7 org_admin, §9) | #168 | merged |
 | 4a | Global (superuser) overrides and `.po` export and import for the shipped languages (§4 step 2, §7); migration 0128; also the open step 2 of ADR 0074 (product owner, 2026-12-19); the revision counter is replaced by the 5 s re-read of ADR 0074 §5 | #1017 | merged |
 | 4b | Add and enable languages in the portal: table `languages` (migration 0132), a dynamic list of served languages, the switcher label from the language's own name (§7 first bullet) | #1088 | merged |
-| 4c | The platform's texts in the configuration package (ADR 0099): a kind under `platform` with a texts map; until then `global_texts` is listed as state and only the `.po` export moves them | | follow-up |
+| 4c | The platform's texts and languages in the configuration package (ADR 0099): the kinds `platform_language` and `platform_text` under `platform`, so `global_texts` and `languages` are configuration tables and a document carries them | PR | merged |
 
 ## Built in step 4a
 
@@ -136,7 +136,7 @@ without a restart.
   comment; import takes the translated lines of one language, refuses plural entries, a file
   that is no gettext file and any invalid line, and names the first key that failed. The audit
   event of a save names the keys and the one of an import the counts, never a text.
-- **Limits of this step:** the configuration package does not carry the texts yet (step 4c); the languages are the shipped `nl` and `en`; adding one is step 4b.
+- **Limits of this step:** the languages are the shipped `nl` and `en`; adding one is step 4b, and the configuration package carries the texts since step 4c.
   The widget's `lang` attribute and the contact-language fields stay `nl` or `en` and fall
   back for any other language; the endpoint `/api/v1/i18n/{locale}` of §5 does not exist
   (the widget bundles its texts).
@@ -174,8 +174,7 @@ without a restart.
 - **Limits of this step:** the fixed `nl`/`en` fields stay (the contact details labels, the closure
   notices, the image alternative texts, the form-field and routing labels, the widget's `lang`
   attribute, ADR 0055, 0081, 0084): for any other language they show Dutch. The languages
-  themselves are not in the configuration package yet (step 4c); `languages` is listed as state
-  next to `global_texts` until then. A participant's `lang` cookie for a language that is later
+  themselves are in the configuration package since step 4c. A participant's `lang` cookie for a language that is later
   switched off is ignored and Dutch is served. Switching off reaches the worker and other
   replicas within the 5 s re-read of §9, and a booking that already stores that language still
   gets its global texts in the mail the worker builds. An added language is not in the
@@ -184,6 +183,38 @@ without a restart.
   compared. Nothing sets `dir` for a right-to-left language, so adding one is an accessibility
   gap the superuser must judge; a region code such as `en-gb` is its own language and falls back
   to Dutch, not to `en`.
+
+## Built in step 4c
+
+- **Where:** the `platform` object of the configuration document (ADR 0099 point 3) gets two
+  collections: `languages` (an array of objects with `code`, `autonym` and `enabled`) and `texts`
+  (a map from language to key to text, like an organisation's own texts). Both are changed with
+  `texts.global.manage` (superuser, recent login, as the Texts screen), so an organisation
+  document, which has no `platform`, never carries them. No migration, no new setting and
+  no new screen: the tables `global_texts` and `languages` moved from the state tables to
+  the configuration tables of `app/domain/configuration_tables.py`.
+- **Rules are the screen's own.** A text keeps exactly the placeholders of the Dutch text of its
+  key and is held to the rules of §8 (`clean_global_text`, the function `GlobalTextService`
+  uses); a key off the Dutch catalogue is refused. A language is refused for a code the
+  platform has no data for, for `nl` or `en` (shipped, never a row) and for a name that is not
+  one plain line; the number of languages is held to `languages_max` when a document adds one.
+- **A document may add a language and write its texts in one go**: a text's language is
+  checked against the served ones and the languages the document leaves, so no second
+  apply is needed. An organisation's default language, in contrast, must already be served when
+  the document names it (the rule of the organisation kind, unchanged).
+- **Switching off or removing** a language an organisation has as its default is refused
+  (`in_use`, as the screen); a document may switch off and remove a language in one apply, and a
+  removed language takes its texts along, as the screen's delete does.
+- **Export and apply** read and write the same rows as the Texts screen: an exported
+  installation applies to an empty one and exports the same (`tests/adapters/db/test_configuration_document.py`).
+  The rules get the Dutch catalogue and the language data through `RuleContext`
+  (`source_texts`, `language_name`), filled by `rule_context`; the host commands know the
+  same catalogue. A change of texts by document reaches the other processes within the 5 s
+  re-read of §9.
+- **Limits of this step:** the document carries a text only as the text itself; a text equal to
+  the shipped one is stored as written and not folded away as the screen does on save. The
+  host commands, which run without the portal's languages, treat an added language as served
+  only when the document itself holds it.
 
 ## Settings
 

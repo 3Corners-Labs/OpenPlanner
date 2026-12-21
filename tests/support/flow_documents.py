@@ -21,6 +21,7 @@ from app.domain.configuration_v1 import FORMATS
 from app.domain.configuration_values import Value
 from app.domain.contact_center import ProviderDescriptor
 from app.domain.errors import ErrorCode
+from tests.support.catalogue import SOURCE_TEXTS
 from tests.support.config_roundtrip import document_of
 from tests.support.configuration import allow
 
@@ -244,7 +245,9 @@ def plan(
         current,
         usage=usage or Usage(),
         may_change=may_change,
-        context=RuleContext(now=CLOCK, contact_centers=contact_centers or {}),
+        context=RuleContext(
+            now=CLOCK, contact_centers=contact_centers or {}, source_texts=SOURCE_TEXTS
+        ),
         settings_version=1,
     )
 

@@ -22,6 +22,7 @@ from app.adapters.db.models import (
     ApiClientGroupRow,
     ApiClientRow,
     FlowRevisionRow,
+    GlobalTextRow,
     GroupContactsRow,
     GroupFormFieldRow,
     GroupHolidayCalendarRow,
@@ -30,6 +31,7 @@ from app.adapters.db.models import (
     GroupTextRow,
     HolidayCalendarRow,
     HolidayRow,
+    LanguageRow,
     OrganisationRow,
     ReminderRuleRow,
     ScheduleOverrideRow,
@@ -43,6 +45,7 @@ from app.domain.configuration_plan import Plan, plan_document
 from app.domain.configuration_tree import Entity
 from app.domain.configuration_v1 import FORMATS, V1
 from app.domain.configuration_values import Value
+from tests.support.catalogue import SOURCE_TEXTS
 from tests.support.config_changes import planned
 from tests.support.configuration import allow
 from tests.support.configuration_parts import opened
@@ -66,6 +69,9 @@ async def seed(engine: AsyncEngine) -> None:
         session.add(calendar)
         await session.flush()
         session.add(HolidayRow(calendar_id=calendar.id, day=CHRISTMAS, name="Kerst"))
+        # ADR 0004 step 4c: a language the superuser added, switched off, with a text of its own
+        session.add(LanguageRow(code="de", autonym="Deutsch", enabled=False))
+        session.add(GlobalTextRow(locale="de", key="booking.flow.label", text="Ablauf"))
         helpdesk = GroupRow(
             organisation_id=organisation.id,
             name="Helpdesk",
@@ -211,7 +217,7 @@ async def apply_document(
             await installation(session),
             usage=usage or Usage(),
             may_change=allow,
-            context=RuleContext(now=NOW),
+            context=RuleContext(now=NOW, source_texts=SOURCE_TEXTS),
             settings_version=1,
         )
         if plan.ok and not whole_apply:

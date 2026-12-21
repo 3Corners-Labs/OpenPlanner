@@ -11,9 +11,11 @@ from app.adapters.crypto import SecretBox
 from app.adapters.db.config_platform import WRITERS, read_platform
 from app.adapters.db.models import (
     ApiSettingsRow,
+    GlobalTextRow,
     HolidayCalendarRow,
     HolidayRow,
     IntegrationCredentialRow,
+    LanguageRow,
     LogDestinationRow,
     LogDestinationStatusRow,
     PlatformSettingRow,
@@ -642,3 +644,101 @@ async def retired(engine: AsyncEngine) -> list[str]:
     async with AsyncSession(engine) as session:
         rows = await session.scalars(select(RetiredLoginSuffixRow.suffix))
         return sorted(rows)
+
+
+# --- languages and the platform's texts (ADR 0004 step 4c) -------------------------------
+
+
+async def test_languages_and_texts_are_written_read_and_removed_together(
+    engine: AsyncEngine,
+) -> None:
+    de = ("de",)
+    await apply(
+        engine,
+        BOX,
+        change(
+            "platform_language",
+            de,
+            ChangeAction.CREATE,
+            {"autonym": "Deutsch", "enabled": False},
+        ),
+        change(
+            "platform_text",
+            ("de", "booking.form.email.label"),
+            ChangeAction.CREATE,
+            {"text": "E-Mail"},
+        ),
+        change(
+            "platform_text",
+            ("nl", "booking.form.email.label"),
+            ChangeAction.CREATE,
+            {"text": "Mailadres"},
+        ),
+    )
+
+    platform = await read(engine)
+
+    language = children(platform, "languages")[de]
+    assert language.fields == {"autonym": "Deutsch", "enabled": False}
+    assert {k: e.fields["text"] for k, e in children(platform, "texts").items()} == {
+        ("de", "booking.form.email.label"): "E-Mail",
+        ("nl", "booking.form.email.label"): "Mailadres",
+    }
+
+    await apply(
+        engine,
+        BOX,
+        change("platform_language", de, ChangeAction.UPDATE, {"enabled": True}, ("enabled",)),
+        change(
+            "platform_text",
+            ("de", "booking.form.email.label"),
+            ChangeAction.UPDATE,
+            {"text": "E-Mail-Adresse"},
+            ("text",),
+        ),
+    )
+    platform = await read(engine)
+    assert children(platform, "languages")[de].fields == {"autonym": "Deutsch", "enabled": True}
+    assert children(platform, "texts")[("de", "booking.form.email.label")].fields["text"] == (
+        "E-Mail-Adresse"
+    )
+
+    await apply(engine, BOX, change("platform_language", de, ChangeAction.DELETE))
+
+    platform = await read(engine)
+    assert children(platform, "languages") == {}
+    assert list(children(platform, "texts")) == [("nl", "booking.form.email.label")]
+
+
+async def test_deleting_a_text_twice_or_a_language_that_is_gone_changes_nothing(
+    engine: AsyncEngine,
+) -> None:
+    text_change = change("platform_text", ("nl", "booking.form.email.label"), ChangeAction.DELETE)
+    language_change = change("platform_language", ("de",), ChangeAction.DELETE)
+
+    await apply(engine, BOX, text_change, language_change)
+    await apply(engine, BOX, text_change, language_change)
+
+    platform = await read(engine)
+    assert children(platform, "languages") == {}
+    assert children(platform, "texts") == {}
+
+
+async def test_the_writer_stores_what_the_screen_stores(engine: AsyncEngine) -> None:
+    await apply(
+        engine,
+        BOX,
+        change("platform_language", ("de",), ChangeAction.CREATE, {"autonym": "Deutsch"}),
+        change(
+            "platform_text", ("de", "booking.form.email.label"), ChangeAction.CREATE, {"text": "E"}
+        ),
+    )
+
+    async with AsyncSession(engine) as session:
+        language = await session.get(LanguageRow, "de")
+        stored = await session.get(GlobalTextRow, ("de", "booking.form.email.label"))
+
+    assert language is not None
+    assert (language.autonym, language.enabled) == ("Deutsch", False)
+    assert stored is not None
+    assert stored.text == "E"

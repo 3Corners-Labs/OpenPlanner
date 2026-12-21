@@ -80,3 +80,16 @@ opslaan**.
 Voor een wijziging is een recente aanmelding nodig. Elke wijziging staat in het auditlog met de
 taal en de namen van de gewijzigde teksten, niet met de teksten zelf. Zet geen persoonsgegevens
 in een tekst: alle deelnemers zien dezelfde tekst.
+
+## In het configuratiedocument
+
+De talen die u hebt toegevoegd en de eigen teksten van het platform zijn onderdeel van het
+configuratiedocument (**Geavanceerde instellingen → Configuratiepakket**), onder `platform`:
+`languages` noemt elke taal met haar code, haar naam in die taal zelf en of ze aan staat, en
+`texts` bevat de teksten per taal en sleutel. Dezelfde regels als op dit scherm gelden: een tekst
+houdt de plaatsaanduidingen van de Nederlandse tekst, een taal heeft een code waarvoor het
+platform gegevens heeft, en een taal die een organisatie als standaard heeft kan niet worden
+uitgezet of verwijderd. Een document kan een taal en haar teksten in één keer toevoegen. Een taal
+weglaten in de modus *vervangen* verwijdert ook haar teksten, dus lees het plan voordat u het
+toepast. Alleen de superuser kan dit deel wijzigen, met een recente aanmelding, en het document
+van een organisatie bevat het nooit.

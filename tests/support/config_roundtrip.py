@@ -16,6 +16,7 @@ from app.domain.configuration_plan import Plan, plan_document
 from app.domain.configuration_tree import Entity, drop_fields, map_fields
 from app.domain.configuration_v1 import FORMATS, V1
 from app.domain.configuration_values import Sealed, Secret, Value
+from tests.support.catalogue import SOURCE_TEXTS
 from tests.support.configuration import allow
 
 
@@ -66,6 +67,6 @@ def plan_against(document: Document, current: Entity) -> Plan:
         current,
         usage=Usage(),
         may_change=allow,
-        context=RuleContext(),
+        context=RuleContext(source_texts=SOURCE_TEXTS),
         settings_version=1,
     )

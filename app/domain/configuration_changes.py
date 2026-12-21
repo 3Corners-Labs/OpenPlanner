@@ -106,6 +106,11 @@ class RuleContext:
         retired_suffixes: The platform login suffixes that were replaced and may still be carried
             (ADR 0106 point 10); a login domain may not overlap them either. The planner fills it
             from the installation's state.
+        source_texts: The shipped Dutch catalogue by key: the keys a platform text may replace
+            and the placeholders each must keep (ADR 0004 step 4c).
+        language_name: Gives the name the platform has data for a language code, or ``None`` for
+            a code it knows nothing of (``language_name`` of ``app.i18n``); the portal adds only
+            languages that have one (ADR 0004 §7).
     """
 
     locales: Collection[str] = frozenset({"nl", "en"})
@@ -117,6 +122,8 @@ class RuleContext:
     combination_problem: Callable[[Mapping[str, object]], str | None] | None = None
     contact_centers: Mapping[str, ProviderDescriptor] = field(default_factory=dict)
     retired_suffixes: tuple[str, ...] = ()
+    source_texts: Mapping[str, str] = field(default_factory=dict)
+    language_name: Callable[[str], str | None] = lambda code: code
 
 
 @dataclass(frozen=True)

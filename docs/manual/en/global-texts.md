@@ -76,3 +76,15 @@ work in Poedit or Weblate. Upload the translated file with **Upload and save**.
 A change needs a recent sign-in. Every change is in the audit log with the language and the
 names of the changed texts, not the texts themselves. Do not put personal data in a text: all
 participants see the same text.
+
+## In the configuration document
+
+The languages you added and the platform's texts are part of the configuration document
+(**Advanced settings → Configuration package**), under `platform`: `languages` lists each language
+with its code, its name in itself and whether it is on, and `texts` holds the texts per language
+and key. The same rules as on this screen apply: a text keeps the placeholders of the Dutch text,
+a language needs a code the platform has data for, and a language that an organisation has as
+its default cannot be switched off or removed. A document can add a language and its texts at
+once. Removing a language from a document in *replace* mode deletes its texts too, so read the
+plan before you apply it. Only the superuser can change this part, with a recent sign-in, and an
+organisation's own document never holds it.
