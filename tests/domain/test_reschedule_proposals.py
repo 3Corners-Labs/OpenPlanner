@@ -181,10 +181,12 @@ async def test_only_a_confirmed_booking_is_offered_or_sent_a_proposal(
     await planner.request_rebook(GROUP_ADMIN, "demo", waiting, ChangeReason.STAFFING)
 
     for booking_id in (pending.booking.id or 0, waiting):
-        with pytest.raises(DomainError, match="booking_not_active"):
+        with pytest.raises(DomainError) as caught:
             await planner.booking_proposal(GROUP_ADMIN, "demo", booking_id)
-        with pytest.raises(DomainError, match="booking_not_active"):
+        assert caught.value.code is ErrorCode.BOOKING_NOT_ACTIVE
+        with pytest.raises(DomainError) as caught:
             await planner.propose(GROUP_ADMIN, "demo", booking_id, start, ChangeReason.STAFFING)
+        assert caught.value.code is ErrorCode.BOOKING_NOT_ACTIVE
 
     assert pending.booking.status is BookingStatus.PENDING_CONFIRMATION
     assert not uow.state.proposals
@@ -264,14 +266,19 @@ async def test_the_details_show_the_open_proposal_until_its_deadline(
 # --- expiry ---------------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("microseconds", [0, 1], ids=["at-deadline", "just-after"])
 async def test_after_the_deadline_the_hold_is_released_and_choosing_stays_possible(
-    planner: PlannerService, bookings: BookingService, uow: InMemoryUnitOfWork, clock: FixedClock
+    planner: PlannerService,
+    bookings: BookingService,
+    uow: InMemoryUnitOfWork,
+    clock: FixedClock,
+    microseconds: int,
 ) -> None:
     booking_id, token = await _book(bookings)
     proposal = await planner.propose(
         GROUP_ADMIN, "demo", booking_id, NEXT_0900, ChangeReason.STAFFING
     )
-    clock.advance(timedelta(hours=48))
+    clock.advance(timedelta(hours=48, microseconds=microseconds))
 
     with pytest.raises(DomainError) as caught:
         await bookings.confirm_proposal(token)
@@ -298,6 +305,8 @@ async def test_an_expiry_before_the_deadline_does_nothing(
     booking_id, _token = await _book(bookings)
     await planner.propose(GROUP_ADMIN, "demo", booking_id, NEXT_0900, ChangeReason.STAFFING)
 
+    clock.advance(timedelta(hours=48) - timedelta(microseconds=1))
+
     async with uow.locked() as tx:
         expired = await booking_changes.expire_proposal(
             tx, uow.state.bookings[booking_id], clock.now()
@@ -313,6 +322,7 @@ async def test_the_lapse_releases_an_open_hold(
     proposal = await planner.propose(
         GROUP_ADMIN, "demo", booking_id, NEXT_0900, ChangeReason.STAFFING
     )
+    clock.advance(SLOT_0900 + timedelta(days=14) - clock.now())
 
     async with uow.locked() as tx:
         await booking_changes.lapse(tx, uow.state.bookings[booking_id], clock.now())

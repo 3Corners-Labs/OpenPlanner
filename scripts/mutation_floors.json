@@ -1,0 +1,25 @@
+{
+  "minimum_percent": 90,
+  "modules": {
+    "app.domain.authorization": "Rights: the one matrix every decision reads",
+    "app.domain.entitlements": "Rights: what the claims of a login give",
+    "app.domain.login_service": "Rights: a login stays inside the organisation of its provider",
+    "app.domain.tenancy": "Rights: what a stopped organisation may still do",
+    "app.domain.tenant_context": "Rights: the guard between organisations",
+    "app.domain.tokens": "Rights: the management link of a booking",
+    "app.domain.privacy": "Deletion: the one list of personal data",
+    "app.domain.purge": "Deletion: what a purge removes and when it is still due",
+    "app.domain.retention": "Deletion: the moment a retention period starts and ends",
+    "app.domain.retention_limits": "Deletion: the periods of an organisation",
+    "app.domain.retention_sweep": "Deletion: the nightly check that finds what was missed",
+    "app.domain.deletion_round": "Deletion: a shorter period of an organisation",
+    "app.domain.group_erase": "Deletion: what goes with a removed group",
+    "app.domain.capacity": "Capacity: the rules of a slot",
+    "app.domain.pool_accounting": "Capacity: appointments over the intervals of a pool",
+    "app.domain.pool_booking": "Capacity: a booking on a counted pool",
+    "app.domain.availability": "Capacity: which times are offered",
+    "app.domain.booking": "Deadlines: the life of a booking",
+    "app.domain.booking_changes": "Deadlines: until when a participant may change or cancel",
+    "app.domain.scheduling": "Deadlines: times, time zones and lead time"
+  }
+}

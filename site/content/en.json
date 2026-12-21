@@ -756,7 +756,7 @@
       "Python 3.12 with full type checking (mypy strict) and ruff for style and common mistakes.",
       "A layered architecture, enforced with import-linter: the domain knows no framework.",
       "Every module and function with a Google-style docstring, readable by documentation tools.",
-      "Test coverage ≥ 90% on the domain and translations, mutation score ≥ 80%, abuse cases as tests.",
+      "Test coverage ≥ 90% on the domain and translations, mutation score ≥ 90% for every module that guards rights, personal data, capacity or deadlines, abuse cases as tests.",
       "Conventional Commits, one recorded decision per choice with its build status, and every PR answers seven review questions.",
       "bandit, semgrep, gitleaks, pip-audit and a licence check on every pull request."
     ],

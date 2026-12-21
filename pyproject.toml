@@ -200,9 +200,9 @@ forbidden_modules = [
 [tool.bandit]
 exclude_dirs = ["tests", "migrations"]
 
-# --- mutmut (on merge to main: mutation score >= 80% on app/domain) ------------
+# --- mutmut (ADR 0152: critical modules on merge to main, everything at night) --
 [tool.mutmut]
-# The i18n core is pure logic too and is held to the same bar (ADR 0004).
+# The i18n core is pure logic too (ADR 0004).
 source_paths = ["app/domain/", "app/i18n/"]
 # What the selected tests read or import besides app/; a path missing here stops the whole run.
 also_copy = [
