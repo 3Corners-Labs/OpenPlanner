@@ -27,7 +27,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.admin.forms import Field, FormData, Option
-from app.domain.call_client import EmbeddedBlocker, embedded_blocker
+from app.domain.call_client import EmbeddedBlocker, embedded_blocker, newly_embedded
 from app.domain.call_page import OtherWayOffer
 from app.domain.guest_access import GuestCheck
 from app.domain.planning import GroupSettings
@@ -101,16 +101,29 @@ def shown_client(form: FormData, current: GroupSettings, offer: EmbeddedOffer) -
         submitted = JoinClient(form.values.get(CLIENT_FIELD, current.join_client.value))
     except ValueError:
         return current.join_client
-    return submitted if submitted in _offered(current.join_client, offer) else current.join_client
+    return (
+        submitted
+        if submitted in offered_clients(current.join_client, offer)
+        else current.join_client
+    )
 
 
-def _offered(current: JoinClient, offer: EmbeddedOffer) -> tuple[JoinClient, ...]:
-    """Return the clients the select offers: ``embedded`` only while the switch is on or held."""
+def offered_clients(held: JoinClient | None, offer: EmbeddedOffer) -> tuple[JoinClient, ...]:
+    """Return the clients a select offers: ``embedded`` only while the switch is on or held.
+
+    ``held`` is the client stored now (a service's, or a flow's own; ``None`` for none). The
+    service form and the flow editor (ADR 0123 step 12) offer the same clients.
+    """
     return tuple(
         client
         for client in JoinClient
-        if client is not JoinClient.EMBEDDED or offer.enabled or current is client
+        if client is not JoinClient.EMBEDDED or offer.enabled or held is client
     )
+
+
+def lower_first(label: str) -> str:
+    """Return ``label`` with a lower-case first letter, to stand inside a sentence ("as ...")."""
+    return label[:1].lower() + label[1:]
 
 
 def _option_offered(current: GroupSettings, offer: EmbeddedOffer) -> bool:
@@ -155,7 +168,8 @@ def with_call_client_fields(
             hint=hint,
             error=form.error_for(CLIENT_FIELD),
             options=tuple(
-                Option(c.value, _(CLIENT_LABELS[c])) for c in _offered(current.join_client, offer)
+                Option(c.value, _(CLIENT_LABELS[c]))
+                for c in offered_clients(current.join_client, offer)
             ),
         )
     ]
@@ -167,7 +181,7 @@ def with_call_client_fields(
             else (own.value if own else FOLLOW_ORGANISATION)
         )
         named = _(OPTION_LABELS[organisation_option])
-        follow = _("admin.group.webex_option_follow", value=named[:1].lower() + named[1:])
+        follow = _("admin.group.webex_option_follow", value=lower_first(named))
         extra.append(
             Field(
                 OPTION_FIELD,
@@ -196,10 +210,10 @@ def read_call_client(
     option is ``None`` for "as the organisation" (and while the form refused, when nothing is
     saved anyway); a form without the option's select keeps the group's value.
     """
-    allowed = {client.value for client in _offered(current.join_client, offer)}
+    allowed = {client.value for client in offered_clients(current.join_client, offer)}
     chosen = form.choice(CLIENT_FIELD, allowed)
     client = JoinClient(chosen) if chosen else None
-    if client is JoinClient.EMBEDDED and current.join_client is not JoinClient.EMBEDDED:
+    if newly_embedded(client, current.join_client):
         blocker = offer.blocker
         if blocker is not None:
             form.reject(CLIENT_FIELD, BLOCKER_MESSAGES[blocker])

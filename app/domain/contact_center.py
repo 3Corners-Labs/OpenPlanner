@@ -171,6 +171,17 @@ class ContactCenterCapabilities:
         return task_kind in self.task_kinds
 
 
+def task_kind_chosen(routing: TaskKind, flow: TaskKind | None) -> TaskKind:
+    """Return the kind of task chosen for a request: its flow revision's, else its routing's.
+
+    ``flow`` is the task kind of the flow revision the request was made under (ADR 0123 point 8
+    and step 12), ``None`` for "as the service's routing". A request keeps the kind of its
+    revision; a later revision that changes it affects new requests only. What acts now is
+    ``task_kind_in_force`` of this answer.
+    """
+    return flow if flow is not None else routing
+
+
 def task_kind_in_force(kind: TaskKind, uses_call_page: bool) -> TaskKind:
     """Return the kind of task a routing makes now (ADR 0123 point 8, steps 7a and 6b).
 
@@ -346,6 +357,11 @@ class ContactCenterRouting:
             return replace(self, attributes={**self.attributes, name: value})
         except DomainError:
             return None
+
+
+def routing_task_kind(routing: ContactCenterRouting | None) -> TaskKind:
+    """Return the kind of task a service's routing makes; a form for a service without one."""
+    return routing.task_kind if routing is not None else TaskKind.FORM
 
 
 def capabilities_of(routing: ContactCenterRouting | None) -> ContactCenterCapabilities | None:

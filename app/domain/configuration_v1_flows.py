@@ -27,6 +27,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from app.domain.authorization import Permission
+from app.domain.call_page import OtherWayOffer
 from app.domain.capacity import CapacityPool, PoolMode
 from app.domain.configuration_changes import RuleContext
 from app.domain.configuration_checks import (
@@ -58,11 +59,13 @@ from app.domain.configuration_v1_names import (
 )
 from app.domain.configuration_v1_skills import MAX_CODE_LENGTH, skill_codes
 from app.domain.configuration_values import Value
+from app.domain.contact_center import TaskKind
 from app.domain.routing import MAX_LABEL_LENGTH, SUBJECT_CODE, validate_labels
 from app.domain.scheduling import (
     MAX_SLOT_MINUTES,
     MAX_SLUG_LENGTH,
     MIN_SLOT_MINUTES,
+    JoinClient,
     valid_slot_minutes,
 )
 from app.domain.service_flows import (
@@ -146,6 +149,11 @@ def revision_of(
     kind, action = fields.get("interaction_kind"), fields.get("handling_action")
     dispatch, completion = fields.get("dispatch"), fields.get("completion")
     published = fields.get("published_at")
+    client, option, task = (
+        fields.get("join_client"),
+        fields.get("embedded_call_webex_option"),
+        fields.get("task_kind"),
+    )
     return FlowRevision(
         flow_id=flow_id,
         revision=number,
@@ -167,6 +175,9 @@ def revision_of(
         collects_email=flag_of(fields, "collects_email", True),
         legacy=flag_of(fields, "legacy", False),
         published_at=datetime.fromisoformat(str(published)) if published is not None else None,
+        join_client=JoinClient(str(client)) if client is not None else None,
+        embedded_call_webex_option=OtherWayOffer(str(option)) if option is not None else None,
+        task_kind=TaskKind(str(task)) if task is not None else None,
     )
 
 
@@ -308,6 +319,24 @@ FLOW_REVISION = Kind(
         text("handling_action", nullable=True, choices=_values(HandlingAction)),
         text("completion", nullable=True, choices=_values(CompletionPolicy)),
         boolean("collects_email", default=True),
+        text(
+            "join_client",
+            nullable=True,
+            choices=_values(JoinClient),
+            description="How a participant of this video flow joins; none: as the service.",
+        ),
+        text(
+            "embedded_call_webex_option",
+            nullable=True,
+            choices=_values(OtherWayOffer),
+            description="What the call page offers next to the call; none: as the service.",
+        ),
+        text(
+            "task_kind",
+            nullable=True,
+            choices=_values(TaskKind),
+            description="The kind of contact-center task; none: as the service's routing.",
+        ),
         boolean("legacy", default=False),
         text(
             "published_at",

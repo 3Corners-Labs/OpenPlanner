@@ -12,25 +12,9 @@ The domain (``PlanningService``) authorises again, validates and audits.
     POST /admin/groups/{slug}/settings             group.edit        save
     GET  /admin/groups/{slug}/settings/archive     group.delete      confirmation page
     POST /admin/groups/{slug}/settings/archive     group.delete      archive (ADR 0084)
-    GET  /admin/groups/{slug}/staffing             schedule.manage   weekly staffing blocks
-    POST /admin/groups/{slug}/staffing             schedule.manage   add a block
-    GET  /admin/groups/{slug}/staffing/{id}        schedule.manage   change-block form
-    POST /admin/groups/{slug}/staffing/{id}        schedule.manage   change a block
-    GET  /admin/groups/{slug}/staffing/{id}/split  schedule.manage   split-block form
-    POST /admin/groups/{slug}/staffing/{id}/split  schedule.manage   split a block in two
-    POST /admin/groups/{slug}/staffing/{id}/delete schedule.manage   remove a block
-    GET  /admin/groups/{slug}/hours[/{id}]         schedule.manage   301 to /staffing[/{id}]
-    GET  /admin/groups/{slug}/exceptions           schedule.manage   staffing exceptions
-    POST /admin/groups/{slug}/exceptions           schedule.manage   add an exception
-    GET  /admin/groups/{slug}/exceptions/{id}      schedule.manage   change-exception form
-    POST /admin/groups/{slug}/exceptions/{id}      schedule.manage   change an exception
-    POST /admin/groups/{slug}/exceptions/{id}/delete schedule.manage remove an exception
 
-The staffing pages lived at ``/hours`` before ADR 0027; the old GET paths redirect
-permanently so bookmarks keep working. Python names still say "hours" and "rule": ADR 0027
-dropped the rename of phase C on purpose.
-
-The group's holiday tab (``/admin/groups/{slug}/holidays``) lives in ``holiday_routes``.
+The group's weekly staffing and exceptions live in ``group_staffing_routes``; the group's
+holiday tab (``/admin/groups/{slug}/holidays``) lives in ``holiday_routes``.
 """
 
 from collections.abc import Sequence
@@ -39,12 +23,11 @@ from typing import Annotated
 
 import structlog
 from fastapi import APIRouter, Depends, Request
-from starlette.responses import HTMLResponse, RedirectResponse, Response
+from starlette.responses import HTMLResponse, Response
 
 from app.adapters.contact_centers import routing
 from app.adapters.guest_checks import GuestChecks
 from app.admin.authz import AdminContext, RequirePermission, can_function
-from app.admin.block_subjects import block_subject_values, read_block_subjects, subject_choices
 from app.admin.call_client_input import (
     EmbeddedOffer,
     read_call_client,
@@ -83,26 +66,17 @@ from app.admin.routing_inputs import (
 )
 from app.admin.shortfalls import group_shortfalls
 from app.admin.staffing_views import (
-    WEEKDAYS,
-    SubjectReader,
-    block_description,
-    exception_fields,
     exception_views,
-    hours_fields,
-    override_values,
-    read_override,
-    read_rule,
-    rule_values,
-    split_fields,
-    week,
+    group_staffing_path,
 )
 from app.admin.task_kind_input import routing_with_task_kind, with_task_kind_field
 from app.admin.timezones import DEFAULT_TIMEZONE, timezone_options
+from app.admin.week_card import week_card
 from app.domain.authorization import LEVELS, Level, Permission
 from app.domain.call_client import uses_call_page
 from app.domain.call_page import OtherWayOffer
 from app.domain.contact_center import ContactCenterRouting
-from app.domain.errors import DomainError, ErrorCode
+from app.domain.errors import DomainError
 from app.domain.planning import (
     GroupSettings,
     NewGroup,
@@ -128,8 +102,6 @@ from app.domain.scheduling import (
     GroupSummary,
     JoinClient,
     PhoneMode,
-    ScheduleOverride,
-    ScheduleRule,
     slug_from,
 )
 from app.i18n import BoundGettext
@@ -256,9 +228,7 @@ def _page_with(request: Request, group: Group, client: JoinClient | None) -> boo
     return uses_call_page(chosen, platform_enabled=request.app.state.settings.embedded_call_enabled)
 
 
-async def _call_client_inputs(
-    request: Request, group: Group
-) -> tuple[EmbeddedOffer, OtherWayOffer]:
+async def call_client_inputs(request: Request, group: Group) -> tuple[EmbeddedOffer, OtherWayOffer]:
     """Return what the settings form needs to offer ``embedded`` and its option, resolved here.
 
     The platform switch and the guest check that counts for the group's organisation (its own
@@ -491,7 +461,14 @@ async def group(
             ),
             "phone_label": _(PHONE_LABELS[summary.group.phone_mode]),
             "group_rights": group_rights,
-            "week": week(schedule.rules, locale),
+            **week_card(
+                request,
+                locale,
+                base=group_staffing_path(slug),
+                zone=summary.group.tz,
+                rules=schedule.rules,
+                overrides=schedule.overrides,
+            ),
             "exceptions": exception_views(schedule.overrides, locale),
             "preview": _preview(preview, summary, locale),
             "shortfalls": await group_shortfalls(request, locale, context),
@@ -706,7 +683,7 @@ async def _settings_response(
     """
     current = settings_of(context.group.group)
     planning, integrations = _settings_fields(form, current, locale.gettext)
-    offer, organisation_option = await _call_client_inputs(request, context.group.group)
+    offer, organisation_option = await call_client_inputs(request, context.group.group)
     integrations = with_call_client_fields(
         integrations, form, current, offer, organisation_option, locale.gettext
     )
@@ -803,7 +780,7 @@ async def save_settings(
     dispatch = form.choice("dispatch_kind", {kind.value for kind in DispatchKind})
     embedding = form.choice("embedding_enabled", {"yes", "no"})
     trial = form.choice("trial_call_enabled", {"yes", "no"})
-    offer, _option = await _call_client_inputs(request, context.group.group)
+    offer, _option = await call_client_inputs(request, context.group.group)
     client, webex_option = read_call_client(form, settings_of(context.group.group), offer)
     free_pick = form.choice("queue_free_pick_allowed", {"yes", "no"})
     auto_send = form.choice("reschedule_auto_send", {"yes", "no"})
@@ -935,22 +912,7 @@ async def _check_host(request: Request, slug: str) -> None:
         log.warning("integration.check_failed", group=slug, error=type(exc).__name__)
 
 
-# --- staffing blocks ------------------------------------------------------------------------
-
-
-def _subjects(form: FormData, context: AdminContext) -> SubjectReader:
-    """Return the reader of the subjects ticked on a block form of the context's group."""
-    return lambda: read_block_subjects(form, context.group.group)
-
-
-def _rule_form_values(rule: ScheduleRule) -> dict[str, str]:
-    """Return a stored rule as form values, with its subjects ticked."""
-    return {**rule_values(rule), **block_subject_values(rule.window)}
-
-
-def _override_form_values(override: ScheduleOverride) -> dict[str, str]:
-    """Return a stored exception as form values, with its subjects ticked."""
-    return {**override_values(override), **block_subject_values(override.window)}
+# --- fallback choices ----------------------------------------------------------------------
 
 
 FALLBACK_LABELS: dict[DispatchFallback, str] = {
@@ -960,353 +922,8 @@ FALLBACK_LABELS: dict[DispatchFallback, str] = {
 """The fallback choices of a contact-center group (ADR 0082 point 11)."""
 
 
-async def _hours_response(
-    request: Request, locale: RequestLocale, context: AdminContext, form: FormData, status: int
-) -> HTMLResponse:
-    """Render the weekly staffing blocks with the add-block form."""
-    schedule = await planning_service(request).schedule(context.principal, context.group.group.slug)
-    return group_page(
-        request,
-        locale,
-        context,
-        "admin/group_hours.html",
-        {
-            "week": week(schedule.rules, locale),
-            "fields": hours_fields(form, locale),
-            "subject_choices": subject_choices(form, context.group.group, locale),
-            "errors": form.errors,
-            "shortfalls": await group_shortfalls(request, locale, context),
-        },
-        status,
-    )
-
-
 ManageGroup = Annotated[
     AdminContext,
     Depends(RequirePermission(Permission.SCHEDULE_MANAGE, group_param="slug", fresh=True)),
 ]
-
-
-def _staffing_path(slug: str) -> str:
-    """Return the path of the group's staffing page (``/hours`` before ADR 0027)."""
-    return f"/admin/groups/{slug}/staffing"
-
-
-@router.get("/groups/{slug}/staffing", response_class=HTMLResponse)
-async def hours(request: Request, locale: Locale, slug: str, context: ManageGroup) -> HTMLResponse:
-    """Show the weekly staffing; ``?weekday=`` preselects the day of the add form."""
-    weekday = request.query_params.get("weekday", "")
-    values = {"weekday": weekday} if weekday in WEEKDAYS else {}
-    return await _hours_response(request, locale, context, FormData(values, locale.gettext), 200)
-
-
-@router.post("/groups/{slug}/staffing", response_class=HTMLResponse)
-async def add_hours(
-    request: Request, locale: Locale, slug: str, _: SameOrigin, context: ManageGroup
-) -> Response:
-    """Add a weekly staffing block."""
-    form = await read_form(request, locale)
-    rule = read_rule(form, _subjects(form, context))
-    if rule is not None:
-        try:
-            await planning_service(request).add_rule(context.principal, slug, rule)
-        except DomainError as error:
-            raise_refusal(error)
-            form.refusal(error)
-        else:
-            return redirect_done(_staffing_path(slug), "added")
-    return await _hours_response(request, locale, context, form, 422)
-
-
-def _edit_hours_response(
-    request: Request,
-    locale: RequestLocale,
-    context: AdminContext,
-    rule_id: int,
-    form: FormData,
-    status: int,
-) -> HTMLResponse:
-    """Render the change form of one weekly block."""
-    return group_page(
-        request,
-        locale,
-        context,
-        "admin/group_hours_edit.html",
-        {
-            "rule_id": rule_id,
-            "fields": hours_fields(form, locale),
-            "subject_choices": subject_choices(form, context.group.group, locale),
-            "errors": form.errors,
-        },
-        status,
-    )
-
-
-async def _stored_rule(
-    request: Request, context: AdminContext, slug: str, rule_id: int
-) -> ScheduleRule:
-    """Return the group's block ``rule_id``; a refusal or unknown id becomes the HTTP error."""
-    try:
-        return await planning_service(request).rule(context.principal, slug, rule_id)
-    except DomainError as error:
-        raise_refusal(error)
-        raise
-
-
-@router.get("/groups/{slug}/staffing/{rule_id}", response_class=HTMLResponse)
-async def edit_hours(
-    request: Request, locale: Locale, slug: str, rule_id: int, context: ManageGroup
-) -> HTMLResponse:
-    """Show the change form of a weekly block, pre-filled with its values."""
-    rule = await _stored_rule(request, context, slug, rule_id)
-    form = FormData(_rule_form_values(rule), locale.gettext)
-    return _edit_hours_response(request, locale, context, rule_id, form, 200)
-
-
-@router.post("/groups/{slug}/staffing/{rule_id}", response_class=HTMLResponse)
-async def update_hours(
-    request: Request, locale: Locale, slug: str, rule_id: int, _: SameOrigin, context: ManageGroup
-) -> Response:
-    """Change a weekly block; existing bookings keep their slots."""
-    form = await read_form(request, locale)
-    rule = read_rule(form, _subjects(form, context))
-    if rule is not None:
-        try:
-            changed = await planning_service(request).update_rule(
-                context.principal, slug, rule_id, rule
-            )
-        except DomainError as error:
-            raise_refusal(error)
-            if error.code is ErrorCode.SCHEDULE_ITEM_NOT_FOUND:
-                raise
-            form.refusal(error)
-        else:
-            return redirect_done(_staffing_path(slug), "saved" if changed else "unchanged")
-    return _edit_hours_response(request, locale, context, rule_id, form, 422)
-
-
-def _split_response(
-    request: Request,
-    locale: RequestLocale,
-    context: AdminContext,
-    rule: ScheduleRule,
-    form: FormData,
-    status: int,
-) -> HTMLResponse:
-    """Render the split form of one weekly block, described in words above the inputs."""
-    _ = locale.gettext
-    block = block_description(rule, locale)
-    return group_page(
-        request,
-        locale,
-        context,
-        "admin/group_hours_split.html",
-        {
-            "rule_id": rule.id,
-            "lead": _("admin.hours.split_lead", block=block),
-            "fields": split_fields(form, locale),
-            "errors": form.errors,
-        },
-        status,
-    )
-
-
-@router.get("/groups/{slug}/staffing/{rule_id}/split", response_class=HTMLResponse)
-async def split_hours_form(
-    request: Request, locale: Locale, slug: str, rule_id: int, context: ManageGroup
-) -> HTMLResponse:
-    """Show the form that splits a weekly block in two (ADR 0027)."""
-    rule = await _stored_rule(request, context, slug, rule_id)
-    return _split_response(request, locale, context, rule, FormData({}, locale.gettext), 200)
-
-
-@router.post("/groups/{slug}/staffing/{rule_id}/split", response_class=HTMLResponse)
-async def split_hours(
-    request: Request, locale: Locale, slug: str, rule_id: int, _: SameOrigin, context: ManageGroup
-) -> Response:
-    """Split a weekly block in two touching blocks; the domain validates and audits."""
-    form = await read_form(request, locale)
-    at, capacity = form.clock("split_at"), form.integer("capacity")
-    label = form.optional_text("label")
-    if not form.errors and at is not None and capacity is not None:
-        try:
-            await planning_service(request).split_rule(
-                context.principal, slug, rule_id, at, capacity, label
-            )
-        except DomainError as error:
-            raise_refusal(error)
-            if error.code is ErrorCode.SCHEDULE_ITEM_NOT_FOUND:
-                raise
-            form.refusal(error)
-        else:
-            return redirect_done(_staffing_path(slug), "saved")
-    rule = await _stored_rule(request, context, slug, rule_id)
-    return _split_response(request, locale, context, rule, form, 422)
-
-
-@router.post("/groups/{slug}/staffing/{rule_id}/delete", response_class=HTMLResponse)
-async def remove_hours(
-    request: Request, slug: str, rule_id: int, _: SameOrigin, context: ManageGroup
-) -> Response:
-    """Remove a weekly block."""
-    try:
-        await planning_service(request).remove_rule(context.principal, slug, rule_id)
-    except DomainError as error:
-        raise_refusal(error)
-        raise
-    return redirect_done(_staffing_path(slug), "removed")
-
-
-OldStaffingPath = Annotated[
-    AdminContext,
-    Depends(RequirePermission(Permission.SCHEDULE_MANAGE, group_param="slug")),
-]
-"""The redirects check the same permission (not ``fresh``: the target page asks for that)."""
-
-
-@router.get("/groups/{slug}/hours")
-async def old_hours(request: Request, slug: str, context: OldStaffingPath) -> Response:
-    """Redirect permanently to the staffing page, keeping only a valid ``?weekday=``."""
-    weekday = request.query_params.get("weekday", "")
-    query = f"?weekday={weekday}" if weekday in WEEKDAYS else ""
-    return RedirectResponse(_staffing_path(slug) + query, status_code=301)
-
-
-@router.get("/groups/{slug}/hours/{rule_id}")
-async def old_edit_hours(slug: str, rule_id: int, context: OldStaffingPath) -> Response:
-    """Redirect permanently to the change form of the block at its staffing path."""
-    return RedirectResponse(f"{_staffing_path(slug)}/{rule_id}", status_code=301)
-
-
-# --- exceptions -----------------------------------------------------------------------------
-
-
-async def _exceptions_response(
-    request: Request, locale: RequestLocale, context: AdminContext, form: FormData, status: int
-) -> HTMLResponse:
-    """Render the exceptions with the add-exception form."""
-    schedule = await planning_service(request).schedule(context.principal, context.group.group.slug)
-    return group_page(
-        request,
-        locale,
-        context,
-        "admin/group_exceptions.html",
-        {
-            "exceptions": exception_views(schedule.overrides, locale),
-            "fields": exception_fields(form, locale),
-            "subject_choices": subject_choices(form, context.group.group, locale),
-            "kind": form.text("kind") or "closed",
-            "kind_error": form.error_for("kind"),
-            "errors": form.errors,
-            "shortfalls": await group_shortfalls(request, locale, context),
-        },
-        status,
-    )
-
-
-@router.get("/groups/{slug}/exceptions", response_class=HTMLResponse)
-async def exceptions(
-    request: Request, locale: Locale, slug: str, context: ManageGroup
-) -> HTMLResponse:
-    """Show the upcoming exceptions."""
-    return await _exceptions_response(request, locale, context, FormData({}, locale.gettext), 200)
-
-
-@router.post("/groups/{slug}/exceptions", response_class=HTMLResponse)
-async def add_exception(
-    request: Request, locale: Locale, slug: str, _: SameOrigin, context: ManageGroup
-) -> Response:
-    """Close a date or give it its own hours."""
-    form = await read_form(request, locale)
-    override = read_override(form, _subjects(form, context))
-    if override is not None:
-        try:
-            await planning_service(request).add_override(context.principal, slug, override)
-        except DomainError as error:
-            raise_refusal(error)
-            form.refusal(error)
-        else:
-            return redirect_done(f"/admin/groups/{slug}/exceptions", "added")
-    return await _exceptions_response(request, locale, context, form, 422)
-
-
-def _edit_exception_response(
-    request: Request,
-    locale: RequestLocale,
-    context: AdminContext,
-    override_id: int,
-    form: FormData,
-    status: int,
-) -> HTMLResponse:
-    """Render the change form of one exception (ADR 0084 step 5)."""
-    return group_page(
-        request,
-        locale,
-        context,
-        "admin/group_exception_edit.html",
-        {
-            "override_id": override_id,
-            "fields": exception_fields(form, locale),
-            "subject_choices": subject_choices(form, context.group.group, locale),
-            "kind": form.text("kind") or "closed",
-            "kind_error": form.error_for("kind"),
-            "errors": form.errors,
-        },
-        status,
-    )
-
-
-@router.get("/groups/{slug}/exceptions/{override_id}", response_class=HTMLResponse)
-async def edit_exception(
-    request: Request, locale: Locale, slug: str, override_id: int, context: ManageGroup
-) -> HTMLResponse:
-    """Show the change form of an exception, pre-filled with its values."""
-    try:
-        override = await planning_service(request).override(context.principal, slug, override_id)
-    except DomainError as error:
-        raise_refusal(error)
-        raise
-    form = FormData(_override_form_values(override), locale.gettext)
-    return _edit_exception_response(request, locale, context, override_id, form, 200)
-
-
-@router.post("/groups/{slug}/exceptions/{override_id}", response_class=HTMLResponse)
-async def update_exception(
-    request: Request,
-    locale: Locale,
-    slug: str,
-    override_id: int,
-    _: SameOrigin,
-    context: ManageGroup,
-) -> Response:
-    """Change an exception; bookings made on the old day keep their slots."""
-    form = await read_form(request, locale)
-    override = read_override(form, _subjects(form, context))
-    if override is not None:
-        try:
-            changed = await planning_service(request).update_override(
-                context.principal, slug, override_id, override
-            )
-        except DomainError as error:
-            raise_refusal(error)
-            if error.code is ErrorCode.SCHEDULE_ITEM_NOT_FOUND:
-                raise
-            form.refusal(error)
-        else:
-            return redirect_done(
-                f"/admin/groups/{slug}/exceptions", "saved" if changed else "unchanged"
-            )
-    return _edit_exception_response(request, locale, context, override_id, form, 422)
-
-
-@router.post("/groups/{slug}/exceptions/{override_id}/delete", response_class=HTMLResponse)
-async def remove_exception(
-    request: Request, slug: str, override_id: int, _: SameOrigin, context: ManageGroup
-) -> Response:
-    """Remove an exception."""
-    try:
-        await planning_service(request).remove_override(context.principal, slug, override_id)
-    except DomainError as error:
-        raise_refusal(error)
-        raise
-    return redirect_done(f"/admin/groups/{slug}/exceptions", "removed")
+"""The permission of every page and change of a service's staffing and exceptions."""

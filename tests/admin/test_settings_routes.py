@@ -25,6 +25,7 @@ from app.config import Settings
 from app.domain.authorization import Principal
 from app.domain.privacy import PII_FIELDS
 from app.domain.tokens import derive_token, hash_token
+from app.web.navigation import PLATFORM_TOPICS
 from app.web.protection import booking_limit, unknown_link_limit
 from tests.support.admin_site import (
     AUDITOR,
@@ -814,3 +815,113 @@ async def test_the_internal_root_is_offered_only_when_the_proxy_published_it(
     assert after.status_code == 200
     assert after.headers["content-type"].startswith("application/x-x509-ca-cert")
     assert "BEGIN CERTIFICATE" in after.text
+
+
+async def test_the_topics_follow_the_order_an_installation_is_taken_into_use(site: Site) -> None:
+    await site.login_as(SUPER)
+    page = (await site.client.get("/admin/settings/values")).text
+
+    topics = re.findall(r'<h2 id="topic-([a-z_]+)"', page)
+
+    assert topics == [topic.value for topic in PLATFORM_TOPICS]
+    assert topics.index("login_mapping") < topics.index("mail") < topics.index("operations")
+
+
+async def test_nothing_is_listed_as_not_set_while_no_feature_is_configured(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    page = (await site.client.get("/admin/settings/values")).text
+
+    assert "Nog niet ingesteld" not in page
+
+
+async def test_a_configured_feature_that_lacks_a_value_is_listed_with_a_link(site: Site) -> None:
+    await _store(site, smtp_host='"mail.voorbeeld.nl"', webex_client_id='"client-1"')
+    await site.login_as(SUPER)
+
+    page = (await site.client.get("/admin/settings/values")).text
+
+    block = page.split('id="not-set-heading"')[1].split("</section>")[0]
+    assert "Nog niet ingesteld" in page
+    assert 'href="#topic-mail"' in block
+    assert 'href="#topic-webex"' in block
+    assert "Afzender" in block  # the mail sender is still the placeholder
+    assert block.index("topic-mail") < block.index("topic-webex")
+
+
+async def test_the_not_set_list_is_read_only_and_shown_to_the_auditor_too(site: Site) -> None:
+    await _store(site, smtp_host='"mail.voorbeeld.nl"')
+    await site.login_as(AUDITOR)
+
+    page = (await site.client.get("/admin/settings/values")).text
+
+    block = page.split('id="not-set-heading"')[1].split("</section>")[0]
+    assert "<form" not in block
+    assert "<input" not in block
+
+
+DETAILS = re.compile(r'<details class="more setting__details".*?</details>', re.S)
+
+
+def _row(page: str, key: str) -> str:
+    """Return the markup of one setting row, from its id to the next row."""
+    return next(part for part in page.split('id="setting-') if part.startswith(f'{key}"'))
+
+
+async def test_a_row_keeps_source_and_bounds_behind_technical_details(site: Site) -> None:
+    await site.login_as(SUPER)
+    page = (await site.client.get("/admin/settings/values")).text
+
+    row = _row(page, "admin_session_hours")
+    (details,) = DETAILS.findall(row)
+    visible = DETAILS.sub("", row)
+
+    assert "Technische gegevens" in details
+    assert "Standaardwaarde" in details  # the source
+    assert "Standaardwaarde" not in visible
+    assert "1–8" in details  # the portal bounds
+    assert "<code>ADMIN_SESSION_HOURS</code>" in visible  # the name stays visible
+    assert "Sessieduur beheerportaal" in visible
+
+
+async def test_bounds_are_written_in_words_of_the_locale(site: Site) -> None:
+    await site.login_as(SUPER)
+    page = (await site.client.get("/admin/settings/values?lang=en")).text
+
+    (details,) = DETAILS.findall(_row(page, "rate_limit_bookings"))
+
+    assert "Technical details" in details
+    assert "1–30 per hour" in details
+
+
+async def test_an_ignored_portal_value_stays_visible_next_to_the_details(site: Site) -> None:
+    await _store(site, rate_limit_bookings='"99/hour"')
+    await site.login_as(SUPER)
+    page = (await site.client.get("/admin/settings/values")).text
+
+    visible = DETAILS.sub("", _row(page, "rate_limit_bookings"))
+
+    assert "Opgeslagen waarde voldoet niet aan de regels en wordt genegeerd" in visible
+
+
+@pytest.mark.usefixtures("lock_session_hours")
+async def test_a_lock_stays_visible_next_to_the_details(site: Site) -> None:
+    await site.login_as(SUPER)
+    page = (await site.client.get("/admin/settings/values")).text
+
+    visible = DETAILS.sub("", _row(page, "admin_session_hours"))
+
+    assert "Vastgezet door de beheerder van de server" in visible
+
+
+async def test_bounds_of_a_choice_an_https_address_and_an_optional_number(site: Site) -> None:
+    await site.login_as(SUPER)
+    page = (await site.client.get("/admin/settings/values")).text
+
+    (choice,) = DETAILS.findall(_row(page, "log_level"))
+    (https,) = DETAILS.findall(_row(page, "wxcc_api_base_url"))
+    (optional,) = DETAILS.findall(_row(page, "database_max_mb"))
+
+    assert "TRACE, DEBUG, INFO, WARNING, ERROR, CRITICAL" in choice
+    assert "Alleen https" in https
+    assert "leeg of ≥ 100" in optional

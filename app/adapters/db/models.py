@@ -169,6 +169,23 @@ class OrganisationFontRow(Base):
     __table_args__ = (CheckConstraint("role IN ('text', 'text-bold', 'heading')", name="role"),)
 
 
+class OrganisationInstructionRow(Base):
+    """One file of an organisation's instruction (ADR 0136): video, captions, transcript."""
+
+    __tablename__ = "organisation_instruction"
+
+    organisation_id: Mapped[int] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE"), primary_key=True
+    )
+    locale: Mapped[str] = mapped_column(String(16), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), primary_key=True)
+    media_type: Mapped[str] = mapped_column(String(40))
+    digest: Mapped[str] = mapped_column(String(16))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+
+    __table_args__ = (CheckConstraint("kind IN ('video', 'captions', 'transcript')", name="kind"),)
+
+
 class OrganisationContactsRow(Base):
     """The default contact block of an organisation (ADR 0037) as JSON; no personal data."""
 
@@ -2191,8 +2208,26 @@ class FlowRevisionRow(Base):
     legacy: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     published_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     published_by: Mapped[int | None] = mapped_column(ForeignKey("staff.id", ondelete="SET NULL"))
+    # A video flow's own choices of the call (ADR 0123 step 12); NULL means "as the service".
+    join_client: Mapped[str | None] = mapped_column(String(16))
+    embedded_call_webex_option: Mapped[str | None] = mapped_column(String(16))
+    task_kind: Mapped[str | None] = mapped_column(String(16))
 
-    __table_args__ = (Index("ix_flow_revisions_capacity_pool_id", "capacity_pool_id"),)
+    __table_args__ = (
+        Index("ix_flow_revisions_capacity_pool_id", "capacity_pool_id"),
+        CheckConstraint(
+            "join_client IS NULL OR join_client IN ('browser', 'choice', 'embedded')",
+            name="join_client",
+        ),
+        CheckConstraint(
+            "embedded_call_webex_option IS NULL"
+            " OR embedded_call_webex_option IN ('hidden', 'on_failure', 'always')",
+            name="embedded_call_webex_option",
+        ),
+        CheckConstraint(
+            "task_kind IS NULL OR task_kind IN ('form', 'conversation')", name="task_kind"
+        ),
+    )
 
 
 class FlowRevisionSkillRow(Base):

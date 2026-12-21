@@ -23,6 +23,7 @@ from tests.support.configuration import Recorder, refusals
 from tests.support.configuration import plan as engine_plan
 from tests.support.configuration_columns import uncovered_columns
 from tests.support.images import png
+from tests.support.instruction import MP4
 
 CALENDAR = Kind(
     "holiday_calendar",
@@ -548,6 +549,35 @@ def test_a_font_is_checked_by_structure_and_the_ceiling_from_the_context() -> No
     with pytest.raises(DomainError) as unknown_role:
         plan(only(fonts=[{"role": "italic", "data": good}]))
     assert unknown_role.value.field == "organisations[acme].fonts[0].role"
+
+
+def test_an_instruction_file_is_checked_by_its_bytes_and_the_ceiling_from_the_context() -> None:
+    video = binary(MP4, "application/octet-stream")
+    data = only(instruction=[{"locale": "nl", "kind": "video", "data": video}])
+
+    ok = plan(data)
+    over = plan(data, context=RuleContext(settings={"max_instruction_video_bytes": 1_000}))
+    wrong = plan(
+        only(instruction=[{"locale": "nl", "kind": "captions", "data": binary(MP4, "text/vtt")}])
+    )
+
+    (change,) = ok.changes
+    assert (change.kind, change.permissions) == (
+        "organisation_instruction",
+        {Permission.BRANDING_MANAGE},
+    )
+    assert change.values["data"].media_type == "video/mp4"  # type: ignore[union-attr]
+    assert refusals(over) == [
+        (
+            "organisations[acme].instruction[nl][video]",
+            ErrorCode.INVALID_CONFIGURATION,
+            "instruction_video",
+        )
+    ]
+    assert refusals(wrong)[0][2] == "instruction_captions"
+    with pytest.raises(DomainError) as unknown_kind:
+        plan(only(instruction=[{"locale": "nl", "kind": "poster", "data": video}]))
+    assert unknown_kind.value.field == "organisations[acme].instruction[0].kind"
 
 
 def test_a_document_round_trips_through_json() -> None:

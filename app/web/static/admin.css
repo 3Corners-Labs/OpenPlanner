@@ -3301,8 +3301,24 @@ fieldset.card {
   font-size: 0.9rem;
 }
 
-.setting__source {
-  font-weight: 600;
+.admin .setting__details {
+  margin: 0;
+}
+
+.setting__facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+  margin: 0.5rem 0 0;
+}
+
+.setting__facts dt {
+  color: var(--adm-text-muted);
+}
+
+.setting__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 47.99rem) {

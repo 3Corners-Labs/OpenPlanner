@@ -1468,6 +1468,15 @@ msgstr "Deze tijden overlappen met een bestaand tijdblok op die dag."
 msgid "admin.form.error.override_conflict"
 msgstr "Voor deze datum bestaat al een afwijkende bezetting die hiermee botst."
 
+msgid "admin.done.zone_changed"
+msgstr "De tijdzone is opgeslagen. De weekblokken behouden hun lokale tijden en vallen daardoor op andere momenten dan eerder."
+
+msgid "admin.hours.week_zone"
+msgstr "De tijden zijn lokale tijden in {zone}."
+
+msgid "admin.hours.gap_notice"
+msgstr "Op {day} gaan de klokken in {zone} vooruit van {starts} naar {ends}. Deze blokken van die dag raken het uur dat niet bestaat: {blocks}. Een blok dat daarin eindigt, eindigt om {starts}; een blok dat daarin begint, begint om {ends}; een blok dat er helemaal in valt, vindt niet plaats."
+
 msgid "admin.hours.title"
 msgstr "Bezetting per week"
 
@@ -4542,12 +4551,6 @@ msgstr "Van → naar"
 
 msgid "admin.updates.none"
 msgstr "Nog geen updates aangevraagd."
-
-msgid "admin.updates.action.update"
-msgstr "Bijwerken"
-
-msgid "admin.updates.action.restore"
-msgstr "Terugzetten"
 
 msgid "admin.updates.status.requested"
 msgstr "Aangevraagd"
@@ -9540,6 +9543,9 @@ msgstr "Wacht tot deze boekingen voorbij zijn en verwijder MANAGEMENT_TOKEN_KEY_
 msgid "settings.field.max_font_unpacked_bytes.label"
 msgstr "Grootste uitgepakte omvang van een geüpload lettertype (bytes)"
 
+msgid "settings.field.max_instruction_video_bytes.label"
+msgstr "Grootste instructievideo van het proefgesprek (bytes)"
+
 msgid "settings.field.text_import_max_mb.label"
 msgstr "Maximale grootte van een .po-bestand met teksten (MB)"
 
@@ -9611,6 +9617,12 @@ msgstr "Een flow die nog nooit actief is geweest kan niet worden gearchiveerd. E
 
 msgid "admin.form.error.configuration_pool_without_code"
 msgstr "Een capaciteitspool heeft geen code en kan daarom niet in een document worden benoemd. Archiveer de pool en voeg hem opnieuw toe in het portaal, dat hem een code geeft."
+
+msgid "admin.form.error.plan_change_same"
+msgstr "De organisatie heeft dit plan en deze termijn al."
+
+msgid "admin.form.error.plan_change_does_not_fit"
+msgstr "De organisatie heeft meer diensten of medewerkers dan dit plan toestaat. Verwijder er eerst een paar, of kies een groter plan."
 
 msgid "admin.settings.package.passphrase"
 msgstr "Wachtwoordzin"
@@ -10639,6 +10651,18 @@ msgstr "Mislukt"
 
 msgid "admin.integrations.failures_of"
 msgstr "{failures} van {requests}"
+
+msgid "booking.flow.label"
+msgstr "Welke soort afspraak wilt u?"
+
+msgid "booking.flow.choose_hint"
+msgstr "Kies de soort afspraak. U ziet dan de tijden die daarbij horen."
+
+msgid "booking.flow.show_times"
+msgstr "Toon tijden"
+
+msgid "booking.flow.minutes"
+msgstr "{minutes} minuten"
 
 msgid "booking.routing.subject.label"
 msgstr "Waarover gaat uw afspraak?"
@@ -12961,6 +12985,27 @@ msgstr "Voormalige teamleden"
 msgid "reports.team.note"
 msgstr "Een getal onder {n} is verborgen en staat als < {n}; de minuten gaan mee met de gesprekken. Er is geen totaalrij: verwijderde teamleden zijn één rij, zodat de geschiedenis haar totalen houdt en er geen persoon overblijft."
 
+msgid "reports.team.utilisation.title"
+msgstr "Bezetting van de planning"
+
+msgid "reports.team.utilisation.intro"
+msgstr "Uren van de geplande gesprekken die zijn afgelopen, gedeeld door de uren die medewerkers volgens het bezettingsplan beschikbaar waren in de afgesloten blokken. Boven 100 % duurden de gesprekken langer dan de bezette tijd. Eén getal voor de organisatie: er is geen uitsplitsing naar persoon, groep of uur."
+
+msgid "reports.team.utilisation.slots"
+msgstr "Afgesloten blokken met bezetting"
+
+msgid "reports.team.utilisation.staffed"
+msgstr "Uren medewerkers beschikbaar"
+
+msgid "reports.team.utilisation.handled"
+msgstr "Uren in geplande gesprekken"
+
+msgid "reports.team.utilisation.percent"
+msgstr "Bezetting"
+
+msgid "reports.team.utilisation.hidden"
+msgstr "Verborgen: minder dan {n} afgesloten blokken met bezetting in deze periode."
+
 msgid "settings.field.agent_change_request_cooldown_minutes.label"
 msgstr "Rustperiode na een wijzigingsverzoek (minuten)"
 
@@ -14106,6 +14151,39 @@ msgstr "Deze flow verdeelt naar de eigen wachtrij, maar deze dienst heeft geen e
 
 msgid "admin.flows.reason.video_host_missing"
 msgstr "Deze flow is een videogesprek, maar deze dienst heeft geen Webex-host, dus voor de afspraken kan geen meeting worden gemaakt. Vul de Webex-host in bij de instellingen van de dienst."
+
+msgid "admin.flows.call_legend"
+msgstr "Het gesprek"
+
+msgid "admin.flows.call_hint"
+msgstr "Alleen voor een videogesprek. Elke keuze begint als 'zoals de dienst': de flow volgt dan de instellingen van de dienst, ook als die later veranderen. Een afspraak houdt wat de revisie zegt waaronder hij is geboekt."
+
+msgid "admin.flows.as_service"
+msgstr "Zoals de dienst ({value})"
+
+msgid "admin.flows.join_client_hint"
+msgstr "Hoe de deelnemer van deze flow in het gesprek komt. 'In de eigen pagina van de organisatie' kan alleen nieuw worden gekozen als de dienst het ook zou kunnen: de platformschakelaar staat aan en de controle van de Service App heeft een gast aangemaakt."
+
+msgid "admin.flows.webex_option_hint"
+msgstr "Geldt als de deelnemer van deze flow de eigen pagina van de organisatie krijgt. De deelnemer ziet naast onze gesprekspagina een weg naar de webversie van Webex: nooit, alleen als de pagina het gesprek niet kan geven, of altijd."
+
+msgid "admin.flows.task_kind_hint"
+msgstr "Welk soort taak een verzoek van deze flow in het contactcenter wordt. Een gesprek met chat vraagt de eigen pagina van de organisatie, gekozen voor deze flow of voor de dienst, want alleen die pagina toont de chat."
+
+msgid "admin.flows.summary.as_service"
+msgstr "Zoals de dienst"
+
+msgid "admin.flows.error.conversation_without_call_page"
+msgstr "Een gesprek met chat vraagt de eigen pagina van de organisatie: kies die als weg naar het gesprek voor deze flow of voor de dienst, of kies een formulier."
+
+msgid "admin.flows.reason.conversation_without_call_page"
+msgstr "Deze flow maakt een gesprek met chat in het contactcenter, maar de deelnemer krijgt niet de eigen pagina van de organisatie, de enige plek die de chat toont. Kies de eigen pagina voor de flow of de dienst, of een formulier."
+
+msgid "admin.flows.reason.task_kind_not_carried"
+msgstr "Het contactcenter van deze dienst kan dit soort taak niet aannemen. Kies een ander soort, of zoals de dienst."
+
+msgid "admin.flows.reason.task_kind_not_set_up"
+msgstr "Het contactcenter van deze dienst is ingericht voor een ander soort taak dan deze flow kiest. Kies zoals de dienst, of wijzig het soort taak van de dienst."
 
 msgid "admin.flows.summary.none"
 msgstr "Niet ingesteld"
@@ -16050,7 +16128,7 @@ msgid "admin.provisioning.apply_disabled"
 msgstr "Deze installatie maakt niets in een contactcenter: de schakelaar CONTACT_CENTER_PROVISIONING_WRITE staat uit. De pagina vergelijkt alleen; richt het contactcenter met de hand in."
 
 msgid "admin.provisioning.apply_lead"
-msgstr "Toepassen maakt de {count} ontbrekende objecten met de prefix {prefix}, in de volgorde van deze pagina. Het wijzigt en verwijdert niets dat er al staat. De ingangen (entry points) komen later, met hun flow. Daarna ligt de prefix vast."
+msgstr "Toepassen maakt de {count} ontbrekende objecten met de prefix {prefix}, in de volgorde van deze pagina. Het wijzigt en verwijdert niets dat er al staat. Daarna ligt de prefix vast."
 
 msgid "admin.provisioning.apply"
 msgstr "Toepassen"
@@ -16066,6 +16144,57 @@ msgstr "Geweigerd"
 
 msgid "admin.provisioning.outcome.blocked"
 msgstr "Overgeslagen"
+
+msgid "admin.provisioning.outcome.removed"
+msgstr "Verwijderd"
+
+msgid "admin.provisioning.outcome.gone"
+msgstr "Was al weg"
+
+msgid "admin.provisioning.outcome.kept"
+msgstr "Blijft staan: de naam draagt de prefix niet meer"
+
+msgid "admin.provisioning.remove_result"
+msgstr "Resultaat van Verwijderen"
+
+msgid "admin.provisioning.remove_title"
+msgstr "Verwijderen"
+
+msgid "admin.provisioning.remove_lead"
+msgstr "Verwijderen haalt de {count} objecten weg die OpenPlanner met de prefix {prefix} heeft gemaakt, het laatst gemaakte eerst. Een flow wordt eerst geëxporteerd en daarna als download aangeboden. Wat iemand anders maakte, of wat inmiddels een naam zonder de prefix heeft, blijft staan. Typ de prefix om te bevestigen."
+
+msgid "admin.provisioning.remove_confirm"
+msgstr "Prefix"
+
+msgid "admin.provisioning.remove"
+msgstr "Verwijderen"
+
+msgid "admin.provisioning.remove_disabled"
+msgstr "Deze installatie verwijdert niets uit een contactcenter: de schakelaar CONTACT_CENTER_PROVISIONING_WRITE staat uit. Verwijder de objecten met de hand in Control Hub."
+
+msgid "admin.provisioning.remove_stop.disabled"
+msgstr "Er is niets verwijderd: deze installatie schrijft niet in een contactcenter."
+
+msgid "admin.provisioning.remove_stop.nothing"
+msgstr "Er is niets verwijderd: OpenPlanner heeft voor deze organisatie niets gemaakt."
+
+msgid "admin.provisioning.remove_stop.not_confirmed"
+msgstr "Er is niets verwijderd: de getypte prefix is niet die van deze organisatie."
+
+msgid "admin.provisioning.remove_stop.not_ready"
+msgstr "Er is niets verwijderd: het contactcenter kon niet helemaal gelezen worden, of OpenPlanner kan er niet inloggen. Probeer het opnieuw; staat er Onbekend, geef de Service App dan cjp:config_read."
+
+msgid "admin.provisioning.remove_stop.failed"
+msgstr "Het contactcenter weigerde een object, of een flow kon niet worden geëxporteerd; de objecten erna zijn niet geprobeerd. Wat nog niet verwijderd is, blijft vastgelegd. Los de reden op en kies opnieuw Verwijderen."
+
+msgid "admin.provisioning.exports"
+msgstr "Geëxporteerde flows"
+
+msgid "admin.provisioning.exports_hint"
+msgstr "Bewaar deze bestanden nu: OpenPlanner bewaart de export niet. Met Flow Designer importeert u een flow weer."
+
+msgid "admin.provisioning.export_download"
+msgstr "{name} downloaden (JSON)"
 
 msgid "admin.provisioning.stop.disabled"
 msgstr "Er is niets gemaakt: deze installatie maakt niets in een contactcenter."
@@ -16474,6 +16603,117 @@ msgstr "Certificaatcontrole"
 
 msgid "log.event.staff.suspended_inactive"
 msgstr "Medewerker geschorst na lange afwezigheid"
+
+msgid "admin.settings.not_set.title"
+msgstr "Nog niet ingesteld"
+
+msgid "admin.settings.not_set.lead"
+msgstr "Onderdelen die u hebt ingericht maar waarvoor nog een waarde ontbreekt. Alleen een overzicht; de waarde stelt u in bij het onderwerp."
+
+msgid "admin.settings.not_set.lacks"
+msgstr "Ontbreekt: {missing}"
+
+msgid "admin.settings.not_set.mail_fallback"
+msgstr "Reservemailserver"
+
+msgid "admin.settings.not_set.webex_service_app"
+msgstr "Webex Service App van de installatie"
+
+msgid "admin.settings.details"
+msgstr "Technische gegevens"
+
+msgid "admin.settings.state"
+msgstr "Status"
+
+msgid "admin.settings.bounds"
+msgstr "Grenzen"
+
+msgid "admin.settings.bounds.none"
+msgstr "Geen"
+
+msgid "admin.settings.bounds.https_only"
+msgstr "Alleen https"
+
+msgid "admin.settings.bounds.optional"
+msgstr "leeg of {bounds}"
+
+msgid "admin.settings.bounds.per_second"
+msgstr "per seconde"
+
+msgid "admin.settings.bounds.per_minute"
+msgstr "per minuut"
+
+msgid "admin.settings.bounds.per_hour"
+msgstr "per uur"
+
+msgid "admin.settings.bounds.per_day"
+msgstr "per dag"
+
+msgid "callpage.instruction.heading"
+msgstr "Kijk eerst: zo werkt het proefgesprek"
+
+msgid "callpage.instruction.captions"
+msgstr "Ondertiteling"
+
+msgid "callpage.instruction.transcript"
+msgstr "Lees de tekst van de video"
+
+msgid "admin.tab.instruction"
+msgstr "Instructievideo"
+
+msgid "admin.instruction.title"
+msgstr "Instructievideo van het proefgesprek"
+
+msgid "admin.instruction.page_lead"
+msgstr "Deelnemers kunnen vóór het proefgesprek een korte video bekijken die uitlegt hoe het werkt. Upload per taal de video, de ondertiteling (WebVTT) en een tekstversie. De video wordt alleen getoond als alle drie er zijn; tot die tijd lezen deelnemers dezelfde instructie als tekst. De bestanden blijven op ons eigen adres en er wordt niets van een andere site geladen."
+
+msgid "admin.instruction.complete"
+msgstr "Compleet: deelnemers in deze taal zien de video, met ondertiteling aan en de tekst eronder."
+
+msgid "admin.instruction.incomplete"
+msgstr "Nog niet zichtbaar. Nog nodig: {missing}. Deelnemers lezen de instructie als tekst."
+
+msgid "admin.instruction.stored"
+msgstr "Opgeslagen"
+
+msgid "admin.instruction.kind.video"
+msgstr "Video"
+
+msgid "admin.instruction.kind.captions"
+msgstr "Ondertiteling"
+
+msgid "admin.instruction.kind.transcript"
+msgstr "Tekst van de video"
+
+msgid "admin.instruction.hint.video"
+msgstr "Een MP4- of WebM-bestand van hoogstens {size}. De video start nooit vanzelf."
+
+msgid "admin.instruction.hint.captions"
+msgstr "Een WebVTT-bestand (.vtt) in UTF-8 van hoogstens {size}. De ondertiteling staat standaard aan."
+
+msgid "admin.instruction.hint.transcript"
+msgstr "Een tekstbestand (.txt) in UTF-8 van hoogstens {size}. Scheid alinea's met een lege regel."
+
+msgid "admin.instruction.upload"
+msgstr "{label} uploaden ({language})"
+
+msgid "admin.instruction.remove"
+msgstr "{label} verwijderen ({language})"
+
+msgid "admin.form.error.instruction_video"
+msgstr "Kies een MP4- of WebM-video van hoogstens {size}."
+
+msgid "admin.form.error.instruction_captions"
+msgstr "Kies een WebVTT-bestand in UTF-8 dat met WEBVTT begint, van hoogstens {size}."
+
+msgid "admin.form.error.instruction_transcript"
+msgstr "Kies een tekstbestand in UTF-8 van hoogstens {size}, zonder besturingstekens."
+
+msgid "admin.done.instruction_saved"
+msgstr "Het bestand is opgeslagen."
+
+msgid "admin.done.instruction_removed"
+msgstr "Het bestand is verwijderd."
 
 msgid "authz.permission.integrations_view"
 msgstr "Koppelingen van de organisatie bekijken"

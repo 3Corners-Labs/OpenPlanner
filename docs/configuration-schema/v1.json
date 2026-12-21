@@ -569,6 +569,26 @@
             }
           ]
         },
+        "embedded_call_webex_option": {
+          "allOf": [
+            {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "hidden",
+                    "on_failure",
+                    "always"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          ],
+          "description": "What the call page offers next to the call; none: as the service."
+        },
         "handling_action": {
           "oneOf": [
             {
@@ -606,6 +626,26 @@
               "type": "null"
             }
           ]
+        },
+        "join_client": {
+          "allOf": [
+            {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "browser",
+                    "choice",
+                    "embedded"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          ],
+          "description": "How a participant of this video flow joins; none: as the service."
         },
         "labels": {
           "allOf": [
@@ -667,6 +707,25 @@
             }
           ],
           "description": "Subject code to the extra skill codes that subject requires."
+        },
+        "task_kind": {
+          "allOf": [
+            {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "form",
+                    "conversation"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          ],
+          "description": "The kind of contact-center task; none: as the service's routing."
         }
       },
       "additionalProperties": false,
@@ -1829,6 +1888,12 @@
           ],
           "description": "What the identity provider calls the organisation; none is the slug."
         },
+        "instruction": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/organisation_instruction"
+          }
+        },
         "logo": {
           "$ref": "#/$defs/organisation_logo"
         },
@@ -1981,6 +2046,44 @@
         "role"
       ],
       "description": "An uploaded WOFF2 font of the organisation, one per role."
+    },
+    "organisation_instruction": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "enum": [
+            "upsert",
+            "create",
+            "update",
+            "delete"
+          ],
+          "default": "upsert"
+        },
+        "data": {
+          "$ref": "#/$defs/binary"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "video",
+            "captions",
+            "transcript"
+          ]
+        },
+        "locale": {
+          "type": "string",
+          "enum": [
+            "nl",
+            "en"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "locale",
+        "kind"
+      ],
+      "description": "A file of the instruction of the test call: its video, its captions (WebVTT) or its transcript, one per language and kind."
     },
     "organisation_logo": {
       "type": "object",

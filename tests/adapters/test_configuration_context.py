@@ -23,6 +23,7 @@ def test_the_context_carries_the_installation_s_limits_roles_and_flags() -> None
     assert set(context.settings) == {
         "embedding_max_origins",
         "max_font_unpacked_bytes",
+        "max_instruction_video_bytes",
         "idp_max_per_organisation",
         "booking_form_max_custom_fields",
         "bundled_idp_login_suffix",

@@ -109,3 +109,18 @@ async def test_one_save_refuses_at_the_row_and_keeps_the_rest(site: Site) -> Non
 
     assert response.status_code == 422
     assert 'id="error-admin_timezone"' in response.text
+
+
+async def test_an_organisation_row_keeps_its_source_and_bounds_behind_technical_details(
+    site: Site,
+) -> None:
+    await site.login_as(ORG_ADMIN)
+
+    page = (await site.client.get(URL)).text
+
+    row = next(part for part in page.split('id="setting-') if part.startswith('time_format"'))
+    (details,) = re.findall(r'<details class="more setting__details".*?</details>', row, re.S)
+    assert "Technische gegevens" in details
+    assert "Standaardwaarde" in details  # the source
+    assert "12h" in details  # the bounds of a choice, not "Geen"
+    assert "Geen" not in details

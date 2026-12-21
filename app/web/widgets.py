@@ -189,11 +189,6 @@ def widget(key: str) -> Widget | None:
     return _BY_KEY.get(key)
 
 
-def fragment_path(item: Widget) -> str:
-    """Return the fragment route of ``item`` (``/admin/overview/w/{key}``)."""
-    return item.path
-
-
 def resolve_view(item: Widget, requested: str | None) -> View:
     """Return the view ``item`` draws: ``requested`` when it supports it, else its first.
 

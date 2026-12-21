@@ -33,10 +33,11 @@ def require_service(request: Request, details: BookingDetails) -> None:
     Run after the participant's session was checked, so only they can meet it (ADR 0123 step 6a).
 
     Raises:
-        HTTPException: ``404`` unless the booking's service uses the call page now.
+        HTTPException: ``404`` unless the booking's service, or its flow revision, uses the call
+            page now.
     """
     enabled = request.app.state.settings.embedded_call_enabled
-    if not uses_call_page(details.group, platform_enabled=enabled):
+    if not uses_call_page(details.group, details.flow, platform_enabled=enabled):
         raise HTTPException(status_code=404)
 
 

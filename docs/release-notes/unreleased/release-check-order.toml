@@ -1,0 +1,9 @@
+[[note]]
+kind = "fixed"
+nl = "De updatecontrole vond niet altijd de nieuwste versie: een installatie op het kanaal voor release candidates bleef 0.7.0-rc.99 als nieuwste tonen terwijl er nieuwere waren. De controle leest nu alle pagina's met releases en kiest de hoogste versie."
+en = "The update check did not always find the newest version: an installation on the release candidate channel kept showing 0.7.0-rc.99 as the newest while newer ones existed. The check now reads every page of releases and picks the highest version."
+
+[[note]]
+kind = "upgrade"
+nl = "Een installatie die 0.7.0-rc.99 of ouder draait, vindt deze versie niet zelf, omdat haar eigen controle de fout nog heeft. Werk zo'n installatie eenmaal met de hand bij naar deze versie of later; daarna vindt zij nieuwe versies weer zelf."
+en = "An installation that runs 0.7.0-rc.99 or older does not find this version by itself, because its own check still has the fault. Update such an installation once by hand to this version or later; after that it finds new versions by itself again."
