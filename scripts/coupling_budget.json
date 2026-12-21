@@ -4,8 +4,8 @@
       "symbol": "Settings",
       "path": "app/config.py",
       "kind": "afferent",
-      "ceiling": 39,
-      "reason": "Read everywhere by design; a new reader belongs behind an existing accessor"
+      "ceiling": 41,
+      "reason": "Read everywhere by design; a new reader belongs behind an existing accessor. 41: the trial booking's wiring and its CLI command read the host settings of the test group (ADR 0139 step 4)"
     },
     {
       "symbol": "Transaction",
@@ -25,8 +25,8 @@
       "symbol": "run_worker",
       "path": "app/jobs/worker.py",
       "kind": "efferent",
-      "ceiling": 142,
-      "reason": "The one place that wires the worker loop; a new job registers itself; 142 since the housekeeping round runs as platform work (ADR 0138 point 6)"
+      "ceiling": 147,
+      "reason": "The one place that wires the worker loop; a new job registers itself; 142 since the housekeeping round runs as platform work (ADR 0138 point 6). 147: the trial booking's watch, its target and its background task (ADR 0139 step 4)"
     }
   ]
 }
