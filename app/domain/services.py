@@ -29,6 +29,7 @@ or booked (``group_closed``), and no direct call starts while one is active. A d
 also needs room under the group's cap of open direct calls (``direct_call_full``, ADR 0026).
 """
 
+import contextlib
 import secrets
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
@@ -517,12 +518,11 @@ class BookingService:
 
     async def _trace_warned(self, group_slug: str, receipt: BookingReceipt, reason: str) -> None:
         """Leave the trace of a booking taken while the chain was down; never fail the booking."""
-        try:
-            gate = self._video_gate
-            if gate is not None:
-                await gate.warn(await self.get_group(group_slug), receipt.booking.id, reason)
-        except Exception:  # noqa: BLE001, S110  # placed already; the domain has no logger
-            pass
+        gate = self._video_gate
+        if gate is None:
+            return
+        with contextlib.suppress(Exception):  # placed already; the domain has no logger
+            await gate.warn(await self.get_group(group_slug), receipt.booking.id, reason)
 
     async def _book(
         self,
