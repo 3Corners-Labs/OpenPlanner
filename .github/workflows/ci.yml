@@ -47,9 +47,9 @@ jobs:
     name: lint, types, tests, migrations
     runs-on: ubuntu-26.04
     # Every test but the authorisation matrix sweeps, with the coverage gates (ADR 0058).
-    # The suite has grown to about 14300 tests: 17 to 21 minutes on a pull request, but a merge-queue
-    # run of the same suite was cancelled at the old limit of 30. 45 leaves room for the next steps.
-    timeout-minutes: 45
+    # About 18800 tests: pytest alone took 36 to 42 minutes on 2026-12-21 and several runs were cancelled
+    # at the old limit of 45. A run that takes 60 is a reason to make the suite faster, not this longer.
+    timeout-minutes: 60
     permissions:
       contents: read
       pull-requests: read   # the release notes step reads the pull request's title and description
