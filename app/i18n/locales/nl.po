@@ -16852,6 +16852,9 @@ msgstr "Weergavescherm voor het eerst geweigerd"
 msgid "log.event.queue.not_picked_up"
 msgstr "Boeking niet opgepakt"
 
+msgid "log.event.flow.check"
+msgstr "Proefboeking van de testgroep"
+
 msgid "log.event.booking.video_unavailable"
 msgstr "Boeking genomen terwijl de videoketen niet werkt"
 
