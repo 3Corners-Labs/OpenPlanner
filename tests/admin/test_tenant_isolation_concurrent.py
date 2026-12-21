@@ -3,9 +3,10 @@
 Organisation A (``demo``) and organisation B (``andere``) differ in name, colour, logo, font,
 text overrides, agent term, group time zone, clock style, sender (own SMTP against the
 environment fallback), custom form field and contact options. Hundreds of requests for both run
-through ``asyncio.gather``: the participant pages, the widget API, the admin portal (one admin
-per organisation) and a request that starts a background task. The worker renders the booking
-mails of both at once with the real ``JobRunner``, a fake ``Clock`` and a recording SMTP sender.
+through ``asyncio.gather``, twelve at a time: the participant pages, the widget API, the admin
+portal (one admin per organisation) and a request that starts a background task. The
+worker renders the booking mails of both at once with the real ``JobRunner``, a fake ``Clock``
+and a recording SMTP sender.
 
 Every response and every message may hold markers of its own organisation only. The clock style
 is a ``ContextVar`` holding a mutable list (``app.i18n.dates``); a task started inside a request
@@ -47,6 +48,9 @@ from tests.fakes.woff2 import make_woff2
 from tests.support.admin_site import ORG_ADMIN, OUTSIDER, SAME_ORIGIN, SUPER, Site, site_uow
 
 MIN_REQUESTS = 200
+AT_ONCE = 12
+"""Requests in flight together: below the 15 connections of the pool, so that none waits for a
+connection longer than its 30 seconds on a slow machine."""
 BACKGROUND_PATH = "/__probe/{slug}/background"
 MOMENT = datetime(2026, 1, 5, 14, 30, tzinfo=UTC)
 TWELVE_HOUR = re.compile(r"\b\d{1,2}:\d{2}\s?[ap]\.?m\.?", re.IGNORECASE)
@@ -412,14 +416,25 @@ def cases(visitor: httpx.AsyncClient, admins: dict[str, httpx.AsyncClient]) -> l
     return found
 
 
+def of(batch: list[Case], org: Org) -> list[Case]:
+    return [case for case in batch if case.org is org]
+
+
 async def test_both_organisations_stay_apart_under_concurrent_requests(proof: Site) -> None:
     visitor = proof.browser().client  # without cookies, as one more visitor
     admins = await admin_clients(proof)
     rounds = -(-MIN_REQUESTS // len(cases(visitor, admins)))
     batch = [case for _ in range(rounds) for case in cases(visitor, admins)]
     assert len(batch) >= MIN_REQUESTS
+    # One organisation after the other, so that requests of both are always in flight together.
+    mixed = [case for pair in zip(*(of(batch, org) for org in ORGS), strict=True) for case in pair]
+    room = asyncio.Semaphore(AT_ONCE)
 
-    await asyncio.gather(*(case.run() for case in batch))
+    async def serve(case: Case) -> None:
+        async with room:
+            await case.run()
+
+    await asyncio.gather(*(serve(case) for case in mixed))
 
     await asyncio.gather(visitor.aclose(), *(c.aclose() for c in admins.values()))
 

@@ -23,7 +23,7 @@ from tests.fakes.smtp import FakeSmtpServer
 from tests.support.admin_site import Site, running_site
 from tests.support.app_client import app_client
 from tests.support.audit_watch import checked_by_its_alert
-from tests.support.database import seeded_database
+from tests.support.database import remove_templates, seeded_database
 from tests.support.git_repository import Git, repository
 from tests.support.postgresql import drop_template, fresh_database, make_template, server_url
 from tests.support.settings import settings_for
@@ -69,6 +69,13 @@ def _audited_actions_are_registered() -> Iterator[None]:
     assert unknown == {}, "audited actions missing from app/domain/log_events.py"
     assert malformed == {}, "audit details that break the convention of app/domain/event_schema"
     assert unchecked == {}, "counted successes built outside AdminService.record_change"
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _database_templates_are_removed() -> Iterator[None]:
+    """Leave no database template behind when the tests are done."""
+    yield
+    remove_templates()
 
 
 @pytest.fixture(autouse=True)

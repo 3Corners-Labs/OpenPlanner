@@ -14,6 +14,8 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
+from tests.support.database import start_at
+
 NOW = "2026-01-01 00:00:00.000000"
 GROUP = (
     "INSERT INTO groups (id, organisation_id, name, slug, timezone, slot_minutes,"
@@ -26,7 +28,7 @@ GROUP = (
 @pytest.fixture
 def old_database(alembic_config: Config, tmp_path: Path) -> Path:
     """Return a database at 0119: two organisations with a stored value, one without."""
-    command.upgrade(alembic_config, "0119")
+    start_at(alembic_config, "0119")
     path = tmp_path / "migrate.db"
     with closing(sqlite3.connect(path)) as database:
         for org, slug in ((1, "acme"), (2, "voorbeeld"), (3, "demo")):
