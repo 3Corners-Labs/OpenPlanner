@@ -53,7 +53,13 @@ def dispatch_moment(start: datetime, dispatch_lead: timedelta) -> datetime:
 
 
 PURGE_AFTER = timedelta(hours=24)
-"""Personal data retention after the slot end or the cancellation."""
+"""The longest personal data is kept after the slot end or the cancellation: where every plan puts
+the purge. An organisation may choose a shorter period; ``app.domain.deletion_round`` then brings
+the purge forward (ADR 0149)."""
+
+MIN_PURGE_AFTER = timedelta(hours=1)
+"""The shortest period an organisation may choose: past the half hour after the end in which the
+meeting may still be joined (``calls.join_state``) and past every retry of a job (``BACKOFF``)."""
 
 
 BACKOFF = (timedelta(minutes=1), timedelta(minutes=5), timedelta(minutes=15))
@@ -528,7 +534,7 @@ def _team_cancel(now: datetime, team_invite: bool) -> list[PlannedJob]:
 
 
 def plan_purge(purge_at: datetime) -> list[PlannedJob]:
-    """Return the purge of a suspended booking at ``purge_at``."""
+    """Return a booking's purge at ``purge_at``: the end of a hold, or a shorter period."""
     return [PlannedJob(JobType.PURGE_PII, purge_at, None)]
 
 

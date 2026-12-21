@@ -847,7 +847,7 @@ async def _purge_overdue(settings: Settings, dry_run: bool = False) -> tuple[str
         uow = SqlUnitOfWork(engine)
         clock = SystemClock()
         live = await _live_settings(settings, uow, clock)
-        result = await RetentionSweep(uow, clock, live.closure_retention).run(dry_run=dry_run)
+        result = await RetentionSweep(uow, clock, live.retention_limits).run(dry_run=dry_run)
         if result.purged:
             await checkpoint_wal(engine)  # WP-A3: no older copy of the data stays in the WAL
     finally:
@@ -1403,10 +1403,10 @@ async def _closures(settings: Settings) -> AsyncIterator[ClosureService]:
             uow,
             clock,
             management_token_key(settings),
-            closure_retention=live.closure_retention,
+            retention_limits=live.retention_limits,
             treatment_buffer=lambda org: live.for_organisation(org).treatment_buffer_minutes,
         )
-        yield ClosureService(uow, clock, AdminService(uow, clock), bookings, live.closure_retention)
+        yield ClosureService(uow, clock, AdminService(uow, clock), bookings, live.retention_limits)
     finally:
         await engine.dispose()
 
@@ -1677,7 +1677,7 @@ async def _evidence(
         return logs_section(live, destinations, status)
 
     async def retention() -> Section:
-        retention_of = (await _live_settings(settings, uow, clock)).closure_retention
+        retention_of = (await _live_settings(settings, uow, clock)).retention_limits
         async with uow.read() as tx:
             facts = await tx.list_retention(everything, candidates_before(now))
         return retention_section(summarise(facts, now, retention_of))

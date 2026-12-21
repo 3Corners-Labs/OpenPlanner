@@ -38,7 +38,7 @@ Compliance and privacy role never sees personal data at all.
 
 ## Retention
 
-Personal data is removed 24 hours after the appointment ended or was cancelled; see
+Personal data is removed at most 24 hours after the appointment ended or was cancelled; see
 [Retention](retention.md). The removal deletes the fields above from the appointment, together with the
 links to the meeting and the work item at the video and contact-center providers. The reference and
 the times stay; with data held elsewhere they could still point to a person.

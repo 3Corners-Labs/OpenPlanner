@@ -363,6 +363,9 @@ def test_the_active_work_item_states() -> None:
     }
 
 
+DAY = timedelta(hours=24)
+
+
 def test_the_record_is_deleted_a_day_after_the_end_or_the_watchdog_whichever_is_first() -> None:
     open_request = on_demand()
     done = replace(on_demand(), handling=HandlingState.COMPLETED, resolved_at=T0)
@@ -372,9 +375,10 @@ def test_the_record_is_deleted_a_day_after_the_end_or_the_watchdog_whichever_is_
         resolved_at=open_request.watchdog_at + timedelta(hours=5),
     )
 
-    assert data_deletion_at(open_request) == open_request.watchdog_at + timedelta(hours=24)
-    assert data_deletion_at(done) == T0 + timedelta(hours=24)
-    assert data_deletion_at(late) == open_request.watchdog_at + timedelta(hours=24)
+    assert data_deletion_at(open_request, DAY) == open_request.watchdog_at + timedelta(hours=24)
+    assert data_deletion_at(done, DAY) == T0 + timedelta(hours=24)
+    assert data_deletion_at(done, timedelta(hours=1)) == T0 + timedelta(hours=1)
+    assert data_deletion_at(late, DAY) == open_request.watchdog_at + timedelta(hours=24)
 
 
 def test_an_appointment_has_no_deletion_moment_of_its_own_and_a_request_without_one_always() -> (
@@ -382,9 +386,9 @@ def test_an_appointment_has_no_deletion_moment_of_its_own_and_a_request_without_
 ):
     """The booking's purge covers an appointment; without one, the pseudonyms go too (A20)."""
     deadline = on_demand().watchdog_at + timedelta(hours=24)
-    assert data_deletion_at(appointment()) is None
-    assert data_deletion_at(on_demand(personal_data=PersonalDataState.NOT_COLLECTED)) == deadline
-    assert data_deletion_at(on_demand(personal_data=PersonalDataState.DELETED)) == deadline
+    assert data_deletion_at(appointment(), DAY) is None
+    for state in (PersonalDataState.NOT_COLLECTED, PersonalDataState.DELETED):
+        assert data_deletion_at(on_demand(personal_data=state), DAY) == deadline
 
 
 def contact() -> Contact:

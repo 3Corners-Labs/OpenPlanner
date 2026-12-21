@@ -2733,6 +2733,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=240,
     ),
     S(
+        "personal_data_retention_hours",
+        K.INT,
+        24,
+        _D,
+        T.RETENTION,
+        "Hours after the end of the appointment, the cancellation or the lapse that personal data "
+        "is deleted (ADR 0149). It cannot be longer than 24 hours or be switched off.",
+        minimum=1,
+        maximum=24,
+    ),
+    S(
         "closure_max_retention_days",
         K.INT,
         90,
