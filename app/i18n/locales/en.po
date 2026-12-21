@@ -2317,6 +2317,42 @@ msgstr "The shortfall is accepted. It shows again when the staffing or the booki
 msgid "admin.booking.back"
 msgstr "Back to the agenda"
 
+msgid "admin.booking.journey"
+msgstr "All steps"
+
+msgid "admin.booking.journey_lead"
+msgstr "Events, jobs and requests of this booking in one list, in order of time. A job stands at the moment it ran or is planned to run."
+
+msgid "admin.booking.journey.all"
+msgstr "Everything"
+
+msgid "admin.booking.journey.problems"
+msgstr "Problems only"
+
+msgid "admin.booking.journey.filter"
+msgstr "Which steps to show"
+
+msgid "admin.booking.journey.problem"
+msgstr "Problem"
+
+msgid "admin.booking.journey.none"
+msgstr "No problems in the journey."
+
+msgid "admin.booking.journey.event"
+msgstr "Event"
+
+msgid "admin.booking.journey.job"
+msgstr "Job"
+
+msgid "admin.booking.journey.request"
+msgstr "Request"
+
+msgid "admin.booking.journey.signal_source"
+msgstr "Signal"
+
+msgid "admin.booking.journey.signal"
+msgstr "Nobody entered the trial call"
+
 msgid "admin.booking.timeline"
 msgstr "Timeline"
 
