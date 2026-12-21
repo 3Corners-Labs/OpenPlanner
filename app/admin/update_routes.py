@@ -68,7 +68,6 @@ from app.web.organisation_settings import settings_for
 from app.web.security_policy import PageKind
 from app.web.templates import render
 from app.web.update_labels import (
-    ACTION_LABELS,
     ACTOR_LABELS,
     HISTORY_LABELS,
     STATUS_LABELS,
@@ -89,7 +88,6 @@ SNOOZE_KEY = "update_snoozed_until"
 """Session key of the banner's snooze (an ISO timestamp; no personal data)."""
 
 URL = "/admin/updates"
-PROGRESS_URL = "/admin/updates/progress"
 PROGRESS_POLL_SECONDS = 5
 """How often the open request's steps are asked for. Fixed on purpose (ADR 0072 step 2): the
 fragment is cheap (204 while nothing changed), the host updater reports a step every few seconds
@@ -178,18 +176,6 @@ async def _channel_card(
     ]
     link = SETTINGS_LINK if can(Permission.SETTINGS_PLATFORM_VIEW) else ""
     return ChannelCard(rows, manage, link)
-
-
-@dataclass(frozen=True)
-class RequestView:
-    """One request of the history table."""
-
-    request: UpdateRequest
-    action: str
-    status: str
-    reason: str
-    requested_at: str
-    finished_at: str
 
 
 @dataclass(frozen=True)
@@ -328,24 +314,6 @@ async def load_update_notice(request: Request) -> None:
     locale = resolve_locale(request)
     current = str(service.current) if service.current else "?"
     request.state.update_notice = _banner(notice, current, locale.gettext, request.url.path)
-
-
-def _history(
-    request: Request, locale: RequestLocale, history: list[UpdateRequest]
-) -> list[RequestView]:
-    """Translate the request history for the table."""
-    _ = locale.gettext
-    return [
-        RequestView(
-            request=item,
-            action=_(ACTION_LABELS[item.action]),
-            status=_(STATUS_LABELS[item.status]),
-            reason=_(reason_label(item.reason)) if item.reason else "",
-            requested_at=admin_moment(request, locale, item.requested_at),
-            finished_at=admin_moment(request, locale, item.finished_at) if item.finished_at else "",
-        )
-        for item in history
-    ]
 
 
 @dataclass(frozen=True)

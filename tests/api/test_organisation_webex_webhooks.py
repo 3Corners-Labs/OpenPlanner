@@ -209,6 +209,8 @@ async def test_the_delivery_test_reaches_the_organisations_address(
         (ADDRESS, True, Outcome.DELIVERED),
         (ADDRESS, False, Outcome.REFUSED),
     ]
+    # The answer to a signed test event says which address the application saw (ADR 0124).
+    assert [r.seen for r in results] == ["127.0.0.1", ""]
 
 
 def test_the_body_of_a_test_names_no_meeting() -> None:

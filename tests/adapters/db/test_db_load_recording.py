@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
@@ -51,12 +51,24 @@ async def test_the_wait_for_a_held_lock_is_the_lock_wait(
     engine: AsyncEngine, database_url: str
 ) -> None:
     blocker = create_engine(database_url)
+    begun = asyncio.Event()
+
+    def _writer_is_waiting(conn: object, cursor: object, statement: str, *args: object) -> None:
+        """Signal that the writer has sent ``BEGIN IMMEDIATE`` and now waits for the lock."""
+        if statement.startswith("BEGIN IMMEDIATE"):
+            begun.set()
+
+    event.listen(engine.sync_engine, "before_cursor_execute", _writer_is_waiting)
     try:
         async with hold_write_lock(blocker):
             task = asyncio.ensure_future(_write(engine))
+            # Hold the lock only once the writer waits for it: a fixed sleep let a loaded
+            # machine start the writer after the release and measure no wait at all.
+            await asyncio.wait_for(begun.wait(), timeout=5)
             await asyncio.sleep(0.1)
         await task
     finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", _writer_is_waiting)
         await blocker.dispose()
 
     [cell] = RECORDER.drain("web")

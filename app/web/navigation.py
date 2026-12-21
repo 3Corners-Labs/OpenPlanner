@@ -142,14 +142,10 @@ class Home:
 
 
 PLATFORM_TOPICS = (
-    Topic.OPERATIONS,
-    Topic.RETENTION,
-    Topic.STORAGE,
-    Topic.RATE_LIMITS,
-    Topic.ADMIN_SESSION,
     Topic.LOGIN_MAPPING,
     Topic.MAIL,
     Topic.WEBEX,
+    Topic.CONTACT_CENTER,
     Topic.UPDATES,
     Topic.DISPLAY,
     Topic.STAFF,
@@ -157,9 +153,15 @@ PLATFORM_TOPICS = (
     Topic.BOOKING_FORM,
     Topic.CONFIRMATION,
     Topic.PARTICIPANT_LINK,
-    Topic.CONTACT_CENTER,
+    Topic.OPERATIONS,
+    Topic.RETENTION,
+    Topic.STORAGE,
+    Topic.RATE_LIMITS,
+    Topic.ADMIN_SESSION,
 )
-"""The topics of *Platform › Advanced settings › Settings*, in the order of its sections."""
+"""The topics of *Platform › Advanced settings › Settings*, in the order an installation is taken
+into use (ADR 0135 point 3): login, mail, video and contact center, updates, display and the
+defaults of the organisations, then operations, retention, storage, rate limits and sessions."""
 
 ORGANISATION_TOPICS = (
     Topic.RETENTION,
@@ -570,6 +572,13 @@ OBJECTS = (
                 Permission.BRANDING_MANAGE,
                 "palette",
                 subtabs=(
+                    Screen(
+                        "organisation.instruction",
+                        "admin.tab.instruction",
+                        f"{_ORGANISATION}/instruction",
+                        Permission.BRANDING_MANAGE,
+                        "video",
+                    ),
                     Screen(
                         "organisation.texts",
                         "admin.tab.texts",

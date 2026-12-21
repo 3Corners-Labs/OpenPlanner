@@ -16,15 +16,18 @@ from typing import Any
 import pytest
 
 from app.domain.authorization import Scope
+from app.domain.call_page import OtherWayOffer
 from app.domain.capacity import CapacityPool, PoolFlows, PoolMode
+from app.domain.contact_center import TaskKind
 from app.domain.errors import ErrorCode
+from app.domain.scheduling import JoinClient
 from app.domain.service_flows import FlowState, IntakeMode, ServiceFlow
 from app.domain.skills import Skill, SkillUsage
 from app.domain.staff import StaffStatus
 from tests.support.domain import NOW, make_group
 from tests.support.flow_world import EVERYTHING, LATER, World, add_pool, person, refused
+from tests.support.service_flows import VIDEO_AT_THE_CONTACT_CENTER, revision
 from tests.support.service_flows import flow as make_flow
-from tests.support.service_flows import revision
 
 ACME = Scope(organisations=frozenset({"acme"}))
 BETA = Scope(organisations=frozenset({"beta"}))
@@ -809,6 +812,41 @@ async def test_a_new_flow_is_a_draft_with_revision_one_and_round_trips(world: Wo
     assert revision_one == stored.draft
     assert missing is None
     assert stored.draft.subject_skill_ids == {"id": frozenset({skill.id}), "visa": frozenset()}
+
+
+async def test_a_video_flows_own_choices_of_the_call_round_trip(world: World) -> None:
+    """ADR 0123 step 12: the three columns, and ``None`` ("as the service") as itself."""
+    own = await add_flow(
+        world,
+        "own",
+        **{
+            **VIDEO_AT_THE_CONTACT_CENTER,
+            "join_client": JoinClient.EMBEDDED,
+            "embedded_call_webex_option": OtherWayOffer.ON_FAILURE,
+            "task_kind": TaskKind.CONVERSATION,
+        },
+    )
+    same = await add_flow(world, "same", **VIDEO_AT_THE_CONTACT_CENTER)
+    assert own.id is not None
+    assert same.id is not None
+
+    async with world.uow.read() as tx:
+        stored_own = await tx.flow_revision(own.id, 1)
+        stored_same = await tx.flow_revision(same.id, 1)
+
+    assert stored_own == own.draft
+    assert stored_own is not None
+    assert (
+        stored_own.join_client,
+        stored_own.embedded_call_webex_option,
+        stored_own.task_kind,
+    ) == (JoinClient.EMBEDDED, OtherWayOffer.ON_FAILURE, TaskKind.CONVERSATION)
+    assert stored_same is not None
+    assert (
+        stored_same.join_client,
+        stored_same.embedded_call_webex_option,
+        stored_same.task_kind,
+    ) == (None, None, None)
 
 
 async def test_a_flow_outside_the_scope_is_invisible_and_cannot_be_changed(world: World) -> None:

@@ -1,15 +1,10 @@
-"""Catalogue keys for update actions, statuses, steps and the updater's reasons (ADR 0029, 0048).
+"""Catalogue keys for update statuses, steps and the updater's reasons (ADR 0029, 0048).
 
 Written out literally so the catalogue test can check that every one exists in Dutch and
 English. A reason the portal does not know (a newer updater) is shown as "other".
 """
 
-from app.domain.updates import UpdateAction, UpdateStatus, UpdateStep
-
-ACTION_LABELS: dict[UpdateAction, str] = {
-    UpdateAction.UPDATE: "admin.updates.action.update",
-    UpdateAction.RESTORE: "admin.updates.action.restore",
-}
+from app.domain.updates import UpdateStatus, UpdateStep
 
 STATUS_LABELS: dict[UpdateStatus, str] = {
     UpdateStatus.REQUESTED: "admin.updates.status.requested",

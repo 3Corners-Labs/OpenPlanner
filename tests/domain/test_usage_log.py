@@ -45,3 +45,9 @@ def test_no_field_of_the_line_is_personal_data_or_something_the_fact_lacks() -> 
     assert "value_seconds" not in LOG_FIELDS
     assert not set(LOG_FIELDS) & (set(DATA_FIELDS) | set(DERIVED_FIELDS))
     assert (set(LOG_FIELDS) - {"duration_bucket"}) <= set(USAGE_FIELDS)
+
+
+def test_a_closed_slot_logs_no_duration_because_its_seconds_are_staffing_not_a_call() -> None:
+    fact = UsageFact(FactKind.SLOT_CLOSED, HOUR, 1, 2, capacity=3, booked=1, value_seconds=5400)
+
+    assert "duration_bucket" not in fact_fields(fact)

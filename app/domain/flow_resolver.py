@@ -9,8 +9,10 @@ booking keeps the flow it was made under (``Booking.flow``).
 from app.domain.authorization import PUBLIC_READ
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.flow_resolution import (
+    OfferedFlow,
     ResolvedFlow,
     gate_allows,
+    offered_flows,
     resolve_default,
     resolve_explicit,
 )
@@ -72,3 +74,19 @@ async def flow_for(
         if group is None or group.is_archived:
             raise DomainError(ErrorCode.GROUP_NOT_FOUND)
         return await resolve_flow(tx, group.id, mode, code)
+
+
+async def flows_offered(uow: UnitOfWork, group_slug: str, mode: IntakeMode) -> list[OfferedFlow]:
+    """Return the flows of a service a participant may choose between on the entry path ``mode``.
+
+    Read for the public page of the service, so the flows come through the public scope, like
+    ``resolve_flow``; a service without flows offers none.
+
+    Raises:
+        DomainError: ``group_not_found``.
+    """
+    async with uow.read() as tx:
+        group = await tx.get_group(group_slug)
+        if group is None or group.is_archived:
+            raise DomainError(ErrorCode.GROUP_NOT_FOUND)
+        return offered_flows(await tx.list_service_flows(PUBLIC_READ, group.id), mode)

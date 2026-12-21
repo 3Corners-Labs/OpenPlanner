@@ -7,7 +7,6 @@ and the CLI say the same thing. No address of a visitor is ever kept here.
 """
 
 import hashlib
-import hmac
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -147,13 +146,30 @@ def _trusted(forwarded_allow_ips: str | None) -> tuple[str, ...]:
 
 
 def origin_of(url: str) -> str:
-    """Return ``scheme://host[:port]`` of ``url``, without path, query or credentials."""
+    """Return ``scheme://host[:port]`` of ``url``, without path, query or credentials.
+
+    The port of the scheme (443 for https, 80 for http) is left out: ``https://a.example:443`` and
+    ``https://a.example`` are one origin.
+    """
     parts = urlsplit(url)
     host = parts.hostname or ""
     if ":" in host:
         host = f"[{host}]"
-    port = f":{parts.port}" if parts.port else ""
+    default = {"https": 443, "http": 80}.get(parts.scheme)
+    port = f":{parts.port}" if parts.port and parts.port != default else ""
     return f"{parts.scheme}://{host}{port}"
+
+
+def webhooks_have_own_origin(public_base_url: str, webhook_base_url: str | None) -> bool:
+    """Whether ``WEBHOOK_BASE_URL`` names an origin other than the portal's own.
+
+    The one rule for "the webhooks have a name of their own" (ADR 0124 point 11): the address
+    check probes it separately and the delivery test asks the portal's name whether it still
+    serves webhooks.
+    """
+    return bool(webhook_base_url) and origin_of(webhook_base_url or "") != origin_of(
+        public_base_url
+    )
 
 
 def url_on(public_base_url: str, path: str) -> str:
@@ -164,13 +180,6 @@ def url_on(public_base_url: str, path: str) -> str:
 def nonce_hash(nonce: str) -> str:
     """Return the ``sha256`` of a probe nonce; the database keeps only this."""
     return hashlib.sha256(nonce.encode()).hexdigest()
-
-
-def nonce_matches(stored: str | None, offered: str) -> bool:
-    """Compare an offered nonce with the stored hash in constant time."""
-    if not stored or not offered:
-        return False
-    return hmac.compare_digest(stored, nonce_hash(offered))
 
 
 def judge(reply: InstanceReply, *, instance_id: str, public_https: bool) -> AddressFinding:

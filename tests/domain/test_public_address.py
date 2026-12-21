@@ -13,11 +13,11 @@ from app.domain.public_address import (
     forwarded_state,
     judge,
     nonce_hash,
-    nonce_matches,
     origin_of,
     shape_of,
     trusted_proxy,
     url_on,
+    webhooks_have_own_origin,
 )
 
 ID = "11111111-1111-4111-8111-111111111111"
@@ -48,16 +48,16 @@ def test_a_link_is_built_on_the_public_address_only() -> None:
     assert origin_of("https://op.example.nl:8443/x?y=1") == "https://op.example.nl:8443"
     assert origin_of("https://user:pw@op.example.nl/") == "https://op.example.nl"
     assert origin_of("http://[::1]:8000/") == "http://[::1]:8000"
+    assert origin_of("https://op.example.nl:443/x") == "https://op.example.nl"
+    assert origin_of("http://op.example.nl:80") == "http://op.example.nl"
+    assert origin_of("http://op.example.nl:443") == "http://op.example.nl:443"
 
 
-def test_the_nonce_is_kept_as_a_hash_and_compared_in_constant_time() -> None:
+def test_the_nonce_is_kept_as_a_hash() -> None:
     digest = nonce_hash("abc")
 
     assert digest != "abc"
-    assert nonce_matches(digest, "abc")
-    assert not nonce_matches(digest, "abd")
-    assert not nonce_matches(None, "abc")
-    assert not nonce_matches(digest, "")
+    assert digest == nonce_hash("abc") != nonce_hash("abd")
 
 
 @pytest.mark.parametrize(
@@ -138,3 +138,24 @@ def test_forwarded_headers_are_honoured_when_the_app_took_the_visitors_address()
 )
 def test_a_peer_is_only_ever_known_by_its_class(address: str | None, expected: PeerClass) -> None:
     assert classify_peer(address) is expected
+
+
+@pytest.mark.parametrize(
+    ("webhook", "own"),
+    [
+        ("https://hooks.example.nl", True),
+        ("https://planner.example.nl:8443", True),
+        ("http://planner.example.nl", True),
+        ("http://planner.example.nl:443", True),
+        ("https://planner.example.nl", False),
+        ("https://planner.example.nl:443", False),  # the port of the scheme is the same origin
+        ("https://PLANNER.example.nl", False),
+        ("https://planner.example.nl/webhooks", False),
+        ("", False),
+        (None, False),
+    ],
+)
+def test_the_webhooks_have_a_name_of_their_own_when_its_origin_differs(
+    webhook: str | None, own: bool
+) -> None:
+    assert webhooks_have_own_origin("https://planner.example.nl", webhook) is own

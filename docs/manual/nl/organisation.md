@@ -24,6 +24,8 @@ beperkt tot die organisatie. Alleen de superuser kan een organisatie aanmaken.
   het webadres ligt vast. Onder dit tabblad staan drie onderdelen:
   - **Instellingen**: tijdnotatie, tijdzone en termijnen van de organisatie
     ([uitleg](organisation-settings.md)).
+  - **Instructievideo**: de video, ondertiteling en tekst die het proefgesprek uitleggen
+    ([uitleg](organisation-instruction.md)).
   - **Teksten**: de eigen bewoording van de pagina's en berichten aan deelnemers
     ([uitleg](organisation-texts.md)).
   - **Inbedding**: op welke websites de widget van de organisatie mag staan

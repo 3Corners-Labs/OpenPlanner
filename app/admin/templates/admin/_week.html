@@ -1,7 +1,11 @@
-{#- The weekly staffing blocks; with add, change, split and remove actions when ``removable`` is set. The pages live under
-    ``staffing_base`` (a pool's staffing path) or, when it is not given, the group's staffing path.
+{#- The weekly staffing blocks; with add, change, split and remove actions when ``removable`` is set.
+    The page sets four names (``app/admin/week_card.py``, the same for a service and a pool):
+    ``week``, ``staffing_base`` (where the block actions live), ``week_zone`` (the zone the times are read in)
+    and ``gap_notice`` (the hour that does not exist when the clocks go forward, when a block touches it).
     A block without agents carries ``window--unstaffed`` and says "geen medewerkers" in words. -#}
-{% if staffing_base is defined %}{% set base = staffing_base %}{% else %}{% set base = "/admin/groups/" ~ summary.group.slug ~ "/staffing" %}{% endif %}
+{% set base = staffing_base %}
+{% if week_zone %}<p class="muted week-zone">{{ _("admin.hours.week_zone", zone=week_zone) }}</p>{% endif %}
+{% if gap_notice %}<div class="alert alert--warning" role="note"><p>{{ gap_notice }}</p></div>{% endif %}
 <div class="week-frame">
 <ul class="week">
   {% for day in week %}

@@ -1,0 +1,4 @@
+[[note]]
+kind = "new"
+nl = "Op de pagina Inrichting van de contact-center-koppeling verwijdert Verwijderen wat OpenPlanner in het contact center heeft aangemaakt, na het intypen van het voorvoegsel. Een flow wordt eerst als download aangeboden. Staat uit tot CONTACT_CENTER_PROVISIONING_WRITE aan staat."
+en = "On the contact-center connection's Setup page, Remove deletes what OpenPlanner created in the contact center once the prefix is typed. Each flow is offered as a download first. Switched off until CONTACT_CENTER_PROVISIONING_WRITE is on."

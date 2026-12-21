@@ -1,7 +1,8 @@
-"""Planning an organisation's contact center (ADR 0132 steps 1-3): the model, the prefix rules,
-flows, and what *Apply* takes from a plan."""
+"""Planning an organisation's contact center (ADR 0132 steps 1-4): the model, the prefix rules,
+flows, what *Apply* takes from a plan and the order *Remove* takes the record in."""
 
 from dataclasses import replace
+from datetime import UTC, datetime
 
 from app.domain.contact_center import (
     ContactCenterCapabilities,
@@ -18,7 +19,9 @@ from app.domain.contact_center_provisioning import (
     ObjectState,
     PlanLine,
     PlanProblem,
+    ProvisionedObject,
     ProvisioningPlan,
+    RemovalState,
     Wanted,
     apply_stop,
     carries_prefix,
@@ -28,6 +31,7 @@ from app.domain.contact_center_provisioning import (
     plan_kinds,
     prefixes_overlap,
     ready_to_apply,
+    removals,
     to_create,
     valid_prefix,
 )
@@ -309,3 +313,48 @@ def test_one_rule_says_why_apply_would_make_nothing() -> None:
     assert apply_stop(missing, writes_allowed=False) is ApplyStop.DISABLED
     assert apply_stop(unknown, writes_allowed=True) is ApplyStop.NOT_READY
     assert apply_stop(made, writes_allowed=True) is ApplyStop.NOTHING
+
+
+def made(kind: ObjectKind, name: str, ident: str) -> ProvisionedObject:
+    return ProvisionedObject(kind, name, ident, datetime(2026, 12, 20, tzinfo=UTC))
+
+
+def test_removal_takes_the_record_backwards_by_kind_and_last_made_first() -> None:
+    record = [
+        made(ObjectKind.SKILL, "DEMO_a", "s-1"),
+        made(ObjectKind.QUEUE, "DEMO_q", "q-1"),
+        made(ObjectKind.SKILL, "DEMO_b", "s-2"),
+        made(ObjectKind.ENTRY_POINT, "DEMO_e", "e-1"),
+    ]
+    tenant = Inventory(tuple(Found(i.kind, i.name, i.name, ident=i.platform_id) for i in record))
+
+    taken = removals(record, tenant, "DEMO")
+
+    assert [r.item.platform_id for r in taken] == ["e-1", "q-1", "s-2", "s-1"]
+    assert {r.state for r in taken} == {RemovalState.PRESENT}
+
+
+def test_removal_finds_by_id_and_deletes_only_a_name_that_still_carries_the_prefix() -> None:
+    record = [
+        made(ObjectKind.TEAM, "DEMO_t", "t-1"),
+        made(ObjectKind.TEAM, "DEMO_u", "t-2"),
+        made(ObjectKind.SITE, "DEMO", "x-1"),
+        made(ObjectKind.SKILL, "DEMO_s", "s-1"),
+    ]
+    tenant = Inventory(
+        (
+            Found(ObjectKind.TEAM, "DEMOS_t", "demos_t", ident="t-1"),
+            Found(ObjectKind.TEAM, "DEMO_u", "demo_u", ident="t-2"),
+            Found(ObjectKind.SITE, "DEMO", "demo", ident="other"),
+        ),
+        frozenset({ObjectKind.SKILL}),
+    )
+
+    states = {r.item.platform_id: (r.state, r.found_name) for r in removals(record, tenant, "DEMO")}
+
+    assert states == {
+        "t-1": (RemovalState.RENAMED, "DEMOS_t"),
+        "t-2": (RemovalState.PRESENT, "DEMO_u"),
+        "x-1": (RemovalState.GONE, None),
+        "s-1": (RemovalState.UNKNOWN, None),
+    }

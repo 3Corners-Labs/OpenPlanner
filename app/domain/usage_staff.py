@@ -26,8 +26,6 @@ CLAIMS = "S1k"
 """Claims from the own queue: one per claim."""
 PUNCTUAL = "S1p"
 """Scheduled calls the host joined: one per call, with a figure of one when on time, else zero."""
-STAFF_METRICS: tuple[str, ...] = (CALLS, CLAIMS, PUNCTUAL)
-"""The metrics of ``usage_staff_hour`` (the sub-ids of S1, which the catalogue lists as one)."""
 
 
 @dataclass(frozen=True)
@@ -39,7 +37,7 @@ class StaffCell:
         organisation_id: The organisation.
         group_id: The group.
         staff_id: The row id of the ``staff`` entry; ``None`` is *former team members*.
-        metric: One of ``STAFF_METRICS``.
+        metric: One of ``CALLS``, ``CLAIMS`` and ``PUNCTUAL`` (the sub-ids of S1).
         count: The facts in the hour.
         sum_value: The sum of their figures.
         max_value: The largest figure.

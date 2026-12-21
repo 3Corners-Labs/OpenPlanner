@@ -42,6 +42,28 @@ HOLDERS = {
     "app/admin/group_routes.py": "hands the form's choice to GroupSettings, no decision",
     "app/admin/forms.py": "the message a refused field shows, by field name",
     "app/admin/audit_routes.py": "the label of a changed field in the audit view, by field name",
+    "app/domain/service_flows.py": (
+        "declares a flow revision's own field (ADR 0123 step 12) and refuses it outside a video"
+        " flow; which client acts is call_client's, which reads the revision"
+    ),
+    "app/domain/flow_service.py": "copies the editor's choice onto the draft revision, no decision",
+    "app/adapters/db/service_flows.py": "the persistence adapter reads and writes the column",
+    "app/adapters/db/config_flows.py": "the column in the configuration package's export",
+    "app/domain/configuration_v1_flows.py": (
+        "the configuration package: the revision's field spec and its mapping onto the revision"
+    ),
+    "app/domain/configuration_v1_flow_rules.py": (
+        "the configuration package's flow rules read each group's own client for the rule that a"
+        " flow's conversation needs the call page; the rule itself is call_client's"
+    ),
+    "app/domain/configuration_checks.py": (
+        "the configuration package's one platform-switch refusal of a new ``embedded``, which"
+        " names the field; whether it is new is call_client's ``newly_embedded``"
+    ),
+    "app/admin/flow_inputs.py": "the flow editor reads its select onto the draft, no decision",
+    "app/admin/flow_call_views.py": (
+        "the flow editor's select and its 'as the service' label, which names the service's value"
+    ),
 }
 """The files of ``app/`` that may hold the word, each with why it decides nothing about the
 client (or is the reader)."""

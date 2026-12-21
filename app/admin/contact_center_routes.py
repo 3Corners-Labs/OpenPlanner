@@ -2,15 +2,20 @@
 
 The card's form, its view (the webhook address and when the secret was made) and the actions
 without a form: rotating the webhook secret, removing the connection and choosing the prefix of
-provisioning (ADR 0132 point 2). The page *Inrichting* (ADR 0132 steps 1-2) shows what the
-organisation's contact center needs and holds, and its button *Apply* creates what is missing
-when the installation allows it. Saving the form
+provisioning (ADR 0132 point 2). The page *Inrichting* (ADR 0132 steps 1-4) shows what the
+organisation's contact center needs and holds, its button *Apply* creates what is missing when the
+installation allows it, and *Remove* deletes what OpenPlanner made once the prefix is typed, with
+each flow it deleted offered as a download in the answer. Saving the form
 re-renders the whole page with its errors, so that route lives with the page in
 ``channel_routes``. Every route depends on ``integrations.manage`` for the organisation, which
 ADR 0039 keeps for the superuser; the secrets are write-only and never rendered.
 """
 
+from base64 import b64encode
+from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import timedelta
+from enum import StrEnum
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Request
@@ -29,18 +34,21 @@ from app.admin.source_findings import card_finding
 from app.domain.contact_center import ContactCenterKind, OrganisationConnection, Registration
 from app.domain.contact_center_connection import ContactCenterConnectionService
 from app.domain.contact_center_provisioning import (
-    ApplyLine,
     ApplyOutcome,
-    ApplyResult,
     ApplyStop,
+    FlowExport,
     ObjectKind,
     ObjectState,
     PlanLine,
     PlanProblem,
     ProvisioningPlan,
+    ProvisioningResult,
+    RemoveOutcome,
+    RemoveStop,
     apply_stop,
     plan_digest,
     plan_kinds,
+    remove_stop,
     to_create,
 )
 from app.domain.contact_center_provisioning_service import (
@@ -91,26 +99,6 @@ STATE_TONES = {
     ObjectState.OUTDATED: "warning",
 }
 """The chip of each state on the page *Inrichting*; the state's word is always beside it."""
-OUTCOME_KEYS = {
-    ApplyOutcome.CREATED: "admin.provisioning.outcome.created",
-    ApplyOutcome.FAILED: "admin.provisioning.outcome.failed",
-    ApplyOutcome.BLOCKED: "admin.provisioning.outcome.blocked",
-}
-OUTCOME_TONES = {
-    ApplyOutcome.CREATED: "success",
-    ApplyOutcome.FAILED: "danger",
-    ApplyOutcome.BLOCKED: "warning",
-}
-"""The word and the chip of what *Apply* did with an object (ADR 0132 step 2)."""
-STOP_KEYS = {
-    ApplyStop.DISABLED: "admin.provisioning.stop.disabled",
-    ApplyStop.NOT_READY: "admin.provisioning.stop.not_ready",
-    ApplyStop.CHANGED: "admin.provisioning.stop.changed",
-    ApplyStop.PREFIX_TAKEN: "admin.provisioning.stop.prefix_taken",
-    ApplyStop.NOTHING: "admin.provisioning.stop.nothing",
-    ApplyStop.FAILED: "admin.provisioning.stop.failed",
-}
-"""Why *Apply* made nothing or stopped early."""
 OFFER_KEYS = {
     ApplyStop.DISABLED: "admin.provisioning.apply_disabled",
     ApplyStop.NOT_READY: "admin.provisioning.apply_not_ready",
@@ -118,6 +106,77 @@ OFFER_KEYS = {
 }
 """Why the page offers no *Apply* button, from the same rule the service applies
 (``apply_stop``)."""
+
+
+@dataclass(frozen=True)
+class _Words[S: StrEnum, O: StrEnum]:
+    """The words of one action's outcome on the page: its title, its stops, its outcomes.
+
+    Attributes:
+        title: The result card's heading.
+        failed: The stop of a refusal, which the page shows as an error.
+        stops: Why it did nothing or stopped early.
+        outcomes: What it did with an object.
+        tones: The chip of each outcome; the word is always beside it.
+    """
+
+    title: str
+    failed: S
+    stops: Mapping[S, str]
+    outcomes: Mapping[O, str]
+    tones: Mapping[O, str]
+
+
+APPLIED = _Words(
+    "admin.provisioning.result",
+    ApplyStop.FAILED,
+    {
+        ApplyStop.DISABLED: "admin.provisioning.stop.disabled",
+        ApplyStop.NOT_READY: "admin.provisioning.stop.not_ready",
+        ApplyStop.CHANGED: "admin.provisioning.stop.changed",
+        ApplyStop.PREFIX_TAKEN: "admin.provisioning.stop.prefix_taken",
+        ApplyStop.NOTHING: "admin.provisioning.stop.nothing",
+        ApplyStop.FAILED: "admin.provisioning.stop.failed",
+    },
+    {
+        ApplyOutcome.CREATED: "admin.provisioning.outcome.created",
+        ApplyOutcome.FAILED: "admin.provisioning.outcome.failed",
+        ApplyOutcome.BLOCKED: "admin.provisioning.outcome.blocked",
+    },
+    {
+        ApplyOutcome.CREATED: "success",
+        ApplyOutcome.FAILED: "danger",
+        ApplyOutcome.BLOCKED: "warning",
+    },
+)
+"""What *Apply* did (ADR 0132 step 2)."""
+REMOVED = _Words(
+    "admin.provisioning.remove_result",
+    RemoveStop.FAILED,
+    {
+        RemoveStop.DISABLED: "admin.provisioning.remove_stop.disabled",
+        RemoveStop.NOTHING: "admin.provisioning.remove_stop.nothing",
+        RemoveStop.NOT_CONFIRMED: "admin.provisioning.remove_stop.not_confirmed",
+        RemoveStop.NOT_READY: "admin.provisioning.remove_stop.not_ready",
+        RemoveStop.FAILED: "admin.provisioning.remove_stop.failed",
+    },
+    {
+        RemoveOutcome.REMOVED: "admin.provisioning.outcome.removed",
+        RemoveOutcome.GONE: "admin.provisioning.outcome.gone",
+        RemoveOutcome.KEPT: "admin.provisioning.outcome.kept",
+        RemoveOutcome.FAILED: "admin.provisioning.outcome.failed",
+    },
+    {
+        RemoveOutcome.REMOVED: "success",
+        RemoveOutcome.GONE: "",
+        RemoveOutcome.KEPT: "warning",
+        RemoveOutcome.FAILED: "danger",
+    },
+)
+"""What *Remove* did with the recorded objects (ADR 0132 step 4)."""
+REMOVE_OFFER_KEYS = {RemoveStop.DISABLED: "admin.provisioning.remove_disabled"}
+"""Why the card *Verwijderen* offers no button, from the rule the service applies
+(``remove_stop``); with nothing recorded the card is not shown."""
 PREFIX_DONE = {
     PrefixOutcome.SAVED: "provisioning_prefix_saved",
     PrefixOutcome.INVALID: "provisioning_prefix_invalid",
@@ -444,7 +503,35 @@ async def apply_provisioning(
     except DomainError as error:
         forms.raise_refusal(error)
         raise
-    return _rendered(request, locale, org, context, result.plan, result)
+    return _rendered(
+        request, locale, org, context, result.plan, _result_view(result, APPLIED, locale.gettext)
+    )
+
+
+@router.post(
+    "/organisations/{org}/integrations/contact-center/provisioning/remove",
+    response_class=HTMLResponse,
+)
+async def remove_provisioning(
+    request: Request, locale: Locale, org: str, _: SameOrigin, context: Manage
+) -> Response:
+    """Delete what OpenPlanner made (ADR 0132 step 4) once the prefix is typed; show the outcome.
+
+    Each flow deleted was exported first; its document comes with the answer as a download, and
+    is not stored. A prefix typed wrong deletes nothing.
+    """
+    form = await request.form()
+    typed = form.get("prefix")
+    try:
+        result = await provisioning_service(request).remove(
+            context.principal, org, typed if isinstance(typed, str) else ""
+        )
+    except DomainError as error:
+        forms.raise_refusal(error)
+        raise
+    return _rendered(
+        request, locale, org, context, result.plan, _result_view(result, REMOVED, locale.gettext)
+    )
 
 
 @router.post(
@@ -490,12 +577,14 @@ def _rendered(
     org: str,
     context: Manage,
     plan: ProvisioningPlan,
-    result: ApplyResult | None = None,
+    result: dict[str, object] | None = None,
 ) -> Response:
-    """Render the page *Inrichting* with ``plan`` and, after *Apply*, what came of it."""
+    """Render the page *Inrichting* with ``plan`` and, after *Apply* or *Remove*, its outcome."""
     _ = locale.gettext
     url = f"{integrations_url(org)}/contact-center/provisioning"
-    stop = apply_stop(plan, provisioning_service(request).writes_allowed)
+    writes = provisioning_service(request).writes_allowed
+    stop = apply_stop(plan, writes)
+    removal = remove_stop(plan, writes)
     return _page(
         request,
         locale,
@@ -509,29 +598,47 @@ def _rendered(
             "digest": plan_digest(plan),
             "apply_offer": _(OFFER_KEYS[stop]) if stop is not None else "",
             "to_create": len(to_create(plan)),
-            "result": _result_view(result, _) if result is not None else None,
+            "remove_url": f"{url}/remove",
+            "recorded": plan.recorded,
+            "remove_offer": _(REMOVE_OFFER_KEYS[removal]) if removal in REMOVE_OFFER_KEYS else "",
+            "result": result,
         },
     )
 
 
-def _result_view(result: ApplyResult, _: BoundGettext) -> dict[str, object]:
-    """Return what *Apply* did: why it stopped, if it did, and a line per object."""
+def _result_view[S: StrEnum, O: StrEnum](
+    result: ProvisioningResult[S, O], words: _Words[S, O], _: BoundGettext
+) -> dict[str, object]:
+    """Return what *Apply* or *Remove* did: why it stopped, a line per object, the exports."""
     return {
-        "stop": _(STOP_KEYS[result.stop]) if result.stop else "",
-        "failed": result.stop is ApplyStop.FAILED,
-        "lines": [_apply_line(line, _) for line in result.lines],
+        "title": _(words.title),
+        "stop": _(words.stops[result.stop]) if result.stop is not None else "",
+        "failed": result.stop is not None and result.stop is words.failed,
+        "lines": [
+            {
+                "kind": _(KIND_KEYS[line.kind]),
+                "name": line.name,
+                "outcome": _(words.outcomes[line.outcome]),
+                "tone": words.tones[line.outcome],
+                "error": line.error,
+                "reason": line.reason,
+            }
+            for line in result.lines
+        ],
+        "exports": [_export_view(export) for export in result.exports],
     }
 
 
-def _apply_line(line: ApplyLine, _: BoundGettext) -> dict[str, object]:
-    """Return one object *Apply* took: kind, name, outcome and, after a refusal, the reason."""
+def _export_view(export: FlowExport) -> dict[str, str]:
+    """Return a flow *Remove* exported as a download: its file name and its document, encoded.
+
+    The template puts the document in a ``data:`` address, so it is in the answer only and
+    nothing is stored for it.
+    """
     return {
-        "kind": _(KIND_KEYS[line.kind]),
-        "name": line.name,
-        "outcome": _(OUTCOME_KEYS[line.outcome]),
-        "tone": OUTCOME_TONES[line.outcome],
-        "error": line.error,
-        "reason": line.reason,
+        "name": export.name,
+        "file": f"{export.name}.json",
+        "encoded": b64encode(export.document.encode()).decode(),
     }
 
 

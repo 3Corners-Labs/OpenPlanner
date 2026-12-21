@@ -47,7 +47,13 @@ Behaviour is set through files in ``FAKE_HOST_DIR``:
   (kcadm.sh as realm master's admin, ADR 0126) with its ARGS and what reached it on stdin, where
   the installer hands Keycloak's admin CLI its values (ADR 0125 step 2). ``get clients`` prints
   ``id-of-<clientId>``; ``fail`` may list ``idp-exec`` (every call exits 1: Keycloak never
-  answers) or ``idp-secrets`` (Keycloak refuses a client's new secret).
+  answers), ``idp-secrets`` (Keycloak refuses a client's new secret), ``idp-reset-flow``
+  (Keycloak refuses every write to its authentication flows, ADR 0100) or ``idp-reset-bind``
+  (it refuses only binding the built flow to the realm).
+- ``idp-reset-flow``: the realm's reset flow (default ``reset credentials``, Keycloak's own);
+  ``idp-flows``: its top-level flows as ``id,alias`` lines (default the built-in two). The
+  executions of ``openplanner reset`` and its sub-flow are the realm template's steps, each with
+  the id ``e-<provider or sub-flow alias, spaces as hyphens>`` (``reset_steps``).
 
 ``apt-get``, ``usermod`` and ``systemctl`` only record their call; ``curl -o`` writes a small
 stand-in for the downloaded file, with a matching checksum unless ``fail`` lists ``checksum``.
@@ -175,6 +181,57 @@ def _idp(command: list[str]) -> int:
         print(f"id-of-{query.removeprefix('clientId=')}")
     elif args[:1] == ["update"] and args[1].startswith("clients/"):
         return _failing("idp-secrets")
+    elif "authentication/flows" in args[1] or "resetCredentialsFlow" in " ".join(args):
+        return _idp_flows(args)
+    return 0
+
+
+TEMPLATE = Path(__file__).parents[2] / "deploy/keycloak/realm.template.json"
+"""The realm template whose reset flows the installer builds (ADR 0100 point 7)."""
+
+
+def reset_steps(alias: str) -> list[dict[str, object]]:
+    """Return the template's steps of flow ``alias`` in order, each with the fake's id."""
+    flows = {f["alias"]: f for f in json.loads(TEMPLATE.read_text())["authenticationFlows"]}
+    steps = sorted(flows[alias]["authenticationExecutions"], key=lambda e: e["priority"])
+    named = [(step, str(step.get("authenticator") or step["flowAlias"])) for step in steps]
+    return [{**step, "id": f"e-{name.replace(' ', '-')}"} for step, name in named]
+
+
+def _execution_rows(alias: str, level: int = 0) -> list[str]:
+    """Return what ``get .../executions --format csv`` lists for ``alias``, sub-flows nested."""
+    rows = []
+    for step in reset_steps(alias):
+        provider = step.get("authenticator", "")
+        name = provider or step["flowAlias"]
+        rows.append(f"{step['id']},{name},{provider},{level}")
+        if not provider:
+            rows += _execution_rows(step["flowAlias"], level + 1)
+    return rows
+
+
+def _idp_flows(args: list[str]) -> int:
+    """Answer the reset-flow step of the installer (ADR 0100 point 7) as Keycloak 26.8 does.
+
+    ``fail`` may list ``idp-reset-flow`` (every write to the flows is refused) or
+    ``idp-reset-bind`` (binding the built flow to the realm is refused). Listing the
+    executions of a flow the template does not hold is Keycloak's 404.
+    """
+    if args[:2] == ["get", "realms/openplanner"]:
+        print("\n".join(_given("idp-reset-flow", ["reset credentials"])))
+    elif args[:2] == ["get", "authentication/flows"]:
+        print("\n".join(_given("idp-flows", ["id-browser,browser", "id-reset,reset credentials"])))
+    elif args[0] == "get" and args[1].endswith("/executions"):
+        alias = args[1].split("/")[2].replace("%20", " ")
+        try:
+            print("\n".join(_execution_rows(alias)))
+        except KeyError:
+            sys.stderr.write(f"Resource not found for flow {alias}\n")
+            return 1
+    elif args[0] in {"create", "update", "delete"} and "authentication/flows" in args[1]:
+        return _failing("idp-reset-flow")
+    elif args[:2] == ["update", "realms/openplanner"]:
+        return _failing("idp-reset-bind")
     return 0
 
 

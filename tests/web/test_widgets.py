@@ -15,7 +15,6 @@ from app.web.widgets import (
     View,
     WidgetScope,
     default_layout,
-    fragment_path,
     on_overview,
     resolve_view,
     widget,
@@ -123,7 +122,7 @@ def test_role_defaults_follow_what_each_role_cares_about() -> None:
 def test_widget_lookup_and_fragment_path() -> None:
     assert widget("rights") is not None
     assert widget("nope") is None
-    assert fragment_path(WIDGETS[-1]) == "/admin/overview/w/rights"
+    assert WIDGETS[-1].path == "/admin/overview/w/rights"
 
 
 def test_every_available_widget_has_a_fragment_route_with_its_own_permission(
@@ -132,7 +131,7 @@ def test_every_available_widget_has_a_fragment_route_with_its_own_permission(
     routes = {r.path: r for r in all_routes(create_app(settings).routes)}
 
     for w in WIDGETS:
-        path = fragment_path(w)
+        path = w.path
         if not w.available:
             assert path not in routes, f"{w.key} is not available yet and must have no route"
             continue

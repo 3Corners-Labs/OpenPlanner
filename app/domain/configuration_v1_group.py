@@ -36,6 +36,7 @@ from app.domain.configuration_changes import (
     RuleContext,
 )
 from app.domain.configuration_checks import (
+    check_embedded_switch,
     contacts_check,
     effective_idp_key,
     int_setting,
@@ -346,11 +347,9 @@ def _check_embedded(group: Group, current: Mapping[str, Value] | None, ctx: Rule
     Raises:
         DomainError: ``invalid_configuration`` naming ``join_client``.
     """
-    already = current is not None and current.get("join_client") == JoinClient.EMBEDDED.value
-    if group.join_client is not JoinClient.EMBEDDED or already:
-        return
-    if ctx.settings.get("embedded_call_enabled") is not True:
-        raise invalid("join_client")
+    stored = current.get("join_client") if current is not None else None
+    held = JoinClient.EMBEDDED if stored == JoinClient.EMBEDDED.value else None
+    check_embedded_switch(group.join_client, held, ctx)
 
 
 def _check_group(
