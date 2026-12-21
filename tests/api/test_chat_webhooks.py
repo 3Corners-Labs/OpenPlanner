@@ -133,7 +133,7 @@ async def _site(
             lambda: FakeOrganisationDispatchers(),
         )
         app.state.call_chat_service = CallChatService(
-            uow, lambda _: True, lambda: DispatcherChoice({}), FixedClock(NOW)
+            uow, lambda _, flow=None: True, lambda: DispatcherChoice({}), FixedClock(NOW)
         )
         yield Site(client, engine, connections, booking_id, group.organisation_id)
 

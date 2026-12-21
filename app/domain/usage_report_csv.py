@@ -22,7 +22,7 @@ from datetime import UTC, date
 from typing import Any
 
 from app.domain.csv_export import Cell
-from app.domain.usage import UsageCell
+from app.domain.usage import PUBLISHED_METRIC_IDS, UsageCell
 from app.domain.usage_report import CountTable, GridTable, ReportGroup, local_cells, zones_of
 from app.domain.usage_report_capacity import HeatTable
 from app.domain.usage_suppress import show_cell
@@ -196,7 +196,8 @@ def tidy_rows(
     ``keep`` names the cut columns to keep (keys of ``CUT_FIELDS``); the cells are added up over
     the others before the threshold is applied, as the screens add up before they hide. The
     duration bucket is always kept. ``None`` keeps every cut as stored. ``metric`` limits the
-    rows to one metric.
+    rows to one metric. A cell of a team metric (``staff``, S1 and S2) is never written: those
+    stay on the *Team* screen (ADR 0117 point 9).
 
     The range is whole group-local days, as on the screens. A cell below ``threshold`` is not
     written (a row would say that something with those cuts happened); there are no totals, so
@@ -206,7 +207,11 @@ def tidy_rows(
     by_id = {g.group_id: g for g in groups}
     shown: list[tuple[Cell, ...]] = []
     hidden = 0
-    wanted = [c for c, _local in local_cells(cells, zones_of(groups), first_day, last_day)]
+    wanted = [
+        c
+        for c, _local in local_cells(cells, zones_of(groups), first_day, last_day)
+        if c.metric in PUBLISHED_METRIC_IDS
+    ]
     if metric is not None:
         wanted = [c for c in wanted if c.metric == metric]
     for cell in _added_up(wanted, keep):

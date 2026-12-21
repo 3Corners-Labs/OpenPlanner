@@ -1,4 +1,4 @@
-"""Planning and building an organisation's contact center (ADR 0132 steps 1-2): the service."""
+"""Planning, building and removing an organisation's contact center (ADR 0132 1-4): the service."""
 
 from collections.abc import Callable
 
@@ -18,12 +18,16 @@ from app.domain.contact_center import (
 from app.domain.contact_center_provisioning import (
     ApplyOutcome,
     ApplyStop,
+    FlowExport,
     Found,
     Inventory,
     ObjectKind,
     ObjectState,
     PlanProblem,
+    ProvisionedObject,
     ProvisioningValues,
+    RemoveOutcome,
+    RemoveStop,
     Wanted,
     plan_digest,
 )
@@ -599,7 +603,7 @@ async def test_an_object_made_despite_an_unknown_outcome_is_recorded_after_all(
 
     result = await service.apply(SUPER, "demo", await shown(service))
 
-    assert result.stop is ApplyStop.FAILED
+    assert result.stop is None
     assert [(line.name, line.outcome, line.platform_id) for line in result.lines] == [
         ("DEMO_intake", ApplyOutcome.CREATED, "late-DEMO_intake")
     ]
@@ -654,3 +658,240 @@ async def test_no_entry_point_is_made_onto_an_out_of_date_flow(
     assert outcomes["DEMO_ep"] is ApplyOutcome.BLOCKED
     assert "DEMO_flow" not in outcomes
     assert all(name not in ("DEMO_ep", "DEMO_flow") for _, name, _ in adapter.created)
+
+
+# *Remove* (step 4): what OpenPlanner recorded, found by the platform's id, the last made first.
+MADE = (
+    ProvisionedObject(ObjectKind.SKILL, "DEMO_intake", "s-1", NOW),
+    ProvisionedObject(ObjectKind.TEAM, "DEMO_demo", "t-1", NOW),
+    ProvisionedObject(ObjectKind.FLOW, "DEMO_flow", "f-1", NOW),
+    ProvisionedObject(ObjectKind.ENTRY_POINT, "DEMO_ep", "e-1", NOW),
+)
+
+
+def held(*made: ProvisionedObject, unreadable: frozenset[ObjectKind] = frozenset()) -> Inventory:
+    return Inventory(
+        tuple(
+            Found(item.kind, item.name, item.name.casefold(), ident=item.platform_id)
+            for item in made
+        ),
+        unreadable,
+    )
+
+
+def recorded(uow: InMemoryUnitOfWork, *made: ProvisionedObject) -> None:
+    uow.state.provisioning_prefixes[1] = "DEMO"
+    uow.state.provisioned[1] = list(made)
+
+
+def removing(
+    uow: InMemoryUnitOfWork,
+    connections: FakeContactCenterConnections,
+    inventory: Inventory,
+    switch: Callable[[], bool] = lambda: True,
+) -> tuple[ContactCenterProvisioningService, FakeProvisioning]:
+    adapter = FakeProvisioning(inventory)
+    return build(uow, connections, lambda: adapter, switch), adapter
+
+
+def deletes(uow: InMemoryUnitOfWork) -> list[str]:
+    return [event.detail for event in uow.state.audit if f"{AUDIT_KEY}.delete" in event.detail]
+
+
+async def test_remove_deletes_what_was_recorded_last_made_first_and_exports_the_flow(
+    uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
+) -> None:
+    recorded(uow, *MADE)
+    service, adapter = removing(uow, connections, held(*MADE))
+
+    result = await service.remove(SUPER, "demo", " DEMO ")
+
+    assert result.stop is None
+    assert [(line.name, line.outcome) for line in result.lines] == [
+        ("DEMO_ep", RemoveOutcome.REMOVED),
+        ("DEMO_flow", RemoveOutcome.REMOVED),
+        ("DEMO_demo", RemoveOutcome.REMOVED),
+        ("DEMO_intake", RemoveOutcome.REMOVED),
+    ]
+    assert adapter.deleted == [
+        (ObjectKind.ENTRY_POINT, "e-1"),
+        (ObjectKind.FLOW, "f-1"),
+        (ObjectKind.TEAM, "t-1"),
+        (ObjectKind.SKILL, "s-1"),
+    ]
+    assert adapter.exported == ["f-1"]
+    assert result.exports == (FlowExport("DEMO_flow", '{"name": "DEMO_flow"}'),)
+    assert uow.state.provisioned[1] == []
+    assert deletes(uow)[0] == (
+        f"{AUDIT_KEY}.delete,kind:entry_point,name:DEMO_ep,id:e-1,outcome:removed"
+    )
+    assert len(deletes(uow)) == 4
+    assert result.plan.recorded == 0
+    assert not (await service.prefix(SUPER, "demo")).fixed
+
+
+async def test_a_prefix_typed_wrong_removes_nothing_and_reads_nothing(
+    uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
+) -> None:
+    recorded(uow, *MADE)
+    service, adapter = removing(uow, connections, held(*MADE))
+
+    result = await service.remove(SUPER, "demo", "demo")
+
+    assert result.stop is RemoveStop.NOT_CONFIRMED
+    assert (adapter.read, adapter.deleted, deletes(uow)) == ([], [], [])
+    assert len(uow.state.provisioned[1]) == 4
+    assert result.plan.recorded == 4
+
+
+async def test_with_the_switch_off_remove_deletes_nothing(
+    uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
+) -> None:
+    recorded(uow, *MADE)
+    service, adapter = removing(uow, connections, held(*MADE), lambda: False)
+
+    result = await service.remove(SUPER, "demo", "DEMO")
+
+    assert result.stop is RemoveStop.DISABLED
+    assert (adapter.read, adapter.deleted) == ([], [])
+
+
+async def test_without_a_record_remove_has_nothing_to_do(
+    service: ContactCenterProvisioningService, adapter: FakeProvisioning
+) -> None:
+    result = await service.remove(SUPER, "demo", "DEMO")
+
+    assert result.stop is RemoveStop.NOTHING
+    assert adapter.deleted == []
+
+
+async def test_an_object_renamed_without_the_prefix_is_left_and_stays_recorded(
+    uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
+) -> None:
+    team = MADE[1]
+    recorded(uow, team)
+    renamed = Inventory((Found(ObjectKind.TEAM, "Hand team", "hand team", ident="t-1"),))
+    service, adapter = removing(uow, connections, renamed)
+
+    result = await service.remove(SUPER, "demo", "DEMO")
+
+    assert [(line.name, line.outcome) for line in result.lines] == [
+        ("Hand team", RemoveOutcome.KEPT)
+    ]
+    assert adapter.deleted == []
+    assert uow.state.provisioned[1] == [team]
+
+
+async def test_an_object_is_found_by_its_id_so_one_gone_is_only_forgotten(
+    uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
+) -> None:
+    skill = MADE[0]
+    recorded(uow, skill)
+    namesake = Inventory((Found(ObjectKind.SKILL, "DEMO_intake", "demo_intake", ident="s-2"),))
+    service, adapter = removing(uow, connections, namesake)
+
+    result = await service.remove(SUPER, "demo", "DEMO")
+
+    assert [(line.name, line.outcome) for line in result.lines] == [
+        ("DEMO_intake", RemoveOutcome.GONE)
+    ]
+    assert adapter.deleted == []
+    assert uow.state.provisioned[1] == []
+    assert deletes(uow) == [f"{AUDIT_KEY}.delete,kind:skill,name:DEMO_intake,id:s-1,outcome:gone"]
+
+
+async def test_a_refused_delete_stops_the_rest_and_keeps_their_record(
+    uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
+) -> None:
+    recorded(uow, *MADE)
+    service, adapter = removing(uow, connections, held(*MADE))
+    adapter.refuse_delete.add("t-1")
+
+    result = await service.remove(SUPER, "demo", "DEMO")
+
+    assert result.stop is RemoveStop.FAILED
+    assert [(line.name, line.outcome, line.error) for line in result.lines] == [
+        ("DEMO_ep", RemoveOutcome.REMOVED, ""),
+        ("DEMO_flow", RemoveOutcome.REMOVED, ""),
+        ("DEMO_demo", RemoveOutcome.FAILED, "rejected_409"),
+    ]
+    assert [item.platform_id for item in uow.state.provisioned[1]] == ["s-1", "t-1"]
+    assert deletes(uow)[-1] == (
+        f"{AUDIT_KEY}.delete,kind:team,name:DEMO_demo,error:rejected_409,outcome:failed"
+    )
+
+
+async def test_a_flow_that_cannot_be_exported_is_not_deleted(
+    uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
+) -> None:
+    flow = MADE[2]
+    recorded(uow, flow)
+    service, adapter = removing(uow, connections, held(flow))
+    adapter.unexportable.add("f-1")
+
+    result = await service.remove(SUPER, "demo", "DEMO")
+
+    assert result.stop is RemoveStop.FAILED
+    assert [(line.outcome, line.error) for line in result.lines] == [
+        (RemoveOutcome.FAILED, "export_refused")
+    ]
+    assert (adapter.deleted, result.exports) == ([], ())
+    assert uow.state.provisioned[1] == [flow]
+
+
+async def test_a_tenant_not_read_whole_removes_nothing(
+    uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
+) -> None:
+    recorded(uow, *MADE)
+    unread = held(*MADE, unreadable=frozenset({ObjectKind.TEAM}))
+    service, adapter = removing(uow, connections, unread)
+
+    result = await service.remove(SUPER, "demo", "DEMO")
+
+    assert result.stop is RemoveStop.NOT_READY
+    assert adapter.deleted == []
+
+
+async def test_a_delete_with_an_unknown_outcome_counts_when_the_object_is_gone(
+    uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
+) -> None:
+    skill = MADE[0]
+    recorded(uow, skill)
+    service, adapter = removing(uow, connections, held(skill))
+    adapter.lost_delete.add("s-1")
+
+    result = await service.remove(SUPER, "demo", "DEMO")
+
+    assert result.stop is None
+    assert [line.outcome for line in result.lines] == [RemoveOutcome.REMOVED]
+    assert uow.state.provisioned[1] == []
+    assert deletes(uow)[-1].endswith("outcome:removed")
+
+
+async def test_a_delete_the_platform_answers_404_but_still_holds_stays_recorded(
+    uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
+) -> None:
+    skill = MADE[0]
+    recorded(uow, skill)
+    service, adapter = removing(uow, connections, held(skill))
+    adapter.unknown_delete.add("s-1")
+
+    result = await service.remove(SUPER, "demo", "DEMO")
+
+    assert result.stop is RemoveStop.FAILED
+    assert [line.outcome for line in result.lines] == [RemoveOutcome.FAILED]
+    assert [item.platform_id for item in uow.state.provisioned[1]] == ["s-1"]
+    assert deletes(uow)[-1].endswith("outcome:failed")
+
+
+async def test_only_the_superuser_may_remove(
+    uow: InMemoryUnitOfWork, connections: FakeContactCenterConnections
+) -> None:
+    recorded(uow, *MADE)
+    service, adapter = removing(uow, connections, held(*MADE))
+
+    for principal in (ORG_ADMIN, GROUP_ADMIN, OUTSIDER):
+        with pytest.raises(DomainError) as refused:
+            await service.remove(principal, "demo", "DEMO")
+        assert refused.value.code is ErrorCode.NOT_PERMITTED
+    assert adapter.deleted == []

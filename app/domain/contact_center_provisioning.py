@@ -1,6 +1,6 @@
-"""What an organisation's contact center needs, and what it holds (ADR 0132 steps 1-3).
+"""What an organisation's contact center needs, and what it holds (ADR 0132 steps 1-4).
 
-The model, the comparison and the rules of *Apply* (steps 2 and 3);
+The model, the comparison and the rules of *Apply* (steps 2 and 3) and *Remove* (step 4);
 ``contact_center_provisioning_service`` runs them:
 
     plan(org) ─► authorise integrations.manage ─► the organisation's own connection
@@ -14,7 +14,13 @@ The model, the comparison and the rules of *Apply* (steps 2 and 3);
               ─► per missing object that carries the prefix (``to_create``): create, record,
                  audit, fill the groups' empty field (``Wanted.fills``); stop at a refusal
 
-*Plan* writes nothing at the platform; *Apply* only creates, never changes or deletes. The
+    remove(org, typed prefix) ─► the switch ─► the prefix typed ─► the record, read against
+              the tenant (``removals``): per recorded object, last made first, export a flow,
+              delete, drop the record, audit; leave one whose name lost the prefix; stop at a
+              refusal
+
+*Plan* writes nothing at the platform; *Apply* only creates, never changes or deletes; *Remove*
+deletes only what OpenPlanner recorded, found by the platform's id. The
 domain owns the model and the comparison; which objects a platform needs for a group, and how
 they are named, is its adapter's (each platform its own objects, as each describes its own
 routing attributes, ADR 0032 point 4).
@@ -238,6 +244,11 @@ class ProvisioningPlan:
         error: The platform's code when the tenant could not be read (``rejected_403``).
         groups: The slugs of the contact-center groups the plan is for.
         compared: Whether the tenant was asked; ``False``: the wanted objects only, all unknown.
+        recorded: How many objects OpenPlanner made for the organisation and recorded: what
+            *Remove* (step 4) goes through. The page offers it before the tenant is read, so
+            this is not what it will delete: ``removals`` decides that on the tenant read when
+            it runs, keeping an object renamed since and forgetting one gone, and the result
+            says so per object.
     """
 
     prefix: str
@@ -246,6 +257,7 @@ class ProvisioningPlan:
     error: str = ""
     groups: tuple[str, ...] = ()
     compared: bool = True
+    recorded: int = 0
 
     def count(self, state: ObjectState) -> int:
         """Return how many lines are in ``state``."""
@@ -367,42 +379,31 @@ class ApplyStop(StrEnum):
 
 
 @dataclass(frozen=True)
-class ApplyLine:
-    """What *Apply* did with one object.
+class ObjectLine[O: StrEnum]:
+    """What *Apply* or *Remove* did with one object (``ApplyLine``, ``RemoveLine``).
 
     Attributes:
         kind: Its kind.
-        name: Its name.
-        outcome: What was done.
-        platform_id: The platform's id of what was made; ``""`` otherwise.
+        name: Its name (at the platform, for *Remove*; as recorded when it is gone).
+        outcome: What was done: an ``ApplyOutcome`` or a ``RemoveOutcome``.
+        platform_id: The platform's id; ``""`` for an object *Apply* did not make.
         error: The platform's code when it refused (``rejected_400``); ``""`` otherwise.
         reason: The platform's own reason, with the asset's webhook values removed.
-        ambiguous: Whether the refusal left unknown if the platform made it (a timeout after
+        ambiguous: Whether the refusal left unknown if the platform did it (a timeout after
             sending, a server error): the tenant read again decides.
     """
 
     kind: ObjectKind
     name: str
-    outcome: ApplyOutcome
+    outcome: O
     platform_id: str = ""
     error: str = ""
     reason: str = ""
     ambiguous: bool = False
 
 
-@dataclass(frozen=True)
-class ApplyResult:
-    """What one press of *Apply* came to.
-
-    Attributes:
-        plan: The plan after it: read again when something was made.
-        lines: One line per object it tried or skipped, in the order they were taken.
-        stop: Why it made nothing or stopped early; ``None`` when it went to the end.
-    """
-
-    plan: ProvisioningPlan
-    lines: tuple[ApplyLine, ...] = ()
-    stop: ApplyStop | None = None
+ApplyLine = ObjectLine[ApplyOutcome]
+"""What *Apply* did with one object."""
 
 
 @dataclass(frozen=True)
@@ -422,6 +423,147 @@ class ProvisionedObject:
     name: str
     platform_id: str
     created_at: datetime
+
+
+class RemovalState(StrEnum):
+    """Where one recorded object stands in the tenant, before *Remove* (step 4)."""
+
+    PRESENT = "present"
+    """The tenant holds it under a name that carries the prefix: *Remove* deletes it."""
+    RENAMED = "renamed"
+    """The tenant holds it, but its name no longer carries the prefix: it is left alone."""
+    GONE = "gone"
+    """The tenant no longer holds it: only its record is dropped."""
+    UNKNOWN = "unknown"
+    """Its kind could not be read: *Remove* deletes nothing."""
+
+
+@dataclass(frozen=True)
+class Removal:
+    """One recorded object and where it stands.
+
+    Attributes:
+        item: The object as it was recorded.
+        state: Where it stands in the tenant.
+        found_name: Its name at the platform now; ``None`` when it is gone or unknown.
+    """
+
+    item: ProvisionedObject
+    state: RemovalState
+    found_name: str | None = None
+
+
+class RemoveOutcome(StrEnum):
+    """What *Remove* did with one recorded object."""
+
+    REMOVED = "removed"
+    """Deleted at the platform (a flow exported first), and its record dropped."""
+    GONE = "gone"
+    """The tenant no longer held it; its record dropped."""
+    KEPT = "kept"
+    """Its name no longer carries the prefix: left at the platform and still recorded."""
+    FAILED = "failed"
+    """The platform refused, or a flow could not be exported first; nothing after it was tried."""
+
+
+class RemoveStop(StrEnum):
+    """Why *Remove* deleted nothing, or stopped before the end."""
+
+    DISABLED = "disabled"
+    """The installation writes into no contact center (``CONTACT_CENTER_PROVISIONING_WRITE``)."""
+    NOTHING = "nothing"
+    """OpenPlanner recorded no object for the organisation."""
+    NOT_CONFIRMED = "not_confirmed"
+    """The prefix typed is not the organisation's."""
+    NOT_READY = "not_ready"
+    """The tenant could not be read whole, or no writer can be had: nothing unread is deleted."""
+    FAILED = "failed"
+    """A delete or an export was refused; the objects after it were not tried."""
+
+
+RemoveLine = ObjectLine[RemoveOutcome]
+"""What *Remove* did with one recorded object."""
+
+
+@dataclass(frozen=True)
+class FlowExport:
+    """A flow's document, exported before *Remove* deleted it (ADR 0132 point 3).
+
+    Attributes:
+        name: The flow's name.
+        document: Its document as the platform exported it, as JSON text.
+    """
+
+    name: str
+    document: str
+
+
+@dataclass(frozen=True)
+class ProvisioningResult[S: StrEnum, O: StrEnum]:
+    """What one press of *Apply* or *Remove* came to (``ApplyResult``, ``RemoveResult``).
+
+    Attributes:
+        plan: The plan after it: read again when something was made or deleted.
+        lines: One line per object it took, in the order they were taken.
+        stop: Why it did nothing or stopped early; ``None`` when it went to the end.
+        exports: The flows *Remove* exported before deleting them, offered as downloads.
+    """
+
+    plan: ProvisioningPlan
+    lines: tuple[ObjectLine[O], ...] = ()
+    stop: S | None = None
+    exports: tuple[FlowExport, ...] = ()
+
+
+ApplyResult = ProvisioningResult[ApplyStop, ApplyOutcome]
+"""What one press of *Apply* came to."""
+RemoveResult = ProvisioningResult[RemoveStop, RemoveOutcome]
+"""What one press of *Remove* came to."""
+
+
+def remove_stop(plan: ProvisioningPlan, writes_allowed: bool) -> RemoveStop | None:
+    """Return why *Remove* would delete nothing of ``plan``, before the prefix is typed.
+
+    The one rule for the page (whether it offers the card's button) and the service: the
+    installation must write, and OpenPlanner must have recorded something.
+    """
+    if not writes_allowed:
+        return RemoveStop.DISABLED
+    if not plan.recorded:
+        return RemoveStop.NOTHING
+    return None
+
+
+def ready_to_remove(taken: Sequence[Removal]) -> bool:
+    """Whether every recorded object was read: none of its kind unknown (nothing unread goes)."""
+    return all(removal.state is not RemovalState.UNKNOWN for removal in taken)
+
+
+def removals(made: Sequence[ProvisionedObject], inventory: Inventory, prefix: str) -> list[Removal]:
+    """Return where each recorded object stands, in the order *Remove* takes them (point 3).
+
+    The reverse of the order *Apply* makes them: by ``ObjectKind`` backwards, and within a kind
+    the last made first, so an object goes before the objects it needs. A recorded object is
+    found by its kind and the platform's id, never by its name; it is deleted only while its
+    name there still carries the prefix (point 2).
+    """
+    order = list(ObjectKind)
+    taken = sorted(
+        enumerate(made), key=lambda pair: (order.index(pair[1].kind), pair[0]), reverse=True
+    )
+    held = {(found.kind, found.ident): found.name for found in inventory.found if found.ident}
+    out = []
+    for _, item in taken:
+        name = held.get((item.kind, item.platform_id))
+        if item.kind in inventory.unreadable:
+            out.append(Removal(item, RemovalState.UNKNOWN))
+        elif name is None:
+            out.append(Removal(item, RemovalState.GONE))
+        elif carries_prefix(name, prefix):
+            out.append(Removal(item, RemovalState.PRESENT, name))
+        else:
+            out.append(Removal(item, RemovalState.RENAMED, name))
+    return out
 
 
 @dataclass(frozen=True)

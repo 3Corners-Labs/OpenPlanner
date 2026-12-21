@@ -55,7 +55,7 @@ from app.domain.booking import (
     Slot,
 )
 from app.domain.booking_changes import ProposalTiming, lapse_unconfirmed
-from app.domain.booking_video import gets_meeting
+from app.domain.booking_video import booking_revision, gets_meeting
 from app.domain.call_usage import record_call_event
 from app.domain.calls import apply_event, new_status
 from app.domain.channels import ChannelKind
@@ -72,8 +72,8 @@ from app.domain.direct_queue import (
     queue_info,
 )
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.flow_resolution import FlowRef, ResolvedFlow
-from app.domain.flow_resolver import flow_for, resolve_flow
+from app.domain.flow_resolution import FlowRef, OfferedFlow, ResolvedFlow
+from app.domain.flow_resolver import flow_for, flows_offered, resolve_flow
 from app.domain.form_fields import FormDefinition, Purpose, validate_answers
 from app.domain.holiday_service import effective_schedule
 from app.domain.images import ImageFile
@@ -102,7 +102,7 @@ from app.domain.reschedule_proposal import HeldProposal
 from app.domain.routing import ANSWER_PREFIX as ROUTING_PREFIX
 from app.domain.routing import RoutingChoice
 from app.domain.scheduling import Group, open_for_direct
-from app.domain.service_flows import IntakeMode
+from app.domain.service_flows import FlowRevision, IntakeMode
 from app.domain.system_log import SystemLog
 from app.domain.tokens import (
     MIN_KEY_BYTES,
@@ -169,6 +169,9 @@ class BookingDetails:
     """Whether the booking gets a meeting: its service has a video host and its flow is a video
     call (``app.domain.booking_video``, ADR 0121 row 36); the page offers joining and the trial
     call only then."""
+    flow: FlowRevision | None = None
+    """The flow revision the booking was made under (``booking_revision``), ``None`` without one:
+    its own choices of the call (ADR 0123 step 12) go to ``app.domain.call_client`` with it."""
 
 
 @dataclass(frozen=True)
@@ -526,6 +529,16 @@ class BookingService:
         """
         return await flow_for(self._uow, group_slug, mode, flow)
 
+    async def flows_offered(self, group_slug: str, mode: IntakeMode) -> list[OfferedFlow]:
+        """Return the flows the participant may choose between on the entry path ``mode``.
+
+        A page shows a choice when there are two or more (ADR 0121 step 5c).
+
+        Raises:
+            DomainError: ``group_not_found``.
+        """
+        return await flows_offered(self._uow, group_slug, mode)
+
     async def direct_call_availability(self, group_slug: str) -> DirectAvailability:
         """Return whether a direct call can be started now: a block offers it, and room.
 
@@ -620,7 +633,7 @@ class BookingService:
                 else None
             )
             proposal = await tx.get_open_proposal(_id(booking))
-            video = await gets_meeting(tx, booking, group)
+            flow = await booking_revision(tx, booking)
         now = self._clock.now()
         deadline = group.change_deadline(booking.start)
         changeable = booking.on_hold or (booking.is_active and now < deadline)
@@ -644,7 +657,8 @@ class BookingService:
             delete_by,
             correctable,
             proposal if proposal is not None and not proposal.is_due(now) else None,
-            video,
+            gets_meeting(booking, group, flow),
+            flow,
         )
 
     async def confirm(self, management_token: str | PublicRef) -> Booking:

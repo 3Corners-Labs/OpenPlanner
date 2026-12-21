@@ -193,7 +193,7 @@ async def _site(
             )
         dispatcher = FakeDispatcher()
         app.state.call_chat_service = CallChatService(
-            uow, lambda _: True, lambda: DispatcherChoice(webex_cc(dispatcher)), clock
+            uow, lambda _, flow=None: True, lambda: DispatcherChoice(webex_cc(dispatcher)), clock
         )
         clock.advance(START - timedelta(minutes=5) - NOW)
         base = await open_link(client, token)

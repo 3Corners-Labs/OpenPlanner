@@ -106,7 +106,9 @@ async def _make(engine: AsyncEngine, task_kind: TaskKind = TaskKind.CONVERSATION
         engine,
         booking_id,
         group.organisation_id,
-        CallChatService(uow, lambda _: page[0], lambda: DispatcherChoice({}), FixedClock(NOW)),
+        CallChatService(
+            uow, lambda _, flow=None: page[0], lambda: DispatcherChoice({}), FixedClock(NOW)
+        ),
         page,
     )
 
