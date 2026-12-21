@@ -14,6 +14,8 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
+from tests.support.database import start_at
+
 AT = "2026-03-02 08:00:00.000000"
 IMMEDIATE = (
     "INSERT INTO service_requests (id, organisation_id, group_id, flow_id, flow_revision,"
@@ -30,7 +32,7 @@ PLAIN = (
 @pytest.fixture
 def old_database(alembic_config: Config, tmp_path: Path) -> Path:
     """Return a database at 0114 with a service, a flow and a request of step 5."""
-    command.upgrade(alembic_config, "0114")
+    start_at(alembic_config, "0114")
     path = tmp_path / "migrate.db"
     with closing(sqlite3.connect(path)) as database:
         database.execute(

@@ -226,6 +226,11 @@ older `name` is still accepted and split at the first space. A refused answer is
   `crossorigin="anonymous"` is on the script tag.
 - After an update with a pinned `integrity`: copy the new code from the Insluiten page.
 
+While a service with video cannot make meetings (its connection check failed or is too old) and
+its organisation refuses such bookings (ADR 0139), `availability` and `bookings` answer `409`
+with the code `video_unavailable`; the widget shows one sentence in the participant's language
+instead of the calendar. A service without video is never affected.
+
 During maintenance of OpenPlanner (ADR 0038) the widget says instead that booking is briefly
 unavailable because of maintenance, with a retry button; the standalone page shows the same.
 

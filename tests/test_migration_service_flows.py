@@ -21,6 +21,7 @@ from app.domain.authorization import Scope
 from app.domain.default_flows import default_flow_set
 from app.domain.scheduling import DispatchKind as GroupDispatchKind
 from app.domain.service_flows import DispatchKind, IntakeMode, legacy_revision
+from tests.support.database import start_at
 
 EVERYTHING = Scope(everything=True)
 LONG_NAME = "Een heel lange naam van een groep " * 3
@@ -61,7 +62,7 @@ NEW_TABLES = {
 @pytest.fixture
 def old_database(alembic_config: Config, tmp_path: Path) -> Path:
     """Return a database at 0108 holding the groups above and one booking."""
-    command.upgrade(alembic_config, "0108")
+    start_at(alembic_config, "0108")
     path = tmp_path / "migrate.db"
     with closing(sqlite3.connect(path)) as database:
         database.execute("INSERT INTO organisations (id, name, slug) VALUES (1, 'Acme', 'acme')")

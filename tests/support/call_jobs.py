@@ -1,5 +1,7 @@
 """The job runner on fake video and contact-centre adapters, for the call job tests (ADR 0018)."""
 
+from collections.abc import Callable
+
 from app.domain.admin import AdminService
 from app.domain.call_client import UsesCallPage
 from app.domain.calls import EventKind
@@ -48,6 +50,7 @@ class Setup:
         translator: Translator | None = None,
         uses_page: UsesCallPage | None = None,
         guest_keys: GuestKeys | None = None,
+        meeting_retries: Callable[[], int] | None = None,
     ) -> JobRunner:
         """Return a job runner that takes its jobs from ``queue`` and calls the fakes.
 
@@ -69,6 +72,7 @@ class Setup:
             integration=self.integration,
             uses_page=uses_page,
             guest_keys=guest_keys,
+            meeting_retries=meeting_retries,
         )
 
     async def booking(self) -> int:

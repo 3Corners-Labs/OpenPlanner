@@ -30,7 +30,7 @@ One word per role (ADR 0077). Code, docs and texts use these; earlier ADRs and `
 Participants book a video call with a team of a contact center (a *group*, one
 Webex Contact Center queue). The service offers free time slots, takes the booking, sends
 confirmation and reminders, hands the call to the queue just before the start, and deletes
-personal data 24 hours after the appointment.
+personal data at most 24 hours after the appointment.
 
 Out of scope: the organisation's decision tree (its website links to the group page), agent
 scheduling (the WxCC queue assigns agents), and the video call itself (Webex).
@@ -747,9 +747,9 @@ flowchart LR
     kind -->|own queue| claim["visible in the queue,<br/>an agent claims it<br/>(fallback: flagged Terugval)"]
     dispatch --> meeting(["call from start to finish;<br/>no change from the start"])
     claim --> meeting
-    meeting --> purge["slot end + 24h<br/>purge PII"]
+    meeting --> purge["slot end + 24h<br/>or the shorter period (ADR 0149)<br/>purge PII"]
 
-    cancel(["cancelled"]) --> cend["mark WxCC task cancelled (v2)<br/>then End Task (v1), ADR 0021<br/>delete meeting"] --> cmail["cancellation mail"] --> cpurge["cancel + 24h<br/>purge PII"]
+    cancel(["cancelled"]) --> cend["mark WxCC task cancelled (v2)<br/>then End Task (v1), ADR 0021<br/>delete meeting"] --> cmail["cancellation mail"] --> cpurge["cancel + 24h<br/>or the shorter period (ADR 0149)<br/>purge PII"]
 
     hold(["suspended<br/>(emergency closure)"]) --> hmail["notice mail<br/>now"]
     hmail --> resolve{"moved, reinstated<br/>or cancelled?"}
@@ -1051,7 +1051,9 @@ A test installation is not held: it shows the switch with what production would 
 - **Personal data:** name, email, phone, guest and host join URL. These live only in
   `bookings`; jobs, slots and logs hold IDs.
 - **Purge:** the `purge_pii` job sets them to NULL at slot end + 24 h, or 24 h after a
-  cancellation. A booking on hold by an emergency closure keeps them until it is resolved, at
+  cancellation. An organisation may choose a shorter period (`personal_data_retention_hours`,
+  1 to 24 h); the worker's deletion round (`app.domain.deletion_round`, every five minutes) then
+  brings the job forward (ADR 0149). A booking on hold by an emergency closure keeps them until it is resolved, at
   most the earlier of 30 days after the closure ends and `closure_max_retention_days` after its original slot, also under an open closure (ADR 0024, 0102). The nightly sweep (`app.domain.retention_sweep`, run by worker housekeeping) purges what the job
   missed and alerts on a backlog older than 48 h.
 - **What leaves the system:** mails carry the first name, date, team and the management link;

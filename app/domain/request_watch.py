@@ -22,6 +22,7 @@ from app.domain import contact_center_attempts as attempts
 from app.domain.booking import Booking
 from app.domain.job_plan import JobType, PlannedJob
 from app.domain.ports import Clock, Transaction, UnitOfWork
+from app.domain.retention_limits import RetentionLimitsOf, default_retention_limits
 from app.domain.service_requests import (
     HandlingState,
     UnclaimedBooking,
@@ -58,6 +59,7 @@ class RequestWatch:
         uow: Opens database transactions.
         clock: Current time.
         unresolved_hours: ``request_unresolved_hours`` per organisation id (class D).
+        limits_of: Each organisation's retention limits: how long a record is kept (ADR 0149).
     """
 
     def __init__(
@@ -65,11 +67,13 @@ class RequestWatch:
         uow: UnitOfWork,
         clock: Clock,
         unresolved_hours: int | Callable[[int], int],
+        limits_of: RetentionLimitsOf = default_retention_limits,
     ) -> None:
         """Store the collaborators."""
         self._uow = uow
         self._clock = clock
         self._hours = unresolved_hours
+        self._limits_of = limits_of
         self._errors: set[str] = set()
         self._tasks_ended = 0
 
@@ -96,7 +100,7 @@ class RequestWatch:
             failed += outcome == _FAILED
         deleted = 0
         for request in records:
-            moment = data_deletion_at(request)
+            moment = data_deletion_at(request, self._limits_of(request.organisation_id).after)
             if moment is None or moment > now:
                 continue
             outcome = await self._attempt(self._delete(request.id or 0, now))

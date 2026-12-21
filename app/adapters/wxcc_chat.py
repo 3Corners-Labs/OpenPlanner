@@ -8,12 +8,16 @@ module sees them:
   ``task-message:append-failed`` says a message that was accepted was refused afterwards (the
   task has ended); the subscription may also report the outbound ones;
 - the **asset's delivery address** (``/webhooks/contact-center/webex_cc/{org}/messages``): every
-  message the flow or the staff member sends, as ``task-message:appended`` with
-  ``messageDirection: OUTBOUND`` and ``senderType`` ``agent`` or ``system``.
+  message the flow or the staff member sends, as ``task-message:appended`` with an outbound
+  message and ``senderType`` ``agent`` or ``system``.
 
-The shape was measured on the lab tenant (``docs/research/call-page-on-the-meetings-sdk.md``,
-9.3): ``taskId``, ``messageDirection``, ``senderType``, ``senderId``, ``channelParams.message``
-(``aliasId``, ``text``, ``timestamp``) and ``createdTime``, under ``data`` like the task events.
+The shape follows Cisco's Custom Messaging guide: ``taskId``, ``senderType``, ``senderId``,
+``channelProperties.message`` (``aliasId``, ``direction``, ``text``, ``timestampEpoch`` and an ISO
+``timestamp``) and ``createdTime``, under ``data`` like the task events. ``data.direction`` is the
+task's direction and stays ``INBOUND``; the message's own ``direction`` is the one that counts. The
+confirmation of an inbound message carries no text. The platform's earlier shape, measured on the
+lab tenant (``docs/research/call-page-on-the-meetings-sdk.md``, 9.3), had ``messageDirection`` and
+``channelParams.message`` with a numeric ``timestamp``; it is still read.
 Assumption of this step: a delivery to the asset's address may come without the ``type`` and
 without the ``data`` wrapper; the address says what it carries, so there the type defaults to
 ``task-message:appended`` and the fields are read from the body when there is no ``data``.
@@ -54,8 +58,8 @@ def parse_wxcc_chat(payload: dict[str, Any], *, assume_appended: bool = False) -
             nothing but appended messages: a body without a type is one.
 
     Returns:
-        The event, or ``None`` for another event type, a body without a task id, or an appended
-        message without text.
+        The event, or ``None`` for another event type, a body without a task id, an outbound
+        message without text, or an inbound one without text or identifier.
     """
     event_type = payload.get("type")
     if event_type is None and assume_appended:
@@ -73,14 +77,15 @@ def parse_wxcc_chat(payload: dict[str, Any], *, assume_appended: bool = False) -
     if kind is ChatEventKind.APPEND_FAILED:
         return ChatEvent(kind, task_id)
     message = _message_of(data)
+    stated = message.get("direction") or data.get("messageDirection")
+    direction = (
+        ChatDirection.OUTBOUND if str(stated or "").upper() == "OUTBOUND" else ChatDirection.INBOUND
+    )
     text = message.get("text")
     if not isinstance(text, str) or not text.strip():
-        return None
-    direction = (
-        ChatDirection.OUTBOUND
-        if str(data.get("messageDirection", "")).upper() == "OUTBOUND"
-        else ChatDirection.INBOUND
-    )
+        if direction is ChatDirection.OUTBOUND or not _own_id(message):
+            return None
+        text = ""
     return ChatEvent(
         kind,
         task_id,
@@ -88,15 +93,24 @@ def parse_wxcc_chat(payload: dict[str, Any], *, assume_appended: bool = False) -
         _sender_of(data.get("senderType")),
         _message_id(message, task_id, direction, text),
         capped(text),
-        _time_of(message.get("timestamp"), data.get("createdTime")),
+        _time_of(message.get("timestampEpoch"), message.get("timestamp"), data.get("createdTime")),
     )
 
 
 def _message_of(data: dict[str, Any]) -> dict[str, Any]:
-    """Return ``channelParams.message`` of an event, or an empty object."""
-    params = data.get("channelParams")
-    message = params.get("message") if isinstance(params, dict) else None
-    return message if isinstance(message, dict) else {}
+    """Return an event's message (``channelProperties`` or the older ``channelParams``), or {}."""
+    for key in ("channelProperties", "channelParams"):
+        holder = data.get(key)
+        message = holder.get("message") if isinstance(holder, dict) else None
+        if isinstance(message, dict):
+            return message
+    return {}
+
+
+def _own_id(message: dict[str, Any]) -> str:
+    """Return the identifier the message carries, at most ``ID_LIMIT`` characters, or ``""``."""
+    alias = message.get("aliasId") or message.get("messageId") or message.get("id")
+    return alias[:ID_LIMIT] if isinstance(alias, str) else ""
 
 
 def _sender_of(value: object) -> ChatSender:
@@ -114,10 +128,10 @@ def _message_id(message: dict[str, Any], task_id: str, direction: ChatDirection,
     and a digest of the text, so a redelivery is still one message; the digest is one-way and
     the text is not stored in it.
     """
-    alias = message.get("aliasId") or message.get("id")
-    if isinstance(alias, str) and alias:
-        return alias[:ID_LIMIT]
-    parts = (task_id, direction.value, str(message.get("timestamp", "")), text)
+    if own := _own_id(message):
+        return own
+    stamp = message.get("timestampEpoch") or message.get("timestamp", "")
+    parts = (task_id, direction.value, str(stamp), text)
     return "d:" + hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
 
 

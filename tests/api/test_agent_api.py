@@ -12,7 +12,16 @@ from app.domain.api_clients import IssuedSecret
 from app.domain.audit import Outcome
 from app.domain.services import BookingService
 from app.web.route_dependencies import guards
-from tests.support.agent_api import BASE, FORM, OPEN_ROUTES, SUPER, TRANSFER, Agent, agent_api
+from tests.support.agent_api import (
+    BASE,
+    FORM,
+    OPEN_ROUTES,
+    SUPER,
+    TRANSFER,
+    Agent,
+    agent_api,
+    switched_on,
+)
 from tests.support.configuration_fixtures import PASSPHRASE
 from tests.support.routes import all_routes
 
@@ -263,13 +272,8 @@ async def test_unknown_paths_answer_json(agent: Agent) -> None:
 
 
 async def test_tokens_are_rate_limited_per_ip(settings: Settings, database_url: str) -> None:
-    limited = settings.model_copy(
-        update={
-            "database_url": database_url,
-            "agent_api_enabled": True,
-            "rate_limit_enabled": True,
-            "rate_limit_agent_tokens": "2/minute",
-        }
+    limited = switched_on(
+        settings, database_url, rate_limit_enabled=True, rate_limit_agent_tokens="2/minute"
     )
     async for agent in agent_api(limited, enabled=True):
         wrong = IssuedSecret((await agent.register()).client, "ops_guess")

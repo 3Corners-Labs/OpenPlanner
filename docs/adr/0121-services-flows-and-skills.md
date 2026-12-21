@@ -1,6 +1,6 @@
 # 0121. Services, named flows and skills: what is offered, how it is handled, who may do it
 
-Status: accepted, partly built; v0.7.0 contains step 5c only, the follow-up rows 9 to 35 are postponed on purpose (product owner, 2026-12-20); the rollback gate is open for flows on the own queue since #826 (2026-11-16), requested by the product owner. Extends ADR 0047 (admin structure), ADR 0081 (subjects and routing attributes), ADR 0032 (contact-center connections) and ADR 0077 (terminology); builds on ADR 0116 (expand/contract).
+Status: accepted, partly built; v0.7.0 contains step 5c only, the follow-up rows 9 to 35 are postponed on purpose (product owner, 2026-12-20); the rollback gate is open for flows on the own queue since #826 (2026-11-16), requested by the product owner. Extends ADR 0047 (admin structure), ADR 0081 (subjects and routing attributes), ADR 0032 (contact-center connections) and ADR 0077 (terminology); builds on ADR 0116 (expand/contract). Amended by ADR 0149: a request's personal data goes after the organisation's period, at most 24 hours.
 
 ## Context
 

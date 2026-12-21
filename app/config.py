@@ -435,6 +435,10 @@ class Settings(BaseSettings):
     reschedule_proposal_reminder_hours: int = Field(default=12, ge=0, le=72)
     reschedule_search_days: int = Field(default=14, ge=1, le=60)
     reschedule_time_tolerance_minutes: int = Field(default=60, ge=0, le=240)
+    # ADR 0149: how long personal data is kept after the appointment, the cancellation or the
+    # lapse, in hours. Class D organisation; it only shortens the fixed 24 hours and has no off
+    # value.
+    personal_data_retention_hours: int = Field(default=24, ge=1, le=24)
     # ADR 0102: the most personal data of a booking on hold is kept after the end of its original
     # slot, also while the closure has no end, and how many days before it the administrators
     # are told. Class D organisation (ADR 0042, settings registry); the maximum has no off value.
@@ -811,6 +815,17 @@ class Settings(BaseSettings):
     # Class C: the worker checks every group with a Webex host whose latest integration check
     # is older than this many hours, and records a system event on failure (ADR 0065 step 2).
     integration_check_interval_hours: int = Field(default=24, ge=1, le=168)
+    # Class C (ADR 0139 point 7): how old the latest group check may be before a group with video
+    # stops taking bookings until the worker has checked it again. Never below the check interval
+    # (``app.policies.chain_max_age``), so a slow interval cannot close every group.
+    chain_check_max_age_hours: int = Field(default=48, ge=1, le=168)
+    # Class D organisation (ADR 0139 point 8): what happens to a booking for a group with video
+    # whose chain is down: ``refuse`` it, or ``book_and_warn`` (take it, leave a trace for the
+    # planners). Switching the check itself off is not a setting.
+    video_unavailable_policy: Literal["refuse", "book_and_warn"] = "refuse"
+    # Class C (ADR 0139 point 9): how often the worker tries to make a meeting that failed after
+    # the booking was taken, before it reports the failure to the planners.
+    meeting_retry_attempts: int = Field(default=3, ge=1, le=10)
     # Class C: how long the group check waits for the webhook events of its probe work item
     # (ADR 0082 point 2).
     integration_probe_timeout_seconds: int = Field(default=60, ge=10, le=300)

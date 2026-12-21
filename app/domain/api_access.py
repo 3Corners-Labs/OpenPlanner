@@ -10,7 +10,8 @@ Two kinds of caller use this service, and they never share a path:
         issue_token(client_id, secret) ─► switches on? client enabled? secret valid and
                                           current? network allowed? scopes granted?
                                           ─► opaque token (10 min), audited
-        authenticate(token)            ─► the same checks again on every call
+        authenticate(token)            ─► the same checks again on every call; a refusal is
+                                          counted before it is audited
         authorize(caller, scope, group) ─► decide_client (the matrix), denials audited
 
 A machine caller is never more than its grant: no superuser equivalent, no route that acts as
@@ -18,6 +19,7 @@ a client, no access to personal data. Disabling a client, rotating its secret or
 grant revokes its tokens in the same transaction.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import timedelta
 
@@ -369,13 +371,44 @@ class ApiAccessService:
             raise refused
         return IssuedToken(token, int(ACCESS_TOKEN_LIFETIME.total_seconds()), scopes)
 
-    async def authenticate(self, access_token: str, address: str | None) -> ApiCaller:
+    async def authenticate(
+        self, access_token: str, address: str | None, count_refusal: Callable[[], None]
+    ) -> ApiCaller:
         """Return the caller behind a bearer token, checking everything again.
+
+        Args:
+            access_token: The token as the caller sent it.
+            address: The caller's address, as the server derived it.
+            count_refusal: Counts one refusal against the caller's budget and raises
+                ``CallsExceeded`` when that is used up; called only when the token is refused,
+                before the refusal is audited.
 
         Raises:
             ApiAuthError: ``temporarily_unavailable`` when switched off, ``invalid_token``
                 otherwise. Refusals for a known client are audited; unknown tokens are not
                 (they are guesses or noise and only logged by the caller).
+            CallsExceeded: From ``count_refusal``.
+        """
+        try:
+            client, stored = await self._token_owner(access_token)
+        except ApiAuthError:
+            count_refusal()
+            raise
+        try:
+            _ensure_usable(client, address)
+        except ApiAuthError as error:
+            count_refusal()
+            async with self._uow.locked() as tx:
+                await self._audit_machine(tx, CALL_EVENT, client.client_id, client, error.reason)
+            raise ApiAuthError("invalid_token", error.reason) from error
+        return ApiCaller(client, stored.scopes, stored.expires_at)
+
+    async def _token_owner(self, access_token: str) -> tuple[ApiClient, AccessToken]:
+        """Return the client a live token belongs to, and the stored token.
+
+        Raises:
+            ApiAuthError: ``temporarily_unavailable`` when switched off, ``invalid_token`` for a
+                token that is unknown or expired.
         """
         now = self._clock.now()
         async with self._uow.read() as tx:
@@ -386,13 +419,7 @@ class ApiAccessService:
             client = await tx.get_api_client(stored.client_id)
         if client is None or now >= stored.expires_at:
             raise ApiAuthError("invalid_token", "expired")
-        try:
-            _ensure_usable(client, address)
-        except ApiAuthError as error:
-            async with self._uow.locked() as tx:
-                await self._audit_machine(tx, CALL_EVENT, client.client_id, client, error.reason)
-            raise ApiAuthError("invalid_token", error.reason) from error
-        return ApiCaller(client, stored.scopes, stored.expires_at)
+        return client, stored
 
     async def require_scope(self, caller: ApiCaller, api_scope: ApiScope) -> None:
         """Raise ``not_permitted`` unless the caller's token holds ``api_scope``; audit a denial.

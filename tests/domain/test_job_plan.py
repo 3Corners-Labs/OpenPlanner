@@ -2,7 +2,14 @@ from datetime import UTC, datetime, timedelta
 
 from app.domain.booking import Contact
 from app.domain.channels import ChannelKind, ReminderRule, reachable
-from app.domain.job_plan import JobType, PlannedJob, plan_for_booking, plan_for_cancellation
+from app.domain.job_plan import (
+    BACKOFF,
+    JobType,
+    PlannedJob,
+    plan_for_booking,
+    plan_for_cancellation,
+    retry_delay,
+)
 from app.domain.scheduling import PhoneMode
 
 LEAD = timedelta(minutes=5)
@@ -347,3 +354,12 @@ def test_a_refusal_sends_one_email_and_purges_a_day_later() -> None:
         PlannedJob(JobType.SEND_REFUSAL, NOW, None, ChannelKind.EMAIL),
         PlannedJob(JobType.PURGE_PII, NOW + PURGE_AFTER, None),
     ]
+
+
+def test_retry_delay_follows_backoff_and_ends_after_the_allowed_retries() -> None:
+    assert [retry_delay(n, 3) for n in (1, 2, 3, 4)] == [*BACKOFF, None]
+
+
+def test_retry_delay_repeats_the_last_wait_for_more_retries() -> None:
+    assert retry_delay(7, 10) == BACKOFF[-1]
+    assert retry_delay(11, 10) is None

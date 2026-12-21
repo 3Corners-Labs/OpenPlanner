@@ -10,7 +10,8 @@
   {% endif %}
 </div>
 {% if joinable %}
-<p><a class="button button--large" href="/b/m/{{ ref }}/join/go">{{ _("join.button") }}</a></p>
+{# As on the join page: a service that uses the call page gets it, never the way past it (ADR 0123). #}
+<p><a class="button button--large" href="/b/m/{{ ref }}/{{ 'call' if call_page else 'join/go' }}">{{ _("join.button") }}</a></p>
 <p>{{ _("join.tips.lobby") }}</p>
 {% endif %}
 {% if refresh %}

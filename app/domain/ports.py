@@ -62,6 +62,7 @@ from app.domain.connection_health import (
 from app.domain.contact_center import (
     ConnectionChange,
     ContactCenterKind,
+    ContactCenterRouting,
     ContactCenterTaskRef,
     OrganisationConnection,
     Registration,
@@ -499,17 +500,25 @@ class ContactCenterDispatcher(Protocol):
         """
         ...
 
-    async def append_message(self, task: ContactCenterTaskRef, message: ParticipantMessage) -> None:
+    async def append_message(
+        self,
+        task: ContactCenterTaskRef,
+        message: ParticipantMessage,
+        routing: ContactCenterRouting | None,
+    ) -> None:
         """Append one participant message to a conversation task (ADR 0123 point 8).
+
+        ``routing`` is the service's routing now: a platform may want the channel of the task
+        with every message.
 
         ``message.message_id`` makes the append safe to retry: the same identifier twice is one
         message at the platform. Accepted does not mean delivered: the platform confirms
         through its events (step 7b).
 
         Raises:
-            IntegrationError: ``not_ready`` for a task that is not a conversation,
-                ``messaging_not_configured`` as for ``create_task``, or the platform's refusal
-                or unreachability.
+            IntegrationError: ``not_ready`` for a task that is not a conversation or without a
+                complete routing, ``messaging_not_configured`` as for ``create_task``, or the
+                platform's refusal or unreachability.
         """
         ...
 
@@ -522,11 +531,16 @@ class ContactCenterDispatcher(Protocol):
         """
         ...
 
-    async def mark_cancelled(self, task_id: str, reference: str) -> None:
+    async def mark_cancelled(
+        self, task_id: str, reference: str, routing: ContactCenterRouting | None
+    ) -> None:
         """Tell the agent the booking was cancelled, with the booking reference only.
 
+        ``routing`` is the service's routing now, as for ``append_message``.
+
         Raises:
-            IntegrationError: If the platform refuses or cannot be reached.
+            IntegrationError: ``not_ready`` without a complete routing, or if the platform refuses
+                or cannot be reached.
         """
         ...
 

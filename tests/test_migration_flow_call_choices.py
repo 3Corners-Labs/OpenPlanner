@@ -12,13 +12,15 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
+from tests.support.database import start_at
+
 COLUMNS = ("join_client", "embedded_call_webex_option", "task_kind")
 
 
 @pytest.fixture
 def old_database(alembic_config: Config, tmp_path: Path) -> Path:
     """Return a database at 0129 with one service and one stored revision of its flow."""
-    command.upgrade(alembic_config, "0129")
+    start_at(alembic_config, "0129")
     path = tmp_path / "migrate.db"
     with closing(sqlite3.connect(path)) as database:
         database.execute(

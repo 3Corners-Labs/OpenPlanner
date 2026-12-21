@@ -37,7 +37,6 @@ from app.adapters.settings_report import (
     state_of,
 )
 from app.config import Settings
-from app.domain.closure_retention import ClosureRetention
 from app.domain.platform_settings import (
     RELOAD_SECONDS,
     PlatformSettingsStore,
@@ -47,6 +46,7 @@ from app.domain.platform_settings import (
     usable,
 )
 from app.domain.ports import Clock
+from app.domain.retention_limits import RetentionLimits
 from app.domain.settings_registry import REGISTRY, SettingClass
 
 log = structlog.get_logger()
@@ -150,11 +150,13 @@ class LiveSettings:
             )
         return self._by_organisation[key]
 
-    def closure_retention(self, organisation_id: int) -> ClosureRetention:
-        """Return one organisation's limits for bookings on hold (ADR 0102, class D)."""
+    def retention_limits(self, organisation_id: int) -> RetentionLimits:
+        """Return one organisation's limits on keeping personal data (ADR 0102 and 0149)."""
         own = self.for_organisation(organisation_id)
-        return ClosureRetention.from_days(
-            own.closure_max_retention_days, own.closure_max_notice_days
+        return RetentionLimits.of(
+            after_hours=own.personal_data_retention_hours,
+            max_retention_days=own.closure_max_retention_days,
+            notice_days=own.closure_max_notice_days,
         )
 
     def organisation_combination_problem(
