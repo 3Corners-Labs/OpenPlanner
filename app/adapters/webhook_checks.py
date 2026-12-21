@@ -31,6 +31,7 @@ from app.adapters.registrations import (
     Expected,
     Listing,
     delete_stale,
+    lacking_lines,
     list_registrations,
     listing_to_report,
 )
@@ -239,9 +240,11 @@ async def check_registrations(
         now: The moment of the check.
 
     Returns:
-        The classified registrations, what is missing and which listings failed.
+        The classified registrations, what is missing and which listings failed. A scope with
+        a message secret (an organisation that has set up a conversation's chat) is also checked
+        for the subscription's message events (``Listing.lacking``).
     """
-    listing = await list_side(side, hosts)
+    listing = await list_side(side, hosts, messages=side.targets.message_secret is not None)
     await reports.put(
         side.registrations_report, listing_to_report(listing) | {"base": side.targets.base}, now
     )
@@ -306,6 +309,7 @@ async def reset_stale(
     listing = await check_registrations(side, hosts, reports, now)
     lines = [f"{len(listing.stale)} stale registration(s)."]
     lines += [f"{e.platform} listing: refused ({e.code})" for e in listing.errors]
+    lines += lacking_lines(listing)
     deleted = await delete_stale(
         side.webex,
         side.targets.webex_base_url,

@@ -494,6 +494,7 @@ def format_listing(listing: Listing) -> str:
         reason = REASON_TEXT[r.reason]
         lines.append(f"{line}\n         -> {reason}" if reason else line)
     lines += [f"MISSING  {m}" for m in listing.missing]
+    lines += lacking_lines(listing)
     lines += [f"FAILED   {e.platform} listing: refused ({e.code})" for e in listing.errors]
     counts = {s: sum(r.state is s for r in listing.registrations) for s in State}
     lines.append(
@@ -505,6 +506,17 @@ def format_listing(listing: Listing) -> str:
     if listing.missing:
         lines.append("Create missing registrations: python -m app.cli register-webhooks")
     return "".join(f"{line}\n" for line in lines)
+
+
+def lacking_lines(listing: Listing) -> list[str]:
+    """Return the line that names the message events the subscription lacks, if any.
+
+    One wording for ``webhooks-list`` and ``webhooks-reset`` (ADR 0123 step 7d).
+    """
+    if not listing.lacking:
+        return []
+    events = ", ".join(listing.lacking)
+    return [f"LACKING  wxcc message events: {events} (a conversation's chat needs them)"]
 
 
 def listing_to_report(listing: Listing) -> dict[str, Any]:
