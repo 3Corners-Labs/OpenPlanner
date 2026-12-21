@@ -4,10 +4,19 @@ import importlib.util
 import json
 import subprocess
 import sys
+from collections import Counter
 
 import pytest
 
-from scripts.check_mutation_score import FLOORS, outcomes, problems, score, table
+from scripts.check_mutation_score import (
+    FLOORS,
+    ModuleResult,
+    Outcome,
+    UnknownOutcomeError,
+    outcomes,
+    problems,
+    table,
+)
 
 LINES = [
     "    app.domain.purge.x_purge_booking__mutmut_1: killed",
@@ -18,38 +27,49 @@ LINES = [
 ]
 
 
+def result(**counts: int) -> ModuleResult:
+    """Return a module's result from outcome names written with underscores."""
+    return ModuleResult(Counter({Outcome(name.replace("_", " ")): n for name, n in counts.items()}))
+
+
 def test_the_outcomes_are_counted_per_module() -> None:
     assert outcomes(LINES) == {
-        "app.domain.purge": {"killed": 1, "survived": 1},
-        "app.domain.tokens": {"timeout": 1},
-        "app.domain.login_service": {"no tests": 1},
+        "app.domain.purge": result(killed=1, survived=1),
+        "app.domain.tokens": result(timeout=1),
+        "app.domain.login_service": result(no_tests=1),
     }
 
 
-def test_killed_and_timed_out_mutants_count_as_noticed() -> None:
-    assert score({"killed": 7, "timeout": 1, "survived": 2}) == 80.0
+def test_an_outcome_this_script_does_not_know_stops_the_count() -> None:
+    """A new version of mutmut must not turn a failure into a pass unnoticed."""
+    with pytest.raises(UnknownOutcomeError, match="vanished"):
+        outcomes(["    app.domain.purge.x_purge_booking__mutmut_1: vanished"])
+
+
+def test_killed_timed_out_crashed_and_type_checked_mutants_count_as_noticed() -> None:
+    assert result(killed=5, timeout=1, segfault=1, caught_by_type_check=1, survived=2).score == 80.0
 
 
 def test_a_mutant_without_a_test_counts_as_survived() -> None:
-    assert score({"killed": 1, "no tests": 1}) == 50.0
+    assert result(killed=1, no_tests=1).score == 50.0
 
 
 def test_skipped_mutants_are_not_judged() -> None:
-    assert score({"killed": 4, "skipped": 5}) == 100.0
+    assert result(killed=4, skipped=5).score == 100.0
 
 
 def test_no_judged_mutant_gives_no_score() -> None:
-    assert score({"skipped": 3}) is None
+    assert result(skipped=3).score is None
 
 
 def test_one_weak_module_fails_however_strong_the_others_are() -> None:
-    results = {"strong": {"killed": 1000}, "weak": {"killed": 89, "survived": 11}}
+    results = {"strong": result(killed=1000), "weak": result(killed=89, survived=11)}
 
     assert problems(results, ["strong", "weak"], 90) == ["weak: 89.0% is under the minimum of 90%"]
 
 
 def test_the_minimum_itself_is_enough() -> None:
-    assert problems({"exact": {"killed": 9, "survived": 1}}, ["exact"], 90) == []
+    assert problems({"exact": result(killed=9, survived=1)}, ["exact"], 90) == []
 
 
 def test_a_listed_module_without_mutants_fails() -> None:
@@ -59,13 +79,13 @@ def test_a_listed_module_without_mutants_fails() -> None:
 
 
 def test_a_module_that_was_not_judged_whole_fails() -> None:
-    results = {"half": {"killed": 99, "not checked": 1}}
+    results = {"half": result(killed=99, not_checked=1)}
 
     assert problems(results, ["half"], 90) == ["half: 1 mutants were not judged"]
 
 
 def test_the_table_shows_the_weakest_module_first() -> None:
-    results = {"strong": {"killed": 2}, "weak": {"killed": 1, "survived": 1}}
+    results = {"strong": result(killed=2), "weak": result(killed=1, survived=1)}
 
     assert table(results, ["strong", "weak"]).splitlines()[2:] == [
         "| `weak` | 50.0% | 2 | 1 |",
@@ -82,31 +102,46 @@ def test_every_listed_module_exists_and_says_why_it_is_listed() -> None:
     assert all(floors["modules"].values())
 
 
-@pytest.mark.parametrize(
-    ("option", "code"),
-    [([], 1), (["--overview"], 0)],
-    ids=["the minimum fails the run", "the overview only reports"],
-)
-def test_only_the_minimum_fails_a_run(option: list[str], code: int) -> None:
-    done = subprocess.run(  # noqa: S603 - our own script
+def run(lines: list[str], *option: str) -> subprocess.CompletedProcess[str]:
+    """Run the script as make does, with ``lines`` on its standard input."""
+    return subprocess.run(  # noqa: S603 - our own script
         [sys.executable, "scripts/check_mutation_score.py", *option],
-        input="\n".join(LINES),
+        input="\n".join(lines),
         capture_output=True,
         text=True,
         check=False,
     )
+
+
+@pytest.mark.parametrize(
+    ("lines", "option", "code", "says"),
+    [
+        (LINES, [], 1, "app.domain.purge"),
+        (LINES, ["--overview"], 0, "app.domain.purge"),
+        ([], ["--overview"], 1, "| Module |"),
+        (["    app.domain.purge.x_a__mutmut_1: vanished"], [], 1, "unknown outcome vanished"),
+        (
+            [
+                "    app.domain.purge.x_a__mutmut_1: killed",
+                "    app.domain.tokens.x_b__mutmut_1: not checked",
+            ],
+            ["--overview"],
+            0,
+            "app.domain.tokens: 1 mutants not judged",
+        ),
+    ],
+    ids=[
+        "the minimum fails the run",
+        "the overview only reports",
+        "an overview that judged nothing fails",
+        "an unknown outcome fails the run",
+        "the overview names what it could not judge",
+    ],
+)
+def test_the_exit_code_and_what_the_run_says(
+    lines: list[str], option: list[str], code: int, says: str
+) -> None:
+    done = run(lines, *option)
 
     assert done.returncode == code
-    assert "app.domain.purge" in done.stdout
-
-
-def test_an_overview_of_a_run_that_judged_nothing_fails() -> None:
-    done = subprocess.run(
-        [sys.executable, "scripts/check_mutation_score.py", "--overview"],
-        input="",
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-    assert done.returncode == 1
+    assert says in done.stdout
