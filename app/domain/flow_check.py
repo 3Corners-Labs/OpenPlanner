@@ -15,7 +15,7 @@ ever booked; a code names a step, never a person.
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Protocol
 
@@ -131,7 +131,10 @@ class FlowWatch:
     It is due when no run is on record, the last is older than the interval, or the last ran on
     another version: so a new image is tried at once (ADR 0116), a steady one once per interval.
     A run that breaks is recorded as a failure, so it backs off like any other and never books
-    again at every poll.
+    again at every poll. The watch also remembers when it last started a run, before the run
+    begins: a second call while one is under way, or after the event could not be written, waits
+    for the interval too. Two processes (a second worker, the CLI) share only the recorded
+    events, so they stay apart by the runbook's rule of one run at a time.
 
     Args:
         uow: Reads the latest run.
@@ -161,12 +164,14 @@ class FlowWatch:
         self._target = target
         self._interval = interval
         self._version = version
+        self._started: datetime | None = None
 
     async def check(self) -> FlowReport | None:
         """Run the synthetic booking if due; return its report, ``None`` when it was not due."""
         target = self._target()
         if target is None or not await self._due(target.group):
             return None
+        self._started = self._clock.now()
         try:
             report = await self._run(target)
         except Exception as exc:  # the run's own bug or an answer it could not read
@@ -181,7 +186,9 @@ class FlowWatch:
         return report
 
     async def _due(self, slug: str) -> bool:
-        """Whether no run of this version is on record within the interval."""
+        """Whether no run of this version is on record, or started here, within the interval."""
+        if self._started is not None and self._clock.now() - self._started < self._interval():
+            return False
         async with self._uow.read() as tx:
             events = await tx.list_audit_events(
                 Scope(everything=True),

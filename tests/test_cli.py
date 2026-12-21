@@ -678,3 +678,34 @@ def test_flow_check_prints_one_line_of_codes_and_fails_with_the_step(
 
     assert code == 1
     assert capsys.readouterr().out == "failed book video_unavailable after=slot\n"
+
+
+def test_flow_check_keeps_the_browser_join_expectation_of_its_setting(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from app.domain.flow_check import FlowReport, FlowTarget
+
+    settings = settings.model_copy(
+        update={
+            "flow_check_group": "acme-test",
+            "flow_check_email": "a@example.org",
+            "flow_check_mail_url": "http://m",
+        }
+    )
+    monkeypatch.setattr("app.cli.Settings", lambda: settings)
+    seen: list[bool] = []
+
+    async def run(target: object) -> FlowReport:
+        seen.append(target.expect_launch_app)  # type: ignore[attr-defined]
+        return FlowReport()
+
+    monkeypatch.setattr("app.cli_flow_check.run_flow", run)
+    monkeypatch.setattr(
+        "app.cli_flow_check.flow_target",
+        lambda s: FlowTarget("https://x.example", "acme-test", "a@example.org", "http://m", True),
+    )
+
+    main(["flow-check"])
+    capsys.readouterr()
+
+    assert seen == [True]

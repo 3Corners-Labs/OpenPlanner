@@ -252,6 +252,19 @@ async def test_the_test_mailbox_reads_only_exact_recipients_and_our_own_links() 
     assert (method, path, body) == ("DELETE", "/api/v1/messages", b'{"IDs":["ours"]}')
 
 
+async def test_a_mailbox_that_refuses_the_delete_says_so() -> None:
+    messages = [{"ID": "ours", "To": [{"Address": ADDRESS}]}]
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        if request.method == "DELETE":
+            return httpx.Response(500)
+        return httpx.Response(200, json={"messages": messages})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(refuse)) as c:
+        with pytest.raises(httpx.HTTPStatusError):
+            await MailpitMailbox(c, "http://mail.test:8025", ORIGIN).clear(ADDRESS)
+
+
 async def test_a_link_of_another_origin_is_not_a_link_of_ours() -> None:
     messages = [{"ID": "ours", "To": [{"Address": ADDRESS}]}]
     texts = {"ours": "Open https://elsewhere.example/b/" + "T" * 43}

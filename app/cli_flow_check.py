@@ -43,7 +43,7 @@ def target_of(settings: Settings, args: argparse.Namespace) -> FlowTarget | None
         group=group,
         address=address,
         mail_url=mail_url,
-        expect_launch_app=args.expect_launch_app,
+        expect_launch_app=args.expect_launch_app or target.expect_launch_app,
     )
     return replace(target, wait=timedelta(seconds=args.wait)) if args.wait else target
 

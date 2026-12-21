@@ -1,6 +1,9 @@
 """The report and the watch of the synthetic booking (ADR 0139 points 11 and 12)."""
 
+import asyncio
 from datetime import timedelta
+
+import pytest
 
 from app.domain.audit import Outcome
 from app.domain.flow_check import (
@@ -135,4 +138,43 @@ async def test_a_run_that_breaks_is_a_failure_event_and_backs_off() -> None:
     assert (report.failed, report.code) == (FlowStep.RUN, "crashed_valueerror")  # type: ignore[union-attr]
     [event] = [e for e in uow.state.audit if e.action == FLOW_EVENT]
     assert (event.outcome, event.reason) == (Outcome.FAILURE, "crashed_valueerror")
+    assert run.runs == 1
+
+
+async def test_a_result_that_cannot_be_written_does_not_book_again_at_the_next_poll() -> None:
+    run = _Run(OK)
+    watch, _, _ = _watch(run)
+
+    class _Broken:
+        async def record(self, *args: object, **kwargs: object) -> None:
+            raise RuntimeError("database busy")
+
+    watch._system_log = _Broken()  # type: ignore[assignment]  # noqa: SLF001
+
+    with pytest.raises(RuntimeError):
+        await watch.check()
+
+    assert await watch.check() is None
+    assert run.runs == 1
+
+
+async def test_two_calls_at_once_book_the_test_group_once() -> None:
+    release = asyncio.Event()
+
+    class _Slow(_Run):
+        async def __call__(self, target: FlowTarget) -> FlowReport:
+            await release.wait()
+            return await super().__call__(target)
+
+    run = _Slow(OK)
+    watch, _, _ = _watch(run)
+
+    first = asyncio.create_task(watch.check())
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    second = await watch.check()
+    release.set()
+
+    assert second is None
+    assert (await first) is not None
     assert run.runs == 1

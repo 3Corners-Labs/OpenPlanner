@@ -82,9 +82,10 @@ class MailpitMailbox:
         """Delete exactly the mails to ``address``."""
         ids = [str(message["ID"]) for message in await self._messages(address)]
         if ids:
-            await self.client.request(
+            deleted = await self.client.request(
                 "DELETE", f"{self.base_url}/api/v1/messages", json={"IDs": ids}
             )
+            deleted.raise_for_status()
 
 
 @dataclass
@@ -257,4 +258,4 @@ class FlowChecker:
         try:
             await self._mailbox.clear(self._target.address)
         except httpx.HTTPError:
-            pass  # a mailbox that is down is already the mail step's code
+            pass  # down or refusing: the mail step says so; the next run reads the newest mail
