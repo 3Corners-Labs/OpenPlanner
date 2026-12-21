@@ -247,3 +247,20 @@ def clean_text(key: str, text: str) -> str:
 
 GroupTexts = dict[tuple[str, str], str]
 """A group's own texts by ``(locale, block key)``."""
+
+
+def clean_global_text(key: str, text: str, source: str) -> str:
+    """Return the trimmed ``text`` of ``key`` if it may replace the Dutch ``source``.
+
+    The rules of every text (``check_text``, ADR 0004 §8) with the placeholders of ``source``,
+    one line unless the source has a line break, and one more: exactly the placeholders of the
+    source, so a template keeps receiving the values it asks for.
+
+    Raises:
+        DomainError: ``invalid_configuration`` with the key as field.
+    """
+    names = used_placeholders(source) or frozenset()
+    cleaned = check_text(key, text, names, MAX_BODY_LENGTH, single_line="\n" not in source)
+    if used_placeholders(cleaned) != names:
+        raise DomainError(ErrorCode.INVALID_CONFIGURATION, key)
+    return cleaned

@@ -1,7 +1,8 @@
 """Reading and writing the platform aggregate of a configuration document (ADR 0099 step 2).
 
 ``read_platform`` builds the current ``platform`` object (settings, secrets, the API switch, log
-destinations, custom roles, holiday calendars with their days) in the form the version-1 kinds
+destinations, custom roles, holiday calendars with their days, the languages the superuser added
+and the platform's own texts) in the form the version-1 kinds
 of ``app.domain.configuration_v1_platform`` expect; ``WRITERS`` apply one planned ``Change`` of
 those kinds inside the caller's transaction. Secrets are opened with the ``SecretBox`` when
 read and sealed again under the names the portal uses (ADR 0008). Neither side bumps the
@@ -20,9 +21,11 @@ from app.adapters.db.config_common import Writer, invalid, need_box, opened, row
 from app.adapters.db.identity_providers import SessionSuffixLedger
 from app.adapters.db.models import (
     ApiSettingsRow,
+    GlobalTextRow,
     HolidayCalendarRow,
     HolidayRow,
     IntegrationCredentialRow,
+    LanguageRow,
     LogDestinationRow,
     LogDestinationStatusRow,
     PlatformSettingRow,
@@ -39,8 +42,10 @@ from app.domain.configuration_v1_names import (
     HOLIDAY_KIND,
     LOG_DESTINATION_KIND,
     PLATFORM_KIND,
+    PLATFORM_LANGUAGE_KIND,
     PLATFORM_SECRET_KIND,
     PLATFORM_SETTING_KIND,
+    PLATFORM_TEXT_KIND,
     ROLE_KIND,
 )
 from app.domain.configuration_v1_platform import SECRET_NAMES, WEBEX_SERVICE_APP, editable_setting
@@ -77,6 +82,8 @@ async def read_platform(session: AsyncSession, box: SecretBox | None) -> Entity:
         "log_destinations": await _read_log_destinations(session, box),
         "roles": await _read_roles(session),
         "holiday_calendars": await _read_calendars(session),
+        "languages": await _read_languages(session),
+        "texts": await _read_texts(session),
     }
     return Entity(PLATFORM_KIND, (), children=children)
 
@@ -214,6 +221,29 @@ async def _read_calendars(session: AsyncSession) -> tuple[Entity, ...]:
             children={"days": tuple(days.get(calendar.id, ()))},
         )
         for calendar in calendars
+    )
+
+
+async def _read_languages(session: AsyncSession) -> tuple[Entity, ...]:
+    """Return the languages the superuser added, ordered by code."""
+    rows = await session.scalars(select(LanguageRow).order_by(LanguageRow.code))
+    return tuple(
+        _entity(
+            PLATFORM_LANGUAGE_KIND,
+            (row.code,),
+            {"autonym": row.autonym, "enabled": bool(row.enabled)},
+        )
+        for row in rows
+    )
+
+
+async def _read_texts(session: AsyncSession) -> tuple[Entity, ...]:
+    """Return the platform's own texts, ordered by language and key."""
+    rows = await session.scalars(
+        select(GlobalTextRow).order_by(GlobalTextRow.locale, GlobalTextRow.key)
+    )
+    return tuple(
+        _entity(PLATFORM_TEXT_KIND, (row.locale, row.key), {"text": row.text}) for row in rows
     )
 
 
@@ -470,6 +500,37 @@ async def _write_holiday(session: AsyncSession, box: SecretBox | None, change: C
     await session.flush()
 
 
+async def _write_language(session: AsyncSession, box: SecretBox | None, change: Change) -> None:
+    """Add, rename, switch on or off, or delete a language; a deleted one takes its texts along."""
+    code = change.key[0]
+    if change.action is ChangeAction.DELETE:
+        await session.execute(delete(GlobalTextRow).where(GlobalTextRow.locale == code))
+        await session.execute(delete(LanguageRow).where(LanguageRow.code == code))
+        return
+    row = await session.get(LanguageRow, code)
+    if row is None:
+        row = LanguageRow(code=code, autonym="", enabled=False)
+        session.add(row)
+    names = _written(change)
+    if "autonym" in names:
+        row.autonym = str(change.values["autonym"])
+    if "enabled" in names:
+        row.enabled = bool(change.values["enabled"])
+    await session.flush()
+
+
+async def _write_text(session: AsyncSession, box: SecretBox | None, change: Change) -> None:
+    """Set or remove the platform's own text of one key in one language."""
+    locale, key = change.key
+    if change.action is ChangeAction.DELETE:
+        await session.execute(
+            delete(GlobalTextRow).where(GlobalTextRow.locale == locale, GlobalTextRow.key == key)
+        )
+        return
+    await session.merge(GlobalTextRow(locale=locale, key=key, text=str(change.values["text"])))
+    await session.flush()
+
+
 WRITERS: dict[str, Writer] = {
     PLATFORM_SETTING_KIND: _write_setting,
     PLATFORM_SECRET_KIND: _write_secret,
@@ -478,5 +539,7 @@ WRITERS: dict[str, Writer] = {
     ROLE_KIND: _write_role,
     HOLIDAY_CALENDAR_KIND: _write_calendar,
     HOLIDAY_KIND: _write_holiday,
+    PLATFORM_LANGUAGE_KIND: _write_language,
+    PLATFORM_TEXT_KIND: _write_text,
 }
 """The writer of every kind this module owns, by kind name."""

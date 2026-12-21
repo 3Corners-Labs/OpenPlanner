@@ -2277,6 +2277,12 @@
             "$ref": "#/$defs/holiday_calendar"
           }
         },
+        "languages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/platform_language"
+          }
+        },
         "log_destinations": {
           "type": "array",
           "items": {
@@ -2325,6 +2331,23 @@
               }
             ]
           }
+        },
+        "texts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
         }
       },
       "additionalProperties": false,
@@ -2367,6 +2390,36 @@
         "address"
       ],
       "description": "Where alerts go: an email address or a Webex room, and the least level."
+    },
+    "platform_language": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "enum": [
+            "upsert",
+            "create",
+            "update",
+            "delete"
+          ],
+          "default": "upsert"
+        },
+        "autonym": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 8
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "code"
+      ],
+      "description": "A language beyond the shipped Dutch and English, named in itself."
     },
     "platform_secret": {
       "type": "object",
@@ -2430,6 +2483,38 @@
         "key"
       ],
       "description": "The portal value of one class C setting."
+    },
+    "platform_text": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "enum": [
+            "upsert",
+            "create",
+            "update",
+            "delete"
+          ],
+          "default": "upsert"
+        },
+        "key": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "locale": {
+          "type": "string",
+          "maxLength": 8
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "locale",
+        "key"
+      ],
+      "description": "The platform's own text of one catalogue key in one language."
     },
     "role": {
       "type": "object",

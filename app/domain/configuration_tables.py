@@ -19,6 +19,7 @@ CONFIGURATION_TABLES = frozenset(
         "closure_scenarios",
         "flow_revision_skills",
         "flow_revisions",
+        "global_texts",
         "group_contact_center",
         "group_contacts",
         "group_form_fields",
@@ -32,6 +33,7 @@ CONFIGURATION_TABLES = frozenset(
         "identity_provider_keys",
         "identity_providers",
         "integration_credentials",
+        "languages",
         "log_destinations",
         "organisation_contacts",
         "organisation_fonts",
@@ -76,11 +78,6 @@ STATE_TABLES = frozenset(
         "contact_center_objects",
         "contact_center_provisioning",
         "diagnostic_modes",
-        # The platform's own texts are configuration, but the package has no kind for them yet
-        # (ADR 0004 step 4c); until then the ``.po`` export is how they move.
-        "global_texts",
-        # The languages the superuser added carry the same limit: step 4c gives them a kind.
-        "languages",
         "instance",
         "integration_reports",
         "alert_deliveries",
