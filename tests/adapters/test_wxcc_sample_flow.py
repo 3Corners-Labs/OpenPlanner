@@ -110,11 +110,23 @@ def test_every_activity_and_link_is_on_the_canvas() -> None:
 def test_the_sample_flow_reads_routing_and_meeting_link_and_carries_no_participant_data() -> None:
     flow = sample_flow("openplanner_balie", ROUTES, "ORG_fallback")
     nodes, _ = _graph(flow)
+    data = "NewContact.MediaPayload.message.workItemData"  # resolved on a tenant, 2026-12-21
 
-    assert [v["name"] for v in flow["variables"]] == ["openplannerGroup"]
-    assert nodes["CaseGroup"]["expression"] == "{{openplannerGroup}}"
-    assert nodes["ScreenPopMeeting"]["screenPopUrl"].endswith(".meetingLink}}")
+    assert [(v["name"], v["isExternalized"]) for v in flow["variables"]] == [
+        ("openplannerGroup", True)
+    ]
+    assert nodes["CaseKind"]["expression"] == f"{{{{{data}.kind}}}}"
+    assert nodes["CaseGroup"]["expression"] == f"{{{{{data}.openplannerGroup}}}}"
+    assert nodes["ScreenPopMeeting"]["screenPopUrl"] == f"{{{{{data}.meetingLink}}}}"
     assert "firstName" not in str(flow)
+
+
+@pytest.mark.parametrize("fallback", ["ORG_fallback", None])
+def test_an_expression_that_does_not_resolve_goes_the_default_way(fallback: str | None) -> None:
+    _, edges = _graph(sample_flow("openplanner_balie", ROUTES, fallback))
+
+    for case in ("CaseKind", "CaseGroup"):
+        assert edges[(case, "error")] == edges[(case, "default")]
 
 
 def test_a_routing_value_twice_is_refused() -> None:
@@ -145,6 +157,13 @@ def test_a_conversation_flow_queues_at_once_on_custom_messaging_queues() -> None
     names = {activity["name"] for activity in flow["process"]["activities"].values()}
     assert "ScreenPopMeeting" not in names
     assert "CaseKind" not in names
+    # A conversation has no work item data: its flow reads the variable.
+    (route,) = [
+        a["properties"]["expression"]
+        for a in flow["process"]["activities"].values()
+        if a["name"] == "CaseGroup"
+    ]
+    assert route == "{{openplannerGroup}}"
     queues = [
         a["properties"]
         for a in flow["process"]["activities"].values()

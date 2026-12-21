@@ -115,6 +115,7 @@ def test_no_other_booking_field_or_label_reaches_the_payload() -> None:
         "groupName",
         "meetingLink",
         "kind",
+        ROUTING_KEY,
     }
 
 

@@ -88,7 +88,7 @@ FLOW_SUFFIX = {TaskKind.FORM: "_openplanner_flow", TaskKind.CONVERSATION: "_open
 FLOW_FAMILY = "OpenPlanner flow "
 """How the description of every flow OpenPlanner made starts; the layout's version and the digest
 of its branches follow (``Wanted.family``)."""
-FLOW_LAYOUT = "1"
+FLOW_LAYOUT = "2"
 """The version of OpenPlanner's flow layout: a release that changes ``wxcc_sample_flow`` raises it,
 so the flows made before are out of date (ADR 0132 point 6)."""
 LISTINGS = {

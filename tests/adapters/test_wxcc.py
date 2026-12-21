@@ -59,6 +59,7 @@ def test_task_body_matches_the_create_task_v2_contract() -> None:
                     "groupName": "Demo: videogesprek",
                     "meetingLink": "https://site.webex.com/m/1",
                     "kind": "scheduled",
+                    "openplannerGroup": "demo",
                 },
                 "timestampEpoch": 1767600000000,
             },
@@ -66,7 +67,10 @@ def test_task_body_matches_the_create_task_v2_contract() -> None:
     }
     # Limits from the spec: at most 50 fields, values up to 1024 bytes.
     data = body["channelProperties"]["message"]["workItemData"]  # type: ignore[index]
-    assert tuple(data) == WORK_ITEM_FIELDS  # the schema check in wxcc-config-check uses these
+    assert tuple(data) == (
+        *WORK_ITEM_FIELDS,
+        "openplannerGroup",
+    )  # the schema check in wxcc-config-check uses these
     assert len(data) <= 50
     assert all(len(str(v).encode()) <= 1024 for v in data.values())
 

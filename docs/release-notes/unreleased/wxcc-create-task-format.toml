@@ -7,3 +7,8 @@ en = "Tasks for Webex Contact Center now use the request format that Cisco recen
 kind = "improved"
 nl = "Koppeling controleren toont bij een geweigerd proef-work item nu de reden van het contactcenter."
 en = "Check integration now shows the contact center's reason when the probe work item is refused."
+
+[[note]]
+kind = "fixed"
+nl = "Een afspraak komt nu in de queue van zijn dienst: OpenPlanner stuurt de routeringswaarde mee in het work item en zijn flow leest die daar. Een eigen flow of een eerder geïmporteerde flow past u aan volgens stap 5 van Contactcenter inrichten."
+en = "An appointment now reaches its service's queue: OpenPlanner sends the routing value in the work item and its flow reads it there. Change a flow of your own, or one imported before, as step 5 of Setting up the contact center describes."

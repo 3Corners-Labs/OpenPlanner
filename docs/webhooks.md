@@ -95,7 +95,8 @@ kind `webex_cc`; the old column stays the one read for WxCC until the next minor
         "startTime": "26 okt 2026, 09:00",
         "groupName": "Demo: videogesprek",
         "meetingLink": "https://<site>.webex.com/<…>",
-        "kind": "scheduled"
+        "kind": "scheduled",
+        "openplannerGroup": "<routing value of the group>"
       },
       "timestampEpoch": 1792998000000
     }
@@ -106,6 +107,10 @@ kind `webex_cc`; the old column stays the one read for WxCC until the next minor
 This is the shape of Cisco's Work Item guide as read on 2026-12-21. The earlier one (`origin.id`,
 `channelType` and `channel` at the top, `channelParams`) is refused with `400` ("Missing required
 field 'origin.address'").
+
+The routing value is sent twice. On 2026-12-21 a real organisation's flow did not receive
+`flowSettings` in its flow variable, while `workItemData` arrived; a key outside the channel's
+schema was taken. `flowSettings` stays for flows that read it.
 
 Limits: `workItemData` ≤ 50 keys (≤ 100 bytes), values ≤ 1024 bytes; `flowSettings` ≤ 15
 tuples (key ≤ 200, value ≤ 512 bytes). Only first name and the meeting link leave OpenPlanner
@@ -212,8 +217,8 @@ attributes and `workItemData` are ignored. A `404` is a task WxCC does not know.
 **Probe work item** (ADR 0082 point 2): the group check sends the same Create Task v2 request
 with `kind: "probe"`, `bookingReference: "probe-<12 hex>"`, `firstName: "Probe"`, the group's
 name and the probe meeting's link (or `https://openplanner.invalid/probe`). The flow's Case
-on `kind == probe` ends it; otherwise OpenPlanner ends it with End Task after
-`INTEGRATION_PROBE_TIMEOUT_SECONDS`. Its `task:new` and `task:ended` are noted for the check
+on `kind == probe` keeps it from staff. OpenPlanner ends it with End Task: with that branch as
+soon as `task:new` arrives, otherwise after `INTEGRATION_PROBE_TIMEOUT_SECONDS`. Its `task:new` and `task:ended` are noted for the check
 only (see *Inbound: WxCC subscription*); a probe never appears in the own queue, the agenda or
 the overview, and a failed probe (`wxcc.probe.*`) makes the organisation's WxCC health `down`.
 The set-up of the flow branch for the organisation's administrator is step 5 of the manual

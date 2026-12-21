@@ -159,7 +159,7 @@ FINDING_HELP: dict[str, tuple[str, str]] = {
     "wxcc.branch.missing": ("group-settings", "wxcc_flow"),
     "wxcc.screenpop.missing": ("group-settings", "wxcc_flow"),
     "wxcc.probe.missing": ("group-settings", "wxcc_flow"),
-    "wxcc.probe.not_ended": ("group-settings", "wxcc_flow"),
+    "wxcc.probe.not_ended": ("group-settings", "wxcc_events"),
     "wxcc.probe.ended_here": ("group-settings", "wxcc_flow"),
     "wxcc.probe.no_events": ("group-settings", "wxcc_events"),
     "webhooks.wxcc_no_messages": ("group-settings", "wxcc_conversation"),

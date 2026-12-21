@@ -16,8 +16,11 @@ Pop (``kind=TaskKind.CONVERSATION``):
 
     NewContact ─► Case openplannerGroup ─ <value> ─► Queue Contact <queue> ─► End Flow
 
-``openplannerGroup`` is a flow variable that OpenPlanner fills through ``flowSettings``;
-``kind`` and ``meetingLink`` come from the work item data in the start node's media payload.
+A work item's flow reads ``openplannerGroup``, ``kind`` and ``meetingLink`` from the work item
+data in the start node's media payload. A conversation has no such data; its flow reads the flow
+variable ``openplannerGroup``, which OpenPlanner sends in ``flowSettings``. An expression that does
+not resolve (a Case's ``error``) goes the way of the default branch, so no task is left standing.
+End Flow ends the flow, not the work item: whoever sent a probe ends it.
 *Apply* imports this layout as OpenPlanner's flow (ADR 0132 step 3), with End Flow on the default
 branch so that a group without a branch reaches no other group's queue; ``wxcc-sample-flow``
 prints it for an administrator who imports by hand.
@@ -34,9 +37,9 @@ from typing import Any
 from app.adapters.wxcc import PROBE_KIND, ROUTING_KEY
 from app.domain.contact_center import TaskKind
 
-WORK_ITEM_DATA = "NewContact.MediaPayload.workItemData"
+WORK_ITEM_DATA = "NewContact.MediaPayload.message.workItemData"
 """Where a flow reads the work item's data: the start node's media payload (Cisco's Work Item
-guide, "Flow Support"). The group check's probe shows whether the path resolves."""
+guide, "Flow Support"); seen to resolve in an organisation on 2026-12-21."""
 SCREEN_POP_LABEL = "Videogesprek"
 """Label of the Screen Pop on Agent Desktop: the display name of ``meetingLink`` (runbook)."""
 
@@ -358,6 +361,7 @@ def sample_flow(
         raise ValueError("duplicate routing value")
     ids = queue_ids or {}
     channel = CHANNELS[kind]
+    source = f"{WORK_ITEM_DATA}.{ROUTING_KEY}" if kind is TaskKind.FORM else ROUTING_KEY
     flow = _Flow()
     n = len(routes)
     flow.add(
@@ -381,7 +385,7 @@ def sample_flow(
         "CaseGroup",
         "enum-gateway",
         "enum-gateway",
-        _case(f"{{{{{ROUTING_KEY}}}}}", values),
+        _case(f"{{{{{source}}}}}", values),
         (COLUMNS[4], 40),
         [*(str(i) for i in range(n)), "error", "default"],
     )
@@ -410,14 +414,17 @@ def sample_flow(
         flow.link("NewContact", "out", "CaseKind")
         flow.link("CaseKind", "0", "EndProbe")
         flow.link("CaseKind", "default", "ScreenPopMeeting")
+        flow.link("CaseKind", "error", "ScreenPopMeeting")
         flow.link("ScreenPopMeeting", "default", "CaseGroup")
     for i in range(n):
         flow.link("CaseGroup", str(i), f"Queue_{i}")
         flow.link(f"Queue_{i}", "default", "EndFlow")
     if fallback_queue is None:
         flow.link("CaseGroup", "default", "EndFlow")
+        flow.link("CaseGroup", "error", "EndFlow")
     else:
         flow.link("CaseGroup", "default", "QueueDefault")
+        flow.link("CaseGroup", "error", "QueueDefault")
         flow.link("QueueDefault", "default", "EndFlow")
     return _document(name, description, flow, [(*pair, channel[2]) for pair in channels])
 
@@ -477,7 +484,7 @@ def _document(
                 "overwrite": False,
                 "isSecure": False,
                 "id": "",
-                "isExternalized": False,
+                "isExternalized": True,
                 "resourceType": "",
             }
         ],

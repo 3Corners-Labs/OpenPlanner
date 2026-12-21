@@ -118,4 +118,4 @@ def test_a_task_without_a_meeting_names_its_kind_and_sends_no_link() -> None:
     assert body["flowSettings"] == {"topic": "MOVE", INTERACTION_KEY: "none", ROUTING_KEY: "demo"}
     data = body["channelProperties"]["message"]["workItemData"]
     assert data["meetingLink"] == ""
-    assert tuple(data) == WORK_ITEM_FIELDS
+    assert tuple(data) == (*WORK_ITEM_FIELDS, ROUTING_KEY)

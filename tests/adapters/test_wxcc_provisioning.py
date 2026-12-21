@@ -60,7 +60,7 @@ def test_groups_need_a_skill_per_code_a_team_and_queue_each_and_one_site_and_pro
 
     names = [(item.kind, item.name, item.detail) for item in objects]
     marker = next(item.detail for item in objects if item.kind is ObjectKind.FLOW)
-    assert marker.startswith(f"{FLOW_FAMILY}1 ")
+    assert marker.startswith(f"{FLOW_FAMILY}2 ")
     assert names == [
         (ObjectKind.SKILL, "DEMO_advies", ""),
         (ObjectKind.SKILL, "DEMO_intake", ""),

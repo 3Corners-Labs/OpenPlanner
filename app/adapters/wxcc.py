@@ -5,15 +5,17 @@ routing WxCC needs (business address and channel, both required, and a routing v
 512 bytes), and ``task_body`` maps the neutral ``ContactCenterTask`` to Create Task v2.
 
 The work item goes to the group's business address and channel; the flow behind the entry
-point chooses the queue from ``flowSettings.openplannerGroup``. The routing variables of
+point chooses the queue from ``openplannerGroup``, which is in ``flowSettings`` and in the work
+item's data: a flow variable of a work item was seen not to receive ``flowSettings`` (2026-12-21),
+while the data reaches the flow with the task. The routing variables of
 ADR 0081 (mapped subject and attribute codes) go next to it in ``flowSettings``, where the
 flow reads them as flow variables; ``openplannerGroup`` is reserved and always wins. The
 contact-center codes of the skills a booking requires (ADR 0121 step 4b) go in
 ``openplannerSkills``, comma-separated, only when it requires any, and also win over a routing
 variable of that name.
 ``workItemData`` carries the booking reference, first name, start time, group name, meeting
-link and kind; nothing else (CLAUDE.md). The asset's schema in Control Hub must define
-exactly these keys (runbook).
+link and kind, and the routing value; nothing else (CLAUDE.md). The asset's schema in Control Hub
+must define the first six (runbook); a key outside the schema is taken and only the flow sees it.
 
 The adapter declares what it carries on the channel-independent task contract (ADR 0121 step
 6): the interaction kinds ``video`` (the work item carries the host join URL) and ``none`` (a work
@@ -177,7 +179,7 @@ WORK_ITEM_FIELDS = (
     "meetingLink",
     "kind",
 )
-"""The ``workItemData`` keys OpenPlanner sends; the asset schema must define exactly these."""
+"""The ``workItemData`` keys the asset schema must define. ``ROUTING_KEY`` is sent beside them."""
 REQUIRED_FIELDS = frozenset({"bookingReference"})
 """Keys that may be required in the asset schema: a cancellation message carries only these
 and ``kind``."""
@@ -264,6 +266,7 @@ def task_body(item: ContactCenterTask, alias_id: str, timestamp_ms: int) -> dict
                 "groupName": item.group_name,
                 "meetingLink": item.meeting_link,
                 "kind": item.kind,
+                ROUTING_KEY: item.routing_value,
             },
             alias_id,
             timestamp_ms,
