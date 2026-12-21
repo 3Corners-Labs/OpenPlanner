@@ -1,6 +1,6 @@
 # 0023. Machine API for contact-center bots (WxCC AI Agent)
 
-Status: accepted (2026-10-25); step 2 (change requests) decided by the product owner on 2026-11-09. First step of open point O11. Built: see *Build status* and `docs/adr-status.md`.
+Status: accepted (2026-10-25); step 2 (change requests) decided by the product owner on 2026-11-09. First step of open point O11. Built: see *Build status* and `docs/adr-status.md`. Amended by ADR 0148: another organisation's team answers `404 group_not_found`.
 
 ## Context
 

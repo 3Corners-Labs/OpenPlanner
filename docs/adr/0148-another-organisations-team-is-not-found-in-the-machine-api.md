@@ -45,8 +45,8 @@ would let an installation reopen the oracle that ADR 0138 point 6 closes.
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR accepted | #1179 | merged |
-| 1 | `ApiAccessService.authorize` answers `group_not_found` for another organisation's team, the denial still audited; `docs/agent-api.md`, the threat-model row and the tests | #1179 | merged |
+| 0 | ADR accepted | #1174 | merged |
+| 1 | `ApiAccessService.authorize` answers `group_not_found` for another organisation's team, the denial still audited; `docs/agent-api.md`, the threat-model row and the tests | #1174 | merged |
 
 ## Consequences
 
