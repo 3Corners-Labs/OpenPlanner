@@ -1930,7 +1930,8 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "120/minute",
         _C,
         T.RATE_LIMITS,
-        "Machine API calls per client.",
+        "Machine API calls per client, over all paths and refused calls included; a call "
+        "without a valid token counts per address.",
         minimum=10,
         maximum=600,
     ),

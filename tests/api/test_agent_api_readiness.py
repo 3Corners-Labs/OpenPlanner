@@ -114,11 +114,7 @@ async def test_a_client_without_the_scope_is_refused(agent: Agent) -> None:
 
 
 async def test_a_client_narrowed_to_another_group_is_refused(agent: Agent) -> None:
-    uow = SqlUnitOfWork(agent.app.state.engine)
-    async with uow.locked() as tx:
-        demo = await tx.get_group(GROUP)
-        assert demo is not None
-        await tx.add_group(replace(demo, id=0, slug="other", name="Other"))
+    await agent.add_team("other")
     headers = await agent.bearer(await agent.register(groups=["other"], **READ))
 
     response = await agent.client.get(URL, headers=headers)

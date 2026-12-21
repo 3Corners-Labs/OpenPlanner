@@ -304,11 +304,6 @@ def agent_token_limit() -> str:
     return LIMITS.agent_tokens
 
 
-def agent_call_limit() -> str:
-    """Limit for machine API calls, per API client (ADR 0023)."""
-    return LIMITS.agent_calls
-
-
 def reports_limit() -> str:
     """Limit for the usage API, per API client (ADR 0117 point 13)."""
     return LIMITS.reports
@@ -349,6 +344,22 @@ def _within(limit: str, bucket: str, *key: str) -> bool:
     if not limiter.enabled:
         return True
     return limiter.limiter.hit(parse(limit), bucket, *key)
+
+
+def within_agent_call_limit(caller: str) -> bool:
+    """Count one machine API call against its caller's bucket, whatever the path (ADR 0023).
+
+    ``RequireScope`` calls it before it decides, so a refused call counts as much as an answered
+    one: a limit on the endpoint would run only after the dependency let the call through.
+
+    Args:
+        caller: Who is counted: the API client, or the address of a call that did not
+            authenticate (``app.api.agent.auth.client_key``).
+
+    Returns:
+        ``False`` when the caller is over the limit; always ``True`` while rate limits are off.
+    """
+    return _within(LIMITS.agent_calls, "agent-call", caller)
 
 
 def within_webhook_limit(platform: str, organisation: str, source: str) -> bool:

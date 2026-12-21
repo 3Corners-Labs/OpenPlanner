@@ -6,7 +6,7 @@ client as the superuser and trades its secret for a token, as a contact-center b
 
 import base64
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from urllib.parse import quote
 
@@ -15,6 +15,7 @@ from fastapi import FastAPI
 
 from app.adapters.db.engine import create_engine
 from app.adapters.db.seed import seed_demo
+from app.adapters.db.uow import SqlUnitOfWork
 from app.config import Settings
 from app.domain.api_access import ApiAccessService
 from app.domain.api_clients import ApiCaller, ApiClient, ClientDraft, IssuedSecret
@@ -73,6 +74,13 @@ class Agent:
         response = await self.token(issued)
         assert response.status_code == 200, response.text
         return {"authorization": f"Bearer {response.json()['access_token']}"}
+
+    async def add_team(self, slug: str) -> None:
+        """Add a second team to organisation demo: a copy of the demo team under ``slug``."""
+        async with SqlUnitOfWork(self.app.state.engine).locked() as tx:
+            demo = await tx.get_group("demo")
+            assert demo is not None
+            await tx.add_group(replace(demo, id=0, slug=slug, name=slug.title()))
 
 
 async def agent_api(settings: Settings, *, enabled: bool) -> AsyncIterator[Agent]:

@@ -25,7 +25,8 @@ installation's small-count threshold is not returned, so a client sees what the 
 
 The widest range of one call is `reporting_export_max_days` (at most 400 days), the page size is
 `reporting_api_page_size`, and the rate limit per client is `reporting_api_rate_per_minute` calls a
-minute; all three are platform settings.
+minute; all three are platform settings. The calls also count against the machine API's general
+limit per client (`rate_limit_agent_calls`).
 
 ## The answer
 

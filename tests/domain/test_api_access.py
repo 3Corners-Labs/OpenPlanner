@@ -39,6 +39,16 @@ ORG_ADMIN = principal("o-1", "O", frozenset({Role.ORG_ADMIN}), frozenset({"demo"
 ORGANISATIONS = (Organisation(1, "Demo-acme", "demo"), Organisation(2, "Andere", "andere"))
 
 
+def admitted() -> bool:
+    """A caller within its budget of refusals."""
+    return True
+
+
+def over_budget() -> bool:
+    """A caller that used up its budget of refusals."""
+    return False
+
+
 def draft(**overrides: object) -> ClientDraft:
     fields: dict[str, object] = {
         "name": "WxCC AI Agent",
@@ -178,7 +188,7 @@ async def test_valid_credentials_get_a_short_lived_token(
         Outcome.SUCCESS,
         "availability:read",
     )
-    caller = await service.authenticate(token.access_token, INSIDE)
+    caller = await service.authenticate(token.access_token, INSIDE, admitted)
     assert caller.client.client_id == client_id
 
 
@@ -250,7 +260,7 @@ async def test_the_switches_stop_tokens_and_calls(
     error = await refused(service, issued.client.client_id, issued.secret, None, INSIDE)
     assert (error.code, error.reason) == ("temporarily_unavailable", "api_disabled")
     with pytest.raises(ApiAuthError) as caught:
-        await service.authenticate(token.access_token, INSIDE)
+        await service.authenticate(token.access_token, INSIDE, admitted)
     assert caught.value.code == "temporarily_unavailable"
 
 
@@ -261,7 +271,7 @@ async def test_tokens_expire(service: ApiAccessService, clock: FixedClock) -> No
     clock.advance(ACCESS_TOKEN_LIFETIME)
 
     with pytest.raises(ApiAuthError) as caught:
-        await service.authenticate(token.access_token, INSIDE)
+        await service.authenticate(token.access_token, INSIDE, admitted)
     assert (caught.value.code, caught.value.reason) == ("invalid_token", "expired")
 
 
@@ -271,7 +281,7 @@ async def test_unknown_tokens_are_refused_without_audit(
     before = len(uow.state.audit)
 
     with pytest.raises(ApiAuthError) as caught:
-        await service.authenticate("opa_guessed", INSIDE)
+        await service.authenticate("opa_guessed", INSIDE, admitted)
 
     assert (caught.value.code, caught.value.reason) == ("invalid_token", "unknown_token")
     assert len(uow.state.audit) == before
@@ -284,11 +294,37 @@ async def test_a_stolen_token_from_another_network_is_refused_and_audited(
     token = await service.issue_token(issued.client.client_id, issued.secret, None, INSIDE)
 
     with pytest.raises(ApiAuthError) as caught:
-        await service.authenticate(token.access_token, OUTSIDE)
+        await service.authenticate(token.access_token, OUTSIDE, admitted)
 
     assert (caught.value.code, caught.value.reason) == ("invalid_token", "network")
     event = uow.state.audit[-1]
     assert (event.action, event.outcome, event.reason) == (CALL_EVENT, Outcome.DENIED, "network")
+
+
+async def test_a_refusal_over_the_budget_is_rate_limited_and_not_audited(
+    service: ApiAccessService, uow: InMemoryUnitOfWork
+) -> None:
+    issued = await register(service, networks=[WXCC_EGRESS])
+    token = await service.issue_token(issued.client.client_id, issued.secret, None, INSIDE)
+    before = len(uow.state.audit)
+
+    for refused_token in ("opa_guessed", token.access_token):
+        with pytest.raises(ApiAuthError) as caught:
+            await service.authenticate(refused_token, OUTSIDE, over_budget)
+        assert caught.value.code == "rate_limited"
+
+    assert len(uow.state.audit) == before
+
+
+async def test_a_valid_token_does_not_ask_the_budget_of_refusals(
+    service: ApiAccessService,
+) -> None:
+    issued = await register(service)
+    token = await service.issue_token(issued.client.client_id, issued.secret, None, INSIDE)
+
+    caller = await service.authenticate(token.access_token, INSIDE, over_budget)
+
+    assert caller.client.client_id == issued.client.client_id
 
 
 async def test_disabling_rotating_and_revoking_end_every_token(
@@ -306,7 +342,7 @@ async def test_disabling_rotating_and_revoking_end_every_token(
     error = await refused(service, client_id, issued.secret, None, INSIDE)
     assert error.reason == "disabled"
     with pytest.raises(ApiAuthError):
-        await service.authenticate(token, INSIDE)
+        await service.authenticate(token, INSIDE, admitted)
     await service.set_enabled(SUPER, client_id, True)
     await service.set_enabled(SUPER, client_id, True)  # no change, no audit
 
@@ -318,7 +354,7 @@ async def test_disabling_rotating_and_revoking_end_every_token(
 
     assert await service.revoke_tokens(SUPER, client_id) == 1
     with pytest.raises(ApiAuthError):
-        await service.authenticate(token, INSIDE)
+        await service.authenticate(token, INSIDE, admitted)
     details = [e.detail.split(",")[0] for e in uow.state.audit if e.actor == "s-1"]
     assert details == [
         "client.create",
@@ -362,7 +398,7 @@ async def test_tokens_do_not_pile_up(service: ApiAccessService, uow: InMemoryUni
 async def caller_for(service: ApiAccessService, **overrides: object):  # type: ignore[no-untyped-def]
     issued = await register(service, **overrides)
     token = await service.issue_token(issued.client.client_id, issued.secret, None, INSIDE)
-    return await service.authenticate(token.access_token, INSIDE)
+    return await service.authenticate(token.access_token, INSIDE, admitted)
 
 
 async def test_calls_stay_inside_the_grant(
