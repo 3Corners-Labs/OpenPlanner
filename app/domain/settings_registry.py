@@ -1619,8 +1619,8 @@ REGISTRY: tuple[SettingSpec, ...] = (
         30,
         _C,
         T.RETENTION,
-        "Calls per minute per API client to the usage API (ADR 0117 point 13); the off switch "
-        "stays RATE_LIMIT_ENABLED.",
+        "Calls per minute per API client to the usage API, next to the machine API's call limit "
+        "(ADR 0117 point 13); the off switch stays RATE_LIMIT_ENABLED.",
         minimum=5,
         maximum=300,
     ),
@@ -1992,7 +1992,8 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "120/minute",
         _C,
         T.RATE_LIMITS,
-        "Machine API calls per client.",
+        "Machine API calls per client, over all paths and refused calls included; a call "
+        "without a valid token counts per address.",
         minimum=10,
         maximum=600,
     ),
@@ -2768,6 +2769,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "time; 0 allows only the same time (ADR 0057).",
         minimum=0,
         maximum=240,
+    ),
+    S(
+        "personal_data_retention_hours",
+        K.INT,
+        24,
+        _D,
+        T.RETENTION,
+        "Hours after the end of the appointment, the cancellation or the lapse that personal data "
+        "is deleted (ADR 0149). It cannot be longer than 24 hours or be switched off.",
+        minimum=1,
+        maximum=24,
     ),
     S(
         "closure_max_retention_days",

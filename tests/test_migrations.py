@@ -5,6 +5,8 @@ from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
+from tests.support.database import start_at
+
 
 def test_upgrade_and_downgrade_on_fresh_database(alembic_config: Config) -> None:
     command.upgrade(alembic_config, "head")
@@ -17,7 +19,7 @@ def test_single_head(alembic_config: Config) -> None:
 
 
 def test_models_match_migrations(alembic_config: Config) -> None:
-    command.upgrade(alembic_config, "head")
+    start_at(alembic_config, "head")
     command.check(alembic_config)
 
 
@@ -26,7 +28,7 @@ def test_upgrade_and_downgrade_with_data(alembic_config: Config, tmp_path: Path)
     # when rows reference the rebuilt table (an empty database hides the problem).
     import sqlite3
 
-    command.upgrade(alembic_config, "0006")
+    start_at(alembic_config, "0006")
     database = sqlite3.connect(tmp_path / "migrate.db")
     database.executescript(
         """
@@ -63,7 +65,7 @@ def test_blocks_without_agents_survive_upgrade_and_are_removed_on_downgrade(
 ) -> None:
     import sqlite3
 
-    command.upgrade(alembic_config, "0017")
+    start_at(alembic_config, "0017")
     database = sqlite3.connect(tmp_path / "migrate.db")
     database.executescript(
         """
@@ -124,7 +126,7 @@ def test_stored_sms_settings_become_webex_connect_and_back(
     import json
     import sqlite3
 
-    command.upgrade(alembic_config, "0018")
+    start_at(alembic_config, "0018")
     database = sqlite3.connect(tmp_path / "migrate.db")
     database.executescript(
         """
@@ -196,7 +198,7 @@ def test_closure_content_goes_on_downgrade_and_the_notices_stay(
     import sqlite3
     from contextlib import closing
 
-    command.upgrade(alembic_config, "0025")
+    start_at(alembic_config, "0025")
     with closing(sqlite3.connect(tmp_path / "migrate.db")) as database:
         database.executescript(
             """
@@ -230,7 +232,7 @@ def test_existing_groups_are_not_embeddable_and_origins_go_on_downgrade(
     import sqlite3
     from contextlib import closing
 
-    command.upgrade(alembic_config, "0035")
+    start_at(alembic_config, "0035")
     with closing(sqlite3.connect(tmp_path / "migrate.db")) as database:
         database.executescript(
             """
@@ -266,7 +268,7 @@ def test_existing_audit_events_get_an_id_level_and_category(
     import sqlite3
     from contextlib import closing
 
-    command.upgrade(alembic_config, "0025")
+    start_at(alembic_config, "0025")
     with closing(sqlite3.connect(tmp_path / "migrate.db")) as database:
         database.executescript(
             """
@@ -297,7 +299,7 @@ def test_diagnostic_modes_go_on_downgrade(alembic_config: Config, tmp_path: Path
     import sqlite3
     from contextlib import closing
 
-    command.upgrade(alembic_config, "head")
+    start_at(alembic_config, "head")
     command.downgrade(alembic_config, "0034")
 
     with closing(sqlite3.connect(tmp_path / "migrate.db")) as database:
@@ -311,7 +313,7 @@ def test_custom_roles_go_on_downgrade(alembic_config: Config, tmp_path: Path) ->
     import sqlite3
     from contextlib import closing
 
-    command.upgrade(alembic_config, "0030")
+    start_at(alembic_config, "0030")
     with closing(sqlite3.connect(tmp_path / "migrate.db")) as database:
         database.execute(
             "INSERT INTO roles (template, name_nl, name_en, claim_value, permissions, version)"
@@ -333,7 +335,7 @@ def test_the_name_is_split_on_upgrade_and_joined_on_downgrade(
     import sqlite3
     from contextlib import closing
 
-    command.upgrade(alembic_config, "0044")
+    start_at(alembic_config, "0044")
     with closing(sqlite3.connect(tmp_path / "migrate.db")) as database:
         database.executescript(
             """
@@ -377,7 +379,7 @@ def test_unconfirmed_bookings_are_cancelled_and_purged_on_downgrade(
 ) -> None:
     import sqlite3
 
-    command.upgrade(alembic_config, "0058")
+    start_at(alembic_config, "0058")
     database = sqlite3.connect(tmp_path / "migrate.db")
     database.executescript(
         """
@@ -416,7 +418,7 @@ def test_the_direct_call_switch_becomes_an_offer_per_block_and_back(
     """ADR 0072: the switch becomes blocks that offer both; the downgrade restores it."""
     import sqlite3
 
-    command.upgrade(alembic_config, "0059")
+    start_at(alembic_config, "0059")
     database = sqlite3.connect(tmp_path / "migrate.db")
     database.executescript(
         """
@@ -463,7 +465,7 @@ def test_the_change_lead_column_is_renamed_with_its_values_and_back(
     """ADR 0077: the lead keeps its value under the new name, and the constraint follows."""
     import sqlite3
 
-    command.upgrade(alembic_config, "0076")
+    start_at(alembic_config, "0076")
     database = sqlite3.connect(tmp_path / "migrate.db")
     database.executescript(
         """
@@ -499,7 +501,7 @@ def test_existing_bookings_get_distinct_public_references(
     """ADR 0093: the migration names every booking that already exists, each differently."""
     import sqlite3
 
-    command.upgrade(alembic_config, "0006")
+    start_at(alembic_config, "0006")
     database = sqlite3.connect(tmp_path / "migrate.db")
     database.executescript(
         """
@@ -535,7 +537,7 @@ def test_existing_destinations_keep_the_decisions_and_events_get_an_empty_role(
     import sqlite3
     from contextlib import closing
 
-    command.upgrade(alembic_config, "0086")
+    start_at(alembic_config, "0086")
     with closing(sqlite3.connect(tmp_path / "migrate.db")) as database:
         database.executescript(
             """
@@ -573,7 +575,7 @@ def test_the_wxcc_routing_task_and_job_get_neutral_places_and_survive_a_downgrad
     import sqlite3
     from contextlib import closing
 
-    command.upgrade(alembic_config, "0096")
+    start_at(alembic_config, "0096")
     with closing(sqlite3.connect(tmp_path / "migrate.db")) as database:
         database.executescript(
             """
@@ -645,7 +647,7 @@ def test_refused_bookings_become_cancelled_with_a_purge_due_on_downgrade(
     import sqlite3
     from contextlib import closing
 
-    command.upgrade(alembic_config, "head")
+    start_at(alembic_config, "head")
     with closing(sqlite3.connect(tmp_path / "migrate.db")) as database:
         database.executescript(
             """
@@ -680,7 +682,7 @@ def test_a_stored_task_gets_its_kind_and_cannot_lose_it(
     import sqlite3
     from contextlib import closing
 
-    command.upgrade(alembic_config, "0121")
+    start_at(alembic_config, "0121")
     rows = [  # (id, wxcc_task_id, contact_center_task_id, kind)
         (1, "t-old", "t-old", None),
         (2, None, None, "conversation"),  # purged: the id gone, the kind kept

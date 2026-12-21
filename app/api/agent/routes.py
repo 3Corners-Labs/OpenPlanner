@@ -9,7 +9,7 @@
     POST /api/agent/v1/configuration/apply          configuration:transfer
     PUT /api/agent/v1/configuration                 configuration:transfer
 
-Every route depends on exactly one ``RequireScope`` and is rate-limited per client. The
+Every route depends on exactly one ``RequireScope``, which also counts the call per client. The
 configuration routes hand the document to ``ConfigurationDocumentService`` as the portal does;
 the rules (passphrase, size, rights, in-use, plan hash, audit) live there.
 Change requests (reschedule, cancel, confirmed by the participant) follow in a later step.
@@ -53,7 +53,7 @@ from app.domain.services import BookingService
 from app.domain.usage_api_service import UsageApiService, UsagePage
 from app.domain.usage_report_csv import TIDY_HEADER, TIDY_VERSION
 from app.i18n.dates import format_clock, format_day_short, local_day
-from app.web.protection import agent_call_limit, limiter, reports_limit
+from app.web.protection import limiter, reports_limit
 from app.web.request_body import read_capped
 
 router = APIRouter()
@@ -111,10 +111,7 @@ _DOCUMENT_BODY: dict[str, Any] = {
 @router.get(
     "/me", response_model=ClientInfo, responses=_REFUSALS, summary="Who am I", tags=["client"]
 )
-@limiter.limit(agent_call_limit, key_func=client_key)
-async def me(
-    request: Request, context: Annotated[AgentContext, Depends(RequireScope(None))]
-) -> ClientInfo:
+async def me(context: Annotated[AgentContext, Depends(RequireScope(None))]) -> ClientInfo:
     """Return the client behind the token, its organisation, groups and scopes."""
     caller = context.caller
     client = caller.client
@@ -135,7 +132,6 @@ async def me(
     summary="List groups",
     tags=["availability"],
 )
-@limiter.limit(agent_call_limit, key_func=client_key)
 async def groups(request: Request, context: Read) -> list[GroupInfo]:
     """Return the groups the client may read the availability of. Scope `availability:read`."""
     found = await api_access(request).groups(context.caller, ApiScope.AVAILABILITY_READ)
@@ -157,7 +153,6 @@ async def groups(request: Request, context: Read) -> list[GroupInfo]:
     summary="Free appointment times of a group",
     tags=["availability"],
 )
-@limiter.limit(agent_call_limit, key_func=client_key)
 async def availability(
     request: Request,
     slug: str,
@@ -212,7 +207,6 @@ async def availability(
     summary="Export the configuration as a document",
     tags=["configuration"],
 )
-@limiter.limit(agent_call_limit, key_func=client_key)
 async def export_configuration(
     request: Request, context: Transfer, passphrase: Passphrase = None, plain: PlainSecrets = False
 ) -> Response:
@@ -250,7 +244,6 @@ async def export_configuration(
     summary="Plan a configuration document",
     tags=["configuration"],
 )
-@limiter.limit(agent_call_limit, key_func=client_key)
 async def plan_configuration(
     request: Request, context: Transfer, passphrase: Passphrase = None
 ) -> ConfigurationPlan:
@@ -289,7 +282,6 @@ async def plan_configuration(
     summary="Apply a configuration document",
     tags=["configuration"],
 )
-@limiter.limit(agent_call_limit, key_func=client_key)
 async def apply_configuration(
     request: Request,
     context: Transfer,
@@ -343,7 +335,6 @@ async def _apply(
     summary="Apply a configuration document",
     tags=["configuration"],
 )
-@limiter.limit(agent_call_limit, key_func=client_key)
 async def put_configuration(
     request: Request,
     context: Transfer,

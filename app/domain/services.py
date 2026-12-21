@@ -62,7 +62,6 @@ from app.domain.call_usage import record_call_event
 from app.domain.calls import apply_event, new_status
 from app.domain.channels import ChannelKind
 from app.domain.closure import Closure, covering
-from app.domain.closure_retention import ClosureRetentionOf, default_closure_retention
 from app.domain.confirmation import DEFAULT_CONFIRM_POLICY, ConfirmPolicy, confirm_window
 from app.domain.direct_leave import DirectLeft, plan_leave
 from app.domain.direct_queue import (
@@ -101,6 +100,7 @@ from app.domain.pool_booking import (
 from app.domain.ports import Clock, Transaction, UnitOfWork
 from app.domain.rebooking import DEFAULT_REACH, Reach, may_take, search_window, suggested
 from app.domain.reschedule_proposal import HeldProposal
+from app.domain.retention_limits import RetentionLimitsOf, default_retention_limits
 from app.domain.routing import ANSWER_PREFIX as ROUTING_PREFIX
 from app.domain.routing import RoutingChoice
 from app.domain.scheduling import Group, open_for_direct
@@ -194,7 +194,7 @@ class BookingService:
         token_key: Server key for deriving management tokens (ADR 0011).
         confirm_policy: The rules for confirming a new booking (ADR 0056), per organisation
             id when it is a function (class D settings, read live).
-        closure_retention: The organisation's maximum for bookings on hold (ADR 0102), to
+        retention_limits: The organisation's maximum for bookings on hold (ADR 0102), to
             tell participants the date their details are deleted by.
 
     Raises:
@@ -209,7 +209,7 @@ class BookingService:
         phone_region: Callable[[int], str] = lambda _organisation_id: DEFAULT_PHONE_REGION,
         confirm_policy: ConfirmPolicy | Callable[[int], ConfirmPolicy] = DEFAULT_CONFIRM_POLICY,
         previous_token_key: bytes | None = None,
-        closure_retention: ClosureRetentionOf = default_closure_retention,
+        retention_limits: RetentionLimitsOf = default_retention_limits,
         reach: Reach | Callable[[int], Reach] = DEFAULT_REACH,
         *,
         treatment_buffer: int | Callable[[int], int],
@@ -225,7 +225,7 @@ class BookingService:
             confirm_policy: The rules for confirming a new booking (ADR 0056), per
                 organisation id when it is a function (class D settings, read live).
             previous_token_key: ``MANAGEMENT_TOKEN_KEY_PREVIOUS`` during a rotation (ADR 0094).
-            closure_retention: The organisation's maximum for bookings on hold (ADR 0102).
+            retention_limits: The organisation's maximum for bookings on hold (ADR 0102).
             reach: How far suggested new times may lie (ADR 0057 settings
                 ``reschedule_search_days``, ``reschedule_time_tolerance_minutes``), per
                 organisation id when it is a function.
@@ -244,7 +244,7 @@ class BookingService:
         self._token_keys = (token_key, *([previous_token_key] if previous_token_key else []))
         self._confirm_policy = confirm_policy
         self._phone_region = phone_region
-        self._closure_retention = closure_retention
+        self._retention_limits = retention_limits
         self._reach = reach
         self._video_gate = video_gate
         self._placements = Placements(
@@ -280,7 +280,7 @@ class BookingService:
             slot_end = await tx.latest_suspended_end(closure.id)
         if slot_end is None:
             return None
-        return closure.purge_at(slot_end, self._closure_retention(group.organisation_id))
+        return closure.purge_at(slot_end, self._retention_limits(group.organisation_id))
 
     async def closure_image(self, group: Group) -> ImageFile | None:
         """Return the image of the closure participants of ``group`` see now, if it has one.
@@ -685,7 +685,7 @@ class BookingService:
             and now < group.cancel_deadline(booking.start)
         )
         delete_by = (
-            closure.purge_at(booking.end, self._closure_retention(group.organisation_id))
+            closure.purge_at(booking.end, self._retention_limits(group.organisation_id))
             if closure is not None
             else None
         )
@@ -748,7 +748,7 @@ class BookingService:
             await tx.save_booking(held)
             await record_confirmed(tx, booking, group, now, actor)
             await record_closure_change(tx, FactKind.BOOKING_SUSPENDED, held, group, now)
-            purge_at = closure.purge_at(booking.end, self._closure_retention(group.organisation_id))
+            purge_at = closure.purge_at(booking.end, self._retention_limits(group.organisation_id))
             jobs = plan_for_suspension(
                 now=now, purge_at=purge_at, team_invite=group.sends_team_invite
             )

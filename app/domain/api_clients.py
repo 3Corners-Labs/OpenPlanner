@@ -227,6 +227,10 @@ class ApiCaller:
         )
 
 
+class CallsExceeded(Exception):  # noqa: N818 - an outcome, answered as a 429
+    """The caller is over the machine API's limit, so the call is neither decided nor audited."""
+
+
 class ApiAuthError(Exception):
     """Authentication of a machine request failed.
 

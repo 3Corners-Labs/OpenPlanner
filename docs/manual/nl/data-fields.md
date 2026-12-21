@@ -40,7 +40,7 @@ afspraak heeft. De rol Compliance en privacy ziet nooit persoonsgegevens.
 
 ## Bewaartermijn
 
-Persoonsgegevens worden 24 uur na afloop of annulering van de afspraak verwijderd; zie
+Persoonsgegevens worden hoogstens 24 uur na afloop of annulering van de afspraak verwijderd; zie
 [Bewaartermijnen](retention.md). Daarbij gaan ook de koppelingen naar de vergadering en het
 werkitem bij de aanbieders weg. Van een verwijderde afspraak blijven alleen het kenmerk en de
 tijden over; samen met gegevens elders kunnen die nog naar een persoon wijzen.

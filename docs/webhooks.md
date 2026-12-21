@@ -69,38 +69,48 @@ worked, and the findings word a cause as most likely.
 
 ## Outbound: WxCC work item
 
-`POST https://api.wxcc-<region>.cisco.com/v2/tasks` (beta). Response `201` with `data.id` (the
+`POST https://api.wxcc-<region>.cisco.com/v2/tasks` (beta). Response `202` with `data.id` (the
 task id, stored as `wxcc_task_id` and, since ADR 0032, also as `contact_center_task_id` with
 kind `webex_cc`; the old column stays the one read for WxCC until the next minor).
 
 ```json
 {
-  "origin": {"id": "OP-000123", "name": "Ada"},
-  "destination": {"id": "<business address of the work item asset>", "type": "businessAddress"},
-  "channelType": "workItem",
-  "channel": "<work item channel name>",
+  "origin": {"address": "OP-000123", "name": "Ada", "type": "customerAddress"},
+  "destination": {"address": "<business address of the work item asset>", "type": "businessAddress"},
   "flowSettings": {
     "openplannerGroup": "<routing value of the group>",
     "openplannerSkills": "<code>,<code>",
     "<variable name>": "<mapped value>"
   },
-  "channelParams": {
-    "type": "work-item-form",
+  "channelProperties": {
+    "channelType": "workItem",
+    "channel": "<work item channel name>",
     "message": {
       "aliasId": "<uuid>",
+      "direction": "inbound",
+      "type": "work-item-form",
       "workItemData": {
         "bookingReference": "OP-000123",
         "firstName": "Ada",
         "startTime": "26 okt 2026, 09:00",
         "groupName": "Demo: videogesprek",
         "meetingLink": "https://<site>.webex.com/<…>",
-        "kind": "scheduled"
+        "kind": "scheduled",
+        "openplannerGroup": "<routing value of the group>"
       },
-      "timestamp": 1792998000000
+      "timestampEpoch": 1792998000000
     }
   }
 }
 ```
+
+This is the shape of Cisco's Work Item guide as read on 2026-12-21. The earlier one (`origin.id`,
+`channelType` and `channel` at the top, `channelParams`) is refused with `400` ("Missing required
+field 'origin.address'").
+
+The routing value is sent twice. On 2026-12-21 a real organisation's flow did not receive
+`flowSettings` in its flow variable, while `workItemData` arrived; a key outside the channel's
+schema was taken. `flowSettings` stays for flows that read it.
 
 Limits: `workItemData` ≤ 50 keys (≤ 100 bytes), values ≤ 1024 bytes; `flowSettings` ≤ 15
 tuples (key ≤ 200, value ≤ 512 bytes). Only first name and the meeting link leave OpenPlanner
@@ -162,7 +172,7 @@ queue holds (`own_queue`) and a claim of work the contact center holds is refuse
 reached the platform but got no answer (a read timeout, a broken connection, a `500`, `502`,
 `503` or `504`) is never
 retried: the attempt waits in `reconciliation_required`. A task event whose task OpenPlanner does
-not know and whose `origin` (the booking reference sent as `origin.id`; the name beside it is
+not know and whose `origin` (the booking reference sent as `origin.address`; the name beside it is
 never read, and an origin that is not a reference is dropped) names that confirmed booking adopts
 the task as the attempt's own; an attempt whose create is still running is never adopted. Two
 installations must not share one contact-center tenant: the reference is unique per installation. After
@@ -182,19 +192,23 @@ ends the task of a contact-center attempt that the request watchdog expired or c
 
 ```json
 {
-  "mediaType": "workItem",
-  "channelParams": {
-    "type": "work-item-form",
+  "channelProperties": {
+    "channelType": "workItem",
+    "channel": "<work item channel name>",
     "message": {
       "aliasId": "<uuid>",
+      "direction": "inbound",
+      "type": "work-item-form",
       "workItemData": {"bookingReference": "OP-000123", "kind": "cancelled"},
-      "timestamp": 1792998000000
+      "timestampEpoch": 1792998000000
     }
   }
 }
 ```
 
-Only the booking reference goes out: no first name, no meeting link.
+Only the booking reference goes out: no first name, no meeting link. The channel is the service's
+own now. If it changed after the task was made, the platform refuses the mark afterwards; End Task
+still follows. Without a complete routing nothing is marked (`not_ready`) and the task is ended.
 
 **Reading a task** (ADR 0082 point 1): `GET /v1/tasks/{taskId}` (`cjp:config_read`). Only
 `status` (mapped to OpenPlanner's task state) and `lastUpdatedTime` are read; the task's
@@ -203,8 +217,8 @@ attributes and `workItemData` are ignored. A `404` is a task WxCC does not know.
 **Probe work item** (ADR 0082 point 2): the group check sends the same Create Task v2 request
 with `kind: "probe"`, `bookingReference: "probe-<12 hex>"`, `firstName: "Probe"`, the group's
 name and the probe meeting's link (or `https://openplanner.invalid/probe`). The flow's Case
-on `kind == probe` ends it; otherwise OpenPlanner ends it with End Task after
-`INTEGRATION_PROBE_TIMEOUT_SECONDS`. Its `task:new` and `task:ended` are noted for the check
+on `kind == probe` keeps it from staff. OpenPlanner ends it with End Task: with that branch as
+soon as `task:new` arrives, otherwise after `INTEGRATION_PROBE_TIMEOUT_SECONDS`. Its `task:new` and `task:ended` are noted for the check
 only (see *Inbound: WxCC subscription*); a probe never appears in the own queue, the agenda or
 the overview, and a failed probe (`wxcc.probe.*`) makes the organisation's WxCC health `down`.
 The set-up of the flow branch for the organisation's administrator is step 5 of the manual
@@ -226,14 +240,16 @@ work item (route, routing variables, skill codes, interaction kind):
 
 ```json
 {
-  "origin": {"id": "OP-000123", "name": "Zoë"},
-  "destination": {"id": "<business address>", "type": "businessAddress"},
-  "channelType": "customMessaging",
-  "channel": "<messaging channel>",
+  "origin": {"address": "OP-000123", "name": "Zoë", "type": "customerAddress"},
+  "destination": {"address": "<business address>", "type": "businessAddress"},
   "flowSettings": {"openplannerGroup": "demo"},
-  "channelParams": {
-    "type": "text",
-    "message": {"aliasId": "<uuid>", "text": "<first message>", "timestamp": 1767600000000}
+  "channelProperties": {
+    "channelType": "customMessaging",
+    "channel": "<messaging channel>",
+    "message": {
+      "aliasId": "<uuid>", "direction": "inbound", "type": "text",
+      "text": "<first message>", "timestampEpoch": 1767600000000
+    }
   }
 }
 ```
@@ -250,8 +266,8 @@ one twice is one message at the platform, and it is the identifier its confirmat
 (`task-message:appended`, inbound) carries back:
 
 ```json
-{"mediaType": "customMessaging",
- "channelParams": {"type": "text", "message": {"aliasId": "<message id>", "text": "<text>", "timestamp": 1767600000000}}}
+{"channelProperties": {"channelType": "customMessaging", "channel": "<messaging channel>",
+ "message": {"aliasId": "<message id>", "direction": "inbound", "type": "text", "text": "<text>", "timestampEpoch": 1767600000000}}}
 ```
 
 Both are answered with 202. A conversation needs the messaging feature of the contact center
@@ -763,12 +779,12 @@ A conversation task (above) is read through two inbound paths of an organisation
 
 | Address | Secret | Carries |
 |---|---|---|
-| `POST /webhooks/contact-center/webex_cc/{org}/messages` | the connection's *message secret*, made in the portal and shown once (`POST /admin/organisations/{org}/integrations/contact-center/message-secret`); a new one overlaps the old for `webhook_secret_overlap_minutes`; the address does not exist (404) until one is made | every message the flow or a staff member sends: `task-message:appended`, `messageDirection: OUTBOUND`, `senderType` `agent` or `system`; the administrator pastes the address and the secret into the messaging asset in the platform's console |
+| `POST /webhooks/contact-center/webex_cc/{org}/messages` | the connection's *message secret*, made in the portal and shown once (`POST /admin/organisations/{org}/integrations/contact-center/message-secret`); a new one overlaps the old for `webhook_secret_overlap_minutes`; the address does not exist (404) until one is made | every message the flow or a staff member sends: `task-message:appended` with an outbound message, `senderType` `agent` or `system`; the administrator pastes the address and the secret into the messaging asset in the platform's console |
 | `POST /webhooks/contact-center/webex_cc/{org}` (the subscription above) | the connection's webhook secret | `task-message:appended` (INBOUND: confirms a message we appended; OUTBOUND from a staff member is stored too if the subscription reports it: assumed, not seen, as for the message address's shape below) and `task-message:append-failed` (a message accepted after the end was refused) |
 
 The group check of a service with a conversation task (ADR 0123 step 7d) sends the message address a `task-message:append-failed` for a task no booking has, once signed with the message secret (expected 204) and once wrongly signed (expected 401); the gate recognises it as a test by its task id (`openplanner-selftest-…`) and changes nothing.
 
-Signature and time are the platform's own: `X-WebexCC-Signature` (hex HMAC-SHA256 of the raw body) and `X-WebExCC-Timestamp` equal to the body's `comciscotimestamp`, as for the events. What is read: `data.taskId`, `messageDirection`, `senderType`, `channelParams.message.aliasId`, `.text` and `.timestamp` (else `createdTime`); a body without `type` or `data` is read as an appended message at the message address (assumption of step 7b, measured shape on the lab tenant). The staff member's identifier (`senderId`), the origin and attachments are never read or kept; a message of the flow (`senderType: system`) is dropped, a staff message is stored as `delivered`, a confirmation turns our `sent` message into `delivered` and a refusal (which names the task and not the message) turns every message still `sent` into `refused`. Idempotence: the replay memory (by a digest of task, direction and message id) and a unique key per booking and message id. Every answer is an empty 204 (or the gate's refusal); the text is in no log line, event or refusal.
+Signature and time are the platform's own: `X-WebexCC-Signature` (hex HMAC-SHA256 of the raw body) and `X-WebExCC-Timestamp` equal to the body's `comciscotimestamp`, as for the events. What is read: `data.taskId`, `senderType` and of `channelProperties.message` the `aliasId`, `direction`, `text` and `timestampEpoch` (else `timestamp`, else `createdTime`), as in Cisco's Custom Messaging guide. `data.direction` is the task's direction and is not used. A confirmation of an inbound message has no text. The earlier shape (`messageDirection`, `channelParams.message`), measured on the lab tenant, is still read. A body without `type` or `data` is read as an appended message at the message address (assumption of step 7b). The staff member's identifier (`senderId`), the origin and attachments are never read or kept; a message of the flow (`senderType: system`) is dropped, a staff message is stored as `delivered`, a confirmation turns our `sent` message into `delivered` and a refusal (which names the task and not the message) turns every message still `sent` into `refused`. Idempotence: the replay memory (by a digest of task, direction and message id) and a unique key per booking and message id. Every answer is an empty 204 (or the gate's refusal); the text is in no log line, event or refusal.
 
 ## Inbound: WxCC subscription (`POST /webhooks/contact-center/webex_cc`, alias `/webhooks/wxcc`)
 

@@ -359,8 +359,8 @@ onbekend adres. De pauze en de toegestane bronnetwerken van de kaart gelden ook 
 adres niet bereikbaar, dan mislukt de flow van het contactcenter bij de eerste berichtstap en eindigt de
 taak voordat een medewerker hem ziet.
 
-De berichten van de medewerker worden bij de afspraak bewaard en samen met die afspraak verwijderd, 24
-uur na de afspraak, net als de gegevens van de deelnemer. Het contactcenter bewaart een eigen
+De berichten van de medewerker worden bij de afspraak bewaard en samen met die afspraak verwijderd,
+hoogstens 24 uur na de afspraak, net als de gegevens van de deelnemer. Het contactcenter bewaart een eigen
 gespreksverslag; de verwijdering door OpenPlanner bereikt dat niet. De chat van de vergadering zelf staat
 voor deze diensten uit, dus medewerkers antwoorden alleen in het bureaublad van het contactcenter.
 

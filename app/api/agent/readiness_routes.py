@@ -13,13 +13,12 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 
-from app.api.agent.auth import AgentContext, RequireScope, client_key
+from app.api.agent.auth import AgentContext, RequireScope
 from app.api.agent.errors import ApiProblem
 from app.api.agent.schemas import ErrorResponse, ReadinessReason, ReadinessResponse
 from app.domain.authorization import ApiScope
 from app.domain.chain_readiness import ChainReadiness
 from app.domain.chain_readiness_service import ChainReadinessService
-from app.web.protection import agent_call_limit, limiter
 
 router = APIRouter(tags=["readiness"])
 
@@ -60,7 +59,6 @@ def _response(slug: str, readiness: ChainReadiness) -> ReadinessResponse:
     responses=_REFUSALS,
     summary="Whether a group can take video appointments",
 )
-@limiter.limit(agent_call_limit, key_func=client_key)
 async def readiness(request: Request, slug: str, context: Read) -> ReadinessResponse:
     """Return the group's verdict and the reasons behind it. Scope `readiness:read`.
 

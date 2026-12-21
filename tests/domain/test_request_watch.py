@@ -33,7 +33,7 @@ from app.domain.webhook_replay import INSTALLATION_SCOPE
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import CommitFailingUnitOfWork, InMemoryUnitOfWork
 from tests.support.contact_center_requests import CC_FLOW, Desk, cc_world, desk
-from tests.support.domain import NOW, SLOT_0900
+from tests.support.domain import NOW, SLOT_0900, retention_limits
 from tests.support.request_work import (
     AGENT,
     LENGTH,
@@ -173,6 +173,20 @@ async def test_the_round_deletes_a_record_at_its_moment_and_not_before() -> None
     assert result.deleted == 1
     assert uow.state.request_data == {}
     assert uow.state.requests[request_id].personal_data is PersonalDataState.DELETED
+
+
+async def test_the_round_deletes_a_record_at_the_organisations_own_period() -> None:
+    """ADR 0149: an hour after the deadline where the organisation chose an hour."""
+    uow, clock = world(), FixedClock(NOW)
+    await store_record(uow)
+    short = RequestWatch(uow, clock, 24, lambda _organisation_id: retention_limits(1))
+    clock.advance(watchdog_deadline(NOW, 24) + timedelta(hours=1) - timedelta(seconds=1) - NOW)
+    assert (await short.run()).deleted == 0
+
+    clock.advance(timedelta(seconds=1))
+
+    assert (await short.run()).deleted == 1
+    assert uow.state.request_data == {}
 
 
 async def test_the_sweep_deletes_an_overdue_record_the_round_missed_and_counts_it() -> None:

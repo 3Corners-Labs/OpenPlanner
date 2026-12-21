@@ -125,6 +125,7 @@ from app.adapters.db.reports import ReportStore
 from app.adapters.db.rotation import rotation_status
 from app.adapters.db.sealed import rekey_database
 from app.adapters.db.seed import DEMO_SLUG, seed_closure_examples, seed_demo, seed_flow_examples
+from app.adapters.db.seed_instruction import seed_instruction
 from app.adapters.db.uow import SqlUnitOfWork
 from app.adapters.db.updates import last_running_version
 from app.adapters.db.upgrade_fixture import (
@@ -267,7 +268,8 @@ async def _seed_closures(settings: Settings) -> tuple[str, bool]:
     """Seed the demo and its closure examples; report their paths as JSON (ADR 0037).
 
     It also writes the demonstration of ADR 0121 on ``demo`` (``seed-demonstration``), so the
-    e2e stack, which runs this command, carries it (gate item G06). Refused in production: the
+    e2e stack, which runs this command, carries it (gate item G06), and the instruction of the
+    test call (ADR 0136), so the page checks see the page with a video. Refused in production: the
     examples include a booking of a made-up participant.
     """
     if settings.environment == "prod":
@@ -279,6 +281,7 @@ async def _seed_closures(settings: Settings) -> tuple[str, bool]:
         examples = await seed_closure_examples(engine, now, management_token_key(settings))
         flows = await seed_flow_examples(engine)
         await seed_demonstration_stack(engine, now)
+        await seed_instruction(engine)
         gate = await seed_chain_gate(engine, settings, now)
     finally:
         await engine.dispose()
@@ -850,7 +853,7 @@ async def _purge_overdue(settings: Settings, dry_run: bool = False) -> tuple[str
         uow = SqlUnitOfWork(engine)
         clock = SystemClock()
         live = await _live_settings(settings, uow, clock)
-        result = await RetentionSweep(uow, clock, live.closure_retention).run(dry_run=dry_run)
+        result = await RetentionSweep(uow, clock, live.retention_limits).run(dry_run=dry_run)
         if result.purged:
             await checkpoint_wal(engine)  # WP-A3: no older copy of the data stays in the WAL
     finally:
@@ -1406,10 +1409,10 @@ async def _closures(settings: Settings) -> AsyncIterator[ClosureService]:
             uow,
             clock,
             management_token_key(settings),
-            closure_retention=live.closure_retention,
+            retention_limits=live.retention_limits,
             treatment_buffer=lambda org: live.for_organisation(org).treatment_buffer_minutes,
         )
-        yield ClosureService(uow, clock, AdminService(uow, clock), bookings, live.closure_retention)
+        yield ClosureService(uow, clock, AdminService(uow, clock), bookings, live.retention_limits)
     finally:
         await engine.dispose()
 
@@ -1680,7 +1683,7 @@ async def _evidence(
         return logs_section(live, destinations, status)
 
     async def retention() -> Section:
-        retention_of = (await _live_settings(settings, uow, clock)).closure_retention
+        retention_of = (await _live_settings(settings, uow, clock)).retention_limits
         async with uow.read() as tx:
             facts = await tx.list_retention(everything, candidates_before(now))
         return retention_section(summarise(facts, now, retention_of))

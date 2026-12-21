@@ -17,6 +17,7 @@ from app.adapters.wxcc import REQUIRED_FIELDS, WORK_ITEM_FIELDS
 from app.adapters.wxcc_provisioning import (
     DIGITAL_ORG_TYPE,
     DISPLAY_NAMES,
+    FLOW_LABEL,
     MAX_MESSAGE_CHARACTERS,
     MEDIA,
 )
@@ -253,6 +254,7 @@ def _entry_point(item: EntryPoint, context: Context) -> dict[str, Any]:
         body["channelAssetId"] = context.ids("assets", asset.name)
     if item.flow:
         body["flowId"] = context.ids("flows", item.flow)
+        body["flowTagId"] = FLOW_LABEL
     return body
 
 

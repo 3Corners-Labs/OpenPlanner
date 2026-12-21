@@ -29,6 +29,7 @@ from app.cli import (
 )
 from app.config import Settings
 from app.domain.authorization import Scope
+from app.domain.instruction import INSTRUCTION_LOCALES, InstructionKind
 from tests.fakes.tokens import ACCESS_TOKEN
 from tests.support.database import migrated_database
 from tests.support.reports import stored_report
@@ -438,6 +439,9 @@ async def test_seed_closures_prints_the_example_pages_as_json(migrated: Settings
     assert paths["planned_closure"] == "/g/demo-gepland/closure"
     assert paths["suspended_booking"].startswith("/b/")
     assert paths["immediate_form"] == "/g/demo/direct?flow=documentcontrole"
+    # The test call of the call page's booking, through its emailed link (ADR 0136; e2e/pages.json).
+    assert paths["test_call_page"].startswith("/b/")
+    assert paths["test_call_page"].endswith("/test/go")
     # The e2e stack runs only this command: it carries the demonstration of ADR 0121 too (G06).
     engine = create_engine(migrated.database_url)
     try:
@@ -445,9 +449,12 @@ async def test_seed_closures_prints_the_example_pages_as_json(migrated: Settings
             demo = await tx.get_group("demo")
             assert demo is not None
             flows = await tx.list_service_flows(Scope(everything=True), demo.id)
+            refs = await tx.instruction_refs("demo")
     finally:
         await engine.dispose()
     assert {"documentcontrole", "persoonlijk-gesprek", "samen-bespreken"} <= {f.code for f in flows}
+    # ... and the instruction of the test call, so the page checks see it with its video (ADR 0136).
+    assert len(refs) == len(INSTRUCTION_LOCALES) * len(InstructionKind)
 
 
 async def test_seed_closures_refuses_production(settings: Settings) -> None:

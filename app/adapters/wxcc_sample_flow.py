@@ -16,13 +16,18 @@ Pop (``kind=TaskKind.CONVERSATION``):
 
     NewContact ─► Case openplannerGroup ─ <value> ─► Queue Contact <queue> ─► End Flow
 
-``openplannerGroup`` is a flow variable that OpenPlanner fills through ``flowSettings``;
+A conversation's flow reads ``openplannerGroup`` from the flow variable of that name, which
+OpenPlanner sends in ``flowSettings``; a work item's flow reads it from the work item data.
 ``kind`` and ``meetingLink`` come from the work item data in the start node's media payload.
-*Apply* imports this layout as OpenPlanner's flow (ADR 0132 step 3), with End Flow on the default
+*Apply* imports this layout as OpenPlanner's flow (ADR 0132 step 3) through the Flow API, in that
+API's own format (``as_api_document``), with End Flow on the default
 branch so that a group without a branch reaches no other group's queue; ``wxcc-sample-flow``
 prints it for an administrator who imports by hand.
 Set Contact Priority for direct calls is left to the admin: no export holds that activity's
 id. The flow carries routing values and queue names only, never participant data.
+
+An expression that does not resolve (a Case's ``error``) goes the way of the default branch, so no
+task is left standing. End Flow ends the flow, not the work item: whoever sent a probe ends it.
 """
 
 import re
@@ -34,9 +39,9 @@ from typing import Any
 from app.adapters.wxcc import PROBE_KIND, ROUTING_KEY
 from app.domain.contact_center import TaskKind
 
-WORK_ITEM_DATA = "NewContact.MediaPayload.workItemData"
+WORK_ITEM_DATA = "NewContact.MediaPayload.message.workItemData"
 """Where a flow reads the work item's data: the start node's media payload (Cisco's Work Item
-guide, "Flow Support"). The group check's probe shows whether the path resolves."""
+guide, "Flow Support"); seen to resolve in an organisation on 2026-12-21."""
 SCREEN_POP_LABEL = "Videogesprek"
 """Label of the Screen Pop on Agent Desktop: the display name of ``meetingLink`` (runbook)."""
 
@@ -73,6 +78,9 @@ CUSTOM_MESSAGING_CHANNEL = ("CUSTOM_MESSAGING", "Custom Messaging", "customMessa
 messaging words follow the work item's; no flow of that kind has been exported yet."""
 CHANNELS = {TaskKind.FORM: WORK_ITEM_CHANNEL, TaskKind.CONVERSATION: CUSTOM_MESSAGING_CHANNEL}
 """The channel type of a flow's queues, by the task kind it is for."""
+
+NODE_TYPES = {"start": "start", "end": "end", "event": "event"}
+"""The Flow API's ``activityType`` of an activity's ``group``; every other group is an action."""
 
 # Layout of the canvas: a column per step (pixels).
 COLUMNS = (60, 330, 600, 900, 1170, 1470, 1740)
@@ -358,6 +366,7 @@ def sample_flow(
         raise ValueError("duplicate routing value")
     ids = queue_ids or {}
     channel = CHANNELS[kind]
+    source = f"{WORK_ITEM_DATA}.{ROUTING_KEY}" if kind is TaskKind.FORM else ROUTING_KEY
     flow = _Flow()
     n = len(routes)
     flow.add(
@@ -381,7 +390,7 @@ def sample_flow(
         "CaseGroup",
         "enum-gateway",
         "enum-gateway",
-        _case(f"{{{{{ROUTING_KEY}}}}}", values),
+        _case(f"{{{{{source}}}}}", values),
         (COLUMNS[4], 40),
         [*(str(i) for i in range(n)), "error", "default"],
     )
@@ -410,16 +419,69 @@ def sample_flow(
         flow.link("NewContact", "out", "CaseKind")
         flow.link("CaseKind", "0", "EndProbe")
         flow.link("CaseKind", "default", "ScreenPopMeeting")
+        flow.link("CaseKind", "error", "ScreenPopMeeting")
         flow.link("ScreenPopMeeting", "default", "CaseGroup")
     for i in range(n):
         flow.link("CaseGroup", str(i), f"Queue_{i}")
         flow.link(f"Queue_{i}", "default", "EndFlow")
     if fallback_queue is None:
         flow.link("CaseGroup", "default", "EndFlow")
+        flow.link("CaseGroup", "error", "EndFlow")
     else:
         flow.link("CaseGroup", "default", "QueueDefault")
+        flow.link("CaseGroup", "error", "QueueDefault")
         flow.link("QueueDefault", "default", "EndFlow")
     return _document(name, description, flow, [(*pair, channel[2]) for pair in channels])
+
+
+def as_api_document(designer: Mapping[str, Any]) -> dict[str, Any]:
+    """Return ``sample_flow``'s document in the format the Flow API imports (FlowV2).
+
+    The API's ``v2/flows:import`` refuses the file Flow Designer's own **Import** takes, and
+    Flow Designer shows an API document as an empty canvas; so the layout has one home and the
+    API's form is made from it. Cisco's Flow API reference: ``nodes`` with an ``activityType``,
+    ``edges`` that name their nodes, one ``eventFlows`` process, no diagram.
+    """
+    nodes, edges = _graph(designer["process"])
+    handlers, handler_edges = _graph(
+        designer["eventFlows"]["eventsMap"]["GLOBAL_EVENTS"]["process"]
+    )
+    return {
+        "name": designer["name"],
+        "flowType": designer["flowType"],
+        "description": designer["description"],
+        "associatedChannels": designer["associatedChannels"],
+        "variables": designer["variables"],
+        "nodes": nodes,
+        "edges": edges,
+        "eventFlows": {"nodes": handlers, "edges": handler_edges},
+        "preferences": [],
+    }
+
+
+def _graph(process: Mapping[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Return one process's activities as the API's nodes, and its links as edges by name."""
+    activities = process["activities"]
+    nodes = [
+        {
+            "id": activity["id"],
+            "name": activity["name"],
+            "activityType": NODE_TYPES.get(activity["group"], "action"),
+            "properties": activity["properties"],
+        }
+        for activity in activities.values()
+    ]
+    edges = [
+        {
+            "id": link["id"],
+            "from": activities[link["sourceActivityId"]]["name"],
+            "to": activities[link["targetActivityId"]]["name"],
+            "condition": link["conditionExpr"],
+            "properties": link["properties"],
+        }
+        for link in process["links"]
+    ]
+    return nodes, edges
 
 
 def _probe_and_screen_pop(flow: _Flow) -> None:
@@ -477,7 +539,7 @@ def _document(
                 "overwrite": False,
                 "isSecure": False,
                 "id": "",
-                "isExternalized": False,
+                "isExternalized": True,
                 "resourceType": "",
             }
         ],

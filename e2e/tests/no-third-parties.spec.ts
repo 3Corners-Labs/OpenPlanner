@@ -68,8 +68,8 @@ test('the call hosts are allowed after the join click only', () => {
 /** Schemes that never leave the browser. */
 const LOCAL_SCHEMES = ['data:', 'blob:', 'about:'];
 
-/** Open `path` and return every origin the page contacted, its Content-Security-Policy and own origin. */
-async function visit(page: Page, path: string): Promise<{ origins: Set<string>; csp: string; own: string }> {
+/** Open `path` and return every origin the page contacted, its Content-Security-Policy, own origin and the path it landed on. */
+async function visit(page: Page, path: string): Promise<{ origins: Set<string>; csp: string; own: string; landed: string }> {
   const origins = new Set<string>();
   const note = (url: string): void => {
     if (!LOCAL_SCHEMES.some((scheme) => url.startsWith(scheme))) origins.add(new URL(url).origin);
@@ -82,13 +82,14 @@ async function visit(page: Page, path: string): Promise<{ origins: Set<string>; 
     origins,
     csp: (await response?.headerValue('content-security-policy')) ?? '',
     own: new URL(page.url()).origin,
+    landed: new URL(page.url()).pathname,
   };
 }
 
 for (const variant of pageVariants()) {
   test(`no third-party request: ${variant.title}`, async ({ page, baseURL }) => {
     await holdCookie(page, variant, baseURL);
-    const { origins, csp, own } = await visit(page, variant.path);
+    const { origins, csp, own, landed } = await visit(page, variant.path);
     const allowed = new Set([APP, own]);
     expect([...origins].filter((origin) => !allowed.has(origin))).toEqual([]);
 
@@ -100,7 +101,8 @@ for (const variant of pageVariants()) {
       .filter((source) => source !== '');
     const foreign = sources.filter((source) => source !== "'self'" && source !== "'none'" && !allowed.has(source));
     // The call page's policy names exactly the five hosts of ADR 0123 point 4; every other page none.
-    const isCallPage = new URL(variant.path, APP).pathname.endsWith('/call');
+    // A page may be reached through a redirect (the test call's way around), so the page it landed on counts.
+    const isCallPage = landed.endsWith('/call');
     expect(foreign).toEqual(isCallPage ? CALL_SOURCES : []);
   });
 }

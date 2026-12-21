@@ -1718,7 +1718,7 @@ cancelled and ended at the platform, and the booking's timeline says *task_end_r
 The last item before `CONTACT_CENTER_FLOWS_READY` may flip
 (`docs/service-flows-gate-checklist.md`). A person does it on the test host (docker01) with a
 real Webex Contact Center tenant; it takes about fifteen minutes. OpenPlanner sends the booking
-reference as the task's `origin.id` in every Create Task; the question is whether the platform
+reference as the task's `origin.address` in every Create Task; the question is whether the platform
 sends it back in its task events, which is what lets a late task be matched to its attempt.
 Since step 27 every task event's log line says so, without the value: `webhook.contact_center`
 has `origin=reference` (the event carried a booking reference) or `origin=none`.
@@ -1779,18 +1779,18 @@ queue to use; the meeting link travels inside the work item, so it always reache
 picks up that booking.
 
 ```text
-group: WxCC business address ─► destination.id ─► Work Item asset ─► entry point ─► flow
-group: WxCC work item-kanaal ─► channel ────────► custom channel (the asset's)
-group: Routeringswaarde ─────► flowSettings.openplannerGroup ─► Case ─► Queue Contact ─► queue
+group: WxCC business address ─► destination.address ─► Work Item asset ─► entry point ─► flow
+group: WxCC work item-kanaal ─► channelProperties.channel ─► custom channel (the asset's)
+group: Routeringswaarde ─────► workItemData.openplannerGroup ─► Case ─► Queue Contact ─► queue
                                (empty: the group's web address, e.g. balie)
 booking: meeting webLink ────► workItemData.meetingLink ─► viewable field + Screen Pop
 ```
 
 | OpenPlanner group field | Sent as | WxCC item (Control Hub / Flow Designer) | Must match |
 |---|---|---|---|
-| *WxCC work item-kanaal* | `channel` | Work Item custom channel name | exactly, case included |
-| *WxCC business address* | `destination.id` | business address of the Work Item asset on that channel | exactly; unique across assets |
-| *Routeringswaarde* (default: web address) | `flowSettings.openplannerGroup` | flow variable `openplannerGroup` (String, settable from outside) and a **Case** branch with that value → **Queue Contact** | one Case branch per value, plus a default branch to a fallback queue |
+| *WxCC work item-kanaal* | `channelProperties.channel` | Work Item custom channel name | exactly, case included |
+| *WxCC business address* | `destination.address` | business address of the Work Item asset on that channel | exactly; unique across assets |
+| *Routeringswaarde* (default: web address) | `workItemData.openplannerGroup` (and `flowSettings.openplannerGroup`) | a **Case** on `NewContact.MediaPayload.message.workItemData.openplannerGroup` with a branch of that value → **Queue Contact**; the flow variable `openplannerGroup` stays declared for the check | one Case branch per value, plus a default branch to a fallback queue |
 | – | entry point | Work Item entry point linked to the asset, with the flow active | – |
 | – | queue | queue of channel type Work Item, agents' team assigned, multimedia profile with work item capacity | – |
 
@@ -1805,9 +1805,10 @@ Two layouts:
 How a mismatch shows on the booking's timeline: `CHANNEL_ASSET_UNDEFINED` (business address
 matches no asset), `ENTRY_POINT_NOT_FOUND` (no active entry point or flow), `rejected_400` at
 creation (schema differs from the table above). A routing value without a Case branch ends in
-the default branch: check that queue first. **To verify on the first live test:** that
-`openplannerGroup` arrives in the flow variable; Flow Designer may need the variable marked as
-overridable by flow settings.
+the default branch: check that queue first. **Seen on 2026-12-21:** a value in `flowSettings` does
+not arrive in the flow variable of a work item, also not in one that may be set from outside. That
+is why the value also travels in the work item's data. The routing variables, skills and
+interaction kind of `flowSettings` have the same limit.
 
 ### 4. Webhooks
 
@@ -2146,9 +2147,10 @@ runs what sections 6–8 check, but for that one group:
   (`kind: probe`, reference `probe-…`, first name "Probe", the probe meeting's link), and
   watched on `/webhooks/wxcc` until its `task:new` and `task:ended` arrive, at most
   `INTEGRATION_PROBE_TIMEOUT_SECONDS` (platform setting, default 60, 10–300). That proves the
-  token, the scopes, the asset, the flow, the subscription and the webhook path in one go.
+  token, the scopes, the asset, the subscription and the webhook path in one go. OpenPlanner ends
+  the probe itself (a flow cannot end a work item); the flow's branch keeps it from staff.
   `wxcc.probe.no_events`: nothing came back (subscription inactive, or the webhook does not
-  reach OpenPlanner); `wxcc.probe.not_ended`: the flow has the branch but did not end it;
+  reach OpenPlanner); `wxcc.probe.not_ended`: OpenPlanner ended it, but `task:ended` did not arrive;
   `wxcc.probe.ended_here` (warning): no branch, OpenPlanner ended the probe itself;
   `wxcc.probe.left` (warning): it could not (no `cjp:user`), end it in Agent Desktop. The
   probe's requests are request events at the group's level, like the probe meeting's.
@@ -3806,8 +3808,8 @@ is not judged: it is the operator's own doing.
 **Retention** in the admin portal (organisation admins, the compliance role and the superuser)
 shows per group how many bookings still hold personal data past their purge moment and how
 many `purge_pii` jobs failed. Both should be 0. A booking counts as overdue one hour after its
-purge moment (slot end + 24 h, cancellation + 24 h, deadline to confirm or choose a new time
-+ 24 h, or for a booking on hold the earlier of closure end + 30 days and the maximum after
+purge moment (the organisation's period, `personal_data_retention_hours`, 24 h unless it chose
+fewer, after the slot end, the cancellation or the deadline to confirm or choose a new time; or for a booking on hold the earlier of closure end + 30 days and the maximum after
 its slot, ADR 0102), which leaves
 room for the worker and its retries.
 

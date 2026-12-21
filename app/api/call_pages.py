@@ -82,6 +82,7 @@ from app.api.labels import slot_label
 from app.api.link_session import authorise
 from app.api.participant import participant_call_page
 from app.config import Settings
+from app.domain.booking import BookingKind
 from app.domain.call_chat_service import CallChatService
 from app.domain.call_client import other_way_offer
 from app.domain.call_page import shows_other_way
@@ -220,6 +221,7 @@ async def call_page(request: Request, public_ref: str) -> HTMLResponse:
     require_service(request, details)
     current = follow(request, details.group.organisation_id)
     booking, group = details.booking, details.group
+    direct = booking.kind is BookingKind.DIRECT  # its status and its way to stop are on /wait
     context = await _page_context(
         request,
         locale,
@@ -232,7 +234,8 @@ async def call_page(request: Request, public_ref: str) -> HTMLResponse:
         staff_url=f"/b/m/{public_ref}/call/staff",
         chat_url=_chat_url(request, details, public_ref),
         other_way_href=f"/b/m/{public_ref}/join/go",
-        back_href=f"/b/m/{public_ref}/join",
+        back_href=f"/b/m/{public_ref}/{'wait' if direct else 'join'}",
+        back_text="callpage.back.wait" if direct else "join.back",
     )
     return await participant_call_page(request, locale, "call.html", group, context)
 

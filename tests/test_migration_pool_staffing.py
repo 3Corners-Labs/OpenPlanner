@@ -14,6 +14,8 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
+from tests.support.database import start_at
+
 START = "2026-01-05 08:00:00.000000"
 END = "2026-01-05 08:30:00.000000"
 UNTIL = "2026-01-05 08:35:00.000000"
@@ -23,7 +25,7 @@ SLOT = "INSERT INTO slots (group_id, start, end, capacity_snapshot, kind) VALUES
 @pytest.fixture
 def old_database(alembic_config: Config, tmp_path: Path) -> Path:
     """Return a database at 0110 with a group, a legacy slot, a direct slot and a counted pool."""
-    command.upgrade(alembic_config, "0110")
+    start_at(alembic_config, "0110")
     path = tmp_path / "migrate.db"
     with closing(sqlite3.connect(path)) as database:
         database.execute(

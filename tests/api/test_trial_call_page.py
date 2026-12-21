@@ -227,6 +227,14 @@ async def test_the_way_around_the_test_call_leads_to_the_test_call(site: Site) -
     assert around.headers["location"] == f"{site.base}/test/call"
 
 
+async def test_the_way_around_keeps_the_language_of_the_link(site: Site) -> None:
+    around = await site.client.get(f"{site.base}/test/go?lang=nl")
+    odd = await site.client.get(f"{site.base}/test/go?lang=x%22y")
+
+    assert around.headers["location"] == f"{site.base}/test/call?lang=nl"
+    assert odd.headers["location"] == f"{site.base}/test/call"  # only a well-formed language
+
+
 async def test_the_test_calls_back_link_says_where_it_leads(site: Site) -> None:
     """The back link says where it leads (2.4.4): the trial page, never the appointment."""
     english = (await site.client.get(f"{site.base}/test/call?lang=en")).text

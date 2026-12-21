@@ -47,7 +47,6 @@ from app.domain.authorization import (
     role_keys,
     scope_for,
 )
-from app.domain.closure_retention import ClosureRetentionOf, default_closure_retention
 from app.domain.csv_export import ExportLimits, ExportRefusal, ExportRefused, export_window
 from app.domain.entitlements import Refusal
 from app.domain.errors import DomainError, ErrorCode
@@ -55,6 +54,7 @@ from app.domain.event_schema import Envelope, to_record
 from app.domain.lookups import group_summary_by_slug
 from app.domain.ports import Clock, Transaction, UnitOfWork
 from app.domain.retention import RetentionOverview, candidates_before, summarise
+from app.domain.retention_limits import RetentionLimitsOf, default_retention_limits
 from app.domain.scheduling import GroupSummary
 from app.domain.staff import (
     EXPORTED_EVENT,
@@ -122,7 +122,7 @@ class AdminService:
         self,
         uow: UnitOfWork,
         clock: Clock,
-        retention_of: ClosureRetentionOf = default_closure_retention,
+        retention_of: RetentionLimitsOf = default_retention_limits,
         alert_thresholds: Mapping[ActivityAlert, int | Callable[[], int]] | None = None,
     ) -> None:
         """Store the collaborators."""

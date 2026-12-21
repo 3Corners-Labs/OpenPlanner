@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 
+from app.domain.job_plan import PURGE_AFTER
 from app.domain.participant_links import REF_BYTES, VALUE_BYTES, hash_value
 from app.domain.pool_accounting import Commitment, earliest_start
 from app.domain.pool_staffing import Intake, Supply
@@ -167,10 +168,11 @@ def place_in_line(line: Sequence[ServiceRequest], request: ServiceRequest) -> in
 def page_open(request: ServiceRequest, now: datetime) -> bool:
     """Return whether the participant's page may still show ``request``.
 
-    Until its personal data goes (``data_deletion_at``): afterwards the page answers like a
-    request that does not exist.
+    Until the longest its personal data may be kept: afterwards the page answers like a request
+    that does not exist. An organisation with a shorter period (ADR 0149) closes it earlier,
+    because the deletion empties ``access_hash``.
     """
-    moment = data_deletion_at(request)
+    moment = data_deletion_at(request, PURGE_AFTER)
     return moment is None or now < moment
 
 
