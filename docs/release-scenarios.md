@@ -148,8 +148,10 @@ Job clones the public repository at exactly that commit, runs `npm ci` and the s
 results and builds the Allure site on the reports volume (`site/`, beside the history file
 `history.jsonl`). It exits non-zero when a scenario fails, ends after 30 minutes at most and is
 removed a week after it finished. `run` refuses to start while another run is active (both would
-book the same times and count the same agenda rows), and stops waiting 5 minutes after the Job's
-own deadline when the Job is gone or its pod never got a node. A commit from before the suite existed has no `e2e/release/`:
+book the same times and count the same agenda rows): it first creates the ConfigMap
+`release-scenarios-lock`, which the cluster refuses a second time, and deletes it when it ends; a
+run that was killed leaves it behind, to delete by hand. `run` stops waiting when the Job is gone,
+retries a passing kubectl error, and gives up 5 minutes after the Job's own deadline. A commit from before the suite existed has no `e2e/release/`:
 the run stops at once. Four bookings come from the node's address per run, against a limit of 10
 per address per hour: run it at most twice an hour.
 

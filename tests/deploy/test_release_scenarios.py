@@ -200,25 +200,44 @@ def test_the_script_checks_what_it_fills_in() -> None:
 
 
 FAKE_KUBECTL = r"""#!/usr/bin/env bash
-# A stand-in for kubectl: logs every call and answers as a cluster would.
+# A stand-in for kubectl: logs every call and answers as a cluster would. $FAKE_STATE holds the
+# lock ConfigMap (a file) and $FAKE_STATE/job-answers the answers to reading the Job, one per call:
+# passed, failed, transient (a dropped connection) or gone (NotFound, also once they run out).
 echo "$*" >> "$KUBECTL_LOG"
 args=" $* "
 case "$args" in
   *" get secret release-scenarios "*) exit 0 ;;
+  *" create configmap release-scenarios-lock "*)
+    if [ -e "$FAKE_STATE/lock" ]; then
+      echo 'Error from server (AlreadyExists): configmaps "release-scenarios-lock"' >&2
+      exit 1
+    fi
+    touch "$FAKE_STATE/lock" ;;
+  *" delete configmap release-scenarios-lock "*) rm -f "$FAKE_STATE/lock" ;;
   *"status.active"*) printf '%s' "${ACTIVE:-}" ;;
   *" exec "*"app.cli version"*)
     printf 'version 0.7.0-rc.1\ncommit %s\n' "$(printf 'a%.0s' {1..40})" ;;
   *" exec "*"printenv PUBLIC_BASE_URL"*) echo https://planner.example.nl ;;
   *" create -f - "*) cat > /dev/null; echo job.batch/release-scenarios-test ;;
-  *" get job.batch/"*) exit 1 ;;
+  *" get job.batch/"*)
+    answer="$(head -n 1 "$FAKE_STATE/job-answers" 2>/dev/null)"
+    sed -i.old 1d "$FAKE_STATE/job-answers" 2>/dev/null || true
+    case "$answer" in
+      passed) printf '1/' ;;
+      failed) printf '/1' ;;
+      transient) echo 'Unable to connect to the server: TLS handshake timeout' >&2; exit 1 ;;
+      *) echo 'Error from server (NotFound): jobs.batch "release-scenarios-test"' >&2; exit 1 ;;
+    esac ;;
   *" cp "*) mkdir -p "${@: -1}" ;;
   *) exit 0 ;;
 esac
 """
+# The script's pauses between polls, skipped.
+FAKE_SLEEP = "#!/usr/bin/env bash\nexit 0\n"
 
 
 def _script(
-    tmp_path: Path, command: str, **env: str
+    tmp_path: Path, command: str, *answers: str, **env: str
 ) -> tuple[subprocess.CompletedProcess[str], str]:
     """Run release-scenarios.sh ``command`` against the fake kubectl; the result and its calls."""
     bin_dir = tmp_path / "bin"
@@ -226,6 +245,12 @@ def _script(
     kubectl = bin_dir / "kubectl"
     kubectl.write_text(FAKE_KUBECTL)
     kubectl.chmod(0o755)
+    sleep = bin_dir / "sleep"
+    sleep.write_text(FAKE_SLEEP)
+    sleep.chmod(0o755)
+    state = tmp_path / "cluster"
+    state.mkdir(exist_ok=True)
+    (state / "job-answers").write_text("".join(f"{answer}\n" for answer in answers))
     log = tmp_path / "kubectl.log"
     log.touch()
     done = subprocess.run(  # noqa: S603 - fixed argv, no shell
@@ -239,6 +264,8 @@ def _script(
             **os.environ,
             "PATH": f"{bin_dir}:{os.environ['PATH']}",
             "KUBECTL_LOG": str(log),
+            "FAKE_STATE": str(state),
+            "TMPDIR": str(tmp_path),
             **env,
         },
     )
@@ -249,7 +276,38 @@ def test_a_second_run_is_refused_while_one_is_active(tmp_path: Path) -> None:
     done, calls = _script(tmp_path, "run", ACTIVE="release-scenarios-20261220-120000")
     assert done.returncode == 2
     assert "a run is still going" in done.stderr
-    assert " create " not in calls
+    assert " create -f " not in calls
+    assert not (tmp_path / "cluster" / "lock").exists()
+
+
+def test_a_second_run_is_refused_while_another_holds_the_lock(tmp_path: Path) -> None:
+    (tmp_path / "cluster").mkdir()
+    (tmp_path / "cluster" / "lock").touch()
+    done, calls = _script(tmp_path, "run")
+    assert done.returncode == 2
+    assert "another run holds the lock" in done.stderr
+    assert " create -f " not in calls
+    # Not its lock: the refused invocation leaves it alone.
+    assert "delete configmap" not in calls
+    assert (tmp_path / "cluster" / "lock").exists()
+
+
+def test_a_run_takes_the_lock_and_gives_it_back(tmp_path: Path) -> None:
+    done, calls = _script(tmp_path, "run", "passed")
+    assert done.returncode == 0, done.stderr
+    assert "passed: job.batch/release-scenarios-test" in done.stdout
+    assert calls.index("create configmap release-scenarios-lock") < calls.index("create -f -")
+    assert "delete configmap release-scenarios-lock" in calls
+    assert not (tmp_path / "cluster" / "lock").exists()
+
+
+def test_a_run_reads_through_a_dropped_connection(tmp_path: Path) -> None:
+    done, _ = _script(tmp_path, "run", "transient", "transient", "failed")
+    assert done.returncode == 1
+    assert done.stderr.count("trying again") == 2
+    assert "failed: job.batch/release-scenarios-test" in done.stderr
+    assert "is gone" not in done.stderr
+    assert not list(tmp_path.glob("release-scenarios.*")), "the error file is left behind"
 
 
 def test_a_run_whose_job_is_gone_ends(tmp_path: Path) -> None:

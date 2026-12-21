@@ -22,12 +22,14 @@ const spent = new Map<string, number>();
  * (the scenarios run one after the other in one worker). Waits for the next step when needed.
  */
 async function freshCode(secret: string): Promise<string> {
-  const step = Math.floor(Date.now() / PERIOD_MS);
-  if (spent.get(secret) === step) {
-    await new Promise((resolve) => setTimeout(resolve, (step + 1) * PERIOD_MS - Date.now() + 500));
+  if (spent.get(secret) === Math.floor(Date.now() / PERIOD_MS)) {
+    const next = (Math.floor(Date.now() / PERIOD_MS) + 1) * PERIOD_MS;
+    await new Promise((resolve) => setTimeout(resolve, next - Date.now() + 500));
   }
-  spent.set(secret, Math.floor(Date.now() / PERIOD_MS));
-  return oneTimeCode(base32Decode(secret));
+  // One moment for both: the step recorded as spent is the step of the code that is sent.
+  const at = Date.now();
+  spent.set(secret, Math.floor(at / PERIOD_MS));
+  return oneTimeCode(base32Decode(secret), 0, at);
 }
 
 /** The portal's side navigation, there once a sign-in is complete. */

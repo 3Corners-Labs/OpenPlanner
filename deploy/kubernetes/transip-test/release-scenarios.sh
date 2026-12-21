@@ -24,10 +24,22 @@ IMAGE="$(sed -n 's/^ *image: \(mcr.microsoft.com\/playwright:[^ ]*\).*/\1/p' "$T
 # top for a pod that waits for a node before it starts.
 DEADLINE="$(sed -n 's/^ *activeDeadlineSeconds: *\([0-9][0-9]*\).*/\1/p' "$TEMPLATE")"
 START_MARGIN=300
+# One `run` at a time: two would book the same services and count the same agenda rows. Creating
+# this ConfigMap is the lock (the API server refuses a second one with AlreadyExists, so two
+# invocations can never both hold it); it is deleted when the invocation that made it ends.
+LOCK="release-scenarios-lock"
+HOLDS_LOCK=""
 # The report pod of this invocation, deleted on exit whatever happens (a global, so the trap
 # still sees it after report() returns).
 REPORT_POD=""
-trap '[ -z "$REPORT_POD" ] || k delete pod "$REPORT_POD" --wait=false >/dev/null 2>&1 || true' EXIT
+# Where `run` keeps kubectl's last error while it waits.
+ERRORS=""
+cleanup() {
+  [ -z "$ERRORS" ] || rm -f "$ERRORS"
+  [ -z "$REPORT_POD" ] || k delete pod "$REPORT_POD" --wait=false >/dev/null 2>&1 || true
+  [ -z "$HOLDS_LOCK" ] || k delete configmap "$LOCK" --wait=false >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
 
 k() { kubectl -n "$NAMESPACE" "$@"; }
 
@@ -40,8 +52,7 @@ latest_job() {
   k get jobs -l "$LABEL" --sort-by=.metadata.creationTimestamp -o name | tail -n 1
 }
 
-# The runs that have not finished: each books on the same services and counts the same agenda
-# rows, so a second one at the same time would make both fail.
+# The runs that have not finished, also those whose invocation ended before its Job did.
 active_jobs() {
   k get jobs -l "$LABEL" -o jsonpath='{range .items[?(@.status.active)]}{.metadata.name}{"\n"}{end}'
 }
@@ -49,6 +60,9 @@ active_jobs() {
 run() {
   local about version commit base run_id manifest job
   k get secret release-scenarios >/dev/null || fail "the Secret release-scenarios is missing (docs/release-scenarios.md)"
+  k create configmap "$LOCK" --from-literal=started="$(date -u +%Y-%m-%dT%H:%M:%SZ)" >/dev/null 2>&1 ||
+    fail "another run holds the lock (configmap $LOCK); wait for it, or delete the configmap if that run was killed"
+  HOLDS_LOCK=1
   [ -z "$(active_jobs)" ] || fail "a run is still going ($(active_jobs | tr '\n' ' ')); wait for it or delete it"
   [[ "$DEADLINE" =~ ^[0-9]+$ ]] || fail "no activeDeadlineSeconds in $TEMPLATE"
   about="$(k exec "deploy/$DEPLOYMENT" -c web -- python -m app.cli version)"
@@ -69,12 +83,21 @@ run() {
   # Follow the log once the pod runs, then read the Job's own verdict. The Job ends itself after
   # activeDeadlineSeconds; a Job that was deleted, or a pod that never got a node, ends the wait
   # at that deadline plus the start margin.
-  local ends=$((SECONDS + DEADLINE + START_MARGIN)) succeeded failed
+  # Only NotFound means the Job is gone; any other error of kubectl (a dropped connection, a
+  # timeout of the API server) is retried until the deadline.
+  local ends=$((SECONDS + DEADLINE + START_MARGIN)) status succeeded failed
+  ERRORS="$(mktemp "${TMPDIR:-/tmp}/release-scenarios.XXXXXX")"
   k wait --for=condition=Ready pod -l "batch.kubernetes.io/job-name=${job#job.batch/}" --timeout="${START_MARGIN}s" >/dev/null || true
   k logs -f "$job" || true
   while ((SECONDS < ends)); do
-    succeeded="$(k get "$job" -o jsonpath='{.status.succeeded}')" || fail "$job is gone"
-    failed="$(k get "$job" -o jsonpath='{.status.failed}')" || fail "$job is gone"
+    if ! status="$(k get "$job" -o jsonpath='{.status.succeeded}/{.status.failed}' 2>"$ERRORS")"; then
+      grep -q NotFound "$ERRORS" && fail "$job is gone"
+      echo "release-scenarios: kubectl could not read $job, trying again: $(head -n 1 "$ERRORS")" >&2
+      sleep 5
+      continue
+    fi
+    succeeded="${status%%/*}"
+    failed="${status#*/}"
     if [ "$succeeded" = "1" ]; then
       echo "passed: $job"
       return 0

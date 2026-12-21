@@ -28,12 +28,12 @@ export function base32Decode(text: string): Buffer {
 
 /**
  * The one-time code of `secret` (RFC 6238: SHA-1, 6 digits, 30 seconds, the realm's policy) for
- * the period `offset` periods from now. A code Keycloak has accepted is spent (RFC 6238 §5.2),
- * so a second login within one period asks for the next one, which the realm's look-ahead window
- * accepts.
+ * the period `offset` periods from `at` (milliseconds since the epoch; default now). A code
+ * Keycloak has accepted is spent (RFC 6238 §5.2), so a second login within one period asks for
+ * the next one, which the realm's look-ahead window accepts.
  */
-export function oneTimeCode(secret: Buffer, offset = 0): string {
-  const counter = Math.floor(Date.now() / 1000 / PERIOD_SECONDS) + offset;
+export function oneTimeCode(secret: Buffer, offset = 0, at = Date.now()): string {
+  const counter = Math.floor(at / 1000 / PERIOD_SECONDS) + offset;
   const message = Buffer.alloc(8);
   message.writeBigUInt64BE(BigInt(counter));
   const digest = createHmac('sha1', secret).update(message).digest();

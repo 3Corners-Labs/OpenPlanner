@@ -56,6 +56,42 @@ def test_the_tracker_goes_and_nothing_else() -> None:
     assert _strip(page) == "<p>a</p><p>b</p>"
 
 
+# The analytics block as Allure Report 3's awesome template writes it (allure 3.34.1,
+# plugin-awesome generators.js), after rendering.
+ALLURE_BLOCK = """    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LNDJ3J7WT0"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-LNDJ3J7WT0', {
+          "report": "awesome",
+          "allureVersion": "3.34.1",
+          "reportUuid": "0b6f7c1e-0000-4000-8000-000000000000",
+          "single_file": "false"
+        });
+    </script>
+"""
+
+
+def test_the_module_loads_and_strips_allures_own_block(tmp_path: Path) -> None:
+    site = tmp_path / "site"
+    site.mkdir()
+    page = site / "index.html"
+    head = '<html><body><div id="app"></div>\n'
+    tail = '    <script src="app-6c1d.js"></script>\n</body></html>'
+    page.write_text(head + ALLURE_BLOCK + tail)
+    script = (
+        f"import {{ stripTrackers }} from {json.dumps(SCRUB.as_uri())};"
+        f"stripTrackers({json.dumps(str(site))});"
+    )
+    done = node("--input-type=module", "-e", script)
+    assert done.returncode == 0, done.stderr
+    assert "googletagmanager" not in page.read_text()
+    assert "gtag(" not in page.read_text()
+    assert page.read_text().startswith(head)
+    assert page.read_text().endswith(tail)
+
+
 def test_the_tracker_pattern_never_runs_past_its_script() -> None:
     page = f"{LOADER}<script>other()</script><main>keep</main><script>gtag('config', 1)</script>"
     assert _strip(page) == page

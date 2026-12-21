@@ -67,7 +67,7 @@ test(
     });
 
     await test.step('Geen CSP-melding en geen verzoek naar buiten', async () => {
-      await evidence.note('csp-en-verzoeken', { violations: violations(), external: external() });
+      await evidence.note('csp-en-verzoeken', { violations: await violations(), external: external() });
       expect(external(), 'requests to another origin').toEqual([]);
     });
 
@@ -76,7 +76,7 @@ test(
       await until('the trial call page', () => /\/test$/.test(new URL(page.url()).pathname));
       await waitH1(page, T.trialTitle);
       await evidence.shot(page, 'terug-op-proefgesprekpagina');
-      expect(violations(), 'CSP violations on any page of the scenario').toEqual([]);
+      expect(await violations(), 'CSP violations on any page of the scenario').toEqual([]);
     });
 
     await tidyUp(page, mailbox, confirmation, evidence);
