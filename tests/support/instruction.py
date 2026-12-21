@@ -23,9 +23,9 @@ async def store_instruction(
     async with SqlUnitOfWork(engine).locked() as tx:
         demo = await tx.get_organisation("demo")
         assert demo is not None
+        files = parts or demo_instruction_files(locale)
         for kind in kinds:
-            data = (parts or demo_instruction_files(locale))[kind]
             await tx.save_instruction_file(
-                demo.id, InstructionFile.from_upload(locale, kind, data, 1_000_000)
+                demo.id, InstructionFile.from_upload(locale, kind, files[kind], 1_000_000)
             )
     await engine.dispose()
