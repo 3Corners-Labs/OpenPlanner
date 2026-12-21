@@ -38,7 +38,7 @@ from app.domain.entitlements import Directory, parse_entitlements
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.form_fields import normalise_email
 from app.domain.login_domains import accounts_carrying, domain_of, on_suffix
-from app.domain.ports import Clock, StaffDirectory, Transaction, UnitOfWork
+from app.domain.ports import Clock, StaffDirectory, UnitOfWork
 from app.domain.staff_directory import (
     AddressChange,
     DirectoryError,
@@ -441,11 +441,13 @@ class StaffDirectoryService:
                 return False
             if stale is not None:
                 await tx.save_staff(replace(stale, email=None, email_at=None))
-            await self._record(
+            await record_change(
                 tx,
+                self._clock.now(),
                 principal,
                 Permission.STAFF_MANAGE,
-                person.grants,
+                _organisation_of(person.grants),
+                None,
                 _about(_EMAIL_CHANGED, person),
             )
         return True
@@ -560,20 +562,9 @@ class StaffDirectoryService:
     ) -> None:
         """Audit a change with role names and places; the organisation when there is one."""
         async with self._uow.locked() as tx:
-            await self._record(tx, principal, permission, grants, detail)
-
-    async def _record(
-        self,
-        tx: Transaction,
-        principal: Principal,
-        permission: Permission,
-        grants: Collection[Grant],
-        detail: str,
-    ) -> None:
-        """Write the audit event of a change in the caller's transaction."""
-        await record_change(
-            tx, self._clock.now(), principal, permission, _organisation_of(grants), None, detail
-        )
+            await record_change(
+                tx, self._clock.now(), principal, permission, _organisation_of(grants), None, detail
+            )
 
 
 def _about(detail: str, person: ManagedPerson) -> str:
