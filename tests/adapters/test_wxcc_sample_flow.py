@@ -201,3 +201,20 @@ def test_the_api_document_holds_the_same_graph_in_the_flow_api_s_format() -> Non
     assert "GlobalErrorHandling" in {node["name"] for node in handlers}
     assert {node["activityType"] for node in handlers} == {"event"}
     assert all(r.ok for r in _checks(document))
+
+
+def test_a_conversation_flow_of_one_service_starts_with_that_services_routing_value() -> None:
+    # A variable that stays empty would end the conversation before anybody sees it.
+    flow = sample_flow("x", ROUTES[:1], None, kind=TaskKind.CONVERSATION)
+    _, edges = _graph(flow)
+
+    assert flow["variables"][0]["value"] == ROUTES[0].value
+    # Another service's value finds no branch, and so never this service's staff.
+    assert {edges[("CaseGroup", way)] for way in ("default", "error")} == {"EndFlow"}
+
+
+@pytest.mark.parametrize(
+    ("routes", "kind"), [(ROUTES, TaskKind.CONVERSATION), (ROUTES[:1], TaskKind.FORM)]
+)
+def test_no_other_flow_guesses_a_routing_value(routes: list[Route], kind: TaskKind) -> None:
+    assert sample_flow("x", routes, None, kind=kind)["variables"][0]["value"] == ""

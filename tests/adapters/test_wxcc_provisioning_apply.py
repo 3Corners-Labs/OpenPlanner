@@ -182,6 +182,8 @@ async def test_apply_makes_the_whole_chain_with_its_references() -> None:
     assert {q["destination"] for q in queued} == {balie["id"]}
     chat_activities = {node["name"] for node in chat_doc["nodes"]}
     assert "ScreenPopMeeting" not in chat_activities
+    # The one conversation service is where a task without a routing value goes.
+    assert [variable["value"] for variable in chat_doc["variables"]] == ["inloop"]
     workitem = only(made, "entry-point", name="DEMO_openplanner_workitem")
     assert (workitem["channelAssetId"], workitem["channelId"], workitem["flowId"]) == (
         form["id"],
