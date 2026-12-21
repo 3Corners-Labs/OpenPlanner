@@ -18,6 +18,7 @@ from app.domain.configuration_plan import Plan, plan_document
 from app.domain.configuration_schema import Anchor, Collection, Format, Kind, Shape, text
 from app.domain.configuration_tree import Entity
 from app.domain.configuration_values import Sealed, Secret, Value
+from tests.support.catalogue import installation_context
 from tests.support.configuration import allow, entity, parse
 
 
@@ -92,6 +93,6 @@ def plan_opened(
         current,
         usage=usage or Usage(),
         may_change=may_change,
-        context=context or RuleContext(),
+        context=context or installation_context(),
         settings_version=1,
     )

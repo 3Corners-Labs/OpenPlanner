@@ -10,11 +10,13 @@ calendar still in use) are in ``INTEGRITY``.
 """
 
 from collections.abc import Iterator, Mapping
+from dataclasses import replace
 from datetime import date
 
 from app.domain.authorization import Permission
 from app.domain.configuration_changes import (
     Change,
+    ChangeAction,
     IntegrityRule,
     Refusal,
     Resolution,
@@ -22,6 +24,7 @@ from app.domain.configuration_changes import (
 )
 from app.domain.configuration_checks import (
     combination_refusal,
+    int_setting,
     setting_entry_check,
     strings_of,
     text_of,
@@ -43,14 +46,18 @@ from app.domain.configuration_v1_names import (
     HOLIDAY_CALENDAR_KIND,
     HOLIDAY_KIND,
     LOG_DESTINATION_KIND,
+    ORGANISATION_KIND,
     PLATFORM_KIND,
+    PLATFORM_LANGUAGE_KIND,
     PLATFORM_SECRET_KIND,
     PLATFORM_SETTING_KIND,
+    PLATFORM_TEXT_KIND,
     PROVIDER_DOMAIN_KIND,
     ROLE_KIND,
 )
 from app.domain.configuration_values import Json, Secret, Value
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.languages import MAX_AUTONYM_LENGTH, MAX_CODE_LENGTH, clean_autonym, clean_code
 from app.domain.log_destinations import (
     DEFAULT_CATEGORIES,
     LEVELS,
@@ -63,12 +70,15 @@ from app.domain.log_destinations import (
 )
 from app.domain.log_events import LogCategory
 from app.domain.login_domains import overlaps
+from app.domain.message_texts import MAX_BODY_LENGTH, clean_global_text
 from app.domain.roles import RoleDraft
 from app.domain.scheduling import check_name, check_name_and_slug
 from app.domain.settings_registry import BY_KEY, REGISTRY, SettingClass, SettingSpec
 from app.domain.settings_service import LOGIN_SUFFIX, editable, parse
 
 PLATFORM_MANAGE = Permission.SETTINGS_PLATFORM_MANAGE
+SHIPPED_LOCALES = frozenset({"nl", "en"})
+"""The languages with a catalogue of their own: always served, never a ``languages`` row."""
 WEBEX_SERVICE_APP = "webex_service_app"
 """The sealed tokens of the Webex Service App, written by the Webex adapter (ADR 0007)."""
 
@@ -229,6 +239,38 @@ def _check_holiday(
     return merged
 
 
+def _check_language(
+    merged: Mapping[str, Value], current: Mapping[str, Value] | None, context: RuleContext
+) -> Mapping[str, Value]:
+    """Check a language as the Texts screen adds it: a code the platform has data for.
+
+    The code is held to the shape of a locale code and to be written as the portal stores it;
+    a shipped language is no row; the name is one plain line.
+    """
+    code = text_of(merged, "code")
+    if clean_code(code) != code or code in SHIPPED_LOCALES:
+        raise DomainError(ErrorCode.INVALID_CONFIGURATION, "code")
+    if context.language_name(code) is None:
+        raise DomainError(ErrorCode.INVALID_CONFIGURATION, "code")
+    return {**merged, "autonym": clean_autonym(text_of(merged, "autonym"))}
+
+
+def _check_platform_text(
+    merged: Mapping[str, Value], current: Mapping[str, Value] | None, context: RuleContext
+) -> Mapping[str, Value]:
+    """Check a platform text as the Texts screen saves it, against the shipped Dutch text.
+
+    The key must be one of the catalogue and the text keeps exactly the Dutch text's
+    placeholders. The language is checked with the rules across objects, because the document
+    may add it.
+    """
+    key = text_of(merged, "key")
+    source = context.source_texts.get(key)
+    if source is None:
+        raise DomainError(ErrorCode.INVALID_CONFIGURATION, "key")
+    return {**merged, "text": clean_global_text(key, text_of(merged, "text"), source)}
+
+
 PLATFORM_SETTING = Kind(
     PLATFORM_SETTING_KIND,
     key=("key",),
@@ -323,6 +365,32 @@ HOLIDAY_CALENDAR = Kind(
     check=_check_calendar,
     description="A reusable set of closed days.",
 )
+PLATFORM_LANGUAGE = Kind(
+    PLATFORM_LANGUAGE_KIND,
+    key=("code",),
+    permission=Permission.TEXTS_GLOBAL_MANAGE,
+    tables=frozenset({"languages"}),
+    fields=(
+        text("code", required=True, max_length=MAX_CODE_LENGTH),
+        text("autonym", required=True, max_length=MAX_AUTONYM_LENGTH),
+        boolean("enabled", default=False),
+    ),
+    check=_check_language,
+    description="A language beyond the shipped Dutch and English, named in itself.",
+)
+PLATFORM_TEXT = Kind(
+    PLATFORM_TEXT_KIND,
+    key=("locale", "key"),
+    permission=Permission.TEXTS_GLOBAL_MANAGE,
+    tables=frozenset({"global_texts"}),
+    fields=(
+        text("locale", required=True, max_length=MAX_CODE_LENGTH),
+        text("key", required=True, max_length=128),
+        text("text", required=True, max_length=MAX_BODY_LENGTH),
+    ),
+    check=_check_platform_text,
+    description="The platform's own text of one catalogue key in one language.",
+)
 PLATFORM = Kind(
     PLATFORM_KIND,
     permission=PLATFORM_MANAGE,
@@ -335,6 +403,8 @@ PLATFORM = Kind(
         Collection("log_destinations", LOG_DESTINATION, Shape.ENTITIES),
         Collection("roles", ROLE, Shape.ENTITIES),
         Collection("holiday_calendars", HOLIDAY_CALENDAR, Shape.ENTITIES),
+        Collection("languages", PLATFORM_LANGUAGE, Shape.ENTITIES),
+        Collection("texts", PLATFORM_TEXT, Shape.MAP),
     ),
     derived=frozenset({"settings_version.version"}),
     description="What the superuser configures for the whole installation.",
@@ -395,11 +465,78 @@ def _claims(root: Entity) -> Iterator[tuple[tuple[str, ...], Entity]]:
     return walk(root, PROVIDER_DOMAIN_KIND)
 
 
+def _languages(resolution: Resolution) -> dict[str, bool]:
+    """Return the languages the platform would have, by code, with whether each is switched on."""
+    return {
+        entity.key[0]: entity.fields.get("enabled") is True
+        for _, entity in walk(resolution.resulting, PLATFORM_LANGUAGE_KIND)
+    }
+
+
+def _text_languages(resolution: Resolution) -> Iterator[Refusal]:
+    """Refuse a text in a language that is neither served nor added: the document may add it."""
+    known = {*SHIPPED_LOCALES, *_languages(resolution)}
+    for change in resolution.changes:
+        if change.kind == PLATFORM_TEXT_KIND and change.key[0] not in known:
+            yield Refusal(change.path, ErrorCode.INVALID_CONFIGURATION, "locale")
+
+
+def _language_limit(resolution: Resolution) -> Iterator[Refusal]:
+    """Refuse a document that adds a language past ``languages_max``, as the portal does."""
+    adds = any(
+        c.kind == PLATFORM_LANGUAGE_KIND and c.action is ChangeAction.CREATE
+        for c in resolution.changes
+    )
+    if adds and len(_languages(resolution)) > int_setting(resolution.context, "languages_max"):
+        yield Refusal("platform.languages", ErrorCode.INVALID_CONFIGURATION, "limit")
+
+
+def _language_in_use(resolution: Resolution) -> Iterator[Refusal]:
+    """Refuse to switch off or remove a language an organisation has as its default.
+
+    A language that is off already, and only renamed, is left alone: the rule is about taking
+    a served language away from an organisation, as the portal's switch and delete are.
+    """
+    before = _languages(replace(resolution, resulting=resolution.current))
+    wanted = _languages(resolution)
+    defaults = {
+        entity.fields.get("default_locale")
+        for _, entity in walk(resolution.resulting, ORGANISATION_KIND)
+    }
+    removed = {c.key[0] for c in resolution.deletions if c.kind == PLATFORM_LANGUAGE_KIND}
+    for change in (*resolution.changes, *resolution.deletions):
+        if change.kind != PLATFORM_LANGUAGE_KIND or change.key[0] not in defaults:
+            continue
+        code = change.key[0]
+        if code in removed or (before.get(code, False) and not wanted.get(code, False)):
+            yield Refusal(change.path, ErrorCode.INVALID_CONFIGURATION, "in_use")
+
+
+def _language_removal(resolution: Resolution) -> Iterator[Refusal]:
+    """Refuse to remove a language that is still switched on, as the portal's delete does.
+
+    Removal takes the language's texts along; a served language is switched off in one apply and
+    removed in the next, so no visitor loses a language the same moment its texts vanish.
+    """
+    served = {
+        entity.key[0]
+        for _, entity in walk(resolution.current, PLATFORM_LANGUAGE_KIND)
+        if entity.fields.get("enabled") is True
+    }
+    for change in resolution.deletions:
+        if change.kind == PLATFORM_LANGUAGE_KIND and change.key[0] in served:
+            yield Refusal(change.path, ErrorCode.INVALID_CONFIGURATION, "enabled")
+
+
 def _integrity(resolution: Resolution) -> Iterator[Refusal]:
     """Run every rule across the platform's objects."""
     yield from _locked(resolution)
     yield from _combination(resolution)
     yield from _login_suffix(resolution)
+    yield from _text_languages(resolution)
+    yield from _language_limit(resolution)
+    yield from _language_in_use(resolution)
+    yield from _language_removal(resolution)
 
 
 INTEGRITY: tuple[IntegrityRule, ...] = (_integrity, *CALENDAR_INTEGRITY)

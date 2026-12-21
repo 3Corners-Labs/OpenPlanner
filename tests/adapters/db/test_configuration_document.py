@@ -29,6 +29,7 @@ from app.domain.configuration_plan import Plan, plan_document
 from app.domain.configuration_v1 import FORMATS, V1
 from app.domain.errors import DomainError, ErrorCode
 from tests.fakes.clock import FixedClock
+from tests.support.catalogue import installation_context
 from tests.support.config_seed import give_default_flows, seed
 from tests.support.configuration import allow
 from tests.support.configuration_parts import opened
@@ -53,7 +54,7 @@ def service(
         PassphraseSealing(),
         installation="test",
         app_version="0.0.0",
-        context=lambda: RuleContext(),
+        context=lambda: installation_context(),
         locked=lambda: frozenset(),
         max_bytes=lambda: 8 * 1024 * 1024,
         max_changes=lambda: limits.get("changes", 500),
@@ -109,6 +110,9 @@ async def test_an_exported_installation_applies_to_an_empty_one_and_exports_the_
     plain_a = await service(source, box_a).export(HOST, Scope(), None, secrets=False)
     plain_b = await service(target, box_b).export(HOST, Scope(), None, secrets=False)
     assert body(plain_a) == body(plain_b)
+    platform = body(plain_b)["platform"]
+    assert platform["languages"] == [{"code": "de", "autonym": "Deutsch", "enabled": False}]  # type: ignore[index]
+    assert platform["texts"] == {"de": {"booking.flow.label": "Ablauf"}}  # type: ignore[index]
     async with AsyncSession(target) as session:
         clients = await read_api_clients(session, box_b)
     assert [c.key for c in clients] == [("opc_" + "a" * 20,)]
