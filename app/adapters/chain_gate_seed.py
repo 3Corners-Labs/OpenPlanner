@@ -40,7 +40,11 @@ HEARTBEAT_AHEAD = timedelta(days=30)
 
 
 async def seed_chain_gate(engine: AsyncEngine, settings: Settings, now: datetime) -> list[str]:
-    """Create the three groups and their state; return their page paths, in the order above."""
+    """Create the three groups and their state; return their page paths, in the order above.
+
+    Without a settings key no connection can be sealed: the working group then stays closed
+    (no provider), and the seed says nothing more about it.
+    """
     for slug, name, host in (
         (NO_HOST_SLUG, "Keten: zonder host", None),
         (FAILED_SLUG, "Keten: controle mislukt", GATE_HOST),
@@ -53,6 +57,16 @@ async def seed_chain_gate(engine: AsyncEngine, settings: Settings, now: datetime
     async with uow.locked() as tx:
         failed = await seeded_group(tx, FAILED_SLUG)
         working = await seeded_group(tx, WORKING_SLUG)
+    # The provider first: a failure here leaves groups without a check, which no page treats as
+    # a working chain, and a rerun finishes the seed (every step skips what exists).
+    connections = webex_connections(engine, settings)
+    if connections is not None:
+        await connections.save(
+            working.organisation_id,
+            WebexConnectionChange(DUMMY_APP, None, "e2e-client-secret", "e2e-refresh-token"),
+            now,
+        )
+    async with uow.locked() as tx:
         for group, finding in (
             (failed, Finding(CheckArea.WEBEX, "webex.host.not_found", CheckStatus.FAIL)),
             (working, Finding(CheckArea.WEBEX, "webex.host.ok", CheckStatus.OK)),
@@ -62,11 +76,4 @@ async def seed_chain_gate(engine: AsyncEngine, settings: Settings, now: datetime
             await tx.save_worker_heartbeat(
                 WorkerHeartbeat(now + HEARTBEAT_AHEAD, settings.app_version, ("create_video_room",))
             )
-    connections = webex_connections(engine, settings)
-    if connections is not None:
-        await connections.save(
-            working.organisation_id,
-            WebexConnectionChange(DUMMY_APP, None, "e2e-client-secret", "e2e-refresh-token"),
-            now,
-        )
     return [f"/g/{slug}" for slug in (NO_HOST_SLUG, FAILED_SLUG, WORKING_SLUG)]
