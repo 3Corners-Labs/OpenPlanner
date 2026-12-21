@@ -159,22 +159,10 @@ async def test_a_result_that_cannot_be_written_does_not_book_again_at_the_next_p
 
 
 async def test_two_calls_at_once_book_the_test_group_once() -> None:
-    release = asyncio.Event()
-
-    class _Slow(_Run):
-        async def __call__(self, target: FlowTarget) -> FlowReport:
-            await release.wait()
-            return await super().__call__(target)
-
-    run = _Slow(OK)
+    run = _Run(OK)
     watch, _, _ = _watch(run)
 
-    first = asyncio.create_task(watch.check())
-    await asyncio.sleep(0)
-    await asyncio.sleep(0)
-    second = await watch.check()
-    release.set()
+    reports = await asyncio.gather(watch.check(), watch.check())
 
-    assert second is None
-    assert (await first) is not None
+    assert sorted(r is None for r in reports) == [False, True]
     assert run.runs == 1

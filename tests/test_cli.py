@@ -680,10 +680,15 @@ def test_flow_check_prints_one_line_of_codes_and_fails_with_the_step(
     assert capsys.readouterr().out == "failed book video_unavailable after=slot\n"
 
 
-def test_flow_check_keeps_the_browser_join_expectation_of_its_setting(
-    settings: Settings, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(("flag", "expected"), [([], False), (["--expect-launch-app"], True)])
+def test_flow_check_expects_the_browser_join_only_when_asked(
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    flag: list[str],
+    expected: bool,
 ) -> None:
-    from app.domain.flow_check import FlowReport, FlowTarget
+    from app.domain.flow_check import FlowReport
 
     settings = settings.model_copy(
         update={
@@ -700,12 +705,8 @@ def test_flow_check_keeps_the_browser_join_expectation_of_its_setting(
         return FlowReport()
 
     monkeypatch.setattr("app.cli_flow_check.run_flow", run)
-    monkeypatch.setattr(
-        "app.cli_flow_check.flow_target",
-        lambda s: FlowTarget("https://x.example", "acme-test", "a@example.org", "http://m", True),
-    )
 
-    main(["flow-check"])
+    main(["flow-check", *flag])
     capsys.readouterr()
 
-    assert seen == [True]
+    assert seen == [expected]
