@@ -88,9 +88,6 @@ class Topic(StrEnum):
     CONTACT_CENTER = "contact_center"
 
 
-PLATFORM_VIEW = Permission.SETTINGS_PLATFORM_VIEW
-"""Permission to see *System status* and *Advanced settings* (superuser, auditor; §5)."""
-
 PLATFORM_MANAGE = Permission.SETTINGS_PLATFORM_MANAGE
 """Permission to change a class C setting (superuser only)."""
 
@@ -99,12 +96,6 @@ LOGIN_MANAGE = Permission.SETTINGS_LOGIN_MANAGE
 
 ORGANISATION_MANAGE = Permission.SETTINGS_ORGANISATION_MANAGE
 """Permission to change a class D setting (org admin for their own organisation, superuser)."""
-
-ADVANCED_SETTINGS_TOPIC = "advanced-settings"
-"""Manual topic (ADR 0033) of the *Advanced settings* screen."""
-
-ORGANISATION_SETTINGS_TOPIC = "organisation-settings"
-"""Manual topic of the organisation settings screen."""
 
 CLOCK_STYLES = ("24h", "12h", "locale")
 """Values of ``TIME_FORMAT``; a test checks them against ``app.i18n.dates.ClockStyle``."""
@@ -211,13 +202,6 @@ class SettingSpec:
     def hint_key(self) -> str:
         """The i18n key of the hint under the field."""
         return f"settings.field.{self.key}.hint"
-
-    @property
-    def manual_topic(self) -> str | None:
-        """The manual topic behind the field's (i), for settings shown in the portal."""
-        if self.class_ is SettingClass.ORGANISATION:
-            return ORGANISATION_SETTINGS_TOPIC
-        return ADVANCED_SETTINGS_TOPIC if self.in_portal else None
 
 
 def parse_rate(value: str) -> tuple[int, str] | None:

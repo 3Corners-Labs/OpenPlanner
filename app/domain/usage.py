@@ -402,19 +402,6 @@ def duration_bucket(seconds: int, *, signed: bool = False) -> int:
     return bisect_right(BUCKET_BOUNDS_SECONDS, seconds)
 
 
-def bucket_label(code: int) -> str:
-    """Return the label of a bucket code; a mirrored one reads ``-(1-5 min)``.
-
-    Raises:
-        ValueError: If ``code`` is outside -10 to 9.
-    """
-    if 0 <= code < len(BUCKET_LABELS):
-        return BUCKET_LABELS[code]
-    if -len(BUCKET_LABELS) <= code < 0:
-        return f"-({BUCKET_LABELS[-code - 1]})"
-    raise ValueError("bucket code out of range")
-
-
 @dataclass(frozen=True)
 class Metric:
     """One metric of the catalogue: the contract of the screens, the CSV and the API.

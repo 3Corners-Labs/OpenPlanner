@@ -214,11 +214,6 @@ class FlowPage:
         """Whether ``items`` judge the draft (there is one), else the published revision."""
         return self.flow.draft is not None
 
-    @property
-    def activation_revision(self) -> int | None:
-        """The number of the revision activation is judged on, ``None`` before the first."""
-        return self.flow.current.revision if self.flow.current else None
-
 
 @dataclass(frozen=True)
 class SubjectSkillsPage:

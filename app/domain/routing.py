@@ -216,11 +216,6 @@ class GroupRouting:
                 raise _invalid("mapping")
 
     @property
-    def asks_subject(self) -> bool:
-        """Whether the form asks the participant for a subject."""
-        return bool(self.subjects)
-
-    @property
     def sources(self) -> tuple[str, ...]:
         """The sources that can be mapped: the subjects (if any) and the attributes."""
         head = (SUBJECT_SOURCE,) if self.subjects else ()

@@ -4552,12 +4552,6 @@ msgstr "Van → naar"
 msgid "admin.updates.none"
 msgstr "Nog geen updates aangevraagd."
 
-msgid "admin.updates.action.update"
-msgstr "Bijwerken"
-
-msgid "admin.updates.action.restore"
-msgstr "Terugzetten"
-
 msgid "admin.updates.status.requested"
 msgstr "Aangevraagd"
 

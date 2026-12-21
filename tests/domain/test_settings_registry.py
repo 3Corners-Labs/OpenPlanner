@@ -51,7 +51,6 @@ def test_only_portal_settings_are_lockable_and_live() -> None:
         portal = spec.class_ in (SettingClass.PLATFORM, SettingClass.ORGANISATION)
         assert spec.lockable is portal
         assert (spec.apply is Apply.LIVE) is portal
-        assert (spec.manual_topic is not None) is portal
 
 
 def test_kill_switches_and_keys_never_reach_the_portal() -> None:
