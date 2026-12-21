@@ -38,6 +38,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.adapters.crypto import SecretBox
+from app.adapters.db import tenant_lock  # noqa: F401 - installs the second lock (ADR 0138)
 from app.adapters.db.admin_sessions import AdminSessionQueries
 from app.adapters.db.alert_targets import AlertTargetQueries
 from app.adapters.db.api_clients import ApiClientQueries
@@ -2058,13 +2059,16 @@ class SqlTransaction(
         )
         return [_booking(*found) for found in result.all()]
 
-    async def get_booking(self, booking_id: int) -> Booking | None:
-        """Return the booking with ``booking_id``."""
-        result = await self._session.execute(
+    async def get_booking(self, booking_id: int, *, group_id: int | None = None) -> Booking | None:
+        """Return the booking with ``booking_id``; with ``group_id`` only if it is that group's."""
+        query = (
             select(BookingRow, SlotRow)
             .join(SlotRow, SlotRow.id == BookingRow.slot_id)
             .where(BookingRow.id == booking_id)
         )
+        if group_id is not None:
+            query = query.where(BookingRow.group_id == group_id)
+        result = await self._session.execute(query)
         found = result.one_or_none()
         return _booking(*found) if found else None
 

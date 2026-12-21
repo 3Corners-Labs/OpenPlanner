@@ -28,9 +28,11 @@ async function play(page: Page, name: string, done: RegExp): Promise<void> {
   await expect(page.getByRole('status')).toHaveText(done);
 }
 
-/** The timeline entries that say `label`. */
+/** The timeline entries that say `label`; the merged journey above it lists them again. */
 function timeline(page: Page, label: string): Locator {
-  return page.locator('.timeline li').filter({ hasText: label });
+  return page
+    .locator('section[aria-labelledby="timeline-heading"] .timeline li')
+    .filter({ hasText: label });
 }
 
 /** The value of the fact `term` (Deelnemers, Medewerker binnen) on the admin booking page. */

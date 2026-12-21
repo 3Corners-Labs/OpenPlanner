@@ -1,0 +1,4 @@
+[[note]]
+kind = "security"
+nl = "Naast de rechtencontrole controleert een tweede slot in de database elke rij die een verzoek of taak leest of schrijft tegen de organisatie waarvoor het werkt. Een rij van een andere organisatie wordt geweigerd: de pagina antwoordt met niet gevonden en de superuser ziet de beveiligingsgebeurtenis Grens tussen organisaties bewaakt."
+en = "Next to the permission check, a second lock in the database checks every row a request or job reads or writes against the organisation it works for. A row of another organisation is refused: the page answers not found, and the superuser sees the security event Organisation boundary enforced."

@@ -47,16 +47,22 @@ from tests.support.admin_site import (
 from tests.support.domain import ADA, FRIDAY_0900, TEST_TOKEN_KEY, book_confirmed
 
 
-async def _book(site: Site, slug: str, contact: ContactInput = ADA) -> int:
-    uow = site_uow(site)
+async def _book_quietly(site: Site, slug: str, contact: ContactInput = ADA) -> int:
+    """Book a slot and record nothing about its call."""
     receipt = await book_confirmed(
-        BookingService(uow, site.clock, TEST_TOKEN_KEY, treatment_buffer=0),
+        BookingService(site_uow(site), site.clock, TEST_TOKEN_KEY, treatment_buffer=0),
         group_slug=slug,
         start=FRIDAY_0900,
         contact=contact,
         locale="nl",
     )
-    booking_id = receipt.booking.id or 0
+    return receipt.booking.id or 0
+
+
+async def _book(site: Site, slug: str, contact: ContactInput = ADA) -> int:
+    """Book a slot whose meeting was made and whose task then failed."""
+    uow = site_uow(site)
+    booking_id = await _book_quietly(site, slug, contact)
     integration = IntegrationService(uow, site.clock, AdminService(uow, site.clock))
     await integration.record(booking_id, EventKind.MEETING_CREATED)
     await integration.record(booking_id, EventKind.TASK_CREATED)
@@ -138,6 +144,67 @@ async def test_an_entry_into_the_trial_call_takes_the_flag_away(site: Site) -> N
     text = (await site.client.get(f"/admin/groups/demo/bookings/{booking_id}")).text
 
     assert "niemand kwam binnen" not in text
+
+
+async def test_the_journey_merges_events_jobs_and_requests(site: Site) -> None:
+    """ADR 0076 step 3: one chronological list, a problem marked in words, not colour alone."""
+    booking_id = await _book(site, "demo")
+    await _record(site, booking_id, EventKind.MEETING_FAILED, "rejected_400")
+    await site.login_as(GROUP_ADMIN)
+
+    text = (await site.client.get(f"/admin/groups/demo/bookings/{booking_id}")).text
+    journey = text.split('id="journey"')[1].split("</section>")[0]
+
+    assert "Alle stappen" in text
+    assert "Probleem" in journey
+    assert "Alleen problemen" in journey
+
+
+async def test_problems_only_hides_what_went_well(site: Site) -> None:
+    booking_id = await _book(site, "demo")
+    await _record(site, booking_id, EventKind.MEETING_FAILED, "rejected_400")
+    await _record(site, booking_id, EventKind.JOIN_PAGE_OPENED)
+    await site.login_as(GROUP_ADMIN)
+    url = f"/admin/groups/demo/bookings/{booking_id}"
+
+    everything = (await site.client.get(url)).text.split('id="journey"')[1].split("</section>")[0]
+    problems = (
+        (await site.client.get(url, params={"journey": "problems"}))
+        .text.split('id="journey"')[1]
+        .split("</section>")[0]
+    )
+
+    assert "rejected_400" in problems
+    assert "Deelnemer opende de deelnamepagina" not in problems
+    assert "Deelnemer opende de deelnamepagina" in everything
+
+
+async def test_problems_only_says_so_when_nothing_went_wrong(site: Site) -> None:
+    booking_id = await _book_quietly(site, "demo")
+    await site.login_as(GROUP_ADMIN)
+
+    text = (
+        await site.client.get(
+            f"/admin/groups/demo/bookings/{booking_id}", params={"journey": "problems"}
+        )
+    ).text
+
+    assert "Geen problemen in het verloop" in text
+
+
+async def test_the_journey_shows_the_unanswered_trial_link_as_a_problem(site: Site) -> None:
+    booking_id = await _book(site, "demo")
+    await _record(site, booking_id, EventKind.TRIAL_JOINED, "browser")
+    site.clock.advance(timedelta(minutes=4))
+    await site.login_as(GROUP_ADMIN)
+
+    text = (
+        await site.client.get(
+            f"/admin/groups/demo/bookings/{booking_id}", params={"journey": "problems"}
+        )
+    ).text
+
+    assert "Niemand kwam binnen in het proefgesprek" in text.split('id="journey"')[1]
 
 
 async def test_the_booking_links_back_to_its_day_in_the_agenda(site: Site) -> None:

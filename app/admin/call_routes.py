@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, tzinfo
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from starlette.responses import HTMLResponse, Response
 
 from app.adapters.live_settings import LiveSettings
@@ -48,12 +48,13 @@ from app.domain.calls import (
     CallStatus,
     EventKind,
     not_picked_up,
-    trial_nobody_entered,
+    trial_unanswered_click,
 )
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.form_fields import Purpose, labelled_answers
 from app.domain.integration import IntegrationService
 from app.domain.job_plan import OPEN_STATUSES, RETRYABLE_JOBS, JobStatus, JobSummary, JobType
+from app.domain.journey import JourneyStep, journey, problems_only
 from app.domain.participant_contact import ParticipantContactService
 from app.domain.ports import Clock
 from app.domain.request_log import request_fields
@@ -66,6 +67,7 @@ from app.web.call_labels import (
     EVENT_LABELS,
     JOB_LABELS,
     JOB_STATUS_LABELS,
+    JOURNEY_SOURCE_LABELS,
     KIND_LABELS,
     TASK_STATE_LABELS,
     failure_hint,
@@ -261,18 +263,24 @@ def _job_views(
     return rows
 
 
+def _request_status(fields: dict[str, str]) -> str:
+    """Return the HTTP status of a logged request, or an empty string when it never got one."""
+    status = fields.get("status", "")
+    return "" if status == "0" else status
+
+
 def _request_views(request: Request, locale: Locale, events: list[AuditEvent]) -> list[RequestView]:
     """Turn the booking's request events into rows, oldest first."""
     rows = []
     for event in events:
         fields = request_fields(event.detail)
-        status = fields.get("status", "")
+        status = _request_status(fields)
         rows.append(
             RequestView(
                 admin_moment(request, locale, event.at),
                 fields.get("method", ""),
                 fields.get("path", ""),
-                "–" if status in ("", "0") else status,
+                status or "–",
                 "success" if event.outcome is Outcome.SUCCESS else "danger",
                 event.reason,
                 fields.get("tracking", ""),
@@ -295,16 +303,82 @@ def participant_contacts(request: Request) -> ParticipantContactService:
     return service
 
 
-def _trial_nobody_entered(request: Request, group: Group, events: list[BookingEvent]) -> bool:
-    """Return whether the trial link was followed and nobody entered (ADR 0076 step 2).
+def _trial_wait(request: Request, group: Group) -> timedelta:
+    """Return how long the group's organisation waits for an entry into the trial call.
 
-    The period is the group's organisation's ``trial_entry_wait_minutes`` (class D), read
-    without changing the settings or the time format the request follows.
+    The period is ``trial_entry_wait_minutes`` (class D, ADR 0076 step 2), read without changing
+    the settings or the time format the request follows.
     """
-    clock: Clock = request.app.state.clock
     live: LiveSettings = request.app.state.live_settings
-    wait = timedelta(minutes=live.for_organisation(group.organisation_id).trial_entry_wait_minutes)
-    return trial_nobody_entered(events, clock.now(), wait)
+    return timedelta(minutes=live.for_organisation(group.organisation_id).trial_entry_wait_minutes)
+
+
+PROBLEMS_ONLY = "problems"
+"""The value of ``?journey=`` that keeps only the steps that went wrong (ADR 0076 step 3)."""
+
+
+@dataclass(frozen=True)
+class JourneyRow:
+    """One step of the merged journey (ADR 0076 step 3), already translated.
+
+    ``problem`` marks a step that went wrong; the page says so in words, not only in colour.
+    ``hint`` and ``message`` are those of the timeline event, so a failure explains itself here.
+    """
+
+    time: str
+    source: str
+    text: str
+    detail: str
+    hint: str
+    message: str
+    problem: bool
+
+
+def _event_view(event: BookingEvent, tz: tzinfo, code: str, _: BoundGettext) -> EventView:
+    """Turn one call event into its timeline entry, in the group's time zone."""
+    return EventView(
+        _moment(event.at, tz, code),
+        _(EVENT_LABELS[event.kind]),
+        event.detail,
+        _(hint)
+        if (hint := failure_hint(event.kind, event.detail, explained=bool(event.message)))
+        else "",
+        _("admin.booking.provider_message", message=event.message) if event.message else "",
+        event.version,
+    )
+
+
+def _moment(at: datetime, tz: tzinfo, code: str) -> str:
+    """Return a day and clock time in the group's time zone."""
+    return f"{format_day(at.astimezone(tz).date(), code)}, {format_clock(at, tz, code)}"
+
+
+def _journey_rows(
+    steps: list[JourneyStep], tz: tzinfo, code: str, _: BoundGettext
+) -> list[JourneyRow]:
+    """Turn the steps of the journey into rows, every time in the group's time zone."""
+    rows = []
+    for step in steps:
+        entry, source = step.entry, _(JOURNEY_SOURCE_LABELS[step.source])
+        time = _moment(step.at, tz, code)
+        if isinstance(entry, BookingEvent):
+            view = _event_view(entry, tz, code, _)
+            row = JourneyRow(
+                time, source, view.label, view.detail, view.hint, view.message, step.problem
+            )
+        elif isinstance(entry, JobSummary):
+            status = _(JOB_STATUS_LABELS[entry.status][0])
+            detail = " ".join(filter(None, [status, entry.last_error]))
+            row = JourneyRow(time, source, _(JOB_LABELS[entry.type]), detail, "", "", step.problem)
+        elif isinstance(entry, AuditEvent):
+            fields = request_fields(entry.detail)
+            detail = " ".join(filter(None, [_request_status(fields), entry.reason]))
+            text = f"{fields.get('method', '')} {fields.get('path', '')}".strip()
+            row = JourneyRow(time, source, text, detail, "", "", step.problem)
+        else:
+            row = JourneyRow(time, source, _("admin.booking.journey.signal"), "", "", "", True)
+        rows.append(row)
+    return rows
 
 
 @router.get("/groups/{slug}/bookings/{booking_id}", response_class=HTMLResponse)
@@ -315,8 +389,9 @@ async def booking_detail(
     booking_id: int,
     context: ViewBookings,
     contact: str = "",
+    journey_filter: Annotated[str, Query(alias="journey")] = "",
 ) -> HTMLResponse:
-    """Show one booking's call status and timeline, and its contact details on request."""
+    """Show one booking's call status, journey and timeline, and its contact details on request."""
     _ = locale.gettext
     group = context.group.group
     try:
@@ -327,20 +402,21 @@ async def booking_detail(
     booking, status = timeline.booking, timeline.status
     call, task = _chips(status, _)
     tz, code = group.tz, locale.code
-    events = [
-        EventView(
-            f"{format_day(e.at.astimezone(tz).date(), code)}, {format_clock(e.at, tz, code)}",
-            _(EVENT_LABELS[e.kind]),
-            e.detail,
-            _(hint) if (hint := failure_hint(e.kind, e.detail, explained=bool(e.message))) else "",
-            _("admin.booking.provider_message", message=e.message) if e.message else "",
-            e.version,
-        )
-        for e in timeline.events
-    ]
+    events = [_event_view(e, tz, code, _) for e in timeline.events]
     can_retry = booking.is_active and can_function(context.principal)(
         Permission.BOOKINGS_MANAGE, context.group
     )
+    clock: Clock = request.app.state.clock
+    wait = _trial_wait(request, group)
+    unanswered = trial_unanswered_click(timeline.events, clock.now(), wait)
+    steps = journey(
+        timeline.events,
+        timeline.jobs,
+        timeline.requests,
+        None if unanswered is None else unanswered + wait,
+    )
+    only_problems = journey_filter == PROBLEMS_ONLY
+    journey_rows = _journey_rows(problems_only(steps) if only_problems else steps, tz, code, _)
     calls: CallService = request.app.state.call_service
     gap = await calls.meeting_gap(booking, group, timeline.jobs)
     shown, deleted = None, booking.contact is None
@@ -378,7 +454,12 @@ async def booking_detail(
                 code,
             ),
             "end_not_possible": any(e.kind is EventKind.END_NOT_POSSIBLE for e in timeline.events),
-            "trial_nobody_entered": _trial_nobody_entered(request, group, timeline.events),
+            "trial_nobody_entered": unanswered is not None,
+            "journey": journey_rows,
+            "journey_problems_only": only_problems,
+            "journey_all": f"/admin/groups/{slug}/bookings/{booking_id}#journey",
+            "journey_problems": f"/admin/groups/{slug}/bookings/{booking_id}"
+            f"?journey={PROBLEMS_ONLY}#journey",
             "back": f"/admin/groups/{slug}/agenda?day={booking.start.astimezone(tz).date()}",
             "simulator": simulator_view(
                 request,

@@ -3,8 +3,7 @@
 Status: accepted (2026-10-30), requested by the product owner: follow the journey of the
 participant as far as possible, and be able to troubleshoot it. Extends ADR 0010 (timeline),
 ADR 0068 (troubleshooting per booking), ADR 0071 (trial call) and ADR 0075 (the page the
-join link opens). Partly built: steps 1 and 2 are merged (#171, 974), step 3 is planned;
-see *Build status*.
+join link opens). Built: steps 1 to 3 are merged (#171, #974, #1092); see *Build status*.
 
 ## Context
 
@@ -46,19 +45,30 @@ ids, counts, flags and times.
 4. **The click names the page.** `join_clicked` and `trial_joined` carry the participant's
    `join_client` (`browser` or `choice`, ADR 0075) as their detail. It is a fixed word, never
    an address, and shows next to the event on the booking page like the other codes.
-5. **Not decided here, and not built:** a merged chronological journey on the booking page
-   built from what is stored (booking events, jobs, requests and the booking's audit events),
-   with a filter *problems only*, and a derived signal *link followed, nobody entered after a
-   few minutes*. Measuring on the participant's device (scripts, device data) is out: it
-   would contradict the rule of no tracking and no personal data.
+5. **The booking page shows the merged journey, with *problems only*** (step 3). One list
+   merges what is stored: the booking's call events, its jobs (which include the messages sent
+   to the participant) and the requests made to the video platform and the contact center, in
+   order of time; a job stands at the moment it ran or is planned to run. A step is a *problem*
+   when it is:
+   - a call event of kind `meeting_failed`, `trial_failed`, `task_failed`, `end_not_possible`,
+     `fallback_queued` or `integration_error`;
+   - a job that failed, so a message that was not delivered shows as a failed send job;
+   - a request that was refused, failed or is retried;
+   - the signal *link followed, nobody entered* of step 2, placed at the end of the wait.
+
+   `?journey=problems` keeps only these; the page says *Problem* in words as well as colour, and
+   works without JavaScript. The list is derived at render (`app/domain/journey.py`), never
+   stored, and shows ids, codes and times only, as the three lists it merges do.
+6. **Not done:** measuring on the participant's device (scripts, device data). It would
+   contradict the rule of no tracking and no personal data.
 
 ## Settings
 
 Step 2 adds one: `trial_entry_wait_minutes`, class D (organisation, permission
 `settings.organisation.manage`), default 3, bounds 1 to 30. It is how long after the
 participant followed the trial link the booking page flags that nobody entered. The ignored
-event kinds and the detail words stay fixed. The *problems only* filter of step 3 will list its
-own settings, if it needs any.
+event kinds and the detail words stay fixed. Step 3 adds no setting: what counts as a problem
+is a fixed rule (decision 5), not a tunable value.
 
 **Fixed on purpose:**
 
@@ -76,8 +86,8 @@ own settings, if it needs any.
 | Step | What | PR | State |
 |---|---|---|---|
 | 1 | Trial meeting events matched and recorded (`trial_entered`, `trial_left`), `ignored` outcome, the page named on `join_clicked` and `trial_joined`, texts in nl and en, `docs/webhooks.md` | #171 | merged |
-| 2 | The signal *followed, nobody entered*, as a derived flag on the booking page: `trial_nobody_entered` in `app/domain/calls.py`, the warning on the booking page, setting `trial_entry_wait_minutes` (D), manual nl and en | 974 | merged |
-| 3 | The merged journey on the booking page, with *problems only* | | planned |
+| 2 | The signal *followed, nobody entered*, as a derived flag on the booking page: `trial_unanswered_click` in `app/domain/calls.py`, the warning on the booking page, setting `trial_entry_wait_minutes` (D), manual nl and en | #974 | merged |
+| 3 | The merged journey on the booking page, with *problems only*: `app/domain/journey.py`, the list above the timeline, `?journey=problems`, manual nl and en | #1092 | merged |
 
 ## Consequences
 
@@ -91,3 +101,5 @@ own settings, if it needs any.
   an entry afterwards is the first hint of a guest stuck in a lobby or on an app question;
   step 2 makes that explicit: from the stored events and the organisation's period, derived
   at render, never stored (no migration).
+- The merged journey (decision 5) adds no table and no setting; a failure that is added to the
+  call events later joins the list in `PROBLEM_EVENTS`.

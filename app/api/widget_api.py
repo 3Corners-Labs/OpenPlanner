@@ -237,6 +237,8 @@ class WidgetRoute(APIRoute):
             except WidgetProblem as refused:
                 response = problem(refused.code, refused.status, refused.field)
             except DomainError as error:
+                if error.code is ErrorCode.TENANT_BOUNDARY:  # ADR 0138: as an unknown group
+                    error = DomainError(ErrorCode.GROUP_NOT_FOUND)
                 status = 404 if error.code is ErrorCode.GROUP_NOT_FOUND else status_for(error)
                 field = _error_field(error)
                 response = problem(error.code.value, status, field)

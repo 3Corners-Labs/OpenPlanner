@@ -30,6 +30,7 @@ from app.adapters.db.usage_rows import enum_of
 from app.domain.booking import BookingKind, BookingStatus
 from app.domain.channels import ChannelKind
 from app.domain.scheduling import DispatchKind
+from app.domain.tenant_context import platform_work
 from app.domain.usage import (
     FACT_HOUR,
     ActorClass,
@@ -151,9 +152,10 @@ class UsageRollupQueries:
         """Return the watermark, the time of the last run and how many facts wait."""
         state = await self._session.get(UsageRollupStateRow, _STATE_ID)
         last = state.last_event_id if state is not None else 0
-        pending = await self._session.scalar(
-            select(func.count()).select_from(UsageEventRow).where(UsageEventRow.id > last)
-        )
+        with platform_work():  # ADR 0138 point 6: the rollup's own backlog, one number
+            pending = await self._session.scalar(
+                select(func.count()).select_from(UsageEventRow).where(UsageEventRow.id > last)
+            )
         return UsageState(
             last,
             state.rolled_at if state is not None else None,

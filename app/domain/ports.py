@@ -1979,8 +1979,12 @@ class Transaction(Protocol):
         """Store a new booking and return it with its ID."""
         ...
 
-    async def get_booking(self, booking_id: int) -> Booking | None:
-        """Return the booking with ``booking_id``."""
+    async def get_booking(self, booking_id: int, *, group_id: int | None = None) -> Booking | None:
+        """Return the booking with ``booking_id``; with ``group_id`` only if it is that group's.
+
+        The group filter is in SQL, so another group's id is answered as an unknown one and
+        never reaches the second lock (ADR 0138 point 6).
+        """
         ...
 
     async def record_usage(self, fact: UsageFact | StaffFact) -> bool:

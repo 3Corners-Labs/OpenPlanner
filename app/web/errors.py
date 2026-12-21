@@ -17,6 +17,8 @@ ERROR_KEYS: dict[ErrorCode, str] = {
     ErrorCode.CHANGE_REQUESTS_DISABLED: "error.change_requests_disabled",
     ErrorCode.INVALID_APPOINTMENT_CODE: "error.invalid_appointment_code",
     ErrorCode.CHANGE_REQUEST_NOT_FOUND: "error.change_request_not_found",
+    # ADR 0138 point 6: a refused row of another organisation reads as a missing one.
+    ErrorCode.TENANT_BOUNDARY: "error.not_found.text",
     ErrorCode.OUTSIDE_BOOKING_WINDOW: "error.outside_booking_window",
     ErrorCode.BOOKING_LOCKED: "error.booking_locked",
     ErrorCode.PROPOSAL_NOT_OPEN: "error.proposal_not_open",
@@ -175,6 +177,7 @@ FIELD_ERROR_KEYS: dict[str, str] = {
 }
 
 HTTP_STATUS: dict[ErrorCode, int] = {
+    ErrorCode.TENANT_BOUNDARY: 404,  # ADR 0138 point 6: another organisation's row is not there
     ErrorCode.INVALID_CONTACT: 422,
     ErrorCode.INVALID_ANSWER: 422,
     ErrorCode.INVALID_FORM_FIELD: 422,
