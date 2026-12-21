@@ -5,7 +5,7 @@
  *
  *   no host          no chain to hold: the page takes bookings as before
  *   failed check     a host and a fresh failed check: the page offers no times and says so
- *   working chain    a host, a passed check, a provider and a worker: the page is bookable
+ *   working chain    a host, a passed check, and a provider: the page is bookable
  *
  * Public pages only, so no login. axe (WCAG 2.2 AA) on each, in Dutch and in English.
  */

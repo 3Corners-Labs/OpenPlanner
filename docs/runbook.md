@@ -2248,8 +2248,7 @@ The three states of ADR 0139 (a group without a host, with a failed check, with 
 run the same way: `seed-closures` adds the organisation "Keten-acme" with three groups
 (`keten-zonder-host`, `keten-mislukt`, `keten-werkt`) and `e2e/tests/chain-gate.spec.ts` opens
 their public pages. The working chain has a stored dummy Webex connection of its own (so no other
-team sees a provider), a passed check, and a heartbeat in the future that stands in for the worker
-the one-container stack does not run (written only when no worker ever wrote one).
+team sees a provider), and a passed check; the gate does not read the worker.
 
 ### 11. When the contact center is down: the fallback and the own queue (ADR 0082, ADR 0043)
 
