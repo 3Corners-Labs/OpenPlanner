@@ -3439,7 +3439,8 @@ op-report-chart {
 /* ADR 0117 point 20: the wallboard. Always dark, large and high contrast, whatever the portal's
    theme: it hangs on a wall. Nothing moves, blinks or sounds; the states are words as well as
    colour. Text sizes grow with the screen (clamp) and stay above 4.5:1 on the tile colour. */
-.wb {
+.wb,
+.wb-screen {
   --wb-bg: #0e1116;
   --wb-tile: #1a1f27;
   --wb-line: #3b4452;
@@ -3448,6 +3449,8 @@ op-report-chart {
   --wb-warn: #ffcd5e;
   --wb-bad: #ff9d93;
   --wb-bar: #6cb4ee;
+}
+.wb {
   display: grid;
   gap: 1rem;
   padding: 1.25rem;
@@ -3586,13 +3589,13 @@ op-report-chart {
   gap: 0.75rem;
   min-height: 100vh;
   padding: 1rem;
-  background: #0e1116;
+  background: var(--wb-bg);
 }
 .wb-screen .wb {
   padding: 0;
 }
 .wb-screen__exit a {
-  color: #b6bfcc;
+  color: var(--wb-muted);
 }
 @media (max-width: 60rem) {
   .wb__tiles {
@@ -3604,13 +3607,40 @@ op-report-chart {
     grid-template-columns: 1fr;
   }
 }
+/* Forced colours: the always-dark palette is the board's own and must not survive here. The browser
+   forces the backgrounds to the user's canvas but can leave an author text colour in place, which
+   is light text on a light canvas (axe: 1.1:1). So every board colour becomes a system colour of the
+   same pair, and the screen layout reads the same variables. The states stay words (stale and
+   paused banners, the long-wait tag) and the alert tile a thicker border, so no colour is lost. */
 @media (forced-colors: active) {
-  .wb__tile,
-  .wb__banner {
-    border-color: CanvasText;
+  .wb,
+  .wb-screen {
+    --wb-bg: Canvas;
+    --wb-tile: Canvas;
+    --wb-line: CanvasText;
+    --wb-text: CanvasText;
+    --wb-muted: CanvasText;
+    --wb-warn: CanvasText;
+    --wb-bad: CanvasText;
+    --wb-bar: CanvasText;
   }
-  .wb__bar {
-    fill: CanvasText;
+  .wb a:not(.button),
+  .wb-screen__exit a {
+    color: LinkText;
+  }
+  .wb__tile--alert {
+    border-width: 5px;
+  }
+  .wb__bar--now {
+    fill: Highlight;
+    stroke: CanvasText;
+    stroke-width: 3px;
+  }
+  .wb__bar--planned {
+    fill-opacity: 1;
+    fill: Canvas;
+    stroke: CanvasText;
+    stroke-width: 2px;
   }
 }
 
