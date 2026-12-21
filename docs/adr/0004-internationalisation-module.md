@@ -203,8 +203,9 @@ without a restart.
   apply is needed. An organisation's default language, in contrast, must already be served when
   the document names it (the rule of the organisation kind, unchanged).
 - **Switching off or removing** a language an organisation has as its default is refused
-  (`in_use`, as the screen); a document may switch off and remove a language in one apply, and a
-  removed language takes its texts along, as the screen's delete does.
+  (`in_use`, as the screen). A language is removed only once it is off (`enabled`, as the screen's
+  delete): a document switches it off in one apply and removes it in the next; a removed language
+  takes its texts along.
 - **Export and apply** read and write the same rows as the Texts screen: an exported
   installation applies to an empty one and exports the same (`tests/adapters/db/test_configuration_document.py`).
   The rules get the Dutch catalogue and the language data through `RuleContext`

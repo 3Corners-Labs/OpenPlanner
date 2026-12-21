@@ -84,7 +84,8 @@ The languages you added and the platform's texts are part of the configuration d
 with its code, its name in itself and whether it is on, and `texts` holds the texts per language
 and key. The same rules as on this screen apply: a text keeps the placeholders of the Dutch text,
 a language needs a code the platform has data for, and a language that an organisation has as
-its default cannot be switched off or removed. A document can add a language and its texts at
+its default cannot be switched off or removed. A language is removed only once it is switched off, so switch it off in one document and remove
+it in the next. A document can add a language and its texts at
 once. Removing a language from a document in *replace* mode deletes its texts too, so read the
 plan before you apply it. Only the superuser can change this part, with a recent sign-in, and an
 organisation's own document never holds it.

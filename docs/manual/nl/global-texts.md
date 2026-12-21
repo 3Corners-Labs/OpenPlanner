@@ -89,7 +89,8 @@ configuratiedocument (**Geavanceerde instellingen → Configuratiepakket**), ond
 `texts` bevat de teksten per taal en sleutel. Dezelfde regels als op dit scherm gelden: een tekst
 houdt de plaatsaanduidingen van de Nederlandse tekst, een taal heeft een code waarvoor het
 platform gegevens heeft, en een taal die een organisatie als standaard heeft kan niet worden
-uitgezet of verwijderd. Een document kan een taal en haar teksten in één keer toevoegen. Een taal
+uitgezet of verwijderd. Een taal wordt pas verwijderd als ze uit staat: zet haar uit in het ene document en verwijder
+haar in het volgende. Een document kan een taal en haar teksten in één keer toevoegen. Een taal
 weglaten in de modus *vervangen* verwijdert ook haar teksten, dus lees het plan voordat u het
 toepast. Alleen de superuser kan dit deel wijzigen, met een recente aanmelding, en het document
 van een organisatie bevat het nooit.

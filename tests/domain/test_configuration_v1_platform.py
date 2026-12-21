@@ -909,7 +909,8 @@ def test_a_language_an_organisation_uses_as_its_default_is_neither_switched_off_
         ("platform.languages[de]", ErrorCode.INVALID_CONFIGURATION, "in_use")
     ]
     assert refusals(plan(removed, state, context=language_context())) == [
-        ("platform.languages[de]", ErrorCode.INVALID_CONFIGURATION, "in_use")
+        ("platform.languages[de]", ErrorCode.INVALID_CONFIGURATION, "in_use"),
+        ("platform.languages[de]", ErrorCode.INVALID_CONFIGURATION, "enabled"),
     ]
     assert plan(freed, state, context=language_context()).ok
 
@@ -924,22 +925,25 @@ def test_a_language_that_is_off_already_may_be_renamed_whoever_uses_it() -> None
     assert plan(renamed, state, context=language_context()).ok
 
 
-def test_a_language_nobody_uses_may_be_switched_off_and_removed_in_one_document() -> None:
-    state = current(
-        platform(
-            languages=(language("de", "Deutsch", enabled=True),),
-            texts=(stored_text("de", "booking.form.email.label", "E-Mail"),),
-        )
-    )
+def test_a_language_is_switched_off_in_one_apply_and_removed_in_the_next() -> None:
+    texts = (stored_text("de", "booking.form.email.label", "E-Mail"),)
+    served = current(platform(languages=(language("de", "Deutsch", enabled=True),), texts=texts))
+    off = current(platform(languages=(language("de", "Deutsch", enabled=False),), texts=texts))
+    remove = {"platform": {"languages": [{"code": "de", "action": "delete"}]}}
+    switch_off = {
+        "platform": {"languages": [{"code": "de", "autonym": "Deutsch", "enabled": False}]}
+    }
 
-    result = plan(
-        {"platform": {"languages": [{"code": "de", "action": "delete"}]}},
-        state,
-        context=language_context(),
-    )
+    refused = plan(remove, served, context=language_context())
+    first = plan(switch_off, served, context=language_context())
+    removed = plan(remove, off, context=language_context())
 
-    assert result.ok
-    assert [(c.kind, c.action) for c in result.changes][0] == (
+    assert refusals(refused) == [
+        ("platform.languages[de]", ErrorCode.INVALID_CONFIGURATION, "enabled")
+    ]
+    assert first.ok
+    assert removed.ok
+    assert [(c.kind, c.action) for c in removed.changes][0] == (
         "platform_language",
         ChangeAction.DELETE,
     )

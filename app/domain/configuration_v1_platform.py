@@ -512,6 +512,22 @@ def _language_in_use(resolution: Resolution) -> Iterator[Refusal]:
             yield Refusal(change.path, ErrorCode.INVALID_CONFIGURATION, "in_use")
 
 
+def _language_removal(resolution: Resolution) -> Iterator[Refusal]:
+    """Refuse to remove a language that is still switched on, as the portal's delete does.
+
+    Removal takes the language's texts along; a served language is switched off in one apply and
+    removed in the next, so no visitor loses a language the same moment its texts vanish.
+    """
+    served = {
+        entity.key[0]
+        for _, entity in walk(resolution.current, PLATFORM_LANGUAGE_KIND)
+        if entity.fields.get("enabled") is True
+    }
+    for change in resolution.deletions:
+        if change.kind == PLATFORM_LANGUAGE_KIND and change.key[0] in served:
+            yield Refusal(change.path, ErrorCode.INVALID_CONFIGURATION, "enabled")
+
+
 def _integrity(resolution: Resolution) -> Iterator[Refusal]:
     """Run every rule across the platform's objects."""
     yield from _locked(resolution)
@@ -520,6 +536,7 @@ def _integrity(resolution: Resolution) -> Iterator[Refusal]:
     yield from _text_languages(resolution)
     yield from _language_limit(resolution)
     yield from _language_in_use(resolution)
+    yield from _language_removal(resolution)
 
 
 INTEGRITY: tuple[IntegrityRule, ...] = (_integrity, *CALENDAR_INTEGRITY)
