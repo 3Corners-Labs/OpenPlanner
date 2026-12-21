@@ -69,7 +69,7 @@ class ResolvedFlow:
         The rule of ``service_flows.has_video`` for a flow a request resolved to: a legacy flow
         is video, as it always was, and a new one exactly when its interaction is video.
         """
-        return self.legacy or self.interaction_kind is service_flows.InteractionKind.VIDEO
+        return service_flows.is_video_flow(self.legacy, self.interaction_kind)
 
 
 def _live(flow: ServiceFlow) -> tuple[int, FlowRevision] | None:

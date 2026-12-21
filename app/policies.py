@@ -31,9 +31,9 @@ def reach(settings: Settings) -> Reach:
 def chain_max_age(settings: Settings) -> timedelta:
     """Return how old a group's latest check may be before its video bookings stop (ADR 0139).
 
-    Never below the check interval plus an hour: the worker looks at a group once per
-    ``integration_check_interval_hours``, so a shorter limit would close every group between two
-    checks.
+    Never below the check interval plus an hour (the settings text says so): the worker looks at
+    a group once per ``integration_check_interval_hours``, so a shorter limit would close every
+    group between two checks.
     """
     hours = max(settings.chain_check_max_age_hours, settings.integration_check_interval_hours + 1)
     return timedelta(hours=hours)

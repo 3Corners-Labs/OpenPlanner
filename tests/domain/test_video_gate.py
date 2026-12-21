@@ -151,3 +151,18 @@ async def test_the_booking_of_ada_keeps_her_details_out_of_the_trace() -> None:
 )
 def test_only_a_flow_with_video_is_gated(kind: InteractionKind, legacy: bool, video: bool) -> None:
     assert ResolvedFlow(1, "x", 1, kind, legacy=legacy).is_video is video
+
+
+async def test_a_failing_trace_never_fails_a_booking_that_is_taken() -> None:
+    service, uow, _ = _site(DOWN, VideoPolicy.BOOK_AND_WARN)
+
+    async def broken(*_: object, **__: object) -> None:
+        raise RuntimeError("the log is down")
+
+    gate = service._video_gate  # noqa: SLF001
+    assert gate is not None
+    gate._system_log.record = broken  # type: ignore[method-assign]  # noqa: SLF001
+
+    receipt = await book_pending(service)
+
+    assert receipt.booking.id is not None

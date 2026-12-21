@@ -512,10 +512,17 @@ class BookingService:
             raise DomainError(ErrorCode.VIDEO_UNAVAILABLE)
         receipt = await self._book(group_slug, start, contact, locale, consents, flow)
         if gate.outcome is GateOutcome.WARNED and self._video_gate is not None:
-            await self._video_gate.warn(
-                await self.get_group(group_slug), receipt.booking.id, gate.reason
-            )
+            await self._trace_warned(group_slug, receipt, gate.reason)
         return receipt
+
+    async def _trace_warned(self, group_slug: str, receipt: BookingReceipt, reason: str) -> None:
+        """Leave the trace of a booking taken while the chain was down; never fail the booking."""
+        try:
+            gate = self._video_gate
+            if gate is not None:
+                await gate.warn(await self.get_group(group_slug), receipt.booking.id, reason)
+        except Exception:  # noqa: BLE001, S110  # placed already; the domain has no logger
+            pass
 
     async def _book(
         self,

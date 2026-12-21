@@ -1097,7 +1097,8 @@ REGISTRY: tuple[SettingSpec, ...] = (
         _C,
         T.OPERATIONS,
         "How old a group's latest connection check may be before a group with video takes no "
-        "bookings until it is checked again; never below the check interval (ADR 0139).",
+        "bookings until it is checked again; in effect never below the check interval plus one "
+        "hour, so a slow interval cannot close every group (ADR 0139).",
         minimum=1,
         maximum=168,
     ),
