@@ -1,0 +1,4 @@
+[[note]]
+kind = "fixed"
+nl = "Een planner kan een afspraak die al is opgepakt in de wachtrij niet meer verplaatsen, annuleren of terugleggen bij de deelnemer. De planner ziet nu de melding om zelf contact op te nemen."
+en = "A planner can no longer move or cancel a booking that has been picked up in the queue, or ask its participant for a new time. The planner now sees the message to contact the participant."

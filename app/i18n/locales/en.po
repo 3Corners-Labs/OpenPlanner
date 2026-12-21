@@ -1409,7 +1409,7 @@ msgid "admin.form.error.planner_change_min_lead_minutes"
 msgstr "Enter a number of minutes from the send-to-queue time up to 1440."
 
 msgid "admin.form.error.planner_too_late"
-msgstr "This booking starts soon or has already gone to the contact center. Contact the participant yourself: choose Details at the booking, then Show contact details."
+msgstr "This booking starts soon, has already gone to the contact center or has been picked up. Contact the participant yourself: choose Details at the booking, then Show contact details."
 
 msgid "admin.form.error.booking_limit_reached"
 msgstr "This email address already has an appointment in that slot, or already the maximum number of appointments with this team (see Appointments per email address in the settings). Choose another slot."

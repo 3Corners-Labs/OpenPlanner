@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from app.domain import booking_changes
-from app.domain.booking import BookingKind, BookingStatus, ChangeReason
+from app.domain.booking import BookingKind, BookingStatus, ChangeReason, Claim
 from app.domain.channels import ChannelKind
 from app.domain.contact_center import ContactCenterKind, ContactCenterTaskRef
 from app.domain.errors import DomainError, ErrorCode
@@ -35,6 +35,7 @@ REBOOK_REFUSALS = [
         "planner_too_late",
         id="dispatched",
     ),
+    pytest.param({"claim": Claim(NOW, "pseudonym")}, NOW, "planner_too_late", id="picked-up"),
     # The limits of any change come first: a pending booking this close is too late, as for a move.
     pytest.param({"status": PENDING}, TOO_LATE, "planner_too_late", id="pending-too-late"),
 ]
@@ -128,6 +129,16 @@ def test_a_planner_asks_no_other_booking_for_a_new_time(
     with pytest.raises(DomainError, match=refusal):
         booking_changes.ensure_planner_may_request_rebook(booking, GROUP, now)
     assert not booking_changes.planner_may_request_rebook(booking, GROUP, now)
+
+
+def test_a_planner_leaves_a_booking_an_agent_picked_up_alone() -> None:
+    """ADR 0044 point 6: the queue may show it before the planner lead starts."""
+    picked_up = make_booking(claim=Claim(NOW, "pseudonym"))
+
+    with pytest.raises(DomainError, match="planner_too_late"):
+        booking_changes.ensure_planner_may_change(picked_up, GROUP, NOW)
+    released = replace(picked_up, claim=None)
+    assert booking_changes.planner_may_change(released, GROUP, NOW)
 
 
 async def test_the_participant_chooses_a_new_time_without_a_deadline(

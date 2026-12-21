@@ -172,7 +172,7 @@ e-mail, en per sms als de deelnemer een telefoonnummer opgaf. U logt daarvoor so
 
 Een afspraak kan niet meer worden gewijzigd als die binnen de tijd van **Wijzigen door een
 planner** begint (instelling van de groep, standaard 60 minuten), als die al naar het
-contactcenter is gegaan, of als die al is geannuleerd. Neem dan zelf contact op met de
+contactcenter is gegaan, als die al in de wachtrij is opgepakt, of als die al is geannuleerd. Neem dan zelf contact op met de
 deelnemer: kies bij de afspraak **Details** en dan **Contactgegevens tonen** (zie *De deelnemer
 bereiken*).
 
