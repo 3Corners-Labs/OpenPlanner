@@ -36,8 +36,10 @@ from app.domain import flow_readiness as readiness_rules
 from app.domain import service_flows as flows
 from app.domain.admin import AdminService
 from app.domain.authorization import Permission, Principal, Scope, scope_for
+from app.domain.call_client import check_flow_task_kind
+from app.domain.call_page import OtherWayOffer
 from app.domain.capacity import CapacityPool, PoolMode
-from app.domain.contact_center import capabilities_of
+from app.domain.contact_center import TaskKind, capabilities_of, routing_task_kind
 from app.domain.errors import DomainError, ErrorCode, missing_object
 from app.domain.flow_readiness import (
     FlowActions,
@@ -46,7 +48,7 @@ from app.domain.flow_readiness import (
 from app.domain.lookups import group_summary_by_slug
 from app.domain.ports import Clock, Transaction, UnitOfWork
 from app.domain.routing import Subject
-from app.domain.scheduling import Group, GroupSummary
+from app.domain.scheduling import Group, GroupSummary, JoinClient
 from app.domain.service_flows import (
     CompletionPolicy,
     DispatchKind,
@@ -100,6 +102,12 @@ class FlowDraftInput:
         completion: What marks a request as done.
         collects_email: Whether the form asks for an email address.
         default_for: The entry paths the flow is the default of (a flow never published only).
+        join_client: A video flow's own client of the call, ``None`` for "as the service"
+            (ADR 0123 step 12).
+        embedded_call_webex_option: A video flow's own option next to the call page, ``None``
+            for "as the service".
+        task_kind: A video flow's own kind of contact-center task, ``None`` for "as the
+            service's routing".
     """
 
     labels: Mapping[str, str]
@@ -114,6 +122,9 @@ class FlowDraftInput:
     completion: CompletionPolicy | None
     collects_email: bool
     default_for: frozenset[IntakeMode]
+    join_client: JoinClient | None = None
+    embedded_call_webex_option: OtherWayOffer | None = None
+    task_kind: TaskKind | None = None
 
 
 @dataclass(frozen=True)
@@ -287,6 +298,9 @@ def _revision(
         handling_action=draft.handling_action,
         completion=draft.completion,
         collects_email=draft.collects_email,
+        join_client=draft.join_client,
+        embedded_call_webex_option=draft.embedded_call_webex_option,
+        task_kind=draft.task_kind,
     )
 
 
@@ -390,7 +404,8 @@ class FlowService:
         Raises:
             DomainError: ``not_permitted``, ``group_not_found``, ``group_archived``,
                 ``invalid_configuration`` (``flow_code``, ``flow_code_reserved``, ``flow_limit``,
-                what ``check_draft_content`` and ``check_flow_references`` name), ``slug_taken``
+                what ``check_draft_content``, ``check_flow_references`` and
+                ``check_flow_task_kind`` name), ``slug_taken``
                 (``flow_code``) or, for ``capacity_pool_id`` and ``required_skill_ids``,
                 ``configuration_object_missing`` and ``configuration_out_of_scope``.
         """
@@ -403,6 +418,8 @@ class FlowService:
                 raise _invalid(LIMIT_FIELD)
             if code.strip() in RESERVED_CODES:
                 raise _invalid(RESERVED_CODE_FIELD)
+            revision = _revision(None, 1, draft, {})
+            check_flow_task_kind(group.join_client, revision)
             flow = ServiceFlow(
                 None,
                 group.id,
@@ -410,7 +427,7 @@ class FlowService:
                 FlowState.DRAFT,
                 draft.default_for,
                 None,
-                _revision(None, 1, draft, {}),
+                revision,
             )
             stored = await tx.save_draft(scope, flow)
             await self._record(tx, principal, summary, CREATED, stored, stored.draft)
@@ -434,13 +451,11 @@ class FlowService:
             if stored.draft is None or not readiness_rules.flow_actions(stored, None).save:
                 raise _invalid("state")
             default_for = stored.default_for if stored.defaults_fixed else draft.default_for
-            changed = replace(
-                stored,
-                default_for=default_for,
-                draft=_revision(
-                    stored.id, stored.draft.revision, draft, stored.draft.subject_skill_ids
-                ),
+            revision = _revision(
+                stored.id, stored.draft.revision, draft, stored.draft.subject_skill_ids
             )
+            check_flow_task_kind(held.summary.group.join_client, revision)
+            changed = replace(stored, default_for=default_for, draft=revision)
             written = await held.tx.save_draft(held.scope, changed)
             await self._record(
                 held.tx, principal, held.summary, DRAFT_SAVED, written, written.draft
@@ -751,6 +766,8 @@ async def _readiness_of(
         carrier=capabilities_of(group.contact_center),
         own_queue=group.has_own_queue,
         video_host=group.video_enabled,
+        service_client=group.join_client,
+        routing_kind=routing_task_kind(group.contact_center),
     )
 
 

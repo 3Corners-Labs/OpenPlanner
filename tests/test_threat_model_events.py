@@ -238,6 +238,7 @@ FLOWS: dict[str, Flow] = {
         "server, and there is nothing to attribute"
     ),
     "## Flow: the call page chosen by a service (ADR 0123 step 6a)": Flow((PUBLIC, DENIED, CHANGE)),
+    "## Flow: a video flow's own choices of the call (ADR 0123 step 12)": Flow((DENIED, CHANGE)),
     "## Flow: the rest of the call page's step 6 (ADR 0123 step 6b)": Flow(
         (PUBLIC, DENIED, CHANGE)
     ),

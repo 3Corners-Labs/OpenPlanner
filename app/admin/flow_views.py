@@ -155,6 +155,11 @@ REASON_TEXTS: Mapping[ReadinessReason, str] = {
     ReadinessReason.CONTACT_CENTER_NOT_READY: "admin.flows.reason.contact_center_not_ready",
     ReadinessReason.OWN_QUEUE_MISSING: "admin.flows.reason.own_queue_missing",
     ReadinessReason.VIDEO_HOST_MISSING: "admin.flows.reason.video_host_missing",
+    ReadinessReason.TASK_KIND_NOT_CARRIED: "admin.flows.reason.task_kind_not_carried",
+    ReadinessReason.TASK_KIND_NOT_SET_UP: "admin.flows.reason.task_kind_not_set_up",
+    ReadinessReason.CONVERSATION_WITHOUT_CALL_PAGE: (
+        "admin.flows.reason.conversation_without_call_page"
+    ),
 }
 """One sentence per reason a check fails."""
 

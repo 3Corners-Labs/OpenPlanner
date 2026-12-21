@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from typing import cast
 
 from app.domain.agent_term import TERM_KEYS, check_term_pair
+from app.domain.call_client import newly_embedded
 from app.domain.configuration_changes import Refusal, Resolution, RuleContext
 from app.domain.configuration_schema import KindCheck
 from app.domain.configuration_tree import Entity
@@ -18,6 +19,7 @@ from app.domain.configuration_values import Json, Value
 from app.domain.contacts import block_from_json, block_to_json
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.platform_settings import usable
+from app.domain.scheduling import JoinClient
 from app.domain.settings_registry import BY_KEY, Kind, SettingSpec
 from app.domain.settings_service import parse
 
@@ -33,6 +35,22 @@ written as a text."""
 def invalid(field: str, code: ErrorCode = ErrorCode.INVALID_CONFIGURATION) -> DomainError:
     """Return the refusal that names ``field`` (never a value)."""
     return DomainError(code, field)
+
+
+def check_embedded_switch(
+    chosen: JoinClient | None, held: JoinClient | None, ctx: RuleContext
+) -> None:
+    """Refuse choosing ``embedded`` afresh while the platform switch is off (ADR 0123 point 18).
+
+    The one check of the switch for a group's client and a flow's own (step 12); keeping a held
+    ``embedded`` needs nothing (``newly_embedded``). The guest check is read per organisation by
+    the service once the plan stands (``ConfigurationDocumentService._outside``).
+
+    Raises:
+        DomainError: ``invalid_configuration`` naming ``join_client``.
+    """
+    if newly_embedded(chosen, held) and ctx.settings.get("embedded_call_enabled") is not True:
+        raise invalid("join_client")
 
 
 def text_of(values: Mapping[str, Value], name: str) -> str:

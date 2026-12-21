@@ -228,9 +228,7 @@ def _page_with(request: Request, group: Group, client: JoinClient | None) -> boo
     return uses_call_page(chosen, platform_enabled=request.app.state.settings.embedded_call_enabled)
 
 
-async def _call_client_inputs(
-    request: Request, group: Group
-) -> tuple[EmbeddedOffer, OtherWayOffer]:
+async def call_client_inputs(request: Request, group: Group) -> tuple[EmbeddedOffer, OtherWayOffer]:
     """Return what the settings form needs to offer ``embedded`` and its option, resolved here.
 
     The platform switch and the guest check that counts for the group's organisation (its own
@@ -685,7 +683,7 @@ async def _settings_response(
     """
     current = settings_of(context.group.group)
     planning, integrations = _settings_fields(form, current, locale.gettext)
-    offer, organisation_option = await _call_client_inputs(request, context.group.group)
+    offer, organisation_option = await call_client_inputs(request, context.group.group)
     integrations = with_call_client_fields(
         integrations, form, current, offer, organisation_option, locale.gettext
     )
@@ -782,7 +780,7 @@ async def save_settings(
     dispatch = form.choice("dispatch_kind", {kind.value for kind in DispatchKind})
     embedding = form.choice("embedding_enabled", {"yes", "no"})
     trial = form.choice("trial_call_enabled", {"yes", "no"})
-    offer, _option = await _call_client_inputs(request, context.group.group)
+    offer, _option = await call_client_inputs(request, context.group.group)
     client, webex_option = read_call_client(form, settings_of(context.group.group), offer)
     free_pick = form.choice("queue_free_pick_allowed", {"yes", "no"})
     auto_send = form.choice("reschedule_auto_send", {"yes", "no"})

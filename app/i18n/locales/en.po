@@ -14127,6 +14127,39 @@ msgstr "This flow sends work to the own queue, but this service has no own queue
 msgid "admin.flows.reason.video_host_missing"
 msgstr "This flow is a video call, but this service has no Webex host, so no meeting can be made for its appointments. Enter the Webex host in the service's settings."
 
+msgid "admin.flows.call_legend"
+msgstr "The call"
+
+msgid "admin.flows.call_hint"
+msgstr "Only for a video call. Each choice starts as the service: the flow then follows the service's settings, also when they change later. An appointment keeps what the revision it was booked under says."
+
+msgid "admin.flows.as_service"
+msgstr "As the service ({value})"
+
+msgid "admin.flows.join_client_hint"
+msgstr "How the participant of this flow joins the call. 'In the organisation's own page' can be chosen afresh only when the service could choose it: the platform switch is on and the Service App check minted a guest."
+
+msgid "admin.flows.webex_option_hint"
+msgstr "Applies when the participant of this flow gets the organisation's own page. The participant is shown a way into Webex's web version next to our call page: never, only when the page cannot give the call, or always."
+
+msgid "admin.flows.task_kind_hint"
+msgstr "Which kind of task a request of this flow becomes in the contact center. A conversation needs the organisation's own page, chosen for this flow or for the service, because only that page shows the chat."
+
+msgid "admin.flows.summary.as_service"
+msgstr "As the service"
+
+msgid "admin.flows.error.conversation_without_call_page"
+msgstr "A conversation needs the organisation's own page: choose it as this flow's way into the call, or for the service, or choose a form."
+
+msgid "admin.flows.reason.conversation_without_call_page"
+msgstr "This flow makes a conversation in the contact center, but its participant does not get the organisation's own page, which is the only place that shows the chat. Choose the own page for the flow or the service, or a form."
+
+msgid "admin.flows.reason.task_kind_not_carried"
+msgstr "This flow's kind of task is one the service's contact center cannot take. Choose another kind, or as the service."
+
+msgid "admin.flows.reason.task_kind_not_set_up"
+msgstr "This flow's kind of task is not the one the service's contact center is set up for. Choose as the service, or change the service's kind of task."
+
 msgid "admin.flows.summary.none"
 msgstr "Not set"
 
