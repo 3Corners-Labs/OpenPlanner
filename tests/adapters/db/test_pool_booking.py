@@ -16,6 +16,8 @@ from sqlalchemy import func, select
 from app.adapters.db.engine import BEGIN_MODE_OPTION, create_engine
 from app.adapters.db.models import BookingRow, SlotRow
 from app.adapters.db.uow import SqlUnitOfWork
+from app.domain.admin import AdminService
+from app.domain.agenda_service import AgendaService
 from app.domain.closure import Closure
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.scheduling import ScheduleRule
@@ -23,6 +25,7 @@ from app.domain.service_flows import FlowState
 from app.domain.services import BookingService
 from app.domain.usage import ActorClass
 from tests.fakes.clock import FixedClock
+from tests.support.admin import SUPER
 from tests.support.domain import MONDAY, NOW, TEST_TOKEN_KEY, make_group, participant, window
 from tests.support.flow_world import EVERYTHING, World
 from tests.support.pool_flows import (
@@ -119,6 +122,22 @@ async def test_a_move_on_the_pool_frees_the_old_unit(world: World) -> None:
 
     assert moved.booking.flow == receipt.booking.flow
     assert again.booking.start == AT_0900
+
+
+async def test_todays_count_includes_a_confirmed_appointment_on_the_pool(world: World) -> None:
+    """The overview's count of the day reads pool appointments too, on both adapters."""
+    await _one_service(world)
+    service = _service(world.uow)
+    morning = FixedClock(datetime(2026, 1, 5, 7, 0, tzinfo=UTC))
+    agenda = AgendaService(world.uow, morning, AdminService(world.uow, morning), horizon_days=14)
+    receipt = await _book(service, "desk", "advies", 1)
+    pending = await agenda.counts_today(SUPER)
+
+    await service.confirm(receipt.management_token)
+    confirmed = await agenda.counts_today(SUPER)
+
+    assert pending["desk"] == 0
+    assert confirmed == {**pending, "desk": 1}
 
 
 @asynccontextmanager

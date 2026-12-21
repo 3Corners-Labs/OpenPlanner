@@ -11,6 +11,8 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
+from app.domain.admin import AdminService
+from app.domain.agenda_service import AgendaService
 from app.domain.booking import BookingStatus
 from app.domain.closure import Closure
 from app.domain.errors import DomainError, ErrorCode
@@ -22,6 +24,7 @@ from app.domain.scheduling import Offer, Organisation, ScheduleOverride, Schedul
 from app.domain.services import BookingService
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import InMemoryUnitOfWork, State
+from tests.support.admin import SUPER
 from tests.support.domain import (
     MONDAY,
     NOW,
@@ -562,3 +565,32 @@ async def test_a25_cancelling_or_moving_releases_the_unit_once_and_plans_no_meet
     late = {JobType.CREATE_VIDEO_ROOM, JobType.DISPATCH_CONTACT_CENTER_TASK}
     pending = [j for jobs in uow.state.jobs.values() for j in jobs if j.type in late]
     assert pending == []
+
+
+# --- the overview's count of today's appointments ---------------------------------------------
+
+
+async def test_todays_count_includes_appointments_on_a_pool() -> None:
+    """The overview counts every confirmed appointment of the day, whatever supplies its place.
+
+    Pending confirmations stay out; a cancelled one leaves the count; other services and the
+    other organisation keep their own zero.
+    """
+    uow, _ = await _world()
+    service = _service(uow)
+    morning = FixedClock(datetime(2026, 1, 5, 7, 0, tzinfo=UTC))
+    agenda = AgendaService(uow, morning, AdminService(uow, morning), horizon_days=14)
+    empty = {"balie": 0, "kassa": 0, "loket": 0}
+
+    assert await agenda.counts_today(SUPER) == empty
+    await _book(service, AT_0920, 9)  # awaits confirmation: not counted
+    pool = await _book(service, AT_0900, 1)
+    await service.confirm(pool.management_token)
+    assert await agenda.counts_today(SUPER) == {**empty, "balie": 1}
+
+    own = await _book(service, AT_0900, 2, flow="appointment")
+    await service.confirm(own.management_token)
+    assert await agenda.counts_today(SUPER) == {**empty, "balie": 2}
+
+    await service.cancel(pool.management_token)
+    assert await agenda.counts_today(SUPER) == {**empty, "balie": 1}
