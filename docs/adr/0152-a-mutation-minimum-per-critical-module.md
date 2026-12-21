@@ -57,8 +57,8 @@ judge the code, not an installation.
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR proposed | #0000 | merged |
-| 1 | `scripts/mutation_floors.json`, the score per module in `scripts/check_mutation_score.py`, `make mutation` and `make mutation-overview`, the job in `main.yml`, the nightly `mutation.yml`, the decision paths, and the tests that bring every listed module to 90% | #0000 | merged |
+| 0 | ADR proposed | #1200 | merged |
+| 1 | `scripts/mutation_floors.json`, the score per module in `scripts/check_mutation_score.py`, `make mutation` and `make mutation-overview`, the job in `main.yml`, the nightly `mutation.yml`, the decision paths, and the tests that bring every listed module to 90% | #1200 | merged |
 
 ## Consequences
 
