@@ -46,7 +46,7 @@ EU_MEMBER_STATES = frozenset(
 )
 """The member states of the European Union by ISO 3166-1 alpha-2 code (Greece is ``GR``)."""
 
-OPEN_STEPS: tuple[int, ...] = (2, 3, 4, 5, 6, 7, 8, 9)
+OPEN_STEPS: tuple[int, ...] = (3, 4, 5, 6, 7, 8, 9)
 """The build steps of ADR 0138 that shared mode needs and that have not landed.
 
 The pull request that builds a step removes its number here and marks its row ``merged`` in

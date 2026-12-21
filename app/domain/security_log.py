@@ -24,7 +24,9 @@ from datetime import datetime, timedelta
 
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Category, Outcome, Source
 from app.domain.client_pseudonym import MANY_CLIENTS, admit
+from app.domain.errors import ErrorCode
 from app.domain.ports import Clock, UnitOfWork
+from app.domain.tenant_context import TenantGuard, platform_work
 from app.domain.tunable import value_of
 
 WEBHOOK_REJECTED = "webhook.rejected"
@@ -71,6 +73,9 @@ UNKNOWN_MANAGEMENT_LINK = "unknown_management_link"
 
 LINK_REQUIRED = "link_required"
 """Reason of ``token.rejected``: a ``/b/m/{ref}`` page without a link session that holds it."""
+
+TENANT_BOUNDARY = "tenancy.boundary"
+"""The second lock refused a row of another organisation (ADR 0138 point 6)."""
 
 WAF_BURST = "waf.burst"
 """One caller had many findings of the proxy's WAF in a short time (ADR 0129 step 4)."""
@@ -121,6 +126,7 @@ class SecurityLog:
         detail: str = "",
         client: str = "",
         actor: str = SYSTEM_ACTOR,
+        per: str = "",
     ) -> bool:
         """Write the event unless one of the same kind was written within the window.
 
@@ -131,15 +137,19 @@ class SecurityLog:
             detail: Machine keys, e.g. ``source:webex``; never values from the request.
             client: Pseudonym of the caller (``ClientPseudonyms``); empty for our own calls.
             actor: Who acted: ``system``, or ``anonymous`` for a visitor trying to log in.
+            per: Who keeps a window of their own without being written in the detail, in
+                place of ``client`` (the actor of a breach of the second lock, which is the
+                event's actor); bounded by the same cap of sources.
 
         Returns:
             Whether an event was written (``False``: only counted).
         """
         now = self._clock.now()
         length = value_of(self._window)
+        source = client or per  # one bounded slot: past the cap every source shares "many"
         key = admit(
             self._windows,
-            (action, reason, detail, client),
+            (action, reason, detail, source),
             (action, reason, detail, MANY_CLIENTS),
             value_of(self._max_sources),
             lambda window: now - window.started >= length,
@@ -149,10 +159,32 @@ class SecurityLog:
             window.suppressed += 1
             return False
         held_back = window.suppressed if window is not None else 0
-        self._windows[key] = _Window(now)
+        pending = self._windows[key] = _Window(now)
+        shown = key[3] if client else ""  # a pseudonym is written; ``per`` never is
+        try:
+            await self._write(now, actor, action, outcome, reason, detail, shown, held_back)
+        except BaseException:
+            # Not written (an error, or the task cancelled): the next event of its kind is
+            # written, with what this one held back and what came in while it was pending.
+            self._windows[key] = _Window(now - length, held_back + pending.suppressed)
+            raise
+        return True
+
+    async def _write(
+        self,
+        now: datetime,
+        actor: str,
+        action: str,
+        outcome: Outcome,
+        reason: str,
+        detail: str,
+        client: str,
+        held_back: int,
+    ) -> None:
+        """Write one security event with its client and how many were held back before it."""
         keys = [detail] if detail else []
-        if key[3]:
-            keys.append(f"client:{key[3]}")
+        if client:
+            keys.append(f"client:{client}")
         if held_back:
             keys.append(f"suppressed:{held_back}")
         async with self._uow.locked() as tx:
@@ -168,4 +200,39 @@ class SecurityLog:
                     category=Category.SECURITY,
                 )
             )
-        return True
+
+
+async def record_breaches(guard: TenantGuard, security: SecurityLog) -> None:
+    """Write the breaches the second lock recorded on ``guard`` as security events, and clear them.
+
+    The lock refuses inside the request's or job's own transaction, which rolls back, so the
+    edge (the HTTP middleware, the job runner) hands the guard here once the work is over. The
+    write is platform work: the event is the installation's, and the request's own context may
+    be what refused it. Per table, operation, context and actor at most one event per window, so a
+    page that hits a missed filter on every request cannot fill the table. The detail names
+    the table and the kind of context, never a row, an id or a value.
+
+    Raises:
+        Exception: The first error a write raised, once every breach was tried; the edge logs
+            it and goes on.
+    """
+    breaches, guard.breaches = list(guard.breaches), []
+    failed: Exception | None = None
+    with platform_work():
+        for breach in breaches:
+            try:  # one failed write must not drop the other breaches
+                await security.record(
+                    TENANT_BOUNDARY,
+                    Outcome.DENIED,
+                    reason=ErrorCode.TENANT_BOUNDARY.value,
+                    detail=(
+                        f"table:{breach.table},operation:{breach.operation},"
+                        f"context:{breach.kind.value}"
+                    ),
+                    actor=guard.actor,
+                    per=guard.actor,  # one person's breach never hides another's
+                )
+            except Exception as exc:  # noqa: BLE001 - raised once every breach was tried
+                failed = failed or exc
+    if failed is not None:
+        raise failed

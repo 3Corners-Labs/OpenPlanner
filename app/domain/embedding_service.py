@@ -169,16 +169,17 @@ class EmbeddingService:
             DomainError: ``group_not_found``.
         """
         async with self._uow.read() as tx:
-            group = await tx.get_group(group_slug)
-            organisation = await tx.get_organisation(organisation_slug)
+            # The group with its own organisation's slug, compared here: the organisation in
+            # the address is never read when it is not the group's (ADR 0138 point 6).
+            summary = await tx.get_group_summary(group_slug)
             if (
-                group is None
-                or organisation is None
-                or group.organisation_id != organisation.id
-                or not group.embedding_enabled
+                summary is None
+                or summary.organisation_slug != organisation_slug
+                or not summary.group.embedding_enabled
             ):
                 raise DomainError(ErrorCode.GROUP_NOT_FOUND)
-            allowed = await tx.get_allowed_origins(organisation.id)
+            group = summary.group
+            allowed = await tx.get_allowed_origins(group.organisation_id)
         return WidgetAccess(group, allowed.allows(origin))
 
     async def _authorize(self, principal: Principal, slug: str) -> None:

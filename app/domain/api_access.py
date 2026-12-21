@@ -59,6 +59,7 @@ from app.domain.lookups import group_summary_by_slug
 from app.domain.organisations import organisation_by_slug
 from app.domain.ports import Clock, Transaction, UnitOfWork
 from app.domain.scheduling import GroupSummary, Organisation
+from app.domain.tenant_context import platform_work
 
 TOKEN_EVENT = "api.token"  # noqa: S105  # nosec B105 - an audit action, not a secret
 """Audit action of a token request (success or refusal)."""
@@ -419,8 +420,11 @@ class ApiAccessService:
         Raises:
             DomainError: ``group_not_found`` or ``not_permitted``.
         """
-        async with self._uow.read() as tx:
-            group = await group_summary_by_slug(tx, group_slug)
+        # ADR 0138 point 6: the decision reads its target wherever it is, as the admin's does
+        # before the request is narrowed; the matrix then refuses another organisation's group.
+        with platform_work():
+            async with self._uow.read() as tx:
+                group = await group_summary_by_slug(tx, group_slug)
         target = Target.for_group(group.group.slug, group.organisation_slug)
         decision = decide_client(caller.grant, api_scope, target)
         if not decision.allowed:
