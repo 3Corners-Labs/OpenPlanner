@@ -246,7 +246,7 @@ The audit added 16 controls of its own; these seven were *partly substantiated*.
 |---|---|---|---|
 | TEN-03 | Organisations separated under concurrent requests | A parallel A/B trial with two organisations through web and worker. `tests/admin/test_tenant_isolation_concurrent.py` (#312) | Closed |
 | PI-01 | A complete record of data and derived identifiers | The retention matrix. `docs/dataflow.md`, `CLAUDE.md` (#395) | Closed |
-| PI-02 | A maximum for data kept on hold | `CLOSURE_MAX_RETENTION_DAYS` with notice to administrators and the date shown to the participant. `app/domain/closure_retention.py`, `tests/domain/test_closure_retention.py`, `tests/api/test_closure_pages.py` (#394, #398) | Closed |
+| PI-02 | A maximum for data kept on hold | `CLOSURE_MAX_RETENTION_DAYS` with notice to administrators and the date shown to the participant. `app/domain/retention_limits.py`, `tests/domain/test_retention_limits.py`, `tests/api/test_closure_pages.py` (#394, #398) | Closed |
 | PI-03 | Repair of a missed purge | A nightly sweep purges overdue data, `purge-overdue` on the CLI, an invariant test. `app/domain/retention_sweep.py`, `tests/domain/test_retention_sweep.py`, `tests/adapters/db/test_retention_sweep.py` (#328) | Closed |
 | PI-04 | Rollback kept apart from disaster recovery | Update back-ups are pruned by the worker and their age is on System status; the restore procedure ends sessions and runs the purge. `app/adapters/db/backup.py`, `tests/adapters/db/test_backup.py`, `docs/runbook.md` (#404) | Closed |
 | PI-05 | Exact words for what a purge leaves | Provider links, event messages and the token hash are wiped; the fixed term is deleted, not made anonymous; old rows become daily counts. `app/domain/privacy.py`, `tests/domain/test_privacy.py`, `tests/adapters/db/test_purge_remains.py` (#395, #401) | Closed |
@@ -345,7 +345,7 @@ Functions that can use much time, memory or disk, and what stops them.
 | Key rotation | `rekey` runs from the host CLI, one pass, idempotent | `app/cli.py`, `tests/test_cli_rekey.py` |
 | Log shipping | A bounded queue per destination (oldest line dropped when full), batches, backoff, a line longer than 65 536 bytes is not queued | `app/adapters/log_shipping.py`, `tests/adapters/test_log_shipping.py` |
 | Public bookings and reads | 10 bookings per hour and 60 reads per minute per address, 20 unknown links per hour | `docs/settings.md`, `app/domain/settings_registry.py` |
-| Machine API | 10 token requests and 120 calls per minute per client; a range of at most 62 days | `app/api/agent/routes.py`, `docs/settings.md` |
+| Machine API | 10 token requests and 120 calls per minute per client; a range of at most 62 days | `app/api/agent/auth.py`, `app/web/protection.py`, `app/api/agent/routes.py`, `docs/settings.md` |
 | Webhooks | Body up to 64 KB (streamed cap), 600 a minute by default, JSON only | `app/web/webhook_gate.py`, `tests/api/test_webhook_gate.py` |
 | Public form bodies | 64 KB on public paths, 1 MB elsewhere (the two configuration imports up to 512 MiB), slow-client timeouts at the proxy | `deploy/proxy/Caddyfile`, `scripts/check-proxy.sh` |
 | Security events | One event per kind and caller per window, at most `SECURITY_EVENT_MAX_SOURCES` windows | `app/domain/security_log.py`, `tests/domain/test_security_log.py` |

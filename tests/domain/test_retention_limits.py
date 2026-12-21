@@ -1,10 +1,10 @@
 from datetime import UTC, datetime, timedelta
 
-from app.domain.closure_retention import (
-    DEFAULT_CLOSURE_RETENTION,
+from app.domain.retention_limits import (
+    DEFAULT_RETENTION_LIMITS,
     RETENTION_AFTER_CLOSURE,
-    ClosureRetention,
-    default_closure_retention,
+    RetentionLimits,
+    default_retention_limits,
     is_capped,
     maximum_moment,
     suspended_purge_moment,
@@ -12,13 +12,13 @@ from app.domain.closure_retention import (
 
 DAY = timedelta(days=1)
 SLOT_END = datetime(2026, 1, 5, 9, 0, tzinfo=UTC)
-LIMITS = ClosureRetention.from_days(60, 7)
+LIMITS = RetentionLimits.of(after_hours=24, max_retention_days=60, notice_days=7)
 
 
 def test_the_defaults_are_those_of_the_adr() -> None:
-    assert DEFAULT_CLOSURE_RETENTION.max_retention == 90 * DAY
-    assert DEFAULT_CLOSURE_RETENTION.notice == 14 * DAY
-    assert default_closure_retention(42) is DEFAULT_CLOSURE_RETENTION
+    assert DEFAULT_RETENTION_LIMITS.max_retention == 90 * DAY
+    assert DEFAULT_RETENTION_LIMITS.notice == 14 * DAY
+    assert default_retention_limits(42) is DEFAULT_RETENTION_LIMITS
 
 
 def test_an_open_closure_purges_at_the_maximum_after_the_original_slot() -> None:

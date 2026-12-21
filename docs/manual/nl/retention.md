@@ -9,11 +9,31 @@ telefoonnummers, en ook niet welke afspraak het is.
 
 ## Wanneer gegevens worden verwijderd
 
-- **Afspraak voorbij**: 24 uur na het einde van de afspraak.
-- **Afspraak geannuleerd**: 24 uur na de annulering.
+- **Afspraak voorbij**: na de termijn van de organisatie, standaard 24 uur na het einde van de afspraak.
+- **Afspraak geannuleerd**: dezelfde termijn na de annulering.
 - **Afspraak opgeschort door een noodsluiting**: 30 dagen na het einde van de sluiting, en
   uiterlijk het maximum van de organisatie na de oorspronkelijke afspraak (standaard 90 dagen),
   ook zolang de sluiting geen einde heeft.
+
+### Een kortere termijn kiezen
+
+Een organisatiebeheerder kan de termijn verkorten bij de instellingen van de organisatie, onder
+**Persoonsgegevens verwijderen na**: van 1 tot 24 uur. Langer dan 24 uur of uitzetten kan niet. De
+nieuwe termijn geldt ook voor afspraken die al geboekt zijn. Het verwijderen begint binnen enkele
+minuten na de termijn, of iets later als er nog een annuleringsmail of het opheffen van een
+vergadering openstaat.
+
+Houd hier rekening mee voordat u een korte termijn kiest:
+
+- De termijn telt vanaf het **geplande** einde. Bij 1 uur verdwijnen naam, contactgegevens en chat
+  ook als een gesprek langer dan een uur uitloopt of later wordt opgepakt. Bij de afspraak komt dan
+  ook niet meer te staan dat het gesprek is beëindigd.
+- Medewerkers kunnen daarna niet meer opzoeken wie de deelnemer was.
+- De link in de mail van de deelnemer werkt vanaf dat moment niet meer.
+- Het boekingsformulier en de gesprekspagina noemen de nieuwe termijn vanzelf. Hebt u deze teksten
+  zelf herschreven? Controleer dan of uw versie nog de juiste termijn noemt.
+- Het contactcenter en de videodienst hebben eigen bewaartermijnen; deze instelling verandert die
+  niet.
 
 Bij het verwijderen gaan de persoonsvelden van de boeking weg, samen met de koppelingen naar de
 vergadering en het werkitem bij de aanbieders en de redentekst op de tijdlijn. De afspraak zelf

@@ -197,7 +197,7 @@ def test_an_entry_point_follows_once_its_flow_exists(run: Run, tenant: FakeTenan
     tenant.flows["f2"] = {"name": "LAB_openplanner_inloop"}
     assert run("build", LAB, *EXECUTE) == 0
     entry = tenant.named("entry-point", "LAB_openplanner_workitem")
-    assert entry["flowId"] == "f1"
+    assert (entry["flowId"], entry["flowTagId"]) == ("f1", "Latest")
     assert entry["channelType"] == "WORK_ITEM"
     assert entry["channelAssetId"] == tenant.named("asset", "LAB_openplanner")["id"]
     assert entry["channelId"] == tenant.named("channel", "LAB-openplanner-video")["id"]

@@ -502,7 +502,7 @@ def _flow_results(
     # ADR 0082 point 2: a Case branch on kind == probe ends the group check's probe work item
     # before an agent sees it; without it OpenPlanner ends the probe itself (a warning).
     if PROBE_KIND in flow.strings:
-        out.append(result("probe branch", True, code="probe.ok"))
+        out.append(result("probe branch", True, code="probe.branch"))
     else:
         out.append(
             result(

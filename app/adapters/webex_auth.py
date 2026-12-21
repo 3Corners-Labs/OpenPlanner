@@ -373,8 +373,10 @@ def _refusal(response: httpx.Response, scrub: Sequence[str] = ()) -> tuple[str, 
 
     Webex puts the specific reason in ``errors[].description`` and a generic sentence in
     ``message`` ("malformed syntax, see 'errors'"); the descriptions win when there are any.
+    The contact center's Flow API puts plain sentences in ``errors`` instead of objects.
     The contact center's configuration API answers ``{"error": {"reason": ...}}`` instead
     (``docs/wxcc-tenant.md``); its reason, or its message, is read when nothing else is there.
+    The task API says it in ``errorMessage``, read last.
     """
     try:
         body = response.json()
@@ -383,16 +385,18 @@ def _refusal(response: httpx.Response, scrub: Sequence[str] = ()) -> tuple[str, 
     if not isinstance(body, dict):
         return "", ""
     message, tracking_id, errors = body.get("message"), body.get("trackingId"), body.get("errors")
-    descriptions = [
-        error["description"]
+    described = [
+        error.get("description") if isinstance(error, dict) else error
         for error in (errors if isinstance(errors, list) else [])
-        if isinstance(error, dict) and isinstance(error.get("description"), str)
     ]
+    descriptions = [text for text in described if isinstance(text, str)]
     text = "; ".join(descriptions) if descriptions else message if isinstance(message, str) else ""
     nested = body.get("error")
     if not text and isinstance(nested, dict):
         found = nested.get("reason") or nested.get("message")
         text = found if isinstance(found, str) else ""
+    if not text and isinstance(body.get("errorMessage"), str):
+        text = body["errorMessage"]
     for value in scrub:
         if value:
             text = text.replace(value, SCRUBBED)

@@ -23,7 +23,7 @@ Een lichtgewicht boekingsdienst waarmee deelnemers op een eigen pagina per groep
 | B6 | Webex Connect is de enige brug naar WxCC én doet sms | Zit in het WxCC-abonnement; één leverancier minder. |
 | B7 | Videolink via Webex Instant Connect (voorkeur) of Webex Meetings API (fallback) | Instant Connect: host-/gastlink zonder persoonlijke licentie. Zie open punt O1. |
 | B8 | Drie rollen uit IdP-claims; geen eigen gebruikerstabel voor beheerders | Superuser, organisatiebeheerder, groepsbeheerder. |
-| B9 | PII-verwijdering als job, 24 uur na einde slot, inclusief back-upbeleid | Zie §7. |
+| B9 | PII-verwijdering als job, uiterlijk 24 uur na einde slot, inclusief back-upbeleid | Zie §7. |
 | B10 | Code, commits, repo-docs in het Engels; gebruikersinterface NL + EN (uitbreidbaar) | Tooling en toekomstige bijdragers. Vertaalbestanden via Babel/gettext. |
 | B11 | Geen Google reCAPTCHA; rate limiting + honeypot + optioneel Cloudflare Turnstile op eigen domein | Geen call naar derde land vanaf een organisatiepagina. |
 | B12 | NL Design System componenten voor widget en beheer-UI | Toegankelijkheidsverantwoording grotendeels overgenomen. |
@@ -100,8 +100,8 @@ Beheerscherm: eigen ingang (`/admin`), OIDC-login, server-rendered. Agenda-inzag
 
 ## 7. Privacy en retentie
 
-- Bewaartermijn PII: tot `slot.end + 24h`. Job `purge_pii` verwijdert `first_name, last_name, email, phone, form_answers, guest_join_url, host_join_url, trial_join_url`, de koppelingen met de videovergadering en de WxCC-taak (`video_room_id, trial_room_id, wxcc_task_id`) en de providertekst in de gebeurtenissen, vervangt de hash van de beheerlink door een willekeurige waarde en zet `pii_purged_at`. Het woord is "verwijderd", nooit "geanonimiseerd": de rij blijft staan voor statistiek (groep, slot, status) en kan samen met andere gegevens nog naar een persoon wijzen (ADR 0102).
-- Geannuleerde boekingen: purge binnen 24 uur na annulering. Een geschorste boeking (sluiting) wordt uiterlijk verwijderd op het vroegste van: einde van de sluiting + 30 dagen, of `closure_max_retention_days` na het einde van het oorspronkelijke slot.
+- Bewaartermijn PII: tot uiterlijk `slot.end + 24h`; een organisatie kan een kortere termijn kiezen (`personal_data_retention_hours`, 1 tot 24 uur, ADR 0149). Job `purge_pii` verwijdert `first_name, last_name, email, phone, form_answers, guest_join_url, host_join_url, trial_join_url`, de koppelingen met de videovergadering en de WxCC-taak (`video_room_id, trial_room_id, wxcc_task_id`) en de providertekst in de gebeurtenissen, vervangt de hash van de beheerlink door een willekeurige waarde en zet `pii_purged_at`. Het woord is "verwijderd", nooit "geanonimiseerd": de rij blijft staan voor statistiek (groep, slot, status) en kan samen met andere gegevens nog naar een persoon wijzen (ADR 0102).
+- Geannuleerde boekingen: purge binnen dezelfde termijn na annulering. Een geschorste boeking (sluiting) wordt uiterlijk verwijderd op het vroegste van: einde van de sluiting + 30 dagen, of `closure_max_retention_days` na het einde van het oorspronkelijke slot.
 - Logs: nooit PII; structlog met een processor die bekende velden maskeert; test die dit afdwingt.
 - Back-ups (ADR 0102, twee soorten met elk een eigen doel; ze worden niet door elkaar gehaald):
   - **Terugdraaikopie bij een update (rollback, gebouwd).** De updater maakt vóór elke update een kopie in `data/backups` (modus 600, map 700). De kopie leeft 24 uur (`BACKUP_LIFETIME`, vast: het is het herstelvenster van een update, geen bewaarbeleid) en wordt verwijderd door de updater en, als tweede vangnet, door de worker, ook zonder updater of timer. De applicatie versleutelt de kopie niet: het volume moet versleuteld zijn, dat is een eis aan de host (de go-live-checklist vraagt erom). Systeemstatus toont de leeftijd van de oudste kopie en waarschuwt als die ouder is dan 24 uur plus een korte respijtperiode.

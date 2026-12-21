@@ -7,7 +7,7 @@ The demo group that the HTTP tests seed is open on weekdays (``FRIDAY``, ``FRIDA
 
 import itertools
 from dataclasses import replace
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from app.adapters.contact_centers import routing
@@ -16,6 +16,7 @@ from app.domain.authorization import Role
 from app.domain.booking import Contact
 from app.domain.channels import ChannelKind
 from app.domain.contact_center import ContactCenterKind, ContactCenterRouting, TaskKind
+from app.domain.retention_limits import DEFAULT_RETENTION_LIMITS, RetentionLimits
 from app.domain.scheduling import DispatchKind, Group, Offer, PhoneMode, TimeWindow
 from app.domain.services import BookingReceipt, BookingService, ContactInput
 from tests.support.principals import principal
@@ -158,3 +159,8 @@ async def book_another(
         locale="nl",
         consents=consents,
     )
+
+
+def retention_limits(after_hours: int = 24) -> RetentionLimits:
+    """Return the default limits on keeping personal data with another period (ADR 0149)."""
+    return replace(DEFAULT_RETENTION_LIMITS, after=timedelta(hours=after_hours))

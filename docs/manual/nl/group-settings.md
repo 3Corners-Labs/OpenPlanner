@@ -264,10 +264,10 @@ over zijn tijd is.
 Center, precies zoals een afspraak dat doet: met soort `probe`, een referentie die bij geen
 afspraak hoort en de voornaam "Probe", dus zonder gegevens van een deelnemer. Het wacht dan tot
 WxCC het aanmaken en het beëindigen terugmeldt (standaard 60 seconden). Zo weet u dat token,
-rechten, asset, flow, abonnement en webhook in één keer werken. De flow hoort een tak voor
-soort `probe` te hebben die het item meteen beëindigt; ontbreekt die, dan beëindigt OpenPlanner
-het zelf en ziet u een waarschuwing. Blijft een melding uit, dan noemt de uitslag wat er mist
-(abonnement, webhook of de tak in de flow).
+rechten, asset, abonnement en webhook in één keer werken. OpenPlanner beëindigt het item zelf. De
+flow hoort een tak voor soort `probe` te hebben die het item weghoudt bij de medewerkers; ontbreekt
+die, dan ziet u een waarschuwing. Blijft een melding uit, dan noemt de uitslag wat er mist
+(abonnement of webhook).
 
 Het adres van het *digital channel asset* in Webex Contact Center waarop taken van deze groep
 binnenkomen. Meerdere groepen kunnen hetzelfde adres gebruiken; de routeringswaarde bepaalt dan
@@ -329,14 +329,15 @@ start het entry point van de groep daarop en importeert, publiceert of wijzigt h
 drie onderdelen die de beheerder van het contactcenter in Flow Designer toevoegt:
 
 1. **Routering naar de juiste wachtrij.** Voeg een flowvariabele `openplannerGroup` toe (type
-   String). OpenPlanner vult die met de *Routeringswaarde* van de groep. Zet er een **Case** op
-   met per routeringswaarde een tak naar een **Queue Contact** met de wachtrij van die groep.
+   String) en een **Case** op `openplannerGroup` uit de gegevens van het work item, waarin
+   OpenPlanner de *Routeringswaarde* van de groep meestuurt (de expressie staat in
+   [Contactcenter inrichten](contact-center-setup.md), stap 5). Geef de Case per routeringswaarde
+   een tak naar een **Queue Contact** met de wachtrij van die groep.
    Zonder komt elk work item van dit entry point in één wachtrij; dat is goed zolang maar één
    groep de asset gebruikt.
 2. **Een tak voor de proef.** De controle stuurt een work item met `kind` = `probe`. Zet vóór
-   de wachtrij een **Case** op `kind` met een tak `probe` die direct naar **End Flow** (of
-   Disconnect Contact) gaat. Zonder beëindigt OpenPlanner de proef zelf en kan een agent hem
-   even zien.
+   de wachtrij een **Case** op `kind` met een tak `probe` die direct naar **End Flow** gaat.
+   OpenPlanner beëindigt de proef zelf; zonder de tak kan een agent hem even zien.
 3. **Screen Pop.** Voeg een **Screen Pop** toe met als URL `meetingLink`, zodat de agent het
    videogesprek met één klik opent.
 
@@ -441,7 +442,7 @@ In plaats van de flow met de hand te bouwen kunt u er een laten genereren. Een b
 host draait `python -m app.cli wxcc-sample-flow --group <webadres>` (met `--queue WAARDE=QUEUE`
 per routeringswaarde en `--fallback-queue` voor de standaardtak). Het resultaat is een bestand
 voor **Control Hub → Contact Center → Customer experience → Flows → Import**. De flow heeft de
-variabele `openplannerGroup`, een tak voor soort `probe` die het controle-item beëindigt, een Screen Pop met de vergaderlink en een tak met een queue
+variabele `openplannerGroup`, een tak voor soort `probe` die het controle-item weghoudt bij de medewerkers, een Screen Pop met de vergaderlink en een tak met een queue
 per routeringswaarde van de groepen met dit business address. Controleer na het importeren de
 queues, valideer, publiceer en koppel de flow aan het entry point; druk daarna op **Koppeling
 controleren**. Het diagram en de details staan in `docs/wxcc-sample-flow.md`.

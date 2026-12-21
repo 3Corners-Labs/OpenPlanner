@@ -215,6 +215,7 @@ SETTING_LABELS: dict[str, str] = {
     "reschedule_proposal_reminder_hours": "settings.field.reschedule_proposal_reminder_hours.label",
     "reschedule_search_days": "settings.field.reschedule_search_days.label",
     "reschedule_time_tolerance_minutes": "settings.field.reschedule_time_tolerance_minutes.label",
+    "personal_data_retention_hours": "settings.field.personal_data_retention_hours.label",
     "closure_max_retention_days": "settings.field.closure_max_retention_days.label",
     "closure_max_notice_days": "settings.field.closure_max_notice_days.label",
     "booking_form_max_custom_fields": "settings.field.booking_form_max_custom_fields.label",

@@ -86,10 +86,11 @@ class Site:
 
 def _agent_message(text: str = WORDS, alias: str = "m-1") -> dict[str, Any]:
     return {
-        "messageDirection": "OUTBOUND",
         "senderType": "agent",
         "senderId": "agent-identifier-0001",
-        "channelParams": {"type": "text", "message": {"aliasId": alias, "text": text}},
+        "channelProperties": {
+            "message": {"aliasId": alias, "direction": "outbound", "type": "text", "text": text}
+        },
     }
 
 
@@ -263,8 +264,7 @@ async def test_the_subscription_confirms_the_participants_message_and_reports_th
         confirmed = await site.post(
             ADDRESS,
             {
-                "messageDirection": "INBOUND",
-                "channelParams": {"message": {"aliasId": "ours-1", "text": WORDS}},
+                "channelProperties": {"message": {"aliasId": "ours-1", "direction": "inbound"}},
             },
             site.secret_of_events(),
             event_id="evt-c",

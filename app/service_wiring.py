@@ -60,7 +60,7 @@ def booking_service(
         phone_region=lambda org: live.for_organisation(org).phone_default_region,
         confirm_policy=lambda org: confirm_policy(live.for_organisation(org)),
         previous_token_key=management_token_key_previous(settings),
-        closure_retention=live.closure_retention,
+        retention_limits=live.retention_limits,
         reach=lambda org: reach(live.for_organisation(org)),
         treatment_buffer=lambda org: live.for_organisation(org).treatment_buffer_minutes,
         video_gate=video_gate(uow, clock, live, readiness) if readiness else None,
@@ -137,8 +137,13 @@ def request_queue(
 
 
 def request_watch(uow: UnitOfWork, clock: Clock, live: LiveSettings) -> RequestWatch:
-    """Return the watchdog round of requests with each organisation's hours."""
-    return RequestWatch(uow, clock, lambda org: live.for_organisation(org).request_unresolved_hours)
+    """Return the watchdog round of requests with each organisation's hours and period."""
+    return RequestWatch(
+        uow,
+        clock,
+        lambda org: live.for_organisation(org).request_unresolved_hours,
+        live.retention_limits,
+    )
 
 
 def request_services(

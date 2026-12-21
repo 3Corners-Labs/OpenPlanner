@@ -66,6 +66,7 @@ from app.domain.change_request_service import prune_change_requests
 from app.domain.data_migration_runner import DATA_MIGRATIONS, DataMigrationRunner
 from app.domain.data_migrations import MigrationState
 from app.domain.db_load_service import LoadService
+from app.domain.deletion_round import DeletionRound
 from app.domain.diagnostics import DiagnosticsService
 from app.domain.event_context import set_service, trace_scope
 from app.domain.fallback import FallbackService
@@ -383,7 +384,7 @@ async def run_worker(
         settings.database_url,
         diagnostics.brake,
         eraser.run,
-        RetentionSweep(uow, clock, live.closure_retention).run,
+        RetentionSweep(uow, clock, live.retention_limits, lambda: runner.types).run,
         clean_sessions,
         erase_staff,
         BookingRowRollup(
@@ -404,6 +405,7 @@ async def run_worker(
         load=LoadService(
             uow, clock, "worker", lambda: timedelta(days=live.settings.load_retention_days)
         ),
+        advance_purges=DeletionRound(uow, clock, live.retention_limits, lambda: runner.types).run,
     )
     # ADR 0117: usage facts into the hourly table, and the retention of both.
     usage = UsageRollup(

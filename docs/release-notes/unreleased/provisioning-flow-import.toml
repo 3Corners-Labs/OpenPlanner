@@ -1,0 +1,9 @@
+[[note]]
+kind = "fixed"
+nl = "Toepassen op de pagina Inrichting maakt de flow van OpenPlanner nu aan in het formaat dat Webex Contact Center verwacht; eerder werd die geweigerd. Bij een geweigerde flow staat de reden van het contactcenter nu op de pagina."
+en = "Apply on the Setup page now makes OpenPlanner's flow in the format Webex Contact Center expects; before, it was refused. When a flow is refused, the page now shows the contact center's reason."
+
+[[note]]
+kind = "fixed"
+nl = "Koppeling controleren kan de flow van een dienst met een gesprekstaak nu lezen; eerder kon de controle niet zien of die flow eerst een bericht stuurt."
+en = "Check integration can now read the flow of a conversation service; before, the check could not see whether that flow sends a message first."

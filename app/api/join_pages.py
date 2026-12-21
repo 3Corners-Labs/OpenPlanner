@@ -18,6 +18,7 @@ open for such a booking.
 from fastapi import APIRouter, Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
+from app.api.call_guards import gets_call_page
 from app.api.labels import slot_label
 from app.api.link_session import authorise
 from app.api.participant import participant_page
@@ -26,7 +27,6 @@ from app.domain.call_client import (
     call_client,
     other_way_offer,
     redirect_client,
-    uses_call_page,
 )
 from app.domain.calls import JOIN_OPENS_BEFORE, EventKind, JoinState, join_link, join_state
 from app.domain.integration import IntegrationService
@@ -90,11 +90,8 @@ async def join_go(request: Request, public_ref: str) -> Response:
     link = join_link(booking.meeting.link if booking.meeting else None, shape)
     if join_state(booking, clock.now()) is not JoinState.OPEN or not link or booking.id is None:
         return RedirectResponse(f"/b/m/{public_ref}/join", status_code=303)
-    enabled = request.app.state.settings.embedded_call_enabled
     offer = other_way_offer(group, current.embedded_call_webex_option, details.flow)
-    if uses_call_page(group, details.flow, platform_enabled=enabled) and not allows_other_way(
-        offer
-    ):
+    if gets_call_page(request, details) and not allows_other_way(offer):
         # The call is in our page; the platform's address stays closed around it (point 11).
         return RedirectResponse(f"/b/m/{public_ref}/call", status_code=303)
     await integration.record(booking.id, EventKind.JOIN_CLICKED, detail=shape.value)

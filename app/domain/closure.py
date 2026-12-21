@@ -27,10 +27,10 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from app.domain.closure_retention import ClosureRetention, suspended_purge_moment
 from app.domain.contacts import ContactBlock
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.images import PageImage
+from app.domain.retention_limits import RetentionLimits, suspended_purge_moment
 
 MAX_NOTICE_LENGTH = 1000
 """Longest notice text per locale; enough for a few sentences, short enough for a banner."""
@@ -151,7 +151,7 @@ class Closure:
         """Return the heading in ``locale``, falling back to Dutch, or ``None``."""
         return self.headings.get(locale) or self.headings.get(NOTICE_LOCALES[0])
 
-    def purge_at(self, slot_end: datetime, retention: ClosureRetention) -> datetime:
+    def purge_at(self, slot_end: datetime, retention: RetentionLimits) -> datetime:
         """When the personal data of a booking suspended by this closure goes (ADR 0102).
 
         The earlier of ``RETENTION_AFTER_CLOSURE`` after the closure ends and the maximum after

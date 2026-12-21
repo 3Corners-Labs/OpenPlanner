@@ -95,16 +95,20 @@ Designer**.
 
 De flow heeft drie onderdelen die OpenPlanner nodig heeft:
 
-1. **Routering naar de juiste wachtrij.** Een flowvariabele `openplannerGroup` (type String).
-   OpenPlanner vult die met de **Routeringswaarde voor de WxCC-flow** van de groep (leeg: het
-   webadres van de groep). Zet er een **Case** op met per routeringswaarde een tak naar een
-   **Queue Contact** met de wachtrij van die groep, en een standaardtak naar een
-   reservewachtrij.
-2. **Een tak voor de proef.** Zet vóór de wachtrij een **Case** op `kind` met een tak `probe`
-   die direct naar **End Flow** (of *Disconnect Contact*) gaat. **Koppeling controleren** stuurt
-   een proef-work item met `kind` = `probe` en wacht tot het is aangemaakt en beëindigd. De
-   waarde `probe` ligt vast; de flow en OpenPlanner moeten het daarover eens zijn.
-3. **Screen Pop.** Een **Screen Pop** met als URL `meetingLink`, zodat de medewerker het
+1. **Routering naar de juiste wachtrij.** Een **Case** met de expressie
+   `{{NewContact.MediaPayload.message.workItemData.openplannerGroup}}`, met per
+   routeringswaarde een tak naar een **Queue Contact** met de wachtrij van die groep, en een
+   standaardtak naar een reservewachtrij. OpenPlanner stuurt daar de **Routeringswaarde voor de
+   WxCC-flow** van de groep in mee (leeg: het webadres van de groep). Houd ook de flowvariabele
+   `openplannerGroup` (type String) in de flow; de controle zoekt ernaar. Gebruik die variabele
+   niet in de Case: Webex Contact Center vult haar niet bij een work item.
+2. **Een tak voor de proef.** Zet vóór de wachtrij een **Case** op
+   `{{NewContact.MediaPayload.message.workItemData.kind}}` met een tak `probe` die direct
+   naar **End Flow** gaat. **Koppeling controleren** stuurt een proef-work item met `kind` =
+   `probe`. De tak houdt het weg bij de medewerkers; OpenPlanner beëindigt het zelf, want een flow
+   kan een work item niet beëindigen. De waarde `probe` ligt vast; de flow en OpenPlanner moeten het daarover eens zijn.
+3. **Screen Pop.** Een **Screen Pop** met als URL
+   `{{NewContact.MediaPayload.message.workItemData.meetingLink}}`, zodat de medewerker het
    videogesprek met één klik opent.
 
 Publiceer de flow na elke wijziging. In plaats van met de hand bouwen kan het hostteam een
@@ -204,14 +208,14 @@ niet: Webex zegt niet welke scopes een token heeft.
 
 De regels over het proef-work item:
 
-- **aangemaakt en beëindigd**: token, scopes, asset, flow, abonnement en webhook werken in één
-  keer. Dit is het doel.
+- **aangemaakt en beëindigd**: token, scopes, asset, abonnement en webhook werken in één keer.
+  Dit is het doel. Of een afspraak in de juiste wachtrij komt, ziet u pas aan een echte afspraak.
 - **geen tak voor kind 'probe'** (waarschuwing): OpenPlanner beëindigt de proef zelf. Voeg de
   tak van stap 5 toe.
 - **geen task:new binnen de tijd**: WxCC meldt niets terug. Kijk bij **Webhooks** in dezelfde
   controle naar het abonnement en het testbericht (stap 8).
-- **kwam binnen, maar de flow beëindigde het niet**: de tak `probe` werkt niet; controleer de
-  Case op `kind`.
+- **kwam binnen, maar geen task:ended**: OpenPlanner heeft het beëindigd, maar WxCC meldt het einde
+  niet; controleer het abonnement op *task:ended* (stap 8).
 - **kon niet worden beëindigd**: beëindig het in Agent Desktop, of voeg de scope `cjp:user` toe.
 - **geweigerd** of **als mislukt gemeld**: het dataschema, het entry point of de wachtrij weigert
   het; lees de reden op de regel.

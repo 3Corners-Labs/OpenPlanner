@@ -107,7 +107,7 @@ def test_no_other_booking_field_or_label_reaches_the_payload() -> None:
         "channel_preference",
     ):
         assert leaked not in text
-    data = _body()["channelParams"]["message"]["workItemData"]  # type: ignore[index]
+    data = _body()["channelProperties"]["message"]["workItemData"]  # type: ignore[index]
     assert set(data) == {
         "bookingReference",
         "firstName",
@@ -115,6 +115,7 @@ def test_no_other_booking_field_or_label_reaches_the_payload() -> None:
         "groupName",
         "meetingLink",
         "kind",
+        ROUTING_KEY,
     }
 
 
@@ -141,10 +142,8 @@ def test_the_recorded_payload_holds_only_the_allowed_fields() -> None:
     assert set(body) == {
         "origin",
         "destination",
-        "channelType",
-        "channel",
         "flowSettings",
-        "channelParams",
+        "channelProperties",
     }
 
     def leaves(value: object) -> list[str]:
@@ -162,6 +161,8 @@ def test_the_recorded_payload_holds_only_the_allowed_fields() -> None:
         "openplanner@example.biz",
         "openplanner-video",
         "businessAddress",
+        "customerAddress",
+        "inbound",
         "workItem",
         "work-item-form",
         "alias-1",

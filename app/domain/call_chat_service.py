@@ -349,7 +349,9 @@ class CallChatService:
             )
             if dispatcher is None:
                 return AppendOutcome.NOT_SENT
-            await dispatcher.append_message(task, ParticipantMessage(provider_id, text))
+            await dispatcher.append_message(
+                task, ParticipantMessage(provider_id, text), group.contact_center
+            )
         except IntegrationError as error:
             return AppendOutcome.UNKNOWN if error.ambiguous else AppendOutcome.NOT_SENT
         except DomainError:

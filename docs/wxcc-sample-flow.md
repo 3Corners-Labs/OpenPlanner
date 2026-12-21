@@ -24,9 +24,9 @@ flowchart LR
 
 | Step | Activity | Why |
 |---|---|---|
-| Case on `kind` | `case-statement` on the work item's `kind` | `probe` is the group check's probe work item (ADR 0082): it ends before any queue, so no agent sees it. Everything else (`scheduled`, `direct`) goes on. |
+| Case on `kind` | `case-statement` on the work item's `kind` | `probe` is the group check's probe work item (ADR 0082): the flow ends before any queue, so no agent sees it; OpenPlanner ends the item itself. Everything else (`scheduled`, `direct`) goes on. |
 | Screen Pop | `screen-pop` of `meetingLink`, in a new browser tab | the agent opens the Webex meeting in one click (in the Webex app, signed in: cohost). |
-| Case on `openplannerGroup` | `case-statement` on the flow variable `openplannerGroup` | OpenPlanner fills this variable with the group's routing value (`flowSettings`); one branch per group. |
+| Case on `openplannerGroup` | `case-statement` on the work item's `openplannerGroup` | OpenPlanner sends the group's routing value there; one branch per group. |
 | Queue Contact | `queue-contact` on a Work Item queue per branch | the default branch catches a routing value without a branch, so no work item is lost. |
 
 **Optional, by hand: priority for direct calls.** Add a Case branch `direct` on the first Case
@@ -34,9 +34,9 @@ flowchart LR
 Pop. The generated file leaves it out: no export holds that activity's id, and a wrong id can
 break the import.
 
-The flow declares one variable, `openplannerGroup` (String). It reads `kind` and `meetingLink`
-from the work item data, which Flow Designer offers on the start node as
-`NewContact.MediaPayload.workItemData` (Cisco's Work Item guide, "Flow Support"). The flow
+The flow declares one variable, `openplannerGroup` (String), which a conversation's flow reads and
+the check looks for. A work item's flow reads `openplannerGroup`, `kind` and `meetingLink` from the
+work item data, on the start node as `NewContact.MediaPayload.message.workItemData` (Cisco's Work Item guide, "Flow Support"). The flow
 holds routing values and queue names only, never participant data.
 
 The flow passes OpenPlanner's own flow check (**Check integration** and `wxcc-config-check`)
@@ -69,7 +69,9 @@ named `openplanner_<group>`; rename it on import if that name is taken.
 
 *Apply* on the organisation's page *Inrichting* (ADR 0132 step 3) imports and publishes this same
 layout as OpenPlanner's flow, with a branch per group and, for a conversation, without the probe
-and the Screen Pop. The steps below are for importing by hand.
+and the Screen Pop. It sends the layout in the Flow API's own format, which is not the format of
+the file below: the API refuses the file, and Flow Designer shows an API document as an empty
+canvas. The steps below are for importing by hand.
 
 1. Control Hub → **Contact Center** → **Customer experience** → **Flows** → **Import**, and
    choose the generated file.
@@ -95,11 +97,11 @@ Still to confirm on the first import:
 
 - that the links of the Screen Pop and the Case branches show as connected, and that the canvas
   is tidy enough (move activities as you like);
-- that `NewContact.MediaPayload.workItemData.kind` resolves. **Check integration** shows it:
-  when the probe line is OK, the flow ended the probe and the `kind` branch works. When it
-  says the probe was not ended, the expression did not resolve and the probe went on to a
-  queue (an agent may see it): adjust the path in the Case `kind` and the Screen Pop, which
-  reads `meetingLink` the same way.
+- that a conversation's flow receives `openplannerGroup`: a work item's flow variable did not get
+  `flowSettings` in the organisation where this was tried (2026-12-21).
+
+Confirmed there on 2026-12-21: `NewContact.MediaPayload.message.workItemData` resolves for `kind`
+and `openplannerGroup`, a probe skips the Screen Pop, and a scheduled item reaches its queue.
 
 ## Changing it
 

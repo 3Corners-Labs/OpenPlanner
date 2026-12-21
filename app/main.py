@@ -546,7 +546,7 @@ def create_app(
         app.state.admin_service = AdminService(
             uow,
             clock,
-            app.state.live_settings.closure_retention,
+            app.state.live_settings.retention_limits,
             {
                 CHANGES_ALERT: lambda: live().planner_changes_alert_per_hour,
                 REVEALS_ALERT: lambda: live().contact_reveals_alert_per_hour,
@@ -1011,7 +1011,7 @@ def create_app(
             clock,
             app.state.admin_service,
             app.state.booking_service,
-            app.state.live_settings.closure_retention,
+            app.state.live_settings.retention_limits,
         )
         app.state.planner_service = planner_service(
             uow,

@@ -350,23 +350,21 @@ def _profile_of(staff: Staff, team_profile: Mapping[str, str | None]) -> str:
 def flow_path(doc: Mapping[str, Any]) -> FlowPath:
     """Return what a flow export does before its first queue.
 
-    Walks Flow Designer's layout (``process.activities`` by id, ``process.links`` from a source
-    to a target activity) from the start, and stops on each path at its first queue step or its
-    first step whose name holds "message". A document in another shape is not readable.
+    Walks the Flow API's document (``nodes`` with unique names, ``edges`` from one name to
+    another) from the start, and stops on each path at its first queue step or its first step
+    whose activity holds "message". A document in another shape is not readable.
     """
-    process = doc.get("process")
-    activities = process.get("activities") if isinstance(process, dict) else None
-    links = process.get("links") if isinstance(process, dict) else None
-    if not isinstance(activities, dict) or not isinstance(links, list):
+    nodes, edges = doc.get("nodes"), doc.get("edges")
+    if not isinstance(nodes, list) or not isinstance(edges, list):
         return FlowPath(readable=False)
+    activities = {str(node.get("name")): node for node in nodes if isinstance(node, dict)}
     start = next((i for i, a in activities.items() if _activity(a) == START_ACTIVITY), None)
     if start is None:
         return FlowPath(readable=False)
     after: dict[str, list[str]] = {}
-    for link in links:
-        if isinstance(link, dict):
-            source, target = link.get("sourceActivityId"), link.get("targetActivityId")
-            after.setdefault(str(source), []).append(str(target))
+    for edge in edges:
+        if isinstance(edge, dict):
+            after.setdefault(str(edge.get("from")), []).append(str(edge.get("to")))
     seen, todo = {start}, deque([start])
     strings: set[str] = set()
     message_first = False

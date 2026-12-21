@@ -36,6 +36,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from app.api import immediate_pages as immediate
+from app.api.call_guards import gets_call_page
 from app.api.contact_form import (
     HONEYPOT_FIELD,
     contact_input,
@@ -103,12 +104,13 @@ class WaitView:
     state: WaitState
     queue: QueueInfo | None
     joinable: bool
+    call_page: bool
     left: Literal["left", "left_agent"] | None = None
 
     @property
     def key(self) -> str:
         """A short digest of what is shown, so the poller can ask "still this?"."""
-        shown = (self.state, self.joinable, self.queue)
+        shown = (self.state, self.joinable, self.call_page, self.queue)
         return hashlib.sha256(repr(shown).encode()).hexdigest()[:16]
 
     def context(self, request: Request, locale: RequestLocale) -> dict[str, object]:
@@ -122,6 +124,7 @@ class WaitView:
             "status_text": locale.gettext(text or WAIT_TEXT[self.state]),
             "queue": self.queue,
             "joinable": self.joinable,
+            "call_page": self.call_page,
             "refresh": polling,
             "over": self.state in OVER,
             "schedule": self.state in OVER or self.state is WaitState.INACTIVE,
@@ -258,7 +261,8 @@ async def _wait_view(
         else None
     )
     joinable = state not in OVER and join_state(booking, now) is JoinState.OPEN
-    return WaitView(group, public_ref, state, queue, joinable, left)
+    call_page = gets_call_page(request, details)
+    return WaitView(group, public_ref, state, queue, joinable, call_page, left)
 
 
 @router.get("/b/m/{public_ref}/wait", response_class=HTMLResponse)

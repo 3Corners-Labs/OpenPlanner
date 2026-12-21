@@ -9,15 +9,15 @@ from app.domain.audit import Outcome
 from app.domain.authorization import Role
 from app.domain.booking import BookingStatus
 from app.domain.closure import Closure
-from app.domain.closure_retention import (
-    DEFAULT_CLOSURE_RETENTION,
-    RETENTION_AFTER_CLOSURE,
-    ClosureRetention,
-)
 from app.domain.closure_service import ClosureInput, ClosureService
 from app.domain.direct_queue import DirectAvailability
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.job_plan import JobType
+from app.domain.retention_limits import (
+    DEFAULT_RETENTION_LIMITS,
+    RETENTION_AFTER_CLOSURE,
+    RetentionLimits,
+)
 from app.domain.scheduling import Offer
 from app.domain.services import BookingService
 from tests.fakes.clock import FixedClock
@@ -126,7 +126,7 @@ async def test_open_ended_closure_purges_at_the_maximum_and_sooner_once_it_ends(
     ]
     slot_end = uow.state.bookings[booking_id].end
     assert (
-        uow.state.jobs[booking_id][-1].run_at == slot_end + DEFAULT_CLOSURE_RETENTION.max_retention
+        uow.state.jobs[booking_id][-1].run_at == slot_end + DEFAULT_RETENTION_LIMITS.max_retention
     )
 
     await closures.lift(GROUP_ADMIN, "demo", reinstate=False)
@@ -381,7 +381,7 @@ async def test_update_without_notify_sends_nothing_and_checks_the_end(
     ]
     purge = [j for j in uow.state.jobs[first] if j.type is JobType.PURGE_PII]
     assert [j.run_at for j in purge] == [
-        uow.state.bookings[first].end + DEFAULT_CLOSURE_RETENTION.max_retention
+        uow.state.bookings[first].end + DEFAULT_RETENTION_LIMITS.max_retention
     ]  # open-ended again: the purge moves to the maximum
     with pytest.raises(DomainError, match="ends_at"):
         await closures.update(GROUP_ADMIN, "demo", NOW, NOTICES, notify=False)
@@ -580,7 +580,9 @@ async def test_the_organisations_own_maximum_decides_the_purge(
         clock,
         AdminService(uow, clock),
         bookings,
-        lambda _organisation_id: ClosureRetention.from_days(30, 3),
+        lambda _organisation_id: RetentionLimits.of(
+            after_hours=24, max_retention_days=30, notice_days=3
+        ),
     )
     booking_id = await _book(bookings, NEXT_MONDAY)
     end = uow.state.bookings[booking_id].end
@@ -610,7 +612,7 @@ async def test_the_closure_page_date_is_that_of_the_latest_booking_on_hold(
     closure = await bookings.closure_notice(group)
     assert closure is not None
 
-    expected = uow.state.bookings[later].end + DEFAULT_CLOSURE_RETENTION.max_retention
+    expected = uow.state.bookings[later].end + DEFAULT_RETENTION_LIMITS.max_retention
     assert await bookings.closure_delete_by(group, closure) == expected
 
 
@@ -626,7 +628,7 @@ async def test_the_details_of_a_booking_on_hold_say_when_its_data_is_deleted_at_
     details = await bookings.find(receipt.management_token)
 
     end = uow.state.bookings[receipt.booking.id or 0].end
-    assert details.delete_by == end + DEFAULT_CLOSURE_RETENTION.max_retention  # open closure
+    assert details.delete_by == end + DEFAULT_RETENTION_LIMITS.max_retention  # open closure
 
     await closures.update(GROUP_ADMIN, "demo", NEXT_MONDAY, NOTICES, notify=False)
     soon = await bookings.find(receipt.management_token)
