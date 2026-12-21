@@ -23,7 +23,7 @@
   "actions": {
     "allowed_actions": "all",
     "enabled": true,
-    "sha_pinning_required": false
+    "sha_pinning_required": true
   },
   "actions_policies": {
     "decision gate": {
@@ -80,6 +80,9 @@
         "protected_branches": false
       }
     }
+  },
+  "fork_pull_requests": {
+    "approval_policy": "all_external_contributors"
   },
   "installations": {
     "3corners-openplanner-release": {
@@ -398,6 +401,9 @@
       },
       "target": "tag"
     }
+  },
+  "vulnerability_reporting": {
+    "enabled": true
   },
   "workflow_token": {
     "can_approve_pull_request_reviews": false,

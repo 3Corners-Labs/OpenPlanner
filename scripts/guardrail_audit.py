@@ -65,6 +65,10 @@ ORGANISATION_KEYS = (
 )
 ACTIONS_KEYS = ("enabled", "allowed_actions", "sha_pinning_required")
 WORKFLOW_KEYS = ("default_workflow_permissions", "can_approve_pull_request_reviews")
+FORK_KEYS = ("approval_policy",)
+"""Whose pull requests from a fork wait for a maintainer before their workflows run (ADR 0150)."""
+REPORT_KEYS = ("enabled",)
+"""Whether a vulnerability can be reported privately through GitHub (ADR 0150)."""
 NOT_STARTED = "startup_failure"
 """The conclusion of a run that GitHub refused to start, for instance by an event policy."""
 
@@ -189,6 +193,8 @@ SECTIONS: dict[str, tuple[str, Callable[[Json], Json]]] = {
     "actions": ("actions", lambda value: _pick(value, ACTIONS_KEYS)),
     "actions_policies": ("actions_policies", normalise_policies),
     "workflow_token": ("actions_workflow", lambda value: _pick(value, WORKFLOW_KEYS)),
+    "fork_pull_requests": ("actions_fork_approval", lambda value: _pick(value, FORK_KEYS)),
+    "vulnerability_reporting": ("vulnerability_reporting", lambda value: _pick(value, REPORT_KEYS)),
     "environments": ("environments", normalise_environments),
     "collaborators": (
         "collaborators",

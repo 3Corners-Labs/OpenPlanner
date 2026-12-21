@@ -32,6 +32,12 @@ name: decision gate
 # `.github/guardrails.json`, and a test keeps this file the only one that uses the event and
 # its events equal to the policy's. A run that GitHub refuses ends in `startup_failure` without
 # a job and cannot be re-run; a new event on the pull request starts a new one (runbook).
+#
+# ADR 0150: a pull request whose branch is in another repository (a fork) is a decision whatever
+# it changes, because nobody with write access pushed its commits. The job hands the gate this
+# repository's name and the pull request's head repository: from the event on the pull request,
+# from the API for every pull request in the merge group. A name that is missing or cannot be
+# read counts as another repository. A push from the fork takes the approval back (ADR 0104).
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
@@ -137,6 +143,9 @@ jobs:
           NUMBER: ${{ github.event.pull_request.number }}
           ACTION: ${{ github.event.action }}
           ADDED: ${{ github.event.label.name }}
+          # ADR 0150: the repository the pull request's branch is in; empty for a deleted fork,
+          # which the gate counts as another repository.
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
           # A failed withdrawal counts as one: the gate stays closed for a decision.
           WITHDRAWN: ${{ needs.withdraw.result == 'failure' && '--withdrawn' || needs.withdraw.outputs.withdrawn }}
         run: |
@@ -155,7 +164,8 @@ jobs:
           bash "$RUNNER_TEMP/admins.sh" "$RUNNER_TEMP/admins" "$events"
           # shellcheck disable=SC2086 # WITHDRAWN is empty or one flag
           python3 -m scripts.decision_gate --base "$BASE" --head "$HEAD" --title "$TITLE" \
-            --admins "$RUNNER_TEMP/admins" --events "$events" $WITHDRAWN
+            --admins "$RUNNER_TEMP/admins" --events "$events" \
+            --repository "$GITHUB_REPOSITORY" --head-repository "$HEAD_REPOSITORY" $WITHDRAWN
       - name: build work or decision? (every pull request in the merge group)
         if: github.event_name == 'merge_group'
         run: |
@@ -165,7 +175,12 @@ jobs:
           for number in $numbers; do
             bash "$RUNNER_TEMP/label-events.sh" "$number" "$RUNNER_TEMP/events-${number}"
             pulls+=(--pull "${number}=$RUNNER_TEMP/events-${number}")
+            # ADR 0150: where the pull request's branch is. A read that fails leaves the name
+            # empty, and the gate counts that as another repository: it fails closed.
+            head=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${number}" \
+              --jq '.head.repo.full_name // ""' || true)
+            pulls+=(--pull-head "${number}=${head}")
           done
           bash "$RUNNER_TEMP/admins.sh" "$RUNNER_TEMP/admins" "$RUNNER_TEMP"/events-*
           python3 -m scripts.decision_gate --base "$BASE" --head "$HEAD" --merge-group \
-            --admins "$RUNNER_TEMP/admins" "${pulls[@]}"
+            --admins "$RUNNER_TEMP/admins" --repository "$GITHUB_REPOSITORY" "${pulls[@]}"
