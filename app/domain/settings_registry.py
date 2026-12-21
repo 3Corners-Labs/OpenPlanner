@@ -503,6 +503,33 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Where Webex and WxCC deliver webhooks, if not PUBLIC_BASE_URL.",
     ),
     S(
+        "flow_check_group",
+        K.STRING,
+        None,
+        _B,
+        T.HOST,
+        "Slug of the test group the worker books as a participant after every update and "
+        "every FLOW_CHECK_INTERVAL_HOURS; empty switches the run off (ADR 0139).",
+    ),
+    S(
+        "flow_check_email",
+        K.STRING,
+        None,
+        _B,
+        T.HOST,
+        "The test address of that booking; its mail must arrive in the mailbox of "
+        "FLOW_CHECK_MAIL_URL (ADR 0139).",
+    ),
+    S(
+        "flow_check_mail_url",
+        K.URL,
+        None,
+        _B,
+        T.HOST,
+        "The API of the environment's test mailbox (Mailpit), never published, where the "
+        "confirmation of the flow check arrives (ADR 0139).",
+    ),
+    S(
         "forwarded_allow_ips",
         K.STRING,
         None,
@@ -1099,6 +1126,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "How old a group's latest connection check may be before a group with video takes no "
         "bookings until it is checked again; in effect never below the check interval plus one "
         "hour, so a slow interval cannot close every group (ADR 0139).",
+        minimum=1,
+        maximum=168,
+    ),
+    S(
+        "flow_check_interval_hours",
+        K.INT,
+        24,
+        _C,
+        T.OPERATIONS,
+        "How often the worker runs the synthetic booking of the test group, besides once after "
+        "every update; a failure raises an alert (ADR 0139).",
         minimum=1,
         maximum=168,
     ),

@@ -1,0 +1,4 @@
+[[note]]
+kind = "new"
+nl = "Een omgeving kan zichzelf nu controleren met een proefboeking: python -m app.cli flow-check boekt een testgroep als deelnemer, bevestigt via de testmailbox, kijkt of er een vergadering is en annuleert weer, en meldt in codes welke stap faalde. De worker doet dit na elke update en elke 24 uur (flow_check_interval_hours) en een mislukking geeft een melding."
+en = "An environment can now check itself with a trial booking: python -m app.cli flow-check books a test group as a participant, confirms through the test mailbox, looks for the meeting and cancels again, and reports in codes which step failed. The worker does this after every update and every 24 hours (flow_check_interval_hours), and a failure raises an alert."

@@ -58,6 +58,7 @@ Settings (ADR 0042 §10; changes audited as ``system:cli``):
     ``python -m app.cli settings reset KEY|--all-class-c``  back to the default
 
 When nobody can log in (ADR 0042 §8, §10; host access is the authorisation):
+    ``python -m app.cli flow-check``  book the test group as a participant (ADR 0139)
     ``python -m app.cli oidc-check``  check the login configuration and print the claim mapping
     ``python -m app.cli oidc-check --idp KEY``  check one organisation identity provider (ADR 0083)
     ``python -m app.cli idp disable KEY``  switch one organisation provider off, as ``system:cli``
@@ -197,6 +198,8 @@ from app.cli_config import add_arguments as add_document_arguments
 from app.cli_config import render_schema as render_config_schema
 from app.cli_config import run as run_document
 from app.cli_config import write_private as _write_private
+from app.cli_flow_check import add_arguments as add_flow_check_arguments
+from app.cli_flow_check import run as run_flow_check
 from app.cli_webhooks import organisation_command
 from app.config import Settings, environment
 from app.domain.address_check import AddressWatch
@@ -1870,6 +1873,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     tls_cmd = commands.add_parser("tls-check", help="the certificate of the public address")
     tls_cmd.add_argument("--host", help="probe another server instead (stored nowhere)")
     tls_cmd.add_argument("--port", type=int, help="its port (default 443)")
+    add_flow_check_arguments(
+        commands.add_parser(
+            "flow-check",
+            help="book the test group as a participant and report which step failed (ADR 0139)",
+        )
+    )
     _closure_parser(commands)
     _config_parser(commands)
     settings_cmd = commands.add_parser("settings", help="show settings and their source")
@@ -2030,6 +2039,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "admin-map":
         sys.stdout.write(navigation.render_markdown(Translator(load_catalogues())))
         return 0
+    if args.command == "flow-check":
+        return run_flow_check(Settings(), args)
     if args.command == "wxcc-check":
         report, passed = asyncio.run(_wxcc_check(Settings()))
         sys.stdout.write(report)

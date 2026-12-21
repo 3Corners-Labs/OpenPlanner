@@ -45,6 +45,7 @@ from app.domain.alerts import (
 from app.domain.authorization import Permission, Principal, scope_for
 from app.domain.connection_health import HEALTH_EVENT as CONNECTION_HEALTH
 from app.domain.connection_health import WEBHOOKS_MISSING
+from app.domain.flow_check import FLOW_EVENT
 from app.domain.integration_check import CHECK_EVENT
 from app.domain.log_destinations import HEALTH_EVENT
 from app.domain.public_address import EVENT as ADDRESS_EVENT
@@ -75,6 +76,7 @@ SOURCE_LABELS: dict[str, str] = {
     SWEPT: "admin.alerts.source.retention",
     HELD_TWICE: "admin.alerts.source.held_twice",
     CHECK_EVENT: "admin.alerts.source.integration",
+    FLOW_EVENT: "admin.alerts.source.flow",
     QUEUE_WAIT_EVENT: "admin.alerts.source.queue_wait",
     WORKER_ALERT: "admin.alerts.source.worker",
     CONNECTION_HEALTH: "admin.alerts.source.connection",
@@ -98,6 +100,7 @@ OWN_TEXTS: dict[str, str] = {
     SWEPT: "admin.alerts.text.retention",
     HELD_TWICE: "admin.alerts.text.held_twice",
     CHECK_EVENT: "admin.alerts.text.check",
+    FLOW_EVENT: "admin.alerts.text.flow",
     CONNECTION_HEALTH: "admin.alerts.text.connection",
     WEBHOOKS_MISSING: "admin.alerts.text.webhooks_missing",
     FALLBACK_EVENT: "admin.alerts.text.fallback",

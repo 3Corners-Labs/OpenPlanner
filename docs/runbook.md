@@ -842,6 +842,42 @@ certificate source or domain:
 |---|---|---|---|---|
 | (none yet) | | | | |
 
+## The trial booking of a test group (ADR 0139)
+
+`python -m app.cli flow-check` books a test group as a participant and says which step failed,
+in codes, on one line. Use it after an update, when a participant reports "no meeting", or to
+see what the worker's alert *Trial booking of {group}* (action `flow.check`) found.
+
+```bash
+docker compose exec web python -m app.cli flow-check \
+  --base-url https://beta.example.org --group acme-test \
+  --email flowcheck@example.org --mail-url http://mailpit:8025
+```
+
+The steps, in order: `slot` (a free time on `/g/{slug}`), `book`, `mail` (the confirmation arrives
+in the test mailbox, Mailpit's API, never published), `confirm`, `meeting` (a meeting and a join
+link exist: the worker makes it within a minute), `launch_app` (only with `--expect-launch-app`
+and a join page that is open: the join redirect keeps `launchApp=true`, ADR 0075), `cancel`. A
+booking the run made is cancelled and the test address is cleared from the mailbox, whatever
+failed. Exit code 0: every step that ran went well; 1: `failed <step> <code> after=<steps>`;
+2: not configured. Codes: `no_slot`, `video_unavailable` (the gate of ADR 0139 step 3 refuses),
+`no_mail`, `no_meeting`, `launch_app_missing`, `cancel_failed`, `http_<status>` and
+`network_<error>`.
+
+The worker runs the same check after every update and every `FLOW_CHECK_INTERVAL_HOURS`
+(default 24, platform setting) when `FLOW_CHECK_GROUP`, `FLOW_CHECK_EMAIL` and
+`FLOW_CHECK_MAIL_URL` are set (environment; an environment without a test group and a test
+mailbox leaves them empty and nothing runs). Use a test group of a test organisation and an
+address in the test mailbox's domain only.
+
+What the test group must be: not a production contact-center group (a confirmed booking makes a
+real meeting and, for a contact-center group, a real dispatch), a group of a test organisation
+(the run counts in usage reports), without a bot challenge (Turnstile makes `book` fail with
+`http_4xx` and the alert stay open), and with a short confirm-by time (a booking whose mail never
+came stays pending until then). Run one at a time: the worker and the CLI share the test address
+and the mailbox, and one run clears the other's mail. A run you start by hand writes no event, so
+an open alert closes at the worker's next run, not at yours.
+
 ## Time zones and clock format
 
 Each group has an IANA time zone (default `Europe/Amsterdam`), chosen from a list in the

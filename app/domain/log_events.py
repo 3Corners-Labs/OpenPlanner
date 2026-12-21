@@ -2213,6 +2213,28 @@ _AUDIT = (
         "On failure: open the group's *Integrations*; it names the provider's reason.",
     ),
     _e(
+        "flow.check",
+        _SYS,
+        "outcome",
+        "",
+        "The trial booking of the test group: {outcome} ({reason}).",
+        "ADR 0139 point 12: the worker booked the test group as a participant, confirmed it "
+        "through the test mailbox, looked for the meeting and cancelled. `reason` is the code "
+        "of the step that failed; `detail` holds the version and the step.",
+        "Run `python -m app.cli flow-check` on the host for the same report, then repair the "
+        "step it names (mail, meeting, confirm ...).",
+    ),
+    _e(
+        "flow.check_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The trial booking could not run: {error}.",
+        "The worker's synthetic booking crashed before it could report (for example the test "
+        "mailbox is gone).",
+        _CHECK_HOST,
+    ),
+    _e(
         "booking.video_unavailable",
         _SYS,
         "outcome",
