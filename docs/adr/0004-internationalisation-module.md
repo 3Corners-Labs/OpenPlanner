@@ -117,7 +117,7 @@ without a restart.
 | 3 | Organisation overrides: store, cached source, editor (§4 step 1, §7 org_admin, §9) | #168 | merged |
 | 4a | Global (superuser) overrides and `.po` export and import for the shipped languages (§4 step 2, §7); migration 0128; also the open step 2 of ADR 0074 (product owner, 2026-12-19); the revision counter is replaced by the 5 s re-read of ADR 0074 §5 | #1017 | merged |
 | 4b | Add and enable languages in the portal: table `languages` (migration 0132), a dynamic list of served languages, the switcher label from the language's own name (§7 first bullet) | #1088 | merged |
-| 4c | The platform's texts and languages in the configuration package (ADR 0099): the kinds `platform_language` and `platform_text` under `platform`, so `global_texts` and `languages` are configuration tables and a document carries them | PR | merged |
+| 4c | The platform's texts and languages in the configuration package (ADR 0099): the kinds `platform_language` and `platform_text` under `platform`, so `global_texts` and `languages` are configuration tables and a document carries them | #1173 | merged |
 
 ## Built in step 4a
 
