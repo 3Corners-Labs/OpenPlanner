@@ -16,16 +16,17 @@ Pop (``kind=TaskKind.CONVERSATION``):
 
     NewContact ─► Case openplannerGroup ─ <value> ─► Queue Contact <queue> ─► End Flow
 
-A work item's flow reads ``openplannerGroup``, ``kind`` and ``meetingLink`` from the work item
-data in the start node's media payload. A conversation has no such data; its flow reads the flow
-variable ``openplannerGroup``, which OpenPlanner sends in ``flowSettings``. An expression that does
-not resolve (a Case's ``error``) goes the way of the default branch, so no task is left standing.
-End Flow ends the flow, not the work item: whoever sent a probe ends it.
+A conversation's flow reads ``openplannerGroup`` from the flow variable of that name, which
+OpenPlanner sends in ``flowSettings``; a work item's flow reads it from the work item data.
+``kind`` and ``meetingLink`` come from the work item data in the start node's media payload.
 *Apply* imports this layout as OpenPlanner's flow (ADR 0132 step 3), with End Flow on the default
 branch so that a group without a branch reaches no other group's queue; ``wxcc-sample-flow``
 prints it for an administrator who imports by hand.
 Set Contact Priority for direct calls is left to the admin: no export holds that activity's
 id. The flow carries routing values and queue names only, never participant data.
+
+An expression that does not resolve (a Case's ``error``) goes the way of the default branch, so no
+task is left standing. End Flow ends the flow, not the work item: whoever sent a probe ends it.
 """
 
 import re
