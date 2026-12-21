@@ -1,4 +1,4 @@
 [[note]]
 kind = "security"
-nl = "De machine-API antwoordt op een team van een andere organisatie nu met 404 group_not_found, hetzelfde als op een onbekend team, zodat een client niet kan zien welke teams elders bestaan. Een team van de eigen organisatie buiten het bereik van de client blijft 403 insufficient_scope; de poging staat zoals eerder in de audit."
-en = "The machine API now answers a team of another organisation with 404 group_not_found, the same as an unknown team, so a client cannot tell which teams exist elsewhere. A team of its own organisation outside the client's reach stays 403 insufficient_scope, and the attempt is still in the audit."
+nl = "De machine-API antwoordt op een team van een andere organisatie nu met 404 group_not_found, hetzelfde als op een onbekend team; dat was 403 insufficient_scope. Een team van de eigen organisatie buiten het bereik van de client blijft 403, en de geweigerde poging staat zoals eerder in de audit."
+en = "The machine API now answers a team of another organisation with 404 group_not_found, the same as an unknown team; it was 403 insufficient_scope. A team of the client's own organisation outside its reach stays 403, and the refused attempt is in the audit as before."

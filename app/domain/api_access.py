@@ -431,8 +431,8 @@ class ApiAccessService:
         if not decision.allowed:
             await self._audit_denied_call(caller, api_scope, decision.reason.value, target)
             if group.organisation_slug != caller.client.organisation:
-                # ADR 0148: another organisation's team answers like an unknown one, so a
-                # client cannot tell which slugs exist elsewhere; the audit keeps the try.
+                # ADR 0148: another organisation's team answers like an unknown one; the
+                # audit keeps the try.
                 raise DomainError(ErrorCode.GROUP_NOT_FOUND)
             raise DomainError(ErrorCode.NOT_PERMITTED)
         return group
