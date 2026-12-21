@@ -8,6 +8,7 @@ from app.domain.integration import EventOutcome
 from app.domain.webhook_ledger import AddressKey, WebhookLedger
 from tests.support.admin_site import Site, set_settings
 from tests.support.contact_center_site import PAGE, SUPPLIER, _call_from, _connect
+from tests.support.contact_center_site import _card as _whole_card
 
 FORGED = "x" * 43
 
@@ -86,6 +87,6 @@ async def test_an_address_the_ledger_could_not_record_shows_the_empty_state(site
 
     assert answered.status_code == 204
     assert ledger.view(AddressKey("wxcc", "demo")) is None
-    card = (await site.client.get(PAGE)).text
+    card = _whole_card((await site.client.get(PAGE)).text)  # the Webex card says it too
     assert card.count("Geen gezien sinds dit proces startte") == 2
     assert "Geen aanroepen in dit venster." in card
