@@ -10652,6 +10652,18 @@ msgstr "Mislukt"
 msgid "admin.integrations.failures_of"
 msgstr "{failures} van {requests}"
 
+msgid "booking.flow.label"
+msgstr "Welke soort afspraak wilt u?"
+
+msgid "booking.flow.choose_hint"
+msgstr "Kies de soort afspraak. U ziet dan de tijden die daarbij horen."
+
+msgid "booking.flow.show_times"
+msgstr "Toon tijden"
+
+msgid "booking.flow.minutes"
+msgstr "{minutes} minuten"
+
 msgid "booking.routing.subject.label"
 msgstr "Waarover gaat uw afspraak?"
 

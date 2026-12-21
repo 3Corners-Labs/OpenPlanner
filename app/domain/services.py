@@ -72,8 +72,8 @@ from app.domain.direct_queue import (
     queue_info,
 )
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.flow_resolution import FlowRef, ResolvedFlow
-from app.domain.flow_resolver import flow_for, resolve_flow
+from app.domain.flow_resolution import FlowRef, OfferedFlow, ResolvedFlow
+from app.domain.flow_resolver import flow_for, flows_offered, resolve_flow
 from app.domain.form_fields import FormDefinition, Purpose, validate_answers
 from app.domain.holiday_service import effective_schedule
 from app.domain.images import ImageFile
@@ -528,6 +528,16 @@ class BookingService:
             DomainError: ``group_not_found`` or ``flow_not_available``.
         """
         return await flow_for(self._uow, group_slug, mode, flow)
+
+    async def flows_offered(self, group_slug: str, mode: IntakeMode) -> list[OfferedFlow]:
+        """Return the flows the participant may choose between on the entry path ``mode``.
+
+        A page shows a choice when there are two or more (ADR 0121 step 5c).
+
+        Raises:
+            DomainError: ``group_not_found``.
+        """
+        return await flows_offered(self._uow, group_slug, mode)
 
     async def direct_call_availability(self, group_slug: str) -> DirectAvailability:
         """Return whether a direct call can be started now: a block offers it, and room.

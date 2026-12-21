@@ -1,0 +1,4 @@
+[[note]]
+kind = "new"
+nl = "Heeft een dienst meer dan één flow voor afspraken, dan kiest de deelnemer op de boekingspagina eerst de soort afspraak; de standaardflow staat voorgeselecteerd. Een dienst met één flow ziet er hetzelfde uit."
+en = "When a service has more than one flow for appointments, the participant first chooses the kind of appointment on the booking page; the default flow is preselected. A service with one flow looks the same."

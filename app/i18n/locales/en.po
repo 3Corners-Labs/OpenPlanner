@@ -10639,6 +10639,18 @@ msgstr "Failed"
 msgid "admin.integrations.failures_of"
 msgstr "{failures} of {requests}"
 
+msgid "booking.flow.label"
+msgstr "Which kind of appointment do you want?"
+
+msgid "booking.flow.choose_hint"
+msgstr "Choose the kind of appointment. You will then see the times that belong to it."
+
+msgid "booking.flow.show_times"
+msgstr "Show times"
+
+msgid "booking.flow.minutes"
+msgstr "{minutes} minutes"
+
 msgid "booking.routing.subject.label"
 msgstr "What is your appointment about?"
 
