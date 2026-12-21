@@ -1,6 +1,7 @@
 # 0151. The organisation chooses what its contact center receives
 
-Status: proposed (2026-12-21), requested by the product owner; not built. Amends the privacy rule
+Status: proposed (2026-12-21), requested by the product owner, planned for release 0.8.0 (product
+owner, 2026-12-21); not built. Amends the privacy rule
 on outbound payloads of `CLAUDE.md` as ADR 0081 point 6 left it, and ADR 0055 point 7 (the purpose
 `dispatch`); extends ADR 0018, ADR 0123 point 8 and ADR 0132 (the asset's data schema).
 
