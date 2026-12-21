@@ -230,10 +230,11 @@ async def test_a_new_address_is_saved_unconfirmed_and_the_person_is_mailed(manag
         data={"subject": "kc-mine", "email": "nieuw@example.test", "back": "/admin/staff"},
         headers=SAME_ORIGIN,
     )
-    listed = (await managed.client.get("/admin/staff")).text
+    listed = (await managed.client.get(response.headers["location"])).text
 
     assert response.status_code == 303
     assert response.headers["location"].split("?")[0] == "/admin/staff"
+    assert "Het e-mailadres is gewijzigd" in listed
     assert managed.directory is not None
     changed = managed.directory.users["kc-mine"]
     assert (changed.email, changed.email_verified) == ("nieuw@example.test", False)
@@ -360,6 +361,10 @@ async def test_a_confirmation_that_was_not_sent_is_said_and_can_be_sent_again(
     assert "De e-mail kon niet worden verstuurd" in failed.text
     assert managed.directory.users["kc-mine"].email == "nieuw@example.test"
     assert again.status_code == 303
+    assert (
+        "De e-mail met de link is verstuurd."
+        in (await managed.client.get(again.headers["location"])).text
+    )
     assert [mail[0] for mail in managed.directory.mails] == ["kc-mine"]
 
 

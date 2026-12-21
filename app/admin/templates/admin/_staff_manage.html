@@ -2,6 +2,7 @@
 <section class="card" aria-labelledby="manage-heading">
   <h2 id="manage-heading">{{ _("admin.staff.manage.title") }}</h2>
   <p class="muted">{{ _("admin.staff.manage.intro") }}</p>
+  {% if directory_done %}<div class="alert alert--success" role="status"><p>{{ directory_done }}</p></div>{% endif %}
   <dl class="facts">
     <div><dt>{{ _("admin.staff.manage.user_name") }}</dt><dd><code>{{ manage.username }}</code></dd></div>
     <div><dt>{{ _("admin.staff.invite.email") }}</dt><dd>{{ manage.email }}{% if not manage.email_verified %} <span class="chip chip--warning">{{ _("admin.staff.manage.email_unconfirmed") }}</span>{% endif %}</dd></div>

@@ -84,6 +84,7 @@ from app.admin.skill_inputs import (
     ticked_ids,
 )
 from app.admin.staff_directory_routes import (
+    DIRECTORY_DONE,
     add_fields,
     directory_service,
     manage_view,
@@ -367,6 +368,7 @@ async def staff_list(
             if manager
             else None,
             "pending": [manage_view(request, locale, context, p, in_scope) for p in pending],
+            "directory_done": done_message(request, locale.gettext, only=DIRECTORY_DONE),
             "filters": filters,
             "dormant_days": settings_for(request).staff_dormant_after_days,
             "export_query": _filter_query(narrow),
@@ -605,6 +607,7 @@ async def member_page(
             "screen_name_done": done_message(request, locale.gettext, only=SCREEN_NAME_DONE),
             "events": activity,
             "manage": manage,
+            "directory_done": done_message(request, locale.gettext, only=DIRECTORY_DONE),
             "add_fields": add_fields(
                 context.principal, locale, in_scope, FormData({}, locale.gettext)
             ),

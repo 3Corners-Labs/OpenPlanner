@@ -67,6 +67,17 @@ _REQUIRED = {
     "last_name": "admin.staff.invite.error.last_name",
 }
 """The inputs an invitation needs, with the message when one is missing."""
+DIRECTORY_DONE = (
+    "staff_invited",
+    "staff_grants_saved",
+    "staff_enabled",
+    "staff_disabled",
+    "staff_reset_sent",
+    "staff_email_changed",
+    "staff_unchanged",
+)
+"""The confirmations of the actions here; the staff list and a person's page show them."""
+
 _EMAIL_DONE = {
     AddressChange.CHANGED: "staff_email_changed",
     AddressChange.LINK_SENT: "staff_reset_sent",
