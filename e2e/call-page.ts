@@ -103,6 +103,20 @@ export async function spy(page: Page, plan: Plan = { devices: 'real' }): Promise
   }, plan);
 }
 
+/**
+ * Let the page send sound to any speaker it picks. The made-up speakers of `spy` do not exist,
+ * and a browser in a container has no output device at all, so a real browser refuses to route
+ * sound to them; the page's own refusal path is a unit of its own (call-page-test-call.spec.ts,
+ * release/tests/v1-test-call.spec.ts).
+ */
+export async function acceptAnySpeaker(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    if ('setSinkId' in HTMLMediaElement.prototype) {
+      (HTMLMediaElement.prototype as unknown as { setSinkId: () => Promise<void> }).setSinkId = async () => {};
+    }
+  });
+}
+
 export const requests = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as { spied: Spied }).spied.deviceRequests);
 export const statuses = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { spied: Spied }).spied.statuses);
 /** How many of the tracks the page was given are still live: [video, audio]. */

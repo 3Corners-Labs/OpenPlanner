@@ -9,16 +9,14 @@ checkout.
 """
 
 import json
-import shutil
 import subprocess
 from datetime import date
 from pathlib import Path
 
 import pytest
 
-from tests.support.skill_scripts import SKILLS, manuals_workspace
+from tests.support.skill_scripts import SKILLS, manuals_workspace, needs_node, node
 
-NODE = shutil.which("node")
 SCRIPTS = SKILLS / "role-manuals" / "scripts"
 EVIDENCE = SCRIPTS / "evidence.mjs"
 CAPTURE = SCRIPTS / "capture.mjs"
@@ -32,14 +30,7 @@ STACK = {
 }
 """The run a recorded capture names; no stack runs, the log only quotes it."""
 
-pytestmark = pytest.mark.skipif(NODE is None, reason="the capture scripts run in node")
-
-
-def node(*args: str, timeout: int = 30) -> subprocess.CompletedProcess[str]:
-    """Run node with ``args`` and return the finished process."""
-    return subprocess.run(  # noqa: S603 - fixed argv, no shell
-        [str(NODE), *args], capture_output=True, text=True, timeout=timeout, check=False
-    )
+pytestmark = needs_node
 
 
 def covered_years(argument: str) -> subprocess.CompletedProcess[str]:
