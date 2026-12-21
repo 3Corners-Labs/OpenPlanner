@@ -164,8 +164,8 @@ still be changed. The participant is always told about a change: by email, and b
 gave a phone number. You may be asked to log in again first.
 
 A booking can no longer be changed when it starts within the group's **Changes by a planner**
-time (60 minutes by default), when it has already gone to the contact center, or when it is
-cancelled. Contact the participant yourself instead: choose **Details** at the booking, then
+time (60 minutes by default), when it has already gone to the contact center, when it has been
+picked up in the queue, or when it is cancelled. Contact the participant yourself instead: choose **Details** at the booking, then
 **Show contact details** (see *Reaching the participant*).
 
 ### Move

@@ -56,6 +56,7 @@ LOG_EVENT_LABELS: dict[str, str] = {
     "idp.key_rotated": "log.event.idp.key_rotated",
     "idp.test_login": "log.event.idp.test_login",
     "idp.domain_check": "log.event.idp.domain_check",
+    "mail.domain_check": "log.event.mail.domain_check",
     "idp.domain_claimed": "log.event.idp.domain_claimed",
     "idp.domain_failed": "log.event.idp.domain_failed",
     "idp.domain_removed": "log.event.idp.domain_removed",

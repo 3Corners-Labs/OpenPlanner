@@ -826,7 +826,9 @@ certificate source or domain:
 2. `docker compose exec web python -m app.cli tls-check` says *in orde*, with the issuer you
    expect and the days left.
 3. Run the internet.nl **Website test** (`https://internet.nl/site/<host name>/`) against the
-   public address, and the **Email test** for the sender domain (ADR 0073). Open the report's
+   public address, and the **Email test** for the sender domain (ADR 0073; the worker also
+   re-checks every sender domain each `mail_domain_recheck_hours` and raises the system event
+   `mail.domain_check` when a record gets worse). Open the report's
    *IPv6*, *DNSSEC*, *HTTPS* (TLS, HTTP headers incl. HSTS, certificate) and *Application
    security options* parts. Expected: 100% on *HTTPS* and *Application security options*; IPv6
    and DNSSEC depend on the host's network and the registrar. A part below 100% is a finding:

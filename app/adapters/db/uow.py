@@ -68,6 +68,7 @@ from app.adapters.db.images import ImageQueries, page_image
 from app.adapters.db.instruction import InstructionQueries
 from app.adapters.db.legacy_slot import legacy_slot
 from app.adapters.db.log_destinations import LogDestinationQueries
+from app.adapters.db.mail_domain import MailDomainQueries
 from app.adapters.db.maintenance_state import MaintenanceQueries
 from app.adapters.db.models import (
     ApiClientGroupRow,
@@ -561,6 +562,7 @@ class SqlTransaction(
     FormFieldQueries,
     CertificateQueries,
     PublicAddressQueries,
+    MailDomainQueries,
     SecretSightingQueries,
     LoadQueries,
     CallMessageQueries,

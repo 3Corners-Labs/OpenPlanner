@@ -86,6 +86,7 @@ UNLINKED: Mapping[str, str] = {
     "languages": "the installation's languages, the same for every organisation",
     "log_destinations": "the installation's log shipping",
     "log_destination_status": "the installation's log shipping",
+    "mail_domain_checks": "the installation's sender domain verdicts, kept by domain",
     "maintenance_state": "installation-wide switch",
     "own_certificates": "the installation's certificate",
     "participant_link_sessions": "a participant's browser session; its bookings are checked",

@@ -17,7 +17,8 @@ agreed to it (ADR 0022).
     waiting the group's bookings awaiting a new time, for the agenda's list
 
 A planner never changes a booking that starts within the group's planner lead, that has been
-dispatched to the contact center, or that is neither confirmed nor awaiting confirmation
+dispatched to the contact center or picked up in the own queue, or that is neither confirmed
+nor awaiting confirmation
 (``booking_changes``). When one
 planner makes more than ``planner_changes_alert_per_hour`` changes in an hour, a system event
 warns the group's admins (abuse case: a compromised planner account; ``AdminService`` runs it,

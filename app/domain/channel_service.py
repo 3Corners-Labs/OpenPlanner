@@ -28,7 +28,7 @@ from app.domain.channel_settings import (
 )
 from app.domain.channels import ChannelKind
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.mail_domain import DomainReport, check_domain, sender_domain
+from app.domain.mail_domain import DomainReport, check_domain, sender_target
 from app.domain.organisations import organisation_by_slug
 from app.domain.ports import (
     Clock,
@@ -259,7 +259,10 @@ class ChannelSettingsService:
             raise DomainError(ErrorCode.CHANNEL_NOT_CONFIGURED)
         if self._resolver is None:
             raise DomainError(ErrorCode.CHANNEL_NOT_CONFIGURED)
-        report = await check_domain(self._resolver, sender_domain(address), selector)
+        target = sender_target(address, selector)
+        if target is None:
+            raise DomainError(ErrorCode.CHANNEL_NOT_CONFIGURED)
+        report = await check_domain(self._resolver, target[0], target[1] or None)
         async with self._uow.locked() as tx:
             await self._audit(tx, principal, slug, f"smtp.domain_check.{report.finding}")
         return report
