@@ -393,6 +393,12 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
     "POST /admin/staff/directory/reset": {
         "/admin/staff/directory/reset": statuses(200, 200, 403, 200, 403, 403, 403, 200, 200)
     },
+    "POST /admin/staff/directory/email/form": {
+        "/admin/staff/directory/email/form": statuses(200, 200, 403, 200, 403, 403, 403, 200, 200)
+    },
+    "POST /admin/staff/directory/email": {
+        "/admin/staff/directory/email": statuses(200, 200, 403, 200, 403, 403, 403, 200, 200)
+    },
     "GET /admin/staff/{member_id}": {
         "/admin/staff/999": statuses(404, 404, 404, 404, 404, 403, 403, 404, 404)
     },

@@ -4,7 +4,8 @@ Status: accepted (2026-11-01, `po:approved` on #310), requested by the product o
 ADR 0090 (bundled identity provider), ADR 0013 (OIDC admin login), ADR 0049 (entitlements) and
 ADR 0083 (identity providers per organisation). Built: steps 1–4 merged (#361); step 5 merged
 (#959, with the System status directory check of ADR 0106 step 2, #429): System status names the
-platform's provider and the directory state, data flow and the end-to-end run. Point 4's console
+platform's provider and the directory state, data flow and the end-to-end run; step 6 merged
+(#1158): *Change e-mail address*. Point 4's console
 link is dropped: ADR 0126 made the console reachable on the host's loopback only, so
 System status points the superuser to the runbook instead of a link; see *Build status*.
 Amended on 2026-11-01 (re-evaluation): point 3's `staff.manage` is the permission ADR 0046
@@ -19,6 +20,33 @@ same value), and rotates it together with `OIDC_CLIENT_SECRET`. A sealed copy in
 (ADR 0008) would be a second value that has to match the host's Keycloak, and it would be edited
 in a portal whose own login depends on that Keycloak. Where the platform's provider is the
 operator's own, the directory is not used and the secret is absent.
+
+Amendment of 2026-12-20, built as step 6. The product owner asked in conversation for an action
+that changes a staff member's e-mail address; the rules below are approved with the pull request
+that builds it. The actions of point 2 gain *Change e-mail address*, under the same
+`staff.manage`. The address is where a password reset goes, and the realm lets a person ask for
+one on the login page, so whoever sets an address can become that person. Therefore:
+
+- An admin changes the address only of a person who works in no place outside the admin's scope
+  (the rule of disabling) and who holds no right in scope that the admin lacks (the rule of
+  granting, point 3). The superuser changes anyone's. A refusal is audited, and so is from
+  now on a refused disabling of a person who works elsewhere. The audit event of a change or
+  such a refusal names the admin and the provider's id of the person, never an address.
+- The own address is the one change an admin makes to themselves, an exception to "nobody
+  changes themselves": it gives no rights and the user name keeps working.
+- An address that is someone else's address or user name, or that lies under a login suffix
+  (the current one or a replaced one, ADR 0106), is refused, because the provider also logs a
+  person in by their address; for the same reason an invitation hands out no user name that
+  somebody holds as their address.
+- Mail that the portal itself sends to staff (the usage digest, ADR 0117) never goes to an
+  address that is not confirmed, and the address a login stored is emptied with the change,
+  so it does not keep going to the old one.
+- The provider holds a changed address as unconfirmed and mails it a link: the confirmation, or
+  the invitation again for someone who never logged in. Asking for the same unconfirmed address
+  again sends the link again. The link's lifetime is `staff_invite_expiry_days`, so there is no
+  new setting.
+- A person is acted on only under the provider's own id of them: an id that the provider would
+  resolve to another record is nobody, for every action of this ADR.
 
 ## Context
 
@@ -81,6 +109,7 @@ portal and, where it is OpenPlanner's own, integrated.
 | 3 | Staff screen actions (invite, add and remove a role, disable, password reset), manual topic nl/en, audit events | #361 | merged |
 | 4 | Threat model (service-account secret, privilege escalation by claims) | #361 | merged |
 | 5 | System status shows the platform's provider and the directory state (point 6; the directory state was built as ADR 0106 step 2, #429); the superuser's pointer to the runbook in place of the console link (point 4, ADR 0126); data flow; e2e spec `admin-system-status-provider.spec.ts` | #959 | merged |
+| 6 | *Change e-mail address* on a person's page and in the list of invited people: `StaffDirectory.set_email`, `staff_directory.may_set_address`, the form page, the unconfirmed mark, the confirmation or invitation mail and sending it again, audit details `directory.email_changed:<id>` and `directory.email_link_sent:<id>` and the audited refusal, a person's id as one path segment in the adapter, `StaffDirectory.address_taken` for user names, no digest to an unconfirmed address, manual topic nl/en, threat model | #1158 | merged |
 
 ## Consequences
 

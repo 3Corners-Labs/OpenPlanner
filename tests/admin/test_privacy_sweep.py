@@ -417,12 +417,17 @@ async def test_no_marker_leaves_the_allowed_pages_and_every_template_is_swept(
     assert "Renamed" not in planned.text, "a plan shows field names, never values"
     assert not marker_leaks(planned.text, set()), "configuration plan"
 
-    # ADR 0095: the invitation form, and the page of a refused action on a person.
+    # ADR 0095: the invitation form, the page of a refused action on a person and the form
+    # that changes a person's address (step 6), which a POST opens.
     for path, response in (
         ("/admin/staff/invite", await site.client.get("/admin/staff/invite")),
         (
             "POST /admin/staff/directory/reset",
             await post_form(site, "/admin/staff/directory/reset", {"subject": "nobody"}),
+        ),
+        (
+            "POST /admin/staff/directory/email/form",
+            await post_form(site, "/admin/staff/directory/email/form", {"subject": "sub-group"}),
         ),
     ):
         assert not marker_leaks(response.text, set()), path

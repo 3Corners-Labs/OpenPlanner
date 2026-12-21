@@ -87,6 +87,7 @@ DONE_MESSAGES: dict[str, str] = {
     "staff_enabled": "admin.done.staff_enabled",
     "staff_disabled": "admin.done.staff_disabled",
     "staff_reset_sent": "admin.done.staff_reset_sent",
+    "staff_email_changed": "admin.done.staff_email_changed",
     "staff_unchanged": "admin.done.unchanged",
     "idp_created": "admin.done.idp_created",
     "idp_enabled": "admin.done.idp_enabled",
@@ -222,6 +223,8 @@ FIELD_MESSAGES: dict[str, str] = {
     "domain": "admin.form.error.idp_domain_invalid",
     # ADR 0106 point 6: the user name typed on the staff invitation.
     "user_name": "admin.form.error.staff_user_name_invalid",
+    # ADR 0095: the address typed on the staff invitation and when changing a person's address.
+    "email": "admin.staff.invite.error.email",
     # ADR 0084 point 5: the name typed back on a confirmation page.
     "confirmation": "admin.form.error.confirmation_mismatch",
     "name": "admin.form.error.name",

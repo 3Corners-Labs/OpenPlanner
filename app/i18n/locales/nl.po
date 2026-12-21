@@ -9826,7 +9826,7 @@ msgid "admin.staff.manage.disabled"
 msgstr "Uitgeschakeld"
 
 msgid "admin.staff.manage.elsewhere"
-msgstr "Deze persoon werkt ook buiten uw organisaties. Rollen elders blijven ongemoeid; uitschakelen kan alleen de superuser."
+msgstr "Deze persoon werkt ook buiten uw organisaties. Rollen elders blijven ongemoeid; uitschakelen en het e-mailadres wijzigen kan alleen de superuser."
 
 msgid "admin.done.staff_invited"
 msgstr "De uitnodiging is verstuurd."
@@ -10597,6 +10597,30 @@ msgstr "Inlognaam"
 
 msgid "admin.staff.manage.user_name.hint"
 msgstr "De medewerker logt in met de inlognaam of met het e-mailadres. Uitnodigingen, wachtwoordresets en agenda-uitnodigingen gaan naar het e-mailadres."
+
+msgid "admin.staff.email.title"
+msgstr "E-mailadres wijzigen"
+
+msgid "admin.staff.email.intro"
+msgstr "De medewerker krijgt op het nieuwe adres een e-mail met een link om het te bevestigen. Wie nog niet heeft ingelogd, krijgt de uitnodiging opnieuw; wie is uitgeschakeld, krijgt geen e-mail. De inlognaam verandert niet. Is de e-mail niet aangekomen, vul dan het huidige adres opnieuw in: zolang het niet is bevestigd, gaat de link opnieuw de deur uit."
+
+msgid "admin.staff.email.current"
+msgstr "Huidig e-mailadres"
+
+msgid "admin.staff.email.new"
+msgstr "Nieuw e-mailadres"
+
+msgid "admin.staff.email.new.hint"
+msgstr "Uitnodigingen, wachtwoordresets en agenda-uitnodigingen gaan daarna naar dit adres."
+
+msgid "admin.staff.email.submit"
+msgstr "E-mailadres wijzigen"
+
+msgid "admin.staff.manage.email_unconfirmed"
+msgstr "Nog niet bevestigd"
+
+msgid "admin.done.staff_email_changed"
+msgstr "Het e-mailadres is gewijzigd en geldt als niet bevestigd tot de medewerker de link in de e-mail volgt."
 
 msgid "admin.staff.provider"
 msgstr "Inlogdienst"

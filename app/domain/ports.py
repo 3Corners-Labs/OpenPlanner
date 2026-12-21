@@ -1167,6 +1167,10 @@ class StaffDirectory(Protocol):
         """Return one person by the provider's id, or ``None``."""
         ...
 
+    async def address_taken(self, address: str) -> bool:
+        """Return whether a person holds exactly this e-mail address."""
+        ...
+
     async def user_name_taken(self, username: str) -> bool:
         """Return whether a person with exactly this user name exists (ADR 0106 point 6)."""
         ...
@@ -1185,6 +1189,14 @@ class StaffDirectory(Protocol):
 
     async def set_enabled(self, user_id: str, enabled: bool) -> None:
         """Enable or disable the person; a disabled person cannot log in."""
+        ...
+
+    async def set_email(self, user_id: str, email: str) -> None:
+        """Replace the person's address and hold it as unconfirmed; the user name stays.
+
+        Raises:
+            DirectoryError: With code ``conflict`` when someone else has the address.
+        """
         ...
 
     async def send_actions_email(

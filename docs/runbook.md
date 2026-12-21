@@ -1247,10 +1247,11 @@ gone when the command ends. Every `kcadm.sh` step against `idp` in this runbook 
 Realm `openplanner` keeps its public address and issuer; the staff directory and the login are
 unaffected. Every step below that names the console uses this one.
 
-**Mail from Keycloak.** Invitations and password resets of the Staff screen are sent by
-Keycloak itself, not by OpenPlanner. The installer sets the realm's mail server from `SMTP_HOST`
-and the other `SMTP_*` values of `.env` after every start (`idp_mail`, ADR 0106 step 5); by hand,
-set one in the admin console (realm `openplanner` → *Realm settings* → *Email*) or through the helper, with the
+**Mail from Keycloak.** Invitations, password resets and the confirmation of a changed e-mail
+address of the Staff screen are sent by Keycloak itself, not by OpenPlanner. The installer sets
+the realm's mail server from `SMTP_HOST` and the other `SMTP_*` values of `.env` after every start
+(`idp_mail`, ADR 0106 step 5); by hand, set one in the
+admin console (realm `openplanner` → *Realm settings* → *Email*) or through the helper, with the
 body on stdin so a password in it never reaches a process list or the shell history:
 `kcadm-as-admin.sh update realms/openplanner -f - < smtp.json`, where `smtp.json` holds
 `{"smtpServer":{"host":"…","port":"…","from":"…"}}` (and `"auth":"true"`, `"user"`, `"password"`
@@ -1288,7 +1289,8 @@ asks for a new password before it returns to the portal (the required action
 realm was rendered with.
 
 **Staff.** Staff of organisations without a provider of their own are managed in the portal,
-Manage › Staff: invite, add or remove a role, disable, send a password reset (ADR 0095). The
+Manage › Staff: invite, add or remove a role, disable, send a password reset, change the e-mail
+address (ADR 0095). The
 actions appear only when `web` has the three `KEYCLOAK_*` values above; restart `web` and
 `worker` after a render (`docker compose --profile idp up -d web worker`). A realm imported
 before ADR 0095 (such as an older lab realm) has no `openplanner-directory` client; add it with
