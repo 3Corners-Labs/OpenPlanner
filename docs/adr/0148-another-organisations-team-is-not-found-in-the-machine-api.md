@@ -1,6 +1,6 @@
 # 0148. Another organisation's team is not found in the machine API
 
-Status: accepted (2026-12-21), requested by the product owner in the conversation of
+Status: proposed (2026-12-21), requested by the product owner in the conversation of
 2026-12-21 after the review of ADR 0138 step 2 (#1113). Built: steps 0 and 1 come in the pull
 request that adds this ADR (ADR 0119); see *Build status*. Amends ADR 0023 (the machine API and
 its error table) and follows ADR 0138 point 6 (a row of another organisation answers as not
@@ -45,7 +45,7 @@ would let an installation reopen the oracle that ADR 0138 point 6 closes.
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR accepted | #1174 | merged |
+| 0 | ADR proposed | #1174 | merged |
 | 1 | `ApiAccessService.authorize` answers `group_not_found` for another organisation's team, the denial still audited; `docs/agent-api.md`, the threat-model row and the tests | #1174 | merged |
 
 ## Consequences
