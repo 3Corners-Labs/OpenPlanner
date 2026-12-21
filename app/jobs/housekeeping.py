@@ -97,6 +97,10 @@ SUFFIXES_EVERY = timedelta(hours=1)
 """How often replaced platform suffixes that no account carries are forgotten (ADR 0106 point 10):
 a fixed timer of the worker, not a setting; the answer comes from the provider's directory."""
 
+DELETION_EVERY = timedelta(minutes=5)
+"""How often purges that are due under an organisation's shorter period are brought forward
+(ADR 0149)."""
+
 BACKUPS_EVERY = timedelta(hours=1)
 """How often update back-ups past their lifetime are deleted (the lifetime is fixed, ADR 0102)."""
 
@@ -137,6 +141,8 @@ class Housekeeping:
             count (ADR 0124 point 8); called once per ``SECRETS_EVERY``.
         release_suffixes: Lets go of the replaced platform suffixes that no account carries any
             more and returns the count (ADR 0106 point 10); called once per ``SUFFIXES_EVERY``.
+        advance_purges: Brings the purges forward that are due under an organisation's shorter
+            period and returns the count (ADR 0149); called once per ``DELETION_EVERY``.
     """
 
     def __init__(
@@ -160,8 +166,11 @@ class Housekeeping:
         release_suffixes: Callable[[], Awaitable[int]] | None = None,
         suspend_staff: Callable[[], Awaitable[int]] | None = None,
         load: LoadService | None = None,
+        advance_purges: Callable[[], Awaitable[int]] | None = None,
     ) -> None:
         """Store the collaborators; nothing has been logged, reclaimed or erased yet."""
+        self._advance_purges = advance_purges
+        self._purges_advanced_at: datetime | None = None
         self._release_suffixes = release_suffixes
         self._suffixes_released_at: datetime | None = None
         self._load = load
@@ -219,6 +228,7 @@ class Housekeeping:
         release_suffixes: Callable[[], Awaitable[int]] | None = None,
         suspend_staff: Callable[[], Awaitable[int]] | None = None,
         load: LoadService | None = None,
+        advance_purges: Callable[[], Awaitable[int]] | None = None,
     ) -> "Housekeeping":
         """Return housekeeping that measures the SQLite file of ``database_url``."""
         return cls(
@@ -241,6 +251,7 @@ class Housekeeping:
             release_suffixes,
             suspend_staff,
             load,
+            advance_purges,
         )
 
     async def run(self) -> None:
@@ -249,6 +260,7 @@ class Housekeeping:
         await self._watch_storage(now)
         await self._reclaim(now)
         await self._erase_groups(now)
+        await self._bring_purges_forward(now)
         await self._sweep_retention(now)
         await self._clean_admin_sessions(now)
         await self._suspend_staff_records(now)
@@ -454,6 +466,22 @@ class Housekeeping:
         else:
             if deleted:
                 log.info("sessions.cleaned", sessions=deleted)
+
+    async def _bring_purges_forward(self, now: datetime) -> None:
+        """Apply the organisations' shorter periods, at most once per ``DELETION_EVERY``."""
+        if self._advance_purges is None:
+            return
+        due = self._purges_advanced_at is None or now - self._purges_advanced_at >= DELETION_EVERY
+        if not due:
+            return
+        self._purges_advanced_at = now
+        try:
+            brought = await self._advance_purges()
+        except Exception as exc:  # never stop the loop; the planned purge and the sweep remain
+            log.warning("retention.round_failed", error=type(exc).__name__)
+        else:
+            if brought:
+                log.info("retention.brought_forward", bookings=brought)
 
     async def _sweep_retention(self, now: datetime) -> None:
         """Purge overdue personal data, at most once per ``SWEEP_EVERY``; alert on a backlog."""

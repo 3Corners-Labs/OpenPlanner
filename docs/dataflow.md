@@ -184,6 +184,11 @@ custom fields (`group_form_fields`: keys, labels, options) are the organisation'
 not answers, and hold no personal data; the admin screen refuses questions about a SSN, an
 identity document or special categories of personal data (ADR 0055).
 
+**Shorter period (ADR 0149).** An organisation may set `personal_data_retention_hours` (class D,
+default 24, 1 to 24) for its appointments and its requests without an appointment. It can only
+shorten the period, never lengthen it or switch the deletion off. Unfinished work for an
+appointment (a cancellation email, the removal of its meeting) goes first, up to the 24 hours.
+
 **Exception: emergency closure (ADR 0024).** A booking suspended by an emergency closure keeps
 the data above until it is moved, reinstated or cancelled (then the rules above apply again),
 and at most until the earlier of 30 days after the closure ends and `closure_max_retention_days`
@@ -383,7 +388,7 @@ web  ──verified, matched to the booking by the task id──> call_messages 
 
 | Data item | Where | Source | Retention | Leaves the system |
 |---|---|---|---|---|
-| A staff member's message | `call_messages.message_text` (author `staff`, state `delivered`, the platform's message id, the time) | the contact center's delivery | **deleted with the booking's purge** (`purge_personal_data`, 24 hours after the end of the appointment, or the booking's held moments); a row cannot outlive its booking | no |
+| A staff member's message | `call_messages.message_text` (author `staff`, state `delivered`, the platform's message id, the time) | the contact center's delivery | **deleted with the booking's purge** (`purge_personal_data`, after the organisation's period of at most 24 hours from the end of the appointment, or the booking's held moments); a row cannot outlive its booking | no |
 | A participant's message and its state | `call_messages` (author `participant`, state `sent`, `delivered` or `refused`) | the participant, from the call page's side bar (step 7c); the platform's confirmation or refusal only changes the state | as above | to WxCC as the text of an appended message (step 7c) |
 | The flow's own messages (the queue text) | not stored | the contact center | not kept by OpenPlanner | no |
 | Who wrote a staff message | not stored: the delivery's staff identifier and the participant's name are never read; the name a participant sees is worked out when the thread is read (`embedded_call_staff_name`, step 7c) | | | no |
@@ -465,7 +470,7 @@ does is told to the SDK and shown from the SDK's events.
 | The participant chooses a speaker | nothing: the browser routes the other side's sound to that output | nothing | no |
 | The meeting is recorded | nothing; the recording is made at the supplier's side by the meeting, not by this page | one event (the recording started or stopped); the page shows its own sentence and reads nothing the event carries | no |
 | The connection is interrupted, restored or lost | the SDK's own reconnection traffic to the call hosts | events (restoring, back, lost); same | no |
-| The call ends (the meeting is removed, the participant leaves, the connection is lost for good) | the SDK leaves the meeting and unregisters the browser; every stream is stopped | nothing | no; the personal data of the booking is deleted by the purge 24 hours after the end of the appointment, and the ended state says so |
+| The call ends (the meeting is removed, the participant leaves, the connection is lost for good) | the SDK leaves the meeting and unregisters the browser; every stream is stopped | nothing | no; the personal data of the booking is deleted by the purge after the organisation's period (at most 24 hours from the end of the appointment), and the ended state names that period |
 
 The recording itself, its place and its retention belong to the supplier's site settings and the
 organisation's own rules; the page only tells the participant that it runs. That is input for the
@@ -904,7 +909,7 @@ with data held elsewhere. The row itself is deleted `booking_row_retention_days`
 
 | Table | Personal columns | Held for | Removed by | Restore |
 |---|---|---|---|---|
-| `bookings` | `first_name`, `last_name`, `email`, `phone`, `form_answers`, `guest_join_url`, `host_join_url`, `trial_join_url`; provider links `video_room_id`, `trial_room_id`, `contact_center_task_id`, `wxcc_task_id`; `claimed_by` (the list `privacy.PURGED_FIELDS`) | slot end + 24 h, cancellation + 24 h; a suspended booking at most until the earlier of closure end + 30 days and `closure_max_retention_days` after the slot end | the `purge_pii` job, else the daily retention sweep, else `python -m app.cli purge-overdue`; `management_token_hash` is replaced by a random value, `booking_events.message` emptied | `purge-overdue` runs before the system is back |
+| `bookings` | `first_name`, `last_name`, `email`, `phone`, `form_answers`, `guest_join_url`, `host_join_url`, `trial_join_url`; provider links `video_room_id`, `trial_room_id`, `contact_center_task_id`, `wxcc_task_id`; `claimed_by` (the list `privacy.PURGED_FIELDS`) | slot end + 24 h, cancellation + 24 h, or sooner with the organisation's `personal_data_retention_hours` (class D, 1 to 24, ADR 0149); a suspended booking at most until the earlier of closure end + 30 days and `closure_max_retention_days` after the slot end | the `purge_pii` job, else the daily retention sweep, else `python -m app.cli purge-overdue`; `management_token_hash` is replaced by a random value, `booking_events.message` emptied | `purge-overdue` runs before the system is back |
 | `request_personal_data` (ADR 0121 D1) | `first_name`, `last_name`, `email`, `phone`, `form_answers` (`privacy.REQUEST_DATA_FIELDS`); and `work_items.assigned_to` | the request's end or its watchdog deadline, whichever is first, + 24 h | the row is deleted and the request marked `deleted` (the deletion of step 5b); the pseudonym of an appointment request goes with the booking's purge | as `bookings` |
 | `bookings` (what stays after the purge) | `management_token_salt`, `public_ref` (random, names no one), `locale`, `consents`, times, `closure_id`, `change_reason`, status | until `booking_row_retention_days` (class C, default 730 days, 365 to 3650) after `pii_purged_at` | the worker's daily housekeeping (`booking_rows.rollup`): merges the row into a count per group, day and status, then deletes it with its events, call status and finished jobs; never a row that still holds personal data or has an open job | `purge-overdue` first; rows already merged stay merged |
 | `booking_day_counts` | none: group, UTC day of the slot, final status, a count and the latest `pii_purged_at` among them | for good: statistics without a person or an identifier | deleted with the group (cascade) | as the live system |

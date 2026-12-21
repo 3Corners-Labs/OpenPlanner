@@ -10,7 +10,6 @@ from app.domain.closure import (
     clean_notice,
     covering,
 )
-from app.domain.closure_retention import DEFAULT_CLOSURE_RETENTION, RETENTION_AFTER_CLOSURE
 from app.domain.errors import DomainError
 from app.domain.job_plan import (
     JobType,
@@ -20,6 +19,7 @@ from app.domain.job_plan import (
     plan_for_suspension,
     plan_purge,
 )
+from app.domain.retention_limits import DEFAULT_RETENTION_LIMITS, RETENTION_AFTER_CLOSURE
 from tests.support.closures import NOTICES, suspended_booking
 from tests.support.domain import NOW
 
@@ -46,7 +46,7 @@ def test_open_ended_closure_covers_everything_after_its_start() -> None:
 
     assert c.covers(START + timedelta(days=365))
     # ADR 0102: also an open closure purges, at the maximum after the original slot.
-    assert c.purge_at(SLOT_END, DEFAULT_CLOSURE_RETENTION) == SLOT_END + timedelta(days=90)
+    assert c.purge_at(SLOT_END, DEFAULT_RETENTION_LIMITS) == SLOT_END + timedelta(days=90)
 
 
 def test_activity() -> None:
@@ -58,14 +58,14 @@ def test_activity() -> None:
 
 
 def test_purge_follows_the_end_by_the_retention_period() -> None:
-    assert closure().purge_at(SLOT_END, DEFAULT_CLOSURE_RETENTION) == END + RETENTION_AFTER_CLOSURE
+    assert closure().purge_at(SLOT_END, DEFAULT_RETENTION_LIMITS) == END + RETENTION_AFTER_CLOSURE
     assert timedelta(days=30) == RETENTION_AFTER_CLOSURE
 
 
 def test_a_closure_that_ends_late_is_cut_short_by_the_maximum() -> None:
     late = closure(ends_at=START + timedelta(days=300))
 
-    assert late.purge_at(SLOT_END, DEFAULT_CLOSURE_RETENTION) == SLOT_END + timedelta(days=90)
+    assert late.purge_at(SLOT_END, DEFAULT_RETENTION_LIMITS) == SLOT_END + timedelta(days=90)
 
 
 def test_notice_falls_back_to_dutch() -> None:

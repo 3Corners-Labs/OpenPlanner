@@ -155,11 +155,18 @@ async def test_an_organisation_gets_its_own_values_over_the_platform() -> None:
 async def test_an_organisation_reads_its_own_closure_limits() -> None:
     live = await _with_organisations({7: {"closure_max_retention_days": 45}})
 
-    own = live.closure_retention(7)
-    other = live.closure_retention(8)
+    own = live.retention_limits(7)
+    other = live.retention_limits(8)
 
     assert (own.max_retention.days, own.notice.days) == (45, 14)
     assert (other.max_retention.days, other.notice.days) == (90, 14)
+
+
+async def test_an_organisation_reads_its_own_deletion_period() -> None:
+    live = await _with_organisations({7: {"personal_data_retention_hours": 1}})
+
+    assert live.retention_limits(7).after == timedelta(hours=1)
+    assert live.retention_limits(8).after == timedelta(hours=24)
 
 
 async def test_organisation_values_that_break_a_rule_together_do_not_apply() -> None:
@@ -206,6 +213,7 @@ async def test_the_organisation_states_show_the_source() -> None:
         "embedded_call_staff_name",
         "embedded_call_webex_option",
         "privacy_statement_url",
+        "personal_data_retention_hours",
         "closure_max_retention_days",
         "closure_max_notice_days",
         "trial_entry_wait_minutes",

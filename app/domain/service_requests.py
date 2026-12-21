@@ -38,7 +38,6 @@ from app.domain.booking import BookingStatus, Contact
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.flow_resolution import FlowRef
 from app.domain.form_fields import Answers
-from app.domain.job_plan import PURGE_AFTER
 from app.domain.pool_accounting import Commitment, CommitmentKey
 from app.domain.service_flows import (
     COMBINATIONS,
@@ -724,11 +723,11 @@ def watchdog_outcome(
     return None
 
 
-def data_deletion_at(request: ServiceRequest) -> datetime | None:
+def data_deletion_at(request: ServiceRequest, after: timedelta) -> datetime | None:
     """Return when a request without a booking loses its personal data, or ``None`` with one.
 
-    ``min(resolved_at, watchdog_at) + 24 h`` (fixed, ADR 0121 settings): a request that is still
-    being handled at its watchdog deadline loses its data all the same; its unit stays held
+    ``min(resolved_at, watchdog_at) + after``, the organisation's period (ADR 0149): a request that
+    is still being handled at its watchdog deadline loses its data all the same; its unit stays held
     (A34). It covers the request-level record and the agents' pseudonyms on its work items,
     so it applies whether or not a record was collected. A request with a booking keeps its data
     on the booking, whose own purge moment applies (``retention.purge_moment``) and also empties
@@ -737,7 +736,7 @@ def data_deletion_at(request: ServiceRequest) -> datetime | None:
     if request.booking_id is not None:
         return None
     anchor = min(request.resolved_at or request.watchdog_at, request.watchdog_at)
-    return anchor + PURGE_AFTER
+    return anchor + after
 
 
 @dataclass(frozen=True)

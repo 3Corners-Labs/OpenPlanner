@@ -41,7 +41,6 @@ from app.domain.closure import (
     covering,
     notice_field,
 )
-from app.domain.closure_retention import ClosureRetentionOf, default_closure_retention
 from app.domain.contact_service import effective_block
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.images import ImageFile, ImageText
@@ -55,6 +54,7 @@ from app.domain.job_plan import (
 from app.domain.lookups import group_booking, group_by_slug
 from app.domain.organisations import organisation_by_slug
 from app.domain.ports import Clock, Transaction, UnitOfWork
+from app.domain.retention_limits import RetentionLimitsOf, default_retention_limits
 from app.domain.scenario_service import usable_scenario
 from app.domain.scheduling import Group, GroupSummary, Organisation
 from app.domain.services import BookingService
@@ -153,7 +153,7 @@ class ClosureService:
         clock: Clock,
         admin: AdminService,
         bookings: BookingService,
-        retention_of: ClosureRetentionOf = default_closure_retention,
+        retention_of: RetentionLimitsOf = default_retention_limits,
     ) -> None:
         """Store the collaborators.
 

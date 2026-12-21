@@ -14,10 +14,10 @@ from app.domain.admin import AdminService
 from app.domain.authorization import Role
 from app.domain.booking import Booking, BookingStatus
 from app.domain.booking_changes import lapse, lapse_unconfirmed, request_rebook
-from app.domain.closure_retention import DEFAULT_CLOSURE_RETENTION
 from app.domain.closure_service import ClosureInput, ClosureService
 from app.domain.job_plan import JobType, plan_for_direct
 from app.domain.retention import PurgeCandidate, purge_moment
+from app.domain.retention_limits import DEFAULT_RETENTION_LIMITS
 from app.domain.services import BookingService
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import InMemoryUnitOfWork
@@ -51,7 +51,7 @@ def assert_one_purge_at_the_retention_moment(uow: InMemoryUnitOfWork) -> set[Boo
             booking.confirm_by,
         )
         purges = [j for j in uow.state.jobs.get(booking_id, []) if j.type is JobType.PURGE_PII]
-        moment = purge_moment(candidate, DEFAULT_CLOSURE_RETENTION)
+        moment = purge_moment(candidate, DEFAULT_RETENTION_LIMITS)
         assert [p.run_at for p in purges] == [moment], f"{booking.status}: purge mismatch"
     return seen
 
@@ -135,5 +135,5 @@ def test_a_direct_call_is_purged_a_day_after_its_slot() -> None:
     ]
 
     assert purge.run_at == purge_moment(
-        PurgeCandidate(1, BookingStatus.CONFIRMED, end, None, None), DEFAULT_CLOSURE_RETENTION
+        PurgeCandidate(1, BookingStatus.CONFIRMED, end, None, None), DEFAULT_RETENTION_LIMITS
     )

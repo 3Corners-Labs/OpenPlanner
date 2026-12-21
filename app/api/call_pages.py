@@ -197,6 +197,8 @@ async def _page_context(
         # The chat beside the call (step 7c): the address only for a booking that has one, so any
         # other booking's page has no side bar, no poll of it and no sentence about it.
         "chat_url": chat_url,
+        # ADR 0149: the page promises the period the organisation really keeps.
+        "retention_hours": current.personal_data_retention_hours,
         "chat_max_chars": current.embedded_call_chat_max_chars,
         "poll_seconds": current.embedded_call_chat_poll_seconds,
         "connect_seconds": current.embedded_call_connect_seconds,

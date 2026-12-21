@@ -42,7 +42,7 @@ msgid "home.how.step_confirm"
 msgstr "You receive a confirmation with the link to the video call. You can also use that email to change or cancel the appointment."
 
 msgid "home.privacy"
-msgstr "We keep your details until 24 hours after the call. Then we delete them."
+msgstr "We delete your details at most 24 hours after the call."
 
 #. Messages (email). Placeholders: {first_name}, {date}, {time}, {group_name}, {deadline}.
 msgid "message.greeting"
@@ -5647,7 +5647,7 @@ msgid "admin.retention.never"
 msgstr "Not yet"
 
 msgid "admin.retention.rule"
-msgstr "Personal data is removed 24 hours after the end of the appointment or after the cancellation. After an emergency closure, it is removed at most 30 days after the closure ends. A booking counts as past the retention period when its data is still there an hour after that moment."
+msgstr "Personal data is removed after the organisation's period: at most 24 hours after the end of the appointment or after the cancellation, or sooner when the organisation chooses so under Settings. After an emergency closure, it is removed at most 30 days after the closure ends. A booking counts as past the retention period when its data is still there an hour after that moment."
 
 msgid "admin.retention.empty"
 msgstr "There are no services to check yet."
@@ -7152,6 +7152,9 @@ msgstr "Request to rebook lapses after (days)"
 
 msgid "settings.field.planner_rebook_reminder_days.label"
 msgstr "Rebook reminder (days before the lapse)"
+
+msgid "settings.field.personal_data_retention_hours.label"
+msgstr "Delete personal data after (hours after the appointment or cancellation, at most 24)"
 
 msgid "settings.field.closure_max_retention_days.label"
 msgstr "Details held for a closure deleted at the latest after (days after the appointment)"
@@ -15487,8 +15490,14 @@ msgstr "Your browser blocked the sound. Use the button to hear the other person.
 msgid "callpage.say.device_kept"
 msgstr "It is off for the other side, but your browser may still show the device as in use."
 
+msgid "callpage.ended.period.one"
+msgstr "1 hour"
+
+msgid "callpage.ended.period.many"
+msgstr "{count} hours"
+
 msgid "callpage.ended.deleted"
-msgstr "The personal data of this call is deleted 24 hours after the end of your appointment."
+msgstr "The personal data of this call is deleted {period} after the end of your appointment."
 
 msgid "callpage.control.devices"
 msgstr "Devices"
@@ -15833,7 +15842,7 @@ msgid "callpage.failed.chat"
 msgstr "You can still reach us in the chat beside this page."
 
 msgid "callpage.ended.deleted_chat"
-msgstr "Our copy of the personal data of this call, the chat included, is deleted 24 hours after the end of your appointment. The contact center keeps its own record of the chat."
+msgstr "Our copy of the personal data of this call, the chat included, is deleted {period} after the end of your appointment. The contact center keeps its own record of the chat."
 
 msgid "callpage.chat.closed.lost"
 msgstr "The chat is no longer available, because the conversation did not go ahead. You can still read the messages."

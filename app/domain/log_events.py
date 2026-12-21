@@ -929,6 +929,26 @@ _OPERATIONS = (
         _FAILED,
     ),
     _e(
+        "retention.brought_forward",
+        _OPS,
+        "info",
+        "bookings",
+        "{bookings} bookings are deleted now: their organisation's period is over.",
+        "The round found bookings past `personal_data_retention_hours` and planned their deletion "
+        "for now (ADR 0149).",
+        "Nothing: the `purge_pii` jobs that follow delete the data.",
+    ),
+    _e(
+        "retention.round_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The round that applies the deletion periods failed.",
+        "The worker could not bring deletions forward to an organisation's shorter period.",
+        "It tries again within minutes. While it fails, data goes after 24 hours instead; look at "
+        "the worker's log.",
+    ),
+    _e(
         "retention.closure_notice",
         _OPS,
         "warning",

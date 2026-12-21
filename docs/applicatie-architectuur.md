@@ -221,7 +221,7 @@ conflict wint het hogere doel.
 
 | Prioriteit | Doel | Wat het in het ontwerp betekent |
 |---|---|---|
-| 1 | Privacy | Persoonsgegevens alleen op de afspraak, het verzoek en de berichten van de chat, verwijderd 24 uur na afloop; nooit in logs, URL's, taken, foutmeldingen of uitgaande contactcenterberichten |
+| 1 | Privacy | Persoonsgegevens alleen op de afspraak, het verzoek en de berichten van de chat, verwijderd uiterlijk 24 uur na afloop; nooit in logs, URL's, taken, foutmeldingen of uitgaande contactcenterberichten |
 | 2 | Beveiliging | Standaard dicht, één autorisatiepunt, verplichte CI-poorten, externe pentest |
 | 3 | Toegankelijkheid | WCAG 2.2 AA; werkt zonder JavaScript en zonder muis; axe en Lighthouse in CI |
 | 4 | Onderhoudbaarheid | Zuiver domein achter poorten, afgedwongen lagen, docstrings op alles, geen kopieerwerk |
@@ -556,7 +556,7 @@ De tien keuzes die de vorm van de applicatie bepalen, elk met het besluit eracht
 | 2 | Hoe blijft de code begrijpelijk als zij grotendeels met AI-ondersteuning wordt geschreven? | Zuiver domein zonder framework, lagen afgedwongen door import-linter, docstring op elke module, kopieerdetectie, mutatietests | ADR 0005 |
 | 3 | Hoe worden externe systemen vervangbaar? | Elk extern systeem achter een Protocol (poort) met één adapter per systeem; soorten (kanaal, provider, bestemming, contactcenter) als data in het domein; fakes in de tests | ADR 0005, 0009, 0028, 0032, 0085 |
 | 4 | Waar komen rechten vandaan? | Eén matrix rol × permissie × niveau; elke beheerroute één permissie; elke query gefilterd op de scope; elke beslissing vastgelegd | ADR 0014, 0039, 0049 |
-| 5 | Hoe blijven persoonsgegevens beperkt? | Alleen op de afspraak of het verzoek; verwijderd 24 uur na afloop door een taak met vangnet; nooit in logs, taken, URL's of contactcenterberichten; lijsten en rapportage zonder persoonsgegevens | ADR 0011, 0063, 0102, 0117, 0121 |
+| 5 | Hoe blijven persoonsgegevens beperkt? | Alleen op de afspraak of het verzoek; verwijderd uiterlijk 24 uur na afloop door een taak met vangnet; nooit in logs, taken, URL's of contactcenterberichten; lijsten en rapportage zonder persoonsgegevens | ADR 0011, 0063, 0102, 0117, 0121, 0149 |
 | 6 | Hoe werkt de interface zonder afhankelijkheden? | Server-rendered HTML dat zonder JavaScript en zonder muis werkt; kleine gedeelde scripts als eilanden op een pagina die zonder hen compleet is; de widget als Web Component in Shadow DOM | ADR 0016, 0020, 0035, 0072, 0118 |
 | 7 | Wie kan wat instellen? | Vier klassen: bootstrap en deployment in de omgeving, platform en organisatie in het portaal met vergrendeling vanuit de omgeving; een beveiliging gaat nooit uit via het portaal | ADR 0042 |
 | 8 | Hoe wordt tijdgebonden werk betrouwbaar? | Een eigen takentabel, gevuld in dezelfde transactie als de afspraak; een worker claimt onder het schrijfslot; een taak met vastgepinde starttijd doet niets als de afspraak intussen veranderde | HANDOVER B3, ADR 0002 |
@@ -582,7 +582,7 @@ rapportage, diensten en flows en de webhookpoort staan er nog niet op (R-11).
 | Kern | B5 | Afspraken en tokens | Boeken, bevestigen, verzetten en annuleren in één transactie onder het schrijfslot; capaciteitssnapshot op het slot; beheertoken afgeleid van salt en serversleutel | gebouwd |
 | Kern | B6 | Berichten en herinneringen | Vaste lay-outs met bewerkbare tekstblokken, herinneringsregels per dienst, e-mail met `.ics`, sms; afzenderdomeincontrole | gebouwd |
 | Kern | B7 | Gespreksregie | Meeting namens de host van de dienst, werkitem naar het contactcenter op T-dispatch of claim in de eigen wachtrij, ondertekende webhooks terug, tijdlijn en gespreksstatus per afspraak | gebouwd; neutraal contactcenter en verbinding per organisatie deels (ADR 0032); webhookpoort deels (ADR 0124); embedded call gebouwd en per dienst te kiezen, nog niet in gebruik (ADR 0123; 8.2) |
-| Kern | B8 | Privacy en retentie | `purge_pii` 24 uur na afloop met bewuste uitstelregels, verwijdering van verzoekgegevens, dagelijkse veegronde, retentie-overzicht, dagtellingen na de purge | gebouwd |
+| Kern | B8 | Privacy en retentie | `purge_pii` uiterlijk 24 uur na afloop, of eerder als de organisatie dat kiest, met bewuste uitstelregels, verwijdering van verzoekgegevens, dagelijkse veegronde, retentie-overzicht, dagtellingen na de purge | gebouwd |
 | Beheer | B9 | Beheerportaal | Scope, object, tabblad uit één navigatieregister; organisaties, diensten, bezetting, teksten, kanalen, huisstijl, agenda, planner, wachtrij, overzicht met widgets, rapportage, handleiding in het portaal | gebouwd; rapportage deels (ADR 0117), structuur deels (ADR 0047) |
 | Beheer | B10 | Autorisatie en audit | Eén matrix, 54 permissies op drie niveaus, vijf vaste rollen en eigen rollen binnen grenzen, scope in elke query, audit van weigeringen, logins en wijzigingen, CSV-export | gebouwd |
 | Beheer | B11 | Machine-API | `/api/agent/v1` voor bots en systemen: client credentials, opake tokens van tien minuten, scopes per client, standaard uit; vrije tijden, wijzigingsverzoeken, gebruikscijfers, configuratiedocument | gebouwd (ADR 0023, 0117); configuratiedocument deels (ADR 0099) |
@@ -650,7 +650,7 @@ map*) is de volledige lijst. Elke module heeft een docstring die haar verantwoor
 | B5 | `booking`, `tokens`, `booking_changes`, `planner_service`, `reschedule_proposal`, `change_requests`, `lookups`, `errors` | `db/uow`, `db/engine` (schrijfslot), `db/proposals`, `db/change_requests` | `web/errors`, `web/error_pages`, `admin/proposal_routes`, `api/agent/change_routes` |
 | B6 | `channels`, `channel_settings`, `channel_service`, `messaging_service`, `message_texts`, `mail_domain` | `smtp`, `sms`, `webex_connect_sms`, `senders`, `mail_dns`, `db/credentials` | `jobs/messages`, `jobs/calendar`, `admin/channel_routes`, `message_routes` |
 | B7 | `calls`, `call_service`, `integration`, `own_queue`, `queue_service`, `request_log`, `contact_center`, `contact_center_connection`, `contact_center_dispatch`, `guest_access`, `call_page`, `call_client`, `call_token_service`, `call_chat`, `call_chat_service`, `contact_center_attempts`, `staff_screen_names`, `privacy_statement`, `inbound_gate`, `webhook_sources`, `webhook_replay`, `webhook_ledger`, `webhook_secrets`, `webhook_overlap`, `alert_delivery` | `webex_auth`, `webex_meetings`, `wxcc`, `wxcc_chat`, `contact_centers`, `contact_center_connections`, `organisation_dispatch`, `webhooks`, `webhook_registration`, `alert_senders`, `vendored_files` | `jobs/calls`, `api/webhooks`, `api/call_pages`, `api/call_chat_pages`, `web/webhook_gate`, `web/conversation_opening`, `web/static/call-*.js` (twaalf eigen scripts), `admin/call_routes`, `queue_routes`, `contact_center_routes`, `alert_routes` |
-| B8 | `privacy` (afspraak, verzoek, chatbericht), `purge`, `job_plan` (purge), `retention`, `retention_sweep`, `closure_retention`, `booking_rollup`, `group_erase` | `db/retention`, `db/rollup`, `db/call_messages` | `jobs/runner`, `admin/retention_routes` |
+| B8 | `privacy` (afspraak, verzoek, chatbericht), `purge`, `job_plan` (purge), `retention`, `retention_sweep`, `deletion_round`, `retention_limits`, `booking_rollup`, `group_erase` | `db/retention`, `db/rollup`, `db/call_messages` | `jobs/runner`, `admin/retention_routes` |
 | B9 | `admin`, `organisations`, `branding`, `text_overrides`, `form_service`, `alerts`, `tasks`, `evidence`, `overview_layout`; rapportage: `usage`, `usage_rollup`, `usage_report`, `usage_report_pools`, `report_digest`, `wallboard`, `csv_export` | `db/text_overrides`, `db/images`, `db/usage`, `db/usage_rollup`, `db/report_digest`, `db/wallboard_links`, `staff_addresses` | `admin/pages`, `overview_routes`, `help_routes`, `usage_routes`, `wallboard_routes`, `display_routes`, `jobs/usage`, `web/navigation`, `web/help` |
 | B10 | `authorization`, `audit`, `audit_export`, `roles`, `entitlements`, `login_mapping`, `login_service`, `staff`, `screen_name`, `diagnostics` | `db/scope`, `db/roles`, `db/staff`, `event_sink` | `admin/authz`, `audit_routes`, `role_routes`, `staff_routes`, `staff_screen_name_routes`, `profile_routes`, `web/authz_report` |
 | B11 | `api_clients`, `api_access`, `usage_api_service` | `db/api_clients` | `api/agent/` (token, `RequireScope`, routes, rapportage, wijzigingsverzoeken, configuratie), `admin/api_routes` |
@@ -802,7 +802,7 @@ flowchart LR
     dispatch -- "eigen wachtrij" --> claim["zichtbaar in de eigen wachtrij,<br/>een medewerker claimt"]
     werkitem --> gesprek["gesprek in Webex<br/>deelnemer in de browser,<br/>medewerker als cohost"]
     claim --> gesprek
-    gesprek --> purge["afloop plus 24 uur:<br/>persoonsgegevens verwijderd"]
+    gesprek --> purge["uiterlijk 24 uur na afloop:<br/>persoonsgegevens verwijderd"]
 ```
 
 Elke stap is een transactie of een taak; `docs/architecture.md` §7 toont de sequentiediagrammen.
@@ -877,7 +877,7 @@ het schrijfslot, voert ze uit en doet daarna zijn bewakingswerk. Er zijn 30 taak
 | Per lus | opslag meten (vrije ruimte, databasegrootte), heartbeat, wachttijd in eigen wachtrijen, waakhond voor verzoeken zonder afspraak (beëindigt ook de taak bij het contactcenter) | Grenzen als instelling; een overschrijding is een systeemevent en een melding in het portaal |
 | Elk uur | vrije pagina's teruggeven; verlopen beheersessies en update-back-ups van meer dan een dag verwijderen; verlopen wijzigingsverzoeken opruimen; vorige webhooksecrets waarvan de overlap voorbij is verwijderen | De termijnen zijn instellingen of vaste beschermingen |
 | Op interval | releasecheck, certificaatproef, rondgang naar het publieke adres, TXT-records van logindomeinen, afzenderdomeinen, rapportage-rollup (standaard elke 15 minuten) | Intervallen als instelling van klasse C |
-| Dagelijks | retentieveegronde (`retention_sweep`, telt ook afspraken die een live taak en de eigen wachtrij tegelijk vasthouden), oude afspraakrijen samenvoegen tot dagtellingen, gearchiveerde diensten wissen waar niets meer naar verwijst, medewerkersrecords zonder login na de bewaartermijn wissen | Alarm als een afspraak 48 uur na het einde van het slot of de annulering nog gegevens heeft, dus 24 uur na het moment van verwijderen; de termijnen zijn instellingen |
+| Dagelijks | retentieveegronde (`retention_sweep`, telt ook afspraken die een live taak en de eigen wachtrij tegelijk vasthouden), oude afspraakrijen samenvoegen tot dagtellingen, gearchiveerde diensten wissen waar niets meer naar verwijst, medewerkersrecords zonder login na de bewaartermijn wissen | Alarm als een afspraak 48 uur na het einde van het slot of de annulering nog gegevens heeft, ook als de organisatie een kortere termijn heeft; de termijnen zijn instellingen |
 | Logverzending | één `LogShipper` per proces | Wachtrij per bestemming, batches, backoff; levering loopt nooit in een verzoek of taak |
 
 ### 6.4 Beheerketen: inloggen, autoriseren, vastleggen
@@ -1617,7 +1617,10 @@ zichzelf geen persoonsgegevens. Ze vinden ze wel terug bij de provider, dus de v
 ze mee.
 
 **Wanneer de persoonsgegevens van een afspraak verdwijnen.** De taak `purge_pii` verwijdert ze.
-De 24 uur, de 30 dagen en de 48 uur zijn vaste beschermingen, geen instellingen.
+De 24 uur is het maximum. Een organisatie kan met `PERSONAL_DATA_RETENTION_HOURS` (D, 24, 1-24)
+een kortere termijn kiezen; een ronde in de worker haalt de geplande taak dan elke vijf minuten naar
+voren (ADR 0149). In de tabel geldt die termijn overal waar 24 uur staat. Het maximum van 24 uur, de
+30 dagen en de 48 uur zijn vaste beschermingen, geen instellingen.
 
 | Status van de afspraak | Moment van verwijderen |
 |---|---|
@@ -1918,7 +1921,7 @@ en O15 (Genesys) tellen zwaar.
 
 | ID | Kwaliteit | Scenario | Maat | Waar geborgd |
 |---|---|---|---|---|
-| KE-1 | Privacy | Een afspraak is geweest; 24 uur na het einde van het slot | geen van de velden uit `privacy.py` nog gevuld; de veegronde meldt 0 achterstand | `purge_pii`, `retention_sweep`, retentie-overzicht |
+| KE-1 | Privacy | Een afspraak is geweest; de termijn van de organisatie (hoogstens 24 uur) na het einde van het slot | geen van de velden uit `privacy.py` nog gevuld; de veegronde meldt 0 achterstand | `purge_pii`, `retention_sweep`, retentie-overzicht |
 | KE-2 | Privacy | Een beheerder exporteert het auditlog of een rapport | geen persoonsgegevens in de export; alleen rijen binnen het eigen bereik; cellen onder de drempel onderdrukt | `audit_export`, `csv_export`, tests |
 | KE-3 | Beveiliging | Een dienstbeheerder vraagt een pagina van een andere dienst | 403 binnen het portaal, een auditevent met reden | matrixtest over elke rol en elk eindpunt |
 | KE-4 | Beveiliging | Een webhook met een verkeerde handtekening, van het contactcenter ouder dan 300 s, groter dan 64 KiB of van buiten de bronnetwerken | geweigerd met een lege respons, securityevent, geen verwerking | `web/webhook_gate.py`, dreigingsmodel |

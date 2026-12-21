@@ -28,30 +28,34 @@ and on what date it goes (system event ``closure.retention_notice``: counts and 
 Events carry counts, never names, addresses or booking contents.
 """
 
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
 from app.domain.audit import Outcome
 from app.domain.booking import BookingStatus
-from app.domain.closure_retention import (
-    ClosureRetentionOf,
-    default_closure_retention,
-    is_capped,
-)
-from app.domain.job_plan import PURGE_AFTER
+from app.domain.job_plan import JobType
 from app.domain.ports import Clock, UnitOfWork
 from app.domain.purge import delete_jobs_of_purged, purge_booking
 from app.domain.retention import (
-    BACKLOG_AGE,
     DueBooking,
     candidates_before,
+    has_open_work,
     is_backlog,
     is_overdue,
+    is_past_longest,
+    is_record_backlog,
     is_record_overdue,
+    is_unchanged,
     purge_moment,
 )
-from app.domain.service_requests import ServiceRequest, data_deletion_at
+from app.domain.retention_limits import (
+    RetentionLimitsOf,
+    default_retention_limits,
+    is_capped,
+)
 from app.domain.system_log import SystemLog
+from app.domain.tunable import value_of
 
 _PURGED = "purged"
 _CHANGED = "changed"
@@ -109,7 +113,7 @@ class ClosureNotice:
 
 
 def closure_notices(
-    found: list[DueBooking], now: datetime, retention_of: ClosureRetentionOf
+    found: list[DueBooking], now: datetime, retention_of: RetentionLimitsOf
 ) -> list[ClosureNotice]:
     """Return the closures to warn about: the maximum, not the closure's end, is due soon.
 
@@ -139,19 +143,24 @@ class RetentionSweep:
     Args:
         uow: Opens database transactions.
         clock: Current time.
-        retention_of: The organisation's maximum for bookings on hold (ADR 0102, class D).
+        retention_of: The organisation's retention limits (ADR 0102 and 0149, class D).
+        handled: The job types the calling worker runs; its open work for a booking goes before
+            the deletion, up to the longest period. Empty for ``purge-overdue``, which waits for
+            nothing (after a restore everything overdue must go).
     """
 
     def __init__(
         self,
         uow: UnitOfWork,
         clock: Clock,
-        retention_of: ClosureRetentionOf = default_closure_retention,
+        retention_of: RetentionLimitsOf = default_retention_limits,
+        handled: Collection[JobType] | Callable[[], Collection[JobType]] = frozenset(),
     ) -> None:
         """Store the collaborators; no closure has been announced yet."""
         self._uow = uow
         self._clock = clock
         self._retention_of = retention_of
+        self._handled = handled
         self._events = SystemLog(uow, clock)
         self._announced: set[tuple[int, int, date]] = set()
         self._held_twice_open = False
@@ -166,7 +175,11 @@ class RetentionSweep:
                 for d in found
                 if is_overdue(d.candidate, now, self._retention_of(d.candidate.organisation_id))
             ]
-            records = [r for r in await tx.requests_holding_data() if is_record_overdue(r, now)]
+            records = [
+                r
+                for r in await tx.requests_holding_data()
+                if is_record_overdue(r, now, self._retention_of(r.organisation_id))
+            ]
             held_twice = await tx.count_contact_moments_held_twice()
             per_group: dict[str, int] = {}
             for group_id in [d.candidate.group_id for d in overdue] + [r.group_id for r in records]:
@@ -177,7 +190,7 @@ class RetentionSweep:
             1
             for d in overdue
             if is_backlog(d.candidate, now, self._retention_of(d.candidate.organisation_id))
-        ) + sum(1 for r in records if _record_backlog(r, now))
+        ) + sum(1 for r in records if is_record_backlog(r, now))
         total = len(overdue) + len(records)
         if dry_run:
             return SweepResult(total, 0, 0, backlog, per_group, held_twice=held_twice)
@@ -245,21 +258,24 @@ class RetentionSweep:
     async def _purge(self, due: DueBooking) -> str:
         """Purge one booking if it is still in the state that made it a candidate.
 
-        Returns ``_PURGED``, ``_CHANGED`` (it changed meanwhile and is left for the next sweep)
-        or the type name of the error; a failure never stops the others.
+        Work that is still open for it goes first, up to the longest period (ADR 0149): the
+        sweep runs when the worker starts, so after an outage before every message went.
+
+        Returns ``_PURGED``, ``_CHANGED`` (it changed or still has work, and is left for the
+        next sweep) or the type name of the error; a failure never stops the others.
         """
         try:
             async with self._uow.locked() as tx:
                 booking = await tx.get_booking(due.booking_id)
-                candidate = due.candidate
-                if (
-                    booking is None
-                    or booking.status is not candidate.status
-                    or booking.end != candidate.end
-                    or booking.cancelled_at != candidate.cancelled_at
+                now = self._clock.now()
+                limits = self._retention_of(due.candidate.organisation_id)
+                if not is_unchanged(booking, due.candidate):
+                    return _CHANGED
+                if not is_past_longest(due.candidate, now, limits) and has_open_work(
+                    await tx.get_booking_jobs(due.booking_id), value_of(self._handled)
                 ):
                     return _CHANGED
-                await purge_booking(tx, due.booking_id, self._clock.now())
+                await purge_booking(tx, due.booking_id, now)
                 await delete_jobs_of_purged(tx, due.booking_id)
         except Exception as exc:  # one booking must not stop the others; the event reports it
             return type(exc).__name__
@@ -273,9 +289,3 @@ class RetentionSweep:
         except Exception as exc:  # one record must not stop the others; the event reports it
             return type(exc).__name__
         return _PURGED if deleted else _CHANGED
-
-
-def _record_backlog(request: ServiceRequest, now: datetime) -> bool:
-    """Return whether a record held data ``BACKLOG_AGE`` after its retention began."""
-    moment = data_deletion_at(request)
-    return moment is not None and moment + (BACKLOG_AGE - PURGE_AFTER) < now

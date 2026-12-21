@@ -18,6 +18,7 @@ from app.domain.flow_resolution import FlowRef
 from app.domain.job_plan import JobType
 from app.domain.ports import IntegrationError
 from app.domain.request_watch import RequestWatch
+from app.domain.retention_limits import RetentionLimits
 from app.domain.retention_sweep import RetentionSweep
 from app.domain.service_flows import FlowRevision, IntakeMode
 from app.domain.service_requests import (
@@ -173,6 +174,21 @@ async def test_the_round_deletes_a_record_at_its_moment_and_not_before() -> None
     assert result.deleted == 1
     assert uow.state.request_data == {}
     assert uow.state.requests[request_id].personal_data is PersonalDataState.DELETED
+
+
+async def test_the_round_deletes_a_record_at_the_organisations_own_period() -> None:
+    """ADR 0149: an hour after the deadline where the organisation chose an hour."""
+    uow, clock = world(), FixedClock(NOW)
+    await store_record(uow)
+    limits = RetentionLimits.of(after_hours=1, max_retention_days=90, notice_days=14)
+    short = RequestWatch(uow, clock, 24, lambda _organisation_id: limits)
+    clock.advance(watchdog_deadline(NOW, 24) + timedelta(hours=1) - timedelta(seconds=1) - NOW)
+    assert (await short.run()).deleted == 0
+
+    clock.advance(timedelta(seconds=1))
+
+    assert (await short.run()).deleted == 1
+    assert uow.state.request_data == {}
 
 
 async def test_the_sweep_deletes_an_overdue_record_the_round_missed_and_counts_it() -> None:

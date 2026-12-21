@@ -435,6 +435,10 @@ class Settings(BaseSettings):
     reschedule_proposal_reminder_hours: int = Field(default=12, ge=0, le=72)
     reschedule_search_days: int = Field(default=14, ge=1, le=60)
     reschedule_time_tolerance_minutes: int = Field(default=60, ge=0, le=240)
+    # ADR 0149: how long personal data is kept after the appointment, the cancellation or the
+    # lapse, in hours. Class D organisation; it only shortens the fixed 24 hours and has no off
+    # value.
+    personal_data_retention_hours: int = Field(default=24, ge=1, le=24)
     # ADR 0102: the most personal data of a booking on hold is kept after the end of its original
     # slot, also while the closure has no end, and how many days before it the administrators
     # are told. Class D organisation (ADR 0042, settings registry); the maximum has no off value.

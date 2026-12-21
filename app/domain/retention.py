@@ -5,15 +5,16 @@ are past their purge moment, and how many ``purge_pii`` jobs failed, plus when t
 ran. Counts and times only: nothing here identifies a booking or contains its contents, so
 the auditor role can see it.
 
-A booking's purge moment follows the privacy rules (CLAUDE.md, ADR 0024):
+A booking's purge moment follows the privacy rules (CLAUDE.md, ADR 0024). ``period`` is the
+organisation's ``personal_data_retention_hours``, 24 hours unless it chose fewer (ADR 0149):
 
-    confirmed / completed / no show / direct call ─► slot end + 24 h
-    cancelled                                      ─► cancellation + 24 h
+    confirmed / completed / no show / direct call ─► slot end + period
+    cancelled                                      ─► cancellation + period
     suspended                                      ─► min(closure end + 30 days, slot end + the
                                                       organisation's maximum); the maximum also
                                                       applies while the closure is open (ADR 0102)
-    awaiting a new time (ADR 0044)                 ─► rebook_by + 24 h (it lapses then)
-    awaiting confirmation (ADR 0056)               ─► confirm_by + 24 h (it lapses then)
+    awaiting a new time (ADR 0044)                 ─► rebook_by + period (it lapses then)
+    awaiting confirmation (ADR 0056)               ─► confirm_by + period (it lapses then)
 
 A booking counts as overdue once its purge moment lies more than ``PURGE_GRACE`` in the past,
 so a purge that is waiting for the worker or for a retry does not raise an alarm. The nightly
@@ -21,17 +22,24 @@ sweep (``app.domain.retention_sweep``) purges what is overdue; it alerts when a 
 personal data ``BACKLOG_AGE`` after the event that started its retention (CLAUDE.md privacy rules).
 """
 
-from collections.abc import Iterable
-from dataclasses import dataclass
+from collections.abc import Collection, Iterable
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
 from app.domain.booking import Booking, BookingStatus
-from app.domain.closure_retention import (
-    ClosureRetention,
-    ClosureRetentionOf,
+from app.domain.job_plan import (
+    MIN_PURGE_AFTER,
+    OPEN_STATUSES,
+    PURGE_AFTER,
+    JobSummary,
+    JobType,
+    PlannedJob,
+)
+from app.domain.retention_limits import (
+    RetentionLimits,
+    RetentionLimitsOf,
     suspended_purge_moment,
 )
-from app.domain.job_plan import PURGE_AFTER, JobType, PlannedJob
 from app.domain.scheduling import GroupSummary
 from app.domain.service_requests import ServiceRequest, data_deletion_at
 
@@ -75,7 +83,7 @@ class PurgeCandidate:
         organisation_id: The group's organisation, whose settings decide the maximum for a
             suspended booking (ADR 0102).
         closure_id: For a suspended booking, its closure.
-        created_at: When it was made; a refused booking is purged a day after (ADR 0066).
+        created_at: When it was made; a refused booking's period starts then (ADR 0066).
     """
 
     group_id: int
@@ -165,67 +173,112 @@ class RetentionOverview:
         return not any(g.needs_attention for g in self.groups)
 
 
-def purge_moment(candidate: PurgeCandidate, retention: ClosureRetention) -> datetime:
+def _retention_start(candidate: PurgeCandidate) -> datetime:
+    """Return the event the organisation's period counts from (not for a booking on hold)."""
+    if candidate.status is BookingStatus.CANCELLED and candidate.cancelled_at is not None:
+        return candidate.cancelled_at
+    if candidate.status is BookingStatus.REFUSED and candidate.created_at is not None:
+        return candidate.created_at
+    if candidate.status is BookingStatus.AWAITING_REBOOK and candidate.rebook_by is not None:
+        return candidate.rebook_by
+    if candidate.status is BookingStatus.PENDING_CONFIRMATION and candidate.confirm_by is not None:
+        return candidate.confirm_by
+    return candidate.end
+
+
+def purge_moment(candidate: PurgeCandidate, limits: RetentionLimits) -> datetime:
     """Return when the booking's personal data must go.
 
-    ``retention`` is the maximum for a booking on hold (ADR 0102): an open closure no longer
-    leaves the booking without a moment.
+    ``limits`` are the organisation's: its period after the appointment (ADR 0149) and the
+    maximum for a booking on hold (ADR 0102), so an open closure has a moment too.
     """
-    if candidate.status is BookingStatus.CANCELLED and candidate.cancelled_at is not None:
-        return candidate.cancelled_at + PURGE_AFTER
-    if candidate.status is BookingStatus.REFUSED and candidate.created_at is not None:
-        return candidate.created_at + PURGE_AFTER
     if candidate.status is BookingStatus.SUSPENDED:
-        return suspended_purge_moment(candidate.end, candidate.closure_ends_at, retention)
-    if candidate.status is BookingStatus.AWAITING_REBOOK and candidate.rebook_by is not None:
-        return candidate.rebook_by + PURGE_AFTER
-    if candidate.status is BookingStatus.PENDING_CONFIRMATION and candidate.confirm_by is not None:
-        return candidate.confirm_by + PURGE_AFTER
-    return candidate.end + PURGE_AFTER
+        return suspended_purge_moment(candidate.end, candidate.closure_ends_at, limits)
+    return _retention_start(candidate) + limits.after
 
 
 def candidates_before(now: datetime) -> datetime:
     """Return the moment before which a slot end or cancellation makes a booking a candidate.
 
     The adapter returns bookings with personal data whose slot ended or that were cancelled
-    before it, every suspended one and every one awaiting a new time; ``summarise`` then
-    applies ``purge_moment``.
+    before it, every suspended one and every one awaiting a new time; ``purge_moment`` then
+    decides. It lies the shortest period back, so no organisation's booking is missed.
     """
-    return now - PURGE_AFTER - PURGE_GRACE
+    return now - MIN_PURGE_AFTER
 
 
-def is_overdue(candidate: PurgeCandidate, now: datetime, retention: ClosureRetention) -> bool:
+def is_overdue(candidate: PurgeCandidate, now: datetime, limits: RetentionLimits) -> bool:
     """Return whether the booking still holds personal data past its purge moment and grace."""
-    return purge_moment(candidate, retention) + PURGE_GRACE < now
+    return purge_moment(candidate, limits) + PURGE_GRACE < now
 
 
-def is_backlog(candidate: PurgeCandidate, now: datetime, retention: ClosureRetention) -> bool:
+def is_past_longest(candidate: PurgeCandidate, now: datetime, limits: RetentionLimits) -> bool:
+    """Return whether the booking would be overdue under the longest period as well.
+
+    Until then unfinished work goes before the deletion; from then on nothing does.
+    """
+    return is_overdue(candidate, now, replace(limits, after=PURGE_AFTER))
+
+
+def is_backlog(candidate: PurgeCandidate, now: datetime, limits: RetentionLimits) -> bool:
     """Return whether the booking held personal data ``BACKLOG_AGE`` after retention began.
 
-    Retention begins ``PURGE_AFTER`` before the purge moment (slot end, cancellation, lapse), so
-    this is the case once the purge moment lies ``BACKLOG_AGE - PURGE_AFTER`` in the past.
+    The alert does not move with the organisation's period: it counts from the slot end, the
+    cancellation or the lapse. A booking on hold has no such event; it counts from
+    ``PURGE_AFTER`` before its purge moment.
     """
-    return purge_moment(candidate, retention) + (BACKLOG_AGE - PURGE_AFTER) < now
+    if candidate.status is BookingStatus.SUSPENDED:
+        return purge_moment(candidate, limits) - PURGE_AFTER + BACKLOG_AGE < now
+    return _retention_start(candidate) + BACKLOG_AGE < now
 
 
-def is_record_overdue(request: ServiceRequest, now: datetime) -> bool:
+def has_open_work(jobs: Iterable[JobSummary], handled: Collection[JobType]) -> bool:
+    """Return whether the worker still has a job other than the purge to do for the booking.
+
+    After an outage a cancellation email or the removal of a meeting may still wait. A purge
+    empties what they need, so they go first (ADR 0149). Only the types in ``handled`` count: a
+    job this installation has no integration for stays planned for ever and holds nothing up.
+    """
+    return any(
+        j.type is not JobType.PURGE_PII and j.type in handled and j.status in OPEN_STATUSES
+        for j in jobs
+    )
+
+
+def is_unchanged(booking: Booking | None, candidate: PurgeCandidate) -> bool:
+    """Return whether the booking is still in the state that made it a candidate."""
+    return (
+        booking is not None
+        and booking.status is candidate.status
+        and booking.end == candidate.end
+        and booking.cancelled_at == candidate.cancelled_at
+    )
+
+
+def is_record_overdue(request: ServiceRequest, now: datetime, limits: RetentionLimits) -> bool:
     """Return whether a request-level record is past its deletion moment and the grace.
 
     The one rule of the nightly sweep and of the overview (ADR 0121 steps 5 and 7).
     """
-    moment = data_deletion_at(request)
+    moment = data_deletion_at(request, limits.after)
     return moment is not None and moment + PURGE_GRACE < now
+
+
+def is_record_backlog(request: ServiceRequest, now: datetime) -> bool:
+    """Return whether a request-level record held data ``BACKLOG_AGE`` after retention began."""
+    moment = data_deletion_at(request, BACKLOG_AGE)
+    return moment is not None and moment < now
 
 
 def summarise(
     facts: RetentionFacts,
     now: datetime,
-    retention_of: ClosureRetentionOf,
+    retention_of: RetentionLimitsOf,
     records: Iterable[ServiceRequest] = (),
 ) -> RetentionOverview:
     """Combine the counts and the overdue candidates into the overview, per group.
 
-    ``retention_of`` gives the maximum of the organisation a candidate belongs to (ADR 0102).
+    ``retention_of`` gives the limits of the organisation a candidate or record belongs to.
     ``records`` are the requests without an appointment that still hold personal data
     (ADR 0121 step 7, follow-up 5d); a group outside the overview's scope is not counted.
     """
@@ -237,7 +290,7 @@ def summarise(
     late: dict[int, int] = {}
     for request in records:
         held[request.group_id] = held.get(request.group_id, 0) + 1
-        if is_record_overdue(request, now):
+        if is_record_overdue(request, now, retention_of(request.organisation_id)):
             late[request.group_id] = late.get(request.group_id, 0) + 1
     return RetentionOverview(
         now,

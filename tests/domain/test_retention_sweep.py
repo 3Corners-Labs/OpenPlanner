@@ -7,13 +7,13 @@ import pytest
 from app.domain.audit import Outcome
 from app.domain.authorization import Role
 from app.domain.booking import BookingStatus
-from app.domain.closure_retention import (
-    DEFAULT_CLOSURE_RETENTION,
-    RETENTION_AFTER_CLOSURE,
-    ClosureRetention,
-)
 from app.domain.closure_service import ClosureInput, ClosureService
 from app.domain.job_plan import JobType
+from app.domain.retention_limits import (
+    DEFAULT_RETENTION_LIMITS,
+    RETENTION_AFTER_CLOSURE,
+    RetentionLimits,
+)
 from app.domain.retention_sweep import CLOSURE_NOTICE, RetentionSweep
 from app.domain.services import BookingService, ContactInput
 from tests.fakes.clock import FixedClock
@@ -202,7 +202,7 @@ async def test_an_open_closure_cannot_hold_data_past_the_maximum(
 ) -> None:
     booking_id = await _book(bookings)
     await closures.close_group(GROUP_ADMIN, "demo", ClosureInput(None, None, NOTICES))
-    maximum = SLOT_0930 + DEFAULT_CLOSURE_RETENTION.max_retention
+    maximum = SLOT_0930 + DEFAULT_RETENTION_LIMITS.max_retention
     clock.advance(maximum - NOW + timedelta(minutes=30))  # within the grace
     assert (await sweep.run()).overdue == 0
     assert _holds_data(uow, booking_id)
@@ -223,7 +223,11 @@ async def test_the_sweep_uses_the_maximum_of_the_bookings_organisation(
     booking_id = await _book(bookings)
     await closures.close_group(GROUP_ADMIN, "demo", ClosureInput(None, None, NOTICES))
     clock.advance(SLOT_0930 - NOW + 31 * DAY)
-    shorter = RetentionSweep(uow, clock, lambda _org: ClosureRetention.from_days(30, 3))
+    shorter = RetentionSweep(
+        uow,
+        clock,
+        lambda _org: RetentionLimits.of(after_hours=24, max_retention_days=30, notice_days=3),
+    )
 
     assert (await RetentionSweep(uow, clock).run(dry_run=True)).overdue == 0
     assert (await shorter.run()).purged == 1
@@ -243,7 +247,7 @@ async def test_the_administrators_are_told_before_the_maximum_with_counts_and_a_
 ) -> None:
     await _book(bookings)
     await closures.close_group(GROUP_ADMIN, "demo", ClosureInput(None, None, NOTICES))
-    maximum = SLOT_0930 + DEFAULT_CLOSURE_RETENTION.max_retention
+    maximum = SLOT_0930 + DEFAULT_RETENTION_LIMITS.max_retention
     clock.advance(maximum - timedelta(days=15) - NOW)
     assert (await sweep.run()).notices == 0
     assert _notices(uow) == []
@@ -268,7 +272,7 @@ async def test_the_notice_is_given_once_a_day_and_not_for_a_dry_run(
 ) -> None:
     await _book(bookings)
     await closures.close_group(GROUP_ADMIN, "demo", ClosureInput(None, None, NOTICES))
-    clock.advance(SLOT_0930 + DEFAULT_CLOSURE_RETENTION.max_retention - NOW - timedelta(days=10))
+    clock.advance(SLOT_0930 + DEFAULT_RETENTION_LIMITS.max_retention - NOW - timedelta(days=10))
 
     await sweep.run(dry_run=True)
     assert _notices(uow) == []

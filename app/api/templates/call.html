@@ -313,7 +313,7 @@
   </section>
 
   {{ over("left", _("callpage.left.heading"), _("callpage.left.body")) }}
-  {{ over("ended", _("callpage.ended.heading"), _("callpage.ended.body"), _("callpage.ended.deleted_chat" if chat_url else "callpage.ended.deleted")) }}
+  {{ over("ended", _("callpage.ended.heading"), _("callpage.ended.body"), _("callpage.ended.deleted_chat" if chat_url else "callpage.ended.deleted", period=_("callpage.ended.period.one" if retention_hours == 1 else "callpage.ended.period.many", count=retention_hours))) }}
 
   <section class="call-state" aria-labelledby="call-unavailable-heading" data-call-state="unavailable" hidden>
     <h1 id="call-unavailable-heading" tabindex="-1">{{ _("callpage.unavailable.heading") }}</h1>

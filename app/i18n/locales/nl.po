@@ -42,7 +42,7 @@ msgid "home.how.step_confirm"
 msgstr "U krijgt een bevestiging met de link naar het videogesprek. Met die mail kunt u de afspraak ook wijzigen of annuleren."
 
 msgid "home.privacy"
-msgstr "We bewaren uw gegevens tot 24 uur na het gesprek. Daarna verwijderen we ze."
+msgstr "We verwijderen uw gegevens uiterlijk 24 uur na het gesprek."
 
 #. Messages (email). Placeholders: {first_name}, {date}, {time}, {group_name}, {deadline}.
 msgid "message.greeting"
@@ -5647,7 +5647,7 @@ msgid "admin.retention.never"
 msgstr "Nog niet"
 
 msgid "admin.retention.rule"
-msgstr "Persoonsgegevens worden 24 uur na het einde van de afspraak of na de annulering verwijderd. Bij een noodsluiting gebeurt dat uiterlijk 30 dagen na het einde van de sluiting. Een afspraak telt als over de bewaartermijn als de gegevens een uur na dat moment nog niet zijn verwijderd."
+msgstr "Persoonsgegevens worden verwijderd na de termijn van de organisatie: hoogstens 24 uur na het einde van de afspraak of na de annulering, of korter als de organisatie dat onder Instellingen kiest. Bij een noodsluiting gebeurt dat uiterlijk 30 dagen na het einde van de sluiting. Een afspraak telt als over de bewaartermijn als de gegevens een uur na dat moment nog niet zijn verwijderd."
 
 msgid "admin.retention.empty"
 msgstr "Er zijn nog geen diensten om te controleren."
@@ -7152,6 +7152,9 @@ msgstr "Verzoek om opnieuw te boeken vervalt na (dagen)"
 
 msgid "settings.field.planner_rebook_reminder_days.label"
 msgstr "Herinnering om opnieuw te boeken (dagen voor het vervallen)"
+
+msgid "settings.field.personal_data_retention_hours.label"
+msgstr "Persoonsgegevens verwijderen na (uren na de afspraak of annulering, hoogstens 24)"
 
 msgid "settings.field.closure_max_retention_days.label"
 msgstr "Gegevens bij een sluiting uiterlijk verwijderd na (dagen na de afspraak)"
@@ -15500,8 +15503,14 @@ msgstr "Uw browser heeft het geluid geblokkeerd. Gebruik de knop om de andere pe
 msgid "callpage.say.device_kept"
 msgstr "Het staat uit voor de ander, maar uw browser kan het apparaat nog als in gebruik tonen."
 
+msgid "callpage.ended.period.one"
+msgstr "1 uur"
+
+msgid "callpage.ended.period.many"
+msgstr "{count} uur"
+
 msgid "callpage.ended.deleted"
-msgstr "De persoonsgegevens van dit gesprek worden 24 uur na het einde van uw afspraak verwijderd."
+msgstr "De persoonsgegevens van dit gesprek worden {period} na het einde van uw afspraak verwijderd."
 
 msgid "callpage.control.devices"
 msgstr "Apparaten"
@@ -15846,7 +15855,7 @@ msgid "callpage.failed.chat"
 msgstr "U kunt ons ook bereiken via de chat naast deze pagina."
 
 msgid "callpage.ended.deleted_chat"
-msgstr "Onze kopie van de persoonsgegevens van dit gesprek, de chat inbegrepen, wordt 24 uur na het einde van uw afspraak verwijderd. Het contactcenter bewaart een eigen verslag van de chat."
+msgstr "Onze kopie van de persoonsgegevens van dit gesprek, de chat inbegrepen, wordt {period} na het einde van uw afspraak verwijderd. Het contactcenter bewaart een eigen verslag van de chat."
 
 msgid "callpage.chat.closed.lost"
 msgstr "De chat is niet meer beschikbaar, omdat het gesprek niet is doorgegaan. U kunt de berichten nog lezen."
