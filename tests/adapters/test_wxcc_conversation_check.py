@@ -392,13 +392,15 @@ async def test_link_7_a_users_listing_without_teams_is_unread() -> None:
 
 
 async def test_link_7_sessions_partly_unread_and_otherwise_none_are_unread() -> None:
-    """One team's sessions are read (none), the other's cannot be asked: not "none of them"."""
+    """Two capable teams: one's sessions are read (none), the other's cannot be asked."""
     tenant = conversation_tenant()
-    second = tenant.add("team", name="acme_balie_2", multiMediaProfileId=None)
+    profile = tenant.objects["team"][0]["multiMediaProfileId"]
+    second = tenant.add("team", name="acme_balie_2", multiMediaProfileId=profile)
     second["id"] = "not a safe id"  # never goes into a search query, so its sessions are unread
     tenant.objects["contact-service-queue"][0]["callDistributionGroups"][0]["agentGroups"].append(
         {"teamId": second["id"]}
     )
+    tenant.add("user", teamIds=[second["id"]], multimediaProfileId=None)
     tenant.sessions = {}
 
     found = await lines(tenant)
@@ -426,3 +428,34 @@ async def test_link_7_an_empty_users_listing_is_no_staff_not_unread() -> None:
     tenant.objects["user"] = []
 
     assert states(await lines(tenant))["staff.none"] == FAIL
+
+
+async def test_link_7_a_session_counts_only_in_a_team_whose_staff_can_take_a_conversation() -> None:
+    """Team A can take conversations but nobody logged in; team B logged in but has no capacity."""
+    tenant = conversation_tenant()
+    own = tenant.objects["team"][0]
+    none = tenant.add("multimedia-profile", name="acme_voice_only", customMessaging=0)
+    other = tenant.add("team", name="acme_balie_2", multiMediaProfileId=none["id"])
+    tenant.objects["contact-service-queue"][0]["callDistributionGroups"][0]["agentGroups"].append(
+        {"teamId": other["id"]}
+    )
+    tenant.add("user", teamIds=[other["id"]], multimediaProfileId=None)
+    session = {"channelInfo": [{"channelType": "customMessaging"}]}
+    tenant.sessions = {own["id"]: [], other["id"]: [session]}
+
+    found = await lines(tenant)
+
+    assert _state(found["staff.ok"]) == OK
+    assert "sessions.ok" not in found
+    assert dict(found["sessions.none"].params)["teams"] == "acme_balie"
+
+
+async def test_a_flow_started_by_two_entry_points_is_exported_once() -> None:
+    tenant = conversation_tenant()
+    first = tenant.objects["entry-point"][0]
+    tenant.add("entry-point", **{**first, "name": "acme_openplanner_chat_2"} | {"id": "ep-2"})
+
+    await lines(tenant)
+
+    exports = [p for m, p, _ in tenant.requests if m == "GET" and p.endswith(":export")]
+    assert len(exports) == 1

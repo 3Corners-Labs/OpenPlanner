@@ -308,7 +308,18 @@ def _staff(
             ]
         return [result("staff", False, "no capacity", code="staff.no_capacity", teams=names)]
     out = [result("staff", True, code="staff.ok", teams=names, count=str(capable))]
-    counts = [config.sessions.get(team.id) for team in teams]
+    # Sessions count only for a team that has capable staff: a session in a team whose staff
+    # cannot take a conversation says nothing about the ones who can.
+    capable_teams = [
+        team
+        for team in teams
+        if any(
+            team.id in s.teams and config.profiles.get(_profile_of(s, team_profile))
+            for s in members
+        )
+    ]
+    names = ", ".join(team.name for team in capable_teams)
+    counts = [config.sessions.get(team.id) for team in capable_teams]
     days = str(session_days)
     if all(count is None for count in counts):
         line = result(
