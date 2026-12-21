@@ -396,3 +396,35 @@ async def test_a_bad_opening_text_fails_the_dispatch_once_with_its_code() -> Non
     assert setup.dispatcher.items == []
     events = setup.uow.state.booking_events[bid]
     assert (events[-1].kind, events[-1].detail) == (EventKind.TASK_FAILED, "integration_not_ready")
+
+
+@pytest.mark.parametrize(
+    ("retries", "attempt", "retried"), [(1, 2, False), (5, 2, True), (5, 5, True), (5, 6, False)]
+)
+async def test_a_meeting_is_retried_as_often_as_the_platform_allows(
+    setup: Setup, retries: int, attempt: int, retried: bool
+) -> None:
+    # ADR 0139 point 9: ``meeting_retry_attempts`` retries after the first try; the delay after
+    # the third repeats the last of BACKOFF.
+    bid = await setup.booking()
+    setup.video.error = IntegrationError("server_error", retryable=True)
+    queue = FakeQueue([job(bid, JobType.CREATE_VIDEO_ROOM, attempts=attempt)])
+
+    await setup.runner(queue, meeting_retries=lambda: retries).run_due()
+
+    assert bool(queue.retried) is retried
+    assert bool(queue.failed) is (not retried)
+    if retried:
+        assert queue.retried[0][1] <= NOW + timedelta(minutes=15)
+
+
+async def test_another_job_keeps_the_three_retries_whatever_the_meeting_setting(
+    setup: Setup,
+) -> None:
+    bid = await setup.booking()
+    setup.video.error = IntegrationError("server_error", retryable=True)
+    queue = FakeQueue([job(bid, JobType.DELETE_VIDEO_ROOM, attempts=4)])
+
+    await setup.runner(queue, meeting_retries=lambda: 10).run_due()
+
+    assert queue.retried == []

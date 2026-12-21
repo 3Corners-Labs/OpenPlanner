@@ -2181,6 +2181,19 @@ _AUDIT = (
         "On failure: open the group's *Integrations*; it names the provider's reason.",
     ),
     _e(
+        "booking.video_unavailable",
+        _SYS,
+        "outcome",
+        "",
+        "A booking was taken while the service's video connection was down ({reason}).",
+        "ADR 0139 point 8: the organisation chose `book_and_warn`, so a booking for a service "
+        "with video was taken although its chain could not make the meeting; `reason` is the "
+        "finding that blocked it (or `check_stale`). The booking has no meeting until the chain "
+        "is repaired and the planner retries it.",
+        "Open the service's *Check integration* for the finding, repair it, then retry the "
+        "booking's meeting.",
+    ),
+    _e(
         "dispatch.fallback",
         _SYS,
         "outcome",

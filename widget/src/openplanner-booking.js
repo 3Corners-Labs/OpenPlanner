@@ -29,6 +29,7 @@ const ERROR_TEXTS = {
   slot_unavailable: 'error.slot_unavailable',
   outside_booking_window: 'error.outside_booking_window',
   group_closed: 'error.group_closed',
+  video_unavailable: 'error.video_unavailable',
   database_busy: 'error.database_busy',
   rate_limited: 'error.rate_limited',
   maintenance: 'widget.maintenance',
@@ -128,7 +129,8 @@ class OpenplannerBooking extends HTMLElement {
   unavailable(error) {
     // Maintenance (ADR 0038) ends by itself: say so, and let the participant try again.
     const code = error instanceof ApiError ? error.code : null;
-    const text = this.t(code === 'maintenance' ? 'widget.maintenance' : 'widget.unavailable');
+    const text = this.t(code === 'maintenance' ? 'widget.maintenance'
+      : code === 'video_unavailable' ? 'error.video_unavailable' : 'widget.unavailable');
     const content = h('div', { class: 'notice', part: 'notice' }, h('p', {}, text));
     if (code === 'network' || code === 'maintenance') {
       const retry = h('button', { type: 'button', class: 'button', part: 'button' }, this.t('widget.retry'));

@@ -54,6 +54,7 @@ class ErrorCode(StrEnum):
     HOLIDAY_CALENDAR_IN_USE = "holiday_calendar_in_use"
     HOLIDAY_NOT_FOUND = "holiday_not_found"
     GROUP_CLOSED = "group_closed"
+    VIDEO_UNAVAILABLE = "video_unavailable"
     CLOSURE_EXISTS = "closure_exists"
     CLOSURE_NOT_FOUND = "closure_not_found"
     SCENARIO_NOT_FOUND = "scenario_not_found"

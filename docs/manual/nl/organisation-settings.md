@@ -24,6 +24,12 @@ bewaart alle onderwerpen samen.
   deelnemers eindigen met het beeldmerk en de regel "Afspraken via OpenPlanner". Het eigen logo
   en de naam van de organisatie blijven in de kop staan; de platte-tekstversie van een e-mail
   krijgt de regel nooit. `true` of `false`.
+- **Dienst met video: een boeking terwijl de verbinding niet werkt** (`video_unavailable_policy`):
+  wat er gebeurt als iemand een dienst met een Webex-host boekt terwijl de verbinding niet werkt.
+  **Weigeren** (standaard) toont geen tijden en zegt dat boeken tijdelijk niet kan; **boeken en
+  waarschuwen** neemt de boeking aan en schrijft een systeemgebeurtenis voor de planners, die de
+  vergadering opnieuw proberen zodra de verbinding werkt. De controle zelf uitzetten kan niet
+  (ADR 0139).
 - **Medewerker inactief na**: dagen zonder inlog waarna iemand op het scherm **Medewerkers** als
   inactief wordt gemarkeerd.
 - **Tekorten vooruitkijken**: hoeveel dagen vooruit de melding over tekorten op groepspagina's

@@ -4,9 +4,13 @@ The web process and the worker both need them; each used to write the same lambd
 parameter added in one process left the other on its default. Both call these (ADR 0005).
 """
 
+from collections.abc import Callable
+
 from app.adapters.live_settings import LiveSettings
 from app.config import Settings
 from app.domain.admin import AdminService
+from app.domain.bookability import VideoPolicy
+from app.domain.chain_readiness_service import ChainReadinessService
 from app.domain.immediate_requests import ImmediateRequests
 from app.domain.planner_service import PlannerService
 from app.domain.pool_booking import PoolBookings
@@ -16,14 +20,39 @@ from app.domain.request_watch import RequestWatch
 from app.domain.request_work import RequestWork
 from app.domain.services import BookingService
 from app.domain.staff_screen_names import StaffScreenNames
+from app.domain.system_log import SystemLog
+from app.domain.video_gate import VideoGateService
 from app.keys import agent_pseudonym_keys, management_token_key, management_token_key_previous
-from app.policies import confirm_policy, proposal_hours, reach
+from app.policies import chain_max_age, confirm_policy, proposal_hours, reach
+
+
+def video_gate(
+    uow: UnitOfWork,
+    clock: Clock,
+    live: LiveSettings,
+    readiness: Callable[[], ChainReadinessService],
+) -> VideoGateService:
+    """Return the gate in front of video bookings with the live limit and policies (ADR 0139)."""
+    return VideoGateService(
+        readiness,
+        lambda: chain_max_age(live.settings),
+        lambda org: VideoPolicy(live.for_organisation(org).video_unavailable_policy),
+        SystemLog(uow, clock),
+    )
 
 
 def booking_service(
-    uow: UnitOfWork, clock: Clock, settings: Settings, live: LiveSettings
+    uow: UnitOfWork,
+    clock: Clock,
+    settings: Settings,
+    live: LiveSettings,
+    readiness: Callable[[], ChainReadinessService] | None = None,
 ) -> BookingService:
-    """Return the booking service with each organisation's live rules."""
+    """Return the booking service with each organisation's live rules.
+
+    With ``readiness`` (the web process, which serves participants) a video booking passes the
+    gate of ADR 0139; the worker's copy, which only moves existing bookings, takes none.
+    """
     return BookingService(
         uow,
         clock,
@@ -34,6 +63,7 @@ def booking_service(
         closure_retention=live.closure_retention,
         reach=lambda org: reach(live.for_organisation(org)),
         treatment_buffer=lambda org: live.for_organisation(org).treatment_buffer_minutes,
+        video_gate=video_gate(uow, clock, live, readiness) if readiness else None,
     )
 
 
