@@ -1,23 +1,29 @@
 """The deletion round applies the organisation's period to every booking (ADR 0149)."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 import pytest
 
 from app.domain import deletion_round
 from app.domain.audit import Outcome
+from app.domain.authorization import Role
+from app.domain.closure_service import ClosureInput, ClosureService
 from app.domain.deletion_round import DeletionRound, RoundResult
-from app.domain.job_plan import PURGE_AFTER, JobStatus, JobSummary, JobType, PlannedJob
+from app.domain.job_plan import PURGE_AFTER, JobStatus, JobSummary, JobType, PlannedJob, plan_purge
 from app.domain.ports import Transaction
-from app.domain.retention_limits import RetentionLimits
+from app.domain.retention_limits import RETENTION_AFTER_CLOSURE, RetentionLimits
 from app.domain.retention_sweep import SWEPT, RetentionSweep
 from app.domain.services import BookingService
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import InMemoryUnitOfWork
+from tests.support.closures import NOTICES
 from tests.support.domain import ADA, NOW, SLOT_0900, SLOT_0930, book_confirmed, retention_limits
+from tests.support.principals import principal
 
 HOUR = timedelta(hours=1)
+GROUP_ADMIN = principal("g-1", "G", frozenset({Role.GROUP_ADMIN}), frozenset(), frozenset({"demo"}))
 ALL = frozenset(JobType)
 """A worker with every integration."""
 
@@ -204,3 +210,51 @@ async def test_a_booking_that_fails_holds_up_no_other(
     assert result == RoundResult(1, ("RuntimeError",))
     assert [p.run_at for p in _purges(uow, first)] == [SLOT_0930 + PURGE_AFTER]
     assert [p.run_at for p in _purges(uow, second)] == [clock.now()]
+
+
+async def test_an_organisation_whose_limits_cannot_be_read_holds_up_no_other(
+    bookings: BookingService, uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    first = await _book(bookings)
+    second = (
+        await book_confirmed(bookings, group_slug="demo", start=SLOT_0930, contact=ADA, locale="nl")
+    ).booking.id or 0
+    for booking_id in (first, second):
+        _only_the_purge_is_left(uow, booking_id)
+    clock.advance(SLOT_0930 - NOW + 3 * HOUR)
+    answers = iter([None, retention_limits(1)])
+
+    def unreadable_once(_organisation_id: int) -> RetentionLimits:
+        found = next(answers)
+        if found is None:
+            raise LookupError("no settings")
+        return found
+
+    result = await DeletionRound(uow, clock, unreadable_once, ALL).run()
+
+    assert result == RoundResult(1, ("LookupError",))
+    assert [p.run_at for p in _purges(uow, second)] == [clock.now()]
+
+
+async def test_a_closure_extended_during_the_round_keeps_its_purge(
+    bookings: BookingService,
+    closures: ClosureService,
+    uow: InMemoryUnitOfWork,
+    clock: FixedClock,
+) -> None:
+    booking_id = await _book(bookings)
+    ends = SLOT_0930 + PURGE_AFTER
+    await closures.close_group(GROUP_ADMIN, "demo", ClosureInput(None, ends, NOTICES))
+    clock.advance(ends + RETENTION_AFTER_CLOSURE + HOUR - NOW)
+    [closure_id] = uow.state.closures
+    later = clock.now() + 10 * PURGE_AFTER
+
+    def extends_meanwhile(_organisation_id: int) -> RetentionLimits:
+        """Read after the candidates and before the lock: an admin extends the closure."""
+        closure = uow.state.closures[closure_id]
+        uow.state.closures[closure_id] = replace(closure, ends_at=ends + 10 * PURGE_AFTER)
+        uow.state.jobs[booking_id] = plan_purge(later)
+        return retention_limits()
+
+    assert await DeletionRound(uow, clock, extends_meanwhile, ALL).run() == RoundResult()
+    assert [p.run_at for p in _purges(uow, booking_id)] == [later]

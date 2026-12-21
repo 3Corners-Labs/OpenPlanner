@@ -18,12 +18,11 @@ from dataclasses import dataclass
 
 from app.domain.job_plan import JobStatus, JobType
 from app.domain.ports import Clock, UnitOfWork
-from app.domain.purge import move_purge
+from app.domain.purge import is_still_due, move_purge
 from app.domain.retention import (
     DueBooking,
     candidates_before,
     has_open_work,
-    is_unchanged,
     purge_moment,
 )
 from app.domain.retention_limits import RetentionLimitsOf
@@ -72,16 +71,13 @@ class DeletionRound:
         now = self._clock.now()
         async with self._uow.read() as tx:
             found = await tx.due_for_purge(candidates_before(now))
-        due = [
-            d
-            for d in found
-            if purge_moment(d.candidate, self._limits_of(d.candidate.organisation_id)) <= now
-        ]
         moved = 0
         errors: list[str] = []
-        for booking in due:
+        for booking in found:
             try:
-                moved += await self._bring_forward(booking)
+                limits = self._limits_of(booking.candidate.organisation_id)
+                if purge_moment(booking.candidate, limits) <= now:
+                    moved += await self._bring_forward(booking)
             except Exception as exc:  # one booking must not hold up another organisation's
                 errors.append(type(exc).__name__)
         return RoundResult(moved, tuple(errors))
@@ -95,7 +91,6 @@ class DeletionRound:
         """
         now = self._clock.now()
         async with self._uow.locked() as tx:
-            booking = await tx.get_booking(due.booking_id)
             jobs = await tx.get_booking_jobs(due.booking_id)
             planned = any(
                 j.type is JobType.PURGE_PII
@@ -107,7 +102,7 @@ class DeletionRound:
             if (
                 not planned
                 or has_open_work(jobs, value_of(self._handled))
-                or not is_unchanged(booking, due.candidate)
+                or not await is_still_due(tx, due)
             ):
                 return False
             await move_purge(tx, due.booking_id, now)

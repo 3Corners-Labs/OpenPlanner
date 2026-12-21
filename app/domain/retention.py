@@ -245,13 +245,30 @@ def has_open_work(jobs: Iterable[JobSummary], handled: Collection[JobType]) -> b
     )
 
 
-def is_unchanged(booking: Booking | None, candidate: PurgeCandidate) -> bool:
-    """Return whether the booking is still in the state that made it a candidate."""
-    return (
-        booking is not None
-        and booking.status is candidate.status
-        and booking.end == candidate.end
-        and booking.cancelled_at == candidate.cancelled_at
+def is_unchanged(
+    booking: Booking | None, closure_ends_at: datetime | None, candidate: PurgeCandidate
+) -> bool:
+    """Return whether everything the candidate's purge moment rests on is still the same.
+
+    ``closure_ends_at`` is the end of the booking's closure now: an administrator may have
+    extended it since the candidate was read, and then the data must stay.
+    """
+    return booking is not None and (
+        booking.status,
+        booking.end,
+        booking.cancelled_at,
+        booking.rebook_by,
+        booking.confirm_by,
+        booking.closure_id,
+        closure_ends_at,
+    ) == (
+        candidate.status,
+        candidate.end,
+        candidate.cancelled_at,
+        candidate.rebook_by,
+        candidate.confirm_by,
+        candidate.closure_id,
+        candidate.closure_ends_at,
     )
 
 

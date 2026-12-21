@@ -1,5 +1,6 @@
 """The nightly sweep purges what the purge job missed (CLAUDE.md privacy rules, WP-A1)."""
 
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -212,6 +213,31 @@ async def test_an_open_closure_cannot_hold_data_past_the_maximum(
 
     assert (result.overdue, result.purged) == (1, 1)
     assert not _holds_data(uow, booking_id)
+
+
+async def test_a_closure_extended_during_the_sweep_keeps_its_bookings(
+    bookings: BookingService,
+    closures: ClosureService,
+    uow: InMemoryUnitOfWork,
+    clock: FixedClock,
+) -> None:
+    """The moment is checked again under the lock, with the closure's end of that moment."""
+    booking_id = await _book(bookings)
+    ends = SLOT_0930 + DAY
+    await closures.close_group(GROUP_ADMIN, "demo", ClosureInput(None, ends, NOTICES))
+    clock.advance(ends + RETENTION_AFTER_CLOSURE + timedelta(hours=2) - NOW)
+    [closure_id] = uow.state.closures
+
+    def extends_meanwhile(_organisation_id: int) -> RetentionLimits:
+        """Limits read after the candidates and before the lock: an admin extends in between."""
+        closure = uow.state.closures[closure_id]
+        uow.state.closures[closure_id] = replace(closure, ends_at=ends + 10 * DAY)
+        return DEFAULT_RETENTION_LIMITS
+
+    result = await RetentionSweep(uow, clock, extends_meanwhile).run()
+
+    assert (result.overdue, result.purged) == (1, 0)
+    assert _holds_data(uow, booking_id)
 
 
 async def test_the_sweep_uses_the_maximum_of_the_bookings_organisation(

@@ -36,7 +36,7 @@ from app.domain.audit import Outcome
 from app.domain.booking import BookingStatus
 from app.domain.job_plan import JobType
 from app.domain.ports import Clock, UnitOfWork
-from app.domain.purge import delete_jobs_of_purged, purge_booking
+from app.domain.purge import delete_jobs_of_purged, is_still_due, purge_booking
 from app.domain.retention import (
     DueBooking,
     candidates_before,
@@ -46,7 +46,6 @@ from app.domain.retention import (
     is_past_longest,
     is_record_backlog,
     is_record_overdue,
-    is_unchanged,
     purge_moment,
 )
 from app.domain.retention_limits import (
@@ -266,10 +265,9 @@ class RetentionSweep:
         """
         try:
             async with self._uow.locked() as tx:
-                booking = await tx.get_booking(due.booking_id)
                 now = self._clock.now()
                 limits = self._retention_of(due.candidate.organisation_id)
-                if not is_unchanged(booking, due.candidate):
+                if not await is_still_due(tx, due):
                     return _CHANGED
                 if not is_past_longest(due.candidate, now, limits) and has_open_work(
                     await tx.get_booking_jobs(due.booking_id), value_of(self._handled)
