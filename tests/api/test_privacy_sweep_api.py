@@ -10,9 +10,12 @@ The routes are discovered from the mounted application: a route that addresses a
 any route missing from ``SWEPT``, fails the registry test until it is added here.
 """
 
+from dataclasses import replace
+
 import pytest
 from fastapi.routing import APIRoute
 
+from app.adapters.db.uow import SqlUnitOfWork
 from app.config import Settings
 from app.domain.change_request_service import ChangeRequestService
 from app.domain.services import BookingService, ContactInput
@@ -150,6 +153,11 @@ async def test_the_usage_answers_hold_no_marker_in_any_format(booked: Agent, fmt
 
 
 async def test_a_readiness_answer_holds_no_marker_and_not_another_tenant(booked: Agent) -> None:
+    uow = SqlUnitOfWork(booked.app.state.engine)
+    async with uow.locked() as tx:  # a group with a host has a chain, so there is something to say
+        demo = await tx.get_group("demo")
+        assert demo is not None
+        await tx.save_group(replace(demo, video_host_email="host@example.org"))
     issued = await booked.register(scopes=["readiness:read"])
     headers = await booked.bearer(issued)
 
@@ -157,6 +165,7 @@ async def test_a_readiness_answer_holds_no_marker_and_not_another_tenant(booked:
     theirs = await booked.client.get(f"{BASE}/groups/{OTHER}/readiness", headers=headers)
 
     assert own.status_code == 200, own.text
+    assert own.json()["reasons"], "no reason: the sweep would prove nothing"
     assert (theirs.status_code, theirs.json()) == (403, {"error": "insufficient_scope"})
     for response in (own, theirs):
         assert _markers_in(response.text) == set(), "personal data in a readiness answer"
