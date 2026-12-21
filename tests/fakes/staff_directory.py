@@ -4,6 +4,24 @@ from dataclasses import replace
 from app.domain.staff_directory import DirectoryError, DirectoryUser, NewStaffMember, StaffAction
 
 
+def directory_user(
+    user_id: str,
+    *values: str,
+    username: str = "",
+    enabled: bool = True,
+    confirmed: bool = False,
+) -> DirectoryUser:
+    """A person of the provider with the address ``<id>@x.test`` and ``values`` as rights.
+
+    The user name is that address unless ``username`` is given, as for an account of before
+    ADR 0106.
+    """
+    address = f"{user_id}@x.test"
+    return DirectoryUser(
+        user_id, username or address, address, "A", "B", enabled, frozenset(values), confirmed
+    )
+
+
 class FakeStaffDirectory:
     """StaffDirectory fake: people in memory, every mail recorded, ``fail`` to break it."""
 

@@ -33,6 +33,9 @@ from app.domain.staff_directory import (
 ENTITLEMENTS_ATTRIBUTE = "entitlements"
 """The user attribute the realm template maps to ``openplanner_entitlements``."""
 
+_PROFILE_FIELDS = ("username", "email", "firstName", "lastName")
+"""What an update of the attributes must repeat, or Keycloak empties it (tried on 26.8)."""
+
 
 _ACTIONS = {
     StaffAction.UPDATE_PASSWORD: "UPDATE_PASSWORD",
@@ -194,30 +197,37 @@ class KeycloakDirectory:
             raise DirectoryError("failed")
         return created
 
-    async def _representation(self, user_id: str) -> dict[str, Any]:
-        """Return the person's full representation, which a PUT must send back whole."""
-        response = await self._call("GET", _user_path(user_id))
-        body: dict[str, Any] = response.json()
-        return body
+    async def _write(self, user_id: str, **fields: Any) -> None:
+        """Write ``fields`` of the person and nothing else.
+
+        Keycloak keeps a field that an update leaves out (tried on 26.8), so a write never
+        sends back what it read a moment earlier: a person disabled or given other rights in
+        between stays so. The exception is ``attributes``, see ``set_entitlements``.
+        """
+        await self._call("PUT", _user_path(user_id), json=fields)
 
     async def set_entitlements(self, user_id: str, values: Collection[str]) -> None:
-        """Replace the entitlement attribute, keeping every other attribute."""
-        body = await self._representation(user_id)
+        """Replace the entitlement attribute, keeping every other attribute.
+
+        An update that names ``attributes`` replaces them all, and the provider then empties
+        the names and the address unless they are sent along (``_PROFILE_FIELDS``). So this
+        one write is a read followed by a write, and sends those back as read; the enabled
+        state is left out and stays the provider's.
+        """
+        response = await self._call("GET", _user_path(user_id))
+        body: dict[str, Any] = response.json()
         attributes = dict(body.get("attributes") or {})
         attributes[ENTITLEMENTS_ATTRIBUTE] = sorted(values)
-        await self._call("PUT", _user_path(user_id), json={**body, "attributes": attributes})
+        profile = {name: body[name] for name in _PROFILE_FIELDS if name in body}
+        await self._write(user_id, **profile, attributes=attributes)
 
     async def set_enabled(self, user_id: str, enabled: bool) -> None:
         """Enable or disable the person."""
-        body = await self._representation(user_id)
-        await self._call("PUT", _user_path(user_id), json={**body, "enabled": enabled})
+        await self._write(user_id, enabled=enabled)
 
     async def set_email(self, user_id: str, email: str) -> None:
-        """Replace the address and mark it unconfirmed; the user name is sent back as it was."""
-        body = await self._representation(user_id)
-        await self._call(
-            "PUT", _user_path(user_id), json={**body, "email": email, "emailVerified": False}
-        )
+        """Replace the address and mark it unconfirmed; the user name stays as it is."""
+        await self._write(user_id, email=email, emailVerified=False)
 
     async def send_actions_email(
         self, user_id: str, actions: Collection[StaffAction], lifespan_seconds: int

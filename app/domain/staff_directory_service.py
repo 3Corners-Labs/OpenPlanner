@@ -382,11 +382,12 @@ class StaffDirectoryService:
         The provider holds the new address as unconfirmed until the person follows the link.
         Who never logged in gets the invitation again, because a confirmation alone leaves them
         without a password; a disabled person gets no mail. Asking for the address the person
-        has, while it is still unconfirmed, sends the link again and empties the address the
-        last login stored once more, so a change that failed halfway is finished by asking again.
+        has, while it is still unconfirmed, sends the link again; when the portal's own half
+        of the change failed the first time (``_settle_address``), it is done then.
 
         Returns:
-            Whether the address changed, only the link was sent again, or nothing happened.
+            Whether the address changed (also when asking again finished the change), only the
+            link was sent again, or nothing happened.
 
         Raises:
             DomainError: ``not_permitted`` (also for a person who works elsewhere or holds more
@@ -399,34 +400,54 @@ class StaffDirectoryService:
         if email.strip().casefold() == user.email.casefold():
             if user.email_verified:
                 return AddressChange.UNCHANGED
-            await self._forget_stored_address(subject)
+            finished = await self._settle_address(principal, person, repeated=True)
             if not user.enabled:
-                return AddressChange.UNCHANGED
+                return AddressChange.CHANGED if finished else AddressChange.UNCHANGED
             await self._mail_link(directory, subject)
+            if finished:
+                return AddressChange.CHANGED
             await self._change(
                 principal, Permission.STAFF_MANAGE, person.grants, _about(_LINK_SENT, person)
             )
             return AddressChange.LINK_SENT
         address = await self._free_address(directory, email, user.username)
         await _guard(directory.set_email(subject, address))
-        await self._forget_stored_address(subject)
-        await self._change(
-            principal, Permission.STAFF_MANAGE, person.grants, _about(_EMAIL_CHANGED, person)
-        )
+        await self._settle_address(principal, person)
         if user.enabled:
             await self._mail_link(directory, subject)
         return AddressChange.CHANGED
 
-    async def _forget_stored_address(self, subject: str) -> None:
-        """Empty the address the person's last login stored (ADR 0117 step 10b).
+    async def _settle_address(
+        self, principal: Principal, person: ManagedPerson, *, repeated: bool = False
+    ) -> bool:
+        """Do the portal's half of an address change in one transaction; say whether it did.
 
-        It is the old address: the digest must not keep going there. The next login after the
-        person confirmed the new address stores that one.
+        The half is: empty the address the person's last login stored (ADR 0117 step 10b; it
+        is the old one, the digest must not keep going there, and the next login after the
+        person confirmed the new address stores that one) and audit the change. Together, so
+        an emptied address always has its audit event.
+
+        ``repeated`` is the request for the address the person already has. There is something
+        to do then only when a stored address outlived the change: a login without a confirmed
+        address clears it, so it is there only because this half failed the first time.
         """
         async with self._uow.locked() as tx:
-            member = await tx.get_staff(subject)
-            if member is not None and member.email:
-                await tx.save_staff(replace(member, email=None, email_at=None))
+            member = await tx.get_staff(person.user.id)
+            stale = member if member is not None and member.email else None
+            if repeated and stale is None:
+                return False
+            if stale is not None:
+                await tx.save_staff(replace(stale, email=None, email_at=None))
+            await record_change(
+                tx,
+                self._clock.now(),
+                principal,
+                Permission.STAFF_MANAGE,
+                _organisation_of(person.grants),
+                None,
+                _about(_EMAIL_CHANGED, person),
+            )
+        return True
 
     async def _free_address(
         self, directory: StaffDirectory, email: str, own_user_name: str = ""

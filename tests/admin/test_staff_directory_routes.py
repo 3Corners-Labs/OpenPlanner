@@ -20,6 +20,13 @@ from tests.support.admin_site import (
 )
 
 P = "openplanner"
+
+
+def input_tag(page: str, name: str) -> str:
+    """The attributes of the input with id ``name``, to read its value and its error state."""
+    return page.split(f'id="{name}"', 1)[1].split(">", 1)[0]
+
+
 INVITE = {
     "email": "nina@example.test",
     "first_name": "Nina",
@@ -117,6 +124,7 @@ async def test_an_invitation_to_something_that_is_no_address_is_explained_at_the
     )
 
     assert response.status_code == 422
+    assert 'aria-invalid="true"' in input_tag(response.text, "email")
     assert "Vul een geldig e-mailadres in." in response.text
     assert managed.directory is not None
     assert not [u for u in managed.directory.users.values() if u.first_name == "Nina"]
@@ -276,7 +284,7 @@ async def test_a_refused_address_comes_back_at_its_field(
     )
 
     assert response.status_code == 422
-    field = response.text.split('id="email"', 1)[1].split(">", 1)[0]
+    field = input_tag(response.text, "email")
     assert 'aria-invalid="true"' in field
     assert f'value="{address}"' in field
     assert message in response.text
@@ -517,7 +525,7 @@ async def test_the_invitation_takes_a_typed_user_name_and_explains_a_wrong_one(
     assert "naam@organisatie.openplanner.internal" in form
     assert wrong.status_code == 422
     assert 'id="user_name" name="user_name"' in wrong.text
-    assert 'aria-invalid="true"' in wrong.text.split('id="user_name"', 1)[1].split(">", 1)[0]
+    assert 'aria-invalid="true"' in input_tag(wrong.text, "user_name")
     assert "alleen kleine letters" in wrong.text
     assert right.status_code == 303
     assert managed.directory is not None

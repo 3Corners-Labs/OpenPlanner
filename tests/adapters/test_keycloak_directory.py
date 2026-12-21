@@ -122,33 +122,28 @@ async def test_changing_entitlements_keeps_the_other_attributes() -> None:
     sent = json.loads(next(r for r in server.requests if r.method == "PUT").content)
     assert sent["attributes"]["entitlements"] == ["openplanner:auditor:demo"]
     assert sent["attributes"]["other"] == ["keep"]
-    assert sent["email"] == "olaf@example.test"
+    # Keycloak empties the names and the address of an update that names the attributes
+    # without them; the enabled state it keeps, so that is not sent back as read.
+    assert {name: sent[name] for name in ("username", "email", "firstName", "lastName")} == {
+        name: USER[name] for name in ("username", "email", "firstName", "lastName")
+    }
+    assert set(sent) == {"username", "email", "firstName", "lastName", "attributes"}
 
 
-async def test_disabling_a_person_sets_enabled_false() -> None:
+async def test_disabling_or_a_new_address_writes_that_field_and_nothing_it_read_before() -> None:
+    """Abuse case: a change must not write back an enabled state or rights of a moment ago."""
     server = Server()
-    server.routes[("GET", "/users/u-1")] = httpx.Response(200, json=USER)
     server.routes[("PUT", "/users/u-1")] = httpx.Response(204)
 
     await directory(server).set_enabled("u-1", False)
-
-    assert (
-        json.loads(next(r for r in server.requests if r.method == "PUT").content)["enabled"]
-        is False
-    )
-
-
-async def test_a_new_address_is_sent_unconfirmed_with_the_rest_of_the_person() -> None:
-    server = Server()
-    server.routes[("GET", "/users/u-1")] = httpx.Response(200, json={**USER, "emailVerified": True})
-    server.routes[("PUT", "/users/u-1")] = httpx.Response(204)
-
     await directory(server).set_email("u-1", "new@example.test")
 
-    sent = json.loads(next(r for r in server.requests if r.method == "PUT").content)
-    assert (sent["email"], sent["emailVerified"]) == ("new@example.test", False)
-    assert sent["username"] == USER["username"]
-    assert sent["attributes"] == USER["attributes"]
+    assert [
+        (r.method, json.loads(r.content)) for r in server.requests if "/users/" in r.url.path
+    ] == [
+        ("PUT", {"enabled": False}),
+        ("PUT", {"email": "new@example.test", "emailVerified": False}),
+    ]
 
 
 async def test_a_new_address_someone_else_has_is_a_conflict_without_the_providers_message() -> None:
@@ -189,7 +184,6 @@ async def test_an_id_from_a_form_stays_one_path_segment() -> None:
         with pytest.raises(DirectoryError) as caught:
             await kc.set_email(spelling, "new@example.test")
         assert caught.value.code == "not_found", spelling
-    assert not [r for r in server.requests if r.method == "PUT"]
     assert not [r for r in server.requests if r.url.raw_path.endswith(b"/users/u-1")]
 
 

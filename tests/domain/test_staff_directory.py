@@ -4,7 +4,6 @@ from app.domain.authorization import REACH, Grant, Principal, Scope
 from app.domain.entitlements import Directory, GroupRef, OrganisationRef
 from app.domain.staff_directory import (
     DirectoryRefusal,
-    DirectoryUser,
     ManagedPerson,
     ProviderKind,
     exceeds_own_rights,
@@ -14,6 +13,7 @@ from app.domain.staff_directory import (
     refusal_of,
 )
 from app.domain.web_transport import BUNDLED_IDP_DISCOVERY_URL
+from tests.fakes.staff_directory import directory_user
 
 DIRECTORY = Directory(
     {role.value: reach for role, reach in REACH.items()},
@@ -148,8 +148,7 @@ def test_without_a_discovery_address_there_is_no_provider() -> None:
 
 
 def _managed(user_id: str, *grants: Grant) -> ManagedPerson:
-    user = DirectoryUser(user_id, user_id, f"{user_id}@x.test", "A", "B", True, frozenset(), True)
-    return ManagedPerson(user, grants, False)
+    return ManagedPerson(directory_user(user_id), grants, False)
 
 
 def test_an_address_is_changed_only_with_staff_manage_and_for_a_person_in_scope() -> None:
