@@ -99,16 +99,6 @@ def reseal(
     return RekeyCounts(resealed, current)
 
 
-def count_stale(db: sqlite3.Connection, box: SecretBox) -> int:
-    """Return how many sealed values are not under ``box``'s current key."""
-    return sum(
-        1
-        for *_, query in SEALED
-        for _rowid, _name, nonce, _ciphertext in db.execute(query).fetchall()
-        if not box.is_current(nonce)
-    )
-
-
 def rekey_database(database: Path, box: SecretBox) -> RekeyCounts:
     """Seal every value of ``database`` again under ``box``'s current key (ADR 0094 point 3).
 
@@ -131,10 +121,3 @@ def rekey_database(database: Path, box: SecretBox) -> RekeyCounts:
             raise
         db.execute("COMMIT")
     return counts
-
-
-def stale_count(database: Path, box: SecretBox) -> int:
-    """Return how many sealed values of ``database`` are not under ``box``'s current key."""
-    uri = f"file:{database}?mode=ro"
-    with closing(sqlite3.connect(uri, uri=True, timeout=BUSY_TIMEOUT_SECONDS)) as db:
-        return count_stale(db, box)

@@ -1,12 +1,21 @@
-"""The page *Inrichting* of an organisation's contact-center connection (ADR 0132 steps 1-3)."""
+"""The page *Inrichting* of an organisation's contact-center connection (ADR 0132 steps 1-4)."""
 
+import base64
+import json
 from dataclasses import replace
 
-from app.domain.contact_center_provisioning import Found, Inventory, ObjectKind, Wanted
+from app.domain.contact_center_provisioning import (
+    Found,
+    Inventory,
+    ObjectKind,
+    ProvisionedObject,
+    Wanted,
+)
 from app.domain.ports import IntegrationError
 from tests.fakes.integrations import FakeProvisioning
-from tests.support.admin_site import ORG_ADMIN, SAME_ORIGIN, SUPER, Site
+from tests.support.admin_site import ORG_ADMIN, SAME_ORIGIN, SUPER, Site, site_uow
 from tests.support.contact_center_site import PAGE, _connect
+from tests.support.domain import NOW
 
 PROVISIONING = f"{PAGE}/contact-center/provisioning"
 TEAM = Wanted(ObjectKind.TEAM, "DEMO_balie", "demo_balie", "", ("balie",))
@@ -274,3 +283,94 @@ async def test_apply_answers_in_english(site: Site) -> None:
     page = await _compare(site, lang="en")
 
     assert "Apply makes the 1 missing objects with the prefix DEMO" in page
+
+
+# Remove (ADR 0132 step 4) -------------------------------------------------------------------------
+
+REMOVE = f"{PROVISIONING}/remove"
+MADE = (
+    ProvisionedObject(ObjectKind.TEAM, "DEMO_balie", "t-1", NOW),
+    ProvisionedObject(ObjectKind.FLOW, "DEMO_openplanner_flow", "f-1", NOW),
+)
+MADE_HELD = Inventory(
+    tuple(Found(i.kind, i.name, i.name.casefold(), ident=i.platform_id) for i in MADE)
+)
+
+
+async def _recorded(site: Site) -> None:
+    """Record what an earlier *Apply* made, with the prefix it fixed."""
+    async with site_uow(site).locked() as tx:
+        organisation = await tx.get_organisation("demo")
+        assert organisation is not None
+        assert organisation.id is not None
+        await tx.save_provisioning_prefix(organisation.id, "DEMO", NOW)
+        for item in MADE:
+            await tx.add_provisioned_object(organisation.id, item)
+
+
+async def test_remove_needs_the_prefix_typed_and_offers_the_flow_as_download(site: Site) -> None:
+    await _connect(site)
+    adapter = _provisioning(site, FakeProvisioning(MADE_HELD, (TEAM,)))
+    _writes(site)
+    await _recorded(site)
+
+    page = (await site.client.get(PROVISIONING)).text
+    assert f'action="{REMOVE}"' in page
+    assert "de 2 objecten weg die OpenPlanner met de prefix DEMO" in page
+    wrong = await site.client.post(REMOVE, data={"prefix": "ACME"}, headers=SAME_ORIGIN)
+    assert "de getypte prefix is niet die van deze organisatie" in wrong.text
+    assert adapter.deleted == []
+    done = await site.client.post(REMOVE, data={"prefix": "DEMO"}, headers=SAME_ORIGIN)
+
+    assert done.status_code == 200
+    assert "Resultaat van Verwijderen" in done.text
+    assert "Verwijderd" in done.text
+    assert adapter.deleted == [(ObjectKind.FLOW, "f-1"), (ObjectKind.TEAM, "t-1")]
+    assert 'download="DEMO_openplanner_flow.json"' in done.text
+    encoded = done.text.split("data:application/json;base64,", 1)[1].split('"', 1)[0]
+    assert json.loads(base64.b64decode(encoded)) == {"name": "DEMO_openplanner_flow"}
+    assert f'action="{REMOVE}"' not in done.text
+    card = (await site.client.get(PAGE)).text
+    assert f'action="{PREFIX}"' in card
+
+
+async def test_with_the_switch_off_the_page_offers_no_remove_and_says_why(site: Site) -> None:
+    await _connect(site)
+    _provisioning(site, FakeProvisioning(MADE_HELD))
+    await _recorded(site)
+
+    page = (await site.client.get(PROVISIONING)).text
+
+    assert "verwijdert niets uit een contactcenter" in page
+    assert f'action="{REMOVE}"' not in page
+
+
+async def test_remove_is_the_superusers_and_same_origin_only(site: Site) -> None:
+    await _connect(site)
+    adapter = _provisioning(site, FakeProvisioning(MADE_HELD))
+    _writes(site)
+    await _recorded(site)
+
+    cross = {"sec-fetch-site": "same-site"}
+    refused = await site.client.post(REMOVE, data={"prefix": "DEMO"}, headers=cross)
+    await site.login_as(ORG_ADMIN)
+    denied = await site.client.post(REMOVE, data={"prefix": "DEMO"}, headers=SAME_ORIGIN)
+
+    assert (refused.status_code, denied.status_code) == (403, 403)
+    assert adapter.deleted == []
+
+
+async def test_remove_answers_in_english(site: Site) -> None:
+    await _connect(site)
+    _provisioning(site, FakeProvisioning(MADE_HELD))
+    _writes(site)
+    await _recorded(site)
+
+    page = (await site.client.get(PROVISIONING, params={"lang": "en"})).text
+    done = await site.client.post(
+        REMOVE, params={"lang": "en"}, data={"prefix": "DEMO"}, headers=SAME_ORIGIN
+    )
+
+    assert "Remove deletes the 2 objects OpenPlanner made with the prefix DEMO" in page
+    assert "Outcome of Remove" in done.text
+    assert "Download DEMO_openplanner_flow (JSON)" in done.text

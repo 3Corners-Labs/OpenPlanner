@@ -34,3 +34,25 @@ async def test_a_failing_start_closes_both_outbound_clients_and_the_engine(
         assert isinstance(client, httpx.AsyncClient)
         assert client.is_closed
     assert disposed == [app.state.engine]
+
+
+async def test_a_close_that_fails_does_not_keep_the_others_from_closing(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    attempts: list[httpx.AsyncClient] = []
+    real_aclose = httpx.AsyncClient.aclose
+
+    async def aclose(self: httpx.AsyncClient) -> None:
+        attempts.append(self)
+        if len(attempts) == 1:
+            raise RuntimeError("close refused")
+        await real_aclose(self)
+
+    monkeypatch.setattr(httpx.AsyncClient, "aclose", aclose)
+    app = create_app(settings)
+
+    with pytest.raises(RuntimeError, match="close refused"):
+        async with app.router.lifespan_context(app):
+            pass
+
+    assert len(attempts) == 2  # the second client was closed although the first close raised

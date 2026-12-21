@@ -1,4 +1,4 @@
-"""The *Team* report: the load per team member (ADR 0117 point 9, metric S1).
+"""The *Team* report: the load per team member and the team's utilisation (ADR 0117 point 9).
 
 A pure function from the team members' hourly cells to a table with one row per team member. It
 holds no database and no text. What keeps it from being a performance league:
@@ -12,6 +12,12 @@ holds no database and no text. What keeps it from being a performance league:
 - the team members who have been removed are one row, *former team members*, at the end.
 
     cells ─► per member: calls, minutes, claims, on time ─► ``TeamReport`` (small cells hidden)
+
+Metric S2 is one figure for the whole organisation, not a row of a person: the seconds of the
+scheduled calls that ended over the agent-seconds on duty in the slots that were closed. It
+sits on this screen because it reads the staffing plan as a measure of the team, so it has the
+same permission and the same switch. It has no cut by group, member or hour, and it is hidden
+while fewer slots than the threshold stand behind it.
 """
 
 from collections import defaultdict
@@ -19,8 +25,14 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 
+from app.domain.usage import UsageCell
 from app.domain.usage_report import ReportGroup, local_cells, zones_of
+from app.domain.usage_rollup import HANDLED, STAFFED
 from app.domain.usage_staff import CALLS, CLAIMS, PUNCTUAL, StaffCell
+
+UTILISATION = "S2"
+"""The metric of the team's utilisation; its cells are in ``usage_hour``, no person in them."""
+SECONDS_PER_HOUR = 3600
 
 
 @dataclass(frozen=True)
@@ -51,6 +63,24 @@ class TeamRow:
 
 
 @dataclass(frozen=True)
+class TeamUtilisation:
+    """The team's utilisation in the range (metric S2), with small figures already hidden.
+
+    Attributes:
+        slots: The closed slots whose staffing is behind the figure.
+        staffed_hours: Agent-hours on duty in them, hours to one decimal.
+        handled_hours: Hours of the scheduled calls that ended in the same range, to one decimal.
+        percent: Handled over staffed in whole percent; more than 100 means the calls were longer
+            than the staffed time.
+    """
+
+    slots: int
+    staffed_hours: float
+    handled_hours: float
+    percent: int
+
+
+@dataclass(frozen=True)
 class TeamReport:
     """Everything the *Team* screen shows.
 
@@ -61,6 +91,8 @@ class TeamReport:
         threshold: The small-cell threshold that was applied.
         rows: One row per team member by name, then *former team members* if there are any.
         empty: Whether the range holds no cell of a team member at all.
+        utilisation: The team's utilisation (S2), ``None`` when too few closed slots stand
+            behind it or none has staffing.
     """
 
     first_day: date
@@ -69,6 +101,7 @@ class TeamReport:
     threshold: int
     rows: tuple[TeamRow, ...]
     empty: bool
+    utilisation: TeamUtilisation | None = None
 
 
 @dataclass
@@ -101,6 +134,39 @@ def _row(staff_id: int | None, name: str, sums: _Sums, threshold: int) -> TeamRo
     )
 
 
+def team_utilisation(
+    cells: Sequence[UsageCell],
+    groups: Sequence[ReportGroup],
+    first_day: date,
+    last_day: date,
+    threshold: int,
+) -> TeamUtilisation | None:
+    """Return the utilisation of the cells of metric S2 in the range, or ``None`` when hidden.
+
+    It is hidden when fewer than ``threshold`` closed slots have staffing in the range, when
+    fewer than ``threshold`` calls stand behind the handled time, and when no staffed time is
+    left to divide by: a percentage of so few is those few people's load.
+    """
+    slots = staffed = calls = handled = 0
+    for cell, _local in local_cells(cells, zones_of(groups), first_day, last_day):
+        if cell.metric != UTILISATION:
+            continue
+        if cell.reason_code == STAFFED:
+            slots += cell.count
+            staffed += cell.sum_value
+        elif cell.reason_code == HANDLED:
+            calls += cell.count
+            handled += cell.sum_value
+    if slots < threshold or calls < threshold or staffed <= 0:
+        return None
+    return TeamUtilisation(
+        slots,
+        round(staffed / SECONDS_PER_HOUR, 1),
+        round(handled / SECONDS_PER_HOUR, 1),
+        round(100 * handled / staffed),
+    )
+
+
 def team_report(
     cells: Sequence[StaffCell],
     names: Mapping[int, str],
@@ -110,6 +176,7 @@ def team_report(
     *,
     threshold: int,
     as_of: datetime | None,
+    usage: Sequence[UsageCell],
 ) -> TeamReport:
     """Return the *Team* report of the cells whose group-local day lies in the range.
 
@@ -121,6 +188,7 @@ def team_report(
         last_day: The last group-local day.
         threshold: The small-cell threshold of the organisation (``effective_threshold``).
         as_of: When the rollup last ran.
+        usage: The hourly cells of ``groups`` (not the team members'), read for metric S2.
     """
     sums: dict[int | None, _Sums] = defaultdict(_Sums)
     for cell, _local in local_cells(cells, zones_of(groups), first_day, last_day):
@@ -140,4 +208,5 @@ def team_report(
     rows = [_row(i, name, sums[i], threshold) for i, name in members]
     if None in sums:
         rows.append(_row(None, "", sums[None], threshold))
-    return TeamReport(first_day, last_day, as_of, threshold, tuple(rows), not sums)
+    utilisation = team_utilisation(usage, groups, first_day, last_day, threshold)
+    return TeamReport(first_day, last_day, as_of, threshold, tuple(rows), not sums, utilisation)

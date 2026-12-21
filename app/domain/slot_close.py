@@ -5,6 +5,7 @@ had time to arrive (``CLOSE_DELAY``). Then, for each slot, one set of facts is w
 on the slot's start so the cohort of a slot is one hour of the report:
 
     ``slot.closed``      capacity snapshot and the bookings that count             (C1, C2, C3)
+                         and the agent-seconds on duty, when the staffing is known     (S2)
     ``slot.shortfall``   agents on duty and bookings, when the slot had more bookings than
                          agents, as ``open`` or ``accepted`` by a planner            (C5)
     ``booking.outcome``  ``completed`` or ``no_show`` of each confirmed booking      (U2, U3)
@@ -209,6 +210,17 @@ def shortfall_resolved(group: Group, start: datetime, agents: int, booked: int) 
     )
 
 
+def staffed_seconds(slot: EndedSlot, staffing: SlotStaffing | None) -> int | None:
+    """Return the agent-seconds on duty in ``slot``: agents times its length (metric S2).
+
+    ``None`` when the staffing of the slot is not known (a slot the agenda does not show), so
+    that its seconds are missing from the figure and are not counted as none.
+    """
+    if staffing is None:
+        return None
+    return staffing.agents * max(int((slot.end - slot.start).total_seconds()), 0)
+
+
 def counts(booking: ClosedBooking) -> bool:
     """Return whether ``booking`` counts as booked: confirmed, not cancelled, not pending."""
     return booking.status in (
@@ -347,7 +359,12 @@ def closing_facts(
         booked = sum(1 for b in slot.bookings if counts(b))
         facts.append(
             keyed(
-                FactKind.SLOT_CLOSED, slot_facts, slot.start, capacity=slot.capacity, booked=booked
+                FactKind.SLOT_CLOSED,
+                slot_facts,
+                slot.start,
+                capacity=slot.capacity,
+                booked=booked,
+                value_seconds=staffed_seconds(slot, staffing),
             )
         )
         if staffing is not None and staffing.booked > staffing.agents:

@@ -22,11 +22,13 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Final, cast
 
+from app.domain.call_page import OtherWayOffer
 from app.domain.capacity import CapacityPool, PoolMode
+from app.domain.contact_center import TaskKind
 from app.domain.errors import DomainError, ErrorCode, missing_object, outside_organisation
 from app.domain.interaction import InteractionKind as InteractionKind  # re-exported
 from app.domain.routing import SUBJECT_CODE, validate_labels
-from app.domain.scheduling import valid_slot_minutes
+from app.domain.scheduling import JoinClient, valid_slot_minutes
 from app.domain.skills import Skill, check_skills_of, effective_requirements
 
 
@@ -216,6 +218,13 @@ class FlowRevision:
         published_at: When the revision was published (UTC), ``None`` while it is a draft; a
             published revision never changes.
         published_by: Staff id of whoever published it, ``None`` for a draft or the backfill.
+        join_client: How a participant of this flow joins the call (ADR 0123 point 1), ``None``
+            for "as the service". Read only by ``app.domain.call_client``.
+        embedded_call_webex_option: What the call page offers next to the call for this flow
+            (ADR 0123 point 11), ``None`` for "as the service".
+        task_kind: Which kind of contact-center task a request of this flow becomes (ADR 0123
+            point 8), ``None`` for "as the service's routing". A request keeps the kind of the
+            revision it was made under.
     """
 
     flow_id: int | None
@@ -235,11 +244,34 @@ class FlowRevision:
     legacy: bool = False
     published_at: datetime | None = None
     published_by: int | None = None
+    join_client: JoinClient | None = None
+    embedded_call_webex_option: OtherWayOffer | None = None
+    task_kind: TaskKind | None = None
 
     def __post_init__(self) -> None:
-        """Validate the revision number (``revision``)."""
+        """Validate the revision number and the call's own choices (ADR 0123 step 12).
+
+        The three choices of the call are a video flow's alone, and never the legacy wrapper's
+        (that flow is its service): a revision of any other kind, or one that has not chosen its
+        kind yet, leaves them "as the service". A task kind of its own needs the contact center:
+        the own queue makes no task.
+
+        Raises:
+            DomainError: ``invalid_configuration`` with ``revision``, ``join_client``,
+                ``embedded_call_webex_option`` or ``task_kind``.
+        """
         if self.revision < 1:
             raise _invalid("revision")
+        video = self.interaction_kind is InteractionKind.VIDEO and not self.legacy
+        for name, value in (
+            ("join_client", self.join_client),
+            ("embedded_call_webex_option", self.embedded_call_webex_option),
+            ("task_kind", self.task_kind),
+        ):
+            if value is not None and not video:
+                raise _invalid(name)
+        if self.task_kind is not None and self.dispatch is not DispatchKind.CONTACT_CENTER:
+            raise _invalid("task_kind")
 
     @property
     def all_skill_ids(self) -> frozenset[int]:

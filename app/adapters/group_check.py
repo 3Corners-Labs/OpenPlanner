@@ -72,7 +72,7 @@ from app.adapters.webhook_checks import (
 )
 from app.adapters.wxcc import channel_and_address
 from app.adapters.wxcc_config import GroupRouting, check_group, fetch_config, region_check
-from app.domain.call_client import UsesCallPage, chosen_client
+from app.domain.call_client import UsesCallPage, chosen_client, never_call_page
 from app.domain.calls import (
     BROWSER_LINK_PARAMS,
     EventKind,
@@ -247,7 +247,7 @@ class PlatformChecker:
         self._probes = probes
         self._probe_timeout = probe_timeout
         self._sleep = sleep
-        self._uses_page = uses_page or (lambda group: False)
+        self._uses_page = uses_page or never_call_page
 
     async def check_group(
         self, group: Group, peers: Sequence[Group], *, organisation: str

@@ -39,6 +39,7 @@ from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, Response
 
 from app.admin.authz import AdminContext, RequirePermission, flow_service, skill_service
+from app.admin.flow_call_views import call_rows, call_selects, service_call
 from app.admin.flow_inputs import (
     CHOICE_FIELD,
     FLOW_REFUSALS,
@@ -48,6 +49,7 @@ from app.admin.flow_inputs import (
     empty_draft,
     from_revision,
     parse_draft,
+    refuse_new_embedded,
 )
 from app.admin.flow_views import (
     STATE_LABELS,
@@ -75,7 +77,7 @@ from app.admin.flow_views import (
     summary_rows,
 )
 from app.admin.forms import FormData, read_form, redirect_done
-from app.admin.group_routes import group_page
+from app.admin.group_routes import call_client_inputs, group_page
 from app.admin.pages import Locale, SameOrigin, archived_requested, with_manual
 from app.admin.skill_inputs import choices as skill_choices
 from app.admin.skill_inputs import chosen_ids, raise_unknown, refuse, ticked_ids
@@ -185,6 +187,7 @@ async def _editor(
         heading = names.get(locale.code) or names.get("nl") or flow.code
     section = checklist_section(page, refused, locale)
     activation = activation_view(page, locale) if page else None
+    offer, organisation_option = await call_client_inputs(request, context.group.group)
     named = with_manual(request, locale, [*fields, duration_field(form, shown_values, locale)])
     base = _url(slug, code)
     return group_page(
@@ -222,6 +225,14 @@ async def _editor(
             "subjects_error": form.error_for(SUBJECTS_FIELD),
             "dispatch_select": dispatch_select(shown_values, form, locale),
             "completion_select": completion_select(shown_values, form, locale),
+            "call_selects": call_selects(
+                saved,
+                shown_values,
+                form,
+                offer,
+                service_call(context.group.group, organisation_option),
+                locale,
+            ),
             "collects_email": CheckView(
                 "collects_email", _("admin.flows.collects_email"), shown_values.collects_email
             ),
@@ -240,14 +251,17 @@ async def _editor(
             "readiness": section.view if section else None,
             "readiness_basis": section.basis if section else "",
             "summary_rows": (
-                summary_rows(
-                    page.flow.current,
-                    page.flow.default_for,
-                    page.pool,
-                    page.skills,
-                    {s.code: s.label(locale.code) for s in choices.subjects},
-                    locale,
-                )
+                [
+                    *summary_rows(
+                        page.flow.current,
+                        page.flow.default_for,
+                        page.pool,
+                        page.skills,
+                        {s.code: s.label(locale.code) for s in choices.subjects},
+                        locale,
+                    ),
+                    *call_rows(page.flow.current, locale),
+                ]
                 if page and not editing and page.flow.current
                 else []
             ),
@@ -286,6 +300,8 @@ async def create_flow(
     except DomainError as error:
         raise_unknown(error, FLOW_REFUSALS)
     parsed = parse_draft(form, subjects, skill_service(request).max_skills)
+    offer, _option = await call_client_inputs(request, context.group.group)
+    refuse_new_embedded(form, parsed.values, None, offer)
     code = form.text("flow_code")
     if not code:
         form.errors.append(
@@ -325,6 +341,8 @@ async def save_flow(
         skill_service(request).max_skills,
         fixed=page.flow.defaults_fixed,
     )
+    offer, _option = await call_client_inputs(request, context.group.group)
+    refuse_new_embedded(form, parsed.values, page.flow.working, offer)
     if not form.errors:
         try:
             await flow_service(request).save(context.principal, slug, code, parsed.values)

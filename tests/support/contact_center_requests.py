@@ -119,7 +119,7 @@ def desk(
         webex_cc(dispatcher),
         lambda b, g: "x",
         opening=lambda locale, task: f"opening {task.reference}",
-        uses_page=lambda group: uses_call_page,
+        uses_page=lambda group, flow=None: uses_call_page,
     )
     dispatch = RequestDispatch(
         uow,

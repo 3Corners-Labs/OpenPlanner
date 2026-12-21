@@ -18,8 +18,8 @@
       "symbol": "create_app",
       "path": "app/main.py",
       "kind": "efferent",
-      "ceiling": 210,
-      "reason": "The one place that wires the application; wiring moves to a router or a module, not into this body. 210: the client of the platform APIs behind the outbound guard (ADR 0124 step 7) and the serving context that the lifespan closes it after"
+      "ceiling": 211,
+      "reason": "The one place that wires the application; wiring moves to a router or a module, not into this body. 211: the client of the platform APIs behind the outbound guard (ADR 0124 step 7), the serving context and the exit stack that close it"
     },
     {
       "symbol": "run_worker",

@@ -1388,6 +1388,16 @@ _OPERATIONS = (
         "The worker looked up the latest release of its channel (ADR 0059).",
     ),
     _e(
+        "updates.listing_capped",
+        _OPS,
+        "warning",
+        "pages",
+        "The release list was cut off after {pages} pages.",
+        "The repository has more releases than the check reads; it also asks for the latest "
+        "release, so the release channel still sees it.",
+        "Nothing to do now; prune old release candidates on GitHub when this repeats.",
+    ),
+    _e(
         "updates.release_ignored",
         _OPS,
         "warning",

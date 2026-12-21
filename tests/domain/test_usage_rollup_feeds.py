@@ -142,7 +142,7 @@ def test_a_finished_call_feeds_its_length_and_its_participants() -> None:
         _fact(FactKind.CALL_ENDED, booking_kind=SCHEDULED, value_seconds=1200, participants=3)
     )
 
-    assert sorted(cells) == ["Q5", "U11"]
+    assert sorted(cells) == ["Q5", "S2", "U11"]
     assert cells["U11"].sum_value == 3
     assert cells["U11"].count == 1
     assert cells["Q5"].sum_value == 1200
@@ -259,3 +259,28 @@ def test_dispatch_kind_is_a_cut_of_the_queue_metrics() -> None:
         )
     )
     assert cell.dispatch_kind is DispatchKind.CONTACT_CENTER
+
+
+def test_a_closed_slot_with_staffing_feeds_the_staffed_seconds_of_utilisation() -> None:
+    cells = cells_of(_fact(FactKind.SLOT_CLOSED, capacity=4, booked=1, value_seconds=7200))
+
+    staffed = [c for c in cells if c.metric == "S2"]
+
+    assert [(c.reason_code, c.count, c.sum_value) for c in staffed] == [("staffed", 1, 7200)]
+
+
+def test_a_closed_slot_without_staffing_feeds_no_utilisation() -> None:
+    cells = cells_of(_fact(FactKind.SLOT_CLOSED, capacity=4, booked=1))
+
+    assert [c for c in cells if c.metric == "S2"] == []
+
+
+def test_a_scheduled_call_that_ended_feeds_the_handled_seconds_and_a_direct_call_does_not() -> None:
+    scheduled = cells_of(_fact(FactKind.CALL_ENDED, booking_kind=SCHEDULED, value_seconds=900))
+    direct = cells_of(_fact(FactKind.CALL_ENDED, booking_kind=DIRECT, value_seconds=900))
+    unseen = cells_of(_fact(FactKind.CALL_ENDED, booking_kind=SCHEDULED))
+
+    assert [(c.reason_code, c.sum_value) for c in scheduled if c.metric == "S2"] == [
+        ("handled", 900)
+    ]
+    assert [c for c in direct + unseen if c.metric == "S2"] == []

@@ -8,18 +8,35 @@ another. The extra skills of a subject are not in this form: they have a page of
 saving it keeps what the draft already has for every subject that stays offered. Every id is one
 to nine ASCII digits, a malformed name is ignored like any other name, and the ids of one set are
 capped before anything is looked up (``chosen_ids``).
+
+A video flow's own choices of the call (ADR 0123 step 12) are three selects whose first choice,
+"as the service", stores nothing. They are read only for a flow whose submitted channel is video
+(the task kind only when its requests go to the contact center), so changing the channel drops
+them. ``refuse_new_embedded`` applies the gate of the service's form (``EmbeddedOffer``) to a
+flow that chooses the call page afresh; the rule that a conversation needs the call page is the
+domain's (``check_flow_task_kind``), refused through ``FLOW_REFUSALS``.
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
+from app.admin.call_client_input import (
+    BLOCKER_MESSAGES,
+    CLIENT_FIELD,
+    OPTION_FIELD,
+    EmbeddedOffer,
+)
 from app.admin.forms import FormData
 from app.admin.skill_inputs import ID_PATTERN, RefusalTable, Rule, chosen_ids
 from app.domain import service_flows as flows
+from app.domain.call_client import newly_embedded
+from app.domain.call_page import OtherWayOffer
+from app.domain.contact_center import TaskKind
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.flow_service import LIMIT_FIELD, FlowDraftInput
 from app.domain.routing import Subject
+from app.domain.scheduling import JoinClient
 from app.domain.service_flows import (
     CompletionPolicy,
     DispatchKind,
@@ -42,6 +59,13 @@ SUBJECTS_FIELD = "subjects"
 DEFAULT_FIELD = "default_appointment"
 """Id of the first default-path checkbox, where an error about the defaults links to."""
 
+TASK_FIELD = "task_kind"
+"""Name of a video flow's own task kind; the client's and the option's are the service form's
+names (``CLIENT_FIELD``, ``OPTION_FIELD``), so a refusal names the same field on both screens."""
+
+AS_THE_SERVICE = ""
+"""The value of the first choice of each of the three: no value of its own, the service's holds."""
+
 
 def offer_name(code: str) -> str:
     """Return the name of the checkbox that offers subject ``code`` in the flow."""
@@ -63,6 +87,9 @@ def from_revision(revision: FlowRevision, default_for: frozenset[IntakeMode]) ->
         revision.completion,
         revision.collects_email,
         default_for,
+        revision.join_client,
+        revision.embedded_call_webex_option,
+        revision.task_kind,
     )
 
 
@@ -168,6 +195,8 @@ def parse_draft(
         )
         if form.checked(name)
     )
+    dispatch = _member(form, "dispatch", DispatchKind)
+    client, option, task = _call_choices(form, kind, dispatch)
     values = FlowDraftInput(
         {"nl": form.text("label_nl"), "en": form.text("label_en")},
         modes,
@@ -176,13 +205,49 @@ def parse_draft(
         _pool(form),
         required,
         _offered_subjects(form, subjects),
-        _member(form, "dispatch", DispatchKind),
+        dispatch,
         fitting,
         _member(form, "completion", CompletionPolicy),
         form.checked("collects_email"),
         frozenset() if fixed else defaults,
+        client,
+        option,
+        task,
     )
     return ParsedDraft(values, kind is not None and action is not None and fitting != action)
+
+
+def _call_choices(
+    form: FormData, kind: InteractionKind | None, dispatch: DispatchKind | None
+) -> tuple[JoinClient | None, OtherWayOffer | None, TaskKind | None]:
+    """Return a video flow's own client, option and task kind; nothing for any other flow.
+
+    The three are a video flow's alone (``FlowRevision``), so a post that chose another channel
+    keeps none of them, and the task kind is kept only for requests that go to the contact
+    center. An unknown value is an error of its select.
+    """
+    if kind is not InteractionKind.VIDEO:
+        return None, None, None
+    client = _member(form, CLIENT_FIELD, JoinClient)
+    option = _member(form, OPTION_FIELD, OtherWayOffer)
+    task = _member(form, TASK_FIELD, TaskKind) if dispatch is DispatchKind.CONTACT_CENTER else None
+    return client, option, task
+
+
+def refuse_new_embedded(
+    form: FormData, values: FlowDraftInput, base: FlowRevision | None, offer: EmbeddedOffer
+) -> None:
+    """Refuse a flow that chooses the call page afresh where its service could not either.
+
+    The gate of the service's settings form (ADR 0123 points 17 and 18): the platform switch on
+    and a guest minted by the Service App check that counts for the organisation. ``base`` is
+    the revision the draft replaces (``None`` for a new flow); a draft that keeps its base's
+    ``embedded`` is no new choice.
+    """
+    blocker = offer.blocker
+    held = base.join_client if base is not None else None
+    if newly_embedded(values.join_client, held) and blocker is not None:
+        form.reject(CLIENT_FIELD, BLOCKER_MESSAGES[blocker])
 
 
 FLOW_REFUSALS = RefusalTable(
@@ -203,6 +268,9 @@ FLOW_REFUSALS = RefusalTable(
         Rule("capacity_pool_id", "admin.form.error.flow_choice", "capacity_pool_id"),
         Rule("required_skill_ids", "admin.form.error.flow_choice", CHOICE_FIELD),
         Rule("subject_skill_ids", "admin.form.error.flow_choice", SUBJECTS_FIELD),
+        Rule(TASK_FIELD, "admin.flows.error.conversation_without_call_page", TASK_FIELD),
+        Rule(CLIENT_FIELD, "admin.form.error.choice", CLIENT_FIELD),
+        Rule(OPTION_FIELD, "admin.form.error.choice", OPTION_FIELD),
         Rule(
             None,
             "admin.flows.error.default_taken",

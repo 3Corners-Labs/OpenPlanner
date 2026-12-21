@@ -5,7 +5,7 @@ Run with ``uvicorn app.main:create_app --factory``.
 
 import asyncio
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager, suppress
+from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from datetime import timedelta
 from functools import partial
 
@@ -1097,15 +1097,19 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         """Run the app, and close the clients and the engine however the start or run ends."""
-        try:
-            async with serving(app):
-                yield
-        finally:
-            await http.aclose()
-            await provider_http.aclose()
+
+        async def dispose_engine() -> None:
             engine = getattr(app.state, "engine", None)
             if engine is not None:  # a start that failed before the engine existed has none
                 await engine.dispose()
+
+        # Each close runs even when another one raises.
+        async with AsyncExitStack() as closing:
+            closing.push_async_callback(http.aclose)
+            closing.push_async_callback(provider_http.aclose)
+            closing.push_async_callback(dispose_engine)
+            async with serving(app):
+                yield
 
     # Swagger UI and ReDoc load scripts from a CDN; only the JSON spec is served.
     app = FastAPI(title="OpenPlanner", lifespan=lifespan, docs_url=None, redoc_url=None)

@@ -143,10 +143,6 @@ class Closure:
         """Return whether the group is closed at ``now``."""
         return self.covers(now)
 
-    def is_visible(self, now: datetime) -> bool:
-        """Return whether participants see the notice at ``now`` (active or upcoming)."""
-        return self.ends_at is None or now < self.ends_at
-
     def notice(self, locale: str) -> str:
         """Return the notice in ``locale``, falling back to Dutch."""
         return self.notices.get(locale) or self.notices[NOTICE_LOCALES[0]]
