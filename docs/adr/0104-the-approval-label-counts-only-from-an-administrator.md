@@ -3,7 +3,9 @@
 Status: accepted (2026-11-02, `po:approved` on #414), requested by the product owner. Amends
 ADR 0078 (point 3: what makes `po:approved` an approval) and ADR 0088 (the merge-group run
 reads the same evidence, and runs the script from the group's head). Built in #414; it takes effect for the pull requests that follow,
-because the gate runs from `main`'s copy of the workflow.
+because the gate runs from `main`'s copy of the workflow. Extended by ADR 0150: for a pull
+request from another repository the label is not enough; it also needs an administrator's
+approving review of exactly its head commit.
 
 ## Context
 

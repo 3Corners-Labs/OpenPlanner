@@ -4,7 +4,12 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from app.domain.calls import BROWSER_LINK_PARAMS, RedirectClient, join_link
+from app.domain.calls import (
+    BROWSER_LINK_PARAMS,
+    RedirectClient,
+    join_link,
+    keeps_browser_params,
+)
 from app.domain.scheduling import JoinClient
 from tests.support.domain import make_group
 
@@ -59,3 +64,17 @@ def test_a_link_that_is_not_https_is_never_handed_out(client: RedirectClient) ->
     assert join_link("javascript:alert(1)", client) is None
     assert join_link(None, client) is None
     assert join_link("", client) is None
+
+
+@pytest.mark.parametrize(
+    ("location", "kept"),
+    [
+        ("https://x.webex.com/meet/a?launchApp=true", True),
+        ("https://x.webex.com/meet/a?x=1&launchApp=true", True),
+        ("https://x.webex.com/meet/a?launchApp=false", False),
+        ("https://x.webex.com/meet/a", False),
+        ("/b/m/abc/call", False),
+    ],
+)
+def test_the_browser_parameter_must_survive_the_redirect(location: str, kept: bool) -> None:
+    assert keeps_browser_params(location) is kept

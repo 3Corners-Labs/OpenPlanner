@@ -128,6 +128,7 @@ async def _check_with(site: Site, tokens: WebexTokens, http: httpx.AsyncClient) 
     state = site.app.state
     state.integrations = replace(state.integrations, organisation_check=own)
     state.http = http
+    state.provider_http = http
     await site.login_as(SUPER)
     await _save(site)
     return await site.client.post(f"{PAGE}/webex/check", headers=SAME_ORIGIN)

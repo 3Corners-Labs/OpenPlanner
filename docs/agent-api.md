@@ -128,9 +128,9 @@ Every refusal is `{"error": "<code>"}`; it never repeats input.
 | 400 | `invalid_request`, `unsupported_grant_type`, `invalid_scope` | Malformed token request |
 | 401 | `invalid_client` | Wrong, expired or disabled credentials, or a network that is not allowed |
 | 401 | `invalid_token` | Token missing, expired or revoked: get a new one |
-| 403 | `insufficient_scope` | The client may not do this, or not for this team |
+| 403 | `insufficient_scope` | The client may not do this, or not for this team of its own organisation |
 | 403 | `configuration_plaintext_disabled` | An export in clear text (`X-Plain-Secrets`) while the host has not allowed it |
-| 404 | `group_not_found`, `not_found`, `change_request_not_found` | Unknown team or path, or not a change request of this client |
+| 404 | `group_not_found`, `not_found`, `change_request_not_found` | Unknown team (also a team of another organisation, ADR 0148) or path, or not a change request of this client |
 | 409 | `slot_unavailable` | The requested new time is not free |
 | 409 | `configuration_plan_stale` | The plan is not the one named by `X-Plan-Hash`, or a plan that deletes came without it |
 | 413 | `configuration_package_too_large` | Above the platform setting *Largest configuration document* |

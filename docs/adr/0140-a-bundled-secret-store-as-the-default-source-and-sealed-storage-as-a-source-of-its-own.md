@@ -2,7 +2,10 @@
 
 Status: proposed (2026-12-20), requested by the product owner in the conversation of
 2026-12-20. Partly built: steps 0 and 1 in the pull request that adds this ADR (ADR 0119);
-steps 2 to 7 are planned; see *Build status*.
+steps 2 to 7 are planned; see *Build status*. Steps 2 to 6 are planned for minor 0.8 (rc channel,
+milestone `v0.8.0`), after ADR 0134 steps 2 to 4 and with ADR 0133 steps 3 and 4; step 7 is not,
+it follows a live run, a restored backup and the product owner's approval. The product owner
+decided the points that were still open on 2026-12-21 (*Decided*, below).
 
 This ADR builds on ADR 0134 (integration secrets read from an external secret store) and
 ADR 0133 (bootstrap secrets and the settings key), and follows the pattern of ADR 0090 and
@@ -192,6 +195,16 @@ cluster, and any change to ADR 0133 layer 2 (the settings key in a key service).
     service; nothing of it enters Python, the licence list of `scripts/check-licenses.sh` is
     untouched, and we do not modify its source. It is in `docs/dependencies.md` (step 2b) with its
     maintenance check, pinned by tag and digest and tracked by Renovate.
+
+**Decided by the product owner on 2026-12-21** (the points that were still open when this ADR was
+written; the first three confirm the text above):
+- *Package:* it carries the bundled store's values (point 10), sealed under the passphrase.
+- *Removal:* removing from the bundled store is a host command (point 5), never a button, and no
+  process of the portal holds delete, destroy or metadata rights.
+- *Availability:* the connection `bundled` is open to every organisation by default (point 4); the
+  superuser can narrow it.
+- *Key metadata:* the application's identity may read the settings key's metadata; the decision
+  and its reason are in ADR 0133 point 5 (amended).
 
 **Alternatives considered:**
 - *Bundle OpenBao and drop sealed storage.* Rejected: a small installation would need one more

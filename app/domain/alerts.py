@@ -38,6 +38,7 @@ from app.domain.authorization import (
 )
 from app.domain.connection_health import HEALTH_EVENT as CONNECTION_HEALTH
 from app.domain.connection_health import WEBHOOKS_MISSING, HealthState
+from app.domain.flow_check import FLOW_EVENT
 from app.domain.integration_check import CHECK_EVENT
 from app.domain.log_destinations import HEALTH_EVENT
 from app.domain.ports import Clock, Transaction, UnitOfWork
@@ -168,6 +169,8 @@ ALERT_RULES: tuple[AlertRule, ...] = (
     AlertRule(HELD_TWICE, Permission.SETTINGS_PLATFORM_VIEW),
     # ADR 0065: the automatic check of a group's integration chain fails.
     AlertRule(CHECK_EVENT, Permission.AUDIT_VIEW),
+    # ADR 0139 point 12: the synthetic booking of the test group failed at a step.
+    AlertRule(FLOW_EVENT, Permission.AUDIT_VIEW),
     # ADR 0061 OV-7: participants wait longer than the organisation's warning threshold.
     AlertRule(QUEUE_WAIT_EVENT, Permission.QUEUE_WORK),
     # ADR 0082 point 7: a connection of the organisation is degraded (warning) or down.

@@ -30,6 +30,7 @@ SETTING_LABELS: dict[str, str] = {
     "tls_certificate_source": "settings.field.tls_certificate_source.label",
     "integration_check_interval_hours": "settings.field.integration_check_interval_hours.label",
     "chain_check_max_age_hours": "settings.field.chain_check_max_age_hours.label",
+    "flow_check_interval_hours": "settings.field.flow_check_interval_hours.label",
     "meeting_retry_attempts": "settings.field.meeting_retry_attempts.label",
     "video_unavailable_policy": "settings.field.video_unavailable_policy.label",
     "integration_probe_timeout_seconds": "settings.field.integration_probe_timeout_seconds.label",

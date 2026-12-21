@@ -25,6 +25,7 @@ from typing import Any
 import httpx
 
 from app.adapters.diagnostics import CheckResult
+from app.adapters.webex_auth import unreachable
 from app.adapters.wxcc import PROBE_KIND, REQUIRED_FIELDS, ROUTING_KEY, WORK_ITEM_FIELDS
 from app.domain.ports import IntegrationError
 
@@ -543,7 +544,7 @@ def bearer(http: httpx.AsyncClient, token: str) -> Get:
         try:
             return await http.get(url, params=params, headers={"Authorization": f"Bearer {token}"})
         except httpx.HTTPError as error:
-            raise IntegrationError("unreachable", retryable=True) from error
+            raise unreachable(error) from error
 
     return get
 

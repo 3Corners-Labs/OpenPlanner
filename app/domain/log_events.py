@@ -193,6 +193,18 @@ _TRACE_POINTS = (
         never="the URL, a query, a header, a body",
     ),
     _e(
+        "outbound.refused",
+        _OPS,
+        "warning",
+        "reason host",
+        "The outbound guard refused a request to {host}: {reason}.",
+        "A platform API host that an administrator typed in the portal failed the guard at use "
+        "(`app/adapters/outbound.py`, ADR 0124 point 12): `not_https`, `no_host`, "
+        "`credentials_in_url`, `unresolvable` or `not_public`. Nothing was sent.",
+        "Correct the API host on the organisation's connection; it must be https and public.",
+        never="the URL, a query, a header, a body",
+    ),
+    _e(
         "sql.slow",
         _OPS,
         "trace",
@@ -2221,6 +2233,28 @@ _AUDIT = (
         "Integration check of a group: {outcome} ({reason}).",
         "A group's Webex and Contact Center connection was checked, by the worker or an admin.",
         "On failure: open the group's *Integrations*; it names the provider's reason.",
+    ),
+    _e(
+        "flow.check",
+        _SYS,
+        "outcome",
+        "",
+        "The trial booking of the test group: {outcome} ({reason}).",
+        "ADR 0139 point 12: the worker booked the test group as a participant, confirmed it "
+        "through the test mailbox, looked for the meeting and cancelled. `reason` is the code "
+        "of the step that failed; `detail` holds the version and the step.",
+        "Run `python -m app.cli flow-check` on the host for the same report, then repair the "
+        "step it names (mail, meeting, confirm ...).",
+    ),
+    _e(
+        "flow.check_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The trial booking could not run: {error}.",
+        "The worker's synthetic booking crashed before it could report (for example the test "
+        "mailbox is gone).",
+        _CHECK_HOST,
     ),
     _e(
         "booking.video_unavailable",

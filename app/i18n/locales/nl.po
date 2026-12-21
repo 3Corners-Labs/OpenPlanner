@@ -7162,6 +7162,9 @@ msgstr "Melding lang onderhoud herhalen elke (uren)"
 msgid "settings.field.chain_check_max_age_hours.label"
 msgstr "Een groep met video neemt geen boekingen meer na een controle ouder dan (uren)"
 
+msgid "settings.field.flow_check_interval_hours.label"
+msgstr "Proefboeking van de testgroep uitvoeren elke (uren)"
+
 msgid "settings.field.meeting_retry_attempts.label"
 msgstr "Pogingen om een mislukte vergadering alsnog te maken"
 
@@ -10427,6 +10430,9 @@ msgstr "Logbestemming"
 msgid "admin.alerts.source.retention"
 msgstr "Bewaartermijnen"
 
+msgid "admin.alerts.source.flow"
+msgstr "Proefboeking van {group}"
+
 msgid "admin.alerts.source.integration"
 msgstr "Koppeling van {group}"
 
@@ -10756,6 +10762,9 @@ msgstr "U wordt doorgestuurd naar de inlogdienst van uw organisatie."
 
 msgid "admin.logging_in.continue"
 msgstr "Doorgaan naar de inlogdienst"
+
+msgid "admin.alerts.text.flow"
+msgstr "De proefboeking van de testgroep liep vast ({code}). Kijk in het logboek welke stap het was en herstel die; een volgende geslaagde run sluit deze melding."
 
 msgid "admin.alerts.text.check"
 msgstr "De controle van de koppeling van deze dienst vond een probleem ({code}). Open de dienst en kies Koppeling controleren voor de uitleg."
@@ -16863,6 +16872,9 @@ msgstr "Weergavescherm voor het eerst geweigerd"
 
 msgid "log.event.queue.not_picked_up"
 msgstr "Boeking niet opgepakt"
+
+msgid "log.event.flow.check"
+msgstr "Proefboeking van de testgroep"
 
 msgid "log.event.booking.video_unavailable"
 msgstr "Boeking genomen terwijl de videoketen niet werkt"

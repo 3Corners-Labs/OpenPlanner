@@ -656,3 +656,64 @@ async def test_purge_overdue_counts_per_group_and_purges(migrated: Settings) -> 
     assert real_ok
     assert real.endswith("purged 1 of 1 overdue bookings (0 failed, 1 were over 48 hours)\n")
     assert again.startswith("purged 0 of 0")
+
+
+def test_flow_check_without_its_settings_says_what_is_missing(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("app.cli.Settings", lambda: settings)
+
+    assert main(["flow-check"]) == 2
+    assert "needs --group, --email and --mail-url" in capsys.readouterr().out
+
+
+def test_flow_check_prints_one_line_of_codes_and_fails_with_the_step(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("app.cli.Settings", lambda: settings)
+    from app.domain.flow_check import FlowReport, FlowStep
+
+    async def run(target: object) -> FlowReport:
+        assert target.group == "acme-test"  # type: ignore[attr-defined]
+        return FlowReport((FlowStep.SLOT,), FlowStep.BOOK, "video_unavailable")
+
+    monkeypatch.setattr("app.cli_flow_check.run_flow", run)
+
+    code = main(
+        ["flow-check", "--group", "acme-test", "--email", "a@example.org", "--mail-url", "http://m"]
+    )
+
+    assert code == 1
+    assert capsys.readouterr().out == "failed book video_unavailable after=slot\n"
+
+
+@pytest.mark.parametrize(("flag", "expected"), [([], False), (["--expect-launch-app"], True)])
+def test_flow_check_expects_the_browser_join_only_when_asked(
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    flag: list[str],
+    expected: bool,
+) -> None:
+    from app.domain.flow_check import FlowReport
+
+    settings = settings.model_copy(
+        update={
+            "flow_check_group": "acme-test",
+            "flow_check_email": "a@example.org",
+            "flow_check_mail_url": "http://m",
+        }
+    )
+    monkeypatch.setattr("app.cli.Settings", lambda: settings)
+    seen: list[bool] = []
+
+    async def run(target: object) -> FlowReport:
+        seen.append(target.expect_launch_app)  # type: ignore[attr-defined]
+        return FlowReport()
+
+    monkeypatch.setattr("app.cli_flow_check.run_flow", run)
+
+    main(["flow-check", *flag])
+    capsys.readouterr()
+
+    assert seen == [expected]

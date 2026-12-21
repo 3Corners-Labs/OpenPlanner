@@ -25,7 +25,7 @@ from app.domain.admin import AdminService, record_change, require
 from app.domain.authorization import Permission, Principal
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.languages import Language
-from app.domain.message_texts import MAX_BODY_LENGTH, check_text, used_placeholders
+from app.domain.message_texts import clean_global_text
 from app.domain.ports import Clock, UnitOfWork
 
 _PERMISSION = Permission.TEXTS_GLOBAL_MANAGE
@@ -252,7 +252,11 @@ class GlobalTextService:
         for key, text in texts.items():
             if key not in source:
                 raise DomainError(ErrorCode.INVALID_CONFIGURATION, key)
-            cleaned = None if text is None or not text.strip() else _clean(key, text, source[key])
+            cleaned = (
+                None
+                if text is None or not text.strip()
+                else clean_global_text(key, text, source[key])
+            )
             wanted[key] = None if cleaned is None or cleaned == shipped.get(key) else cleaned
         return wanted
 
@@ -299,20 +303,3 @@ def _save_detail(locale: str, stored: list[str], removed: list[str]) -> str:
 def _import_detail(locale: str, stored: list[str], removed: list[str]) -> str:
     """Return the audit detail of an import: the locale and the counts, never a text."""
     return f"texts.{locale}:import,changed:{len(stored)},removed:{len(removed)}"
-
-
-def _clean(key: str, text: str, source: str) -> str:
-    """Return the trimmed ``text`` of ``key`` if it may replace the Dutch ``source``.
-
-    The rules of every text (``check_text``, ADR 0004 §8) with the placeholders of ``source``,
-    one line unless the source has a line break, and one more: exactly the placeholders of the
-    source, so a template keeps receiving the values it asks for.
-
-    Raises:
-        DomainError: ``invalid_configuration`` with the key as field.
-    """
-    names = used_placeholders(source) or frozenset()
-    cleaned = check_text(key, text, names, MAX_BODY_LENGTH, single_line="\n" not in source)
-    if used_placeholders(cleaned) != names:
-        raise DomainError(ErrorCode.INVALID_CONFIGURATION, key)
-    return cleaned

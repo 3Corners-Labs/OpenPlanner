@@ -4,8 +4,8 @@
       "symbol": "Settings",
       "path": "app/config.py",
       "kind": "afferent",
-      "ceiling": 39,
-      "reason": "Read everywhere by design; a new reader belongs behind an existing accessor"
+      "ceiling": 41,
+      "reason": "Read everywhere by design; a new reader belongs behind an existing accessor. 41: the trial booking's wiring and its CLI command read the host settings of the test group (ADR 0139 step 4)"
     },
     {
       "symbol": "Transaction",
@@ -18,15 +18,15 @@
       "symbol": "create_app",
       "path": "app/main.py",
       "kind": "efferent",
-      "ceiling": 211,
-      "reason": "The one place that wires the application; wiring moves to a router or a module, not into this body. 209: the chain readiness service of the machine API (ADR 0139 step 2), built here because the call and check services it reads are rebuilt with the integrations and the agent API copies its services from this state. 210: the language service of the portal (ADR 0004 step 4b), wired next to the global text service it shares its screen with. 211: the channel service reads the fallback sender through fallback_mail, the one rule the worker's sender domain watch shares (ADR 0073 step 2)"
+      "ceiling": 214,
+      "reason": "The one place that wires the application; wiring moves to a router or a module, not into this body. 209: the chain readiness service of the machine API (ADR 0139 step 2), built here because the call and check services it reads are rebuilt with the integrations and the agent API copies its services from this state. 210: the language service of the portal (ADR 0004 step 4b), wired next to the global text service it shares its screen with. 213: the client of the platform APIs behind the outbound guard (ADR 0124 step 7), the serving context and the exit stack that close it; 214: the channel service reads the fallback sender through fallback_mail, the one rule the worker's sender domain watch shares (ADR 0073 step 2)"
     },
     {
       "symbol": "run_worker",
       "path": "app/jobs/worker.py",
       "kind": "efferent",
-      "ceiling": 145,
-      "reason": "The one place that wires the worker loop; a new job registers itself; 142 since the housekeeping round runs as platform work (ADR 0138 point 6); 143: the round that applies an organisation's shorter deletion period (ADR 0149), wired next to the sweep it shares its limits with; 145: the sender domain watch of ADR 0073 step 2 (MailDomainWatch and its fallback sender)"
+      "ceiling": 151,
+      "reason": "The one place that wires the worker loop; a new job registers itself; 142 since the housekeeping round runs as platform work (ADR 0138 point 6); 143: the round that applies an organisation's shorter deletion period (ADR 0149), wired next to the sweep it shares its limits with. 144: the client of the platform APIs behind the outbound guard (ADR 0124 step 7) is built here, next to the plain one. 149: the trial booking's watch, its target and its background task (ADR 0139 step 4); 151: the sender domain watch of ADR 0073 step 2 (MailDomainWatch and its fallback sender)"
     }
   ]
 }

@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
-from app.domain.configuration_changes import RuleContext, Usage
+from app.domain.configuration_changes import Usage
 from app.domain.configuration_document import Document, parse_document, to_json
 from app.domain.configuration_plan import Plan, plan_document
 from app.domain.configuration_tree import Entity
@@ -21,6 +21,7 @@ from app.domain.configuration_v1 import FORMATS
 from app.domain.configuration_values import Value
 from app.domain.contact_center import ProviderDescriptor
 from app.domain.errors import ErrorCode
+from tests.support.catalogue import installation_context
 from tests.support.config_roundtrip import document_of
 from tests.support.configuration import allow
 
@@ -244,7 +245,7 @@ def plan(
         current,
         usage=usage or Usage(),
         may_change=may_change,
-        context=RuleContext(now=CLOCK, contact_centers=contact_centers or {}),
+        context=installation_context(now=CLOCK, contact_centers=contact_centers or {}),
         settings_version=1,
     )
 

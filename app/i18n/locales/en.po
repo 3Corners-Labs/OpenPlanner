@@ -7162,6 +7162,9 @@ msgstr "Repeat the long-maintenance report every (hours)"
 msgid "settings.field.chain_check_max_age_hours.label"
 msgstr "A group with video stops taking bookings after a check older than (hours)"
 
+msgid "settings.field.flow_check_interval_hours.label"
+msgstr "Run the test group's trial booking every (hours)"
+
 msgid "settings.field.meeting_retry_attempts.label"
 msgstr "Attempts to make a meeting that failed after the booking"
 
@@ -10414,6 +10417,9 @@ msgstr "Log destination"
 msgid "admin.alerts.source.retention"
 msgstr "Retention"
 
+msgid "admin.alerts.source.flow"
+msgstr "Trial booking of {group}"
+
 msgid "admin.alerts.source.integration"
 msgstr "Integration of {group}"
 
@@ -10743,6 +10749,9 @@ msgstr "You are being sent to your organisation's login service."
 
 msgid "admin.logging_in.continue"
 msgstr "Continue to the login service"
+
+msgid "admin.alerts.text.flow"
+msgstr "The trial booking of the test group failed ({code}). See the log for the step and repair it; the next successful run closes this alert."
 
 msgid "admin.alerts.text.check"
 msgstr "The check of this service's integration found a problem ({code}). Open the service and choose Check integration for the explanation."
@@ -16850,6 +16859,9 @@ msgstr "Display screen refused for the first time"
 
 msgid "log.event.queue.not_picked_up"
 msgstr "Booking not picked up"
+
+msgid "log.event.flow.check"
+msgstr "Trial booking of the test group"
 
 msgid "log.event.booking.video_unavailable"
 msgstr "Booking taken while the video chain is down"

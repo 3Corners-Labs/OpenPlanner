@@ -320,7 +320,8 @@
       "locales": [
         "nl",
         "en"
-      ]
+      ],
+      "island": true
     },
     {
       "name": "group usage wallboard full screen",
@@ -329,7 +330,8 @@
       "locales": [
         "nl",
         "en"
-      ]
+      ],
+      "island": true
     },
     {
       "name": "organisation usage queue and calls",

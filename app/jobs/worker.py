@@ -51,6 +51,7 @@ from app.adapters.live_settings import LiveSettings
 from app.adapters.log_senders import build_sender
 from app.adapters.log_shipping import LogShipper, ship_settings
 from app.adapters.mail_dns import DnsTxtResolver
+from app.adapters.outbound import provider_client
 from app.adapters.releases import update_service
 from app.adapters.senders import configured_senders, fallback_mail, fallback_sender
 from app.adapters.staff_addresses import StoredAddresses
@@ -61,7 +62,7 @@ from app.domain.admin_session_service import AdminSessionService
 from app.domain.alert_delivery import AlertNotifier
 from app.domain.alerts import QUEUE_WAIT_EVENT, RECOVERY_EVENT, open_conditions
 from app.domain.booking_rollup_service import BookingRowRollup
-from app.domain.call_client import call_page_rule
+from app.domain.call_client import call_page_rule, chosen_client
 from app.domain.change_request_service import prune_change_requests
 from app.domain.data_migration_runner import DATA_MIGRATIONS, DataMigrationRunner
 from app.domain.data_migrations import MigrationState
@@ -70,6 +71,7 @@ from app.domain.deletion_round import DeletionRound
 from app.domain.diagnostics import DiagnosticsService
 from app.domain.event_context import set_service, trace_scope
 from app.domain.fallback import FallbackService
+from app.domain.flow_check import FlowReport, FlowTarget, FlowWatch
 from app.domain.group_erase import GroupEraser
 from app.domain.integration import IntegrationService
 from app.domain.integration_check import IntegrationCheckService, IntegrationWatch
@@ -91,6 +93,7 @@ from app.domain.request_log import RequestEvents
 from app.domain.request_recovery import RecoveryWatch
 from app.domain.request_watch import WatchResult
 from app.domain.retention_sweep import RetentionSweep
+from app.domain.scheduling import JoinClient
 from app.domain.security_log import SecurityLog
 from app.domain.slot_close_service import SlotCloser
 from app.domain.staff_directory_service import DirectorySettings, StaffDirectoryService
@@ -104,6 +107,7 @@ from app.domain.usage_report_service import UsageReportService
 from app.domain.usage_rollup_service import UsageRollup
 from app.domain.webhook_secret_sweep import PreviousSecretSweep
 from app.domain.worker_check import WorkerHeartbeat, heartbeat_due
+from app.flow_check_wiring import flow_target, run_flow
 from app.i18n import Translator, load_catalogues
 from app.i18n.dates import configure_clock
 from app.jobs.flows import repair_default_flows
@@ -152,6 +156,9 @@ async def run_worker(
     configure_clock(settings.time_format)
     engine = engine_for(settings)
     http = httpx.AsyncClient(timeout=15.0, transport=traced_transport(transport))
+    # ADR 0124 point 12: the platform APIs, whose host an organisation types in the portal, are
+    # reached through the outbound guard at every use; the rest keeps the plain client.
+    provider_http = provider_client(15.0, lab=settings.lab, transport=transport)
     # ADR 0034: committed audit events also go to stdout for the log platform.
     uow = SqlUnitOfWork(
         engine,
@@ -211,6 +218,7 @@ async def run_worker(
             clock,
             security,
             request_log,
+            provider_http=provider_http,
             probe_timeout=lambda: timedelta(
                 seconds=live.settings.integration_probe_timeout_seconds
             ),
@@ -282,7 +290,7 @@ async def run_worker(
                 SqlJobQueue(engine),
                 uow,
                 clock,
-                configured_senders(uow, http, lambda: live.settings),
+                configured_senders(uow, provider_http, lambda: live.settings),
                 MessageComposer(
                     Translator(load_catalogues(), CachedTextOverrides(uow)),
                     management_token_key(settings),
@@ -473,6 +481,17 @@ async def run_worker(
         ),
         reported=partial(_open_waits, uow),
     )
+    # ADR 0139 point 12: the test group's trial booking, after an update and on an interval.
+    flow = FlowWatch(
+        uow,
+        clock,
+        system_log,
+        partial(_flow_run, uow),
+        lambda: flow_target(live.settings),
+        lambda: timedelta(hours=live.settings.flow_check_interval_hours),
+        version,
+    )
+    flow_runs: set[asyncio.Task[None]] = set()
     # ADR 0043 point 8: one system event per own-queue booking nobody claimed in time.
     unpicked = NotPickedUpWatch(uow, clock, system_log)
     # ADR 0121 step 5e: an alert while a service has work in recovery.
@@ -482,7 +501,7 @@ async def run_worker(
         uow,
         clock,
         ConfiguredAlertSenders(
-            configured_senders(uow, http, lambda: live.settings),
+            configured_senders(uow, provider_http, lambda: live.settings),
             lambda: fallback_sender(live.settings),
             alert_bots(engine, settings),
             http,
@@ -509,7 +528,7 @@ async def run_worker(
             lambda: live.settings.reporting_min_cell_size,
             lambda organisation: live.for_organisation(organisation).reporting_org_min_cell_size,
         ),
-        configured_senders(uow, http, lambda: live.settings),
+        configured_senders(uow, provider_http, lambda: live.settings),
         StoredAddresses(uow, DirectoryAddresses(directory_from_settings(settings))),
         lambda content, locale: compose_digest(content, digest_texts.gettext, locale),
         settings.public_base_url,
@@ -581,6 +600,7 @@ async def run_worker(
                     await _notify(notifier)
                     await _digest(digest, digest_texts)
                     await _watch_waits(waits)
+                    _start_flow_check(flow, flow_runs)
                     await _watch_unpicked(unpicked)
                     await _watch_recovery(recovery)
                 settings.worker_heartbeat_path.write_text(clock.now().isoformat())
@@ -592,7 +612,11 @@ async def run_worker(
         set_line_tap(None)
         shipping_stop.set()
         await shipping
+        for flow_run in flow_runs:  # an update restarts the worker: stop the run, tidy up after it
+            flow_run.cancel()
+        await asyncio.gather(*flow_runs, return_exceptions=True)
         await http.aclose()
+        await provider_http.aclose()
         await engine.dispose()
         log.info("worker.stopped")
 
@@ -801,6 +825,34 @@ async def _check_integrations(watch: IntegrationWatch) -> None:
         return
     if checked:
         log.info("integration.checked", groups=len(checked))
+
+
+async def _flow_run(uow: UnitOfWork, target: FlowTarget) -> FlowReport:
+    """Run the synthetic booking; a group that joins by the browser also checks ``launchApp``."""
+    async with uow.read() as tx:
+        group = await tx.get_group(target.group)
+    browser = group is not None and chosen_client(group) is JoinClient.BROWSER
+    return await run_flow(replace(target, expect_launch_app=browser))
+
+
+def _start_flow_check(watch: FlowWatch, running: set[asyncio.Task[None]]) -> None:
+    """Start the synthetic booking in the background if none is running; never blocks the loop.
+
+    It waits for mail and for the meeting for a minute or more, which is too long for a loop that
+    sends messages and makes meetings.
+    """
+    if running:
+        return
+
+    async def run() -> None:
+        try:
+            await watch.check()  # a run that breaks is recorded by the watch itself
+        except Exception as exc:  # the event could not be read or written (e.g. not migrated)
+            log.warning("flow.check_failed", error=type(exc).__name__)
+
+    task = asyncio.create_task(run())
+    running.add(task)
+    task.add_done_callback(running.discard)
 
 
 async def _open_waits(uow: UnitOfWork) -> set[str]:

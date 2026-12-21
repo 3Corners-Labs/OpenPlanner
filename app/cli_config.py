@@ -100,7 +100,7 @@ def _service(
         clock,
         AdminService(uow, clock),
         settings=lambda: settings,
-        discovery=GuardedDiscoveryFetcher(http, allow_private=settings.environment != "prod"),
+        discovery=GuardedDiscoveryFetcher(http, allow_private=settings.lab),
         guest_check=GuestChecks(webex_connections(engine, settings), ReportStore(engine)).of,
     )
     return service, engine

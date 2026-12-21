@@ -2,7 +2,7 @@
 {% block title %}{{ _("join.title") }} – {{ group.name }}{% endblock %}
 {% block content %}
 <p class="eyebrow">{{ group.name }}</p>
-<h1>{{ _("join.title") }}</h1>
+<h1 data-join-state="{{ state }}">{{ _("join.title") }}</h1>
 <dl class="details">
   <dt>{{ _("manage.when") }}</dt><dd>{{ slot_label }}</dd>
   <dt>{{ _("manage.team") }}</dt><dd>{{ group.name }}</dd>
