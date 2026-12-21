@@ -159,7 +159,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `REPORTING_EXPORT_MAX_ROWS` | int | `100000` | 1000–1000000 | `settings.platform.manage` | Most rows one CSV export of a usage report may hold; more is refused (ADR 0117 point 12). |
 | `REPORTING_EXPORT_MAX_DAYS` | int | `400` | 31–1100 | `settings.platform.manage` | Most days one CSV export of a usage report may cover (ADR 0117 point 12). |
 | `REPORTING_API_PAGE_SIZE` | int | `1000` | 100–10000 | `settings.platform.manage` | Most cells in one page of the usage API (ADR 0117 point 13). |
-| `REPORTING_API_RATE_PER_MINUTE` | int | `30` | 5–300 | `settings.platform.manage` | Calls per minute per API client to the usage API (ADR 0117 point 13); the off switch stays RATE_LIMIT_ENABLED. |
+| `REPORTING_API_RATE_PER_MINUTE` | int | `30` | 5–300 | `settings.platform.manage` | Calls per minute per API client to the usage API, next to the machine API's call limit (ADR 0117 point 13); the off switch stays RATE_LIMIT_ENABLED. |
 | `REPORTING_DIGEST_LATE_HOURS` | int | `24` | 1–72 | `settings.platform.manage` | Latest a missed digest is still sent, in hours after its time; later it is skipped (ADR 0117 point 16). |
 | `REPORTING_DIGEST_MAX_SUBSCRIPTIONS` | int | `20` | 1–200 | `settings.platform.manage` | Most digest subscriptions one organisation may have (ADR 0117 point 16). |
 | `SECURITY_EVENT_RETENTION_DAYS` | int | `365` | 30–3650 | `settings.platform.manage` | Days after which security events leave the audit log (ADR 0040). |
@@ -191,7 +191,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `WEBHOOK_REFUSAL_ALERT_COUNT` | int | `20` | 5–1000 | `settings.platform.manage` | Refusals of the kinds a passer-by cannot cause alone (a stale delivery, a refusal from inside a connection's own list of networks, a refusal for the network after a delivery, an event about work the connection did not create) at one webhook address inside the event window, above which one system event for the organisation says so (ADR 0124 point 10). |
 | `WEBHOOK_SECRET_OVERLAP_MINUTES` | int | `60` | 0–1440 | `settings.platform.manage` | How long the previous webhook secret keeps verifying after a rotation, for an organisation's secret and for the installation's own; 0 means at once. A secret that was rotated away because it leaked still verifies for this long, so set it to 0 first (ADR 0124 point 8). |
 | `RATE_LIMIT_AGENT_TOKENS` | rate | `10/minute` | 1–30 per minute | `settings.platform.manage` | Machine API token requests per client. |
-| `RATE_LIMIT_AGENT_CALLS` | rate | `120/minute` | 10–600 per minute | `settings.platform.manage` | Machine API calls per client. |
+| `RATE_LIMIT_AGENT_CALLS` | rate | `120/minute` | 10–600 per minute | `settings.platform.manage` | Machine API calls per client, over all paths and refused calls included; a call without a valid token counts per address. |
 | `AGENT_CHANGE_REQUESTS_PER_HOUR` | int | `20` | 1–120 | `settings.platform.manage` | Change requests per API client per hour, next to the machine API's call limit (ADR 0023 step 2); the off switch stays RATE_LIMIT_ENABLED. |
 | `AGENT_CHANGE_REQUEST_RETENTION_DAYS` | int | `30` | 1–365 | `settings.platform.manage` | Days after expiry that a bot's change request is kept, matched or not; then it is deleted and its status no longer found (ADR 0023 step 2b). |
 | `ADMIN_SESSION_HOURS` | int | `8` | 1–8 | `settings.platform.manage` | Lifetime of an admin session. |

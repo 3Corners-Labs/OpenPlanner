@@ -345,7 +345,7 @@ Functions that can use much time, memory or disk, and what stops them.
 | Key rotation | `rekey` runs from the host CLI, one pass, idempotent | `app/cli.py`, `tests/test_cli_rekey.py` |
 | Log shipping | A bounded queue per destination (oldest line dropped when full), batches, backoff, a line longer than 65 536 bytes is not queued | `app/adapters/log_shipping.py`, `tests/adapters/test_log_shipping.py` |
 | Public bookings and reads | 10 bookings per hour and 60 reads per minute per address, 20 unknown links per hour | `docs/settings.md`, `app/domain/settings_registry.py` |
-| Machine API | 10 token requests and 120 calls per minute per client; a range of at most 62 days | `app/api/agent/routes.py`, `docs/settings.md` |
+| Machine API | 10 token requests and 120 calls per minute per client; a range of at most 62 days | `app/api/agent/auth.py`, `app/web/protection.py`, `app/api/agent/routes.py`, `docs/settings.md` |
 | Webhooks | Body up to 64 KB (streamed cap), 600 a minute by default, JSON only | `app/web/webhook_gate.py`, `tests/api/test_webhook_gate.py` |
 | Public form bodies | 64 KB on public paths, 1 MB elsewhere (the two configuration imports up to 512 MiB), slow-client timeouts at the proxy | `deploy/proxy/Caddyfile`, `scripts/check-proxy.sh` |
 | Security events | One event per kind and caller per window, at most `SECURITY_EVENT_MAX_SOURCES` windows | `app/domain/security_log.py`, `tests/domain/test_security_log.py` |

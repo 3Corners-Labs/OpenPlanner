@@ -15,7 +15,7 @@ from slowapi.errors import RateLimitExceeded
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse, Response
 
-from app.domain.api_clients import ApiAuthError
+from app.domain.api_clients import ApiAuthError, CallsExceeded
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.security_log import RATE_LIMITED, TOO_MANY_REQUESTS
 from app.web.security_events import report
@@ -137,6 +137,7 @@ def register_errors(app: FastAPI) -> None:
         RequestValidationError: invalid_input,
         HTTPException: http_error,
         RateLimitExceeded: rate_limited,
+        CallsExceeded: rate_limited,
     }
     for exc_type, handler in handlers.items():
         app.add_exception_handler(exc_type, handler)  # type: ignore[arg-type]

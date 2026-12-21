@@ -21,7 +21,7 @@ from app.domain.authorization import ApiScope
 from app.domain.change_request_service import ChangeRequestService
 from app.domain.change_requests import ChangeAction, ChangeRequest
 from app.domain.ports import Clock
-from app.web.protection import agent_call_limit, change_request_limit, limiter
+from app.web.protection import change_request_limit, limiter
 
 router = APIRouter(tags=["change requests"])
 
@@ -78,7 +78,6 @@ def _info(found: ChangeRequest, now: datetime) -> ChangeRequestInfo:
     summary="Ask to cancel or move an appointment",
 )
 @limiter.limit(change_request_limit, key_func=client_key)
-@limiter.limit(agent_call_limit, key_func=client_key)
 async def create(
     request: Request, slug: str, body: ChangeRequestBody, context: Ask
 ) -> JSONResponse:
@@ -114,7 +113,6 @@ async def create(
     },
     summary="Status of a change request",
 )
-@limiter.limit(agent_call_limit, key_func=client_key)
 async def status(request: Request, request_id: RequestId, context: Read) -> ChangeRequestInfo:
     """Return `pending`, `confirmed` or `expired`. Scope `bookings:request_change`.
 
