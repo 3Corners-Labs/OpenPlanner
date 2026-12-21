@@ -14,7 +14,13 @@ Het scherm heeft vier tabbladen onder de titel:
 - **Proxy**: de meegeleverde HTTPS-proxy, de bron van het certificaat, de rand die de proxy
   vertrouwt en de time-outs;
 - **Instellingen**: alle platforminstellingen per onderwerp, met bovenaan *Op deze pagina*, een
-  lijst met links naar elk onderwerp, en de proef van de inlogkoppeling;
+  lijst met links naar elk onderwerp, en de proef van de inlogkoppeling. De onderwerpen volgen de
+  volgorde waarin een installatie in gebruik wordt genomen: inloggen, mail, Webex, contactcenter,
+  updates, weergave en de standaardwaarden van de organisaties, daarna bedrijfsvoering,
+  bewaartermijnen, opslag, snelheidslimieten en sessies. Bent u begonnen met het instellen van de
+  reservemailserver of de Webex Service App van de installatie en ontbreekt er nog een waarde, dan
+  noemt het blok **Nog niet ingesteld** bovenaan dat en linkt naar het onderwerp. Het is alleen
+  een overzicht en blijft weg als er niets ontbreekt;
 - **Configuratiepakket** (alleen de superuser): exporteren en importeren.
 
 Een wijziging of een foutmelding verschijnt op het tabblad van het formulier dat u gebruikte.
@@ -264,8 +270,12 @@ gelden deze instellingen niet, en dat zegt het tabblad.
 
 ## Platforminstellingen
 
-Onder de systeemstatus staat elke instelling van het platform per onderwerp, met de huidige
-waarde en de bron:
+Onder de systeemstatus staat elke instelling van het platform per onderwerp, met de naam, de
+naam van de variabele en de huidige waarde. Onder **Technische gegevens** bij elke rij staan de
+bron en de grenzen die het portaal accepteert (bijvoorbeeld *1–30 per uur*). De gegevens zijn
+standaard dicht en werken zonder script. De vastzetting door de beheerder van de server, een
+waarde buiten de grenzen en een waarde die het portaal negeert blijven in beeld, omdat ze om een
+handeling vragen of uitleggen waarom een veld niet te wijzigen is. De bron is een van:
 
 - **Standaardwaarde**: de waarde waarmee de software wordt geleverd.
 - **Beheerportaal**: een waarde die in het portaal is ingesteld.

@@ -14,7 +14,7 @@ outside the rollup. It holds no personal data, so the masking processor has noth
 from dataclasses import fields
 from datetime import UTC
 
-from app.domain.usage import UsageFact, duration_bucket
+from app.domain.usage import FactKind, UsageFact, duration_bucket
 
 _CODES = (
     "booking_kind",
@@ -48,7 +48,7 @@ def fact_fields(fact: UsageFact) -> dict[str, object]:
         value = getattr(fact, name)
         if value is not None:
             out[name] = value
-    if fact.value_seconds is not None:
+    if fact.value_seconds is not None and fact.kind is not FactKind.SLOT_CLOSED:
         out["duration_bucket"] = duration_bucket(fact.value_seconds, signed=True)
     return out
 

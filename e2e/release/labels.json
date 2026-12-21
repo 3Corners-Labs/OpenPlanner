@@ -1,0 +1,20 @@
+{
+  "about": "The Dutch interface texts the release scenarios (ADR 0147) wait for or press that the verify-openplanner labels (.claude/skills/verify-openplanner/scripts/labels.json, read through its stack-client.mjs) do not have yet, by catalogue key (app/i18n/locales/nl.po). Same format as that file; tests/test_skill_labels.py checks both against the catalogue, so a renamed text fails CI on the pull request that renames it.",
+  "release": {
+    "statusConfirmed": { "key": "manage.status.confirmed", "text": "Bevestigd" },
+    "statusPending": { "key": "manage.status.pending_confirmation", "text": "Niet bevestigd" },
+    "statusCancelled": { "key": "manage.status.cancelled", "text": "Geannuleerd" },
+    "agendaPending": { "key": "admin.agenda.pending", "text": "Niet bevestigd, uiterlijk", "match": "prefix" },
+    "trialFromManage": { "key": "trial.from_manage", "text": "Uw verbinding vooraf uitproberen" },
+    "trialTitle": { "key": "trial.title", "text": "Proefgesprek" },
+    "trialOpen": { "key": "trial.page.open", "text": "Proefgesprek starten" },
+    "trialBack": { "key": "trial.page.back", "text": "Terug naar de proefgesprekpagina" },
+    "callBegin": { "key": "callpage.start.button", "text": "Camera en microfoon testen" },
+    "callCheck": { "key": "callpage.check.heading", "text": "Controleer beeld en geluid" },
+    "callReady": { "key": "callpage.say.ready", "text": "Uw camera en microfoon zijn klaar." },
+    "echoGroup": { "key": "callpage.echo.heading", "text": "Hoor uzelf" },
+    "echoStart": { "key": "callpage.echo.start", "text": "Opnemen en afspelen" },
+    "echoYes": { "key": "callpage.echo.yes", "text": "Ja, ik hoor mezelf" },
+    "echoHeard": { "key": "callpage.echo.heard", "text": "Goed: uw microfoon en uw luidsprekers werken." }
+  }
+}

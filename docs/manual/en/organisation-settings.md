@@ -5,7 +5,7 @@ An organisation can set its own time format, time zone and periods. Open the scr
 the settings of their own organisations; the superuser can change every organisation's.
 
 Without a value of its own, an organisation follows the platform value, which the superuser
-sets on **Advanced settings**. The **Source** column says which one applies:
+sets on **Advanced settings**. The source under **Technical details** at each row says which one applies:
 **Organisation** or the platform's (default, admin portal or environment).
 
 The settings are grouped by topic (display, staff, planner, confirmation and so on). *On this

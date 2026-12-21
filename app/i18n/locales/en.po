@@ -4552,12 +4552,6 @@ msgstr "From → to"
 msgid "admin.updates.none"
 msgstr "No updates requested yet."
 
-msgid "admin.updates.action.update"
-msgstr "Update"
-
-msgid "admin.updates.action.restore"
-msgstr "Restore"
-
 msgid "admin.updates.status.requested"
 msgstr "Requested"
 
@@ -9614,6 +9608,12 @@ msgstr "A flow that has never been active cannot be archived. A booking still re
 msgid "admin.form.error.configuration_pool_without_code"
 msgstr "A capacity pool has no code, so it cannot be addressed in a document. Archive it and add it again in the portal, which gives it a code."
 
+msgid "admin.form.error.plan_change_same"
+msgstr "The organisation already has this plan and term."
+
+msgid "admin.form.error.plan_change_does_not_fit"
+msgstr "The organisation has more services or staff members than this plan allows. Remove some first, or choose a larger plan."
+
 msgid "admin.settings.package.passphrase"
 msgstr "Passphrase"
 
@@ -10641,6 +10641,18 @@ msgstr "Failed"
 
 msgid "admin.integrations.failures_of"
 msgstr "{failures} of {requests}"
+
+msgid "booking.flow.label"
+msgstr "Which kind of appointment do you want?"
+
+msgid "booking.flow.choose_hint"
+msgstr "Choose the kind of appointment. You will then see the times that belong to it."
+
+msgid "booking.flow.show_times"
+msgstr "Show times"
+
+msgid "booking.flow.minutes"
+msgstr "{minutes} minutes"
 
 msgid "booking.routing.subject.label"
 msgstr "What is your appointment about?"
@@ -12609,6 +12621,9 @@ msgstr "Send notice of a released proposal"
 msgid "authz.api_scope.reports_read"
 msgstr "Read the hourly usage figures"
 
+msgid "authz.api_scope.readiness_read"
+msgstr "Read whether a group can take video appointments"
+
 msgid "settings.field.reporting_api_page_size.label"
 msgstr "Most cells in one page of the usage API"
 
@@ -12962,6 +12977,27 @@ msgstr "Former team members"
 
 msgid "reports.team.note"
 msgstr "A figure below {n} is hidden and written as < {n}, and the minutes go with the calls. There is no total row: removed team members are one row, so history keeps its totals and no individual remains."
+
+msgid "reports.team.utilisation.title"
+msgstr "Utilisation of the staffing"
+
+msgid "reports.team.utilisation.intro"
+msgstr "Hours of the scheduled calls that ended, over the agent hours on duty in the staffing plan of the slots that have closed. Above 100 % the calls ran longer than the staffed time. One figure for the organisation: it has no cut by person, group or hour."
+
+msgid "reports.team.utilisation.slots"
+msgstr "Closed slots with staffing"
+
+msgid "reports.team.utilisation.staffed"
+msgstr "Agent hours on duty"
+
+msgid "reports.team.utilisation.handled"
+msgstr "Hours in scheduled calls"
+
+msgid "reports.team.utilisation.percent"
+msgstr "Utilisation"
+
+msgid "reports.team.utilisation.hidden"
+msgstr "Hidden: fewer than {n} closed slots with staffing in this range."
 
 msgid "settings.field.agent_change_request_cooldown_minutes.label"
 msgstr "Quiet period after a change request (minutes)"
@@ -14108,6 +14144,39 @@ msgstr "This flow sends work to the own queue, but this service has no own queue
 
 msgid "admin.flows.reason.video_host_missing"
 msgstr "This flow is a video call, but this service has no Webex host, so no meeting can be made for its appointments. Enter the Webex host in the service's settings."
+
+msgid "admin.flows.call_legend"
+msgstr "The call"
+
+msgid "admin.flows.call_hint"
+msgstr "Only for a video call. Each choice starts as the service: the flow then follows the service's settings, also when they change later. An appointment keeps what the revision it was booked under says."
+
+msgid "admin.flows.as_service"
+msgstr "As the service ({value})"
+
+msgid "admin.flows.join_client_hint"
+msgstr "How the participant of this flow joins the call. 'In the organisation's own page' can be chosen afresh only when the service could choose it: the platform switch is on and the Service App check minted a guest."
+
+msgid "admin.flows.webex_option_hint"
+msgstr "Applies when the participant of this flow gets the organisation's own page. The participant is shown a way into Webex's web version next to our call page: never, only when the page cannot give the call, or always."
+
+msgid "admin.flows.task_kind_hint"
+msgstr "Which kind of task a request of this flow becomes in the contact center. A conversation needs the organisation's own page, chosen for this flow or for the service, because only that page shows the chat."
+
+msgid "admin.flows.summary.as_service"
+msgstr "As the service"
+
+msgid "admin.flows.error.conversation_without_call_page"
+msgstr "A conversation needs the organisation's own page: choose it as this flow's way into the call, or for the service, or choose a form."
+
+msgid "admin.flows.reason.conversation_without_call_page"
+msgstr "This flow makes a conversation in the contact center, but its participant does not get the organisation's own page, which is the only place that shows the chat. Choose the own page for the flow or the service, or a form."
+
+msgid "admin.flows.reason.task_kind_not_carried"
+msgstr "This flow's kind of task is one the service's contact center cannot take. Choose another kind, or as the service."
+
+msgid "admin.flows.reason.task_kind_not_set_up"
+msgstr "This flow's kind of task is not the one the service's contact center is set up for. Choose as the service, or change the service's kind of task."
 
 msgid "admin.flows.summary.none"
 msgstr "Not set"
@@ -16052,7 +16121,7 @@ msgid "admin.provisioning.apply_disabled"
 msgstr "This installation makes nothing in a contact center: the switch CONTACT_CENTER_PROVISIONING_WRITE is off. The page only compares; set up the contact center by hand."
 
 msgid "admin.provisioning.apply_lead"
-msgstr "Apply makes the {count} missing objects with the prefix {prefix}, in the order of this page. It changes and deletes nothing that exists. Entry points come later, with their flow. The prefix is fixed afterwards."
+msgstr "Apply makes the {count} missing objects with the prefix {prefix}, in the order of this page. It changes and deletes nothing that exists. The prefix is fixed afterwards."
 
 msgid "admin.provisioning.apply"
 msgstr "Apply"
@@ -16068,6 +16137,57 @@ msgstr "Refused"
 
 msgid "admin.provisioning.outcome.blocked"
 msgstr "Skipped"
+
+msgid "admin.provisioning.outcome.removed"
+msgstr "Removed"
+
+msgid "admin.provisioning.outcome.gone"
+msgstr "Already gone"
+
+msgid "admin.provisioning.outcome.kept"
+msgstr "Left in place: its name no longer carries the prefix"
+
+msgid "admin.provisioning.remove_result"
+msgstr "Outcome of Remove"
+
+msgid "admin.provisioning.remove_title"
+msgstr "Remove"
+
+msgid "admin.provisioning.remove_lead"
+msgstr "Remove deletes the {count} objects OpenPlanner made with the prefix {prefix}, the last one made first. A flow is exported first and then offered as a download. What someone else made, or what now has a name without the prefix, stays. Type the prefix to confirm."
+
+msgid "admin.provisioning.remove_confirm"
+msgstr "Prefix"
+
+msgid "admin.provisioning.remove"
+msgstr "Remove"
+
+msgid "admin.provisioning.remove_disabled"
+msgstr "This installation deletes nothing from a contact center: the switch CONTACT_CENTER_PROVISIONING_WRITE is off. Delete the objects by hand in Control Hub."
+
+msgid "admin.provisioning.remove_stop.disabled"
+msgstr "Nothing was removed: this installation writes into no contact center."
+
+msgid "admin.provisioning.remove_stop.nothing"
+msgstr "Nothing was removed: OpenPlanner made nothing for this organisation."
+
+msgid "admin.provisioning.remove_stop.not_confirmed"
+msgstr "Nothing was removed: the prefix typed is not this organisation's."
+
+msgid "admin.provisioning.remove_stop.not_ready"
+msgstr "Nothing was removed: the contact center could not be read whole, or OpenPlanner cannot sign in to it. Try again; if it says Unknown, give the Service App cjp:config_read."
+
+msgid "admin.provisioning.remove_stop.failed"
+msgstr "The contact center refused an object, or a flow could not be exported; the objects after it were not tried. What is not removed yet stays recorded. Resolve the reason and choose Remove again."
+
+msgid "admin.provisioning.exports"
+msgstr "Exported flows"
+
+msgid "admin.provisioning.exports_hint"
+msgstr "Save these files now: OpenPlanner does not keep the export. Flow Designer imports a flow again."
+
+msgid "admin.provisioning.export_download"
+msgstr "Download {name} (JSON)"
 
 msgid "admin.provisioning.stop.disabled"
 msgstr "Nothing was made: this installation makes nothing in a contact center."
@@ -16477,6 +16597,51 @@ msgstr "Certificate check"
 msgid "log.event.staff.suspended_inactive"
 msgstr "Staff suspended after a long absence"
 
+msgid "admin.settings.not_set.title"
+msgstr "Not set yet"
+
+msgid "admin.settings.not_set.lead"
+msgstr "Features you have started to set up that still lack a value. A view only; set the value under its topic."
+
+msgid "admin.settings.not_set.lacks"
+msgstr "Missing: {missing}"
+
+msgid "admin.settings.not_set.mail_fallback"
+msgstr "Fallback mail server"
+
+msgid "admin.settings.not_set.webex_service_app"
+msgstr "The installation's Webex Service App"
+
+msgid "admin.settings.details"
+msgstr "Technical details"
+
+msgid "admin.settings.state"
+msgstr "Status"
+
+msgid "admin.settings.bounds"
+msgstr "Bounds"
+
+msgid "admin.settings.bounds.none"
+msgstr "None"
+
+msgid "admin.settings.bounds.https_only"
+msgstr "https only"
+
+msgid "admin.settings.bounds.optional"
+msgstr "empty or {bounds}"
+
+msgid "admin.settings.bounds.per_second"
+msgstr "per second"
+
+msgid "admin.settings.bounds.per_minute"
+msgstr "per minute"
+
+msgid "admin.settings.bounds.per_hour"
+msgstr "per hour"
+
+msgid "admin.settings.bounds.per_day"
+msgstr "per day"
+
 msgid "callpage.instruction.heading"
 msgstr "Watch first: how the test call works"
 
@@ -16566,3 +16731,18 @@ msgstr "The SMS service for messages to participants."
 
 msgid "admin.org_integrations.view.alerts_lead"
 msgstr "The Webex bot that sends alerts to the team."
+
+msgid "live.pause"
+msgstr "Pause updates"
+
+msgid "live.resume"
+msgstr "Resume updates"
+
+msgid "live.paused"
+msgstr "Updates are paused. What you see may be out of date."
+
+msgid "live.stale"
+msgstr "This page could not be updated for a while. What you see may be out of date."
+
+msgid "live.stale.announce"
+msgstr "This page could not be updated. What you see may be out of date."

@@ -90,9 +90,14 @@ subresource integrity (entry below).
 - **Used by:** the participant's waiting page, the own queue, a claimed booking, the agenda day view,
   the overview alerts, the wallboard (ADR 0117 step 13), the open update request's steps on the updates
   page (ADR 0048, ADR 0072 step 2: every 5 s, fixed, `PROGRESS_POLL_SECONDS`).
-- **Open (ADR 0118 step 3):** the stale marker, the pause control and announce-on-change are built for the
-  wallboard only (they act on regions that opt in); the other pages adopt them, and the tests of the
-  mechanism itself, in that step.
+- **Rules of ADR 0118 point 4 (step 3):** every region counts failed requests (three in a row, or its
+  `data-stale-after`) and then shows the old-data sentence, sets `aria-busy="true"` on the fragment while
+  a request is out, and has the pause button, which is shown only while the region still asks (a fragment
+  without a poll address, or a refused or ended session, hides it). A region gets the button and the two
+  sentences from the macro `live_controls()` in `app/web/templates/_live.html`, which each
+  `data-live` element must call (`tests/web/test_live_regions.py`); the wallboard keeps its own, with
+  a time (its sentences are as of a clock time, and its full-screen sizes are its own, so it keeps its
+  own button and two banners, styled in `admin.css`). The rules themselves are tested in `e2e/tests/live-region.spec.ts`, on a page of the test's own.
 
 ### `calendar.js`
 

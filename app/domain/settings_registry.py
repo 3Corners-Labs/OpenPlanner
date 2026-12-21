@@ -12,6 +12,7 @@ reported as outside the portal bounds (decided by the product owner on 2026-10-2
 """
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -88,9 +89,6 @@ class Topic(StrEnum):
     CONTACT_CENTER = "contact_center"
 
 
-PLATFORM_VIEW = Permission.SETTINGS_PLATFORM_VIEW
-"""Permission to see *System status* and *Advanced settings* (superuser, auditor; §5)."""
-
 PLATFORM_MANAGE = Permission.SETTINGS_PLATFORM_MANAGE
 """Permission to change a class C setting (superuser only)."""
 
@@ -99,12 +97,6 @@ LOGIN_MANAGE = Permission.SETTINGS_LOGIN_MANAGE
 
 ORGANISATION_MANAGE = Permission.SETTINGS_ORGANISATION_MANAGE
 """Permission to change a class D setting (org admin for their own organisation, superuser)."""
-
-ADVANCED_SETTINGS_TOPIC = "advanced-settings"
-"""Manual topic (ADR 0033) of the *Advanced settings* screen."""
-
-ORGANISATION_SETTINGS_TOPIC = "organisation-settings"
-"""Manual topic of the organisation settings screen."""
 
 CLOCK_STYLES = ("24h", "12h", "locale")
 """Values of ``TIME_FORMAT``; a test checks them against ``app.i18n.dates.ClockStyle``."""
@@ -128,7 +120,11 @@ TRACE_LEVEL = "TRACE"
 TRACE_LEVEL_MAX_HOURS = "trace_level_max_hours"
 """Key of that cap."""
 
+RATE_PERIODS = ("second", "minute", "hour", "day")
+"""The periods a rate may be counted in."""
+
 _RATE = re.compile(r"^\s*(\d+)\s*(?:/|per)\s*(second|minute|hour|day)s?\s*$")
+"""A rate; the pattern stays a literal (a test checks its periods against ``RATE_PERIODS``)."""
 
 
 @dataclass(frozen=True)
@@ -212,13 +208,6 @@ class SettingSpec:
         """The i18n key of the hint under the field."""
         return f"settings.field.{self.key}.hint"
 
-    @property
-    def manual_topic(self) -> str | None:
-        """The manual topic behind the field's (i), for settings shown in the portal."""
-        if self.class_ is SettingClass.ORGANISATION:
-            return ORGANISATION_SETTINGS_TOPIC
-        return ADVANCED_SETTINGS_TOPIC if self.in_portal else None
-
 
 def parse_rate(value: str) -> tuple[int, str] | None:
     """Return the count and period of a rate such as ``10/hour``; ``None`` if malformed."""
@@ -256,19 +245,49 @@ def _rate_within(spec: SettingSpec, value: str) -> bool:
     return low <= parsed[0] <= high
 
 
-def bounds_text(spec: SettingSpec) -> str:
-    """Describe the portal bounds in one phrase for the docs and the CLI (``""``: none)."""
+@dataclass(frozen=True)
+class BoundsWords:
+    """The words of ``bounds_text``: English for the docs and the CLI, a locale's for the portal.
+
+    Attributes:
+        https_only: The bound of an address that must use ``https``.
+        optional: Turns a bound into "empty or that bound".
+        periods: The unit of a rate, one word for each of ``RATE_PERIODS`` in that order
+            (``per second`` to ``per day``); a tuple, so the words are hashable.
+    """
+
+    https_only: str = "https only"
+    optional: Callable[[str], str] = lambda bounds: f"empty or {bounds}"  # noqa: E731
+    periods: tuple[str, ...] = tuple(f"per {p}" for p in RATE_PERIODS)
+
+    def period(self, name: str) -> str:
+        """Return the words of the rate period ``name`` (one of ``RATE_PERIODS``)."""
+        return self.periods[RATE_PERIODS.index(name)]
+
+
+ENGLISH = BoundsWords()
+"""The words of the docs and the CLI."""
+
+
+def bounds_text(spec: SettingSpec, words: BoundsWords = ENGLISH) -> str:
+    """Describe the portal bounds in one phrase (``""``: none), in the words given."""
     if spec.choices:
         return ", ".join(spec.choices)
     if spec.kind is Kind.URL and spec.https_only:
-        return "https only"
+        return words.https_only
     if spec.minimum is None and spec.maximum is None:
         return ""
-    period = parse_rate(str(spec.default)) if spec.kind is Kind.RATE else None
     low, high = _number(spec.minimum), _number(spec.maximum)
-    text = f"{low}–{high}" if spec.maximum is not None else f"≥ {low}"
-    text += f" per {period[1]}" if period else ""
-    return f"empty or {text}" if spec.optional else text
+    if spec.minimum is None:
+        text = f"≤ {high}"
+    elif spec.maximum is None:
+        text = f"≥ {low}"
+    else:
+        text = f"{low}–{high}"
+    period = parse_rate(str(spec.default)) if spec.kind is Kind.RATE else None
+    if period:
+        text += f" {words.period(period[1])}"
+    return words.optional(text) if spec.optional else text
 
 
 def _number(value: float | None) -> str:
@@ -516,9 +535,10 @@ REGISTRY: tuple[SettingSpec, ...] = (
         False,
         _B,
         T.SWITCHES,
-        "Whether this installation may create objects in an organisation's contact center at all "
-        "(ADR 0132 step 2, Apply). Off: the portal only plans. B: a host decides whether its "
-        "OpenPlanner writes into other systems; off is the safe side.",
+        "Whether this installation may create and delete objects in an organisation's contact "
+        "center at all (ADR 0132 step 2 Apply, step 4 Remove of what it made). Off: the portal "
+        "only plans. B: a host decides whether its OpenPlanner writes into other systems; off is "
+        "the safe side.",
     ),
     S(
         "organisation_idps_enabled",

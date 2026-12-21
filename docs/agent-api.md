@@ -22,7 +22,7 @@ it (**API-koppelingen → Documentatie publiceren**).
 |---|---|
 | Name | The bot's name in Webex, for your own overview |
 | Organisation | The one organisation the bot works for (cannot change later) |
-| Scopes | `availability:read` (read groups and free times); `reports:read` (the hourly usage figures of the client's groups, [reporting-api.md](reporting-api.md)); `configuration:transfer` (export, plan and apply the configuration document of the whole installation, section 6) |
+| Scopes | `availability:read` (read groups and free times); `reports:read` (the hourly usage figures of the client's groups, [reporting-api.md](reporting-api.md)); `readiness:read` (whether a team can take video appointments, section 4a); `configuration:transfer` (export, plan and apply the configuration document of the whole installation, section 6) |
 | Teams | Leave empty for every team of the organisation, or tick only the teams the bot serves |
 | Allowed networks | Optional: the egress IP ranges of your WxCC region, one per line (CIDR); an IPv4 address that arrives written as IPv6 (`::ffff:203.0.113.7`) counts as that IPv4 address, and as written it still matches an IPv6 range that lists it (`::ffff:0:0/96`, `::/0`) |
 | Secret lifetime | 90, 180 or 365 days; rotate before it ends |
@@ -80,6 +80,44 @@ Authorization: Bearer opa_…
 
 `GET /api/agent/v1/me` tells the bot which organisation, teams and scopes its token has; use it
 to check a new configuration.
+
+## 4a. Whether a team can take video appointments
+
+Scope `readiness:read`, on the teams the client may reach. For a monitor, a release step or a
+person who wants to know in one call whether the Webex chain of a team holds, without opening
+the portal. It checks nothing itself: it reads the team's latest connection check (*Check the
+connection*, ADR 0065) and the live state of the worker (ADR 0068).
+
+```http
+GET /api/agent/v1/groups/klantenservice/readiness
+Authorization: Bearer opa_…
+```
+
+```json
+{
+  "group": "klantenservice",
+  "verdict": "not_ready",
+  "reasons": [
+    {"code": "no_provider", "area": "platform", "status": "fail"},
+    {"code": "check_never_run", "area": "platform", "status": "warn"}
+  ],
+  "checked_at": null,
+  "check_age_minutes": null
+}
+```
+
+| `verdict` | Meaning |
+|---|---|
+| `ready` | Nothing blocks a video appointment (warnings may be listed) |
+| `not_ready` | A link of the video chain failed; `reasons` names it, failures first. A fault of the contact-center routing or its webhooks does not count: it stops a task, not a video appointment |
+| `unverified` | Nothing failed, but the team was never checked: the worker makes the first check |
+| `not_applicable` | The team has no Webex host and takes no video appointments |
+
+The reasons are codes: `no_provider` (no Webex connection of the organisation and no Service App
+of the installation), `check_never_run`, the codes of the connection check
+(`webex.host.not_found`, …) and of the worker (`worker.stale`, `worker.failed_jobs`, …). The
+answer holds no host address, queue name, secret or personal data. `check_age_minutes` lets a
+caller apply its own freshness limit.
 
 ## 5. Errors
 

@@ -4,7 +4,9 @@ A ``content-disposition`` filename is lower-case letters, digits, dots and hyphe
 quote, path separator, control character or non-ASCII letter can end up in a header. The five
 places that set the header are pinned, so a new download has to be added here. The header names
 the file, so no link carries the HTML ``download`` attribute: with it the browser saves whatever
-comes back as that file, a login page after the session ended or a refusal included.
+comes back as that file, a login page after the session ended or a refusal included. A link
+whose ``href`` is a ``data:`` address is the one exception: its document is in the page itself,
+nothing comes back from the server, and a ``data:`` address has no header to name the file.
 """
 
 import re
@@ -19,6 +21,7 @@ from tests.support.admin_site import SAME_ORIGIN, SUPER, Site
 from tests.support.downloads import DOWNLOAD_MODULES
 
 SAFE_FILENAME = re.compile(r"^[a-z0-9.-]+$")
+DOWNLOAD_LINK = re.compile(r'<a\b(?![^>]*\shref="data:)[^>]*\sdownload\b')  # not a data: link
 APP = Path(__file__).resolve().parents[2] / "app"
 EXPORTED = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -43,7 +46,7 @@ def test_no_link_carries_the_download_attribute() -> None:
     marked = [
         str(path.relative_to(APP))
         for path in APP.rglob("*.html")
-        if re.search(r"<a\b[^>]*\sdownload\b", path.read_text(encoding="utf-8"))
+        if DOWNLOAD_LINK.search(path.read_text(encoding="utf-8"))
     ]
 
     assert marked == []  # ``content-disposition`` names the file; see the module docstring

@@ -1,4 +1,5 @@
 {% extends "admin/layout.html" %}
+{% from "_live.html" import live_controls with context %}
 {% block title %}{{ _("admin.tab.agenda") }} · {{ summary.group.name }} – {{ _("admin.title") }}{% endblock %}
 {% block content %}
 {% include "admin/_group_header.html" %}
@@ -17,6 +18,7 @@
     </nav>
   </div>
   <div data-live data-heading="agenda-heading">
+    {{ live_controls() }}
     <p class="visually-hidden" aria-live="polite" data-live-announce>{{ announcement }}</p>
     {% include "admin/_agenda_table.html" %}
   </div>

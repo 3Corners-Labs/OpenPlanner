@@ -36,4 +36,18 @@
   {% endif %}
   <p class="muted">{{ _("reports.team.note", n=report.threshold) }}</p>
 </section>
+{% if report.utilisation %}
+<section class="card" aria-labelledby="utilisation-heading">
+  <h2 id="utilisation-heading">{{ _("reports.team.utilisation.title") }}</h2>
+  <p class="muted">{{ _("reports.team.utilisation.intro") }}</p>
+  <dl class="facts">
+    <div><dt>{{ _("reports.team.utilisation.percent") }}</dt><dd>{{ report.utilisation.percent }} %</dd></div>
+    <div><dt>{{ _("reports.team.utilisation.handled") }}</dt><dd>{{ report.utilisation.handled_hours }}</dd></div>
+    <div><dt>{{ _("reports.team.utilisation.staffed") }}</dt><dd>{{ report.utilisation.staffed_hours }}</dd></div>
+    <div><dt>{{ _("reports.team.utilisation.slots") }}</dt><dd>{{ report.utilisation.slots }}</dd></div>
+  </dl>
+</section>
+{% else %}
+<p class="muted">{{ _("reports.team.utilisation.hidden", n=report.threshold) }}</p>
+{% endif %}
 {% endblock %}

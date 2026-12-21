@@ -18,8 +18,8 @@ from datetime import datetime
 
 from app.domain.authorization import Scope
 from app.domain.booking import Booking
-from app.domain.booking_video import flow_has_video
-from app.domain.call_client import UsesCallPage
+from app.domain.booking_video import booking_revision, flow_has_video, video_by_flow
+from app.domain.call_client import UsesCallPage, never_call_page
 from app.domain.calls import (
     ContactCenterTask,
     EventKind,
@@ -48,7 +48,7 @@ from app.domain.ports import (
     VideoProvider,
 )
 from app.domain.scheduling import Group
-from app.domain.service_flows import interaction_of, requirement_of
+from app.domain.service_flows import FlowRevision, interaction_of, requirement_of
 from app.domain.skills import mapped_skill_codes
 from app.domain.video_choice import VideoChoice, joins
 
@@ -126,7 +126,7 @@ class CallService:
         self._start_label = start_label
         self._fallback = fallback
         self._opening = opening
-        self._uses_page = uses_page or (lambda group: False)
+        self._uses_page = uses_page or never_call_page
         self._guest_keys = guest_keys
 
     @property
@@ -156,6 +156,14 @@ class CallService:
             jobs=jobs,
         )
 
+    async def can_make_meetings(self, group: Group) -> bool:
+        """Return whether a new meeting could be made for ``group``'s organisation now.
+
+        True with the organisation's own complete Webex connection or the installation's Service
+        App (``VideoChoice.for_new``), the question a new booking asks (ADR 0139 point 5).
+        """
+        return await self._video.for_new(group.organisation_id) is not None
+
     async def flow_has_video(self, booking: Booking) -> bool:
         """Return whether ``booking`` is a video call by its flow (ADR 0121 row 36)."""
         async with self._uow.read() as tx:
@@ -169,12 +177,14 @@ class CallService:
         """
         if not group.video_enabled or booking.meeting is not None:
             return booking
-        if not await self.flow_has_video(booking):
+        async with self._uow.read() as tx:
+            flow = await booking_revision(tx, booking)
+        if not video_by_flow(booking, flow):
             return booking
         chosen = await self._video.for_booking(booking, group.organisation_id)
         if chosen is None:
             return booking
-        request = meeting_request(booking, group, call_page=self._uses_page(group))
+        request = meeting_request(booking, group, call_page=self._uses_page(group, flow))
         booking_id = _id(booking)
         try:
             meeting = await chosen.provider.create_meeting(request)
@@ -274,7 +284,7 @@ class CallService:
             DomainError: ``integration_not_ready`` (``skill_codes``, ``interaction_kind``,
                 ``task_kind``, ``opening_message``, ...).
         """
-        interaction, skills = await self._flow_terms(booking, group)
+        flow, interaction, skills = await self._flow_terms(booking, group)
         if interaction is InteractionKind.VIDEO and booking.meeting is None:
             raise IntegrationError("meeting_missing", retryable=True)
         task = contact_center_task(
@@ -283,7 +293,8 @@ class CallService:
             start_label=self._start_label(booking, group),
             skills=skills,
             interaction=interaction,
-            uses_call_page=self._uses_page(group),
+            uses_call_page=self._uses_page(group, flow),
+            flow_task_kind=flow.task_kind if flow is not None else None,
         )
         if task.task_kind is not TaskKind.CONVERSATION:
             return task
@@ -307,13 +318,15 @@ class CallService:
 
     async def _flow_terms(
         self, booking: Booking, group: Group
-    ) -> tuple[InteractionKind, tuple[str, ...]]:
-        """Return the interaction kind of ``booking`` and the codes of the skills it requires.
+    ) -> tuple[FlowRevision | None, InteractionKind, tuple[str, ...]]:
+        """Return the flow revision of ``booking``, its interaction kind and its skills' codes.
 
-        Both come from the flow revision recorded on the booking, read once: its interaction
-        kind (ADR 0121 step 6) and the contact-center codes of its required skills (step 4b). A
-        booking without a flow is a video booking that requires nothing, and a flow without
-        skills (every legacy flow) reads no skill.
+        All come from the flow revision recorded on the booking, read once: the revision itself
+        (its own client and task kind, ADR 0123 step 12, so a request keeps the kind of the
+        revision it was made under), its interaction kind (ADR 0121 step 6) and the
+        contact-center codes of its required skills (step 4b). A booking without a flow is a
+        video booking that requires nothing, and a flow without skills (every legacy flow)
+        reads no skill.
 
         Raises:
             DomainError: ``integration_not_ready`` (``skill_codes``) for a required skill
@@ -321,18 +334,18 @@ class CallService:
                 for a recorded flow whose revision is gone or names no interaction kind.
         """
         if booking.flow is None:
-            return interaction_of(None, recorded=False), ()
+            return None, interaction_of(None, recorded=False), ()
         async with self._uow.read() as tx:
-            revision = await tx.flow_revision(booking.flow.flow_id, booking.flow.revision)
+            revision = await booking_revision(tx, booking)
             interaction = interaction_of(revision, recorded=True)
             subject = booking.routing.subject if booking.routing else None
             required = requirement_of(revision, subject)
             if not required:
-                return interaction, ()
+                return revision, interaction, ()
             summary = await tx.get_group_summary(group.slug)
             scope = Scope(organisations=frozenset({summary.organisation_slug} if summary else ()))
             skills = {i: s for i in required if (s := await tx.get_skill(scope, i)) is not None}
-        return interaction, mapped_skill_codes(required, skills)
+        return revision, interaction, mapped_skill_codes(required, skills)
 
     async def diverts(self, booking: Booking, group: Group) -> bool:
         """Put a booking due for dispatch in the own queue while its group is in fallback."""

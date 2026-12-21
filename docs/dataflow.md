@@ -32,6 +32,28 @@ refuses `shared` until every build step of ADR 0138 has landed (`tenancy_shared_
 the column *Legal basis owner* of the tables below then reads "the tenant" for every
 organisation of the installation.
 
+## Billing provider (ADR 0146)
+
+Only an installation in shared mode has a billing provider (Stripe first). The buyer of a
+subscription (the tenant's billing contact, its address and VAT number, the payment method) is
+the operator's own customer data: it is typed at the provider's hosted checkout and kept there,
+never in OpenPlanner. An Enterprise installation, and a SaaS tenant on contract, have none of the
+flows below: the operator's accounting invoices them from the usage statement.
+
+```
+OpenPlanner ──HTTPS, restricted key──> provider: opaque tenant reference, price reference, return addresses (checkout); customer reference (portal); subscription reference (read, change, cancel); a monthly count of text messages (meter)
+provider ──HTTPS POST, signed──> /webhooks/billing/{provider}: event type and the reference it names; OpenPlanner then reads the subscription
+buyer ──browser──> the provider's checkout, customer portal and invoices; OpenPlanner only redirects there
+```
+
+| Data item | Where | Who writes it | Retention | Personal data |
+|---|---|---|---|---|
+| Per tenant: the provider, its customer and subscription references, plan code, term, billing mode, normalised state, unpaid since, end of the period, ends at the period's end, last successful sync (step 3) | `billing_accounts` | the worker, from what it fetched from the provider; the superuser for the billing mode | until the organisation is erased (ADR 0138 point 20, same transaction) | no; the references find the billing contact again at the provider, so they go with the organisation |
+| The plan table: code, name (nl, en), the six quotas, the price references (step 2) | `plans` | the superuser (`plans.manage`) | until removed; a plan with tenants is closed for new orders, not deleted | no; amounts live only at the provider |
+| A pending order: organisation name, plan, term, the answers to ADR 0138's criteria, the first administrator's address, the hash of the confirmation token, the checkout reference (step 6) | its own table, on the list of `app/domain/privacy.py` | the order page | deleted at completion or `billing_order_pending_hours` after its last step | staff data, masked in logs |
+| The buyer's name, address, VAT number, payment method, invoices | the provider | the buyer at the provider | the provider's retention and the operator's fiscal retention | yes, the operator's customer data; the provider is on the operator's list of sub-processors |
+| Usage counts per organisation and month: services and staff seats (fact `tenant.size`), bookings, call minutes, tasks, e-mails and text messages (ADR 0117) (step 7) | the usage store | the worker | as ADR 0117 | no |
+
 ## Outgoing email (WP3, ADR 0022)
 
 ```
@@ -48,6 +70,11 @@ worker ──SMTP──> mail provider of the organisation (admin portal; else S
 
 Jobs carry booking IDs only. Messages and calendar attachments contain no phone number and
 no full name. In development Mailpit (`--profile dev`) catches all mail locally.
+On the test cluster a Mailpit (ClusterIP, no ingress, at most 500 messages and a week) catches
+the mail of the organisation `regressie` only, whose channel points at it, for the release
+scenarios of ADR 0147; its participants are made up (`regressie.<run>@example.org`). Only the
+OpenPlanner pods may send to it and only a scenario run may read it; the run keeps notes of
+subjects and links with tokens blanked, never a message body (`docs/release-scenarios.md`).
 
 ## SMS reminders (ADR 0022, 0028)
 
@@ -290,6 +317,7 @@ worker ──HTTPS──> WxCC Task Messages v2: booking reference, kind=cancell
 operator CLI <──HTTPS── WxCC configuration (wxcc-config-check): channel, asset, entry point, queue names and ids, schema keys, flow export; nothing stored, no personal data
 web <──HTTPS── WxCC configuration (ADR 0132 page Inrichting, the organisation's own Service App): names, channel types, business addresses and ids of skills, profiles, sites, teams, queues, channels, assets, entry points; the names and ids of the flows, and the description of a flow named like OpenPlanner's (step 3); no users, nothing stored, no personal data
 web ──HTTPS──> WxCC configuration (ADR 0132 step 2 Apply, the organisation's own Service App, only with CONTACT_CENTER_PROVISIONING_WRITE on): creates skills, a multimedia profile, a site, teams, queues, channels, assets, OpenPlanner's flow per task kind (imported and published: routing values, queue and channel names and ids, a fixed layout) and entry points, named with the organisation's prefix; a conversation's asset carries the organisation's message address and its secret (never logged, never shown); no personal data → contact_center_objects (kind, name, platform id per object made), contact_center_provisioning (the prefix)
+web ──HTTPS──> WxCC configuration (ADR 0132 step 4 Remove, the organisation's own Service App, same switch, after the prefix is typed): exports each recorded flow, then DELETE per recorded object by its platform id, the last made first; no body, no personal data; the exported flow document goes to the administrator's browser in the answer (a download) and is not stored → contact_center_objects (the row dropped per object deleted or found gone)
 operator CLI <──HTTPS── Webex webhooks (ownedBy=org), WxCC subscriptions (webhooks-list/-reset): ids, events, hostEmail filters, status, secret set or not, target without query → integration_reports
 operator CLI ──DELETE──> Webex webhooks, WxCC subscriptions (webhooks-reset --yes): ids of stale registrations only
 web ──HTTPS──> an organisation's own WxCC (ADR 0032 CC-4d, on saving its connection or a new secret): list subscriptions, delete those at its own address, create one with its address and secret; no personal data
@@ -335,6 +363,7 @@ web ──HTTPS──> WxCC Task Messages v2 (mediaType customMessaging), for ea
 | Data item | Where | Source | Retention | Leaves the system |
 |---|---|---|---|---|
 | The routing's task kind | `group_contact_center.task_kind` | the group's settings | until changed; no personal data | no |
+| A video flow's own task kind, client and option (ADR 0123 step 12) | `flow_revisions.task_kind`, `.join_client`, `.embedded_call_webex_option` (empty: as the service) | the flow editor or a configuration document | with the revision; no personal data | no |
 | The kind a task was created with | `bookings.contact_center_task_kind` | the dispatch | with the booking row; a kind is no personal data and is not purged | no |
 | The first message | not stored: composed at dispatch from the catalogue and the allowed fields | the booking | not kept by OpenPlanner | to WxCC, as the conversation's first text (no other field of the booking: no surname, address, phone number, form answer or note) |
 | A participant's later message (step 7c) | `call_messages.message_text`, stored when the page sends it (`POST /b/m/{ref}/call/chat`), before it is handed to WxCC | the participant | with the booking's purge (see the chat below) | to WxCC as the text of an appended message |
@@ -366,7 +395,8 @@ web  ──verified, matched to the booking by the task id──> call_messages 
 For a participant who joins in the organisation's own call page, our server asks the video
 platform for a guest token on the click that joins. Nothing is sent before the click, and the
 endpoint exists only while the platform switch `embedded_call_enabled` is on and only for a
-booking of a service that chose the page (`join_client = embedded`, step 6a). For every other
+booking of a service that chose the page (`join_client = embedded`, step 6a), or made under a
+video flow revision that chose it itself (step 12). For every other
 service the participant's way to the video platform is the redirect `/join/go` of ADR 0075, and
 for an embedded service that redirect stays closed (it leads back to the call page) unless the
 service's `embedded_call_webex_option` is `on_failure` or `always` (its own value, else the
@@ -881,7 +911,7 @@ with data held elsewhere. The row itself is deleted `booking_row_retention_days`
 | release bundle `openplanner-bundle-X.Y.Z.tar` (ADR 0116 point 11, a file, not a table) | none: the images, SBOMs, chart, release notes, the release index and signed checksums of one release; built from the repository by the release job | the operator removes the file; the host removes its unpacked copy after loading | not applicable | not part of a backup; the loaded images are the installation's own |
 | backup copies by model (ADR 0116 point 13; a file, not a table) | all personal data of the database, as a whole | the updater's copy 24 hours in the data volume; a private installation's own copy and a hosted installation's nightly copy no longer than the longest hold of personal data plus 24 hours (the closure maximum, ADR 0102) | the owner of the regime: the customer (private), we (hosted); the hosting contract names them | **a restore from an older copy brings back deleted personal data**: `purge-overdue` before the application is open (runbook, *Restoring a copy by hand*), `move.db` of *Move an installation* deleted on both hosts |
 | `usage_rollup_state`, `usage_backfill` | none: the watermark of the rollup, the time of its last run, the backfill cutoff; one booking id per booking already backfilled | `usage_backfill` with the booking row (cascade); the state row for good | cascade with the booking (`usage_backfill`) | as the live system |
-| `usage_hour`, `usage_staff_hour` | none: counts and sums per hour, group, metric and cut; `usage_staff_hour` holds a team member's row id (`staff_id`) and exists for the team view, which is off by default (ADR 0117 point 9) | `reporting_retention_months` (class C, default 25, 13 to 60) | the worker's rollup run; a removed team member's rows, and the facts of theirs still waiting for the rollup, fold into one *former team members* row in the transaction that removes the person; facts about a team member (`usage_events.staff_id`) are written only while the organisation has `reporting_staff_view_enabled` on (class D, default off), and only for calls an agent claimed from the own queue | as the live system |
+| `usage_hour`, `usage_staff_hour` | none: counts and sums per hour, group, metric and cut (metric S2, the team's utilisation, is two such cells, agent-seconds on duty and seconds of scheduled calls, with no person in them); `usage_staff_hour` holds a team member's row id (`staff_id`) and exists for the team view, which is off by default (ADR 0117 point 9) | `reporting_retention_months` (class C, default 25, 13 to 60) | the worker's rollup run; a removed team member's rows, and the facts of theirs still waiting for the rollup, fold into one *former team members* row in the transaction that removes the person; facts about a team member (`usage_events.staff_id`) are written only while the organisation has `reporting_staff_view_enabled` on (class D, default off), and only for calls an agent claimed from the own queue | as the live system |
 | `wallboard_links` | none about a participant: the screen's name, the hashes of the token and of the screen's session secret (never the secrets), the ACL and the pinned range of the screen's address (staff equipment: an IPv4 `/32` or an IPv6 `/64`), the subject of the admin who made it, moments | until the link is deleted with its group or organisation; an expired or revoked link stays on the list for the admin to see (ADR 0117 point 20, step 14) | the organisation admin makes and revokes it; the screen's requests only read, and write *last used* at most every ten minutes; the pinned range is shown to the organisation admin on the list and is in no log line and no audit event | as the live system |
 | `report_subscriptions` | none: organisation, group, period, weekday, day of the month, and the row ids of staff members (a person is named by their staff record, never by address) and who made it | until an administrator deletes it; it goes with its organisation or group; a removed staff record stays in the list as a name that no longer resolves and is skipped | the administrator, or the cascade | as the live system |
 | `report_digest_runs` | none: subscription id, due date, status and counts | with the subscription (cascade) | the cascade | as the live system |

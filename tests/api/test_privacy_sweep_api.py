@@ -10,9 +10,12 @@ The routes are discovered from the mounted application: a route that addresses a
 any route missing from ``SWEPT``, fails the registry test until it is added here.
 """
 
+from dataclasses import replace
+
 import pytest
 from fastapi.routing import APIRoute
 
+from app.adapters.db.uow import SqlUnitOfWork
 from app.config import Settings
 from app.domain.change_request_service import ChangeRequestService
 from app.domain.services import BookingService, ContactInput
@@ -29,6 +32,7 @@ SWEPT = frozenset(
         "GET /me",
         "GET /groups",
         "GET /groups/{slug}/availability",
+        "GET /groups/{slug}/readiness",
         "GET /reports/usage",
         "GET /configuration",
         "POST /configuration/plan",
@@ -77,9 +81,11 @@ def test_every_route_of_the_agent_api_is_swept_and_only_one_addresses_a_group(ag
     assert keys == SWEPT, "a new agent API route: sweep it in this file"
     # The usage API has a `group` query that only narrows within the grant (tested in
     # test_agent_api_usage.py: a foreign group is group_not_found). A change request names its
-    # group in the path, checked by the same RequireScope as the availability.
+    # group in the path, checked by the same RequireScope as the availability; so is the
+    # readiness of a group (ADR 0139).
     assert set(scoped_routes(routes)) == {
         "GET /groups/{slug}/availability",
+        "GET /groups/{slug}/readiness",
         "GET /reports/usage",
         "POST /groups/{slug}/change-requests",
     }
@@ -144,6 +150,26 @@ async def test_the_usage_answers_hold_no_marker_in_any_format(booked: Agent, fmt
 
     assert response.status_code == 200, response.text
     assert _markers_in(response.text) == set(), "personal data in a usage answer"
+
+
+async def test_a_readiness_answer_holds_no_marker_and_not_another_tenant(booked: Agent) -> None:
+    uow = SqlUnitOfWork(booked.app.state.engine)
+    async with uow.locked() as tx:  # a group with a host has a chain, so there is something to say
+        demo = await tx.get_group("demo")
+        assert demo is not None
+        await tx.save_group(replace(demo, video_host_email="host@example.org"))
+    issued = await booked.register(scopes=["readiness:read"])
+    headers = await booked.bearer(issued)
+
+    own = await booked.client.get(f"{BASE}/groups/demo/readiness", headers=headers)
+    theirs = await booked.client.get(f"{BASE}/groups/{OTHER}/readiness", headers=headers)
+
+    assert own.status_code == 200, own.text
+    assert own.json()["reasons"], "no reason: the sweep would prove nothing"
+    assert (theirs.status_code, theirs.json()) == (403, {"error": "insufficient_scope"})
+    for response in (own, theirs):
+        assert _markers_in(response.text) == set(), "personal data in a readiness answer"
+    assert OTHER not in own.text, "the other tenant in an answer"
 
 
 async def test_a_change_request_answer_holds_no_marker_matched_or_not(

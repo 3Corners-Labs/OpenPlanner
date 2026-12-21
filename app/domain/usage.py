@@ -182,7 +182,8 @@ class UsageFact:
         outcome: How a booking ended.
         actor_class: Who caused the change, as a class.
         reason_code: A code from a closed list; ``move`` marks a booking created by a move.
-        value_seconds: A duration in seconds; signed for a host that was early (Q3).
+        value_seconds: A duration in seconds; signed for a host that was early (Q3); on a
+            ``slot.closed`` the agent-seconds on duty in the slot (agents times its length, S2).
         participants: How many people took part in a call (the most seen at once, metric U11);
             on the ``call.created`` of a direct call, the direct calls waiting or connected in
             the group right after it (metric Q9, the peak of the hour).
@@ -399,19 +400,6 @@ def duration_bucket(seconds: int, *, signed: bool = False) -> int:
             raise ValueError("a negative duration needs the signed buckets")
         return -(duration_bucket(-seconds) + 1)
     return bisect_right(BUCKET_BOUNDS_SECONDS, seconds)
-
-
-def bucket_label(code: int) -> str:
-    """Return the label of a bucket code; a mirrored one reads ``-(1-5 min)``.
-
-    Raises:
-        ValueError: If ``code`` is outside -10 to 9.
-    """
-    if 0 <= code < len(BUCKET_LABELS):
-        return BUCKET_LABELS[code]
-    if -len(BUCKET_LABELS) <= code < 0:
-        return f"-({BUCKET_LABELS[-code - 1]})"
-    raise ValueError("bucket code out of range")
 
 
 @dataclass(frozen=True)
@@ -674,3 +662,7 @@ METRICS: tuple[Metric, ...] = (
     ),
 )
 """The metric catalogue of ADR 0117 point 6; ``docs/reporting.md`` is generated from it."""
+
+PUBLISHED_METRIC_IDS: frozenset[str] = frozenset(m.id for m in METRICS if not m.staff)
+"""The metrics a file or the machine API may carry: those about a team (``staff``) stay on the
+*Team* screen, behind its permission and switch (ADR 0117 point 9)."""

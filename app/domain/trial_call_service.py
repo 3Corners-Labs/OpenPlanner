@@ -17,7 +17,8 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from app.domain.booking import Booking, TrialCall
-from app.domain.call_client import UsesCallPage, redirect_client
+from app.domain.booking_video import booking_revision
+from app.domain.call_client import UsesCallPage, never_call_page, redirect_client
 from app.domain.calls import OWN_PAGE, EventKind
 from app.domain.calls import join_link as client_link
 from app.domain.errors import DomainError, ErrorCode
@@ -33,6 +34,7 @@ from app.domain.ports import (
     VideoProvider,
 )
 from app.domain.scheduling import Group
+from app.domain.service_flows import FlowRevision
 from app.domain.tokens import hash_token, token_matches
 from app.domain.trial_call import (
     CLEANUP_DELAY,
@@ -52,7 +54,8 @@ class TrialView:
     be reached. ``calls_left`` counts the trial calls the booking may still open. ``call_page``
     says that the booking's service uses the call page of our own (ADR 0136): its test call
     runs in this browser and has no meeting, so ``expires_at`` and ``calls_left`` do not apply
-    and its button leads to the call page.
+    and its button leads to the call page. ``flow`` is the booking's flow revision, for the
+    choices of the call it carries (ADR 0123 step 12).
     """
 
     group: Group
@@ -62,6 +65,7 @@ class TrialView:
     calls_left: int = 0
     failed: bool = False
     call_page: bool = False
+    flow: FlowRevision | None = None
 
 
 class TrialCallService:
@@ -89,7 +93,7 @@ class TrialCallService:
         organisation_video: OrganisationVideo | None = None,
     ) -> None:
         """Store the collaborators."""
-        self._uses_page = uses_page or (lambda group: False)
+        self._uses_page = uses_page or never_call_page
         self._uow = uow
         self._video = VideoChoice(video, organisation_video)
         self._integration = integration
@@ -102,8 +106,8 @@ class TrialCallService:
             DomainError: ``booking_not_found``.
         """
         async with self._uow.read() as tx:
-            booking, group = await self._load(tx, management_token)
-        return self._view(booking, group, can_open=await self._can_open(booking, group))
+            booking, group, flow = await self._load(tx, management_token)
+        return self._view(booking, group, flow, can_open=await self._can_open(booking, group, flow))
 
     async def open(self, management_token: str | PublicRef) -> TrialView:
         """Open a trial call when the booking may have one, else return its state unchanged.
@@ -114,13 +118,13 @@ class TrialCallService:
             DomainError: ``booking_not_found``.
         """
         async with self._uow.read() as tx:
-            booking, group = await self._load(tx, management_token)
-        view = self._view(booking, group)
+            booking, group, flow = await self._load(tx, management_token)
+        view = self._view(booking, group, flow)
         if view.state is not TrialState.AVAILABLE or view.call_page:
             return view
         chosen = await self._video.for_booking(booking, group.organisation_id)
         if chosen is None:  # no connection can make it
-            return self._view(booking, group, can_open=False)
+            return self._view(booking, group, flow, can_open=False)
         now = self._clock.now()
         request = trial_request(group, now)
         try:
@@ -136,11 +140,12 @@ class TrialCallService:
                 calls_left=view.calls_left,
                 failed=True,
                 call_page=view.call_page,
+                flow=flow,
             )
         trial = TrialCall(meeting, request.end)
         replaced: TrialCall | None = None
         async with self._uow.locked() as tx:
-            current, _ = await self._load(tx, management_token)
+            current, _, _ = await self._load(tx, management_token)
             if trial_state(current, group, now) is not TrialState.AVAILABLE or not joins(
                 current, chosen.connection
             ):
@@ -168,8 +173,8 @@ class TrialCallService:
                 await chosen.delete_quietly(replaced.meeting.id, group.video_host_email)
             await self._integration.record(_id(booking), EventKind.TRIAL_CREATED)
         async with self._uow.read() as tx:
-            booking, group = await self._load(tx, management_token)
-        return self._view(booking, group)
+            booking, group, flow = await self._load(tx, management_token)
+        return self._view(booking, group, flow)
 
     async def join_link(self, management_token: str | PublicRef) -> str | None:
         """Return the link into the open trial call and record that it was followed.
@@ -180,10 +185,10 @@ class TrialCallService:
             DomainError: ``booking_not_found``.
         """
         async with self._uow.read() as tx:
-            booking, group = await self._load(tx, management_token)
+            booking, group, flow = await self._load(tx, management_token)
         # Same builder as the appointment's link (ADR 0075): https only, the redirect's shape for
         # the group's client. The event records the shape the participant really got.
-        shape = redirect_client(group)
+        shape = redirect_client(group, flow)
         link = client_link(booking.trial.meeting.link if booking.trial else None, shape)
         if trial_state(booking, group, self._clock.now()) is not TrialState.ACTIVE or not link:
             return None
@@ -202,40 +207,50 @@ class TrialCallService:
             DomainError: ``booking_not_found``.
         """
         async with self._uow.read() as tx:
-            booking, group = await self._load(tx, management_token)
+            booking, group, flow = await self._load(tx, management_token)
             events = await tx.get_booking_events(_id(booking))
-        view = self._view(booking, group)
+        view = self._view(booking, group, flow)
         if not view.call_page or view.state is not TrialState.AVAILABLE:
             return None
         if not any(e.kind is EventKind.TRIAL_JOINED and e.detail == OWN_PAGE for e in events):
             await self._integration.record(_id(booking), EventKind.TRIAL_JOINED, detail=OWN_PAGE)
         return view
 
-    async def _can_open(self, booking: Booking, group: Group) -> bool:
+    async def _can_open(self, booking: Booking, group: Group, flow: FlowRevision | None) -> bool:
         """Whether a connection could make the trial call; asked only when one may be opened."""
-        if self._uses_page(group) or (
+        if self._uses_page(group, flow) or (
             trial_state(booking, group, self._clock.now()) is not TrialState.AVAILABLE
         ):
             return True
         return await self._video.for_booking(booking, group.organisation_id) is not None
 
-    def _view(self, booking: Booking, group: Group, *, can_open: bool = True) -> TrialView:
+    def _view(
+        self,
+        booking: Booking,
+        group: Group,
+        flow: FlowRevision | None,
+        *,
+        can_open: bool = True,
+    ) -> TrialView:
         """Return the page's view of ``booking`` now; ``can_open`` from ``_can_open``."""
-        if self._uses_page(group):  # the test call of ADR 0136: no meeting, no count
+        if self._uses_page(group, flow):  # the test call of ADR 0136: no meeting, no count
             state = page_test_state(booking, group, self._clock.now())
-            return TrialView(group, booking, state, call_page=True)
+            return TrialView(group, booking, state, call_page=True, flow=flow)
         state = trial_state(booking, group, self._clock.now())
         # Only opening a new trial call needs Webex; one that is already open keeps its way in.
         if state is TrialState.AVAILABLE and not can_open:
             state = TrialState.OFF
         expires = booking.trial.expires_at if booking.trial and state is TrialState.ACTIVE else None
         left = max(0, group.trial_calls_per_booking - booking.trial_count)
-        return TrialView(group, booking, state, expires, left)
+        return TrialView(group, booking, state, expires, left, flow=flow)
 
     async def _load(
         self, tx: Transaction, management_token: str | PublicRef
-    ) -> tuple[Booking, Group]:
-        """Return the booking behind a token or an authorised reference, with its group.
+    ) -> tuple[Booking, Group, FlowRevision | None]:
+        """Return the booking behind a token or an authorised reference, its group and flow.
+
+        The flow is the revision the booking was made under (``booking_revision``), whose own
+        client may give the participant the call page (ADR 0123 step 12).
 
         Raises:
             DomainError: ``booking_not_found``.
@@ -251,7 +266,7 @@ class TrialCallService:
         group = await tx.get_group_by_id(booking.group_id)
         if group is None:
             raise DomainError(ErrorCode.BOOKING_NOT_FOUND)
-        return booking, group
+        return booking, group, await booking_revision(tx, booking)
 
 
 def _id(booking: Booking) -> int:

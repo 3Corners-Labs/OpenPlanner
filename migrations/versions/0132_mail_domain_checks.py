@@ -3,11 +3,11 @@
 ``mail_domain_checks`` holds one row per sender domain and DKIM selector: the three verdicts of
 SPF, DKIM and DMARC and the time of the last look-up, so the worker can tell that a verdict got
 worse. No record text and no personal data. The downgrade drops the table; the next round of
-the worker starts from a new baseline. Revises 0129. Open PRs also claim numbers, so recheck the
+the worker starts from a new baseline. Revises 0131. Open PRs also claim numbers, so recheck the
 head before merging.
 
-Revision ID: 0130
-Revises: 0129
+Revision ID: 0132
+Revises: 0131
 Create Date: 2026-12-19 17:00:00.000000
 """
 
@@ -16,8 +16,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0130"
-down_revision: str | None = "0129"
+revision: str = "0132"
+down_revision: str | None = "0131"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -1,0 +1,111 @@
+# One run of the release scenarios (ADR 0147 points 2 and 4). A template, not applied with
+# `manifests/`: deploy/kubernetes/transip-test/release-scenarios.sh fills in the four __VALUES__
+# (checked before they go in) and creates the Job. The run fetches the suite from the public
+# repository at the commit the installation reports it runs, so the scenarios always match the
+# version under test, then builds the Allure site on the reports volume and exits non-zero when a
+# scenario failed. The staff accounts come from the Secret `release-scenarios` (keys in
+# docs/release-scenarios.md; the values are never in the repository).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: release-scenarios-__RUN_ID__
+  namespace: openplanner
+  labels:
+    app.kubernetes.io/name: release-scenarios
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 1800
+  ttlSecondsAfterFinished: 604800
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: release-scenarios
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        # The image's `pwuser`.
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: scenarios
+          image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:47b510dd9230bf0b9bfc9b20102241e577ea7a99334ab4c3ca19f19770e9b8ea # v1.64.1-noble
+          envFrom:
+            - secretRef:
+                name: release-scenarios
+          env:
+            - {name: RELEASE_RUN_ID, value: "__RUN_ID__"}
+            - {name: RELEASE_COMMIT, value: "__COMMIT__"}
+            - {name: RELEASE_VERSION, value: "__VERSION__"}
+            - {name: RELEASE_BASE_URL, value: "__BASE_URL__"}
+            - {name: RELEASE_MAIL_URL, value: "http://mailpit.openplanner.svc:8025"}
+            - {name: RELEASE_REPORT_DIR, value: /reports}
+            - {name: RELEASE_SITE_DIR, value: /work/site}
+            - {name: HOME, value: /work}
+            - {name: npm_config_cache, value: /work/.npm}
+            - {name: npm_config_update_notifier, value: "false"}
+            - {name: NO_UPDATE_NOTIFIER, value: "1"}
+            - {name: CI, value: "1"}
+          command: ["bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              git init -q /work/suite
+              cd /work/suite
+              git fetch -q --depth 1 https://github.com/3Corners-Labs/OpenPlanner "$RELEASE_COMMIT"
+              git checkout -q FETCH_HEAD
+              cd e2e
+              # The image's browsers are its Playwright version's (Renovate moves the tag with
+              # e2e/package.json). A commit on another version stops at the first launch, with
+              # Playwright's own message that the browser is missing.
+              npm ci --no-audit --no-fund
+              set +e
+              npx playwright test -c release/playwright.config.ts
+              status=$?
+              set -e
+              npm run release:scrub
+              # The site replaces the previous one only once it is whole; the history file grows.
+              if npm run release:report; then
+                rm -rf /reports/site.new
+                cp -r /work/site /reports/site.new
+                rm -rf /reports/site
+                mv /reports/site.new /reports/site
+              else
+                echo "no report for this run" >&2
+                [ "$status" -ne 0 ] || status=3
+              fi
+              echo "scenarios exit $status (run $RELEASE_RUN_ID, version $RELEASE_VERSION)"
+              exit $status
+            - scenarios
+          resources:
+            requests: {cpu: 500m, memory: 1Gi}
+            limits: {memory: 2Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: work, mountPath: /work}
+            - {name: tmp, mountPath: /tmp}
+            - {name: shm, mountPath: /dev/shm}
+            - {name: reports, mountPath: /reports}
+      volumes:
+        - name: work
+          emptyDir:
+            sizeLimit: 2Gi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+        # Chromium's shared memory; the container runtime's default of 64 MiB is too small.
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi
+        - name: reports
+          persistentVolumeClaim:
+            claimName: release-scenarios-reports

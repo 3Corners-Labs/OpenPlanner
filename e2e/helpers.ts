@@ -67,7 +67,8 @@ export const DEMO_NOTICE_MINUTES = 60;
 const NOTICE_MARGIN_MINUTES = 10;
 
 /**
- * Return the first time button of the shown day whose start lies clear of the minimum notice,
+ * Return the first time button of the shown day whose start lies clear of the minimum notice
+ * (`noticeMinutes`, the demo group's by default; the release scenarios pass their service's),
  * or `null` when the day has none.
  *
  * A time offered when the page renders stops being offered once the notice passes it: a test
@@ -75,12 +76,12 @@ const NOTICE_MARGIN_MINUTES = 10;
  * `status=unavailable` (seen on webkit at 13:59:56 local time). Skipping the times inside the
  * margin keeps the choice the same for the whole test, whatever the hour.
  */
-export async function timeClearOfNotice(page: Page): Promise<Locator | null> {
+export async function timeClearOfNotice(page: Page, noticeMinutes = DEMO_NOTICE_MINUTES): Promise<Locator | null> {
   const buttons = page.locator('#times .time-button');
   const starts = await buttons.evaluateAll((els) =>
     els.map((el) => Date.parse((el as HTMLButtonElement).value)),
   );
-  const earliest = Date.now() + (DEMO_NOTICE_MINUTES + NOTICE_MARGIN_MINUTES) * 60_000;
+  const earliest = Date.now() + (noticeMinutes + NOTICE_MARGIN_MINUTES) * 60_000;
   const index = starts.findIndex((start) => start >= earliest);
   return index < 0 ? null : buttons.nth(index);
 }
