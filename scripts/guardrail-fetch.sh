@@ -124,6 +124,10 @@ section rulesets rulesets
 section repository repository
 section actions_workflow gh api "repos/$repo/actions/permissions/workflow"
 section actions gh api "repos/$repo/actions/permissions"
+# ADR 0150: whose pull requests from a fork wait for a maintainer before their workflows run,
+# and whether a vulnerability can be reported privately. Each has its own address.
+section actions_fork_approval gh api "repos/$repo/actions/permissions/fork-pr-contributor-approval"
+section vulnerability_reporting gh api "repos/$repo/private-vulnerability-reporting"
 # The Actions event policies that apply to the repository, the organisation's and the
 # enterprise's included (ADR 0120). GitHub serves them only to Administration: write, so the
 # audit app's read fails and the section stays unread; an administrator's login reads them.

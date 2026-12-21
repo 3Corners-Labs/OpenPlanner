@@ -138,9 +138,9 @@ def refusal(pull: Mapping[str, Any], commit: str | None) -> str | None:
         commit: The pushed commit that named it; ``None`` for a dispatch.
 
     A pull request must be merged into ``main``, and on a push its merge commit must be the
-    commit that named it: a subject such as ``Merge pull request #12 ... (#34)`` names the wrong
-    one, and GitHub may not mark a pull request merged at once. Either is a stop, never a quiet
-    skip: the run fails and is re-run or dispatched (ADR 0120).
+    commit that named it: a subject without GitHub's ``(#N)`` can name one it does not merge
+    (``Merge pull request #12 ...``), and GitHub may not mark a pull request merged at once.
+    Either is a stop, never a quiet skip: the run fails and is re-run or dispatched (ADR 0120).
     """
     if not pull.get("merged") or (pull.get("base") or {}).get("ref") != MAIN.branch:
         return "it is not merged into main (yet)"

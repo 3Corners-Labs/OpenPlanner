@@ -251,7 +251,7 @@ def test_only_a_pull_request_merged_into_main_by_the_commit_naming_it_is_backpor
     assert refusal(PULLS[5], None) is None, "a dispatch names no commit"
     assert refusal(PULLS[7], None) == "it is not merged into main (yet)"
     assert refusal(PULLS[9], None) == "it is not merged into main (yet)", "merged elsewhere"
-    # `Merge pull request #5 ... (#6)` names #5 on #6's commit.
+    # A merge commit's subject without GitHub's suffix can name #5 on another commit.
     assert (
         refusal(PULLS[5], "sha6") == "its merge commit is not sha6, the pushed commit that names it"
     )
@@ -298,11 +298,11 @@ def test_a_pushed_commit_that_names_no_pull_request_stops_the_run(
 def test_a_pull_request_named_by_two_pushed_commits_stops_the_run(
     git: Git, tmp_path: Path, capsys: pytest.CaptureFixture[str], its_own_first: bool
 ) -> None:
-    """``Merge pull request #5 ... (#6)`` and #5 itself: #6 is never skipped quietly.
+    """``Merge pull request #5 ...`` and #5 itself: the other commit is never skipped quietly.
 
     #5's merge commit is its own commit, so only the repeated number can stop the run.
     """
-    own, other = "fix: one (#5)", "Merge pull request #5 from a fork (#6)"
+    own, other = "fix: one (#5)", "Merge pull request #5 from a fork"
     subjects = [own, other] if its_own_first else [other, own]
     commits = pushed(git, tmp_path, *subjects)
     five = {**PULLS[5], "merge_commit_sha": commits[subjects.index(own)]}
@@ -316,11 +316,23 @@ def test_a_pull_request_merged_by_another_commit_stops_the_run(
     git: Git, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The subject named #5, but #5 was merged by another commit: never a quiet skip."""
-    pushed(git, tmp_path, "Merge pull request #5 from a fork (#6)")
+    pushed(git, tmp_path, "Merge pull request #5 from a fork")
 
     push = ["backports", "--repository", "o/r", "--base", "main", "--head", "pushed"]
     assert release_line.main(push, FakeGh(pulls=PULLS)) == 1
     assert "#5 cannot be backported: its merge commit is not" in capsys.readouterr().err
+
+
+def test_the_number_github_appends_names_the_pull_request_to_backport(
+    git: Git, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A title that spells another number backports its own pull request (ADR 0150)."""
+    commit = pushed(git, tmp_path, "Merge pull request #6 from a fork (#5)")[0]
+    five = {**PULLS[5], "merge_commit_sha": commit}
+
+    push = ["backports", "--repository", "o/r", "--base", "main", "--head", "pushed"]
+    assert release_line.main(push, FakeGh(pulls={**PULLS, 5: five})) == 0
+    assert [item["number"] for item in json.loads(capsys.readouterr().out)] == [5, 5]
 
 
 def test_a_dispatch_reads_its_one_pull_request(capsys: pytest.CaptureFixture[str]) -> None:

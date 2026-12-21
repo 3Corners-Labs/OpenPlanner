@@ -8,12 +8,20 @@ branch, so that a decision cannot reach ``main`` through a stale or skipped chec
 request. A pull request is a *decision* when it touches an ADR
 outside its *Build status* table and its Status line (a new or removed ADR always counts),
 ``CLAUDE.md``, ``SECURITY.md``, the authorisation matrix, anything under ``.github/`` or
-``.semgrep/``, the ``Makefile`` (what CI runs), the gates themselves (this script), or when
-its title starts with ``chore(release):``. A decision passes
+``.semgrep/``, the ``Makefile`` (what CI runs), the gates themselves (this script), the watch
+on the guardrails, ``renovate.json`` (which code of others comes in), or when its title starts
+with ``chore(release):``. A decision passes
 the check only with the label ``po:approved``, set last by an administrator of the repository
-(ADR 0104); build work passes without it. The workflow hands over the pull request's label
-events and the administrators as files (``--events``, ``--admins``), and ``--withdrawn`` when
-a push by someone else has just taken the label off; this script makes no network call. The
+(ADR 0104); build work passes without it. A pull request whose commits come from another
+repository (a fork) is a decision whatever it changes (ADR 0150): nobody with write access
+pushed them, so nothing of it merges on green. It needs the label and, with it, an
+administrator's approving review of exactly its head commit, so that what was read is what
+merges: a push, a close and reopen or a change of its base branch in between leaves it
+without one. The workflow hands over the pull request's events as one file (``--events``: its
+label events and changes of base, where its branch is and its reviews), the administrators
+(``--admins``), ``--withdrawn`` when a push by someone else has just taken the label off, and
+this repository's name (``--repository``, by default ``GITHUB_REPOSITORY``); this script makes
+no network call. The
 output names every file that made the pull request a decision, and who set the label, so the
 product owner knows what they are approving.
 
@@ -32,12 +40,20 @@ whose subject starts with ``Merge pull request #N``. ``--list-pull-requests`` pr
 numbers so the workflow can ask the API for each pull request's label events;
 ``--merge-group`` then judges each commit against its parent with the events file given as
 ``--pull N=FILE``. A commit that names no pull request, a pull request whose events were not
-given, or a file that cannot be read fails the check: the gate fails closed.
+given, or a file that cannot be read fails the check: the gate fails closed. In the queue only
+the number GitHub appends counts, never one that the title itself spells: a title is its
+author's to choose, and the queue squashes.
+
+Paths are read without rename detection and without quoting (``--no-renames -z``): a decision
+file that is renamed shows as removed, and a name with other than ASCII letters reads as it is.
+A ``.gitattributes`` in any directory is a decision too: it tells git how to write other files
+into the checkout, the two this gate is run from included.
 """
 
 import argparse
 import functools
 import json
+import os
 import re
 import subprocess  # noqa: S404 - runs git with fixed arguments only
 import sys
@@ -61,9 +77,17 @@ DECISION_FILES = frozenset(
         "scripts/adr_tables.py",
         "scripts/vendor.py",
         "scripts/vendor_sbom.py",
+        "scripts/guardrail_audit.py",
+        "scripts/guardrail-fetch.sh",
+        "scripts/report_issue.py",
+        "scripts/__init__.py",
+        "renovate.json",
     }
 )
-"""Files whose every change is a decision: the agreements, the matrix and the gates."""
+"""Files whose every change is a decision: the agreements, the matrix, the gates, the watch on
+the guardrails with what it imports (ADR 0109), the package file this script is imported
+through, and what decides which code of others comes in, how soon and whether by itself
+(``renovate.json``, ADR 0150)."""
 
 DECISION_DIRECTORIES = (".github/", ".semgrep/")
 """Directories whose every change is a decision: workflows, templates and the repo's own rules."""
@@ -78,8 +102,27 @@ purpose, like the decision paths: changing it is itself a decision."""
 
 _NEW_ADR = re.compile(r"^docs/adr/(\d{4})-[^/]+\.md$")
 
-_PULL_REQUEST = re.compile(r"\(#(\d+)\)$|^Merge pull request #(\d+) ")
-"""The pull request number in a squash commit's subject or a merge commit's subject."""
+_SQUASHED = re.compile(r"\(#(\d+)\)$")
+"""The pull request number GitHub appends to a squash commit's subject."""
+
+_MERGED = re.compile(r"^Merge pull request #(\d+) ")
+"""The pull request number at the start of a merge commit's subject."""
+
+DECISIVE = frozenset({"APPROVED", "CHANGES_REQUESTED", "DISMISSED"})
+"""The review states that say what a reviewer thinks now; a comment leaves it as it was."""
+
+ATTRIBUTES = ".gitattributes"
+"""A file by this name, in any directory, tells git how to write other files into a checkout
+(an encoding, line endings), the gate's own two included: every change of one is a decision."""
+
+BASE_CHANGES = frozenset(
+    {"base_ref_changed", "automatic_base_change_succeeded", "base_ref_force_pushed"}
+)
+"""The events after which a pull request is read against another base than before: changed by
+hand, moved by GitHub when its base branch merged, or the base branch itself rewritten."""
+
+_UNDATED = "9"
+"""Sorts after every timestamp: a change of base without a time counts as the latest event."""
 
 _STATUS = re.compile(r"^Status:.*?(?:\n\n|\Z)", re.M | re.S)
 _BUILD_STATUS = re.compile(r"^## Build status\n.*?(?=^## |\Z)", re.M | re.S)
@@ -132,11 +175,97 @@ def reasons(paths: Iterable[str], title: str, texts: Texts) -> list[str]:
     if title.startswith(RELEASE_TITLE):
         found.append("the title says it is a release")
     for path in sorted(paths):
-        if path in DECISION_FILES or path.startswith(DECISION_DIRECTORIES):
+        named = path in DECISION_FILES or path.rsplit("/", 1)[-1] == ATTRIBUTES
+        if named or path.startswith(DECISION_DIRECTORIES):
             found.append(f"{path} changed")
         elif path.startswith(ADR_DIRECTORY) and adr_changed_decision(*texts(path)):
             found.append(f"{path} changed outside its Status line and Build status table")
     return found
+
+
+def outside(repository: str, head_repository: str) -> str | None:
+    """Return why a pull request counts as coming from outside, or ``None`` (ADR 0150).
+
+    Only who can write to this repository can push a branch to it, so a pull request whose
+    branch is here was pushed by someone the repository trusts. A branch in any other
+    repository (a fork) was not, and its pull request is a decision whatever it changes.
+
+    Args:
+        repository: This repository, ``owner/name``.
+        head_repository: The repository the pull request's branch is in. Empty when it is
+            unknown (a deleted fork, a failed read): that is not this repository.
+
+    Returns:
+        The reason in words, naming the other repository, or ``None`` for a pull request from
+        this repository. GitHub's names ignore case.
+    """
+    if head_repository and head_repository.casefold() == repository.casefold():
+        return None
+    return f"the pull request comes from another repository ({head_repository or 'unknown'})"
+
+
+def head_of(events: Iterable[Mapping[str, str]]) -> tuple[str, str]:
+    """Return the repository and the commit of a pull request's head, as the workflow read them.
+
+    Args:
+        events: The pull request's events; the workflow adds one with ``event`` ``head``,
+            ``repository`` and ``commit``.
+
+    Returns:
+        The two values of the last such event; empty strings when there is none or a value
+        is missing, which the gate counts as unknown.
+    """
+    found = ("", "")
+    for event in events:
+        if event.get("event") == "head":
+            found = (str(event.get("repository") or ""), str(event.get("commit") or ""))
+    return found
+
+
+def review_approval(events: Sequence[Mapping[str, str]], admins: set[str], commit: str) -> Approval:
+    """Return whether an administrator approved exactly this commit in a review (ADR 0150).
+
+    A label belongs to the pull request and says nothing about which commit was read. A
+    review carries the commit it was given for, so a push before the label, or a pull request
+    that was closed, pushed to and reopened, cannot pass as approved. A review also says
+    nothing about the base it was read against, so one given before the pull request's base
+    branch was changed counts no more.
+
+    Args:
+        events: The pull request's events, each kind oldest first. A review has ``event``
+            ``reviewed``, ``actor``, ``state``, ``commit`` and ``at`` (when it was submitted);
+            a change of base has one of ``BASE_CHANGES`` as ``event``, and ``at``.
+        admins: The logins of the repository's administrators.
+        commit: The pull request's head commit; empty when it is unknown.
+
+    Returns:
+        ``True`` only when an administrator's latest decisive review (approved, changes
+        requested or dismissed) is an approval of ``commit`` given after the last change of
+        base, and no administrator's latest one asks for changes; the reason either way.
+    """
+    if not commit:
+        return False, "the pull request's head commit is unknown"
+    latest: dict[str, Mapping[str, str]] = {}
+    for event in events:
+        actor = event.get("actor", "")
+        if event.get("event") == "reviewed" and event.get("state") in DECISIVE and actor in admins:
+            latest[actor] = event
+    moved = max(
+        (e.get("at") or _UNDATED for e in events if e.get("event") in BASE_CHANGES),
+        default="",
+    )
+    for actor, review in sorted(latest.items()):
+        if review.get("state") == "CHANGES_REQUESTED":
+            return False, f"{actor}, an administrator, asked for changes in a review"
+    for actor, review in sorted(latest.items()):
+        approves = review.get("state") == "APPROVED" and review.get("commit") == commit
+        if approves and (review.get("at") or "") > moved:
+            return True, f"{actor}, an administrator, approved commit {commit[:12]} in a review"
+    return False, (
+        f"no administrator has approved the head commit {commit[:12]} in a review"
+        f"{' since its base branch was changed' if moved else ''}; a pull request from "
+        "another repository needs that next to the label (ADR 0150)"
+    )
 
 
 def first_step_built(adr: str) -> bool:
@@ -226,20 +355,25 @@ def blocks(paths: Iterable[str], texts: Texts) -> list[str]:
     return found
 
 
-def pull_request_number(subject: str) -> int | None:
+def pull_request_number(subject: str, *, squashed_only: bool = False) -> int | None:
     """Return the pull request a commit on the merge queue branch merges, or ``None``.
 
     Args:
         subject: The commit's subject line.
+        squashed_only: Count only the number GitHub appends. The merge queue squashes, so
+            the gate reads nothing else there; a walk over older history also meets merge
+            commits.
 
     Returns:
-        The number from ``... (#N)`` (a squash commit) or ``Merge pull request #N ...`` (a
-        merge commit); ``None`` when the subject names no pull request.
+        The number from ``... (#N)`` (a squash commit) or, without one, from
+        ``Merge pull request #N ...`` (a merge commit); ``None`` when the subject names no
+        pull request. The number GitHub appends wins: the rest of a squash subject is the
+        pull request's title, which its author chooses (ADR 0150).
     """
-    found = _PULL_REQUEST.search(subject.strip())
-    if found is None:
-        return None
-    return int(found.group(1) or found.group(2))
+    found = _SQUASHED.search(subject.strip())
+    if found is None and not squashed_only:
+        found = _MERGED.search(subject.strip())
+    return None if found is None else int(found.group(1))
 
 
 def parse_pull(argument: str) -> tuple[int, str]:
@@ -273,7 +407,7 @@ def approval(events: Iterable[Mapping[str, str]], admins: set[str]) -> Approval:
 
 
 def read_events(path: str) -> list[dict[str, str]]:
-    """Read label events written by the workflow, one JSON object per line.
+    """Read a pull request's events written by the workflow, one JSON object per line.
 
     Raises:
         OSError: The file cannot be read.
@@ -310,6 +444,63 @@ def _approval_from(events_path: str, admins_path: str | None) -> Approval:
         return False, f"the label events or the administrators cannot be read ({error})"
 
 
+def _approval_of(
+    repository: str | None,
+    events_path: str,
+    admins_path: str | None,
+    labelled: Callable[[], Approval],
+    judged: str | None = None,
+) -> tuple[Callable[[], Approval], str | None]:
+    """Return how one pull request is approved, and why it comes from outside if it does.
+
+    Args:
+        repository: This repository; ``None`` on a run that names none (a laptop without
+            ``GITHUB_REPOSITORY``), which judges the paths and the label only.
+        events_path: The pull request's events file. One that cannot be read names no head,
+            and the pull request then counts as coming from another repository.
+        admins_path: The administrators' file.
+        labelled: The approval by label (ADR 0104).
+        judged: The commit this run judges as the pull request's head, on the pull request.
+            ``None`` in the merge queue, where the judged commit is the queue's squash commit
+            and the head is read when the group runs.
+
+    Returns:
+        For a pull request from this repository ``labelled`` and ``None``. For one from
+        another repository the label and an administrator's review of its head commit, both,
+        and the reason of :func:`outside`. When the head that was read is not the commit this
+        run judges, a push came in between: no approval in this run, the run for the new head
+        decides.
+    """
+    if repository is None:
+        return labelled, None
+    try:
+        events = read_events(events_path)
+    except (OSError, ValueError):
+        events = []
+    name, commit = head_of(events)
+    origin = outside(repository, name)
+    if origin is None:
+        return labelled, None
+
+    def approved() -> Approval:
+        ok, why = labelled()
+        if not ok:
+            return ok, why
+        try:
+            admins = read_admins(admins_path or "")
+        except OSError as error:
+            return False, f"the administrators cannot be read ({error})"
+        if judged is not None and commit and commit != judged:
+            return False, (
+                f"the pull request's head is now {commit[:12]}, not the commit {judged[:12]} "
+                "that this run judges; the run for the new head decides"
+            )
+        reviewed, how = review_approval(events, admins, commit)
+        return reviewed, f"{why}; {how}" if reviewed else how
+
+    return approved, origin
+
+
 def _git(*args: str) -> str:
     """Run git with fixed arguments and return its output."""
     return subprocess.run(  # noqa: S603 - fixed argument list, no shell
@@ -328,9 +519,15 @@ def _show(revision: str, path: str) -> str | None:
         return None
 
 
-def _judge(base: str, head: str, title: str, approved: Callable[[], Approval]) -> int:
-    """Print what makes one change a decision and return 1 when it lacks the approval."""
-    paths = _git("diff", "--name-only", base, head).split()
+def _judge(
+    base: str, head: str, title: str, approved: Callable[[], Approval], origin: str | None = None
+) -> int:
+    """Print what makes one change a decision and return 1 when it lacks the approval.
+
+    ``origin`` is the reason of :func:`outside` for a pull request from another repository.
+    """
+    listed = _git("diff", "--name-only", "--no-renames", "-z", base, head)
+    paths = [path for path in listed.split("\0") if path]
 
     def texts(path: str) -> tuple[str | None, str | None]:
         return _show(base, path), _show(head, path)
@@ -340,7 +537,7 @@ def _judge(base: str, head: str, title: str, approved: Callable[[], Approval]) -
         print(f"::error::{block} (ADR 0119)")
     if stopped:
         return 1
-    found = reasons(paths, title, texts)
+    found = [*([origin] if origin else []), *reasons(paths, title, texts)]
     if not found:
         print("build work: merges on green (ADR 0078)")
         return 0
@@ -355,26 +552,30 @@ def _judge(base: str, head: str, title: str, approved: Callable[[], Approval]) -
     return 1
 
 
-def queue_commits(base: str, head: str) -> list[tuple[str, str, int | None]]:
+def queue_commits(
+    base: str, head: str, *, squashed_only: bool = False
+) -> list[tuple[str, str, int | None]]:
     """Return the merge queue's commits between ``base`` and ``head``, oldest first.
 
     Each item is the commit, its subject and the pull request it merges (``None`` when the
     subject names none). Public because the backport walks a push to ``main`` the same way
-    (``scripts/release_line.py``, ADR 0120): one walk of one line of squash commits.
+    (``scripts/release_line.py``, ADR 0120): one walk of one line of squash commits. With
+    ``squashed_only`` a subject names a pull request only by the number GitHub appends.
     """
     start = _git("merge-base", base, head).strip()
     commits = _git("rev-list", "--first-parent", "--reverse", f"{start}..{head}").split()
     found = []
     for commit in commits:
         subject = _git("log", "-1", "--format=%s", commit).strip()
-        found.append((commit, subject, pull_request_number(subject)))
+        number = pull_request_number(subject, squashed_only=squashed_only)
+        found.append((commit, subject, number))
     return found
 
 
 def _list_pull_requests(base: str, head: str) -> int:
     """Print the pull requests in the merge group, one per line; 1 when a commit names none."""
     status = 0
-    for commit, subject, number in queue_commits(base, head):
+    for commit, subject, number in queue_commits(base, head, squashed_only=True):
         if number is None:
             print(f"::error::commit {commit[:12]} names no pull request: {subject}")
             status = 1
@@ -383,10 +584,12 @@ def _list_pull_requests(base: str, head: str) -> int:
     return status
 
 
-def _judge_merge_group(base: str, head: str, pulls: dict[int, str], admins: str | None) -> int:
+def _judge_merge_group(
+    base: str, head: str, pulls: dict[int, str], admins: str | None, repository: str | None
+) -> int:
     """Judge every pull request in the merge group by its own commit; 1 when one fails."""
     status = 0
-    for commit, subject, number in queue_commits(base, head):
+    for commit, subject, number in queue_commits(base, head, squashed_only=True):
         print(f"{commit[:12]} {subject}")
         if number is None:
             print("::error::the commit names no pull request, so its labels cannot be read")
@@ -396,8 +599,9 @@ def _judge_merge_group(base: str, head: str, pulls: dict[int, str], admins: str 
             print(f"::error::the events of pull request #{number} were not given")
             status = 1
             continue
-        approved = functools.partial(_approval_from, pulls[number], admins)
-        status = max(status, _judge(f"{commit}^", commit, subject, approved))
+        labelled = functools.partial(_approval_from, pulls[number], admins)
+        approved, origin = _approval_of(repository, pulls[number], admins, labelled)
+        status = max(status, _judge(f"{commit}^", commit, subject, approved, origin))
     return status
 
 
@@ -408,13 +612,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--head", required=True, help="the head commit of the pull request")
     parser.add_argument("--title", default="", help="the pull request's title")
     parser.add_argument(
-        "--events", default="", help="the pull request's label events, one JSON object per line"
+        "--events",
+        default="",
+        help="the pull request's label events, head and reviews, one JSON object per line",
     )
     parser.add_argument("--admins", help="the repository's administrators, one login per line")
     parser.add_argument(
         "--withdrawn",
         action="store_true",
         help="a push by someone else has just taken the label off: no approval in this run",
+    )
+    parser.add_argument(
+        "--repository",
+        default=os.environ.get("GITHUB_REPOSITORY"),
+        help="this repository, owner/name (default: GITHUB_REPOSITORY); a pull request whose "
+        "events name another head repository, or none, is a decision",
     )
     parser.add_argument(
         "--list-pull-requests",
@@ -431,7 +643,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="append",
         default=[],
         metavar="N=FILE",
-        help="a pull request in the merge group with its label events (with --merge-group)",
+        help="a pull request in the merge group with its events file (with --merge-group)",
     )
     args = parser.parse_args(argv)
 
@@ -439,15 +651,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _list_pull_requests(args.base, args.head)
     if args.merge_group:
         pulls = dict(map(parse_pull, args.pull))
-        return _judge_merge_group(args.base, args.head, pulls, args.admins)
+        return _judge_merge_group(args.base, args.head, pulls, args.admins, args.repository)
 
-    def approved() -> Approval:
+    def labelled() -> Approval:
         if args.withdrawn:
             return False, f"the approval was withdrawn: someone else pushed after the {LABEL} label"
         return _approval_from(args.events, args.admins)
 
     base = _git("merge-base", args.base, args.head).strip()
-    return _judge(base, args.head, args.title, approved)
+    judged = _git("rev-parse", "--verify", f"{args.head}^{{commit}}").strip()
+    approved, origin = _approval_of(args.repository, args.events, args.admins, labelled, judged)
+    return _judge(base, args.head, args.title, approved, origin)
 
 
 if __name__ == "__main__":

@@ -98,6 +98,9 @@ case "$args" in
     answer "$FAKE_POLICIES" "$q" ;;
   *"/actions/workflows/decision-gate.yml/runs"*) [ "$GH_TOKEN" = runs-token ] || exit 1
     answer "$FAKE_RUNS" "$q" ;;
+  *"/actions/permissions/fork-pr-contributor-approval"*)
+    answer '{"approval_policy":"all_external_contributors"}' "$q" ;;
+  *"/private-vulnerability-reporting"*) answer '{"enabled":true}' "$q" ;;
   *"/actions/permissions"*) answer '{}' "$q" ;;
   "api repos/o/r") answer '{"visibility":"public","allow_merge_commit":null}' "$q" ;;
   *) exit 1 ;;
@@ -220,3 +223,12 @@ def test_the_gate_runs_are_read_with_the_workflows_own_token(tmp_path: Path) -> 
     assert not (fetch(tmp_path / "app", RUNS_TOKEN="") / "gate_runs.json").exists(), (
         "without RUNS_TOKEN the app's token is used, and it may not read runs"
     )
+
+
+def test_the_rule_for_fork_pull_requests_and_private_reporting_are_read(tmp_path: Path) -> None:
+    """ADR 0150: both settings have their own address, apart from the Actions permissions."""
+    out = fetch(tmp_path)
+
+    assert read(out, "actions_fork_approval") == {"approval_policy": "all_external_contributors"}
+    assert read(out, "vulnerability_reporting") == {"enabled": True}
+    assert read(out, "actions") == {}, "the Actions permissions keep their own section"

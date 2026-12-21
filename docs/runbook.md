@@ -3378,8 +3378,9 @@ once, before anything is written.
 
 Every hour `.github/workflows/guardrail-audit.yml` compares GitHub's settings with
 `.github/guardrails.json`: the rulesets, the merge and security settings, the workflow token's
-defaults, the environments, who has more than read access, the organisation's two-factor
-requirement and the installed apps, and every ruleset bypass of the last day other than the
+defaults, whose pull requests from a fork wait for approval before their workflows run, private
+vulnerability reporting, the environments, who has more than read access, the organisation's
+two-factor requirement and the installed apps, and every ruleset bypass of the last day other than the
 release app's tags. A difference opens the issue **Guardrail drift <date>** (label
 `guardrail-drift`; GitHub mails it); it is updated in place and closes itself once nothing
 differs.
@@ -3401,6 +3402,38 @@ When the issue opens:
    Copy the changed section into `.github/guardrails.json`; it lives under `.github/`, so the
    PR waits for `po:approved` (ADR 0078). Your own `gh` login reads everything the audit app
    reads.
+
+**Code of others (ADR 0150).** Three settings keep outside code behind a person, and the
+baseline expects them: `fork_pull_requests/approval_policy` is `all_external_contributors`,
+`actions/sha_pinning_required` is `true` and `vulnerability_reporting/enabled` is `true`. To put
+one back after drift, with an administrator's login:
+
+```bash
+gh api -X PUT repos/3Corners-Labs/OpenPlanner/actions/permissions/fork-pr-contributor-approval \
+  -f approval_policy=all_external_contributors
+gh api -X PUT repos/3Corners-Labs/OpenPlanner/actions/permissions \
+  -F enabled=true -f allowed_actions=all -F sha_pinning_required=true
+gh api -X PUT repos/3Corners-Labs/OpenPlanner/private-vulnerability-reporting
+```
+
+With pinning required, GitHub refuses a run that uses an action by tag, also a reference inside
+an action we call. When an update of an action fails that way at the start of its run, keep the
+old version until the action pins its own references, or replace the action; never switch the
+setting off for it. A pull request from a fork waits twice: its workflows for *Approve and run*
+(any maintainer, after reading what the workflows would run), and its merge for an
+administrator who first approves its head commit in a review and then sets `po:approved`
+(*decision gate*). Approve the commit that was read by naming it, because GitHub otherwise
+takes the newest commit at the moment of approving:
+
+```bash
+gh api repos/3Corners-Labs/OpenPlanner/pulls/<number>/reviews -f event=APPROVE -f commit_id=<the commit that was read>
+```
+
+The order matters: the label's event starts the run that reads both, a review starts none.
+When the label was set first, set it again or run the check again. Every push from the fork
+asks for both anew, also when the pull request was closed and reopened in between, and so
+does a change of its base branch. A gate that says *the head or the reviews cannot be read* failed on GitHub's API
+three times: run it again.
 
 **Actions event policies (ADR 0120).** The baseline's section `actions_policies` holds the one
 policy the repository needs, `decision gate`. GitHub shows Actions policies only to a token with

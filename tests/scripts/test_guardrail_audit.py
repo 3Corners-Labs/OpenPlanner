@@ -89,6 +89,8 @@ def live(tmp_path: Path, **override: object) -> Path:
         "repository": {"visibility": "public", "allow_merge_commit": False},
         "actions": {"enabled": True},
         "actions_workflow": {"default_workflow_permissions": "read"},
+        "actions_fork_approval": {"approval_policy": "all_external_contributors"},
+        "vulnerability_reporting": {"enabled": True},
         "environments": [
             {
                 "name": "release",
@@ -191,6 +193,39 @@ def test_two_factor_switched_off_is_drift(tmp_path: Path) -> None:
     assert drift == [
         "`organisation/two_factor_requirement_enabled`: expected `true`, found `false`"
     ]
+
+
+def test_a_looser_rule_for_pull_requests_from_forks_or_for_pinning_is_drift(tmp_path: Path) -> None:
+    """ADR 0150: whose workflows wait for approval, pinned actions, private reports."""
+    expected = baseline(tmp_path)
+    expected["actions"]["sha_pinning_required"] = True  # type: ignore[index]
+
+    drift = audit(
+        expected,
+        live(
+            tmp_path,
+            actions={"enabled": True, "sha_pinning_required": False},
+            actions_fork_approval={"approval_policy": "first_time_contributors"},
+            vulnerability_reporting={"enabled": False},
+        ),
+        TODAY,
+    ).drift
+
+    assert drift == [
+        "`actions/sha_pinning_required`: expected `true`, found `false`",
+        '`fork_pull_requests/approval_policy`: expected `"all_external_contributors"`, '
+        'found `"first_time_contributors"`',
+        "`vulnerability_reporting/enabled`: expected `true`, found `false`",
+    ]
+
+
+def test_the_repositorys_baseline_keeps_outside_code_behind_an_approval() -> None:
+    """ADR 0150: the three settings as the repository's own baseline expects them."""
+    expected = json.loads(BASELINE.read_text())
+
+    assert expected["fork_pull_requests"] == {"approval_policy": "all_external_contributors"}
+    assert expected["actions"]["sha_pinning_required"] is True
+    assert expected["vulnerability_reporting"] == {"enabled": True}
 
 
 def test_a_section_that_cannot_be_read_is_reported(tmp_path: Path) -> None:

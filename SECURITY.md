@@ -2,7 +2,9 @@
 
 ## Reporting a vulnerability
 
-Please do not open a public issue. Report vulnerabilities privately to the security contact
+Please do not open a public issue. Report a vulnerability privately through GitHub: the
+repository's *Security* tab, *Report a vulnerability* (private vulnerability reporting, ADR
+0150); only the maintainers see the report. Or report it to the security contact
 of the operating organisation (to be published in `/.well-known/security.txt` before go-live;
 see open point O10 in `docs/HANDOVER.md`). Include steps to reproduce and the affected version.
 We acknowledge within 5 working days.
@@ -35,6 +37,10 @@ pushed to GHCR, signed keyless with cosign and SBOM attested (`docs/runbook.md` 
 verify). Every release (`vX.Y.Z`, patches included) is also pushed to public packages
 (`ghcr.io/<owner>/<repo>-public` and `-proxy-public`), so anyone can verify it without an
 account (ADR 0108, 0116 point 10); release candidates stay private.
+
+A pull request from a fork never merges on green: the product owner reads it and approves
+exactly its head commit first, and again after every push to it; its workflows wait for a
+maintainer before they run (ADR 0150). GitHub refuses a workflow run that uses an action not pinned to a full commit SHA.
 
 Weekly: Renovate dependency updates; security updates are opened immediately. Every pinned
 version is tracked by Renovate (`make pins`), deprecation warnings fail CI, and a weekly
