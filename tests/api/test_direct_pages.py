@@ -174,6 +174,8 @@ async def test_the_waiting_page_leads_to_the_call_page_for_an_embedded_service(
         call = await site.client.get(f"{base}/call")
 
     assert call.status_code == 200  # the page the button opens answers for a direct call
+    assert f'href="{wait}">Terug naar de wachtpagina</a>' in call.text  # and leads back here
+    assert f'href="{base}/join"' not in call.text
     for shown in (page, fragment):
         assert f'href="{base}/call"' in shown
         assert "/join/go" not in shown

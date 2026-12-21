@@ -36,6 +36,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from app.api import immediate_pages as immediate
+from app.api.call_guards import gets_call_page
 from app.api.contact_form import (
     HONEYPOT_FIELD,
     contact_input,
@@ -47,7 +48,6 @@ from app.api.link_session import authorise, start
 from app.api.participant import participant_page, templates
 from app.api.trace import bind_group_from_path
 from app.domain.booking import BookingKind
-from app.domain.call_client import uses_call_page
 from app.domain.call_service import CallService
 from app.domain.calls import JoinState, join_state
 from app.domain.direct_queue import DirectAvailability, QueueInfo, WaitState, wait_state
@@ -261,8 +261,7 @@ async def _wait_view(
         else None
     )
     joinable = state not in OVER and join_state(booking, now) is JoinState.OPEN
-    enabled = request.app.state.settings.embedded_call_enabled
-    call_page = uses_call_page(group, details.flow, platform_enabled=enabled)
+    call_page = gets_call_page(request, details)
     return WaitView(group, public_ref, state, queue, joinable, call_page, left)
 
 
