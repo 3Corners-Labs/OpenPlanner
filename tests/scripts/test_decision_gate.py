@@ -789,7 +789,8 @@ def test_the_gate_fails_closed_when_it_cannot_tell_where_a_pull_request_comes_fr
     assert main([*arguments, "--events", unknown]) == 1
     assert "head commit is unknown" in capsys.readouterr().out
     approved = events_file(tmp_path / "a", head(FORK), labelled(ADMIN), reviewed(ADMIN))
-    assert main(["--base", "main", "--head", "work", "--repository", HERE, "--events", approved])
+    arguments = ["--base", "main", "--head", "work", "--repository", HERE, "--events", approved]
+    assert main(arguments) == 1, "no administrators file"
     assert "administrators were not given" in capsys.readouterr().out
 
 
