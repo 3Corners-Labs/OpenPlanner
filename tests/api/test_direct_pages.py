@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import AsyncIterator
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import replace
 from datetime import timedelta
 
@@ -15,11 +16,12 @@ from app.adapters.integrations import Integrations
 from app.config import Settings
 from app.domain.admin import AdminService
 from app.domain.booking import Claim
+from app.domain.call_page import OtherWayOffer
 from app.domain.calls import EventKind
 from app.domain.integration import IntegrationService
 from app.domain.job_plan import JobStatus, JobType
 from app.domain.ports import IntegrationError
-from app.domain.scheduling import DispatchKind
+from app.domain.scheduling import DispatchKind, JoinClient
 from app.web.static_assets import ASSETS
 from tests.fakes.clock import FixedClock
 from tests.fakes.integrations import FakeDispatcher, FakeVideo, webex_cc
@@ -105,13 +107,31 @@ class Site:
         await engine.dispose()
 
 
-@pytest.fixture
-async def site(demo_settings: Settings) -> AsyncIterator[Site]:
-    await _configure(demo_settings.database_url, **WIRED)
+@asynccontextmanager
+async def _running(settings: Settings, **changes: object) -> AsyncIterator[Site]:
+    """Run the app with the demo group wired for direct calls, plus ``changes`` to the group."""
+    await _configure(settings.database_url, **{**WIRED, **changes})
     clock, video, dispatcher = FixedClock(NOW), FakeVideo(), FakeDispatcher()
     integrations = Integrations(None, video, webex_cc(dispatcher))
-    async with app_client(demo_settings, clock, integrations) as client:
-        yield Site(client, clock, video, dispatcher, demo_settings.database_url)
+    async with app_client(settings, clock, integrations) as client:
+        yield Site(client, clock, video, dispatcher, settings.database_url)
+
+
+def _embedded_site(
+    settings: Settings, *, enabled: bool = True, option: OtherWayOffer | None = None
+) -> AbstractAsyncContextManager[Site]:
+    """Run the app with the demo group on the call page, the platform switch as given."""
+    return _running(
+        settings.model_copy(update={"embedded_call_enabled": enabled}),
+        join_client=JoinClient.EMBEDDED,
+        embedded_call_webex_option=option,
+    )
+
+
+@pytest.fixture
+async def site(demo_settings: Settings) -> AsyncIterator[Site]:
+    async with _running(demo_settings) as running:
+        yield running
 
 
 async def test_group_page_offers_a_direct_call_while_open(site: Site) -> None:
@@ -139,6 +159,37 @@ async def test_starting_creates_meeting_and_work_item_at_once(site: Site) -> Non
     assert "http-equiv" not in page  # no automatic reload (WCAG 2.2.1)
     assert "Status verversen" in page
     assert "/join/go" in page  # the participant can wait in the lobby right away
+
+
+@pytest.mark.parametrize("option", list(OtherWayOffer))
+async def test_the_waiting_page_leads_to_the_call_page_for_an_embedded_service(
+    demo_settings: Settings, option: OtherWayOffer
+) -> None:
+    """ADR 0123 point 1: the button opens our page whatever other way the service allows."""
+    async with _embedded_site(demo_settings, option=option) as site:
+        wait = (await site.start()).headers["location"]
+        page = (await site.client.get(wait)).text
+        fragment = (await site.client.get(f"{wait}/status")).text
+        base = wait.removesuffix("/wait")
+        call = await site.client.get(f"{base}/call")
+
+    assert call.status_code == 200  # the page the button opens answers for a direct call
+    for shown in (page, fragment):
+        assert f'href="{base}/call"' in shown
+        assert "/join/go" not in shown
+
+
+async def test_the_waiting_page_keeps_the_redirect_while_the_call_page_is_switched_off(
+    demo_settings: Settings,
+) -> None:
+    """The kill switch: a held ``embedded`` acts as the default client (ADR 0123 point 17)."""
+    async with _embedded_site(demo_settings, enabled=False) as site:
+        wait = (await site.start()).headers["location"]
+        page = (await site.client.get(wait)).text
+
+    base = wait.removesuffix("/wait")
+    assert f'href="{base}/join/go"' in page
+    assert f'href="{base}/call"' not in page
 
 
 async def test_waiting_page_follows_the_task(site: Site) -> None:

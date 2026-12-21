@@ -47,6 +47,7 @@ from app.api.link_session import authorise, start
 from app.api.participant import participant_page, templates
 from app.api.trace import bind_group_from_path
 from app.domain.booking import BookingKind
+from app.domain.call_client import uses_call_page
 from app.domain.call_service import CallService
 from app.domain.calls import JoinState, join_state
 from app.domain.direct_queue import DirectAvailability, QueueInfo, WaitState, wait_state
@@ -103,12 +104,13 @@ class WaitView:
     state: WaitState
     queue: QueueInfo | None
     joinable: bool
+    call_page: bool
     left: Literal["left", "left_agent"] | None = None
 
     @property
     def key(self) -> str:
         """A short digest of what is shown, so the poller can ask "still this?"."""
-        shown = (self.state, self.joinable, self.queue)
+        shown = (self.state, self.joinable, self.call_page, self.queue)
         return hashlib.sha256(repr(shown).encode()).hexdigest()[:16]
 
     def context(self, request: Request, locale: RequestLocale) -> dict[str, object]:
@@ -122,6 +124,7 @@ class WaitView:
             "status_text": locale.gettext(text or WAIT_TEXT[self.state]),
             "queue": self.queue,
             "joinable": self.joinable,
+            "call_page": self.call_page,
             "refresh": polling,
             "over": self.state in OVER,
             "schedule": self.state in OVER or self.state is WaitState.INACTIVE,
@@ -258,7 +261,9 @@ async def _wait_view(
         else None
     )
     joinable = state not in OVER and join_state(booking, now) is JoinState.OPEN
-    return WaitView(group, public_ref, state, queue, joinable, left)
+    enabled = request.app.state.settings.embedded_call_enabled
+    call_page = uses_call_page(group, details.flow, platform_enabled=enabled)
+    return WaitView(group, public_ref, state, queue, joinable, call_page, left)
 
 
 @router.get("/b/m/{public_ref}/wait", response_class=HTMLResponse)

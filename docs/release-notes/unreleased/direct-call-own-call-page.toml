@@ -1,0 +1,4 @@
+[[note]]
+kind = "fixed"
+nl = "Bij een direct gesprek opent de knop op de wachtpagina nu het gesprek in de eigen pagina als de service daarvoor kiest. Eerder kwam de deelnemer in de webapp van het videoplatform terecht als de service die uitweg toestond."
+en = "For a direct call the button on the waiting page now opens the embedded call when the service has chosen it. Before, the participant ended up in the video platform's web app when the service allowed that way out."
