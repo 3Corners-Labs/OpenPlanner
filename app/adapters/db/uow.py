@@ -91,6 +91,7 @@ from app.adapters.db.models import (
     IntegrationCredentialRow,
     IntegrationReportRow,
     JobRow,
+    LanguageRow,
     OrganisationContactsRow,
     OrganisationFontRow,
     OrganisationHolidayCalendarRow,
@@ -225,6 +226,7 @@ from app.domain.job_plan import (
     PlannedJob,
     stored_job_values,
 )
+from app.domain.languages import Language
 from app.domain.participant_links import new_public_ref
 from app.domain.ports import EventSink
 from app.domain.privacy import PURGED_FIELDS, REQUEST_DERIVED_FIELDS
@@ -1888,6 +1890,26 @@ class SqlTransaction(
             return
         await self._session.merge(GlobalTextRow(locale=locale, key=key, text=text))
         await self._session.flush()
+
+    async def get_languages(self) -> list[Language]:
+        """Return the languages added in the portal."""
+        rows = await self._session.scalars(select(LanguageRow))
+        return [Language(row.code, row.autonym, row.enabled) for row in rows]
+
+    async def save_language(self, language: Language) -> None:
+        """Store or change a language."""
+        await self._session.merge(
+            LanguageRow(code=language.code, autonym=language.autonym, enabled=language.enabled)
+        )
+        await self._session.flush()
+
+    async def delete_language(self, code: str) -> int:
+        """Delete a language with the platform texts written in it; return how many texts."""
+        texts = await self._session.execute(
+            delete(GlobalTextRow).where(GlobalTextRow.locale == code)
+        )
+        await self._session.execute(delete(LanguageRow).where(LanguageRow.code == code))
+        return int(getattr(texts, "rowcount", 0) or 0)
 
     async def get_all_group_terms(self) -> dict[tuple[int, str, str], str]:
         """Return every group's own agent term words by ``(group id, locale, key)``."""

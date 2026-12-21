@@ -43,6 +43,11 @@ PERMANENT_HOLIDAY_RANGE = Gap("ADR 0084 context: the Dutch holidays are dates, e
 DIGEST_REPLACED = Gap("ADR 0117 point 16: a digest subscription is deleted and added again")
 
 CREATABLES: dict[str, Creatable] = {
+    # ADR 0004 step 4b: one route switches an added language on or off or deletes it (the action).
+    "/admin/settings/texts/languages": Creatable(
+        change="/admin/settings/texts/languages/{code}/{action}",
+        delete="/admin/settings/texts/languages/{code}/{action}",
+    ),
     # ADR 0131 point 8: the organisation's webhooks are registered and updated at the platform by
     # one button; a stale one is deleted on the command line, never in the portal.
     "/admin/organisations/{org}/integrations/webex/webhooks": Creatable(

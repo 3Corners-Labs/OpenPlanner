@@ -697,7 +697,16 @@ _OPERATIONS = (
         "warning",
         "error",
         "The platform's own texts could not be reloaded: {error}.",
-        "The pages keep the platform texts they had; the organisation texts still load.",
+        "The pages keep the platform texts they had; organisation texts and languages still load.",
+        _FAILED,
+    ),
+    _e(
+        "i18n.languages_refresh_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The added languages could not be reloaded: {error}.",
+        "The pages keep the languages they had; the texts still load.",
         _FAILED,
     ),
     _e(

@@ -287,6 +287,9 @@ class Settings(BaseSettings):
     # ADR 0004 §7 (class C, platform): the largest ``.po`` file the portal accepts as the texts of
     # one language, in MB; the shipped Dutch catalogue is about 0.5 MB with its source comments.
     text_import_max_mb: int = Field(default=4, ge=1, le=16)
+    # ADR 0004 §7 (class C, platform): how many languages the superuser may add to the shipped
+    # ``nl`` and ``en``; each one is read into memory with its texts at every refresh.
+    languages_max: int = Field(default=10, ge=1, le=30)
     # ADR 0099 (class C, platform): an apply whose plan holds more changes is refused, a guard
     # against a mistaken `replace` document.
     configuration_apply_max_changes: int = Field(default=500, ge=1, le=10_000)

@@ -139,3 +139,14 @@ def test_use_clock_outside_a_scope_changes_nothing() -> None:
     use_clock(ClockStyle.H12)
 
     assert format_clock(datetime(2026, 1, 5, 14, 5, tzinfo=UTC), ZoneInfo("UTC"), "en") == "14:05"
+
+
+def test_a_language_is_known_when_babel_has_data_for_it() -> None:
+    from app.i18n import language_name
+
+    assert language_name("de") == "Deutsch"
+    assert language_name("pt-br") == "Português (Brasil)"
+    assert language_name("nl") == "Nederlands"
+    assert language_name("xx") is None
+    assert language_name("zz-zz") is None
+    assert language_name("not a locale") is None

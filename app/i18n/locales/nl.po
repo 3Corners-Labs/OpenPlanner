@@ -16556,6 +16556,74 @@ msgstr "WAF-bevinding van de proxy"
 msgid "admin.audit.reason.many_findings"
 msgstr "Eén beller had meer WAF-bevindingen dan de grens binnen de periode (waf_burst_findings binnen waf_burst_minutes)."
 
+msgid "admin.languages.state"
+msgstr "Status"
+
+msgid "admin.languages.state.shipped"
+msgstr "Altijd aan"
+
+msgid "admin.languages.state.on"
+msgstr "Aan"
+
+msgid "admin.languages.state.off"
+msgstr "Uit"
+
+msgid "admin.languages.enable"
+msgstr "Zet aan"
+
+msgid "admin.languages.disable"
+msgstr "Zet uit"
+
+msgid "admin.languages.remove"
+msgstr "Verwijder"
+
+msgid "admin.languages.add.title"
+msgstr "Een taal toevoegen"
+
+msgid "admin.languages.add.lead"
+msgstr "Een nieuwe taal staat eerst uit. Schrijf of importeer eerst de teksten en zet de taal dan aan; wat ontbreekt toont Nederlands. Er zijn {count} van maximaal {max} talen toegevoegd."
+
+msgid "admin.languages.add.button"
+msgstr "Taal toevoegen"
+
+msgid "admin.languages.code"
+msgstr "Taalcode"
+
+msgid "admin.languages.code_hint"
+msgstr "De code die een browser stuurt, zoals de, fr of pt-br."
+
+msgid "admin.languages.autonym"
+msgstr "Naam van de taal in die taal"
+
+msgid "admin.languages.autonym_hint"
+msgstr "Zoals bezoekers hem in de taalkeuze zien, bijvoorbeeld Deutsch. Leeg laten neemt de naam uit de taalgegevens."
+
+msgid "admin.languages.error.code"
+msgstr "Dit is geen taalcode die het platform kent. Gebruik twee of drie letters, eventueel met een regio, zoals de of pt-br."
+
+msgid "admin.languages.error.taken"
+msgstr "Deze taal is al beschikbaar."
+
+msgid "admin.languages.error.limit"
+msgstr "Er zijn al {max} talen toegevoegd. Verwijder er een, of vraag de beheerder van de installatie het maximum te verhogen."
+
+msgid "admin.languages.error.autonym"
+msgstr "De naam mag niet leeg zijn, hooguit 64 tekens hebben, geen accolades bevatten en niet over meerdere regels gaan."
+
+msgid "admin.done.language_added"
+msgstr "De taal is toegevoegd en staat uit. Schrijf of importeer de teksten en zet haar daarna aan."
+
+msgid "admin.done.language_enabled"
+msgstr "De taal staat aan: bezoekers kunnen haar kiezen."
+
+msgid "admin.done.language_disabled"
+msgstr "De taal staat uit: bezoekers krijgen haar niet meer."
+
+msgid "admin.done.language_removed"
+msgstr "De taal is verwijderd met {count} teksten."
+
+msgid "settings.field.languages_max.label"
+msgstr "Aantal talen dat erbij mag"
 # ADR 0103 step 5: the portal's label of every registered event that is not a right,
 # an API scope or an older audit.event key.
 

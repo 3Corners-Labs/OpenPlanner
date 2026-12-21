@@ -205,6 +205,16 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
     "GET /admin/settings/texts": {
         "/admin/settings/texts": statuses(200, 403, 403, 403, 403, 403, 403, 403, 403)
     },
+    # An empty code is refused on the form.
+    "POST /admin/settings/texts/languages": {
+        "/admin/settings/texts/languages": statuses(422, 403, 403, 403, 403, 403, 403, 403, 403)
+    },
+    # No language was added: nothing to switch.
+    "POST /admin/settings/texts/languages/{code}/{action}": {
+        "/admin/settings/texts/languages/de/enable": statuses(
+            404, 403, 403, 403, 403, 403, 403, 403, 403
+        )
+    },
     "GET /admin/settings/texts/{text_locale}": {
         "/admin/settings/texts/nl": statuses(200, 403, 403, 403, 403, 403, 403, 403, 403)
     },
