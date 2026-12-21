@@ -28,7 +28,12 @@ def test_the_context_carries_the_installation_s_limits_roles_and_flags() -> None
         "booking_form_max_custom_fields",
         "bundled_idp_login_suffix",
         "embedded_call_enabled",  # the platform switch a group's choice of ``embedded`` needs
+        "languages_max",  # how many languages the superuser may add (ADR 0004 step 4c)
     }
+    assert context.settings["languages_max"] == settings.languages_max
+    assert context.source_texts["booking.flow.label"]
+    assert context.language_name("de") == "Deutsch"
+    assert context.language_name("xx") is None
     assert context.settings["embedded_call_enabled"] is False
 
 

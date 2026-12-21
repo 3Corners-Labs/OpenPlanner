@@ -22,6 +22,7 @@ from app.domain.configuration_document_service import ConfigurationDocumentServi
 from app.domain.contact_center_dispatch import ContactCenterAvailable
 from app.domain.guest_access import GuestCheckOf
 from app.domain.ports import Clock, DiscoveryFetcher, UnitOfWork
+from app.i18n import language_name, load_catalogues
 
 LOCALES = frozenset({"nl", "en"})
 """The locales the application has a catalogue for."""
@@ -44,6 +45,7 @@ def rule_context(settings: Settings, locales: Collection[str] = LOCALES) -> Rule
             "booking_form_max_custom_fields": settings.booking_form_max_custom_fields,
             "bundled_idp_login_suffix": settings.bundled_idp_login_suffix,
             "embedded_call_enabled": settings.embedded_call_enabled,
+            "languages_max": settings.languages_max,
         },
         built_in_claim_values=frozenset(
             value.casefold()
@@ -55,6 +57,8 @@ def rule_context(settings: Settings, locales: Collection[str] = LOCALES) -> Rule
                 settings.oidc_role_agent,
             )
         ),
+        source_texts=load_catalogues()["nl"],
+        language_name=language_name,
         smtp_plaintext_relay_allowed=settings.smtp_plaintext_relay_allowed,
         contact_centers={kind.value: item for kind, item in DESCRIPTORS.items()},
         combination_problem=lambda proposed: combination_problem(settings, os.environ, proposed),
