@@ -107,6 +107,22 @@ async def test_an_invitation_creates_the_person_with_the_role_and_mails_them(
     assert managed.directory.mails[0][0] == created.id
 
 
+async def test_an_invitation_to_something_that_is_no_address_is_explained_at_the_field(
+    managed: Site,
+) -> None:
+    await managed.login_as(ORG_ADMIN)
+
+    response = await managed.client.post(
+        "/admin/staff/invite", data={**INVITE, "email": "nina.example.test"}, headers=SAME_ORIGIN
+    )
+
+    assert response.status_code == 422
+    assert "Vul een geldig e-mailadres in." in response.text
+    assert managed.directory is not None
+    assert not [u for u in managed.directory.users.values() if u.first_name == "Nina"]
+    assert managed.directory.mails == []
+
+
 async def test_an_organisation_admin_cannot_invite_into_another_organisation(
     managed: Site,
 ) -> None:

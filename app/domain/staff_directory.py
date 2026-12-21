@@ -274,15 +274,20 @@ def works_only_here(principal: Principal, person: ManagedPerson) -> bool:
 def may_set_address(principal: Principal, person: ManagedPerson) -> bool:
     """Whether ``principal`` may change the address of ``person`` (ADR 0095 step 6).
 
-    The address is where a password reset goes, so whoever sets it can become the person. Yes
-    for oneself (it gives no rights) and for the superuser. For another person only when they
-    work in no place outside the admin's scope (the rule of disabling) and hold no right in
-    scope that the admin does not (``exceeds_own_rights``, the rule of granting).
+    The address is where a password reset goes, so whoever sets it can become the person.
+    Nobody without ``staff.manage`` somewhere. With it: yes for oneself (it gives no rights)
+    and for the superuser. For another person only when they work in the admin's scope, in no
+    place outside it (the rule of disabling), and hold no right in scope that the admin does
+    not (``exceeds_own_rights``, the rule of granting).
     """
+    if scope_for(principal, Permission.STAFF_MANAGE).is_empty:
+        return False
     if principal.subject == person.user.id or Role.SUPERUSER in principal.roles:
         return True
-    return works_only_here(principal, person) and not any(
-        exceeds_own_rights(principal, grant) for grant in person.grants
+    return (
+        bool(person.grants)
+        and works_only_here(principal, person)
+        and not any(exceeds_own_rights(principal, grant) for grant in person.grants)
     )
 
 

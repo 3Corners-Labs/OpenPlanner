@@ -382,7 +382,8 @@ class StaffDirectoryService:
         The provider holds the new address as unconfirmed until the person follows the link.
         Who never logged in gets the invitation again, because a confirmation alone leaves them
         without a password; a disabled person gets no mail. Asking for the address the person
-        has, while it is still unconfirmed, sends the link again.
+        has, while it is still unconfirmed, sends the link again and empties the address the
+        last login stored once more, so a change that failed halfway is finished by asking again.
 
         Returns:
             Whether the address changed, only the link was sent again, or nothing happened.
@@ -396,7 +397,10 @@ class StaffDirectoryService:
         directory, person = await self._address_holder(principal, subject)
         user = person.user
         if email.strip().casefold() == user.email.casefold():
-            if user.email_verified or not user.enabled:
+            if user.email_verified:
+                return AddressChange.UNCHANGED
+            await self._forget_stored_address(subject)
+            if not user.enabled:
                 return AddressChange.UNCHANGED
             await self._mail_link(directory, subject)
             await self._change(

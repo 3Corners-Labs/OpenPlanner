@@ -759,6 +759,27 @@ async def test_the_address_the_last_login_stored_is_emptied_with_the_change(
     assert (member.email, member.email_at) == (None, None)
 
 
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_asking_again_empties_a_stored_address_that_outlived_the_change(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory, enabled: bool
+) -> None:
+    """A change whose own write of the staff record failed is finished by asking again."""
+    logged_in(uow, "kc-mine")
+    uow.state.staff["kc-mine"] = replace(
+        uow.state.staff["kc-mine"], email="old@x.test", email_at=NOW
+    )
+    directory.users["kc-mine"] = replace(
+        directory.users["kc-mine"], email="new@x.test", email_verified=False, enabled=enabled
+    )
+
+    done = await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "new@x.test")
+
+    member = uow.state.staff["kc-mine"]
+    assert (member.email, member.email_at) == (None, None)
+    assert done is (AddressChange.LINK_SENT if enabled else AddressChange.UNCHANGED)
+    assert len(directory.mails) == (1 if enabled else 0)
+
+
 async def test_a_refused_disabling_is_audited_like_a_refused_address(
     uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
 ) -> None:
@@ -773,7 +794,7 @@ async def test_a_refused_disabling_is_audited_like_a_refused_address(
 async def test_asking_for_the_unconfirmed_address_again_sends_the_link_again(
     uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
 ) -> None:
-    """The way out after a mail that could not be sent: nothing is written a second time."""
+    """The way out after a mail that could not be sent: the provider is not written again."""
     logged_in(uow, "kc-mine")
     directory.mail_fails = True
     await code_of(service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "new@x.test"))
