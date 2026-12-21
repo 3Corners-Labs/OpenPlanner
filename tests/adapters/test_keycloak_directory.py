@@ -148,7 +148,6 @@ async def test_disabling_or_a_new_address_writes_that_field_and_nothing_it_read_
 
 async def test_a_new_address_someone_else_has_is_a_conflict_without_the_providers_message() -> None:
     server = Server()
-    server.routes[("GET", "/users/u-1")] = httpx.Response(200, json=USER)
     server.routes[("PUT", "/users/u-1")] = httpx.Response(
         409, json={"errorMessage": "User exists with same email new@example.test"}
     )

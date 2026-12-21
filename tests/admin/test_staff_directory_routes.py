@@ -16,15 +16,11 @@ from tests.support.admin_site import (
     SUPER,
     Site,
     audit_rows,
+    input_tag,
     running_site,
 )
 
 P = "openplanner"
-
-
-def input_tag(page: str, name: str) -> str:
-    """The attributes of the input with id ``name``, to read its value and its error state."""
-    return page.split(f'id="{name}"', 1)[1].split(">", 1)[0]
 
 
 INVITE = {

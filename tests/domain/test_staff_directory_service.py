@@ -5,6 +5,7 @@ from dataclasses import replace
 import pytest
 
 from app.domain.admin import AdminService
+from app.domain.audit import AuditEvent
 from app.domain.authorization import (
     LEVELS,
     MATRIX,
@@ -26,7 +27,7 @@ from app.domain.staff_directory import (
 )
 from app.domain.staff_directory_service import DirectorySettings, StaffDirectoryService
 from tests.fakes.clock import FixedClock
-from tests.fakes.persistence import InMemoryUnitOfWork
+from tests.fakes.persistence import InMemoryTransaction, InMemoryUnitOfWork
 from tests.fakes.staff_directory import FakeStaffDirectory, directory_user
 from tests.support.admin import (
     AUDITOR,
@@ -811,10 +812,14 @@ async def test_an_emptied_address_always_has_its_audit_event(
         uow.state.staff["kc-mine"], email="old@x.test", email_at=NOW
     )
 
-    async def fails(*_: object, **__: object) -> None:
-        raise RuntimeError("no audit")
+    written = InMemoryTransaction.add_audit_event
 
-    monkeypatch.setattr("app.domain.staff_directory_service.record_change", fails)
+    async def broken(self: InMemoryTransaction, event: AuditEvent) -> None:
+        if event.detail.startswith("directory.email_changed"):
+            raise RuntimeError("audit down")
+        await written(self, event)
+
+    monkeypatch.setattr(InMemoryTransaction, "add_audit_event", broken)
     with pytest.raises(RuntimeError):
         await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "new@x.test")
 

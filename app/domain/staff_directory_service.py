@@ -38,7 +38,7 @@ from app.domain.entitlements import Directory, parse_entitlements
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.form_fields import normalise_email
 from app.domain.login_domains import accounts_carrying, domain_of, on_suffix
-from app.domain.ports import Clock, StaffDirectory, UnitOfWork
+from app.domain.ports import Clock, StaffDirectory, Transaction, UnitOfWork
 from app.domain.staff_directory import (
     AddressChange,
     DirectoryError,
@@ -382,8 +382,9 @@ class StaffDirectoryService:
         The provider holds the new address as unconfirmed until the person follows the link.
         Who never logged in gets the invitation again, because a confirmation alone leaves them
         without a password; a disabled person gets no mail. Asking for the address the person
-        has, while it is still unconfirmed, sends the link again; when the portal's own half
-        of the change failed the first time (``_settle_address``), it is done then.
+        has, while it is still unconfirmed, sends the link again; when a stored address shows
+        that the portal's own half of the change failed the first time (``_settle_address``),
+        that half is done then.
 
         Returns:
             Whether the address changed (also when asking again finished the change), only the
@@ -397,28 +398,26 @@ class StaffDirectoryService:
         """
         directory, person = await self._address_holder(principal, subject)
         user = person.user
-        if email.strip().casefold() == user.email.casefold():
-            if user.email_verified:
-                return AddressChange.UNCHANGED
-            finished = await self._settle_address(principal, person, repeated=True)
-            if not user.enabled:
-                return AddressChange.CHANGED if finished else AddressChange.UNCHANGED
-            await self._mail_link(directory, subject)
-            if finished:
-                return AddressChange.CHANGED
-            await self._change(
-                principal, Permission.STAFF_MANAGE, person.grants, _about(_LINK_SENT, person)
-            )
-            return AddressChange.LINK_SENT
-        address = await self._free_address(directory, email, user.username)
-        await _guard(directory.set_email(subject, address))
-        await self._settle_address(principal, person)
-        if user.enabled:
-            await self._mail_link(directory, subject)
-        return AddressChange.CHANGED
+        same = email.strip().casefold() == user.email.casefold()
+        if same and user.email_verified:
+            return AddressChange.UNCHANGED
+        if not same:
+            address = await self._free_address(directory, email, user.username)
+            await _guard(directory.set_email(subject, address))
+        if await self._settle_address(principal, person, repeated=same):
+            if user.enabled:
+                await self._mail_link(directory, subject)
+            return AddressChange.CHANGED
+        if not user.enabled:
+            return AddressChange.UNCHANGED
+        await self._mail_link(directory, subject)
+        await self._change(
+            principal, Permission.STAFF_MANAGE, person.grants, _about(_LINK_SENT, person)
+        )
+        return AddressChange.LINK_SENT
 
     async def _settle_address(
-        self, principal: Principal, person: ManagedPerson, *, repeated: bool = False
+        self, principal: Principal, person: ManagedPerson, *, repeated: bool
     ) -> bool:
         """Do the portal's half of an address change in one transaction; say whether it did.
 
@@ -428,8 +427,12 @@ class StaffDirectoryService:
         an emptied address always has its audit event.
 
         ``repeated`` is the request for the address the person already has. There is something
-        to do then only when a stored address outlived the change: a login without a confirmed
-        address clears it, so it is there only because this half failed the first time.
+        to do then only while a stored address is still there, which is how a half that failed
+        the first time shows; the repair exists so the digest stops going to the old mailbox.
+        It does not see a failed half of a person without a stored address (their audit event
+        is lost, as after a failed audit write of the other directory actions), and it also
+        runs, and audits the change under this admin, for an address that became unconfirmed
+        at the provider itself.
         """
         async with self._uow.locked() as tx:
             member = await tx.get_staff(person.user.id)
@@ -438,13 +441,11 @@ class StaffDirectoryService:
                 return False
             if stale is not None:
                 await tx.save_staff(replace(stale, email=None, email_at=None))
-            await record_change(
+            await self._record(
                 tx,
-                self._clock.now(),
                 principal,
                 Permission.STAFF_MANAGE,
-                _organisation_of(person.grants),
-                None,
+                person.grants,
                 _about(_EMAIL_CHANGED, person),
             )
         return True
@@ -559,9 +560,20 @@ class StaffDirectoryService:
     ) -> None:
         """Audit a change with role names and places; the organisation when there is one."""
         async with self._uow.locked() as tx:
-            await record_change(
-                tx, self._clock.now(), principal, permission, _organisation_of(grants), None, detail
-            )
+            await self._record(tx, principal, permission, grants, detail)
+
+    async def _record(
+        self,
+        tx: Transaction,
+        principal: Principal,
+        permission: Permission,
+        grants: Collection[Grant],
+        detail: str,
+    ) -> None:
+        """Write the audit event of a change in the caller's transaction."""
+        await record_change(
+            tx, self._clock.now(), principal, permission, _organisation_of(grants), None, detail
+        )
 
 
 def _about(detail: str, person: ManagedPerson) -> str:
