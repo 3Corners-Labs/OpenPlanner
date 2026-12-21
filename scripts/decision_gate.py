@@ -449,6 +449,7 @@ def _approval_of(
     events_path: str,
     admins_path: str | None,
     labelled: Callable[[], Approval],
+    judged: str | None = None,
 ) -> tuple[Callable[[], Approval], str | None]:
     """Return how one pull request is approved, and why it comes from outside if it does.
 
@@ -459,11 +460,16 @@ def _approval_of(
             and the pull request then counts as coming from another repository.
         admins_path: The administrators' file.
         labelled: The approval by label (ADR 0104).
+        judged: The commit this run judges as the pull request's head, on the pull request.
+            ``None`` in the merge queue, where the judged commit is the queue's squash commit
+            and the head is read when the group runs.
 
     Returns:
         For a pull request from this repository ``labelled`` and ``None``. For one from
         another repository the label and an administrator's review of its head commit, both,
-        and the reason of :func:`outside`.
+        and the reason of :func:`outside`. When the head that was read is not the commit this
+        run judges, a push came in between: no approval in this run, the run for the new head
+        decides.
     """
     if repository is None:
         return labelled, None
@@ -484,6 +490,11 @@ def _approval_of(
             admins = read_admins(admins_path or "")
         except OSError as error:
             return False, f"the administrators cannot be read ({error})"
+        if judged is not None and commit and commit != judged:
+            return False, (
+                f"the pull request's head is now {commit[:12]}, not the commit {judged[:12]} "
+                "that this run judges; the run for the new head decides"
+            )
         reviewed, how = review_approval(events, admins, commit)
         return reviewed, f"{why}; {how}" if reviewed else how
 
@@ -648,7 +659,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _approval_from(args.events, args.admins)
 
     base = _git("merge-base", args.base, args.head).strip()
-    approved, origin = _approval_of(args.repository, args.events, args.admins, labelled)
+    judged = _git("rev-parse", "--verify", f"{args.head}^{{commit}}").strip()
+    approved, origin = _approval_of(args.repository, args.events, args.admins, labelled, judged)
     return _judge(base, args.head, args.title, approved, origin)
 
 

@@ -91,7 +91,10 @@ Options weighed:
    for changes. A review says nothing about the base it was read against, and the author can
    move the pull request to another base branch without a push: a review given before the
    last change of base counts no more, whether the base was changed by hand, moved by GitHub
-   when the base branch merged, or rewritten. The order for the product owner is: read, approve the
+   when the base branch merged, or rewritten. On the pull request the head that is read must
+   be the commit the run judges; when a push came in between, that run counts no approval and
+   the run for the new head decides. In the merge queue the judged commit is the queue's
+   squash commit, so there the head is the one read when the group runs. The order for the product owner is: read, approve the
    review, then set the label; the label's event starts the run that reads both (a review
    starts none, because its event would run the pull request's own copy of the workflow). The
    review is given for the commit that was read, by naming it (`commit_id`, the command is in

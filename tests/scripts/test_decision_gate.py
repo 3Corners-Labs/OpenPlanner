@@ -725,6 +725,7 @@ def test_build_work_from_another_repository_waits_for_the_label_and_a_review_of_
     commit_all(git, "feat: build")
     arguments = ["--base", "main", "--head", "work", "--title", "feat: build", *admins]
     arguments += ["--repository", HERE, "--events"]
+    tip = git("rev-parse", "work").strip()
 
     def events(*found: dict[str, str]) -> str:
         return events_file(tmp_path / "events", *found)
@@ -732,29 +733,33 @@ def test_build_work_from_another_repository_waits_for_the_label_and_a_review_of_
     assert main([*arguments, events(head(HERE))]) == 0
     assert "build work" in capsys.readouterr().out
 
-    assert main([*arguments, events(head(FORK))]) == 1
+    assert main([*arguments, events(head(FORK, tip))]) == 1
     out = capsys.readouterr().out
     assert f"the pull request comes from another repository ({FORK})" in out
     assert f"::error::a decision waits for the product owner: the label {LABEL} is missing" in out
 
-    assert main([*arguments, events(head(FORK), reviewed(ADMIN))]) == 1, (
+    assert main([*arguments, events(head(FORK, tip), reviewed(ADMIN, tip))]) == 1, (
         "a review without the label"
     )
     assert f"the label {LABEL} is missing" in capsys.readouterr().out
 
-    assert main([*arguments, events(head(FORK), labelled(ADMIN))]) == 1, (
+    assert main([*arguments, events(head(FORK, tip), labelled(ADMIN))]) == 1, (
         "the label without a review"
     )
-    assert f"no administrator has approved the head commit {READ[:12]}" in capsys.readouterr().out
+    assert f"no administrator has approved the head commit {tip[:12]}" in capsys.readouterr().out
 
-    assert main([*arguments, events(head(FORK), labelled("writer"), reviewed(ADMIN))]) == 1
+    assert (
+        main([*arguments, events(head(FORK, tip), labelled("writer"), reviewed(ADMIN, tip))]) == 1
+    )
     assert "not an administrator" in capsys.readouterr().out
-    assert main([*arguments, events(head(FORK), labelled(ADMIN), reviewed("writer"))]) == 1
+    assert (
+        main([*arguments, events(head(FORK, tip), labelled(ADMIN), reviewed("writer", tip))]) == 1
+    )
 
-    assert main([*arguments, events(head(FORK), labelled(ADMIN), reviewed(ADMIN))]) == 0
+    assert main([*arguments, events(head(FORK, tip), labelled(ADMIN), reviewed(ADMIN, tip))]) == 0
     out = capsys.readouterr().out
     assert f"approved: the label {LABEL} was set by {ADMIN}, an administrator; {ADMIN}" in out
-    assert f"approved commit {READ[:12]} in a review" in out
+    assert f"approved commit {tip[:12]} in a review" in out
 
 
 def test_an_approval_does_not_carry_over_to_a_later_head(
@@ -765,12 +770,29 @@ def test_an_approval_does_not_carry_over_to_a_later_head(
     (adr.parents[2] / "app.py").write_text("x = 2\n")
     commit_all(git, "feat: build")
     arguments = ["--base", "main", "--head", "work", *admins, "--repository", HERE, "--events"]
-    stale = events_file(tmp_path / "e", head(FORK, "2" * 40), labelled(ADMIN), reviewed(ADMIN))
+    tip = git("rev-parse", "work").strip()
+    stale = events_file(tmp_path / "e", head(FORK, tip), labelled(ADMIN), reviewed(ADMIN, READ))
 
     assert main([*arguments, stale]) == 1
-    assert f"no administrator has approved the head commit {'2' * 12}" in capsys.readouterr().out
+    assert f"no administrator has approved the head commit {tip[:12]}" in capsys.readouterr().out
     assert main([*arguments, stale, "--withdrawn"]) == 1
     assert "withdrawn" in capsys.readouterr().out, "a push from the fork also takes the label off"
+
+
+def test_a_review_of_a_newer_head_does_not_approve_the_commit_this_run_judges(
+    git: Git, adr: Path, admins: list[str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A push between the event and the read of the head: this run judges the older commit,
+    so an approval of the newer one says nothing about what it looked at."""
+    (adr.parents[2] / "app.py").write_text("x = 2\n")
+    commit_all(git, "feat: build")
+    arguments = ["--base", "main", "--head", "work", *admins, "--repository", HERE, "--events"]
+    moved = events_file(tmp_path / "e", head(FORK), labelled(ADMIN), reviewed(ADMIN))
+
+    assert main([*arguments, moved]) == 1
+    out = capsys.readouterr().out
+    assert f"the pull request's head is now {READ[:12]}" in out
+    assert "the run for the new head decides" in out
 
 
 def test_the_gate_fails_closed_when_it_cannot_tell_where_a_pull_request_comes_from(
