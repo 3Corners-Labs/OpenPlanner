@@ -1,0 +1,4 @@
+[[note]]
+kind = "fixed"
+nl = "Toepassen op de pagina Inrichting maakt nu ook het entry point aan; Webex Contact Center weigerde het eerder omdat het versielabel van de flow ontbrak. Het entry point gebruikt altijd de laatst gepubliceerde versie van de flow."
+en = "Apply on the Setup page now makes the entry point as well; Webex Contact Center refused it before because the flow's version label was missing. The entry point always uses the flow's most recently published version."

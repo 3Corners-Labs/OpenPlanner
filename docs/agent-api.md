@@ -137,8 +137,23 @@ Every refusal is `{"error": "<code>"}`; it never repeats input.
 | 422 | `invalid_request`, `invalid_range` | Bad dates or language |
 | 422 | `invalid_contact`, `invalid_appointment_code`, `change_requests_disabled` | A change request with no valid phone number or code, or for an organisation that has not switched change requests on |
 | 422 | `configuration_passphrase_short`, `configuration_passphrase_wrong`, `configuration_package_invalid`, `invalid_configuration`, `configuration_out_of_scope`, `configuration_too_many_changes` | The passphrase is under 16 characters or wrong; the body is not a package or a valid document, or names another scope; the plan holds too many changes |
-| 429 | `rate_limited` | Too many requests (token endpoint: per IP; calls: per client) |
+| 429 | `rate_limited` | Too many requests; wait the seconds in `Retry-After` |
 | 503 | `temporarily_unavailable` | The API is switched off (emergency stop) |
+
+### Limits
+
+- **Calls per client:** *Machine API calls per client* (default 120 a minute). All calls of a
+  client count together, whatever the path or team, and a refused call (`403`, a team that is
+  not found, bad dates) counts like an answered one. Over the limit every call is `429`, also one
+  that would be allowed.
+- **Calls without a valid token:** the same number, per IP address, and only the refused calls
+  count. A client with a valid token behind the same address is not affected. Renew a token on
+  time by its `expires_in`, not after a `401`: an expired token is a refused call, so behind an
+  address with many refused calls it gets `429` instead of `401`. Calls while the API is
+  switched off are refused calls too: over the limit they get `429` instead of `503`.
+- **Token requests:** *Machine API token requests per client* (default 10 a minute), per IP
+  address. A token is valid for 10 minutes: keep it and use it again.
+- The usage figures and change requests have a limit of their own next to these.
 
 ## 6. Provision an installation: the configuration document
 

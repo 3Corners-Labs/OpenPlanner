@@ -42,7 +42,7 @@ msgid "home.how.step_confirm"
 msgstr "You receive a confirmation with the link to the video call. You can also use that email to change or cancel the appointment."
 
 msgid "home.privacy"
-msgstr "We keep your details until 24 hours after the call. Then we delete them."
+msgstr "We delete your details at most 24 hours after the call."
 
 #. Messages (email). Placeholders: {first_name}, {date}, {time}, {group_name}, {deadline}.
 msgid "message.greeting"
@@ -599,8 +599,14 @@ msgstr "New"
 msgid "reschedule.other_time"
 msgstr "Choose another time"
 
+msgid "privacy.period.one"
+msgstr "1 hour"
+
+msgid "privacy.period.many"
+msgstr "{count} hours"
+
 msgid "book.privacy"
-msgstr "We use your details only for this appointment and delete them one day after the call."
+msgstr "We use your details only for this appointment and delete them {period} after the call."
 
 #. Admin portal and authorisation matrix (ADR 0014).
 
@@ -2809,6 +2815,12 @@ msgstr "If you do not choose a new time before {deadline}, the appointment lapse
 
 msgid "error.group_closed"
 msgstr "This team is temporarily closed. Please choose another time."
+
+msgid "error.video_unavailable"
+msgstr "Booking is not possible right now because this team's video connection is not working. Please try again later or contact the team."
+
+msgid "video.unavailable.title"
+msgstr "Booking is temporarily unavailable"
 
 msgid "message.suspension.subject"
 msgstr "Your video call on {date} cannot go ahead"
@@ -5344,8 +5356,11 @@ msgstr "No Screen Pop: add one with meetingLink so the agent sees the link at on
 msgid "admin.check.wxcc.probe.no_dispatcher"
 msgstr "No probe work item was sent: the organisation's contact center cannot sign in yet (a client secret or refresh token is missing)."
 
+msgid "admin.check.wxcc.probe.branch"
+msgstr "The flow has a branch for kind 'probe': it keeps the probe work item away from staff."
+
 msgid "admin.check.wxcc.probe.ok"
-msgstr "Probe work item {task} was created and ended by the flow ({seconds} s): token, scopes, asset, flow, subscription and webhook work."
+msgstr "Probe work item {task} was created and ended again ({seconds} s), and both events arrived: token, scopes, asset, subscription and webhook work."
 
 msgid "admin.check.wxcc.probe.missing"
 msgstr "The flow has no branch for kind 'probe': a probe work item is ended by OpenPlanner itself (End Task) or reaches an agent. Add a Case on kind == probe to the flow that ends the contact."
@@ -5360,7 +5375,7 @@ msgid "admin.check.wxcc.probe.no_events"
 msgstr "Probe work item {task} was created, but no task:new arrived within {seconds} s: WxCC does not report back to OpenPlanner. See the Webhooks part of this check for the subscription and the test message. OpenPlanner ended the item itself."
 
 msgid "admin.check.wxcc.probe.not_ended"
-msgstr "Probe work item {task} arrived (task:new), but the flow did not end it within {seconds} s: check the branch on kind == probe. OpenPlanner ended the item itself."
+msgstr "Probe work item {task} arrived (task:new) and OpenPlanner asked to end it, but no task:ended arrived within {seconds} s: check the subscription to task:ended."
 
 msgid "admin.check.wxcc.probe.ended_here"
 msgstr "Probe work item {task} arrived (task:new); as the flow has no branch for 'probe', OpenPlanner ended it itself after {seconds} s."
@@ -5647,7 +5662,7 @@ msgid "admin.retention.never"
 msgstr "Not yet"
 
 msgid "admin.retention.rule"
-msgstr "Personal data is removed 24 hours after the end of the appointment or after the cancellation. After an emergency closure, it is removed at most 30 days after the closure ends. A booking counts as past the retention period when its data is still there an hour after that moment."
+msgstr "Personal data is removed after the organisation's period: at most 24 hours after the end of the appointment or after the cancellation, or sooner when the organisation chooses so under Settings. After an emergency closure, it is removed at most 30 days after the closure ends. A booking counts as past the retention period when its data is still there an hour after that moment."
 
 msgid "admin.retention.empty"
 msgstr "There are no services to check yet."
@@ -7141,6 +7156,15 @@ msgstr "Report long maintenance after (hours)"
 msgid "settings.field.maintenance_alert_repeat_hours.label"
 msgstr "Repeat the long-maintenance report every (hours)"
 
+msgid "settings.field.chain_check_max_age_hours.label"
+msgstr "A group with video stops taking bookings after a check older than (hours)"
+
+msgid "settings.field.meeting_retry_attempts.label"
+msgstr "Attempts to make a meeting that failed after the booking"
+
+msgid "settings.field.video_unavailable_policy.label"
+msgstr "A service with video: a booking while the connection is down"
+
 msgid "settings.field.integration_check_interval_hours.label"
 msgstr "Check every service's integration every (hours)"
 
@@ -7152,6 +7176,9 @@ msgstr "Request to rebook lapses after (days)"
 
 msgid "settings.field.planner_rebook_reminder_days.label"
 msgstr "Rebook reminder (days before the lapse)"
+
+msgid "settings.field.personal_data_retention_hours.label"
+msgstr "Delete personal data after (hours after the appointment or cancellation, at most 24)"
 
 msgid "settings.field.closure_max_retention_days.label"
 msgstr "Details held for a closure deleted at the latest after (days after the appointment)"
@@ -15158,6 +15185,9 @@ msgstr "The call needs a browser with JavaScript, a camera and a microphone. Tur
 msgid "callpage.other_way"
 msgstr "Join this call another way"
 
+msgid "callpage.back.wait"
+msgstr "Back to the waiting page"
+
 msgid "callpage.unavailable.heading"
 msgstr "The call is not available in this page yet"
 
@@ -15488,7 +15518,7 @@ msgid "callpage.say.device_kept"
 msgstr "It is off for the other side, but your browser may still show the device as in use."
 
 msgid "callpage.ended.deleted"
-msgstr "The personal data of this call is deleted 24 hours after the end of your appointment."
+msgstr "The personal data of this call is deleted {period} after the end of your appointment."
 
 msgid "callpage.control.devices"
 msgstr "Devices"
@@ -15833,7 +15863,7 @@ msgid "callpage.failed.chat"
 msgstr "You can still reach us in the chat beside this page."
 
 msgid "callpage.ended.deleted_chat"
-msgstr "Our copy of the personal data of this call, the chat included, is deleted 24 hours after the end of your appointment. The contact center keeps its own record of the chat."
+msgstr "Our copy of the personal data of this call, the chat included, is deleted {period} after the end of your appointment. The contact center keeps its own record of the chat."
 
 msgid "callpage.chat.closed.lost"
 msgstr "The chat is no longer available, because the conversation did not go ahead. You can still read the messages."
@@ -16814,6 +16844,9 @@ msgstr "Display screen refused for the first time"
 
 msgid "log.event.queue.not_picked_up"
 msgstr "Booking not picked up"
+
+msgid "log.event.booking.video_unavailable"
+msgstr "Booking taken while the video chain is down"
 
 msgid "log.event.booking.details_corrected"
 msgstr "Participant corrected details"

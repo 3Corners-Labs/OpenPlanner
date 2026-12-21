@@ -93,15 +93,20 @@ Screen: **Control Hub → Contact Center → Customer experience → Flows**, th
 
 The flow has three parts OpenPlanner needs:
 
-1. **Routing to the right queue.** A flow variable `openplannerGroup` (type String). OpenPlanner
-   fills it with the group's **Routing value for the WxCC flow** (empty: the group's web
-   address). Put a **Case** on it with one branch per routing value to a **Queue Contact** with
-   that group's queue, and a default branch to a fallback queue.
-2. **A branch for the probe.** Before the queue, put a **Case** on `kind` with a branch `probe`
-   that goes straight to **End Flow** (or *Disconnect Contact*). **Check integration** sends
-   a probe work item with `kind` = `probe` and waits until it has been created and ended. The
-   value `probe` is fixed; the flow and OpenPlanner must agree on it.
-3. **Screen Pop.** A **Screen Pop** with `meetingLink` as its URL, so the agent opens the video
+1. **Routing to the right queue.** A **Case** with the expression
+   `{{NewContact.MediaPayload.message.workItemData.openplannerGroup}}`, with one branch per
+   routing value to a **Queue Contact** with that group's queue, and a default branch to a
+   fallback queue. OpenPlanner sends the group's **Routing value for the WxCC flow** there
+   (empty: the group's web address). Keep the flow variable `openplannerGroup` (type String) in
+   the flow as well; the check looks for it. Do not use that variable in the Case: Webex Contact
+   Center does not fill it for a work item.
+2. **A branch for the probe.** Before the queue, put a **Case** on
+   `{{NewContact.MediaPayload.message.workItemData.kind}}` with a branch `probe` that goes
+   straight to **End Flow**. **Check integration** sends a probe work item with `kind` =
+   `probe`. The branch keeps it away from staff; OpenPlanner ends it itself, because a flow
+   cannot end a work item. The value `probe` is fixed; the flow and OpenPlanner must agree on it.
+3. **Screen Pop.** A **Screen Pop** with the URL
+   `{{NewContact.MediaPayload.message.workItemData.meetingLink}}`, so the agent opens the video
    call in one click.
 
 Publish the flow after every change. Instead of building it by hand, the host team can generate
@@ -194,14 +199,14 @@ tell which scopes a token carries.
 
 The lines about the probe work item:
 
-- **created and ended**: token, scopes, asset, flow, subscription and webhook work in one go.
-  This is the goal.
+- **created and ended**: token, scopes, asset, subscription and webhook work in one go. This is
+  the goal. Whether an appointment reaches the right queue shows only with a real appointment.
 - **no branch for kind 'probe'** (warning): OpenPlanner ends the probe itself. Add the branch of
   step 5.
 - **no task:new in time**: WxCC reports nothing back. See **Webhooks** in the same check for the
   subscription and the test message (step 8).
-- **arrived, but the flow did not end it**: the `probe` branch does not work; check the Case on
-  `kind`.
+- **arrived, but no task:ended**: OpenPlanner ended it, but WxCC does not report the end; check
+  the subscription to *task:ended* (step 8).
 - **could not be ended**: end it in Agent Desktop, or add the scope `cjp:user`.
 - **refused** or **reported as failed**: the data schema, the entry point or the queue refuses
   it; read the reason on the line.

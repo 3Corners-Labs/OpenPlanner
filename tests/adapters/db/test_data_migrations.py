@@ -15,7 +15,7 @@ from app.domain.data_migration_runner import DataMigrationRunner
 from app.domain.data_migrations import BatchOutcome, DataMigrationProgress, MigrationState
 from app.domain.ports import Transaction
 from tests.fakes.clock import FixedClock
-from tests.support.database import ROOT
+from tests.support.database import ROOT, start_at
 from tests.support.domain import NOW
 
 
@@ -108,7 +108,7 @@ def test_the_table_is_dropped_by_the_downgrade_and_made_again_by_the_upgrade(
 ) -> None:
     path = tmp_path / "x.db"
     config = _config(path, monkeypatch)
-    command.upgrade(config, "0126")
+    start_at(config, "0126")
 
     def tables() -> set[str]:
         with closing(sqlite3.connect(path)) as database:
@@ -225,7 +225,7 @@ def test_the_guard_checks_the_data_again_when_asked_and_replaces_a_stale_row(
     from migrations.data_migration_guard import refuse_while_pending, register_step
 
     db = tmp_path / "guard.db"
-    command.upgrade(_config(db, monkeypatch), "0126")
+    start_at(_config(db, monkeypatch), "0126")
     with closing(sqlite3.connect(db)) as database:
         database.execute("CREATE TABLE example_rows (id INTEGER PRIMARY KEY, example_new INTEGER)")
         database.commit()

@@ -256,11 +256,10 @@ once it is more than the platform setting *Job overdue after* (default 10 minute
 **Check integration** sends a **probe work item** through Webex Contact Center with these
 fields, exactly as a booking does: with kind `probe`, a reference that belongs to no booking
 and the first name "Probe", so without any participant data. It then waits until WxCC reports
-the creation and the end (60 seconds by default). That proves token, rights, asset, flow,
-subscription and webhook in one go. The flow should have a branch for kind `probe` that ends
-the item at once; without it OpenPlanner ends the item itself and shows a warning. When no
-event comes back, the result names what is missing (subscription, webhook or the branch in
-the flow).
+the creation and the end (60 seconds by default). That proves token, rights, asset,
+subscription and webhook in one go. OpenPlanner ends the item itself. The flow should have a
+branch for kind `probe` that keeps the item away from staff; without it you see a warning. When
+no event comes back, the result names what is missing (subscription or webhook).
 
 The address of the *digital channel asset* in Webex Contact Center that receives this group's
 tasks. Several groups can share an address; the routing value then picks the queue. How to set
@@ -321,14 +320,14 @@ group's entry point on it and never imports, publishes or changes it.
 the contact-centre administrator adds in Flow Designer:
 
 1. **Routing to the right queue.** Add a flow variable `openplannerGroup` (type String, *Make
-   available in Desktop* not needed). OpenPlanner fills it with the group's *Routing value*. A
-   **Case** on `openplannerGroup` with one branch per routing value, each to a **Queue Contact**
-   with that group's queue. Without it every work item of the entry point goes to one queue,
+   available in Desktop* not needed) and a **Case** on `openplannerGroup` from the work item's
+   data, where OpenPlanner sends the group's *Routing value* (the expression is in
+   [Setting up the contact center](contact-center-setup.md), step 5). Give the Case one branch per
+   routing value, each to a **Queue Contact** with that group's queue. Without it every work item of the entry point goes to one queue,
    which is fine while only one group uses the asset.
 2. **A branch for the probe.** OpenPlanner's check sends a work item with `kind` = `probe`. Put
    a **Case** on `kind` before the queue, with a branch `probe` that goes straight to **End
-   Flow** (or Disconnect Contact). Without it OpenPlanner ends the probe itself, and an agent
-   may see it for a moment.
+   Flow**. OpenPlanner ends the probe itself; without the branch an agent may see it for a moment.
 3. **Screen Pop.** Add a **Screen Pop** activity with the URL `meetingLink`, so the agent opens
    the video call in one click.
 
@@ -427,7 +426,7 @@ Instead of building the flow by hand, you can generate one. A host administrator
 `python -m app.cli wxcc-sample-flow --group <web address>` (add `--queue VALUE=QUEUE` for each
 routing value and `--fallback-queue` for the default branch). The result is a file for **Control
 Hub → Contact Center → Customer experience → Flows → Import**. The flow has the variable
-`openplannerGroup`, a branch for kind `probe` that ends the check item, a Screen Pop with the meeting link, and a branch with a queue for each routing value of the
+`openplannerGroup`, a branch for kind `probe` that keeps the check item away from staff, a Screen Pop with the meeting link, and a branch with a queue for each routing value of the
 groups that share this business address. After importing, check the queues, validate, publish and
 link the flow to the entry point; then press **Check integration**. The diagram and the details are
 in `docs/wxcc-sample-flow.md`.

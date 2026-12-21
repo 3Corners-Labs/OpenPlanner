@@ -16,7 +16,7 @@
     <input type="hidden" name="start" value="{{ start }}">
     {% if flow %}<input type="hidden" name="flow" value="{{ flow }}">{% endif %}
     {% include "_contact_fields.html" %}
-    <p class="hint">{{ _("book.privacy") }}</p>
+    <p class="hint">{{ _("book.privacy", period=deletion_period) }}</p>
     <button type="submit" class="button button--large">{{ _("form.submit") }}</button>
   </form>
 </div>

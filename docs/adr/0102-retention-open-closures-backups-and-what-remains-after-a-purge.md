@@ -4,7 +4,8 @@ Status: accepted (2026-11-01), decided by the product owner after the ASVS 5.0.0
 1 November 2026 (privacy chain PI-01, PI-02, PI-04, PI-05; V14.2.4). Amends the retention rule
 of ADR 0024 (point 5); the rest of ADR 0024 stands. Built: steps 1 (the maximum for an
 open closure), 2 (what remains after a purge), 3 (back-ups) and 4 (the row merged into a daily
-count) are built; see *Build status*.
+count) are built; see *Build status*. Amended by ADR 0149: the 24 hours of the normal purge are
+the longest period, and an organisation may choose a shorter one.
 
 ## Context
 

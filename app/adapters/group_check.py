@@ -543,7 +543,7 @@ class PlatformChecker:
         routing, findings = await self._wxcc_chain(group, side, walk)
         if routing is None or side is None:
             return findings
-        branch = any(f.code == "wxcc.probe.ok" for f in findings)
+        branch = any(f.code == "wxcc.probe.branch" for f in findings)
         if own and side.dispatcher is None:
             return [
                 *findings,
@@ -623,9 +623,11 @@ class PlatformChecker:
     ) -> list[Finding]:
         """Create a probe work item as a booking's would be and wait for its events (ADR 0082).
 
-        ``branch`` says whether the flow has the Case on ``probe`` that ends it. The probe
-        carries no participant data: a fixed first name, a reference that is no booking's,
-        and the probe meeting's link (already deleted) or a placeholder.
+        ``branch`` says whether the flow has the Case on ``probe`` that keeps it from staff. A
+        flow cannot end a work item, so with the branch OpenPlanner ends the probe as soon as it
+        is reported and waits for the end to be reported too. The probe carries no participant
+        data: a fixed first name, a reference that is no booking's, and the probe meeting's link
+        (already deleted) or a placeholder.
         """
         if dispatcher is None or self._probes is None:
             return []
@@ -647,10 +649,15 @@ class PlatformChecker:
         timeout = self._probe_timeout()
         started = time.monotonic()
         seen: tuple[EventKind, ...] = ()
+        asked = False
         while True:
             seen = await self._probes.events(task_id)
             if EventKind.TASK_ENDED in seen or EventKind.TASK_FAILED in seen:
                 break
+            if branch and not asked and EventKind.TASK_CREATED in seen:
+                asked = True
+                if left := await _end_probe(dispatcher, task_id):
+                    return [left]
             if time.monotonic() - started >= timeout.total_seconds():
                 break
             await self._sleep(PROBE_POLL)
@@ -667,11 +674,8 @@ class PlatformChecker:
             findings.append(Finding(area, "wxcc.probe.not_ended", CheckStatus.FAIL, task))
         else:
             findings.append(Finding(area, "wxcc.probe.ended_here", CheckStatus.WARN, task))
-        try:
-            await dispatcher.end_task(task_id)
-        except IntegrationError as error:
-            params = (("task", task_id), ("error", error.code))
-            findings.append(Finding(area, "wxcc.probe.left", CheckStatus.WARN, params))
+        if not asked and (left := await _end_probe(dispatcher, task_id)):
+            findings.append(left)
         return findings
 
     async def _webhook_findings(
@@ -762,6 +766,16 @@ class PlatformChecker:
         if deliveries and not failed:
             findings.append(Finding(CheckArea.WEBHOOKS, "webhooks.delivery_ok", CheckStatus.OK))
         return findings
+
+
+async def _end_probe(dispatcher: ContactCenterDispatcher, task_id: str) -> Finding | None:
+    """End the probe work item; the finding of a refused end, else ``None``."""
+    try:
+        await dispatcher.end_task(task_id)
+    except IntegrationError as error:
+        params = (("task", task_id), ("error", error.code))
+        return Finding(CheckArea.WXCC, "wxcc.probe.left", CheckStatus.WARN, params)
+    return None
 
 
 def _only(side: WebhookSide, *, meetings: bool, wxcc: bool) -> WebhookSide:

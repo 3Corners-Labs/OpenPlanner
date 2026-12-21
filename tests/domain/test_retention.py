@@ -3,11 +3,17 @@ from datetime import datetime, timedelta
 import pytest
 
 from app.domain.booking import Booking, BookingStatus, Contact
-from app.domain.closure_retention import DEFAULT_CLOSURE_RETENTION as LIMITS
-from app.domain.closure_retention import ClosureRetention
+from app.domain.calls import JOIN_CLOSES_AFTER
 from app.domain.flow_resolution import FlowRef
 from app.domain.immediate_intake import new_access
-from app.domain.job_plan import OUTLIVES_PURGE, JobType, PlannedJob
+from app.domain.job_plan import (
+    BACKOFF,
+    MIN_PURGE_AFTER,
+    OUTLIVES_PURGE,
+    PURGE_AFTER,
+    JobType,
+    PlannedJob,
+)
 from app.domain.retention import (
     PURGE_GRACE,
     GroupRetentionCounts,
@@ -16,15 +22,22 @@ from app.domain.retention import (
     candidates_before,
     is_backlog,
     is_overdue,
+    is_record_backlog,
+    is_record_overdue,
     jobs_after_purge,
     purge_moment,
     summarise,
 )
+from app.domain.retention_limits import DEFAULT_RETENTION_LIMITS as LIMITS
+from app.domain.retention_limits import RetentionLimits
 from app.domain.scheduling import GroupSummary
 from app.domain.service_requests import ServiceRequest, on_demand_request
-from tests.support.domain import NOW, make_group
+from app.domain.settings_registry import BY_KEY
+from tests.support.domain import NOW, make_group, retention_limits
 
 DAY = timedelta(hours=24)
+HOUR = timedelta(hours=1)
+SHORT = retention_limits(after_hours=1)
 DEMO = GroupSummary(make_group(id=1, slug="demo"), "demo", "Demo")
 OTHER = GroupSummary(make_group(id=2, slug="other"), "demo", "Demo")
 
@@ -67,7 +80,7 @@ def test_a_suspended_booking_waits_for_the_end_of_its_closure() -> None:
 
 def test_a_suspended_booking_under_an_open_closure_goes_at_the_maximum() -> None:
     open_ended = candidate(BookingStatus.SUSPENDED, end_ago=60 * DAY)
-    shorter = ClosureRetention.from_days(30, 3)
+    shorter = RetentionLimits.of(after_hours=24, max_retention_days=30, notice_days=3)
 
     assert purge_moment(open_ended, LIMITS) == NOW + 30 * DAY
     assert purge_moment(open_ended, shorter) == NOW - 30 * DAY
@@ -95,8 +108,10 @@ def test_the_overview_uses_the_maximum_of_the_candidates_own_organisation() -> N
         [held, other],
     )
 
-    def of(organisation_id: int) -> ClosureRetention:
-        return ClosureRetention.from_days(30 if organisation_id == 7 else 90, 7)
+    def of(organisation_id: int) -> RetentionLimits:
+        return RetentionLimits.of(
+            after_hours=24, max_retention_days=30 if organisation_id == 7 else 90, notice_days=7
+        )
 
     overview = summarise(facts, NOW, of)
 
@@ -128,8 +143,59 @@ def test_a_purge_within_its_grace_is_not_overdue() -> None:
     assert is_overdue(late, NOW, LIMITS)
 
 
-def test_candidates_start_where_the_earliest_purge_plus_grace_lies() -> None:
-    assert candidates_before(NOW) == NOW - DAY - PURGE_GRACE
+def test_candidates_start_where_the_shortest_period_lies() -> None:
+    assert candidates_before(NOW) == NOW - MIN_PURGE_AFTER
+
+
+@pytest.mark.parametrize(
+    "ended",
+    [
+        candidate(end_ago=HOUR),
+        candidate(BookingStatus.CANCELLED, end_ago=-7 * DAY, cancelled_ago=HOUR),
+        PurgeCandidate(
+            1, BookingStatus.AWAITING_REBOOK, NOW - 13 * DAY, None, None, rebook_by=NOW - HOUR
+        ),
+        PurgeCandidate(
+            1, BookingStatus.PENDING_CONFIRMATION, NOW + DAY, None, None, confirm_by=NOW - HOUR
+        ),
+        PurgeCandidate(1, BookingStatus.REFUSED, NOW + DAY, None, None, created_at=NOW - HOUR),
+    ],
+    ids=lambda c: c.status.value,
+)
+def test_a_shorter_period_moves_every_purge_except_a_booking_on_hold(
+    ended: PurgeCandidate,
+) -> None:
+    """ADR 0149: the period counts from the same event; a hold keeps its own maximum."""
+    held = candidate(BookingStatus.SUSPENDED, end_ago=60 * DAY)
+
+    assert purge_moment(ended, SHORT) == NOW
+    assert purge_moment(ended, LIMITS) == NOW + DAY - HOUR
+    assert purge_moment(held, SHORT) == purge_moment(held, LIMITS)
+
+
+def test_the_backlog_alert_does_not_move_with_the_period() -> None:
+    """Two days after the appointment is an incident, however short the period is."""
+    assert not is_backlog(candidate(end_ago=2 * DAY), NOW, SHORT)
+    assert is_backlog(candidate(end_ago=2 * DAY + HOUR), NOW, SHORT)
+
+
+def test_a_request_record_follows_the_period_of_its_organisation() -> None:
+    held = record(1, deleted_at=NOW + DAY - 3 * HOUR)  # its period started 3 hours ago
+
+    assert not is_record_overdue(held, NOW, LIMITS)
+    assert is_record_overdue(held, NOW, SHORT)
+    assert not is_record_backlog(held, NOW)
+    assert is_record_backlog(held, NOW + 2 * DAY)
+
+
+def test_the_bounds_of_the_setting_are_the_ones_the_rules_rely_on() -> None:
+    """The plans put the purge at the longest period; the query looks back the shortest."""
+    spec = BY_KEY["personal_data_retention_hours"]
+
+    assert (spec.minimum, spec.maximum) == (MIN_PURGE_AFTER / HOUR, PURGE_AFTER / HOUR)
+    assert LIMITS.after == PURGE_AFTER == spec.default * HOUR  # type: ignore[operator]
+    assert MIN_PURGE_AFTER > JOIN_CLOSES_AFTER
+    assert MIN_PURGE_AFTER > sum(BACKOFF, timedelta())
 
 
 def test_the_overview_counts_per_group_and_in_total() -> None:

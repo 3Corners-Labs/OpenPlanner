@@ -530,7 +530,13 @@ def create_app(
             max_sources=lambda: live().security_event_max_sources,
         )
         install_webhook_ledger(app, uow, clock, live)  # ADR 0124 point 10: the gate's ledger
-        app.state.booking_service = booking_service(uow, clock, settings, app.state.live_settings)
+        app.state.booking_service = booking_service(
+            uow,
+            clock,
+            settings,
+            app.state.live_settings,
+            lambda: app.state.chain_readiness_service,  # ADR 0139: built below
+        )
         # ADR 0023 step 2: a bot's change request, confirmed by the participant.
         previous_key = management_token_key_previous(settings)
         app.state.change_request_service = ChangeRequestService(
@@ -546,7 +552,7 @@ def create_app(
         app.state.admin_service = AdminService(
             uow,
             clock,
-            app.state.live_settings.closure_retention,
+            app.state.live_settings.retention_limits,
             {
                 CHANGES_ALERT: lambda: live().planner_changes_alert_per_hour,
                 REVEALS_ALERT: lambda: live().contact_reveals_alert_per_hour,
@@ -1011,7 +1017,7 @@ def create_app(
             clock,
             app.state.admin_service,
             app.state.booking_service,
-            app.state.live_settings.closure_retention,
+            app.state.live_settings.retention_limits,
         )
         app.state.planner_service = planner_service(
             uow,

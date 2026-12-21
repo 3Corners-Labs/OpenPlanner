@@ -22,6 +22,12 @@ page* at the top jumps to a topic; one *Save* button saves all topics together.
   emails to participants end with the product mark and the line "Appointments via OpenPlanner".
   The organisation's own logo and name stay in the header; the plain-text part of an email
   never carries the line. `true` or `false`.
+- **A service with video: a booking while the connection is down** (`video_unavailable_policy`):
+  what happens when someone books a service with a Webex host while its connection does not
+  work. **Refuse** (the default) shows no times and says that booking is temporarily
+  unavailable; **book and warn** takes the booking and writes a system event for the planners,
+  who then retry the meeting once the connection works. Switching the check itself off is not
+  possible (ADR 0139).
 - **Staff member dormant after**: days without a login after which someone is marked dormant
   on the **Staff** screen.
 - **Shortfall look-ahead**: how many days ahead the shortfall notice on group pages looks.
