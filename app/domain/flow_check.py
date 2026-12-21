@@ -165,25 +165,33 @@ class FlowWatch:
         self._interval = interval
         self._version = version
         self._started: datetime | None = None
+        self._busy = False
 
     async def check(self) -> FlowReport | None:
         """Run the synthetic booking if due; return its report, ``None`` when it was not due."""
         target = self._target()
-        if target is None or not await self._due(target.group):
+        if target is None or self._busy:
             return None
-        self._started = self._clock.now()
+        self._busy = True  # before the first await: a second call meanwhile finds it taken
         try:
-            report = await self._run(target)
-        except Exception as exc:  # the run's own bug or an answer it could not read
-            report = FlowReport(failed=FlowStep.RUN, code=f"crashed_{type(exc).__name__.lower()}")
-        await self._system_log.record(
-            FLOW_EVENT,
-            Outcome.SUCCESS if report.ok else Outcome.FAILURE,
-            group_slug=target.group,
-            reason=report.code,
-            detail=encode_detail(self._version, report),
-        )
-        return report
+            if not await self._due(target.group):
+                return None
+            self._started = self._clock.now()
+            try:
+                report = await self._run(target)
+            except Exception as exc:  # the run's own bug or an answer it could not read
+                code = f"crashed_{type(exc).__name__.lower()}"
+                report = FlowReport(failed=FlowStep.RUN, code=code)
+            await self._system_log.record(
+                FLOW_EVENT,
+                Outcome.SUCCESS if report.ok else Outcome.FAILURE,
+                group_slug=target.group,
+                reason=report.code,
+                detail=encode_detail(self._version, report),
+            )
+            return report
+        finally:
+            self._busy = False
 
     async def _due(self, slug: str) -> bool:
         """Whether no run of this version is on record, or started here, within the interval."""
