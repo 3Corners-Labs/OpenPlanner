@@ -175,3 +175,10 @@ async def test_a_group_without_a_host_is_never_affected(demo_settings: Settings)
 
     assert REFUSED_TEXT not in page.text
     assert booked.status_code == 303
+
+
+def test_the_availability_route_documents_its_409(video: httpx.AsyncClient) -> None:
+    """The OpenAPI of the widget lists the refusal the availability route can answer."""
+    spec = _app(video).openapi()
+
+    assert "409" in spec["paths"]["/api/v1/widget/{org}/{group}/availability"]["get"]["responses"]
