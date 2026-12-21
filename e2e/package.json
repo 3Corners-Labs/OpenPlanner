@@ -8,11 +8,16 @@
     "lighthouse": "node --experimental-strip-types scripts/lighthouse.mjs",
     "bundled-idp": "playwright test -c bundled-idp/playwright.config.ts",
     "tour": "playwright test -c tour/playwright.config.ts",
-    "tour:captions": "node tour/captions.mjs"
+    "tour:captions": "node tour/captions.mjs",
+    "release": "playwright test -c release/playwright.config.ts",
+    "release:scrub": "mkdir -p release/test-results && node release/scrub.mjs release/allure-results release/test-results release/playwright-report",
+    "release:report": "allure generate --config release/allurerc.mjs release/allure-results && node release/scrub.mjs --trackers"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.64.1",
+    "allure": "3.34.1",
+    "allure-playwright": "3.16.0",
     "chrome-launcher": "1.2.3",
     "lighthouse": "13.8.0"
   },

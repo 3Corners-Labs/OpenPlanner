@@ -1,0 +1,32 @@
+# What the release scenarios keep between runs on the test cluster (ADR 0147 point 4): one volume
+# with the Allure site of the latest run and the history file its trend is built from. The Job
+# itself is a template (release-scenarios/job.yaml) that release-scenarios.sh fills in per run;
+# `kubectl apply -f manifests/` does not start one.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: release-scenarios-reports
+  namespace: openplanner
+  labels:
+    app.kubernetes.io/name: release-scenarios
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: transip-fast-storage
+  resources:
+    requests:
+      storage: 1Gi
+---
+# Nothing connects to a scenario run. Its own connections (the repository, the npm registry, the
+# installation's public address, Mailpit's API) are left open: the egress it needs crosses the
+# internet, and the run holds no secret but the staff accounts of the `regressie` organisation.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: release-scenarios
+  namespace: openplanner
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: release-scenarios
+  policyTypes: [Ingress]
+  ingress: []

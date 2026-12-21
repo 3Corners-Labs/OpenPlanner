@@ -1,4 +1,5 @@
 {#- One widget of the overview (ADR 0061): expects ``view`` (WidgetView). The same fragment is rendered on the page and by the widget's own route. A live widget (OV-5) marks its section ``data-live`` and its body ``data-live-fragment`` with the poll address and interval, which the shared ``live-region.js`` (ADR 0072 §6) uses; the page's one polite live region is ``#overview-announce``. -#}
+{% from "_live.html" import live_controls with context %}
 {% set widget = view.widget %}
 <section class="widget" data-widget="{{ widget.key }}" id="widget-{{ widget.key }}" aria-labelledby="widget-{{ widget.key }}-title"{% if view.poll %} data-live data-heading="widget-{{ widget.key }}-title" data-announce="overview-announce"{% endif %}>
   <div class="widget__header">
@@ -13,6 +14,7 @@
     </nav>
     {% endif %}
   </div>
+  {% if view.poll %}{{ live_controls() }}{% endif %}
   <div class="widget__live"{% if view.poll %} data-live-fragment data-poll="{{ view.poll }}" data-poll-seconds="{{ view.poll_seconds }}"{% endif %}>
     <div class="widget__body">
       {% include "admin/widgets/" ~ widget.key ~ ".html" %}

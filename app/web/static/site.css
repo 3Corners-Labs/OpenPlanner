@@ -136,6 +136,47 @@ h2 {
   white-space: nowrap;
 }
 
+/* A live region (ADR 0118 point 4, templates/_live.html): the pause button appears with the script,
+   and the region says in words when it is paused or its data is old. Colour is never the only signal. */
+.live-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.live-controls__pause {
+  margin-bottom: 0.75rem;
+}
+
+.live-controls__pause[hidden],
+.live-controls__on,
+.live-controls__notice {
+  display: none;
+}
+
+[data-paused] .live-controls__off {
+  display: none;
+}
+
+[data-paused] .live-controls__on {
+  display: inline;
+}
+
+[data-paused] .live-controls__notice--paused,
+[data-stale] .live-controls__notice--stale {
+  display: block;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--booking-color-border-strong);
+  border-radius: var(--booking-radius-small);
+  font-weight: 600;
+}
+
+[data-stale] .live-controls__notice--stale {
+  border-color: var(--booking-color-error);
+}
+
 .skip-link {
   position: absolute;
   z-index: 10;

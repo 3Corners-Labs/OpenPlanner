@@ -96,6 +96,7 @@ from app.domain.call_retry import CallRetryService
 from app.domain.call_service import CallService
 from app.domain.call_token_service import CallTokenService
 from app.domain.capacity_service import CapacityService
+from app.domain.chain_readiness_service import ChainReadinessService
 from app.domain.change_request_service import ChangePolicy, ChangeRequestService
 from app.domain.channel_service import ChannelSettingsService
 from app.domain.client_pseudonym import ClientPseudonyms
@@ -1022,6 +1023,14 @@ def create_app(
         app.state.api_access = ApiAccessService(
             uow, clock, app.state.admin_service, available=settings.agent_api_enabled
         )
+        # ADR 0139 point 6: reads the call and check services through functions, for they are
+        # rebuilt with the integrations.
+        app.state.chain_readiness_service = ChainReadinessService(
+            uow,
+            clock,
+            lambda: app.state.call_service,
+            lambda: app.state.integration_check_service,
+        )
         app.state.usage_api_service = UsageApiService(
             uow,
             app.state.api_access,
@@ -1057,6 +1066,7 @@ def create_app(
                 "client_pseudonyms",
                 "configuration_documents",  # ADR 0099: the document service, same as the portal
                 "usage_api_service",  # ADR 0117 point 13: the hourly figures, scoped to the client
+                "chain_readiness_service",  # ADR 0139 point 6
                 "change_request_service",  # ADR 0023 step 2
             ):
                 setattr(agent_api.state, name, getattr(app.state, name))

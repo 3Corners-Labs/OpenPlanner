@@ -12618,6 +12618,9 @@ msgstr "Send notice of a released proposal"
 msgid "authz.api_scope.reports_read"
 msgstr "Read the hourly usage figures"
 
+msgid "authz.api_scope.readiness_read"
+msgstr "Read whether a group can take video appointments"
+
 msgid "settings.field.reporting_api_page_size.label"
 msgstr "Most cells in one page of the usage API"
 
@@ -16725,3 +16728,18 @@ msgstr "The SMS service for messages to participants."
 
 msgid "admin.org_integrations.view.alerts_lead"
 msgstr "The Webex bot that sends alerts to the team."
+
+msgid "live.pause"
+msgstr "Pause updates"
+
+msgid "live.resume"
+msgstr "Resume updates"
+
+msgid "live.paused"
+msgstr "Updates are paused. What you see may be out of date."
+
+msgid "live.stale"
+msgstr "This page could not be updated for a while. What you see may be out of date."
+
+msgid "live.stale.announce"
+msgstr "This page could not be updated. What you see may be out of date."

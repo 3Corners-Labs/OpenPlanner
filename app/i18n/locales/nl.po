@@ -12631,6 +12631,9 @@ msgstr "Melding vrijgegeven voorstel sturen"
 msgid "authz.api_scope.reports_read"
 msgstr "Gebruikscijfers per uur lezen"
 
+msgid "authz.api_scope.readiness_read"
+msgstr "Lezen of een groep videoafspraken kan aannemen"
+
 msgid "settings.field.reporting_api_page_size.label"
 msgstr "Meeste cellen op één pagina van de gebruiks-API"
 
@@ -16738,3 +16741,18 @@ msgstr "De SMS-dienst voor berichten aan deelnemers."
 
 msgid "admin.org_integrations.view.alerts_lead"
 msgstr "De Webex-bot waarmee meldingen aan het team worden verstuurd."
+
+msgid "live.pause"
+msgstr "Pauzeer verversen"
+
+msgid "live.resume"
+msgstr "Hervat verversen"
+
+msgid "live.paused"
+msgstr "Verversen is stilgezet. Wat u ziet kan verouderd zijn."
+
+msgid "live.stale"
+msgstr "Deze pagina kon een tijd niet worden bijgewerkt. Wat u ziet kan verouderd zijn."
+
+msgid "live.stale.announce"
+msgstr "Deze pagina kon niet worden bijgewerkt. Wat u ziet kan verouderd zijn."

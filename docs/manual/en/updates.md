@@ -110,6 +110,8 @@ The list updates itself: the updater looks for requests every minute and reports
 and the page picks that up without you reloading. The page announces the current step for
 screen readers. Without scripts, **Refresh status** reloads the page.
 
+**Pause updates** stops the page from asking until you press **Resume updates**, and the page says so in words while it is paused. When the page could not be updated three times in a row, it says in words that what you see may be out of date, and reads that out once.
+
 - **Withdraw request** is offered as long as the updater has not picked the request up.
 - When no updater has picked the request up after 10 minutes, a warning says to check that the
   updater is installed on the server (see the runbook).

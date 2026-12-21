@@ -70,6 +70,11 @@ worker ──SMTP──> mail provider of the organisation (admin portal; else S
 
 Jobs carry booking IDs only. Messages and calendar attachments contain no phone number and
 no full name. In development Mailpit (`--profile dev`) catches all mail locally.
+On the test cluster a Mailpit (ClusterIP, no ingress, at most 500 messages and a week) catches
+the mail of the organisation `regressie` only, whose channel points at it, for the release
+scenarios of ADR 0147; its participants are made up (`regressie.<run>@example.org`). Only the
+OpenPlanner pods may send to it and only a scenario run may read it; the run keeps notes of
+subjects and links with tokens blanked, never a message body (`docs/release-scenarios.md`).
 
 ## SMS reminders (ADR 0022, 0028)
 

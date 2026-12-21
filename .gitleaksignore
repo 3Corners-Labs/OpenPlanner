@@ -23,3 +23,7 @@ app/web/static/vendor/webex/meetings.min.js:generic-api-key:2
 # (ADR 0132 step 2, PR #1015), reachable in history (commit 5cdc78a3); marked `gitleaks:allow`
 # on later commits.
 5cdc78a37d495f808e4439ba64999d8acc5c573e:tests/adapters/test_wxcc_provisioning_apply.py:generic-api-key:208
+# A made-up booking-link token in the test of the release scenarios' redaction (ADR 0147 step 1,
+# PR #1129), reachable in the branch's history (commit 85801796); marked `gitleaks:allow` on
+# later commits.
+85801796ffc47571e65765f9b8f713537ab4c644:tests/test_release_scrub.py:generic-api-key:14
