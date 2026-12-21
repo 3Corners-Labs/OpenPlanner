@@ -2,7 +2,7 @@
 
 Status: accepted (2026-12-20), requested by the product owner in the conversation of
 2026-12-20. Partly built: steps 0 and 1 are merged (#1023), step 2 (#1145) is merged, step 3 is built in
-its own pull request; steps 4 and 5 are planned; see *Build status*.
+#1176; steps 4 and 5 are planned; see *Build status*.
 
 This ADR extends:
 - ADR 0065, the group check and its probe meeting;
@@ -136,7 +136,7 @@ refused: they are the contract of the page and the API, not tuning.
 | 0 | ADR accepted | #1023 | merged |
 | 1 | `meeting_gap` and the booking page's sentence, nl and en; `meeting_blocker` read by the worker and the retry, `CallService.meeting_gap`, the tone `warning`/`info` in `app/web/gap_labels.py`, the rule `.alert--warning`; the manual topic `group-agenda` | #1023 | merged |
 | 2 | Chain readiness per group (`chain_readiness`, `ChainReadinessService`, `CallService.can_make_meetings`, `IntegrationCheckService.worker_status`), the scope `readiness:read` and `GET /api/agent/v1/groups/{slug}/readiness`; `docs/agent-api.md`, the manual of API clients, the threat model | #1145 | merged |
-| 3 | The bookability gate: page, route, widget API; the settings `chain_check_max_age_hours`, `video_unavailable_policy` and `meeting_retry_attempts`; `BookingService.video_decision`, `app/domain/bookability.py`, `app/domain/video_gate.py`, the page `video_unavailable.html`, the retry budget of a meeting in the runner; the manual topic of organisation settings | #PR | merged |
+| 3 | The bookability gate: page, route, widget API; the settings `chain_check_max_age_hours`, `video_unavailable_policy` and `meeting_retry_attempts`; `BookingService.video_decision`, `app/domain/bookability.py`, `app/domain/video_gate.py`, the page `video_unavailable.html`, the retry budget of a meeting in the runner; the manual topic of organisation settings | #1176 | merged |
 | 4 | `flow-check` on a real environment, after an update and on an interval | | planned |
 | 5 | The journey on the verify stack with the three states | | planned |
 
