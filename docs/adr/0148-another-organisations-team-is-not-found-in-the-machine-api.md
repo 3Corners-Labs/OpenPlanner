@@ -1,10 +1,10 @@
 # 0148. Another organisation's team is not found in the machine API
 
-Status: proposed (2026-12-21), requested by the product owner in the conversation of
-2026-12-21 after the review of ADR 0138 step 2 (#1113). Built: steps 0 and 1 come in the pull
-request that adds this ADR (ADR 0119); see *Build status*. Amends ADR 0023 (the machine API and
-its error table) and follows ADR 0138 point 6 (a row of another organisation answers as not
-found).
+Status: accepted (2026-12-21) by the product owner's approval of the pull request that adds it
+(`po:approved`, ADR 0078); requested by the product owner in the conversation of 2026-12-21,
+after the review of ADR 0138 step 2 (#1113). Built: steps 0 and 1 come in that same pull request
+(ADR 0119); see *Build status*. Amends ADR 0023 (the machine API and its error table) and
+follows ADR 0138 point 6 (a row of another organisation answers as not found).
 
 ## Context
 
