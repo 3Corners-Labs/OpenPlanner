@@ -169,6 +169,7 @@ PATHS: dict[str, str] = {
     "/admin/organisations/{org}/texts": "/admin/organisations/demo/texts",
     "/admin/settings/texts/{text_locale}": "/admin/settings/texts/nl",
     "/admin/organisations/{org}/branding": "/admin/organisations/demo/branding",
+    "/admin/organisations/{org}/instruction": "/admin/organisations/demo/instruction",
     "/admin/organisations/{org}/branding/theme.css": "/admin/organisations/demo/branding/theme.css",
     "/admin/organisations/{org}/integrations": "/admin/organisations/demo/integrations",
     "/admin/organisations/{org}/integrations/contact-center/provisioning": (

@@ -243,3 +243,10 @@ geweigerd met de melding *uw account laat geen tweede factor zien*. Stel meervou
 authenticatie in bij uw identiteitsprovider (bij de meegeleverde Keycloak vraagt de eerste
 login om een authenticator-app) en log opnieuw in. Blijft het mislukken, vraag dan het
 IdP-team; de weigering staat in het auditlog als `mfa_required`, zonder persoonsgegevens.
+
+Wachtwoord vergeten? Kies bij de meegeleverde Keycloak *Wachtwoord vergeten* bij het inloggen en
+volg de link in de e-mail. Keycloak vraagt dan om de code uit uw authenticator-app (of uw
+beveiligingssleutel), en pas daarna om het nieuwe wachtwoord: de link alleen is niet genoeg, dus
+wie uw mail leest, neemt uw account niet over. Nog geen tweede factor? Vraag een beheerder om u
+vanuit het scherm Medewerkers een wachtwoordherstel te sturen. Ook uw authenticator-app kwijt? De
+beheerder van de host verwijdert die in Keycloak, en bij de volgende login stelt u een nieuwe in.

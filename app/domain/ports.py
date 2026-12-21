@@ -87,6 +87,7 @@ from app.domain.guest_access import GuestAccess
 from app.domain.holidays import GroupHolidays, Holiday, HolidayCalendar
 from app.domain.identity_providers import GeneratedKey, OrganisationProvider, SigningKey
 from app.domain.images import ImageFile, ImageText
+from app.domain.instruction import InstructionFile, InstructionKind, InstructionRef
 from app.domain.job_plan import JobCounts, JobSummary, JobType, PlannedJob
 from app.domain.log_destinations import DestinationStatus, LogDestination
 from app.domain.login_domains import DomainClaim, RetiredSuffix
@@ -1511,6 +1512,47 @@ class Transaction(Protocol):
 
     async def save_font(self, organisation_id: int, role: FontRole, font: FontFile | None) -> None:
         """Store or, with ``None``, remove the organisation's font of ``role``."""
+        ...
+
+    async def get_instruction_file(
+        self, organisation_slug: str, locale: str, kind: InstructionKind
+    ) -> InstructionFile | None:
+        """Return the organisation's instruction file of ``kind`` in ``locale`` (ADR 0136)."""
+        ...
+
+    async def get_instruction_ref(
+        self, organisation_slug: str, locale: str, kind: InstructionKind
+    ) -> InstructionRef | None:
+        """Return the type, digest and size of one instruction file without its bytes."""
+        ...
+
+    async def read_instruction_range(
+        self,
+        organisation_slug: str,
+        locale: str,
+        kind: InstructionKind,
+        digest: str,
+        first: int,
+        last: int,
+    ) -> bytes:
+        """Return bytes ``first`` to ``last`` (inclusive) of the file with this ``digest``.
+
+        Empty when the file was replaced meanwhile, so one address never serves two files.
+        """
+        ...
+
+    async def instruction_refs(self, organisation_slug: str) -> tuple[InstructionRef, ...]:
+        """Return the references of the organisation's instruction files, by language and kind."""
+        ...
+
+    async def save_instruction_file(self, organisation_id: int, file: InstructionFile) -> None:
+        """Store the instruction file, replacing the one of its language and kind."""
+        ...
+
+    async def remove_instruction_file(
+        self, organisation_id: int, locale: str, kind: InstructionKind
+    ) -> bool:
+        """Remove the instruction file of ``kind`` in ``locale``; ``False`` when there was none."""
         ...
 
     async def get_contact_block(self, organisation_id: int) -> ContactBlock | None:

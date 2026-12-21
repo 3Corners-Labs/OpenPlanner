@@ -215,7 +215,8 @@ heeft gemaakt. Een vergadering van de installatie of van een andere organisatie 
   testgebeurtenis. De ondertekende moet aankomen en telt als test, nooit als onbekend werk; de
   andere moet worden geweigerd. Geen van beide wijzigt een afspraak of geeft een melding. Heeft de
   verbinding een lijst van bronnetwerken, dan staat het eigen adres van deze server daar niet op
-  en meldt de test dat het netwerk is geweigerd: de lijst bevat de netwerken van het platform.
+  en meldt de test dat het netwerk is geweigerd: de lijst bevat de netwerken van het platform. Een afgeleverd ondertekend
+  testbericht toont het adres waarvan de applicatie de aanroep zag komen.
 
 Een verouderde registratie ruimt de beheerder van de host op met
 `webhooks-reset --organisation {organisatie}` (eerst zonder `--yes`, dan zien ze wat er weg zou

@@ -64,6 +64,7 @@ from app.adapters.db.form_fields import FormFieldQueries, answers_from_json, ans
 from app.adapters.db.health import HealthQueries
 from app.adapters.db.identity_providers import IdentityProviderQueries
 from app.adapters.db.images import ImageQueries, page_image
+from app.adapters.db.instruction import InstructionQueries
 from app.adapters.db.legacy_slot import legacy_slot
 from app.adapters.db.log_destinations import LogDestinationQueries
 from app.adapters.db.maintenance_state import MaintenanceQueries
@@ -551,6 +552,7 @@ class SqlTransaction(
     MaintenanceQueries,
     RoleQueries,
     ImageQueries,
+    InstructionQueries,
     ScenarioQueries,
     PlatformSettingsQueries,
     FormFieldQueries,

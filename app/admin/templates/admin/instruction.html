@@ -1,0 +1,45 @@
+{% extends "admin/layout.html" %}
+{% from "_error_message.html" import error_message %}
+{% block title %}{{ _("admin.instruction.title") }} · {{ organisation.name }} – {{ _("admin.title") }}{% endblock %}
+{% block content %}
+{% include "admin/_organisation_header.html" %}
+<h2 class="section-title">{{ _("admin.instruction.title") }}</h2>
+<p>{{ _("admin.instruction.page_lead") }}</p>
+{% if done %}<div class="alert alert--success" role="status"><p>{{ done }}</p></div>{% endif %}
+{% include "_error_summary.html" %}
+{% for card in cards %}
+<section class="card" id="card-{{ card.locale }}" aria-labelledby="heading-{{ card.locale }}">
+  <div class="card__header">
+    <h2 id="heading-{{ card.locale }}" tabindex="-1">{{ card.name }}</h2>
+    <p class="card__lead">
+      {% if card.complete %}{{ _("admin.instruction.complete") }}
+      {%- else %}{{ _("admin.instruction.incomplete", missing=card.missing) }}{% endif %}
+    </p>
+  </div>
+  {% for slot in card.slots %}
+  {%- set id = slot.id %}
+  {%- set error = slot.error %}
+  <div class="font-slot">
+    <form method="post" action="/admin/organisations/{{ organisation.slug }}/instruction/{{ card.locale }}/{{ slot.kind }}" enctype="multipart/form-data" novalidate>
+      <div class="field{% if error %} field--error{% endif %}">
+        <label for="{{ id }}">{{ slot.label }}{% if slot.stored %} <span class="chip">{{ _("admin.instruction.stored") }}</span>{% endif %}</label>
+        <input id="{{ id }}" name="file" type="file" accept="{{ slot.accept }}" required aria-describedby="{{ id }}-hint{% if error %} {{ id }}-error{% endif %}"{% if error %} aria-invalid="true"{% endif %}>
+        <p class="hint" id="{{ id }}-hint">{{ slot.hint }}</p>
+        {%- if error %}
+        {{ error_message(error, id ~ "-error") }}
+        {%- endif %}
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="button">{{ _("admin.instruction.upload", label=slot.label, language=card.name) }}</button>
+      </div>
+    </form>
+    {% if slot.stored %}
+    <form method="post" action="/admin/organisations/{{ organisation.slug }}/instruction/{{ card.locale }}/{{ slot.kind }}/remove">
+      <button type="submit" class="button button--secondary">{{ _("admin.instruction.remove", label=slot.label, language=card.name) }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endfor %}
+{% endblock %}
