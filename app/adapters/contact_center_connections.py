@@ -351,7 +351,8 @@ class SealedConnections:
         """Return the current and previous secret of the message address, or ``None``.
 
         ``None`` unless the organisation is connected to ``kind`` and has made one. For the
-        webhook gate only (ADR 0124 point 15); never shown again.
+        webhook gate (ADR 0124 point 15) and the group check's signed test message (ADR 0123
+        step 7d) only; never shown again.
         """
         record = await self._record(organisation_id)
         if record is None or record.get("kind") != kind.value:

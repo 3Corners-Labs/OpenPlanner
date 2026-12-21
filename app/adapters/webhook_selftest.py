@@ -21,7 +21,9 @@ address. When the webhooks have a name of their own (``WEBHOOK_BASE_URL``), one 
 wrong signature, goes to ``/webhooks/webex`` on the portal's name: that name must not serve it.
 
 An organisation's own addresses (ADR 0131 point 11) are tested the same way, at their own paths
-and with their own secrets. There the gate recognises a signed test event by its id
+and with their own secrets, and so is its address of a conversation's messages for the group
+check of a conversation (ADR 0123 step 7d): a ``task-message:append-failed`` that names a test
+task, signed with the message secret. There the gate recognises a signed test event by its id
 (``is_self_test``) and records it as a test, never as unknown work; a list of networks that
 applies to the address refuses this server's own call for the network (``network_refused``).
 """
@@ -127,14 +129,20 @@ async def self_test(
     now: datetime,
     webex_path: str = WEBEX_PATH,
     wxcc_path: str = WXCC_INBOUND.registered_path,
+    message_path: str | None = None,
+    message_secret: str | None = None,
     portal_base: str | None = None,
 ) -> list[Delivery]:
     """Send the test events for every endpoint whose secret is configured here.
 
     ``webex_path`` and ``wxcc_path`` are the addresses tested: the installation's by default, or
-    an organisation's own (ADR 0131 point 11). ``portal_base`` is the portal's name when the
-    webhooks have one of their own: a wrongly signed event for the video platform's address goes
-    there too, and the answer says whether that name still serves webhooks.
+    an organisation's own (ADR 0131 point 11). ``message_path`` is an organisation's address of
+    a conversation's messages (ADR 0124 point 15), tested under ``message_secret`` with a
+    refused message of a task no booking has (``task-message:append-failed`` names only the
+    task, so it carries no text and the gate records it as a test, ``is_self_test``).
+    ``portal_base`` is the portal's name when the webhooks have one of their own: a wrongly
+    signed event for the video platform's address goes there too, and the answer says whether
+    that name still serves webhooks.
     """
     base = base_url.rstrip("/")
     results = []
@@ -143,19 +151,43 @@ async def self_test(
         key = webex_secret if signed and webex_secret else secrets.token_hex(16)
         headers = sign_webex(body, key)
         results.append(await _deliver(http, base, webex_path, "webex", signed, body, headers))
-    for signed in (True, False) if wxcc_secret is not None else ():
-        stamp = int(now.timestamp() * 1000)
-        data = {"taskId": _test_id()}
-        body = event_body({"type": "task:ended", "comciscotimestamp": stamp, "data": data})
-        key = wxcc_secret if signed and wxcc_secret else secrets.token_hex(16)
-        headers = sign_wxcc(body, key, stamp)
-        results.append(await _deliver(http, base, wxcc_path, "wxcc", signed, body, headers))
+    if wxcc_secret is not None:
+        results += await _wxcc_pair(http, base, wxcc_path, "wxcc", "task:ended", wxcc_secret, now)
+    if message_path is not None and message_secret is not None:
+        results += await _wxcc_pair(
+            http, base, message_path, "messages", MESSAGE_TEST_EVENT, message_secret, now
+        )
     # Only with the Webex secret: the probe asks whether the portal's name serves the address of
     # the video platform, which exists only while it has a secret; without one the application
     # answers 404 itself, and a 404 from the portal's name would prove nothing.
     if portal_base and webex_secret is not None:
         results.append(await _probe_portal(http, portal_base.rstrip("/")))
     return results
+
+
+async def _wxcc_pair(
+    http: httpx.AsyncClient,
+    base: str,
+    path: str,
+    endpoint: str,
+    event_type: str,
+    secret: str,
+    now: datetime,
+) -> list[Delivery]:
+    """Send one WxCC event of a task nobody has, signed with ``secret`` and wrongly signed."""
+    results = []
+    for signed in (True, False):
+        stamp = int(now.timestamp() * 1000)
+        data = {"taskId": _test_id()}
+        body = event_body({"type": event_type, "comciscotimestamp": stamp, "data": data})
+        key = secret if signed and secret else secrets.token_hex(16)
+        headers = sign_wxcc(body, key, stamp)
+        results.append(await _deliver(http, base, path, endpoint, signed, body, headers))
+    return results
+
+
+MESSAGE_TEST_EVENT = "task-message:append-failed"
+"""The message event the test sends: the one kind that names a task and no text."""
 
 
 def _test_id() -> str:

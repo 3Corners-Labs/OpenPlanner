@@ -6,6 +6,7 @@ queue. Names are kept, ids replaced.
 """
 
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 import httpx
@@ -119,6 +120,22 @@ def test_an_asset_on_another_channel_fails() -> None:
 
     assert not asset.ok
     assert "on channel andere" in asset.hint
+
+
+def test_of_two_assets_with_the_address_the_one_on_the_groups_channel_is_taken() -> None:
+    """The asset on another channel is listed first; the group's own, and its entry point, count."""
+    config = recorded_config()
+    elsewhere = Asset("as-x", "x", "ch-2", "videoafspraak@example.video", OPENPLANNER_SCHEMA)
+    shared = replace(
+        config,
+        channels=(*config.channels, Channel("ch-2", "andere", "WORK_ITEM")),
+        assets=(elsewhere, *config.assets),
+    )
+
+    results = _by_name(check_groups([GROUP], shared))
+
+    assert results["asset"].ok, results["asset"].hint
+    assert results["entry point"].ok, results["entry point"].hint
 
 
 def test_queue_naming_rule_matches_name_parts() -> None:

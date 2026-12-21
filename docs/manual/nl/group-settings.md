@@ -360,6 +360,47 @@ aanroept. Is de proef aangemaakt maar kwam er geen *task:new* terug, kijk dan bi
 - Beide in orde en toch geen melding: het abonnement hoort bij een andere organisatie of regio.
   Controleer of de regel over de regio in deze controle OK is en voer `register-webhooks` opnieuw uit.
 
+<!-- field: wxcc_conversation -->
+### Een gesprekstaak controleren
+
+Is de *Soort taak in het contactcenter* van de dienst **Gesprek** (en staat de gesprekspagina aan
+voor de installatie), dan loopt **Koppeling controleren** de eigen keten van het gesprek na in plaats van
+die van het work item, en verstuurt geen proef: een proefgesprek zou bij een medewerker uitkomen.
+Elke schakel is een regel met OK, Waarschuwing of Fout:
+
+1. **De berichtenfunctie.** De API van het contactcenter laat niet zien of de functie aan staat,
+   en de controle leest alleen, dus deze regel is altijd een waarschuwing dat hij niet gelezen
+   is. Controleer het in Control Hub: **Contact Center** > **Digital settings** moet de custom
+   channels tonen; staat het er niet, dan moet de leverancier de berichtenfunctie nog aanzetten
+   voor de organisatie.
+2. **Kanaal, asset en entry point.** Het kanaal van de dienst is een *Custom messaging*-kanaal
+   (Control Hub > Contact Center > **Digital settings** > **Custom Channels**), een asset daarop
+   heeft het business address van de dienst (**Assets**), en een actief entry point van dat type
+   bedient de asset en start een flow (**Customer experience** > **Channels**).
+3. **Het chatadres.** Het webhookadres van de asset is het chatadres van de organisatie bij
+   OpenPlanner, `…/webhooks/contact-center/webex_cc/{organisatie}/messages`, en dat adres neemt een
+   bericht aan dat met zijn geheim is ondertekend (in het onderdeel **Webhooks** van de controle). Maak het geheim bij *Chatberichten* op de kaart
+   van het contactcenter ([Koppelingen](organisation-integrations.md)) en zet het adres en het
+   geheim op de asset. Het adres bestaat alleen bij de eigen koppeling van de organisatie.
+4. **Het abonnement op events.** Een actief abonnement wijst naar het eigen adres van de
+   organisatie en bevat `task-message:appended` en `task-message:append-failed` (in het onderdeel
+   **Webhooks**). Zonder die
+   blijven berichten van de deelnemer op *Verzonden* staan en valt een bericht dat na het einde
+   wordt geweigerd niet op.
+5. **De flow.** De gepubliceerde flow van het entry point komt bij een *Custom messaging*-queue
+   zonder eerst een berichtstap: geen begroeting, geen wachten op een eerste bericht. Een
+   berichtstap die OpenPlanner niet bereikt, beëindigt het gesprek voordat iemand het ziet.
+6. **Het team.** Die queue geeft zijn contacten aan een team dat in het contactcenter bestaat.
+7. **De medewerkers.** Medewerkers van dat team kunnen een gesprek aannemen: hun multimediaprofiel
+   (hun eigen, anders dat van het team) staat *Custom messaging* toe. De controle kijkt ook of hun
+   sessies van de afgelopen dagen (platforminstelling *Sessies van medewerkers die de controle van
+   een gesprek bekijkt*, standaard 7) waren aangemeld voor het kanaal; geen enkele is een
+   waarschuwing, want medewerkers melden zich soms aan zonder.
+
+Een regel die zegt dat iets *niet kon worden gelezen* is een waarschuwing, nooit OK: het
+contactcenter gaf op die vraag geen antwoord. Er wordt niets gemaakt dat een medewerker ziet, en
+de testberichten gaan alleen naar het eigen adres van OpenPlanner.
+
 <!-- field: wxcc_channel -->
 ### WxCC work item-kanaal
 

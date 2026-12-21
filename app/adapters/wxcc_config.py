@@ -18,7 +18,7 @@ treated alike (``balie`` matches ``ORG_videoafspraak_balie_01``).
 """
 
 import re
-from collections.abc import Awaitable, Callable, Iterable, Iterator
+from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -53,13 +53,18 @@ class Channel:
 
 @dataclass(frozen=True)
 class Asset:
-    """A Work Item asset: its channel, business address and schema (key → required, viewable)."""
+    """An asset: its channel, business address and schema (key → required, viewable).
+
+    ``webhook_url`` is where a messaging asset delivers its messages (ADR 0123 step 7d),
+    ``None`` when the listing shows none; its secret is never read.
+    """
 
     id: str
     name: str
     channel_id: str
     business_address: str
     fields: dict[str, tuple[bool, bool]]
+    webhook_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -75,20 +80,30 @@ class EntryPoint:
 
 @dataclass(frozen=True)
 class Queue:
-    """A queue: name and channel type only (never its agents)."""
+    """A queue: name, channel type and the ids of the teams it hands contacts to (never agents).
+
+    ``teams`` is read for a messaging chain only (ADR 0123 step 7d): ``None`` when the listing
+    does not show the queue's distribution groups; empty for a work item's.
+    """
 
     id: str
     name: str
     channel_type: str
+    teams: tuple[str, ...] | None = ()
 
 
 @dataclass(frozen=True)
 class FlowSummary:
-    """What a flow export reveals about routing: variables, activities and string values."""
+    """What a flow export reveals about routing: variables, activities and string values.
+
+    ``document`` is the export itself, for a check that follows the flow's links (a
+    conversation's, ADR 0123 step 7d); it is held in memory for the check only.
+    """
 
     variables: frozenset[str]
     activities: frozenset[str]
     strings: frozenset[str] = field(repr=False)
+    document: Mapping[str, Any] | None = field(default=None, repr=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -134,7 +149,9 @@ def parse_flow(doc: dict[str, Any]) -> FlowSummary:
     variables = {
         str(v["name"]) for v in doc.get("variables") or [] if isinstance(v, dict) and "name" in v
     }
-    return FlowSummary(frozenset(variables), frozenset(_activities(doc)), frozenset(_strings(doc)))
+    return FlowSummary(
+        frozenset(variables), frozenset(_activities(doc)), frozenset(strings_in(doc)), doc
+    )
 
 
 def _activities(value: object) -> Iterator[str]:
@@ -150,16 +167,16 @@ def _activities(value: object) -> Iterator[str]:
             yield from _activities(item)
 
 
-def _strings(value: object) -> Iterator[str]:
+def strings_in(value: object) -> Iterator[str]:
     """Yield every string inside ``value``."""
     if isinstance(value, str):
         yield value
     elif isinstance(value, dict):
         for item in value.values():
-            yield from _strings(item)
+            yield from strings_in(item)
     elif isinstance(value, list):
         for item in value:
-            yield from _strings(item)
+            yield from strings_in(item)
 
 
 def check_groups(groups: Iterable[GroupRouting], config: WxccConfig) -> list[CheckResult]:
@@ -173,7 +190,19 @@ def check_groups(groups: Iterable[GroupRouting], config: WxccConfig) -> list[Che
 
 
 def check_group(group: GroupRouting, config: WxccConfig, sharing: list[str]) -> list[CheckResult]:
-    """Walk one group's chain; stop at the first link that is missing."""
+    """Walk one group's chain of work items; stop at the first link that is missing."""
+    result = line_builder(group.slug)
+    head = chain_head(group, config, WORK_ITEM, result)
+    if head.flow is None:
+        return head.lines
+    return [*head.lines, *_flow_results(group, head.flow, config.queues, sharing, result)]
+
+
+def line_builder(slug: str, prefix: str = "") -> Result:
+    """Return the builder of one group's check lines; ``prefix`` goes before every code.
+
+    The conversation's chain (ADR 0123 step 7d) walks the same links under ``conversation.``.
+    """
 
     def result(
         name: str,
@@ -184,25 +213,56 @@ def check_group(group: GroupRouting, config: WxccConfig, sharing: list[str]) -> 
         code: str = "",
         **params: str,
     ) -> CheckResult:
+        code = f"{prefix}{code}" if code else code
         return CheckResult(
-            f"[{group.slug}] {name}", None, ok, hint, required, code, tuple(params.items())
+            f"[{slug}] {name}", None, ok, hint, required, code, tuple(params.items())
         )
 
+    return result
+
+
+@dataclass(frozen=True)
+class ChainHead:
+    """The first links of a group's chain: channel, asset, entry point and flow.
+
+    Attributes:
+        lines: The check lines of these links.
+        asset: The asset with the group's business address, ``None`` when there is none.
+        entry: The asset's entry point, ``None`` when there is none.
+        flow: The entry point's exported flow; ``None`` when the chain stops before it.
+    """
+
+    lines: list[CheckResult]
+    asset: Asset | None = None
+    entry: EntryPoint | None = None
+    flow: FlowSummary | None = None
+
+
+def chain_head(
+    group: GroupRouting, config: WxccConfig, channel_type: str, result: Result
+) -> ChainHead:
+    """Walk channel, asset (with a work item's schema), entry point and flow export.
+
+    One rule for every kind of task: ``channel_type`` is the configuration API's type of the
+    group's channel, entry point and queues (``WORK_ITEM``, or ``CUSTOM_MESSAGING`` for a
+    conversation); ``config`` holds the entry points of that type only (``fetch_config``).
+    """
+    kind = "Work Item" if channel_type == WORK_ITEM else channel_type
     channel = next((c for c in config.channels if c.name == group.channel), None)
-    work_item_channels = [c.name for c in config.channels if c.type == WORK_ITEM]
+    of_type = [c.name for c in config.channels if c.type == channel_type]
     if channel is None:
         out = [
             result(
                 "channel",
                 False,
-                f"no channel named '{group.channel}'; Work Item "
-                f"channels: {', '.join(work_item_channels) or 'none'}",
+                f"no channel named '{group.channel}'; {kind} "
+                f"channels: {', '.join(of_type) or 'none'}",
                 code="channel.missing",
                 channel=str(group.channel),
-                available=", ".join(work_item_channels) or "-",
+                available=", ".join(of_type) or "-",
             )
         ]
-    elif channel.type != WORK_ITEM:
+    elif channel.type != channel_type:
         out = [
             result(
                 "channel",
@@ -216,11 +276,16 @@ def check_group(group: GroupRouting, config: WxccConfig, sharing: list[str]) -> 
     else:
         out = [result("channel", True, code="channel.ok", channel=channel.name)]
 
-    asset = next((a for a in config.assets if a.business_address == group.business_address), None)
+    # An address may have an asset on more than one channel: the one on the group's channel is
+    # the group's; another is named only when the group's channel has none.
+    with_address = [a for a in config.assets if a.business_address == group.business_address]
+    asset = next(
+        (a for a in with_address if channel is not None and a.channel_id == channel.id),
+        with_address[0] if with_address else None,
+    )
     if asset is None:
         addresses = ", ".join(a.business_address for a in config.assets) or "none"
-        return [
-            *out,
+        out.append(
             result(
                 "asset",
                 False,
@@ -228,8 +293,9 @@ def check_group(group: GroupRouting, config: WxccConfig, sharing: list[str]) -> 
                 code="asset.missing",
                 address=str(group.business_address),
                 available=addresses,
-            ),
-        ]
+            )
+        )
+        return ChainHead(out)
     if channel is not None and asset.channel_id != channel.id:
         actual = next((c.name for c in config.channels if c.id == asset.channel_id), "unknown")
         out.append(
@@ -245,7 +311,8 @@ def check_group(group: GroupRouting, config: WxccConfig, sharing: list[str]) -> 
         )
     else:
         out.append(result("asset", True, f"ok ({asset.name})", code="asset.ok", asset=asset.name))
-    out.append(_schema_result(asset, result))
+    if channel_type == WORK_ITEM:
+        out.append(_schema_result(asset, result))
 
     entry = next((e for e in config.entry_points if e.asset_id == asset.id), None)
     if entry is None or not entry.flow_id:
@@ -253,7 +320,7 @@ def check_group(group: GroupRouting, config: WxccConfig, sharing: list[str]) -> 
             missing = result(
                 "entry point",
                 False,
-                f"no Work Item entry point for asset '{asset.name}'",
+                f"no {kind} entry point for asset '{asset.name}'",
                 code="entry.missing",
                 asset=asset.name,
             )
@@ -265,7 +332,7 @@ def check_group(group: GroupRouting, config: WxccConfig, sharing: list[str]) -> 
                 code="entry.no_flow",
                 entry=entry.name,
             )
-        return [*out, missing]
+        return ChainHead([*out, missing], asset, entry)
     if not entry.active:
         out.append(
             result(
@@ -284,8 +351,38 @@ def check_group(group: GroupRouting, config: WxccConfig, sharing: list[str]) -> 
     flow = config.flows.get(entry.flow_id)
     if flow is None:
         hint = f"the flow of '{entry.name}' could not be exported"
-        return [*out, result("flow", False, hint, code="flow.not_exported", entry=entry.name)]
-    return [*out, *_flow_results(group, flow, config.queues, sharing, result)]
+        out.append(result("flow", False, hint, code="flow.not_exported", entry=entry.name))
+    return ChainHead(out, asset, entry, flow)
+
+
+def queues_reached(
+    strings: frozenset[str], queues: tuple[Queue, ...], channel_type: str, result: Result
+) -> tuple[CheckResult, list[Queue]]:
+    """Return the line of the queues a flow reaches, and those queues (of any type).
+
+    The line holds when every queue reached is of ``channel_type``.
+
+    A flow made in Flow Designer names its queue by id; one imported from FlowV2 (the sample
+    flow, ``wxcc_sample_flow``) may keep the queue's name.
+    """
+    kind = "Work Item" if channel_type == WORK_ITEM else channel_type
+    used = [q for q in queues if q.id in strings or q.name in strings]
+    wrong = [q for q in used if q.channel_type != channel_type]
+    if not used:
+        line = result("flow queues", False, "the flow queues to no known queue", code="queues.none")
+    elif wrong:
+        listed = ", ".join(f"{q.name} ({q.channel_type})" for q in wrong)
+        line = result(
+            "flow queues",
+            False,
+            f"not {kind} queues: {listed}",
+            code="queues.wrong_type",
+            queues=listed,
+        )
+    else:
+        names = ", ".join(q.name for q in used)
+        line = result("flow queues", True, f"ok ({names})", code="queues.ok", queues=names)
+    return line, used
 
 
 def _schema_result(asset: Asset, result: Result) -> CheckResult:
@@ -366,28 +463,8 @@ def _flow_results(
             )
         )
 
-    # A flow made in Flow Designer names its queue by id; one imported from FlowV2 (the sample
-    # flow, ``wxcc_sample_flow``) may keep the queue's name.
-    used = [q for q in queues if q.id in flow.strings or q.name in flow.strings]
-    wrong = [q for q in used if q.channel_type != WORK_ITEM]
-    if not used:
-        out.append(
-            result("flow queues", False, "the flow queues to no known queue", code="queues.none")
-        )
-    elif wrong:
-        listed = ", ".join(f"{q.name} ({q.channel_type})" for q in wrong)
-        out.append(
-            result(
-                "flow queues",
-                False,
-                f"not Work Item queues: {listed}",
-                code="queues.wrong_type",
-                queues=listed,
-            )
-        )
-    else:
-        names = ", ".join(q.name for q in used)
-        out.append(result("flow queues", True, f"ok ({names})", code="queues.ok", queues=names))
+    line, used = queues_reached(flow.strings, queues, WORK_ITEM, result)
+    out.append(line)
 
     named = [q.name for q in used if names_match(group.routing_value, q.name)]
     if named:
@@ -481,9 +558,12 @@ async def find_region(get: Get, base_url: str, org_id: str) -> str | None:
 
 
 async def fetch_config(
-    http: httpx.AsyncClient, token: str, base_url: str, org_id: str
+    http: httpx.AsyncClient, token: str, base_url: str, org_id: str, channel_type: str = WORK_ITEM
 ) -> WxccConfig:
-    """Read channels, assets, Work Item entry points, queues and their flows.
+    """Read channels, assets, the entry points of ``channel_type``, queues and their flows.
+
+    A messaging chain (ADR 0123 step 7d) also needs each queue's teams; an attribute selection
+    could leave them out, so its queue listing is read whole and reduced at once.
 
     Raises:
         IntegrationError: ``rejected_<status>`` when a listing is refused.
@@ -504,6 +584,7 @@ async def fetch_config(
                 str(f.get("fieldKey")): (bool(f.get("isRequired")), bool(f.get("isViewable")))
                 for f in a.get("dataSchema") or []
             },
+            _webhook_url(a),
         )
         # The asset listing refuses attribute selection; only the fields above are kept.
         for a in await _list(get, f"{base}/v2/asset", None)
@@ -521,16 +602,44 @@ async def fetch_config(
             f"{base}/v2/entry-point",
             "id,name,channelType,channelAssetId,flowId,active",
         )
-        if e.get("channelType") == WORK_ITEM
+        if e.get("channelType") == channel_type
     ]
+    attributes = "id,name,channelType" if channel_type == WORK_ITEM else None
     queues = [
-        Queue(str(q["id"]), str(q.get("name", "")), str(q.get("channelType", "")))
-        for q in await _list(get, f"{base}/v2/contact-service-queue", "id,name,channelType")
+        Queue(
+            str(q["id"]),
+            str(q.get("name", "")),
+            str(q.get("channelType", "")),
+            _team_ids(q),
+        )
+        for q in await _list(get, f"{base}/v2/contact-service-queue", attributes)
     ]
     flows = {
         e.flow_id: await _flow(get, base_url, org_id, e.flow_id) for e in entry_points if e.flow_id
     }
     return WxccConfig(tuple(channels), tuple(assets), tuple(entry_points), tuple(queues), flows)
+
+
+def _webhook_url(asset: Mapping[str, Any]) -> str | None:
+    """Return where a messaging asset delivers its messages; never its secret."""
+    hook = asset.get("webhookConfig")
+    url = hook.get("webhookUrl") if isinstance(hook, dict) else None
+    return url if isinstance(url, str) and url else None
+
+
+def _team_ids(queue: Mapping[str, Any]) -> tuple[str, ...] | None:
+    """Return the team ids of a queue's call distribution groups; ``None`` when not shown."""
+    groups = queue.get("callDistributionGroups")
+    if not isinstance(groups, list):
+        return None
+    teams = []
+    for group in groups:
+        agents = group.get("agentGroups") if isinstance(group, dict) else None
+        for agent_group in agents if isinstance(agents, list) else []:
+            team = agent_group.get("teamId") if isinstance(agent_group, dict) else None
+            if isinstance(team, str) and team:
+                teams.append(team)
+    return tuple(teams)
 
 
 def flows_address(base_url: str, org_id: str) -> str:
