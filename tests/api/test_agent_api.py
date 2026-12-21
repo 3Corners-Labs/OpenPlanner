@@ -173,7 +173,8 @@ async def test_calls_without_a_valid_token_are_refused(
     assert 'error="invalid_token"' in response.headers["www-authenticate"]
 
 
-async def test_another_organisations_group_is_insufficient_scope(agent: Agent) -> None:
+async def test_another_organisations_group_is_not_found(agent: Agent) -> None:
+    # ADR 0148: the answer is the same as for a slug that exists nowhere.
     headers = await agent.bearer(await agent.register())
 
     response = await agent.client.get(
@@ -187,7 +188,7 @@ async def test_another_organisations_group_is_insufficient_scope(agent: Agent) -
         headers=headers,
     )
 
-    assert (response.status_code, response.json()) == (403, {"error": "insufficient_scope"})
+    assert (response.status_code, response.json()) == (404, {"error": "group_not_found"})
     assert (missing.status_code, missing.json()) == (404, {"error": "group_not_found"})
 
 

@@ -113,7 +113,7 @@ async def test_the_answers_hold_no_marker_and_only_the_clients_own_groups(
     assert [r.status_code for r in (me, listing, mine)] == [200, 200, 200]
     assert mine.json()["slots"], "no slot: the sweep would prove nothing"
     assert [g["slug"] for g in listing.json()] == [own]
-    assert (theirs.status_code, theirs.json()) == (403, {"error": "insufficient_scope"})
+    assert (theirs.status_code, theirs.json()) == (404, {"error": "group_not_found"})
     for response in (me, listing, mine, theirs):
         assert _markers_in(response.text) == set(), "personal data in a machine API answer"
     for response in (me, listing, mine):
@@ -166,7 +166,7 @@ async def test_a_readiness_answer_holds_no_marker_and_not_another_tenant(booked:
 
     assert own.status_code == 200, own.text
     assert own.json()["reasons"], "no reason: the sweep would prove nothing"
-    assert (theirs.status_code, theirs.json()) == (403, {"error": "insufficient_scope"})
+    assert (theirs.status_code, theirs.json()) == (404, {"error": "group_not_found"})
     for response in (own, theirs):
         assert _markers_in(response.text) == set(), "personal data in a readiness answer"
     assert OTHER not in own.text, "the other tenant in an answer"
