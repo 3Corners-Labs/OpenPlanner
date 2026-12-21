@@ -18,6 +18,8 @@ from tests.support.app_client import app_client
 from tests.support.domain import NOW
 
 REFUSED_TEXT = "Boeken is tijdelijk niet mogelijk"
+pytestmark = pytest.mark.video_gate
+
 CALENDAR = "data-calendar"
 
 
