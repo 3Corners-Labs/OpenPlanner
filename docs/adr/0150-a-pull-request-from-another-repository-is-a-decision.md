@@ -54,8 +54,8 @@ Options weighed:
   "the author", while the question is who pushed the commits. Rejected for (c).
 - **(c) The gate looks at where the branch is.** Only an account or app with write access can
   push a branch into this repository. A pull request whose branch is here was pushed by
-  someone the repository already trusts; a branch anywhere else was not. The event on the pull
-  request carries the name, so the run on the pull request needs no call for it.
+  someone the repository already trusts; a branch anywhere else was not. The name is read
+  through the API in the run itself, with the head commit and the reviews (point 2).
 - **(d) A wider list of decision paths: `Dockerfile`, `uv.lock`, `scripts/install.sh`,
   `scripts/updater/`, `deploy/`.** Counted over the last 300 merges into `main`: 18, 19, 28, 14
   and 42 of them touched these paths, between 5 % and 14 % each. Every one would wait for the
@@ -86,17 +86,24 @@ Options weighed:
    it was given for. ADR 0104's withdrawal still takes the label off on a push by anyone who
    is not an administrator, but that runs on a push event only. The review closes what it
    leaves open: a pull request that was closed, pushed to and reopened, and a push that lands
-   just before the label is set. An administrator's later *changes requested* or a dismissed
-   review counts as no approval. The order for the product owner is: read, approve the review,
-   then set the label; the label's event starts the run that reads both (a review starts none,
-   because its event would run the pull request's own copy of the workflow). Option (a) stays
-   rejected for every pull request; for a fork's it works, because the product owner is never
-   its author.
+   just before the label is set. That administrator's later *changes requested* or a
+   dismissed review counts as no approval, and so does any administrator's standing request
+   for changes. A review says nothing about the base it was read against, and the author can
+   move the pull request to another base branch without a push: a review given before the
+   last change of base counts no more. The order for the product owner is: read, approve the
+   review, then set the label; the label's event starts the run that reads both (a review
+   starts none, because its event would run the pull request's own copy of the workflow). The
+   review is given for the commit that was read, by naming it (`commit_id`, the command is in
+   the runbook): GitHub otherwise takes the newest commit at the moment of approving. Option
+   (a) stays rejected for every pull request; for a fork's it works, because the product owner
+   is never its author.
 4. **More decision paths.** `renovate.json`, `scripts/guardrail_audit.py` and
    `scripts/guardrail-fetch.sh` join the fixed list in `scripts/decision_gate.py`: what decides
-   which code of others comes in, and the watch on the guardrails. So do the two files those
-   scripts and the gate are imported through, `scripts/report_issue.py` and
-   `scripts/__init__.py`. The baseline itself (`.github/guardrails.json`) already was one.
+   which code of others comes in, and the watch on the guardrails. So do
+   `scripts/report_issue.py`, which the watch imports, and `scripts/__init__.py`, the package
+   file it is imported through. The baseline itself (`.github/guardrails.json`) already was
+   one. This covers a change to those files, not every file Python could load in their place;
+   for the gate point 7 closes that, for the watch it stays open (see *Consequences*).
    A decision file cannot leave the list by being renamed: the gate reads the changed paths
    without rename detection and without quoting, so a rename shows the old path as removed
    and a path with other than ASCII letters reads as it is.
@@ -113,15 +120,19 @@ Options weighed:
    else's commits into a branch here takes them over and answers for them, as for their own.
    Renovate's and the release app's pull requests are branches here, so nothing changes for
    them, except a change to `renovate.json` (point 4).
-7. **The gate trusts only what the pull request's author cannot write.** Two things the gate
-   read came from the author. The number of a pull request in the merge queue: the number
-   GitHub appends to the squash commit's subject (`... (#N)`) now wins over one that the title
-   itself spells (`Merge pull request #N ...`), so a title cannot make the queue read another
-   pull request's labels; the backport of ADR 0120 walks the same subjects and follows. And
-   the gate's own imports: it is started with the checkout behind the standard library on
-   Python's import path (`python3 -P`, the checkout appended), because in the merge queue the
-   checkout holds the queued pull requests' files and a file there named like a standard
-   module would otherwise replace it inside the gate.
+7. **Less of what the gate reads comes from a pull request's author.** Two things did. The
+   number of a pull request in the merge queue: there only the number GitHub appends to the
+   squash commit's subject (`... (#N)`) counts, never one that the title itself spells
+   (`Merge pull request #N ...`), so a title cannot make the queue read another pull
+   request's labels. The backport of ADR 0120 walks older history too and keeps the second
+   shape as a fallback, with the appended number first. And the gate's own imports: in the
+   merge queue the checkout holds the queued pull requests' files, and with `python3 -m` a
+   file there named like a module Python looks for (`argparse.py`, `msvcrt.py`, a package
+   directory or a compiled file beside the gate's own) ran inside the gate. The workflow now
+   starts Python in isolated mode with a loader of its own that reads exactly two files of the
+   checkout, `scripts/adr_tables.py` and `scripts/decision_gate.py`, and compiles their text;
+   the checkout is never on the import path. Both files and the workflow are decision paths.
+   The number is still parsed from text that GitHub writes, not read from an identifier.
 
 ## Settings
 
@@ -145,9 +156,9 @@ for the review of its head commit.
 | Step | What | PR | State |
 |---|---|---|---|
 | 0 | ADR proposed | #1183 | merged |
-| 1 | `outside()`, `head_of()`, `review_approval()` and `--repository` in `scripts/decision_gate.py`; the head and the reviews read into the events file by `.github/workflows/decision-gate.yml` on the pull request and in the merge queue; paths read with `--no-renames -z`; the appended number wins in a queue commit's subject; the gate started behind the standard library; five more decision paths; the sections `fork_pull_requests` and `vulnerability_reporting` in `scripts/guardrail-fetch.sh`, `scripts/guardrail_audit.py` and `.github/guardrails.json`, with `sha_pinning_required` expected `true`; tests; `CONTRIBUTING.md`, `SECURITY.md`, runbook, threat model | #1183 | merged |
+| 1 | `outside()`, `head_of()`, `review_approval()` and `--repository` in `scripts/decision_gate.py`; the head, the reviews and the changes of base read into the events file by `.github/workflows/decision-gate.yml` on the pull request and in the merge queue; paths read with `--no-renames -z`; only the appended number names a pull request in the queue; the gate run by a loader in isolated mode from two files read by exact path; five more decision paths; the sections `fork_pull_requests` and `vulnerability_reporting` in `scripts/guardrail-fetch.sh`, `scripts/guardrail_audit.py` and `.github/guardrails.json`, with `sha_pinning_required` expected `true`; tests; `CONTRIBUTING.md`, `SECURITY.md`, runbook, threat model | #1183 | merged |
 | 2 | The three settings of point 5 set in GitHub and read back, by Claude Code on the product owner's instruction in the conversation | – | built (2026-12-21) |
-| 3 | A pull request from a scratch fork walked through the gate on `main`: it starts the gate under the event policy of ADR 0120, is refused without the label, with the label alone and after close, push and reopen, and passes with an administrator's review of its head and the label; the outcome recorded here and in ADR 0120 | | planned |
+| 3 | A pull request from a scratch fork walked through the gate on `main`: it starts the gate under the event policy of ADR 0120, is refused without the label, with the label alone, after close, push and reopen and after a change of its base branch, and passes with an administrator's review of its head and the label; what a review given in the web page names as its commit; the outcome recorded here and in ADR 0120 | | planned |
 
 ## Consequences
 
@@ -168,6 +179,11 @@ for the review of its head commit.
   line takes this change.
 - The product owner reads every pull request from a fork. Today that is rare; when it becomes
   a stream, a second maintainer and option (a) are the next step.
+- The hourly watch on the guardrails still starts with `python -m` from a checkout of `main`.
+  A file on `main` that Python loads in place of one of its modules would blind it; such a
+  file comes in only through a pull request of someone with write access, which point 6
+  leaves as build work. Giving the watch the gate's loader is the follow-up when that
+  adversary is taken on.
 - Not covered, and named so nobody reads more into this: an account or a session with write
   access that pushes harmful code into a branch here (the paths of ADR 0078 and point 4 still
   wait for the label; other code does not); the application code of our own pull requests;

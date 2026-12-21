@@ -16,11 +16,12 @@ the check only with the label ``po:approved``, set last by an administrator of t
 repository (a fork) is a decision whatever it changes (ADR 0150): nobody with write access
 pushed them, so nothing of it merges on green. It needs the label and, with it, an
 administrator's approving review of exactly its head commit, so that what was read is what
-merges, whatever happened to the pull request in between. The workflow hands over the pull
-request's events as one file (``--events``: its label events, where its branch is and its
-reviews), the administrators (``--admins``), ``--withdrawn`` when a push by someone else has
-just taken the label off, and this repository's name (``--repository``, by default
-``GITHUB_REPOSITORY``); this script makes no network call. The
+merges: a push, a close and reopen or a change of its base branch in between leaves it
+without one. The workflow hands over the pull request's events as one file (``--events``: its
+label events and changes of base, where its branch is and its reviews), the administrators
+(``--admins``), ``--withdrawn`` when a push by someone else has just taken the label off, and
+this repository's name (``--repository``, by default ``GITHUB_REPOSITORY``); this script makes
+no network call. The
 output names every file that made the pull request a decision, and who set the label, so the
 product owner knows what they are approving.
 
@@ -39,8 +40,9 @@ whose subject starts with ``Merge pull request #N``. ``--list-pull-requests`` pr
 numbers so the workflow can ask the API for each pull request's label events;
 ``--merge-group`` then judges each commit against its parent with the events file given as
 ``--pull N=FILE``. A commit that names no pull request, a pull request whose events were not
-given, or a file that cannot be read fails the check: the gate fails closed. The number GitHub
-appends counts, never one that the title itself spells: a title is its author's to choose.
+given, or a file that cannot be read fails the check: the gate fails closed. In the queue only
+the number GitHub appends counts, never one that the title itself spells: a title is its
+author's to choose, and the queue squashes.
 
 Paths are read without rename detection and without quoting (``--no-renames -z``): a decision
 file that is renamed shows as removed, and a name with other than ASCII letters reads as it is.
@@ -106,6 +108,9 @@ _MERGED = re.compile(r"^Merge pull request #(\d+) ")
 
 DECISIVE = frozenset({"APPROVED", "CHANGES_REQUESTED", "DISMISSED"})
 """The review states that say what a reviewer thinks now; a comment leaves it as it was."""
+
+_UNDATED = "9"
+"""Sorts after every timestamp: a change of base without a time counts as the latest event."""
 
 _STATUS = re.compile(r"^Status:.*?(?:\n\n|\Z)", re.M | re.S)
 _BUILD_STATUS = re.compile(r"^## Build status\n.*?(?=^## |\Z)", re.M | re.S)
@@ -204,22 +209,26 @@ def head_of(events: Iterable[Mapping[str, str]]) -> tuple[str, str]:
     return found
 
 
-def review_approval(events: Iterable[Mapping[str, str]], admins: set[str], commit: str) -> Approval:
+def review_approval(events: Sequence[Mapping[str, str]], admins: set[str], commit: str) -> Approval:
     """Return whether an administrator approved exactly this commit in a review (ADR 0150).
 
     A label belongs to the pull request and says nothing about which commit was read. A
     review carries the commit it was given for, so a push before the label, or a pull request
-    that was closed, pushed to and reopened, cannot pass as approved.
+    that was closed, pushed to and reopened, cannot pass as approved. A review also says
+    nothing about the base it was read against, so one given before the pull request's base
+    branch was changed counts no more.
 
     Args:
-        events: The pull request's events; a review has ``event`` ``reviewed``, ``actor``,
-            ``state`` and ``commit``, oldest first.
+        events: The pull request's events, each kind oldest first. A review has ``event``
+            ``reviewed``, ``actor``, ``state``, ``commit`` and ``at`` (when it was submitted);
+            a change of base has ``event`` ``base_ref_changed`` and ``at``.
         admins: The logins of the repository's administrators.
         commit: The pull request's head commit; empty when it is unknown.
 
     Returns:
-        ``True`` only when some administrator's latest decisive review (approved, changes
-        requested or dismissed) is an approval of ``commit``, and the reason either way.
+        ``True`` only when an administrator's latest decisive review (approved, changes
+        requested or dismissed) is an approval of ``commit`` given after the last change of
+        base, and no administrator's latest one asks for changes; the reason either way.
     """
     if not commit:
         return False, "the pull request's head commit is unknown"
@@ -228,12 +237,21 @@ def review_approval(events: Iterable[Mapping[str, str]], admins: set[str], commi
         actor = event.get("actor", "")
         if event.get("event") == "reviewed" and event.get("state") in DECISIVE and actor in admins:
             latest[actor] = event
+    moved = max(
+        (e.get("at") or _UNDATED for e in events if e.get("event") == "base_ref_changed"),
+        default="",
+    )
     for actor, review in sorted(latest.items()):
-        if review.get("state") == "APPROVED" and review.get("commit") == commit:
+        if review.get("state") == "CHANGES_REQUESTED":
+            return False, f"{actor}, an administrator, asked for changes in a review"
+    for actor, review in sorted(latest.items()):
+        approves = review.get("state") == "APPROVED" and review.get("commit") == commit
+        if approves and (review.get("at") or "") > moved:
             return True, f"{actor}, an administrator, approved commit {commit[:12]} in a review"
     return False, (
-        f"no administrator has approved the head commit {commit[:12]} in a review; a pull "
-        "request from another repository needs that next to the label (ADR 0150)"
+        f"no administrator has approved the head commit {commit[:12]} in a review"
+        f"{' since its base branch was changed' if moved else ''}; a pull request from "
+        "another repository needs that next to the label (ADR 0150)"
     )
 
 
@@ -324,11 +342,14 @@ def blocks(paths: Iterable[str], texts: Texts) -> list[str]:
     return found
 
 
-def pull_request_number(subject: str) -> int | None:
+def pull_request_number(subject: str, *, squashed_only: bool = False) -> int | None:
     """Return the pull request a commit on the merge queue branch merges, or ``None``.
 
     Args:
         subject: The commit's subject line.
+        squashed_only: Count only the number GitHub appends. The merge queue squashes, so
+            the gate reads nothing else there; a walk over older history also meets merge
+            commits.
 
     Returns:
         The number from ``... (#N)`` (a squash commit) or, without one, from
@@ -336,7 +357,9 @@ def pull_request_number(subject: str) -> int | None:
         pull request. The number GitHub appends wins: the rest of a squash subject is the
         pull request's title, which its author chooses (ADR 0150).
     """
-    found = _SQUASHED.search(subject.strip()) or _MERGED.search(subject.strip())
+    found = _SQUASHED.search(subject.strip())
+    if found is None and not squashed_only:
+        found = _MERGED.search(subject.strip())
     return None if found is None else int(found.group(1))
 
 
@@ -505,26 +528,30 @@ def _judge(
     return 1
 
 
-def queue_commits(base: str, head: str) -> list[tuple[str, str, int | None]]:
+def queue_commits(
+    base: str, head: str, *, squashed_only: bool = False
+) -> list[tuple[str, str, int | None]]:
     """Return the merge queue's commits between ``base`` and ``head``, oldest first.
 
     Each item is the commit, its subject and the pull request it merges (``None`` when the
     subject names none). Public because the backport walks a push to ``main`` the same way
-    (``scripts/release_line.py``, ADR 0120): one walk of one line of squash commits.
+    (``scripts/release_line.py``, ADR 0120): one walk of one line of squash commits. With
+    ``squashed_only`` a subject names a pull request only by the number GitHub appends.
     """
     start = _git("merge-base", base, head).strip()
     commits = _git("rev-list", "--first-parent", "--reverse", f"{start}..{head}").split()
     found = []
     for commit in commits:
         subject = _git("log", "-1", "--format=%s", commit).strip()
-        found.append((commit, subject, pull_request_number(subject)))
+        number = pull_request_number(subject, squashed_only=squashed_only)
+        found.append((commit, subject, number))
     return found
 
 
 def _list_pull_requests(base: str, head: str) -> int:
     """Print the pull requests in the merge group, one per line; 1 when a commit names none."""
     status = 0
-    for commit, subject, number in queue_commits(base, head):
+    for commit, subject, number in queue_commits(base, head, squashed_only=True):
         if number is None:
             print(f"::error::commit {commit[:12]} names no pull request: {subject}")
             status = 1
@@ -538,7 +565,7 @@ def _judge_merge_group(
 ) -> int:
     """Judge every pull request in the merge group by its own commit; 1 when one fails."""
     status = 0
-    for commit, subject, number in queue_commits(base, head):
+    for commit, subject, number in queue_commits(base, head, squashed_only=True):
         print(f"{commit[:12]} {subject}")
         if number is None:
             print("::error::the commit names no pull request, so its labels cannot be read")

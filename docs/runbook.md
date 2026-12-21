@@ -3420,10 +3420,17 @@ old version until the action pins its own references, or replace the action; nev
 setting off for it. A pull request from a fork waits twice: its workflows for *Approve and run*
 (any maintainer, after reading what the workflows would run), and its merge for an
 administrator who first approves its head commit in a review and then sets `po:approved`
-(*decision gate*). The order matters: the label's event starts the run that reads both, a
-review starts none. When the label was set first, set it again or run the check again. Every
-push from the fork asks for both anew, also when the pull request was closed and reopened in
-between. A gate that says *the head or the reviews cannot be read* failed on GitHub's API
+(*decision gate*). Approve the commit that was read by naming it, because GitHub otherwise
+takes the newest commit at the moment of approving:
+
+```bash
+gh api repos/3Corners-Labs/OpenPlanner/pulls/<number>/reviews -f event=APPROVE -f commit_id=<the commit that was read>
+```
+
+The order matters: the label's event starts the run that reads both, a review starts none.
+When the label was set first, set it again or run the check again. Every push from the fork
+asks for both anew, also when the pull request was closed and reopened in between, and so
+does a change of its base branch. A gate that says *the head or the reviews cannot be read* failed on GitHub's API
 three times: run it again.
 
 **Actions event policies (ADR 0120).** The baseline's section `actions_policies` holds the one

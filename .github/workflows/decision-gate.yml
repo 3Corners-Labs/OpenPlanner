@@ -37,15 +37,18 @@ name: decision gate
 # it changes, because nobody with write access pushed its commits. Next to the label it needs
 # an administrator's approving review of exactly its head commit: the label belongs to the
 # pull request, the review to the commit that was read. The job adds to each pull request's
-# events file where its branch is, its head commit and its reviews, all read through the API,
-# on the pull request and for every pull request in the merge group. A head that is missing or
-# cannot be read counts as another repository without an approval. A review does not start
-# this workflow (its event would run the pull request's own copy of it), so the label is set
-# after the review: the label's event starts the run that reads both.
+# events file where its branch is, its head commit, its reviews and its changes of base, all
+# read through the API, on the pull request and for every pull request in the merge group. A
+# head that is missing or cannot be read counts as another repository without an approval. A
+# review does not start this workflow (its event would run the pull request's own copy of
+# it), so the label is set after the review: the label's event starts the run that reads both.
 #
-# The gate is started with the checkout behind the standard library on Python's import path.
-# In the merge queue the checkout holds the queued pull requests' files, and with `python3 -m`
-# a file there named like a standard module would replace it inside the gate.
+# The gate never has the checkout on Python's import path. In the merge queue the checkout
+# holds the queued pull requests' files, and with `python3 -m` a file there named like a
+# module that Python looks for (`argparse.py`, `msvcrt.py`, a package or compiled file beside
+# the gate's own) would run inside the gate. `gate.py` below reads exactly two files of the
+# checkout, `scripts/adr_tables.py` and `scripts/decision_gate.py`, compiles their text and
+# runs it in isolated mode; both are decision paths.
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
@@ -122,11 +125,13 @@ jobs:
         run: |
           set -uo pipefail
           cat > "$RUNNER_TEMP/label-events.sh" <<'SCRIPT'
-          # Writes the label events of pull request $1 to $2, one JSON object per line; empty
-          # with a warning when the API cannot be read.
+          # Writes the label events of pull request $1 and its changes of base (ADR 0150) to
+          # $2, one JSON object per line; empty with a warning when the API cannot be read.
           if ! gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/$1/events" \
-            --jq '.[] | select(.event == "labeled" or .event == "unlabeled")
-                  | {event, actor: .actor.login, label: .label.name} | tojson' > "$2"; then
+            --jq '.[] | select(.event == "labeled" or .event == "unlabeled"
+                               or .event == "base_ref_changed")
+                  | {event, actor: .actor.login, label: .label.name, at: .created_at}
+                  | tojson' > "$2"; then
             echo "::warning::the label events of #$1 cannot be read; it counts as not approved"
             : > "$2"
           fi
@@ -150,7 +155,7 @@ jobs:
           cat > "$RUNNER_TEMP/origin.sh" <<'SCRIPT'
           # Adds to the events file $2 where pull request $1 comes from and who reviewed it
           # (ADR 0150): one line with its head repository and head commit, and one line per
-          # submitted review with the commit it was given for. Both are read whole before
+          # submitted review with the commit it was given for and when. Both are read whole before
           # anything is added, at most three times. When that fails nothing is added, and the
           # gate counts the pull request as coming from another repository without an approval.
           read="$RUNNER_TEMP/origin-$1"
@@ -159,8 +164,8 @@ jobs:
                    repository: (.head.repo.full_name // ""), commit: .head.sha} | tojson' \
                  > "$read.head" \
                && gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/$1/reviews" \
-                 --jq '.[] | {event: "reviewed", actor: .user.login, state, commit: .commit_id}
-                       | tojson' > "$read.reviews"; then
+                 --jq '.[] | {event: "reviewed", actor: .user.login, state, commit: .commit_id,
+                              at: .submitted_at} | tojson' > "$read.reviews"; then
               cat "$read.head" "$read.reviews" >> "$2"
               exit 0
             fi
@@ -169,9 +174,38 @@ jobs:
           done
           echo "::warning::where #$1 comes from cannot be read; it counts as another repository"
           SCRIPT
+          cat > "$RUNNER_TEMP/gate.py" <<'PYTHON'
+          """Run the gate from exactly two files of the checkout, with nothing of it importable.
+
+          The package ``scripts`` is made here, empty and without a search path, so the gate's one
+          import of its own (``scripts.adr_tables``) finds the module loaded below and nothing on
+          disk. The files' text is compiled here: no cached or compiled file beside them is read.
+          """
+          import sys
+          import types
+
+
+          def load(name: str, path: str) -> types.ModuleType:
+              """Compile the file's text and run it as the module ``name``."""
+              module = types.ModuleType(name)
+              module.__file__ = path
+              sys.modules[name] = module
+              with open(path, encoding="utf-8") as source:
+                  exec(compile(source.read(), path, "exec"), module.__dict__)
+              return module
+
+
+          package = types.ModuleType("scripts")
+          package.__path__ = []
+          sys.modules["scripts"] = package
+          load("scripts.adr_tables", "scripts/adr_tables.py")
+          sys.argv[0] = "scripts/decision_gate.py"
+          sys.exit(load("scripts.decision_gate", "scripts/decision_gate.py").main())
+          PYTHON
           cat > "$RUNNER_TEMP/gate.sh" <<'SCRIPT'
-          # Runs the gate with the checkout last on the import path, behind the standard library.
-          exec python3 -P -c 'import runpy, sys; sys.path.append("."); runpy.run_module("scripts.decision_gate", run_name="__main__", alter_sys=True)' "$@"
+          # Runs the gate in isolated mode: no checkout, no user site and no PYTHON* variable
+          # on the import path (ADR 0150 point 7).
+          exec python3 -I "$RUNNER_TEMP/gate.py" "$@"
           SCRIPT
       - name: build work or decision? (the pull request)
         if: github.event_name == 'pull_request_target'

@@ -8,6 +8,7 @@ its head commit next to the label (ADR 0150).
 """
 
 import json
+import py_compile
 import re
 import shutil
 import subprocess
@@ -34,6 +35,7 @@ from scripts.decision_gate import (
     review_approval,
     unbuilt,
 )
+from tests.support.fake_programs import fake_program, script_path
 from tests.support.git_repository import Git, commit_all
 
 
@@ -319,6 +321,12 @@ def test_the_pull_request_number_comes_from_the_queue_commits_subject(
     subject: str, number: int | None
 ) -> None:
     assert pull_request_number(subject) == number
+
+
+def test_in_the_queue_only_the_number_github_appends_names_a_pull_request() -> None:
+    """The queue squashes; a subject that only starts like a merge commit is a title."""
+    assert pull_request_number("Merge pull request #5 from acme/build", squashed_only=True) is None
+    assert pull_request_number("Merge pull request #5 from a (#6)", squashed_only=True) == 6
 
 
 def test_a_pull_argument_carries_the_number_and_its_events_file() -> None:
@@ -620,9 +628,16 @@ def head(repository: str, commit: str = READ) -> dict[str, str]:
     return {"event": "head", "repository": repository, "commit": commit}
 
 
-def reviewed(by: str, commit: str = READ, state: str = "APPROVED") -> dict[str, str]:
+def reviewed(
+    by: str, commit: str = READ, state: str = "APPROVED", at: str = "2026-01-02T10:00:00Z"
+) -> dict[str, str]:
     """One submitted review as the workflow writes it."""
-    return {"event": "reviewed", "actor": by, "state": state, "commit": commit}
+    return {"event": "reviewed", "actor": by, "state": state, "commit": commit, "at": at}
+
+
+def rebased(at: str = "2026-01-03T10:00:00Z") -> dict[str, str]:
+    """A change of the pull request's base branch as the workflow writes it."""
+    return {"event": "base_ref_changed", "actor": "someone", "at": at}
 
 
 def test_only_a_pull_request_from_this_repository_is_from_inside() -> None:
@@ -668,9 +683,26 @@ def test_an_administrators_latest_decisive_review_counts() -> None:
     assert review_approval([reviewed(ADMIN), comment], {ADMIN}, READ)[0], (
         "a comment decides nothing"
     )
-    assert review_approval(
-        [reviewed(ADMIN), reviewed("other", state="CHANGES_REQUESTED")], {ADMIN}, READ
-    )[0]
+    other = reviewed("other", state="CHANGES_REQUESTED")
+    assert review_approval([reviewed(ADMIN), other], {ADMIN}, READ)[0], "not an administrator"
+    assert review_approval([reviewed(ADMIN), other], {ADMIN, "other"}, READ) == (
+        False,
+        "other, an administrator, asked for changes in a review",
+    )
+
+
+def test_a_review_from_before_a_change_of_base_counts_no_more() -> None:
+    """The review names the head, not the base it was read against; the author can move it."""
+    later = reviewed(ADMIN, at="2026-01-04T10:00:00Z")
+
+    ok, why = review_approval([reviewed(ADMIN), rebased()], {ADMIN}, READ)
+    assert not ok
+    assert "since its base branch was changed" in why
+    assert review_approval([reviewed(ADMIN), rebased(), later], {ADMIN}, READ)[0]
+    assert review_approval([rebased("2026-01-01T10:00:00Z"), reviewed(ADMIN)], {ADMIN}, READ)[0]
+    undated = {"event": "base_ref_changed"}
+    assert not review_approval([undated, later], {ADMIN}, READ)[0], "a change without a time"
+    assert not review_approval([rebased(), reviewed(ADMIN, at="")], {ADMIN}, READ)[0]
 
 
 def test_build_work_from_another_repository_waits_for_the_label_and_a_review_of_its_head(
@@ -837,38 +869,241 @@ def test_a_path_with_other_than_ascii_letters_is_read_as_it_is(
     assert ".github/workflows/é and a space.yml changed" in capsys.readouterr().out
 
 
-def test_the_workflow_reads_where_each_pull_request_comes_from_and_who_reviewed_it() -> None:
+def test_a_subject_that_only_starts_like_a_merge_commit_names_nobody_in_the_queue(
+    git: Git, adr: Path, admins: list[str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    git("switch", "-q", "-c", "queue", "main")
+    (adr.parents[2] / "app.py").write_text("x = 2\n")
+    commit_all(git, "Merge pull request #5 from acme/build")
+    arguments = ["--base", "main", "--head", "queue", *admins, "--repository", HERE]
+    five = f"5={events_file(tmp_path / 'e5', head(HERE))}"
+
+    assert main([*arguments, "--list-pull-requests"]) == 1
+    assert main([*arguments, "--merge-group", "--pull", five]) == 1
+    assert "names no pull request" in capsys.readouterr().out
+
+
+# --- the workflow's own scripts, run as the runner runs them ----------------------------------
+
+
+def helper(name: str) -> str:
+    """The text the workflow writes to ``$RUNNER_TEMP/<name>`` before it runs the gate."""
+    lines = WORKFLOW.read_text().splitlines()
+    start = next(i for i, line in enumerate(lines) if f'cat > "$RUNNER_TEMP/{name}" <<' in line)
+    indent = len(lines[start]) - len(lines[start].lstrip())
+    marker = lines[start].split("<<")[1].strip("'")
+    end = next(i for i in range(start + 1, len(lines)) if lines[i].strip() == marker)
+    return "".join(line[indent:] + "\n" for line in lines[start + 1 : end])
+
+
+FAKE_GH = r"""
+q=""; prev=""; path=""
+for a in "$@"; do
+  [ "$prev" = "--jq" ] && q="$a"
+  case "$a" in repos/*) path="$a" ;; esac
+  prev="$a"
+done
+file="$FAKE_API/$(printf '%s' "$path" | tr '/' '_').json"
+[ -f "$file" ] || exit 1
+jq -r "$q" "$file"
+"""
+"""Answers ``gh api <path> --jq <filter>`` from the file named after the path; fails without."""
+
+
+@pytest.fixture
+def runner(tmp_path: Path) -> dict[str, str]:
+    """The environment of a workflow step: the helpers written, ``gh`` answering from files."""
+    temp, api, fakes = tmp_path / "runner", tmp_path / "api", tmp_path / "bin"
+    for directory in (temp, api, fakes):
+        directory.mkdir()
+    for name in ("label-events.sh", "origin.sh", "admins.sh", "gate.sh", "gate.py"):
+        (temp / name).write_text(helper(name))
+    fake_program(fakes, "gh", FAKE_GH)
+    fake_program(fakes, "sleep", "exit 0")
+    fake_program(fakes, "python3", f'exec "{sys.executable}" "$@"')
+    return {
+        "PATH": script_path(fakes),
+        "RUNNER_TEMP": str(temp),
+        "FAKE_API": str(api),
+        "GITHUB_REPOSITORY": HERE,
+    }
+
+
+def answer(runner: dict[str, str], path: str, body: object) -> Path:
+    """Let the fake ``gh`` answer ``repos/<this repository>/<path>`` with ``body``."""
+    name = f"repos/{HERE}/{path}".replace("/", "_") + ".json"
+    file = Path(runner["FAKE_API"]) / name
+    file.write_text(json.dumps(body))
+    return file
+
+
+def run(runner: dict[str, str], name: str, *args: str, cwd: Path | None = None) -> str:
+    """Run one of the workflow's helpers with ``bash``, as the job does; return its output."""
+    script = str(Path(runner["RUNNER_TEMP"]) / name)
+    done = subprocess.run(  # noqa: S603 - the workflow's own script, fixed arguments
+        ["/bin/bash", script, *args],
+        env=runner,
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return done.stdout + done.stderr
+
+
+def lines_of(path: Path) -> list[dict[str, str]]:
+    """The events in a file the helpers wrote."""
+    return [json.loads(line) for line in path.read_text().splitlines()]
+
+
+PULL = {
+    "head": {"repo": {"full_name": FORK}, "sha": READ},
+    "base": {"repo": {"full_name": HERE}, "sha": "b" * 40},
+}
+REVIEWS = [
+    {"user": {"login": "owner"}, "state": "APPROVED", "commit_id": "2" * 40, "submitted_at": "t1"},
+    {"user": None, "state": "COMMENTED", "commit_id": None, "submitted_at": "t2"},
+]
+
+
+def test_the_workflow_reads_the_head_and_each_reviews_own_commit(
+    runner: dict[str, str], tmp_path: Path
+) -> None:
+    """The fork's name and head, not the base's; a review names the commit it was given for."""
+    answer(runner, "pulls/7", PULL)
+    answer(runner, "pulls/7/reviews", REVIEWS)
+    events = tmp_path / "events"
+    events.write_text(json.dumps(labelled("owner")) + "\n")
+
+    run(runner, "origin.sh", "7", str(events))
+
+    assert lines_of(events) == [
+        labelled("owner"),
+        {"event": "head", "repository": FORK, "commit": READ},
+        {
+            "event": "reviewed",
+            "actor": "owner",
+            "state": "APPROVED",
+            "commit": "2" * 40,
+            "at": "t1",
+        },
+        {"event": "reviewed", "actor": None, "state": "COMMENTED", "commit": None, "at": "t2"},
+    ]
+
+
+@pytest.mark.parametrize("missing", ["pulls/7", "pulls/7/reviews"])
+def test_a_read_that_fails_adds_nothing_so_the_gate_stays_shut(
+    runner: dict[str, str], tmp_path: Path, missing: str
+) -> None:
+    answer(runner, "pulls/7", PULL)
+    answer(runner, "pulls/7/reviews", REVIEWS)
+    answer(runner, missing, {}).unlink()
+    events = tmp_path / "events"
+    events.write_text("")
+
+    out = run(runner, "origin.sh", "7", str(events))
+
+    assert events.read_text() == ""
+    assert "::warning::where #7 comes from cannot be read" in out
+    assert head_of(lines_of(events)) == ("", ""), "unknown: another repository, no approval"
+
+
+def test_a_deleted_fork_has_no_name(runner: dict[str, str], tmp_path: Path) -> None:
+    answer(runner, "pulls/7", {**PULL, "head": {"repo": None, "sha": READ}})
+    answer(runner, "pulls/7/reviews", [])
+    events = tmp_path / "events"
+    events.write_text("")
+
+    run(runner, "origin.sh", "7", str(events))
+
+    assert head_of(lines_of(events)) == ("", READ)
+
+
+def test_the_workflow_reads_the_label_events_and_the_changes_of_base(
+    runner: dict[str, str], tmp_path: Path
+) -> None:
+    answer(
+        runner,
+        "issues/7/events",
+        [
+            {"event": "labeled", "actor": {"login": "owner"}, "label": {"name": LABEL}},
+            {"event": "closed", "actor": {"login": "someone"}},
+            {"event": "base_ref_changed", "actor": {"login": "someone"}, "created_at": "t3"},
+        ],
+    )
+    events = tmp_path / "events"
+
+    run(runner, "label-events.sh", "7", str(events))
+
+    assert lines_of(events) == [
+        {"event": "labeled", "actor": "owner", "label": LABEL, "at": None},
+        {"event": "base_ref_changed", "actor": "someone", "label": None, "at": "t3"},
+    ]
+
+
+def test_only_an_administrator_of_the_repository_is_written_as_one(
+    runner: dict[str, str], tmp_path: Path
+) -> None:
+    """A writer's label and a writer's review both name a login; only ``admin`` counts."""
+    answer(runner, "collaborators/owner/permission", {"permission": "admin"})
+    answer(runner, "collaborators/writer/permission", {"permission": "write"})
+    answer(runner, "collaborators/reader/permission", {"permission": "read"})
+    events = tmp_path / "events"
+    events_file(
+        events,
+        labelled("writer"),
+        reviewed("owner"),
+        reviewed("reader"),
+        reviewed("gone"),
+        head(FORK),
+    )
+
+    run(runner, "admins.sh", str(tmp_path / "admins"), str(events))
+
+    assert (tmp_path / "admins").read_text().split() == ["owner"]
+
+
+def test_the_workflow_runs_the_helpers_for_the_pull_request_and_for_the_queue() -> None:
     """Without these the gate judges paths only, and a fork's build work would merge on green."""
     text = WORKFLOW.read_text()
     gate = text[text.index("  gate:\n") :]
 
-    assert '/pulls/$1"' in gate, "the head repository and the head commit"
-    assert "/pulls/$1/reviews" in gate, "each review with the commit it was given for"
     assert 'origin.sh" "$NUMBER" "$events"' in gate, "on the pull request, after its label events"
     assert 'origin.sh" "$number" "$RUNNER_TEMP/events-${number}"' in gate, "and in the queue"
     assert gate.count('--repository "$GITHUB_REPOSITORY"') == 2
-    assert '.event == "reviewed"' in gate, "a reviewer counts only as an administrator"
+    assert "python3 -m scripts.decision_gate" not in text
+    assert text.count('bash "$RUNNER_TEMP/gate.sh"') == 3
     withdraw = text[text.index("  withdraw:\n") : text.index("  gate:\n")]
     assert "reviews" not in withdraw, "whose push withdraws stays the pusher's own permission"
     assert "pull_request_review" not in text, "that event would run the pull request's own copy"
 
 
-def test_the_gate_starts_with_the_checkout_behind_the_standard_library(tmp_path: Path) -> None:
-    """In the queue the checkout holds the pull requests' files; one named like a standard
-    module must not replace it inside the gate."""
-    text = WORKFLOW.read_text()
-    assert "python3 -m scripts.decision_gate" not in text
-    assert text.count('bash "$RUNNER_TEMP/gate.sh"') == 3
-    start = next(line.strip() for line in text.splitlines() if "exec python3 -P -c" in line)
-    for name in ("__init__.py", "decision_gate.py", "adr_tables.py"):
-        (tmp_path / "scripts").mkdir(exist_ok=True)
-        shutil.copy(ROOT / "scripts" / name, tmp_path / "scripts" / name)
-    (tmp_path / "argparse.py").write_text("raise SystemExit(0)\n")
-    (tmp_path / "sitecustomize.py").write_text("raise SystemExit(0)\n")
-    command = start.replace("exec python3", sys.executable).replace('"$@"', "--help")
-
-    done = subprocess.run(  # noqa: S602 - the workflow's own line, as the runner's shell runs it
-        command, shell=True, cwd=tmp_path, capture_output=True, text=True, check=False
+def test_nothing_of_the_checkout_but_the_gates_two_files_runs_inside_the_gate(
+    runner: dict[str, str], tmp_path: Path
+) -> None:
+    """In the queue the checkout holds the pull requests' files; none of them may answer an
+    import: not a module Python looks for, not a package or compiled file beside the gate's."""
+    checkout = tmp_path / "checkout"
+    (checkout / "scripts").mkdir(parents=True)
+    for name in ("decision_gate.py", "adr_tables.py"):
+        shutil.copy(ROOT / "scripts" / name, checkout / "scripts" / name)
+    planted = "raise SystemExit(0)\n"
+    for name in ("argparse.py", "sitecustomize.py", "msvcrt.py", "scripts/__init__.py"):
+        (checkout / name).write_text(planted)
+    for name in ("scripts/adr_tables", "scripts/decision_gate", "scripts/re"):
+        (checkout / name).mkdir()
+        (checkout / name / "__init__.py").write_text(planted)
+    plant = tmp_path / "adr_tables.py"
+    plant.write_text(planted)
+    py_compile.compile(
+        str(plant),
+        cfile=str(
+            checkout / "scripts" / "__pycache__" / f"adr_tables.{sys.implementation.cache_tag}.pyc"
+        ),
+        invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH,
     )
 
-    assert "--merge-group" in done.stdout, done.stderr
+    out = run(runner, "gate.sh", "--help", cwd=checkout)
+
+    assert "--merge-group" in out, out
+    assert "exec python3 -I " in helper("gate.sh"), "isolated: no checkout on the import path"
