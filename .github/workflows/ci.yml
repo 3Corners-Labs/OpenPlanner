@@ -372,7 +372,8 @@ jobs:
       || contains(github.event.pull_request.labels.*.name, 'ci:full')
       || startsWith(github.base_ref, 'release/')
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    # 21 to 29 minutes per browser in the merge queue by 2026-12-21; two runs were cancelled at 30.
+    timeout-minutes: 45
     strategy:
       # One browser's failure must not hide another's.
       fail-fast: false
