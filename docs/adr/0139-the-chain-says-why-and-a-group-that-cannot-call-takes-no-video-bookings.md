@@ -1,8 +1,8 @@
 # 0139. The chain says why, and a group that cannot call takes no video bookings
 
 Status: accepted (2026-12-20), requested by the product owner in the conversation of
-2026-12-20. Partly built: steps 0 and 1 are merged (#1023), step 2 is built in its own pull request; steps 3
-to 5 are planned; see *Build status*.
+2026-12-20. Partly built: steps 0 and 1 are merged (#1023), step 2 (#1145) is merged, step 3 is built in
+its own pull request; steps 4 and 5 are planned; see *Build status*.
 
 This ADR extends:
 - ADR 0065, the group check and its probe meeting;
@@ -85,10 +85,13 @@ why, because:
    language; the booking route and the widget API answer `409` with a stable code (ADR 0121
    step 8's refusal of a booking row stands). A group without video is never affected.
 9. `video_unavailable_policy` lets the organisation choose `refuse` (default) or
-   `book_and_warn`: the booking is taken and the planners get an alert. Switching the check
+   `book_and_warn`: the booking is taken and the planners get a system event (action
+   `booking.video_unavailable`, reason the blocking code) in the group's log, next to the alert
+   of the failing check (ADR 0065); no second banner alert is raised. Switching the check
    off altogether is not a setting (CLAUDE.md, configurable by default).
 10. A meeting that fails after the booking was taken (between two checks) is retried by the
-    worker and reported to the planners after `meeting_retry_attempts` tries; the booking page
+    worker and reported to the planners after `meeting_retry_attempts` retries (the first try
+    not counted, so the default 3 is the retry of ADR 0068); the booking page
     shows `job_failed` (point 1).
 
 ### 4. A synthetic run on a real environment (step 4)
@@ -118,7 +121,7 @@ why, because:
 
 | Key | Class | Default | Bounds | Step |
 |---|---|---|---|---|
-| `chain_check_max_age_hours` | C platform | 2 × `integration_check_interval_hours` | 1–168 | 3 |
+| `chain_check_max_age_hours` | C platform | 48 (2 × the default interval); never below the interval plus one hour | 1–168 | 3 |
 | `video_unavailable_policy` | D organisation | `refuse` | `refuse`, `book_and_warn` | 3 |
 | `meeting_retry_attempts` | C platform | 3 | 1–10 | 3 |
 | `flow_check_interval_hours` | C platform | 24 | 1–168 | 4 |

@@ -55,6 +55,7 @@ from app.domain.job_plan import (
     TEAM_INVITES,
     JobType,
     is_stale,
+    retry_delay,
 )
 from app.domain.message_usage import record_message
 from app.domain.ports import (
@@ -169,6 +170,9 @@ class JobRunner:
         after_purge: Called once after a round that ran ``purge_pii`` jobs (the worker passes
             the WAL checkpoint, WP-A3); a failure is logged and never fails the round.
         organisation_video: Each organisation's own meetings (ADR 0131), or ``None``.
+        meeting_retries: ``meeting_retry_attempts`` (class C), read when a meeting fails: how
+            often the worker tries again before it reports the failure (ADR 0139 point 9);
+            ``None`` keeps the three retries of ``BACKOFF``.
     """
 
     def __init__(
@@ -195,9 +199,11 @@ class JobRunner:
         guest_keys: GuestKeys | None = None,
         organisation_video: OrganisationVideo | None = None,
         security: SecurityLog | None = None,
+        meeting_retries: Callable[[], int] | None = None,
     ) -> None:
         """Store the collaborators and decide which job types this worker can handle."""
         self._queue = queue
+        self._meeting_retries = meeting_retries
         self._security = security
         self._after_purge = after_purge
         self._system_log = SystemLog(uow, clock)
@@ -465,6 +471,12 @@ class JobRunner:
         tracer.trace("job.step", type=job.type.value, step=name, ms=int((now - since) * 1000))
         return now
 
+    def _retries(self, job: ClaimedJob) -> int:
+        """Return how many retries ``job`` may have: a meeting's are a setting (ADR 0139)."""
+        if job.type is JobType.CREATE_VIDEO_ROOM and self._meeting_retries is not None:
+            return self._meeting_retries()
+        return len(BACKOFF)
+
     async def _handle_failure(
         self,
         job: ClaimedJob,
@@ -478,8 +490,9 @@ class JobRunner:
 
         ``message`` is the provider's own reason (ADR 0065); it goes with the event.
         """
-        if retryable and job.attempts <= len(BACKOFF):
-            await self._queue.retry(job.id, now + BACKOFF[job.attempts - 1], error)
+        delay = retry_delay(job.attempts, self._retries(job)) if retryable else None
+        if delay is not None:
+            await self._queue.retry(job.id, now + delay, error)
             log.warning("job.retry", job_id=job.id, attempt=job.attempts, error=error)
             await self._record(job, Outcome.RETRY, error, message)
             return

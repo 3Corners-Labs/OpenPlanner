@@ -207,6 +207,10 @@ FLOWS: dict[str, Flow] = {
     "## Flow: groups list (ADR 0047 step 5)": Flow(ADMIN),
     "## Flow: usage reports (ADR 0117)": Flow((DENIED,)),
     "## Flow: chain readiness of a group (ADR 0139 step 2)": Flow((DENIED,)),
+    "## Flow: the bookability gate of a video service (ADR 0139 step 3)": Flow(
+        no_event="a refusal while the chain is down is the platform's own state, not an attack: "
+        "the page and the 409 are the same for every visitor and nothing is written",
+    ),
     "## Flow: outgoing email (WP3, worker)": Flow((JOB,)),
     "## Flow: message channels, SMS reminders and message texts (ADR 0022, 0028)": Flow(
         (DENIED, CHANGE, JOB)

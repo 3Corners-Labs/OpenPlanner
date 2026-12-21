@@ -164,7 +164,8 @@ async def group_page(
 ) -> HTMLResponse:
     """Show the group's month calendar and the free times of one day.
 
-    While the team is closed, the closure page takes the calendar's place (ADR 0037 §5). An
+    While the team is closed, the closure page takes the calendar's place (ADR 0037 §5); while a
+    service with video cannot make meetings and refuses bookings, a page that says so (ADR 0139). An
     optional ``flow`` (ADR 0121 step 3a) must resolve for the appointment path, else the page
     is refused; it is carried to the booking form.
     """
@@ -178,6 +179,9 @@ async def group_page(
         banner = closure_view(closure, group, locale, now, deleted_by)
         return await participant_page(request, locale, "closure.html", group, {"closure": banner})
     chosen_flow = await checked_flow(service, slug, IntakeMode.APPOINTMENT, flow)
+    if (await service.video_decision(slug, chosen_flow)).refused:
+        # ADR 0139 point 7: no times while the chain of a video service is down; say so.
+        return await participant_page(request, locale, "video_unavailable.html", group, {})
     slot_filter = replace(
         parse_filter(request.query_params.multi_items(), group.routing), flow=chosen_flow
     )
@@ -308,6 +312,8 @@ async def booking_form(
     service = _service(request)
     group = await service.get_group(slug)
     chosen_flow = await checked_flow(service, slug, IntakeMode.APPOINTMENT, flow)
+    if (await service.video_decision(slug, chosen_flow)).refused:
+        return RedirectResponse(f"/g/{group.slug}", status_code=303)  # the page says why
     parsed = parse_start(start)
     chosen = group.routing.subject(subject)
     code = chosen.code if chosen else None

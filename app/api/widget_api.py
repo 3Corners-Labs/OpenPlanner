@@ -133,6 +133,7 @@ TEXT_KEYS = (
     "error.slot_unavailable",
     "error.outside_booking_window",
     "error.group_closed",
+    "error.video_unavailable",
     "error.database_busy",
     "error.rate_limited",
     "error.invalid_request",
@@ -445,10 +446,14 @@ async def availability(
     blocks that offer it; a code the group does not have is ignored. With ``flow`` (the host
     page's ``flow`` attribute, ADR 0121) the times of that flow: a flow on a counted pool shows
     the pool's times (ADR 0122); a flow that does not resolve is ``flow_not_available`` (422).
+    While a service with video cannot make meetings and its organisation refuses such bookings,
+    the answer is ``video_unavailable`` (409), as for a booking (ADR 0139).
     """
     found = _group(request)
     service = _booking_service(request)
     chosen = await checked_flow(service, found.slug, IntakeMode.APPOINTMENT, flow)
+    if (await service.video_decision(found.slug, chosen)).refused:
+        raise DomainError(ErrorCode.VIDEO_UNAVAILABLE)  # ADR 0139 point 7: 409, stable code
     view = await picker(
         service,
         found,
@@ -488,7 +493,10 @@ def _read_booking(raw: bytes) -> WidgetBookingRequest:
     responses={
         **_ERRORS,
         400: {"model": WidgetError, "description": "`invalid_request`: honeypot filled in."},
-        409: {"model": WidgetError, "description": "`slot_unavailable`, `slot_full`, …"},
+        409: {
+            "model": WidgetError,
+            "description": "`slot_unavailable`, `slot_full`, `video_unavailable`, …",
+        },
         413: {"model": WidgetError, "description": "`invalid_request`: body too large."},
         422: {
             "model": WidgetError,

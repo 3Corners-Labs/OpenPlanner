@@ -19,6 +19,7 @@ from enum import StrEnum
 import phonenumbers
 
 from app.domain.authorization import Permission
+from app.domain.bookability import VideoPolicy
 from app.domain.call_page import OtherWayOffer
 from app.domain.guest_access import DisplayNameMode, StaffNameMode
 from app.domain.proxy_settings import PORTAL_WAF_MODES
@@ -1088,6 +1089,28 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "often and reports a broken chain as a system event (ADR 0065, 0082).",
         minimum=1,
         maximum=168,
+    ),
+    S(
+        "chain_check_max_age_hours",
+        K.INT,
+        48,
+        _C,
+        T.OPERATIONS,
+        "How old a group's latest connection check may be before a group with video takes no "
+        "bookings until it is checked again; never below the check interval (ADR 0139).",
+        minimum=1,
+        maximum=168,
+    ),
+    S(
+        "meeting_retry_attempts",
+        K.INT,
+        3,
+        _C,
+        T.OPERATIONS,
+        "How often the worker tries to make a meeting that failed after the booking, before it "
+        "reports the failure to the planners (ADR 0139).",
+        minimum=1,
+        maximum=10,
     ),
     S(
         "task_reconcile_interval_minutes",
@@ -3037,6 +3060,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "it plays the recording back, in seconds (ADR 0136).",
         minimum=3,
         maximum=10,
+    ),
+    S(
+        "video_unavailable_policy",
+        K.ENUM,
+        "refuse",
+        _D,
+        T.BOOKING_FORM,
+        "What happens to a booking for a service with video while its connection is down: "
+        "refuse it, or take it and warn the planners. The check itself cannot be switched off "
+        "(ADR 0139).",
+        choices=tuple(p.value for p in VideoPolicy),
     ),
     S(
         "embedded_call_display_name",

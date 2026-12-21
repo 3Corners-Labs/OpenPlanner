@@ -62,6 +62,15 @@ class ResolvedFlow:
         """Return the identity a booking stores."""
         return FlowRef(self.flow_id, self.revision)
 
+    @property
+    def is_video(self) -> bool:
+        """Whether a booking under this flow is a video call (ADR 0121 row 36).
+
+        The rule of ``service_flows.has_video`` for a flow a request resolved to: a legacy flow
+        is video, as it always was, and a new one exactly when its interaction is video.
+        """
+        return self.legacy or self.interaction_kind is service_flows.InteractionKind.VIDEO
+
 
 def _live(flow: ServiceFlow) -> tuple[int, FlowRevision] | None:
     """Return the id and revision in effect of an active stored flow, else ``None``.

@@ -45,6 +45,7 @@ from app.domain.availability import (
     utc_bounds,
     validate_range,
 )
+from app.domain.bookability import Decision, GateOutcome, VideoGate
 from app.domain.booking import (
     DEFAULT_PHONE_REGION,
     Booking,
@@ -121,6 +122,7 @@ from app.domain.usage_recording import (
     record_placed,
     record_rebook_accepted,
 )
+from app.domain.video_gate import video_decision
 
 DETAILS_CORRECTED = "booking.details_corrected"
 """The system event of a participant correcting their details (ADR 0056 point 10)."""
@@ -210,6 +212,7 @@ class BookingService:
         reach: Reach | Callable[[int], Reach] = DEFAULT_REACH,
         *,
         treatment_buffer: int | Callable[[int], int],
+        video_gate: VideoGate | None = None,
     ) -> None:
         """Store the collaborators.
 
@@ -228,6 +231,8 @@ class BookingService:
             treatment_buffer: The wrap-up added to an appointment on a counted pool (ADR 0122,
                 ``treatment_buffer_minutes``), per organisation id when it is a function;
                 required, so no wiring forgets the organisation's setting.
+            video_gate: The gate in front of a booking for a service with video (ADR 0139
+                points 7 and 8); ``None`` takes every booking, as the worker's copy does.
         """
         if len(token_key) < MIN_KEY_BYTES:
             raise ValueError(f"the token key must be at least {MIN_KEY_BYTES} bytes")
@@ -240,6 +245,7 @@ class BookingService:
         self._phone_region = phone_region
         self._closure_retention = closure_retention
         self._reach = reach
+        self._video_gate = video_gate
         self._placements = Placements(
             LegacyPlacement(self._free_slots, self._reserve),
             PoolBookings(clock, treatment_buffer=treatment_buffer),
@@ -315,6 +321,14 @@ class BookingService:
             known = subject if group.routing.subject(subject) else None
             placement = await self._placements.for_new(tx, group, flow)
             return await placement.free(tx, group, first_day, last_day, known)
+
+    async def video_decision(self, group_slug: str, flow: str | None = None) -> Decision:
+        """Return whether a new video booking in the group may be taken now (ADR 0139).
+
+        Raises:
+            DomainError: ``group_not_found`` or ``flow_not_available``.
+        """
+        return await video_decision(self._uow, self._video_gate, group_slug, flow)
 
     async def own_times(
         self, group_slug: str, first_day: date, last_day: date, subject: str | None = None
@@ -488,9 +502,31 @@ class BookingService:
 
         Raises:
             DomainError: ``group_not_found``, ``invalid_contact``, ``outside_booking_window``,
-                ``slot_unavailable``, ``slot_full`` or ``flow_not_available``.
+                ``slot_unavailable``, ``slot_full``, ``flow_not_available`` or
+                ``video_unavailable`` (the chain of a video service is down and the organisation
+                refuses, ADR 0139; under ``book_and_warn`` the booking is taken and traced).
             ValueError: If ``start`` is naive.
         """
+        gate = await self.video_decision(group_slug, flow)
+        if gate.refused:
+            raise DomainError(ErrorCode.VIDEO_UNAVAILABLE)
+        receipt = await self._book(group_slug, start, contact, locale, consents, flow)
+        if gate.outcome is GateOutcome.WARNED and self._video_gate is not None:
+            await self._video_gate.warn(
+                await self.get_group(group_slug), receipt.booking.id, gate.reason
+            )
+        return receipt
+
+    async def _book(
+        self,
+        group_slug: str,
+        start: datetime,
+        contact: ContactInput,
+        locale: str,
+        consents: frozenset[ChannelKind],
+        flow: str | None,
+    ) -> BookingReceipt:
+        """Place the booking under the write lock (``book`` without the video gate)."""
         async with self._uow.locked() as tx:
             group = await self._group(tx, group_slug)
             resolved = await resolve_flow(tx, group.id, IntakeMode.APPOINTMENT, flow)
