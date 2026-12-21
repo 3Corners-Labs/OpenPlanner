@@ -42,7 +42,7 @@ msgid "home.how.step_confirm"
 msgstr "U krijgt een bevestiging met de link naar het videogesprek. Met die mail kunt u de afspraak ook wijzigen of annuleren."
 
 msgid "home.privacy"
-msgstr "We bewaren uw gegevens tot 24 uur na het gesprek. Daarna verwijderen we ze."
+msgstr "We verwijderen uw gegevens uiterlijk 24 uur na het gesprek."
 
 #. Messages (email). Placeholders: {first_name}, {date}, {time}, {group_name}, {deadline}.
 msgid "message.greeting"
@@ -599,8 +599,14 @@ msgstr "Wordt"
 msgid "reschedule.other_time"
 msgstr "Ander moment kiezen"
 
+msgid "privacy.period.one"
+msgstr "1 uur"
+
+msgid "privacy.period.many"
+msgstr "{count} uur"
+
 msgid "book.privacy"
-msgstr "We gebruiken uw gegevens alleen voor deze afspraak en verwijderen ze een dag na het gesprek."
+msgstr "We gebruiken uw gegevens alleen voor deze afspraak en verwijderen ze {period} na het gesprek."
 
 #. Admin portal and authorisation matrix (ADR 0014).
 
@@ -2809,6 +2815,12 @@ msgstr "Kiest u voor {deadline} geen nieuwe tijd, dan vervalt de afspraak."
 
 msgid "error.group_closed"
 msgstr "Dit team is op dit moment tijdelijk gesloten. Kies een ander moment."
+
+msgid "error.video_unavailable"
+msgstr "Boeken is op dit moment niet mogelijk omdat de videoverbinding van dit team niet werkt. Probeer het later opnieuw of neem contact op met het team."
+
+msgid "video.unavailable.title"
+msgstr "Boeken is tijdelijk niet mogelijk"
 
 msgid "message.suspension.subject"
 msgstr "Uw videogesprek op {date} kan niet doorgaan"
@@ -5344,8 +5356,11 @@ msgstr "Geen Screen Pop: voeg er een toe met meetingLink, zodat de agent de link
 msgid "admin.check.wxcc.probe.no_dispatcher"
 msgstr "Er is geen proef-work item verstuurd: het contactcenter van de organisatie kan zich nog niet aanmelden (een client secret of refresh token ontbreekt)."
 
+msgid "admin.check.wxcc.probe.branch"
+msgstr "De flow heeft een tak voor kind 'probe': die houdt het proef-work item weg bij de medewerkers."
+
 msgid "admin.check.wxcc.probe.ok"
-msgstr "Proef-work item {task} is door de flow aangemaakt en beëindigd ({seconds} s): token, scopes, asset, flow, abonnement en webhook werken."
+msgstr "Proef-work item {task} is aangemaakt en weer beëindigd ({seconds} s), en beide meldingen kwamen binnen: token, scopes, asset, abonnement en webhook werken."
 
 msgid "admin.check.wxcc.probe.missing"
 msgstr "De flow heeft geen tak voor kind 'probe': een proef-work item wordt door OpenPlanner zelf beëindigd (End Task) of komt bij een medewerker terecht. Voeg in de flow een Case op kind == probe toe die het contact beëindigt."
@@ -5360,7 +5375,7 @@ msgid "admin.check.wxcc.probe.no_events"
 msgstr "Proef-work item {task} is aangemaakt, maar binnen {seconds} s kwam geen task:new binnen: WxCC meldt niets terug aan OpenPlanner. Kijk bij het onderdeel Webhooks van deze controle naar het abonnement en het testbericht. OpenPlanner heeft het item zelf beëindigd."
 
 msgid "admin.check.wxcc.probe.not_ended"
-msgstr "Proef-work item {task} kwam binnen (task:new), maar de flow beëindigde het niet binnen {seconds} s: controleer de tak op kind == probe. OpenPlanner heeft het item zelf beëindigd."
+msgstr "Proef-work item {task} kwam binnen (task:new) en OpenPlanner heeft gevraagd het te beëindigen, maar binnen {seconds} s kwam geen task:ended binnen: controleer het abonnement op task:ended."
 
 msgid "admin.check.wxcc.probe.ended_here"
 msgstr "Proef-work item {task} kwam binnen (task:new); omdat de flow geen tak voor 'probe' heeft, heeft OpenPlanner het na {seconds} s zelf beëindigd."
@@ -5647,7 +5662,7 @@ msgid "admin.retention.never"
 msgstr "Nog niet"
 
 msgid "admin.retention.rule"
-msgstr "Persoonsgegevens worden 24 uur na het einde van de afspraak of na de annulering verwijderd. Bij een noodsluiting gebeurt dat uiterlijk 30 dagen na het einde van de sluiting. Een afspraak telt als over de bewaartermijn als de gegevens een uur na dat moment nog niet zijn verwijderd."
+msgstr "Persoonsgegevens worden verwijderd na de termijn van de organisatie: hoogstens 24 uur na het einde van de afspraak of na de annulering, of korter als de organisatie dat onder Instellingen kiest. Bij een noodsluiting gebeurt dat uiterlijk 30 dagen na het einde van de sluiting. Een afspraak telt als over de bewaartermijn als de gegevens een uur na dat moment nog niet zijn verwijderd."
 
 msgid "admin.retention.empty"
 msgstr "Er zijn nog geen diensten om te controleren."
@@ -7141,6 +7156,15 @@ msgstr "Melding bij lang onderhoud na (uren)"
 msgid "settings.field.maintenance_alert_repeat_hours.label"
 msgstr "Melding lang onderhoud herhalen elke (uren)"
 
+msgid "settings.field.chain_check_max_age_hours.label"
+msgstr "Een groep met video neemt geen boekingen meer na een controle ouder dan (uren)"
+
+msgid "settings.field.meeting_retry_attempts.label"
+msgstr "Pogingen om een mislukte vergadering alsnog te maken"
+
+msgid "settings.field.video_unavailable_policy.label"
+msgstr "Een dienst met video: boeking bij een niet werkende koppeling"
+
 msgid "settings.field.integration_check_interval_hours.label"
 msgstr "Koppeling van elke dienst controleren elke (uren)"
 
@@ -7152,6 +7176,9 @@ msgstr "Verzoek om opnieuw te boeken vervalt na (dagen)"
 
 msgid "settings.field.planner_rebook_reminder_days.label"
 msgstr "Herinnering om opnieuw te boeken (dagen voor het vervallen)"
+
+msgid "settings.field.personal_data_retention_hours.label"
+msgstr "Persoonsgegevens verwijderen na (uren na de afspraak of annulering, hoogstens 24)"
 
 msgid "settings.field.closure_max_retention_days.label"
 msgstr "Gegevens bij een sluiting uiterlijk verwijderd na (dagen na de afspraak)"
@@ -15171,6 +15198,9 @@ msgstr "Voor het gesprek hebt u een browser nodig met JavaScript, een camera en 
 msgid "callpage.other_way"
 msgstr "Op een andere manier deelnemen aan dit gesprek"
 
+msgid "callpage.back.wait"
+msgstr "Terug naar de wachtpagina"
+
 msgid "callpage.unavailable.heading"
 msgstr "Het gesprek is in deze pagina nog niet beschikbaar"
 
@@ -15501,7 +15531,7 @@ msgid "callpage.say.device_kept"
 msgstr "Het staat uit voor de ander, maar uw browser kan het apparaat nog als in gebruik tonen."
 
 msgid "callpage.ended.deleted"
-msgstr "De persoonsgegevens van dit gesprek worden 24 uur na het einde van uw afspraak verwijderd."
+msgstr "De persoonsgegevens van dit gesprek worden {period} na het einde van uw afspraak verwijderd."
 
 msgid "callpage.control.devices"
 msgstr "Apparaten"
@@ -15846,7 +15876,7 @@ msgid "callpage.failed.chat"
 msgstr "U kunt ons ook bereiken via de chat naast deze pagina."
 
 msgid "callpage.ended.deleted_chat"
-msgstr "Onze kopie van de persoonsgegevens van dit gesprek, de chat inbegrepen, wordt 24 uur na het einde van uw afspraak verwijderd. Het contactcenter bewaart een eigen verslag van de chat."
+msgstr "Onze kopie van de persoonsgegevens van dit gesprek, de chat inbegrepen, wordt {period} na het einde van uw afspraak verwijderd. Het contactcenter bewaart een eigen verslag van de chat."
 
 msgid "callpage.chat.closed.lost"
 msgstr "De chat is niet meer beschikbaar, omdat het gesprek niet is doorgegaan. U kunt de berichten nog lezen."
@@ -16827,6 +16857,9 @@ msgstr "Weergavescherm voor het eerst geweigerd"
 
 msgid "log.event.queue.not_picked_up"
 msgstr "Boeking niet opgepakt"
+
+msgid "log.event.booking.video_unavailable"
+msgstr "Boeking genomen terwijl de videoketen niet werkt"
 
 msgid "log.event.booking.details_corrected"
 msgstr "Deelnemer corrigeerde gegevens"

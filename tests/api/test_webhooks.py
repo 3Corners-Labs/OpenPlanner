@@ -112,11 +112,14 @@ async def test_the_neutral_route_records_a_wxcc_event_like_the_alias(
     assert (await _status(database_url, booking_id))[2] == events
 
 
+@pytest.mark.parametrize(
+    "origin", ["OP-000123", {"address": "OP-000123", "name": "Ada"}, {"id": "OP-000123"}]
+)
 async def test_the_log_says_whether_an_event_carried_the_origin_never_which(
-    client: httpx.AsyncClient, booking_id: int
+    origin: object, client: httpx.AsyncClient, booking_id: int
 ) -> None:
     """Checklist G15 (ADR 0121 step 29): the operator reads ``origin`` on the test host."""
-    body = wxcc_body("task:connected", at=NOW, origin={"id": "OP-000123", "name": "Ada"})
+    body = wxcc_body("task:connected", at=NOW, origin=origin)
     headers = {"x-webexcc-signature": sign(body), "x-webexcc-timestamp": timestamp(body)}
 
     with structlog.testing.capture_logs() as logs:

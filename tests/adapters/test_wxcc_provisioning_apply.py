@@ -169,18 +169,18 @@ async def test_apply_makes_the_whole_chain_with_its_references() -> None:
     assert sorted(made.published) == sorted(ident for ident, _ in flows.values())
     form_flow, form_doc = flows["DEMO_openplanner_flow"]
     chat_flow, chat_doc = flows["DEMO_openplanner_chat_flow"]
-    assert form_doc["description"].startswith("OpenPlanner flow 1 ")
+    assert form_doc["description"].startswith("OpenPlanner flow 2 ")
     assert form_doc["associatedChannels"] == [
         {"channelType": "workItem", "id": video["id"], "name": "DEMO-openplanner-video"}
     ]
     assert chat_doc["associatedChannels"][0]["channelType"] == "customMessaging"
     queued = [
-        activity["properties"]
-        for activity in form_doc["process"]["activities"].values()
-        if activity["properties"].get("activityName") == "queue-contact"
+        node["properties"]
+        for node in form_doc["nodes"]
+        if node["properties"].get("activityName") == "queue-contact"
     ]
     assert {q["destination"] for q in queued} == {balie["id"]}
-    chat_activities = {a["name"] for a in chat_doc["process"]["activities"].values()}
+    chat_activities = {node["name"] for node in chat_doc["nodes"]}
     assert "ScreenPopMeeting" not in chat_activities
     workitem = only(made, "entry-point", name="DEMO_openplanner_workitem")
     assert (workitem["channelAssetId"], workitem["channelId"], workitem["flowId"]) == (
@@ -189,6 +189,7 @@ async def test_apply_makes_the_whole_chain_with_its_references() -> None:
         form_flow,
     )
     assert (workitem["channelType"], workitem["serviceLevelThreshold"]) == ("WORK_ITEM", 45)
+    assert workitem["flowTagId"] == "Latest"
     assert "imiOrgType" not in workitem
     chat_entry = only(made, "entry-point", name="DEMO_openplanner_chat")
     assert (chat_entry["flowId"], chat_entry["imiOrgType"]) == (chat_flow, "MIXED_MODE")

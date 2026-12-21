@@ -13,6 +13,8 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
+from tests.support.database import start_at
+
 STAFF = (
     "INSERT INTO staff (id, subject, display_name, roles, first_seen_at, last_login_at,"
     " last_seen_at, status) VALUES (1, 'sub-1', 'Sanne de Vries', 'org_admin',"
@@ -23,7 +25,7 @@ STAFF = (
 @pytest.fixture
 def old_database(alembic_config: Config, tmp_path: Path) -> Path:
     """Return a database at 0117 with one staff record."""
-    command.upgrade(alembic_config, "0117")
+    start_at(alembic_config, "0117")
     path = tmp_path / "migrate.db"
     with closing(sqlite3.connect(path)) as database:
         database.execute(STAFF)

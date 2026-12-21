@@ -29,6 +29,7 @@ or booked (``group_closed``), and no direct call starts while one is active. A d
 also needs room under the group's cap of open direct calls (``direct_call_full``, ADR 0026).
 """
 
+import contextlib
 import secrets
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
@@ -45,6 +46,7 @@ from app.domain.availability import (
     utc_bounds,
     validate_range,
 )
+from app.domain.bookability import Decision, GateOutcome, VideoGate
 from app.domain.booking import (
     DEFAULT_PHONE_REGION,
     Booking,
@@ -60,7 +62,6 @@ from app.domain.call_usage import record_call_event
 from app.domain.calls import apply_event, new_status
 from app.domain.channels import ChannelKind
 from app.domain.closure import Closure, covering
-from app.domain.closure_retention import ClosureRetentionOf, default_closure_retention
 from app.domain.confirmation import DEFAULT_CONFIRM_POLICY, ConfirmPolicy, confirm_window
 from app.domain.direct_leave import DirectLeft, plan_leave
 from app.domain.direct_queue import (
@@ -99,6 +100,7 @@ from app.domain.pool_booking import (
 from app.domain.ports import Clock, Transaction, UnitOfWork
 from app.domain.rebooking import DEFAULT_REACH, Reach, may_take, search_window, suggested
 from app.domain.reschedule_proposal import HeldProposal
+from app.domain.retention_limits import RetentionLimitsOf, default_retention_limits
 from app.domain.routing import ANSWER_PREFIX as ROUTING_PREFIX
 from app.domain.routing import RoutingChoice
 from app.domain.scheduling import Group, open_for_direct
@@ -121,6 +123,7 @@ from app.domain.usage_recording import (
     record_placed,
     record_rebook_accepted,
 )
+from app.domain.video_gate import video_decision
 
 DETAILS_CORRECTED = "booking.details_corrected"
 """The system event of a participant correcting their details (ADR 0056 point 10)."""
@@ -191,7 +194,7 @@ class BookingService:
         token_key: Server key for deriving management tokens (ADR 0011).
         confirm_policy: The rules for confirming a new booking (ADR 0056), per organisation
             id when it is a function (class D settings, read live).
-        closure_retention: The organisation's maximum for bookings on hold (ADR 0102), to
+        retention_limits: The organisation's maximum for bookings on hold (ADR 0102), to
             tell participants the date their details are deleted by.
 
     Raises:
@@ -206,10 +209,11 @@ class BookingService:
         phone_region: Callable[[int], str] = lambda _organisation_id: DEFAULT_PHONE_REGION,
         confirm_policy: ConfirmPolicy | Callable[[int], ConfirmPolicy] = DEFAULT_CONFIRM_POLICY,
         previous_token_key: bytes | None = None,
-        closure_retention: ClosureRetentionOf = default_closure_retention,
+        retention_limits: RetentionLimitsOf = default_retention_limits,
         reach: Reach | Callable[[int], Reach] = DEFAULT_REACH,
         *,
         treatment_buffer: int | Callable[[int], int],
+        video_gate: VideoGate | None = None,
     ) -> None:
         """Store the collaborators.
 
@@ -221,13 +225,15 @@ class BookingService:
             confirm_policy: The rules for confirming a new booking (ADR 0056), per
                 organisation id when it is a function (class D settings, read live).
             previous_token_key: ``MANAGEMENT_TOKEN_KEY_PREVIOUS`` during a rotation (ADR 0094).
-            closure_retention: The organisation's maximum for bookings on hold (ADR 0102).
+            retention_limits: The organisation's maximum for bookings on hold (ADR 0102).
             reach: How far suggested new times may lie (ADR 0057 settings
                 ``reschedule_search_days``, ``reschedule_time_tolerance_minutes``), per
                 organisation id when it is a function.
             treatment_buffer: The wrap-up added to an appointment on a counted pool (ADR 0122,
                 ``treatment_buffer_minutes``), per organisation id when it is a function;
                 required, so no wiring forgets the organisation's setting.
+            video_gate: The gate in front of a booking for a service with video (ADR 0139
+                points 7 and 8); ``None`` takes every booking, as the worker's copy does.
         """
         if len(token_key) < MIN_KEY_BYTES:
             raise ValueError(f"the token key must be at least {MIN_KEY_BYTES} bytes")
@@ -238,8 +244,9 @@ class BookingService:
         self._token_keys = (token_key, *([previous_token_key] if previous_token_key else []))
         self._confirm_policy = confirm_policy
         self._phone_region = phone_region
-        self._closure_retention = closure_retention
+        self._retention_limits = retention_limits
         self._reach = reach
+        self._video_gate = video_gate
         self._placements = Placements(
             LegacyPlacement(self._free_slots, self._reserve),
             PoolBookings(clock, treatment_buffer=treatment_buffer),
@@ -273,7 +280,7 @@ class BookingService:
             slot_end = await tx.latest_suspended_end(closure.id)
         if slot_end is None:
             return None
-        return closure.purge_at(slot_end, self._closure_retention(group.organisation_id))
+        return closure.purge_at(slot_end, self._retention_limits(group.organisation_id))
 
     async def closure_image(self, group: Group) -> ImageFile | None:
         """Return the image of the closure participants of ``group`` see now, if it has one.
@@ -315,6 +322,14 @@ class BookingService:
             known = subject if group.routing.subject(subject) else None
             placement = await self._placements.for_new(tx, group, flow)
             return await placement.free(tx, group, first_day, last_day, known)
+
+    async def video_decision(self, group_slug: str, flow: str | None = None) -> Decision:
+        """Return whether a new video booking in the group may be taken now (ADR 0139).
+
+        Raises:
+            DomainError: ``group_not_found`` or ``flow_not_available``.
+        """
+        return await video_decision(self._uow, self._video_gate, group_slug, flow)
 
     async def own_times(
         self, group_slug: str, first_day: date, last_day: date, subject: str | None = None
@@ -488,9 +503,37 @@ class BookingService:
 
         Raises:
             DomainError: ``group_not_found``, ``invalid_contact``, ``outside_booking_window``,
-                ``slot_unavailable``, ``slot_full`` or ``flow_not_available``.
+                ``slot_unavailable``, ``slot_full``, ``flow_not_available`` or
+                ``video_unavailable`` (the chain of a video service is down and the organisation
+                refuses, ADR 0139; under ``book_and_warn`` the booking is taken and traced).
             ValueError: If ``start`` is naive.
         """
+        gate = await self.video_decision(group_slug, flow)
+        if gate.refused:
+            raise DomainError(ErrorCode.VIDEO_UNAVAILABLE)
+        receipt = await self._book(group_slug, start, contact, locale, consents, flow)
+        if gate.outcome is GateOutcome.WARNED and self._video_gate is not None:
+            await self._trace_warned(group_slug, receipt, gate.reason)
+        return receipt
+
+    async def _trace_warned(self, group_slug: str, receipt: BookingReceipt, reason: str) -> None:
+        """Leave the trace of a booking taken while the chain was down; never fail the booking."""
+        gate = self._video_gate
+        if gate is None:
+            return
+        with contextlib.suppress(Exception):  # placed already; the domain has no logger
+            await gate.warn(await self.get_group(group_slug), receipt.booking.id, reason)
+
+    async def _book(
+        self,
+        group_slug: str,
+        start: datetime,
+        contact: ContactInput,
+        locale: str,
+        consents: frozenset[ChannelKind],
+        flow: str | None,
+    ) -> BookingReceipt:
+        """Place the booking under the write lock (``book`` without the video gate)."""
         async with self._uow.locked() as tx:
             group = await self._group(tx, group_slug)
             resolved = await resolve_flow(tx, group.id, IntakeMode.APPOINTMENT, flow)
@@ -642,7 +685,7 @@ class BookingService:
             and now < group.cancel_deadline(booking.start)
         )
         delete_by = (
-            closure.purge_at(booking.end, self._closure_retention(group.organisation_id))
+            closure.purge_at(booking.end, self._retention_limits(group.organisation_id))
             if closure is not None
             else None
         )
@@ -705,7 +748,7 @@ class BookingService:
             await tx.save_booking(held)
             await record_confirmed(tx, booking, group, now, actor)
             await record_closure_change(tx, FactKind.BOOKING_SUSPENDED, held, group, now)
-            purge_at = closure.purge_at(booking.end, self._closure_retention(group.organisation_id))
+            purge_at = closure.purge_at(booking.end, self._retention_limits(group.organisation_id))
             jobs = plan_for_suspension(
                 now=now, purge_at=purge_at, team_invite=group.sends_team_invite
             )

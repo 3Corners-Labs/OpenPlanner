@@ -53,6 +53,7 @@ ERROR_KEYS: dict[ErrorCode, str] = {
     ErrorCode.HOLIDAY_CALENDAR_IN_USE: "admin.form.error.calendar_in_use",
     ErrorCode.HOLIDAY_NOT_FOUND: "error.not_found.text",
     ErrorCode.GROUP_CLOSED: "error.group_closed",
+    ErrorCode.VIDEO_UNAVAILABLE: "error.video_unavailable",
     ErrorCode.CLOSURE_EXISTS: "admin.form.error.closure_exists",
     ErrorCode.CLOSURE_NOT_FOUND: "error.not_found.text",
     ErrorCode.SCENARIO_NOT_FOUND: "error.not_found.text",

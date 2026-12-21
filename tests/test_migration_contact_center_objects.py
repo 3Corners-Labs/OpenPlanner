@@ -13,13 +13,14 @@ from alembic.config import Config
 from sqlalchemy import create_engine, inspect
 
 from app.adapters.db.models import ContactCenterObjectRow, ContactCenterProvisioningRow
+from tests.support.database import start_at
 
 TABLES = {"contact_center_provisioning", "contact_center_objects"}
 
 
 @pytest.fixture
 def before(alembic_config: Config, tmp_path: Path) -> Path:
-    command.upgrade(alembic_config, "0123")
+    start_at(alembic_config, "0123")
     return tmp_path / "migrate.db"
 
 

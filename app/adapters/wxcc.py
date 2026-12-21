@@ -5,15 +5,17 @@ routing WxCC needs (business address and channel, both required, and a routing v
 512 bytes), and ``task_body`` maps the neutral ``ContactCenterTask`` to Create Task v2.
 
 The work item goes to the group's business address and channel; the flow behind the entry
-point chooses the queue from ``flowSettings.openplannerGroup``. The routing variables of
+point chooses the queue from ``openplannerGroup``, which is in ``flowSettings`` and in the work
+item's data: a flow variable of a work item was seen not to receive ``flowSettings`` (2026-12-21),
+while the data reaches the flow with the task. The routing variables of
 ADR 0081 (mapped subject and attribute codes) go next to it in ``flowSettings``, where the
 flow reads them as flow variables; ``openplannerGroup`` is reserved and always wins. The
 contact-center codes of the skills a booking requires (ADR 0121 step 4b) go in
 ``openplannerSkills``, comma-separated, only when it requires any, and also win over a routing
 variable of that name.
 ``workItemData`` carries the booking reference, first name, start time, group name, meeting
-link and kind; nothing else (CLAUDE.md). The asset's schema in Control Hub must define
-exactly these keys (runbook).
+link and kind, and the routing value; nothing else (CLAUDE.md). The asset's schema in Control Hub
+must define the first six (runbook); a key outside the schema is taken and only the flow sees it.
 
 The adapter declares what it carries on the channel-independent task contract (ADR 0121 step
 6): the interaction kinds ``video`` (the work item carries the host join URL) and ``none`` (a work
@@ -82,10 +84,9 @@ from app.domain.interaction import InteractionKind
 from app.domain.ports import Clock, IntegrationError, RequestLog
 
 CONVERSATION_CHANNEL_TYPE = "customMessaging"
-"""WxCC's name of a conversation task: the ``channelType`` of Create Task v2 and the
-``mediaType`` of Task Messages v2."""
+"""WxCC's name of a conversation task: the ``channelType`` of Create Task and Task Messages v2."""
 WORK_ITEM_CHANNEL_TYPE = "workItem"
-"""WxCC's name of a work item: the ``channelType`` of Create Task v2."""
+"""WxCC's name of a work item: the ``channelType`` of Create Task and Task Messages v2."""
 
 
 def task_kind_of(channel_type: object) -> TaskKind | None:
@@ -178,7 +179,7 @@ WORK_ITEM_FIELDS = (
     "meetingLink",
     "kind",
 )
-"""The ``workItemData`` keys OpenPlanner sends; the asset schema must define exactly these."""
+"""The ``workItemData`` keys the asset schema must define. ``ROUTING_KEY`` is sent beside them."""
 REQUIRED_FIELDS = frozenset({"bookingReference"})
 """Keys that may be required in the asset schema: a cancellation message carries only these
 and ``kind``."""
@@ -254,27 +255,70 @@ def task_body(item: ContactCenterTask, alias_id: str, timestamp_ms: int) -> dict
     if item.task_kind is TaskKind.CONVERSATION:
         return conversation_body(item, channel, address, alias_id, timestamp_ms)
     return {
-        "origin": {"id": item.reference, "name": item.first_name},
-        "destination": {"id": address, "type": "businessAddress"},
-        "channelType": WORK_ITEM_CHANNEL_TYPE,
-        "channel": channel,
+        **_parties(item, address),
         "flowSettings": _flow_settings(item),
-        "channelParams": {
-            "type": "work-item-form",
+        **_work_item(
+            channel,
+            {
+                "bookingReference": item.reference,
+                "firstName": item.first_name,
+                "startTime": item.start_label,
+                "groupName": item.group_name,
+                "meetingLink": item.meeting_link,
+                "kind": item.kind,
+                ROUTING_KEY: item.routing_value,
+            },
+            alias_id,
+            timestamp_ms,
+        ),
+    }
+
+
+def _parties(item: ContactCenterTask, address: str) -> dict[str, Any]:
+    """Return who a new task is from (the reference, the first name) and where it goes."""
+    return {
+        "origin": {
+            "address": item.reference,
+            "name": item.first_name,
+            "type": "customerAddress",
+        },
+        "destination": {"address": address, "type": "businessAddress"},
+    }
+
+
+def _message(
+    channel_type: str, channel: str, message: dict[str, Any], alias_id: str, timestamp_ms: int
+) -> dict[str, Any]:
+    """Return the message part that Create Task and Task Messages v2 share.
+
+    The platform refuses a message whose channel is not the one its task was created on.
+    """
+    return {
+        "channelProperties": {
+            "channelType": channel_type,
+            "channel": channel,
             "message": {
                 "aliasId": alias_id,
-                "workItemData": {
-                    "bookingReference": item.reference,
-                    "firstName": item.first_name,
-                    "startTime": item.start_label,
-                    "groupName": item.group_name,
-                    "meetingLink": item.meeting_link,
-                    "kind": item.kind,
-                },
-                "timestamp": timestamp_ms,
+                "direction": "inbound",
+                **message,
+                "timestampEpoch": timestamp_ms,
             },
-        },
+        }
     }
+
+
+def _work_item(
+    channel: str, data: dict[str, str], alias_id: str, timestamp_ms: int
+) -> dict[str, Any]:
+    """Return a work item's message part with ``data`` as its form."""
+    message = {"type": "work-item-form", "workItemData": data}
+    return _message(WORK_ITEM_CHANNEL_TYPE, channel, message, alias_id, timestamp_ms)
+
+
+def _text(channel: str, text: str, alias_id: str, timestamp_ms: int) -> dict[str, Any]:
+    """Return a conversation's message part with ``text``."""
+    message = {"type": "text", "text": text}
+    return _message(CONVERSATION_CHANNEL_TYPE, channel, message, alias_id, timestamp_ms)
 
 
 def conversation_body(
@@ -293,34 +337,18 @@ def conversation_body(
     if not text.strip() or len(text) > MESSAGE_TEXT_MAX_LENGTH:
         raise IntegrationError("not_ready", retryable=False)
     return {
-        "origin": {"id": item.reference, "name": item.first_name},
-        "destination": {"id": address, "type": "businessAddress"},
-        "channelType": CONVERSATION_CHANNEL_TYPE,
-        "channel": channel,
+        **_parties(item, address),
         "flowSettings": _flow_settings(item),
-        "channelParams": {
-            "type": "text",
-            "message": {"aliasId": alias_id, "text": text, "timestamp": timestamp_ms},
-        },
+        **_text(channel, text, alias_id, timestamp_ms),
     }
 
 
-def append_body(message: ParticipantMessage, timestamp_ms: int) -> dict[str, Any]:
+def append_body(channel: str, message: ParticipantMessage, timestamp_ms: int) -> dict[str, Any]:
     """Return the Task Messages v2 request that appends ``message`` to a conversation.
 
     ``message.message_id`` is the ``aliasId``: WxCC takes the same one twice as one message.
     """
-    return {
-        "mediaType": CONVERSATION_CHANNEL_TYPE,
-        "channelParams": {
-            "type": "text",
-            "message": {
-                "aliasId": message.message_id,
-                "text": message.text,
-                "timestamp": timestamp_ms,
-            },
-        },
-    }
+    return _text(channel, message.text, message.message_id, timestamp_ms)
 
 
 def messaging_refusal(error: IntegrationError) -> IntegrationError:
@@ -344,19 +372,24 @@ def messaging_refusal(error: IntegrationError) -> IntegrationError:
     )
 
 
-def cancellation_body(reference: str, alias_id: str, timestamp_ms: int) -> dict[str, Any]:
+def cancellation_body(
+    channel: str, reference: str, alias_id: str, timestamp_ms: int
+) -> dict[str, Any]:
     """Return the Task Messages v2 request that marks a work item cancelled."""
-    return {
-        "mediaType": "workItem",
-        "channelParams": {
-            "type": "work-item-form",
-            "message": {
-                "aliasId": alias_id,
-                "workItemData": {"bookingReference": reference, "kind": "cancelled"},
-                "timestamp": timestamp_ms,
-            },
-        },
-    }
+    data = {"bookingReference": reference, "kind": "cancelled"}
+    return _work_item(channel, data, alias_id, timestamp_ms)
+
+
+def _channel_of(routing: ContactCenterRouting | None) -> str:
+    """Return the channel a message to a task of ``routing`` names.
+
+    Raises:
+        IntegrationError: ``not_ready`` (not retryable) without a complete WxCC routing.
+    """
+    pair = channel_and_address(routing)
+    if pair is None:
+        raise IntegrationError("not_ready", retryable=False)
+    return pair[0]
 
 
 class WxccTasks:
@@ -375,12 +408,22 @@ class WxccTasks:
         self._clock = clock
 
     async def create_task(self, task: ContactCenterTask) -> str:
-        """Create the work item and return its task id."""
+        """Create the work item and return its task id.
+
+        A refused probe (ADR 0082 point 2) keeps the platform's reason, since it holds no
+        participant's data; its meeting link is taken out. Any other refusal keeps the code only.
+        """
+        probe = task.kind == PROBE_KIND
         timestamp = int(self._clock.now().timestamp() * 1000)
         body = task_body(task, str(uuid.uuid4()), timestamp)
         try:
             response = await self._client.request(
-                "POST", f"{self._base}/v2/tasks", json=body, ok=(200, 201, 202)
+                "POST",
+                f"{self._base}/v2/tasks",
+                json=body,
+                ok=(200, 201, 202),
+                explain=probe,
+                scrub=(task.meeting_link,) if probe else (),
             )
         except IntegrationError as error:
             if task.task_kind is TaskKind.CONVERSATION:
@@ -391,27 +434,34 @@ class WxccTasks:
             raise IntegrationError("unexpected_response", retryable=False)
         return task_id
 
-    async def append_message(self, task: ContactCenterTaskRef, message: ParticipantMessage) -> None:
+    async def append_message(
+        self,
+        task: ContactCenterTaskRef,
+        message: ParticipantMessage,
+        routing: ContactCenterRouting | None,
+    ) -> None:
         """Append the participant's message (``POST /v2/tasks/{taskId}/messages``).
 
         Accepted (202) is not delivered: WxCC confirms through its events (ADR 0123 step 7b).
 
         Raises:
             IntegrationError: ``not_ready`` (not retryable) for a task that is not a WxCC
-                conversation; ``messaging_not_configured`` and ``conversation_open`` as for
-                ``create_task``; otherwise WxCC's refusal or unreachability.
+                conversation or without a complete ``routing``; ``messaging_not_configured`` and
+                ``conversation_open`` as for ``create_task``; otherwise WxCC's refusal or
+                unreachability.
         """
         if (
             task.kind is not ContactCenterKind.WEBEX_CC
             or task.task_kind is not TaskKind.CONVERSATION
         ):
             raise IntegrationError("not_ready", retryable=False)
+        channel = _channel_of(routing)
         timestamp = int(self._clock.now().timestamp() * 1000)
         try:
             await self._client.request(
                 "POST",
                 self._task_url("v2", task.id, "messages"),
-                json=append_body(message, timestamp),
+                json=append_body(channel, message, timestamp),
                 ok=(200, 202),
             )
         except IntegrationError as error:
@@ -421,13 +471,16 @@ class WxccTasks:
         """End the task (``POST /v1/tasks/{taskId}/end``)."""
         await self._client.request("POST", self._task_url("v1", task_id, "end"), ok=(200, 202, 204))
 
-    async def mark_cancelled(self, task_id: str, reference: str) -> None:
+    async def mark_cancelled(
+        self, task_id: str, reference: str, routing: ContactCenterRouting | None
+    ) -> None:
         """Append the cancellation to the task (``POST /v2/tasks/{taskId}/messages``)."""
+        channel = _channel_of(routing)
         timestamp = int(self._clock.now().timestamp() * 1000)
         await self._client.request(
             "POST",
             self._task_url("v2", task_id, "messages"),
-            json=cancellation_body(reference, str(uuid.uuid4()), timestamp),
+            json=cancellation_body(channel, reference, str(uuid.uuid4()), timestamp),
             ok=(200, 202),
         )
 

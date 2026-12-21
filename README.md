@@ -7,7 +7,7 @@
 OpenPlanner is an open-source scheduler for Webex video meetings. Participants pick a free
 time on a branded booking page, confirm it by email, get a calendar invite, and join the call
 from their browser: no account, no app, no login. Your team receives the meeting at the right
-moment, in the tool they already work in, and personal data is gone 24 hours after the call.
+moment, in the tool they already work in, and personal data is gone within 24 hours of the call.
 
 It is built for teams that serve many people by video: customer service, advisory desks,
 helpdesks, intake and support teams. One installation serves several organisations, each with
@@ -27,8 +27,8 @@ its own groups, branding, texts and administrators.
   A team without a contact center uses OpenPlanner's own queue, optionally with a calendar
   invite to the team's mailbox. A team can also offer "talk now" when it is open, with a cap
   on how many people wait.
-- **Privacy by design.** Personal data lives only on the booking and is purged 24 hours after
-  the appointment. No personal data in logs, URLs, jobs or error messages.
+- **Privacy by design.** Personal data lives only on the booking and is purged at most
+  24 hours after the appointment, or sooner if you choose. No personal data in logs, URLs, jobs or error messages.
 - **Your brand, your words, your language.** Colours, logo and fonts per organisation; every
   text editable in the admin portal; Dutch and English out of the box, more locales possible.
   Embed the calendar on your own website as a Web Component, on the origins you allow.

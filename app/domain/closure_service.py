@@ -41,7 +41,6 @@ from app.domain.closure import (
     covering,
     notice_field,
 )
-from app.domain.closure_retention import ClosureRetentionOf, default_closure_retention
 from app.domain.contact_service import effective_block
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.images import ImageFile, ImageText
@@ -50,11 +49,12 @@ from app.domain.job_plan import (
     plan_closure_update,
     plan_for_booking,
     plan_for_suspension,
-    plan_purge,
 )
 from app.domain.lookups import group_booking, group_by_slug
 from app.domain.organisations import organisation_by_slug
 from app.domain.ports import Clock, Transaction, UnitOfWork
+from app.domain.purge import move_purge
+from app.domain.retention_limits import RetentionLimitsOf, default_retention_limits
 from app.domain.scenario_service import usable_scenario
 from app.domain.scheduling import Group, GroupSummary, Organisation
 from app.domain.services import BookingService
@@ -153,7 +153,7 @@ class ClosureService:
         clock: Clock,
         admin: AdminService,
         bookings: BookingService,
-        retention_of: ClosureRetentionOf = default_closure_retention,
+        retention_of: RetentionLimitsOf = default_retention_limits,
     ) -> None:
         """Store the collaborators.
 
@@ -618,8 +618,7 @@ class ClosureService:
     ) -> None:
         """Move the booking's purge to the closure's end or the maximum, whichever is first."""
         retention = self._retention_of(group.organisation_id)
-        await tx.delete_pending_jobs(_id(booking), {JobType.PURGE_PII})
-        await tx.add_jobs(_id(booking), plan_purge(closure.purge_at(booking.end, retention)))
+        await move_purge(tx, _id(booking), closure.purge_at(booking.end, retention))
 
     # --- helpers --------------------------------------------------------------------------
 

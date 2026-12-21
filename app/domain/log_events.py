@@ -929,6 +929,26 @@ _OPERATIONS = (
         _FAILED,
     ),
     _e(
+        "retention.brought_forward",
+        _OPS,
+        "info",
+        "bookings",
+        "{bookings} bookings are deleted now: their organisation's period is over.",
+        "The round found bookings past `personal_data_retention_hours` and planned their deletion "
+        "for now (ADR 0149).",
+        "Nothing: the `purge_pii` jobs that follow delete the data.",
+    ),
+    _e(
+        "retention.round_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The round that applies the deletion periods failed for one or more bookings.",
+        "The worker could not bring every deletion forward to its organisation's shorter period.",
+        "It tries again within minutes. While it fails, data goes after 24 hours instead; look at "
+        "the worker's log.",
+    ),
+    _e(
         "retention.closure_notice",
         _OPS,
         "warning",
@@ -2179,6 +2199,19 @@ _AUDIT = (
         "Integration check of a group: {outcome} ({reason}).",
         "A group's Webex and Contact Center connection was checked, by the worker or an admin.",
         "On failure: open the group's *Integrations*; it names the provider's reason.",
+    ),
+    _e(
+        "booking.video_unavailable",
+        _SYS,
+        "outcome",
+        "",
+        "A booking was taken while the service's video connection was down ({reason}).",
+        "ADR 0139 point 8: the organisation chose `book_and_warn`, so a booking for a service "
+        "with video was taken although its chain could not make the meeting; `reason` is the "
+        "finding that blocked it (or `check_stale`). The booking has no meeting until the chain "
+        "is repaired and the planner retries it.",
+        "Open the service's *Check integration* for the finding, repair it, then retry the "
+        "booking's meeting.",
     ),
     _e(
         "dispatch.fallback",

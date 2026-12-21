@@ -386,6 +386,15 @@ def interaction_of(revision: FlowRevision | None, recorded: bool) -> Interaction
     return revision.interaction_kind
 
 
+def is_video_flow(legacy: bool, interaction_kind: InteractionKind | None) -> bool:
+    """Return whether a flow is a video call: a legacy flow always, a new one by its interaction.
+
+    The one statement of the rule of ``has_video`` for a flow whose revision is at hand, also read
+    for the flow a new request resolved to (``ResolvedFlow.is_video``, ADR 0139).
+    """
+    return legacy or interaction_kind is InteractionKind.VIDEO
+
+
 def has_video(revision: FlowRevision | None, recorded: bool) -> bool:
     """Return whether a booking made under ``revision`` is a video call (ADR 0121 row 36).
 
@@ -397,9 +406,9 @@ def has_video(revision: FlowRevision | None, recorded: bool) -> bool:
     row never takes a participant's link away. Whether the service has a host is the caller's
     second question (``Group.video_enabled``).
     """
-    if not recorded or revision is None or revision.legacy:
+    if not recorded or revision is None:
         return True
-    return revision.interaction_kind is InteractionKind.VIDEO
+    return is_video_flow(revision.legacy, revision.interaction_kind)
 
 
 def check_code_kept(

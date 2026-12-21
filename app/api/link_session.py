@@ -79,7 +79,7 @@ async def start(request: Request, booking_id: int, target: str) -> RedirectRespo
     return response
 
 
-def _lang_query(request: Request) -> str:
+def lang_query(request: Request) -> str:
     """Return ``?lang=xx`` when the link carried a well-formed language, else nothing."""
     lang = request.query_params.get("lang", "")
     return f"?lang={lang}" if _LANG.fullmatch(lang) else ""
@@ -97,5 +97,5 @@ async def exchange(request: Request, token: str, suffix: str = "") -> RedirectRe
     details = await service_.find(token)
     follow(request, details.group.organisation_id)
     booking = details.booking
-    target = f"/b/m/{booking.public_ref}{suffix}{_lang_query(request)}"
+    target = f"/b/m/{booking.public_ref}{suffix}{lang_query(request)}"
     return await start(request, booking.id or 0, target)

@@ -13,12 +13,31 @@ import pytest
 from app.adapters.db.engine import create_engine
 from app.adapters.db.seed import seed_demo
 from app.config import Settings
+from app.domain.bookability import OPEN, Decision
+from app.domain.scheduling import Group
+from app.domain.video_gate import VideoGateService
 from tests.fakes.clock import FixedClock
-from tests.support.agent_api import Agent, agent_api
+from tests.support.agent_api import Agent, agent_api, switched_on
 from tests.support.app_client import app_client
 from tests.support.database import migrated_database
 from tests.support.domain import NOW
 from tests.support.widget import embed
+
+
+@pytest.fixture(autouse=True)
+def open_video_gate(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Open the bookability gate of ADR 0139 for the page tests, which book video groups.
+
+    A test group has a host and a fake provider but no worker and no check, so the real gate
+    would refuse its bookings. A module marked ``video_gate`` keeps the real one.
+    """
+    if request.node.get_closest_marker("video_gate"):
+        return
+
+    async def open_gate(self: VideoGateService, group: Group) -> Decision:
+        return OPEN
+
+    monkeypatch.setattr(VideoGateService, "decide", open_gate)
 
 
 @pytest.fixture
@@ -47,6 +66,5 @@ async def site(demo_settings: Settings) -> AsyncIterator[httpx.AsyncClient]:
 @pytest.fixture
 async def agent(settings: Settings, database_url: str) -> AsyncIterator[Agent]:
     """The app with the demo data and the machine API switched on in env and portal."""
-    on = settings.model_copy(update={"database_url": database_url, "agent_api_enabled": True})
-    async for running in agent_api(on, enabled=True):
+    async for running in agent_api(switched_on(settings, database_url), enabled=True):
         yield running
