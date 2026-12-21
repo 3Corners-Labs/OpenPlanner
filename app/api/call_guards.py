@@ -3,8 +3,10 @@
 The call page's routes (``app.api.call_pages``, ``app.api.call_chat_pages``) refuse in one order, so
 that an outsider learns nothing about a service: the platform switch (``require_switch``, before
 anything is looked up), the participant's session for the booking (``app.api.link_session``) and
-only then the booking's service (``require_service``). ``staff_name_json`` is the one place that
-turns the record of who accepted a booking into what the participant is told.
+only then the booking's service (``require_service``). ``gets_call_page`` is the question behind
+that last step, for the pages that lead to the call page instead of being it.
+``staff_name_json`` is the one place that turns the record of who accepted a booking into what the
+participant is told.
 """
 
 from fastapi import Request
@@ -27,6 +29,15 @@ def require_switch(request: Request) -> None:
         raise HTTPException(status_code=404)
 
 
+def gets_call_page(request: Request, details: BookingDetails) -> bool:
+    """Return whether the booking's participant gets the call page now.
+
+    ``uses_call_page`` with the platform switch as it stands and the booking's own flow revision.
+    """
+    enabled: bool = request.app.state.settings.embedded_call_enabled
+    return uses_call_page(details.group, details.flow, platform_enabled=enabled)
+
+
 def require_service(request: Request, details: BookingDetails) -> None:
     """Refuse as an address that does not exist for a booking of a service that did not choose us.
 
@@ -36,8 +47,7 @@ def require_service(request: Request, details: BookingDetails) -> None:
         HTTPException: ``404`` unless the booking's service, or its flow revision, uses the call
             page now.
     """
-    enabled = request.app.state.settings.embedded_call_enabled
-    if not uses_call_page(details.group, details.flow, platform_enabled=enabled):
+    if not gets_call_page(request, details):
         raise HTTPException(status_code=404)
 
 

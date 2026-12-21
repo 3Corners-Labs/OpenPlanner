@@ -25,8 +25,8 @@
       "symbol": "run_worker",
       "path": "app/jobs/worker.py",
       "kind": "efferent",
-      "ceiling": 147,
-      "reason": "The one place that wires the worker loop; a new job registers itself; 142 since the housekeeping round runs as platform work (ADR 0138 point 6). 147: the trial booking's watch, its target and its background task (ADR 0139 step 4)"
+      "ceiling": 148,
+      "reason": "The one place that wires the worker loop; a new job registers itself; 142 since the housekeeping round runs as platform work (ADR 0138 point 6); 143: the round that applies an organisation's shorter deletion period (ADR 0149), wired next to the sweep it shares its limits with; 148: the trial booking's watch, its target and its background task (ADR 0139 step 4)"
     }
   ]
 }

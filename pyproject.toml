@@ -99,7 +99,10 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = "--strict-markers --strict-config"
+# The slowest tests of a run are named at its end, so that growth of the suite shows in CI.
+# worksteal (only with pytest -n): a worker without work takes over tests of a busy one. By default
+# one worker gets the installer tests as a block and the others wait for it at the end of the run.
+addopts = "--strict-markers --strict-config --durations=40 --durations-min=5 --dist=worksteal"
 markers = [
     # ADR 0058: the role × route sweeps, run in the merge queue and with the label ci:full.
     "matrix: authorisation matrix sweep (role × admin route); full lane only",

@@ -15,13 +15,14 @@ from sqlalchemy import create_engine, inspect
 
 from app.adapters.db.models import Base, CallMessageRow
 from app.domain.privacy import CHAT_FIELDS
+from tests.support.database import start_at
 
 NOW = "2026-01-01 00:00:00.000000"
 
 
 @pytest.fixture
 def before(alembic_config: Config, tmp_path: Path) -> Path:
-    command.upgrade(alembic_config, "0120")
+    start_at(alembic_config, "0120")
     return tmp_path / "migrate.db"
 
 

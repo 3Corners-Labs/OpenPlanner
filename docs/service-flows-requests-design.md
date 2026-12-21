@@ -142,7 +142,7 @@ Domain errors carry codes only; the texts are catalogue keys `error.<code>` in n
 | `assignment_start_lease_minutes` | D organisation | 5 | 1–30 | the registry's class D permission (`settings.organisation.manage`, held by the same roles as `capacity.manage`, as for `treatment_buffer_minutes`) | at the claim, fixed into `lease_until` |
 | `request_unresolved_hours` | D organisation | 24 | 1–168 | as above | when a request is made, fixed into `watchdog_at` |
 
-Registered in `app/domain/settings_registry.py` and `app/config.py` in PR 5b, where they are first read; `docs/settings.md` regenerated. **Fixed on purpose:** the 24 hours from the terminal state or the watchdog to the deletion (a privacy protection, ADR 0102); the watchdog round's cadence (one minute, `WATCH_EVERY`, like `AUTO_EVERY`); the closed state tables.
+Registered in `app/domain/settings_registry.py` and `app/config.py` in PR 5b, where they are first read; `docs/settings.md` regenerated. **Fixed on purpose:** the 24 hours from the terminal state or the watchdog to the deletion (a privacy protection, ADR 0102; since ADR 0149 the longest period, which an organisation may shorten); the watchdog round's cadence (one minute, `WATCH_EVERY`, like `AUTO_EVERY`); the closed state tables.
 
 ## 7. Admin screens (ADR 0047)
 

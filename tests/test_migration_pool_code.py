@@ -15,6 +15,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
+from tests.support.database import start_at
 from tests.support.pool_code import derive_pool_code
 
 MIGRATION = Path(__file__).parent.parent / "migrations" / "versions" / "0110_capacity_pool_code.py"
@@ -62,7 +63,7 @@ EXPECTED = [
 @pytest.fixture
 def old_database(alembic_config: Config, tmp_path: Path) -> Path:
     """Return a database at 0109 holding the pools of ``NAMES``."""
-    command.upgrade(alembic_config, "0109")
+    start_at(alembic_config, "0109")
     path = tmp_path / "migrate.db"
     with closing(sqlite3.connect(path)) as database:
         for organisation in (1, 2):

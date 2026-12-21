@@ -343,8 +343,8 @@ address. The pause and the allowed source networks of the card apply to this add
 address cannot be reached, the contact center's flow fails at its first message step and the task
 ends before a staff member sees it.
 
-The staff member's messages are kept with the appointment and deleted with it, 24 hours after the
-appointment, like the participant's details. The contact center keeps its own transcript of the
+The staff member's messages are kept with the appointment and deleted with it, at most 24 hours
+after the appointment, like the participant's details. The contact center keeps its own transcript of the
 conversation; OpenPlanner's deletion does not reach it. The meeting's own chat is switched off for
 these services, so staff answer in the contact center's desktop only.
 

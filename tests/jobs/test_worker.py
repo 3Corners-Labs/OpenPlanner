@@ -15,13 +15,16 @@ from app.config import Settings
 from app.domain.audit import Outcome
 from app.domain.authorization import Scope
 from app.domain.checks import CheckArea, CheckStatus, Finding
+from app.domain.job_plan import JobType
 from app.domain.maintenance import MaintenanceState
+from app.domain.services import BookingService
 from app.domain.updates import Version
 from app.jobs.healthcheck import heartbeat_is_fresh
 from app.jobs.worker import run_worker
 from tests.fakes.clock import FixedClock
 from tests.fakes.integrations import FakeChecker
 from tests.support.database import migrated_database
+from tests.support.domain import ADA, NOW, TEST_TOKEN_KEY, book_confirmed
 
 DEADLINE = 15.0
 """Seconds a worker may take for its first round; generous, since tests run in parallel."""
@@ -317,3 +320,46 @@ async def test_worker_checks_every_group_with_a_host_once_per_interval(
     assert [(e.actor, e.outcome, e.reason, e.message, e.organisation, e.group) for e in checks] == [
         ("system", Outcome.FAILURE, "webex.schedule_refused", "no licence", "demo", "demo")
     ]
+
+
+async def test_worker_deletes_personal_data_at_the_organisations_own_period(
+    settings: Settings, migrated_url: str
+) -> None:
+    """ADR 0149, end to end: the round plans the purge and the next loop runs it."""
+    configured = settings.model_copy(update={"database_url": migrated_url})
+    clock = FixedClock()
+    engine = create_engine(migrated_url)
+    try:
+        await seed_demo(engine)
+        uow = SqlUnitOfWork(engine)
+        service = BookingService(uow, clock, TEST_TOKEN_KEY, treatment_buffer=0)
+        slot = (await service.availability("demo", NOW.date(), NOW.date() + timedelta(days=7)))[0]
+        receipt = await book_confirmed(
+            service, group_slug="demo", start=slot.start, contact=ADA, locale="nl"
+        )
+        booking_id = receipt.booking.id or 0
+        async with uow.locked() as tx:
+            demo = await tx.get_organisation("demo")
+            assert demo is not None
+            # Everything but the purge was done in the hour that has passed.
+            await tx.delete_pending_jobs(booking_id, set(JobType) - {JobType.PURGE_PII})
+            await tx.save_organisation_setting(demo.id, "personal_data_retention_hours", 1, NOW)
+            await tx.bump_settings_version()
+        clock.advance(receipt.booking.end - clock.now() + timedelta(hours=1, minutes=1))
+
+        async def purged() -> bool:
+            async with uow.read() as tx:
+                booking = await tx.get_booking(booking_id)
+            return booking is not None and booking.contact is None
+
+        stop = asyncio.Event()
+        task = asyncio.create_task(run_worker(configured, stop, clock=clock))
+        for _ in range(200):
+            if await purged():
+                break
+            await asyncio.sleep(0.05)
+        stop.set()
+        await asyncio.wait_for(task, timeout=DEADLINE)
+        assert await purged()
+    finally:
+        await engine.dispose()

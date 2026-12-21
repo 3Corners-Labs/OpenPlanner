@@ -200,16 +200,16 @@ def parse_wxcc(payload: dict[str, Any]) -> ParsedEvent | None:
 
 
 def _origin(data: dict[str, Any]) -> str:
-    """Return the origin id of a task event (``origin`` or ``origin.id``), at most 32 characters.
+    """Return the origin of a task event: ``origin``, ``origin.address`` or the older ``origin.id``.
 
-    Only the id is read: Create Task sends ``{"id": reference, "name": first name}``, and the
-    name is personal data that OpenPlanner never takes back. A task the client's contact center
-    made itself may carry a caller's address or number as its origin; anything that is not a
-    booking reference is dropped here, so it is never held.
+    Only the address is read: Create Task sends the reference as the address with the first name
+    beside it, and the name is personal data that OpenPlanner never takes back. A task the
+    client's contact center made itself may carry a caller's address or number as its origin;
+    anything that is not a booking reference is dropped here, so it is never held.
     """
     found = data.get("origin")
     if isinstance(found, dict):
-        found = found.get("id")
+        found = found.get("address") or found.get("id")
     if not isinstance(found, str) or booking_id_of(found) is None:
         return ""
     return found

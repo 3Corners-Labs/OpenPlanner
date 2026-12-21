@@ -397,3 +397,41 @@ async def test_no_picture_is_a_stop_of_the_tab_key(call_settings: Settings) -> N
     videos = re.findall(r"<video\b[^>]*>", raw)
     assert len(videos) >= 3
     assert all('tabindex="-1"' in video for video in videos), videos
+
+
+async def test_every_page_promises_the_period_the_organisation_keeps(
+    call_settings: Settings,
+) -> None:
+    """ADR 0149: 24 hours by default, and its own number once the organisation chose one."""
+    start = {"start": "2026-01-05T08:00:00Z"}
+    async with embedded_app_client(call_settings, FixedClock(NOW)) as client:
+        app: Any = client._transport.app  # type: ignore[attr-defined]  # noqa: SLF001
+        base = await open_link(client, await booked(client))
+
+        async def promises(lang: str) -> tuple[str, str, str]:
+            call = await client.get(f"{base}/call?lang={lang}")
+            form = await client.get(f"/g/demo/book?lang={lang}", params={**start, "lang": lang})
+            widget = await client.get(f"/api/v1/widget/demo/demo/?lang={lang}")
+            return (
+                Page(call.text).state("ended").text(),
+                form.text,
+                widget.json()["texts"]["book.privacy"],
+            )
+
+        before = await promises("en")
+        async with SqlUnitOfWork(app.state.engine).locked() as tx:
+            demo = await tx.get_organisation("demo")
+            assert demo is not None
+            await tx.save_organisation_setting(demo.id, "personal_data_retention_hours", 1, NOW)
+            await tx.bump_settings_version()
+        await app.state.live_settings.refresh()
+        english = await promises("en")
+        dutch = await promises("nl")
+
+    assert "is deleted 24 hours after the end" in before[0]
+    assert "is deleted 1 hour after the end" in english[0]
+    assert "worden 1 uur na het einde" in dutch[0]
+    for page in (1, 2):  # the booking form and the widget
+        assert "delete them 24 hours after the call" in before[page]
+        assert "delete them 1 hour after the call" in english[page]
+        assert "verwijderen ze 1 uur na het gesprek" in dutch[page]

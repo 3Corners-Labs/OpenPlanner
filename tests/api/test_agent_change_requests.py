@@ -11,7 +11,7 @@ from app.adapters.db.models import AuditEventRow, ChangeRequestRow, JobRow
 from app.config import Settings
 from app.domain.change_request_service import ChangeRequestService
 from app.domain.services import BookingService
-from tests.support.agent_api import BASE, Agent, agent_api
+from tests.support.agent_api import BASE, Agent, agent_api, switched_on
 from tests.support.domain import ADA, book_confirmed
 
 ASK = {"scopes": ["bookings:request_change", "availability:read"]}
@@ -20,13 +20,7 @@ ASK = {"scopes": ["bookings:request_change", "availability:read"]}
 @pytest.fixture
 async def agent(settings: Settings, database_url: str) -> AsyncIterator[Agent]:
     """The app with the machine API on and change requests switched on for the organisation."""
-    on = settings.model_copy(
-        update={
-            "database_url": database_url,
-            "agent_api_enabled": True,
-            "agent_change_requests_enabled": True,
-        }
-    )
+    on = switched_on(settings, database_url, agent_change_requests_enabled=True)
     async for running in agent_api(on, enabled=True):
         yield running
 
@@ -196,7 +190,7 @@ async def test_refusals_say_nothing_about_a_booking(
 async def test_an_organisation_without_change_requests_refuses_them(
     settings: Settings, database_url: str
 ) -> None:
-    on = settings.model_copy(update={"database_url": database_url, "agent_api_enabled": True})
+    on = switched_on(settings, database_url)
     async for running in agent_api(on, enabled=True):
         headers = await running.bearer(await running.register(**ASK))
 

@@ -46,7 +46,7 @@ from app.adapters.db.upgrade_fixture import (
     seed_upgrade_fixture,
 )
 from scripts.rollback_claim import claimed_by
-from tests.support.database import ROOT
+from tests.support.database import ROOT, start_at
 from tests.support.domain import NOW
 
 PRE_TRAIN = "0108"
@@ -150,7 +150,7 @@ def pre_train_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
         scoped.setenv("ENVIRONMENT", "dev")
         config = Config(str(ROOT / "alembic.ini"))
         config.set_main_option("script_location", str(ROOT / "migrations"))
-        command.upgrade(config, "head")
+        start_at(config, "head")
         asyncio.run(_seed(f"sqlite+aiosqlite:///{path}"))
         command.downgrade(config, PRE_TRAIN)
     with closing(sqlite3.connect(path)) as database:

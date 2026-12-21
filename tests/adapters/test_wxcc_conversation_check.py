@@ -20,7 +20,7 @@ from app.adapters.wxcc_conversation_check import (
     flow_path,
     read_conversation,
 )
-from app.adapters.wxcc_sample_flow import Route, sample_flow
+from app.adapters.wxcc_sample_flow import Route, as_api_document, sample_flow
 from app.domain.contact_center import TaskKind
 from tests.fakes.wxcc_config_api import ORG, TOKEN, FakeTenant
 
@@ -53,13 +53,15 @@ def conversation_tenant() -> FakeTenant:
         channelType="CUSTOM_MESSAGING",
         callDistributionGroups=[{"agentGroups": [{"teamId": team["id"]}], "order": 1}],
     )
-    tenant.flows["fl-chat"] = sample_flow(
-        "acme_openplanner_chat_flow",
-        [Route("balie", QUEUE)],
-        None,
-        {QUEUE: queue["id"]},
-        [(channel["id"], CHANNEL)],
-        TaskKind.CONVERSATION,
+    tenant.flows["fl-chat"] = as_api_document(
+        sample_flow(
+            "acme_openplanner_chat_flow",
+            [Route("balie", QUEUE)],
+            None,
+            {QUEUE: queue["id"]},
+            [(channel["id"], CHANNEL)],
+            TaskKind.CONVERSATION,
+        )
     )
     tenant.add(
         "entry-point",
@@ -217,16 +219,13 @@ def test_the_test_message_is_recognised_as_a_test_at_the_message_address() -> No
 
 def _greeting_first(queue_id: str) -> dict[str, Any]:
     """A flow that greets and waits for a first message before it queues (Cisco's sample)."""
-    activities = {
-        "s": {"name": "NewContact", "properties": {"activityName": "NewContact"}},
-        "g": {"name": "Greeting", "properties": {"activityName": "SendCustomMessage"}},
-        "q": {"name": "Queue", "properties": {"activityName": "queue-contact", "q": queue_id}},
-    }
-    links = [
-        {"sourceActivityId": "s", "targetActivityId": "g"},
-        {"sourceActivityId": "g", "targetActivityId": "q"},
+    nodes = [
+        {"name": "NewContact", "properties": {"activityName": "NewContact"}},
+        {"name": "Greeting", "properties": {"activityName": "SendCustomMessage"}},
+        {"name": "Queue", "properties": {"activityName": "queue-contact", "q": queue_id}},
     ]
-    return {"process": {"activities": activities, "links": links}}
+    edges = [{"from": "NewContact", "to": "Greeting"}, {"from": "Greeting", "to": "Queue"}]
+    return {"nodes": nodes, "edges": edges}
 
 
 async def test_link_5_a_flow_that_sends_a_message_before_the_queue_fails() -> None:
@@ -321,7 +320,9 @@ async def test_staff_are_kept_by_their_teams_and_profile_only() -> None:
 
 
 def test_openplanners_own_messaging_flow_queues_at_once() -> None:
-    doc = sample_flow("f", [Route("balie", QUEUE)], None, kind=TaskKind.CONVERSATION)
+    doc = as_api_document(
+        sample_flow("f", [Route("balie", QUEUE)], None, kind=TaskKind.CONVERSATION)
+    )
 
     path = flow_path(doc)
 
@@ -332,10 +333,7 @@ def test_openplanners_own_messaging_flow_queues_at_once() -> None:
 
 def test_a_message_step_after_the_queue_is_no_message_first() -> None:
     doc = _greeting_first("q-1")
-    doc["process"]["links"] = [
-        {"sourceActivityId": "s", "targetActivityId": "q"},
-        {"sourceActivityId": "q", "targetActivityId": "g"},
-    ]
+    doc["edges"] = [{"from": "NewContact", "to": "Queue"}, {"from": "Queue", "to": "Greeting"}]
 
     assert not flow_path(doc).message_first
 
@@ -351,13 +349,15 @@ async def test_a_flow_shared_by_several_services_is_judged_on_the_services_own_q
     )
     channel = tenant.objects["channel"][0]
     own = tenant.objects["contact-service-queue"][0]
-    tenant.flows["fl-chat"] = sample_flow(
-        "acme_openplanner_chat_flow",
-        [Route("balie", QUEUE), Route("loket", other["name"])],
-        None,
-        {QUEUE: own["id"], other["name"]: other["id"]},
-        [(channel["id"], CHANNEL)],
-        TaskKind.CONVERSATION,
+    tenant.flows["fl-chat"] = as_api_document(
+        sample_flow(
+            "acme_openplanner_chat_flow",
+            [Route("balie", QUEUE), Route("loket", other["name"])],
+            None,
+            {QUEUE: own["id"], other["name"]: other["id"]},
+            [(channel["id"], CHANNEL)],
+            TaskKind.CONVERSATION,
+        )
     )
 
     found = await lines(tenant)
@@ -411,11 +411,12 @@ async def test_link_7_sessions_partly_unread_and_otherwise_none_are_unread() -> 
 
 def test_a_queue_step_with_message_in_its_name_is_a_queue() -> None:
     doc = _greeting_first("q-1")
-    doc["process"]["activities"]["g"] = {
-        "name": "set_message_flag",
-        "properties": {"activityName": "set-variable"},
-    }
-    doc["process"]["activities"]["q"]["name"] = "QueueMessage"
+    doc["nodes"][1]["properties"]["activityName"] = "set-variable"
+    doc["nodes"][2]["name"] = "QueueMessage"
+    doc["edges"] = [
+        {"from": "NewContact", "to": "Greeting"},
+        {"from": "Greeting", "to": "QueueMessage"},
+    ]
 
     path = flow_path(doc)
 

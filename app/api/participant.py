@@ -16,6 +16,8 @@ from starlette.responses import HTMLResponse
 from app.domain.scheduling import Group
 from app.web.branding import brand_view, branding_service
 from app.web.locale import RequestLocale
+from app.web.organisation_settings import settings_for
+from app.web.retention_labels import deletion_period
 from app.web.security_policy import PageKind
 from app.web.templates import create_templates, render, render_call_page
 
@@ -28,9 +30,16 @@ async def _scope(
     """Return the locale bound to ``group``'s organisation and the page's full context."""
     await locale.translator.refresh()
     organisation = await branding_service(request).for_group(group)
+    scoped = locale.for_scope(group.organisation_id, group.id)
+    hours = settings_for(request).personal_data_retention_hours
     return (
-        locale.for_scope(group.organisation_id, group.id),
-        {**context, "group": group, "brand": brand_view(organisation)},
+        scoped,
+        {
+            **context,
+            "group": group,
+            "brand": brand_view(organisation),
+            "deletion_period": deletion_period(hours, scoped.gettext),
+        },
     )
 
 

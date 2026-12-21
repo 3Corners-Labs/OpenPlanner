@@ -13,6 +13,8 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
+from tests.support.database import start_at
+
 ROUTING = (
     "INSERT INTO group_contact_center (group_id, kind, routing_value, attributes)"
     " VALUES (1, 'webex_cc', 'team', '{}')"
@@ -22,7 +24,7 @@ ROUTING = (
 @pytest.fixture
 def old_database(alembic_config: Config, tmp_path: Path) -> Path:
     """Return a database at 0115 with a group that has a routing."""
-    command.upgrade(alembic_config, "0115")
+    start_at(alembic_config, "0115")
     path = tmp_path / "migrate.db"
     with closing(sqlite3.connect(path)) as database:
         database.execute(

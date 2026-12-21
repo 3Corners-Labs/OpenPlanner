@@ -333,3 +333,16 @@ def test_a_request_host_names_its_platform() -> None:
 
     assert platform_of_host("api.wxcc-eu1.cisco.com") == "wxcc"
     assert platform_of_host("webexapis.com") == "webex"
+
+
+def test_a_reason_given_as_a_plain_sentence_is_kept() -> None:
+    """The Flow API's ``errors`` holds sentences, not objects (seen on a tenant, 2026-12-21)."""
+    body = {"status": 400, "errors": ["The provided request body is not readable"], "error": None}
+    request = httpx.Request("POST", "https://api.example/v2/flows:import")
+
+    error = http_failure(httpx.Response(400, json=body, request=request), explain=True)
+
+    assert (error.code, error.reason) == (
+        "rejected_400",
+        "The provided request body is not readable",
+    )

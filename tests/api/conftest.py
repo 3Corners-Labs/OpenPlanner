@@ -17,7 +17,7 @@ from app.domain.bookability import OPEN, Decision
 from app.domain.scheduling import Group
 from app.domain.video_gate import VideoGateService
 from tests.fakes.clock import FixedClock
-from tests.support.agent_api import Agent, agent_api
+from tests.support.agent_api import Agent, agent_api, switched_on
 from tests.support.app_client import app_client
 from tests.support.database import migrated_database
 from tests.support.domain import NOW
@@ -66,6 +66,5 @@ async def site(demo_settings: Settings) -> AsyncIterator[httpx.AsyncClient]:
 @pytest.fixture
 async def agent(settings: Settings, database_url: str) -> AsyncIterator[Agent]:
     """The app with the demo data and the machine API switched on in env and portal."""
-    on = settings.model_copy(update={"database_url": database_url, "agent_api_enabled": True})
-    async for running in agent_api(on, enabled=True):
+    async for running in agent_api(switched_on(settings, database_url), enabled=True):
         yield running
