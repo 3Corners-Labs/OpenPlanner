@@ -2,9 +2,10 @@
 
 Status: accepted (2026-12-19), requested by the product owner in the conversation of 2026-12-19
 (the inventory of ADR 0045): a trial is a separate Webex meeting, and OpenPlanner may offer a test
-call of its own, with an instruction video and an echo as a microphone check. Built: step 0 and
-step 1 in the pull request that adds this ADR, step 2 (the instruction video) in #1115; see
-*Build status*. Amends
+call of its own, with an instruction video and an echo as a microphone check. Partly built: step 0 and
+step 1 in the pull request that adds this ADR, step 2 (the instruction video) in #1115, the browser
+checks of both in the pull request after it; the check of the echo test in a real Safari and on an
+iPhone is open, and a person does it; see *Build status*. Amends
 ADR 0071 (the trial call) and ADR 0123 point 9 (the trial call on the call page): for a service
 that uses the call page, the test call is no longer a Webex meeting. ADR 0071 stands for a service
 whose participants join through Webex's own page. Settings per ADR 0042.
@@ -119,6 +120,8 @@ without its captions and transcript is not shown; the ceilings of the captions a
 | 0 | ADR accepted; ADR 0071, 0123 and 0045 point at it | #978 | merged |
 | 1 | The test call without a meeting: `/b/m/{ref}/test/call` in test mode, the echo test (`call-echo.js`, `test_call_echo_seconds`), the test page for a call-page service without meeting, counter or host, the trial token route and `issue_trial` and `enter_page` deleted | #978 | merged |
 | 2 | The instruction video: upload, captions and transcript per organisation and locale, shown in the test call; text instruction without one | #1115 | merged |
+| 3 | The browser checks of steps 1 and 2: the test call is a page of `e2e/pages.json` (axe, Lighthouse and the island gates, in both languages), the seeded instruction video is walked in `call-page-test-call.spec.ts`, and so is a speaker that the recording is refused on | PR_NUMBER | merged |
+| 4 | The echo test checked by a person in real Safari on macOS and on an iPhone (the made-up devices of CI do not tell what a real microphone and speaker do); written in `docs/a11y-audit.md` | – | follow-up |
 
 ## Consequences
 
