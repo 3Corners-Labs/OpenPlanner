@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from app.api.labels import slot_label
-from app.api.link_session import authorise
+from app.api.link_session import authorise, lang_query
 from app.api.participant import participant_page
 from app.domain.call_client import redirect_client
 from app.domain.trial_call_service import TrialCallService, TrialView
@@ -92,6 +92,9 @@ async def trial_go(request: Request, public_ref: str) -> Response:
     service = _service(request)
     if (await service.view(ref)).call_page:
         # The test call is in our page and has no meeting to go around it to (ADR 0136).
-        return RedirectResponse(f"/b/m/{public_ref}/test/call", status_code=303)
+        # The language of the link goes along, as it does through the emailed link's own redirect.
+        return RedirectResponse(
+            f"/b/m/{public_ref}/test/call{lang_query(request)}", status_code=303
+        )
     link = await service.join_link(ref)
     return RedirectResponse(link or f"/b/m/{public_ref}/test", status_code=303)

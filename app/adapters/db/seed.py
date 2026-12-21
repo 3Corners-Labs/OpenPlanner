@@ -196,6 +196,9 @@ class ClosureExamples:
         call_chat_page: The call page of a second confirmed booking of that team, whose task is a
             conversation, so its page has the chat beside the call (ADR 0123 step 7c). No contact
             center holds the task: the end-to-end specs stub what the page asks of our server.
+        test_call_page: The test call of that booking (ADR 0136): the link that opens it through
+            the emailed token, which lands on the test call's page in the call page's team. The
+            instruction on that page comes from ``seed_instruction``; ``seed-closures`` writes both.
         trial_page: The trial call page of that booking. It shows the page's "not available
             for this appointment" state; its other states are covered by the API tests.
         journeys: The participant's journey per e2e browser (``BROWSERS``), new each run.
@@ -214,6 +217,7 @@ class ClosureExamples:
     proposal_page: str
     call_page: str
     call_chat_page: str
+    test_call_page: str
     trial_page: str
     journeys: dict[str, JourneyExample]
     demo_agenda: str
@@ -420,6 +424,7 @@ async def seed_closure_examples(
         proposal_page=f"/b/{proposed}/proposal",
         call_page=f"/b/{call_token}/call",
         call_chat_page=chat_page,
+        test_call_page=f"/b/{call_token}/test/go",
         trial_page=f"/b/{token}/test",
         journeys=journeys,
         demo_agenda=_agenda_path(demo, demo_day),
