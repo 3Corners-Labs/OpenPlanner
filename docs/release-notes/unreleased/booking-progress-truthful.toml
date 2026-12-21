@@ -1,0 +1,4 @@
+[[note]]
+kind = "fix"
+nl = "De stappenindicator op de boekingspagina en in de widget noemt de laatste stap na het boeken nu 'Controleer uw e-mail' in plaats van 'Bevestigd'. De beheerpagina toont 'Bevestigd' alleen bij een afspraak die echt bevestigd is; een afspraak die nog op bevestiging wacht toont 'Bevestigen', en een geannuleerde of vervallen afspraak toont geen stappen."
+en = "The progress indicator on the booking page and in the widget now names the last step after booking 'Check your email' instead of 'Confirmed'. The management page shows 'Confirmed' only for an appointment that really is confirmed; one still awaiting confirmation shows 'Confirm', and a cancelled or lapsed appointment shows no steps."

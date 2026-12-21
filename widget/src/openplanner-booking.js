@@ -22,7 +22,7 @@ import { renderForm } from './form.js';
 
 const ORIGIN = new URL(import.meta.url).origin;
 const LOCALES = ['nl', 'en'];
-const STEP_KEYS = ['steps.time', 'steps.details', 'steps.done'];
+const STEP_KEYS = ['steps.time', 'steps.details'];
 const ERROR_TEXTS = {
   slot_full: 'error.slot_full',
   booking_limit_reached: 'error.booking_limit_reached',
@@ -141,8 +141,10 @@ class OpenplannerBooking extends HTMLElement {
     this.announce(text);
   }
 
+  // The last step after booking asks to check the email: the booking is not confirmed yet (ADR 0056).
   steps(current) {
-    return h('ol', { class: 'steps', 'aria-label': this.t('steps.label') }, ...STEP_KEYS.map((key, index) => {
+    const keys = [...STEP_KEYS, 'steps.check_email'];
+    return h('ol', { class: 'steps', 'aria-label': this.t('steps.label') }, ...keys.map((key, index) => {
       const number = index + 1;
       return h('li', { 'aria-current': number === current ? 'step' : null, class: number < current ? 'step--done' : null },
         number < current ? h('span', { class: 'visually-hidden' }, `${this.t('steps.completed')}: `) : null,

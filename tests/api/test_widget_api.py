@@ -77,6 +77,9 @@ async def test_the_group_comes_with_its_form_and_texts_for_an_allowed_origin(
     assert body["honeypot"] == "website"
     assert body["texts"]["form.submit"] == "Book appointment"
     assert "Demo: videogesprek" in body["texts"]["widget.more"]
+    # ADR 0056: after booking the last step asks to check the email; nothing says confirmed.
+    assert body["texts"]["steps.check_email"] == "Check your email"
+    assert "steps.done" not in body["texts"]
 
 
 async def test_the_month_and_the_first_free_day_match_the_standalone_page(

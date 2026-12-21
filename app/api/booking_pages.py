@@ -104,6 +104,15 @@ STATUS_LABELS: dict[BookingStatus, str] = {
     BookingStatus.PENDING_CONFIRMATION: "manage.status.pending_confirmation",
 }
 
+PROGRESS_STEPS: dict[BookingStatus, str] = {
+    BookingStatus.PENDING_CONFIRMATION: "steps.confirm",
+    BookingStatus.CONFIRMED: "steps.done",
+}
+"""Label of the progress indicator's last step on the management page, by booking state.
+
+A booking in any other state (cancelled, lapsed, suspended, held) shows no indicator.
+"""
+
 Locale = Annotated[RequestLocale, Depends(request_locale)]
 SameOrigin = Annotated[None, Depends(require_same_origin)]
 
@@ -397,6 +406,9 @@ def _manage_context(
     booking, group = details.booking, details.group
     deadline = details.change_deadline
     closure = details.closure
+    confirmed = booking.status is BookingStatus.CONFIRMED
+    # The address only picks a notice; "confirmed" is never told of a booking that is not.
+    notice = None if status == "confirmed" and not confirmed else STATUS_NOTICES.get(status or "")
     return {
         # ADR 0056: not confirmed yet; it lapses at ``confirm_by``.
         "pending": booking.awaits_confirmation,
@@ -426,9 +438,11 @@ def _manage_context(
         "video": details.video,
         "trial_offered": group.trial_call_enabled and details.video,
         "deadline": _moment(deadline, group, locale),
-        "notice": locale.gettext(STATUS_NOTICES[status]) if status in STATUS_NOTICES else None,
+        "notice": locale.gettext(notice) if notice else None,
+        # ADR 0056: the indicator's last step follows the booking's state, never the address.
+        "progress_step": PROGRESS_STEPS.get(booking.status),
         # ADR 0060 §7: the footer mark settles once when the booking has just been confirmed.
-        "footer_motion": "settle" if status == "confirmed" else "",
+        "footer_motion": "settle" if status == "confirmed" and confirmed else "",
     }
 
 
