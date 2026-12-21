@@ -7,7 +7,7 @@ a purge adds (``retention.jobs_after_purge``) and what it must leave pending
 
 from datetime import datetime
 
-from app.domain.job_plan import OUTLIVES_PURGE, JobType
+from app.domain.job_plan import OUTLIVES_PURGE, JobType, plan_purge
 from app.domain.ports import Transaction
 from app.domain.retention import jobs_after_purge
 
@@ -27,3 +27,9 @@ async def purge_booking(tx: Transaction, booking_id: int, now: datetime) -> None
 async def delete_jobs_of_purged(tx: Transaction, booking_id: int) -> None:
     """Delete every pending job of a purged booking except the ones that outlive the purge."""
     await tx.delete_pending_jobs(booking_id, set(JobType) - OUTLIVES_PURGE)
+
+
+async def move_purge(tx: Transaction, booking_id: int, at: datetime) -> None:
+    """Plan the booking's purge for ``at`` instead of the moment it is planned for now."""
+    await tx.delete_pending_jobs(booking_id, {JobType.PURGE_PII})
+    await tx.add_jobs(booking_id, plan_purge(at))

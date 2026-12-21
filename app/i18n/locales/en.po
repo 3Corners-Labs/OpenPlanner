@@ -599,8 +599,14 @@ msgstr "New"
 msgid "reschedule.other_time"
 msgstr "Choose another time"
 
+msgid "privacy.period.one"
+msgstr "1 hour"
+
+msgid "privacy.period.many"
+msgstr "{count} hours"
+
 msgid "book.privacy"
-msgstr "We use your details only for this appointment and delete them one day after the call."
+msgstr "We use your details only for this appointment and delete them {period} after the call."
 
 #. Admin portal and authorisation matrix (ADR 0014).
 
@@ -15489,12 +15495,6 @@ msgstr "Your browser blocked the sound. Use the button to hear the other person.
 
 msgid "callpage.say.device_kept"
 msgstr "It is off for the other side, but your browser may still show the device as in use."
-
-msgid "callpage.ended.period.one"
-msgstr "1 hour"
-
-msgid "callpage.ended.period.many"
-msgstr "{count} hours"
 
 msgid "callpage.ended.deleted"
 msgstr "The personal data of this call is deleted {period} after the end of your appointment."

@@ -943,8 +943,8 @@ _OPERATIONS = (
         _OPS,
         "warning",
         "error",
-        "The round that applies the deletion periods failed.",
-        "The worker could not bring deletions forward to an organisation's shorter period.",
+        "The round that applies the deletion periods failed for one or more bookings.",
+        "The worker could not bring every deletion forward to its organisation's shorter period.",
         "It tries again within minutes. While it fails, data goes after 24 hours instead; look at "
         "the worker's log.",
     ),

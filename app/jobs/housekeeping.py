@@ -14,6 +14,7 @@ Called once per worker loop, after the due jobs:
              them (ADR 0102 step 4)
     every minute ─► the watchdog round of requests: lease expiry, cancellation, expiry,
              recovery, deletion of request-level records (ADR 0121 step 5)
+    every five minutes ─► bring purges forward to the organisation's shorter period (ADR 0149)
     daily ─► retention sweep: purge personal data the purge job missed, alert on a backlog
              ─► purged something? ─► PRAGMA wal_checkpoint(TRUNCATE) (WP-A3)
     hourly ─► remove the previous webhook secrets whose overlap has ended (ADR 0124 point 8)
@@ -36,6 +37,7 @@ from app.adapters.db.maintenance import checkpoint_wal, measure_storage, reclaim
 from app.domain.alerts import open_conditions
 from app.domain.booking_rollup import RollupResult
 from app.domain.db_load_service import FLUSH_EVERY, PRUNE_EVERY, LoadService
+from app.domain.deletion_round import RoundResult
 from app.domain.ports import Clock, UnitOfWork
 from app.domain.request_watch import WatchResult
 from app.domain.retention_sweep import SweepResult
@@ -142,7 +144,7 @@ class Housekeeping:
         release_suffixes: Lets go of the replaced platform suffixes that no account carries any
             more and returns the count (ADR 0106 point 10); called once per ``SUFFIXES_EVERY``.
         advance_purges: Brings the purges forward that are due under an organisation's shorter
-            period and returns the count (ADR 0149); called once per ``DELETION_EVERY``.
+            period (ADR 0149); called once per ``DELETION_EVERY``.
     """
 
     def __init__(
@@ -166,7 +168,7 @@ class Housekeeping:
         release_suffixes: Callable[[], Awaitable[int]] | None = None,
         suspend_staff: Callable[[], Awaitable[int]] | None = None,
         load: LoadService | None = None,
-        advance_purges: Callable[[], Awaitable[int]] | None = None,
+        advance_purges: Callable[[], Awaitable[RoundResult]] | None = None,
     ) -> None:
         """Store the collaborators; nothing has been logged, reclaimed or erased yet."""
         self._advance_purges = advance_purges
@@ -228,7 +230,7 @@ class Housekeeping:
         release_suffixes: Callable[[], Awaitable[int]] | None = None,
         suspend_staff: Callable[[], Awaitable[int]] | None = None,
         load: LoadService | None = None,
-        advance_purges: Callable[[], Awaitable[int]] | None = None,
+        advance_purges: Callable[[], Awaitable[RoundResult]] | None = None,
     ) -> "Housekeeping":
         """Return housekeeping that measures the SQLite file of ``database_url``."""
         return cls(
@@ -476,12 +478,14 @@ class Housekeeping:
             return
         self._purges_advanced_at = now
         try:
-            brought = await self._advance_purges()
+            result = await self._advance_purges()
         except Exception as exc:  # never stop the loop; the planned purge and the sweep remain
             log.warning("retention.round_failed", error=type(exc).__name__)
-        else:
-            if brought:
-                log.info("retention.brought_forward", bookings=brought)
+            return
+        if result.errors:
+            log.warning("retention.round_failed", error=", ".join(sorted(set(result.errors))))
+        if result.moved:
+            log.info("retention.brought_forward", bookings=result.moved)
 
     async def _sweep_retention(self, now: datetime) -> None:
         """Purge overdue personal data, at most once per ``SWEEP_EVERY``; alert on a backlog."""

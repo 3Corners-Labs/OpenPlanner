@@ -81,8 +81,9 @@ from app.domain.services import BookingService, ContactInput
 from app.web.closure_labels import closure_view
 from app.web.errors import status_for
 from app.web.locale import RequestLocale, request_locale
-from app.web.organisation_settings import follow_group_from_path
+from app.web.organisation_settings import follow_group_from_path, settings_for
 from app.web.protection import booking_limit, limiter, read_limit
+from app.web.retention_labels import deletion_period
 from app.web.security_events import report, report_failure
 from app.web.slot_values import parse_start
 
@@ -306,9 +307,14 @@ def _group(request: Request) -> Group:
     return access.group
 
 
-def _texts(locale: RequestLocale, group: Group) -> dict[str, str]:
-    """Return the widget's texts in ``locale``; ``{name}`` is the group's name."""
-    return {key: locale.gettext(key, name=group.name) for key in TEXT_KEYS}
+def _texts(request: Request, locale: RequestLocale, group: Group) -> dict[str, str]:
+    """Return the widget's texts in ``locale``.
+
+    ``{name}`` is the group's name, ``{period}`` how long its organisation keeps personal data.
+    """
+    hours = settings_for(request).personal_data_retention_hours
+    period = deletion_period(hours, locale.gettext)
+    return {key: locale.gettext(key, name=group.name, period=period) for key in TEXT_KEYS}
 
 
 @router.get("/{org}/{group}/", response_model=WidgetGroup, responses=_ERRORS, summary="Group")
@@ -368,7 +374,7 @@ async def group_info(
             for f in contact.fields(locale, [], {})
         ],
         honeypot=HONEYPOT_FIELD,
-        texts=_texts(locale, found),
+        texts=_texts(request, locale, found),
     )
 
 

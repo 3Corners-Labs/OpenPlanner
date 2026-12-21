@@ -33,11 +33,11 @@ from app.domain.retention_limits import RetentionLimits
 from app.domain.scheduling import GroupSummary
 from app.domain.service_requests import ServiceRequest, on_demand_request
 from app.domain.settings_registry import BY_KEY
-from tests.support.domain import NOW, make_group
+from tests.support.domain import NOW, make_group, retention_limits
 
 DAY = timedelta(hours=24)
 HOUR = timedelta(hours=1)
-SHORT = RetentionLimits.of(after_hours=1, max_retention_days=90, notice_days=14)
+SHORT = retention_limits(after_hours=1)
 DEMO = GroupSummary(make_group(id=1, slug="demo"), "demo", "Demo")
 OTHER = GroupSummary(make_group(id=2, slug="other"), "demo", "Demo")
 

@@ -14,9 +14,11 @@ data still goes at the longest period, and the nightly sweep is the net under bo
 """
 
 from collections.abc import Callable, Collection
+from dataclasses import dataclass
 
-from app.domain.job_plan import JobStatus, JobType, plan_purge
+from app.domain.job_plan import JobStatus, JobType
 from app.domain.ports import Clock, UnitOfWork
+from app.domain.purge import move_purge
 from app.domain.retention import (
     DueBooking,
     candidates_before,
@@ -26,6 +28,20 @@ from app.domain.retention import (
 )
 from app.domain.retention_limits import RetentionLimitsOf
 from app.domain.tunable import value_of
+
+
+@dataclass(frozen=True)
+class RoundResult:
+    """What one round did.
+
+    Attributes:
+        moved: Bookings whose purge is now due.
+        errors: The type name of the error of every booking that failed; their purge stays where
+            it was planned.
+    """
+
+    moved: int = 0
+    errors: tuple[str, ...] = ()
 
 
 class DeletionRound:
@@ -51,8 +67,8 @@ class DeletionRound:
         self._limits_of = limits_of
         self._handled = handled
 
-    async def run(self) -> int:
-        """Bring every purge forward that is due by now; return how many."""
+    async def run(self) -> RoundResult:
+        """Bring every purge forward that is due by now; one failure never stops the others."""
         now = self._clock.now()
         async with self._uow.read() as tx:
             found = await tx.due_for_purge(candidates_before(now))
@@ -61,20 +77,31 @@ class DeletionRound:
             for d in found
             if purge_moment(d.candidate, self._limits_of(d.candidate.organisation_id)) <= now
         ]
-        return sum([await self._bring_forward(d) for d in due])
+        moved = 0
+        errors: list[str] = []
+        for booking in due:
+            try:
+                moved += await self._bring_forward(booking)
+            except Exception as exc:  # one booking must not hold up another organisation's
+                errors.append(type(exc).__name__)
+        return RoundResult(moved, tuple(errors))
 
     async def _bring_forward(self, due: DueBooking) -> bool:
         """Plan the booking's purge for now, unless it is due already or work comes first.
 
-        Only a purge that is still planned moves: one that ran out of attempts is the sweep's,
-        and planning it again here would try it without end.
+        Only a purge that was never tried moves. One that waits for a retry keeps its place and
+        its count of attempts, and one that ran out of them is the sweep's: planning either again
+        here would try it without end and never report it as failed.
         """
         now = self._clock.now()
         async with self._uow.locked() as tx:
             booking = await tx.get_booking(due.booking_id)
             jobs = await tx.get_booking_jobs(due.booking_id)
             planned = any(
-                j.type is JobType.PURGE_PII and j.status is JobStatus.PENDING and j.run_at > now
+                j.type is JobType.PURGE_PII
+                and j.status is JobStatus.PENDING
+                and j.attempts == 0
+                and j.run_at > now
                 for j in jobs
             )
             if (
@@ -83,6 +110,5 @@ class DeletionRound:
                 or not is_unchanged(booking, due.candidate)
             ):
                 return False
-            await tx.delete_pending_jobs(due.booking_id, {JobType.PURGE_PII})
-            await tx.add_jobs(due.booking_id, plan_purge(now))
+            await move_purge(tx, due.booking_id, now)
         return True

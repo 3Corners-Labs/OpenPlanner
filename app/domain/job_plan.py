@@ -522,7 +522,7 @@ def _team_cancel(now: datetime, team_invite: bool) -> list[PlannedJob]:
 
 
 def plan_purge(purge_at: datetime) -> list[PlannedJob]:
-    """Return the purge of a suspended booking at ``purge_at``."""
+    """Return a booking's purge at ``purge_at``: the end of a hold, or a shorter period."""
     return [PlannedJob(JobType.PURGE_PII, purge_at, None)]
 
 

@@ -27,8 +27,10 @@ open.
 Keep this in mind before you choose a short period:
 
 - The period counts from the **planned** end. With 1 hour, the name, contact details and chat go
-  even when a call runs more than an hour over or is picked up later.
+  even when a call runs more than an hour over or is picked up later. The appointment then also
+  no longer records that the call ended.
 - After that, staff can no longer look up who the participant was.
+- The link in the participant's email stops working at the same moment.
 - The contact center and the video service have retention periods of their own; this setting does
   not change them.
 

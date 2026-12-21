@@ -838,7 +838,7 @@ Een **verzoek zonder afspraak** (ADR 0121) volgt een kortere keten. De deelnemer
 `/r/…` en het verzoek komt als werkitem in de eigen wachtrij. Een waakhond sluit het als niemand het
 binnen de termijn oppakt, en beëindigt dan ook een taak bij het contactcenter (ADR 0121 stap 27).
 Zo'n flow vraagt een dienst met een eigen wachtrij (ADR 0121 rij 40); flows naar het contactcenter
-blijven dicht (13.1). De gegevens van de deelnemer staan in een eigen record en worden 24 uur na
+blijven dicht (13.1). De gegevens van de deelnemer staan in een eigen record en worden uiterlijk 24 uur na
 afloop of na de waakhondtermijn verwijderd (8.6).
 
 ### 6.2 Twee manieren om een gesprek bij een medewerker te brengen

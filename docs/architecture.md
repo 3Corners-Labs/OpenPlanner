@@ -747,9 +747,9 @@ flowchart LR
     kind -->|own queue| claim["visible in the queue,<br/>an agent claims it<br/>(fallback: flagged Terugval)"]
     dispatch --> meeting(["call from start to finish;<br/>no change from the start"])
     claim --> meeting
-    meeting --> purge["slot end + 24h<br/>purge PII"]
+    meeting --> purge["slot end + 24h<br/>or the shorter period (ADR 0149)<br/>purge PII"]
 
-    cancel(["cancelled"]) --> cend["mark WxCC task cancelled (v2)<br/>then End Task (v1), ADR 0021<br/>delete meeting"] --> cmail["cancellation mail"] --> cpurge["cancel + 24h<br/>purge PII"]
+    cancel(["cancelled"]) --> cend["mark WxCC task cancelled (v2)<br/>then End Task (v1), ADR 0021<br/>delete meeting"] --> cmail["cancellation mail"] --> cpurge["cancel + 24h<br/>or the shorter period (ADR 0149)<br/>purge PII"]
 
     hold(["suspended<br/>(emergency closure)"]) --> hmail["notice mail<br/>now"]
     hmail --> resolve{"moved, reinstated<br/>or cancelled?"}

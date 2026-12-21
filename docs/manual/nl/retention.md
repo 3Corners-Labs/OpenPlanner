@@ -26,8 +26,10 @@ vergadering openstaat.
 Houd hier rekening mee voordat u een korte termijn kiest:
 
 - De termijn telt vanaf het **geplande** einde. Bij 1 uur verdwijnen naam, contactgegevens en chat
-  ook als een gesprek langer dan een uur uitloopt of later wordt opgepakt.
+  ook als een gesprek langer dan een uur uitloopt of later wordt opgepakt. Bij de afspraak komt dan
+  ook niet meer te staan dat het gesprek is beëindigd.
 - Medewerkers kunnen daarna niet meer opzoeken wie de deelnemer was.
+- De link in de mail van de deelnemer werkt vanaf dat moment niet meer.
 - Het contactcenter en de videodienst hebben eigen bewaartermijnen; deze instelling verandert die
   niet.
 

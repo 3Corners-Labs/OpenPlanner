@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from structlog.testing import capture_logs
 
 from app.adapters.db.engine import create_engine
+from app.domain.deletion_round import RoundResult
 from app.domain.storage import StorageLimits
 from app.jobs.housekeeping import Housekeeping
 from tests.fakes.clock import FixedClock
@@ -31,11 +32,15 @@ async def test_the_round_runs_every_five_minutes_and_a_failure_never_stops_house
     clock = FixedClock(NOW)
     calls: list[int] = []
 
-    async def advance() -> int:
+    async def advance() -> RoundResult:
         calls.append(1)
         if len(calls) == 2:
             raise RuntimeError("database locked")
-        return 3 if len(calls) == 1 else 0
+        return (
+            RoundResult(3, ("ValueError", "KeyError", "ValueError"))
+            if len(calls) == 1
+            else (RoundResult())
+        )
 
     housekeeping = Housekeeping(
         engine,
@@ -58,6 +63,7 @@ async def test_the_round_runs_every_five_minutes_and_a_failure_never_stops_house
         if e["event"].startswith("retention.")
     ]
     assert events == [
+        ("retention.round_failed", None, "KeyError, ValueError"),
         ("retention.brought_forward", 3, None),
         ("retention.round_failed", None, "RuntimeError"),
     ]

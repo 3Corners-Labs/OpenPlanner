@@ -35,10 +35,11 @@ What constrains the answer:
 3. **A booking on hold is not touched by it.** An emergency closure keeps its own rule (30 days
    after the closure ends, at most `closure_max_retention_days`; ADR 0024, ADR 0102).
 4. **One deletion, brought forward.** Every plan keeps the `purge_pii` job at the longest period.
-   A round in the worker (`app/domain/deletion_round.py`, every five minutes) moves a job that is
-   still planned to now once the appointment is past the period of its organisation, read at that
-   moment. So a changed setting holds for existing appointments, and when the round fails the
-   data still goes at 24 hours.
+   A round in the worker (`app/domain/deletion_round.py`, every five minutes) moves a job to now
+   once the appointment is past the period of its organisation, read at that moment. So a changed
+   setting holds for existing appointments, and when the round fails the data still goes at 24
+   hours. Only a job that is still planned and was never tried moves: one that waits for a retry
+   keeps its count of attempts, so a deletion that keeps failing is still reported.
 5. **Unfinished work goes first, up to 24 hours.** The round and the nightly sweep leave an
    appointment alone while the worker still has another job to do for it. Only job types this
    installation can run count. From the longest period plus the grace of an hour, nothing holds
@@ -46,8 +47,8 @@ What constrains the answer:
 6. **The alarm does not move.** The sweep still raises an alarm when data is there 48 hours after
    the event of point 2, whatever the period is. The retention overview does follow the setting:
    an appointment is past its period an hour after the organisation's own moment.
-7. **The participant reads the real period.** The end of the call page names the organisation's
-   number of hours. The installation's home page belongs to no organisation and says "at most 24
+7. **The participant reads the real period.** The booking form, the widget and the end of the
+   call page name the organisation's number of hours. The installation's home page belongs to no organisation and says "at most 24
    hours".
 
 ## Settings
@@ -77,9 +78,13 @@ What constrains the answer:
 - With a short period the deletion can overtake a call. The period counts from the *planned* end:
   a call that runs more than an hour over, or an item in the own queue that is handled later than
   that, loses the name, the contact details and the chat while staff may still need them. The
-  manual says so where the setting is explained.
+  links to the meeting and the contact-center task go too, so the end of such a call is no
+  longer recorded. This was already so after 24 hours; with an hour it can happen during a
+  call. The manual says so where the setting is explained.
 - With an hour, staff can no longer look up who called the same afternoon. An organisation that
   works from the agenda afterwards should keep a longer period.
+- The deletion also ends the participant's own link (ADR 0011), so after a cancellation or a call
+  the page behind it is gone sooner as well.
 - "Within an hour" is the setting's period plus the round: with 1 the deletion starts at most
   about five minutes after the hour, later when unfinished work goes first. A contract that names
   a period should allow for that.

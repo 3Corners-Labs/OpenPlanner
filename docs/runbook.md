@@ -3764,8 +3764,8 @@ is not judged: it is the operator's own doing.
 **Retention** in the admin portal (organisation admins, the compliance role and the superuser)
 shows per group how many bookings still hold personal data past their purge moment and how
 many `purge_pii` jobs failed. Both should be 0. A booking counts as overdue one hour after its
-purge moment (slot end + 24 h, cancellation + 24 h, deadline to confirm or choose a new time
-+ 24 h, or for a booking on hold the earlier of closure end + 30 days and the maximum after
+purge moment (the organisation's period, `personal_data_retention_hours`, 24 h unless it chose
+fewer, after the slot end, the cancellation or the deadline to confirm or choose a new time; or for a booking on hold the earlier of closure end + 30 days and the maximum after
 its slot, ADR 0102), which leaves
 room for the worker and its retries.
 
