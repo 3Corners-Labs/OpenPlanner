@@ -12618,6 +12618,9 @@ msgstr "Send notice of a released proposal"
 msgid "authz.api_scope.reports_read"
 msgstr "Read the hourly usage figures"
 
+msgid "authz.api_scope.readiness_read"
+msgstr "Read whether a group can take video appointments"
+
 msgid "settings.field.reporting_api_page_size.label"
 msgstr "Most cells in one page of the usage API"
 

@@ -35,6 +35,11 @@ SCOPE_DESCRIPTIONS: dict[ApiScope, str] = {
         "Read the hourly usage figures of the client's groups: counts and sums per cut, small "
         "counts left out, no personal data (ADR 0117)."
     ),
+    ApiScope.READINESS_READ: (
+        "Read whether a group can take video appointments, as a verdict and codes: the Webex "
+        "host, the connection, the latest check and the worker. No personal data and no "
+        "names of hosts or queues (ADR 0139)."
+    ),
     ApiScope.CONFIGURATION_TRANSFER: (
         "Export, plan and apply the configuration of the whole installation (ADR 0099). The "
         "client is not bound by per-object rights: it can change anything a superuser can "

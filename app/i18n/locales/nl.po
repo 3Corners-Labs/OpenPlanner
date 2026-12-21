@@ -12631,6 +12631,9 @@ msgstr "Melding vrijgegeven voorstel sturen"
 msgid "authz.api_scope.reports_read"
 msgstr "Gebruikscijfers per uur lezen"
 
+msgid "authz.api_scope.readiness_read"
+msgstr "Lezen of een groep videoafspraken kan aannemen"
+
 msgid "settings.field.reporting_api_page_size.label"
 msgstr "Meeste cellen op één pagina van de gebruiks-API"
 

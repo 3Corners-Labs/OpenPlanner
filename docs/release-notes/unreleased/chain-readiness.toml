@@ -1,0 +1,4 @@
+[[note]]
+kind = "new"
+nl = "Een monitor of script kan nu opvragen of een groep videoafspraken kan aannemen: GET /api/agent/v1/groups/{slug}/readiness geeft een oordeel (ready, not_ready, unverified, not_applicable) met codes voor wat niet in orde is, zonder inlog en zonder persoonsgegevens. Hiervoor is de nieuwe API-scope readiness:read, per client toe te kennen onder API-clients."
+en = "A monitor or script can now ask whether a group can take video appointments: GET /api/agent/v1/groups/{slug}/readiness gives a verdict (ready, not_ready, unverified, not_applicable) with codes for what is not in order, without a login and without personal data. It needs the new API scope readiness:read, granted per client under API clients."
