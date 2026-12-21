@@ -698,8 +698,10 @@ async def read_listing(
     The one reader of the configuration API's listings. A listing answers in the ``/v2`` shape
     (``{"meta": {"totalPages": n}, "data": [...]}``: no ``data`` is empty, no ``meta`` one page)
     or as a plain list; a plain list says nothing about its size and the API may cap a page
-    below what was asked, so only an empty page ends it. ``MAX_PAGES`` pages at most: more leaves
-    ``complete`` false.
+    below what was asked, so an empty page ends it. So does a page without a new item: that
+    listing ignores ``page`` (a tenant's ``/site`` did, 2026-12-21) and has said all it has, which
+    is the whole listing only when it is shorter than the page asked for. ``MAX_PAGES`` pages at
+    most: more leaves ``complete`` false.
 
     Returns:
         The items, ``None`` when the listing answers a status in ``absent``; and whether they
@@ -710,6 +712,7 @@ async def read_listing(
             ``unexpected_response`` for an answer that is not a listing, ``unreachable``.
     """
     items: list[dict[str, Any]] = []
+    seen: set[str] = set()
     for page in range(MAX_PAGES):
         params = {"page": str(page), "pageSize": str(PAGE_SIZE)}
         if attributes:
@@ -720,6 +723,10 @@ async def read_listing(
         if response.status_code != 200:
             raise IntegrationError(f"rejected_{response.status_code}", retryable=False)
         data, pages = _page(response)
+        keys = {str(item.get("id") or item) for item in data}
+        if pages is None and keys and keys <= seen:
+            return items, len(data) < PAGE_SIZE
+        seen |= keys
         items.extend(data)
         if not data or (pages is not None and page + 1 >= pages):
             return items, True

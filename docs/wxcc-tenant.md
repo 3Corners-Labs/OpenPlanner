@@ -339,6 +339,9 @@ policy (5000 characters, no attachments). They are constants in
 
 ## Not yet seen
 
+- Seen on a test tenant on 2026-12-21: `/site` ignores `page` and answers every page with the same
+  list. `read_listing` stops at a page without a new item; a list as long as the page asked for
+  then counts as not read whole.
 - Seen on a test tenant on 2026-12-18: every listing is read (the region is found, the
   addresses answer), and a skill, a skill profile, a multimedia profile, a site and a team are
   made, and a queue of each kind (skills based and longest available on work items, custom
