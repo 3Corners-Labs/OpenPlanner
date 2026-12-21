@@ -7862,7 +7862,7 @@ msgid "settings.field.integration_probe_timeout_seconds.label"
 msgstr "Wachten op de events van het proef-work item (seconden)"
 
 msgid "settings.field.contact_center_check_session_days.label"
-msgstr "Sessies van medewerkers die de controle van een gesprek bekijkt (dagen)"
+msgstr "Sessies van medewerkers die de controle van een gesprek bekijken (dagen)"
 
 msgid "settings.field.job_overdue_minutes.label"
 msgstr "Taak achterstallig na (minuten)"
