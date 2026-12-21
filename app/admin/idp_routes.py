@@ -356,7 +356,7 @@ def _draft(request: Request, form: FormData, key: str | None = None) -> Provider
     Outside production a lab provider may have an ``http`` discovery address.
     """
     return ProviderDraft.create(
-        allow_http=request.app.state.settings.environment != "prod",
+        allow_http=request.app.state.settings.lab,
         key=key if key is not None else form.text("key"),
         name=form.text("name"),
         discovery_url=form.text("discovery_url"),

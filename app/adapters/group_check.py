@@ -240,14 +240,23 @@ class PlatformChecker:
         sleep: Sleep = asyncio.sleep,
         uses_page: UsesCallPage | None = None,
         organisations: CheckSides | None = None,
+        provider_http: httpx.AsyncClient,
         webhooks: WebhookSides | None = None,
         session_days: Callable[[], int] = lambda: SESSION_DEFAULT_DAYS,
     ) -> None:
-        """Store the collaborators."""
+        """Store the collaborators.
+
+        ``provider_http`` is the client of the platform APIs, whose host an organisation may type
+        in the portal (the outbound guard, ADR 0124 point 12); ``http`` stays the client of the
+        installation's own webhook address (the delivery test).
+        """
         self._session_days = session_days
         self._http = http
+        self._provider_http = provider_http
         self._tokens = tokens
-        self._client = AuthorizedClient(http, tokens, request_log) if tokens else None
+        self._client = (
+            AuthorizedClient(self._provider_http, tokens, request_log) if tokens else None
+        )
         self._organisations = organisations
         self._webhooks = webhooks
         self._config = config
@@ -469,7 +478,7 @@ class PlatformChecker:
             return [_browser_finding("webex.browser_link_lost", (("status", "-"),))]
         started = time.monotonic()
         try:
-            response = await self._http.get(url, follow_redirects=False)
+            response = await self._provider_http.get(url, follow_redirects=False)
         except httpx.HTTPError as error:
             await self._record(url, 0, "unreachable", started)
             name = type(error).__name__
@@ -526,7 +535,7 @@ class PlatformChecker:
                 if channel_and_address(p.contact_center)
                 == (routing.channel, routing.business_address)
             )
-            config = await fetch_config(self._http, token, host, org)
+            config = await fetch_config(self._provider_http, token, host, org)
             return check_group(routing, config, sharing)
 
         routing, findings = await self._wxcc_chain(group, side, walk)
@@ -555,7 +564,7 @@ class PlatformChecker:
         ) -> list[CheckResult]:
             del base  # the conversation's chain reads the configuration and search APIs only
             return await conversation_lines(
-                self._http,
+                self._provider_http,
                 token,
                 host,
                 org,
@@ -585,7 +594,7 @@ class PlatformChecker:
         routing = GroupRouting(group.slug, channel, address, group.routing_value)
         try:
             token = await side.tokens.access_token()
-            region, host, org = await region_check(self._http, token, side.wxcc_base_url)
+            region, host, org = await region_check(self._provider_http, token, side.wxcc_base_url)
             findings = [_finding(CheckArea.WXCC, region)]
             if host and org:
                 lines = await walk(token, side.wxcc_base_url, host, org, routing)
