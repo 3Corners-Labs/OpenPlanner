@@ -2244,6 +2244,13 @@ it) runs this way in CI: `e2e/tests/video-journey.spec.ts`, on the bookings that
 Webex itself: entering the meeting, the lobby and the Webex app on the tester's computer
 (ADR 0075 step 3) stay a check by a person against the real Webex site.
 
+The three states of ADR 0139 (a group without a host, with a failed check, with a working chain)
+run the same way: `seed-closures` adds the organisation "Keten-acme" with three groups
+(`keten-zonder-host`, `keten-mislukt`, `keten-werkt`) and `e2e/tests/chain-gate.spec.ts` opens
+their public pages. The working chain has a stored dummy Webex connection of its own (so no other
+team sees a provider), a passed check, and a heartbeat in the future that stands in for the worker
+the one-container stack does not run (written only when no worker ever wrote one).
+
 ### 11. When the contact center is down: the fallback and the own queue (ADR 0082, ADR 0043)
 
 **Automatic fallback (ADR 0082 point 11).** A group with **Terugval als het contactcenter

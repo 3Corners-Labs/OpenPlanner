@@ -4,8 +4,8 @@
       "symbol": "Settings",
       "path": "app/config.py",
       "kind": "afferent",
-      "ceiling": 41,
-      "reason": "Read everywhere by design; a new reader belongs behind an existing accessor. 41: the trial booking's wiring and its CLI command read the host settings of the test group (ADR 0139 step 4)"
+      "ceiling": 42,
+      "reason": "Read everywhere by design; a new reader belongs behind an existing accessor. 41: the trial booking's wiring and its CLI command read the host settings of the test group (ADR 0139 step 4). 42: the seed of the three end-to-end states needs the settings key and the version (ADR 0139 step 5)"
     },
     {
       "symbol": "Transaction",

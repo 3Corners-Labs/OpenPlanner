@@ -108,6 +108,7 @@ from app.adapters.bootstrap import (
     remaining_variables,
     write_secrets,
 )
+from app.adapters.chain_gate_seed import seed_chain_gate
 from app.adapters.clock import SystemClock
 from app.adapters.db.backup import (
     backup_directory,
@@ -278,9 +279,11 @@ async def _seed_closures(settings: Settings) -> tuple[str, bool]:
         examples = await seed_closure_examples(engine, now, management_token_key(settings))
         flows = await seed_flow_examples(engine)
         await seed_demonstration_stack(engine, now)
+        gate = await seed_chain_gate(engine, settings, now)
     finally:
         await engine.dispose()
     paths = dataclasses.asdict(examples) | dataclasses.asdict(flows)
+    paths["chain_gate"] = gate  # e2e/tests/chain-gate.spec.ts (ADR 0139 step 5)
     paths["immediate_form"] = IMMEDIATE_FORM  # e2e/requests.ts (G06)
     return json.dumps(paths, indent=2) + "\n", True
 

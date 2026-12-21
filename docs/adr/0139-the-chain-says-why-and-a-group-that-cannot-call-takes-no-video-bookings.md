@@ -139,7 +139,7 @@ refused: they are the contract of the page and the API, not tuning.
 | 2 | Chain readiness per group (`chain_readiness`, `ChainReadinessService`, `CallService.can_make_meetings`, `IntegrationCheckService.worker_status`), the scope `readiness:read` and `GET /api/agent/v1/groups/{slug}/readiness`; `docs/agent-api.md`, the manual of API clients, the threat model | #1145 | merged |
 | 3 | The bookability gate: page, route, widget API; the settings `chain_check_max_age_hours`, `video_unavailable_policy` and `meeting_retry_attempts`; `BookingService.video_decision`, `app/domain/bookability.py`, `app/domain/video_gate.py`, the page `video_unavailable.html`, the retry budget of a meeting in the runner; the manual topic of organisation settings | #1176 | merged |
 | 4 | `flow-check` on a real environment, after an update and on an interval: `app/domain/flow_check.py`, `app/adapters/flow_check.py`, `app/flow_check_wiring.py`, the CLI command, the worker's `FlowWatch` and the alert `flow.check`; the settings `flow_check_interval_hours`, `flow_check_group`, `flow_check_email`, `flow_check_mail_url`; `docs/runbook.md`, `app/cli_flow_check.py` | #1177 | merged |
-| 5 | The journey on the verify stack with the three states | | planned |
+| 5 | The three states on the end-to-end stack: `app/adapters/chain_gate_seed.py` (written by `seed-closures`), `e2e/tests/chain-gate.spec.ts`, `tests/api/test_chain_gate_seed.py`; the stack is the CI one (simulator and dummy connection of its own), not the verify skill's, which has no provider | #PR5 | merged |
 
 ## Consequences
 

@@ -709,6 +709,24 @@ async def _journey(
     )
 
 
+async def seed_group(
+    engine: AsyncEngine,
+    organisation_slug: str,
+    organisation_name: str,
+    slug: str,
+    name: str,
+    *,
+    video_host: str | None = None,
+) -> bool:
+    """Create a group open on weekdays, and its organisation if needed; skip if it exists.
+
+    The public home of ``_seed_group`` for the seeds that live in other modules.
+    """
+    return await _seed_group(
+        engine, organisation_slug, organisation_name, slug, name, video_host=video_host
+    )
+
+
 async def seeded_group(tx: Transaction, slug: str) -> Group:
     """Return the seeded group ``slug``."""
     group = await tx.get_group(slug)
