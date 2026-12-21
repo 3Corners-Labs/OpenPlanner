@@ -110,7 +110,8 @@ class RuleContext:
             and the placeholders each must keep (ADR 0004 step 4c).
         language_name: Gives the name the platform has data for a language code, or ``None`` for
             a code it knows nothing of (``language_name`` of ``app.i18n``); the portal adds only
-            languages that have one (ADR 0004 §7).
+            languages that have one (ADR 0004 §7). The default knows none, so a context that
+            forgets it refuses every language.
     """
 
     locales: Collection[str] = frozenset({"nl", "en"})
@@ -123,7 +124,7 @@ class RuleContext:
     contact_centers: Mapping[str, ProviderDescriptor] = field(default_factory=dict)
     retired_suffixes: tuple[str, ...] = ()
     source_texts: Mapping[str, str] = field(default_factory=dict)
-    language_name: Callable[[str], str | None] = lambda code: code
+    language_name: Callable[[str], str | None] = lambda code: None
 
 
 @dataclass(frozen=True)
