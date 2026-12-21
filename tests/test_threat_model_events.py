@@ -155,6 +155,9 @@ class Flow:
 PLATFORM_SETTINGS = (
     "## Flow: platform settings, System status and Advanced settings (ADR 0042 steps 3 and 4)"
 )
+PROVISIONING_REMOVED = (
+    "## Flow: what OpenPlanner made, removed from its organisation (ADR 0132 step 4, *Remove*)"
+)
 FLOWS: dict[str, Flow] = {
     "## Flow: health checks": Flow(
         no_event="public read-only probes without a refusal path; a flood is limited at the "
@@ -275,6 +278,8 @@ FLOWS: dict[str, Flow] = {
     "## Flow: flows and entry points made for its organisation (ADR 0132 step 3)": Flow(
         (DENIED, CHANGE)
     ),
+    # Each object deleted, found gone or refused is an audited change; a refusal the denial.
+    PROVISIONING_REMOVED: Flow((DENIED, CHANGE)),
     "## Flow: updates from the admin portal (ADR 0029)": Flow((CHANGE,)),
     "## Flow: maintenance mode (ADR 0038)": Flow((CHANGE,)),
     "## Flow: build supply chain and dependency updates (ADR 0051)": Flow(

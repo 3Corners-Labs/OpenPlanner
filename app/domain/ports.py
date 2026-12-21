@@ -576,10 +576,10 @@ class ConnectionRegistrar(Protocol):
 
 
 class ProvisioningWriter(Protocol):
-    """Creates objects in one organisation's tenant (ADR 0132 step 2, *Apply*).
+    """Creates and deletes objects in one organisation's tenant (ADR 0132 steps 2 to 4).
 
-    It only creates: nothing is changed or deleted. A token the platform refuses is refreshed
-    once and the call repeated.
+    *Apply* creates through it, *Remove* exports a flow and deletes; nothing is ever changed. A
+    token the platform refuses is refreshed once and the call repeated.
     """
 
     async def create(
@@ -596,6 +596,24 @@ class ProvisioningWriter(Protocol):
         Raises:
             IntegrationError: When the platform refuses; ``reason`` is the platform's own,
                 without the webhook values an asset carries.
+        """
+        ...
+
+    async def export_flow(self, platform_id: str) -> str:
+        """Return the latest document of the flow ``platform_id`` as JSON text, to download.
+
+        Raises:
+            IntegrationError: When the platform refuses or answers no document.
+        """
+        ...
+
+    async def delete(self, kind: ObjectKind, platform_id: str) -> None:
+        """Delete the object ``platform_id`` of ``kind``.
+
+        Raises:
+            IntegrationError: When the platform refuses, for one that another object still
+                uses, say; ``ambiguous`` when it answers that it does not know the object, which
+                the tenant read again settles.
         """
         ...
 
@@ -3053,6 +3071,12 @@ class Transaction(Protocol):
 
     async def add_provisioned_object(self, organisation_id: int, item: ProvisionedObject) -> None:
         """Record an object OpenPlanner made (ADR 0132 point 2); locked transactions only."""
+        ...
+
+    async def drop_provisioned_object(
+        self, organisation_id: int, kind: ObjectKind, platform_id: str
+    ) -> None:
+        """Drop the record of an object *Remove* deleted (ADR 0132 step 4); locked only."""
         ...
 
     async def get_secret_sighting(self, platform: str) -> Sighting | None:

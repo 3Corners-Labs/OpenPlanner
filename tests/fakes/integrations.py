@@ -4,6 +4,7 @@ The Webex and WxCC adapters (video, dispatch, probes, checks) and the request lo
 adapters report every call to (ADR 0068).
 """
 
+import json
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -633,6 +634,12 @@ class FakeProvisioning:
     ``created`` (kind, name and the ids it was given), answers ``id-<name>`` and refuses the
     names in ``refuse`` with ``rejected_400``. A name in ``lost`` is made (the tenant holds it
     with id ``late-<name>``) but answered as a timeout, so its outcome is unknown.
+
+    *Remove* (step 4) deletes from ``held`` by id and records it in ``deleted``; an id in
+    ``refuse_delete`` answers ``rejected_409``, one in ``lost_delete`` is deleted but answered as
+    a timeout, one in ``unknown_delete`` is kept but answered as a 404 (an address the platform
+    does not know), one in ``unexportable`` has no document. ``export_flow`` answers the flow's name
+    as JSON and records the id in ``exported``.
     """
 
     def __init__(self, held: Inventory | None = None, extra: tuple[Wanted, ...] = ()) -> None:
@@ -647,6 +654,12 @@ class FakeProvisioning:
         self.values: list[ProvisioningValues] = []
         self.refuse: set[str] = set()
         self.lost: set[str] = set()
+        self.deleted: list[tuple[ObjectKind, str]] = []
+        self.exported: list[str] = []
+        self.refuse_delete: set[str] = set()
+        self.lost_delete: set[str] = set()
+        self.unknown_delete: set[str] = set()
+        self.unexportable: set[str] = set()
 
     def supports(self, kind: ContactCenterKind) -> bool:
         return kind is ContactCenterKind.WEBEX_CC
@@ -693,3 +706,21 @@ class FakeProvisioning:
             self.held = Inventory((*self.held.found, made), self.held.unreadable)
             raise IntegrationError("unreachable", retryable=True, ambiguous=True)
         return f"id-{item.name}"
+
+    async def export_flow(self, platform_id: str) -> str:
+        if platform_id in self.unexportable:
+            raise IntegrationError("export_refused", retryable=False)
+        self.exported.append(platform_id)
+        name = next(f.name for f in self.held.found if f.ident == platform_id)
+        return json.dumps({"name": name})
+
+    async def delete(self, kind: ObjectKind, platform_id: str) -> None:
+        if platform_id in self.refuse_delete:
+            raise IntegrationError("rejected_409", retryable=False, reason="still in use")
+        if platform_id in self.unknown_delete:
+            raise IntegrationError("rejected_404", retryable=False, ambiguous=True)
+        self.deleted.append((kind, platform_id))
+        kept = tuple(f for f in self.held.found if (f.kind, f.ident) != (kind, platform_id))
+        self.held = Inventory(kept, self.held.unreadable)
+        if platform_id in self.lost_delete:
+            raise IntegrationError("unreachable", retryable=True, ambiguous=True)
