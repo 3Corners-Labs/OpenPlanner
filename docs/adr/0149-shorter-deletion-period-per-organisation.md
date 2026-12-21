@@ -70,8 +70,8 @@ What constrains the answer:
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR proposed | #PRNUMBER | merged |
-| 1 | The setting, the round, the sweep and the overview on the organisation's period, the texts | #PRNUMBER | merged |
+| 0 | ADR proposed | #1178 | merged |
+| 1 | The setting, the round, the sweep and the overview on the organisation's period, the texts | #1178 | merged |
 
 ## Consequences
 
