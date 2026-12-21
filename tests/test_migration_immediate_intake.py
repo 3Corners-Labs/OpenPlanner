@@ -14,7 +14,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
-from tests.support.database import upgrade
+from tests.support.database import start_at
 
 AT = "2026-03-02 08:00:00.000000"
 IMMEDIATE = (
@@ -32,7 +32,7 @@ PLAIN = (
 @pytest.fixture
 def old_database(alembic_config: Config, tmp_path: Path) -> Path:
     """Return a database at 0114 with a service, a flow and a request of step 5."""
-    upgrade(alembic_config, "0114")
+    start_at(alembic_config, "0114")
     path = tmp_path / "migrate.db"
     with closing(sqlite3.connect(path)) as database:
         database.execute(
@@ -60,7 +60,7 @@ def old_database(alembic_config: Config, tmp_path: Path) -> Path:
 def test_upgrade_keeps_requests_and_guards_the_key_and_the_reference(
     alembic_config: Config, old_database: Path
 ) -> None:
-    upgrade(alembic_config, "0115")
+    command.upgrade(alembic_config, "0115")
 
     with closing(sqlite3.connect(old_database)) as database:
         kept = database.execute(
@@ -80,7 +80,7 @@ def test_upgrade_keeps_requests_and_guards_the_key_and_the_reference(
 def test_downgrade_refuses_while_immediate_work_exists_and_drops_the_columns(
     alembic_config: Config, old_database: Path
 ) -> None:
-    upgrade(alembic_config, "0115")
+    command.upgrade(alembic_config, "0115")
     with closing(sqlite3.connect(old_database)) as database:
         database.execute(IMMEDIATE, (2, AT, AT, "ref-a", "key-a"))
         database.commit()
@@ -99,4 +99,4 @@ def test_downgrade_refuses_while_immediate_work_exists_and_drops_the_columns(
     assert not {"pool_id", "public_ref", "intake_key_hash"} & columns
     assert "max_waiting" not in pools
     assert kept == (1,)
-    upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")

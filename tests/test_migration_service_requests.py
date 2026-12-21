@@ -13,7 +13,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
-from tests.support.database import upgrade
+from tests.support.database import start_at
 
 AT = "2026-03-02 08:00:00.000000"
 REQUEST = (
@@ -27,7 +27,7 @@ ITEM = "INSERT INTO work_items (request_id, state, assigned_at) VALUES (?, ?, ?)
 @pytest.fixture
 def old_database(alembic_config: Config, tmp_path: Path) -> Path:
     """Return a database at 0112 with an organisation, a group and a published flow."""
-    upgrade(alembic_config, "0112")
+    start_at(alembic_config, "0112")
     path = tmp_path / "migrate.db"
     with closing(sqlite3.connect(path)) as database:
         database.execute(
@@ -60,7 +60,7 @@ def tables(path: Path) -> set[str]:
 def test_upgrade_adds_the_three_tables_and_the_database_keeps_one_active_item(
     alembic_config: Config, old_database: Path
 ) -> None:
-    upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
 
     assert {"service_requests", "work_items", "request_personal_data"} <= tables(old_database)
     with closing(sqlite3.connect(old_database)) as database:
@@ -86,7 +86,7 @@ def test_upgrade_adds_the_three_tables_and_the_database_keeps_one_active_item(
 def test_downgrade_drops_the_tables_and_upgrading_again_works(
     alembic_config: Config, old_database: Path
 ) -> None:
-    upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
     with closing(sqlite3.connect(old_database)) as database:
         database.execute(REQUEST, (1, AT, AT))
         database.execute(ITEM, (1, "assigned", AT))
@@ -95,14 +95,14 @@ def test_downgrade_drops_the_tables_and_upgrading_again_works(
     command.downgrade(alembic_config, "0112")
 
     assert not {"service_requests", "work_items", "request_personal_data"} & tables(old_database)
-    upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
     assert "service_requests" in tables(old_database)
 
 
 def test_downgrade_refuses_while_a_record_holds_personal_data(
     alembic_config: Config, old_database: Path
 ) -> None:
-    upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
     with closing(sqlite3.connect(old_database)) as database:
         database.execute(REQUEST, (1, AT, AT))
         database.execute(

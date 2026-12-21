@@ -6,13 +6,14 @@ copies it, after a WAL checkpoint, so each test still gets its own file. The adm
 the demo data as well: ``seeded_database`` seeds a second template once the same way (ADR 0058
 point 6), so a test no longer seeds a database of its own.
 
-A test of a migration wants an empty database at the revision before it. ``upgrade`` gives it a
-copy of a template at that revision; each template starts from the nearest older one, so a test
-process walks the chain about once instead of once per test.
+A test of a migration wants an empty database at the revision before it. ``start_at`` gives it
+a copy of a template at that revision; each template starts from the nearest older one, so a
+test process walks the chain about once instead of once per test.
 """
 
 import asyncio
 import os
+import re
 import shutil
 import sqlite3
 import tempfile
@@ -28,6 +29,7 @@ from app.adapters.db.seed import seed_demo
 
 ROOT = Path(__file__).resolve().parents[2]
 
+MIGRATIONS = ROOT / "migrations"
 HEAD = "head"
 SQLITE_URL = "sqlite+aiosqlite:///"
 
@@ -40,6 +42,7 @@ def _older_template(revision: str) -> Path | None:
 
     Revisions are four digits, so they compare as text and ``head`` comes after them all.
     """
+    assert revision == HEAD or re.fullmatch(r"\d{4}", revision), "four digits or head"
     older = [made for made in _templates if made < revision]
     return _templates[max(older)] if older else None
 
@@ -55,25 +58,37 @@ def _migrated_template(revision: str = HEAD) -> Path:
             scoped.setenv("DATABASE_URL", f"{SQLITE_URL}{path}")
             scoped.setenv("ENVIRONMENT", "test")
             config = Config(str(ROOT / "alembic.ini"))
-            config.set_main_option("script_location", str(ROOT / "migrations"))
+            config.set_main_option("script_location", str(MIGRATIONS))
             command.upgrade(config, revision)
         _checkpoint(path)
         _templates[revision] = path
     return _templates[revision]
 
 
-def upgrade(config: Config, revision: str) -> None:
-    """Bring the database of ``DATABASE_URL`` to ``revision``, as ``alembic upgrade`` does.
+def remove_templates() -> None:
+    """Delete the templates of this test process; the next database makes them again."""
+    global _seeded
+    for template in [*_templates.values(), *([_seeded] if _seeded else [])]:
+        shutil.rmtree(template.parent, ignore_errors=True)
+    _templates.clear()
+    _seeded = None
 
-    A database file that does not exist yet becomes a copy of the template at ``revision``; an
-    existing one is migrated for real, which is the step a migration test is about. For the
-    migrations of this repository only: a test with a chain of its own calls Alembic itself.
+
+def start_at(config: Config, revision: str) -> None:
+    """Create the empty database of a migration test at ``revision``, from a template.
+
+    Only for the state a test starts from. The step a test is about is ``command.upgrade`` or
+    ``command.downgrade`` on that database, so it always runs for real.
+
+    Args:
+        config: The Alembic configuration of the test; it migrates the database this creates.
+        revision: Four digits, or ``head``.
     """
-    path = Path(os.environ["DATABASE_URL"].removeprefix(SQLITE_URL))
-    if path.exists():
-        command.upgrade(config, revision)
-    else:
-        shutil.copyfile(_migrated_template(revision), path)
+    url = os.environ["DATABASE_URL"]
+    path = Path(url.removeprefix(SQLITE_URL))
+    assert config.get_main_option("script_location") == str(MIGRATIONS), "not this repository's"
+    assert not path.exists(), "the database exists already; migrate it with command.upgrade"
+    shutil.copyfile(_migrated_template(revision), path)
 
 
 def _checkpoint(path: Path) -> None:
@@ -84,7 +99,7 @@ def _checkpoint(path: Path) -> None:
 
 async def _seed(path: Path) -> None:
     """Seed the demo data into the database file ``path``."""
-    engine = create_engine(f"sqlite+aiosqlite:///{path}")
+    engine = create_engine(f"{SQLITE_URL}{path}")
     try:
         await seed_demo(engine)
     finally:
@@ -107,7 +122,7 @@ def _copy_of(template: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, na
     """Copy ``template`` to ``tmp_path / name``, point the environment at it, return its URL."""
     target = tmp_path / f"{name}.db"
     shutil.copyfile(template, target)
-    url = f"sqlite+aiosqlite:///{target}"
+    url = f"{SQLITE_URL}{target}"
     monkeypatch.setenv("DATABASE_URL", url)
     monkeypatch.setenv("ENVIRONMENT", "test")
     return url

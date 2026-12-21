@@ -14,7 +14,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
-from tests.support.database import upgrade
+from tests.support.database import start_at
 
 AT = "2026-03-02 08:00:00.000000"
 REQUEST = (
@@ -32,7 +32,7 @@ ATTEMPT = (
 @pytest.fixture
 def old_database(alembic_config: Config, tmp_path: Path) -> Path:
     """Return a database at 0113 with a request and an own-queue work item that ended."""
-    upgrade(alembic_config, "0113")
+    start_at(alembic_config, "0113")
     path = tmp_path / "migrate.db"
     with closing(sqlite3.connect(path)) as database:
         database.execute(
@@ -61,7 +61,7 @@ def old_database(alembic_config: Config, tmp_path: Path) -> Path:
 def test_existing_work_stays_the_own_queues_and_an_attempt_counts_as_active(
     alembic_config: Config, old_database: Path
 ) -> None:
-    upgrade(alembic_config, "0114")
+    command.upgrade(alembic_config, "0114")
 
     with closing(sqlite3.connect(old_database)) as database:
         assert database.execute("SELECT channel, state FROM work_items").fetchall() == [
@@ -81,7 +81,7 @@ def test_existing_work_stays_the_own_queues_and_an_attempt_counts_as_active(
 def test_downgrade_refuses_while_an_attempt_exists_and_restores_the_states(
     alembic_config: Config, old_database: Path
 ) -> None:
-    upgrade(alembic_config, "0114")
+    command.upgrade(alembic_config, "0114")
     with closing(sqlite3.connect(old_database)) as database:
         database.execute(ATTEMPT, (1, "fenced", AT))
         database.commit()

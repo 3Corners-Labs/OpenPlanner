@@ -15,7 +15,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
-from tests.support.database import upgrade
+from tests.support.database import start_at
 from tests.support.pool_code import derive_pool_code
 
 MIGRATION = Path(__file__).parent.parent / "migrations" / "versions" / "0110_capacity_pool_code.py"
@@ -63,7 +63,7 @@ EXPECTED = [
 @pytest.fixture
 def old_database(alembic_config: Config, tmp_path: Path) -> Path:
     """Return a database at 0109 holding the pools of ``NAMES``."""
-    upgrade(alembic_config, "0109")
+    start_at(alembic_config, "0109")
     path = tmp_path / "migrate.db"
     with closing(sqlite3.connect(path)) as database:
         for organisation in (1, 2):
@@ -96,7 +96,7 @@ def codes(path: Path) -> list[object]:
 def test_counted_pools_get_a_unique_code_and_legacy_pools_none(
     alembic_config: Config, old_database: Path
 ) -> None:
-    upgrade(alembic_config, "0110")
+    command.upgrade(alembic_config, "0110")
 
     assert codes(old_database) == EXPECTED
 
@@ -104,7 +104,7 @@ def test_counted_pools_get_a_unique_code_and_legacy_pools_none(
 def test_downgrade_drops_the_column_and_upgrading_again_gives_the_same_codes(
     alembic_config: Config, old_database: Path
 ) -> None:
-    upgrade(alembic_config, "0110")
+    command.upgrade(alembic_config, "0110")
     command.downgrade(alembic_config, "0109")
     with closing(sqlite3.connect(old_database)) as database:
         columns = [row[1] for row in database.execute("PRAGMA table_info(capacity_pools)")]
@@ -113,7 +113,7 @@ def test_downgrade_drops_the_column_and_upgrading_again_gives_the_same_codes(
     assert "uq_capacity_pools_organisation_id_code" not in indexes
     assert len(columns) == 6
 
-    upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
 
     assert codes(old_database) == EXPECTED
 
@@ -121,7 +121,7 @@ def test_downgrade_drops_the_column_and_upgrading_again_gives_the_same_codes(
 def test_the_index_refuses_a_second_code_in_an_organisation_but_not_a_second_null(
     alembic_config: Config, old_database: Path
 ) -> None:
-    upgrade(alembic_config, "0110")
+    command.upgrade(alembic_config, "0110")
     with closing(sqlite3.connect(old_database)) as database:
         insert = (
             "INSERT INTO capacity_pools (organisation_id, name, mode, code)"

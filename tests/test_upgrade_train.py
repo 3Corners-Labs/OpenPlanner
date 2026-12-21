@@ -46,7 +46,7 @@ from app.adapters.db.upgrade_fixture import (
     seed_upgrade_fixture,
 )
 from scripts.rollback_claim import claimed_by
-from tests.support.database import ROOT, upgrade
+from tests.support.database import ROOT, start_at
 from tests.support.domain import NOW
 
 PRE_TRAIN = "0108"
@@ -150,7 +150,7 @@ def pre_train_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
         scoped.setenv("ENVIRONMENT", "dev")
         config = Config(str(ROOT / "alembic.ini"))
         config.set_main_option("script_location", str(ROOT / "migrations"))
-        upgrade(config, "head")
+        start_at(config, "head")
         asyncio.run(_seed(f"sqlite+aiosqlite:///{path}"))
         command.downgrade(config, PRE_TRAIN)
     with closing(sqlite3.connect(path)) as database:
@@ -196,7 +196,7 @@ def test_upgrading_keeps_every_pre_train_value_and_the_matrix_invariants(
     before_rows = snapshot(pre_train, pre_train_shape)
     before = _state(pre_train)
 
-    upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
 
     assert snapshot(pre_train, pre_train_shape) == before_rows
     after = _state(pre_train)
@@ -208,7 +208,7 @@ def test_upgrading_keeps_every_pre_train_value_and_the_matrix_invariants(
 def test_every_pre_train_booking_and_slot_reads_as_legacy_after_the_upgrade(
     alembic_config: Config, pre_train: Path
 ) -> None:
-    upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
 
     with closing(sqlite3.connect(pre_train)) as database:
         flows = database.execute(
@@ -235,7 +235,7 @@ def test_downgrading_gives_the_pre_train_database_back_and_upgrading_again_the_s
     pre_train_shape: dict[str, list[tuple[str, str, int, object]]],
 ) -> None:
     before_rows = snapshot(pre_train, pre_train_shape)
-    upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
     # The backfill stamps a revision with the moment of the migration; everything else repeats.
     head_shape = {
         table: [column for column in columns if column[0] != "published_at"]
@@ -247,7 +247,7 @@ def test_downgrading_gives_the_pre_train_database_back_and_upgrading_again_the_s
 
     assert schema(pre_train) == pre_train_shape
     assert snapshot(pre_train, pre_train_shape) == before_rows
-    upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
     assert snapshot(pre_train, head_shape) == first
 
 
@@ -256,7 +256,7 @@ def test_the_train_changes_only_bookings_and_slots_of_the_pre_train_tables_and_o
     pre_train: Path,
     pre_train_shape: dict[str, list[tuple[str, str, int, object]]],
 ) -> None:
-    upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
     head = schema(pre_train)
 
     changed = {table for table, columns in pre_train_shape.items() if head[table] != columns}
@@ -327,7 +327,7 @@ def test_no_index_or_constraint_of_a_pre_train_table_becomes_stricter(
             database.execute("SELECT name, sql FROM sqlite_master WHERE type = 'table'")
         )
 
-    upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
 
     after = _indexes(pre_train, tables)
     changed = {name for name in before if after.get(name) != before[name]}
@@ -357,7 +357,7 @@ def test_no_index_or_constraint_of_a_pre_train_table_becomes_stricter(
 def test_the_previous_image_writes_and_the_current_code_reads_and_claims_it(
     alembic_config: Config, pre_train: Path
 ) -> None:
-    upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
     before = _state(pre_train)
     with closing(sqlite3.connect(pre_train)) as database:
         group = database.execute("SELECT id FROM groups ORDER BY id LIMIT 1").fetchone()[0]
@@ -433,7 +433,7 @@ def test_the_previous_releases_own_claim_is_safe_on_the_expanded_schema(
     other row changes.
     """
     code = _previous_release_code(tmp_path / "previous")
-    upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
     url = f"sqlite+aiosqlite:///{pre_train}"
     records = asyncio.run(_gated_records(url))
     with closing(sqlite3.connect(pre_train)) as database:
@@ -512,7 +512,7 @@ def at_head_with_gated_records(
     (0113 and 0114 pass it, so a downgrade that was not one transaction would drop it before
     0111 refuses). ``pre_train_shape`` is taken first, while the database is still at 0108.
     """
-    upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
     with closing(sqlite3.connect(pre_train)) as database:
         group, organisation = database.execute(
             "SELECT id, organisation_id FROM groups ORDER BY id LIMIT 1"

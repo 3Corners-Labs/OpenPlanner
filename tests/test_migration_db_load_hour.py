@@ -10,7 +10,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 
-from tests.support.database import upgrade
+from tests.support.database import start_at
 
 
 def _tables(path: Path) -> set[str]:
@@ -23,11 +23,11 @@ def _tables(path: Path) -> set[str]:
 def test_upgrading_adds_one_empty_table_and_downgrading_removes_it(
     alembic_config: Config, tmp_path: Path
 ) -> None:
-    upgrade(alembic_config, "0124")
+    start_at(alembic_config, "0124")
     path = tmp_path / "migrate.db"
     before = _tables(path)
 
-    upgrade(alembic_config, "0125")
+    command.upgrade(alembic_config, "0125")
 
     assert _tables(path) - before == {"db_load_hour"}
     with closing(sqlite3.connect(path)) as database:

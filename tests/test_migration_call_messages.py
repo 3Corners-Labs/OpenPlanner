@@ -15,14 +15,14 @@ from sqlalchemy import create_engine, inspect
 
 from app.adapters.db.models import Base, CallMessageRow
 from app.domain.privacy import CHAT_FIELDS
-from tests.support.database import upgrade
+from tests.support.database import start_at
 
 NOW = "2026-01-01 00:00:00.000000"
 
 
 @pytest.fixture
 def before(alembic_config: Config, tmp_path: Path) -> Path:
-    upgrade(alembic_config, "0120")
+    start_at(alembic_config, "0120")
     return tmp_path / "migrate.db"
 
 
@@ -39,7 +39,7 @@ def test_upgrade_adds_only_the_table_and_downgrade_removes_only_it(
 ) -> None:
     old = _tables(before)
 
-    upgrade(alembic_config, "0121")
+    command.upgrade(alembic_config, "0121")
     up = _tables(before)
     command.downgrade(alembic_config, "0120")
 
@@ -51,7 +51,7 @@ def test_upgrade_adds_only_the_table_and_downgrade_removes_only_it(
 def test_the_table_has_the_columns_the_model_has_and_one_personal_column(
     alembic_config: Config, before: Path
 ) -> None:
-    upgrade(alembic_config, "0121")
+    command.upgrade(alembic_config, "0121")
     engine = create_engine(f"sqlite:///{before}")
     migrated = {c["name"] for c in inspect(engine).get_columns("call_messages")}
     unique = inspect(engine).get_unique_constraints("call_messages")
@@ -66,7 +66,7 @@ def test_the_table_has_the_columns_the_model_has_and_one_personal_column(
 def test_a_wrong_author_or_state_is_refused_by_the_database(
     alembic_config: Config, before: Path
 ) -> None:
-    upgrade(alembic_config, "0121")
+    command.upgrade(alembic_config, "0121")
     insert = (
         "INSERT INTO call_messages (booking_id, author, message_text, at, state,"
         " provider_message_id) VALUES (1, ?, 'x', ?, ?, 'm')"
