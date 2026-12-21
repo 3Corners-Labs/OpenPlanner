@@ -28,8 +28,8 @@ from app.domain.configuration_document_service import Actor, ConfigurationDocume
 from app.domain.configuration_plan import Plan, plan_document
 from app.domain.configuration_v1 import FORMATS, V1
 from app.domain.errors import DomainError, ErrorCode
-from app.i18n import load_catalogues
 from tests.fakes.clock import FixedClock
+from tests.support.catalogue import installation_context
 from tests.support.config_seed import give_default_flows, seed
 from tests.support.configuration import allow
 from tests.support.configuration_parts import opened
@@ -54,7 +54,7 @@ def service(
         PassphraseSealing(),
         installation="test",
         app_version="0.0.0",
-        context=lambda: RuleContext(source_texts=load_catalogues()["nl"]),
+        context=lambda: installation_context(),
         locked=lambda: frozenset(),
         max_bytes=lambda: 8 * 1024 * 1024,
         max_changes=lambda: limits.get("changes", 500),

@@ -16,6 +16,7 @@ from datetime import date
 from app.domain.authorization import Permission
 from app.domain.configuration_changes import (
     Change,
+    ChangeAction,
     IntegrityRule,
     Refusal,
     Resolution,
@@ -56,7 +57,6 @@ from app.domain.configuration_v1_names import (
 )
 from app.domain.configuration_values import Json, Secret, Value
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.global_text_service import clean_global_text
 from app.domain.languages import MAX_AUTONYM_LENGTH, MAX_CODE_LENGTH, clean_autonym, clean_code
 from app.domain.log_destinations import (
     DEFAULT_CATEGORIES,
@@ -70,7 +70,7 @@ from app.domain.log_destinations import (
 )
 from app.domain.log_events import LogCategory
 from app.domain.login_domains import overlaps
-from app.domain.message_texts import MAX_BODY_LENGTH
+from app.domain.message_texts import MAX_BODY_LENGTH, clean_global_text
 from app.domain.roles import RoleDraft
 from app.domain.scheduling import check_name, check_name_and_slug
 from app.domain.settings_registry import BY_KEY, REGISTRY, SettingClass, SettingSpec
@@ -475,7 +475,7 @@ def _languages(resolution: Resolution) -> dict[str, bool]:
 
 def _text_languages(resolution: Resolution) -> Iterator[Refusal]:
     """Refuse a text in a language that is neither served nor added: the document may add it."""
-    known = {*resolution.context.locales, *SHIPPED_LOCALES, *_languages(resolution)}
+    known = {*SHIPPED_LOCALES, *_languages(resolution)}
     for change in resolution.changes:
         if change.kind == PLATFORM_TEXT_KIND and change.key[0] not in known:
             yield Refusal(change.path, ErrorCode.INVALID_CONFIGURATION, "locale")
@@ -483,11 +483,11 @@ def _text_languages(resolution: Resolution) -> Iterator[Refusal]:
 
 def _language_limit(resolution: Resolution) -> Iterator[Refusal]:
     """Refuse a document that adds a language past ``languages_max``, as the portal does."""
-    added = [c for c in resolution.changes if c.kind == PLATFORM_LANGUAGE_KIND]
-    held = len(_languages(resolution))
-    if any(c.action.value == "create" for c in added) and held > int_setting(
-        resolution.context, "languages_max"
-    ):
+    adds = any(
+        c.kind == PLATFORM_LANGUAGE_KIND and c.action is ChangeAction.CREATE
+        for c in resolution.changes
+    )
+    if adds and len(_languages(resolution)) > int_setting(resolution.context, "languages_max"):
         yield Refusal("platform.languages", ErrorCode.INVALID_CONFIGURATION, "limit")
 
 

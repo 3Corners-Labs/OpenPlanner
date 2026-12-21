@@ -194,7 +194,7 @@ without a restart.
   no new screen: the tables `global_texts` and `languages` moved from the state tables to
   the configuration tables of `app/domain/configuration_tables.py`.
 - **Rules are the screen's own.** A text keeps exactly the placeholders of the Dutch text of its
-  key and is held to the rules of §8 (`clean_global_text`, the function `GlobalTextService`
+  key and is held to the rules of §8 (`clean_global_text` in `message_texts.py`, the function `GlobalTextService`
   uses); a key off the Dutch catalogue is refused. A language is refused for a code the
   platform has no data for, for `nl` or `en` (shipped, never a row) and for a name that is not
   one plain line; the number of languages is held to `languages_max` when a document adds one.
@@ -214,7 +214,9 @@ without a restart.
 - **Limits of this step:** the document carries a text only as the text itself; a text equal to
   the shipped one is stored as written and not folded away as the screen does on save. The
   host commands, which run without the portal's languages, treat an added language as served
-  only when the document itself holds it.
+  only when the installation or the document holds it. The texts of a removed language leave
+  with it, also when a document in *merge* mode still lists them unchanged; the plan shows the
+  removal of the language, not of each text.
 
 ## Settings
 
