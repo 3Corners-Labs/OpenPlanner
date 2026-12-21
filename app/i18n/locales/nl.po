@@ -15189,6 +15189,9 @@ msgstr "Voor het gesprek hebt u een browser nodig met JavaScript, een camera en 
 msgid "callpage.other_way"
 msgstr "Op een andere manier deelnemen aan dit gesprek"
 
+msgid "callpage.back.wait"
+msgstr "Terug naar de wachtpagina"
+
 msgid "callpage.unavailable.heading"
 msgstr "Het gesprek is in deze pagina nog niet beschikbaar"
 

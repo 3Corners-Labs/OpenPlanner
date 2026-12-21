@@ -15176,6 +15176,9 @@ msgstr "The call needs a browser with JavaScript, a camera and a microphone. Tur
 msgid "callpage.other_way"
 msgstr "Join this call another way"
 
+msgid "callpage.back.wait"
+msgstr "Back to the waiting page"
+
 msgid "callpage.unavailable.heading"
 msgstr "The call is not available in this page yet"
 
