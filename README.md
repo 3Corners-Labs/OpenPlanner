@@ -188,6 +188,7 @@ make check
 - `docs/install.md` — installing and repairing a host with `scripts/install.sh`.
 - `site/` — the public website, openplanner.nl, built from the repository and published to GitHub Pages at every minor or major release (ADR 0087, ADR 0111).
 - `docs/runbook.md` — operating the service.
+- `docs/release-scenarios.md` — the functional scenarios that run against the test cluster after an update, and how to set them up (ADR 0147).
 - `docs/asvs.md` — for each requirement of the ASVS 5.0.0 level 2 audit that was not fully accepted: where the measure is now, and whether the gap is closed, accepted on purpose or open.
 - `docs/assurance/` — checklists for the parties that must give evidence we cannot (identity provider, hosting, Cisco, data controller) and the scope for the penetration test.
 - `docs/adr/` — decisions; `docs/adr-status.md` — what of each one is built.

@@ -83,6 +83,7 @@ UNLINKED: Mapping[str, str] = {
     "instance": "the installation's processes",
     "integration_credentials": "sealed credentials, owned through the row that names them",
     "integration_reports": "the installation's integration checks",
+    "languages": "the installation's languages, the same for every organisation",
     "log_destinations": "the installation's log shipping",
     "log_destination_status": "the installation's log shipping",
     "maintenance_state": "installation-wide switch",

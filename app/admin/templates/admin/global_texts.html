@@ -1,7 +1,9 @@
 {% extends "admin/layout.html" %}
+{% from "admin/_fields.html" import field with context %}
 {% block title %}{{ _("admin.settings.tab.texts") }} – {{ _("admin.settings.title") }} – {{ _("admin.title") }}{% endblock %}
 {% block content %}
 {% include "admin/_settings_header.html" %}
+{% include "_error_summary.html" %}
 <section class="card" aria-labelledby="languages-heading">
   <div class="card__header">
     <h2 id="languages-heading">{{ _("admin.global_texts.title") }}</h2>
@@ -12,6 +14,7 @@
     <thead>
       <tr>
         <th scope="col">{{ _("admin.global_texts.language") }}</th>
+        <th scope="col">{{ _("admin.languages.state") }}</th>
         <th scope="col">{{ _("admin.global_texts.translated") }}</th>
         <th scope="col">{{ _("admin.global_texts.own") }}</th>
         <th scope="col"><span class="visually-hidden">{{ _("admin.global_texts.actions") }}</span></th>
@@ -21,13 +24,40 @@
       {% for language in language_rows %}
       <tr>
         <th scope="row" lang="{{ language.locale }}">{{ language.name }}</th>
+        <td>{% if language.state == "shipped" %}{{ _("admin.languages.state.shipped") }}{% elif language.state == "on" %}{{ _("admin.languages.state.on") }}{% else %}{{ _("admin.languages.state.off") }}{% endif %}</td>
         <td>{{ _("admin.global_texts.complete", percent=language.percent, translated=language.summary.translated, total=language.summary.total) }}</td>
         <td>{{ language.summary.overridden }}</td>
-        <td><a class="button button--secondary button--small" href="{{ language.url }}">{{ _("admin.global_texts.open") }}<span class="visually-hidden"> {{ language.name }}</span></a></td>
+        <td>
+          <a class="button button--secondary button--small" href="{{ language.url }}">{{ _("admin.global_texts.open") }}<span class="visually-hidden"> {{ language.name }}</span></a>
+          {% if language.state != "shipped" %}
+          <form method="post" action="/admin/settings/texts/languages/{{ language.locale }}/{{ 'disable' if language.state == 'on' else 'enable' }}" class="inline-form">
+            <button type="submit" class="button button--secondary button--small">{{ _("admin.languages.disable") if language.state == "on" else _("admin.languages.enable") }}<span class="visually-hidden"> {{ language.name }}</span></button>
+          </form>
+          {% endif %}
+          {% if language.state == "off" %}
+          <form method="post" action="/admin/settings/texts/languages/{{ language.locale }}/remove" class="inline-form">
+            <button type="submit" class="button button--secondary button--small">{{ _("admin.languages.remove") }}<span class="visually-hidden"> {{ language.name }}</span></button>
+          </form>
+          {% endif %}
+        </td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
   <p class="hint">{{ _("admin.global_texts.order") }}</p>
+</section>
+<section class="card" aria-labelledby="add-heading">
+  <div class="card__header">
+    <h3 id="add-heading">{{ _("admin.languages.add.title") }}</h3>
+    <p class="card__lead">{{ _("admin.languages.add.lead", count=languages_added, max=languages_max) }}</p>
+  </div>
+  <form method="post" action="/admin/settings/texts/languages" novalidate>
+    <div class="form-grid form-grid--single">
+      {% for f in add_fields %}{{ field(f) }}{% endfor %}
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="button">{{ _("admin.languages.add.button") }}</button>
+    </div>
+  </form>
 </section>
 {% endblock %}

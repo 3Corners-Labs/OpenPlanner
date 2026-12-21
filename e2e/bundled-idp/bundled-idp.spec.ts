@@ -11,16 +11,16 @@
  * stack's two addresses from the file the realm was rendered with. A failed fill may still print
  * a value in Playwright's log: the stack is a throwaway one. Nothing here prints one itself.
  */
-import { createHmac, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { expect, type Page, test } from '@playwright/test';
 
 import { adminMenu, KEYCLOAK_URL, logout } from '../keycloak';
+import { base32Decode, oneTimeCode } from '../totp';
 
 const WORK_DIR = process.env.BUNDLED_IDP_E2E_DIR;
-const PERIOD_SECONDS = 30;
 
 test.describe.configure({ mode: 'serial' });
 test.skip(!WORK_DIR, 'BUNDLED_IDP_E2E_DIR names the work directory of scripts/run-bundled-idp-stack.sh');
@@ -31,38 +31,6 @@ function firstPassword(): string {
   const line = file.split('\n').find((entry) => entry.startsWith('KC_SUPER_PASSWORD='));
   if (!line) throw new Error('secrets/keycloak.env holds no KC_SUPER_PASSWORD');
   return line.slice('KC_SUPER_PASSWORD='.length);
-}
-
-/** Decode the base32 secret Keycloak shows when the authenticator cannot scan its code (RFC 4648). */
-function base32Decode(text: string): Buffer {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  const bytes: number[] = [];
-  let bits = 0;
-  let value = 0;
-  for (const character of text.replace(/[\s=]/g, '').toUpperCase()) {
-    value = (value << 5) | alphabet.indexOf(character);
-    bits += 5;
-    if (bits >= 8) {
-      bits -= 8;
-      bytes.push((value >> bits) & 0xff);
-    }
-  }
-  return Buffer.from(bytes);
-}
-
-/**
- * The one-time code of `secret` (RFC 6238: SHA-1, 6 digits, 30 seconds, the realm's policy) for
- * the period `offset` periods from now. A code Keycloak has accepted is spent (RFC 6238 §5.2),
- * so the second login asks for the next period, which the realm's look-ahead window accepts.
- */
-function oneTimeCode(secret: Buffer, offset = 0): string {
-  const counter = Math.floor(Date.now() / 1000 / PERIOD_SECONDS) + offset;
-  const message = Buffer.alloc(8);
-  message.writeBigUInt64BE(BigInt(counter));
-  const digest = createHmac('sha1', secret).update(message).digest();
-  const start = digest[digest.length - 1] & 0x0f;
-  const number = digest.readUInt32BE(start) & 0x7fffffff;
-  return String(number % 1_000_000).padStart(6, '0');
 }
 
 /** Open the portal and sign in at Keycloak as `super` with `password`; stops at the next page. */

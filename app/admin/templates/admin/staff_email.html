@@ -1,0 +1,30 @@
+{% extends "admin/layout.html" %}
+{% from "admin/_fields.html" import field with context %}
+{# The form that changes a person's address at the bundled identity provider (ADR 0095 step 6).
+   Needs: subject, user_name, current, back, email_field, errors. #}
+{% block title %}{{ _("admin.staff.email.title") }} – {{ _("admin.title") }}{% endblock %}
+{% block content %}
+<p><a href="{{ back }}">{{ _("admin.staff.back") }}</a></p>
+<div class="page-header">
+  <div>
+    <h1 id="page-title">{{ _("admin.staff.email.title") }}</h1>
+    <p class="page-header__lead">{{ _("admin.staff.email.intro") }}</p>
+  </div>
+</div>
+{% include "_error_summary.html" %}
+<form class="card" method="post" action="/admin/staff/directory/email" novalidate>
+  <input type="hidden" name="subject" value="{{ subject }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <dl class="facts">
+    <div><dt>{{ _("admin.staff.manage.user_name") }}</dt><dd><code>{{ user_name }}</code></dd></div>
+    <div><dt>{{ _("admin.staff.email.current") }}</dt><dd>{{ current }}</dd></div>
+  </dl>
+  <div class="form-grid">
+    {{ field(email_field) }}
+  </div>
+  <div class="form-actions">
+    <button type="submit" class="button">{{ _("admin.staff.email.submit") }}</button>
+    <a href="{{ back }}">{{ _("admin.cancel") }}</a>
+  </div>
+</form>
+{% endblock %}

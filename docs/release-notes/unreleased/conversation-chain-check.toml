@@ -1,0 +1,9 @@
+[[note]]
+kind = "new"
+nl = "Koppeling controleren loopt voor een dienst met een gesprekstaak de eigen keten van het gesprek na in het contactcenter: kanaal, asset, berichtadres, berichtgebeurtenissen, flow, team en de capaciteit en sessies van medewerkers. De controle leest alleen en maakt geen proeftaak."
+en = "Check integration walks a conversation service's own chain in the contact center: channel, asset, message address, message events, flow, team and the staff's capacity and sessions. The check only reads and makes no probe task."
+
+[[note]]
+kind = "known"
+nl = "Of de berichtenfunctie van het contactcenter aan staat is niet via de API te lezen; de controle toont daarom altijd een waarschuwing die naar Control Hub verwijst. Een abonnement dat OpenPlanner aanmaakt bevat de berichtgebeurtenissen nog niet."
+en = "Whether the contact center's messaging feature is on cannot be read through its API, so the check always shows a warning that points to Control Hub. A subscription OpenPlanner makes does not hold the message events yet."

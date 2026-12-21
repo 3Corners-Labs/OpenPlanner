@@ -122,20 +122,68 @@ async def test_changing_entitlements_keeps_the_other_attributes() -> None:
     sent = json.loads(next(r for r in server.requests if r.method == "PUT").content)
     assert sent["attributes"]["entitlements"] == ["openplanner:auditor:demo"]
     assert sent["attributes"]["other"] == ["keep"]
-    assert sent["email"] == "olaf@example.test"
+    # Keycloak empties the names and the address of an update that names the attributes
+    # without them; the enabled state it keeps, so that is not sent back as read.
+    assert {name: sent[name] for name in ("username", "email", "firstName", "lastName")} == {
+        name: USER[name] for name in ("username", "email", "firstName", "lastName")
+    }
+    assert set(sent) == {"username", "email", "firstName", "lastName", "attributes"}
 
 
-async def test_disabling_a_person_sets_enabled_false() -> None:
+async def test_disabling_or_a_new_address_writes_that_field_and_nothing_it_read_before() -> None:
+    """Abuse case: a change must not write back an enabled state or rights of a moment ago."""
     server = Server()
-    server.routes[("GET", "/users/u-1")] = httpx.Response(200, json=USER)
     server.routes[("PUT", "/users/u-1")] = httpx.Response(204)
 
     await directory(server).set_enabled("u-1", False)
+    await directory(server).set_email("u-1", "new@example.test")
 
-    assert (
-        json.loads(next(r for r in server.requests if r.method == "PUT").content)["enabled"]
-        is False
+    assert [
+        (r.method, json.loads(r.content)) for r in server.requests if "/users/" in r.url.path
+    ] == [
+        ("PUT", {"enabled": False}),
+        ("PUT", {"email": "new@example.test", "emailVerified": False}),
+    ]
+
+
+async def test_a_new_address_someone_else_has_is_a_conflict_without_the_providers_message() -> None:
+    server = Server()
+    server.routes[("PUT", "/users/u-1")] = httpx.Response(
+        409, json={"errorMessage": "User exists with same email new@example.test"}
     )
+
+    with pytest.raises(DirectoryError) as caught:
+        await directory(server).set_email("u-1", "new@example.test")
+
+    assert caught.value.code == "conflict"
+    assert "new@" not in str(caught.value)
+
+
+async def test_the_person_says_whether_the_address_is_confirmed() -> None:
+    server = Server()
+    server.routes[("GET", "/users/u-1")] = httpx.Response(
+        200, json={**USER, "emailVerified": False}
+    )
+
+    found = await directory(server).get_user("u-1")
+
+    assert found is not None
+    assert not found.email_verified
+
+
+async def test_an_id_from_a_form_stays_one_path_segment() -> None:
+    """Abuse case: ``../`` in the hidden field must not reach another person's record."""
+    server = Server()
+    server.routes[("GET", "/users/u-1")] = httpx.Response(200, json=USER)
+    server.routes[("PUT", "/users/u-1")] = httpx.Response(204)
+    kc = directory(server)
+
+    assert await kc.get_user("x/../u-1") is None
+    for spelling in ("./u-1", "x/../u-1", "", ".", ".."):
+        with pytest.raises(DirectoryError) as caught:
+            await kc.set_email(spelling, "new@example.test")
+        assert caught.value.code == "not_found", spelling
+    assert not [r for r in server.requests if r.url.raw_path.endswith(b"/users/u-1")]
 
 
 async def test_the_actions_mail_names_the_actions_and_the_lifespan() -> None:
@@ -219,3 +267,15 @@ async def test_a_taken_user_name_is_asked_for_exactly() -> None:
     query = server.requests[-1].url.params
     assert taken is True
     assert (query["username"], query["exact"]) == ("olaf@example.test", "true")
+
+
+async def test_a_name_someone_holds_as_address_is_asked_for_exactly() -> None:
+    server = Server()
+    server.routes[("GET", "/users")] = httpx.Response(200, json=[])
+
+    taken = await directory(server).address_taken("olaf.org@demo.openplanner.internal")
+
+    query = server.requests[-1].url.params
+    assert taken is False
+    assert (query["email"], query["exact"]) == ("olaf.org@demo.openplanner.internal", "true")
+    assert "username" not in query

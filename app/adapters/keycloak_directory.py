@@ -33,6 +33,9 @@ from app.domain.staff_directory import (
 ENTITLEMENTS_ATTRIBUTE = "entitlements"
 """The user attribute the realm template maps to ``openplanner_entitlements``."""
 
+_PROFILE_FIELDS = ("username", "email", "firstName", "lastName")
+"""What an update of the attributes must repeat, or Keycloak empties it (tried on 26.8)."""
+
 
 _ACTIONS = {
     StaffAction.UPDATE_PASSWORD: "UPDATE_PASSWORD",
@@ -146,7 +149,7 @@ class KeycloakDirectory:
     async def get_user(self, user_id: str) -> DirectoryUser | None:
         """Return one person, or ``None`` when the provider does not know the id."""
         try:
-            response = await self._call("GET", f"/users/{user_id}")
+            response = await self._call("GET", _user_path(user_id))
         except DirectoryError as error:
             if error.code == "not_found":
                 return None
@@ -155,8 +158,20 @@ class KeycloakDirectory:
 
     async def user_name_taken(self, username: str) -> bool:
         """Return whether the realm holds exactly this user name (``exact=true``)."""
+        return await self._holds("username", username)
+
+    async def address_taken(self, address: str) -> bool:
+        """Return whether a person of the realm holds exactly this address (``exact=true``)."""
+        return await self._holds("email", address)
+
+    async def _holds(self, attribute: str, value: str) -> bool:
+        """Return whether a person has exactly ``value`` as ``attribute``.
+
+        The provider offers this search only as a query, so the value is in the address of a
+        call that stays between the portal and its own provider.
+        """
         response = await self._call(
-            "GET", "/users", params={"username": username, "exact": "true", "max": 1}
+            "GET", "/users", params={attribute: value, "exact": "true", "max": 1}
         )
         return bool(response.json())
 
@@ -182,23 +197,37 @@ class KeycloakDirectory:
             raise DirectoryError("failed")
         return created
 
-    async def _representation(self, user_id: str) -> dict[str, Any]:
-        """Return the person's full representation, which a PUT must send back whole."""
-        response = await self._call("GET", f"/users/{user_id}")
-        body: dict[str, Any] = response.json()
-        return body
+    async def _write(self, user_id: str, **fields: Any) -> None:
+        """Write ``fields`` of the person and nothing else.
+
+        Keycloak keeps a field that an update leaves out (tried on 26.8), so a write never
+        sends back what it read a moment earlier: a person disabled or given other rights in
+        between stays so. The exception is ``attributes``, see ``set_entitlements``.
+        """
+        await self._call("PUT", _user_path(user_id), json=fields)
 
     async def set_entitlements(self, user_id: str, values: Collection[str]) -> None:
-        """Replace the entitlement attribute, keeping every other attribute."""
-        body = await self._representation(user_id)
+        """Replace the entitlement attribute, keeping every other attribute.
+
+        An update that names ``attributes`` replaces them all, and the provider then empties
+        the names and the address unless they are sent along (``_PROFILE_FIELDS``). So this
+        one write is a read followed by a write, and sends those back as read; the enabled
+        state is left out and stays the provider's.
+        """
+        response = await self._call("GET", _user_path(user_id))
+        body: dict[str, Any] = response.json()
         attributes = dict(body.get("attributes") or {})
         attributes[ENTITLEMENTS_ATTRIBUTE] = sorted(values)
-        await self._call("PUT", f"/users/{user_id}", json={**body, "attributes": attributes})
+        profile = {name: body[name] for name in _PROFILE_FIELDS if name in body}
+        await self._write(user_id, **profile, attributes=attributes)
 
     async def set_enabled(self, user_id: str, enabled: bool) -> None:
         """Enable or disable the person."""
-        body = await self._representation(user_id)
-        await self._call("PUT", f"/users/{user_id}", json={**body, "enabled": enabled})
+        await self._write(user_id, enabled=enabled)
+
+    async def set_email(self, user_id: str, email: str) -> None:
+        """Replace the address and mark it unconfirmed; the user name stays as it is."""
+        await self._write(user_id, email=email, emailVerified=False)
 
     async def send_actions_email(
         self, user_id: str, actions: Collection[StaffAction], lifespan_seconds: int
@@ -207,7 +236,7 @@ class KeycloakDirectory:
         try:
             await self._call(
                 "PUT",
-                f"/users/{user_id}/execute-actions-email",
+                _user_path(user_id) + "/execute-actions-email",
                 params={"lifespan": lifespan_seconds},
                 json=[_ACTIONS[a] for a in actions],
             )
@@ -215,6 +244,20 @@ class KeycloakDirectory:
             if error.code == "failed":
                 raise DirectoryError("mail") from error
             raise
+
+
+def _user_path(user_id: str) -> str:
+    """Return the admin API path of one person, with the id as a single path segment.
+
+    The id comes from a form; unencoded, ``./`` and ``../`` in it would be resolved by the HTTP
+    client and reach another person's record, and an empty one would name the whole list.
+
+    Raises:
+        DirectoryError: With code ``not_found`` for an id that is no path segment of its own.
+    """
+    if user_id in {"", ".", ".."}:
+        raise DirectoryError("not_found")
+    return f"/users/{quote(user_id, safe='')}"
 
 
 def _user(item: dict[str, Any]) -> DirectoryUser:
@@ -228,6 +271,7 @@ def _user(item: dict[str, Any]) -> DirectoryUser:
         last_name=str(item.get("lastName", "")),
         enabled=bool(item.get("enabled", True)),
         entitlements=frozenset(attributes.get(ENTITLEMENTS_ATTRIBUTE, [])),
+        email_verified=bool(item.get("emailVerified", False)),
     )
 
 
@@ -247,8 +291,9 @@ class DirectoryAddresses:
     """``StaffAddresses`` over the bundled provider's directory (ADR 0117 point 16).
 
     The fallback of ``StoredAddresses``, for a person whose login stored none. A person it does
-    not hold, one who is disabled, a provider without a directory or one that does not answer
-    has none: the digest skips them rather than fail.
+    not hold, one who is disabled, one whose address is not confirmed (an admin may have set
+    it, ADR 0095 step 6), a provider without a directory or one that does not answer has none:
+    the digest skips them rather than fail.
 
     Args:
         directory: The provider's directory, or ``None`` for a provider without one.
@@ -265,7 +310,9 @@ class DirectoryAddresses:
                 None  # only the bundled provider's own people: another provider's sub is no id here
             )
         try:
-            user = await self._directory.get_user(quote(subject, safe=""))
+            user = await self._directory.get_user(subject)
         except DirectoryError:
             return None
-        return user.email if user is not None and user.enabled and user.email else None
+        if user is None or not (user.enabled and user.email_verified):
+            return None
+        return user.email or None

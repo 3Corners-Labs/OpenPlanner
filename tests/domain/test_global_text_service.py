@@ -7,6 +7,7 @@ from app.domain.admin import AdminService
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.event_schema import detail_problem
 from app.domain.global_text_service import GlobalTextService
+from app.domain.languages import Language
 from tests.fakes import clock as fake_clock
 from tests.fakes.persistence import InMemoryUnitOfWork
 from tests.support.admin import AUDITOR, GROUP_ADMIN, ORG_ADMIN, SUPER, two_organisations
@@ -311,3 +312,63 @@ async def test_a_blank_entry_for_a_key_off_the_catalogue_is_still_refused(
 
     assert (error.value.code, error.value.field) == (ErrorCode.INVALID_CONFIGURATION, "gone.key")
     assert uow.state.global_texts == {}
+
+
+async def test_a_language_added_in_the_portal_has_a_home_for_texts_before_it_is_on(
+    service: GlobalTextService, uow: InMemoryUnitOfWork
+) -> None:
+    uow.state.languages["de"] = Language("de", "Deutsch", False)
+
+    summaries = await service.summaries(SUPER)
+
+    assert [s.locale for s in summaries] == ["nl", "de", "en"]
+    german = summaries[1]
+    assert (german.total, german.translated, german.overridden) == (4, 0, 0)  # no catalogue
+
+    await service.save(SUPER, "de", {"home.title": "Einen Videoanruf planen"})
+    export = await service.export(SUPER, "de")
+
+    assert export.current == {"home.title": "Einen Videoanruf planen"}
+    assert (await service.overrides(SUPER, "de")) == {"home.title": "Einen Videoanruf planen"}
+    assert (await service.summaries(SUPER))[1].translated == 1
+
+
+async def test_an_added_language_takes_a_whole_po_file(
+    service: GlobalTextService, uow: InMemoryUnitOfWork
+) -> None:
+    uow.state.languages["de"] = Language("de", "Deutsch", True)
+
+    result = await service.import_texts(
+        SUPER,
+        "de",
+        {"home.title": "Einen Videoanruf planen", "home.intro": "Mit {agent} am {date}."},
+    )
+
+    assert (result.changed, result.removed) == (2, 0)
+    assert uow.state.audit[-1].detail == "texts.de:import,changed:2,removed:0"
+
+
+@pytest.mark.parametrize("operation", ["overrides", "export", "save", "import_texts"])
+async def test_a_language_nobody_added_has_no_home(
+    service: GlobalTextService, uow: InMemoryUnitOfWork, operation: str
+) -> None:
+    args = {"save": ({"home.title": "x"},), "import_texts": ({"home.title": "x"},)}.get(
+        operation, ()
+    )
+
+    with pytest.raises(DomainError) as refused:
+        await getattr(service, operation)(SUPER, "de", *args)
+
+    assert (refused.value.code, refused.value.field) == (ErrorCode.INVALID_CONFIGURATION, "locale")
+    assert uow.state.global_texts == {}
+
+
+async def test_deleting_the_language_leaves_no_home_for_its_texts_again(
+    service: GlobalTextService, uow: InMemoryUnitOfWork
+) -> None:
+    uow.state.languages["de"] = Language("de", "Deutsch", False)
+    await service.save(SUPER, "de", {"home.title": "Titel"})
+    del uow.state.languages["de"]
+
+    with pytest.raises(DomainError):
+        await service.overrides(SUPER, "de")

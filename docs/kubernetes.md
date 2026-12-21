@@ -578,6 +578,9 @@ platform ──https:443──► TransIP HA-IP ──TCP + PROXY protocol──
 5. OpenPlanner with `values/openplanner.yaml` (*Install*, step 3).
 6. In the portal: the integrations with their secrets (`docs/runbook.md`, *Webex meetings and
    Webex Contact Center*), then `register-webhooks` and `webhooks-health`.
+7. Optional, the release scenarios (ADR 0147): `manifests/` also holds Mailpit and the reports
+   volume for them; set up the organisation `regressie` and the Secret `release-scenarios` as
+   `docs/release-scenarios.md` says, then `release-scenarios.sh run`.
 
 ### Before relying on it
 

@@ -16,7 +16,7 @@ from contextvars import ContextVar
 from datetime import date, datetime, time, tzinfo
 from enum import StrEnum
 
-from babel import Locale
+from babel import Locale, UnknownLocaleError
 from babel.dates import format_date, format_time, get_day_names
 
 
@@ -75,6 +75,20 @@ def _pattern() -> str:
 def _babel_locale(locale: str) -> Locale:
     """Return the Babel locale for a normalised code such as ``en-gb``."""
     return Locale.parse(locale.replace("-", "_"))
+
+
+def language_name(locale: str) -> str | None:
+    """Return the name of ``locale`` in itself (``Deutsch``), or ``None`` if Babel does not know it.
+
+    The one test of whether a language can be served at all: dates, month and weekday names of
+    every page come from the same Babel data (ADR 0004 §3).
+    """
+    try:
+        babel_locale = _babel_locale(locale)
+    except (ValueError, UnknownLocaleError):
+        return None
+    name = babel_locale.get_display_name(babel_locale)
+    return name[:1].upper() + name[1:] if name else None
 
 
 def format_day(day: date, locale: str) -> str:

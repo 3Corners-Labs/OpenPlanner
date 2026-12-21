@@ -150,8 +150,9 @@ class AuditEvent:
         reason: Machine-readable reason (an authorisation ``Reason`` or an error code).
         organisation: Slug of the organisation concerned, if any.
         group: Slug of the group concerned, if any.
-        detail: What changed, as machine keys (changed field names, ``rule.add``); never
-            values, so no personal data.
+        detail: What changed, as machine keys (changed field names, ``rule.add``), with at
+            most the identifier of a staff member it is about (as ``actor`` holds one); never
+            other values, so no name, address or other personal data.
         message: The provider's own words on a failure (ADR 0065): Webex's reason with
             addresses masked, at most 300 characters, only for requests without participant data.
             Empty for every other event.

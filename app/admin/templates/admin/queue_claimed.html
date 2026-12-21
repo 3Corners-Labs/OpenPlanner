@@ -1,4 +1,5 @@
 {% extends "admin/layout.html" %}
+{% from "_live.html" import live_controls with context %}
 {% block title %}{{ claimed.booking.reference }} · {{ summary.group.name }} – {{ _("admin.title") }}{% endblock %}
 {% block content %}
 {% include "admin/_group_header.html" %}
@@ -14,6 +15,7 @@
     {% with answers = claimed.booking.answers %}{% include "admin/_answers.html" %}{% endwith %}
   </dl>
   <div data-live data-heading="claimed-heading">
+    {{ live_controls() }}
     <p class="visually-hidden" aria-live="polite" data-live-announce></p>
     {% include "admin/_queue_claimed_status.html" %}
   </div>

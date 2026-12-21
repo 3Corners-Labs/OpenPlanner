@@ -1,0 +1,11 @@
+{#- The shared controls of a live region (ADR 0118 point 4): one pause button, the two sentences that say a region is paused or out of date, and the sentence announced when it goes stale. Call ``live_controls()`` once inside every element marked ``data-live``; static/live-region.js reveals the button (without the script nothing here shows, the page is the state it loaded with) and sets ``data-paused`` and ``data-stale`` on the region, which site.css turns into the two visible sentences. The wallboard has its own, as of a time. -#}
+{% macro live_controls() %}
+<div class="live-controls">
+  <button type="button" class="button button--secondary live-controls__pause" data-live-pause aria-pressed="false" hidden>
+    <span class="live-controls__off">{{ _("live.pause") }}</span><span class="live-controls__on">{{ _("live.resume") }}</span>
+  </button>
+  <p class="live-controls__notice live-controls__notice--paused">{{ _("live.paused") }}</p>
+  <p class="live-controls__notice live-controls__notice--stale">{{ _("live.stale") }}</p>
+  <span data-live-stale-status hidden>{{ _("live.stale.announce") }}</span>
+</div>
+{% endmacro %}
