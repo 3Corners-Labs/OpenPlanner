@@ -158,13 +158,11 @@ test.describe('the organisation\'s instruction (ADR 0136 step 2)', () => {
 
   test('a video with captions that never starts by itself, and the same words as text', async ({ page }) => {
     await spy(page, { devices: 'made-up' });
+    // Listening from the start, so the requests of the page's own load count too.
+    const asked: string[] = [];
+    page.on('request', (request) => asked.push(request.url()));
     await openTestCall(page);
-    const external: string[] = [];
     const origin = new URL(page.url()).origin;
-    page.on('request', (request) => {
-      const url = request.url();
-      if (url.startsWith('http') && !url.startsWith(origin)) external.push(url);
-    });
 
     await expect(section(page).getByRole('heading', { level: 2, name: 'Watch first: how the test call works' })).toBeVisible();
     const video = section(page).locator('video');
@@ -196,7 +194,7 @@ test.describe('the organisation\'s instruction (ADR 0136 step 2)', () => {
     await expect(text.getByText('Turn on your camera first.')).toBeVisible();
     await expect(text.getByText('Then say something into the microphone.')).toBeVisible();
     await expectNoAxeViolations(page);
-    expect(external).toEqual([]);
+    expect(asked.filter((url) => url.startsWith('http') && !url.startsWith(origin))).toEqual([]);
   });
 
   test('the instruction follows the participant\'s language', async ({ page }) => {
@@ -212,7 +210,7 @@ test.describe('the organisation\'s instruction (ADR 0136 step 2)', () => {
     await expect(section(page).getByText('Zet eerst uw camera aan.')).toBeVisible();
   });
 
-  test('a replaced or unknown version is not served (the address carries the content)', async ({ page }) => {
+  test('an address with another version is not served (a replaced file is covered by the API tests)', async ({ page }) => {
     await openTestCall(page);
 
     const stale = await page.request.get('/o/demo/instruction/en/video?v=0000000000000000');
