@@ -2318,7 +2318,7 @@ msgid "admin.booking.back"
 msgstr "Back to the agenda"
 
 msgid "admin.booking.journey"
-msgstr "The whole journey"
+msgstr "All steps"
 
 msgid "admin.booking.journey_lead"
 msgstr "Events, jobs and requests of this booking in one list, in order of time. A job stands at the moment it ran or is planned to run."

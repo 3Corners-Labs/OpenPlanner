@@ -64,7 +64,7 @@ videogesprek of contactcentertaak niet goed gaat:
   versie van OpenPlanner die haar schreef. Op een testomgeving die vaak bijwerkt, ziet u zo of
   een fout van een oudere versie komt. *Versie onbekend* betekent: geschreven voordat
   OpenPlanner de versie bewaarde.
-- **Het hele verloop**: één lijst met de gebeurtenissen, de taken en de verzoeken van de
+- **Alle stappen**: één lijst met de gebeurtenissen, de taken en de verzoeken van de
   afspraak, op volgorde van tijd. Een taak staat op het moment dat hij draaide of gepland is. Met
   *Alleen problemen* blijft over wat misging: een mislukte meeting, proefmeeting of taak, een
   taak die niet beëindigd kon worden, een afspraak die naar de eigen wachtrij uitweek, een

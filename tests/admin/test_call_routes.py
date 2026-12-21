@@ -155,7 +155,7 @@ async def test_the_journey_merges_events_jobs_and_requests(site: Site) -> None:
     text = (await site.client.get(f"/admin/groups/demo/bookings/{booking_id}")).text
     journey = text.split('id="journey"')[1].split("</section>")[0]
 
-    assert "Het hele verloop" in text
+    assert "Alle stappen" in text
     assert "Probleem" in journey
     assert "Alleen problemen" in journey
 

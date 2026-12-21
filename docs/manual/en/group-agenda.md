@@ -62,7 +62,7 @@ center task goes wrong:
 - **Timeline**: what happened to the meeting and the task. Each event shows the version of
   OpenPlanner that wrote it, so on a test environment that updates often you can tell an error
   of an older version. *Version unknown* means it was written before OpenPlanner kept it.
-- **The whole journey**: one list of the booking's events, jobs and requests, in order of
+- **All steps**: one list of the booking's events, jobs and requests, in order of
   time. A job stands at the moment it ran or is planned to run. *Problems only* keeps what went
   wrong: a meeting, trial meeting or task that failed, a task that could not be ended, a booking
   that fell back to the own queue, an integration error, a failed job (for example a message that
