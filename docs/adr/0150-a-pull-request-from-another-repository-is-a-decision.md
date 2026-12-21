@@ -1,6 +1,6 @@
 # 0150. A pull request from another repository is a decision, and code of others waits for a person
 
-Status: accepted (2026-12-21, `po:approved` on #PRNUMBER), requested by the product owner. Extends
+Status: accepted (2026-12-21, `po:approved` on #1183), requested by the product owner. Extends
 ADR 0078 (point 1: what a decision is), ADR 0104 (the approval and its withdrawal now also guard
 a fork's pull request) and ADR 0109 (the baseline records three more settings). Built (steps 0
 to 2), see *Build status*: the gate, the workflow, the decision paths, the audit sections and
@@ -117,8 +117,8 @@ switch that lets a fork's pull request merge on green.
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR proposed | #PRNUMBER | merged |
-| 1 | `outside()`, `--repository`, `--head-repository` and `--pull-head N=NAME` in `scripts/decision_gate.py`; the head repository handed over in `.github/workflows/decision-gate.yml` on the pull request and in the merge queue; three more decision paths; the sections `fork_pull_requests` and `vulnerability_reporting` in `scripts/guardrail-fetch.sh`, `scripts/guardrail_audit.py` and `.github/guardrails.json`, with `sha_pinning_required` expected `true`; tests; `CONTRIBUTING.md`, `SECURITY.md`, runbook, threat model | #PRNUMBER | merged |
+| 0 | ADR proposed | #1183 | merged |
+| 1 | `outside()`, `--repository`, `--head-repository` and `--pull-head N=NAME` in `scripts/decision_gate.py`; the head repository handed over in `.github/workflows/decision-gate.yml` on the pull request and in the merge queue; three more decision paths; the sections `fork_pull_requests` and `vulnerability_reporting` in `scripts/guardrail-fetch.sh`, `scripts/guardrail_audit.py` and `.github/guardrails.json`, with `sha_pinning_required` expected `true`; tests; `CONTRIBUTING.md`, `SECURITY.md`, runbook, threat model | #1183 | merged |
 | 2 | The three settings of point 5 set in GitHub and read back, by Claude Code on the product owner's instruction in the conversation | – | built (2026-12-21) |
 
 ## Consequences
