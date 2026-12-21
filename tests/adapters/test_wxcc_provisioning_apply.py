@@ -189,6 +189,7 @@ async def test_apply_makes_the_whole_chain_with_its_references() -> None:
         form_flow,
     )
     assert (workitem["channelType"], workitem["serviceLevelThreshold"]) == ("WORK_ITEM", 45)
+    assert workitem["flowTagId"] == "Latest"
     assert "imiOrgType" not in workitem
     chat_entry = only(made, "entry-point", name="DEMO_openplanner_chat")
     assert (chat_entry["flowId"], chat_entry["imiOrgType"]) == (chat_flow, "MIXED_MODE")

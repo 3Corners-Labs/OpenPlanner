@@ -366,15 +366,16 @@ policy (5000 characters, no attachments). They are constants in
   readable", a plain sentence in `errors`), so *Apply* sends the same layout as a Flow API
   document (`as_api_document`: `nodes`, `edges`, `eventFlows`), which `v2/flows:validate` (a dry
   run) found valid; an asset was made as sent, and the flows listing answers under `/flows`. Not
-  yet seen: the import and `flows/{id}:publish` themselves, the entry point, and the words of a
+  yet seen: the import and `flows/{id}:publish` themselves, and the words of a
   custom messaging Queue Contact and of `associatedChannels` (`CUSTOM_MESSAGING`,
   `customMessaging`; the latter is the reference's own example). An entry point is made with its
-  asset, channel, flow and the service level, without `maximumActiveContacts`, which the tenant
+  asset, channel, flow, the flow's version label (`flowTagId`) and the service level, without `maximumActiveContacts`, which the tenant
   refused on a work item queue; a custom messaging entry point gets `imiOrgType`. A refusal shows
   the platform's reason on the page.
-- Whether an exported flow imports unchanged through the API, and which version label
-  (`flowTagId`) an entry point made through the API gets: the executor sets the flow and
-  leaves the label.
+- An entry point with a flow needs `flowTagId` (test tenant, 2026-12-21: "flowTag is null/empty
+  or not valid for flowId"). *Apply* and the executor send `Latest`, the label the platform moves
+  at every publish; the entry point has not been made with it yet.
+- Whether an exported flow imports unchanged through the API.
 - The value of an `enum` skill in a skill profile: the executor reports it as `blocked`.
 - Whether a flow made through `wxcc-create-flow` or the API's import opens complete in Flow
   Designer. A flow in the API's FlowV2 format imported through Flow Designer's own import as an

@@ -91,6 +91,9 @@ of its branches follow (``Wanted.family``)."""
 FLOW_LAYOUT = "1"
 """The version of OpenPlanner's flow layout: a release that changes ``wxcc_sample_flow`` raises it,
 so the flows made before are out of date (ADR 0132 point 6)."""
+FLOW_LABEL = "Latest"
+"""The version label an entry point starts its flow by: the platform refuses an entry point with a
+flow and no label (test tenant, 2026-12-21), and moves this one itself at every publish."""
 LISTINGS = {
     ObjectKind.SKILL: "/skill",
     ObjectKind.MULTIMEDIA_PROFILE: "/multimedia-profile",
@@ -624,6 +627,7 @@ def _entry_point(
         "channelId": need[ObjectKind.CHANNEL],
         "channelAssetId": need[ObjectKind.ASSET],
         "flowId": need[ObjectKind.FLOW],
+        "flowTagId": FLOW_LABEL,
     }
     if kind is TaskKind.CONVERSATION:
         body["imiOrgType"] = DIGITAL_ORG_TYPE
