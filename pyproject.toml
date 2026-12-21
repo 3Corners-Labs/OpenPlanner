@@ -103,6 +103,9 @@ addopts = "--strict-markers --strict-config"
 markers = [
     # ADR 0058: the role × route sweeps, run in the merge queue and with the label ci:full.
     "matrix: authorisation matrix sweep (role × admin route); full lane only",
+    # ADR 0139: the API tests open the video gate (the chain of a test group has no worker and no
+    # check); a module that tests the gate itself sets this mark to keep the real one.
+    "video_gate: the test runs with the real bookability gate of ADR 0139",
 ]
 filterwarnings = [
     "error",
