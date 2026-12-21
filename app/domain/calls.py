@@ -44,6 +44,14 @@ app's prepare-to-join screen. A constant, not a setting: it is Webex's mechanism
 check tells us when Webex stops carrying it through."""
 
 
+def keeps_browser_params(location: str) -> bool:
+    """Return whether a redirect ``location`` still carries ``BROWSER_LINK_PARAMS`` (ADR 0075).
+
+    The group check and the trial booking (ADR 0139) both ask it of Webex's redirect.
+    """
+    return set(BROWSER_LINK_PARAMS) <= set(parse_qsl(urlsplit(location).query))
+
+
 class EventKind(StrEnum):
     """Everything that can happen to a booking's call, in order of a normal call."""
 

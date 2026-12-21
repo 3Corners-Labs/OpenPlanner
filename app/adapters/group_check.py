@@ -63,7 +63,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Protocol
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -84,11 +84,11 @@ from app.adapters.wxcc_config import GroupRouting, check_group, fetch_config, re
 from app.adapters.wxcc_conversation_check import SESSION_DEFAULT_DAYS, conversation_lines
 from app.domain.call_client import UsesCallPage, chosen_client, never_call_page
 from app.domain.calls import (
-    BROWSER_LINK_PARAMS,
     EventKind,
     MeetingRequest,
     RedirectClient,
     join_link,
+    keeps_browser_params,
     probe_task,
 )
 from app.domain.checks import CheckArea, CheckStatus, Finding
@@ -475,9 +475,7 @@ class PlatformChecker:
             name = type(error).__name__
             return [_browser_finding("webex.browser_link_unreachable", (("error", name),))]
         await self._record(url, response.status_code, "", started)
-        kept = set(BROWSER_LINK_PARAMS) <= set(
-            parse_qsl(urlsplit(response.headers.get("location", "")).query)
-        )
+        kept = keeps_browser_params(response.headers.get("location", ""))
         if 300 <= response.status_code < 400 and kept:
             return [_browser_finding("webex.browser_link_ok")]
         return [

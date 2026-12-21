@@ -2203,14 +2203,6 @@ _AUDIT = (
         _CHECK_HOST,
     ),
     _e(
-        "flow.checked",
-        _OPS,
-        "info",
-        "ok",
-        "The trial booking of the test group ran (ok: {ok}).",
-        "The worker ran the synthetic booking (ADR 0139).",
-    ),
-    _e(
         "booking.video_unavailable",
         _SYS,
         "outcome",

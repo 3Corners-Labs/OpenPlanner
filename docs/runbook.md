@@ -870,6 +870,14 @@ The worker runs the same check after every update and every `FLOW_CHECK_INTERVAL
 mailbox leaves them empty and nothing runs). Use a test group of a test organisation and an
 address in the test mailbox's domain only.
 
+What the test group must be: not a production contact-center group (a confirmed booking makes a
+real meeting and, for a contact-center group, a real dispatch), a group of a test organisation
+(the run counts in usage reports), without a bot challenge (Turnstile makes `book` fail with
+`http_4xx` and the alert stay open), and with a short confirm-by time (a booking whose mail never
+came stays pending until then). Run one at a time: the worker and the CLI share the test address
+and the mailbox, and one run clears the other's mail. A run you start by hand writes no event, so
+an open alert closes at the worker's next run, not at yours.
+
 ## Time zones and clock format
 
 Each group has an IANA time zone (default `Europe/Amsterdam`), chosen from a list in the

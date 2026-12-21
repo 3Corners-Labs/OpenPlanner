@@ -196,6 +196,8 @@ from app.cli_config import add_arguments as add_document_arguments
 from app.cli_config import render_schema as render_config_schema
 from app.cli_config import run as run_document
 from app.cli_config import write_private as _write_private
+from app.cli_flow_check import add_arguments as add_flow_check_arguments
+from app.cli_flow_check import run as run_flow_check
 from app.cli_webhooks import organisation_command
 from app.config import Settings, environment
 from app.domain.address_check import AddressWatch
@@ -239,7 +241,6 @@ from app.domain.update_service import UpdateService
 from app.domain.updates import OUTCOMES, REPORTED_STEPS, Version
 from app.domain.usage_backfill_service import UsageBackfill
 from app.domain.webex_connection import meeting_hosts
-from app.flow_check_wiring import run_flow_check
 from app.i18n import Translator, load_catalogues
 from app.keys import client_pseudonym_key, management_token_key
 from app.web import navigation
@@ -1860,19 +1861,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     tls_cmd = commands.add_parser("tls-check", help="the certificate of the public address")
     tls_cmd.add_argument("--host", help="probe another server instead (stored nowhere)")
     tls_cmd.add_argument("--port", type=int, help="its port (default 443)")
-    flow_cmd = commands.add_parser(
-        "flow-check",
-        help="book the test group as a participant and report which step failed (ADR 0139)",
-    )
-    flow_cmd.add_argument("--base-url", help="the environment's public address (default: setting)")
-    flow_cmd.add_argument("--group", help="the test group's slug (default: FLOW_CHECK_GROUP)")
-    flow_cmd.add_argument("--email", help="the test address (default: FLOW_CHECK_EMAIL)")
-    flow_cmd.add_argument("--mail-url", help="the test mailbox API (default: FLOW_CHECK_MAIL_URL)")
-    flow_cmd.add_argument(
-        "--expect-launch-app", action="store_true", help="the group joins by the browser (ADR 0075)"
-    )
-    flow_cmd.add_argument(
-        "--wait", type=int, default=90, help="seconds to wait for mail and meeting"
+    add_flow_check_arguments(
+        commands.add_parser(
+            "flow-check",
+            help="book the test group as a participant and report which step failed (ADR 0139)",
+        )
     )
     _closure_parser(commands)
     _config_parser(commands)
@@ -2035,7 +2028,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         sys.stdout.write(navigation.render_markdown(Translator(load_catalogues())))
         return 0
     if args.command == "flow-check":
-        return _flow_check(Settings(), args)
+        return run_flow_check(Settings(), args)
     if args.command == "wxcc-check":
         report, passed = asyncio.run(_wxcc_check(Settings()))
         sys.stdout.write(report)
@@ -2054,26 +2047,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1 if ": refused" in report or "no webhooks registered" in report else 0
     sys.stdout.write(asyncio.run(_seed_demo(Settings())))
     return 0
-
-
-def _flow_check(settings: Settings, args: argparse.Namespace) -> int:
-    """Run ``flow-check``: one line of codes, exit 0 when every step went well (ADR 0139)."""
-    report = asyncio.run(
-        run_flow_check(
-            settings,
-            base_url=args.base_url,
-            group=args.group,
-            address=args.email,
-            mail_url=args.mail_url,
-            expect_launch_app=args.expect_launch_app,
-            wait=timedelta(seconds=args.wait),
-        )
-    )
-    if report is None:
-        sys.stdout.write("flow-check: needs --group, --email and --mail-url (or their settings)\n")
-        return 2
-    sys.stdout.write(f"{report.line()}\n")
-    return 0 if report.ok else 1
 
 
 def _write(outcome: tuple[str, bool]) -> int:

@@ -666,11 +666,11 @@ def test_flow_check_prints_one_line_of_codes_and_fails_with_the_step(
     monkeypatch.setattr("app.cli.Settings", lambda: settings)
     from app.domain.flow_check import FlowReport, FlowStep
 
-    async def run(settings: object, **given: object) -> FlowReport:
-        assert given["group"] == "acme-test"
+    async def run(target: object) -> FlowReport:
+        assert target.group == "acme-test"  # type: ignore[attr-defined]
         return FlowReport((FlowStep.SLOT,), FlowStep.BOOK, "video_unavailable")
 
-    monkeypatch.setattr("app.cli.run_flow_check", run)
+    monkeypatch.setattr("app.cli_flow_check.run_flow", run)
 
     code = main(
         ["flow-check", "--group", "acme-test", "--email", "a@example.org", "--mail-url", "http://m"]

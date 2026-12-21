@@ -2,12 +2,12 @@
 
 A real environment proves it works by doing what a participant does: book a slot of a test
 group, confirm through the mailbox, see that a meeting and a join link exist, and cancel. This
-module holds what does not depend on HTTP: the steps and their codes, the report, the
-``Mailbox`` port of the environment's test mailbox and ``FlowWatch``, which the worker runs after
-an update and on an interval and which writes the result as a system event.
+module holds what does not depend on HTTP: the steps and their codes, the report, the target,
+the ``Mailbox`` port of the environment's test mailbox and ``FlowWatch``, which the worker runs
+after an update and on an interval and which writes the result as a system event.
 
-    FlowWatch.run ─► due (never, older than the interval, or another version)? ─► the run
-                  ─► system event ``flow.check``: success, or failure with the step's code
+    FlowWatch.check ─► due (never, older than the interval, or another version)? ─► the run
+                    ─► system event ``flow.check``: success, or failure with the step's code
 
 The run is an adapter (``app.adapters.flow_check``). Only a test group and test addresses are
 ever booked; a code names a step, never a person.
@@ -18,7 +18,6 @@ from dataclasses import dataclass
 from datetime import timedelta
 from enum import StrEnum
 from typing import Protocol
-from urllib.parse import parse_qs, urlparse
 
 from app.domain.audit import AuditFilter, Outcome, Source
 from app.domain.authorization import Scope
@@ -28,8 +27,8 @@ from app.domain.system_log import SystemLog
 FLOW_EVENT = "flow.check"
 """System event of one synthetic run: a success clears the alert, a failure raises it."""
 
-BROWSER_JOIN_PARAMS = ("launchApp", "true")
-"""The parameter a browser-direct join link must still carry after Webex's redirect (ADR 0075)."""
+DEFAULT_WAIT = timedelta(seconds=90)
+"""How long a run waits for the mail and for the meeting (the worker makes it within a minute)."""
 
 
 class FlowStep(StrEnum):
@@ -42,6 +41,30 @@ class FlowStep(StrEnum):
     MEETING = "meeting"
     LAUNCH_APP = "launch_app"
     CANCEL = "cancel"
+    RUN = "run"
+    """The run itself broke (an answer it could not read), not one of the steps."""
+
+
+@dataclass(frozen=True)
+class FlowTarget:
+    """What one run books and where.
+
+    Attributes:
+        base_url: The environment's public address.
+        group: The test group's slug.
+        address: The test address; its mail arrives in the mailbox at ``mail_url``.
+        mail_url: The test mailbox's API (Mailpit), never published.
+        expect_launch_app: Whether the group joins by the browser (ADR 0075): then the join
+            redirect must keep ``launchApp=true``.
+        wait: How long to wait for the mail and for the meeting.
+    """
+
+    base_url: str
+    group: str
+    address: str
+    mail_url: str
+    expect_launch_app: bool = False
+    wait: timedelta = DEFAULT_WAIT
 
 
 @dataclass(frozen=True)
@@ -52,7 +75,8 @@ class FlowReport:
         passed: The steps that went well, in order.
         failed: The step that went wrong, or ``None`` when all went well.
         code: Why it went wrong, a stable machine code (``no_slot``, ``video_unavailable``,
-            ``no_mail``, ``no_meeting``, ``http_500`` ...); empty on success.
+            ``no_mail``, ``no_meeting``, ``http_500``, ``crashed_valueerror`` ...); empty on
+            success.
         skipped: Steps left out on purpose (the join link opens only shortly before the start).
     """
 
@@ -79,22 +103,26 @@ class Mailbox(Protocol):
     """The test mailbox of an environment: where the confirmation of the test address arrives."""
 
     async def management_token(self, address: str) -> str | None:
-        """Return the token in the newest mail to ``address``, or ``None`` when none came."""
+        """Return the token in the newest mail to exactly ``address``, ``None`` if none came."""
         ...
 
     async def clear(self, address: str) -> None:
-        """Delete the mails to ``address``; the test mailbox keeps nothing of a run."""
+        """Delete the mails to exactly ``address``; the test mailbox keeps nothing of a run."""
         ...
 
 
-FlowRun = Callable[[], Awaitable[FlowReport]]
+FlowRun = Callable[[FlowTarget], Awaitable[FlowReport]]
 """One run against the environment; the worker is handed the adapter's."""
 
 
-def keeps_launch_app(location: str) -> bool:
-    """Return whether a redirect ``location`` still carries ``launchApp=true`` (ADR 0075)."""
-    name, value = BROWSER_JOIN_PARAMS
-    return value in parse_qs(urlparse(location).query).get(name, [])
+def encode_detail(version: str, report: FlowReport) -> str:
+    """Return the event's detail: the version that ran and the step that failed."""
+    return f"version:{version},step:{report.failed.value if report.failed else ''}"
+
+
+def ran_version(detail: str, version: str) -> bool:
+    """Return whether an event's ``detail`` (``encode_detail``) is of ``version``."""
+    return detail.startswith(f"version:{version},")
 
 
 class FlowWatch:
@@ -102,13 +130,15 @@ class FlowWatch:
 
     It is due when no run is on record, the last is older than the interval, or the last ran on
     another version: so a new image is tried at once (ADR 0116), a steady one once per interval.
+    A run that breaks is recorded as a failure, so it backs off like any other and never books
+    again at every poll.
 
     Args:
         uow: Reads the latest run.
         clock: Current time.
         system_log: Where the event goes.
         run: The run against the environment.
-        group: The test group's slug; empty switches the watch off.
+        target: The test group's target; ``None`` switches the watch off.
         interval: How old the last run may be.
         version: The running version.
     """
@@ -119,7 +149,7 @@ class FlowWatch:
         clock: Clock,
         system_log: SystemLog,
         run: FlowRun,
-        group: Callable[[], str],
+        target: Callable[[], FlowTarget | None],
         interval: Callable[[], timedelta],
         version: str,
     ) -> None:
@@ -128,22 +158,25 @@ class FlowWatch:
         self._clock = clock
         self._system_log = system_log
         self._run = run
-        self._group = group
+        self._target = target
         self._interval = interval
         self._version = version
 
     async def check(self) -> FlowReport | None:
         """Run the synthetic booking if due; return its report, ``None`` when it was not due."""
-        slug = self._group()
-        if not slug or not await self._due(slug):
+        target = self._target()
+        if target is None or not await self._due(target.group):
             return None
-        report = await self._run()
+        try:
+            report = await self._run(target)
+        except Exception as exc:  # the run's own bug or an answer it could not read
+            report = FlowReport(failed=FlowStep.RUN, code=f"crashed_{type(exc).__name__.lower()}")
         await self._system_log.record(
             FLOW_EVENT,
             Outcome.SUCCESS if report.ok else Outcome.FAILURE,
-            group_slug=slug,
+            group_slug=target.group,
             reason=report.code,
-            detail=f"version:{self._version},step:{report.failed.value if report.failed else ''}",
+            detail=encode_detail(self._version, report),
         )
         return report
 
@@ -159,6 +192,6 @@ class FlowWatch:
             return True
         last = events[0].event
         return (
-            f"version:{self._version}," not in last.detail
+            not ran_version(last.detail, self._version)
             or self._clock.now() - last.at >= self._interval()
         )

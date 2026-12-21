@@ -2,15 +2,13 @@
 
 from datetime import timedelta
 
-import pytest
-
 from app.domain.audit import Outcome
 from app.domain.flow_check import (
     FLOW_EVENT,
     FlowReport,
     FlowStep,
+    FlowTarget,
     FlowWatch,
-    keeps_launch_app,
 )
 from app.domain.system_log import SystemLog
 from tests.fakes.clock import FixedClock
@@ -32,33 +30,25 @@ def test_a_report_is_ok_while_no_step_failed() -> None:
     assert not FAILED.ok
 
 
-@pytest.mark.parametrize(
-    ("location", "kept"),
-    [
-        ("https://x.webex.com/meet/a?launchApp=true", True),
-        ("https://x.webex.com/meet/a?launchApp=false", False),
-        ("https://x.webex.com/meet/a", False),
-        ("/b/m/abc/call", False),
-    ],
-)
-def test_launch_app_must_survive_the_redirect(location: str, kept: bool) -> None:
-    assert keeps_launch_app(location) is kept
-
-
 class _Run:
     """A run that answers one report and counts how often it was asked."""
 
-    def __init__(self, report: FlowReport) -> None:
+    def __init__(self, report: FlowReport | Exception) -> None:
         self.report = report
         self.runs = 0
 
-    async def __call__(self) -> FlowReport:
+    async def __call__(self, target: FlowTarget) -> FlowReport:
         self.runs += 1
+        if isinstance(self.report, Exception):
+            raise self.report
         return self.report
 
 
+TARGET = FlowTarget("https://x.example", "test", "flowcheck@example.org", "http://mail:8025")
+
+
 def _watch(
-    run: _Run, *, group: str = "test", version: str = "1.0", clock: FixedClock | None = None
+    run: _Run, *, on: bool = True, version: str = "1.0", clock: FixedClock | None = None
 ) -> tuple[FlowWatch, InMemoryUnitOfWork, FixedClock]:
     state = State()
     state.groups[1] = make_group(slug="test")
@@ -69,7 +59,7 @@ def _watch(
         clock,
         SystemLog(uow, clock),
         run,
-        lambda: group,
+        lambda: TARGET if on else None,
         lambda: timedelta(hours=24),
         version,
     )
@@ -98,7 +88,7 @@ async def test_a_good_run_is_a_success_event_that_closes_the_alert() -> None:
 
 async def test_nothing_runs_without_a_test_group() -> None:
     run = _Run(OK)
-    watch, uow, _ = _watch(run, group="")
+    watch, uow, _ = _watch(run, on=False)
 
     assert await watch.check() is None
     assert run.runs == 0
@@ -126,10 +116,23 @@ async def test_a_new_version_is_tried_at_once() -> None:
         clock,
         SystemLog(uow, clock),
         run,
-        lambda: "test",
+        lambda: TARGET,
         lambda: timedelta(hours=24),
         "1.1",
     )
 
     assert await newer.check() is not None
     assert run.runs == 2
+
+
+async def test_a_run_that_breaks_is_a_failure_event_and_backs_off() -> None:
+    run = _Run(ValueError("unreadable answer"))
+    watch, uow, _ = _watch(run)
+
+    report = await watch.check()
+    assert await watch.check() is None  # no booking again at the next poll
+
+    assert (report.failed, report.code) == (FlowStep.RUN, "crashed_valueerror")  # type: ignore[union-attr]
+    [event] = [e for e in uow.state.audit if e.action == FLOW_EVENT]
+    assert (event.outcome, event.reason) == (Outcome.FAILURE, "crashed_valueerror")
+    assert run.runs == 1
