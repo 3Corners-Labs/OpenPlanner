@@ -10,6 +10,8 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 
+from tests.support.database import upgrade
+
 
 def _tables(path: Path) -> set[str]:
     with closing(sqlite3.connect(path)) as database:
@@ -26,11 +28,11 @@ def _columns(path: Path) -> list[str]:
 def test_upgrading_adds_one_empty_table_and_downgrading_removes_it(
     alembic_config: Config, tmp_path: Path
 ) -> None:
-    command.upgrade(alembic_config, "0118")
+    upgrade(alembic_config, "0118")
     path = tmp_path / "migrate.db"
     before = _tables(path)
 
-    command.upgrade(alembic_config, "0119")
+    upgrade(alembic_config, "0119")
 
     assert _tables(path) - before == {"webhook_secret_sightings"}
     assert _columns(path) == ["platform", "fingerprint", "first_seen"]

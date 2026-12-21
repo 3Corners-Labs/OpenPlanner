@@ -13,13 +13,14 @@ from alembic.config import Config
 from sqlalchemy import create_engine, inspect
 
 from app.adapters.db.models import ContactCenterObjectRow, ContactCenterProvisioningRow
+from tests.support.database import upgrade
 
 TABLES = {"contact_center_provisioning", "contact_center_objects"}
 
 
 @pytest.fixture
 def before(alembic_config: Config, tmp_path: Path) -> Path:
-    command.upgrade(alembic_config, "0123")
+    upgrade(alembic_config, "0123")
     return tmp_path / "migrate.db"
 
 
@@ -36,7 +37,7 @@ def test_upgrade_adds_only_the_two_tables_and_downgrade_removes_only_them(
 ) -> None:
     old = _tables(before)
 
-    command.upgrade(alembic_config, "0124")
+    upgrade(alembic_config, "0124")
     up = _tables(before)
     command.downgrade(alembic_config, "0123")
 
@@ -48,7 +49,7 @@ def test_upgrade_adds_only_the_two_tables_and_downgrade_removes_only_them(
 def test_the_tables_have_the_models_columns_and_a_unique_prefix(
     alembic_config: Config, before: Path
 ) -> None:
-    command.upgrade(alembic_config, "0124")
+    upgrade(alembic_config, "0124")
     engine = create_engine(f"sqlite:///{before}")
     found = inspect(engine)
     prefix = {c["name"] for c in found.get_columns("contact_center_provisioning")}

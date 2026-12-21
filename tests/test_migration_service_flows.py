@@ -21,6 +21,7 @@ from app.domain.authorization import Scope
 from app.domain.default_flows import default_flow_set
 from app.domain.scheduling import DispatchKind as GroupDispatchKind
 from app.domain.service_flows import DispatchKind, IntakeMode, legacy_revision
+from tests.support.database import upgrade
 
 EVERYTHING = Scope(everything=True)
 LONG_NAME = "Een heel lange naam van een groep " * 3
@@ -61,7 +62,7 @@ NEW_TABLES = {
 @pytest.fixture
 def old_database(alembic_config: Config, tmp_path: Path) -> Path:
     """Return a database at 0108 holding the groups above and one booking."""
-    command.upgrade(alembic_config, "0108")
+    upgrade(alembic_config, "0108")
     path = tmp_path / "migrate.db"
     with closing(sqlite3.connect(path)) as database:
         database.execute("INSERT INTO organisations (id, name, slug) VALUES (1, 'Acme', 'acme')")
@@ -94,7 +95,7 @@ def old_database(alembic_config: Config, tmp_path: Path) -> Path:
 @pytest.fixture
 def upgraded(alembic_config: Config, old_database: Path) -> Path:
     """Return the database of ``old_database`` upgraded to head (outside any event loop)."""
-    command.upgrade(alembic_config, "head")
+    upgrade(alembic_config, "head")
     return old_database
 
 
@@ -119,7 +120,7 @@ def flows(path: Path) -> dict[object, list[tuple[object, ...]]]:
 def test_every_group_gets_a_legacy_pool_and_its_default_flows(
     alembic_config: Config, old_database: Path
 ) -> None:
-    command.upgrade(alembic_config, "head")
+    upgrade(alembic_config, "head")
 
     appointment = ("appointment", "active", 1, 0)
     direct = ("direct", "active", 0, 1)
@@ -143,7 +144,7 @@ def test_every_group_gets_a_legacy_pool_and_its_default_flows(
 def test_the_revision_is_built_from_the_groups_present_settings(
     alembic_config: Config, old_database: Path
 ) -> None:
-    command.upgrade(alembic_config, "head")
+    upgrade(alembic_config, "head")
 
     found = rows(
         old_database,
@@ -165,7 +166,7 @@ def test_the_revision_is_built_from_the_groups_present_settings(
 def test_a_long_group_name_is_cut_to_what_a_label_may_hold(
     alembic_config: Config, old_database: Path
 ) -> None:
-    command.upgrade(alembic_config, "head")
+    upgrade(alembic_config, "head")
 
     (name,) = rows(old_database, "SELECT name FROM capacity_pools WHERE group_id = 6")[0]
     (labels,) = rows(
@@ -181,7 +182,7 @@ def test_a_long_group_name_is_cut_to_what_a_label_may_hold(
 
 
 def test_existing_bookings_keep_no_flow(alembic_config: Config, old_database: Path) -> None:
-    command.upgrade(alembic_config, "head")
+    upgrade(alembic_config, "head")
 
     assert rows(old_database, "SELECT id, flow_id, flow_revision FROM bookings") == [
         (1, None, None)
@@ -191,7 +192,7 @@ def test_existing_bookings_keep_no_flow(alembic_config: Config, old_database: Pa
 def test_downgrade_removes_everything_and_upgrading_again_gives_the_same(
     alembic_config: Config, old_database: Path
 ) -> None:
-    command.upgrade(alembic_config, "head")
+    upgrade(alembic_config, "head")
     first = flows(old_database)
 
     command.downgrade(alembic_config, "0108")
@@ -201,7 +202,7 @@ def test_downgrade_removes_everything_and_upgrading_again_gives_the_same(
     assert columns.isdisjoint({"flow_id", "flow_revision"})
     assert rows(old_database, "SELECT count(*) FROM bookings") == [(1,)]
 
-    command.upgrade(alembic_config, "head")
+    upgrade(alembic_config, "head")
     assert flows(old_database) == first
 
 

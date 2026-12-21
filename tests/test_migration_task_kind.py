@@ -13,6 +13,8 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
+from tests.support.database import upgrade
+
 ROUTING = (
     "INSERT INTO group_contact_center (group_id, kind, routing_value, attributes)"
     " VALUES (1, 'webex_cc', 'team', '{}')"
@@ -22,7 +24,7 @@ ROUTING = (
 @pytest.fixture
 def old_database(alembic_config: Config, tmp_path: Path) -> Path:
     """Return a database at 0115 with a group that has a routing."""
-    command.upgrade(alembic_config, "0115")
+    upgrade(alembic_config, "0115")
     path = tmp_path / "migrate.db"
     with closing(sqlite3.connect(path)) as database:
         database.execute(
@@ -47,7 +49,7 @@ def _columns(path: Path, table: str) -> list[str]:
 def test_an_existing_routing_is_a_form_and_nothing_else_changes(
     alembic_config: Config, old_database: Path
 ) -> None:
-    command.upgrade(alembic_config, "0116")
+    upgrade(alembic_config, "0116")
 
     with closing(sqlite3.connect(old_database)) as database:
         assert database.execute(
@@ -61,7 +63,7 @@ def test_an_existing_routing_is_a_form_and_nothing_else_changes(
 def test_downgrade_refuses_while_a_conversation_routing_exists(
     alembic_config: Config, old_database: Path
 ) -> None:
-    command.upgrade(alembic_config, "0116")
+    upgrade(alembic_config, "0116")
     with closing(sqlite3.connect(old_database)) as database:
         database.execute("UPDATE group_contact_center SET task_kind = 'conversation'")
         database.commit()

@@ -14,6 +14,8 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
+from tests.support.database import upgrade
+
 START = "2026-01-05 08:00:00.000000"
 END = "2026-01-05 08:30:00.000000"
 UNTIL = "2026-01-05 08:35:00.000000"
@@ -23,7 +25,7 @@ SLOT = "INSERT INTO slots (group_id, start, end, capacity_snapshot, kind) VALUES
 @pytest.fixture
 def old_database(alembic_config: Config, tmp_path: Path) -> Path:
     """Return a database at 0110 with a group, a legacy slot, a direct slot and a counted pool."""
-    command.upgrade(alembic_config, "0110")
+    upgrade(alembic_config, "0110")
     path = tmp_path / "migrate.db"
     with closing(sqlite3.connect(path)) as database:
         database.execute(
@@ -63,7 +65,7 @@ def index_sql(path: Path, name: str) -> str | None:
 def test_upgrade_adds_columns_tables_and_indexes_and_leaves_every_row_legacy(
     alembic_config: Config, old_database: Path
 ) -> None:
-    command.upgrade(alembic_config, "head")
+    upgrade(alembic_config, "head")
 
     assert "timezone" in columns(old_database, "capacity_pools")
     assert {"capacity_pool_id", "occupied_until"} <= set(columns(old_database, "slots"))
@@ -104,7 +106,7 @@ def test_upgrade_adds_columns_tables_and_indexes_and_leaves_every_row_legacy(
 def test_the_previous_image_still_writes_and_is_held_by_the_same_rules(
     alembic_config: Config, old_database: Path
 ) -> None:
-    command.upgrade(alembic_config, "head")
+    upgrade(alembic_config, "head")
     with closing(sqlite3.connect(old_database)) as database:
         database.execute(SLOT, ("2026-01-05 09:00:00.000000", END, "scheduled"))  # only old columns
         with pytest.raises(sqlite3.IntegrityError):
@@ -115,7 +117,7 @@ def test_the_previous_image_still_writes_and_is_held_by_the_same_rules(
 def test_a_pool_slot_lives_beside_a_legacy_slot_with_a_key_of_its_own(
     alembic_config: Config, old_database: Path
 ) -> None:
-    command.upgrade(alembic_config, "head")
+    upgrade(alembic_config, "head")
     pooled = (
         "INSERT INTO slots (group_id, start, end, capacity_snapshot, kind, capacity_pool_id,"
         " occupied_until) VALUES (1, ?, ?, 2, 'scheduled', 1, ?)"
@@ -130,7 +132,7 @@ def test_a_pool_slot_lives_beside_a_legacy_slot_with_a_key_of_its_own(
 def test_staffing_goes_with_its_pool_and_keeps_the_checks_of_a_service(
     alembic_config: Config, old_database: Path
 ) -> None:
-    command.upgrade(alembic_config, "head")
+    upgrade(alembic_config, "head")
     rule = (
         "INSERT INTO pool_staffing_rules (pool_id, weekday, opens, closes, units)"
         " VALUES (1, ?, ?, ?, ?)"
@@ -168,7 +170,7 @@ def test_staffing_goes_with_its_pool_and_keeps_the_checks_of_a_service(
 def test_downgrade_restores_the_old_schema_and_upgrading_again_works(
     alembic_config: Config, old_database: Path
 ) -> None:
-    command.upgrade(alembic_config, "head")
+    upgrade(alembic_config, "head")
     command.downgrade(alembic_config, "0110")
 
     assert "timezone" not in columns(old_database, "capacity_pools")
@@ -183,7 +185,7 @@ def test_downgrade_restores_the_old_schema_and_upgrading_again_works(
     with closing(sqlite3.connect(old_database)) as database:
         assert database.execute("SELECT COUNT(*) FROM slots").fetchone() == (2,)
 
-    command.upgrade(alembic_config, "head")
+    upgrade(alembic_config, "head")
 
     assert "capacity_pool_id" in columns(old_database, "slots")
 
@@ -191,7 +193,7 @@ def test_downgrade_restores_the_old_schema_and_upgrading_again_works(
 def test_downgrade_refuses_while_a_slot_carries_a_pool(
     alembic_config: Config, old_database: Path
 ) -> None:
-    command.upgrade(alembic_config, "head")
+    upgrade(alembic_config, "head")
     with closing(sqlite3.connect(old_database)) as database:
         database.execute(
             "INSERT INTO slots (group_id, start, end, capacity_snapshot, capacity_pool_id,"

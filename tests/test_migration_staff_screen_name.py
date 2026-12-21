@@ -13,6 +13,8 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
+from tests.support.database import upgrade
+
 STAFF = (
     "INSERT INTO staff (id, subject, display_name, roles, first_seen_at, last_login_at,"
     " last_seen_at, status) VALUES (1, 'sub-1', 'Sanne de Vries', 'org_admin',"
@@ -23,7 +25,7 @@ STAFF = (
 @pytest.fixture
 def old_database(alembic_config: Config, tmp_path: Path) -> Path:
     """Return a database at 0117 with one staff record."""
-    command.upgrade(alembic_config, "0117")
+    upgrade(alembic_config, "0117")
     path = tmp_path / "migrate.db"
     with closing(sqlite3.connect(path)) as database:
         database.execute(STAFF)
@@ -39,7 +41,7 @@ def _columns(path: Path) -> list[str]:
 def test_an_existing_staff_record_has_no_screen_name_and_nothing_else_changes(
     alembic_config: Config, old_database: Path
 ) -> None:
-    command.upgrade(alembic_config, "0118")
+    upgrade(alembic_config, "0118")
 
     with closing(sqlite3.connect(old_database)) as database:
         assert database.execute(
@@ -51,7 +53,7 @@ def test_an_existing_staff_record_has_no_screen_name_and_nothing_else_changes(
 def test_the_downgrade_drops_the_column_and_keeps_the_rest(
     alembic_config: Config, old_database: Path
 ) -> None:
-    command.upgrade(alembic_config, "0118")
+    upgrade(alembic_config, "0118")
     with closing(sqlite3.connect(old_database)) as database:
         database.execute("UPDATE staff SET screen_name = 'Sanne'")
         database.commit()
@@ -63,5 +65,5 @@ def test_the_downgrade_drops_the_column_and_keeps_the_rest(
         assert database.execute("SELECT subject, display_name FROM staff").fetchall() == [
             ("sub-1", "Sanne de Vries")
         ]
-    command.upgrade(alembic_config, "0118")  # and up again
+    upgrade(alembic_config, "0118")  # and up again
     assert "screen_name" in _columns(old_database)

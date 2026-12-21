@@ -13,6 +13,8 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
+from tests.support.database import upgrade
+
 SKILL = (
     "INSERT INTO skills (organisation_id, code, labels, contact_center_code) VALUES (?, ?, ?, ?)"
 )
@@ -28,7 +30,7 @@ def test_the_code_is_added_unique_per_organisation_and_dropped_again(
     alembic_config: Config, tmp_path: Path
 ) -> None:
     path = tmp_path / "migrate.db"
-    command.upgrade(alembic_config, "0111")
+    upgrade(alembic_config, "0111")
     with closing(sqlite3.connect(path)) as database:
         for organisation in (1, 2):
             database.execute(
@@ -40,7 +42,7 @@ def test_the_code_is_added_unique_per_organisation_and_dropped_again(
         )
         database.commit()
 
-    command.upgrade(alembic_config, "0112")
+    upgrade(alembic_config, "0112")
 
     with closing(sqlite3.connect(path)) as database:
         assert database.execute("SELECT contact_center_code FROM skills").fetchall() == [(None,)]

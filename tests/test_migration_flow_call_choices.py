@@ -12,13 +12,15 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
+from tests.support.database import upgrade
+
 COLUMNS = ("join_client", "embedded_call_webex_option", "task_kind")
 
 
 @pytest.fixture
 def old_database(alembic_config: Config, tmp_path: Path) -> Path:
     """Return a database at 0129 with one service and one stored revision of its flow."""
-    command.upgrade(alembic_config, "0129")
+    upgrade(alembic_config, "0129")
     path = tmp_path / "migrate.db"
     with closing(sqlite3.connect(path)) as database:
         database.execute(
@@ -50,7 +52,7 @@ def _columns(path: Path) -> list[str]:
 def test_a_stored_revision_acts_as_its_service_after_the_upgrade(
     alembic_config: Config, old_database: Path
 ) -> None:
-    command.upgrade(alembic_config, "0131")
+    upgrade(alembic_config, "0131")
 
     assert set(COLUMNS) <= set(_columns(old_database))
     with closing(sqlite3.connect(old_database)) as database:
@@ -62,7 +64,7 @@ def test_a_stored_revision_acts_as_its_service_after_the_upgrade(
 def test_the_checks_accept_only_the_values_of_the_service(
     alembic_config: Config, old_database: Path
 ) -> None:
-    command.upgrade(alembic_config, "0131")
+    upgrade(alembic_config, "0131")
 
     with closing(sqlite3.connect(old_database)) as database:
         database.execute(
@@ -77,7 +79,7 @@ def test_the_checks_accept_only_the_values_of_the_service(
 def test_the_downgrade_drops_the_columns_and_goes_up_again(
     alembic_config: Config, old_database: Path
 ) -> None:
-    command.upgrade(alembic_config, "0131")
+    upgrade(alembic_config, "0131")
     with closing(sqlite3.connect(old_database)) as database:
         database.execute("UPDATE flow_revisions SET join_client = 'embedded'")
         database.commit()
@@ -87,5 +89,5 @@ def test_the_downgrade_drops_the_columns_and_goes_up_again(
     assert not set(COLUMNS) & set(_columns(old_database))
     with closing(sqlite3.connect(old_database)) as database:
         assert database.execute("SELECT COUNT(*) FROM flow_revisions").fetchone() == (1,)
-    command.upgrade(alembic_config, "0131")
+    upgrade(alembic_config, "0131")
     assert set(COLUMNS) <= set(_columns(old_database))
