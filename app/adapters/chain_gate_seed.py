@@ -7,8 +7,9 @@ outside production only. It makes an organisation of its own with three groups:
     keten-mislukt       a host and a fresh check that failed: the page offers no times
     keten-werkt         a host, a fresh check that passed and a provider: bookable
 
-The working chain needs a provider, and the one-container end-to-end stack has none. The provider is the organisation's own stored Webex connection (dummy values, never
-used: no job runs), so no other team of that stack gets one and the journey spec still sees
+The working chain needs a provider, and the one-container end-to-end stack has none.
+The provider is the organisation's own stored Webex connection (dummy values, never used: no
+job runs), so no other team of that stack gets one and the journey spec still sees
 "no Webex". The gate does not read the worker (ADR 0139 point 7), so none is seeded.
 """
 
