@@ -943,10 +943,9 @@ def test_a_language_is_switched_off_in_one_apply_and_removed_in_the_next() -> No
     ]
     assert first.ok
     assert removed.ok
-    assert [(c.kind, c.action) for c in removed.changes][0] == (
-        "platform_language",
-        ChangeAction.DELETE,
-    )
+    assert [(c.kind, c.action) for c in removed.changes] == [
+        ("platform_language", ChangeAction.DELETE)
+    ]
 
 
 def test_the_installation_the_rules_run_in_decides_which_texts_it_knows() -> None:
