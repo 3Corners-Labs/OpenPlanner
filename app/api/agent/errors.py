@@ -110,6 +110,8 @@ def register_errors(app: FastAPI) -> None:
             raise TypeError("expected a DomainError")
         if exc.code is ErrorCode.NOT_PERMITTED:
             return answer("insufficient_scope")
+        if exc.code is ErrorCode.TENANT_BOUNDARY:  # ADR 0138: never say the object exists
+            return problem("not_found", 404)
         return problem(exc.code.value, _DOMAIN_STATUS.get(exc.code, 422))
 
     async def invalid_input(request: Request, exc: Exception) -> Response:

@@ -199,6 +199,9 @@ class ErrorCode(StrEnum):
     """ADR 0121 step 3a: more than one active flow is the default of the entry path."""
     CHANGE_REQUEST_NOT_FOUND = "change_request_not_found"
     """ADR 0023 step 2: no such request of this client, or nothing open to confirm."""
+    TENANT_BOUNDARY = "tenant_boundary"
+    """ADR 0138 point 6: a row of an organisation outside the request's or job's tenant context
+    would have been read or written; the second lock refused it (a missed filter)."""
     PLAN_CHANGE_SAME = "plan_change_same"
     """ADR 0146 point 15: the plan and term asked for are the tenant's own."""
     PLAN_CHANGE_DOES_NOT_FIT = "plan_change_does_not_fit"

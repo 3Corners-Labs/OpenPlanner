@@ -4261,6 +4261,9 @@ msgstr "Te veel verzoeken"
 msgid "audit.event.request_rejected"
 msgstr "Verzoek geweigerd"
 
+msgid "log.event.tenancy.boundary"
+msgstr "Grens tussen organisaties bewaakt"
+
 msgid "audit.event.token_rejected"
 msgstr "Onbekende sleutel of link"
 

@@ -4261,6 +4261,9 @@ msgstr "Too many requests"
 msgid "audit.event.request_rejected"
 msgstr "Request refused"
 
+msgid "log.event.tenancy.boundary"
+msgstr "Organisation boundary enforced"
+
 msgid "audit.event.token_rejected"
 msgstr "Unknown token or link"
 

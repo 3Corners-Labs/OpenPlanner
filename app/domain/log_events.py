@@ -2640,6 +2640,16 @@ _AUDIT = (
         "Renew or replace the certificate (*Certificate* in the portal, or the host's own proxy).",
     ),
     _e(
+        "tenancy.boundary",
+        _SEC,
+        "warning outcome",
+        "table context operation",
+        "The second lock refused a row of another organisation in {table} ({operation}).",
+        "A query read or wrote a row outside the organisations of the request or job: a filter "
+        "is missing in the code (ADR 0138 point 6). The row was not returned or written.",
+        "Report it as a security bug with the trace id; the request answered as not found.",
+    ),
+    _e(
         "token.rejected",
         _SEC,
         "outcome",

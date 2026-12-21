@@ -16,6 +16,7 @@ from collections.abc import Callable, Mapping
 import structlog
 
 from app.domain.ports import UnitOfWork
+from app.domain.tenant_context import platform_work
 
 log = structlog.get_logger()
 
@@ -89,22 +90,27 @@ class CachedTextOverrides:
             return
         seen = self._invalidations
         try:
-            async with self._uow.read() as tx:
-                texts = await tx.get_all_organisation_texts()
-                group_terms = await tx.get_all_group_terms()
-                global_texts, languages = self._global, self._languages
-                try:  # the newest tables (migrations 0128, 0129): each keeps its own last copy
-                    global_texts = await tx.get_global_texts()  # when its read fails, and a
-                except Exception as exc:  # failure never stops the other texts (e.g. not migrated)
-                    log.warning("i18n.global_texts_refresh_failed", error=type(exc).__name__)
-                try:
-                    languages = {
-                        language.code: language.autonym
-                        for language in await tx.get_languages()
-                        if language.enabled
-                    }
-                except Exception as exc:
-                    log.warning("i18n.languages_refresh_failed", error=type(exc).__name__)
+            # Platform work (ADR 0138 point 6): one copy for the process, every organisation's
+            # texts in it; a page reads only its own organisation's from the copy.
+            with platform_work():
+                async with self._uow.read() as tx:
+                    texts = await tx.get_all_organisation_texts()
+                    group_terms = await tx.get_all_group_terms()
+                    global_texts, languages = self._global, self._languages
+                    try:  # the newest tables (migrations 0128, 0129): each keeps its own last copy
+                        global_texts = await tx.get_global_texts()  # when its read fails, and a
+                    except (
+                        Exception
+                    ) as exc:  # failure never stops the other texts (e.g. not migrated)
+                        log.warning("i18n.global_texts_refresh_failed", error=type(exc).__name__)
+                    try:
+                        languages = {
+                            language.code: language.autonym
+                            for language in await tx.get_languages()
+                            if language.enabled
+                        }
+                    except Exception as exc:
+                        log.warning("i18n.languages_refresh_failed", error=type(exc).__name__)
             # Each table is replaced whole or kept, and only when no save announced itself while
             # the tables were read: those rows may be older than the save, and a newer read must
             # not be replaced.

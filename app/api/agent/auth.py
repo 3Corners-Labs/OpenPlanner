@@ -22,6 +22,7 @@ from app.domain.api_clients import ApiAuthError, ApiCaller
 from app.domain.authorization import API_SCOPES, ApiScope
 from app.domain.scheduling import GroupSummary
 from app.domain.security_log import TOKEN_REJECTED, UNKNOWN_TOKEN
+from app.domain.tenant_context import TenantContext, narrow_tenant
 from app.web.caller import caller_of, client_address
 from app.web.security_events import report
 
@@ -149,6 +150,9 @@ class RequireScope:
             scope=self.scope.value if self.scope else "",
             allowed=True,
         )
+        # ADR 0138 point 6: from here the second lock admits the client's one organisation, as
+        # ``RequirePermission`` narrows an admin's request after an allowed decision.
+        narrow_tenant(TenantContext.for_client(caller.client), caller.client.client_id)
         return AgentContext(caller, group)
 
 
