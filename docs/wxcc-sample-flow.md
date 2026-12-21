@@ -69,7 +69,9 @@ named `openplanner_<group>`; rename it on import if that name is taken.
 
 *Apply* on the organisation's page *Inrichting* (ADR 0132 step 3) imports and publishes this same
 layout as OpenPlanner's flow, with a branch per group and, for a conversation, without the probe
-and the Screen Pop. The steps below are for importing by hand.
+and the Screen Pop. It sends the layout in the Flow API's own format, which is not the format of
+the file below: the API refuses the file, and Flow Designer shows an API document as an empty
+canvas. The steps below are for importing by hand.
 
 1. Control Hub → **Contact Center** → **Customer experience** → **Flows** → **Import**, and
    choose the generated file.

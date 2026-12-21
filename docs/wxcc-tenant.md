@@ -361,16 +361,17 @@ policy (5000 characters, no attachments). They are constants in
   partial update with `teamIds`, `skillProfileId`, `multimediaProfileId`; emptying a profile
   with `null`), and a skills-based queue (`routingType` `SKILLS_BASED` with `queueRoutingType`
   `TEAM_BASED`, as in the reference's example).
-- *Apply*'s flows (ADR 0132 step 3): whether the API's `v2/flows:import` takes the document
-  `wxcc_sample_flow` writes (Flow Designer's own export format), whether `flows/{id}:publish`
-  publishes it as is, whether the flows listing answers under `/flows` or `/v2/flows` and pages
-  with `page` and `pageSize` (the executor sends `size`; a listing that never ends leaves the
-  flows unknown, so *Apply* makes nothing rather than a double), and the
-  words of a custom messaging Queue Contact and of `associatedChannels` (`CUSTOM_MESSAGING`,
-  `customMessaging`, copied from the work item's). An entry point is made with its asset,
-  channel, flow and the service level, without `maximumActiveContacts`, which the tenant
-  refused on a work item queue; a custom messaging entry point gets `imiOrgType`. None of these
-  bodies has been sent to a tenant: a refusal shows the platform's reason on the page.
+- *Apply*'s flows (ADR 0132 step 3). Seen on a test tenant on 2026-12-21: `v2/flows:import`
+  refuses Flow Designer's own export format with 400 ("The provided request body is not
+  readable", a plain sentence in `errors`), so *Apply* sends the same layout as a Flow API
+  document (`as_api_document`: `nodes`, `edges`, `eventFlows`), which `v2/flows:validate` (a dry
+  run) found valid; an asset was made as sent, and the flows listing answers under `/flows`. Not
+  yet seen: the import and `flows/{id}:publish` themselves, the entry point, and the words of a
+  custom messaging Queue Contact and of `associatedChannels` (`CUSTOM_MESSAGING`,
+  `customMessaging`; the latter is the reference's own example). An entry point is made with its
+  asset, channel, flow and the service level, without `maximumActiveContacts`, which the tenant
+  refused on a work item queue; a custom messaging entry point gets `imiOrgType`. A refusal shows
+  the platform's reason on the page.
 - Whether an exported flow imports unchanged through the API, and which version label
   (`flowTagId`) an entry point made through the API gets: the executor sets the flow and
   leaves the label.

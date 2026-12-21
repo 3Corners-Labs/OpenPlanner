@@ -370,7 +370,7 @@ def test_openplanners_flow_has_a_branch_per_group_of_its_kind_to_its_queue() -> 
     assert flow.name == "DEMO_openplanner_flow"
     # A group without an address yet keeps its branch, so its address later changes nothing.
     document = payload(flow, {need: f"id-{need[1]}" for need in flow.needs}, VALUES)
-    activities = {a["name"]: a["properties"] for a in document["process"]["activities"].values()}
+    activities = {node["name"]: node["properties"] for node in document["nodes"]}
     assert activities["CaseGroup"]["menuLinks_input"] == ["balie", "loket-1"]
     assert [activities[f"Queue_{i}"]["destination"] for i in range(2)] == [
         "id-DEMO_openplanner_balie",
@@ -378,13 +378,12 @@ def test_openplanners_flow_has_a_branch_per_group_of_its_kind_to_its_queue() -> 
     ]
     # A value without a branch (a group added since) ends the flow, in no other group's queue.
     assert "QueueDefault" not in activities
-    names = {key: a["name"] for key, a in document["process"]["activities"].items()}
     (default,) = [
-        link
-        for link in document["process"]["links"]
-        if names[link["sourceActivityId"]] == "CaseGroup" and link.get("conditionExpr") == "default"
+        edge["to"]
+        for edge in document["edges"]
+        if (edge["from"], edge["condition"]) == ("CaseGroup", "default")
     ]
-    assert names[default["targetActivityId"]] == "EndFlow"
+    assert default == "EndFlow"
     assert flow.groups == ("balie", "loket")
     assert (ObjectKind.QUEUE, "DEMO_openplanner_balie") in flow.needs
     assert (ObjectKind.CHANNEL, "DEMO-openplanner-video") in flow.needs

@@ -175,12 +175,12 @@ async def test_apply_makes_the_whole_chain_with_its_references() -> None:
     ]
     assert chat_doc["associatedChannels"][0]["channelType"] == "customMessaging"
     queued = [
-        activity["properties"]
-        for activity in form_doc["process"]["activities"].values()
-        if activity["properties"].get("activityName") == "queue-contact"
+        node["properties"]
+        for node in form_doc["nodes"]
+        if node["properties"].get("activityName") == "queue-contact"
     ]
     assert {q["destination"] for q in queued} == {balie["id"]}
-    chat_activities = {a["name"] for a in chat_doc["process"]["activities"].values()}
+    chat_activities = {node["name"] for node in chat_doc["nodes"]}
     assert "ScreenPopMeeting" not in chat_activities
     workitem = only(made, "entry-point", name="DEMO_openplanner_workitem")
     assert (workitem["channelAssetId"], workitem["channelId"], workitem["flowId"]) == (

@@ -177,6 +177,9 @@ class FakeTenant:
             listed = [{"id": i, "name": d.get("name")} for i, d in self.flows.items()]
             return httpx.Response(200, json=listed if first else [])
         if ident is None and verb == "import":
+            if "nodes" not in body:  # Flow Designer's own file, as a tenant answered it
+                reason = "The provided request body is not readable"
+                return httpx.Response(400, json={"status": 400, "errors": [reason]})
             new = uuid.uuid4().hex[:24]
             self.flows[new] = body
             return httpx.Response(201, json={"flow": {"id": new, "name": body.get("name")}})

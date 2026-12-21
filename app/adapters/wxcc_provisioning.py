@@ -64,7 +64,7 @@ from app.adapters.wxcc_config import (
     organisation_id,
     read_either_version,
 )
-from app.adapters.wxcc_sample_flow import Route, sample_flow
+from app.adapters.wxcc_sample_flow import Route, as_api_document, sample_flow
 from app.domain.call_chat import INBOUND_TEXT_CAP
 from app.domain.contact_center import TaskKind
 from app.domain.contact_center_provisioning import (
@@ -600,7 +600,9 @@ def _flow(item: Wanted, ids: Mapping[tuple[ObjectKind, str], str]) -> dict[str, 
     routes = [Route(*route.split("\n", 1)) for route in item.spec_values(ROUTE)]
     queues = {name: ids[(kind, name)] for kind, name in item.needs if kind is ObjectKind.QUEUE}
     channels = [(ids[(ObjectKind.CHANNEL, name)], name) for name in item.spec_values(VIA)]
-    return sample_flow(item.name, routes, None, queues, channels, _task_kind(item), item.detail)
+    return as_api_document(
+        sample_flow(item.name, routes, None, queues, channels, _task_kind(item), item.detail)
+    )
 
 
 def _task_kind(item: Wanted) -> TaskKind:
