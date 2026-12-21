@@ -80,7 +80,10 @@ why, because:
 
 7. A group with video is *bookable* only while its chain readiness holds: the latest group
    check did not fail and is not older than `chain_check_max_age_hours`. A group never checked
-   is checked first (by the worker), not refused for it.
+   is checked first (by the worker), not refused for it. The worker's own findings (a heartbeat
+   that is gone, failed jobs) are part of the readiness of point 5 but do not close the group:
+   a worker that stands still for a while, after an update say, delays the meeting and the retry
+   of point 10 makes it; the product owner chose this on 2026-12-21.
 8. When it does not hold, the public page offers no times and says so in the participant's
    language; the booking route and the widget API answer `409` with a stable code (ADR 0121
    step 8's refusal of a booking row stands). A group without video is never affected.

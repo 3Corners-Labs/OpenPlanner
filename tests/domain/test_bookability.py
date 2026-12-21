@@ -49,6 +49,20 @@ def test_a_group_never_checked_is_not_refused_for_it(policy: VideoPolicy) -> Non
     assert _decide(_readiness(Verdict.UNVERIFIED, age=None), policy) == OPEN
 
 
+@pytest.mark.parametrize("code", ["worker.stale", "worker.never_seen", "worker.failed_jobs"])
+def test_a_worker_that_stands_still_does_not_close_the_group(code: str) -> None:
+    down = Reason(code, CheckArea.WORKER, CheckStatus.FAIL)
+
+    assert _decide(_readiness(Verdict.NOT_READY, down)) == OPEN
+    assert _decide(_readiness(Verdict.NOT_READY, down, age=None)) == OPEN
+
+
+def test_a_failed_link_still_closes_the_group_next_to_a_worker_failure() -> None:
+    down = Reason("worker.stale", CheckArea.WORKER, CheckStatus.FAIL)
+
+    assert _decide(_readiness(Verdict.NOT_READY, down, FAILED)).reason == "webex.host.not_found"
+
+
 def test_a_failed_chain_is_refused_with_its_first_failing_code() -> None:
     decision = _decide(_readiness(Verdict.NOT_READY, FAILED, WARNING))
 

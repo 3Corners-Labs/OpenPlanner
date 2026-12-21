@@ -3,7 +3,8 @@
 A pure rule over the group's chain readiness (``app.domain.chain_readiness``): the participant
 is promised a video call, so the booking is taken only while the chain that makes it holds. The
 chain holds while the latest connection check did not fail and is not older than
-``chain_check_max_age_hours``. A group that was never checked is checked first by the worker and
+``chain_check_max_age_hours``; the worker's own findings (a heartbeat gone, failed jobs) are not
+a reason to refuse. A group that was never checked is checked first by the worker and
 not refused for it; a group without a Webex host is never affected.
 
 What happens to a booking that is blocked is the organisation's choice
@@ -18,8 +19,8 @@ from datetime import timedelta
 from enum import StrEnum
 from typing import Protocol
 
-from app.domain.chain_readiness import ChainReadiness, Verdict
-from app.domain.checks import CheckStatus
+from app.domain.chain_readiness import ChainReadiness
+from app.domain.checks import CheckArea, CheckStatus
 from app.domain.scheduling import Group
 
 CHECK_STALE = "check_stale"
@@ -100,9 +101,22 @@ def decide(readiness: ChainReadiness, *, max_age: timedelta, policy: VideoPolicy
 
 
 def _blocker(readiness: ChainReadiness, max_age: timedelta) -> str | None:
-    """Return the code that blocks video bookings, or ``None`` when nothing does."""
-    if readiness.verdict is Verdict.NOT_READY:
-        return next(r.code for r in readiness.reasons if r.status is CheckStatus.FAIL)
-    if readiness.verdict is Verdict.READY and readiness.check_age is not None:
-        return CHECK_STALE if readiness.check_age > max_age else None
-    return None  # not applicable, or never checked: the worker checks first
+    """Return the code that blocks video bookings, or ``None`` when nothing does.
+
+    The worker's findings do not count (ADR 0139 point 7): a worker that stands still for a
+    while, as after an update, delays a meeting that the retry of point 10 still makes; it does
+    not turn participants away. The readiness API and the checklist still show them.
+    """
+    failing = next(
+        (
+            r.code
+            for r in readiness.reasons
+            if r.status is CheckStatus.FAIL and r.area is not CheckArea.WORKER
+        ),
+        None,
+    )
+    if failing is not None:
+        return failing
+    if readiness.check_age is None:
+        return None  # not applicable, or never checked: the worker checks first
+    return CHECK_STALE if readiness.check_age > max_age else None
