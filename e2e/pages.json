@@ -260,6 +260,15 @@
       ]
     },
     {
+      "name": "organisation instruction video",
+      "path": "/admin/organisations/demo/instruction",
+      "user": "super",
+      "locales": [
+        "nl",
+        "en"
+      ]
+    },
+    {
       "name": "reports list",
       "path": "/admin/reports",
       "user": "super",

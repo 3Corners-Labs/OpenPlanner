@@ -116,6 +116,7 @@ from app.domain.global_text_service import GlobalTextService
 from app.domain.holiday_service import HolidayService
 from app.domain.identity_provider_service import IdentityProviderService
 from app.domain.idp_mapping import IdpMappingService, MappingSettings
+from app.domain.instruction_service import InstructionService
 from app.domain.integration import IntegrationService
 from app.domain.integration_check import IntegrationCheckService
 from app.domain.integration_health import IntegrationHealthService
@@ -569,7 +570,6 @@ def create_app(
         app.state.wallboard_link_service = WallboardLinkService(
             uow,
             app.state.admin_service,
-            SystemLog(uow, clock),
             clock,
             lambda organisation: (
                 per_organisation(organisation).reporting_wallboard_display_links_enabled
@@ -578,6 +578,7 @@ def create_app(
                 per_organisation(organisation).reporting_wallboard_link_networks
             ),
             lambda: live().reporting_wallboard_link_max_days,
+            SystemLog(uow, clock),
         )
         app.state.digest_admin = DigestAdmin(
             uow,
@@ -795,6 +796,9 @@ def create_app(
             uow, clock, app.state.admin_service
         )
         app.state.branding_service = BrandingService(uow, clock, app.state.admin_service)
+        app.state.instruction_service = InstructionService(
+            uow, clock, app.state.admin_service, lambda: live().max_instruction_video_bytes
+        )
         app.state.contact_service = ContactService(uow, clock, app.state.admin_service)
         app.state.readiness_service = ReadinessService(uow, clock, app.state.admin_service)
         app.state.overview_layout_service = OverviewLayoutService(

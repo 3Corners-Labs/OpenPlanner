@@ -58,6 +58,9 @@ class ContactCenterKind(StrEnum):
     GENESYS_CLOUD = "genesys_cloud"
     """Genesys Cloud, through its work automation and messaging APIs (ADR 0141). A kind and a
     descriptor only: no dispatcher, so no form offers it and nothing is sent to it."""
+    WEBEX_CALLING_CUSTOMER_ASSIST = "webex_calling_customer_assist"
+    """Webex Calling Customer Assist, through browser click-to-call (ADR 0145). A kind and a
+    descriptor only: nothing issues a call token for it, so no form offers it."""
 
 
 class TaskKind(StrEnum):

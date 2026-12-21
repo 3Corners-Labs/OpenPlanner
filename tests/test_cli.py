@@ -368,6 +368,8 @@ async def test_webhooks_health_reports_tokens_and_deliveries(tunnelled: Settings
     def route(request: httpx.Request) -> httpx.Response:
         if request.url.host == "issues-tvs-chronicle-exact.trycloudflare.com":
             return httpx.Response(530)  # Cloudflare: the tunnel is down
+        if request.url.path.startswith("/webhooks/"):
+            return httpx.Response(404)  # the portal's name, which does not serve webhooks
         return _registrations([]).handle_request(request)
 
     report, ok = await _webhooks_health(tunnelled, httpx.MockTransport(route))
@@ -381,7 +383,9 @@ async def test_webhooks_health_reports_tokens_and_deliveries(tunnelled: Settings
     assert "webhook-secret" not in report
     stored = await stored_report(tunnelled.database_url, HEALTH_REPORT)
     assert stored is not None
-    assert {d["status"] for d in stored.body["deliveries"]} == {530}
+    # The webhook host is down (530); the portal's name, asked as well, refuses (404).
+    assert {d["status"] for d in stored.body["deliveries"]} == {530, 404}
+    assert "the portal's name does not serve /webhooks/*" in report
 
 
 async def test_webhooks_health_warns_about_a_plain_http_base(configured: Settings) -> None:
