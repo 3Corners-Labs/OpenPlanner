@@ -10,6 +10,7 @@ calendar still in use) are in ``INTEGRITY``.
 """
 
 from collections.abc import Iterator, Mapping
+from dataclasses import replace
 from datetime import date
 
 from app.domain.authorization import Permission
@@ -491,17 +492,23 @@ def _language_limit(resolution: Resolution) -> Iterator[Refusal]:
 
 
 def _language_in_use(resolution: Resolution) -> Iterator[Refusal]:
-    """Refuse to switch off or remove a language an organisation has as its default."""
+    """Refuse to switch off or remove a language an organisation has as its default.
+
+    A language that is off already, and only renamed, is left alone: the rule is about taking
+    a served language away from an organisation, as the portal's switch and delete are.
+    """
+    before = _languages(replace(resolution, resulting=resolution.current))
     wanted = _languages(resolution)
     defaults = {
         entity.fields.get("default_locale")
         for _, entity in walk(resolution.resulting, ORGANISATION_KIND)
     }
+    removed = {c.key[0] for c in resolution.deletions if c.kind == PLATFORM_LANGUAGE_KIND}
     for change in (*resolution.changes, *resolution.deletions):
-        if change.kind != PLATFORM_LANGUAGE_KIND:
+        if change.kind != PLATFORM_LANGUAGE_KIND or change.key[0] not in defaults:
             continue
         code = change.key[0]
-        if not wanted.get(code, False) and code in defaults:
+        if code in removed or (before.get(code, False) and not wanted.get(code, False)):
             yield Refusal(change.path, ErrorCode.INVALID_CONFIGURATION, "in_use")
 
 

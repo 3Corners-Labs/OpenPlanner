@@ -914,6 +914,16 @@ def test_a_language_an_organisation_uses_as_its_default_is_neither_switched_off_
     assert plan(freed, state, context=language_context()).ok
 
 
+def test_a_language_that_is_off_already_may_be_renamed_whoever_uses_it() -> None:
+    state = current(
+        platform(languages=(language("de", "Deutsch", enabled=False),)),
+        (entity("organisation", ("acme",), {"default_locale": "de"}),),
+    )
+    renamed = {"platform": {"languages": [{"code": "de", "autonym": "Deutsche Sprache"}]}}
+
+    assert plan(renamed, state, context=language_context()).ok
+
+
 def test_a_language_nobody_uses_may_be_switched_off_and_removed_in_one_document() -> None:
     state = current(
         platform(
