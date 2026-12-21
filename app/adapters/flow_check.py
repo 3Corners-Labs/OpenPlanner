@@ -28,8 +28,8 @@ from app.domain.calls import keeps_browser_params
 from app.domain.flow_check import FlowReport, FlowStep, FlowTarget, Mailbox
 
 SLOT_BUTTON = re.compile(r'name="start" value="([^"]+)"')
-LINK_PATH = r"/b/([A-Za-z0-9_-]{16,})"
-"""The path of a management link: its group is the token."""
+MANAGEMENT_LINK = re.compile(r"(https?://[^\s/]+)/b/([A-Za-z0-9_-]{16,})")
+"""A management link: the origin, then the token (the pattern stays static, V1.2.9)."""
 JOIN_STATE = re.compile(r'data-join-state="([a-z_]+)"')
 MEETING_STATES = frozenset({"too_early", "open"})
 """The join page states that mean a meeting and a join link exist."""
@@ -75,8 +75,10 @@ class MailpitMailbox:
             return None
         message = await self.client.get(f"{self.base_url}/api/v1/message/{messages[0]['ID']}")
         message.raise_for_status()
-        link = re.search(re.escape(self.origin) + LINK_PATH, message.json().get("Text", ""))
-        return link.group(1) if link else None
+        for origin, token in MANAGEMENT_LINK.findall(message.json().get("Text", "")):
+            if origin == self.origin:  # only a link of our own environment
+                return str(token)
+        return None
 
     async def clear(self, address: str) -> None:
         """Delete exactly the mails to ``address``."""
