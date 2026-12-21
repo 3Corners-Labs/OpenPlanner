@@ -1093,17 +1093,19 @@ def create_app(
             reloader.cancel()
             with suppress(asyncio.CancelledError):
                 await reloader
-            await app.state.engine.dispose()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        """Run the app, and close both outbound clients however the start or the run ends."""
+        """Run the app, and close the clients and the engine however the start or run ends."""
         try:
             async with serving(app):
                 yield
         finally:
             await http.aclose()
             await provider_http.aclose()
+            engine = getattr(app.state, "engine", None)
+            if engine is not None:  # a start that failed before the engine existed has none
+                await engine.dispose()
 
     # Swagger UI and ReDoc load scripts from a CDN; only the JSON spec is served.
     app = FastAPI(title="OpenPlanner", lifespan=lifespan, docs_url=None, redoc_url=None)
