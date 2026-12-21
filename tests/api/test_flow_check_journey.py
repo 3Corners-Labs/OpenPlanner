@@ -25,6 +25,8 @@ from tests.support.app_client import app_client
 from tests.support.domain import NOW
 from tests.support.participant import emailed_token
 
+pytestmark = pytest.mark.video_gate
+
 ADDRESS = "flowcheck@example.org"
 ORIGIN = "http://testserver"
 TARGET = FlowTarget(ORIGIN, "demo", ADDRESS, "http://mail.test:8025", wait=timedelta(seconds=3))
