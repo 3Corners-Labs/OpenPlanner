@@ -90,7 +90,8 @@ Options weighed:
    dismissed review counts as no approval, and so does any administrator's standing request
    for changes. A review says nothing about the base it was read against, and the author can
    move the pull request to another base branch without a push: a review given before the
-   last change of base counts no more. The order for the product owner is: read, approve the
+   last change of base counts no more, whether the base was changed by hand, moved by GitHub
+   when the base branch merged, or rewritten. The order for the product owner is: read, approve the
    review, then set the label; the label's event starts the run that reads both (a review
    starts none, because its event would run the pull request's own copy of the workflow). The
    review is given for the commit that was read, by naming it (`commit_id`, the command is in
@@ -102,8 +103,10 @@ Options weighed:
    which code of others comes in, and the watch on the guardrails. So do
    `scripts/report_issue.py`, which the watch imports, and `scripts/__init__.py`, the package
    file it is imported through. The baseline itself (`.github/guardrails.json`) already was
-   one. This covers a change to those files, not every file Python could load in their place;
-   for the gate point 7 closes that, for the watch it stays open (see *Consequences*).
+   one. A file named `.gitattributes`, in any directory, is a decision as well: it tells git
+   how to write other files into a checkout (an encoding, line endings), the gate's own
+   included. This covers a change to those files, not every file Python could load in their
+   place; for the gate point 7 closes that, for the watch it stays open (see *Consequences*).
    A decision file cannot leave the list by being renamed: the gate reads the changed paths
    without rename detection and without quoting, so a rename shows the old path as removed
    and a path with other than ASCII letters reads as it is.
@@ -156,7 +159,7 @@ for the review of its head commit.
 | Step | What | PR | State |
 |---|---|---|---|
 | 0 | ADR proposed | #1183 | merged |
-| 1 | `outside()`, `head_of()`, `review_approval()` and `--repository` in `scripts/decision_gate.py`; the head, the reviews and the changes of base read into the events file by `.github/workflows/decision-gate.yml` on the pull request and in the merge queue; paths read with `--no-renames -z`; only the appended number names a pull request in the queue; the gate run by a loader in isolated mode from two files read by exact path; five more decision paths; the sections `fork_pull_requests` and `vulnerability_reporting` in `scripts/guardrail-fetch.sh`, `scripts/guardrail_audit.py` and `.github/guardrails.json`, with `sha_pinning_required` expected `true`; tests; `CONTRIBUTING.md`, `SECURITY.md`, runbook, threat model | #1183 | merged |
+| 1 | `outside()`, `head_of()`, `review_approval()` and `--repository` in `scripts/decision_gate.py`; the head, the reviews and the changes of base read into the events file by `.github/workflows/decision-gate.yml` on the pull request and in the merge queue; paths read with `--no-renames -z`; only the appended number names a pull request in the queue; the gate run by a loader in isolated mode from two files read by exact path; five more decision paths and every `.gitattributes`; the sections `fork_pull_requests` and `vulnerability_reporting` in `scripts/guardrail-fetch.sh`, `scripts/guardrail_audit.py` and `.github/guardrails.json`, with `sha_pinning_required` expected `true`; tests; `CONTRIBUTING.md`, `SECURITY.md`, runbook, threat model | #1183 | merged |
 | 2 | The three settings of point 5 set in GitHub and read back, by Claude Code on the product owner's instruction in the conversation | – | built (2026-12-21) |
 | 3 | A pull request from a scratch fork walked through the gate on `main`: it starts the gate under the event policy of ADR 0120, is refused without the label, with the label alone, after close, push and reopen and after a change of its base branch, and passes with an administrator's review of its head and the label; what a review given in the web page names as its commit; the outcome recorded here and in ADR 0120 | | planned |
 
@@ -172,6 +175,9 @@ for the review of its head commit.
   request under the event policy of ADR 0120. If it does not, the required check never
   reports and the pull request cannot enter the queue: closed, but a person then has to take
   the commits over into a branch here (point 6).
+- GitHub lists a change of base a moment after the event that starts the run. The run on
+  the pull request may then still count the earlier review; the run in the merge queue reads
+  again, and that is the one that merges.
 - A read of the API that fails three times in the merge queue now stops the group, build work
   included, where it used to pass build work. Running the queue again is the answer.
 - A release line cut from a tag older than this merge carries the gate of that tag in its own

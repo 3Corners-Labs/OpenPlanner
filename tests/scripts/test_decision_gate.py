@@ -152,6 +152,8 @@ def test_every_decision_path_and_the_release_title_are_named() -> None:
         "scripts/guardrail-fetch.sh",
         "scripts/report_issue.py",
         "scripts/__init__.py",
+        ".gitattributes",
+        "scripts/.gitattributes",
         "scripts/install.sh",
         "uv.lock",
     ]
@@ -161,6 +163,7 @@ def test_every_decision_path_and_the_release_title_are_named() -> None:
 
     assert found == [
         "the title says it is a release",
+        ".gitattributes changed",
         ".github/workflows/ci.yml changed",
         ".semgrep/no-print.yml changed",
         "CLAUDE.md changed",
@@ -168,6 +171,7 @@ def test_every_decision_path_and_the_release_title_are_named() -> None:
         "app/domain/authorization.py changed",
         "docs/adr/0099-example.md changed outside its Status line and Build status table",
         "renovate.json changed",
+        "scripts/.gitattributes changed",
         "scripts/__init__.py changed",
         "scripts/guardrail-fetch.sh changed",
         "scripts/guardrail_audit.py changed",
@@ -702,6 +706,15 @@ def test_a_review_from_before_a_change_of_base_counts_no_more() -> None:
     assert review_approval([rebased("2026-01-01T10:00:00Z"), reviewed(ADMIN)], {ADMIN}, READ)[0]
     undated = {"event": "base_ref_changed"}
     assert not review_approval([undated, later], {ADMIN}, READ)[0], "a change without a time"
+    same = rebased("2026-01-02T10:00:00Z")
+    assert not review_approval([reviewed(ADMIN), same], {ADMIN}, READ)[0], "in the same second"
+    early = rebased("2026-01-01T10:00:00Z")
+    assert not review_approval([early, reviewed(ADMIN), rebased()], {ADMIN}, READ)[0], (
+        "the last change counts"
+    )
+    for kind in ("automatic_base_change_succeeded", "base_ref_force_pushed"):
+        moved = {**rebased(), "event": kind}
+        assert not review_approval([reviewed(ADMIN), moved], {ADMIN}, READ)[0], kind
     assert not review_approval([rebased(), reviewed(ADMIN, at="")], {ADMIN}, READ)[0]
 
 
@@ -906,8 +919,10 @@ done
 file="$FAKE_API/$(printf '%s' "$path" | tr '/' '_').json"
 [ -f "$file" ] || exit 1
 jq -r "$q" "$file"
+[ ! -f "$file.fails" ]
 """
-"""Answers ``gh api <path> --jq <filter>`` from the file named after the path; fails without."""
+"""Answers ``gh api <path> --jq <filter>`` from the file named after the path; fails without
+one, and after its answer when a file ``<name>.fails`` lies beside it (a later page failed)."""
 
 
 @pytest.fixture
@@ -1029,6 +1044,8 @@ def test_the_workflow_reads_the_label_events_and_the_changes_of_base(
             {"event": "labeled", "actor": {"login": "owner"}, "label": {"name": LABEL}},
             {"event": "closed", "actor": {"login": "someone"}},
             {"event": "base_ref_changed", "actor": {"login": "someone"}, "created_at": "t3"},
+            {"event": "automatic_base_change_succeeded", "actor": None, "created_at": "t4"},
+            {"event": "base_ref_force_pushed", "actor": {"login": "writer"}, "created_at": "t5"},
         ],
     )
     events = tmp_path / "events"
@@ -1038,7 +1055,21 @@ def test_the_workflow_reads_the_label_events_and_the_changes_of_base(
     assert lines_of(events) == [
         {"event": "labeled", "actor": "owner", "label": LABEL, "at": None},
         {"event": "base_ref_changed", "actor": "someone", "label": None, "at": "t3"},
+        {"event": "automatic_base_change_succeeded", "actor": None, "label": None, "at": "t4"},
+        {"event": "base_ref_force_pushed", "actor": "writer", "label": None, "at": "t5"},
     ]
+
+
+def test_label_events_read_in_part_count_as_none(runner: dict[str, str], tmp_path: Path) -> None:
+    """A first page with the label and a failed second page must not leave the label standing."""
+    listed = [{"event": "labeled", "actor": {"login": "owner"}, "label": {"name": LABEL}}]
+    answer(runner, "issues/7/events", listed).with_suffix(".json.fails").touch()
+    events = tmp_path / "events"
+
+    out = run(runner, "label-events.sh", "7", str(events))
+
+    assert events.read_text() == ""
+    assert "::warning::the label events of #7 cannot be read" in out
 
 
 def test_only_an_administrator_of_the_repository_is_written_as_one(

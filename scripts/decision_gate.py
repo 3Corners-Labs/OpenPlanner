@@ -46,6 +46,8 @@ author's to choose, and the queue squashes.
 
 Paths are read without rename detection and without quoting (``--no-renames -z``): a decision
 file that is renamed shows as removed, and a name with other than ASCII letters reads as it is.
+A ``.gitattributes`` in any directory is a decision too: it tells git how to write other files
+into the checkout, the two this gate is run from included.
 """
 
 import argparse
@@ -109,6 +111,16 @@ _MERGED = re.compile(r"^Merge pull request #(\d+) ")
 DECISIVE = frozenset({"APPROVED", "CHANGES_REQUESTED", "DISMISSED"})
 """The review states that say what a reviewer thinks now; a comment leaves it as it was."""
 
+ATTRIBUTES = ".gitattributes"
+"""A file by this name, in any directory, tells git how to write other files into a checkout
+(an encoding, line endings), the gate's own two included: every change of one is a decision."""
+
+BASE_CHANGES = frozenset(
+    {"base_ref_changed", "automatic_base_change_succeeded", "base_ref_force_pushed"}
+)
+"""The events after which a pull request is read against another base than before: changed by
+hand, moved by GitHub when its base branch merged, or the base branch itself rewritten."""
+
 _UNDATED = "9"
 """Sorts after every timestamp: a change of base without a time counts as the latest event."""
 
@@ -163,7 +175,8 @@ def reasons(paths: Iterable[str], title: str, texts: Texts) -> list[str]:
     if title.startswith(RELEASE_TITLE):
         found.append("the title says it is a release")
     for path in sorted(paths):
-        if path in DECISION_FILES or path.startswith(DECISION_DIRECTORIES):
+        named = path in DECISION_FILES or path.rsplit("/", 1)[-1] == ATTRIBUTES
+        if named or path.startswith(DECISION_DIRECTORIES):
             found.append(f"{path} changed")
         elif path.startswith(ADR_DIRECTORY) and adr_changed_decision(*texts(path)):
             found.append(f"{path} changed outside its Status line and Build status table")
@@ -221,7 +234,7 @@ def review_approval(events: Sequence[Mapping[str, str]], admins: set[str], commi
     Args:
         events: The pull request's events, each kind oldest first. A review has ``event``
             ``reviewed``, ``actor``, ``state``, ``commit`` and ``at`` (when it was submitted);
-            a change of base has ``event`` ``base_ref_changed`` and ``at``.
+            a change of base has one of ``BASE_CHANGES`` as ``event``, and ``at``.
         admins: The logins of the repository's administrators.
         commit: The pull request's head commit; empty when it is unknown.
 
@@ -238,7 +251,7 @@ def review_approval(events: Sequence[Mapping[str, str]], admins: set[str], commi
         if event.get("event") == "reviewed" and event.get("state") in DECISIVE and actor in admins:
             latest[actor] = event
     moved = max(
-        (e.get("at") or _UNDATED for e in events if e.get("event") == "base_ref_changed"),
+        (e.get("at") or _UNDATED for e in events if e.get("event") in BASE_CHANGES),
         default="",
     )
     for actor, review in sorted(latest.items()):

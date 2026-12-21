@@ -129,7 +129,9 @@ jobs:
           # $2, one JSON object per line; empty with a warning when the API cannot be read.
           if ! gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/$1/events" \
             --jq '.[] | select(.event == "labeled" or .event == "unlabeled"
-                               or .event == "base_ref_changed")
+                               or .event == "base_ref_changed"
+                               or .event == "automatic_base_change_succeeded"
+                               or .event == "base_ref_force_pushed")
                   | {event, actor: .actor.login, label: .label.name, at: .created_at}
                   | tojson' > "$2"; then
             echo "::warning::the label events of #$1 cannot be read; it counts as not approved"
