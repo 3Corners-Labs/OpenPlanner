@@ -85,6 +85,7 @@ STATE_TABLES = frozenset(
         "reschedule_proposals",
         "change_requests",
         "log_destination_status",
+        "mail_domain_checks",  # this host's latest DNS verdicts of its senders (ADR 0073)
         "db_load_hour",  # this host's write-lock measurements (ADR 0036)
         "maintenance_state",
         "overview_layouts",

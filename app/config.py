@@ -498,6 +498,8 @@ class Settings(BaseSettings):
     # mail without STARTTLS or TLS is refused unless this is true; never a portal setting.
     smtp_plaintext_relay_allowed: bool = False
     mail_from: str = "OpenPlanner <noreply@openplanner.invalid>"
+    # ADR 0073 step 2: how often the worker re-checks SPF, DKIM and DMARC of each sender domain.
+    mail_domain_recheck_hours: int = Field(default=24, ge=1, le=168)
 
     # Admin portal (ADR 0013). Without OIDC_DISCOVERY_URL the admin portal is disabled.
     session_secret: SecretStr | None = None

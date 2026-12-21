@@ -7048,6 +7048,9 @@ msgstr "Password"
 msgid "settings.field.mail_from.label"
 msgstr "Sender"
 
+msgid "settings.field.mail_domain_recheck_hours.label"
+msgstr "Re-check of sender domains (hours)"
+
 msgid "settings.field.webex_client_id.label"
 msgstr "Service App client ID"
 
@@ -16799,6 +16802,9 @@ msgstr "Test login through an identity provider"
 
 msgid "log.event.idp.domain_check"
 msgstr "Login domain checked again"
+
+msgid "log.event.mail.domain_check"
+msgstr "Sender domain checked again"
 
 msgid "log.event.idp.domain_claimed"
 msgstr "Login domain claimed"

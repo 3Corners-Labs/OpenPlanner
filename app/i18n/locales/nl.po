@@ -7045,6 +7045,9 @@ msgstr "Gebruikersnaam"
 msgid "settings.field.smtp_password.label"
 msgstr "Wachtwoord"
 
+msgid "settings.field.mail_domain_recheck_hours.label"
+msgstr "Herhaalcontrole afzenderdomeinen (uren)"
+
 msgid "settings.field.mail_from.label"
 msgstr "Afzender"
 
@@ -16812,6 +16815,9 @@ msgstr "Testlogin via een identiteitsprovider"
 
 msgid "log.event.idp.domain_check"
 msgstr "Logindomein opnieuw gecontroleerd"
+
+msgid "log.event.mail.domain_check"
+msgstr "Afzenderdomein opnieuw gecontroleerd"
 
 msgid "log.event.idp.domain_claimed"
 msgstr "Logindomein geclaimd"

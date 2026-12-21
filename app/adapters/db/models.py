@@ -1640,6 +1640,23 @@ class PublicAddressCheckRow(Base):
     error: Mapped[str] = mapped_column(String(40), server_default=text("''"))
 
 
+class MailDomainCheckRow(Base):
+    """The latest verdicts of one sender domain and DKIM selector (ADR 0073 step 2).
+
+    One row per ``(domain, selector)``; ``selector`` is ``''`` when none is set. Verdicts and the
+    time only, never a record text. A domain name is no personal data.
+    """
+
+    __tablename__ = "mail_domain_checks"
+
+    domain: Mapped[str] = mapped_column(String(253), primary_key=True)
+    selector: Mapped[str] = mapped_column(String(253), primary_key=True, server_default=text("''"))
+    checked_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    spf: Mapped[str] = mapped_column(String(16))
+    dkim: Mapped[str] = mapped_column(String(16))
+    dmarc: Mapped[str] = mapped_column(String(16))
+
+
 class WebhookSecretSightingRow(Base):
     """When the application first saw an installation webhook secret (ADR 0124 point 8).
 

@@ -103,6 +103,16 @@ For domains of organisations with a strict mail policy SPF, DKIM and DMARC with 
 Standaardisatie, "comply or explain"). The independent test for that is **internet.nl**; use it
 as the final check.
 
+### The automatic re-check
+
+You do not have to remember to press the button. The worker re-checks every sender domain in
+use (the senders of all organisations and the platform's fallback sender) at the interval the
+superuser sets (by default every 24 hours). When a record gets worse, for example the DMARC
+record has disappeared, the superuser sees a system event `mail.domain_check` with the domain and
+the record, and again when the domain is in order. A lookup that fails changes nothing, so a
+DNS outage raises no alarm. The first look at a domain is only stored. Run **Check sender
+domain** to see the details.
+
 ### What the check does not see
 
 The check reads DNS only. It does not see whether your mail server really signs the mail, nor

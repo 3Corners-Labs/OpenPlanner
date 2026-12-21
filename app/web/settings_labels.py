@@ -163,6 +163,7 @@ SETTING_LABELS: dict[str, str] = {
     "smtp_username": "settings.field.smtp_username.label",
     "smtp_password": "settings.field.smtp_password.label",  # nosec B105 - an i18n key
     "mail_from": "settings.field.mail_from.label",
+    "mail_domain_recheck_hours": "settings.field.mail_domain_recheck_hours.label",
     "webex_client_id": "settings.field.webex_client_id.label",
     "webex_client_secret": "settings.field.webex_client_secret.label",  # nosec B105 - an i18n key
     "webex_refresh_token": "settings.field.webex_refresh_token.label",  # nosec B105 - an i18n key
