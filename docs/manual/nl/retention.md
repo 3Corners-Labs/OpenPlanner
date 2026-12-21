@@ -30,6 +30,8 @@ Houd hier rekening mee voordat u een korte termijn kiest:
   ook niet meer te staan dat het gesprek is beëindigd.
 - Medewerkers kunnen daarna niet meer opzoeken wie de deelnemer was.
 - De link in de mail van de deelnemer werkt vanaf dat moment niet meer.
+- Het boekingsformulier en de gesprekspagina noemen de nieuwe termijn vanzelf. Hebt u deze teksten
+  zelf herschreven? Controleer dan of uw versie nog de juiste termijn noemt.
 - Het contactcenter en de videodienst hebben eigen bewaartermijnen; deze instelling verandert die
   niet.
 

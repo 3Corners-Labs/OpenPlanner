@@ -31,6 +31,8 @@ Keep this in mind before you choose a short period:
   no longer records that the call ended.
 - After that, staff can no longer look up who the participant was.
 - The link in the participant's email stops working at the same moment.
+- The booking form and the call page name the new period by themselves. Did you write your own
+  version of these texts? Then check that it still says the right period.
 - The contact center and the video service have retention periods of their own; this setting does
   not change them.
 
