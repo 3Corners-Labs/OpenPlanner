@@ -1,12 +1,19 @@
 """GitHub releases adapter (ADR 0029) against recorded responses."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
 import httpx
 import pytest
 
-from app.adapters.releases import GitHubReleases, running_version, update_service
+from app.adapters.releases import (
+    LISTED,
+    PAGES,
+    PER_PAGE,
+    GitHubReleases,
+    running_version,
+    update_service,
+)
 from app.config import Settings
 from app.domain.ports import IntegrationError
 from app.domain.updates import (
@@ -60,7 +67,10 @@ async def test_the_listing_is_read_from_tag_page_time_and_notes() -> None:
 
     listing = await _releases(handler).listing()
     assert listing == [RELEASE]
-    assert str(seen[0].url) == "https://api.github.com/repos/acme/openplanner/releases?per_page=30"
+    assert (
+        str(seen[0].url)
+        == f"https://api.github.com/repos/acme/openplanner/releases?per_page={PER_PAGE}&page=1"
+    )
     assert seen[0].headers["accept"] == "application/vnd.github+json"
     assert "authorization" not in seen[0].headers
 
@@ -203,14 +213,180 @@ async def test_the_channel_decides_what_the_check_calls_the_latest(
         assert len(uow.state.release_listing) == 2
 
 
-def _candidate(number: int) -> dict[str, object]:
+def _candidate(number: int, base: str = "1.5.0") -> dict[str, object]:
     return {
         **LATEST,
-        "html_url": f"https://github.com/acme/openplanner/releases/tag/v1.5.0-rc.{number}",
-        "tag_name": f"v1.5.0-rc.{number}",
+        "html_url": f"https://github.com/acme/openplanner/releases/tag/v{base}-rc.{number}",
+        "tag_name": f"v{base}-rc.{number}",
         "prerelease": True,
         "body": "",
     }
+
+
+def _paged(
+    items: Sequence[object], seen: list[httpx.Request] | None = None
+) -> Callable[[httpx.Request], httpx.Response]:
+    """Serve ``items`` the way GitHub pages them: ``per_page``, ``page`` and ``Link: next``."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if seen is not None:
+            seen.append(request)
+        if request.url.path.endswith("/releases/latest"):
+            return httpx.Response(404, json={"message": "Not Found"})
+        size = int(request.url.params.get("per_page", "30"))
+        page = int(request.url.params.get("page", "1"))
+        served = list(items[(page - 1) * size : page * size])
+        headers = {}
+        if page * size < len(items):
+            following = request.url.copy_set_param("page", str(page + 1))
+            headers["Link"] = f'<{following}>; rel="next"'
+        return httpx.Response(200, json=served, headers=headers)
+
+    return handler
+
+
+# The first page of the real repository on 2026-12-20: neither by date nor by version.
+OBSERVED_ORDER = [
+    *(_candidate(n, "0.7.0") for n in range(99, 52, -1)),
+    *(_candidate(n, "0.7.0") for n in range(115, 99, -1)),
+    *(_candidate(n, "0.7.0") for n in range(52, 0, -1)),
+]
+
+
+async def test_the_newest_is_the_highest_version_whatever_order_the_api_lists() -> None:
+    listing = await _releases(_paged(OBSERVED_ORDER)).listing()
+
+    ranked = sorted(listing, key=lambda item: item.version, reverse=True)
+    assert str(ranked[0].version) == "0.7.0-rc.115"
+    assert len(listing) == LISTED
+    assert {str(item.version) for item in listing} == {
+        f"0.7.0-rc.{n}" for n in range(115, 115 - LISTED, -1)
+    }
+
+
+async def test_an_installation_on_rc_99_is_offered_rc_115(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    http = httpx.AsyncClient(transport=httpx.MockTransport(_paged(OBSERVED_ORDER)))
+    monkeypatch.setenv("UPDATE_REPOSITORY", "acme/openplanner")
+    monkeypatch.setenv("APP_VERSION", "0.7.0-rc.99")
+    monkeypatch.setenv("UPDATE_CHANNEL", "rc")
+    service = update_service(Settings(environment="test"), InMemoryUnitOfWork(), FixedClock(), http)
+
+    assert await service.check_if_due()
+
+    overview = await service.overview(DEMO_SUPERUSER)
+    assert overview.check is not None
+    assert overview.check.latest is not None
+    assert str(overview.check.latest.version) == "0.7.0-rc.115"
+    assert overview.available is not None
+    assert str(overview.available.version) == "0.7.0-rc.115"
+    assert [str(item.version) for item in overview.offered][:2] == [
+        "0.7.0-rc.115",
+        "0.7.0-rc.114",
+    ]
+
+
+async def test_the_listing_follows_the_next_page() -> None:
+    seen: list[httpx.Request] = []
+    items = [*(_candidate(n) for n in range(PER_PAGE, 0, -1)), LATEST, _candidate(101)]
+
+    listing = await _releases(_paged(items, seen)).listing()
+
+    assert [request.url.params["page"] for request in seen] == ["1", "2"]
+    assert RELEASE in listing
+    assert (
+        ListedRelease(
+            Version(1, 5, 0, 101), str(_candidate(101)["html_url"]), RELEASE.published_at, ""
+        )
+        in listing
+    )
+
+
+async def test_a_last_page_without_next_ends_the_listing() -> None:
+    seen: list[httpx.Request] = []
+
+    await _releases(_paged([_candidate(2), LATEST], seen)).listing()
+
+    assert [request.url.params["page"] for request in seen] == ["1"]
+
+
+async def test_a_tag_on_two_pages_is_listed_once() -> None:
+    # A release published during the read pushes the last of page 1 onto page 2.
+    first = [_candidate(n) for n in range(PER_PAGE + 1, 1, -1)]
+    second = [first[-1], LATEST]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.params["page"] == "1":
+            return httpx.Response(200, json=first, headers={"Link": '<x?page=2>; rel="next"'})
+        return httpx.Response(200, json=second)
+
+    listing = await _releases(handler).listing()
+
+    versions = [item.version for item in listing]
+    assert len(versions) == len(set(versions))
+    assert RELEASE in listing
+
+
+async def test_no_more_than_the_page_ceiling_is_read() -> None:
+    seen: list[httpx.Request] = []
+    items = [_candidate(n) for n in range(PER_PAGE * (PAGES + 2), 0, -1)]
+
+    listing = await _releases(_paged(items, seen)).listing()
+
+    pages = [request for request in seen if not request.url.path.endswith("/latest")]
+    assert len(pages) == PAGES
+    assert len(listing) == LISTED
+    assert str(max(item.version for item in listing)) == f"1.5.0-rc.{PER_PAGE * (PAGES + 2)}"
+
+
+async def test_past_the_ceiling_the_latest_release_beats_an_older_one_read() -> None:
+    # The pages read hold v1.3.0; the newer v1.4.0 sits on a page past the ceiling.
+    older = {
+        **LATEST,
+        "html_url": "https://github.com/acme/openplanner/releases/tag/v1.3.0",
+        "tag_name": "v1.3.0",
+    }
+    items = [older, *(_candidate(n) for n in range(PER_PAGE * (PAGES + 1), 0, -1))]
+    seen: list[httpx.Request] = []
+    paged = _paged(items, seen)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/releases/latest"):
+            seen.append(request)
+            return httpx.Response(200, json=LATEST)
+        return paged(request)
+
+    listing = await _releases(handler).listing()
+
+    assert any(request.url.path.endswith("/releases/latest") for request in seen)
+    releases = [item for item in listing if not item.version.is_candidate]
+    assert releases == [RELEASE]
+
+
+async def test_a_failing_later_page_fails_the_whole_check() -> None:
+    # A partial listing could offer an older version as the newest; the next check retries.
+    first = [_candidate(n) for n in range(PER_PAGE, 0, -1)]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.params["page"] == "1":
+            return httpx.Response(200, json=first, headers={"Link": '<x?page=2>; rel="next"'})
+        return httpx.Response(502)
+
+    with pytest.raises(IntegrationError) as caught:
+        await _releases(handler).listing()
+    assert caught.value.code == "server_error"
+
+
+async def test_a_release_beyond_the_newest_candidates_is_kept_without_asking_latest() -> None:
+    seen: list[httpx.Request] = []
+    items = [LATEST, *(_candidate(n) for n in range(1, LISTED + 5))]
+
+    listing = await _releases(_paged(items, seen)).listing()
+
+    assert RELEASE in listing
+    assert sum(item.version.is_candidate for item in listing) == LISTED
+    assert not any(request.url.path.endswith("/latest") for request in seen)
 
 
 async def test_a_page_of_candidates_is_completed_with_the_latest_release() -> None:

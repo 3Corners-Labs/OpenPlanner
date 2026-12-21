@@ -202,6 +202,10 @@ class ErrorCode(StrEnum):
     TENANT_BOUNDARY = "tenant_boundary"
     """ADR 0138 point 6: a row of an organisation outside the request's or job's tenant context
     would have been read or written; the second lock refused it (a missed filter)."""
+    PLAN_CHANGE_SAME = "plan_change_same"
+    """ADR 0146 point 15: the plan and term asked for are the tenant's own."""
+    PLAN_CHANGE_DOES_NOT_FIT = "plan_change_does_not_fit"
+    """ADR 0146 point 15: the tenant uses more services or staff seats than the plan allows."""
 
 
 class DomainError(Exception):

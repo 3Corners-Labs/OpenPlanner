@@ -97,8 +97,10 @@ from app.domain.privacy_statement import privacy_link
 from app.domain.scheduling import Group
 from app.domain.services import BookingDetails, BookingService
 from app.domain.trial_call_service import TrialCallService, TrialView
+from app.web.branding import branding_service
 from app.web.contact_labels import contact_service, contact_view
 from app.web.error_pages import refuse_rate_limited
+from app.web.instruction_view import instruction_view
 from app.web.locale import RequestLocale, resolve_locale
 from app.web.organisation_settings import follow
 from app.web.protection import (
@@ -161,6 +163,15 @@ async def _page_context(
         "slot_label": slot,
         "test_call": test_call,
         "echo_seconds": current.test_call_echo_seconds,
+        # ADR 0136 step 2: the organisation's own video with its captions and transcript, only
+        # for a language that has all three; otherwise the page's text instruction stands alone.
+        "instruction": (
+            await instruction_view(
+                request, await branding_service(request).for_group(group), locale.code
+            )
+            if test_call
+            else None
+        ),
         # The address a participant sees in their address bar is the installation's public one
         # (ADR 0086 point 4: never an address read from the request).
         "host": urlsplit(current.public_base_url).hostname or "",

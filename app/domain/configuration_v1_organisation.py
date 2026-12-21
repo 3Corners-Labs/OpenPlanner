@@ -58,6 +58,7 @@ from app.domain.configuration_tree import Entity, path_of, walk
 from app.domain.configuration_v1_names import (
     API_CLIENT_KIND,
     ORGANISATION_FONT_KIND,
+    ORGANISATION_INSTRUCTION_KIND,
     ORGANISATION_KIND,
     ORGANISATION_LOGO_KIND,
     ORGANISATION_SETTING_KIND,
@@ -67,6 +68,7 @@ from app.domain.configuration_values import Binary, Value
 from app.domain.embedding import MAX_ORIGIN_LENGTH, parse_origins
 from app.domain.entitlements import is_idp_key
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.instruction import INSTRUCTION_LOCALES, InstructionFile, InstructionKind
 from app.domain.scheduling import RESERVED_SLUGS, check_name_and_slug, is_slug
 from app.domain.settings_registry import BY_KEY, SettingClass, SettingSpec
 from app.domain.settings_service import editable
@@ -217,6 +219,22 @@ def _check_font(
     return fields
 
 
+def _check_instruction(
+    merged: Mapping[str, Value], current: Mapping[str, Value] | None, context: RuleContext
+) -> dict[str, Value]:
+    """Check an instruction file by what its kind must be, and give it the type its bytes show."""
+    fields: dict[str, Value] = dict(merged)
+    data = fields["data"]
+    kind = InstructionKind(str(fields["kind"]))
+    if not isinstance(data, Binary):
+        raise invalid(f"instruction_{kind}")
+    file = InstructionFile.from_upload(
+        str(fields["locale"]), kind, data.data, int_setting(context, "max_instruction_video_bytes")
+    )
+    fields["data"] = Binary(file.media_type, file.data)
+    return fields
+
+
 ORGANISATION_SETTING = Kind(
     ORGANISATION_SETTING_KIND,
     key=("key",),
@@ -261,6 +279,24 @@ ORGANISATION_FONT = Kind(
     ),
     check=_check_font,
     description="An uploaded WOFF2 font of the organisation, one per role.",
+)
+
+ORGANISATION_INSTRUCTION = Kind(
+    ORGANISATION_INSTRUCTION_KIND,
+    key=("locale", "kind"),
+    permission=Permission.BRANDING_MANAGE,
+    tables=frozenset({"organisation_instruction"}),
+    fields=(
+        text("locale", required=True, choices=INSTRUCTION_LOCALES),
+        text("kind", required=True, choices=tuple(kind.value for kind in InstructionKind)),
+        binary("data"),
+    ),
+    check=_check_instruction,
+    derived=frozenset({"organisation_instruction.media_type", "organisation_instruction.digest"}),
+    description=(
+        "A file of the instruction of the test call: its video, its captions (WebVTT) or its "
+        "transcript, one per language and kind."
+    ),
 )
 
 ORGANISATION = Kind(
@@ -344,6 +380,7 @@ ORGANISATION = Kind(
         Collection("texts", ORGANISATION_TEXT, Shape.MAP),
         Collection("logo", ORGANISATION_LOGO, Shape.SINGLE),
         Collection("fonts", ORGANISATION_FONT, Shape.ENTITIES),
+        Collection("instruction", ORGANISATION_INSTRUCTION, Shape.ENTITIES),
     ),
     check=_check_organisation,
     derived=frozenset(

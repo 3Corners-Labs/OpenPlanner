@@ -25,6 +25,7 @@ from tests.support.app_client import app_client
 from tests.support.audit_watch import checked_by_its_alert
 from tests.support.database import seeded_database
 from tests.support.git_repository import Git, repository
+from tests.support.postgresql import drop_template, fresh_database, make_template, server_url
 from tests.support.settings import settings_for
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -129,3 +130,36 @@ def alembic_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Config:
     config = Config(str(ROOT / "alembic.ini"))
     config.set_main_option("script_location", str(ROOT / "migrations"))
     return config
+
+
+@pytest.fixture(scope="session")
+def _postgresql_template() -> Iterator[str | None]:
+    """Make the template database once per process when a test server is configured."""
+    url = server_url()
+    if url is None:
+        yield None
+        return
+    make_template(url)
+    yield url
+    drop_template(url)
+
+
+@pytest.fixture
+async def postgresql_database(_postgresql_template: str | None) -> AsyncIterator[str | None]:
+    """The URL of a PostgreSQL database with the schema of the models, or ``None`` without a server.
+
+    For a test that also runs on other databases and skips only its PostgreSQL case.
+    """
+    if _postgresql_template is None:
+        yield None
+        return
+    async with fresh_database(_postgresql_template) as url:
+        yield url
+
+
+@pytest.fixture
+def postgresql_url(postgresql_database: str | None) -> str:
+    """The URL of a PostgreSQL database with the schema of the models; skips without a server."""
+    if postgresql_database is None:
+        pytest.skip("TEST_POSTGRESQL_URL names no PostgreSQL server")
+    return postgresql_database

@@ -50,6 +50,7 @@ from app.domain.ports import Clock
 from app.domain.webhook_replay import scope_of
 from app.web.webhook_gate import (
     Delivery,
+    acknowledged,
     alias_address,
     installation_address,
     key_of,
@@ -125,7 +126,7 @@ async def _record_meeting_event(request: Request, delivery: Delivery[InboundWebh
             meeting_id=event.target_id.split("_I_", 1)[0],
         )
     await _note(request, delivery, outcome)
-    return Response(status_code=204)
+    return acknowledged(delivery.source)
 
 
 @router.post(CONTACT_CENTER_PATH + "/{kind}")
@@ -199,7 +200,7 @@ async def _record_chat(
             outcome=outcome.value,
         )
     await _note(request, delivery, outcome)
-    return Response(status_code=204)
+    return acknowledged(delivery.source)
 
 
 async def _record_task_event(
@@ -243,7 +244,7 @@ async def _record_task_event(
             origin="reference" if event.origin else "none",
         )
     await _note(request, delivery, outcome)
-    return Response(status_code=204)
+    return acknowledged(delivery.source)
 
 
 async def _note(request: Request, delivery: Delivery[Any], outcome: EventOutcome) -> None:

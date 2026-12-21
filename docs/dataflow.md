@@ -32,6 +32,28 @@ refuses `shared` until every build step of ADR 0138 has landed (`tenancy_shared_
 the column *Legal basis owner* of the tables below then reads "the tenant" for every
 organisation of the installation.
 
+## Billing provider (ADR 0146)
+
+Only an installation in shared mode has a billing provider (Stripe first). The buyer of a
+subscription (the tenant's billing contact, its address and VAT number, the payment method) is
+the operator's own customer data: it is typed at the provider's hosted checkout and kept there,
+never in OpenPlanner. An Enterprise installation, and a SaaS tenant on contract, have none of the
+flows below: the operator's accounting invoices them from the usage statement.
+
+```
+OpenPlanner ──HTTPS, restricted key──> provider: opaque tenant reference, price reference, return addresses (checkout); customer reference (portal); subscription reference (read, change, cancel); a monthly count of text messages (meter)
+provider ──HTTPS POST, signed──> /webhooks/billing/{provider}: event type and the reference it names; OpenPlanner then reads the subscription
+buyer ──browser──> the provider's checkout, customer portal and invoices; OpenPlanner only redirects there
+```
+
+| Data item | Where | Who writes it | Retention | Personal data |
+|---|---|---|---|---|
+| Per tenant: the provider, its customer and subscription references, plan code, term, billing mode, normalised state, unpaid since, end of the period, ends at the period's end, last successful sync (step 3) | `billing_accounts` | the worker, from what it fetched from the provider; the superuser for the billing mode | until the organisation is erased (ADR 0138 point 20, same transaction) | no; the references find the billing contact again at the provider, so they go with the organisation |
+| The plan table: code, name (nl, en), the six quotas, the price references (step 2) | `plans` | the superuser (`plans.manage`) | until removed; a plan with tenants is closed for new orders, not deleted | no; amounts live only at the provider |
+| A pending order: organisation name, plan, term, the answers to ADR 0138's criteria, the first administrator's address, the hash of the confirmation token, the checkout reference (step 6) | its own table, on the list of `app/domain/privacy.py` | the order page | deleted at completion or `billing_order_pending_hours` after its last step | staff data, masked in logs |
+| The buyer's name, address, VAT number, payment method, invoices | the provider | the buyer at the provider | the provider's retention and the operator's fiscal retention | yes, the operator's customer data; the provider is on the operator's list of sub-processors |
+| Usage counts per organisation and month: services and staff seats (fact `tenant.size`), bookings, call minutes, tasks, e-mails and text messages (ADR 0117) (step 7) | the usage store | the worker | as ADR 0117 | no |
+
 ## Outgoing email (WP3, ADR 0022)
 
 ```
@@ -535,6 +557,7 @@ by us (the participant's browser follows it in a new tab, without referrer).
 |---|---|---|---|---|
 | The trial meeting's link (a service whose participants join through the platform's page) | `bookings.trial_join_url` (as before) | the video platform, when the trial call is opened | purged with the contact; the meeting is deleted minutes after it closes | to the participant's browser through the redirect of `/test/go`; never in a log, event or job |
 | That the test call in the page was opened | `booking_events` (`trial_joined`, detail `own_page`) | the page | with the timeline; no personal data, no answer of the echo test | no |
+| The organisation's instruction of the test call: video, captions, text, per language (ADR 0136 step 2) | `organisation_instruction` (bytes, type, digest) | the organisation's admin with `branding.manage`, uploaded in the portal | until replaced or removed; with the organisation; in the configuration package and the backups; no personal data | to the participant's browser from our own address (`/o/{slug}/instruction/{locale}/{kind}`), never to another host |
 | The echo test's recording | the page's memory only | the participant's microphone, in their browser | until the page asks again or closes | no: never sent, stored or logged (ADR 0136 point 3) |
 | The captions probe | nothing stored; the finding says ok, off, unknown or refused | the site's answer | replaced by the next check | probe meeting to the platform: the probe's title, the host, times |
 | The privacy statement address | organisation setting `privacy_statement_url` | the organisation admin | until changed; no personal data | to the participant's browser as a link |
@@ -582,8 +605,10 @@ request-level record holds personal data (`docs/service-flows-compatibility.md`,
 
 ```
 superuser ──POST name, colours, logo, fonts, theme file──> web ──SQL──> organisations,
-                                                     organisation_logos, organisation_fonts
+                                                     organisation_logos, organisation_fonts,
+                                                     organisation_instruction
 visitor ──GET /o/{slug}/theme.css, /logo, /font/{role}──> web (organisation data, no PII)
+visitor ──GET /o/{slug}/instruction/{locale}/{kind}──> web (the test call's video, captions, text)
 visitor browser ──fetch same page (?day=)──> web   (calendar.js, same origin, no new data)
 ```
 
@@ -638,7 +663,8 @@ audited with keys only (`<calendar>:holiday.add`, `calendars`, `holiday.open`).
 ## Updates from the admin portal (ADR 0029)
 
 ```
-worker ──GET releases?per_page=30; the channel is applied in the domain (ADR 0059, 0067;
+worker ──GET releases?per_page=100&page=N (≤ 10 pages, newest by version); the channel is
+        applied in the domain (ADR 0059, 0067;
         no data sent; optional read-only token)──> api.github.com
         <── tag, release page, publication time, notes ── stored in release_checks and
             release_listing (notes as PR titles and numbers only; authors stripped, ADR 0067)
@@ -806,6 +832,24 @@ secrets sealed under the passphrase alone, so a document exported without secret
 It holds business addresses (a group's video host and invitation address, alert targets,
 contact blocks). The uploaded document lives in the web process's memory until it is applied,
 discarded or lapsed; it is written nowhere, and the passphrase is kept nowhere.
+
+## An external database (ADR 0143 step 2)
+
+With `DATABASE_URL=postgresql+asyncpg:...` every personal field listed under *Stored personal data*
+lives in a PostgreSQL database run by someone else, over the network. Nothing else changes in
+what is stored or sent. What is new:
+
+- **The database service is a processor.** It holds the tables, its write-ahead log, its backups,
+  any read replica and any logical dump. The 24-hour purge deletes fields from the live tables; the
+  copies in those places hold the old values until they expire, so the operator keeps the service's
+  backup and recovery retention at or below the bound the portal states (ADR 0143 point 11, built
+  in step 5), and a restore runs the purges again before the application serves.
+- **Until step 5 production refuses a PostgreSQL URL** (`ENVIRONMENT=prod`), so no personal data
+  of a real participant reaches an external database before that retention is in place.
+- **The connection** carries the personal fields in both directions: TLS 1.2 or higher with the
+  certificate and host name checked for any host but this machine, never switched off.
+- **The URL and its password** are bootstrap secrets (class A): in the environment or a file, never
+  in the database itself, the portal or a log line.
 
 ## Residual data after a purge (WP-A3, PI-08)
 
