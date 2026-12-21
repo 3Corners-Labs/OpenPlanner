@@ -66,3 +66,27 @@ async def test_a_failing_write_raises_for_the_edge_and_clears_the_breaches() -> 
         await record_breaches(guard, _security(CommitFailingUnitOfWork(InMemoryUnitOfWork())))
 
     assert guard.breaches == []
+
+
+async def test_one_failed_write_does_not_drop_the_other_breaches() -> None:
+    uow = InMemoryUnitOfWork(State())
+    security = _security(uow)
+    record = security.record
+    calls = 0
+
+    async def fail_first(*args: object, **kwargs: object) -> bool:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("busy")
+        return await record(*args, **kwargs)  # type: ignore[arg-type]
+
+    security.record = fail_first  # type: ignore[method-assign]
+    guard = TenantGuard(DEMO, actor="sub-1")
+    guard.refuse("bookings", "read")
+    guard.refuse("slots", "read")
+
+    with pytest.raises(RuntimeError):
+        await record_breaches(guard, security)
+
+    assert [event.detail.split(",")[0] for event in uow.state.audit] == ["table:slots"]

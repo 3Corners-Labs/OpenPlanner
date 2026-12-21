@@ -189,18 +189,26 @@ async def record_breaches(guard: TenantGuard, security: SecurityLog) -> None:
     the table and the kind of context, never a row, an id or a value.
 
     Raises:
-        Exception: Whatever the write raises; the edge logs it and goes on.
+        Exception: The first error a write raised, once every breach was tried; the edge logs
+            it and goes on.
     """
     breaches, guard.breaches = list(guard.breaches), []
+    failed: Exception | None = None
     with platform_work():
         for breach in breaches:
-            await security.record(
-                TENANT_BOUNDARY,
-                Outcome.DENIED,
-                reason=ErrorCode.TENANT_BOUNDARY.value,
-                detail=(
-                    f"table:{breach.table},operation:{breach.operation},context:{breach.kind.value}"
-                ),
-                client=guard.actor,  # per actor: one person's breach never hides another's
-                actor=guard.actor,
-            )
+            try:  # one failed write must not drop the other breaches
+                await security.record(
+                    TENANT_BOUNDARY,
+                    Outcome.DENIED,
+                    reason=ErrorCode.TENANT_BOUNDARY.value,
+                    detail=(
+                        f"table:{breach.table},operation:{breach.operation},"
+                        f"context:{breach.kind.value}"
+                    ),
+                    client=guard.actor,  # per actor: one person's breach never hides another's
+                    actor=guard.actor,
+                )
+            except Exception as exc:  # noqa: BLE001 - raised once every breach was tried
+                failed = failed or exc
+    if failed is not None:
+        raise failed
