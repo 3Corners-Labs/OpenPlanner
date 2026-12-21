@@ -146,8 +146,9 @@ decision cannot reach `main` through the queue without the label, also when it i
 ADR branch that was closed. The label counts only when an administrator of the repository set
 it last, and a push by anyone else takes it off again (ADR 0104). A pull request from a fork is
 always a decision, whatever it changes (ADR 0150): nobody with write access pushed its commits,
-so the product owner reads it and sets the label, and again after every push you make. Its
-workflows also wait for a maintainer's approval before they run. Expect a red *decision gate*
+so the product owner reads it, approves exactly its head commit in a review and then sets the
+label, and again after every push you make: an approval of an earlier commit does not count.
+Its workflows also wait for a maintainer's approval before they run. Expect a red *decision gate*
 until then; it says nothing about the quality of your change. A gate run without a job that
 ended in `startup_failure` was refused by GitHub before it started, mostly by the
 `pull_request_target` policy (ADR 0120); it cannot be re-run, and a new event on the pull request

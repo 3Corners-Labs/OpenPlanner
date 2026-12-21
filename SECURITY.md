@@ -38,9 +38,9 @@ verify). Every release (`vX.Y.Z`, patches included) is also pushed to public pac
 (`ghcr.io/<owner>/<repo>-public` and `-proxy-public`), so anyone can verify it without an
 account (ADR 0108, 0116 point 10); release candidates stay private.
 
-A pull request from a fork never merges on green: the product owner reads it and approves it
-first, and again after every push to it; its workflows wait for a maintainer before they run
-(ADR 0150). GitHub refuses a workflow run that uses an action not pinned to a full commit SHA.
+A pull request from a fork never merges on green: the product owner reads it and approves
+exactly its head commit first, and again after every push to it; its workflows wait for a
+maintainer before they run (ADR 0150). GitHub refuses a workflow run that uses an action not pinned to a full commit SHA.
 
 Weekly: Renovate dependency updates; security updates are opened immediately. Every pinned
 version is tracked by Renovate (`make pins`), deprecation warnings fail CI, and a weekly

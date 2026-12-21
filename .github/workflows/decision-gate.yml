@@ -34,10 +34,18 @@ name: decision gate
 # a job and cannot be re-run; a new event on the pull request starts a new one (runbook).
 #
 # ADR 0150: a pull request whose branch is in another repository (a fork) is a decision whatever
-# it changes, because nobody with write access pushed its commits. The job hands the gate this
-# repository's name and the pull request's head repository: from the event on the pull request,
-# from the API for every pull request in the merge group. A name that is missing or cannot be
-# read counts as another repository. A push from the fork takes the approval back (ADR 0104).
+# it changes, because nobody with write access pushed its commits. Next to the label it needs
+# an administrator's approving review of exactly its head commit: the label belongs to the
+# pull request, the review to the commit that was read. The job adds to each pull request's
+# events file where its branch is, its head commit and its reviews, all read through the API,
+# on the pull request and for every pull request in the merge group. A head that is missing or
+# cannot be read counts as another repository without an approval. A review does not start
+# this workflow (its event would run the pull request's own copy of it), so the label is set
+# after the review: the label's event starts the run that reads both.
+#
+# The gate is started with the checkout behind the standard library on Python's import path.
+# In the merge queue the checkout holds the queued pull requests' files, and with `python3 -m`
+# a file there named like a standard module would replace it inside the gate.
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
@@ -107,9 +115,10 @@ jobs:
           fetch-depth: 0
       - name: fetch the judged commits (objects only, nothing is checked out or run)
         run: git fetch --no-tags origin "$HEAD"
-      # A failed read leaves an empty file: build work still passes, a decision counts no
-      # approval. The gate stays closed for decisions without blocking every pull request.
-      - name: helpers for the label events and the administrators (ADR 0104)
+      # A failed read of the label events leaves an empty file: build work still passes, a
+      # decision counts no approval. A failed read of where a pull request comes from stops it,
+      # build work too (ADR 0150): passing it would let a fork's pull request through unseen.
+      - name: helpers for the events, the administrators and the gate (ADR 0104, ADR 0150)
         run: |
           set -uo pipefail
           cat > "$RUNNER_TEMP/label-events.sh" <<'SCRIPT'
@@ -123,18 +132,46 @@ jobs:
           fi
           SCRIPT
           cat > "$RUNNER_TEMP/admins.sh" <<'SCRIPT'
-          # Writes to $1 every user who set or removed po:approved in the events files that
-          # follow and is an administrator of the repository, one login per line. GITHUB_TOKEN
+          # Writes to $1 every user who set or removed po:approved or submitted a review in the
+          # events files that follow and is an administrator of the repository, one login per
+          # line. GITHUB_TOKEN
           # gets an empty collaborator list (#442), so each labeller's own permission is read;
           # one that cannot be read counts as no administrator.
           out=$1; shift
           : > "$out"
-          jq -r 'select(.label == "po:approved") | .actor' "$@" | sort -u | while read -r login; do
+          jq -r 'select(.label == "po:approved" or .event == "reviewed") | .actor' "$@" \
+            | sort -u | while read -r login; do
             permission=$(gh api "repos/${GITHUB_REPOSITORY}/collaborators/${login}/permission" \
               --jq .permission 2>/dev/null || true)
             [ "$permission" = admin ] && echo "$login" >> "$out"
           done
           true
+          SCRIPT
+          cat > "$RUNNER_TEMP/origin.sh" <<'SCRIPT'
+          # Adds to the events file $2 where pull request $1 comes from and who reviewed it
+          # (ADR 0150): one line with its head repository and head commit, and one line per
+          # submitted review with the commit it was given for. Both are read whole before
+          # anything is added, at most three times. When that fails nothing is added, and the
+          # gate counts the pull request as coming from another repository without an approval.
+          read="$RUNNER_TEMP/origin-$1"
+          for attempt in 1 2 3; do
+            if gh api "repos/${GITHUB_REPOSITORY}/pulls/$1" --jq '{event: "head",
+                   repository: (.head.repo.full_name // ""), commit: .head.sha} | tojson' \
+                 > "$read.head" \
+               && gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/$1/reviews" \
+                 --jq '.[] | {event: "reviewed", actor: .user.login, state, commit: .commit_id}
+                       | tojson' > "$read.reviews"; then
+              cat "$read.head" "$read.reviews" >> "$2"
+              exit 0
+            fi
+            echo "attempt ${attempt}: the head or the reviews of #$1 cannot be read"
+            sleep 3
+          done
+          echo "::warning::where #$1 comes from cannot be read; it counts as another repository"
+          SCRIPT
+          cat > "$RUNNER_TEMP/gate.sh" <<'SCRIPT'
+          # Runs the gate with the checkout last on the import path, behind the standard library.
+          exec python3 -P -c 'import runpy, sys; sys.path.append("."); runpy.run_module("scripts.decision_gate", run_name="__main__", alter_sys=True)' "$@"
           SCRIPT
       - name: build work or decision? (the pull request)
         if: github.event_name == 'pull_request_target'
@@ -143,9 +180,6 @@ jobs:
           NUMBER: ${{ github.event.pull_request.number }}
           ACTION: ${{ github.event.action }}
           ADDED: ${{ github.event.label.name }}
-          # ADR 0150: the repository the pull request's branch is in; empty for a deleted fork,
-          # which the gate counts as another repository.
-          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
           # A failed withdrawal counts as one: the gate stays closed for a decision.
           WITHDRAWN: ${{ needs.withdraw.result == 'failure' && '--withdrawn' || needs.withdraw.outputs.withdrawn }}
         run: |
@@ -161,26 +195,23 @@ jobs:
             echo "attempt ${attempt}: the new label is not listed yet"
             sleep 3
           done
+          bash "$RUNNER_TEMP/origin.sh" "$NUMBER" "$events"
           bash "$RUNNER_TEMP/admins.sh" "$RUNNER_TEMP/admins" "$events"
           # shellcheck disable=SC2086 # WITHDRAWN is empty or one flag
-          python3 -m scripts.decision_gate --base "$BASE" --head "$HEAD" --title "$TITLE" \
+          bash "$RUNNER_TEMP/gate.sh" --base "$BASE" --head "$HEAD" --title "$TITLE" \
             --admins "$RUNNER_TEMP/admins" --events "$events" \
-            --repository "$GITHUB_REPOSITORY" --head-repository "$HEAD_REPOSITORY" $WITHDRAWN
+            --repository "$GITHUB_REPOSITORY" $WITHDRAWN
       - name: build work or decision? (every pull request in the merge group)
         if: github.event_name == 'merge_group'
         run: |
           set -euo pipefail
-          numbers=$(python3 -m scripts.decision_gate --base "$BASE" --head "$HEAD" --list-pull-requests)
+          numbers=$(bash "$RUNNER_TEMP/gate.sh" --base "$BASE" --head "$HEAD" --list-pull-requests)
           pulls=()
           for number in $numbers; do
             bash "$RUNNER_TEMP/label-events.sh" "$number" "$RUNNER_TEMP/events-${number}"
+            bash "$RUNNER_TEMP/origin.sh" "$number" "$RUNNER_TEMP/events-${number}"
             pulls+=(--pull "${number}=$RUNNER_TEMP/events-${number}")
-            # ADR 0150: where the pull request's branch is. A read that fails leaves the name
-            # empty, and the gate counts that as another repository: it fails closed.
-            head=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${number}" \
-              --jq '.head.repo.full_name // ""' || true)
-            pulls+=(--pull-head "${number}=${head}")
           done
           bash "$RUNNER_TEMP/admins.sh" "$RUNNER_TEMP/admins" "$RUNNER_TEMP"/events-*
-          python3 -m scripts.decision_gate --base "$BASE" --head "$HEAD" --merge-group \
+          bash "$RUNNER_TEMP/gate.sh" --base "$BASE" --head "$HEAD" --merge-group \
             --admins "$RUNNER_TEMP/admins" --repository "$GITHUB_REPOSITORY" "${pulls[@]}"

@@ -3418,8 +3418,13 @@ With pinning required, GitHub refuses a run that uses an action by tag, also a r
 an action we call. When an update of an action fails that way at the start of its run, keep the
 old version until the action pins its own references, or replace the action; never switch the
 setting off for it. A pull request from a fork waits twice: its workflows for *Approve and run*
-(any maintainer, after reading what the workflows would run), and its merge for `po:approved`
-from an administrator, which a push from the fork takes back (*decision gate*).
+(any maintainer, after reading what the workflows would run), and its merge for an
+administrator who first approves its head commit in a review and then sets `po:approved`
+(*decision gate*). The order matters: the label's event starts the run that reads both, a
+review starts none. When the label was set first, set it again or run the check again. Every
+push from the fork asks for both anew, also when the pull request was closed and reopened in
+between. A gate that says *the head or the reviews cannot be read* failed on GitHub's API
+three times: run it again.
 
 **Actions event policies (ADR 0120).** The baseline's section `actions_policies` holds the one
 policy the repository needs, `decision gate`. GitHub shows Actions policies only to a token with

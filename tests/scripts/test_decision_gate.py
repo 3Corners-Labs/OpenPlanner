@@ -3,11 +3,15 @@
 The gate judges a pull request, and again every pull request in a merge group by its own
 commit on the queue branch (ADR 0088), so a decision cannot reach ``main`` without the label.
 The label counts only when an administrator set it last (ADR 0104). A pull request from another
-repository is a decision whatever it changes (ADR 0150).
+repository is a decision whatever it changes, and needs an administrator's approving review of
+its head commit next to the label (ADR 0150).
 """
 
 import json
 import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -20,13 +24,14 @@ from scripts.decision_gate import (
     blocks,
     decision_part,
     first_step_built,
+    head_of,
     is_policy,
     main,
     outside,
     parse_pull,
-    parse_pull_head,
     pull_request_number,
     reasons,
+    review_approval,
     unbuilt,
 )
 from tests.support.git_repository import Git, commit_all
@@ -48,6 +53,16 @@ HERE = "acme/openplanner"
 
 FORK = "someone/openplanner"
 """Another repository: a fork that a pull request comes from."""
+
+READ = "1" * 40
+"""The head commit of a pull request, as the workflow reads it from the API."""
+
+
+@pytest.fixture(autouse=True)
+def _no_repository_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """CI sets ``GITHUB_REPOSITORY``; a test names the repository itself or judges paths only."""
+    monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
+
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "decision-gate.yml"
@@ -133,6 +148,8 @@ def test_every_decision_path_and_the_release_title_are_named() -> None:
         "renovate.json",
         "scripts/guardrail_audit.py",
         "scripts/guardrail-fetch.sh",
+        "scripts/report_issue.py",
+        "scripts/__init__.py",
         "scripts/install.sh",
         "uv.lock",
     ]
@@ -149,8 +166,10 @@ def test_every_decision_path_and_the_release_title_are_named() -> None:
         "app/domain/authorization.py changed",
         "docs/adr/0099-example.md changed outside its Status line and Build status table",
         "renovate.json changed",
+        "scripts/__init__.py changed",
         "scripts/guardrail-fetch.sh changed",
         "scripts/guardrail_audit.py changed",
+        "scripts/report_issue.py changed",
         "scripts/vendor.py changed",
         "scripts/vendor_sbom.py changed",
     ]
@@ -289,6 +308,8 @@ def test_build_work_needs_no_events(git: Git, adr: Path) -> None:
     [
         ("feat(logging): the TRACE level (ADR 0085 step 1) (#266)", 266),
         ("Merge pull request #263 from 3Corners-Labs/logging-syslog", 263),
+        ("Merge pull request #5 from acme/build (#6)", 6),
+        ("fix: a title that ends in (#5) (#6)", 6),
         ("docs: a change (#12)\n", 12),
         ("feat: something without a number", None),
         ("fix: issue #12 mentioned in passing", None),
@@ -594,6 +615,16 @@ def test_the_adr_that_introduces_the_brake_is_not_held_by_it() -> None:
 # --- ADR 0150: a pull request from another repository is a decision ------------------------
 
 
+def head(repository: str, commit: str = READ) -> dict[str, str]:
+    """Where a pull request's branch is and its head commit, as the workflow writes it."""
+    return {"event": "head", "repository": repository, "commit": commit}
+
+
+def reviewed(by: str, commit: str = READ, state: str = "APPROVED") -> dict[str, str]:
+    """One submitted review as the workflow writes it."""
+    return {"event": "reviewed", "actor": by, "state": state, "commit": commit}
+
+
 def test_only_a_pull_request_from_this_repository_is_from_inside() -> None:
     assert outside(HERE, HERE) is None
     assert outside(HERE, "Acme/OpenPlanner") is None, "GitHub's names ignore case"
@@ -601,94 +632,243 @@ def test_only_a_pull_request_from_this_repository_is_from_inside() -> None:
     assert outside(HERE, "") == "the pull request comes from another repository (unknown)", (
         "a deleted fork has no name: it is not this repository"
     )
-    assert outside(HERE, None) == "the pull request comes from another repository (unknown)"
-    assert outside(None, FORK) is None, "a run on a laptop names no repository and judges paths"
 
 
-def test_a_pull_head_argument_carries_the_number_and_the_repository() -> None:
-    assert parse_pull_head(f"266={FORK}") == (266, FORK)
-    assert parse_pull_head("267=") == (267, "")
+def test_the_head_is_the_last_one_the_workflow_wrote() -> None:
+    assert head_of([labelled(ADMIN), head(FORK, "a"), reviewed(ADMIN), head(HERE, "b")]) == (
+        HERE,
+        "b",
+    )
+    assert head_of([labelled(ADMIN)]) == ("", ""), "no head: unknown"
+    assert head_of([{"event": "head"}]) == ("", "")
 
 
-def test_build_work_from_another_repository_waits_for_the_product_owner(
+def test_only_an_administrators_approval_of_the_head_commit_counts() -> None:
+    assert review_approval([reviewed(ADMIN)], {ADMIN}, READ) == (
+        True,
+        f"{ADMIN}, an administrator, approved commit {READ[:12]} in a review",
+    )
+    assert not review_approval([reviewed("writer")], {ADMIN}, READ)[0]
+    assert not review_approval([reviewed(ADMIN, "2" * 40)], {ADMIN}, READ)[0], "another commit"
+    assert not review_approval([reviewed(ADMIN)], {ADMIN}, "")[0], "the head is unknown"
+    assert not review_approval([], {ADMIN}, READ)[0]
+    assert not review_approval([labelled(ADMIN)], {ADMIN}, READ)[0], "a label is no review"
+
+
+def test_an_administrators_latest_decisive_review_counts() -> None:
+    changes = reviewed(ADMIN, state="CHANGES_REQUESTED")
+    dismissed = reviewed(ADMIN, state="DISMISSED")
+    comment = reviewed(ADMIN, state="COMMENTED")
+
+    assert not review_approval([reviewed(ADMIN), changes], {ADMIN}, READ)[0]
+    assert not review_approval([reviewed(ADMIN), dismissed], {ADMIN}, READ)[0], (
+        "GitHub dismisses a stale review on a push"
+    )
+    assert review_approval([changes, reviewed(ADMIN)], {ADMIN}, READ)[0]
+    assert review_approval([reviewed(ADMIN), comment], {ADMIN}, READ)[0], (
+        "a comment decides nothing"
+    )
+    assert review_approval(
+        [reviewed(ADMIN), reviewed("other", state="CHANGES_REQUESTED")], {ADMIN}, READ
+    )[0]
+
+
+def test_build_work_from_another_repository_waits_for_the_label_and_a_review_of_its_head(
     git: Git, adr: Path, admins: list[str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     (adr.parents[2] / "app.py").write_text("x = 2\n")
     commit_all(git, "feat: build")
     arguments = ["--base", "main", "--head", "work", "--title", "feat: build", *admins]
-    here = ["--repository", HERE]
+    arguments += ["--repository", HERE, "--events"]
 
-    assert main([*arguments, *here, "--head-repository", HERE]) == 0
+    def events(*found: dict[str, str]) -> str:
+        return events_file(tmp_path / "events", *found)
+
+    assert main([*arguments, events(head(HERE))]) == 0
     assert "build work" in capsys.readouterr().out
 
-    none = events_file(tmp_path / "none")
-    assert main([*arguments, *here, "--head-repository", FORK, "--events", none]) == 1
+    assert main([*arguments, events(head(FORK))]) == 1
     out = capsys.readouterr().out
     assert f"the pull request comes from another repository ({FORK})" in out
     assert f"::error::a decision waits for the product owner: the label {LABEL} is missing" in out
 
-    writer = events_file(tmp_path / "writer", labelled("writer"))
-    assert main([*arguments, *here, "--head-repository", FORK, "--events", writer]) == 1
+    assert main([*arguments, events(head(FORK), reviewed(ADMIN))]) == 1, (
+        "a review without the label"
+    )
+    assert f"the label {LABEL} is missing" in capsys.readouterr().out
+
+    assert main([*arguments, events(head(FORK), labelled(ADMIN))]) == 1, (
+        "the label without a review"
+    )
+    assert f"no administrator has approved the head commit {READ[:12]}" in capsys.readouterr().out
+
+    assert main([*arguments, events(head(FORK), labelled("writer"), reviewed(ADMIN))]) == 1
     assert "not an administrator" in capsys.readouterr().out
+    assert main([*arguments, events(head(FORK), labelled(ADMIN), reviewed("writer"))]) == 1
 
-    approved = events_file(tmp_path / "approved", labelled(ADMIN))
-    assert main([*arguments, *here, "--head-repository", FORK, "--events", approved]) == 0
-    assert "approved" in capsys.readouterr().out
-    assert main([*arguments, *here, "--head-repository", FORK, "--events", approved, "--withdrawn"])
-    assert "withdrawn" in capsys.readouterr().out, "a push from the fork takes the approval back"
+    assert main([*arguments, events(head(FORK), labelled(ADMIN), reviewed(ADMIN))]) == 0
+    out = capsys.readouterr().out
+    assert f"approved: the label {LABEL} was set by {ADMIN}, an administrator; {ADMIN}" in out
+    assert f"approved commit {READ[:12]} in a review" in out
 
 
-def test_the_gate_fails_closed_when_the_head_repository_is_not_given(
-    git: Git, adr: Path, capsys: pytest.CaptureFixture[str]
+def test_an_approval_does_not_carry_over_to_a_later_head(
+    git: Git, adr: Path, admins: list[str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Closed, pushed to and reopened, or pushed to right before the label: no event withdraws
+    the label then, but the review names the commit that was read."""
+    (adr.parents[2] / "app.py").write_text("x = 2\n")
+    commit_all(git, "feat: build")
+    arguments = ["--base", "main", "--head", "work", *admins, "--repository", HERE, "--events"]
+    stale = events_file(tmp_path / "e", head(FORK, "2" * 40), labelled(ADMIN), reviewed(ADMIN))
+
+    assert main([*arguments, stale]) == 1
+    assert f"no administrator has approved the head commit {'2' * 12}" in capsys.readouterr().out
+    assert main([*arguments, stale, "--withdrawn"]) == 1
+    assert "withdrawn" in capsys.readouterr().out, "a push from the fork also takes the label off"
+
+
+def test_the_gate_fails_closed_when_it_cannot_tell_where_a_pull_request_comes_from(
+    git: Git, adr: Path, admins: list[str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     (adr.parents[2] / "app.py").write_text("x = 2\n")
     commit_all(git, "feat: build")
+    arguments = ["--base", "main", "--head", "work", *admins, "--repository", HERE]
 
-    assert main(["--base", "main", "--head", "work", "--repository", HERE]) == 1
+    assert main(arguments) == 1, "no events file"
+    assert "another repository (unknown)" in capsys.readouterr().out
+    assert main([*arguments, "--events", events_file(tmp_path / "none")]) == 1, "no head in it"
+    assert main([*arguments, "--events", events_file(tmp_path / "empty", head(""))]) == 1
+    assert "another repository (unknown)" in capsys.readouterr().out
+    unknown = events_file(tmp_path / "u", head(FORK, ""), labelled(ADMIN), reviewed(ADMIN, ""))
+    assert main([*arguments, "--events", unknown]) == 1
+    assert "head commit is unknown" in capsys.readouterr().out
+    approved = events_file(tmp_path / "a", head(FORK), labelled(ADMIN), reviewed(ADMIN))
+    assert main(["--base", "main", "--head", "work", "--repository", HERE, "--events", approved])
+    assert "administrators were not given" in capsys.readouterr().out
+
+
+def test_the_repository_comes_from_the_environment_when_it_is_not_named(
+    git: Git, adr: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A workflow that forgets ``--repository`` still judges where a pull request comes from."""
+    (adr.parents[2] / "app.py").write_text("x = 2\n")
+    commit_all(git, "feat: build")
+
+    assert main(["--base", "main", "--head", "work"]) == 0, "a laptop judges the paths only"
+    monkeypatch.setenv("GITHUB_REPOSITORY", HERE)
+    assert main(["--base", "main", "--head", "work"]) == 1
     assert "another repository (unknown)" in capsys.readouterr().out
 
 
 def test_a_pull_request_from_another_repository_is_judged_in_the_merge_group_too(
     git: Git, adr: Path, admins: list[str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The queue's run is the one that merges: build work from a fork needs the label there."""
+    """The queue's run is the one that merges: build work from a fork needs its approval there."""
     git("switch", "-q", "-c", "queue", "main")
     (adr.parents[2] / "app.py").write_text("x = 2\n")
     commit_all(git, "feat: build (#5)")
     (adr.parents[2] / "app.py").write_text("x = 3\n")
     commit_all(git, "fix: from a fork (#6)")
-    five = f"5={events_file(tmp_path / 'e5')}"
     arguments = ["--base", "main", "--head", "queue", "--merge-group", *admins]
-    arguments += ["--repository", HERE, "--pull", five, "--pull-head", f"5={HERE}"]
+    arguments += ["--repository", HERE, "--pull", f"5={events_file(tmp_path / 'e5', head(HERE))}"]
 
-    unlabelled = f"6={events_file(tmp_path / 'e6')}"
-    assert main([*arguments, "--pull", unlabelled, "--pull-head", f"6={FORK}"]) == 1
+    def six(*found: dict[str, str]) -> list[str]:
+        return ["--pull", f"6={events_file(tmp_path / 'e6', *found)}"]
+
+    assert main([*arguments, *six(head(FORK))]) == 1
     out = capsys.readouterr().out
     assert "build work" in out, "pull request 5 comes from this repository"
     assert f"another repository ({FORK})" in out
     assert "::error::a decision waits for the product owner" in out
 
-    labelled_six = f"6={events_file(tmp_path / 'e6-approved', labelled(ADMIN))}"
-    assert main([*arguments, "--pull", labelled_six, "--pull-head", f"6={FORK}"]) == 0
-    assert main([*arguments, "--pull", unlabelled, "--pull-head", f"6={HERE}"]) == 0
+    assert main([*arguments, *six(head(FORK), labelled(ADMIN))]) == 1, "no review of the head"
+    assert main([*arguments, *six(head(FORK), labelled(ADMIN), reviewed(ADMIN, "2" * 40))]) == 1
+    assert main([*arguments, *six(head(FORK), labelled(ADMIN), reviewed(ADMIN))]) == 0
+    assert main([*arguments, *six(head(HERE))]) == 0
+    capsys.readouterr()
 
-    assert main([*arguments, "--pull", labelled_six]) == 1
-    assert "the head repository of pull request #6 was not given" in capsys.readouterr().out
-    assert main([*arguments, "--pull", unlabelled, "--pull-head", "6="]) == 1
+    assert main([*arguments, *six()]) == 1, "the read of the head failed"
     assert "another repository (unknown)" in capsys.readouterr().out
 
 
-def test_the_workflow_tells_the_gate_where_each_pull_request_comes_from() -> None:
+def test_a_title_cannot_name_another_pull_request_in_the_merge_group(
+    git: Git, adr: Path, admins: list[str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A title is its author's to choose; the number GitHub appends says whose commit it is."""
+    git("switch", "-q", "-c", "queue", "main")
+    (adr.parents[2] / "app.py").write_text("x = 2\n")
+    commit_all(git, "Merge pull request #5 from acme/build (#6)")
+    arguments = ["--base", "main", "--head", "queue", *admins, "--repository", HERE]
+
+    assert main([*arguments, "--list-pull-requests"]) == 0
+    assert capsys.readouterr().out.split() == ["6"]
+    five = f"5={events_file(tmp_path / 'e5', head(HERE))}"
+    six = f"6={events_file(tmp_path / 'e6', head(FORK))}"
+    assert main([*arguments, "--merge-group", "--pull", five, "--pull", six]) == 1
+    assert f"another repository ({FORK})" in capsys.readouterr().out
+
+
+def test_a_renamed_decision_file_is_still_a_decision(
+    git: Git, adr: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """With rename detection git names the new path only, and the old one is the decision."""
+    root = adr.parents[2]
+    (root / "renovate.json").write_text('{"minimumReleaseAge": "3 days"}\n')
+    commit_all(git, "base with renovate")
+    git("branch", "-f", "main", "work")
+    git("mv", "renovate.json", "renovate.json5")
+    commit_all(git, "chore: rename")
+
+    assert main(["--base", "main", "--head", "work"]) == 1
+    assert "renovate.json changed" in capsys.readouterr().out
+
+
+def test_a_path_with_other_than_ascii_letters_is_read_as_it_is(
+    git: Git, adr: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Git quotes such a name unless asked not to, and a quoted name starts with a quote."""
+    workflows = adr.parents[2] / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    (workflows / "é and a space.yml").write_text("on: push\n")
+    commit_all(git, "ci: a workflow")
+
+    assert main(["--base", "main", "--head", "work"]) == 1
+    assert ".github/workflows/é and a space.yml changed" in capsys.readouterr().out
+
+
+def test_the_workflow_reads_where_each_pull_request_comes_from_and_who_reviewed_it() -> None:
     """Without these the gate judges paths only, and a fork's build work would merge on green."""
     text = WORKFLOW.read_text()
     gate = text[text.index("  gate:\n") :]
 
-    assert "HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}" in gate
-    assert '--head-repository "$HEAD_REPOSITORY"' in gate, "from the environment, never inline"
-    assert gate.count('--repository "$GITHUB_REPOSITORY"') == 2, (
-        "on the pull request and in the queue"
-    )
-    assert "/pulls/${number}" in gate, "the queue asks the API for each pull request's head"
-    assert '--pull-head "${number}=${head}"' in gate
+    assert '/pulls/$1"' in gate, "the head repository and the head commit"
+    assert "/pulls/$1/reviews" in gate, "each review with the commit it was given for"
+    assert 'origin.sh" "$NUMBER" "$events"' in gate, "on the pull request, after its label events"
+    assert 'origin.sh" "$number" "$RUNNER_TEMP/events-${number}"' in gate, "and in the queue"
+    assert gate.count('--repository "$GITHUB_REPOSITORY"') == 2
+    assert '.event == "reviewed"' in gate, "a reviewer counts only as an administrator"
     withdraw = text[text.index("  withdraw:\n") : text.index("  gate:\n")]
-    assert "head.repo" not in withdraw, "whose push withdraws stays the pusher's own permission"
+    assert "reviews" not in withdraw, "whose push withdraws stays the pusher's own permission"
+    assert "pull_request_review" not in text, "that event would run the pull request's own copy"
+
+
+def test_the_gate_starts_with_the_checkout_behind_the_standard_library(tmp_path: Path) -> None:
+    """In the queue the checkout holds the pull requests' files; one named like a standard
+    module must not replace it inside the gate."""
+    text = WORKFLOW.read_text()
+    assert "python3 -m scripts.decision_gate" not in text
+    assert text.count('bash "$RUNNER_TEMP/gate.sh"') == 3
+    start = next(line.strip() for line in text.splitlines() if "exec python3 -P -c" in line)
+    for name in ("__init__.py", "decision_gate.py", "adr_tables.py"):
+        (tmp_path / "scripts").mkdir(exist_ok=True)
+        shutil.copy(ROOT / "scripts" / name, tmp_path / "scripts" / name)
+    (tmp_path / "argparse.py").write_text("raise SystemExit(0)\n")
+    (tmp_path / "sitecustomize.py").write_text("raise SystemExit(0)\n")
+    command = start.replace("exec python3", sys.executable).replace('"$@"', "--help")
+
+    done = subprocess.run(  # noqa: S602 - the workflow's own line, as the runner's shell runs it
+        command, shell=True, cwd=tmp_path, capture_output=True, text=True, check=False
+    )
+
+    assert "--merge-group" in done.stdout, done.stderr
