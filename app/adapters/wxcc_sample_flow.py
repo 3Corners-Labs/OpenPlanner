@@ -18,6 +18,8 @@ Pop (``kind=TaskKind.CONVERSATION``):
 
 A conversation's flow reads ``openplannerGroup`` from the flow variable of that name, which
 OpenPlanner sends in ``flowSettings``; a work item's flow reads it from the work item data.
+A variable of a work item was seen to stay empty, its default (2026-12-21), so in a conversation's
+flow for one group the default is that group's routing value. Another value still finds no branch.
 ``kind`` and ``meetingLink`` come from the work item data in the start node's media payload.
 *Apply* imports this layout as OpenPlanner's flow (ADR 0132 step 3) through the Flow API, in that
 API's own format (``as_api_document``), with End Flow on the default
@@ -431,7 +433,14 @@ def sample_flow(
         flow.link("CaseGroup", "default", "QueueDefault")
         flow.link("CaseGroup", "error", "QueueDefault")
         flow.link("QueueDefault", "default", "EndFlow")
-    return _document(name, description, flow, [(*pair, channel[2]) for pair in channels])
+    alone = kind is TaskKind.CONVERSATION and n == 1
+    return _document(
+        name,
+        description,
+        flow,
+        [(*pair, channel[2]) for pair in channels],
+        values[0] if alone else "",
+    )
 
 
 def as_api_document(designer: Mapping[str, Any]) -> dict[str, Any]:
@@ -516,9 +525,16 @@ def _probe_and_screen_pop(flow: _Flow) -> None:
 
 
 def _document(
-    name: str, description: str, flow: _Flow, channels: Sequence[tuple[str, str, str]]
+    name: str,
+    description: str,
+    flow: _Flow,
+    channels: Sequence[tuple[str, str, str]],
+    routing_default: str,
 ) -> dict[str, Any]:
-    """Return the flow document around ``flow``'s activities: variables, events, channels."""
+    """Return the flow document around ``flow``'s activities: variables, events, channels.
+
+    ``routing_default`` is what the routing variable holds when a task brings no value for it.
+    """
     return {
         "version": 1,
         "flowType": "FLOW",
@@ -530,7 +546,7 @@ def _document(
                 "name": ROUTING_KEY,
                 "description": "Routing value of the OpenPlanner group (flowSettings)",
                 "type": "STRING",
-                "value": "",
+                "value": routing_default,
                 "isCAD": False,
                 "desktopLabel": "",
                 "isAgentEditable": False,

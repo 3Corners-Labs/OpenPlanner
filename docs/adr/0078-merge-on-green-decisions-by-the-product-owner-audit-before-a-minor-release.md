@@ -10,7 +10,9 @@ dispatch). Step 3 done on 2026-11-02: `decision gate` is a required check in the
 `main`, which has no bypass. Point 3 amended by ADR 0104 (only a label set by an administrator
 counts; a push by anyone else takes it off). Point 4 superseded in part by ADR 0128
 (2026-11-14): the audit by a second model is optional, no release waits for it and no tag check
-reads a verdict; the audit scripts left the decision paths of point 1.
+reads a verdict; the audit scripts left the decision paths of point 1. Point 1 extended by
+ADR 0150: a pull request from another repository is a decision whatever it changes, and
+`renovate.json` and the guardrail audit's scripts are decision paths.
 
 ## Context
 
