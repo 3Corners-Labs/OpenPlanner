@@ -1,4 +1,5 @@
 {% extends "admin/layout.html" %}
+{% from "_live.html" import live_controls with context %}
 {% from "admin/_icons.html" import icon %}
 {% from "admin/_fields.html" import field with context %}
 {% from "admin/_setting_form.html" import setting_row, setting_head with context %}
@@ -78,6 +79,7 @@
     {% if waits_until %}<p class="hint">{{ _("admin.updates.waits_until", at=waits_until) }}</p>{% endif %}
   </div>
   <div data-live data-heading="open-heading">
+    {{ live_controls() }}
     <p class="visually-hidden" aria-live="polite" data-live-announce>{{ progress.status }}</p>
     {% include "admin/_update_progress.html" %}
   </div>

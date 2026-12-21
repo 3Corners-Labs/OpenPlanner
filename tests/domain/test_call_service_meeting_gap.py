@@ -58,3 +58,27 @@ async def test_a_booking_whose_trial_call_used_a_connection_that_is_gone_has_no_
     gap = await calls.meeting_gap(booking, GROUP, [])
 
     assert gap is MeetingGap.NO_PROVIDER
+
+
+async def test_a_new_meeting_can_be_made_with_the_installation_s_service_app() -> None:
+    calls, _ = await _calls()
+
+    assert await calls.can_make_meetings(GROUP) is True
+
+
+async def test_no_meeting_can_be_made_without_any_connection() -> None:
+    state = State()
+    state.groups[1] = GROUP
+    uow = InMemoryUnitOfWork(state)
+    clock = FixedClock(NOW)
+    calls = CallService(
+        uow,
+        IntegrationService(uow, clock, AdminService(uow, clock)),
+        None,
+        {},
+        lambda b, g: "label",
+        organisations=FakeOrganisationDispatchers(),
+        organisation_video=FakeOrganisationDispatchers(),
+    )
+
+    assert await calls.can_make_meetings(GROUP) is False

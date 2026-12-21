@@ -1,8 +1,8 @@
 # 0139. The chain says why, and a group that cannot call takes no video bookings
 
 Status: accepted (2026-12-20), requested by the product owner in the conversation of
-2026-12-20. Partly built: steps 0 and 1 in the pull request that adds this ADR (ADR 0119);
-steps 2 to 5 are planned; see *Build status*.
+2026-12-20. Partly built: steps 0 and 1 are merged (#1023), step 2 is built in its own pull request; steps 3
+to 5 are planned; see *Build status*.
 
 This ADR extends:
 - ADR 0065, the group check and its probe meeting;
@@ -55,13 +55,26 @@ why, because:
 
 ### 2. One machine-readable readiness per group (step 2)
 
-5. A group's *chain readiness* gathers what a video booking needs: the host, a provider, the
-   latest group check and its age, the worker's heartbeat and the group's failed and overdue
-   jobs. It reuses the findings of `app.domain.checks`, `readiness` and `worker_check`; it adds
-   none of its own (ADR 0005).
-6. It is served read-only at `GET /api/v1/groups/{slug}/readiness` behind a token and a
-   permission of the matrix (ADR 0014, ADR 0023), with codes only. No login is bypassed and no
-   personal data is in the answer.
+5. A group's *chain readiness* (`app.domain.chain_readiness`) gathers what a video booking
+   needs: the host, a provider (`CallService.can_make_meetings`, the question a new booking asks),
+   the latest group check and its age, and the worker's heartbeat and the group's failed and
+   overdue jobs read live (`IntegrationCheckService.worker_status`; the worker findings stored
+   with the check are left out, so a worker that came back or died is not out of date until the
+   next check). It reuses the findings of `app.domain.checks` and `worker_check` and the rule
+   `meeting_blocker`; it adds none of its own (ADR 0005). The answer is a verdict (`ready`,
+   `not_ready`, `unverified` for a group never checked, `not_applicable` for a group without a
+   host) and reasons: a code, an area and a status, never the names inside a finding. Only the links
+   of a video booking count (the platform and Webex links of the check, the worker's
+   `create_video_room` and queue findings): a fault of the contact-center routing, its webhooks
+   or its dispatch jobs stops a task, not a meeting, and is left out (the checklist of ADR 0047
+   still shows it). A failure makes it `not_ready`; a warning is listed and does not. The age of the check is given in
+   minutes, so a caller can apply its own freshness limit; step 3 adds the platform's.
+6. It is served read-only at `GET /api/agent/v1/groups/{slug}/readiness`, in the machine API of
+   ADR 0023 (the one that already has tokens, per-client limits and per-group scopes), under a
+   new API scope `readiness:read` at group level, granted per client by the superuser. The
+   first draft named `/api/v1/groups/...`; `/api/v1` is the public participant API without
+   tokens, so the route lives where the tokens are. No login is bypassed, no personal data is
+   in the answer, nothing is checked or written by the call.
 
 ### 3. A group that cannot call takes no video bookings (step 3)
 
@@ -119,7 +132,7 @@ refused: they are the contract of the page and the API, not tuning.
 |---|---|---|---|
 | 0 | ADR accepted | #1023 | merged |
 | 1 | `meeting_gap` and the booking page's sentence, nl and en; `meeting_blocker` read by the worker and the retry, `CallService.meeting_gap`, the tone `warning`/`info` in `app/web/gap_labels.py`, the rule `.alert--warning`; the manual topic `group-agenda` | #1023 | merged |
-| 2 | Chain readiness per group and its read-only endpoint | | planned |
+| 2 | Chain readiness per group (`chain_readiness`, `ChainReadinessService`, `CallService.can_make_meetings`, `IntegrationCheckService.worker_status`), the scope `readiness:read` and `GET /api/agent/v1/groups/{slug}/readiness`; `docs/agent-api.md`, the manual of API clients, the threat model | #1145 | merged |
 | 3 | The bookability gate: page, route, widget API, the two settings | | planned |
 | 4 | `flow-check` on a real environment, after an update and on an interval | | planned |
 | 5 | The journey on the verify stack with the three states | | planned |
@@ -132,6 +145,7 @@ refused: they are the contract of the page and the API, not tuning.
 - **Harder:** a group whose Webex connection fails stops taking bookings until it is fixed
   (the default `refuse`); organisations must watch the alert. A new page text for the refusal
   in every locale.
-- **Docs:** `docs/manual/{nl,en}/group-agenda.md` (step 1), the runbook and `docs/api.md`
-  (step 2), `docs/threat-model.md` for the readiness endpoint (no secrets, codes only).
+- **Docs:** `docs/manual/{nl,en}/group-agenda.md` (step 1), `docs/agent-api.md` section 4a, the
+  manual of API clients and `docs/threat-model.md` for the readiness endpoint (step 2; no
+  secrets, codes only).
 - **No migration** in step 1.

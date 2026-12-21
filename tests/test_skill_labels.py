@@ -1,9 +1,11 @@
-"""The interface texts that the skill scripts drive are the texts the app shows.
+"""The interface texts the skill scripts and the release scenarios drive are the app's texts.
 
 ``.claude/skills/verify-openplanner/scripts/labels.json`` is the one home of the Dutch texts the
-scripts of ``verify-openplanner`` and ``role-manuals`` wait for, fill in or cover. No CI job runs
-those scripts, so this test holds each text against the catalogue: a pull request that renames a
-text the scripts use fails here, and updates the handle in the same pull request.
+scripts of ``verify-openplanner`` and ``role-manuals`` wait for, fill in or cover;
+``e2e/release/labels.json`` adds, in the same format, the texts that only the release scenarios of
+ADR 0147 drive. No CI job runs those scripts or that suite, so this test holds each text against
+the catalogue: a pull request that renames a text they use fails here, and updates the handle in
+the same pull request.
 """
 
 import json
@@ -19,8 +21,9 @@ from app.i18n.po import load_catalogues
 from app.i18n.terms import AgentTermPlaceholders
 
 ROOT = Path(__file__).resolve().parents[1]
-LABELS = json.loads(
-    (ROOT / ".claude" / "skills" / "verify-openplanner" / "scripts" / "labels.json").read_text()
+LABEL_FILES = (
+    ROOT / ".claude" / "skills" / "verify-openplanner" / "scripts" / "labels.json",
+    ROOT / "e2e" / "release" / "labels.json",
 )
 NL = load_catalogues()["nl"]
 SEED = (ROOT / "app" / "adapters" / "db" / "seed.py").read_text()
@@ -30,11 +33,12 @@ NAMES = {f"{u.get('firstName', '')} {u.get('lastName', '')}".strip() for u in RE
 
 
 def _entries() -> Iterator[tuple[str, dict[str, str]]]:
-    """Yield every label as ``group.name`` with its entry."""
-    for group, entries in LABELS.items():
-        if isinstance(entries, dict):
-            for name, entry in entries.items():
-                yield f"{group}.{name}", entry
+    """Yield every label of every file as ``file:group.name`` with its entry."""
+    for path in LABEL_FILES:
+        for group, entries in json.loads(path.read_text()).items():
+            if isinstance(entries, dict):
+                for name, entry in entries.items():
+                    yield f"{path.parent.name}:{group}.{name}", entry
 
 
 class _Keep(dict[str, str]):

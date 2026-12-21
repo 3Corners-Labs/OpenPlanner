@@ -48,6 +48,8 @@ failure, not on every refresh.
 If your browser runs without scripts, the agenda shows its state as loaded and the **Refresh**
 link reloads it.
 
+**Pause updates** stops the page from asking until you press **Resume updates**, and the page says so in words while it is paused. When the page could not be updated three times in a row, it says in words that what you see may be out of date, and reads that out once.
+
 ## Looking into a booking
 
 A booking's detail page (**Details**) holds what you need when a video meeting or contact

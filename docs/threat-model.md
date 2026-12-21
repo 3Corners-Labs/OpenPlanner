@@ -2194,3 +2194,18 @@ ADR, which extend this section.
 | Denial of service | A hung or slow process holds the one write lock, and every writer waits | `lock_timeout` makes a waiting writer give up as `database_busy`; `statement_timeout` and `idle_in_transaction_session_timeout` end the holder (set in every transaction, so a change in the portal is live); server-side TCP keepalives end a dead peer's transaction (class C settings, bounds in `docs/settings.md`) | `tests/postgresql/test_write_lock.py::test_a_writer_that_waits_longer_than_the_limit_is_refused_as_busy`, `test_a_transaction_runs_under_the_limits_in_force` |
 | Elevation | The application's database role can change the schema or other databases, so a SQL injection reaches further | The runtime role is no superuser, has no `CREATEROLE` and owns no other database; migrations may run as a separate owner role (runbook, step 6); the installation has a database of its own | (operator rule; checked by the runbook's start-up checklist) |
 | Information disclosure | Personal data deleted by `purge_pii` stays in the database service's backups or replicas | Retention bound and purge after a restore, built in step 5; until then `ENVIRONMENT=prod` refuses a PostgreSQL URL | `tests/test_config_database.py::test_production_refuses_postgresql_until_the_backup_is_built` |
+
+## Flow: chain readiness of a group (ADR 0139 step 2)
+
+A machine client with the scope `readiness:read` (`GET /api/agent/v1/groups/{slug}/readiness`)
+reads whether a group can take video bookings: a verdict and codes, from the group's latest
+connection check (ADR 0065) and the live state of the worker (ADR 0068). It starts no check and
+writes nothing. Input from outside: the bearer token and the slug in the path.
+
+| # | STRIDE | Abuse | Mitigation | Test |
+|---|---|---|---|---|
+| H1 | Information disclosure | The answer carries a host address, a queue name, a secret or personal data from a finding | A reason is a code, an area and a status; the findings' names (`params`) never leave the domain object, and the schema has no field for them | `tests/api/test_agent_api_readiness.py::test_a_failed_link_is_named_by_code_and_never_by_its_names`, `tests/domain/test_chain_readiness.py::test_a_reason_carries_a_code_and_a_status_and_never_the_findings_names` |
+| H2 | Elevation of privilege | A client without the scope, or narrowed to other groups, reads a group's readiness | The route needs `readiness:read` on the group (`RequireScope` with the group, `decide_client`); a refusal is `insufficient_scope` | `tests/api/test_agent_api_readiness.py::test_a_client_without_the_scope_is_refused`, `::test_a_client_narrowed_to_another_group_is_refused` |
+| H3 | Spoofing | A call without a valid token | `invalid_token`; the token is checked before the group is looked up | `tests/api/test_agent_api_readiness.py::test_without_a_token_there_is_no_answer` |
+| H4 | Denial of service | A client calls it in a loop to load the database | One cheap read (latest check, heartbeat, job counts), rate-limited per client by `agent_call_limit` like every route of the API | `tests/api/test_agent_api_readiness.py::test_calls_are_limited_per_client` |
+| H5 | Information disclosure | A token holder tells which group slugs exist: an unknown slug answers `group_not_found`, a slug of another organisation or outside the client's groups answers `insufficient_scope` | **Residual risk, accepted:** it is the behaviour of every group route of the machine API (`ApiAccessService.authorize`), and a group's slug is public in `/g/{slug}`; the answer holds nothing about the group | `tests/api/test_agent_api_readiness.py::test_an_unknown_group_is_not_found`, `::test_a_client_narrowed_to_another_group_is_refused` |

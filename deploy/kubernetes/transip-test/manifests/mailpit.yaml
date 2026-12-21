@@ -1,0 +1,111 @@
+# Mailpit on the test cluster (ADR 0147 point 2): the mailbox of the `regressie` organisation, whose
+# email channel sends to mailpit.openplanner.svc:1025, so the release scenarios read the emails a
+# participant gets. Only that organisation's channel points here; every other organisation keeps
+# its own. A ClusterIP Service with no Ingress: no address outside the cluster reaches it. A person
+# reads it with `kubectl -n openplanner port-forward svc/mailpit 8025` (docs/release-scenarios.md).
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailpit
+  namespace: openplanner
+  labels:
+    app.kubernetes.io/name: mailpit
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: mailpit
+  ports:
+    - {name: smtp, port: 1025, targetPort: smtp}
+    - {name: http, port: 8025, targetPort: http}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailpit
+  namespace: openplanner
+  labels:
+    app.kubernetes.io/name: mailpit
+spec:
+  replicas: 1
+  # The messages live in the pod's own temporary folder: a new pod starts empty, which the
+  # scenarios allow for (each waits for the emails of its own run).
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mailpit
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mailpit
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        # The image names no user; run it as nobody.
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mailpit
+          image: axllent/mailpit:v1.32.0@sha256:0790692be935ea4420d085694f7985b1f692ca6a8771ab0e0bd8ba75ac180498 # v1.32.0
+          env:
+            # The newest 500 messages and none older than a week: a test mailbox, never an archive.
+            - {name: MP_MAX_MESSAGES, value: "500"}
+            - {name: MP_MAX_AGE, value: "7d"}
+            # Mailpit opens no connection of its own (the NetworkPolicy gives it no egress).
+            - {name: MP_DISABLE_VERSION_CHECK, value: "true"}
+            - {name: MP_BLOCK_REMOTE_CSS_AND_FONTS, value: "true"}
+            - {name: MP_SMTP_DISABLE_RDNS, value: "true"}
+          ports:
+            - {name: smtp, containerPort: 1025}
+            - {name: http, containerPort: 8025}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /livez, port: http}
+            periodSeconds: 30
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            # The message database (Mailpit's default: a temporary file).
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 512Mi
+---
+# SMTP from the OpenPlanner pods only (web and worker carry the chart's label), the API from the
+# scenario Job's pods only; Mailpit itself opens no connection, so there is no egress at all.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mailpit
+  namespace: openplanner
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: mailpit
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: openplanner
+      ports:
+        - {port: 1025, protocol: TCP}
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: release-scenarios
+      ports:
+        - {port: 8025, protocol: TCP}
+  egress: []
