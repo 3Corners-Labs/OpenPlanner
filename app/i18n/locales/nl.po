@@ -16777,6 +16777,9 @@ msgstr "Testlogin via een identiteitsprovider"
 msgid "log.event.idp.domain_check"
 msgstr "Logindomein opnieuw gecontroleerd"
 
+msgid "log.event.mail.domain_check"
+msgstr "Afzenderdomein opnieuw gecontroleerd"
+
 msgid "log.event.idp.domain_claimed"
 msgstr "Logindomein geclaimd"
 
