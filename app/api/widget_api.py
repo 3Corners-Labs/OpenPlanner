@@ -424,7 +424,13 @@ def _availability(view: PickerView, locale: RequestLocale) -> WidgetAvailability
 @router.get(
     "/{org}/{group}/availability",
     response_model=WidgetAvailability,
-    responses=_ERRORS,
+    responses={
+        **_ERRORS,
+        409: {
+            "model": WidgetError,
+            "description": "`video_unavailable`: the chain of a video service is down.",
+        },
+    },
     summary="Month and times of a day",
 )
 @limiter.limit(read_limit)
