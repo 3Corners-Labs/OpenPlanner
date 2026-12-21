@@ -32,7 +32,7 @@ async def test_a_breach_becomes_one_security_event_and_is_cleared() -> None:
         Category.SECURITY,
     )
     assert (event.actor, event.reason) == ("sub-1", "tenant_boundary")
-    assert event.detail == "table:bookings,operation:read,context:organisations,client:sub-1"
+    assert event.detail == "table:bookings,operation:read,context:organisations"  # no subject
     assert guard.breaches == []
 
 
@@ -90,3 +90,18 @@ async def test_one_failed_write_does_not_drop_the_other_breaches() -> None:
         await record_breaches(guard, security)
 
     assert [event.detail.split(",")[0] for event in uow.state.audit] == ["table:slots"]
+
+
+async def test_a_failed_write_does_not_hold_back_the_next_event_of_its_kind() -> None:
+    uow = InMemoryUnitOfWork(State())
+    failing = _security(CommitFailingUnitOfWork(uow))
+    guard = TenantGuard(DEMO, actor="sub-1")
+    guard.refuse("bookings", "read")
+    with pytest.raises(RuntimeError):
+        await record_breaches(guard, failing)
+
+    failing._uow = uow  # noqa: SLF001 - the database is back
+    guard.refuse("bookings", "read")
+    await record_breaches(guard, failing)
+
+    assert len(uow.state.audit) == 1

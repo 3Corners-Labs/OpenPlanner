@@ -126,6 +126,7 @@ class SecurityLog:
         detail: str = "",
         client: str = "",
         actor: str = SYSTEM_ACTOR,
+        per: str = "",
     ) -> bool:
         """Write the event unless one of the same kind was written within the window.
 
@@ -134,20 +135,21 @@ class SecurityLog:
             outcome: ``denied`` for a refused caller, ``failure`` for our own failing call.
             reason: Machine-readable reason, e.g. ``invalid_signature``.
             detail: Machine keys, e.g. ``source:webex``; never values from the request.
-            client: Pseudonym of the caller (``ClientPseudonyms``), or the actor whose events
-                keep a window of their own (a breach of the second lock); empty for our own
-                calls.
+            client: Pseudonym of the caller (``ClientPseudonyms``); empty for our own calls.
             actor: Who acted: ``system``, or ``anonymous`` for a visitor trying to log in.
+            per: What else keeps a window of its own without being written in the detail,
+                e.g. the actor of a breach of the second lock (it is the event's actor).
 
         Returns:
             Whether an event was written (``False``: only counted).
         """
         now = self._clock.now()
         length = value_of(self._window)
+        kind = f"{detail}|{per}" if per else detail
         key = admit(
             self._windows,
-            (action, reason, detail, client),
-            (action, reason, detail, MANY_CLIENTS),
+            (action, reason, kind, client),
+            (action, reason, kind, MANY_CLIENTS),
             value_of(self._max_sources),
             lambda window: now - window.started >= length,
         )
@@ -157,9 +159,32 @@ class SecurityLog:
             return False
         held_back = window.suppressed if window is not None else 0
         self._windows[key] = _Window(now)
+        try:
+            await self._write(now, actor, action, outcome, reason, detail, key[3], held_back)
+        except Exception:
+            # The event is not written: the next one of its kind must not be held back.
+            if window is None:
+                del self._windows[key]
+            else:
+                self._windows[key] = window
+            raise
+        return True
+
+    async def _write(
+        self,
+        now: datetime,
+        actor: str,
+        action: str,
+        outcome: Outcome,
+        reason: str,
+        detail: str,
+        client: str,
+        held_back: int,
+    ) -> None:
+        """Write one security event with its client and how many were held back before it."""
         keys = [detail] if detail else []
-        if key[3]:
-            keys.append(f"client:{key[3]}")
+        if client:
+            keys.append(f"client:{client}")
         if held_back:
             keys.append(f"suppressed:{held_back}")
         async with self._uow.locked() as tx:
@@ -175,7 +200,6 @@ class SecurityLog:
                     category=Category.SECURITY,
                 )
             )
-        return True
 
 
 async def record_breaches(guard: TenantGuard, security: SecurityLog) -> None:
@@ -205,8 +229,8 @@ async def record_breaches(guard: TenantGuard, security: SecurityLog) -> None:
                         f"table:{breach.table},operation:{breach.operation},"
                         f"context:{breach.kind.value}"
                     ),
-                    client=guard.actor,  # per actor: one person's breach never hides another's
                     actor=guard.actor,
+                    per=guard.actor,  # one person's breach never hides another's
                 )
             except Exception as exc:  # noqa: BLE001 - raised once every breach was tried
                 failed = failed or exc
