@@ -437,6 +437,7 @@ def create_app(
                 request_log,
                 probe_timeout=lambda: timedelta(seconds=live().integration_probe_timeout_seconds),
                 uses_page=uses_page,
+                session_days=lambda: live().contact_center_check_session_days,
             )
             app.state.integrations = wired
             app.state.call_service = CallService(

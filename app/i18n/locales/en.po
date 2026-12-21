@@ -5329,6 +5329,105 @@ msgstr "Probe work item {task} arrived (task:new); as the flow has no branch for
 msgid "admin.check.wxcc.probe.left"
 msgstr "Probe work item {task} could not be ended ({error}): end it in Agent Desktop, or add the scope cjp:user."
 
+msgid "admin.check.webhooks.wxcc_no_messages"
+msgstr "The event subscription lacks {events}: the participant's messages stay Sent, and a message refused after the end is not noticed. Add them to the subscription."
+
+msgid "admin.check.webhooks.no_message_secret"
+msgstr "The chat address {address} has no secret yet: make one under Chat messages on the connection's card, and set the address and the secret on the asset."
+
+msgid "admin.check.wxcc.conversation.feature.unknown"
+msgstr "Whether the contact center has the messaging feature cannot be read through its API. Check it in Control Hub: Contact Center > Digital settings must show the custom channels; if it does not, ask the supplier to switch the messaging feature on for the organisation."
+
+msgid "admin.check.wxcc.conversation.channel.ok"
+msgstr "Custom messaging channel {channel} exists."
+
+msgid "admin.check.wxcc.conversation.channel.missing"
+msgstr "There is no channel named {channel}. Existing custom messaging channels: {available}."
+
+msgid "admin.check.wxcc.conversation.channel.wrong_type"
+msgstr "Channel {channel} is not a custom messaging channel but {type}: a conversation needs a channel of its own."
+
+msgid "admin.check.wxcc.conversation.asset.ok"
+msgstr "Asset {asset} on that channel has the business address."
+
+msgid "admin.check.wxcc.conversation.asset.missing"
+msgstr "There is no messaging asset with business address {address}."
+
+msgid "admin.check.wxcc.conversation.asset.wrong_channel"
+msgstr "Asset {asset} has the business address but is not on channel {channel}."
+
+msgid "admin.check.wxcc.conversation.entry.ok"
+msgstr "Entry point {entry} is active and starts a flow."
+
+msgid "admin.check.wxcc.conversation.entry.missing"
+msgstr "Asset {asset} has no custom messaging entry point."
+
+msgid "admin.check.wxcc.conversation.entry.no_flow"
+msgstr "Entry point {entry} has no flow."
+
+msgid "admin.check.wxcc.conversation.entry.inactive"
+msgstr "Entry point {entry} is switched off."
+
+msgid "admin.check.wxcc.conversation.address.ok"
+msgstr "Asset {asset} delivers its messages to OpenPlanner's chat address."
+
+msgid "admin.check.wxcc.conversation.address.other"
+msgstr "Asset {asset} delivers its messages elsewhere: set its webhook address to {address}. While it points elsewhere, a message step of the flow fails and the conversation ends."
+
+msgid "admin.check.wxcc.conversation.address.unknown"
+msgstr "The contact center does not show where asset {asset} delivers its messages: check that its webhook address is {address}."
+
+msgid "admin.check.wxcc.conversation.address.no_connection"
+msgstr "A conversation needs the organisation's own contact-center connection: its chat address exists only there."
+
+msgid "admin.check.wxcc.conversation.queues.ok"
+msgstr "The flow queues the conversation at once, in {queues}."
+
+msgid "admin.check.wxcc.conversation.flow.not_exported"
+msgstr "The flow of entry point {entry} could not be read."
+
+msgid "admin.check.wxcc.conversation.flow.unknown"
+msgstr "The order of the steps in the flow of entry point {entry} could not be read."
+
+msgid "admin.check.wxcc.conversation.flow.messages_first"
+msgstr "The flow of entry point {entry} sends or awaits a message before the queue: remove the greeting and the wait for a first message, so the conversation reaches the queue at once."
+
+msgid "admin.check.wxcc.conversation.queues.none"
+msgstr "The flow of a conversation reaches no known queue before a message step."
+
+msgid "admin.check.wxcc.conversation.queues.wrong_type"
+msgstr "These queues are not custom messaging queues: {queues}."
+
+msgid "admin.check.wxcc.conversation.team.ok"
+msgstr "Queue {queue} is served by {teams}."
+
+msgid "admin.check.wxcc.conversation.team.missing"
+msgstr "Queue {queue} is served by no team: no staff member is offered the conversation."
+
+msgid "admin.check.wxcc.conversation.team.unknown"
+msgstr "The teams that serve {queue} could not be read."
+
+msgid "admin.check.wxcc.conversation.staff.ok"
+msgstr "{count} staff of {teams} can take a conversation in their multimedia profile."
+
+msgid "admin.check.wxcc.conversation.staff.none"
+msgstr "{teams} has no staff."
+
+msgid "admin.check.wxcc.conversation.staff.no_capacity"
+msgstr "No staff of {teams} can take a conversation: their multimedia profile allows no custom messaging."
+
+msgid "admin.check.wxcc.conversation.staff.unknown"
+msgstr "The staff of {teams} or their multimedia profiles could not be listed."
+
+msgid "admin.check.wxcc.conversation.sessions.ok"
+msgstr "{count} sessions of the last {days} days were logged in to custom messaging."
+
+msgid "admin.check.wxcc.conversation.sessions.none"
+msgstr "No session of {teams} in the last {days} days was logged in to custom messaging: staff may sign in without the channel."
+
+msgid "admin.check.wxcc.conversation.sessions.unknown"
+msgstr "The sessions of the last {days} days could not be read (search API)."
+
 msgid "admin.check.webhooks.organisation_unchecked"
 msgstr "This service uses the organisation's own connection, but its own webhook addresses could not be checked from here."
 
@@ -7742,6 +7841,9 @@ msgstr "Erase an archived service after (days)"
 
 msgid "settings.field.integration_probe_timeout_seconds.label"
 msgstr "Wait for the probe work item's events (seconds)"
+
+msgid "settings.field.contact_center_check_session_days.label"
+msgstr "Staff sessions the check of a conversation looks at (days)"
 
 msgid "settings.field.job_overdue_minutes.label"
 msgstr "Job overdue after (minutes)"

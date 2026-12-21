@@ -212,6 +212,7 @@ async def run_worker(
                 seconds=live.settings.integration_probe_timeout_seconds
             ),
             uses_page=uses_page,
+            session_days=lambda: live.settings.contact_center_check_session_days,
         )
         # ADR 0065 step 2: the automatic group check, with the checker of this wiring.
         watch = IntegrationWatch(

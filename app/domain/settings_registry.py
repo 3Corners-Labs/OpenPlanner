@@ -1188,6 +1188,18 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=300,
     ),
     S(
+        "contact_center_check_session_days",
+        K.INT,
+        7,
+        _C,
+        T.OPERATIONS,
+        "How many days of staff sessions the group check of a conversation task looks at: it "
+        "warns when none of the queue's team was logged in to the messaging channel in that "
+        "time (ADR 0123 step 7d).",
+        minimum=1,
+        maximum=30,
+    ),
+    S(
         "job_overdue_minutes",
         K.INT,
         10,
