@@ -84,6 +84,11 @@ SETTING_LABELS: dict[str, str] = {
     "diagnostic_mode_hours": "settings.field.diagnostic_mode_hours.label",
     "trace_level_max_hours": "settings.field.trace_level_max_hours.label",
     "sql_slow_ms": "settings.field.sql_slow_ms.label",
+    "database_lock_timeout_ms": "settings.field.database_lock_timeout_ms.label",
+    "database_statement_timeout_s": "settings.field.database_statement_timeout_s.label",
+    "database_idle_in_transaction_timeout_s": (
+        "settings.field.database_idle_in_transaction_timeout_s.label"
+    ),
     "log_ship_batch_size": "settings.field.log_ship_batch_size.label",
     "log_ship_flush_seconds": "settings.field.log_ship_flush_seconds.label",
     "log_ship_timeout_seconds": "settings.field.log_ship_timeout_seconds.label",
@@ -94,6 +99,7 @@ SETTING_LABELS: dict[str, str] = {
     "audit_export_max_rows": "settings.field.audit_export_max_rows.label",
     "audit_export_max_days": "settings.field.audit_export_max_days.label",
     "max_font_unpacked_bytes": "settings.field.max_font_unpacked_bytes.label",
+    "max_instruction_video_bytes": "settings.field.max_instruction_video_bytes.label",
     "text_import_max_mb": "settings.field.text_import_max_mb.label",
     "configuration_package_max_mb": "settings.field.configuration_package_max_mb.label",
     "configuration_apply_max_changes": "settings.field.configuration_apply_max_changes.label",
@@ -282,6 +288,7 @@ CLASS_LABELS: dict[SettingClass, str] = {
 
 PROBLEM_LABELS: dict[str, str] = {
     "simulator_enabled": "admin.settings.problem.simulator_enabled",
+    "database_postgresql": "admin.settings.problem.database_postgresql",
     "tenancy_shared_unfinished": "admin.settings.problem.tenancy_shared_unfinished",
     "tenancy_hosting_country": "admin.settings.problem.tenancy_hosting_country",
     "evaluation_signup_enabled": "admin.settings.problem.evaluation_signup_enabled",

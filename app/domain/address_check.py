@@ -33,6 +33,7 @@ from app.domain.public_address import (
     judge,
     nonce_hash,
     origin_of,
+    webhooks_have_own_origin,
 )
 from app.domain.system_log import SystemLog
 from app.domain.tunable import value_of
@@ -181,7 +182,7 @@ class AddressWatch:
 def _targets(public_base_url: str, webhook_base_url: str | None) -> dict[AddressKind, str]:
     """Return the addresses to probe: the public one, and the webhook one when it differs."""
     targets = {AddressKind.PUBLIC: public_base_url}
-    if webhook_base_url and origin_of(webhook_base_url) != origin_of(public_base_url):
+    if webhook_base_url and webhooks_have_own_origin(public_base_url, webhook_base_url):
         targets[AddressKind.WEBHOOK] = webhook_base_url
     return targets
 

@@ -23,6 +23,8 @@ Groups list narrowed to that organisation. Only the superuser can create an orga
   and language**; the web address is fixed. This tab has three sections:
   - **Settings**: the organisation's time format, time zone and periods
     ([more](organisation-settings.md)).
+  - **Instruction video**: the video, captions and text that explain the test call
+    ([more](organisation-instruction.md)).
   - **Texts**: the organisation's own wording of the pages and messages to participants
     ([more](organisation-texts.md)).
   - **Embedding**: which websites may carry the organisation's widget ([more](embedding.md)).

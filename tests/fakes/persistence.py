@@ -68,6 +68,7 @@ from app.domain.identity_providers import (
     SigningKey,
 )
 from app.domain.images import ImageFile, ImageText
+from app.domain.instruction import InstructionFile, InstructionKind, InstructionRef
 from app.domain.integration_check import CHECK_EVENT, PROBE_REASON_PREFIX
 from app.domain.job_plan import (
     OUTLIVES_PURGE,
@@ -156,6 +157,9 @@ class State:
     admin_sessions: list[AdminSession] = field(default_factory=list)
     logos: dict[int, Logo] = field(default_factory=dict)
     fonts: dict[tuple[int, FontRole], FontFile] = field(default_factory=dict)
+    instruction: dict[tuple[int, str, InstructionKind], InstructionFile] = field(
+        default_factory=dict
+    )
     contact_blocks: dict[int, ContactBlock] = field(default_factory=dict)
     allowed_origins: dict[int, AllowedOrigins] = field(default_factory=dict)
     group_contact_blocks: dict[int, ContactBlock] = field(default_factory=dict)
@@ -648,6 +652,48 @@ class InMemoryTransaction(ServiceRequestStore):
         fonts = tuple(f.ref for (org, _), f in self.state.fonts.items() if org == organisation_id)
         branding = replace(organisation.branding, fonts=fonts)
         self.state.organisations[organisation_id] = replace(organisation, branding=branding)
+
+    async def get_instruction_file(
+        self, organisation_slug: str, locale: str, kind: InstructionKind
+    ) -> InstructionFile | None:
+        organisation = await self.get_organisation(organisation_slug)
+        return self.state.instruction.get((organisation.id, locale, kind)) if organisation else None
+
+    async def get_instruction_ref(
+        self, organisation_slug: str, locale: str, kind: InstructionKind
+    ) -> InstructionRef | None:
+        file = await self.get_instruction_file(organisation_slug, locale, kind)
+        return file.ref if file else None
+
+    async def read_instruction_range(
+        self,
+        organisation_slug: str,
+        locale: str,
+        kind: InstructionKind,
+        digest: str,
+        first: int,
+        last: int,
+    ) -> bytes:
+        file = await self.get_instruction_file(organisation_slug, locale, kind)
+        return file.data[first : last + 1] if file and file.digest == digest else b""
+
+    async def instruction_refs(self, organisation_slug: str) -> tuple[InstructionRef, ...]:
+        organisation = await self.get_organisation(organisation_slug)
+        if organisation is None:
+            return ()
+        return tuple(
+            file.ref
+            for (owner, _, _), file in sorted(self.state.instruction.items())
+            if owner == organisation.id
+        )
+
+    async def save_instruction_file(self, organisation_id: int, file: InstructionFile) -> None:
+        self.state.instruction[(organisation_id, file.locale, file.kind)] = file
+
+    async def remove_instruction_file(
+        self, organisation_id: int, locale: str, kind: InstructionKind
+    ) -> bool:
+        return self.state.instruction.pop((organisation_id, locale, kind), None) is not None
 
     async def get_contact_block(self, organisation_id: int) -> ContactBlock | None:
         return self.state.contact_blocks.get(organisation_id)

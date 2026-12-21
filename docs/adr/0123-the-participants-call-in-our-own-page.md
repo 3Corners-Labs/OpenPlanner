@@ -1,6 +1,6 @@
 # 0123. The participant's call in our own page, on the Webex Meetings SDK
 
-Status: accepted, partly built (2026-11-14), requested by the product owner. Steps 1, 2, 2b, 2c, 3, 4a, 4b, 4c, 5a to 5d, 6a, 6b, 7a, 7b, 7c, 7e and 8a are built: the
+Status: accepted, partly built (2026-11-14), requested by the product owner. Steps 1, 2, 2b, 2c, 3, 4a, 4b, 4c, 5a to 5d, 6a, 6b, 6c, 7a, 7b, 7c, 7e, 8a and 10 are built: the
 page exists behind the feature switch from the start state and the device check through the click that
 joins (the token, the vendored SDK offered only when it is whole, connecting with retries, the lobby,
 the first moment of the call, leaving and the failure state), its design is approved, the server hands
@@ -490,7 +490,7 @@ is twice `embedded_call_chat_per_minute`, derived from that setting and no setti
 | 8a | The island gates with the stand-in on the states after the click. Built: `e2e/tests/call-page-states.spec.ts` walks connecting, the lobby, the call, the call with the chat, the failure, left and ended against the test double and runs on each the gates of ADR 0118 point 10 that apply after a click: no sideways scroll at 320 px (also 400 % zoom on 1280 px) with axe, forced colours and reduced motion with axe, every visible control reached with Tab alone, and no script refused by the content security policy and no page error from the first load on (`islands.spec.ts` keeps the start state, scripts off included) | #1051 | merged |
 | 8b | The run with a real meeting on a test installation with the platform's own SDK file (the join, the lobby, admission by the staff member, picture and sound both ways, leaving and the end; and the checks step 4c left for it: the policy against the real file, the SDK's own storage, republishing a microphone, `enableAutomaticLLM` off, the other side's camera going off), and the manual accessibility pass with NVDA and Firefox and VoiceOver and Safari in `docs/a11y-audit.md` | | planned |
 | 9 | Phones: iOS Safari and Android Chrome verified on a host with a public certificate, then no longer sent to the redirect (point 11) | | planned |
-| 10 | `docs/architecture.md`; the six conditions of point 18 recorded | | planned |
+| 10 | `docs/architecture.md`; the six conditions of point 18 recorded. Built: the runtime view *A call in our own page (ADR 0123)*, the call page in the module map, the system context and the security diagram, and the table of the six conditions with their state on 2026-12-20 in section 8 (*The call page before production*); the host's procedure stays in `docs/runbook.md` | #1114 | merged |
 | 11 | The staff member's video inside the agent desktop (point 19): a decision of its own | | follow-up |
 | 12 | `join_client` and the task kind on the flow revision, with the first video flow of ADR 0121 | | planned |
 

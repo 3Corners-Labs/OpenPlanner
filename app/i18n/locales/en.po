@@ -1468,6 +1468,15 @@ msgstr "These times overlap an existing block on that day."
 msgid "admin.form.error.override_conflict"
 msgstr "This date already has a staffing exception that conflicts with this one."
 
+msgid "admin.done.zone_changed"
+msgstr "The time zone has been saved. The weekly blocks keep their local times, so they now take place at other moments than before."
+
+msgid "admin.hours.week_zone"
+msgstr "The times are local times in {zone}."
+
+msgid "admin.hours.gap_notice"
+msgstr "On {day} the clocks in {zone} go forward from {starts} to {ends}. These blocks of that day touch the hour that does not exist: {blocks}. A block that ends in it ends at {starts}, a block that starts in it starts at {ends}, and a block entirely in it does not take place."
+
 msgid "admin.hours.title"
 msgstr "Weekly staffing"
 
@@ -1665,6 +1674,18 @@ msgstr "Routing value for the Genesys Cloud work item"
 
 msgid "admin.field.genesys_routing_value_hint"
 msgstr "Genesys Cloud routes on it. Empty: the service's web address."
+
+msgid "admin.contact_center.webex_calling_customer_assist"
+msgstr "Webex Calling Customer Assist"
+
+msgid "admin.field.webex_calling_destination"
+msgstr "Customer Assist call queue number"
+
+msgid "admin.field.webex_calling_destination_hint"
+msgstr "The number the participant's browser calls, as enabled for click-to-call in Control Hub."
+
+msgid "admin.field.webex_calling_routing_value"
+msgstr "Routing value (not used by this platform)"
 
 msgid "admin.field.contact_center_task_kind"
 msgstr "Kind of contact-center task"
@@ -5024,6 +5045,15 @@ msgstr "Not found: no secret configured, or the webhook address does not reach O
 msgid "admin.integrations.outcome.network_refused"
 msgstr "Refused for the network: a list of allowed networks applies to this address. It holds the platform's ranges, not this server's address, so this test cannot pass there; the platform's own deliveries can."
 
+msgid "admin.integrations.outcome.portal_refuses"
+msgstr "The portal's name does not serve webhooks, as it should."
+
+msgid "admin.integrations.outcome.portal_serves"
+msgstr "The portal's name still serves /webhooks/*: the webhook host is not the only name that takes webhooks. Make the portal's name refuse them with a 404 (the proxy's rule, docs/install.md, or your own proxy's)."
+
+msgid "admin.integrations.delivery.seen"
+msgstr "The application saw the call come from {address}. A list of allowed networks must hold this address, or the address of the chain in front of it once that hands it on."
+
 msgid "admin.integrations.outcome.rate_limited"
 msgstr "Too many requests; try again in a minute."
 
@@ -6583,6 +6613,9 @@ msgstr "D · organisation"
 msgid "admin.settings.problem.simulator_enabled"
 msgstr "the simulator is not allowed in production."
 
+msgid "admin.settings.problem.database_postgresql"
+msgstr "PostgreSQL is not allowed in production until backup and retention by the database service are built."
+
 msgid "admin.settings.problem.tenancy_shared_unfinished"
 msgstr "shared mode for several data controllers is not allowed in production until every step of its design is built."
 
@@ -6735,6 +6768,15 @@ msgstr "Log level TRACE falls back after at most (hours)"
 
 msgid "settings.field.sql_slow_ms.label"
 msgstr "Trace a database statement slower than (milliseconds)"
+
+msgid "settings.field.database_lock_timeout_ms.label"
+msgstr "A writer waits for the database lock at most (milliseconds)"
+
+msgid "settings.field.database_statement_timeout_s.label"
+msgstr "PostgreSQL ends a statement running longer than (seconds)"
+
+msgid "settings.field.database_idle_in_transaction_timeout_s.label"
+msgstr "PostgreSQL ends a transaction that does nothing for (seconds)"
 
 msgid "settings.field.log_ship_batch_size.label"
 msgstr "Lines per delivery to a log destination (at most)"
@@ -9496,6 +9538,9 @@ msgstr "Wait until these bookings are over and remove MANAGEMENT_TOKEN_KEY_PREVI
 
 msgid "settings.field.max_font_unpacked_bytes.label"
 msgstr "Largest unpacked size of an uploaded font (bytes)"
+
+msgid "settings.field.max_instruction_video_bytes.label"
+msgstr "Largest instruction video of the test call (bytes)"
 
 msgid "settings.field.text_import_max_mb.label"
 msgstr "Largest .po file with texts (MB)"
@@ -16431,3 +16476,93 @@ msgstr "Certificate check"
 
 msgid "log.event.staff.suspended_inactive"
 msgstr "Staff suspended after a long absence"
+
+msgid "callpage.instruction.heading"
+msgstr "Watch first: how the test call works"
+
+msgid "callpage.instruction.captions"
+msgstr "Captions"
+
+msgid "callpage.instruction.transcript"
+msgstr "Read the text of the video"
+
+msgid "admin.tab.instruction"
+msgstr "Instruction video"
+
+msgid "admin.instruction.title"
+msgstr "Instruction video of the test call"
+
+msgid "admin.instruction.page_lead"
+msgstr "Participants can watch a short video before the test call that explains how it works. Upload the video, its captions (WebVTT) and a text version for each language. The video is shown only when all three are there; until then participants read the same instruction as text. The files stay on our own address and nothing is loaded from another site."
+
+msgid "admin.instruction.complete"
+msgstr "Complete: participants in this language see the video, with its captions on and the text underneath."
+
+msgid "admin.instruction.incomplete"
+msgstr "Not shown yet. Still needed: {missing}. Participants read the instruction as text."
+
+msgid "admin.instruction.stored"
+msgstr "Stored"
+
+msgid "admin.instruction.kind.video"
+msgstr "Video"
+
+msgid "admin.instruction.kind.captions"
+msgstr "Captions"
+
+msgid "admin.instruction.kind.transcript"
+msgstr "Text of the video"
+
+msgid "admin.instruction.hint.video"
+msgstr "An MP4 or WebM file of at most {size}. It never starts by itself."
+
+msgid "admin.instruction.hint.captions"
+msgstr "A WebVTT file (.vtt) in UTF-8 of at most {size}. Captions are on by default."
+
+msgid "admin.instruction.hint.transcript"
+msgstr "A plain text file (.txt) in UTF-8 of at most {size}. Separate paragraphs with a blank line."
+
+msgid "admin.instruction.upload"
+msgstr "Upload {label} ({language})"
+
+msgid "admin.instruction.remove"
+msgstr "Remove {label} ({language})"
+
+msgid "admin.form.error.instruction_video"
+msgstr "Choose an MP4 or WebM video of at most {size}."
+
+msgid "admin.form.error.instruction_captions"
+msgstr "Choose a WebVTT file in UTF-8 that starts with WEBVTT, of at most {size}."
+
+msgid "admin.form.error.instruction_transcript"
+msgstr "Choose a text file in UTF-8 of at most {size}, without control characters."
+
+msgid "admin.done.instruction_saved"
+msgstr "The file has been saved."
+
+msgid "admin.done.instruction_removed"
+msgstr "The file has been removed."
+
+msgid "authz.permission.integrations_view"
+msgstr "View the organisation's integrations"
+
+msgid "admin.org_integrations.view.lead"
+msgstr "The connections your organisation set up itself and what uses them. You read the state only: changes and tests are made by the administrator of the installation. Secrets are stored encrypted and never shown."
+
+msgid "admin.org_integrations.view.used_by"
+msgstr "What uses this connection"
+
+msgid "admin.org_integrations.view.webex_lead"
+msgstr "Webex Meetings for your organisation's services, and the contact center when it signs in with this connection."
+
+msgid "admin.org_integrations.view.contact_center_lead"
+msgstr "The connection to the contact center that receives bookings as tasks."
+
+msgid "admin.org_integrations.view.email_lead"
+msgstr "The mail server that sends messages to participants."
+
+msgid "admin.org_integrations.view.sms_lead"
+msgstr "The SMS service for messages to participants."
+
+msgid "admin.org_integrations.view.alerts_lead"
+msgstr "The Webex bot that sends alerts to the team."

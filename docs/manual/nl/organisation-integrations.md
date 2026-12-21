@@ -17,6 +17,23 @@ overzicht op **Platform → Koppelingen**: **Eigen verbinding**, **Onvolledig**,
 **Via de installatie (tijdelijk)** (het contactcenter, dat een volgende versie niet meer van de
 installatie leent) of **Niet gebruikt**. De kaart van de Webex-bot zegt alleen of er een token is.
 
+## Alleen lezen voor de beheerder van de organisatie
+
+De beheerder van een organisatie opent hetzelfde scherm en ziet dan een overzicht, geen
+formulieren (ADR 0131, punt O2; besloten op 2026-12-20). Per dienst staan de stand, geschreven als
+woorden en niet alleen als kleur, en wat de dienst gebruikt:
+
+- **Eigen verbinding**: de organisatie heeft de koppeling zelf ingericht en ze is compleet;
+- **Onvolledig**: er is iets opgeslagen, maar er ontbreekt een gegeven;
+- **Via de installatie (standaard)** of **(tijdelijk)**: de organisatie heeft geen eigen koppeling
+  en gebruikt wat de installatie biedt. Wat dat is, staat hier niet;
+- **Niet gebruikt**: er is geen eigen koppeling en ook geen standaard.
+
+Bij Webex en het contactcenter staan de diensten die de koppeling gebruiken, met een verwijzing
+naar hun instellingen. Het overzicht toont geen geheimen, geen adressen, geen resultaat van een
+controle en niets van andere organisaties of van de installatie. Een koppeling inrichten,
+wijzigen, controleren of testen blijft aan de superuser.
+
 ## Zo test u de koppelingen
 
 Bovenaan het scherm staat de volgorde waarin u test; elke stap linkt naar de kaart die hem doet.
@@ -209,7 +226,8 @@ heeft gemaakt. Een vergadering van de installatie of van een andere organisatie 
   testgebeurtenis. De ondertekende moet aankomen en telt als test, nooit als onbekend werk; de
   andere moet worden geweigerd. Geen van beide wijzigt een afspraak of geeft een melding. Heeft de
   verbinding een lijst van bronnetwerken, dan staat het eigen adres van deze server daar niet op
-  en meldt de test dat het netwerk is geweigerd: de lijst bevat de netwerken van het platform.
+  en meldt de test dat het netwerk is geweigerd: de lijst bevat de netwerken van het platform. Een afgeleverd ondertekend
+  testbericht toont het adres waarvan de applicatie de aanroep zag komen.
 
 Een verouderde registratie ruimt de beheerder van de host op met
 `webhooks-reset --organisation {organisatie}` (eerst zonder `--yes`, dan zien ze wat er weg zou

@@ -25,7 +25,7 @@ def _tabs(granted: set[Permission], home: Home | None) -> tuple[dict[str, str], 
 ALL = {
     Permission.ORGANISATION_VIEW,
     Permission.BRANDING_MANAGE,
-    Permission.INTEGRATIONS_MANAGE,
+    Permission.INTEGRATIONS_VIEW,  # ADR 0131 O2: the tab opens for who may read it
     Permission.TEXTS_ORGANISATION_MANAGE,
 }
 
@@ -34,7 +34,7 @@ def test_the_participants_tab_leads_with_the_branding_page() -> None:
     tabs, row = _tabs(ALL, home_of("/admin/organisations/{org}/branding"))
 
     assert tabs["admin.tab.participants"] == BRANDING
-    assert row == ["admin.tab.branding", "admin.tab.texts"]
+    assert row == ["admin.tab.branding", "admin.tab.instruction", "admin.tab.texts"]
 
 
 def test_without_branding_the_tab_opens_at_the_first_page_the_admin_may_see() -> None:

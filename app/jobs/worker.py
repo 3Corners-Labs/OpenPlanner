@@ -25,7 +25,12 @@ import structlog
 from app.adapters import internal_ca
 from app.adapters.alert_senders import BotSpacePoster, ConfiguredAlertSenders, alert_bots
 from app.adapters.clock import SystemClock
-from app.adapters.db.engine import create_engine, is_reachable, set_slow_query_ms
+from app.adapters.db.engine import (
+    engine_for,
+    is_reachable,
+    set_database_limits,
+    set_slow_query_ms,
+)
 from app.adapters.db.jobs import SqlJobQueue
 from app.adapters.db.log_destinations import LogDestinationCredentialStore
 from app.adapters.db.maintenance import checkpoint_wal, storage_limits
@@ -143,7 +148,7 @@ async def run_worker(
             and rebuilding them when the Webex settings change.
     """
     configure_clock(settings.time_format)
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     http = httpx.AsyncClient(timeout=15.0, transport=traced_transport(transport))
     # ADR 0034: committed audit events also go to stdout for the log platform.
     uow = SqlUnitOfWork(
@@ -607,6 +612,7 @@ def _apply(current: Settings) -> None:
     """Follow changed portal values that live outside the services: log level, clock style."""
     set_log_level(current.log_level)
     set_slow_query_ms(current.sql_slow_ms)
+    set_database_limits(current)
     configure_clock(current.time_format)
 
 
