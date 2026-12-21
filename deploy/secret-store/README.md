@@ -11,7 +11,7 @@ runs the same store (`deploy/kubernetes/transip-test/README.md`).
 |---|---|
 | `openbao.hcl` | The server: one-node raft storage, HTTPS only, a static seal so a restart needs no person, no UI |
 | `policies/app-secrets.hcl` | The running application: read under `openplanner/` in the KV mount `secret`, nothing else (ADR 0134 point 14) |
-| `policies/app-key.hcl` | The running application's second identity: decrypt with the one settings key (ADR 0133 point 5) |
+| `policies/app-key.hcl` | The running application's second identity: decrypt with the one settings key and read its version (ADR 0133 point 5) |
 | `policies/operator-key.hcl` | The operator on the host's command line: wrap a data key, rewrap it, read the key's version; no decrypt (ADR 0133 points 3 to 5) |
 | `policies/bootstrap-reader.hcl` | Whatever fills the bootstrap secrets (External Secrets Operator, an agent): read under `openplanner-bootstrap/` (ADR 0133 point 1) |
 | `compose.app.yml` | The application's side: `web` and `worker` join the store's network and mount the two token volumes read-only |

@@ -179,8 +179,11 @@ def test_the_bootstrap_prefix_is_outside_the_base_the_application_may_read() -> 
     assert base.removesuffix("*") not in bootstrap
 
 
-def test_the_pod_may_only_decrypt_with_the_one_key_adr_0133_point_5() -> None:
-    assert _policy("app-key") == {"transit/decrypt/openplanner-settings": {"update"}}
+def test_the_pod_may_only_decrypt_and_read_the_version_of_the_one_key_adr_0133_point_5() -> None:
+    assert _policy("app-key") == {
+        "transit/decrypt/openplanner-settings": {"update"},
+        "transit/keys/openplanner-settings": {"read"},
+    }
 
 
 def test_the_operator_may_wrap_and_rewrap_but_not_decrypt_adr_0133_point_5() -> None:
