@@ -198,6 +198,7 @@ check() {
 	# What the key identities may not do.
 	report "operator cannot decrypt" 403 "$(api "$operator" POST transit/decrypt/openplanner-settings "$open_body")"
 	report "app key identity reads the key's version" 200 "$(api "$appkey" GET transit/keys/openplanner-settings)"
+	report "app key identity cannot read another key's version" 403 "$(api "$appkey" GET transit/keys/some-other-key)"
 	report "app key identity cannot rotate the key" 403 "$(api "$appkey" POST transit/keys/openplanner-settings/rotate)"
 	report "app key identity cannot wrap" 403 "$(api "$appkey" POST transit/datakey/wrapped/openplanner-settings "$context_body")"
 	report "app key identity cannot rewrap" 403 "$(api "$appkey" POST transit/rewrap/openplanner-settings "$open_body")"

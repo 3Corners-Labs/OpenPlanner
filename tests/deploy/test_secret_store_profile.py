@@ -179,7 +179,9 @@ def test_the_bootstrap_prefix_is_outside_the_base_the_application_may_read() -> 
     assert base.removesuffix("*") not in bootstrap
 
 
-def test_the_pod_may_only_decrypt_and_read_the_version_of_the_one_key_adr_0133_point_5() -> None:
+def test_the_pod_may_only_decrypt_and_read_the_metadata_of_the_one_key_adr_0133_point_5() -> None:
+    # A policy cannot scope a read to one key version: `read` on the key's path is the whole of its
+    # metadata (versions and times, no key material), and nothing else on any other key.
     assert _policy("app-key") == {
         "transit/decrypt/openplanner-settings": {"update"},
         "transit/keys/openplanner-settings": {"read"},
