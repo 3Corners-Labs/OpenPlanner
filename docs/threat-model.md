@@ -2229,3 +2229,17 @@ host. While its chain readiness does not hold (the latest group check failed or 
 | G3 | Information disclosure | The refusal tells a visitor which link of the chain is broken (a host, a queue, an address) | The page and the 409 carry one sentence and the code `video_unavailable`; the blocking finding's code goes only to the system event of a booking taken under `book_and_warn` | `tests/api/test_video_gate_pages.py::test_the_page_offers_no_times_and_says_why`, `::test_the_booking_route_refuses_and_places_nothing` |
 | G4 | Information disclosure | The trace of a booking taken under `book_and_warn` carries the participant's details | The event holds the booking id, the group and a finding code, nothing of the booking | `tests/domain/test_video_gate.py::test_the_booking_of_ada_keeps_her_details_out_of_the_trace` |
 | G5 | Elevation of privilege | A service without a host is refused for a failing chain it does not use | `VideoGateService.decide` answers open before it reads anything | `tests/domain/test_video_gate.py::test_a_group_without_a_host_is_never_asked_nor_refused`, `tests/api/test_video_gate_pages.py::test_a_group_without_a_host_is_never_affected` |
+
+## Flow: the trial booking of a test group (ADR 0139 step 4)
+
+The worker, or an operator with `python -m app.cli flow-check`, books a test group over the
+public pages as a participant, reads the confirmation from the environment's test mailbox
+(Mailpit's API, reachable from the worker only), and cancels. Input from outside: the pages'
+answers and the mailbox's answer; the configuration is the host's (class B).
+
+| # | STRIDE | Abuse | Mitigation | Test |
+|---|---|---|---|---|
+| F1 | Information disclosure | The report or the event carries the test address, the management token or a join link | A report is step names and codes; the token stays in the adapter and is never logged; the event holds the version, the step and the code | `tests/domain/test_flow_check.py::test_a_run_is_recorded_as_a_system_event_with_the_step_and_the_version`, `tests/api/test_flow_check_journey.py::test_a_journey_without_a_meeting_names_the_step_and_cancels_what_it_booked` |
+| F2 | Tampering | A mail in the test mailbox from someone else makes the run confirm a stranger's booking | The run reads the newest mail to its own test address and only opens a link of the environment's own address; the address is a test address of a test mailbox that no participant uses | `tests/api/test_flow_check_journey.py::test_the_test_mailbox_gives_the_token_of_the_newest_mail_and_clears_the_address` |
+| F3 | Denial of service | The run leaves bookings that fill the test group, or runs in a loop | A booking the run made is cancelled even when a step failed, the mailbox is cleared, and the watch runs once per interval or version, never in parallel | `tests/api/test_flow_check_journey.py::test_a_journey_without_a_meeting_names_the_step_and_cancels_what_it_booked`, `tests/domain/test_flow_check.py::test_a_run_waits_for_its_interval_and_repeats_after_it` |
+| F4 | Elevation of privilege | The run books a real group because of a wrong setting | It books only the group named in `FLOW_CHECK_GROUP`, a host setting; no value comes from a request | `tests/domain/test_flow_check.py::test_nothing_runs_without_a_test_group` |

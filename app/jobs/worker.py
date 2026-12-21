@@ -69,6 +69,7 @@ from app.domain.db_load_service import LoadService
 from app.domain.diagnostics import DiagnosticsService
 from app.domain.event_context import set_service, trace_scope
 from app.domain.fallback import FallbackService
+from app.domain.flow_check import FlowReport, FlowStep, FlowWatch
 from app.domain.group_erase import GroupEraser
 from app.domain.integration import IntegrationService
 from app.domain.integration_check import IntegrationCheckService, IntegrationWatch
@@ -102,6 +103,7 @@ from app.domain.usage_report_service import UsageReportService
 from app.domain.usage_rollup_service import UsageRollup
 from app.domain.webhook_secret_sweep import PreviousSecretSweep
 from app.domain.worker_check import WorkerHeartbeat, heartbeat_due
+from app.flow_check_wiring import run_flow_check
 from app.i18n import Translator, load_catalogues
 from app.i18n.dates import configure_clock
 from app.jobs.flows import repair_default_flows
@@ -470,6 +472,17 @@ async def run_worker(
         ),
         reported=partial(_open_waits, uow),
     )
+    # ADR 0139 point 12: the test group's trial booking, after an update and on an interval.
+    flow = FlowWatch(
+        uow,
+        clock,
+        system_log,
+        partial(_flow_run, live),
+        lambda: live.settings.flow_check_group or "",
+        lambda: timedelta(hours=live.settings.flow_check_interval_hours),
+        version,
+    )
+    flow_runs: set[asyncio.Task[None]] = set()
     # ADR 0043 point 8: one system event per own-queue booking nobody claimed in time.
     unpicked = NotPickedUpWatch(uow, clock, system_log)
     # ADR 0121 step 5e: an alert while a service has work in recovery.
@@ -568,6 +581,7 @@ async def run_worker(
                     await _notify(notifier)
                     await _digest(digest, digest_texts)
                     await _watch_waits(waits)
+                    _start_flow_check(flow, flow_runs)
                     await _watch_unpicked(unpicked)
                     await _watch_recovery(recovery)
                 settings.worker_heartbeat_path.write_text(clock.now().isoformat())
@@ -777,6 +791,35 @@ async def _check_integrations(watch: IntegrationWatch) -> None:
         return
     if checked:
         log.info("integration.checked", groups=len(checked))
+
+
+async def _flow_run(live: LiveSettings) -> FlowReport:
+    """Run the synthetic booking with the live settings; an unconfigured one is a failure."""
+    report = await run_flow_check(live.settings)
+    return report or FlowReport(failed=FlowStep.SLOT, code="not_configured")
+
+
+def _start_flow_check(watch: FlowWatch, running: set[asyncio.Task[None]]) -> None:
+    """Start the synthetic booking in the background if none is running; never blocks the loop.
+
+    It waits for mail and for the meeting for a minute or more, which is too long for a loop that
+    sends messages and makes meetings.
+    """
+    if running:
+        return
+
+    async def run() -> None:
+        try:
+            report = await watch.check()
+        except Exception as exc:  # e.g. schema not migrated yet, or the test mailbox is gone
+            log.warning("flow.check_failed", error=type(exc).__name__)
+            return
+        if report is not None:
+            log.info("flow.checked", ok=report.ok)
+
+    task = asyncio.create_task(run())
+    running.add(task)
+    task.add_done_callback(running.discard)
 
 
 async def _open_waits(uow: UnitOfWork) -> set[str]:

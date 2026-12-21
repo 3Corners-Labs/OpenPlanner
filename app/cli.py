@@ -58,6 +58,7 @@ Settings (ADR 0042 §10; changes audited as ``system:cli``):
     ``python -m app.cli settings reset KEY|--all-class-c``  back to the default
 
 When nobody can log in (ADR 0042 §8, §10; host access is the authorisation):
+    ``python -m app.cli flow-check``  book the test group as a participant (ADR 0139)
     ``python -m app.cli oidc-check``  check the login configuration and print the claim mapping
     ``python -m app.cli oidc-check --idp KEY``  check one organisation identity provider (ADR 0083)
     ``python -m app.cli idp disable KEY``  switch one organisation provider off, as ``system:cli``
@@ -238,6 +239,7 @@ from app.domain.update_service import UpdateService
 from app.domain.updates import OUTCOMES, REPORTED_STEPS, Version
 from app.domain.usage_backfill_service import UsageBackfill
 from app.domain.webex_connection import meeting_hosts
+from app.flow_check_wiring import run_flow_check
 from app.i18n import Translator, load_catalogues
 from app.keys import client_pseudonym_key, management_token_key
 from app.web import navigation
@@ -1858,6 +1860,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     tls_cmd = commands.add_parser("tls-check", help="the certificate of the public address")
     tls_cmd.add_argument("--host", help="probe another server instead (stored nowhere)")
     tls_cmd.add_argument("--port", type=int, help="its port (default 443)")
+    flow_cmd = commands.add_parser(
+        "flow-check",
+        help="book the test group as a participant and report which step failed (ADR 0139)",
+    )
+    flow_cmd.add_argument("--base-url", help="the environment's public address (default: setting)")
+    flow_cmd.add_argument("--group", help="the test group's slug (default: FLOW_CHECK_GROUP)")
+    flow_cmd.add_argument("--email", help="the test address (default: FLOW_CHECK_EMAIL)")
+    flow_cmd.add_argument("--mail-url", help="the test mailbox API (default: FLOW_CHECK_MAIL_URL)")
+    flow_cmd.add_argument(
+        "--expect-launch-app", action="store_true", help="the group joins by the browser (ADR 0075)"
+    )
+    flow_cmd.add_argument(
+        "--wait", type=int, default=90, help="seconds to wait for mail and meeting"
+    )
     _closure_parser(commands)
     _config_parser(commands)
     settings_cmd = commands.add_parser("settings", help="show settings and their source")
@@ -2018,6 +2034,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "admin-map":
         sys.stdout.write(navigation.render_markdown(Translator(load_catalogues())))
         return 0
+    if args.command == "flow-check":
+        return _flow_check(Settings(), args)
     if args.command == "wxcc-check":
         report, passed = asyncio.run(_wxcc_check(Settings()))
         sys.stdout.write(report)
@@ -2036,6 +2054,26 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1 if ": refused" in report or "no webhooks registered" in report else 0
     sys.stdout.write(asyncio.run(_seed_demo(Settings())))
     return 0
+
+
+def _flow_check(settings: Settings, args: argparse.Namespace) -> int:
+    """Run ``flow-check``: one line of codes, exit 0 when every step went well (ADR 0139)."""
+    report = asyncio.run(
+        run_flow_check(
+            settings,
+            base_url=args.base_url,
+            group=args.group,
+            address=args.email,
+            mail_url=args.mail_url,
+            expect_launch_app=args.expect_launch_app,
+            wait=timedelta(seconds=args.wait),
+        )
+    )
+    if report is None:
+        sys.stdout.write("flow-check: needs --group, --email and --mail-url (or their settings)\n")
+        return 2
+    sys.stdout.write(f"{report.line()}\n")
+    return 0 if report.ok else 1
 
 
 def _write(outcome: tuple[str, bool]) -> int:

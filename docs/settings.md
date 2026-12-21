@@ -48,6 +48,9 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `OIDC_MFA_ACR_VALUES` | string | `""` | acr values that count as proof of MFA; empty: the values asked for (ADR 0100). |
 | `PUBLIC_BASE_URL` | url | `http://127.0.0.1:8000` | Base of every link and of the OIDC redirect; https in production. |
 | `WEBHOOK_BASE_URL` | url | — | Where Webex and WxCC deliver webhooks, if not PUBLIC_BASE_URL. |
+| `FLOW_CHECK_GROUP` | string | — | Slug of the test group the worker books as a participant after every update and every FLOW_CHECK_INTERVAL_HOURS; empty switches the run off (ADR 0139). |
+| `FLOW_CHECK_EMAIL` | string | — | The test address of that booking; its mail must arrive in the mailbox of FLOW_CHECK_MAIL_URL (ADR 0139). |
+| `FLOW_CHECK_MAIL_URL` | url | — | The API of the environment's test mailbox (Mailpit), never published, where the confirmation of the flow check arrives (ADR 0139). |
 | `FORWARDED_ALLOW_IPS` | string | — | Address of the reverse proxy (read by uvicorn). Other than the bundled proxy's, System status warns unless web serves TLS (ADR 0091). |
 | `PUBLIC_ADDRESS_CHECK_ENABLED` | bool | `true` | Switches the worker's round trip to the public address off, for a network that cannot reach its own public name from inside; System status then says it is not checked (ADR 0086). |
 | `TLS_INTERNAL_CA_FILE` | path | `/internal-ca/root.crt` | The public root certificate of the proxy's internal authority (ADR 0112). The host's own certificate and address checks trust it when the file exists; the proxy writes it. |
@@ -126,6 +129,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `TLS_CERTIFICATE_SOURCE` | enum | `acme` | acme, own | `settings.platform.manage` | Where the bundled proxy's certificate comes from: Let's Encrypt (acme) or the pair uploaded in the portal (own); 'own' needs an upload (ADR 0072). |
 | `INTEGRATION_CHECK_INTERVAL_HOURS` | int | `24` | 1–168 | `settings.platform.manage` | The worker checks every group with a Webex host or a contact-center mapping this often and reports a broken chain as a system event (ADR 0065, 0082). |
 | `CHAIN_CHECK_MAX_AGE_HOURS` | int | `48` | 1–168 | `settings.platform.manage` | How old a group's latest connection check may be before a group with video takes no bookings until it is checked again; in effect never below the check interval plus one hour, so a slow interval cannot close every group (ADR 0139). |
+| `FLOW_CHECK_INTERVAL_HOURS` | int | `24` | 1–168 | `settings.platform.manage` | How often the worker runs the synthetic booking of the test group, besides once after every update; a failure raises an alert (ADR 0139). |
 | `MEETING_RETRY_ATTEMPTS` | int | `3` | 1–10 | `settings.platform.manage` | How often the worker tries to make a meeting that failed after the booking, before it reports the failure to the planners (ADR 0139). |
 | `TASK_RECONCILE_INTERVAL_MINUTES` | int | `5` | 1–60 | `settings.platform.manage` | How often the worker reads the state of tasks the webhooks left queued or connected, and recomputes the health of the connections (ADR 0082). |
 | `TASK_RECONCILE_AFTER_MINUTES` | int | `10` | 1–120 | `settings.platform.manage` | A task still queued or connected this long after its start and its last change is read at the contact center (ADR 0082). |

@@ -4,7 +4,7 @@
 {% block title %}{{ _("video.unavailable.title") }} – {{ group.name }}{% endblock %}
 {% block content %}
 <p class="eyebrow">{{ group.name }}</p>
-<h1 id="video-unavailable-heading">{{ _("video.unavailable.title") }}</h1>
+<h1 id="video-unavailable-heading" data-video-unavailable>{{ _("video.unavailable.title") }}</h1>
 <div class="notice notice--warning" role="status">
   <p>{{ _("error.video_unavailable") }}</p>
 </div>
