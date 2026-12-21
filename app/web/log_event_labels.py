@@ -17,6 +17,7 @@ raw code.
 LOG_EVENT_LABELS: dict[str, str] = {
     "tenancy.boundary": "log.event.tenancy.boundary",
     "booking.video_unavailable": "log.event.booking.video_unavailable",
+    "flow.check": "log.event.flow.check",
     "proxy.line": "log.event.proxy.line",
     "proxy.security": "log.event.proxy.security",
     "proxy.waf.finding": "log.event.proxy.waf.finding",
