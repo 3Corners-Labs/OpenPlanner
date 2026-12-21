@@ -12,7 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import AuditEventRow
 from app.config import Settings
-from tests.support.agent_api import BASE, Agent, agent_api, switched_on
+from app.domain.authorization import API_SCOPES
+from tests.support.agent_api import BASE, OPEN_ROUTES, Agent, agent_api, switched_on
+from tests.support.routes import all_routes
 
 LIMIT = 3
 DAYS = {"from": "2026-01-05", "to": "2026-01-06"}
@@ -97,6 +99,31 @@ async def test_a_malformed_call_counts_too(limited: Agent) -> None:
     ]
 
     assert answers == [422] * LIMIT + [429]
+
+
+async def test_no_route_answers_a_client_over_the_limit(limited: Agent) -> None:
+    # The routes carry no limit of their own for this: ``RequireScope`` holds it for all of them.
+    scopes = [scope.value for scope in API_SCOPES]
+    headers = await limited.bearer(await limited.register(scopes=scopes))
+    await _statuses(limited, f"{BASE}/me", headers, LIMIT)
+    mounted = next(r for r in limited.app.routes if getattr(r, "path", None) == BASE)
+    routes = [
+        (method, route.path.format(slug="demo", request_id="chr_x"))
+        for route in all_routes(mounted.app.routes)  # type: ignore[attr-defined]
+        if route.path not in OPEN_ROUTES
+        for method in sorted(route.methods)
+    ]
+
+    answers = {
+        f"{method} {path}": (
+            await limited.client.request(method, f"{BASE}{path}", params=DAYS, headers=headers)
+        ).status_code
+        for method, path in routes
+    }
+
+    assert "GET /change-requests/chr_x" in answers
+    assert "GET /groups/demo/readiness" in answers
+    assert answers == dict.fromkeys(answers, 429)
 
 
 async def test_an_answered_call_counts_once(limited: Agent) -> None:
