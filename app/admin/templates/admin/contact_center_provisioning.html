@@ -1,4 +1,4 @@
-{#- What the organisation's contact center needs and what it holds (ADR 0132 step 1, *Plan*), one table per kind of object; the tenant is asked only by the button (a POST). *Apply* (steps 2 and 3) creates what is missing, flows and entry points included, on the plan shown (its digest goes with the form), and the page then says what came of it. A group's own flow is marked; an out-of-date flow of OpenPlanner's says what it means. -#}
+{#- What the organisation's contact center needs and what it holds (ADR 0132 step 1, *Plan*), one table per kind of object; the tenant is asked only by the button (a POST). *Apply* (steps 2 and 3) creates what is missing, flows and entry points included, on the plan shown (its digest goes with the form), and the page then says what came of it. A group's own flow is marked; an out-of-date flow of OpenPlanner's says what it means. *Remove* (step 4) deletes what OpenPlanner recorded once the prefix is typed; the flows it deleted come back as downloads in the answer. -#}
 {% extends "admin/layout.html" %}
 {% block title %}{{ _("admin.provisioning.title") }} – {{ _("admin.title") }}{% endblock %}
 {% block content %}
@@ -26,12 +26,12 @@
 </section>
 {% if result %}
 <section class="card" aria-labelledby="provisioning-result-heading">
-  <h2 id="provisioning-result-heading">{{ _("admin.provisioning.result") }}</h2>
+  <h2 id="provisioning-result-heading">{{ result.title }}</h2>
   {% if result.stop %}<p {% if result.failed %}role="alert"{% else %}role="status"{% endif %}>{{ result.stop }}</p>{% endif %}
   {% if result.lines %}
   <div class="table-scroll" role="region" aria-labelledby="provisioning-result-heading" tabindex="0">
   <table class="data-table">
-    <caption class="visually-hidden">{{ _("admin.provisioning.result") }}</caption>
+    <caption class="visually-hidden">{{ result.title }}</caption>
     <thead>
       <tr>
         <th scope="col">{{ _("admin.provisioning.column.kind") }}</th>
@@ -51,6 +51,15 @@
   </table>
   </div>
   {% endif %}
+  {% if result.exports %}
+  <h3 id="provisioning-exports-heading">{{ _("admin.provisioning.exports") }}</h3>
+  <p class="hint">{{ _("admin.provisioning.exports_hint") }}</p>
+  <ul aria-labelledby="provisioning-exports-heading">
+    {% for export in result.exports %}
+    <li><a href="data:application/json;base64,{{ export.encoded }}" download="{{ export.file }}">{{ _("admin.provisioning.export_download", name=export.name) }}</a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
 </section>
 {% endif %}
 {% if compared and not problem %}
@@ -63,6 +72,23 @@
   <form method="post" action="{{ apply_url }}">
     <input type="hidden" name="plan" value="{{ digest }}">
     <button type="submit" class="button" aria-describedby="provisioning-apply-lead">{{ _("admin.provisioning.apply") }}</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% if recorded %}
+<section class="card" aria-labelledby="provisioning-remove-heading">
+  <h2 id="provisioning-remove-heading">{{ _("admin.provisioning.remove_title") }}</h2>
+  {% if remove_offer %}
+  <p>{{ remove_offer }}</p>
+  {% else %}
+  <p id="provisioning-remove-lead">{{ _("admin.provisioning.remove_lead", count=recorded, prefix=prefix) }}</p>
+  <form method="post" action="{{ remove_url }}">
+    <div class="field">
+      <label for="provisioning-remove-prefix">{{ _("admin.provisioning.remove_confirm") }}</label>
+      <input type="text" id="provisioning-remove-prefix" name="prefix" maxlength="20" autocomplete="off" spellcheck="false" aria-describedby="provisioning-remove-lead">
+    </div>
+    <button type="submit" class="button button--danger">{{ _("admin.provisioning.remove") }}</button>
   </form>
   {% endif %}
 </section>

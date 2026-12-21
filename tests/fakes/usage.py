@@ -90,13 +90,20 @@ class InMemoryUsageStore:
         return [g for g in self.data.groups if scope.contains(g.organisation_slug, g.slug)]
 
     async def read_usage_cells(
-        self, scope: Scope, group_ids: Sequence[int], first_hour: datetime, last_hour: datetime
+        self,
+        scope: Scope,
+        group_ids: Sequence[int],
+        first_hour: datetime,
+        last_hour: datetime,
+        metric: str | None = None,
     ) -> list[UsageCell]:
         allowed = {g.group_id for g in await self.list_report_groups(scope)} & set(group_ids)
         return [
             c
             for c in self.data.cells
-            if c.group_id in allowed and first_hour <= c.bucket_hour < last_hour
+            if c.group_id in allowed
+            and first_hour <= c.bucket_hour < last_hour
+            and (metric is None or c.metric == metric)
         ]
 
     async def read_pool_report_inputs(

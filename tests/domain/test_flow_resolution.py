@@ -5,7 +5,13 @@ from dataclasses import replace
 import pytest
 
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.flow_resolution import FlowRef, ResolvedFlow, resolve_default, resolve_explicit
+from app.domain.flow_resolution import (
+    FlowRef,
+    ResolvedFlow,
+    offered_flows,
+    resolve_default,
+    resolve_explicit,
+)
 from app.domain.service_flows import FlowState, IntakeMode, InteractionKind, ServiceFlow
 from tests.support.domain import NOW
 from tests.support.service_flows import flow, legacy, revision
@@ -156,3 +162,56 @@ def test_a_legacy_flow_resolves_like_any_other() -> None:
     )
 
     assert resolve_explicit([wrapper], "appointment", IntakeMode.APPOINTMENT).legacy
+
+
+def test_the_offered_flows_are_the_ones_an_explicit_code_would_resolve() -> None:
+    """ADR 0121 step 5c: what a participant may choose is what ``resolve_explicit`` accepts."""
+    flows = [
+        stored("zebra", 3, default_for=frozenset()),
+        stored("main", 1),
+        stored("alpha", 2, default_for=frozenset()),
+        stored("old", 4, FlowState.ARCHIVED, frozenset()),
+        stored("direct", 5, default_for=ON_DEMAND, modes=ON_DEMAND),
+        flow("new", FlowState.DRAFT, None, frozenset(), None, revision(flow_id=None)),
+    ]
+
+    offered = offered_flows(flows, IntakeMode.APPOINTMENT)
+
+    assert [(o.code, o.default) for o in offered] == [
+        ("main", True),
+        ("alpha", False),
+        ("zebra", False),
+    ]
+    for one in offered:
+        assert resolve_explicit(flows, one.code, IntakeMode.APPOINTMENT).code == one.code
+
+
+def test_an_offered_flow_names_itself_in_the_locale_of_the_participant() -> None:
+    current = revision(
+        flow_id=1, labels={"nl": "Balie", "en": "Desk"}, duration_minutes=25, published_at=NOW
+    )
+    [one] = offered_flows(
+        [flow("main", flow_id=1, default_for=APPOINTMENT, current=current)], IntakeMode.APPOINTMENT
+    )
+
+    assert (one.label("en"), one.label("nl"), one.label("de")) == ("Desk", "Balie", "Balie")
+    assert one.duration_minutes == 25
+
+
+def test_a_flow_the_rollback_gate_holds_back_is_not_offered(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A flow on a counted pool is, for the participant, not active while the gate is shut."""
+    monkeypatch.setattr("app.domain.service_flows.ROLLBACK_SAFE", False)
+    wrapper = flow(
+        "appointment",
+        flow_id=1,
+        default_for=APPOINTMENT,
+        current=replace(legacy(flow_id=1), published_at=NOW),
+    )
+
+    offered = offered_flows(
+        [wrapper, stored("pooled", 2, default_for=frozenset())], IntakeMode.APPOINTMENT
+    )
+
+    assert [o.code for o in offered] == ["appointment"]

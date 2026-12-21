@@ -1,4 +1,4 @@
-"""Plans and builds an organisation's contact center from its own data (ADR 0132 steps 1-3).
+"""Plans, builds and removes an organisation's contact center from its own data (ADR 0132 1-4).
 
 The service behind the page *Inrichting* of the organisation's contact-center connection: it
 authorises ``integrations.manage``, gathers the organisation's contact-center groups and skill
@@ -12,6 +12,12 @@ shown, and never changes or deletes an object. Each object made is recorded and 
 locked transaction, and the groups' empty fields get the names it used (ADR 0132 points 2, 3, 5
 and 9). The prefix is fixed by the first *Apply*; until then the administrator may choose
 another on the card.
+
+*Remove* (step 4) deletes what OpenPlanner recorded, the last made first, after the administrator
+typed the prefix, under the same switch: each object found by the platform's id, and only while its
+name there still carries the prefix. A flow is exported first and offered as a download; one that
+cannot be exported is not deleted. Each object deleted or refused is audited, and its record
+dropped, in a locked transaction of its own. Once nothing is recorded, the prefix is free again.
 """
 
 from collections.abc import Callable
@@ -27,6 +33,7 @@ from app.domain.contact_center_provisioning import (
     ApplyOutcome,
     ApplyResult,
     ApplyStop,
+    FlowExport,
     GroupNeeds,
     Inventory,
     ObjectKind,
@@ -35,12 +42,21 @@ from app.domain.contact_center_provisioning import (
     ProvisionedObject,
     ProvisioningPlan,
     ProvisioningValues,
+    Removal,
+    RemovalState,
+    RemoveLine,
+    RemoveOutcome,
+    RemoveResult,
+    RemoveStop,
     Wanted,
     apply_stop,
     compare,
     default_prefix,
     plan_digest,
     prefixes_overlap,
+    ready_to_remove,
+    removals,
+    remove_stop,
     to_create,
     valid_prefix,
 )
@@ -60,7 +76,8 @@ from app.domain.service_flows import FlowState
 PERMISSION = Permission.INTEGRATIONS_MANAGE
 """The permission of the connection itself (ADR 0032 point 9); no permission is added."""
 AUDIT_KEY = "contact_center.provisioning"
-"""The start of every audit detail of this service: ``.create`` per object, ``.prefix``."""
+"""The start of every audit detail of this service: ``.create`` and ``.delete`` per object,
+``.prefix``."""
 DETAIL_NAME, DETAIL_ID = 80, 64
 """How much of a name and of the platform's id an audit detail keeps (its column holds 255)."""
 
@@ -98,10 +115,11 @@ class _Planned:
     wanted: tuple[Wanted, ...] = ()
     adapter: ContactCenterProvisioning | None = None
     organisation_id: int = 0
+    inventory: Inventory | None = None
 
 
 class ContactCenterProvisioningService:
-    """Plans and builds an organisation's contact center (ADR 0132 steps 1-2).
+    """Plans, builds and removes an organisation's contact center (ADR 0132 steps 1-4).
 
     Args:
         uow: Opens transactions (groups, skills, flows, the prefix and the record).
@@ -111,7 +129,8 @@ class ContactCenterProvisioningService:
             ``None``: no organisation can be planned.
         clock: The time of each object made.
         writes_allowed: Whether this installation creates objects in contact centers at all
-            (``CONTACT_CENTER_PROVISIONING_WRITE``, class B); off: *Apply* makes nothing.
+            (``CONTACT_CENTER_PROVISIONING_WRITE``, class B); off: *Apply* makes nothing and
+            *Remove* deletes nothing.
         values: The organisation's settings for the objects made, by organisation id.
     """
 
@@ -136,7 +155,7 @@ class ContactCenterProvisioningService:
 
     @property
     def writes_allowed(self) -> bool:
-        """Whether *Apply* may create anything on this installation."""
+        """Whether *Apply* and *Remove* may write anything on this installation."""
         return self._writes_allowed()
 
     async def plan(
@@ -224,24 +243,160 @@ class ContactCenterProvisioningService:
         planned = await self._plan(organisation, organisation_id, compare_tenant=True)
         plan = planned.plan
         stop = apply_stop(plan, writes_allowed=True)
-        if stop is ApplyStop.NOT_READY or planned.adapter is None:
-            return ApplyResult(plan, stop=ApplyStop.NOT_READY)
+        if stop is ApplyStop.NOT_READY:
+            return ApplyResult(plan, stop=stop)
         if plan_digest(plan) != shown:
             return ApplyResult(plan, stop=ApplyStop.CHANGED)
         if stop is not None:
             return ApplyResult(plan, stop=stop)
         if not await self._fix_prefix(principal, organisation, organisation_id, plan.prefix):
             return ApplyResult(plan, stop=ApplyStop.PREFIX_TAKEN)
-        try:
-            writer = await planned.adapter.writer(organisation_id, organisation)
-        except IntegrationError:
-            writer = None
+        writer = await self._writer(planned, organisation)
         if writer is None:
             return ApplyResult(plan, stop=ApplyStop.NOT_READY)
         lines, stop = await self._create_all(principal, organisation, planned, writer)
         after = await self._plan(organisation, organisation_id, compare_tenant=True)
         lines = await self._adopt(principal, organisation, planned, lines, after.plan)
+        if not any(line.outcome is ApplyOutcome.FAILED for line in lines):
+            stop = None  # the refusal that stopped it was made after all: press again for the rest
         return ApplyResult(after.plan, tuple(lines), stop)
+
+    async def remove(self, principal: Principal, organisation: str, typed: str) -> RemoveResult:
+        """Delete what OpenPlanner recorded for ``organisation`` (ADR 0132 step 4, *Remove*).
+
+        Deletes nothing when the installation does not write, when nothing is recorded, when
+        ``typed`` is not the organisation's prefix, or when the tenant could not be read whole.
+        Otherwise takes the recorded objects in the order of ``removals``: one gone is only
+        forgotten, one renamed so that it lost the prefix is left, a flow is exported before it
+        is deleted; a refusal stops the rest.
+
+        Raises:
+            DomainError: ``not_permitted`` (audited) or ``organisation_not_found``.
+        """
+        organisation_id = await self._admin.authorize_organisation(
+            principal, PERMISSION, organisation
+        )
+        shown = await self._plan(organisation, organisation_id, compare_tenant=False)
+        prefix = shown.plan.prefix
+        stop = remove_stop(shown.plan, self._writes_allowed())
+        if stop is None and typed.strip() != prefix:
+            stop = RemoveStop.NOT_CONFIRMED
+        if stop is not None:
+            return RemoveResult(shown.plan, stop=stop)
+        async with self._uow.read() as tx:
+            made = await tx.provisioned_objects(organisation_id)
+        planned = await self._plan(organisation, organisation_id, compare_tenant=True)
+        if planned.inventory is None:
+            return RemoveResult(planned.plan, stop=RemoveStop.NOT_READY)
+        taken = removals(made, planned.inventory, prefix)
+        writer = await self._writer(planned, organisation) if ready_to_remove(taken) else None
+        if writer is None:
+            return RemoveResult(planned.plan, stop=RemoveStop.NOT_READY)
+        lines, exports, stop = await self._remove_all(
+            principal, organisation, organisation_id, taken, writer
+        )
+        after = await self._plan(organisation, organisation_id, compare_tenant=True)
+        lines = await self._settle(principal, organisation, organisation_id, lines, after)
+        if not any(line.outcome is RemoveOutcome.FAILED for line in lines):
+            stop = None  # the refusal that stopped it was done after all: press again for the rest
+        return RemoveResult(after.plan, tuple(lines), stop, tuple(exports))
+
+    @staticmethod
+    async def _writer(planned: _Planned, organisation: str) -> ProvisioningWriter | None:
+        """Return what writes into the planned organisation's tenant; ``None`` without one."""
+        if planned.adapter is None:
+            return None
+        try:
+            return await planned.adapter.writer(planned.organisation_id, organisation)
+        except IntegrationError:
+            return None
+
+    async def _remove_all(
+        self,
+        principal: Principal,
+        organisation: str,
+        organisation_id: int,
+        taken: list[Removal],
+        writer: ProvisioningWriter,
+    ) -> tuple[list[RemoveLine], list[FlowExport], RemoveStop | None]:
+        """Take each recorded object in order; return what happened, the exports, the stop."""
+        lines: list[RemoveLine] = []
+        exports: list[FlowExport] = []
+        for removal in taken:
+            item = removal.item
+            name = removal.found_name or item.name
+            if removal.state is RemovalState.RENAMED:
+                lines.append(RemoveLine(item.kind, name, RemoveOutcome.KEPT, item.platform_id))
+                continue
+            if removal.state is RemovalState.GONE:
+                gone = RemoveLine(item.kind, name, RemoveOutcome.GONE, item.platform_id)
+                await self._drop(principal, organisation, organisation_id, gone)
+                lines.append(gone)
+                continue
+            try:
+                if item.kind is ObjectKind.FLOW:
+                    exports.append(FlowExport(name, await writer.export_flow(item.platform_id)))
+                await writer.delete(item.kind, item.platform_id)
+            except IntegrationError as error:
+                failed = RemoveLine(
+                    item.kind,
+                    name,
+                    RemoveOutcome.FAILED,
+                    item.platform_id,
+                    error.code,
+                    error.reason,
+                    error.ambiguous,
+                )
+                await self._drop(principal, organisation, organisation_id, failed)
+                lines.append(failed)
+                return lines, exports, RemoveStop.FAILED
+            removed = RemoveLine(item.kind, name, RemoveOutcome.REMOVED, item.platform_id)
+            await self._drop(principal, organisation, organisation_id, removed)
+            lines.append(removed)
+        return lines, exports, None
+
+    async def _settle(
+        self,
+        principal: Principal,
+        organisation: str,
+        organisation_id: int,
+        lines: list[RemoveLine],
+        after: _Planned,
+    ) -> list[RemoveLine]:
+        """Count a delete with an unknown outcome as done when the tenant no longer holds it.
+
+        A timeout after sending may have deleted it after all, and a 404 may be an object gone
+        or an address the platform does not know; read again, it is not there, so its record is
+        dropped and audited as removed. Still there or unread, it stays recorded.
+        """
+        if after.inventory is None:
+            return lines
+        held = {(found.kind, found.ident) for found in after.inventory.found}
+        out = []
+        for line in lines:
+            if (
+                line.outcome is RemoveOutcome.FAILED
+                and line.ambiguous
+                and line.kind not in after.inventory.unreadable
+                and (line.kind, line.platform_id) not in held
+            ):
+                line = replace(line, outcome=RemoveOutcome.REMOVED)
+                await self._drop(principal, organisation, organisation_id, line)
+            out.append(line)
+        return out
+
+    async def _drop(
+        self, principal: Principal, organisation: str, organisation_id: int, line: RemoveLine
+    ) -> None:
+        """Audit one object deleted, found gone or refused; drop the record of one not there."""
+        now = self._clock.now()
+        detail = _detail("delete", line.kind, line.name, line.platform_id, line.error, line.outcome)
+        async with self._uow.locked() as tx:
+            if line.outcome is not RemoveOutcome.FAILED:
+                await tx.drop_provisioned_object(organisation_id, line.kind, line.platform_id)
+            await self._admin.record_change(
+                tx, now, principal, PERMISSION, organisation, None, detail
+            )
 
     async def _adopt(
         self,
@@ -328,15 +483,7 @@ class ContactCenterProvisioningService:
     ) -> None:
         """Audit one object made or refused; record a made one and fill its groups' field."""
         now = self._clock.now()
-        detail = ",".join(
-            (
-                f"{AUDIT_KEY}.create",
-                f"kind:{item.kind.value}",
-                f"name:{item.name[:DETAIL_NAME]}",
-                f"id:{line.platform_id[:DETAIL_ID]}" if line.platform_id else f"error:{line.error}",
-                f"outcome:{line.outcome.value}",
-            )
-        )
+        detail = _detail("create", item.kind, item.name, line.platform_id, line.error, line.outcome)
         async with self._uow.locked() as tx:
             if line.outcome is ApplyOutcome.CREATED:
                 await tx.add_provisioned_object(
@@ -410,19 +557,24 @@ class ContactCenterProvisioningService:
         """Return the plan of an authorised organisation with what it was made from."""
         async with self._uow.read() as tx:
             prefix = await tx.provisioning_prefix(organisation_id) or default_prefix(organisation)
+            recorded = len(await tx.provisioned_objects(organisation_id))
         connection = await self._connections.get(organisation_id) if self._connections else None
         if connection is None:
-            return _Planned(ProvisioningPlan(prefix, problem=PlanProblem.NO_CONNECTION))
+            plan = ProvisioningPlan(prefix, problem=PlanProblem.NO_CONNECTION, recorded=recorded)
+            return _Planned(plan)
         adapter = self._provisioning()
         if adapter is None or not adapter.supports(connection.kind):
-            return _Planned(ProvisioningPlan(prefix, problem=PlanProblem.UNSUPPORTED))
+            plan = ProvisioningPlan(prefix, problem=PlanProblem.UNSUPPORTED, recorded=recorded)
+            return _Planned(plan)
         groups, codes = await self._needs(organisation, organisation_id, connection.kind)
         wanted = adapter.wanted(prefix, groups, codes)
         slugs = tuple(group.slug for group in groups)
         unread = Inventory(unreadable=frozenset(ObjectKind))
 
-        def planned(plan: ProvisioningPlan) -> _Planned:
-            return _Planned(plan, wanted, adapter, organisation_id)
+        def planned(plan: ProvisioningPlan, inventory: Inventory | None = None) -> _Planned:
+            return _Planned(
+                replace(plan, recorded=recorded), wanted, adapter, organisation_id, inventory
+            )
 
         if not compare_tenant:
             return planned(
@@ -448,7 +600,9 @@ class ContactCenterProvisioningService:
                     prefix, compare(wanted, unread, prefix), PlanProblem.NOT_SIGNED_IN, groups=slugs
                 )
             )
-        return planned(ProvisioningPlan(prefix, compare(wanted, inventory, prefix), groups=slugs))
+        return planned(
+            ProvisioningPlan(prefix, compare(wanted, inventory, prefix), groups=slugs), inventory
+        )
 
     async def _needs(
         self, organisation: str, organisation_id: int, kind: ContactCenterKind
@@ -490,6 +644,29 @@ class ContactCenterProvisioningService:
             }
         )
         return sorted(groups, key=lambda group: group.slug), codes
+
+
+def _detail(
+    action: str,
+    kind: ObjectKind,
+    name: str,
+    platform_id: str,
+    error: str,
+    outcome: StrEnum,
+) -> str:
+    """Return the audit detail of one object made or deleted: kind, name, id or error, outcome.
+
+    A refusal names the platform's code instead of the id, as one that was never made has none.
+    """
+    return ",".join(
+        (
+            f"{AUDIT_KEY}.{action}",
+            f"kind:{kind.value}",
+            f"name:{name[:DETAIL_NAME]}",
+            f"error:{error}" if error else f"id:{platform_id[:DETAIL_ID]}",
+            f"outcome:{outcome.value}",
+        )
+    )
 
 
 async def _skills_based(

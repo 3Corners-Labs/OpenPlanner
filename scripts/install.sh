@@ -1207,7 +1207,7 @@ idp_mail() {
 # ADR 0100 point 7: *Forgot password* asks for the second factor the user already has. Keycloak's
 # built-in flow lets the mailed link alone set a password and a new OTP; the realm template binds
 # the flow `openplanner reset` instead, but a realm is imported once, so a realm that still binds
-# Keycloak's own flow gets the same one here: built again from nothing (a half-built one from a
+# Keycloak's own flow (or none) gets the same one here: built again from nothing (a half-built one from a
 # failed run is removed first, its sub-flow with it), then bound. A realm that binds it already is
 # left alone, and so is one whose operator bound a flow of their own (with a warning). Any failure
 # keeps Keycloak's own flow and says so.
@@ -1227,7 +1227,10 @@ RESET_STEPS=(
 )
 idp_reset_flow() {
   local current old
-  current=$(idp_kcadm '' get realms/openplanner --fields resetCredentialsFlow --format csv --noquotes) || current=
+  if ! current=$(idp_kcadm '' get realms/openplanner --fields resetCredentialsFlow --format csv --noquotes); then
+    warn "the bundled identity provider did not answer within ${HEALTH_TIMEOUT}s: Forgot password still uses Keycloak's own flow, which the mailbox alone passes; run this script again (docs/runbook.md, Bundled identity provider)"
+    return 0
+  fi
   [[ $current != "$RESET_FLOW" ]] || return 0
   if [[ -n $current && $current != "reset credentials" ]]; then
     warn "the bundled identity provider's Forgot password runs the flow '$current', not Keycloak's own: left as it is; check that it asks for the second factor the user already has (docs/runbook.md, Bundled identity provider)"
@@ -1235,8 +1238,7 @@ idp_reset_flow() {
   fi
   old=$(idp_kcadm '' get authentication/flows -r openplanner --fields id,alias --format csv --noquotes \
     | sed -n "s/^\([A-Za-z0-9-]*\),$RESET_FLOW\$/\1/p") || old=
-  if [[ -z $current ]] \
-    || { [[ -n $old ]] && ! idp_kcadm '' delete "authentication/flows/$old" -r openplanner >/dev/null; } \
+  if { [[ -n $old ]] && ! idp_kcadm '' delete "authentication/flows/$old" -r openplanner >/dev/null; } \
     || ! idp_kcadm "{\"alias\":\"$RESET_FLOW\",\"description\":\"$RESET_DESCRIPTION\",\"providerId\":\"basic-flow\",\"topLevel\":true,\"builtIn\":false}" \
       create authentication/flows -r openplanner -f - >/dev/null \
     || ! idp_reset_add \

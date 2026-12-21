@@ -1,10 +1,12 @@
-"""Webex Contact Center's side of *Apply* (ADR 0132 steps 2-3): the objects made and their bodies.
+"""Webex Contact Center's side of *Apply* and *Remove* (ADR 0132 steps 2-4): bodies and deletes.
 
 The tenant is ``FakeTenant``, which takes and refuses bodies the way the test tenant did on
 2026-12-18 (``docs/wxcc-tenant.md``). Each test makes what a plan finds missing, in plan order,
-the way ``ContactCenterProvisioningService.apply`` does.
+the way ``ContactCenterProvisioningService.apply`` does, and *Remove* deletes them again in the
+order of ``removals``.
 """
 
+import json
 from collections.abc import Callable
 from typing import Any
 
@@ -23,10 +25,13 @@ from app.domain.contact_center_provisioning import (
     Inventory,
     ObjectKind,
     ObjectState,
+    ProvisionedObject,
     ProvisioningPlan,
     ProvisioningValues,
+    RemovalState,
     Wanted,
     compare,
+    removals,
     to_create,
 )
 from app.domain.ports import IntegrationError
@@ -336,3 +341,82 @@ async def test_a_token_refused_after_a_refresh_too_raises_unauthorized() -> None
 
     assert refused.value.code == "unauthorized"
     assert len([r for r in organisation.seen if str(r.url) == OAUTH]) == 2
+
+
+async def test_remove_after_apply_exports_the_flows_and_deletes_everything() -> None:
+    organisation = Organisation(tenant())
+    await organisation.connect()
+    made = organisation.tenant
+    ids = await organisation.apply()
+    record = [ProvisionedObject(kind, name, ident, NOW) for (kind, name), ident in ids.items()]
+    inventory = await organisation.wxcc.inventory(1)
+    assert isinstance(inventory, Inventory)
+    writer = await organisation.wxcc.writer(1, "demo")
+    assert writer is not None
+    taken = removals(record, inventory, "DEMO")
+    assert {removal.state for removal in taken} == {RemovalState.PRESENT}
+
+    exported = []
+    for removal in taken:
+        if removal.item.kind is ObjectKind.FLOW:
+            exported.append(json.loads(await writer.export_flow(removal.item.platform_id)))
+        await writer.delete(removal.item.kind, removal.item.platform_id)
+
+    assert {doc["name"] for doc in exported} == {
+        "DEMO_openplanner_flow",
+        "DEMO_openplanner_chat_flow",
+    }
+    assert made.flows == {}
+    assert {resource: items for resource, items in made.objects.items() if items} == {}
+    deletes = [r for r in organisation.seen if r.method == "DELETE"]
+    assert len(deletes) == len(record)
+    queues = [r.url.path for r in deletes if "contact-service-queue" in r.url.path]
+    assert queues
+    assert all("/v2/" not in path for path in queues)
+    flows = [r for r in deletes if "/flows/" in r.url.path]
+    assert {r.url.params["flowType"] for r in flows} == {"FLOW"}
+
+
+async def test_a_delete_answered_404_is_ambiguous_for_the_tenant_to_settle() -> None:
+    writer = writing(lambda _: httpx.Response(404))
+
+    with pytest.raises(IntegrationError) as unknown:
+        await writer.delete(ObjectKind.TEAM, "t-1")
+
+    assert (unknown.value.code, unknown.value.ambiguous) == ("rejected_404", True)
+
+
+async def test_a_refused_delete_keeps_the_platforms_reason() -> None:
+    writer = writing(lambda _: httpx.Response(409, json={"error": {"reason": "in use"}}))
+
+    with pytest.raises(IntegrationError) as refused:
+        await writer.delete(ObjectKind.TEAM, "t-1")
+
+    assert (refused.value.code, refused.value.reason) == ("rejected_409", "in use")
+
+
+async def test_an_id_stays_one_segment_of_the_address() -> None:
+    sent: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(204)
+
+    await writing(answer).delete(ObjectKind.SKILL, "../team/t-1")
+
+    assert sent[0].url.raw_path.endswith(b"/skill/..%2Fteam%2Ft-1")
+
+
+async def test_a_flow_without_a_document_is_refused() -> None:
+    sent: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(404)
+
+    writer = writing(answer)
+
+    with pytest.raises(IntegrationError) as flow:
+        await writer.export_flow("f-1")
+    assert flow.value.code == "export_refused"
+    assert sent[0].url.path.endswith("/v2/flows/f-1:export")

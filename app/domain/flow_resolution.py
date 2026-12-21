@@ -11,7 +11,7 @@ organisation is therefore unknown here and refused like any other unknown code. 
 the flows through the scoped port (``app.domain.flow_resolver``).
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from app.domain import service_flows
@@ -109,6 +109,51 @@ def gate_allows(flow: ServiceFlow, mode: IntakeMode) -> bool:
     if flow.current is None or flow.current.legacy:
         return True
     return pool_flows_bookable(mode)
+
+
+@dataclass(frozen=True)
+class OfferedFlow:
+    """A flow a participant may choose on an entry path (ADR 0121 step 5c).
+
+    Attributes:
+        code: The flow's code, the value of the page's ``flow`` parameter.
+        labels: The flow's display label per locale.
+        duration_minutes: The length of one appointment, ``None`` for a revision without one.
+        default: Whether the flow is the default of the entry path, so the one the page books
+            under without a choice.
+    """
+
+    code: str
+    labels: Mapping[str, str]
+    duration_minutes: int | None
+    default: bool
+
+    def label(self, locale: str) -> str:
+        """Return the label in ``locale``, else Dutch, else the code (never empty)."""
+        return self.labels.get(locale) or self.labels.get("nl") or self.code
+
+
+def offered_flows(flows: Iterable[ServiceFlow], mode: IntakeMode) -> list[OfferedFlow]:
+    """Return the flows a participant may choose between on the entry path ``mode``.
+
+    The flows ``resolve_explicit`` would accept: active, offering ``mode`` and not held back by
+    the rollback gate (``gate_allows``). The default comes first, the others by code, so the
+    order never depends on how they are stored. A page offers a choice only when this has two
+    or more entries; with one, nothing changes for the participant.
+    """
+    found = [
+        OfferedFlow(
+            flow.code,
+            live[1].labels,
+            live[1].duration_minutes,
+            mode in flow.default_for,
+        )
+        for flow in flows
+        if gate_allows(flow, mode)
+        and (live := _live(flow)) is not None
+        and mode in live[1].intake_modes
+    ]
+    return sorted(found, key=lambda offered: (not offered.default, offered.code))
 
 
 def resolve_default(flows: Iterable[ServiceFlow], mode: IntakeMode) -> ResolvedFlow | None:

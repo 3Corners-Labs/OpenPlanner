@@ -1184,6 +1184,17 @@ def test_a_realm_that_uses_the_reset_flow_is_left_alone(host: Host) -> None:
     assert not host.ran("resetCredentialsFlow=")
 
 
+def test_a_realm_that_binds_no_reset_flow_gets_the_templates(host: Host) -> None:
+    """An empty answer is a realm without a reset flow, not a provider that did not answer."""
+    host.given("idp-reset-flow", "")
+
+    result = host.run("--mode", "test", "--non-interactive", **WITHOUT_MAIL)
+
+    assert result.returncode == 0, result.stderr
+    assert host.ran("update realms/openplanner -s resetCredentialsFlow=openplanner reset")
+    assert "Forgot password still uses Keycloak's own flow" not in result.stderr
+
+
 def test_a_reset_flow_the_operator_bound_is_kept_with_a_warning(host: Host) -> None:
     host.given("idp-reset-flow", "acme reset\n")
 

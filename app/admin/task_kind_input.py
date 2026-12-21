@@ -17,7 +17,7 @@ from app.admin.routing_inputs import (
     TASK_KIND_LABELS,
     task_kinds_offered,
 )
-from app.domain.contact_center import ContactCenterRouting, TaskKind
+from app.domain.contact_center import ContactCenterRouting, TaskKind, routing_task_kind
 from app.i18n import BoundGettext
 
 
@@ -37,7 +37,7 @@ def with_task_kind_field(
     service's answer (``app.domain.call_client.uses_call_page``) for the client the form shows.
     """
     kinds = task_kinds_offered(current, uses_call_page=uses_call_page)
-    kept = current.task_kind if current else TaskKind.FORM
+    kept = routing_task_kind(current)
     hint = _("admin.field.contact_center_task_kind_hint")
     if kept is TaskKind.CONVERSATION and not uses_call_page:
         hint = f"{hint} {_('admin.field.contact_center_task_kind_off')}"
@@ -73,7 +73,7 @@ def routing_with_task_kind(
     """
     if center is None:
         return None
-    kept = current.task_kind if current else TaskKind.FORM
+    kept = routing_task_kind(current)
     if TASK_KIND_FIELD not in form.values:
         return replace(center, task_kind=kept)
     offered = task_kinds_offered(current, uses_call_page=uses_call_page)

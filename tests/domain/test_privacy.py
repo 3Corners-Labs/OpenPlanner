@@ -21,8 +21,6 @@ from app.domain.privacy import (
     Classification,
     DataField,
     classification,
-    fields_of,
-    is_pii,
 )
 
 # Written by hand from CLAUDE.md (privacy rules), not derived from the module under test.
@@ -46,24 +44,17 @@ def test_the_field_list_is_exactly_the_one_of_the_privacy_rules() -> None:
 
 def test_the_list_keeps_the_card_order_direct_fields_first() -> None:
     assert [f.name for f in DATA_FIELDS] == list(EXPECTED)
-    assert fields_of(Classification.DIRECT) == ("first_name", "last_name", "email", "phone")
-    assert fields_of(Classification.SENSITIVE) == (
-        "form_answers",
-        "guest_join_url",
-        "host_join_url",
-        "trial_join_url",
-    )
 
 
 @pytest.mark.parametrize(("field", "kind"), list(EXPECTED.items()))
 def test_every_field_is_pii_with_its_classification(field: str, kind: str) -> None:
-    assert is_pii(field)
+    assert field in PII_FIELDS
     assert classification(field) is Classification(kind)
 
 
 @pytest.mark.parametrize("field", ["id", "status", "reference", "slot_id", "", "Email", "name"])
 def test_anything_else_is_not_pii_and_has_no_classification(field: str) -> None:
-    assert not is_pii(field)
+    assert field not in PII_FIELDS
     with pytest.raises(ValueError, match="not a personal-data field"):
         classification(field)
 
@@ -142,4 +133,4 @@ def test_the_text_of_the_chat_is_the_one_personal_field_of_a_third_entity() -> N
     assert CALL_MESSAGE_ENTITY == "CallMessage"
     # It is no field of the appointment: the booking's purge reaches it through its own delete.
     assert not set(CHAT_FIELDS) & (PII_FIELDS | set(PURGED_FIELDS) | ALIASES)
-    assert not is_pii("message_text")  # ``Booking`` has no such column; ``CHAT_FIELDS`` is the list
+    assert "message_text" not in PII_FIELDS  # no ``Booking`` column; ``CHAT_FIELDS`` is the list

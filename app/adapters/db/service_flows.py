@@ -46,6 +46,8 @@ from app.adapters.db.schedule_rules import rule_from_row
 from app.adapters.db.scope import scope_filter
 from app.adapters.db.skills import load_skills
 from app.domain.authorization import Scope
+from app.domain.call_page import OtherWayOffer
+from app.domain.contact_center import TaskKind
 from app.domain.default_flows import (
     APPOINTMENT_CODE,
     DIRECT_CODE,
@@ -55,6 +57,7 @@ from app.domain.default_flows import (
 )
 from app.domain.errors import DomainError, ErrorCode, missing_object
 from app.domain.scheduling import DispatchKind as GroupDispatchKind
+from app.domain.scheduling import JoinClient
 from app.domain.service_flows import (
     CompletionPolicy,
     DispatchKind,
@@ -109,6 +112,9 @@ def revision_from_row(
         legacy=row.legacy,
         published_at=row.published_at,
         published_by=row.published_by,
+        join_client=_optional(JoinClient, row.join_client),
+        embedded_call_webex_option=_optional(OtherWayOffer, row.embedded_call_webex_option),
+        task_kind=_optional(TaskKind, row.task_kind),
     )
 
 
@@ -125,6 +131,9 @@ def revision_to_row(row: FlowRevisionRow, revision: FlowRevision) -> None:
     row.location_id = revision.location_id
     row.collects_email = revision.collects_email
     row.legacy = revision.legacy
+    row.join_client = _text(revision.join_client)
+    row.embedded_call_webex_option = _text(revision.embedded_call_webex_option)
+    row.task_kind = _text(revision.task_kind)
 
 
 def flow_defaults(row: ServiceFlowRow) -> frozenset[IntakeMode]:

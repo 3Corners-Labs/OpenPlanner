@@ -12,7 +12,12 @@ The screen has four tabs under its title:
 - **Proxy**: the bundled HTTPS proxy, its certificate source, the edge it trusts and its
   timeouts;
 - **Settings**: every platform setting by topic, with *On this page* at the top, a list of links
-  to each topic, and the trial of the login mapping;
+  to each topic, and the trial of the login mapping. The topics follow the order in which an
+  installation is taken into use: login, mail, Webex, contact center, updates, display and the
+  defaults of the organisations, then operations, retention, storage, rate limits and sessions.
+  When you have started to set up the fallback mail server or the installation's Webex Service
+  App and a value is still missing, the block **Not set yet** at the top names it and links to
+  its topic. It is a view only, and it is left out when nothing is missing;
 - **Configuration package** (the superuser only): export and import.
 
 A change or an error shows on the tab of the form you used.
@@ -249,8 +254,12 @@ settings do not apply, and the tab says so.
 
 ## Platform settings
 
-Below System status, every setting of the platform is listed by topic, with its current value
-and its source:
+Below System status, every setting of the platform is listed by topic, with its label, the
+name of its variable and its current value. Under **Technical details** at each row you find the
+source and the bounds the portal accepts (for example *1–30 per hour*). The details are closed by
+default and work without a script. The lock by the server operator, a value outside the bounds and
+a value the portal ignores stay in view, because they ask for an action or explain why a field
+cannot be changed. The source is one of:
 
 - **Default**: the value the software ships with.
 - **Admin portal**: a value set in the portal.

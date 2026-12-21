@@ -84,8 +84,9 @@ async def test_with_the_gate_shut_the_pool_flow_is_refused_on_every_entry(
 
 
 async def test_with_the_gate_shut_the_pages_without_a_flow_do_not_change(
-    site: httpx.AsyncClient,
+    site: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    shut_gate(monkeypatch)  # explicitly: the default opens with G10, and then the flow is offered
     before = (await site.get("/g/demo", params={"day": FRIDAY})).text
     widget_before = (
         await site.get(f"{BASE}/availability", params={"day": FRIDAY}, headers={"origin": SITE})
@@ -102,6 +103,15 @@ async def test_with_the_gate_shut_the_pages_without_a_flow_do_not_change(
     assert widget_after == widget_before
     assert response.status_code == 303
     assert await _pool_slots(site) == []
+
+
+async def test_with_the_gate_shut_the_pool_flow_is_not_offered_as_a_choice(
+    site: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shut_gate(monkeypatch)
+    await _pool_flow(site)
+
+    assert 'class="flow-choice"' not in (await site.get("/g/demo")).text
 
 
 # --- the gate open: the pool's times, booked on the pool -------------------------------------
@@ -187,3 +197,24 @@ async def test_the_participant_moves_a_pool_booking_on_the_pool(
         "2026-01-02T12:00:00",
         "2026-01-02T12:20:00",
     }
+
+
+async def test_with_the_gate_open_the_participant_chooses_between_the_flows(
+    site: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0121 step 5c: the default stays selected, the pool's flow is one choice away."""
+    open_gate(monkeypatch)
+    await _pool_flow(site)
+
+    page = (await site.get("/g/demo", params={"lang": "en"})).text
+    dutch = (await site.get("/g/demo", params={"lang": "nl"})).text
+    chosen = (await site.get("/g/demo", params={"flow": "advies", "day": FRIDAY})).text
+
+    assert 'class="flow-choice"' in page
+    assert 'id="flow-appointment" name="flow" type="radio" value="appointment" checked' in page
+    assert 'id="flow-advies" name="flow" type="radio" value="advies">' in page
+    assert "Desk (20 minutes)" in page
+    assert "Balie (20 minuten)" in dutch
+    assert 'id="flow-advies" name="flow" type="radio" value="advies" checked' in chosen
+    assert 'value="appointment" checked' not in chosen
+    assert 'name="flow" value="advies"' in chosen  # the calendar below carries the choice

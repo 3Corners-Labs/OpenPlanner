@@ -19,10 +19,17 @@ from app.domain.call_page import OtherWayOffer
 from app.domain.calls import RedirectClient, join_link
 from app.domain.guest_access import GuestCheck
 from app.domain.scheduling import JoinClient
+from app.domain.service_flows import FlowRevision
 from tests.support.domain import make_group
+from tests.support.service_flows import video_flow
 
 CLIENTS = [*JoinClient, None]
 LINK = "https://acme.webex.com/meet/abc?x=1"
+
+
+def _flow(client: JoinClient | None) -> FlowRevision:
+    """Return a video flow revision with ``client`` of its own (``None``: as the service)."""
+    return video_flow(join_client=client)
 
 
 @pytest.mark.parametrize(
@@ -34,13 +41,13 @@ def test_the_flow_wins_over_the_service_and_embedded_acts_only_with_the_switch_o
     group = make_group(join_client=service)
     chosen = flow or service
 
-    got = call_client(group, flow, platform_enabled=enabled)
+    got = call_client(group, _flow(flow), platform_enabled=enabled)
 
     if chosen is JoinClient.EMBEDDED and not enabled:
         assert got is DEFAULT_JOIN_CLIENT is JoinClient.BROWSER
     else:
         assert got is chosen
-    assert uses_call_page(group, flow, platform_enabled=enabled) is (
+    assert uses_call_page(group, _flow(flow), platform_enabled=enabled) is (
         enabled and chosen is JoinClient.EMBEDDED
     )
 
@@ -58,7 +65,7 @@ def test_the_switch_is_the_kill_switch_whatever_the_service_says() -> None:
 
     assert uses_call_page(group, platform_enabled=True)
     assert not uses_call_page(group, platform_enabled=False)
-    assert not uses_call_page(group, JoinClient.EMBEDDED, platform_enabled=False)
+    assert not uses_call_page(group, _flow(JoinClient.EMBEDDED), platform_enabled=False)
 
 
 @pytest.mark.parametrize("service", JoinClient)
@@ -78,17 +85,17 @@ def test_every_client_has_a_redirect_shape_the_link_builder_knows(service: JoinC
 def test_a_redirect_has_no_embedded_shape_and_the_flow_wins_over_the_service() -> None:
     assert {shape.value for shape in RedirectClient} == {"browser", "choice"}
     group = make_group(join_client=JoinClient.CHOICE)
-    assert redirect_client(group, JoinClient.EMBEDDED) is RedirectClient.BROWSER
-    assert redirect_client(make_group(join_client=JoinClient.EMBEDDED), JoinClient.CHOICE) is (
-        RedirectClient.CHOICE
-    )
+    assert redirect_client(group, _flow(JoinClient.EMBEDDED)) is RedirectClient.BROWSER
+    assert redirect_client(
+        make_group(join_client=JoinClient.EMBEDDED), _flow(JoinClient.CHOICE)
+    ) is (RedirectClient.CHOICE)
 
 
 @pytest.mark.parametrize(("service", "flow"), list(itertools.product(JoinClient, CLIENTS)))
 def test_what_was_chosen_is_the_flows_else_the_services_whatever_the_switch(
     service: JoinClient, flow: JoinClient | None
 ) -> None:
-    assert chosen_client(make_group(join_client=service), flow) is (flow or service)
+    assert chosen_client(make_group(join_client=service), _flow(flow)) is (flow or service)
 
 
 @pytest.mark.parametrize(

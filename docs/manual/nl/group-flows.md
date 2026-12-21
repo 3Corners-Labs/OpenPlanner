@@ -127,6 +127,38 @@ Nu kan dat alleen de eigen wachtrij; het contactcenter staat in de lijst met *(v
 Nu kan dat alleen door de medewerker; afronding door een gebeurtenis van de aanbieder staat in de
 lijst met *(volgt)*.
 
+<!-- field: join_client -->
+#### Hoe de deelnemer in het gesprek komt
+
+Alleen voor een videoflow, en zichtbaar zodra het contactkanaal *Videogesprek* is opgeslagen. De
+eerste keuze, *Zoals de dienst*, volgt de eigen instelling van de dienst (Instellingen, Video), ook
+als die later verandert; tussen haakjes staat wat de dienst nu heeft. Een flow kan ook zelf kiezen:
+direct in de browser, via de keuzepagina van Webex, of in de eigen pagina van de organisatie. De
+eigen pagina kan alleen nieuw worden gekozen waar de dienst die ook zou kunnen kiezen: de
+platformschakelaar voor de gesprekspagina staat aan en de controle van de Service App die voor de
+organisatie telt, heeft een gast aangemaakt. Een flow die hem al heeft, houdt hem. Een afspraak
+houdt de keuze van de revisie waaronder hij is geboekt; een nieuwe revisie verandert alleen nieuwe
+afspraken.
+
+<!-- field: embedded_call_webex_option -->
+#### Weg naar Webex naast onze pagina
+
+Alleen voor een videoflow. Of een deelnemer die de eigen pagina van de organisatie krijgt, ook een
+weg naar de webversie van Webex ziet: nooit, alleen als de pagina het gesprek niet kan geven, of
+altijd. *Zoals de dienst* volgt de keuze van de dienst, die zelf de organisatie kan volgen.
+
+<!-- field: task_kind -->
+#### Soort taak in het contactcenter
+
+Alleen voor een videoflow waarvan de verzoeken naar het contactcenter gaan. *Zoals de dienst* volgt
+het soort taak bij de contactcenterinstellingen van de dienst. Een *gesprek* toont een chat naast
+het gesprek, dus het kan alleen worden opgeslagen als de deelnemer de eigen pagina van de
+organisatie krijgt, gekozen voor deze flow of voor de dienst; anders weigert het formulier het met
+een zin, en zegt het controlelijstje het als de keuze van de dienst later verandert. Het
+contactcenter is ingericht voor het soort taak van de dienst alleen, dus het controlelijstje
+weigert een flow te activeren die zelf een ander soort kiest; het soort van de dienst kiezen legt
+het vast voor deze flow. Een verzoek houdt het soort taak van de revisie waaronder het is gemaakt.
+
 <!-- field: collects_email -->
 #### Welke gegevens vraagt u?
 
