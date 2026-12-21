@@ -18,7 +18,8 @@ Pop (``kind=TaskKind.CONVERSATION``):
 
 ``openplannerGroup`` is a flow variable that OpenPlanner fills through ``flowSettings``;
 ``kind`` and ``meetingLink`` come from the work item data in the start node's media payload.
-*Apply* imports this layout as OpenPlanner's flow (ADR 0132 step 3), with End Flow on the default
+*Apply* imports this layout as OpenPlanner's flow (ADR 0132 step 3) through the Flow API, in that
+API's own format (``as_api_document``), with End Flow on the default
 branch so that a group without a branch reaches no other group's queue; ``wxcc-sample-flow``
 prints it for an administrator who imports by hand.
 Set Contact Priority for direct calls is left to the admin: no export holds that activity's
@@ -73,6 +74,9 @@ CUSTOM_MESSAGING_CHANNEL = ("CUSTOM_MESSAGING", "Custom Messaging", "customMessa
 messaging words follow the work item's; no flow of that kind has been exported yet."""
 CHANNELS = {TaskKind.FORM: WORK_ITEM_CHANNEL, TaskKind.CONVERSATION: CUSTOM_MESSAGING_CHANNEL}
 """The channel type of a flow's queues, by the task kind it is for."""
+
+NODE_TYPES = {"start": "start", "end": "end", "event": "event"}
+"""The Flow API's ``activityType`` of an activity's ``group``; every other group is an action."""
 
 # Layout of the canvas: a column per step (pixels).
 COLUMNS = (60, 330, 600, 900, 1170, 1470, 1740)
@@ -420,6 +424,56 @@ def sample_flow(
         flow.link("CaseGroup", "default", "QueueDefault")
         flow.link("QueueDefault", "default", "EndFlow")
     return _document(name, description, flow, [(*pair, channel[2]) for pair in channels])
+
+
+def as_api_document(designer: Mapping[str, Any]) -> dict[str, Any]:
+    """Return ``sample_flow``'s document in the format the Flow API imports (FlowV2).
+
+    The API's ``v2/flows:import`` refuses the file Flow Designer's own **Import** takes, and
+    Flow Designer shows an API document as an empty canvas; so the layout has one home and the
+    API's form is made from it. Cisco's Flow API reference: ``nodes`` with an ``activityType``,
+    ``edges`` that name their nodes, one ``eventFlows`` process, no diagram.
+    """
+    nodes, edges = _graph(designer["process"])
+    handlers, handler_edges = _graph(
+        designer["eventFlows"]["eventsMap"]["GLOBAL_EVENTS"]["process"]
+    )
+    return {
+        "name": designer["name"],
+        "flowType": designer["flowType"],
+        "description": designer["description"],
+        "associatedChannels": designer["associatedChannels"],
+        "variables": designer["variables"],
+        "nodes": nodes,
+        "edges": edges,
+        "eventFlows": {"nodes": handlers, "edges": handler_edges},
+        "preferences": [],
+    }
+
+
+def _graph(process: Mapping[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Return one process's activities as the API's nodes, and its links as edges by name."""
+    activities = process["activities"]
+    nodes = [
+        {
+            "id": activity["id"],
+            "name": activity["name"],
+            "activityType": NODE_TYPES.get(activity["group"], "action"),
+            "properties": activity["properties"],
+        }
+        for activity in activities.values()
+    ]
+    edges = [
+        {
+            "id": link["id"],
+            "from": activities[link["sourceActivityId"]]["name"],
+            "to": activities[link["targetActivityId"]]["name"],
+            "condition": link["conditionExpr"],
+            "properties": link["properties"],
+        }
+        for link in process["links"]
+    ]
+    return nodes, edges
 
 
 def _probe_and_screen_pop(flow: _Flow) -> None:

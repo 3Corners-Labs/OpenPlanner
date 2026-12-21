@@ -15,7 +15,7 @@ from app.adapters.wxcc_config import (
     check_groups,
     parse_flow,
 )
-from app.adapters.wxcc_sample_flow import Route, sample_flow
+from app.adapters.wxcc_sample_flow import Route, as_api_document, sample_flow
 from app.domain.contact_center import TaskKind
 
 ADDRESS = "videoafspraak@example.video"
@@ -162,3 +162,23 @@ def test_a_conversation_flow_queues_at_once_on_custom_messaging_queues() -> None
         {"channelType": "customMessaging", "id": "ch-2", "name": "chat"}
     ]
     assert flow["description"] == "OpenPlanner flow 1 abc"
+
+
+def test_the_api_document_holds_the_same_graph_in_the_flow_api_s_format() -> None:
+    designer = sample_flow("openplanner_balie", ROUTES, None, {"helpdesk": "id-2"})
+    activities, links = _graph(designer)
+
+    document = as_api_document(designer)
+
+    assert "process" not in document
+    assert "diagram" not in document
+    assert {node["name"]: node["properties"] for node in document["nodes"]} == activities
+    assert {(e["from"], e["condition"]): e["to"] for e in document["edges"]} == links
+    kinds = {node["name"]: node["activityType"] for node in document["nodes"]}
+    assert [name for name, kind in kinds.items() if kind == "start"] == ["NewContact"]
+    assert (kinds["CaseGroup"], kinds["Queue_0"], kinds["EndFlow"]) == ("action", "action", "end")
+    assert [variable["name"] for variable in document["variables"]] == ["openplannerGroup"]
+    handlers = document["eventFlows"]["nodes"]
+    assert "GlobalErrorHandling" in {node["name"] for node in handlers}
+    assert {node["activityType"] for node in handlers} == {"event"}
+    assert all(r.ok for r in _checks(document))

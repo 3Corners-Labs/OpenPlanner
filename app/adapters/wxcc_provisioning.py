@@ -64,7 +64,7 @@ from app.adapters.wxcc_config import (
     organisation_id,
     read_either_version,
 )
-from app.adapters.wxcc_sample_flow import Route, sample_flow
+from app.adapters.wxcc_sample_flow import Route, as_api_document, sample_flow
 from app.domain.call_chat import INBOUND_TEXT_CAP
 from app.domain.contact_center import TaskKind
 from app.domain.contact_center_provisioning import (
@@ -91,6 +91,9 @@ of its branches follow (``Wanted.family``)."""
 FLOW_LAYOUT = "1"
 """The version of OpenPlanner's flow layout: a release that changes ``wxcc_sample_flow`` raises it,
 so the flows made before are out of date (ADR 0132 point 6)."""
+FLOW_LABEL = "Latest"
+"""The version label an entry point starts its flow by: the platform refuses an entry point with a
+flow and no label (test tenant, 2026-12-21), and moves this one itself at every publish."""
 LISTINGS = {
     ObjectKind.SKILL: "/skill",
     ObjectKind.MULTIMEDIA_PROFILE: "/multimedia-profile",
@@ -600,7 +603,9 @@ def _flow(item: Wanted, ids: Mapping[tuple[ObjectKind, str], str]) -> dict[str, 
     routes = [Route(*route.split("\n", 1)) for route in item.spec_values(ROUTE)]
     queues = {name: ids[(kind, name)] for kind, name in item.needs if kind is ObjectKind.QUEUE}
     channels = [(ids[(ObjectKind.CHANNEL, name)], name) for name in item.spec_values(VIA)]
-    return sample_flow(item.name, routes, None, queues, channels, _task_kind(item), item.detail)
+    return as_api_document(
+        sample_flow(item.name, routes, None, queues, channels, _task_kind(item), item.detail)
+    )
 
 
 def _task_kind(item: Wanted) -> TaskKind:
@@ -622,6 +627,7 @@ def _entry_point(
         "channelId": need[ObjectKind.CHANNEL],
         "channelAssetId": need[ObjectKind.ASSET],
         "flowId": need[ObjectKind.FLOW],
+        "flowTagId": FLOW_LABEL,
     }
     if kind is TaskKind.CONVERSATION:
         body["imiOrgType"] = DIGITAL_ORG_TYPE
