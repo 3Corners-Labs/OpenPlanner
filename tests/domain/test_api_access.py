@@ -374,10 +374,13 @@ async def test_calls_stay_inside_the_grant(
     assert (await service.authorize(whole, READ, "demo-twee")).group.slug == "demo-twee"
     assert [g.group.slug for g in await service.groups(whole, READ)] == ["demo", "demo-twee"]
     assert [g.group.slug for g in await service.groups(narrow, READ)] == ["demo"]
-    for caller, slug in ((whole, "andere-team"), (narrow, "demo-twee")):
+    for caller, slug, code in (
+        (whole, "andere-team", ErrorCode.GROUP_NOT_FOUND),  # ADR 0148: as if it did not exist
+        (narrow, "demo-twee", ErrorCode.NOT_PERMITTED),
+    ):
         with pytest.raises(DomainError) as caught:
             await service.authorize(caller, READ, slug)
-        assert caught.value.code is ErrorCode.NOT_PERMITTED
+        assert caught.value.code is code
         event = uow.state.audit[-1]
         assert (event.actor, event.action, event.outcome, event.group) == (
             caller.client.client_id,

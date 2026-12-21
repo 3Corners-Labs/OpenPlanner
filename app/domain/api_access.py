@@ -418,7 +418,8 @@ class ApiAccessService:
         """Return the group if the caller may use ``api_scope`` on it; audit a denial.
 
         Raises:
-            DomainError: ``group_not_found`` or ``not_permitted``.
+            DomainError: ``group_not_found`` for a slug that exists nowhere or in another
+                organisation (ADR 0148), ``not_permitted`` for an own team out of reach.
         """
         # ADR 0138 point 6: the decision reads its target wherever it is, as the admin's does
         # before the request is narrowed; the matrix then refuses another organisation's group.
@@ -429,6 +430,10 @@ class ApiAccessService:
         decision = decide_client(caller.grant, api_scope, target)
         if not decision.allowed:
             await self._audit_denied_call(caller, api_scope, decision.reason.value, target)
+            if group.organisation_slug != caller.client.organisation:
+                # ADR 0148: another organisation's team answers like an unknown one, so a
+                # client cannot tell which slugs exist elsewhere; the audit keeps the try.
+                raise DomainError(ErrorCode.GROUP_NOT_FOUND)
             raise DomainError(ErrorCode.NOT_PERMITTED)
         return group
 
