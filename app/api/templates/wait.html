@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% from "_live.html" import live_controls with context %}
 {% block title %}{{ _("wait.title") }} – {{ group.name }}{% endblock %}
 {% block content %}
 <p class="eyebrow">{{ group.name }}</p>
 <h1 id="wait-heading" tabindex="-1">{{ _("wait.title") }}</h1>
 <div data-live data-heading="wait-heading">
+  {{ live_controls() }}
   <p class="visually-hidden" role="status" data-live-announce>{{ status_text }}</p>
   {% include "_wait_status.html" %}
 </div>
