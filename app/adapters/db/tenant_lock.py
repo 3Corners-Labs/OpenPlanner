@@ -102,7 +102,7 @@ UNLINKED: Mapping[str, str] = {
     "update_requests": "the installation's updates",
     "usage_rollup_state": "the rollup's own progress",
     "webhook_events": "replay protection of inbound webhooks, before an organisation is known",
-    "webhook_secret_sightings": "the installation's webhook secrets",
+    "webhook_secret_sightings": "the installation's webhook secrets",  # nosec B105 - a reason
     "overview_layouts": "a person's own layout",
 }
 """Tables whose rows belong to no one organisation, each with the reason."""
