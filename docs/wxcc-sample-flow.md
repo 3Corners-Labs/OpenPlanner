@@ -39,6 +39,12 @@ the check looks for. A work item's flow reads `openplannerGroup`, `kind` and `me
 work item data, on the start node as `NewContact.MediaPayload.message.workItemData` (Cisco's Work Item guide, "Flow Support"). The flow
 holds routing values and queue names only, never participant data.
 
+In a conversation's flow for one service, `openplannerGroup` starts with that service's routing
+value: a variable that stays empty would end the conversation before anybody sees it. Another
+service's value still finds no branch and ends the flow, but only when that value arrives: give a
+second conversation service its own address until the flow has a branch for it. With two or more
+conversation services on the flow the variable starts empty.
+
 The flow passes OpenPlanner's own flow check (**Check integration** and `wxcc-config-check`)
 without warnings: routing variable, a branch per group, queues of type Work Item named after
 the routing value, the probe branch and the Screen Pop (`tests/adapters/test_wxcc_sample_flow.py`).
@@ -98,7 +104,8 @@ Still to confirm on the first import:
 - that the links of the Screen Pop and the Case branches show as connected, and that the canvas
   is tidy enough (move activities as you like);
 - that a conversation's flow receives `openplannerGroup`: a work item's flow variable did not get
-  `flowSettings` in the organisation where this was tried (2026-12-21).
+  `flowSettings` in the organisation where this was tried (2026-12-21). Until then, keep to one
+  conversation service per organisation on OpenPlanner's flow.
 
 Confirmed there on 2026-12-21: `NewContact.MediaPayload.message.workItemData` resolves for `kind`
 and `openplannerGroup`, a probe skips the Screen Pop, and a scheduled item reaches its queue.

@@ -824,6 +824,15 @@ class Settings(BaseSettings):
     # Class C (ADR 0139 point 9): how often the worker tries to make a meeting that failed after
     # the booking was taken, before it reports the failure to the planners.
     meeting_retry_attempts: int = Field(default=3, ge=1, le=10)
+    # Class C (ADR 0139 point 12): how often the worker runs the synthetic booking of the test
+    # group, besides once after every update.
+    flow_check_interval_hours: int = Field(default=24, ge=1, le=168)
+    # Class B, tied to the host (ADR 0139 point 11): the test group the worker books, the test
+    # address its mail goes to and the mailbox API that holds it. Empty switches the run off:
+    # only an environment with a test group and a test mailbox has them.
+    flow_check_group: str | None = None
+    flow_check_email: str | None = None
+    flow_check_mail_url: str | None = None
     # Class C: how long the group check waits for the webhook events of its probe work item
     # (ADR 0082 point 2).
     integration_probe_timeout_seconds: int = Field(default=60, ge=10, le=300)

@@ -1,0 +1,4 @@
+[[note]]
+kind = "fixed"
+nl = "Een chatgesprek komt nu ook zonder routeringswaarde in de queue van zijn dienst als de organisatie één dienst met de taak Gesprek heeft. De flow die Toepassen maakt, beëindigde zo'n gesprek."
+en = "A chat conversation now reaches its service's queue without a routing value too, when the organisation has one service with the task Conversation. The flow that Apply makes ended such a conversation."
