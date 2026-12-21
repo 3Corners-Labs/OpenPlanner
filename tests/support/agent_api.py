@@ -83,6 +83,12 @@ class Agent:
             await tx.add_group(replace(demo, id=0, slug=slug, name=slug.title()))
 
 
+def switched_on(settings: Settings, database_url: str, **overrides: object) -> Settings:
+    """Return ``settings`` on ``database_url`` with the machine API on in the environment."""
+    update = {"database_url": database_url, "agent_api_enabled": True, **overrides}
+    return settings.model_copy(update=update)
+
+
 async def agent_api(settings: Settings, *, enabled: bool) -> AsyncIterator[Agent]:
     """Seed the demo data, run the app and yield it once; ``enabled`` also switches it on."""
     engine = create_engine(settings.database_url)

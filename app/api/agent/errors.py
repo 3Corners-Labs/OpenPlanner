@@ -15,7 +15,7 @@ from slowapi.errors import RateLimitExceeded
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse, Response
 
-from app.domain.api_clients import CALLS_EXCEEDED, ApiAuthError
+from app.domain.api_clients import ApiAuthError, CallsExceeded
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.security_log import RATE_LIMITED, TOO_MANY_REQUESTS
 from app.web.security_events import report
@@ -98,15 +98,11 @@ def register_errors(app: FastAPI) -> None:
     async def api_problem(request: Request, exc: Exception) -> Response:
         if not isinstance(exc, ApiProblem):  # pragma: no cover - registered for this type
             raise TypeError("expected an ApiProblem")
-        if exc.code == CALLS_EXCEEDED:
-            return await rate_limited(request, exc)
         return answer(exc.code, exc.scope)
 
     async def auth_error(request: Request, exc: Exception) -> Response:
         if not isinstance(exc, ApiAuthError):  # pragma: no cover - registered for this type
             raise TypeError("expected an ApiAuthError")
-        if exc.code == CALLS_EXCEEDED:
-            return await rate_limited(request, exc)
         return answer(exc.code)
 
     async def domain_error(request: Request, exc: Exception) -> Response:
@@ -132,7 +128,7 @@ def register_errors(app: FastAPI) -> None:
 
     async def rate_limited(request: Request, exc: Exception) -> Response:
         await report(request, RATE_LIMITED, TOO_MANY_REQUESTS, detail="surface:agent")
-        return problem(CALLS_EXCEEDED, 429, {"retry-after": "60"})
+        return problem("rate_limited", 429, {"retry-after": "60"})
 
     handlers: dict[type[Exception], Callable[[Request, Exception], object]] = {
         ApiProblem: api_problem,
@@ -141,6 +137,7 @@ def register_errors(app: FastAPI) -> None:
         RequestValidationError: invalid_input,
         HTTPException: http_error,
         RateLimitExceeded: rate_limited,
+        CallsExceeded: rate_limited,
     }
     for exc_type, handler in handlers.items():
         app.add_exception_handler(exc_type, handler)  # type: ignore[arg-type]

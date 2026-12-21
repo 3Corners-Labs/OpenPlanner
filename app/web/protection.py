@@ -354,7 +354,7 @@ def within_agent_call_limit(caller: str) -> bool:
 
     Args:
         caller: Who is counted: the API client, or the address of a call that did not
-            authenticate (``app.api.agent.auth.client_key``).
+            authenticate, each with its own prefix (``app.api.agent.auth``).
 
     Returns:
         ``False`` when the caller is over the limit; always ``True`` while rate limits are off.

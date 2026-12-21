@@ -17,6 +17,7 @@ from app.domain.api_clients import (
     MAX_ACTIVE_TOKENS,
     ApiAuthError,
     ApiSettings,
+    CallsExceeded,
     ClientDraft,
     IssuedSecret,
     credential_hash,
@@ -39,14 +40,13 @@ ORG_ADMIN = principal("o-1", "O", frozenset({Role.ORG_ADMIN}), frozenset({"demo"
 ORGANISATIONS = (Organisation(1, "Demo-acme", "demo"), Organisation(2, "Andere", "andere"))
 
 
-def admitted() -> bool:
-    """A caller within its budget of refusals."""
-    return True
+def admitted() -> None:
+    """Count a refusal of a caller within its budget."""
 
 
-def over_budget() -> bool:
-    """A caller that used up its budget of refusals."""
-    return False
+def over_budget() -> None:
+    """Count a refusal of a caller that used up its budget."""
+    raise CallsExceeded
 
 
 def draft(**overrides: object) -> ClientDraft:
@@ -309,9 +309,8 @@ async def test_a_refusal_over_the_budget_is_rate_limited_and_not_audited(
     before = len(uow.state.audit)
 
     for refused_token in ("opa_guessed", token.access_token):
-        with pytest.raises(ApiAuthError) as caught:
+        with pytest.raises(CallsExceeded):
             await service.authenticate(refused_token, OUTSIDE, over_budget)
-        assert caught.value.code == "rate_limited"
 
     assert len(uow.state.audit) == before
 

@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import AuditEventRow
 from app.config import Settings
-from tests.support.agent_api import BASE, Agent, agent_api
+from tests.support.agent_api import BASE, Agent, agent_api, switched_on
 
 LIMIT = 3
 DAYS = {"from": "2026-01-05", "to": "2026-01-06"}
@@ -25,15 +25,13 @@ WXCC_EGRESS = "198.51.100.0/24"
 @pytest.fixture
 async def limited(settings: Settings, database_url: str) -> AsyncIterator[Agent]:
     """The machine API with a limit of ``LIMIT`` calls a minute."""
-    changed = settings.model_copy(
-        update={
-            "database_url": database_url,
-            "agent_api_enabled": True,
-            "rate_limit_enabled": True,
-            "rate_limit_agent_calls": f"{LIMIT}/minute",
-        }
+    on = switched_on(
+        settings,
+        database_url,
+        rate_limit_enabled=True,
+        rate_limit_agent_calls=f"{LIMIT}/minute",
     )
-    async for agent in agent_api(changed, enabled=True):
+    async for agent in agent_api(on, enabled=True):
         yield agent
 
 

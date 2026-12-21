@@ -7,11 +7,10 @@ import pytest
 
 from app.adapters.db.uow import SqlUnitOfWork
 from app.api.agent.schemas import ReadinessResponse
-from app.config import Settings
 from app.domain.call_service import CallService
 from app.domain.checks import CheckArea, CheckStatus, Finding, GroupCheck
 from app.domain.worker_check import WorkerHeartbeat
-from tests.support.agent_api import BASE, Agent, agent_api
+from tests.support.agent_api import BASE, Agent
 from tests.support.domain import NOW
 
 READ = {"scopes": ["readiness:read"]}
@@ -133,21 +132,6 @@ async def test_an_unknown_group_is_not_found(agent: Agent) -> None:
 
     assert response.status_code == 404
     assert response.json() == {"error": "group_not_found"}
-
-
-async def test_calls_are_limited_per_client(settings: Settings, database_url: str) -> None:
-    limited = settings.model_copy(
-        update={
-            "database_url": database_url,
-            "agent_api_enabled": True,
-            "rate_limit_enabled": True,
-            "rate_limit_agent_calls": "2/minute",
-        }
-    )
-    async for agent in agent_api(limited, enabled=True):
-        headers = await _headers(agent)
-        statuses = [(await agent.client.get(URL, headers=headers)).status_code for _ in range(3)]
-        assert statuses == [200, 200, 429]
 
 
 def test_the_contract_lists_the_values_the_docs_promise() -> None:

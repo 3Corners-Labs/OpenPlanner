@@ -1557,8 +1557,8 @@ REGISTRY: tuple[SettingSpec, ...] = (
         30,
         _C,
         T.RETENTION,
-        "Calls per minute per API client to the usage API (ADR 0117 point 13); the off switch "
-        "stays RATE_LIMIT_ENABLED.",
+        "Calls per minute per API client to the usage API, next to the machine API's call limit "
+        "(ADR 0117 point 13); the off switch stays RATE_LIMIT_ENABLED.",
         minimum=5,
         maximum=300,
     ),

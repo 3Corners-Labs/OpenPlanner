@@ -227,16 +227,15 @@ class ApiCaller:
         )
 
 
-CALLS_EXCEEDED = "rate_limited"
-"""The code of a call over the machine API's limit; answered as a 429."""
+class CallsExceeded(Exception):  # noqa: N818 - an outcome, answered as a 429
+    """The caller is over the machine API's limit, so the call is neither decided nor audited."""
 
 
 class ApiAuthError(Exception):
     """Authentication of a machine request failed.
 
     ``code`` is the OAuth error answered to the client (``invalid_client``, ``invalid_scope``,
-    ``invalid_token``, ``insufficient_scope``, ``temporarily_unavailable``) or
-    ``CALLS_EXCEEDED`` for a caller over its budget of calls; ``reason`` is the
+    ``invalid_token``, ``insufficient_scope``, ``temporarily_unavailable``); ``reason`` is the
     finer cause for logs and the audit log (``unknown_client``, ``bad_secret``,
     ``secret_expired``, ``disabled``, ``network``, ``api_disabled``, ``expired``). Neither
     ever contains a secret or token.

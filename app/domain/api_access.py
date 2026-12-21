@@ -26,7 +26,6 @@ from datetime import timedelta
 from app.domain.admin import AdminService, record_change, require
 from app.domain.api_clients import (
     ACCESS_TOKEN_LIFETIME,
-    CALLS_EXCEEDED,
     MAX_ACTIVE_TOKENS,
     SECRET_LIFETIME_DAYS,
     AccessToken,
@@ -373,31 +372,32 @@ class ApiAccessService:
         return IssuedToken(token, int(ACCESS_TOKEN_LIFETIME.total_seconds()), scopes)
 
     async def authenticate(
-        self, access_token: str, address: str | None, admit_refusal: Callable[[], bool]
+        self, access_token: str, address: str | None, count_refusal: Callable[[], None]
     ) -> ApiCaller:
         """Return the caller behind a bearer token, checking everything again.
 
         Args:
             access_token: The token as the caller sent it.
             address: The caller's address, as the server derived it.
-            admit_refusal: Counts one refusal against the caller's budget and says whether it
-                may still be answered with its reason; called only when the token is refused.
+            count_refusal: Counts one refusal against the caller's budget and raises
+                ``CallsExceeded`` when that is used up; called only when the token is refused,
+                before the refusal is audited.
 
         Raises:
-            ApiAuthError: ``rate_limited`` for a refusal over the budget, which is not audited;
-                ``temporarily_unavailable`` when switched off, ``invalid_token`` otherwise.
-                Refusals for a known client are audited; unknown tokens are not (they are
-                guesses or noise and only logged by the caller).
+            ApiAuthError: ``temporarily_unavailable`` when switched off, ``invalid_token``
+                otherwise. Refusals for a known client are audited; unknown tokens are not
+                (they are guesses or noise and only logged by the caller).
+            CallsExceeded: From ``count_refusal``.
         """
         try:
             client, stored = await self._token_owner(access_token)
         except ApiAuthError:
-            _count_refusal(admit_refusal)
+            count_refusal()
             raise
         try:
             _ensure_usable(client, address)
         except ApiAuthError as error:
-            _count_refusal(admit_refusal)
+            count_refusal()
             async with self._uow.locked() as tx:
                 await self._audit_machine(tx, CALL_EVENT, client.client_id, client, error.reason)
             raise ApiAuthError("invalid_token", error.reason) from error
@@ -530,12 +530,6 @@ class ApiAccessService:
         await tx.add_audit_event(
             AuditEvent(self._clock.now(), actor, action, Outcome.DENIED, reason, organisation)
         )
-
-
-def _count_refusal(admit_refusal: Callable[[], bool]) -> None:
-    """Count one refused authentication; raise ``rate_limited`` when the caller is over it."""
-    if not admit_refusal():
-        raise ApiAuthError(CALLS_EXCEEDED, CALLS_EXCEEDED)
 
 
 def _ensure_usable(client: ApiClient, address: str | None) -> None:

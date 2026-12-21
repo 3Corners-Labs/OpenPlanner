@@ -7,7 +7,8 @@ when it has one. The dependency object is inspectable, so a test can prove that 
 it, as for admin routes (``RequirePermission``).
 
 It is also the one place a call is counted against the machine API's limit, so no route can
-forget it and a refusal costs as much as an answer:
+forget it and a refusal of a client costs as much as an answer (a body that is no JSON is refused
+by the framework before any dependency runs, without a decision, a query or an audit event):
 
     token refused     ─► counted per address ─► over it: 429, else 401 (audited if known)
     token accepted    ─► counted per client  ─► over it: 429, no decision, no audit event
@@ -28,7 +29,7 @@ from fastapi.security import OAuth2
 from app.api.agent.errors import ApiProblem
 from app.config import AGENT_API_PREFIX
 from app.domain.api_access import ApiAccessService
-from app.domain.api_clients import CALLS_EXCEEDED, ApiAuthError, ApiCaller
+from app.domain.api_clients import ApiAuthError, ApiCaller, CallsExceeded
 from app.domain.authorization import API_SCOPES, ApiScope
 from app.domain.scheduling import GroupSummary
 from app.domain.security_log import TOKEN_REJECTED, UNKNOWN_TOKEN
@@ -125,16 +126,15 @@ class RequireScope:
         """Authenticate and authorise (the ``oauth2`` parameter only documents the scheme).
 
         Raises:
-            ApiProblem: ``invalid_token``, or ``rate_limited`` for a call over the limit.
-            ApiAuthError: ``invalid_token``, ``rate_limited`` or ``temporarily_unavailable``
-                from the service.
+            ApiProblem: ``invalid_token`` without a bearer token.
+            ApiAuthError: ``invalid_token`` or ``temporarily_unavailable`` from the service.
+            CallsExceeded: The client, or the address of a refused token, is over the limit.
             DomainError: ``group_not_found`` or ``not_permitted``.
         """
         service = api_access(request)
         caller = await _authenticated(request, service)
         request.state.agent_client_id = caller.client.client_id
-        if not _count(request):  # before the decision, so a refusal over it is not audited
-            raise ApiProblem(CALLS_EXCEEDED)
+        _count(client_key(request))  # before the decision, so a refusal over it is not audited
         group = None
         if self.scope is not None:
             try:
@@ -170,17 +170,19 @@ async def _authenticated(request: Request, service: ApiAccessService) -> ApiCall
     share (a contact center's egress) never use up the budget of a client with a valid token.
 
     Raises:
-        ApiProblem: ``invalid_token`` without a bearer token, ``rate_limited`` over the limit.
+        ApiProblem: ``invalid_token`` without a bearer token.
         ApiAuthError: The service's refusal.
+        CallsExceeded: The address is over the limit of refused calls.
     """
+    # By /64 for an IPv6 caller, so a prober cannot rotate addresses to get a fresh bucket.
+    count_refusal = partial(_count, f"agent-ip:{caller_of(request)}")
     try:
         token = bearer_token(request)
     except ApiProblem:
-        if not _count(request):
-            raise ApiProblem(CALLS_EXCEEDED) from None
+        count_refusal()
         raise
     try:
-        return await service.authenticate(token, client_address(request), partial(_count, request))
+        return await service.authenticate(token, client_address(request), count_refusal)
     except ApiAuthError as error:
         log.info("agent_api.refused", reason=error.reason)
         if error.reason == UNKNOWN_TOKEN:  # a guess: no client to audit it under (ADR 0053)
@@ -188,16 +190,12 @@ async def _authenticated(request: Request, service: ApiAccessService) -> ApiCall
         raise
 
 
-def _count(request: Request) -> bool:
-    """Count the call under ``client_key`` and return whether it is within the limit."""
-    return within_agent_call_limit(client_key(request))
+def _count(caller: str) -> None:
+    """Count one call of ``caller``; raise ``CallsExceeded`` when that is over the limit."""
+    if not within_agent_call_limit(caller):
+        raise CallsExceeded
 
 
 def client_key(request: Request) -> str:
-    """Rate-limit key of a call: the client id once ``RequireScope`` authenticated it.
-
-    A call that did not authenticate is counted by its caller (``caller_of``: an IPv6 caller by
-    its /64), so a prober cannot rotate addresses to get a fresh bucket.
-    """
-    client_id = getattr(request.state, "agent_client_id", None)
-    return f"agent:{client_id}" if client_id else f"agent-ip:{caller_of(request)}"
+    """Rate-limit key of an authenticated call: the client id (set by ``RequireScope``)."""
+    return f"agent:{request.state.agent_client_id}"

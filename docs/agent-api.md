@@ -143,10 +143,13 @@ Every refusal is `{"error": "<code>"}`; it never repeats input.
 ### Limits
 
 - **Calls per client:** *Machine API calls per client* (default 120 a minute). All calls of a
-  client count together, whatever the path or team, and a refused call (`403`, `404`, `422`)
-  counts like an answered one. Over the limit every call is `429`, also one that would be allowed.
+  client count together, whatever the path or team, and a refused call (`403`, a team that is
+  not found, bad dates) counts like an answered one. Over the limit every call is `429`, also one
+  that would be allowed.
 - **Calls without a valid token:** the same number, per IP address, and only the refused calls
-  count. A client with a valid token behind the same address is not affected.
+  count. A client with a valid token behind the same address is not affected. Renew a token on
+  time by its `expires_in`, not after a `401`: an expired token is a refused call, so behind an
+  address with many refused calls it gets `429` instead of `401`.
 - **Token requests:** *Machine API token requests per client* (default 10 a minute), per IP
   address. A token is valid for 10 minutes: keep it and use it again.
 - The usage figures and change requests have a limit of their own next to these.
