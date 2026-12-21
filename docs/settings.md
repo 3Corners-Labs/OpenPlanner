@@ -21,7 +21,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | Variable | Kind | Default | Note |
 |---|---|---|---|
 | `ENVIRONMENT` | enum | `prod` | Selects the production checks. |
-| `DATABASE_URL` | string | `sqlite+aiosqlite:///data/booking.db` | The database the portal settings live in. |
+| `DATABASE_URL` | secret | — | The database the portal settings live in: SQLite (`sqlite+aiosqlite:`) or an external PostgreSQL (`postgresql+asyncpg:`, ADR 0143). The address may carry a password, so it is a secret. A PostgreSQL host other than this machine is reached over TLS with the host name checked; the URL may not choose that itself. |
 | `SETTINGS_ENCRYPTION_KEY` | secret | — | Seals every secret in the database (ADR 0008). |
 | `MANAGEMENT_TOKEN_KEY` | secret | — | Derives management tokens (ADR 0011); required in production. |
 | `SETTINGS_ENCRYPTION_KEY_PREVIOUS` | secret | — | The key before a rotation (at least 32 bytes); sealed values under it stay readable until `rekey` has run. Empty outside a rotation (ADR 0094). |
@@ -39,6 +39,8 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 
 | Variable | Kind | Default | Note |
 |---|---|---|---|
+| `DATABASE_SSL_ROOT_CERT` | path | — | File with the CA certificate that signs the PostgreSQL host's certificate; empty uses the system's (ADR 0143). Tied to the host. |
+| `DATABASE_POOL_SIZE` | int | `10` | Database connections each `web` and `worker` process keeps open. Tied to the database's own connection limit (ADR 0143). |
 | `OIDC_ISSUER` | url | — | Issuer the IdP announces, when it differs from the discovery URL without its suffix. |
 | `ADMIN_MFA_REQUIRED` | bool | `false` | Refuse an admin login without a second factor (ADR 0100); on for the bundled Keycloak. |
 | `OIDC_ACR_VALUES` | string | `mfa` | acr_values requested at login; an acr from this list counts as proof of MFA (ADR 0100). |
@@ -49,7 +51,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `FORWARDED_ALLOW_IPS` | string | — | Address of the reverse proxy (read by uvicorn). Other than the bundled proxy's, System status warns unless web serves TLS (ADR 0091). |
 | `PUBLIC_ADDRESS_CHECK_ENABLED` | bool | `true` | Switches the worker's round trip to the public address off, for a network that cannot reach its own public name from inside; System status then says it is not checked (ADR 0086). |
 | `TLS_INTERNAL_CA_FILE` | path | `/internal-ca/root.crt` | The public root certificate of the proxy's internal authority (ADR 0112). The host's own certificate and address checks trust it when the file exists; the proxy writes it. |
-| `CONTACT_CENTER_PROVISIONING_WRITE` | bool | `false` | Whether this installation may create objects in an organisation's contact center at all (ADR 0132 step 2, Apply). Off: the portal only plans. B: a host decides whether its OpenPlanner writes into other systems; off is the safe side. |
+| `CONTACT_CENTER_PROVISIONING_WRITE` | bool | `false` | Whether this installation may create and delete objects in an organisation's contact center at all (ADR 0132 step 2 Apply, step 4 Remove of what it made). Off: the portal only plans. B: a host decides whether its OpenPlanner writes into other systems; off is the safe side. |
 | `ORGANISATION_IDPS_ENABLED` | bool | `false` | Lets logins go to organisation identity providers by e-mail domain; off routes every login to the platform provider and ends their sessions (ADR 0083). |
 | `WEB_TLS_CERT_FILE` | path | — | Certificate chain (PEM) for uvicorn, for an own reverse proxy on another machine; with WEB_TLS_KEY_FILE web serves HTTPS (ADR 0091). |
 | `WEB_TLS_KEY_FILE` | path | — | Private key (PEM) of WEB_TLS_CERT_FILE; readable by the web user only (ADR 0091). |
@@ -65,7 +67,8 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `PROXY_TRUSTED_NETWORKS` | string | `""` | The reverse proxies, WAFs and load balancers in front of the bundled proxy (proxy.env, ADR 0129): addresses or CIDR ranges, at most 32, never a range of length 0. The widest trust there is: the portal can only stop trusting entries of it. |
 | `PROXY_PROTOCOL_NETWORKS` | string | `""` | The load balancers at layer 4 in front of the bundled proxy that send the PROXY protocol (proxy.env, ADR 0129 step 2b): addresses or CIDR ranges, at most 32, never a range of length 0. From them the visitor's address is the header's; a header from anyone else refuses the connection. Empty: no PROXY protocol is read. |
 | `WEBHOOK_PROXY_NETWORKS` | string | `""` | The only sources the bundled proxy lets through to /webhooks/* (proxy.env, ADR 0124 point 11): addresses or CIDR ranges, at most 32, never a range of length 0. Every other call is refused with a 403 before the application sees it. Empty: any source; the application's own lists and the signature still apply. The host's alone: a protection is not switched off from the portal. |
-| `PROXY_PORTAL_LOCKED` | string | `""` | What the host keeps to itself, so the proxy ignores the portal's value (proxy.env, ADR 0129 step 2): `networks`, `timeouts`, or `all`, space or comma separated. |
+| `PROXY_PORTAL_LOCKED` | string | `""` | What the host keeps to itself, so the proxy ignores the portal's value (proxy.env, ADR 0129 steps 2 and 4): `networks`, `timeouts`, `waf`, or `all`, space or comma separated. |
+| `PROXY_MIN_WAF_MODE` | enum | `detect` | The WAF's mode the host requires at least (proxy.env, ADR 0129 step 4): `off`, `detect` (findings logged, nothing refused) or `block`. The portal's proxy_waf_mode can only raise it; `off` is the host's kill switch, never the portal's. |
 | `PROXY_MAX_READ_HEADER_SECONDS` | int | `10` | The longest the proxy waits for a request's headers (proxy.env, ADR 0129 step 2); the portal can only shorten it. |
 | `PROXY_MAX_READ_BODY_SECONDS` | int | `30` | The longest the proxy takes to read a whole request (proxy.env, ADR 0129 step 2); the portal can only shorten it. |
 | `PROXY_MAX_WRITE_SECONDS` | int | `60` | The longest the proxy takes to write an answer (proxy.env, ADR 0129 step 2); the portal can only shorten it. |
@@ -101,6 +104,9 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 
 | Variable | Kind | Default | Portal bounds | Permission | Note |
 |---|---|---|---|---|---|
+| `DATABASE_LOCK_TIMEOUT_MS` | int | `5000` | 1000–60000 | `settings.platform.manage` | How long a writer waits for the write lock before the request is refused as busy (milliseconds). A change reaches a writer at once on PostgreSQL and every connection opened after it on SQLite (ADR 0143). |
+| `DATABASE_STATEMENT_TIMEOUT_S` | int | `30` | 5–300 | `settings.platform.manage` | PostgreSQL only: a statement running longer than this is ended by the server, so one stuck query cannot hold the write lock for everyone. A change is live (ADR 0143). |
+| `DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_S` | int | `60` | 10–600 | `settings.platform.manage` | PostgreSQL only: a transaction that does nothing for this long is ended by the server, so a hung process releases the write lock (ADR 0143). |
 | `LOG_LEVEL` | enum | `INFO` | TRACE, DEBUG, INFO, WARNING, ERROR, CRITICAL | `settings.platform.manage` | Log level; set in the portal it expires after at most 24 hours (TRACE: after at most TRACE_LEVEL_MAX_HOURS). |
 | `TRACE_LEVEL_MAX_HOURS` | int | `4` | 1–24 | `settings.platform.manage` | Hours after which LOG_LEVEL=TRACE set in the portal falls back (ADR 0085). |
 | `LOG_SHIP_BATCH_SIZE` | int | `100` | 1–1000 | `settings.platform.manage` | Lines a log destination receives in one delivery at most (ADR 0085). |
@@ -128,6 +134,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `INTEGRATION_RECOVERY_MINUTES` | int | `10` | 1–120 | `settings.platform.manage` | A failing connection is healthy this long, without a failed request, before it counts as ok again (ADR 0082). |
 | `ALERT_REPEAT_HOURS` | int | `4` | 1–168 | `settings.platform.manage` | A lasting alert is sent to its email addresses and Webex spaces again after this many hours; reports in between are counted, not sent (ADR 0082). |
 | `INTEGRATION_PROBE_TIMEOUT_SECONDS` | int | `60` | 10–300 | `settings.platform.manage` | How long a group check waits for the task:new and task:ended events of its probe work item before it reports the webhook path broken (ADR 0082). |
+| `CONTACT_CENTER_CHECK_SESSION_DAYS` | int | `7` | 1–30 | `settings.platform.manage` | How many days of staff sessions the group check of a conversation task looks at: it warns when none of the queue's team was logged in to the messaging channel in that time (ADR 0123 step 7d). |
 | `JOB_OVERDUE_MINUTES` | int | `10` | 1–1440 | `settings.platform.manage` | A pending job this many minutes past its planned time counts as overdue in a group's integration check (ADR 0068). |
 | `STAFF_INVITE_EXPIRY_DAYS` | int | `7` | 1–30 | `settings.platform.manage` | Days an invitation or password reset link of a staff member stays valid (ADR 0095). |
 | `STAFF_DIRECTORY_ENABLED` | bool | `true` | — | `settings.platform.manage` | Show the actions that create and change staff in the bundled identity provider; off hides them and leaves the provider's data untouched (ADR 0095). |
@@ -160,6 +167,8 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `SECURITY_EVENT_MAX_SOURCES` | int | `1000` | 10–100000 | `settings.platform.manage` | Windows (kind of event × caller) a process keeps; beyond that, callers count as many (ADR 0053). |
 | `AUDIT_EXPORT_MAX_ROWS` | int | `100000` | 1000–1000000 | `settings.platform.manage` | Most rows one CSV export of the audit log may hold; more is refused (ADR 0040). |
 | `MAX_FONT_UNPACKED_BYTES` | int | `2000000` | 256000–8000000 | `settings.platform.manage` | Largest unpacked size (WOFF2 totalSfntSize) of an uploaded font, in bytes (ADR 0092). |
+| `MAX_INSTRUCTION_VIDEO_BYTES` | int | `20000000` | 1000000–100000000 | `settings.platform.manage` | Largest instruction video of the test call, in bytes (ADR 0136). |
+| `TEXT_IMPORT_MAX_MB` | int | `4` | 1–16 | `settings.platform.manage` | Largest .po file (MB) the portal accepts as the texts of one language (ADR 0004). |
 | `CONFIGURATION_PACKAGE_MAX_MB` | int | `64` | 1–512 | `settings.platform.manage` | Largest configuration document (MB) the portal and the API accept (ADR 0089, ADR 0099). |
 | `CONFIGURATION_APPLY_MAX_CHANGES` | int | `500` | 1–10000 | `settings.platform.manage` | Most changes one configuration document may apply; a larger plan is refused (ADR 0099). |
 | `CONFIGURATION_REVIEW_MINUTES` | int | `30` | 5–240 | `settings.platform.manage` | Minutes the portal keeps an uploaded configuration document after its plan (ADR 0099). |
@@ -222,6 +231,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `UPDATE_AUTO_APPLY` | bool | `false` | — | `settings.platform.manage` | The worker requests a newer version itself as soon as the check finds one (ADR 0059, 0065); in production only with `update_window` set (ADR 0116). |
 | `UPDATE_LINE` | string | `""` | — | `settings.platform.manage` | Follow the patches of one minor `X.Y` only (ADR 0116 point 9); empty follows everything the channel offers. |
 | `UPDATE_WINDOW` | string | `""` | — | `settings.platform.manage` | When automatic updates happen, in `admin_timezone`: up to 7 ranges such as `mon 02:00-04:00, sat 01:00-05:00`, each at least 30 minutes (ADR 0116 point 9); empty is any time. A superuser's click is immediate. |
+| `RELEASE_NOTES_URL` | url | `https://openplanner.nl/release-notes/` | https only | `settings.platform.manage` | Where the release notes for readers are (ADR 0144): the updates page and the help link every version to its heading on that page. Empty: no link, for an installation whose administrators cannot reach it. |
 | `UPDATE_CHECK_MINUTES` | int | `60` | 5–1440 | `settings.platform.manage` | Minutes between two release checks by the worker (ADR 0067); "Check now" on the updates page asks for one ahead of time. |
 | `UPDATE_STALLED_MINUTES` | int | `120` | 15–1440 | `settings.platform.manage` | Minutes a request the host updater claimed may stay silent (no step reported) before the application ends it as failed (`updater_stalled`), so it stops blocking later updates. |
 | `DATA_MIGRATION_BATCH_ROWS` | int | `500` | 50–10000 | `settings.platform.manage` | Rows a long data migration handles in one batch under the write lock (ADR 0116 point 8); a smaller batch holds the lock for a shorter time and takes more rounds. |
@@ -245,6 +255,9 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `PROXY_READ_BODY_TIMEOUT_SECONDS` | int | `30` | 10–30 | `settings.platform.manage` | Seconds the bundled proxy takes to read a whole request; it applies at most PROXY_MAX_READ_BODY_SECONDS of the host (ADR 0129 step 2). |
 | `PROXY_WRITE_TIMEOUT_SECONDS` | int | `60` | 10–60 | `settings.platform.manage` | Seconds the bundled proxy takes to write an answer; it applies at most PROXY_MAX_WRITE_SECONDS of the host (ADR 0129 step 2). |
 | `PROXY_IDLE_TIMEOUT_SECONDS` | int | `120` | 10–120 | `settings.platform.manage` | Seconds the bundled proxy keeps an idle connection open; it applies at most PROXY_MAX_IDLE_SECONDS of the host (ADR 0129 step 2). |
+| `PROXY_WAF_MODE` | enum | `detect` | detect, block | `settings.platform.manage` | The bundled proxy's WAF (OWASP Coraza with the Core Rule Set, ADR 0129 step 4): detect logs its findings, block also refuses a request whose score reaches the threshold. It applies at least the host's PROXY_MIN_WAF_MODE; the portal can raise it, never switch it off. |
+| `WAF_BURST_FINDINGS` | int | `30` | 5–1000 | `settings.platform.manage` | WAF findings of one caller within waf_burst_minutes that raise a security event (ADR 0129 step 4); the caller is named by its pseudonym, never its address. |
+| `WAF_BURST_MINUTES` | int | `5` | 1–60 | `settings.platform.manage` | The period in minutes over which the WAF findings of one caller are counted for waf_burst_findings (ADR 0129 step 4). |
 | `PROXY_LOG_LINES_SHOWN` | int | `20` | 5–100 | `settings.platform.manage` | How many of the bundled proxy's latest log lines System status shows, masked (ADR 0129 step 3); the worker passes every line to the logs whatever this says. |
 | `EMBEDDED_CALL_ENABLED` | bool | `false` | — | `settings.platform.manage` | Whether groups on this installation may let participants join the call in the organisation's own page instead of the Webex app; off until the conditions of ADR 0123 point 18 are met. |
 | `EMBEDDED_CALL_CONNECT_SECONDS` | int | `30` | 10–90 | `settings.platform.manage` | Seconds the call page waits for one attempt at registering or joining before it tries again (ADR 0123). |

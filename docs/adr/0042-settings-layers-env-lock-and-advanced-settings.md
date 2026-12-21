@@ -6,6 +6,9 @@ from env only". Builds on ADR 0014/0039 (permissions), ADR 0015 (fresh login), A
 (audit), ADR 0033 (manual) and ADR 0032 (contact-center connection per organisation). Partly built; see `docs/adr-status.md` for what is built.
 Step 6b-2 is built for the organisation's contact-center connection with ADR 0032 CC-4a (#630):
 the server generates and rotates each organisation's webhook secret.
+The Webex/WxCC block used by dispatch moved to the organisation with ADR 0032 CC-4b (#631). What is
+still open is dropping the installation-wide `WEBEX_*` and `WXCC_*` settings a minor later (ADR 0131
+step 6); that is deliberately later and does not block v0.7.0 (product owner, 2026-12-20).
 Extended by ADR 0049 (`oidc_entitlement_claim`, `OIDC_CLAIM_MODE`) and ADR 0089
 (configuration package). Amended by ADR 0083 (§8: a second identity provider, now per
 organisation) and ADR 0097 (`OIDC_ISSUER`, class B).

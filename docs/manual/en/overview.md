@@ -12,6 +12,8 @@ refreshing off (*Overview refreshes itself*), you see the state at the moment of
 **Refresh** reloads the page. How often the overview refreshes is set by the superuser
 (*Overview refresh*, 5 to 60 seconds).
 
+**Pause updates** stops each widget from asking until you press **Resume updates**, and the widget says so in words while it is paused. When the page could not be updated three times in a row, it says in words that what you see may be out of date, and reads that out once.
+
 The overview never shows participants' personal data: only counts, group names and times.
 
 ## Widgets

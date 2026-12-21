@@ -132,6 +132,19 @@
       <dt>{{ _("manage.team") }}</dt><dd>{{ group.name }}</dd>
     </dl>
     <p>{{ _("callpage.test.start_body" if test_call else "callpage.start.body") }}</p>
+    {% if instruction %}
+    {#- The organisation's own instruction (ADR 0136 step 2): a video with its captions on, never autoplayed, and the same words as text. -#}
+    <section class="call-instruction" aria-labelledby="call-instruction-heading">
+      <h2 id="call-instruction-heading">{{ _("callpage.instruction.heading") }}</h2>
+      <video controls preload="metadata" playsinline src="{{ instruction.video }}">
+        <track kind="captions" src="{{ instruction.captions }}" srclang="{{ instruction.lang }}" label="{{ _('callpage.instruction.captions') }}" default>
+      </video>
+      <details class="call-instruction__text">
+        <summary>{{ _("callpage.instruction.transcript") }}</summary>
+        {% for paragraph in instruction.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+      </details>
+    </section>
+    {% endif %}
     <div class="notice notice--warning call-needs" data-call-needs>
       <p>{{ _("callpage.needs") }}</p>
       {% if other_way_failed and not other_way_before %}<p>{{ other_way() }}</p>{% endif %}

@@ -16,6 +16,10 @@ replace every `example.nl` name and every documentation address (`192.0.2.0/24`)
 | `manifests/plain-http.yaml` | `/webhooks/*` and `/api/*` over plain http refused with 403, never redirected |
 | `manifests/middlewares.yaml` | Traefik middlewares: the body-size limit for webhooks, the contact center's published source addresses, the portal's own networks |
 | `values/openplanner.yaml` | Helm values for `deploy/helm/openplanner` on this cluster |
+| `manifests/mailpit.yaml` | Mailpit for the release scenarios (ADR 0147): a ClusterIP Service without an ingress, SMTP from the OpenPlanner pods only, the API from a scenario run only, at most 500 messages |
+| `manifests/release-scenarios.yaml` | The reports volume of the release scenarios and a NetworkPolicy that admits nothing to a run |
+| `manifests/release-scenarios/job.yaml` | The template of one run; not applied with `manifests/`, filled in and created by `release-scenarios.sh` |
+| `release-scenarios.sh` | `run`, `report` and `logs` of the release scenarios; set-up and use in `docs/release-scenarios.md` |
 
 ## A test store for secrets (ADR 0134 step 2b, ADR 0133 step 2b)
 

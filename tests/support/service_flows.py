@@ -70,6 +70,21 @@ def revision(**changes: Any) -> FlowRevision:
     return replace(base, **changes)
 
 
+VIDEO_AT_THE_CONTACT_CENTER: Mapping[str, Any] = {
+    "interaction_kind": InteractionKind.VIDEO,
+    "handling_action": HandlingAction.OPEN_VIDEO,
+    "dispatch": DispatchKind.CONTACT_CENTER,
+    "completion": CompletionPolicy.PROVIDER_EVENT,
+}
+"""The fields of a new video revision at the contact center, which may carry its own choices of
+the call (ADR 0123 step 12)."""
+
+
+def video_flow(**changes: Any) -> FlowRevision:
+    """Return a complete new video revision at the contact center; ``changes`` override fields."""
+    return revision(**{**VIDEO_AT_THE_CONTACT_CENTER, **changes})
+
+
 def legacy(**changes: Any) -> FlowRevision:
     """Return a legacy revision; ``changes`` override fields."""
     base = legacy_revision(

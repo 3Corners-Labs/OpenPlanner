@@ -58,14 +58,27 @@ knoppen niet: daar wijzigt het IdP-team rechten.
 - Op de pagina van een persoon, onder **Beheer bij de identiteitsprovider**: een rol
   verwijderen, een rol met plaats toevoegen, de persoon uitschakelen of weer inschakelen, en
   een wachtwoordreset sturen. Een wijziging werkt bij de eerstvolgende login.
+- **E-mailadres wijzigen** (knop op de pagina van een persoon en in de lijst *Uitgenodigd, nog
+  niet ingelogd*): vul het nieuwe adres in. De medewerker krijgt daar een e-mail met een link om
+  het adres te bevestigen; tot dan staat er *Nog niet bevestigd* bij. Wie nog niet heeft
+  ingelogd, krijgt de uitnodiging opnieuw op het nieuwe adres: zo herstelt u een typfout in een
+  uitnodiging. Wie is uitgeschakeld, krijgt geen e-mail. De inlognaam verandert niet. Is de
+  e-mail niet aangekomen, vul dan het huidige adres opnieuw in: zolang het niet is bevestigd,
+  wordt de link opnieuw verstuurd. Een adres dat al van iemand anders is, dat de inlognaam
+  van een collega is of dat op een achtervoegsel van de inlognaam eindigt, wordt geweigerd.
 
 Wat u mag:
 
 - Een **organisatiebeheerder** werkt alleen binnen de eigen organisaties en kent nooit meer toe
   dan de eigen rechten: de rol superuser kan alleen de superuser toekennen.
-- Een persoon die ook buiten uw organisaties werkt: rollen elders blijven ongemoeid en
-  uitschakelen kan alleen de superuser.
-- U kunt uzelf niet wijzigen of uitschakelen.
+- Een persoon die ook buiten uw organisaties werkt: rollen elders blijven ongemoeid, en
+  uitschakelen of het e-mailadres wijzigen kan alleen de superuser. Het e-mailadres is het
+  adres waar de wachtwoordreset heen gaat; daarom geldt dezelfde regel als voor uitschakelen.
+- Om dezelfde reden wijzigt u het e-mailadres niet van iemand die binnen uw organisaties meer
+  rechten heeft dan u: de knop ontbreekt dan. Iemand met die rechten, of de superuser, doet het.
+  Een geweigerde poging staat in het auditlog.
+- U kunt uw eigen rollen niet wijzigen en uzelf niet uitschakelen. Uw eigen e-mailadres wijzigt
+  u wel zelf: het geeft geen rechten en de inlognaam blijft werken.
 
 Elke wijziging staat in de auditlog, met rolnamen en plaatsen en zonder namen of
 e-mailadressen. Staat de identiteitsprovider niet bereikbaar, dan meldt het scherm dat zonder
@@ -95,6 +108,12 @@ Het e-mailadres op de pagina van een medewerker is het adres dat de inlogdienst 
 login doorgaf, en alleen bewaard als de inlogdienst zegt dat het geverifieerd is. De
 gebruiksoverzicht-mail (*Rapporten*) gaat ernaartoe. Het wordt bij elke login vervangen of
 gewist en verdwijnt als de persoon wordt gewist.
+
+Wijzigt u het adres bij de meegeleverde identiteitsprovider (*E-mailadres wijzigen*, hierboven),
+dan is het adres hier meteen leeg: het oude adres wordt niet langer gebruikt. Het nieuwe adres
+verschijnt bij de eerstvolgende login nadat de medewerker het heeft bevestigd. Tot dan krijgt
+de medewerker de gebruiksoverzicht-mail niet. In het auditlog staat de wijziging met de
+beheerder en de kenmerkcode van de medewerker, zonder adres.
 
 ## De pagina van een medewerker
 
@@ -224,3 +243,10 @@ geweigerd met de melding *uw account laat geen tweede factor zien*. Stel meervou
 authenticatie in bij uw identiteitsprovider (bij de meegeleverde Keycloak vraagt de eerste
 login om een authenticator-app) en log opnieuw in. Blijft het mislukken, vraag dan het
 IdP-team; de weigering staat in het auditlog als `mfa_required`, zonder persoonsgegevens.
+
+Wachtwoord vergeten? Kies bij de meegeleverde Keycloak *Wachtwoord vergeten* bij het inloggen en
+volg de link in de e-mail. Keycloak vraagt dan om de code uit uw authenticator-app (of uw
+beveiligingssleutel), en pas daarna om het nieuwe wachtwoord: de link alleen is niet genoeg, dus
+wie uw mail leest, neemt uw account niet over. Nog geen tweede factor? Vraag een beheerder om u
+vanuit het scherm Medewerkers een wachtwoordherstel te sturen. Ook uw authenticator-app kwijt? De
+beheerder van de host verwijdert die in Keycloak, en bij de volgende login stelt u een nieuwe in.

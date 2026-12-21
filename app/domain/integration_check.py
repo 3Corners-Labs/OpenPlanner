@@ -299,13 +299,19 @@ class IntegrationCheckService:
 
     async def _store(self, group: Group, findings: list[Finding]) -> GroupCheck:
         """Add the worker's findings to ``findings`` and keep the result as the group's check."""
-        check = GroupCheck(group.id, self._clock.now(), (*findings, *await self._worker(group)))
+        check = GroupCheck(
+            group.id, self._clock.now(), (*findings, *await self.worker_status(group))
+        )
         async with self._uow.locked() as tx:
             await tx.save_group_check(check)
         return check
 
-    async def _worker(self, group: Group) -> list[Finding]:
-        """Return the worker and queue findings of ``group`` (ADR 0068)."""
+    async def worker_status(self, group: Group) -> list[Finding]:
+        """Return the worker and queue findings of ``group`` as they are now (ADR 0068).
+
+        The group check stores them with its result; the chain readiness (ADR 0139) reads them
+        live, so a worker that stopped after the check shows at once.
+        """
         now = self._clock.now()
         overdue_after = value_of(self._overdue_after)
         async with self._uow.read() as tx:

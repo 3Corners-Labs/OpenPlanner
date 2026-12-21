@@ -88,14 +88,18 @@ from app.domain.log_destinations import State
 from app.domain.login_domains import DomainState
 from app.domain.login_mapping import LOGIN_KEYS, validate_mapping
 from app.domain.own_certificate import SOURCE_KEY, SOURCES
+from app.domain.platform_settings import Source
 from app.domain.privacy import DATA_FIELDS, ENTITY, Classification
-from app.domain.proxy_settings import NETWORKS_KEY, TIMEOUTS
+from app.domain.proxy_settings import NETWORKS_KEY
+from app.domain.settings_readiness import unfinished
 from app.domain.settings_registry import (
     BY_KEY,
     LOG_LEVEL_MAX_EXPIRY_HOURS,
+    BoundsWords,
     Kind,
     SettingClass,
     Topic,
+    bounds_text,
 )
 from app.domain.settings_service import LOG_LEVEL, LOGIN_SUFFIX, SettingsService, editable
 from app.domain.tls import Finding
@@ -146,6 +150,15 @@ source (ADR 0070) and the proxy's trusted networks (ADR 0129 step 2)."""
 
 
 @dataclass(frozen=True)
+class NotSetRow:
+    """A configured feature that still lacks a value, as the list at the top shows it."""
+
+    feature: str
+    anchor: str
+    missing: str
+
+
+@dataclass(frozen=True)
 class StatusRow:
     """One class A or B variable: whether it is set and where from, never its value."""
 
@@ -179,6 +192,7 @@ class SettingRow:
     adopted: bool = False
     boolean: bool = False
     notes: tuple[str, ...] = ()
+    bounds: str = ""
 
 
 @dataclass(frozen=True)
@@ -543,14 +557,15 @@ async def render_tab(
         held: frozenset[str] = frozenset()
         if tab is Tab.PROXY:
             proxy = proxy_view(request, locale, states, manage=manage, errors=errors)
-            if proxy.timeouts_locked:  # the host keeps them (proxy.env); the other rows stay
-                held = frozenset(TIMEOUTS)
+            held = proxy.held  # the host keeps them (proxy.env); the other rows stay
             values |= {
                 "source": await source_view(request, locale, states, manage=manage, errors=errors),
                 "proxy": proxy,
             }
         else:
             values["login_form"] = _login_form(context, current, live, errors, locale)
+            if tab is Tab.VALUES:
+                values["not_set"] = _not_set(states, locale)
         screen_key = next(key for key, shown in TOPIC_TABS.items() if shown is tab)
         values |= {
             "sections": _sections(
@@ -756,7 +771,7 @@ def setting_row_for(
         editable=manage and editable(state.spec) and not state.locked,
         input=input_value(state),
         choices=state.spec.choices,
-        from_portal=state.source.value == "portal",
+        from_portal=state.source.value in ("portal", "organisation"),
         expires=state.spec.key == LOG_LEVEL,
         error=error,
         secret=state.spec.secret,
@@ -765,7 +780,39 @@ def setting_row_for(
         adopted=state.locked and state.spec.key in stored,
         boolean=state.spec.kind is Kind.BOOL,
         notes=notes,
+        bounds=_bounds(state, locale),
     )
+
+
+def _not_set(states: list[SettingState], locale: RequestLocale) -> list[NotSetRow]:
+    """List the configured features that still lack a value (ADR 0135 point 3)."""
+    _ = locale.gettext
+    has_value = frozenset(s.spec.key for s in states if s.is_set)
+    at_default = frozenset(s.spec.key for s in states if s.source is Source.DEFAULT)
+    return [
+        NotSetRow(
+            _(found.feature.label_key),
+            topic_anchor(found.feature.topic),
+            ", ".join(_(SETTING_LABELS[key]) for key in found.missing),
+        )
+        for found in unfinished(has_value, at_default)
+    ]
+
+
+def _bounds(state: SettingState, locale: RequestLocale) -> str:
+    """Write the portal bounds of a setting in the locale's words; ``""`` when it has none."""
+    _ = locale.gettext
+    words = BoundsWords(
+        https_only=_("admin.settings.bounds.https_only"),
+        optional=lambda bounds: _("admin.settings.bounds.optional", bounds=bounds),
+        periods=(
+            _("admin.settings.bounds.per_second"),
+            _("admin.settings.bounds.per_minute"),
+            _("admin.settings.bounds.per_hour"),
+            _("admin.settings.bounds.per_day"),
+        ),
+    )
+    return bounds_text(state.spec, words)
 
 
 def _value(state: SettingState, locale: RequestLocale) -> str:

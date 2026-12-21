@@ -13,6 +13,7 @@
 {% if directory_notice %}
 <div class="alert alert--warning" role="status"><p>{{ directory_notice }}</p></div>
 {% endif %}
+{% if directory_done %}<div class="alert alert--success" role="status"><p>{{ directory_done }}</p></div>{% endif %}
 {% if pending %}
 <section class="card" aria-labelledby="pending-heading">
   <h2 id="pending-heading">{{ _("admin.staff.pending.title") }}</h2>
@@ -24,7 +25,7 @@
     <tbody>
       {% for p in pending %}
       <tr>
-        <th scope="row">{{ p.email }}{% if not p.enabled %}<br><span class="chip chip--warning">{{ _("admin.staff.manage.disabled") }}</span>{% endif %}</th>
+        <th scope="row">{{ p.email }}{% if not p.email_verified %}<br><span class="chip chip--warning">{{ _("admin.staff.manage.email_unconfirmed") }}</span>{% endif %}{% if not p.enabled %}<br><span class="chip chip--warning">{{ _("admin.staff.manage.disabled") }}</span>{% endif %}</th>
         <td><code>{{ p.username }}</code></td>
         <td>{% for g in p.grants %}{{ g.role }}, {{ g.place }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
         <td>
@@ -33,6 +34,13 @@
             <input type="hidden" name="back" value="/admin/staff">
             <button type="submit" class="button button--secondary">{{ _("admin.staff.pending.resend") }}</button>
           </form>
+          {% if p.can_change_email %}
+          <form method="post" action="/admin/staff/directory/email/form">
+            <input type="hidden" name="subject" value="{{ p.subject }}">
+            <input type="hidden" name="back" value="/admin/staff">
+            <button type="submit" class="button button--secondary">{{ _("admin.staff.email.submit") }}<span class="visually-hidden"> {{ p.username }}</span></button>
+          </form>
+          {% endif %}
         </td>
       </tr>
       {% endfor %}

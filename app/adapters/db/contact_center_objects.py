@@ -1,4 +1,4 @@
-"""SQL queries of contact-center provisioning (ADR 0132 step 2): the prefix and the record.
+"""SQL queries of contact-center provisioning (ADR 0132 steps 2-4): the prefix and the record.
 
 A mixin of ``SqlTransaction``, so these queries run in the caller's transaction: *Apply*
 records each object it made in the same locked transaction as its audit event.
@@ -9,7 +9,7 @@ Neither holds personal data.
 
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import ContactCenterObjectRow, ContactCenterProvisioningRow
@@ -67,6 +67,19 @@ class ContactCenterObjectQueries:
                 name=item.name,
                 platform_id=item.platform_id,
                 created_at=item.created_at,
+            )
+        )
+        await self._session.flush()
+
+    async def drop_provisioned_object(
+        self, organisation_id: int, kind: ObjectKind, platform_id: str
+    ) -> None:
+        """Drop the record of one object *Remove* deleted, or found gone (ADR 0132 step 4)."""
+        await self._session.execute(
+            delete(ContactCenterObjectRow).where(
+                ContactCenterObjectRow.organisation_id == organisation_id,
+                ContactCenterObjectRow.kind == kind.value,
+                ContactCenterObjectRow.platform_id == platform_id,
             )
         )
         await self._session.flush()

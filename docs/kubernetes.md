@@ -182,6 +182,13 @@ helm upgrade openplanner deploy/helm/openplanner -n openplanner -f openplanner.v
   --set image.tag=0.5.0
 ```
 
+With Helm 4, pass `--reset-then-reuse-values` instead of `--reuse-values` when you upgrade
+without the full values file: `--reuse-values` misses the defaults a newer chart adds, and the
+upgrade fails on a value it does not know (`.Values.openshift.enabled`, for one). Helm 4 applies
+server-side, which conflicts with the field manager `openplanner-updater` on the containers'
+`image`; add `--force-conflicts`. That is safe: the cluster updater writes the image with
+`kubectl patch` and keeps working afterwards.
+
 The pod is replaced (`Recreate`): a few minutes without service, as the database is migrated by
 the new version. Before a minor version, take a volume snapshot or copy of the database (below).
 Verify the signature of what you deploy (`docs/runbook.md`, *Verifying the image signature*; for
@@ -571,6 +578,9 @@ platform ──https:443──► TransIP HA-IP ──TCP + PROXY protocol──
 5. OpenPlanner with `values/openplanner.yaml` (*Install*, step 3).
 6. In the portal: the integrations with their secrets (`docs/runbook.md`, *Webex meetings and
    Webex Contact Center*), then `register-webhooks` and `webhooks-health`.
+7. Optional, the release scenarios (ADR 0147): `manifests/` also holds Mailpit and the reports
+   volume for them; set up the organisation `regressie` and the Secret `release-scenarios` as
+   `docs/release-scenarios.md` says, then `release-scenarios.sh run`.
 
 ### Before relying on it
 
@@ -642,6 +652,11 @@ wider than single hosts, because every webhook would then be refused. `networkPo
 narrows who may reach the pod to the controller's own pods, so only they can hand it an
 `X-Forwarded-For` it trusts. A content delivery network in front of the ingress hides the caller
 behind its own address: do not list on such an address either.
+
+The contract an ingress of your own keeps for `/webhooks/*` (a name of its own, `POST` only, 64 KiB
+and a body deadline, no bodies in the access log, the caller's address handed on from a pinned
+hop) is in `docs/runbook.md`, *Webhooks behind your own proxy or ingress*; `webhooks-health` shows
+the address the application saw, which is how you check it on this cluster.
 
 ## Troubleshooting
 

@@ -9,6 +9,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.domain.chain_readiness import Verdict
+from app.domain.checks import CheckArea, CheckStatus
+
 
 class TokenResponse(BaseModel):
     """An access token (RFC 6749 §5.1)."""
@@ -180,3 +183,37 @@ class ChangeRequestInfo(BaseModel):
         "`confirmed` or `expired`."
     )
     expires_at: datetime = Field(description="Until when the participant can confirm it.")
+
+
+class ReadinessReason(BaseModel):
+    """One link of a group's chain that is not as it should be: a code, never a name."""
+
+    code: str = Field(
+        description="A stable code such as `no_provider`, `check_never_run`, "
+        "`webex.host.not_found` or `worker.stale`. The code carries no host address, queue name "
+        "or personal data."
+    )
+    area: CheckArea = Field(description="Which part of the chain it is about.")
+    status: CheckStatus = Field(
+        description="`fail` keeps video appointments from being made, `warn` is worth a look."
+    )
+
+
+class ReadinessResponse(BaseModel):
+    """Whether a group can take video appointments right now (ADR 0139)."""
+
+    group: str = Field(description="The group's slug.")
+    verdict: Verdict = Field(
+        description="`ready`: nothing blocks. `not_ready`: a link failed. `unverified`: nothing "
+        "failed but the group was never checked. `not_applicable`: the group has no Webex host."
+    )
+    reasons: list[ReadinessReason] = Field(
+        description="Everything that is not fine, failures first; empty when there is none."
+    )
+    checked_at: datetime | None = Field(
+        description="When the group's connection was last checked (UTC), `null` when never."
+    )
+    check_age_minutes: int | None = Field(
+        description="Minutes since that check, `null` when never. A caller that wants a freshness "
+        "limit of its own decides on this."
+    )

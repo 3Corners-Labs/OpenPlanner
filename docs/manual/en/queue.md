@@ -32,6 +32,8 @@ The list refreshes itself every few seconds (the administrator sets the interval
 need to reload; **Refresh** does it by hand as well. A new or waiting participant is read out
 by the screen reader.
 
+**Pause updates** stops the page from asking until you press **Resume updates**, and the page says so in words while it is paused. When the page could not be updated three times in a row, it says in words that what you see may be out of date, and reads that out once.
+
 ## Picking up an appointment
 
 Choose **Pick up next**. You get the participant who has waited longest; if nobody is waiting,

@@ -28,7 +28,7 @@ from app.domain.authorization import ApiScope, Scope
 from app.domain.csv_export import Cell
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.ports import Clock, UsageUnitOfWork
-from app.domain.usage import METRICS
+from app.domain.usage import PUBLISHED_METRIC_IDS
 from app.domain.usage_report import MAX_DAYS
 from app.domain.usage_report_csv import CUT_FIELDS, KEY_COLUMNS, row_key, tidy_rows
 from app.domain.usage_suppress import effective_threshold
@@ -36,7 +36,7 @@ from app.domain.usage_suppress import effective_threshold
 _MARGIN = timedelta(days=1)
 """Cells are read a day wider than the range on each side, as the screens do (zones)."""
 
-METRIC_IDS: frozenset[str] = frozenset(m.id for m in METRICS if not m.staff)
+METRIC_IDS: frozenset[str] = PUBLISHED_METRIC_IDS
 """The metrics the API serves; the team metrics have their own switch and are never here."""
 
 SEPARATOR = "\x1f"
@@ -182,9 +182,7 @@ class UsageApiService:
             keep=frozenset() if cut is None else frozenset({cut}),
             metric=metric,
         )
-        rows = [
-            r for r in tidy.rows if r[3] in METRIC_IDS and (after is None or row_key(r) > after)
-        ]
+        rows = [r for r in tidy.rows if after is None or row_key(r) > after]
         shown, rest = rows[: limits.page_size], rows[limits.page_size :]
         token = encode_cursor(row_key(shown[-1])) if shown and rest else None
         grant = ",".join(sorted(g.group.slug for g in allowed))

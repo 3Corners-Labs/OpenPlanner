@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% from "_live.html" import live_controls with context %}
 {% block title %}{{ _("request.title") }} – {{ group.name }}{% endblock %}
 {% block content %}
 <p class="eyebrow">{{ group.name }}</p>
 <h1 id="request-heading" tabindex="-1">{{ _("request.title") }}</h1>
 <div data-live data-heading="request-heading">
+  {{ live_controls() }}
   <p class="visually-hidden" role="status" data-live-announce>{{ status_text }}</p>
   {% include "_request_status.html" %}
 </div>

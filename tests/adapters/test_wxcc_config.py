@@ -6,6 +6,7 @@ queue. Names are kept, ids replaced.
 """
 
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 import httpx
@@ -16,6 +17,7 @@ from app.adapters.wxcc_config import (
     PROJECT_ID,
     Asset,
     Channel,
+    EntryPoint,
     GroupRouting,
     Queue,
     WxccConfig,
@@ -119,6 +121,45 @@ def test_an_asset_on_another_channel_fails() -> None:
 
     assert not asset.ok
     assert "on channel andere" in asset.hint
+
+
+def test_of_two_assets_with_the_address_the_one_on_the_groups_channel_is_taken() -> None:
+    """The asset on another channel is listed first; the group's own, and its entry point, count."""
+    config = recorded_config()
+    elsewhere = Asset("as-x", "x", "ch-2", "videoafspraak@example.video", OPENPLANNER_SCHEMA)
+    shared = replace(
+        config,
+        channels=(*config.channels, Channel("ch-2", "andere", "WORK_ITEM")),
+        assets=(elsewhere, *config.assets),
+    )
+
+    results = _by_name(check_groups([GROUP], shared))
+
+    assert results["asset"].ok, results["asset"].hint
+    assert results["entry point"].ok, results["entry point"].hint
+
+
+def test_an_inactive_entry_point_listed_first_does_not_hide_the_assets_active_one() -> None:
+    config = recorded_config()
+    active = config.entry_points[0]
+    old = EntryPoint("ep-old", "old", active.asset_id, active.flow_id, False)
+
+    results = _by_name(
+        check_groups([GROUP], replace(config, entry_points=(old, *config.entry_points)))
+    )
+
+    assert results["entry point"].ok, results["entry point"].hint
+
+
+def test_groups_with_one_address_on_two_channels_do_not_share_a_queue() -> None:
+    """Another channel is another asset: the flow need not tell the two groups apart."""
+    other = GroupRouting("paspoort", "andere", GROUP.business_address, "paspoort")
+
+    results = check_groups([GROUP, other], recorded_config())
+
+    own = {r.name.split("] ", 1)[1]: r for r in results if r.name.startswith("[balie]")}
+    # Alone on its asset the routing variable is advice, not a requirement (see the shared case).
+    assert not own["flow routing"].required, own["flow routing"].hint
 
 
 def test_queue_naming_rule_matches_name_parts() -> None:

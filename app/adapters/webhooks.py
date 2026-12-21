@@ -331,6 +331,10 @@ class ContactCenterWebhook(InboundWebhook):
 WEBEX_PATH = "/webhooks/webex"
 """The address of the video platform's webhooks."""
 
+SOURCE_HEADER = "x-openplanner-source"
+"""The header a verified test event is answered with: the address the application saw the call
+come from (ADR 0124 point 11). Only the holder of the secret gets it, and it is its own address."""
+
 SELFTEST_PREFIX = "openplanner-selftest-"
 """The start of the id of every test event OpenPlanner sends itself (``webhook_selftest``)."""
 
@@ -344,10 +348,15 @@ def is_self_test(inbound: InboundWebhook, payload: dict[str, Any]) -> bool:
     """Whether a verified body is one of OpenPlanner's own test events (ADR 0131 point 11).
 
     Read from the event's target, the meeting or the task its platform names: a test event
-    names one that starts with ``SELFTEST_PREFIX``, which no meeting or task has.
+    names one that starts with ``SELFTEST_PREFIX``, which no meeting or task has. A message
+    event of a conversation (the message address, ADR 0123 step 7d) is read for its task.
     """
     event = inbound.parse(payload)
-    return event is not None and event.target_id.startswith(SELFTEST_PREFIX)
+    target = event.target_id if event is not None else ""
+    if event is None and isinstance(inbound, ContactCenterWebhook) and inbound.chat is not None:
+        message = inbound.chat(payload, assume_appended=True)
+        target = message.task_id if message is not None else ""
+    return target.startswith(SELFTEST_PREFIX)
 
 
 CONTACT_CENTER_PATH = "/webhooks/contact-center"

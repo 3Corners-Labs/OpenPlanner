@@ -326,6 +326,12 @@ async def test_an_on_demand_only_flow_is_refused_on_the_booking_pages(
     assert await booking_rows(engine_of(site)) == []
 
 
+async def test_a_service_with_one_flow_offers_no_choice(site: httpx.AsyncClient) -> None:
+    text = (await site.get("/g/demo")).text
+
+    assert 'class="flow-choice"' not in text
+
+
 async def test_page_views_without_a_flow_read_no_flows(
     site: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

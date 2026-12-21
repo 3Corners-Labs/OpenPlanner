@@ -6,7 +6,7 @@ reserved suffix of the bundled provider is refused at the field.
 
 import pytest
 
-from tests.support.admin_site import AUDITOR, ORG_ADMIN, SAME_ORIGIN, SUPER, Site
+from tests.support.admin_site import AUDITOR, ORG_ADMIN, SAME_ORIGIN, SUPER, Site, input_tag
 from tests.support.organisation_login import register
 
 
@@ -50,7 +50,7 @@ async def test_the_reserved_suffix_is_refused_at_the_field(site: Site, provider_
 
     assert refused.status_code == 422
     assert "gereserveerd voor het platform" in refused.text
-    assert 'aria-invalid="true"' in refused.text.split('id="domain"', 1)[1].split(">", 1)[0]
+    assert 'aria-invalid="true"' in input_tag(refused.text, "domain")
 
 
 async def test_a_removed_domain_is_gone(site: Site, provider_page: str) -> None:

@@ -45,6 +45,7 @@ from app.domain.audit import AuditEntry
 from app.domain.authorization import Permission
 from app.domain.data_migrations import MigrationState
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.release_notes import heading_address
 from app.domain.settings_registry import Topic
 from app.domain.settings_service import SettingsService
 from app.domain.update_service import UpdateNotice, UpdateOverview, UpdateService
@@ -67,7 +68,6 @@ from app.web.organisation_settings import settings_for
 from app.web.security_policy import PageKind
 from app.web.templates import render
 from app.web.update_labels import (
-    ACTION_LABELS,
     ACTOR_LABELS,
     HISTORY_LABELS,
     STATUS_LABELS,
@@ -88,7 +88,6 @@ SNOOZE_KEY = "update_snoozed_until"
 """Session key of the banner's snooze (an ISO timestamp; no personal data)."""
 
 URL = "/admin/updates"
-PROGRESS_URL = "/admin/updates/progress"
 PROGRESS_POLL_SECONDS = 5
 """How often the open request's steps are asked for. Fixed on purpose (ADR 0072 step 2): the
 fragment is cheap (204 while nothing changed), the host updater reports a step every few seconds
@@ -177,18 +176,6 @@ async def _channel_card(
     ]
     link = SETTINGS_LINK if can(Permission.SETTINGS_PLATFORM_VIEW) else ""
     return ChannelCard(rows, manage, link)
-
-
-@dataclass(frozen=True)
-class RequestView:
-    """One request of the history table."""
-
-    request: UpdateRequest
-    action: str
-    status: str
-    reason: str
-    requested_at: str
-    finished_at: str
 
 
 @dataclass(frozen=True)
@@ -329,24 +316,6 @@ async def load_update_notice(request: Request) -> None:
     request.state.update_notice = _banner(notice, current, locale.gettext, request.url.path)
 
 
-def _history(
-    request: Request, locale: RequestLocale, history: list[UpdateRequest]
-) -> list[RequestView]:
-    """Translate the request history for the table."""
-    _ = locale.gettext
-    return [
-        RequestView(
-            request=item,
-            action=_(ACTION_LABELS[item.action]),
-            status=_(STATUS_LABELS[item.status]),
-            reason=_(reason_label(item.reason)) if item.reason else "",
-            requested_at=admin_moment(request, locale, item.requested_at),
-            finished_at=admin_moment(request, locale, item.finished_at) if item.finished_at else "",
-        )
-        for item in history
-    ]
-
-
 @dataclass(frozen=True)
 class HistoryView:
     """One line of the history: an audit event of the updates (ADR 0067 point 5).
@@ -443,6 +412,7 @@ async def _overview(
     check = found.check
     live = _progress(request, locale, found) if found.open else None
     channel_card = await _channel_card(request, locale, context, refused_setting)
+    notes_page = request.app.state.settings.release_notes_url
     response = _page(
         request,
         locale,
@@ -456,10 +426,14 @@ async def _overview(
             "check_error": check.error if check else "",
             "check_minutes": int(found.interval.total_seconds() // 60),
             "history": _audit_history(request, locale, entries),
+            "available_notes_url": (
+                heading_address(notes_page, found.available.version) if found.available else ""
+            ),
             "offered": [
                 {
                     "version": str(item.version),
                     "url": item.url,
+                    "notes_url": heading_address(notes_page, item.version),
                     "candidate": item.version.is_candidate,
                     "published": (
                         admin_moment(request, locale, item.published_at)

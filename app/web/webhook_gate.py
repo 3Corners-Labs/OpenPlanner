@@ -56,6 +56,7 @@ from starlette.responses import Response
 
 from app.adapters.contact_centers import inbound, messages
 from app.adapters.webhooks import (
+    SOURCE_HEADER,
     WEBEX_INBOUND,
     WXCC_INBOUND,
     ContactCenterWebhook,
@@ -153,12 +154,15 @@ class Delivery[W: InboundWebhook]:
         now: The time the gate used, for the route to reuse.
         body_identity: The identity of the verified body, for an event without an identifier
             of its own (``app.domain.webhook_replay``, ADR 0124 point 7).
+        source: The address the application saw the call come from, for a verified test event
+            only; empty for every other event (ADR 0124 point 11).
     """
 
     address: Address[W]
     payload: dict[str, Any]
     now: datetime
     body_identity: str
+    source: str = ""
 
 
 class WebhookRefused(Exception):  # noqa: N818 - reads as an outcome, like HTTPException
@@ -175,10 +179,19 @@ class WebhookRefused(Exception):  # noqa: N818 - reads as an outcome, like HTTPE
 
 
 class WebhookPaused(Exception):  # noqa: N818 - reads as an outcome, like HTTPException
-    """A verified event for a paused address; the application answers 204 and drops it."""
+    """A verified event for a paused address; the application answers 204 and drops it.
+
+    Args:
+        source: The address the application saw, when the event is a test event.
+    """
+
+    def __init__(self, source: str = "") -> None:
+        """Store the source."""
+        super().__init__()
+        self.source = source
 
 
-class WebhookTested(Exception):  # noqa: N818 - reads as an outcome, like HTTPException
+class WebhookTested(WebhookPaused):
     """A verified test event of OpenPlanner's own at an organisation's address: 204, no route."""
 
 
@@ -187,7 +200,16 @@ async def webhook_paused_response(request: Request, exc: Exception) -> Response:
 
     A verified test event (``WebhookTested``) gets the same answer.
     """
-    return Response(status_code=204)
+    return acknowledged(exc.source if isinstance(exc, WebhookPaused) else "")
+
+
+def acknowledged(source: str = "") -> Response:
+    """Return the 204 that acknowledges a verified webhook, with the source of a test event.
+
+    A verified test event of OpenPlanner's own also says which address the application saw the
+    call come from (``SOURCE_HEADER``, ``source``); every other acknowledgement is empty.
+    """
+    return Response(status_code=204, headers={SOURCE_HEADER: source} if source else None)
 
 
 async def webhook_refused_response(request: Request, exc: Exception) -> Response:
@@ -379,17 +401,22 @@ def webhook_gate[W: InboundWebhook](
             # Accepted exactly like any other; only a count tells the card the platform has not
             # taken up the new secret yet.
             await note_previous_secret(request, key_of(address))
-        if address.organisation_id is not None and is_self_test(address.inbound, inspected.payload):
+        tested = is_self_test(address.inbound, inspected.payload)
+        # Only a caller that signed with the secret gets to know the address the application saw
+        # it as (ADR 0124 point 11): the way an administrator finds out whether a chain keeps the
+        # caller's address before relying on a list.
+        seen = (client_address(request) or "") if tested else ""
+        if address.organisation_id is not None and tested:
             # Verified under the address's own secret, which this server and the platform hold; it
             # touches no booking and arms no alert, so a forged one only counts as a test.
             await note_delivered(request, key_of(address), Delivered.TEST)
-            raise WebhookTested
+            raise WebhookTested(seen)
         if address.paused:
             # Verified, so a stranger cannot get a 204 this way; dropped before any handling.
             log.info("webhook.paused", source=source, organisation=organisation)
             await note_delivered(request, key_of(address), Delivered.PAUSED)
-            raise WebhookPaused
-        return Delivery(address, inspected.payload, inspected.now, inspected.identity)
+            raise WebhookPaused(seen)
+        return Delivery(address, inspected.payload, inspected.now, inspected.identity, seen)
 
     setattr(gate, GATE_MARKER, True)
     return gate

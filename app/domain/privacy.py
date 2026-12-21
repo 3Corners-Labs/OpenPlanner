@@ -186,11 +186,6 @@ the booking's purge for an appointment, by the record's deletion without one."""
 _BY_NAME = {f.name: f for f in DATA_FIELDS}
 
 
-def is_pii(field: str) -> bool:
-    """Return whether ``field`` (a ``Booking`` field or column name) is personal data."""
-    return field in PII_FIELDS
-
-
 def classification(field: str) -> Classification:
     """Return how sensitive the personal-data field ``field`` is.
 
@@ -202,8 +197,3 @@ def classification(field: str) -> Classification:
     if found is None:
         raise ValueError(f"not a personal-data field: {field}")
     return found.classification
-
-
-def fields_of(kind: Classification) -> tuple[str, ...]:
-    """Return the names of the personal-data fields classified as ``kind``, in card order."""
-    return tuple(f.name for f in DATA_FIELDS if f.classification is kind)

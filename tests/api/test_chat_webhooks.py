@@ -22,6 +22,7 @@ import structlog.testing
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.adapters.db.uow import SqlUnitOfWork
+from app.adapters.webhook_selftest import Outcome, self_test
 from app.adapters.webhooks import event_body, sign_wxcc
 from app.config import Settings
 from app.domain.authorization import Scope
@@ -132,7 +133,7 @@ async def _site(
             lambda: FakeOrganisationDispatchers(),
         )
         app.state.call_chat_service = CallChatService(
-            uow, lambda _: True, lambda: DispatcherChoice({}), FixedClock(NOW)
+            uow, lambda _, flow=None: True, lambda: DispatcherChoice({}), FixedClock(NOW)
         )
         yield Site(client, engine, connections, booking_id, group.organisation_id)
 
@@ -324,3 +325,34 @@ async def test_the_words_reach_no_log_line_and_no_refusal_event(
     assert WORDS not in json.dumps(lines, default=str)
     assert WORDS not in json.dumps([vars(e.event) for e in events], default=str)
     assert "agent-identifier-0001" not in json.dumps(lines, default=str)
+
+
+async def test_the_group_checks_test_message_is_taken_and_changes_no_message(
+    settings: Settings, database_url: str
+) -> None:
+    """ADR 0123 step 7d: the signed test reaches the gate, the wrong one is refused, and the
+    refusal it names (a test task) turns no participant's message into refused."""
+    async with _site(settings, database_url, message_secrets=_made()) as site:
+        async with SqlUnitOfWork(site.engine).locked() as tx:
+            await tx.add_call_message(
+                CallMessage(
+                    site.booking_id, ChatAuthor.PARTICIPANT, WORDS, NOW, ChatState.SENT, "ours-1"
+                )
+            )
+        deliveries = await self_test(
+            site.client,
+            "",
+            webex_secret=None,
+            wxcc_secret=None,
+            now=NOW,
+            message_path=MESSAGES,
+            message_secret=MESSAGE_SECRET,
+        )
+        states = {m.provider_message_id: m.state for m in await site.thread()}
+
+    assert [(d.signed, d.outcome) for d in deliveries] == [
+        (True, Outcome.DELIVERED),
+        (False, Outcome.REFUSED),
+    ]
+    assert all(d.ok for d in deliveries)
+    assert states == {"ours-1": ChatState.SENT}

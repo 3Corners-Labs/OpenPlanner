@@ -28,6 +28,7 @@ from app.domain.contact_center import (
     ContactCenterRouting,
     ContactCenterTaskRef,
     TaskKind,
+    task_kind_chosen,
     task_kind_in_force,
     uncarried,
 )
@@ -585,25 +586,30 @@ def contact_center_task(
     skills: tuple[str, ...] = (),
     interaction: InteractionKind = InteractionKind.VIDEO,
     uses_call_page: bool,
+    flow_task_kind: TaskKind | None = None,
 ) -> ContactCenterTask:
     """Return the contact-center task to dispatch for ``booking``.
 
     ``start_label`` is the start time as the agent reads it (formatted at the edge), ``skills``
     the mapped codes of the skills it requires (``skills.mapped_skill_codes``), ``interaction``
-    the interaction kind of the flow revision recorded on it (video for a booking without one).
+    the interaction kind of the flow revision recorded on it (video for a booking without one),
+    ``flow_task_kind`` that revision's own task kind (``None``: as the routing, ADR 0123 step 12).
     Only a video task needs a meeting; any other kind carries no meeting link (step 6b).
 
     Raises:
         DomainError: ``integration_not_ready`` naming what is missing (``contact_center``,
             ``meeting`` or ``contact``) or what the group's platform cannot carry
             (``interaction_kind``, ``skill_codes`` or ``task_kind``, ADR 0121 step 6, ADR 0123
-            step 7a). The task is of the routing's kind in force (``task_kind_in_force``: a
+            step 7a). The task is of the chosen kind in force (``task_kind_chosen``, then
+            ``task_kind_in_force``: a
             conversation only while ``uses_call_page``: the one question "does this booking's
             service use the call page", ADR 0123 step 6b); a conversation still lacks its
             ``first_message``, which the caller composes.
     """
     routing = _complete_routing(group)
-    task_kind = task_kind_in_force(routing.task_kind, uses_call_page)
+    task_kind = task_kind_in_force(
+        task_kind_chosen(routing.task_kind, flow_task_kind), uses_call_page
+    )
     gap = uncarried(routing.descriptor.capabilities, interaction, bool(skills), task_kind)
     if gap is not None:
         raise DomainError(ErrorCode.INTEGRATION_NOT_READY, gap)

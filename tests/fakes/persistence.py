@@ -51,7 +51,7 @@ from app.domain.connection_health import (
     StaleTask,
 )
 from app.domain.contact_center import ContactCenterKind, ContactCenterTaskRef, TaskKind
-from app.domain.contact_center_provisioning import ProvisionedObject
+from app.domain.contact_center_provisioning import ObjectKind, ProvisionedObject
 from app.domain.contacts import ContactBlock
 from app.domain.data_migrations import DataMigrationProgress
 from app.domain.db_load import LoadCell
@@ -68,6 +68,7 @@ from app.domain.identity_providers import (
     SigningKey,
 )
 from app.domain.images import ImageFile, ImageText
+from app.domain.instruction import InstructionFile, InstructionKind, InstructionRef
 from app.domain.integration_check import CHECK_EVENT, PROBE_REASON_PREFIX
 from app.domain.job_plan import (
     OUTLIVES_PURGE,
@@ -155,6 +156,9 @@ class State:
     admin_sessions: list[AdminSession] = field(default_factory=list)
     logos: dict[int, Logo] = field(default_factory=dict)
     fonts: dict[tuple[int, FontRole], FontFile] = field(default_factory=dict)
+    instruction: dict[tuple[int, str, InstructionKind], InstructionFile] = field(
+        default_factory=dict
+    )
     contact_blocks: dict[int, ContactBlock] = field(default_factory=dict)
     allowed_origins: dict[int, AllowedOrigins] = field(default_factory=dict)
     group_contact_blocks: dict[int, ContactBlock] = field(default_factory=dict)
@@ -185,6 +189,7 @@ class State:
     channel_secrets: dict[tuple[int, ChannelKind], str] = field(default_factory=dict)
     group_texts: dict[int, dict[tuple[str, str], str]] = field(default_factory=dict)
     organisation_texts: dict[int, dict[tuple[str, str], str]] = field(default_factory=dict)
+    global_texts: dict[tuple[str, str], str] = field(default_factory=dict)
     release_check: ReleaseCheck | None = None
     running_versions: list[RunningVersion] = field(default_factory=list)
     release_listing: list[ListedRelease] = field(default_factory=list)
@@ -646,6 +651,48 @@ class InMemoryTransaction(ServiceRequestStore):
         branding = replace(organisation.branding, fonts=fonts)
         self.state.organisations[organisation_id] = replace(organisation, branding=branding)
 
+    async def get_instruction_file(
+        self, organisation_slug: str, locale: str, kind: InstructionKind
+    ) -> InstructionFile | None:
+        organisation = await self.get_organisation(organisation_slug)
+        return self.state.instruction.get((organisation.id, locale, kind)) if organisation else None
+
+    async def get_instruction_ref(
+        self, organisation_slug: str, locale: str, kind: InstructionKind
+    ) -> InstructionRef | None:
+        file = await self.get_instruction_file(organisation_slug, locale, kind)
+        return file.ref if file else None
+
+    async def read_instruction_range(
+        self,
+        organisation_slug: str,
+        locale: str,
+        kind: InstructionKind,
+        digest: str,
+        first: int,
+        last: int,
+    ) -> bytes:
+        file = await self.get_instruction_file(organisation_slug, locale, kind)
+        return file.data[first : last + 1] if file and file.digest == digest else b""
+
+    async def instruction_refs(self, organisation_slug: str) -> tuple[InstructionRef, ...]:
+        organisation = await self.get_organisation(organisation_slug)
+        if organisation is None:
+            return ()
+        return tuple(
+            file.ref
+            for (owner, _, _), file in sorted(self.state.instruction.items())
+            if owner == organisation.id
+        )
+
+    async def save_instruction_file(self, organisation_id: int, file: InstructionFile) -> None:
+        self.state.instruction[(organisation_id, file.locale, file.kind)] = file
+
+    async def remove_instruction_file(
+        self, organisation_id: int, locale: str, kind: InstructionKind
+    ) -> bool:
+        return self.state.instruction.pop((organisation_id, locale, kind), None) is not None
+
     async def get_contact_block(self, organisation_id: int) -> ContactBlock | None:
         return self.state.contact_blocks.get(organisation_id)
 
@@ -1047,6 +1094,15 @@ class InMemoryTransaction(ServiceRequestStore):
     async def add_provisioned_object(self, organisation_id: int, item: ProvisionedObject) -> None:
         self.state.provisioned.setdefault(organisation_id, []).append(item)
 
+    async def drop_provisioned_object(
+        self, organisation_id: int, kind: ObjectKind, platform_id: str
+    ) -> None:
+        self.state.provisioned[organisation_id] = [
+            item
+            for item in self.state.provisioned.get(organisation_id, [])
+            if (item.kind, item.platform_id) != (kind, platform_id)
+        ]
+
     async def list_bookings(
         self, scope: Scope, group_id: int, lower: datetime, upper: datetime
     ) -> list[BookingOverview]:
@@ -1151,6 +1207,15 @@ class InMemoryTransaction(ServiceRequestStore):
             for org, texts in self.state.organisation_texts.items()
             for (locale, key), text in texts.items()
         }
+
+    async def get_global_texts(self) -> dict[tuple[str, str], str]:
+        return dict(self.state.global_texts)
+
+    async def save_global_text(self, locale: str, key: str, text: str | None) -> None:
+        if text is None:
+            self.state.global_texts.pop((locale, key), None)
+        else:
+            self.state.global_texts[(locale, key)] = text
 
     async def get_all_group_terms(self) -> dict[tuple[int, str, str], str]:
         return {
@@ -2188,6 +2253,13 @@ class InMemoryUnitOfWork:
             yield InMemoryTransaction(working)
             await asyncio.sleep(0)  # let a competing transaction queue up on the lock
             self.state = working
+
+
+class BrokenUnitOfWork(InMemoryUnitOfWork):
+    """Fails every locked transaction, like a disk that is full or a database that is away."""
+
+    def locked(self):  # type: ignore[no-untyped-def]  # raises before it returns
+        raise OSError("disk full")
 
 
 class CommitFailingUnitOfWork:

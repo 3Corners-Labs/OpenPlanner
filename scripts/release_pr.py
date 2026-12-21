@@ -10,12 +10,16 @@ number is here and tested in ``tests/scripts/test_release_pr.py``:
   ``key=value`` lines for ``$GITHUB_OUTPUT``.
 - ``prepare --version X.Y.Z --body FILE [--base release/X.Y]``: sets the version in
   ``pyproject.toml`` and ``uv.lock``, the version and the date in ``publiccode.yml`` (ADR 0054),
-  moves *Unreleased* in ``CHANGELOG.md`` under ``## X.Y.Z (date)``, takes over the released
-  sections of every maintenance line on ``origin`` that ``main`` lacks, and writes the pull
-  request body, the PR template filled in, to ``FILE``.
+  gathers the unreleased release notes into ``docs/release-notes/X.Y.Z.toml`` and writes them
+  into *Unreleased* in ``CHANGELOG.md`` (ADR 0144), moves *Unreleased* under
+  ``## X.Y.Z (date)``, takes over the released sections and the release notes files of every
+  maintenance line on ``origin`` that ``main`` lacks, and writes the pull request body, the PR
+  template filled in, to ``FILE``. The body lists the ADRs the release finishes (ADR 0119) and
+  the coupling hotspots, with what grew since the last release (ADR 0127 point 5).
 - ``tag-check --version X.Y.Z [--ref release/X.Y]``: finds the squash-merged release PR on
   ``origin/main`` (or on the version's own line), checks that
-  ``pyproject.toml`` at that commit says the version and that the tag does not exist yet, and
+  ``pyproject.toml`` at that commit says the version, that no release note is left waiting
+  there (ADR 0144) and that the tag does not exist yet, and
   prints ``commit=``, ``number=`` and the tag ``message=`` (who dispatched, when) for the tag
   step (ADR 0052 points 3 and 4).
 
@@ -28,11 +32,14 @@ import argparse
 import re
 import subprocess  # noqa: S404 - only for git's CalledProcessError
 import sys
+import tarfile
+import tempfile
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
 from app.domain import changelog
+from scripts import coupling_budget, release_notes
 from scripts.adr_tables import overview_rows
 from scripts.release_plan import (
     MAIN,
@@ -187,6 +194,68 @@ def adr_progress(before: str, after: str, previous: str) -> str:
     )
 
 
+def hotspot_section(
+    now: coupling_budget.Measures, before: coupling_budget.Measures, previous: str
+) -> str:
+    """Return the release PR's hotspot section: the most coupled symbols, and what grew.
+
+    Args:
+        now: :func:`scripts.coupling_budget.measures` on the release.
+        before: The same at the last release; empty when it could not be measured.
+        previous: The last release tag, for the wording.
+
+    Returns:
+        A Markdown section with the ten symbols of each measure and their value at the last
+        release; the input of a refactor decision (ADR 0127 point 5). It decides nothing.
+    """
+    ranked = coupling_budget.hotspots(now)
+    grown: list[str] = []
+    lines = [
+        "## Coupling hotspots\n",
+        "The ten public symbols of `app/` that the most files import (afferent) and the ten "
+        "whose body calls the most names (efferent), measured on this commit as "
+        f"`scripts/coupling_budget.py` measures, next to the value at {previous} "
+        "(ADR 0127 point 5); a symbol that moved to another file shows no earlier value. The "
+        "input for a refactor decision; nothing here fails, and `make coupling` holds the "
+        "ceilings.\n",
+        f"| Measure | Symbol | File | Now | At {previous} |",
+        "|---|---|---|---|---|",
+    ]
+    for kind, rows in ranked.items():
+        for row in rows:
+            then = before.get((kind, row.path, row.symbol))
+            if then is not None and row.value > then:
+                grown.append(f"`{row.symbol}` ({kind}, +{row.value - then})")
+            shown = "–" if then is None else str(then)
+            lines.append(f"| {kind} | `{row.symbol}` | `{row.path}` | {row.value} | {shown} |")
+    if not before:
+        summary = f"Not measured at {previous}: growth cannot be told."
+    else:
+        summary = f"Grown since {previous}, of the symbols listed: {', '.join(grown) or 'none'}."
+    return "\n".join(lines) + f"\n\n{summary}\n\n"
+
+
+def measures_at(ref: str) -> coupling_budget.Measures:
+    """Measure the coupling of ``app/`` as it was at a git ref, without checking it out.
+
+    Args:
+        ref: A tag or commit, normally the last release.
+
+    Returns:
+        The result of :func:`scripts.coupling_budget.measures` on that tree; empty when the
+        ref has no ``app/`` or cannot be read.
+    """
+    with tempfile.TemporaryDirectory() as folder:
+        archive = Path(folder) / "app.tar"
+        try:
+            git("archive", "--format=tar", "-o", str(archive), ref, "--", "app")
+        except subprocess.CalledProcessError:
+            return {}
+        with tarfile.open(archive) as tar:
+            tar.extractall(folder, filter="data")
+        return coupling_budget.measures(Path(folder))
+
+
 def pr_body(
     version: str,
     previous: str,
@@ -194,6 +263,7 @@ def pr_body(
     actor: str,
     date: str,
     adrs: str,
+    hotspots: str = "",
 ) -> str:
     """Return the release PR's description: the PR template with every section answered.
 
@@ -205,6 +275,7 @@ def pr_body(
         date: The date in the changelog heading.
         adrs: The ADR section of :func:`adr_progress`; empty when the overview at the last
             release could not be read.
+        hotspots: The section of :func:`hotspot_section`.
     """
     listed = "\n".join(f"- {subject}" for subject in subjects) or "- (none)"
     return (
@@ -213,7 +284,10 @@ def pr_body(
         f"and *Unreleased* in `CHANGELOG.md` is now `## {version} ({date})`. Opened by the "
         "`release` workflow on "
         f"the dispatch of {actor} (ADR 0079); nothing else changes.\n\n"
-        f"Commits since {previous} ({len(subjects)}):\n\n{listed}\n\n" + adrs + "## Why\n\n"
+        f"Commits since {previous} ({len(subjects)}):\n\n{listed}\n\n"
+        + adrs
+        + hotspots
+        + "## Why\n\n"
         "A release is a release PR plus a tag on the product owner's instruction (ADR 0052 "
         "point 3). This PR is the first half; the `tag` dispatch of the same workflow sets the "
         "tag on its merge commit, and `main.yml` builds, signs and publishes.\n\n"
@@ -267,8 +341,9 @@ def release_commit(version: str, branch: str = "origin/main") -> tuple[str, str]
     """Return the merge commit and PR number of ``chore(release): vX.Y.Z`` on ``branch``.
 
     Raises:
-        ValueError: The release PR is not merged on ``branch``, or ``pyproject.toml`` at that
-            commit says another version.
+        ValueError: The release PR is not merged on ``branch``, ``pyproject.toml`` at that
+            commit says another version, or release notes are still waiting there (a change
+            merged while the release PR was open; ADR 0144).
     """
     pattern = re.compile(rf"^chore\(release\): v{re.escape(version)} \(#(\d+)\)$")
     for line in git("log", branch, "--first-parent", "--format=%H %s").splitlines():
@@ -280,6 +355,13 @@ def release_commit(version: str, branch: str = "origin/main") -> tuple[str, str]
     project = _PYPROJECT_VERSION.search(git("show", f"{sha}:pyproject.toml"))
     if not project or project.group(0) != f'version = "{version}"':
         raise ValueError(f"pyproject.toml at {sha[:12]} does not say {version}")
+    left = release_notes.waiting(sha)
+    if left:
+        raise ValueError(
+            f"{len(left)} release note file(s) merged while the release PR was open are still "
+            f"in {release_notes.WAITING}/ at {sha[:12]}: run the "
+            f"release PR step for {version} again, merge it, then tag"
+        )
     return sha, found.group(1)
 
 
@@ -323,6 +405,9 @@ def _prepare(args: argparse.Namespace) -> None:
     parse_version(version)
     previous = last_release()
     subjects = [message.splitlines()[0] for message in messages_since(previous)]
+    target = Target.from_ref(args.base)
+    notes = release_notes.freeze(version, date)
+    _take_line_notes(target)
     for name, edit in (
         ("pyproject.toml", bump_pyproject),
         ("uv.lock", bump_lock),
@@ -330,7 +415,8 @@ def _prepare(args: argparse.Namespace) -> None:
         (
             "CHANGELOG.md",
             lambda text, v: merge_changelogs(
-                release_changelog(text, v, date), _line_changelogs(Target.from_ref(args.base))
+                release_changelog(changelog.with_notes(text, notes), v, date),
+                _line_changelogs(target),
             ),
         ),
     ):
@@ -342,20 +428,38 @@ def _prepare(args: argparse.Namespace) -> None:
     adrs = (
         adr_progress(before, overview.read_text(), previous) if before and overview.exists() else ""
     )
-    Path(args.body).write_text(pr_body(version, previous, subjects, args.actor, date, adrs))
+    hotspots = hotspot_section(coupling_budget.measures(Path()), measures_at(previous), previous)
+    Path(args.body).write_text(
+        pr_body(version, previous, subjects, args.actor, date, adrs, hotspots)
+    )
     sys.stdout.write(f"prepared v{version} ({date}); body in {args.body}\n")
 
 
-def _line_changelogs(target: Target) -> list[str]:
-    """Return ``CHANGELOG.md`` of every maintenance line on ``origin`` (ADR 0116 point 3).
+def _line_refs(target: Target) -> list[str]:
+    """Return the maintenance lines on ``origin`` (ADR 0116 point 3), for a release on ``main``.
 
-    Only for a release on ``main``: a line's file already holds its own sections and takes no
-    other line's.
+    A release on a line takes nothing from another line: its files already hold its own.
     """
     if target.line is not None:
         return []
     refs = git("for-each-ref", "--format=%(refname:short)", "refs/remotes/origin/release/")
-    return [git("show", f"{ref}:CHANGELOG.md") for ref in refs.split() if Target.from_ref(ref).line]
+    return [ref for ref in refs.split() if Target.from_ref(ref).line]
+
+
+def _line_changelogs(target: Target) -> list[str]:
+    """Return ``CHANGELOG.md`` of every maintenance line on ``origin``."""
+    return [git("show", f"{ref}:CHANGELOG.md") for ref in _line_refs(target)]
+
+
+def _take_line_notes(target: Target) -> None:
+    """Copy the release notes files of the lines' releases that ``main`` lacks (ADR 0144)."""
+    folder = release_notes.NOTES.as_posix()
+    for ref in _line_refs(target):
+        for name in git("ls-tree", "--name-only", ref, f"{folder}/").splitlines():
+            path = Path(name)
+            if path.suffix == ".toml" and not path.exists():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(git("show", f"{ref}:{name}"), encoding="utf-8")
 
 
 def _tag_check(args: argparse.Namespace) -> None:

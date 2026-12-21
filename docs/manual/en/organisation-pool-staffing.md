@@ -22,6 +22,13 @@ The blocks of a pool are read in the pool's own time zone, also when the service
 the pool work in another one. Summer and winter time follow from the zone. Choose the zone first:
 the weekly blocks and exceptions of a pool can be entered only after that.
 
+The week card says which zone its times are read in. A block is a local time: when you save
+another zone, the blocks keep their local times and so fall at other moments than before, and
+the confirmation says so. On the day the clocks go forward an hour of local time does not
+exist. When a block of that day touches it, a note above the week names the day and the blocks:
+a block that ends in the missing hour ends at the change, a block that starts in it starts when
+the hour is over, and a block that lies wholly in it does not take place.
+
 ## Shortfalls ahead
 
 When more places are held in the pool than people are counted, the page lists those moments for

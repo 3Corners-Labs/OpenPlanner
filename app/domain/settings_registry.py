@@ -12,6 +12,7 @@ reported as outside the portal bounds (decided by the product owner on 2026-10-2
 """
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -20,6 +21,7 @@ import phonenumbers
 from app.domain.authorization import Permission
 from app.domain.call_page import OtherWayOffer
 from app.domain.guest_access import DisplayNameMode, StaffNameMode
+from app.domain.proxy_settings import PORTAL_WAF_MODES
 from app.domain.tenancy import TenancyMode
 
 
@@ -87,9 +89,6 @@ class Topic(StrEnum):
     CONTACT_CENTER = "contact_center"
 
 
-PLATFORM_VIEW = Permission.SETTINGS_PLATFORM_VIEW
-"""Permission to see *System status* and *Advanced settings* (superuser, auditor; §5)."""
-
 PLATFORM_MANAGE = Permission.SETTINGS_PLATFORM_MANAGE
 """Permission to change a class C setting (superuser only)."""
 
@@ -98,12 +97,6 @@ LOGIN_MANAGE = Permission.SETTINGS_LOGIN_MANAGE
 
 ORGANISATION_MANAGE = Permission.SETTINGS_ORGANISATION_MANAGE
 """Permission to change a class D setting (org admin for their own organisation, superuser)."""
-
-ADVANCED_SETTINGS_TOPIC = "advanced-settings"
-"""Manual topic (ADR 0033) of the *Advanced settings* screen."""
-
-ORGANISATION_SETTINGS_TOPIC = "organisation-settings"
-"""Manual topic of the organisation settings screen."""
 
 CLOCK_STYLES = ("24h", "12h", "locale")
 """Values of ``TIME_FORMAT``; a test checks them against ``app.i18n.dates.ClockStyle``."""
@@ -127,7 +120,11 @@ TRACE_LEVEL = "TRACE"
 TRACE_LEVEL_MAX_HOURS = "trace_level_max_hours"
 """Key of that cap."""
 
+RATE_PERIODS = ("second", "minute", "hour", "day")
+"""The periods a rate may be counted in."""
+
 _RATE = re.compile(r"^\s*(\d+)\s*(?:/|per)\s*(second|minute|hour|day)s?\s*$")
+"""A rate; the pattern stays a literal (a test checks its periods against ``RATE_PERIODS``)."""
 
 
 @dataclass(frozen=True)
@@ -211,13 +208,6 @@ class SettingSpec:
         """The i18n key of the hint under the field."""
         return f"settings.field.{self.key}.hint"
 
-    @property
-    def manual_topic(self) -> str | None:
-        """The manual topic behind the field's (i), for settings shown in the portal."""
-        if self.class_ is SettingClass.ORGANISATION:
-            return ORGANISATION_SETTINGS_TOPIC
-        return ADVANCED_SETTINGS_TOPIC if self.in_portal else None
-
 
 def parse_rate(value: str) -> tuple[int, str] | None:
     """Return the count and period of a rate such as ``10/hour``; ``None`` if malformed."""
@@ -255,19 +245,49 @@ def _rate_within(spec: SettingSpec, value: str) -> bool:
     return low <= parsed[0] <= high
 
 
-def bounds_text(spec: SettingSpec) -> str:
-    """Describe the portal bounds in one phrase for the docs and the CLI (``""``: none)."""
+@dataclass(frozen=True)
+class BoundsWords:
+    """The words of ``bounds_text``: English for the docs and the CLI, a locale's for the portal.
+
+    Attributes:
+        https_only: The bound of an address that must use ``https``.
+        optional: Turns a bound into "empty or that bound".
+        periods: The unit of a rate, one word for each of ``RATE_PERIODS`` in that order
+            (``per second`` to ``per day``); a tuple, so the words are hashable.
+    """
+
+    https_only: str = "https only"
+    optional: Callable[[str], str] = lambda bounds: f"empty or {bounds}"  # noqa: E731
+    periods: tuple[str, ...] = tuple(f"per {p}" for p in RATE_PERIODS)
+
+    def period(self, name: str) -> str:
+        """Return the words of the rate period ``name`` (one of ``RATE_PERIODS``)."""
+        return self.periods[RATE_PERIODS.index(name)]
+
+
+ENGLISH = BoundsWords()
+"""The words of the docs and the CLI."""
+
+
+def bounds_text(spec: SettingSpec, words: BoundsWords = ENGLISH) -> str:
+    """Describe the portal bounds in one phrase (``""``: none), in the words given."""
     if spec.choices:
         return ", ".join(spec.choices)
     if spec.kind is Kind.URL and spec.https_only:
-        return "https only"
+        return words.https_only
     if spec.minimum is None and spec.maximum is None:
         return ""
-    period = parse_rate(str(spec.default)) if spec.kind is Kind.RATE else None
     low, high = _number(spec.minimum), _number(spec.maximum)
-    text = f"{low}–{high}" if spec.maximum is not None else f"≥ {low}"
-    text += f" per {period[1]}" if period else ""
-    return f"empty or {text}" if spec.optional else text
+    if spec.minimum is None:
+        text = f"≤ {high}"
+    elif spec.maximum is None:
+        text = f"≥ {low}"
+    else:
+        text = f"{low}–{high}"
+    period = parse_rate(str(spec.default)) if spec.kind is Kind.RATE else None
+    if period:
+        text += f" {words.period(period[1])}"
+    return words.optional(text) if spec.optional else text
 
 
 def _number(value: float | None) -> str:
@@ -300,11 +320,69 @@ REGISTRY: tuple[SettingSpec, ...] = (
     ),
     S(
         "database_url",
-        K.STRING,
+        K.SECRET,
         "sqlite+aiosqlite:///data/booking.db",
         _A,
         T.BOOTSTRAP,
-        "The database the portal settings live in.",
+        "The database the portal settings live in: SQLite (`sqlite+aiosqlite:`) or an external "
+        "PostgreSQL (`postgresql+asyncpg:`, ADR 0143). The address may carry a password, so it is "
+        "a secret. A PostgreSQL host other than this machine is reached over TLS with the host "
+        "name checked; the URL may not choose that itself.",
+    ),
+    S(
+        "database_ssl_root_cert",
+        K.PATH,
+        None,
+        _B,
+        T.STORAGE,
+        "File with the CA certificate that signs the PostgreSQL host's certificate; empty uses "
+        "the system's (ADR 0143). Tied to the host.",
+        optional=True,
+    ),
+    S(
+        "database_pool_size",
+        K.INT,
+        10,
+        _B,
+        T.STORAGE,
+        "Database connections each `web` and `worker` process keeps open. Tied to the database's "
+        "own connection limit (ADR 0143).",
+        minimum=1,
+        maximum=100,
+    ),
+    S(
+        "database_lock_timeout_ms",
+        K.INT,
+        5000,
+        _C,
+        T.STORAGE,
+        "How long a writer waits for the write lock before the request is refused as busy "
+        "(milliseconds). A change reaches a writer at once on PostgreSQL and every connection "
+        "opened after it on SQLite (ADR 0143).",
+        minimum=1000,
+        maximum=60_000,
+    ),
+    S(
+        "database_statement_timeout_s",
+        K.INT,
+        30,
+        _C,
+        T.STORAGE,
+        "PostgreSQL only: a statement running longer than this is ended by the server, so one "
+        "stuck query cannot hold the write lock for everyone. A change is live (ADR 0143).",
+        minimum=5,
+        maximum=300,
+    ),
+    S(
+        "database_idle_in_transaction_timeout_s",
+        K.INT,
+        60,
+        _C,
+        T.STORAGE,
+        "PostgreSQL only: a transaction that does nothing for this long is ended by the server, "
+        "so a hung process releases the write lock (ADR 0143).",
+        minimum=10,
+        maximum=600,
     ),
     S(
         "settings_encryption_key",
@@ -457,9 +535,10 @@ REGISTRY: tuple[SettingSpec, ...] = (
         False,
         _B,
         T.SWITCHES,
-        "Whether this installation may create objects in an organisation's contact center at all "
-        "(ADR 0132 step 2, Apply). Off: the portal only plans. B: a host decides whether its "
-        "OpenPlanner writes into other systems; off is the safe side.",
+        "Whether this installation may create and delete objects in an organisation's contact "
+        "center at all (ADR 0132 step 2 Apply, step 4 Remove of what it made). Off: the portal "
+        "only plans. B: a host decides whether its OpenPlanner writes into other systems; off is "
+        "the safe side.",
     ),
     S(
         "organisation_idps_enabled",
@@ -607,7 +686,19 @@ REGISTRY: tuple[SettingSpec, ...] = (
         _B,
         T.HOST,
         "What the host keeps to itself, so the proxy ignores the portal's value (proxy.env, ADR "
-        "0129 step 2): `networks`, `timeouts`, or `all`, space or comma separated.",
+        "0129 steps 2 and 4): `networks`, `timeouts`, `waf`, or `all`, space or comma separated.",
+        in_config=False,
+    ),
+    S(
+        "proxy_min_waf_mode",
+        K.ENUM,
+        "detect",
+        _B,
+        T.HOST,
+        "The WAF's mode the host requires at least (proxy.env, ADR 0129 step 4): "
+        "`off`, `detect` (findings logged, nothing refused) or `block`. The portal's "
+        "proxy_waf_mode can only raise it; `off` is the host's kill switch, never the portal's.",
+        choices=("off", "detect", "block"),
         in_config=False,
     ),
     S(
@@ -1097,6 +1188,18 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=300,
     ),
     S(
+        "contact_center_check_session_days",
+        K.INT,
+        7,
+        _C,
+        T.OPERATIONS,
+        "How many days of staff sessions the group check of a conversation task looks at: it "
+        "warns when none of the queue's team was logged in to the messaging channel in that "
+        "time (ADR 0123 step 7d).",
+        minimum=1,
+        maximum=30,
+    ),
+    S(
         "job_overdue_minutes",
         K.INT,
         10,
@@ -1570,6 +1673,26 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Largest unpacked size (WOFF2 totalSfntSize) of an uploaded font, in bytes (ADR 0092).",
         minimum=256_000,
         maximum=8_000_000,
+    ),
+    S(
+        "max_instruction_video_bytes",
+        K.INT,
+        20_000_000,
+        _C,
+        T.OPERATIONS,
+        "Largest instruction video of the test call, in bytes (ADR 0136).",
+        minimum=1_000_000,
+        maximum=100_000_000,
+    ),
+    S(
+        "text_import_max_mb",
+        K.INT,
+        4,
+        _C,
+        T.OPERATIONS,
+        "Largest .po file (MB) the portal accepts as the texts of one language (ADR 0004).",
+        minimum=1,
+        maximum=16,
     ),
     S(
         "configuration_package_max_mb",
@@ -2234,6 +2357,18 @@ REGISTRY: tuple[SettingSpec, ...] = (
         optional=True,
     ),
     S(
+        "release_notes_url",
+        K.URL,
+        "https://openplanner.nl/release-notes/",
+        _C,
+        T.UPDATES,
+        "Where the release notes for readers are (ADR 0144): the updates page and the help "
+        "link every version to its heading on that page. Empty: no link, for an installation "
+        "whose administrators cannot reach it.",
+        https_only=True,
+        optional=True,
+    ),
+    S(
         "update_check_minutes",
         K.INT,
         60,
@@ -2751,6 +2886,40 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "PROXY_MAX_IDLE_SECONDS of the host (ADR 0129 step 2).",
         minimum=10,
         maximum=120,
+    ),
+    S(
+        "proxy_waf_mode",
+        K.ENUM,
+        "detect",
+        _C,
+        T.PROXY,
+        "The bundled proxy's WAF (OWASP Coraza with the Core Rule Set, ADR 0129 step 4): detect "
+        "logs its findings, block also refuses a request whose score reaches the threshold. It "
+        "applies at least the host's PROXY_MIN_WAF_MODE; the portal can raise it, never switch it "
+        "off.",
+        choices=PORTAL_WAF_MODES,
+    ),
+    S(
+        "waf_burst_findings",
+        K.INT,
+        30,
+        _C,
+        T.PROXY,
+        "WAF findings of one caller within waf_burst_minutes that raise a security event "
+        "(ADR 0129 step 4); the caller is named by its pseudonym, never its address.",
+        minimum=5,
+        maximum=1000,
+    ),
+    S(
+        "waf_burst_minutes",
+        K.INT,
+        5,
+        _C,
+        T.PROXY,
+        "The period in minutes over which the WAF findings of one caller are counted for "
+        "waf_burst_findings (ADR 0129 step 4).",
+        minimum=1,
+        maximum=60,
     ),
     S(
         "proxy_log_lines_shown",

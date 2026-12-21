@@ -16,6 +16,23 @@ Each card says in one word how its integration stands, in the same words as the 
 **Through the installation (for now)** (the contact center, which a later version no longer
 borrows from the installation) or **Not used**. The Webex bot's card only says whether there is a token.
 
+## Read-only for the organisation's admin
+
+An organisation's admin opens the same screen and sees an overview instead of forms (ADR 0131,
+point O2; decided on 2026-12-20). For each service it shows the state, written as words and not
+by colour alone, and what the service uses:
+
+- **Own connection**: the organisation set the connection up itself and it is complete;
+- **Incomplete**: something is stored, but a detail is missing;
+- **Through the installation (default)** or **(for now)**: the organisation has no connection of
+  its own and uses what the installation offers. What that is, is not shown here;
+- **Not used**: there is no connection of its own and no default either.
+
+For Webex and the contact center the overview names the services that use the connection, with a
+link to their settings. It shows no secrets, no addresses, no result of a check and nothing of
+other organisations or of the installation. Setting up, changing, checking or testing a connection
+stays with the superuser.
+
 ## How to test the integrations
 
 The top of the screen lists the order in which to test; each step links to the card that runs
@@ -188,7 +205,8 @@ appointments. A meeting of the installation or of another organisation is unknow
   The signed one must arrive and counts as a test, never as unknown work; the other must be
   refused. Neither changes a booking or raises an alert. When the connection has a list of
   source networks, this server's own address is not on it and the test reports the refusal for
-  the network: the list holds the platform's networks.
+  the network: the list holds the platform's networks. A delivered signed test event shows the
+  address the application saw the call come from.
 
 The host's administrator cleans up a stale registration with
 `webhooks-reset --organisation {organisation}` (first without `--yes`, to see what would go).
@@ -337,7 +355,7 @@ organisation's groups need in the contact center beside what is already there: s
 profile, site, teams, queues, channels, assets, flows and entry points. Opened, the page shows only what
 is needed. **Compare with the contact center** reads the contact center, with the organisation's
 own Service App, and shows for each object whether it is there. Comparing creates, changes and
-deletes nothing; **Apply** (below) makes what is missing.
+deletes nothing; **Apply** (below) makes what is missing and **Remove** deletes what OpenPlanner made.
 
 What OpenPlanner needs follows from its own data:
 
@@ -400,6 +418,29 @@ nothing and shows the new plan. When the contact center refuses an object, it st
 stays recorded, the contact center's reason is in the result, and an object that refers to
 something missing is skipped. Every object made or refused goes to the audit log, with its kind,
 name and the contact center's id. OpenPlanner renews an expired token itself, once per request.
+
+#### Remove
+
+Once OpenPlanner has made something here, the page shows **Remove**, if this installation writes
+(`CONTACT_CENTER_PROVISIONING_WRITE`). Type the prefix and choose **Remove**: OpenPlanner then
+deletes what it made and recorded with **Apply**, the last made first, so entry points, flows,
+assets, channels, queues, teams, site, multimedia profile and skills. Another prefix deletes
+nothing.
+
+An object is found by the contact center's id, not by its name. What someone else made, with the
+prefix too, stays. An object whose name no longer carries the prefix stays as well (*Left in
+place*) and stays recorded; give it its name back and the next Remove deletes it. An object that
+is already gone only has its record forgotten (*Already gone*).
+
+A flow is exported first. The outcome offers each exported flow as a download (JSON); save it at
+once, as OpenPlanner does not keep the export. Flow Designer imports a flow again. A flow that
+cannot be exported is not deleted.
+
+When the contact center refuses an object, a team that someone else's queue still uses, say, Remove
+stops: what came after it was not tried and stays recorded, and the reason is in the outcome. Every
+object removed, found gone or refused goes to the audit log, with its kind, name and the contact
+center's id. Once nothing is recorded, the prefix can be chosen on the card again. Remove never
+touches users or their assignments.
 
 ## What is recorded
 

@@ -142,8 +142,10 @@ def test_delegable_permissions_are_within_the_reach() -> None:
     assert Permission.GROUP_EDIT in group_reach  # a group admin's copy may get more
     assert Permission.GROUP_CREATE in delegable(Role.ORG_ADMIN)
     # PO 2026-12-19: the component versions are for administrators only, also in a copy.
+    # PO 2026-12-20: the organisation's connections are for administrators only too.
     assert delegable(Role.AUDITOR) == READ_PERMISSIONS - PII_PERMISSIONS - {
-        Permission.SOFTWARE_VIEW
+        Permission.SOFTWARE_VIEW,
+        Permission.INTEGRATIONS_VIEW,
     }
     assert Permission.SOFTWARE_VIEW in delegable(Role.GROUP_ADMIN)
     for template in TEMPLATES:
@@ -164,6 +166,7 @@ def test_delegable_permissions_are_within_the_reach() -> None:
         (Role.GROUP_ADMIN, Permission.RETENTION_VIEW, RoleRule.ABOVE_REACH),
         (Role.AUDITOR, Permission.BOOKINGS_VIEW, RoleRule.PII),
         (Role.AUDITOR, Permission.SOFTWARE_VIEW, RoleRule.ADMIN_ONLY),
+        (Role.AUDITOR, Permission.INTEGRATIONS_VIEW, RoleRule.ADMIN_ONLY),
         (Role.AUDITOR, Permission.GROUP_EDIT, RoleRule.WRITE),
     ],
 )

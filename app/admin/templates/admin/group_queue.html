@@ -1,4 +1,5 @@
 {% extends "admin/layout.html" %}
+{% from "_live.html" import live_controls with context %}
 {% block title %}{{ _("admin.tab.queue") }} · {{ summary.group.name }} – {{ _("admin.title") }}{% endblock %}
 {% block content %}
 {% include "admin/_group_header.html" %}
@@ -22,6 +23,7 @@
     <p class="card__lead">{{ _("admin.queue.lead") }}</p>
   </div>
   <div data-live data-heading="queue-heading">
+    {{ live_controls() }}
     <p class="visually-hidden" aria-live="polite" data-live-announce>{{ announcement }}</p>
     {% include "admin/_queue_list.html" %}
   </div>

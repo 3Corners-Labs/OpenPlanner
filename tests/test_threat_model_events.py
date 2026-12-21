@@ -65,6 +65,14 @@ CLASSES: dict[str, EventClass] = {
             "tests/api/test_webhooks.py::test_a_flood_of_forged_webhooks_is_one_security_event_per_source",
         ),
     ),
+    "waf": EventClass(
+        "security",
+        ("waf.burst", "proxy.waf.finding"),
+        (
+            "tests/jobs/test_proxy_log.py::test_a_waf_finding_is_logged_with_its_fields_and_the_caller_pseudonym",
+            "tests/jobs/test_proxy_log.py::test_many_findings_of_one_caller_raise_one_security_event",
+        ),
+    ),
     "provider_token": EventClass(
         "security",
         ("webex.token_refresh",),
@@ -127,6 +135,7 @@ PUBLIC, WEBHOOK, TOKEN, LOGIN = "public_refusal", "webhook", "provider_token", "
 OWN_FAILURE = "own_failure"
 ADDRESS = "address"
 DENIED, CHANGE, JOB = "denied", "change", "job"
+WAF = "waf"
 ADMIN = (DENIED, CHANGE)
 
 
@@ -146,12 +155,20 @@ class Flow:
 PLATFORM_SETTINGS = (
     "## Flow: platform settings, System status and Advanced settings (ADR 0042 steps 3 and 4)"
 )
+PROVISIONING_REMOVED = (
+    "## Flow: what OpenPlanner made, removed from its organisation (ADR 0132 step 4, *Remove*)"
+)
 FLOWS: dict[str, Flow] = {
     "## Flow: health checks": Flow(
         no_event="public read-only probes without a refusal path; a flood is limited at the "
         "reverse proxy (open decision O7)"
     ),
-    "## Flow: TLS termination (ADR 0030)": Flow((CHANGE, JOB)),
+    "## Flow: TLS termination (ADR 0030)": Flow((CHANGE, JOB, WAF)),
+    "## Flow: an external PostgreSQL database (ADR 0143 step 2)": Flow(
+        no_event="a configuration by the operator and an infrastructure failure, not a caller's "
+        "attack: a refused start-up or a busy lock leaves the existing `database_busy` answer and "
+        "the `database.unreachable` warning, and nobody outside can reach the database directly"
+    ),
     "## Flow: public address and round trip (ADR 0086)": Flow((PUBLIC, ADDRESS)),
     "## Flow: public pages and language choice": Flow((PUBLIC,)),
     # The login callback is one of these routes; a forged one leaves an ``admin.login`` refusal.
@@ -179,6 +196,7 @@ FLOWS: dict[str, Flow] = {
     "## Flow: evaluation sign-up on a demo installation (ADR 0137)": Flow((PUBLIC, LOGIN, *ADMIN)),
     "## Flow: groups list (ADR 0047 step 5)": Flow(ADMIN),
     "## Flow: usage reports (ADR 0117)": Flow((DENIED,)),
+    "## Flow: chain readiness of a group (ADR 0139 step 2)": Flow((DENIED,)),
     "## Flow: outgoing email (WP3, worker)": Flow((JOB,)),
     "## Flow: message channels, SMS reminders and message texts (ADR 0022, 0028)": Flow(
         (DENIED, CHANGE, JOB)
@@ -221,6 +239,7 @@ FLOWS: dict[str, Flow] = {
         "server, and there is nothing to attribute"
     ),
     "## Flow: the call page chosen by a service (ADR 0123 step 6a)": Flow((PUBLIC, DENIED, CHANGE)),
+    "## Flow: a video flow's own choices of the call (ADR 0123 step 12)": Flow((DENIED, CHANGE)),
     "## Flow: the rest of the call page's step 6 (ADR 0123 step 6b)": Flow(
         (PUBLIC, DENIED, CHANGE)
     ),
@@ -261,6 +280,8 @@ FLOWS: dict[str, Flow] = {
     "## Flow: flows and entry points made for its organisation (ADR 0132 step 3)": Flow(
         (DENIED, CHANGE)
     ),
+    # Each object deleted, found gone or refused is an audited change; a refusal the denial.
+    PROVISIONING_REMOVED: Flow((DENIED, CHANGE)),
     "## Flow: updates from the admin portal (ADR 0029)": Flow((CHANGE,)),
     "## Flow: maintenance mode (ADR 0038)": Flow((CHANGE,)),
     "## Flow: build supply chain and dependency updates (ADR 0051)": Flow(
@@ -272,9 +293,13 @@ FLOWS: dict[str, Flow] = {
     "## Flow: personal data in the admin portal (ADR 0063)": Flow(ADMIN),
     "## Flow: organisation settings (ADR 0042 step 5)": Flow(ADMIN),
     "## Flow: organisation texts (ADR 0074)": Flow(ADMIN),
+    "## Flow: the platform's own texts and .po files (ADR 0004 §7)": Flow(ADMIN),
     "## Flow: secrets of class C and taking values over (ADR 0042 step 6, §12)": Flow(ADMIN),
     "## Flow: login mapping with a dry run (ADR 0042 step 7, §8)": Flow(ADMIN),
     "## Flow: log destinations (ADR 0085)": Flow(ADMIN),
+    "## Flow: billing provider, checkout and order page (ADR 0146)": Flow(
+        (PUBLIC, WEBHOOK, DENIED, CHANGE)
+    ),
 }
 """Per flow heading of the threat model: the event classes an attack on it leaves."""
 

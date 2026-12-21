@@ -22,8 +22,8 @@ from app.domain.scheduling import Organisation
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import InMemoryUnitOfWork
 from tests.support.admin import SUPER, principal
+from tests.support.flow_documents import flow_json, installation, revision_json, skill
 from tests.support.flow_documents import group as flow_group
-from tests.support.flow_documents import installation, skill
 from tests.support.flow_documents import organisation as flow_organisation
 
 NOW = datetime(2026, 11, 8, 12, 0, tzinfo=UTC)
@@ -847,3 +847,55 @@ async def test_a_connection_that_goes_away_before_the_write_stops_the_switch() -
     assert not result.applied
     assert [r.code for r in result.plan.refusals] == [ErrorCode.CONTACT_CENTER_UNAVAILABLE]
     assert unit.state.applied_configuration == []
+    assert [e.reason for e in unit.state.audit] == [ErrorCode.CONTACT_CENTER_UNAVAILABLE.value]
+
+
+FLOW_TO_EMBEDDED = {
+    "format": "openplanner.config/v1",
+    "organisations": [
+        {
+            "slug": "acme",
+            "groups": [
+                {
+                    "slug": "team",
+                    "flows": [
+                        flow_json(
+                            "advies",
+                            revision_json(
+                                interaction_kind="video",
+                                handling_action="open_video",
+                                join_client="embedded",
+                            ),
+                        )
+                    ],
+                }
+            ],
+        }
+    ],
+}
+
+
+@pytest.mark.parametrize(
+    ("check", "applied"),
+    [
+        pytest.param(GuestCheck(own=False, passed=True), True, id="minted"),
+        pytest.param(GuestCheck(own=False, passed=False), False, id="nothing minted"),
+    ],
+)
+async def test_a_flow_of_its_own_gets_the_call_page_only_where_its_service_could(
+    check: GuestCheck, applied: bool
+) -> None:
+    """Abuse case (ADR 0123 step 12): a flow revision past the guest check of its service."""
+    unit = _queue_team_unit()
+    asked, of = _checks(acme=check)
+
+    result = await build(unit, guest_check=of, settings=SWITCH_ON).apply(
+        HOST, encoded(FLOW_TO_EMBEDDED), None, None
+    )
+
+    assert asked[:1] == [1]
+    assert result.applied is applied, result.plan.refusals
+    if not applied:
+        assert [(r.code, r.field) for r in result.plan.refusals] == [
+            (ErrorCode.INVALID_CONFIGURATION, "join_client")
+        ]

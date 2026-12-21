@@ -32,6 +32,28 @@ refuses `shared` until every build step of ADR 0138 has landed (`tenancy_shared_
 the column *Legal basis owner* of the tables below then reads "the tenant" for every
 organisation of the installation.
 
+## Billing provider (ADR 0146)
+
+Only an installation in shared mode has a billing provider (Stripe first). The buyer of a
+subscription (the tenant's billing contact, its address and VAT number, the payment method) is
+the operator's own customer data: it is typed at the provider's hosted checkout and kept there,
+never in OpenPlanner. An Enterprise installation, and a SaaS tenant on contract, have none of the
+flows below: the operator's accounting invoices them from the usage statement.
+
+```
+OpenPlanner ──HTTPS, restricted key──> provider: opaque tenant reference, price reference, return addresses (checkout); customer reference (portal); subscription reference (read, change, cancel); a monthly count of text messages (meter)
+provider ──HTTPS POST, signed──> /webhooks/billing/{provider}: event type and the reference it names; OpenPlanner then reads the subscription
+buyer ──browser──> the provider's checkout, customer portal and invoices; OpenPlanner only redirects there
+```
+
+| Data item | Where | Who writes it | Retention | Personal data |
+|---|---|---|---|---|
+| Per tenant: the provider, its customer and subscription references, plan code, term, billing mode, normalised state, unpaid since, end of the period, ends at the period's end, last successful sync (step 3) | `billing_accounts` | the worker, from what it fetched from the provider; the superuser for the billing mode | until the organisation is erased (ADR 0138 point 20, same transaction) | no; the references find the billing contact again at the provider, so they go with the organisation |
+| The plan table: code, name (nl, en), the six quotas, the price references (step 2) | `plans` | the superuser (`plans.manage`) | until removed; a plan with tenants is closed for new orders, not deleted | no; amounts live only at the provider |
+| A pending order: organisation name, plan, term, the answers to ADR 0138's criteria, the first administrator's address, the hash of the confirmation token, the checkout reference (step 6) | its own table, on the list of `app/domain/privacy.py` | the order page | deleted at completion or `billing_order_pending_hours` after its last step | staff data, masked in logs |
+| The buyer's name, address, VAT number, payment method, invoices | the provider | the buyer at the provider | the provider's retention and the operator's fiscal retention | yes, the operator's customer data; the provider is on the operator's list of sub-processors |
+| Usage counts per organisation and month: services and staff seats (fact `tenant.size`), bookings, call minutes, tasks, e-mails and text messages (ADR 0117) (step 7) | the usage store | the worker | as ADR 0117 | no |
+
 ## Outgoing email (WP3, ADR 0022)
 
 ```
@@ -48,6 +70,11 @@ worker ──SMTP──> mail provider of the organisation (admin portal; else S
 
 Jobs carry booking IDs only. Messages and calendar attachments contain no phone number and
 no full name. In development Mailpit (`--profile dev`) catches all mail locally.
+On the test cluster a Mailpit (ClusterIP, no ingress, at most 500 messages and a week) catches
+the mail of the organisation `regressie` only, whose channel points at it, for the release
+scenarios of ADR 0147; its participants are made up (`regressie.<run>@example.org`). Only the
+OpenPlanner pods may send to it and only a scenario run may read it; the run keeps notes of
+subjects and links with tokens blanked, never a message body (`docs/release-scenarios.md`).
 
 ## SMS reminders (ADR 0022, 0028)
 
@@ -73,7 +100,7 @@ provider (ADR 0028) adds a processor: add its row to the table above in the same
 ## Channel settings and message texts (ADR 0022)
 
 SMTP and SMS settings per organisation are organisation data; their password and SMS API key
-are sealed with AES-256-GCM (ADR 0008). Group texts are text blocks without personal data. Organisation texts (ADR 0074, table `organisation_texts`) are the same kind of plain text, shown to every participant of the organisation's groups on pages and in messages; they never hold personal data and leave the system only inside those messages.
+are sealed with AES-256-GCM (ADR 0008). Group texts are text blocks without personal data. Organisation texts (ADR 0074, table `organisation_texts`) are the same kind of plain text, shown to every participant of the organisation's groups on pages and in messages; they never hold personal data and leave the system only inside those messages. The platform's own texts (ADR 0004 §7, table `global_texts`, edited by the superuser or uploaded as a `.po` file) are the same kind of plain text for every organisation and hold no personal data either.
 Neither leaves the system except as part of the messages above.
 
 ```
@@ -230,11 +257,11 @@ organisation provider ──ID token (sub, name, email, email_verified, entitlem
 
 | Data item | Table.column / place | Source | Retention | Leaves the system |
 |---|---|---|---|---|
-| Admin subject identifier | `audit_events.actor`, `staff.subject`, `admin_sessions.subject`; `audit_events.detail` of the two volume warnings (`planner.changes_alert`, `booking.contact_reveals_alert`: `actor:<subject>,…`, ADR 0044) | identity provider | admin actions: `AUDIT_RETENTION_DAYS` (default 2 years, product owner 2026-10-29); system 90 days, security 1 year, debug 7 days (ADR 0040) | no |
+| Admin subject identifier | `audit_events.actor`, `staff.subject`, `admin_sessions.subject`; `audit_events.detail` of the two volume warnings (`planner.changes_alert`, `booking.contact_reveals_alert`: `actor:<subject>,…`, ADR 0044) and of a changed or refused staff address (`directory.email_changed:<subject>`, `directory.email_link_sent:<subject>`: the person whose address it is, ADR 0095 step 6) | identity provider | admin actions: `AUDIT_RETENTION_DAYS` (default 2 years, product owner 2026-10-29); system 90 days, security 1 year, debug 7 days (ADR 0040) | no |
 | Admin display name | `staff.display_name`, `admin_sessions.claims` | identity provider | replaced at every login; erased daily by the worker for people without a login for `staff_retention_days` (class C, 365 days, 90–1825; ADR 0046 step 2), or by the superuser for a suspended person; suspended first, when the organisation switched it on, after `staff_auto_suspend_after_days` (class D, 30–730; ADR 0046 point 9b); the session row follows the session clean-up | no |
 | Staff screen name (ADR 0123 step 5c) | `staff.screen_name` | typed by someone with `staff.manage` on the staff page, or by the staff member themselves on *My profile* (`rights.view`, step 5d; the staff member's own choice of name for the participant's side) | kept until cleared, replaced or the record is erased (manual, or `staff_retention_days`: erasure empties it); shown to `staff.manage` in the form, to the person on *My profile* and, through `GET /b/m/{ref}/call/staff`, to the participant of a booking this staff member accepted; never in a log, audit event (the event says that it changed, not to what), job payload or URL | no |
 | Admin email address (ADR 0117 step 10b) | `staff.email`, `staff.email_at` (not `admin_sessions.claims`) | identity provider claim `email`, kept only when `email_verified` is true | replaced or cleared at every login; removed with the display name at erasure (manual, or `staff_retention_days`); shown on the staff page to `staff.view`; read by the digest at send time, never in a log, audit event or job payload | no; mail to the person for the usage digest only |
-| Staff accounts in the bundled identity provider (ADR 0095, 0106) | Keycloak realm `openplanner` (`idp-data`, or `idp-db-data` in production), written by the portal through the staff directory (`openplanner-directory`, `manage-users` and `view-realm` only): user name, e-mail address, first and last name, the entitlement claim (role key, `idp_key` of organisations and groups), enabled flag; the portal stores none of it besides the staff row that a login creates | the superuser or an organisation admin with `staff.manage`, in the portal | until the person is disabled or removed at the provider; the portal's copy follows `staff_retention_days` (row above) | no; the provider's own mail for the invitation and password reset only. Audit events `staff.directory.*` carry role names and places, never a name or an address (ADR 0095 point 3); participants are never in the directory (point 5) |
+| Staff accounts in the bundled identity provider (ADR 0095, 0106) | Keycloak realm `openplanner` (`idp-data`, or `idp-db-data` in production), written by the portal through the staff directory (`openplanner-directory`, `manage-users` and `view-realm` only): user name, e-mail address, first and last name, the entitlement claim (role key, `idp_key` of organisations and groups), enabled flag; the portal stores none of it besides the staff row that a login creates | the superuser or an organisation admin with `staff.manage`, in the portal | until the person is disabled or removed at the provider; the portal's copy follows `staff_retention_days` (row above) | no; the provider's own mail for the invitation, the password reset and the confirmation of a changed address only. Audit events `staff.directory.*` carry role names and places, never a name or an address (ADR 0095 point 3); participants are never in the directory (point 5) |
 | Admin roles and memberships | `staff.roles`, `staff_memberships` (role key, organisation and group slugs: one row per grant, ADR 0049) | identity provider claims | replaced at every login; changes audited as `staff.membership_changed`; removed with the display name at erasure | no |
 | Staff skills (ADR 0121) | `staff_skills` (staff id, skill id, when and by whom granted; who granted a skill is kept as a staff id and is emptied when that person is erased; so is `published_by` on a flow revision, the staff id of whoever published it); the skill catalogue `skills` holds codes and labels only | granted by an administrator with `skills.manage` | data about staff, not about participants; replaced as a set on every grant; deleted with the staff record at erasure (`erase_staff`); a skill that is archived stays on the grants that held it | no |
 | Entitlement values (ADR 0049) | `admin_sessions.claims` (the recognised values), `staff_refused_entitlements` (value, reason code, organisation), `audit_events` (`auth.entitlement_refused`, `auth.entitlement_mismatch`, `auth.ambiguous_claims`) | identity provider claim `openplanner_entitlements` | session: until it ends and is cleaned up (ADR 0098); refusals: replaced at every login; events: as admin actions | no; the values hold the prefix, a role key and the IdP values of organisations and groups, linked to the employee's subject |
@@ -290,6 +317,7 @@ worker ──HTTPS──> WxCC Task Messages v2: booking reference, kind=cancell
 operator CLI <──HTTPS── WxCC configuration (wxcc-config-check): channel, asset, entry point, queue names and ids, schema keys, flow export; nothing stored, no personal data
 web <──HTTPS── WxCC configuration (ADR 0132 page Inrichting, the organisation's own Service App): names, channel types, business addresses and ids of skills, profiles, sites, teams, queues, channels, assets, entry points; the names and ids of the flows, and the description of a flow named like OpenPlanner's (step 3); no users, nothing stored, no personal data
 web ──HTTPS──> WxCC configuration (ADR 0132 step 2 Apply, the organisation's own Service App, only with CONTACT_CENTER_PROVISIONING_WRITE on): creates skills, a multimedia profile, a site, teams, queues, channels, assets, OpenPlanner's flow per task kind (imported and published: routing values, queue and channel names and ids, a fixed layout) and entry points, named with the organisation's prefix; a conversation's asset carries the organisation's message address and its secret (never logged, never shown); no personal data → contact_center_objects (kind, name, platform id per object made), contact_center_provisioning (the prefix)
+web ──HTTPS──> WxCC configuration (ADR 0132 step 4 Remove, the organisation's own Service App, same switch, after the prefix is typed): exports each recorded flow, then DELETE per recorded object by its platform id, the last made first; no body, no personal data; the exported flow document goes to the administrator's browser in the answer (a download) and is not stored → contact_center_objects (the row dropped per object deleted or found gone)
 operator CLI <──HTTPS── Webex webhooks (ownedBy=org), WxCC subscriptions (webhooks-list/-reset): ids, events, hostEmail filters, status, secret set or not, target without query → integration_reports
 operator CLI ──DELETE──> Webex webhooks, WxCC subscriptions (webhooks-reset --yes): ids of stale registrations only
 web ──HTTPS──> an organisation's own WxCC (ADR 0032 CC-4d, on saving its connection or a new secret): list subscriptions, delete those at its own address, create one with its address and secret; no personal data
@@ -302,6 +330,8 @@ Webex, WxCC ──signed webhooks──> OpenPlanner: meeting/participant/task e
                 (Webex at /webhooks/webex; WxCC at /webhooks/contact-center/webex_cc or its alias /webhooks/wxcc, ADR 0032;
                  a task is looked up together with its platform)
 web, worker ──HTTPS GET /meetings?max=1[&hostEmail=], /people?email=──> Webex (group check, only after Webex refused the probe meeting with 401 or 403): the group's host address out; statuses back and, with the optional scope spark-admin:people_read, the host's account, of which only the meeting sites (siteUrls) are read in memory → the finding's code and the site names; the rest of the account is never stored or logged
+web, worker ──HTTPS GET /v2/channel, /v2/asset, /v2/entry-point, /v2/contact-service-queue, /team, /multimedia-profile, /v2/user, flow export, /v2/subscriptions; POST /search agentSession (a GraphQL read; nothing is created, changed or deleted)──> WxCC (group check of a service whose task is a conversation, ADR 0123 step 7d): no participant data out; back names, ids, channel types, the asset's webhook address and counts. Of the users listing only each staff member's team ids and profile id are read, in memory; no name, address or identifier of a staff member, no asset secret and no session's agent is kept, stored or logged → the findings' codes with names of channels, assets, entry points, queues and teams, and counts
+web, worker ──signed test message (task-message:append-failed of a task no booking has)──> WEBHOOK_BASE_URL/webhooks/contact-center/webex_cc/{org}/messages (the same group check): signed with the message secret and once with a wrong one; recorded by the gate as a test → outcome codes
 web ──HTTPS GET /meetings/{id}, /meetingParticipants?meetingId=──> Webex (ADR 0010, when an admin opens or polls the agenda and a status is older than MEETING_STATUS_REFRESH_SECONDS): meeting id and the group's host address out; state and participant list back, reduced in the adapter to state, count, host flag, first join and last leave → call_status. Participant names, addresses and IPs are processed in memory only, never stored or logged
 ```
 
@@ -335,6 +365,7 @@ web ──HTTPS──> WxCC Task Messages v2 (mediaType customMessaging), for ea
 | Data item | Where | Source | Retention | Leaves the system |
 |---|---|---|---|---|
 | The routing's task kind | `group_contact_center.task_kind` | the group's settings | until changed; no personal data | no |
+| A video flow's own task kind, client and option (ADR 0123 step 12) | `flow_revisions.task_kind`, `.join_client`, `.embedded_call_webex_option` (empty: as the service) | the flow editor or a configuration document | with the revision; no personal data | no |
 | The kind a task was created with | `bookings.contact_center_task_kind` | the dispatch | with the booking row; a kind is no personal data and is not purged | no |
 | The first message | not stored: composed at dispatch from the catalogue and the allowed fields | the booking | not kept by OpenPlanner | to WxCC, as the conversation's first text (no other field of the booking: no surname, address, phone number, form answer or note) |
 | A participant's later message (step 7c) | `call_messages.message_text`, stored when the page sends it (`POST /b/m/{ref}/call/chat`), before it is handed to WxCC | the participant | with the booking's purge (see the chat below) | to WxCC as the text of an appended message |
@@ -366,7 +397,8 @@ web  ──verified, matched to the booking by the task id──> call_messages 
 For a participant who joins in the organisation's own call page, our server asks the video
 platform for a guest token on the click that joins. Nothing is sent before the click, and the
 endpoint exists only while the platform switch `embedded_call_enabled` is on and only for a
-booking of a service that chose the page (`join_client = embedded`, step 6a). For every other
+booking of a service that chose the page (`join_client = embedded`, step 6a), or made under a
+video flow revision that chose it itself (step 12). For every other
 service the participant's way to the video platform is the redirect `/join/go` of ADR 0075, and
 for an embedded service that redirect stays closed (it leads back to the call page) unless the
 service's `embedded_call_webex_option` is `on_failure` or `always` (its own value, else the
@@ -535,6 +567,7 @@ by us (the participant's browser follows it in a new tab, without referrer).
 |---|---|---|---|---|
 | The trial meeting's link (a service whose participants join through the platform's page) | `bookings.trial_join_url` (as before) | the video platform, when the trial call is opened | purged with the contact; the meeting is deleted minutes after it closes | to the participant's browser through the redirect of `/test/go`; never in a log, event or job |
 | That the test call in the page was opened | `booking_events` (`trial_joined`, detail `own_page`) | the page | with the timeline; no personal data, no answer of the echo test | no |
+| The organisation's instruction of the test call: video, captions, text, per language (ADR 0136 step 2) | `organisation_instruction` (bytes, type, digest) | the organisation's admin with `branding.manage`, uploaded in the portal | until replaced or removed; with the organisation; in the configuration package and the backups; no personal data | to the participant's browser from our own address (`/o/{slug}/instruction/{locale}/{kind}`), never to another host |
 | The echo test's recording | the page's memory only | the participant's microphone, in their browser | until the page asks again or closes | no: never sent, stored or logged (ADR 0136 point 3) |
 | The captions probe | nothing stored; the finding says ok, off, unknown or refused | the site's answer | replaced by the next check | probe meeting to the platform: the probe's title, the host, times |
 | The privacy statement address | organisation setting `privacy_statement_url` | the organisation admin | until changed; no personal data | to the participant's browser as a link |
@@ -582,8 +615,10 @@ request-level record holds personal data (`docs/service-flows-compatibility.md`,
 
 ```
 superuser ──POST name, colours, logo, fonts, theme file──> web ──SQL──> organisations,
-                                                     organisation_logos, organisation_fonts
+                                                     organisation_logos, organisation_fonts,
+                                                     organisation_instruction
 visitor ──GET /o/{slug}/theme.css, /logo, /font/{role}──> web (organisation data, no PII)
+visitor ──GET /o/{slug}/instruction/{locale}/{kind}──> web (the test call's video, captions, text)
 visitor browser ──fetch same page (?day=)──> web   (calendar.js, same origin, no new data)
 ```
 
@@ -638,7 +673,8 @@ audited with keys only (`<calendar>:holiday.add`, `calendars`, `holiday.open`).
 ## Updates from the admin portal (ADR 0029)
 
 ```
-worker ──GET releases?per_page=30; the channel is applied in the domain (ADR 0059, 0067;
+worker ──GET releases?per_page=100&page=N (≤ 10 pages, newest by version); the channel is
+        applied in the domain (ADR 0059, 0067;
         no data sent; optional read-only token)──> api.github.com
         <── tag, release page, publication time, notes ── stored in release_checks and
             release_listing (notes as PR titles and numbers only; authors stripped, ADR 0067)
@@ -694,7 +730,11 @@ proxy ──proxy.log on proxy-status (JSON, rolled at 1 MiB)──> worker, web
    logged as proxy.line or proxy.security (stdout, log destinations) and shown on System status
    (the file itself is the proxy's raw runtime log, unmasked as `docker compose logs proxy` is:
    an error line of the reverse proxy can name a request's address and path; it stays on the
-   host's volume, rolled at 1 MiB with two old files, and leaves it only masked)
+   host's volume, rolled at 1 MiB with two old files, and leaves it only masked); a WAF finding
+   (ADR 0129 step 4) is reduced in the proxy by its own log encoder to rule, action, severity,
+   attack class, phase, score, request part, path class and address, never the path, query,
+   headers or body, and logged by the worker as proxy.waf.finding with the caller pseudonym;
+   many findings of one caller become the security event waf.burst in audit_events
 worker ──TLS handshake, no request──> proxy (public name, port 443): reads the public certificate
        ──> certificate_checks (issuer, names, validity, finding; no personal data; ADR 0064)
 ```
@@ -740,6 +780,7 @@ and must be https (or the named secure transport) in production.
 | Log destinations | web, worker → syslog, Splunk, Elastic or an HTTP collector (ADR 0085) | `syslog+tls` or `https`; `syslog+tcp`, `syslog+udp` and `http` only outside production | Required: production refuses clear-text transports when saving | C (superuser, portal; credentials sealed) | no | Masked log lines and audit, system and security events: no PII fields (ADR 0034, 0040) |
 | ACME | proxy → the ACME CA (Let's Encrypt) and CA → proxy challenge on 80/443 | HTTPS (ACME); HTTP-01 on 80 | Required towards the CA | B (`ACME_CA`, `ACME_EMAIL` in `proxy.env`) | no | Domain name, operator email address, public key |
 | Public website (hosted at TransIP, ADR 0113) release list | visitor's browser → `api.github.com` (`openplanner.nl`, ADR 0110) | HTTPS | Not required (a copy is built into the page) | Fixed in `site/static/site.js` and the page's CSP | no | The visitor's IP address reaches GitHub; nothing about participants, no cookie |
+| Public website release notes (`/release-notes/`, ADR 0144) | visitor's browser → `api.github.com`, the same request; the page shows the release notes block of the releases published after its build, as text | HTTPS | Not required (the notes known at the build are in the page) | Fixed in `site/static/site.js` and the page's CSP | no | The visitor's IP address reaches GitHub; the text shown is public product text from the repository's own releases, nothing about participants or installations |
 | Release channel | worker → `api.github.com` (release list, and `support.json` through the contents API, ADR 0116); host updater, or the cluster updater on Kubernetes (ADR 0114 point 12) → GHCR and GitHub (images, signatures; cosign verifies keyless against Sigstore) | HTTPS | Required | Repository: C (`UPDATE_REPOSITORY`); the hosts are fixed in the code and the updater | no | Nothing about participants; optional read-only token |
 | Certificate probe | worker → the public address, port 443 | TLS handshake, no request | Is the TLS check itself | B (`PUBLIC_BASE_URL`) | no | Nothing; reads the public certificate (ADR 0064) |
 | Public address round trip | worker, and `address-check` → `PUBLIC_BASE_URL` and, when set, `WEBHOOK_BASE_URL`: `GET /api/v1/instance?probe={nonce}` | HTTPS | Required: the address must be https in production; the certificate is verified against the host's CA bundle | B (`PUBLIC_BASE_URL`, `WEBHOOK_BASE_URL`); kill switch `PUBLIC_ADDRESS_CHECK_ENABLED` (B) | no | Nothing about participants: a random nonce out, the instance id (a random UUID), the scheme seen and whether the forwarded headers were honoured back; no address in the answer (ADR 0086) |
@@ -802,6 +843,24 @@ It holds business addresses (a group's video host and invitation address, alert 
 contact blocks). The uploaded document lives in the web process's memory until it is applied,
 discarded or lapsed; it is written nowhere, and the passphrase is kept nowhere.
 
+## An external database (ADR 0143 step 2)
+
+With `DATABASE_URL=postgresql+asyncpg:...` every personal field listed under *Stored personal data*
+lives in a PostgreSQL database run by someone else, over the network. Nothing else changes in
+what is stored or sent. What is new:
+
+- **The database service is a processor.** It holds the tables, its write-ahead log, its backups,
+  any read replica and any logical dump. The 24-hour purge deletes fields from the live tables; the
+  copies in those places hold the old values until they expire, so the operator keeps the service's
+  backup and recovery retention at or below the bound the portal states (ADR 0143 point 11, built
+  in step 5), and a restore runs the purges again before the application serves.
+- **Until step 5 production refuses a PostgreSQL URL** (`ENVIRONMENT=prod`), so no personal data
+  of a real participant reaches an external database before that retention is in place.
+- **The connection** carries the personal fields in both directions: TLS 1.2 or higher with the
+  certificate and host name checked for any host but this machine, never switched off.
+- **The URL and its password** are bootstrap secrets (class A): in the environment or a file, never
+  in the database itself, the portal or a log line.
+
 ## Residual data after a purge (WP-A3, PI-08)
 
 A purge sets the personal columns of a booking to NULL. SQLite would leave the old values in the
@@ -854,7 +913,7 @@ with data held elsewhere. The row itself is deleted `booking_row_retention_days`
 | release bundle `openplanner-bundle-X.Y.Z.tar` (ADR 0116 point 11, a file, not a table) | none: the images, SBOMs, chart, release notes, the release index and signed checksums of one release; built from the repository by the release job | the operator removes the file; the host removes its unpacked copy after loading | not applicable | not part of a backup; the loaded images are the installation's own |
 | backup copies by model (ADR 0116 point 13; a file, not a table) | all personal data of the database, as a whole | the updater's copy 24 hours in the data volume; a private installation's own copy and a hosted installation's nightly copy no longer than the longest hold of personal data plus 24 hours (the closure maximum, ADR 0102) | the owner of the regime: the customer (private), we (hosted); the hosting contract names them | **a restore from an older copy brings back deleted personal data**: `purge-overdue` before the application is open (runbook, *Restoring a copy by hand*), `move.db` of *Move an installation* deleted on both hosts |
 | `usage_rollup_state`, `usage_backfill` | none: the watermark of the rollup, the time of its last run, the backfill cutoff; one booking id per booking already backfilled | `usage_backfill` with the booking row (cascade); the state row for good | cascade with the booking (`usage_backfill`) | as the live system |
-| `usage_hour`, `usage_staff_hour` | none: counts and sums per hour, group, metric and cut; `usage_staff_hour` holds a team member's row id (`staff_id`) and exists for the team view, which is off by default (ADR 0117 point 9) | `reporting_retention_months` (class C, default 25, 13 to 60) | the worker's rollup run; a removed team member's rows, and the facts of theirs still waiting for the rollup, fold into one *former team members* row in the transaction that removes the person; facts about a team member (`usage_events.staff_id`) are written only while the organisation has `reporting_staff_view_enabled` on (class D, default off), and only for calls an agent claimed from the own queue | as the live system |
+| `usage_hour`, `usage_staff_hour` | none: counts and sums per hour, group, metric and cut (metric S2, the team's utilisation, is two such cells, agent-seconds on duty and seconds of scheduled calls, with no person in them); `usage_staff_hour` holds a team member's row id (`staff_id`) and exists for the team view, which is off by default (ADR 0117 point 9) | `reporting_retention_months` (class C, default 25, 13 to 60) | the worker's rollup run; a removed team member's rows, and the facts of theirs still waiting for the rollup, fold into one *former team members* row in the transaction that removes the person; facts about a team member (`usage_events.staff_id`) are written only while the organisation has `reporting_staff_view_enabled` on (class D, default off), and only for calls an agent claimed from the own queue | as the live system |
 | `wallboard_links` | none about a participant: the screen's name, the hashes of the token and of the screen's session secret (never the secrets), the ACL and the pinned range of the screen's address (staff equipment: an IPv4 `/32` or an IPv6 `/64`), the subject of the admin who made it, moments | until the link is deleted with its group or organisation; an expired or revoked link stays on the list for the admin to see (ADR 0117 point 20, step 14) | the organisation admin makes and revokes it; the screen's requests only read, and write *last used* at most every ten minutes; the pinned range is shown to the organisation admin on the list and is in no log line and no audit event | as the live system |
 | `report_subscriptions` | none: organisation, group, period, weekday, day of the month, and the row ids of staff members (a person is named by their staff record, never by address) and who made it | until an administrator deletes it; it goes with its organisation or group; a removed staff record stays in the list as a name that no longer resolves and is skipped | the administrator, or the cascade | as the live system |
 | `report_digest_runs` | none: subscription id, due date, status and counts | with the subscription (cascade) | the cascade | as the live system |

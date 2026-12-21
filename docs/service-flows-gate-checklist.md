@@ -64,7 +64,7 @@ the PR that did it.
 | G15 | See on the test host that Webex Contact Center's task events carry the origin, so a late task is matched. The last item before `CONTACT_CENTER_FLOWS_READY` flips: a person does it on the test host with a real tenant, by the procedure in `docs/runbook.md` (*Checklist G15: does a task event carry the origin?*), and records the result here | 0121/29 | cc | operator | follow-up (enforced by code until done) |
 | G16 | Immediate work dispatched to the contact center: a reference for work without a booking and the matching of its late events | 0121/30 | no | build | follow-up |
 | G17 | The staff detail's table "what this person may pick up, and why". Built: `PickUpLine` and `pick_up_lines` in `app/domain/pick_up.py`, `SkillService.staff_pick_up` (`staff.view`), the section *What this person may pick up* on the staff page (`app/admin/pick_up_views.py`) | 0121/4c | no | build | done (#975) |
-| G18 | The participant's choice between several flows of a service (one default per path and an explicit `flow` work without it) | 0121/5c | no | build | follow-up |
+| G18 | The participant's choice between several flows of a service (one default per path and an explicit `flow` work without it). Built (#1120): the choice on `/g/{slug}` above the calendar (`offered_flows`, `BookingService.flows_offered`) | 0121/5c | no | build | done (#1120) |
 | G19 | Manual topics say *Dienst / Service* (next major release) | 0121/9 | no | po | follow-up |
 | G20 | Internal names follow the vocabulary (`Group` to `ServiceOffering`), by expand/contract | 0121/11 | no | build | follow-up |
 | G21 | Skills and pools delegated below the organisation admin | 0121/12 | no | po | follow-up |
@@ -83,9 +83,9 @@ the PR that did it.
 | G34 | A telephone interaction through the contact center (its own privacy decision) | 0121/25 | no | po | follow-up |
 | G35 | A chat interaction kind (an ADR) | 0121/26 | no | po | follow-up |
 | G36 | The participant checks in, or is told it is their turn, by themselves | 0121/31 | no | po | follow-up |
-| G37 | One staffing route factory shared by the service and the pool tabs | 0122/4 | no | build | follow-up |
-| G38 | `_week.html` takes its base path from one variable for both tabs | 0122/4 | no | build | follow-up |
-| G39 | A zone change shown on the week card, and a notice for the daylight saving gap | 0122/4 | no | build | follow-up |
+| G37 | One staffing route factory shared by the service and the pool tabs | 0122/4 | no | build | done (#1118) |
+| G38 | `_week.html` takes its base path from one variable for both tabs | 0122/4 | no | build | done (#1118) |
+| G39 | A zone change shown on the week card, and a notice for the daylight saving gap | 0122/4 | no | build | done (#1118) |
 | G40 | The older queue routes answer refusals through the shared `or_list` helper, as the routes of step 7 do (code quality of #781); the claimed booking's live fragment keeps its own handler, as it answers with a fragment, not the list | step 8 | no | build | done (#786) |
 | G41 | Utilisation of a counted pool in the reports (C1 to C3 per pool), and the outcome of work completed after its slot was closed (work in recovery among it). Built (#897): per pool, on the organisation's *Usage*, *Capacity* view (no second home), C1 to C3 in unit-hours of the pool's own staffing (`app/domain/usage_report_pools.py`, rule in `docs/reporting.md`), for a reader of the whole organisation, small cells hidden, not exported; and `booking.outcome` written when work is completed after its slot was closed, in the hour of the slot (`slot_close.late_completion`), by the queue's completion, the contact-center `task:ended` and a supervisor completing work in recovery | 0122/5 | no | build | done (#897) |
 | G42 | Video for a new flow (`BUILT_KINDS`), so the demonstration fixture gains its video flow; the gate may open for flows without video first. Built: a video flow is request work with one meeting per pool booking (the existing meeting jobs), one rule for which booking is a video call (`has_video`, `app/domain/booking_video.py`), readiness reason `video_host_missing`, the fixture's *Samen bespreken* on the shared pool. Still for a person: a real Webex meeting of such a booking on the test host (see the PR) | 0121/36 | no | build | done (#906) |

@@ -80,7 +80,11 @@ def _timed(fact: UsageFact) -> bool:
 
 
 def _scheduled(fact: UsageFact) -> bool:
-    """Only a scheduled call has a start to be punctual or late against (metric Q3)."""
+    """A scheduled call with its seconds (metrics Q3 and S2).
+
+    The fact carries no staffing information, so a scheduled call in a slot without a staffing
+    plan (a counted pool, a slot from before S2) still adds handled seconds; the ADR notes say so.
+    """
     return fact.booking_kind is BookingKind.SCHEDULED and _timed(fact)
 
 
@@ -123,6 +127,16 @@ def _idle(fact: UsageFact) -> int:
     """The places of a closed slot nobody booked (metric C3)."""
     return max(_capacity(fact) - _booked(fact), 0)
 
+
+def _seconds(fact: UsageFact) -> int:
+    """The seconds of the fact: agent-seconds on a closed slot, call seconds on a call (S2)."""
+    return fact.value_seconds or 0
+
+
+STAFFED = "staffed"
+HANDLED = "handled"
+"""The ``reason_code`` words of the two cells metric S2 reads: agent-seconds on duty in the closed
+scheduled slots, and the seconds of the scheduled calls that ended."""
 
 FILL_CLASSES: tuple[str, ...] = ("empty", "under_half", "under_full", "full")
 """The fill classes of metric C2, in order."""
@@ -191,6 +205,7 @@ _FEEDS: dict[FactKind, tuple[_Feed, ...]] = {
     FactKind.CALL_ENDED: (
         _Feed("Q5", duration=True, cuts=("booking_kind", "dispatch_kind"), only=_timed),
         _Feed("U11", figure=_people, cuts=("booking_kind",)),
+        _Feed("S2", figure=_seconds, fixed=(("reason_code", HANDLED),), only=_scheduled),
     ),
     FactKind.CALL_WAITING_LEFT: (
         _Feed("Q6", duration=True, cuts=("dispatch_kind", "reason_code"), only=_direct_timed),
@@ -218,6 +233,7 @@ _FEEDS: dict[FactKind, tuple[_Feed, ...]] = {
         _Feed("C1", figure=_capacity, fixed=(("reason_code", "capacity"),)),
         _Feed("C2", tag=fill_class),
         _Feed("C3", figure=_idle),
+        _Feed("S2", figure=_seconds, fixed=(("reason_code", STAFFED),), only=_timed),
     ),
     FactKind.SLOT_SHORTFALL: (_Feed("C5", cuts=("reason_code",)),),
     FactKind.MESSAGE_SENT: (_Feed("M1", cuts=("channel_kind",), tag=_message_state("sent")),),

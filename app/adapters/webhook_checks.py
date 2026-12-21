@@ -15,7 +15,7 @@ and its own clients (``WebhookSide``), and stored under its own report names
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TypeGuard
 
@@ -31,13 +31,15 @@ from app.adapters.registrations import (
     Expected,
     Listing,
     delete_stale,
+    lacking_lines,
     list_registrations,
     listing_to_report,
 )
 from app.adapters.webex_auth import AuthorizedClient, WebexTokens
 from app.adapters.webhook_selftest import Delivery, deliveries_to_report, self_test
-from app.adapters.webhooks import WEBEX_PATH, WXCC_INBOUND, webex_organisation_path
+from app.adapters.webhooks import WEBEX_PATH, WXCC_INBOUND, WXCC_MESSAGES, webex_organisation_path
 from app.config import Settings
+from app.domain.public_address import webhooks_have_own_origin
 
 
 @dataclass(frozen=True)
@@ -57,6 +59,13 @@ class WebhookTargets:
             or an organisation's own ``/webhooks/webex/{organisation}`` (ADR 0131 point 7).
         wxcc_paths: The contact center's addresses that are this scope's own; the first is
             where it registers (the installation's alias and address, or an organisation's own).
+        message_path: An organisation's address of a conversation's messages (ADR 0124 point
+            15); ``None`` for the installation, which has none.
+        message_secret: That address's secret, ``None`` before one is made. Only the group
+            check of a conversation tests it (ADR 0123 step 7d).
+        portal_base: The portal's public address (``PUBLIC_BASE_URL``) when the webhooks have a
+            name of their own, else ``None``: the delivery test asks it whether it still serves
+            them (ADR 0124 point 11). Only the Webex address is asked, so only with its secret.
     """
 
     webex_base_url: str
@@ -66,6 +75,9 @@ class WebhookTargets:
     wxcc_secret: str | None
     webex_path: str = WEBEX_PATH
     wxcc_paths: tuple[str, ...] = (WXCC_INBOUND.registered_path, WXCC_INBOUND.path)
+    message_path: str | None = None
+    message_secret: str | None = field(default=None, repr=False)
+    portal_base: str | None = None
 
     @property
     def base(self) -> str:
@@ -106,6 +118,7 @@ def organisation_targets(
     *,
     webex_secret: str | None,
     wxcc_secret: str | None,
+    message_secret: str | None = None,
 ) -> WebhookTargets:
     """Return an organisation's own webhook targets (ADR 0131 points 7 and 11).
 
@@ -120,6 +133,8 @@ def organisation_targets(
         wxcc_secret=wxcc_secret,
         webex_path=webex_organisation_path(organisation),
         wxcc_paths=(WXCC_INBOUND.organisation_path(organisation),),
+        message_path=WXCC_MESSAGES.messages_path(organisation),
+        message_secret=message_secret,
     )
 
 
@@ -173,12 +188,14 @@ def webhook_targets(settings: Settings) -> WebhookTargets:
     registered with it and nothing is tested.
     """
     webex, wxcc = settings.webex_webhook_secret, settings.wxcc_webhook_secret
+    own_name = webhooks_have_own_origin(settings.public_base_url, settings.webhook_base_url)
     return WebhookTargets(
         webex_base_url=settings.webex_api_base_url,
         wxcc_base_url=settings.wxcc_api_base_url,
         webhook_base=settings.webhook_base,
         webex_secret=(webex.get_secret_value() or None) if webex else None,
         wxcc_secret=(wxcc.get_secret_value() or None) if wxcc else None,
+        portal_base=settings.public_base_url if own_name else None,
     )
 
 
@@ -192,14 +209,21 @@ def can_list_registrations(
     return tokens is not None and targets.webex_secret is not None
 
 
-def expected_of(targets: WebhookTargets, hosts: Iterable[str]) -> Expected:
-    """Return what ``targets`` registers for the host accounts ``hosts``."""
+def expected_of(
+    targets: WebhookTargets, hosts: Iterable[str], *, messages: bool = False
+) -> Expected:
+    """Return what ``targets`` registers for the host accounts ``hosts``.
+
+    With ``messages`` a conversation of the scope also needs the message events (ADR 0123
+    step 7d).
+    """
     return Expected(
         targets.webex_target,
         targets.wxcc_target,
         tuple(hosts),
         targets.webex_path,
         targets.wxcc_paths,
+        messages,
     )
 
 
@@ -216,31 +240,40 @@ async def check_registrations(
         now: The moment of the check.
 
     Returns:
-        The classified registrations, what is missing and which listings failed.
+        The classified registrations, what is missing and which listings failed. A scope with
+        a message secret (an organisation that has set up a conversation's chat) is also checked
+        for the subscription's message events (``Listing.lacking``).
     """
-    listing = await list_side(side, hosts)
+    listing = await list_side(side, hosts, messages=side.targets.message_secret is not None)
     await reports.put(
         side.registrations_report, listing_to_report(listing) | {"base": side.targets.base}, now
     )
     return listing
 
 
-async def list_side(side: WebhookSide, hosts: Iterable[str]) -> Listing:
-    """List and classify one scope's registrations, each platform with its own client."""
+async def list_side(side: WebhookSide, hosts: Iterable[str], *, messages: bool = False) -> Listing:
+    """List and classify one scope's registrations, each platform with its own client.
+
+    With ``messages`` the current subscription is also checked for the message events.
+    """
     targets = side.targets
     return await list_registrations(
         side.webex,
         targets.webex_base_url,
         targets.wxcc_base_url,
-        expected_of(targets, hosts),
+        expected_of(targets, hosts, messages=messages),
         wxcc_client=side.wxcc,
     )
 
 
 async def send_test_events(
-    http: httpx.AsyncClient, targets: WebhookTargets, now: datetime
+    http: httpx.AsyncClient, targets: WebhookTargets, now: datetime, *, messages: bool = False
 ) -> list[Delivery]:
-    """Send a signed and an unsigned test event to each of one scope's addresses with a secret."""
+    """Send a signed and an unsigned test event to each of one scope's addresses with a secret.
+
+    With ``messages`` (the group check of a conversation, ADR 0123 step 7d) also to the
+    organisation's message address, when it has one with a secret.
+    """
     return await self_test(
         http,
         targets.base,
@@ -249,6 +282,9 @@ async def send_test_events(
         now=now,
         webex_path=targets.webex_path,
         wxcc_path=targets.wxcc_paths[0],
+        message_path=targets.message_path if messages else None,
+        message_secret=targets.message_secret if messages else None,
+        portal_base=targets.portal_base,
     )
 
 
@@ -273,6 +309,7 @@ async def reset_stale(
     listing = await check_registrations(side, hosts, reports, now)
     lines = [f"{len(listing.stale)} stale registration(s)."]
     lines += [f"{e.platform} listing: refused ({e.code})" for e in listing.errors]
+    lines += lacking_lines(listing)
     deleted = await delete_stale(
         side.webex,
         side.targets.webex_base_url,

@@ -546,6 +546,14 @@ the list:
 3. *A supplier that calls a public name from a private address* (split DNS): the caller is then
    private while the public address is public, so a call is refused as `source_unknown`.
 
+A signed test delivery (`webhooks-health`, *Test delivery* on *Koppelingen*) is answered with the
+address the application saw the call come from (the header `X-OpenPlanner-Source`, only for a
+verified test event of OpenPlanner's own), and the page and the command show it beside the
+delivery: the way to see whether the chain keeps the caller's address before a list is relied on.
+When the webhooks have a name of their own, the test also asks the portal's name for the video
+platform's address with a wrong signature, which must answer 404 (`docs/runbook.md`, *Webhooks
+behind your own proxy or ingress*).
+
 After you set a list, send a test delivery (`webhooks-health`) and read the card: *Last accepted*
 shows that a delivery came through, and a refusal for the network shows as *Last refused* with
 its reason in words, so a list that locks the supplier out is seen there, as well as in the events.
@@ -757,6 +765,8 @@ A conversation task (above) is read through two inbound paths of an organisation
 |---|---|---|
 | `POST /webhooks/contact-center/webex_cc/{org}/messages` | the connection's *message secret*, made in the portal and shown once (`POST /admin/organisations/{org}/integrations/contact-center/message-secret`); a new one overlaps the old for `webhook_secret_overlap_minutes`; the address does not exist (404) until one is made | every message the flow or a staff member sends: `task-message:appended`, `messageDirection: OUTBOUND`, `senderType` `agent` or `system`; the administrator pastes the address and the secret into the messaging asset in the platform's console |
 | `POST /webhooks/contact-center/webex_cc/{org}` (the subscription above) | the connection's webhook secret | `task-message:appended` (INBOUND: confirms a message we appended; OUTBOUND from a staff member is stored too if the subscription reports it: assumed, not seen, as for the message address's shape below) and `task-message:append-failed` (a message accepted after the end was refused) |
+
+The group check of a service with a conversation task (ADR 0123 step 7d) sends the message address a `task-message:append-failed` for a task no booking has, once signed with the message secret (expected 204) and once wrongly signed (expected 401); the gate recognises it as a test by its task id (`openplanner-selftest-…`) and changes nothing.
 
 Signature and time are the platform's own: `X-WebexCC-Signature` (hex HMAC-SHA256 of the raw body) and `X-WebExCC-Timestamp` equal to the body's `comciscotimestamp`, as for the events. What is read: `data.taskId`, `messageDirection`, `senderType`, `channelParams.message.aliasId`, `.text` and `.timestamp` (else `createdTime`); a body without `type` or `data` is read as an appended message at the message address (assumption of step 7b, measured shape on the lab tenant). The staff member's identifier (`senderId`), the origin and attachments are never read or kept; a message of the flow (`senderType: system`) is dropped, a staff message is stored as `delivered`, a confirmation turns our `sent` message into `delivered` and a refusal (which names the task and not the message) turns every message still `sent` into `refused`. Idempotence: the replay memory (by a digest of task, direction and message id) and a unique key per booking and message id. Every answer is an empty 204 (or the gate's refusal); the text is in no log line, event or refusal.
 

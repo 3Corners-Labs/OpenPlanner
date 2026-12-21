@@ -1,7 +1,16 @@
 {% extends "admin/layout.html" %}
+{% from "_live.html" import live_controls with context %}
 {% from "admin/_icons.html" import icon %}
 {% from "admin/_fields.html" import field with context %}
 {% from "admin/_setting_form.html" import setting_row, setting_head with context %}
+{# The links of one offered version: its notes on the public page (ADR 0144) when the
+   installation has one set, and the release itself on GitHub. #}
+{% macro release_links(notes_url, release_url) %}
+<p>
+  {% if notes_url %}<a href="{{ notes_url }}">{{ icon("external") }}<span>{{ _("admin.updates.release_notes") }}</span></a> · <a href="{{ release_url }}">{{ icon("external") }}<span>{{ _("admin.updates.release_page") }}</span></a>
+  {% else %}<a href="{{ release_url }}">{{ icon("external") }}<span>{{ _("admin.updates.release_notes") }}</span></a>{% endif %}
+</p>
+{% endmacro %}
 {% block title %}{{ _("admin.updates.title") }} – {{ _("admin.title") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -70,6 +79,7 @@
     {% if waits_until %}<p class="hint">{{ _("admin.updates.waits_until", at=waits_until) }}</p>{% endif %}
   </div>
   <div data-live data-heading="open-heading">
+    {{ live_controls() }}
     <p class="visually-hidden" aria-live="polite" data-live-announce>{{ progress.status }}</p>
     {% include "admin/_update_progress.html" %}
   </div>
@@ -120,7 +130,7 @@
         <h3><code>{{ item.version }}</code>{% if item.candidate %} <span class="chip">{{ _("admin.updates.candidate") }}</span>{% endif %}{% if item.published %} <span class="hint">{{ _("admin.updates.published", at=item.published) }}</span>{% endif %}</h3>
         {% if item.docs_only %}<div class="alert alert--info"><p>{{ _("admin.updates.docs_only") }}</p></div>{% endif %}
         {% if item.lines %}<ul class="hint">{% for line in item.lines %}<li>{% if line.docs %}<span class="chip chip--wrap">{{ _("admin.updates.note.docs") }}</span> {% endif %}{{ line.text }}</li>{% endfor %}</ul>{% else %}<p class="hint">{{ _("admin.updates.no_notes") }}</p>{% endif %}
-        <p><a href="{{ item.url }}">{{ icon("external") }}<span>{{ _("admin.updates.release_notes") }}</span></a></p>
+        {{ release_links(item.notes_url, item.url) }}
         <div class="form-actions">
           <button type="submit" name="target" value="{{ item.version }}" class="button{% if not loop.first %} button--secondary{% endif %}">{% if loop.first %}{{ _("admin.updates.update_now", version=item.version) }}{% else %}{{ _("admin.updates.install_this", version=item.version) }}{% endif %}</button>
         </div>
@@ -128,7 +138,7 @@
       {% endfor %}
     </ul>
     {% else %}
-    <p><a href="{{ overview.available.url }}">{{ icon("external") }}<span>{{ _("admin.updates.release_notes") }}</span></a></p>
+    {{ release_links(available_notes_url, overview.available.url) }}
     <div class="form-actions">
       <button type="submit" class="button">{{ _("admin.updates.update_now", version=overview.available.version) }}</button>
     </div>

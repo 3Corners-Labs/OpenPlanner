@@ -21,7 +21,7 @@ from app.adapters.certificate_pem import CryptographyPemReader
 from app.adapters.certificate_volume import FileCertificateVolume
 from app.adapters.clock import SystemClock
 from app.adapters.configuration_context import document_service
-from app.adapters.db.engine import create_engine, set_slow_query_ms
+from app.adapters.db.engine import engine_for, set_database_limits, set_slow_query_ms
 from app.adapters.db.identity_providers import ProviderCredentialStore
 from app.adapters.db.log_destinations import LogDestinationCredentialStore
 from app.adapters.db.probes import ProbeReports
@@ -95,6 +95,7 @@ from app.domain.call_retry import CallRetryService
 from app.domain.call_service import CallService
 from app.domain.call_token_service import CallTokenService
 from app.domain.capacity_service import CapacityService
+from app.domain.chain_readiness_service import ChainReadinessService
 from app.domain.change_request_service import ChangePolicy, ChangeRequestService
 from app.domain.channel_service import ChannelSettingsService
 from app.domain.client_pseudonym import ClientPseudonyms
@@ -112,13 +113,16 @@ from app.domain.event_context import set_service
 from app.domain.fallback import FallbackService
 from app.domain.flow_service import FlowService
 from app.domain.form_service import FormService
+from app.domain.global_text_service import GlobalTextService
 from app.domain.holiday_service import HolidayService
 from app.domain.identity_provider_service import IdentityProviderService
 from app.domain.idp_mapping import IdpMappingService, MappingSettings
+from app.domain.instruction_service import InstructionService
 from app.domain.integration import IntegrationService
 from app.domain.integration_check import IntegrationCheckService
 from app.domain.integration_health import IntegrationHealthService
 from app.domain.integration_overview import IntegrationOverviewService
+from app.domain.integrations_summary import IntegrationsSummaryService
 from app.domain.log_destination_service import LogDestinationService
 from app.domain.login_service import ClaimSettings, LoginService
 from app.domain.maintenance_service import MaintenanceService
@@ -382,7 +386,7 @@ def create_app(
         set_service("web")
         configure_logging(settings.log_level, envelope=settings.event_envelope)
         warn_loose_secret_files(loose_secret_files(environment()))
-        app.state.engine = create_engine(settings.database_url)
+        app.state.engine = engine_for(settings)
         app.state.http = http  # ADR 0082: the Service App check runs the probes from here
         # ADR 0034: committed audit events also go to stdout for the log platform.
         uow = SqlUnitOfWork(
@@ -402,6 +406,7 @@ def create_app(
             set_rate_limits(RateLimits.from_settings(current))
             set_log_level(current.log_level)
             set_slow_query_ms(current.sql_slow_ms)
+            set_database_limits(current)
             configure_clock(current.time_format)
             # ADR 0042 step 6: the release repository and its token can change in the portal.
             app.state.update_service = update_service(current, uow, clock, http, lookup=False)
@@ -432,6 +437,7 @@ def create_app(
                 request_log,
                 probe_timeout=lambda: timedelta(seconds=live().integration_probe_timeout_seconds),
                 uses_page=uses_page,
+                session_days=lambda: live().contact_center_check_session_days,
             )
             app.state.integrations = wired
             app.state.call_service = CallService(
@@ -566,7 +572,6 @@ def create_app(
         app.state.wallboard_link_service = WallboardLinkService(
             uow,
             app.state.admin_service,
-            SystemLog(uow, clock),
             clock,
             lambda organisation: (
                 per_organisation(organisation).reporting_wallboard_display_links_enabled
@@ -575,6 +580,7 @@ def create_app(
                 per_organisation(organisation).reporting_wallboard_link_networks
             ),
             lambda: live().reporting_wallboard_link_max_days,
+            SystemLog(uow, clock),
         )
         app.state.digest_admin = DigestAdmin(
             uow,
@@ -792,6 +798,9 @@ def create_app(
             uow, clock, app.state.admin_service
         )
         app.state.branding_service = BrandingService(uow, clock, app.state.admin_service)
+        app.state.instruction_service = InstructionService(
+            uow, clock, app.state.admin_service, lambda: live().max_instruction_video_bytes
+        )
         app.state.contact_service = ContactService(uow, clock, app.state.admin_service)
         app.state.readiness_service = ReadinessService(uow, clock, app.state.admin_service)
         app.state.overview_layout_service = OverviewLayoutService(
@@ -894,6 +903,14 @@ def create_app(
             app.state.webex_connections,
             app.state.bot_tokens,
         )
+        # ADR 0131 O2: the organisation admin's read-only page of the connections it set up.
+        app.state.integrations_summary_service = IntegrationsSummaryService(
+            uow,
+            app.state.admin_service,
+            app.state.webex_connections,
+            app.state.contact_center_connections,
+            app.state.bot_tokens,
+        )
         # ADR 0132 step 1: what the organisation's contact center needs and holds, read only.
         app.state.contact_center_provisioning_service = ContactCenterProvisioningService(
             uow,
@@ -953,6 +970,15 @@ def create_app(
             },
             on_change=text_overrides.invalidate,
         )
+        # ADR 0004 §7: the platform's own texts; the shipped catalogues are the source and the
+        # rule for every text (the placeholders of the Dutch one).
+        app.state.global_text_service = GlobalTextService(
+            uow,
+            clock,
+            app.state.admin_service,
+            load_catalogues(),
+            on_change=text_overrides.invalidate,
+        )
         app.state.messaging_service = MessagingService(
             uow,
             clock,
@@ -992,6 +1018,14 @@ def create_app(
         app.state.api_access = ApiAccessService(
             uow, clock, app.state.admin_service, available=settings.agent_api_enabled
         )
+        # ADR 0139 point 6: reads the call and check services through functions, for they are
+        # rebuilt with the integrations.
+        app.state.chain_readiness_service = ChainReadinessService(
+            uow,
+            clock,
+            lambda: app.state.call_service,
+            lambda: app.state.integration_check_service,
+        )
         app.state.usage_api_service = UsageApiService(
             uow,
             app.state.api_access,
@@ -1027,6 +1061,7 @@ def create_app(
                 "client_pseudonyms",
                 "configuration_documents",  # ADR 0099: the document service, same as the portal
                 "usage_api_service",  # ADR 0117 point 13: the hourly figures, scoped to the client
+                "chain_readiness_service",  # ADR 0139 point 6
                 "change_request_service",  # ADR 0023 step 2
             ):
                 setattr(agent_api.state, name, getattr(app.state, name))

@@ -69,6 +69,7 @@ DONE_MESSAGES: dict[str, str] = {
     "completed": "admin.done.work_completed",
     "checked_in": "admin.done.checked_in",
     "saved": "admin.done.saved",
+    "zone_changed": "admin.done.zone_changed",
     # ADR 0096: the admin's own overview layout.
     "widget_added": "admin.done.widget_added",
     "widget_moved": "admin.done.widget_moved",
@@ -86,6 +87,7 @@ DONE_MESSAGES: dict[str, str] = {
     "staff_enabled": "admin.done.staff_enabled",
     "staff_disabled": "admin.done.staff_disabled",
     "staff_reset_sent": "admin.done.staff_reset_sent",
+    "staff_email_changed": "admin.done.staff_email_changed",
     "staff_unchanged": "admin.done.unchanged",
     "idp_created": "admin.done.idp_created",
     "idp_enabled": "admin.done.idp_enabled",
@@ -118,6 +120,8 @@ DONE_MESSAGES: dict[str, str] = {
     "logo_removed": "admin.done.logo_removed",
     "font_saved": "admin.done.font_saved",
     "font_removed": "admin.done.font_removed",
+    "instruction_saved": "admin.done.instruction_saved",
+    "instruction_removed": "admin.done.instruction_removed",
     "theme_saved": "admin.done.theme_saved",
     "image_saved": "admin.done.image_saved",
     "image_removed": "admin.done.image_removed",
@@ -182,6 +186,7 @@ DONE_MESSAGES: dict[str, str] = {
     "restore_requested": "admin.done.restore_requested",
     "request_cancelled": "admin.done.request_cancelled",
     "texts_saved": "admin.done.texts_saved",
+    "texts_imported": "admin.done.texts_imported",
     "test_sent": "admin.done.test_sent",
     "sessions_ended_others": "admin.done.sessions_ended_others",
     "sessions_ended_person": "admin.done.sessions_ended_person",
@@ -218,6 +223,8 @@ FIELD_MESSAGES: dict[str, str] = {
     "domain": "admin.form.error.idp_domain_invalid",
     # ADR 0106 point 6: the user name typed on the staff invitation.
     "user_name": "admin.form.error.staff_user_name_invalid",
+    # ADR 0095: the address typed on the staff invitation and when changing a person's address.
+    "email": "admin.staff.invite.error.email",
     # ADR 0084 point 5: the name typed back on a confirmation page.
     "confirmation": "admin.form.error.confirmation_mismatch",
     "name": "admin.form.error.name",

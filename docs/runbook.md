@@ -264,8 +264,35 @@ trusts and which timeouts it applies. The portal can only stop trusting an entry
 - *No readable report*: the proxy image predates step 2a or the volume `proxy-status` is
   missing (`docker compose up -d proxy web` creates it). Until then the networks cannot be
   changed in the portal.
-- To take a part out of the portal's hands, set `PROXY_PORTAL_LOCKED=networks`, `timeouts` or
-  `all` in `proxy.env` and restart the proxy; the portal then shows it read-only.
+- To take a part out of the portal's hands, set `PROXY_PORTAL_LOCKED=networks`, `timeouts`,
+  `waf` or `all` in `proxy.env` and restart the proxy; the portal then shows it read-only.
+
+### The WAF (ADR 0129 step 4)
+
+The proxy inspects every request with OWASP Coraza and the Core Rule Set (paranoia level 1).
+Webhooks and the configuration package are not inspected; portal text fields (admin POST
+arguments) and login passwords are not read. `PROXY_MIN_WAF_MODE` in `proxy.env` is the least
+mode (`off`, `detect`, `block`; default `detect`); the portal's `proxy_waf_mode` can raise it to
+`block`.
+
+- *A rule refuses ordinary use (false positive)*: take the rule id from the security log
+  (`proxy.waf.finding`, field `rule_id`) and the page's path class. Until an exclusion is
+  released, set `PROXY_MIN_WAF_MODE=detect` and `PROXY_PORTAL_LOCKED=waf` in `proxy.env` and
+  restart the proxy: findings are still logged, nothing is refused.
+- *Kill switch*: `PROXY_MIN_WAF_MODE=off` with `PROXY_PORTAL_LOCKED=waf`, then restart the proxy.
+  The portal cannot switch the WAF off and cannot override the lock.
+- *`waf.burst` in the audit log*: one caller pseudonym had `waf_burst_findings` findings within
+  `waf_burst_minutes`. To tie it to an address from the edge's own logs, run
+  `docker compose exec web python -m app.cli client-pseudonym ADDRESS` and compare. Block the
+  address at the edge or raise the mode to `block`.
+- Reading findings: one request gives several. Each matching rule is a finding with action
+  `warned`, also in block mode; the anomaly evaluation (rule 949110) adds them up and, in block
+  mode, is the one with action `blocked`, its phase and score. So `waf_burst_findings` counts
+  findings, not requests: the default 30 is about five attack requests.
+- A finding never carries the path, query, headers or body: the proxy's own log encoder
+  (`deploy/proxy/waflog`) keeps the rule, action, severity, attack class, phase, score, the part
+  of the request and the path class. The visitor's address is in the proxy's own log only,
+  and the worker passes it on as a pseudonym.
 
 *Advanced settings* → *System status* → **Address and proxy** shows what the installation
 believes about its own address: the shape (bundled proxy, own reverse proxy, no proxy), the
@@ -346,6 +373,56 @@ own, IPv4 comes first), but an egress firewall on the host must cover IPv6 as we
 (`docs/assurance/hosting.md`, V13.2.5). CI asserts a visitor's IPv6 address on the wire to web
 (`scripts/check-proxy.sh`, `ipv6_client_check`). With a reverse proxy of your own, the same holds
 for its network: it must see and pass on the visitor's address for IPv4 and IPv6 alike.
+
+### Webhooks behind your own proxy or ingress (ADR 0124 point 11)
+
+The platforms call `/webhooks/*` from the internet, without a login. The bundled proxy gives that
+path a rule of its own (`docs/install.md`, *Webhooks*); a proxy, WAF or ingress of your own has to
+keep the same contract. Each point is something the bundled proxy does and `make proxy-check`
+asserts.
+
+1. **Let through `POST /webhooks/*` and nothing else, from outside, when the portal is internal.**
+   Give the webhooks a name of their own (`WEBHOOK_BASE_URL`) and publish only that name; the
+   portal's name answers `/webhooks/*` with 404. Two names behind one listener must not be asked
+   for over each other's handshake (a request's `Host` must be the name its TLS handshake asked
+   for; Caddy's `strict_sni_host`, nginx `ssl_reject_handshake` for names it does not serve,
+   Traefik's host rule per router).
+2. **Hand on the caller's address from a trusted hop.** The application takes the address the
+   server derived from `FORWARDED_ALLOW_IPS` and nothing a caller wrote. Name the hops in front
+   as single addresses, send `X-Forwarded-For` with the caller appended or replaced (never a
+   caller's own value passed through), or speak the PROXY protocol at a layer-4 balancer and end
+   it at the proxy: the application never reads it. Without this a list of networks on a webhook
+   address cannot be evaluated, and every call to such an address is refused (`source_unknown`).
+3. **The size limit: 64 KiB**, on the path, before the body is read in full, and a deadline for
+   reading the body (the application has none of its own).
+4. **No bodies in an access log.** A delivery's body and path are not for a log; log the status
+   and the timing.
+5. **An allow-list at the edge where the edge can do it.** The contact center publishes the
+   addresses its deliveries come from (the tenant's region); the video platform publishes none.
+   The application's own lists per connection are defence in depth, never the only protection.
+6. **Check it with the signed test delivery.** `python -m app.cli webhooks-health`, or *Test
+   delivery* on *Koppelingen*, sends signed test events through `WEBHOOK_BASE_URL` and shows, for
+   each, the address the application saw the call come from. Read it before you rely on a list:
+   it must be the address the chain is meant to keep (this server's own outbound address when the
+   test goes out and in again, a hop of yours when the chain does not hand the caller on). It also
+   asks the portal's name for `/webhooks/webex` with a wrong signature: anything but a 404 there
+   is the portal's name still serving webhooks. A portal name that cannot be reached from this
+   server counts as refusing (an internal name is meant to be), so a typo in `PUBLIC_BASE_URL`
+   hides this check: confirm the name once from outside. The address is the one the application
+   derived, never a forwarded header, and it is shown to anyone who may run the test.
+
+Three set-ups cannot use a list of networks in the application, and the list is refused rather
+than passed:
+
+- **A proxy trusted by a network, not an address** (an ingress whose pods change): any pod in the
+  range could hand the application an address. Pin the ingress as single addresses (the chart's
+  `ingressAddresses`, `docs/kubernetes.md`), or keep the list at the edge.
+- **A content delivery network in front of the proxy.** The caller the proxy sees is the
+  network's address, and listing it would admit every customer of the network. No list belongs
+  there; the signature is the protection, and the network's own rules the rest.
+- **A supplier that calls a public name from a private address** (split DNS). The caller is
+  private while the public address is public, so the application refuses the call as
+  `source_unknown`. Give the supplier the public name, or keep the list at the edge.
 
 ### TLS from a proxy on another machine to web (ADR 0091 point 3)
 
@@ -1005,7 +1082,7 @@ switch *staff_auto_suspend_enabled* off per organisation in the portal before up
 suspended person is reinstated on the staff page (*Staff*), by an administrator whose scope covers them, and gets a
 fresh period from that moment.
 
-## Creating an organisation's contact-center setup (ADR 0132 steps 2 and 3)
+## Creating and removing an organisation's contact-center setup (ADR 0132 steps 2 to 4)
 
 The page *Inrichting* under an organisation's contact-center card compares what its groups need
 with what its tenant holds. Its button *Apply* creates what is missing, through the
@@ -1028,6 +1105,15 @@ the new group ends in the flow's default branch, which ends the flow: it reaches
 another group's either, and shows as not taken. A flow that was imported but whose publish was
 refused is recorded as made and shows as *present*, so the next *Apply* makes its entry point:
 publish it in Flow Designer before the first task.
+
+Since step 4 the card *Verwijderen* on the same page deletes what OpenPlanner recorded, under the
+same switch, after the administrator types the prefix: the last made first, each object found by
+its platform id and deleted only while its name still carries the prefix. Each flow is exported
+first and offered in the answer as a download; OpenPlanner keeps no copy, so the administrator
+saves it at once. A flow that cannot be exported is not deleted. When the platform refuses a
+delete (an object another one still uses), *Remove* stops and the rest stays recorded: remove what
+uses it in Control Hub, or point it elsewhere, and run *Remove* again. Users and their assignments
+are never touched. Once nothing is recorded, the prefix on the card can be chosen again.
 
 ## Identity providers of organisations (ADR 0083)
 
@@ -1161,13 +1247,15 @@ gone when the command ends. Every `kcadm.sh` step against `idp` in this runbook 
 Realm `openplanner` keeps its public address and issuer; the staff directory and the login are
 unaffected. Every step below that names the console uses this one.
 
-**Mail from Keycloak.** Invitations and password resets of the Staff screen are sent by
-Keycloak itself, not by OpenPlanner. The rendered realm has no mail server yet; set one in the
+**Mail from Keycloak.** Invitations, password resets and the confirmation of a changed e-mail
+address of the Staff screen are sent by Keycloak itself, not by OpenPlanner. The installer sets
+the realm's mail server from `SMTP_HOST` and the other `SMTP_*` values of `.env` after every start
+(`idp_mail`, ADR 0106 step 5); by hand, set one in the
 admin console (realm `openplanner` → *Realm settings* → *Email*) or through the helper, with the
 body on stdin so a password in it never reaches a process list or the shell history:
 `kcadm-as-admin.sh update realms/openplanner -f - < smtp.json`, where `smtp.json` holds
 `{"smtpServer":{"host":"…","port":"…","from":"…"}}` (and `"auth":"true"`, `"user"`, `"password"`
-for a server with a login; delete the file afterwards). The installer does the same. On a lab with the `dev`
+for a server with a login; delete the file afterwards). On a lab with the `dev`
 profile, Mailpit (`mailpit:1025`, no authentication) catches them. Without it an invitation
 creates the person but reports that the mail failed.
 
@@ -1201,7 +1289,8 @@ asks for a new password before it returns to the portal (the required action
 realm was rendered with.
 
 **Staff.** Staff of organisations without a provider of their own are managed in the portal,
-Manage › Staff: invite, add or remove a role, disable, send a password reset (ADR 0095). The
+Manage › Staff: invite, add or remove a role, disable, send a password reset, change the e-mail
+address (ADR 0095). The
 actions appear only when `web` has the three `KEYCLOAK_*` values above; restart `web` and
 `worker` after a render (`docker compose --profile idp up -d web worker`). A realm imported
 before ADR 0095 (such as an older lab realm) has no `openplanner-directory` client; add it with
@@ -1221,6 +1310,19 @@ docker compose --env-file .env.update exec -T idp sh /opt/openplanner/kcadm-as-a
 
 Read the generated secret in the admin console (*Clients* → `openplanner-directory` →
 *Credentials*), never in a shell history.
+
+**Forgot password (ADR 0100 point 7).** The login's *Forgot password* runs the realm's flow
+`openplanner reset`: the mailed link, then the authenticator app or security key the person
+already has, then a new password. The link alone resets nothing, and no new second factor can be added on
+the way. Someone without a second factor (an invitation not yet finished) cannot reset by mail;
+reset that password in the admin console as below, for `super` and staff alike. A realm imported
+before this flow gets it from the installer after the start (`idp_reset_flow`); the installer
+says so, or warns that *Forgot password still uses Keycloak's own flow*: run it again. A realm
+whose operator bound a reset flow of their own keeps it, with a warning to check it. Check it in
+the admin console: realm `openplanner` → *Authentication* → the flow bound as *Reset credentials
+flow* is `openplanner reset`. Someone who lost the second factor too goes to whoever opens the
+admin console, who deletes the OTP under *Users* → the person → *Credentials*, so the next login
+asks for a new one.
 
 **Resetting the password of `super`.** Open the admin console on the host (*Opening the admin
 console*, above), log in as `admin` with
@@ -2014,6 +2116,33 @@ runs what sections 6–8 check, but for that one group:
   `wxcc.probe.ended_here` (warning): no branch, OpenPlanner ended the probe itself;
   `wxcc.probe.left` (warning): it could not (no `cjp:user`), end it in Agent Desktop. The
   probe's requests are request events at the group's level, like the probe meeting's.
+- **A conversation task** (ADR 0123 step 7d): for a service whose task is a conversation (and
+  while the call page is on) the work item's chain and its probe are replaced by the
+  conversation's chain, which walks the same head (channel, asset, entry point, flow export)
+  for custom messaging; no probe task is sent, because it would reach a staff member. Each code
+  is `wxcc.conversation.<link>.<state>`; a link that cannot be read is a warning, never an OK:
+
+  | Code | Level | What to do |
+  |---|---|---|
+  | `feature.unknown` | warning, always | the API has no read of the messaging feature and the check never writes: look in Control Hub (Contact Center > Digital settings shows the custom channels); if they are not there, ask the supplier to switch the feature (`wxcc_digital_byoc`) on |
+  | `channel.ok` / `channel.missing` / `channel.wrong_type` | ok / error / error | the service's channel must be a custom messaging channel, not the work item's |
+  | `asset.ok` / `asset.missing` / `asset.wrong_channel` | ok / error / error | an asset with the business address on that channel |
+  | `entry.ok` / `entry.missing` / `entry.no_flow` / `entry.inactive` | ok / error | an active custom messaging entry point on the asset, with a flow |
+  | `address.ok` / `address.other` / `address.unknown` / `address.no_connection` | ok / error / warning / error | the asset's webhook address must be `{WEBHOOK_BASE_URL}/webhooks/contact-center/webex_cc/{org}/messages` (section *Chat messages of a conversation task*); it exists only on the organisation's own connection |
+  | `flow.not_exported` / `flow.messages_first` / `flow.unknown` | error / error / warning | the published flow queues at once: no greeting or wait for a first message before the queue |
+  | `queues.ok` / `queues.none` / `queues.wrong_type` | ok / error / error | the queue the flow reaches before any message step is a custom messaging queue |
+  | `team.ok` / `team.missing` / `team.unknown` | ok / error / warning | the queue's distribution group names a team |
+  | `staff.ok` / `staff.none` / `staff.no_capacity` / `staff.unknown` | ok / error / error / warning | a member of that team whose multimedia profile (own, else the team's) allows custom messaging |
+  | `sessions.ok` / `sessions.none` / `sessions.unknown` | ok / warning / warning | a session of the team in the last `CONTACT_CENTER_CHECK_SESSION_DAYS` (platform setting, default 7, 1-30) logged in to custom messaging, read through the Search API |
+
+  The rest of the chain is in the webhooks part of the same check, for such a service only:
+  `webhooks.wxcc_no_messages` (warning) names the message events (`task-message:appended`,
+  `task-message:append-failed`) the current subscription lacks. *Register webhooks* registers
+  the four task events only, so add the two message events to the subscription through the API
+  until it does. `webhooks.no_message_secret` (error) means the organisation's message address
+  has no secret yet; make one on the card. With a secret the message address gets the signed
+  and wrongly signed test of the other addresses (`webhooks.delivery_ok` /
+  `webhooks.delivery_failed` naming `/webhooks/contact-center/webex_cc/{org}/messages`).
 - **Webhooks:** `WEBHOOK_BASE_URL` is https; this host's webhooks and the WxCC subscription
   exist on the current address; a signed self-test event arrives.
 - **Worker:** alive, version, claims the meeting jobs (group with a host) and the work item
@@ -2371,6 +2500,9 @@ The job `release PR` then:
 2. sets `version = "X.Y.Z"` in `pyproject.toml` and `uv.lock`, `softwareVersion` and
    `releaseDate` in `publiccode.yml` (ADR 0054), renames `## Unreleased` in
    `CHANGELOG.md` to `## X.Y.Z (date)` with a fresh empty `## Unreleased` above it;
+   gathers the release notes of `docs/release-notes/unreleased/` into
+   `docs/release-notes/X.Y.Z.toml` and writes their English text into that changelog
+   section (ADR 0144; nobody writes the changelog by hand);
 3. pushes `release/vX.Y.Z`, opens the PR `chore(release): vX.Y.Z` with the PR template filled
    in (the dispatcher's login is in it: that is the recorded instruction) and enables
    auto-merge.
@@ -2395,10 +2527,16 @@ nothing reads a verdict there.
 *Run workflow* on `main` with `step = tag` and `version = X.Y.Z`. The job:
 
 1. finds the merged `chore(release): vX.Y.Z (#NN)` on `main`, checks that `pyproject.toml` at
-   that commit says `X.Y.Z` and that the tag does not exist yet;
+   that commit says `X.Y.Z`, that no release note is left in `docs/release-notes/unreleased/`
+   there and that the tag does not exist yet;
 2. sets the annotated tag `vX.Y.Z` on that commit with the message
    `vX.Y.Z: tagged on the instruction of <your login> on <date>` and pushes it; `main.yml`
    takes over.
+
+If the job says that release notes are still waiting, a change with a note merged while the
+release PR was open (ADR 0144). Run step 2 again for the same version: the new release PR adds
+those notes to `docs/release-notes/X.Y.Z.toml` and to the release's changelog section. Merge
+it, then run this step again; the tag goes on the newest release commit.
 
 Before a minor or major release (`vX.Y.0`), the site goes live with the tag (ADR 0113), so read
 the README's opening and *What it does today* against `site/content/{nl,en}.json` (hero,

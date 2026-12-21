@@ -18,6 +18,7 @@ from app.domain.guest_access import GUEST_PROBE
 from app.domain.integration_check import SERVICE_APP_REPORT
 from app.domain.scheduling import JoinClient
 from tests.support.admin_site import OUTSIDER, SAME_ORIGIN, SUPER, Site
+from tests.support.call_choices import select_options
 from tests.support.call_page import set_group
 from tests.support.domain import NOW
 from tests.support.group_settings import SETTINGS_FORM
@@ -52,8 +53,7 @@ async def _stored(site: Site) -> TaskKind | None:
 
 
 def _options(page: str) -> list[str]:
-    select = page.split(f'name="{FIELD}"', 1)[1].split("</select>", 1)[0]
-    return [part.split('"', 1)[0] for part in select.split('<option value="')[1:]]
+    return select_options(page, FIELD)
 
 
 async def test_the_form_offers_only_the_form_to_a_service_that_does_not_use_the_page(

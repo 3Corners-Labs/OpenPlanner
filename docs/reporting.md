@@ -108,10 +108,11 @@ One row per metric a fact kind feeds. The count of a cell is always the number o
 | `call.created` | Q6 | count | `dispatch_kind`, reason_code = `created` | Only a direct call counts for the waiting and the load (metrics Q6 and Q9) |
 | `call.created` | Q9 | The direct calls waiting or connected right after a call was created (metric Q9) | none | A direct call's creation that says how many calls were open (metric Q9) |
 | `call.connected` | Q2 | seconds in buckets | `booking_kind`, `dispatch_kind` | The fact has its seconds: a call whose start or end was never seen has none |
-| `call.host_joined` | Q3 | signed seconds in buckets | `dispatch_kind` | Only a scheduled call has a start to be punctual or late against (metric Q3) |
+| `call.host_joined` | Q3 | signed seconds in buckets | `dispatch_kind` | A scheduled call with its seconds (metrics Q3 and S2) |
 | `call.guest_waited` | Q4 | seconds in buckets | `dispatch_kind` | The fact has its seconds: a call whose start or end was never seen has none |
 | `call.ended` | Q5 | seconds in buckets | `booking_kind`, `dispatch_kind` | The fact has its seconds: a call whose start or end was never seen has none |
 | `call.ended` | U11 | The most people seen in a finished call (metric U11) | `booking_kind` |  |
+| `call.ended` | S2 | The seconds of the fact: agent-seconds on a closed slot, call seconds on a call (S2) | reason_code = `handled` | A scheduled call with its seconds (metrics Q3 and S2) |
 | `call.waiting_left` | Q6 | seconds in buckets | `dispatch_kind`, `reason_code` | A direct call that was left, with the wait at that moment (metric Q6) |
 | `call.not_picked_up` | Q6 | count | `booking_kind`, `dispatch_kind`, reason_code = `not_picked_up` |  |
 | `call.failed` | Q8 | count | `reason_code` |  |
@@ -121,6 +122,7 @@ One row per metric a fact kind feeds. The count of a cell is always the number o
 | `slot.closed` | C1 | The capacity snapshot of a closed slot (metric C1) | reason_code = `capacity` |  |
 | `slot.closed` | C2 | count | reason_code = Return how full a closed slot was: empty, under half, under full or full (metric C2). |  |
 | `slot.closed` | C3 | The places of a closed slot nobody booked (metric C3) | none |  |
+| `slot.closed` | S2 | The seconds of the fact: agent-seconds on a closed slot, call seconds on a call (S2) | reason_code = `staffed` | The fact has its seconds: a call whose start or end was never seen has none |
 | `slot.shortfall` | C5 | count | `reason_code` |  |
 | `message.sent` | M1 | count | `channel_kind`, reason_code = a state word |  |
 | `message.failed` | M1 | count | `channel_kind`, reason_code = a state word |  |

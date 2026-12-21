@@ -196,10 +196,26 @@ async def group_page(
         if status == "unavailable"
         else []
     )
+    offered = await service.flows_offered(slug, IntakeMode.APPOINTMENT)
     context = {
         "picker": view,
         "errors": errors,
         "direct_call": await service.direct_call_availability(slug),
+        # ADR 0121 step 5c: with two or more flows on offer the participant may choose; the
+        # default stays selected until they do, and the calendar below is that flow's.
+        "flows": (
+            [
+                {
+                    "value": f.code,
+                    "label": f.label(locale.code),
+                    "minutes": f.duration_minutes,
+                    "selected": f.code == chosen_flow or (chosen_flow is None and f.default),
+                }
+                for f in offered
+            ]
+            if len(offered) > 1
+            else []
+        ),
         "closure": banner,
         "closure_page": f"/g/{group.slug}/closure",
         # ADR 0081 point 4: the subject first, so the calendar shows only the blocks that

@@ -15,6 +15,7 @@ Checked on 2026-10-23 against PyPI release history and GitHub activity (tzdata: 
 | uvicorn | ASGI server | BSD-3 | active | |
 | sqlalchemy | ORM, SQL | MIT | very active | Stack |
 | aiosqlite | Async SQLite driver | MIT | active (release 2025-12) | |
+| asyncpg | Async PostgreSQL driver, for the external database (ADR 0143) | Apache-2.0 | active (release 0.32.0) | The driver SQLAlchemy's asyncio PostgreSQL dialect uses; step 2. Reviewed 2026-12-20. |
 | alembic | Migrations | MIT | very active | Stack |
 | pydantic, pydantic-settings | Validation, settings | MIT | very active | Stack |
 | structlog | JSON logging | MIT / Apache-2.0 | active | Stack |
@@ -79,6 +80,15 @@ Developers Italia) and is never part of the project or the image.
 @playwright/test, @axe-core/playwright (MPL-2.0, required by CLAUDE.md), lighthouse,
 chrome-launcher: all active (ADR 0006).
 
+| Package | Purpose | License | Maintenance | Note |
+|---|---|---|---|---|
+| allure-playwright 3.16.0 | Playwright reporter that writes Allure results for the release scenarios (`e2e/release/`, ADR 0147): labels, steps and the scenarios' own masked attachments | Apache-2.0 (checked in the package and its `allure-js-commons` 3.16.0, 2026-12-20) | very active (`allure-framework/allure-js`, Qameta Software; releases every few weeks, 3.16.0 checked 2026-12-20) | The de facto standard report format for test runs. Runs with `npm run release` only, never in CI's gates or the image. `detail: false`: Playwright's own steps, which name addresses, stay out |
+| allure 3.34.1 | Allure Report 3: builds the report site with history from those results (`npm run release:report`) | Apache-2.0 (checked 2026-12-20; its `@allurereport/*` packages likewise) | very active (`allure-framework/allure3`, Qameta Software; releases weekly, 3.34.1 checked 2026-12-20) | Node only, no Java. Its pages load Google Tag Manager unasked: `release/scrub.mjs --trackers` takes the tag out and fails when one is left. Its update check is off under npm (`NO_UPDATE_NOTIFIER` in the Job) |
+
+The two add transitive packages under MIT, ISC, BSD-2-Clause, BSD-3-Clause, BlueOak-1.0.0,
+PSF-2.0 and `(MPL-2.0 OR Apache-2.0)` to `e2e/package-lock.json`, all on the allowed list or an
+allowed choice; `npm audit` covers them with the rest of `e2e/`.
+
 `e2e/package.json` overrides `glob` (14.0.3) and `minimatch` (11.0.3) since 2026-10-31. `npm audit`
 (CI job *lockfile, audit, licenses*) began to fail on two moderate advisories,
 GHSA-3g3m-2fjr-6pw4 (glob) and GHSA-g3hv-75wg-m249 (minimatch), reached through
@@ -110,6 +120,7 @@ The widget itself has no runtime dependencies: vanilla JavaScript, no framework.
 | registry.k8s.io/kubectl (official image) | The cluster updater's `kubectl` (ADR 0114 point 12), mounted read-only as an image volume; the binary only, nothing of it runs in the application | Apache-2.0 | very active (Kubernetes SIG Release, a patch release every month) | Pinned by tag and digest in `deploy/helm/openplanner/values.yaml` (`updater.kubectl`), kept at the cluster's minor; Renovate's helm-values manager tracks it. Checked 2026-12-18 |
 | ghcr.io/sigstore/cosign/cosign (official image) | The cluster updater's signature check (ADR 0006, ADR 0114 point 12), mounted read-only as an image volume | Apache-2.0 | very active (OpenSSF) | Same as the host package below, here as the project's own image; pinned by tag and digest (`updater.cosign`), tracked by Renovate's helm-values manager. Checked 2026-12-18 |
 | caddy, caddy builder (official images) | TLS proxy with automatic ACME certificates and renewal (`--profile tls`) | Apache-2.0 | very active (release every few months, Go stdlib TLS) | ADR 0030; checked 2026-10-26. Own image in `deploy/proxy/` (Caddy rebuilt with current Go, see the Dockerfile), built, scanned, signed and attested in CI as `ghcr.io/<owner>/<repo>-proxy` (ADR 0064 step 2); hosts pull it, never build it |
+| coraza-caddy, Coraza, coraza-coreruleset (OWASP Core Rule Set) | The proxy's WAF (ADR 0129 step 4): the Caddy module, the engine and the rules, compiled into the proxy image by xcaddy; pinned in `deploy/proxy/waflog/go.mod` (Renovate `gomod`) | Apache-2.0 | very active (OWASP projects; CRS releases monthly, Coraza several a year) | checked 2026-12-20. Transitive: libinjection-go (BSD-3-Clause), mergefs (Apache-2.0), aho-corasick, gjson, match, pretty (MIT), ocsf-schema-golang (Apache-2.0), binaryregexp (BSD-3-Clause); through coraza-caddy also go-json, jsonschema, go-i18n (MIT), go-urlpattern, messageformat, makeplural (BSD), whatwg-url and mage (Apache-2.0). Only in the proxy image, never in `web` or `worker`; the own module `deploy/proxy/waflog` (the log encoder) is EUPL-1.2 like the rest of the repository |
 
 ## Host packages (installed by `scripts/install.sh`)
 
@@ -129,9 +140,10 @@ engine (`docs/install.md`). Checked 2026-10-29.
 
 | Image | Purpose | License |
 |---|---|---|
-| axllent/mailpit | Catch outgoing mail | MIT |
+| axllent/mailpit | Catch outgoing mail; on the test cluster also the mailbox of the release scenarios (`manifests/mailpit.yaml`, ADR 0147), the same version, pinned by digest | MIT |
 | quay.io/keycloak/keycloak | OIDC provider standing in for PingFederate | Apache-2.0 |
 | ghcr.io/openbao/openbao | A secret store of our own for tests: KV version 2 and the Transit engine (ADR 0134 step 2b, ADR 0133 step 2b) | MPL-2.0 |
+| mcr.microsoft.com/playwright | The release scenarios' Job on the test cluster (ADR 0147): Playwright's browsers in the version of `e2e/package.json`, pinned by digest, moved by Renovate with `@playwright/test` | Apache-2.0 |
 
 **OpenBao** (`ghcr.io/openbao/openbao`, MPL-2.0) is the open-source fork of HashiCorp Vault (from its
 last MPL-licensed release), developed under the Linux Foundation (OpenSSF). It is here because the

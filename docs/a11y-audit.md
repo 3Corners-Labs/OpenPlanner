@@ -38,6 +38,19 @@ once on a booking without a chat (the page must be as before: no side bar, no ch
 | 22 | A closed chat for each reason (appointment over, the staff closed it, did not go ahead, participant left) | Each has its own sentence, read once |
 | 23 | The date of a message that is not from today | The `time` element reads the date and the time in the page's language |
 
+## The islands of the admin portal (ADR 0118 point 9, steps 3 and 4)
+
+Run the pass on the usage charts (`<op-report-chart>`), the live wallboard, the own queue, the
+agenda day and the overview, with the script on.
+
+| # | Check | Expected |
+|---|---|---|
+| 24 | Tab to a chart, arrow keys through the categories | The tip is read as the table row; focus never leaves the chart |
+| 25 | A series toggle | Read as a toggle button with its pressed state; the scale stays |
+| 26 | A live region changes (a new waiting participant) | The one status sentence is read once, politely, and not again at the next unchanged poll |
+| 27 | The pause button of a live region | Read as a toggle button; while paused the page says so in words and nothing is asked |
+| 28 | The server is stopped for three polls | The sentence that the page may be out of date is read once and shown in words |
+
 ## Results
 
 None yet: the call page is not enabled on a production installation until this file records the

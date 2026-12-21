@@ -41,6 +41,7 @@ from enum import StrEnum
 
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
 from app.domain.booking import Booking, BookingStatus
+from app.domain.booking_video import booking_revision
 from app.domain.call_chat import (
     CLIENT_ID,
     MAX_MESSAGES_PER_BOOKING,
@@ -69,6 +70,7 @@ from app.domain.errors import DomainError, ErrorCode
 from app.domain.integration import EventOutcome, claim_event
 from app.domain.ports import Clock, IntegrationError, Transaction, UnitOfWork
 from app.domain.scheduling import Group
+from app.domain.service_flows import FlowRevision
 
 CLOSED_STATUSES = frozenset({BookingStatus.CANCELLED, BookingStatus.REFUSED})
 """Booking states whose chat takes nothing more: the appointment is not going ahead."""
@@ -178,8 +180,7 @@ class CallChatService:
             group = await tx.get_group_by_id(booking.group_id)
             if group is None or group.organisation_id != organisation_id:
                 return EventOutcome.UNKNOWN
-            task = booking.contact_center_task
-            if not has_chat(task.task_kind if task else None, self._uses_page(group)):
+            if not self.has_chat(booking, group, await booking_revision(tx, booking)):
                 return EventOutcome.IGNORED
             if booking.status in CLOSED_STATUSES or not _worth_keeping(event):
                 return EventOutcome.IGNORED
@@ -203,10 +204,14 @@ class CallChatService:
         async with self._uow.read() as tx:
             return await tx.messages_of_call(booking_id)
 
-    def has_chat(self, booking: Booking, group: Group) -> bool:
-        """Return whether ``booking`` has a chat now (a conversation task, a call-page service)."""
+    def has_chat(self, booking: Booking, group: Group, flow: FlowRevision | None) -> bool:
+        """Return whether ``booking`` has a chat now (a conversation task, the call page).
+
+        ``flow`` is the booking's flow revision (``BookingDetails.flow``), whose own client may
+        give the participant the call page where the service's does not (ADR 0123 step 12).
+        """
         task = booking.contact_center_task
-        return has_chat(task.task_kind if task else None, self._uses_page(group))
+        return has_chat(task.task_kind if task else None, self._uses_page(group, flow))
 
     async def read(self, booking: Booking, since: int, waiting: list[int]) -> ChatRead:
         """Return what is new in the booking's chat.
@@ -247,6 +252,7 @@ class CallChatService:
         text: str,
         client_id: str,
         *,
+        flow: FlowRevision | None,
         max_chars: int,
         per_minute: int,
     ) -> CallMessage | ChatRefusal:
@@ -268,6 +274,7 @@ class CallChatService:
             booking: The participant's booking, checked by the route.
             group: The booking's service.
             text: What the participant wrote.
+            flow: The booking's flow revision (``BookingDetails.flow``).
             client_id: The page's identifier of the message (random letters and digits).
             max_chars: ``embedded_call_chat_max_chars`` of the organisation.
             per_minute: ``embedded_call_chat_per_minute``.
@@ -276,7 +283,7 @@ class CallChatService:
             The stored message, or why it was not sent.
         """
         task = booking.contact_center_task
-        if booking.id is None or task is None or not self.has_chat(booking, group):
+        if booking.id is None or task is None or not self.has_chat(booking, group, flow):
             return ChatRefusal.NO_CHAT
         if not CLIENT_ID.fullmatch(client_id):
             return ChatRefusal.BAD_REQUEST

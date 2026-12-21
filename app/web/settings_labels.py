@@ -30,6 +30,7 @@ SETTING_LABELS: dict[str, str] = {
     "tls_certificate_source": "settings.field.tls_certificate_source.label",
     "integration_check_interval_hours": "settings.field.integration_check_interval_hours.label",
     "integration_probe_timeout_seconds": "settings.field.integration_probe_timeout_seconds.label",
+    "contact_center_check_session_days": "settings.field.contact_center_check_session_days.label",
     "alert_repeat_hours": "settings.field.alert_repeat_hours.label",
     "task_reconcile_interval_minutes": "settings.field.task_reconcile_interval_minutes.label",
     "task_reconcile_after_minutes": "settings.field.task_reconcile_after_minutes.label",
@@ -84,6 +85,11 @@ SETTING_LABELS: dict[str, str] = {
     "diagnostic_mode_hours": "settings.field.diagnostic_mode_hours.label",
     "trace_level_max_hours": "settings.field.trace_level_max_hours.label",
     "sql_slow_ms": "settings.field.sql_slow_ms.label",
+    "database_lock_timeout_ms": "settings.field.database_lock_timeout_ms.label",
+    "database_statement_timeout_s": "settings.field.database_statement_timeout_s.label",
+    "database_idle_in_transaction_timeout_s": (
+        "settings.field.database_idle_in_transaction_timeout_s.label"
+    ),
     "log_ship_batch_size": "settings.field.log_ship_batch_size.label",
     "log_ship_flush_seconds": "settings.field.log_ship_flush_seconds.label",
     "log_ship_timeout_seconds": "settings.field.log_ship_timeout_seconds.label",
@@ -94,6 +100,8 @@ SETTING_LABELS: dict[str, str] = {
     "audit_export_max_rows": "settings.field.audit_export_max_rows.label",
     "audit_export_max_days": "settings.field.audit_export_max_days.label",
     "max_font_unpacked_bytes": "settings.field.max_font_unpacked_bytes.label",
+    "max_instruction_video_bytes": "settings.field.max_instruction_video_bytes.label",
+    "text_import_max_mb": "settings.field.text_import_max_mb.label",
     "configuration_package_max_mb": "settings.field.configuration_package_max_mb.label",
     "configuration_apply_max_changes": "settings.field.configuration_apply_max_changes.label",
     "configuration_review_minutes": "settings.field.configuration_review_minutes.label",
@@ -119,6 +127,9 @@ SETTING_LABELS: dict[str, str] = {
     "proxy_write_timeout_seconds": "settings.field.proxy_write_timeout_seconds.label",
     "proxy_idle_timeout_seconds": "settings.field.proxy_idle_timeout_seconds.label",
     "proxy_log_lines_shown": "settings.field.proxy_log_lines_shown.label",
+    "proxy_waf_mode": "settings.field.proxy_waf_mode.label",
+    "waf_burst_findings": "settings.field.waf_burst_findings.label",
+    "waf_burst_minutes": "settings.field.waf_burst_minutes.label",
     "webhook_secret_overlap_minutes": "settings.field.webhook_secret_overlap_minutes.label",
     "rate_limit_agent_calls": "settings.field.rate_limit_agent_calls.label",
     "admin_session_hours": "settings.field.admin_session_hours.label",
@@ -168,6 +179,7 @@ SETTING_LABELS: dict[str, str] = {
     "data_migration_retry_minutes": "settings.field.data_migration_retry_minutes.label",
     "update_line": "settings.field.update_line.label",
     "update_window": "settings.field.update_window.label",
+    "release_notes_url": "settings.field.release_notes_url.label",
     "update_check_token": "settings.field.update_check_token.label",  # nosec B105 - an i18n key
     "time_format": "settings.field.time_format.label",
     "admin_timezone": "settings.field.admin_timezone.label",
@@ -276,6 +288,7 @@ CLASS_LABELS: dict[SettingClass, str] = {
 
 PROBLEM_LABELS: dict[str, str] = {
     "simulator_enabled": "admin.settings.problem.simulator_enabled",
+    "database_postgresql": "admin.settings.problem.database_postgresql",
     "tenancy_shared_unfinished": "admin.settings.problem.tenancy_shared_unfinished",
     "tenancy_hosting_country": "admin.settings.problem.tenancy_hosting_country",
     "evaluation_signup_enabled": "admin.settings.problem.evaluation_signup_enabled",

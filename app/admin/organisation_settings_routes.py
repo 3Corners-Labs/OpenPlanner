@@ -22,13 +22,12 @@ from app.admin.authz import AdminContext, RequirePermission
 from app.admin.forms import CODE_MESSAGES, done_message, raise_refusal, read_form, redirect_done
 from app.admin.pages import Locale, SameOrigin, organisation_header, organisation_redirect
 from app.admin.pages import page as _page
-from app.admin.settings_routes import SettingRow, _value, input_value, topic_sections
+from app.admin.settings_routes import SettingRow, input_value, setting_row_for, topic_sections
 from app.domain.authorization import Permission
 from app.domain.errors import DomainError
-from app.domain.settings_registry import BY_KEY, Kind, Topic
+from app.domain.settings_registry import BY_KEY, Topic
 from app.domain.settings_service import SettingsService
 from app.web.locale import RequestLocale
-from app.web.settings_labels import SETTING_LABELS, SOURCE_LABELS
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
 
@@ -149,22 +148,7 @@ async def _overview(
     by_topic: dict[Topic, list[SettingRow]] = {}
     for state in live.organisation_states(organisation.id):
         by_topic.setdefault(state.spec.topic, []).append(
-            SettingRow(
-                _(SETTING_LABELS[state.spec.key]),
-                state.spec.env,
-                _value(state, locale),
-                _(SOURCE_LABELS[state.source]),
-                False,
-                False,
-                state.portal_ignored,
-                key=state.spec.key,
-                editable=True,
-                input=input_value(state),
-                choices=state.spec.choices,
-                from_portal=state.source.value == "organisation",
-                error=errors.get(state.spec.key),
-                boolean=state.spec.kind is Kind.BOOL,
-            )
+            setting_row_for(state, locale, manage=True, error=errors.get(state.spec.key))
         )
     sections = topic_sections("organisation.settings", by_topic, locale)
     response = _page(

@@ -51,7 +51,9 @@ organisatiebeheerder, groepsbeheerder).
 | Advanced settings / geavanceerde instellingen | [Geavanceerde instellingen](nl/advanced-settings.md) | [Advanced settings](en/advanced-settings.md) |
 | Data fields and personal data / gegevensvelden en persoonsgegevens | [Gegevensvelden en persoonsgegevens](nl/data-fields.md) | [Data fields and personal data](en/data-fields.md) |
 | Organisation settings / organisatie-instellingen | [Organisatie-instellingen](nl/organisation-settings.md) | [Organisation settings](en/organisation-settings.md) |
+| Instruction video of the test call / instructievideo van het proefgesprek | [Instructievideo van het proefgesprek](nl/organisation-instruction.md) | [Instruction video of the test call](en/organisation-instruction.md) |
 | Texts for participants / teksten voor deelnemers | [Teksten voor deelnemers](nl/organisation-texts.md) | [Texts for participants](en/organisation-texts.md) |
+| Texts of the platform / teksten van het platform | [Teksten van het platform](nl/global-texts.md) | [Texts of the platform](en/global-texts.md) |
 | Configuration: an organisation as a JSON document / configuratie (ADR 0099) | [Configuratie: de organisatie als JSON-document](nl/organisation-configuration.md) | [Configuration: the organisation as a JSON document](en/organisation-configuration.md) |
 | Login: identity providers of an organisation / inloggen (ADR 0083) | [Inloggen: identity providers](nl/organisation-login.md) | [Login: identity providers](en/organisation-login.md) |
 | Log destinations / logbestemmingen (ADR 0085) | [Logbestemmingen](nl/logging.md) | [Log destinations](en/logging.md) |

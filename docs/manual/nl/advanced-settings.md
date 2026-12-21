@@ -14,7 +14,13 @@ Het scherm heeft vier tabbladen onder de titel:
 - **Proxy**: de meegeleverde HTTPS-proxy, de bron van het certificaat, de rand die de proxy
   vertrouwt en de time-outs;
 - **Instellingen**: alle platforminstellingen per onderwerp, met bovenaan *Op deze pagina*, een
-  lijst met links naar elk onderwerp, en de proef van de inlogkoppeling;
+  lijst met links naar elk onderwerp, en de proef van de inlogkoppeling. De onderwerpen volgen de
+  volgorde waarin een installatie in gebruik wordt genomen: inloggen, mail, Webex, contactcenter,
+  updates, weergave en de standaardwaarden van de organisaties, daarna bedrijfsvoering,
+  bewaartermijnen, opslag, snelheidslimieten en sessies. Bent u begonnen met het instellen van de
+  reservemailserver of de Webex Service App van de installatie en ontbreekt er nog een waarde, dan
+  noemt het blok **Nog niet ingesteld** bovenaan dat en linkt naar het onderwerp. Het is alleen
+  een overzicht en blijft weg als er niets ontbreekt;
 - **Configuratiepakket** (alleen de superuser): exporteren en importeren.
 
 Een wijziging of een foutmelding verschijnt op het tabblad van het formulier dat u gebruikte.
@@ -240,6 +246,23 @@ hoe lang een bezoeker mag doen over het versturen van de headers en de inhoud va
 hoe lang de proxy mag doen over het antwoord, en hoe lang een stille verbinding open blijft. Een
 waarde geldt alleen als die korter is dan die van de serverbeheerder.
 
+**Web application firewall (WAF).** De proxy controleert elk verzoek met OWASP Coraza en de
+OWASP Core Rule Set op paranoia-niveau 1. In de modus *detecteren* wordt een bevinding alleen
+gelogd; in de modus *blokkeren* weigert de proxy daarnaast met 403 een verzoek dat de
+drempel haalt. De pagina toont de modus die de proxy draait en het minimum van de
+serverbeheerder (`PROXY_MIN_WAF_MODE`). Onder het onderwerp *Proxy* kan de superuser detecteren
+verhogen naar blokkeren, maar de WAF nooit uitzetten: dat kan alleen de serverbeheerder.
+Webhooks en het configuratiepakket worden niet gecontroleerd (die zijn ondertekend of
+verzegeld); de tekstvelden van het portaal en de wachtwoorden bij het inloggen worden ook niet
+gelezen, zodat een notitie in het portaal geen regel raakt. Een bevinding komt in het
+beveiligingslog met de regel, de aanvalsklasse, de klasse van het pad (boekingspagina, portaal,
+inloggen, …) en de beller als pseudoniem, nooit het pad, de query of wat er is verstuurd. Heeft
+één beller `waf_burst_findings` bevindingen binnen `waf_burst_minutes`, dan krijgt het auditlog
+de beveiligingsgebeurtenis *Veel WAF-bevindingen van één beller*. Eén verzoek geeft meerdere
+bevindingen (één per regel die raakt, en de anomalie-evaluatie die ze optelt en in de modus
+blokkeren weigert), dus de grens telt bevindingen, geen verzoeken. Weigert een regel steeds
+gewoon gebruik, dan is dat een vals positief: meld het nummer van de regel.
+
 Houdt de serverbeheerder een deel in eigen hand (`PROXY_PORTAL_LOCKED`), dan staat dat er
 zonder formulier. Elke wijziging en elke weigering staat in het auditlog; voor een wijziging is
 een recente inlog nodig. Zonder de meegeleverde proxy (een eigen reverse proxy, of `--no-tls`)
@@ -247,8 +270,12 @@ gelden deze instellingen niet, en dat zegt het tabblad.
 
 ## Platforminstellingen
 
-Onder de systeemstatus staat elke instelling van het platform per onderwerp, met de huidige
-waarde en de bron:
+Onder de systeemstatus staat elke instelling van het platform per onderwerp, met de naam, de
+naam van de variabele en de huidige waarde. Onder **Technische gegevens** bij elke rij staan de
+bron en de grenzen die het portaal accepteert (bijvoorbeeld *1–30 per uur*). De gegevens zijn
+standaard dicht en werken zonder script. De vastzetting door de beheerder van de server, een
+waarde buiten de grenzen en een waarde die het portaal negeert blijven in beeld, omdat ze om een
+handeling vragen of uitleggen waarom een veld niet te wijzigen is. De bron is een van:
 
 - **Standaardwaarde**: de waarde waarmee de software wordt geleverd.
 - **Beheerportaal**: een waarde die in het portaal is ingesteld.

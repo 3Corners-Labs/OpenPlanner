@@ -1468,6 +1468,15 @@ msgstr "These times overlap an existing block on that day."
 msgid "admin.form.error.override_conflict"
 msgstr "This date already has a staffing exception that conflicts with this one."
 
+msgid "admin.done.zone_changed"
+msgstr "The time zone has been saved. The weekly blocks keep their local times, so they now take place at other moments than before."
+
+msgid "admin.hours.week_zone"
+msgstr "The times are local times in {zone}."
+
+msgid "admin.hours.gap_notice"
+msgstr "On {day} the clocks in {zone} go forward from {starts} to {ends}. These blocks of that day touch the hour that does not exist: {blocks}. A block that ends in it ends at {starts}, a block that starts in it starts at {ends}, and a block entirely in it does not take place."
+
 msgid "admin.hours.title"
 msgstr "Weekly staffing"
 
@@ -1665,6 +1674,18 @@ msgstr "Routing value for the Genesys Cloud work item"
 
 msgid "admin.field.genesys_routing_value_hint"
 msgstr "Genesys Cloud routes on it. Empty: the service's web address."
+
+msgid "admin.contact_center.webex_calling_customer_assist"
+msgstr "Webex Calling Customer Assist"
+
+msgid "admin.field.webex_calling_destination"
+msgstr "Customer Assist call queue number"
+
+msgid "admin.field.webex_calling_destination_hint"
+msgstr "The number the participant's browser calls, as enabled for click-to-call in Control Hub."
+
+msgid "admin.field.webex_calling_routing_value"
+msgstr "Routing value (not used by this platform)"
 
 msgid "admin.field.contact_center_task_kind"
 msgstr "Kind of contact-center task"
@@ -4402,6 +4423,9 @@ msgstr "The booking pages are unavailable for a few seconds during the update. C
 msgid "admin.updates.release_notes"
 msgstr "What is new (release notes)"
 
+msgid "admin.updates.release_page"
+msgstr "This version on GitHub"
+
 msgid "admin.updates.choose_lead"
 msgstr "Choose below which version to install; the newest is first. Going back to an older version is only possible with Restore the previous version."
 
@@ -4563,12 +4587,6 @@ msgstr "From → to"
 
 msgid "admin.updates.none"
 msgstr "No updates requested yet."
-
-msgid "admin.updates.action.update"
-msgstr "Update"
-
-msgid "admin.updates.action.restore"
-msgstr "Restore"
 
 msgid "admin.updates.status.requested"
 msgstr "Requested"
@@ -4770,10 +4788,10 @@ msgid "help.releases.title"
 msgstr "Release notes"
 
 msgid "help.releases.lead"
-msgstr "What changed in each version of OpenPlanner, up to the version that runs here."
+msgstr "What is new, improved and fixed per version, up to the version that runs here."
 
 msgid "help.releases.english"
-msgstr "The release notes are written in English."
+msgstr "The changelog of older versions is written in English."
 
 msgid "help.releases.versions"
 msgstr "Versions"
@@ -4788,13 +4806,37 @@ msgid "help.releases.released"
 msgstr "Released on {date}"
 
 msgid "help.releases.candidate"
-msgstr "This is a release candidate. What changed since the last release is listed here once the release is written."
+msgstr "This release candidate brought no notes of its own. What the earlier candidates brought is below."
 
 msgid "help.releases.none"
 msgstr "No notes were written for this version."
 
 msgid "help.releases.missing"
 msgstr "This installation contains no release notes."
+
+msgid "help.releases.kind.upgrade"
+msgstr "Before you update"
+
+msgid "help.releases.kind.new"
+msgstr "New"
+
+msgid "help.releases.kind.improved"
+msgstr "Improved"
+
+msgid "help.releases.kind.fixed"
+msgstr "Fixed"
+
+msgid "help.releases.kind.security"
+msgstr "Security"
+
+msgid "help.releases.kind.known"
+msgstr "Known issues"
+
+msgid "help.releases.changelog"
+msgstr "Full changelog of this version (English)"
+
+msgid "help.releases.public"
+msgstr "All versions, also newer than this installation, on the website"
 
 msgid "help.components.title"
 msgstr "Open-source components"
@@ -5032,6 +5074,15 @@ msgstr "Not found: no secret configured, or the webhook address does not reach O
 
 msgid "admin.integrations.outcome.network_refused"
 msgstr "Refused for the network: a list of allowed networks applies to this address. It holds the platform's ranges, not this server's address, so this test cannot pass there; the platform's own deliveries can."
+
+msgid "admin.integrations.outcome.portal_refuses"
+msgstr "The portal's name does not serve webhooks, as it should."
+
+msgid "admin.integrations.outcome.portal_serves"
+msgstr "The portal's name still serves /webhooks/*: the webhook host is not the only name that takes webhooks. Make the portal's name refuse them with a 404 (the proxy's rule, docs/install.md, or your own proxy's)."
+
+msgid "admin.integrations.delivery.seen"
+msgstr "The application saw the call come from {address}. A list of allowed networks must hold this address, or the address of the chain in front of it once that hands it on."
 
 msgid "admin.integrations.outcome.rate_limited"
 msgstr "Too many requests; try again in a minute."
@@ -5313,6 +5364,105 @@ msgstr "Probe work item {task} arrived (task:new); as the flow has no branch for
 
 msgid "admin.check.wxcc.probe.left"
 msgstr "Probe work item {task} could not be ended ({error}): end it in Agent Desktop, or add the scope cjp:user."
+
+msgid "admin.check.webhooks.wxcc_no_messages"
+msgstr "The event subscription lacks {events}: the participant's messages stay Sent, and a message refused after the end is not noticed. Add them to the subscription."
+
+msgid "admin.check.webhooks.no_message_secret"
+msgstr "The chat address {address} has no secret yet: make one under Chat messages on the connection's card, and set the address and the secret on the asset."
+
+msgid "admin.check.wxcc.conversation.feature.unknown"
+msgstr "Whether the contact center has the messaging feature cannot be read through its API. Check it in Control Hub: Contact Center > Digital settings must show the custom channels; if it does not, ask the supplier to switch the messaging feature on for the organisation."
+
+msgid "admin.check.wxcc.conversation.channel.ok"
+msgstr "Custom messaging channel {channel} exists."
+
+msgid "admin.check.wxcc.conversation.channel.missing"
+msgstr "There is no channel named {channel}. Existing custom messaging channels: {available}."
+
+msgid "admin.check.wxcc.conversation.channel.wrong_type"
+msgstr "Channel {channel} is not a custom messaging channel but {type}: a conversation needs a channel of its own."
+
+msgid "admin.check.wxcc.conversation.asset.ok"
+msgstr "Asset {asset} on that channel has the business address."
+
+msgid "admin.check.wxcc.conversation.asset.missing"
+msgstr "There is no messaging asset with business address {address}."
+
+msgid "admin.check.wxcc.conversation.asset.wrong_channel"
+msgstr "Asset {asset} has the business address but is not on channel {channel}."
+
+msgid "admin.check.wxcc.conversation.entry.ok"
+msgstr "Entry point {entry} is active and starts a flow."
+
+msgid "admin.check.wxcc.conversation.entry.missing"
+msgstr "Asset {asset} has no custom messaging entry point."
+
+msgid "admin.check.wxcc.conversation.entry.no_flow"
+msgstr "Entry point {entry} has no flow."
+
+msgid "admin.check.wxcc.conversation.entry.inactive"
+msgstr "Entry point {entry} is switched off."
+
+msgid "admin.check.wxcc.conversation.address.ok"
+msgstr "Asset {asset} delivers its messages to OpenPlanner's chat address."
+
+msgid "admin.check.wxcc.conversation.address.other"
+msgstr "Asset {asset} delivers its messages elsewhere: set its webhook address to {address}. While it points elsewhere, a message step of the flow fails and the conversation ends."
+
+msgid "admin.check.wxcc.conversation.address.unknown"
+msgstr "The contact center does not show where asset {asset} delivers its messages: check that its webhook address is {address}."
+
+msgid "admin.check.wxcc.conversation.address.no_connection"
+msgstr "A conversation needs the organisation's own contact-center connection: its chat address exists only there."
+
+msgid "admin.check.wxcc.conversation.queues.ok"
+msgstr "The flow queues the conversation at once, in {queues}."
+
+msgid "admin.check.wxcc.conversation.flow.not_exported"
+msgstr "The flow of entry point {entry} could not be read."
+
+msgid "admin.check.wxcc.conversation.flow.unknown"
+msgstr "The order of the steps in the flow of entry point {entry} could not be read."
+
+msgid "admin.check.wxcc.conversation.flow.messages_first"
+msgstr "The flow of entry point {entry} sends or awaits a message before the queue: remove the greeting and the wait for a first message, so the conversation reaches the queue at once."
+
+msgid "admin.check.wxcc.conversation.queues.none"
+msgstr "The flow of a conversation reaches no known queue before a message step."
+
+msgid "admin.check.wxcc.conversation.queues.wrong_type"
+msgstr "These queues are not custom messaging queues: {queues}."
+
+msgid "admin.check.wxcc.conversation.team.ok"
+msgstr "Queue {queue} is served by {teams}."
+
+msgid "admin.check.wxcc.conversation.team.missing"
+msgstr "Queue {queue} is served by no team: no staff member is offered the conversation."
+
+msgid "admin.check.wxcc.conversation.team.unknown"
+msgstr "The teams that serve {queue} could not be read."
+
+msgid "admin.check.wxcc.conversation.staff.ok"
+msgstr "{count} staff of {teams} can take a conversation in their multimedia profile."
+
+msgid "admin.check.wxcc.conversation.staff.none"
+msgstr "{teams} has no staff."
+
+msgid "admin.check.wxcc.conversation.staff.no_capacity"
+msgstr "No staff of {teams} can take a conversation: their multimedia profile allows no custom messaging."
+
+msgid "admin.check.wxcc.conversation.staff.unknown"
+msgstr "The staff of {teams} or their multimedia profiles could not be listed."
+
+msgid "admin.check.wxcc.conversation.sessions.ok"
+msgstr "{count} sessions of the last {days} days were logged in to custom messaging."
+
+msgid "admin.check.wxcc.conversation.sessions.none"
+msgstr "No session of {teams} in the last {days} days was logged in to custom messaging: staff may sign in without the channel."
+
+msgid "admin.check.wxcc.conversation.sessions.unknown"
+msgstr "The sessions of the last {days} days could not be read (search API)."
 
 msgid "admin.check.webhooks.organisation_unchecked"
 msgstr "This service uses the organisation's own connection, but its own webhook addresses could not be checked from here."
@@ -6592,6 +6742,9 @@ msgstr "D · organisation"
 msgid "admin.settings.problem.simulator_enabled"
 msgstr "the simulator is not allowed in production."
 
+msgid "admin.settings.problem.database_postgresql"
+msgstr "PostgreSQL is not allowed in production until backup and retention by the database service are built."
+
 msgid "admin.settings.problem.tenancy_shared_unfinished"
 msgstr "shared mode for several data controllers is not allowed in production until every step of its design is built."
 
@@ -6744,6 +6897,15 @@ msgstr "Log level TRACE falls back after at most (hours)"
 
 msgid "settings.field.sql_slow_ms.label"
 msgstr "Trace a database statement slower than (milliseconds)"
+
+msgid "settings.field.database_lock_timeout_ms.label"
+msgstr "A writer waits for the database lock at most (milliseconds)"
+
+msgid "settings.field.database_statement_timeout_s.label"
+msgstr "PostgreSQL ends a statement running longer than (seconds)"
+
+msgid "settings.field.database_idle_in_transaction_timeout_s.label"
+msgstr "PostgreSQL ends a transaction that does nothing for (seconds)"
 
 msgid "settings.field.log_ship_batch_size.label"
 msgstr "Lines per delivery to a log destination (at most)"
@@ -6921,6 +7083,9 @@ msgstr "Follow one minor only (X.Y)"
 
 msgid "settings.field.update_window.label"
 msgstr "Window for automatic updates"
+
+msgid "settings.field.release_notes_url.label"
+msgstr "Address of the public release notes"
 
 msgid "settings.field.time_format.label"
 msgstr "Time format"
@@ -7712,6 +7877,9 @@ msgstr "Erase an archived service after (days)"
 
 msgid "settings.field.integration_probe_timeout_seconds.label"
 msgstr "Wait for the probe work item's events (seconds)"
+
+msgid "settings.field.contact_center_check_session_days.label"
+msgstr "Staff sessions the check of a conversation looks at (days)"
 
 msgid "settings.field.job_overdue_minutes.label"
 msgstr "Job overdue after (minutes)"
@@ -9500,6 +9668,12 @@ msgstr "Wait until these bookings are over and remove MANAGEMENT_TOKEN_KEY_PREVI
 msgid "settings.field.max_font_unpacked_bytes.label"
 msgstr "Largest unpacked size of an uploaded font (bytes)"
 
+msgid "settings.field.max_instruction_video_bytes.label"
+msgstr "Largest instruction video of the test call (bytes)"
+
+msgid "settings.field.text_import_max_mb.label"
+msgstr "Largest .po file with texts (MB)"
+
 msgid "settings.field.configuration_package_max_mb.label"
 msgstr "Largest configuration document (MB)"
 
@@ -9568,6 +9742,12 @@ msgstr "A flow that has never been active cannot be archived. A booking still re
 
 msgid "admin.form.error.configuration_pool_without_code"
 msgstr "A capacity pool has no code, so it cannot be addressed in a document. Archive it and add it again in the portal, which gives it a code."
+
+msgid "admin.form.error.plan_change_same"
+msgstr "The organisation already has this plan and term."
+
+msgid "admin.form.error.plan_change_does_not_fit"
+msgstr "The organisation has more services or staff members than this plan allows. Remove some first, or choose a larger plan."
 
 msgid "admin.settings.package.passphrase"
 msgstr "Passphrase"
@@ -9669,7 +9849,7 @@ msgid "admin.staff.manage.disabled"
 msgstr "Disabled"
 
 msgid "admin.staff.manage.elsewhere"
-msgstr "This person also works outside your organisations. Roles elsewhere are left alone; only the superuser can disable them."
+msgstr "This person also works outside your organisations. Roles elsewhere are left alone; only the superuser can disable them or change their e-mail address."
 
 msgid "admin.done.staff_invited"
 msgstr "The invitation has been sent."
@@ -10441,6 +10621,30 @@ msgstr "User name"
 msgid "admin.staff.manage.user_name.hint"
 msgstr "The staff member logs in with the user name or with the e-mail address. Invitations, password resets and calendar invitations go to the e-mail address."
 
+msgid "admin.staff.email.title"
+msgstr "Change e-mail address"
+
+msgid "admin.staff.email.intro"
+msgstr "The staff member gets an e-mail at the new address with a link to confirm it. Someone who has not logged in yet gets the invitation again; someone who is disabled gets no e-mail. The user name does not change. If the e-mail did not arrive, enter the current address again: while it is not confirmed, the link is sent again."
+
+msgid "admin.staff.email.current"
+msgstr "Current e-mail address"
+
+msgid "admin.staff.email.new"
+msgstr "New e-mail address"
+
+msgid "admin.staff.email.new.hint"
+msgstr "Invitations, password resets and calendar invitations go to this address from then on."
+
+msgid "admin.staff.email.submit"
+msgstr "Change e-mail address"
+
+msgid "admin.staff.manage.email_unconfirmed"
+msgstr "Not confirmed yet"
+
+msgid "admin.done.staff_email_changed"
+msgstr "The e-mail address has been changed and counts as not confirmed until the staff member follows the link in the e-mail."
+
 msgid "admin.staff.provider"
 msgstr "Login service"
 
@@ -10596,6 +10800,18 @@ msgstr "Failed"
 
 msgid "admin.integrations.failures_of"
 msgstr "{failures} of {requests}"
+
+msgid "booking.flow.label"
+msgstr "Which kind of appointment do you want?"
+
+msgid "booking.flow.choose_hint"
+msgstr "Choose the kind of appointment. You will then see the times that belong to it."
+
+msgid "booking.flow.show_times"
+msgstr "Show times"
+
+msgid "booking.flow.minutes"
+msgstr "{minutes} minutes"
 
 msgid "booking.routing.subject.label"
 msgstr "What is your appointment about?"
@@ -12564,6 +12780,9 @@ msgstr "Send notice of a released proposal"
 msgid "authz.api_scope.reports_read"
 msgstr "Read the hourly usage figures"
 
+msgid "authz.api_scope.readiness_read"
+msgstr "Read whether a group can take video appointments"
+
 msgid "settings.field.reporting_api_page_size.label"
 msgstr "Most cells in one page of the usage API"
 
@@ -12917,6 +13136,27 @@ msgstr "Former team members"
 
 msgid "reports.team.note"
 msgstr "A figure below {n} is hidden and written as < {n}, and the minutes go with the calls. There is no total row: removed team members are one row, so history keeps its totals and no individual remains."
+
+msgid "reports.team.utilisation.title"
+msgstr "Utilisation of the staffing"
+
+msgid "reports.team.utilisation.intro"
+msgstr "Hours of the scheduled calls that ended, over the agent hours on duty in the staffing plan of the slots that have closed. Above 100 % the calls ran longer than the staffed time. One figure for the organisation: it has no cut by person, group or hour."
+
+msgid "reports.team.utilisation.slots"
+msgstr "Closed slots with staffing"
+
+msgid "reports.team.utilisation.staffed"
+msgstr "Agent hours on duty"
+
+msgid "reports.team.utilisation.handled"
+msgstr "Hours in scheduled calls"
+
+msgid "reports.team.utilisation.percent"
+msgstr "Utilisation"
+
+msgid "reports.team.utilisation.hidden"
+msgstr "Hidden: fewer than {n} closed slots with staffing in this range."
 
 msgid "settings.field.agent_change_request_cooldown_minutes.label"
 msgstr "Quiet period after a change request (minutes)"
@@ -14063,6 +14303,39 @@ msgstr "This flow sends work to the own queue, but this service has no own queue
 
 msgid "admin.flows.reason.video_host_missing"
 msgstr "This flow is a video call, but this service has no Webex host, so no meeting can be made for its appointments. Enter the Webex host in the service's settings."
+
+msgid "admin.flows.call_legend"
+msgstr "The call"
+
+msgid "admin.flows.call_hint"
+msgstr "Only for a video call. Each choice starts as the service: the flow then follows the service's settings, also when they change later. An appointment keeps what the revision it was booked under says."
+
+msgid "admin.flows.as_service"
+msgstr "As the service ({value})"
+
+msgid "admin.flows.join_client_hint"
+msgstr "How the participant of this flow joins the call. 'In the organisation's own page' can be chosen afresh only when the service could choose it: the platform switch is on and the Service App check minted a guest."
+
+msgid "admin.flows.webex_option_hint"
+msgstr "Applies when the participant of this flow gets the organisation's own page. The participant is shown a way into Webex's web version next to our call page: never, only when the page cannot give the call, or always."
+
+msgid "admin.flows.task_kind_hint"
+msgstr "Which kind of task a request of this flow becomes in the contact center. A conversation needs the organisation's own page, chosen for this flow or for the service, because only that page shows the chat."
+
+msgid "admin.flows.summary.as_service"
+msgstr "As the service"
+
+msgid "admin.flows.error.conversation_without_call_page"
+msgstr "A conversation needs the organisation's own page: choose it as this flow's way into the call, or for the service, or choose a form."
+
+msgid "admin.flows.reason.conversation_without_call_page"
+msgstr "This flow makes a conversation in the contact center, but its participant does not get the organisation's own page, which is the only place that shows the chat. Choose the own page for the flow or the service, or a form."
+
+msgid "admin.flows.reason.task_kind_not_carried"
+msgstr "This flow's kind of task is one the service's contact center cannot take. Choose another kind, or as the service."
+
+msgid "admin.flows.reason.task_kind_not_set_up"
+msgstr "This flow's kind of task is not the one the service's contact center is set up for. Choose as the service, or change the service's kind of task."
 
 msgid "admin.flows.summary.none"
 msgstr "Not set"
@@ -16007,7 +16280,7 @@ msgid "admin.provisioning.apply_disabled"
 msgstr "This installation makes nothing in a contact center: the switch CONTACT_CENTER_PROVISIONING_WRITE is off. The page only compares; set up the contact center by hand."
 
 msgid "admin.provisioning.apply_lead"
-msgstr "Apply makes the {count} missing objects with the prefix {prefix}, in the order of this page. It changes and deletes nothing that exists. Entry points come later, with their flow. The prefix is fixed afterwards."
+msgstr "Apply makes the {count} missing objects with the prefix {prefix}, in the order of this page. It changes and deletes nothing that exists. The prefix is fixed afterwards."
 
 msgid "admin.provisioning.apply"
 msgstr "Apply"
@@ -16023,6 +16296,57 @@ msgstr "Refused"
 
 msgid "admin.provisioning.outcome.blocked"
 msgstr "Skipped"
+
+msgid "admin.provisioning.outcome.removed"
+msgstr "Removed"
+
+msgid "admin.provisioning.outcome.gone"
+msgstr "Already gone"
+
+msgid "admin.provisioning.outcome.kept"
+msgstr "Left in place: its name no longer carries the prefix"
+
+msgid "admin.provisioning.remove_result"
+msgstr "Outcome of Remove"
+
+msgid "admin.provisioning.remove_title"
+msgstr "Remove"
+
+msgid "admin.provisioning.remove_lead"
+msgstr "Remove deletes the {count} objects OpenPlanner made with the prefix {prefix}, the last one made first. A flow is exported first and then offered as a download. What someone else made, or what now has a name without the prefix, stays. Type the prefix to confirm."
+
+msgid "admin.provisioning.remove_confirm"
+msgstr "Prefix"
+
+msgid "admin.provisioning.remove"
+msgstr "Remove"
+
+msgid "admin.provisioning.remove_disabled"
+msgstr "This installation deletes nothing from a contact center: the switch CONTACT_CENTER_PROVISIONING_WRITE is off. Delete the objects by hand in Control Hub."
+
+msgid "admin.provisioning.remove_stop.disabled"
+msgstr "Nothing was removed: this installation writes into no contact center."
+
+msgid "admin.provisioning.remove_stop.nothing"
+msgstr "Nothing was removed: OpenPlanner made nothing for this organisation."
+
+msgid "admin.provisioning.remove_stop.not_confirmed"
+msgstr "Nothing was removed: the prefix typed is not this organisation's."
+
+msgid "admin.provisioning.remove_stop.not_ready"
+msgstr "Nothing was removed: the contact center could not be read whole, or OpenPlanner cannot sign in to it. Try again; if it says Unknown, give the Service App cjp:config_read."
+
+msgid "admin.provisioning.remove_stop.failed"
+msgstr "The contact center refused an object, or a flow could not be exported; the objects after it were not tried. What is not removed yet stays recorded. Resolve the reason and choose Remove again."
+
+msgid "admin.provisioning.exports"
+msgstr "Exported flows"
+
+msgid "admin.provisioning.exports_hint"
+msgstr "Save these files now: OpenPlanner does not keep the export. Flow Designer imports a flow again."
+
+msgid "admin.provisioning.export_download"
+msgstr "Download {name} (JSON)"
 
 msgid "admin.provisioning.stop.disabled"
 msgstr "Nothing was made: this installation makes nothing in a contact center."
@@ -16081,6 +16405,116 @@ msgstr "Load balancers at layer 4 that hand the visitor's address on with the PR
 msgid "admin.proxy.protocol.none"
 msgstr "The proxy reads no PROXY protocol."
 
+# ADR 0004 §7: the platform's own texts (Platform > Advanced settings > Texts).
+
+msgid "admin.settings.tab.texts"
+msgstr "Texts"
+
+msgid "admin.global_texts.title"
+msgstr "Texts of the platform"
+
+msgid "admin.global_texts.lead"
+msgstr "Here you change the texts of the whole platform, in every language, and add translations with a .po file. An organisation can still change a text for its own participants: that text comes first."
+
+msgid "admin.global_texts.languages"
+msgstr "Languages and how complete they are"
+
+msgid "admin.global_texts.language"
+msgstr "Language"
+
+msgid "admin.global_texts.translated"
+msgstr "Translated"
+
+msgid "admin.global_texts.own"
+msgstr "Own texts"
+
+msgid "admin.global_texts.actions"
+msgstr "Actions"
+
+msgid "admin.global_texts.complete"
+msgstr "{percent}% ({translated} of {total})"
+
+msgid "admin.global_texts.open"
+msgstr "Open texts"
+
+msgid "admin.global_texts.order"
+msgstr "The order of the texts: first the own text of a group or organisation, then the platform text you set here, then the text shipped with OpenPlanner."
+
+msgid "admin.global_texts.back"
+msgstr "Back to the languages"
+
+msgid "admin.global_texts.po.title"
+msgstr "Translating with a .po file"
+
+msgid "admin.global_texts.po.lead"
+msgstr "Download every text of this language as a .po file for a translator (Poedit, Weblate). The Dutch text stands above each text. Upload the translated file below."
+
+msgid "admin.global_texts.po.export"
+msgstr "Download .po file"
+
+msgid "admin.global_texts.po.import.title"
+msgstr "Upload a .po file"
+
+msgid "admin.global_texts.po.import.hint"
+msgstr "At most {max_mb} MB. Only translated lines are taken over, and a text equal to the shipped text stays the shipped text. If one line is invalid, nothing is saved."
+
+msgid "admin.global_texts.po.import.file"
+msgstr ".po file"
+
+msgid "admin.global_texts.po.import.button"
+msgstr "Upload and save"
+
+msgid "admin.global_texts.import.error_file"
+msgstr "This file is not a valid .po file, is empty or is larger than {max_mb} MB. Nothing was saved."
+
+msgid "admin.global_texts.import.error_entry"
+msgstr "The text with key {entry} is not allowed: the key does not exist, or the text is empty, too long or uses other {{placeholders}} than the Dutch text. Nothing was saved."
+
+msgid "admin.global_texts.find.title"
+msgstr "Find a text"
+
+msgid "admin.global_texts.find.label"
+msgstr "Search in keys and texts"
+
+msgid "admin.global_texts.find.button"
+msgstr "Search"
+
+msgid "admin.global_texts.sections"
+msgstr "Sections"
+
+msgid "admin.global_texts.section_counts"
+msgstr "{count} texts, {own} own"
+
+msgid "admin.global_texts.shown"
+msgstr "{count} texts, page {page}"
+
+msgid "admin.global_texts.none"
+msgstr "No texts found."
+
+msgid "admin.global_texts.save_hint"
+msgstr "Save your changes before you go to another page. An empty field, or the shipped text, brings the shipped text back."
+
+msgid "admin.global_texts.previous"
+msgstr "Previous page"
+
+msgid "admin.global_texts.next"
+msgstr "Next page"
+
+msgid "admin.global_texts.custom"
+msgstr "The platform's own text."
+
+msgid "admin.global_texts.dutch"
+msgstr "Dutch: {source}"
+
+msgid "admin.global_texts.error.text"
+msgstr "This text must not be empty, may have at most {max} characters and may only use these placeholders: {names}."
+
+msgid "admin.done.texts_imported"
+msgstr "The file was saved: {count} texts changed."
+
+msgid "authz.permission.texts_global_manage"
+msgstr "Change the platform's texts in every language"
+
 msgid "admin.settings.proxy_lines.title"
 msgstr "Latest lines of the proxy"
 
@@ -16104,6 +16538,46 @@ msgstr "No lines from the proxy yet. A proxy from before this release, or one wi
 
 msgid "settings.field.proxy_log_lines_shown.label"
 msgstr "Number of the proxy's lines on System status"
+
+# ADR 0129 step 4: the WAF.
+msgid "settings.field.proxy_waf_mode.label"
+msgstr "WAF mode"
+
+msgid "settings.field.waf_burst_findings.label"
+msgstr "WAF findings of one caller that raise an alert"
+
+msgid "settings.field.waf_burst_minutes.label"
+msgstr "Period for those WAF findings (minutes)"
+
+msgid "admin.proxy.waf.title"
+msgstr "Web application firewall (WAF)"
+
+msgid "admin.proxy.waf.intro"
+msgstr "The proxy checks every request with OWASP Coraza and the OWASP Core Rule Set (paranoia level 1). Detect logs the findings; block also refuses a request that reaches the threshold. The proxy runs at least the host's mode (PROXY_MIN_WAF_MODE); here you can only raise it. Webhooks, the configuration package, the portal's text fields and passwords at login are left out. A finding goes to the security log and to the proxy's lines below, with the rule, the attack class, the path class and the caller as a pseudonym; never the path, the query or the content."
+
+msgid "admin.proxy.waf.applied"
+msgstr "Mode now: {mode}. The host's floor: {floor}."
+
+msgid "admin.proxy.waf.none"
+msgstr "This proxy has no WAF yet: its image is from before this release."
+
+msgid "admin.proxy.waf.mode.off"
+msgstr "off"
+
+msgid "admin.proxy.waf.mode.detect"
+msgstr "detect"
+
+msgid "admin.proxy.waf.mode.block"
+msgstr "block"
+
+msgid "log.event.waf.burst"
+msgstr "Many WAF findings from one caller"
+
+msgid "log.event.proxy.waf.finding"
+msgstr "WAF finding of the proxy"
+
+msgid "admin.audit.reason.many_findings"
+msgstr "One caller had more WAF findings than the limit within the period (waf_burst_findings within waf_burst_minutes)."
 
 # ADR 0103 step 5: the portal's label of every registered event that is not a right,
 # an API scope or an older audit.event key.
@@ -16281,3 +16755,153 @@ msgstr "Certificate check"
 
 msgid "log.event.staff.suspended_inactive"
 msgstr "Staff suspended after a long absence"
+
+msgid "admin.settings.not_set.title"
+msgstr "Not set yet"
+
+msgid "admin.settings.not_set.lead"
+msgstr "Features you have started to set up that still lack a value. A view only; set the value under its topic."
+
+msgid "admin.settings.not_set.lacks"
+msgstr "Missing: {missing}"
+
+msgid "admin.settings.not_set.mail_fallback"
+msgstr "Fallback mail server"
+
+msgid "admin.settings.not_set.webex_service_app"
+msgstr "The installation's Webex Service App"
+
+msgid "admin.settings.details"
+msgstr "Technical details"
+
+msgid "admin.settings.state"
+msgstr "Status"
+
+msgid "admin.settings.bounds"
+msgstr "Bounds"
+
+msgid "admin.settings.bounds.none"
+msgstr "None"
+
+msgid "admin.settings.bounds.https_only"
+msgstr "https only"
+
+msgid "admin.settings.bounds.optional"
+msgstr "empty or {bounds}"
+
+msgid "admin.settings.bounds.per_second"
+msgstr "per second"
+
+msgid "admin.settings.bounds.per_minute"
+msgstr "per minute"
+
+msgid "admin.settings.bounds.per_hour"
+msgstr "per hour"
+
+msgid "admin.settings.bounds.per_day"
+msgstr "per day"
+
+msgid "callpage.instruction.heading"
+msgstr "Watch first: how the test call works"
+
+msgid "callpage.instruction.captions"
+msgstr "Captions"
+
+msgid "callpage.instruction.transcript"
+msgstr "Read the text of the video"
+
+msgid "admin.tab.instruction"
+msgstr "Instruction video"
+
+msgid "admin.instruction.title"
+msgstr "Instruction video of the test call"
+
+msgid "admin.instruction.page_lead"
+msgstr "Participants can watch a short video before the test call that explains how it works. Upload the video, its captions (WebVTT) and a text version for each language. The video is shown only when all three are there; until then participants read the same instruction as text. The files stay on our own address and nothing is loaded from another site."
+
+msgid "admin.instruction.complete"
+msgstr "Complete: participants in this language see the video, with its captions on and the text underneath."
+
+msgid "admin.instruction.incomplete"
+msgstr "Not shown yet. Still needed: {missing}. Participants read the instruction as text."
+
+msgid "admin.instruction.stored"
+msgstr "Stored"
+
+msgid "admin.instruction.kind.video"
+msgstr "Video"
+
+msgid "admin.instruction.kind.captions"
+msgstr "Captions"
+
+msgid "admin.instruction.kind.transcript"
+msgstr "Text of the video"
+
+msgid "admin.instruction.hint.video"
+msgstr "An MP4 or WebM file of at most {size}. It never starts by itself."
+
+msgid "admin.instruction.hint.captions"
+msgstr "A WebVTT file (.vtt) in UTF-8 of at most {size}. Captions are on by default."
+
+msgid "admin.instruction.hint.transcript"
+msgstr "A plain text file (.txt) in UTF-8 of at most {size}. Separate paragraphs with a blank line."
+
+msgid "admin.instruction.upload"
+msgstr "Upload {label} ({language})"
+
+msgid "admin.instruction.remove"
+msgstr "Remove {label} ({language})"
+
+msgid "admin.form.error.instruction_video"
+msgstr "Choose an MP4 or WebM video of at most {size}."
+
+msgid "admin.form.error.instruction_captions"
+msgstr "Choose a WebVTT file in UTF-8 that starts with WEBVTT, of at most {size}."
+
+msgid "admin.form.error.instruction_transcript"
+msgstr "Choose a text file in UTF-8 of at most {size}, without control characters."
+
+msgid "admin.done.instruction_saved"
+msgstr "The file has been saved."
+
+msgid "admin.done.instruction_removed"
+msgstr "The file has been removed."
+
+msgid "authz.permission.integrations_view"
+msgstr "View the organisation's integrations"
+
+msgid "admin.org_integrations.view.lead"
+msgstr "The connections your organisation set up itself and what uses them. You read the state only: changes and tests are made by the administrator of the installation. Secrets are stored encrypted and never shown."
+
+msgid "admin.org_integrations.view.used_by"
+msgstr "What uses this connection"
+
+msgid "admin.org_integrations.view.webex_lead"
+msgstr "Webex Meetings for your organisation's services, and the contact center when it signs in with this connection."
+
+msgid "admin.org_integrations.view.contact_center_lead"
+msgstr "The connection to the contact center that receives bookings as tasks."
+
+msgid "admin.org_integrations.view.email_lead"
+msgstr "The mail server that sends messages to participants."
+
+msgid "admin.org_integrations.view.sms_lead"
+msgstr "The SMS service for messages to participants."
+
+msgid "admin.org_integrations.view.alerts_lead"
+msgstr "The Webex bot that sends alerts to the team."
+
+msgid "live.pause"
+msgstr "Pause updates"
+
+msgid "live.resume"
+msgstr "Resume updates"
+
+msgid "live.paused"
+msgstr "Updates are paused. What you see may be out of date."
+
+msgid "live.stale"
+msgstr "This page could not be updated for a while. What you see may be out of date."
+
+msgid "live.stale.announce"
+msgstr "This page could not be updated. What you see may be out of date."

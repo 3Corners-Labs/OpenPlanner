@@ -17,6 +17,23 @@ overzicht op **Platform → Koppelingen**: **Eigen verbinding**, **Onvolledig**,
 **Via de installatie (tijdelijk)** (het contactcenter, dat een volgende versie niet meer van de
 installatie leent) of **Niet gebruikt**. De kaart van de Webex-bot zegt alleen of er een token is.
 
+## Alleen lezen voor de beheerder van de organisatie
+
+De beheerder van een organisatie opent hetzelfde scherm en ziet dan een overzicht, geen
+formulieren (ADR 0131, punt O2; besloten op 2026-12-20). Per dienst staan de stand, geschreven als
+woorden en niet alleen als kleur, en wat de dienst gebruikt:
+
+- **Eigen verbinding**: de organisatie heeft de koppeling zelf ingericht en ze is compleet;
+- **Onvolledig**: er is iets opgeslagen, maar er ontbreekt een gegeven;
+- **Via de installatie (standaard)** of **(tijdelijk)**: de organisatie heeft geen eigen koppeling
+  en gebruikt wat de installatie biedt. Wat dat is, staat hier niet;
+- **Niet gebruikt**: er is geen eigen koppeling en ook geen standaard.
+
+Bij Webex en het contactcenter staan de diensten die de koppeling gebruiken, met een verwijzing
+naar hun instellingen. Het overzicht toont geen geheimen, geen adressen, geen resultaat van een
+controle en niets van andere organisaties of van de installatie. Een koppeling inrichten,
+wijzigen, controleren of testen blijft aan de superuser.
+
 ## Zo test u de koppelingen
 
 Bovenaan het scherm staat de volgorde waarin u test; elke stap linkt naar de kaart die hem doet.
@@ -198,7 +215,8 @@ heeft gemaakt. Een vergadering van de installatie of van een andere organisatie 
   testgebeurtenis. De ondertekende moet aankomen en telt als test, nooit als onbekend werk; de
   andere moet worden geweigerd. Geen van beide wijzigt een afspraak of geeft een melding. Heeft de
   verbinding een lijst van bronnetwerken, dan staat het eigen adres van deze server daar niet op
-  en meldt de test dat het netwerk is geweigerd: de lijst bevat de netwerken van het platform.
+  en meldt de test dat het netwerk is geweigerd: de lijst bevat de netwerken van het platform. Een afgeleverd ondertekend
+  testbericht toont het adres waarvan de applicatie de aanroep zag komen.
 
 Een verouderde registratie ruimt de beheerder van de host op met
 `webhooks-reset --organisation {organisatie}` (eerst zonder `--yes`, dan zien ze wat er weg zou
@@ -353,7 +371,7 @@ wat de groepen van deze organisatie in het contactcenter nodig hebben en wat er 
 multimediaprofiel, site, teams, wachtrijen, kanalen, assets, flows en entry points. Bij openen toont de
 pagina alleen wat nodig is. **Vergelijken met het contactcenter** leest het contactcenter, met de
 eigen Service App van de organisatie, en toont per object of het er staat. Vergelijken maakt,
-wijzigt en verwijdert niets; **Toepassen** (hieronder) maakt wat ontbreekt.
+wijzigt en verwijdert niets; **Toepassen** (hieronder) maakt wat ontbreekt en **Verwijderen** haalt weg wat OpenPlanner maakte.
 
 Wat OpenPlanner nodig vindt, volgt uit de eigen gegevens:
 
@@ -419,6 +437,30 @@ het: wat al gemaakt is blijft vastgelegd, de reden van het contactcenter staat i
 een object dat naar iets ontbrekends verwijst, wordt overgeslagen. Elk gemaakt of geweigerd object
 komt in het auditlog, met soort, naam en de id van het contactcenter. Een verlopen token vernieuwt
 OpenPlanner zelf, eenmaal per aanvraag.
+
+#### Verwijderen
+
+Heeft OpenPlanner hier iets gemaakt, dan toont de pagina **Verwijderen**, als deze installatie
+schrijft (`CONTACT_CENTER_PROVISIONING_WRITE`). Typ de prefix en kies **Verwijderen**: OpenPlanner
+haalt dan weg wat het met **Toepassen** maakte en vastlegde, het laatst gemaakte eerst, dus entry
+points, flows, assets, kanalen, wachtrijen, teams, site, multimediaprofiel en skills. Een andere
+prefix verwijdert niets.
+
+Een object wordt gevonden op de id van het contactcenter, niet op de naam. Wat iemand anders
+maakte, ook met de prefix, blijft staan. Heeft een object inmiddels een naam zonder de prefix,
+dan blijft het ook staan (*Blijft staan*) en blijft het vastgelegd; geeft u het de naam terug,
+dan verwijdert een volgende keer het wel. Is een object al weg, dan vergeet OpenPlanner alleen
+de vastlegging (*Was al weg*).
+
+Een flow wordt eerst geëxporteerd. Het resultaat biedt elke geëxporteerde flow als download aan
+(JSON); bewaar die meteen, want OpenPlanner bewaart de export niet. Met Flow Designer importeert u
+een flow weer. Kan een flow niet worden geëxporteerd, dan wordt hij niet verwijderd.
+
+Weigert het contactcenter een object, bijvoorbeeld een team dat een wachtrij van iemand anders nog
+gebruikt, dan stopt Verwijderen: wat erna kwam, is niet geprobeerd en blijft vastgelegd, en de reden
+staat in het resultaat. Elk verwijderd, al verdwenen of geweigerd object komt in het auditlog, met
+soort, naam en de id van het contactcenter. Is niets meer vastgelegd, dan kunt u de prefix op de
+kaart weer kiezen. Gebruikers en hun toewijzingen raakt Verwijderen nooit.
 
 ## Wat wordt vastgelegd
 

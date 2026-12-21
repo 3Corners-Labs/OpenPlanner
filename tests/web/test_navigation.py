@@ -152,13 +152,14 @@ def test_sub_tabs_of_an_entry_live_under_its_path() -> None:
 
 def test_advanced_settings_has_four_sub_tabs() -> None:
     """ADR 0101 point 2: System status (the entry's own page), Proxy (ADR 0129 step 2), Settings,
-    Configuration package."""
+    Configuration package, Texts (ADR 0004 §7)."""
     settings = next(e for s in SECTIONS for e in s.entries if e.key == "platform.settings")
 
     assert [sub.key for sub in settings.subtabs] == [
         "platform.settings.proxy",
         "platform.settings.values",
         "platform.package",
+        "platform.texts",
     ]
     assert home_of("/admin/settings/proxy") == Home(
         "platform.settings", None, "platform.settings.proxy"
@@ -193,7 +194,10 @@ def test_the_organisation_is_an_object_page_with_five_tabs() -> None:
     # ADR 0105: what participants see and receive, in one tab; the branding page is its own.
     participants = organisation.tabs[1]
     assert participants.path == "/admin/organisations/{org}/branding"
-    assert [sub.key for sub in participants.subtabs] == ["organisation.texts"]
+    assert [sub.key for sub in participants.subtabs] == [
+        "organisation.instruction",
+        "organisation.texts",
+    ]
 
 
 def test_groups_and_organisations_are_entries_of_manage() -> None:

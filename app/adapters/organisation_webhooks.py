@@ -71,7 +71,9 @@ class OrganisationWebhooks:
         The video platform's part needs a complete Webex connection: its client lists the
         webhooks, and its address is tested once its secret is made. The contact center's part
         needs a ``webex_cc`` connection: the client it signs in with lists the subscription,
-        and its address is tested with its own secret. Either part may be missing.
+        and its address is tested with its own secret. Either part may be missing. The message
+        address's secret goes with the contact center's part, for the group check's chain of a
+        conversation (ADR 0123 step 7d).
         """
         meetings = await self._sign_in.service_app_target(organisation_id)
         wxcc = await self._sign_in.wxcc_side(organisation_id)
@@ -81,6 +83,9 @@ class OrganisationWebhooks:
         wxcc_secret = await self._contact_centers.webhook_secret(
             organisation_id, ContactCenterKind.WEBEX_CC
         )
+        messages = await self._contact_centers.message_secrets(
+            organisation_id, ContactCenterKind.WEBEX_CC
+        )
         targets = organisation_targets(
             self._webhook_base,
             organisation,
@@ -88,6 +93,7 @@ class OrganisationWebhooks:
             wxcc.wxcc_base_url if wxcc else None,
             webex_secret=webex_secrets.current if meetings and webex_secrets else None,
             wxcc_secret=wxcc_secret if wxcc else None,
+            message_secret=messages.current if wxcc and messages else None,
         )
         return organisation_side(
             targets,

@@ -24,7 +24,10 @@
   },
   "osvVulnerabilityAlerts": true,
   "kubernetes": {
-    "managerFilePatterns": ["/^deploy/kubernetes/.+/secret-store/.+\\.ya?ml$/"]
+    "managerFilePatterns": [
+      "/^deploy/kubernetes/.+/secret-store/.+\\.ya?ml$/",
+      "/^deploy/kubernetes/.+/manifests/.+\\.ya?ml$/"
+    ]
   },
   "customManagers": [
     {
@@ -71,13 +74,18 @@
       "groupName": "playwright"
     },
     {
+      "description": "One Mailpit version in docker-compose.yml and on the test cluster (ADR 0147).",
+      "matchDepNames": ["axllent/mailpit"],
+      "groupName": "mailpit"
+    },
+    {
       "description": "One uv version in CI and in the image.",
       "matchDepNames": ["astral-sh/uv", "ghcr.io/astral-sh/uv"],
       "groupName": "uv"
     },
     {
-      "description": "Caddy builder and runtime image move together (deploy/proxy).",
-      "matchDepNames": ["caddy"],
+      "description": "Caddy builder and runtime image and the caddy module the WAF builds against move together (deploy/proxy).",
+      "matchDepNames": ["caddy", "github.com/caddyserver/caddy/v2"],
       "groupName": "caddy"
     },
     {

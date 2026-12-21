@@ -328,7 +328,7 @@ class RequirePermission:
             raise LoginRequired
         await _note_activity(request, principal)
         if self.fresh:
-            self._require_recent_login(request)
+            require_recent_login(request)
         service = admin_service(request)
         if self.group_param is not None:
             slug = str(request.path_params[self.group_param])
@@ -390,11 +390,16 @@ class RequirePermission:
         await maintenance.refuse(principal, self.permission, target)
         raise MaintenanceRefused
 
-    @staticmethod
-    def _require_recent_login(request: Request) -> None:
-        """Raise ``ReauthRequired`` when the login is older than the re-login limit."""
-        clock: Clock = request.app.state.clock
-        limit = timedelta(minutes=request.app.state.settings.admin_reauth_minutes)
-        age = login_age(request, clock.now())
-        if age is None or age > limit:
-            raise ReauthRequired(return_path(request))
+
+def require_recent_login(request: Request) -> None:
+    """Raise ``ReauthRequired`` when the login is older than the re-login limit.
+
+    For a change and its forms (``RequirePermission(fresh=True)``), and for a page that shows
+    its forms only to who may change something: the reading admin of the same page is not
+    asked to sign in again.
+    """
+    clock: Clock = request.app.state.clock
+    limit = timedelta(minutes=request.app.state.settings.admin_reauth_minutes)
+    age = login_age(request, clock.now())
+    if age is None or age > limit:
+        raise ReauthRequired(return_path(request))

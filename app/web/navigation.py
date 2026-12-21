@@ -142,14 +142,10 @@ class Home:
 
 
 PLATFORM_TOPICS = (
-    Topic.OPERATIONS,
-    Topic.RETENTION,
-    Topic.STORAGE,
-    Topic.RATE_LIMITS,
-    Topic.ADMIN_SESSION,
     Topic.LOGIN_MAPPING,
     Topic.MAIL,
     Topic.WEBEX,
+    Topic.CONTACT_CENTER,
     Topic.UPDATES,
     Topic.DISPLAY,
     Topic.STAFF,
@@ -157,9 +153,15 @@ PLATFORM_TOPICS = (
     Topic.BOOKING_FORM,
     Topic.CONFIRMATION,
     Topic.PARTICIPANT_LINK,
-    Topic.CONTACT_CENTER,
+    Topic.OPERATIONS,
+    Topic.RETENTION,
+    Topic.STORAGE,
+    Topic.RATE_LIMITS,
+    Topic.ADMIN_SESSION,
 )
-"""The topics of *Platform › Advanced settings › Settings*, in the order of its sections."""
+"""The topics of *Platform › Advanced settings › Settings*, in the order an installation is taken
+into use (ADR 0135 point 3): login, mail, video and contact center, updates, display and the
+defaults of the organisations, then operations, retention, storage, rate limits and sessions."""
 
 ORGANISATION_TOPICS = (
     Topic.RETENTION,
@@ -381,6 +383,15 @@ SECTIONS = (
                         Permission.SETTINGS_PLATFORM_MANAGE,
                         "export",
                     ),
+                    # ADR 0004 §7: the platform's own wording of every text, one task of its own.
+                    Screen(
+                        "platform.texts",
+                        "admin.settings.tab.texts",
+                        "/admin/settings/texts",
+                        Permission.TEXTS_GLOBAL_MANAGE,
+                        "agenda",
+                        ("/admin/settings/texts/{text_locale}",),
+                    ),
                 ),
             ),
         ),
@@ -543,7 +554,7 @@ OBJECTS = (
                         "organisation.integrations",
                         "admin.tab.organisation_integrations",
                         f"{_ORGANISATION}/integrations",
-                        Permission.INTEGRATIONS_MANAGE,
+                        Permission.INTEGRATIONS_VIEW,
                         "settings",
                         (f"{_ORGANISATION}/integrations/contact-center/provisioning",),
                         wide_subpages=(
@@ -561,6 +572,13 @@ OBJECTS = (
                 Permission.BRANDING_MANAGE,
                 "palette",
                 subtabs=(
+                    Screen(
+                        "organisation.instruction",
+                        "admin.tab.instruction",
+                        f"{_ORGANISATION}/instruction",
+                        Permission.BRANDING_MANAGE,
+                        "video",
+                    ),
                     Screen(
                         "organisation.texts",
                         "admin.tab.texts",
@@ -857,11 +875,16 @@ ANSWERS_ON: dict[str, str] = {
     "/admin/rights/profile/screen-name": "/admin/rights/profile",
     "/admin/staff/{member_id}/screen-name": "/admin/staff/{member_id}",
     "/admin/staff/{member_id}/skills/{org}": "/admin/staff/{member_id}",
+    # ADR 0095 step 6: the form that changes a person's address opens by a POST, because the
+    # provider's id of a person never stands in an address; it lives where the invitation does.
+    "/admin/staff/directory/email/form": "/admin/staff/invite",
+    "/admin/staff/directory/email": "/admin/staff/invite",
 }
-"""POST routes that answer a refused form with a page (422) at an address that is not the page's.
+"""POST routes that answer with a page at an address that is not the page's.
 
-The register declares pages (GET routes) only, so such a response has no home of its own; it
-takes the home of the page it re-shows, and so keeps its side-navigation entry and its tab row.
+Mostly a refused form (422); also a form that opens by a POST. The register declares pages (GET
+routes) only, so such a response has no home of its own; it takes the home of the page it
+re-shows or stands next to, and so keeps its side-navigation entry and its tab row.
 Belongs here: a form whose address differs from the page it answers on. Does not: a form that
 posts to its page's own address (it has the page's home already), or one that only redirects.
 Each key must be a POST route that is no page of the register, each value a registered page

@@ -1,4 +1,4 @@
-"""The proxy's settings document and its report, read and written (ADR 0129 step 2)."""
+"""The proxy's settings document and its report, read and written (ADR 0129 steps 2, 4)."""
 
 from datetime import UTC, datetime
 
@@ -7,7 +7,9 @@ import pytest
 from app.domain.proxy_settings import (
     DOCUMENT_VERSION,
     NETWORKS_KEY,
+    WAF_KEY,
     Result,
+    WafMode,
     document_serial,
     read_report,
     render_document,
@@ -136,3 +138,38 @@ def test_the_balancers_that_send_the_proxy_protocol_are_read_and_may_be_absent()
     assert named.protocol_networks == ("10.20.40.0/28", "192.0.2.20")
     assert older is not None
     assert older.protocol_networks == ()
+
+
+@pytest.mark.parametrize(
+    ("chosen", "line"), [("detect", "waf_mode=detect"), ("block", "waf_mode=block")]
+)
+def test_the_portals_waf_mode_is_written(chosen: str, line: str) -> None:
+    assert line in lines(render_document({WAF_KEY: chosen}))
+
+
+@pytest.mark.parametrize("chosen", ["off", "BLOCK", "block\nwaf_mode=off", None, True])
+def test_a_waf_mode_the_portal_cannot_choose_is_left_out(chosen: object) -> None:
+    """The portal can only raise the mode (ADR 0042), so off is never sent."""
+    assert not any(
+        line.startswith("waf_mode") for line in lines(render_document({WAF_KEY: chosen}))
+    )
+
+
+def test_the_waf_mode_and_the_hosts_floor_are_read() -> None:
+    report = read_report(report_text(waf_mode="block", waf_floor="off", locked="waf"))
+
+    assert report is not None
+    assert (report.waf_mode, report.waf_floor) == (WafMode.BLOCK, WafMode.OFF)
+    assert report.locks(WAF_KEY)
+
+
+def test_a_report_of_an_image_without_a_waf_has_no_mode() -> None:
+    report = read_report(report_text(waf_mode=""))
+
+    assert report is not None
+    assert (report.waf_mode, report.waf_floor) == (None, None)
+
+
+@pytest.mark.parametrize(("mode", "floor"), [("strict", "detect"), ("block", ""), ("block", "x")])
+def test_a_report_with_an_unknown_waf_mode_cannot_be_read(mode: str, floor: str) -> None:
+    assert read_report(report_text(waf_mode=mode, waf_floor=floor)) is None

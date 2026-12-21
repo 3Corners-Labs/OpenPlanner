@@ -375,7 +375,10 @@ voor netwerk- en hostingbeheer.
 
 **Inkomend: wie verbindt met OpenPlanner.** Alle inkomende stromen komen binnen op de TLS-rand,
 poort 443. De meegeleverde proxy beantwoordt poort 80 alleen met een doorverwijzing naar https;
-`/api/` en `/webhooks/` krijgen over http een 403 zonder doorverwijzing.
+`/api/` en `/webhooks/` krijgen over http een 403 zonder doorverwijzing. Elk verzoek op 443
+gaat door de WAF van de proxy (OWASP Coraza met de Core Rule Set, paranoia-niveau 1), behalve
+webhooks en het configuratiepakket; standaard detecteert die alleen, `PROXY_MIN_WAF_MODE=block`
+of het portaal laat hem weigeren (ADR 0129 stap 4).
 
 | ID | Van, naar | Start | Wat erover gaat | Beveiliging | PG | Vanaf internet |
 |---|---|---|---|---|---|---|
@@ -2163,7 +2166,7 @@ document. Zo'n ontwerp vult ten minste dit in:
 | Overlap (van een webhooksecret) | Het venster na een rotatie waarin het vorige secret nog verifieert (`WEBHOOK_SECRET_OVERLAP_MINUTES`, ADR 0124) |
 | PII | Persoonsgegevens; in dit document de velden uit `app/domain/privacy.py` |
 | Poort, adapter | Een Protocol in het domein en zijn implementatie op een extern systeem |
-| Proefgesprek (trial call) | Een echte Webex-meeting waarin de deelnemer vooraf camera en microfoon test; voor een dienst met de eigen gesprekspagina een testgesprek in die pagina zonder meeting, met een echotest (ADR 0136) |
+| Proefgesprek (trial call) | Een echte Webex-meeting waarin de deelnemer vooraf camera en microfoon test; voor een dienst met de eigen gesprekspagina een testgesprek in die pagina zonder meeting, met een echotest en een instructievideo van de organisatie, alleen getoond met ondertiteling en tekst erbij (ADR 0136) |
 | Purge | Het verwijderen van de persoonsgegevens van een afspraak of verzoek |
 | PVC, RWO | Persistent volume claim met toegang `ReadWriteOnce`: een volume dat één node tegelijk aankoppelt |
 | RCS | Rich Communication Services, de opvolger van sms in de berichtenapp van de telefoon |

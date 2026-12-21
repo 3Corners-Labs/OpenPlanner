@@ -98,6 +98,9 @@ class Permission(StrEnum):
     AUDIT_EXPORT = "audit.export"
     DIAGNOSTICS_MANAGE = "diagnostics.manage"
     INTEGRATIONS_MANAGE = "integrations.manage"
+    INTEGRATIONS_VIEW = "integrations.view"
+    """ADR 0131 O2: read the own organisation's *Koppelingen* (the state of each connection it
+    set up and what uses it); no form, no test, no secret, nothing of the installation."""
     BRANDING_MANAGE = "branding.manage"
     HOLIDAYS_MANAGE = "holidays.manage"
     HOLIDAYS_ASSIGN = "holidays.assign"
@@ -148,6 +151,7 @@ class Permission(StrEnum):
     SETTINGS_LOGIN_MANAGE = "settings.login.manage"
     SETTINGS_ORGANISATION_MANAGE = "settings.organisation.manage"
     TEXTS_ORGANISATION_MANAGE = "texts.organisation.manage"
+    TEXTS_GLOBAL_MANAGE = "texts.global.manage"
     IDP_MAPPING_VIEW = "idp_mapping.view"
     IDP_MAPPING_MANAGE = "idp_mapping.manage"
     IDENTITY_PROVIDERS_VIEW = "identity_providers.view"
@@ -171,6 +175,8 @@ LEVELS: dict[Permission, Level] = {
     Permission.ORGANISATION_VIEW: Level.ORGANISATION,
     Permission.HOLIDAYS_MANAGE: Level.GLOBAL,
     Permission.INTEGRATIONS_MANAGE: Level.ORGANISATION,
+    # ADR 0131 O2 (PO, 2026-12-20): the organisation's own connections, read only.
+    Permission.INTEGRATIONS_VIEW: Level.ORGANISATION,
     Permission.BRANDING_MANAGE: Level.ORGANISATION,
     Permission.HOLIDAYS_ASSIGN: Level.ORGANISATION,
     Permission.GROUP_CREATE: Level.ORGANISATION,
@@ -231,6 +237,8 @@ LEVELS: dict[Permission, Level] = {
     Permission.SETTINGS_ORGANISATION_MANAGE: Level.ORGANISATION,
     # ADR 0004, 0009: the organisation's own wording of participant pages and messages.
     Permission.TEXTS_ORGANISATION_MANAGE: Level.ORGANISATION,
+    # ADR 0004 §7: the platform's own wording of every text, in every language (superuser).
+    Permission.TEXTS_GLOBAL_MANAGE: Level.GLOBAL,
     # ADR 0049 point 17: the entitlement values the IdP must send, per organisation.
     Permission.IDP_MAPPING_VIEW: Level.ORGANISATION,
     # ADR 0049 point 4: the IdP value of a group; not for a group admin.
@@ -261,6 +269,7 @@ LOCKED_PERMISSIONS = frozenset(
         Permission.IDENTITY_PROVIDERS_MANAGE,
         Permission.LOGGING_MANAGE,
         Permission.STAFF_ERASE,
+        Permission.TEXTS_GLOBAL_MANAGE,
     }
 )
 """ADR 0039: permissions that affect more than one organisation or touch secrets; superuser only."""
@@ -276,9 +285,10 @@ PII_PERMISSIONS = frozenset(
 """ADR 0039: permissions that show personal data (participants', and with ADR 0117 point 9 the
 load of a named team member); never held by the auditor or a read-only copy of a role."""
 
-ADMIN_ONLY_PERMISSIONS = frozenset({Permission.SOFTWARE_VIEW})
-"""Reading permissions for administrators only (PO, 2026-12-19: the component versions); never
-held by the auditor nor by a copy of a read-only template, though they show no personal data."""
+ADMIN_ONLY_PERMISSIONS = frozenset({Permission.SOFTWARE_VIEW, Permission.INTEGRATIONS_VIEW})
+"""Reading permissions for administrators only (PO, 2026-12-19: the component versions;
+PO, 2026-12-20: the organisation's connections, ADR 0131 O2); never held by the auditor nor by
+a copy of a read-only template, though they show no personal data."""
 
 MAINTENANCE_WRITABLE = frozenset(
     {Permission.INTEGRATIONS_MANAGE, Permission.SYSTEM_UPDATE, Permission.SYSTEM_MAINTENANCE}
@@ -305,6 +315,7 @@ READ_PERMISSIONS = frozenset(
         Permission.SETTINGS_PLATFORM_VIEW,
         Permission.IDP_MAPPING_VIEW,
         Permission.IDENTITY_PROVIDERS_VIEW,
+        Permission.INTEGRATIONS_VIEW,
         Permission.LOGGING_VIEW,
         Permission.SOFTWARE_VIEW,
     }
@@ -322,6 +333,8 @@ REQUIRES: dict[Permission, frozenset[Permission]] = {
     # ADR 0044: a planner changes bookings they can see in the group's agenda.
     Permission.BOOKINGS_MANAGE: frozenset({Permission.BOOKINGS_VIEW, Permission.GROUP_VIEW}),
     Permission.ORGANISATION_CLOSURE: frozenset({Permission.CLOSURE_MANAGE}),
+    # ADR 0131 O2: a form on *Koppelingen* presumes seeing the page.
+    Permission.INTEGRATIONS_MANAGE: frozenset({Permission.INTEGRATIONS_VIEW}),
     # ADR 0049: changing a group's IdP value presumes seeing the mapping.
     Permission.IDP_MAPPING_MANAGE: frozenset({Permission.IDP_MAPPING_VIEW}),
     # ADR 0095: changing people presumes seeing them.
@@ -423,6 +436,9 @@ _ORG_ADMIN = EVERY_ADMIN | {
     Permission.IDP_MAPPING_MANAGE,
     # ADR 0083 point 4: the status of the own organisation's identity providers.
     Permission.IDENTITY_PROVIDERS_VIEW,
+    # ADR 0131 O2: the connections the organisation set up itself, read only (forms and checks
+    # stay with the superuser, ``integrations.manage``).
+    Permission.INTEGRATIONS_VIEW,
     # The installed components and their versions (PO, 2026-12-19: administrators only).
     Permission.SOFTWARE_VIEW,
 }
@@ -654,6 +670,8 @@ class ApiScope(StrEnum):
     AVAILABILITY_READ = "availability:read"
     # ADR 0117 point 13: hourly usage figures (counts, no personal data) of the client's groups.
     REPORTS_READ = "reports:read"
+    # ADR 0139 point 6: whether a group can take video bookings, in codes (no personal data).
+    READINESS_READ = "readiness:read"
     # ADR 0089 point 7, ADR 0099 step 4: export, plan and apply the configuration of the whole
     # installation. The client is not bound by the matrix, which makes the scope a superuser's.
     CONFIGURATION_TRANSFER = "configuration:transfer"
@@ -665,6 +683,7 @@ class ApiScope(StrEnum):
 API_SCOPES: dict[ApiScope, Level] = {
     ApiScope.AVAILABILITY_READ: Level.GROUP,
     ApiScope.REPORTS_READ: Level.GROUP,
+    ApiScope.READINESS_READ: Level.GROUP,
     ApiScope.CONFIGURATION_TRANSFER: Level.GLOBAL,
     ApiScope.BOOKINGS_REQUEST_CHANGE: Level.GROUP,
 }
@@ -752,10 +771,6 @@ class Principal:
         """The built-in roles among the grants (for labels and default layouts)."""
         names = {r.value for r in Role}
         return frozenset(Role(g.role) for g in self.grants if g.role in names)
-
-    def grants_of(self, role: str) -> frozenset[Grant]:
-        """Return the grants of one role key."""
-        return frozenset(g for g in self.grants if g.role == role)
 
 
 @dataclass(frozen=True)
@@ -1062,8 +1077,3 @@ def permissions_for(principal: Principal) -> list[tuple[Permission, Scope | None
         if not scope.is_empty:
             rights.append((permission, scope))
     return rights
-
-
-def roles_with(permission: Permission) -> Iterable[Role]:
-    """Return the roles that include ``permission``, in matrix order (for reports)."""
-    return [role for role in Role if permission in MATRIX[role]]

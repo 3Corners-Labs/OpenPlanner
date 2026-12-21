@@ -59,8 +59,14 @@ controle is aangevraagd.
 
 ## Bijwerken
 
-Is er een nieuwere versie, dan zegt een kaart dat, met de toelichting bij de release. Twee
-dingen om te weten:
+Is er een nieuwere versie, dan zegt een kaart dat, met de toelichting bij de release. Onder
+elke versie opent **Wat is er nieuw (release notes)** de publieke pagina bij die versie: wat er
+nieuw, verbeterd en opgelost is, en onder *Let op bij het bijwerken* wat u eerst moet doen. Lees
+dat deel voordat u bijwerkt. **Deze versie op GitHub** opent de release zelf. Wat de versie die
+hier draait heeft gebracht, staat onder *Help → Release notes*, zonder het portaal te verlaten.
+Het adres van de publieke pagina is de instelling *Adres van de publieke release notes*
+(Geavanceerde instellingen, onderwerp Updates); is die leeg, dan staat er alleen de link naar
+GitHub. Twee dingen om te weten:
 
 - De boekingspagina's zijn tijdens de update enkele seconden niet bereikbaar. Kies een rustig
   moment.
@@ -113,6 +119,8 @@ applicatie het verzoek als *Mislukt*, zodat de volgende update kan starten.
 De lijst werkt zichzelf bij: de updater kijkt elke minuut of er een verzoek is en meldt elke
 stap, en de pagina neemt dat over zonder dat u hoeft te herladen. De pagina kondigt de huidige
 stap aan voor schermlezers. Zonder scripts laadt **Stand bijwerken** de pagina opnieuw.
+
+**Pauzeer verversen** zet het vragen van de pagina stil tot u **Hervat verversen** kiest, en de pagina zegt dat in woorden zolang het verversen stilstaat. Kon de pagina drie keer achter elkaar niet worden bijgewerkt, dan staat er in woorden dat wat u ziet verouderd kan zijn, en wordt dat één keer voorgelezen.
 
 - **Verzoek intrekken** kan zolang de updater het verzoek nog niet heeft opgepakt.
 - Heeft geen updater het verzoek na 10 minuten opgepakt, dan zegt een waarschuwing dat u moet
