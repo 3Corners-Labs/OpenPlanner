@@ -6,7 +6,7 @@ wijzigen de instellingen van hun eigen organisaties; de superuser kan die van el
 wijzigen.
 
 Zonder eigen waarde volgt een organisatie de waarde van het platform, die de superuser instelt
-op **Geavanceerde instellingen**. De kolom **Bron** laat zien welke geldt: **Organisatie** of
+op **Geavanceerde instellingen**. De bron onder **Technische gegevens** bij elke rij laat zien welke geldt: **Organisatie** of
 die van het platform (standaardwaarde, beheerportaal of omgeving).
 
 De instellingen staan per onderwerp bij elkaar (weergave, medewerkers, planner, bevestiging en
