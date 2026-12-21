@@ -2810,6 +2810,12 @@ msgstr "If you do not choose a new time before {deadline}, the appointment lapse
 msgid "error.group_closed"
 msgstr "This team is temporarily closed. Please choose another time."
 
+msgid "error.video_unavailable"
+msgstr "Booking is not possible right now because this team's video connection is not working. Please try again later or contact the team."
+
+msgid "video.unavailable.title"
+msgstr "Booking is temporarily unavailable"
+
 msgid "message.suspension.subject"
 msgstr "Your video call on {date} cannot go ahead"
 
@@ -7140,6 +7146,15 @@ msgstr "Report long maintenance after (hours)"
 
 msgid "settings.field.maintenance_alert_repeat_hours.label"
 msgstr "Repeat the long-maintenance report every (hours)"
+
+msgid "settings.field.chain_check_max_age_hours.label"
+msgstr "A group with video stops taking bookings after a check older than (hours)"
+
+msgid "settings.field.meeting_retry_attempts.label"
+msgstr "Attempts to make a meeting that failed after the booking"
+
+msgid "settings.field.video_unavailable_policy.label"
+msgstr "A service with video: a booking while the connection is down"
 
 msgid "settings.field.integration_check_interval_hours.label"
 msgstr "Check every service's integration every (hours)"
@@ -16814,6 +16829,9 @@ msgstr "Display screen refused for the first time"
 
 msgid "log.event.queue.not_picked_up"
 msgstr "Booking not picked up"
+
+msgid "log.event.booking.video_unavailable"
+msgstr "Booking taken while the video chain is down"
 
 msgid "log.event.booking.details_corrected"
 msgstr "Participant corrected details"

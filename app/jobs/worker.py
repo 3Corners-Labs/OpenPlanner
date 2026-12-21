@@ -294,6 +294,7 @@ async def run_worker(
                 security=security,
                 request_work=work,
                 reconcile_minutes=lambda: live.settings.contact_center_reconcile_minutes,
+                meeting_retries=lambda: live.settings.meeting_retry_attempts,
                 uses_page=uses_page,
                 # ADR 0123 point 7: the guest renamed at the purge, under both keys in a rotation.
                 guest_keys=lambda: guest_pseudonym_keys(settings),

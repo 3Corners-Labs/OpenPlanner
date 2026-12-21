@@ -61,6 +61,18 @@ BACKOFF = (timedelta(minutes=1), timedelta(minutes=5), timedelta(minutes=15))
 of an alert delivery (ADR 0082 point 9)."""
 
 
+def retry_delay(attempts: int, retries: int) -> timedelta | None:
+    """Return the wait before the next try of a job that has been tried ``attempts`` times.
+
+    ``None`` when the ``retries`` it may have are used up. Beyond the three delays of ``BACKOFF``
+    the last one repeats, so a platform that allows more retries (``meeting_retry_attempts``,
+    ADR 0139 point 9) spaces them as the third.
+    """
+    if attempts > retries:
+        return None
+    return BACKOFF[min(attempts, len(BACKOFF)) - 1]
+
+
 class JobType(StrEnum):
     """Every kind of background job.
 

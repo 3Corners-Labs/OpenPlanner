@@ -14,6 +14,7 @@ import pytest
 
 from app.adapters.diagnostics import CheckResult, format_report, passed
 from app.adapters.wxcc_config import (
+    PAGE_SIZE,
     PROJECT_ID,
     Asset,
     Channel,
@@ -380,3 +381,23 @@ async def test_a_v2_answer_without_meta_or_data_is_read_as_one_page(
 
     assert await read_listing(bearer(http, "token"), "https://api.example/x") == (items, True)
     assert len(asked) == 1
+
+
+@pytest.mark.parametrize(("size", "complete"), [(3, True), (PAGE_SIZE, False)])
+async def test_a_plain_list_that_ignores_the_page_is_read_once(size: int, complete: bool) -> None:
+    """A tenant's ``/site`` answers every page with its whole list, in any order.
+
+    One as long as the page asked for may be cut off, so it is not taken as the whole listing.
+    """
+    whole = [{"id": str(number), "name": f"Site {number}"} for number in range(size)]
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.params["page"])
+        return httpx.Response(200, json=whole if len(asked) == 1 else whole[::-1])
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as http:
+        listing = await read_listing(bearer(http, "token"), "https://api.example/site")
+
+    assert listing == (whole, complete)
+    assert asked == ["0", "1"]

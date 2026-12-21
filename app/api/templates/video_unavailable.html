@@ -1,0 +1,11 @@
+{#- The page of a service with video while its connection is down and the organisation refuses
+    bookings (ADR 0139 point 7): no calendar, no times, and what to do instead. -#}
+{% extends "base.html" %}
+{% block title %}{{ _("video.unavailable.title") }} – {{ group.name }}{% endblock %}
+{% block content %}
+<p class="eyebrow">{{ group.name }}</p>
+<h1 id="video-unavailable-heading">{{ _("video.unavailable.title") }}</h1>
+<div class="notice notice--warning" role="status">
+  <p>{{ _("error.video_unavailable") }}</p>
+</div>
+{% endblock %}

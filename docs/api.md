@@ -24,7 +24,7 @@ with an `Origin` must come from the organisation's allowed origins, else
 | Method | Path | Response |
 |---|---|---|
 | GET | `/api/v1/widget/texts` | `200` the texts for loading and "not available" (any origin, `Access-Control-Allow-Origin: *`) |
-| GET | `/api/v1/widget/{org}/{group}/?flow=` | `200` name, intro, standalone page URL, closure notice, contact fields, honeypot name, texts; `422 flow_not_available` for an explicit `flow` that does not resolve |
+| GET | `/api/v1/widget/{org}/{group}/?flow=` | `200` name, intro, standalone page URL, closure notice, contact fields, honeypot name, texts; `422 flow_not_available` for an explicit `flow` that does not resolve; `409 video_unavailable` for a video service whose chain is down (ADR 0139) |
 | GET | `/api/v1/widget/{org}/{group}/availability?month=YYYY-MM&day=YYYY-MM-DD&flow=` | `200` month grid, free times of the day, first free moment; `422 flow_not_available` for an explicit `flow` that does not resolve |
 | POST | `/api/v1/widget/{org}/{group}/bookings` | `201 {"status": "booked", "start", "end", "label", "message"}`; `400` honeypot, `409` slot taken or group closed, `413`, `422 invalid_request` or `invalid_contact` with `field` or `flow_not_available`, `429 rate_limited` |
 | OPTIONS | `/api/v1/widget/{org}/{group}/bookings` | `204` CORS preflight for allowed origins (not in the spec) |

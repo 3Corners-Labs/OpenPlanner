@@ -2212,3 +2212,20 @@ writes nothing. Input from outside: the bearer token and the slug in the path.
 | H3 | Spoofing | A call without a valid token | `invalid_token`; the token is checked before the group is looked up | `tests/api/test_agent_api_readiness.py::test_without_a_token_there_is_no_answer` |
 | H4 | Denial of service | A client calls it in a loop to load the database | One cheap read (latest check, heartbeat, job counts), rate-limited per client by `agent_call_limit` like every route of the API | `tests/api/test_agent_api_readiness.py::test_calls_are_limited_per_client` |
 | H5 | Information disclosure | A token holder tells which group slugs exist | Another organisation's team answers `404 group_not_found`, like an unknown slug, on every group route of the machine API (`ApiAccessService.authorize`, ADR 0148). **Residual risk, accepted:** an own team outside a narrowed client's reach answers `insufficient_scope`, and a refusal for an existing team also writes an audit event, so timing can tell it from an unknown slug; a group's slug is public in `/g/{slug}`, and the answer holds nothing about the group | `tests/api/test_agent_api.py::test_another_organisations_group_is_not_found`, `tests/api/test_agent_api_readiness.py::test_an_unknown_group_is_not_found`, `::test_a_client_narrowed_to_another_group_is_refused` |
+
+## Flow: the bookability gate of a video service (ADR 0139 step 3)
+
+A participant, or a script posing as one, opens `/g/{slug}`, `/g/{slug}/book`, posts the
+booking form or calls the widget's availability and booking routes of a service that has a Webex
+host. While its chain readiness does not hold (the latest group check failed or is older than
+`chain_check_max_age_hours`, or no meeting can be made) and the organisation's
+`video_unavailable_policy` is `refuse`, the page offers no times and the routes answer
+`video_unavailable` (409). Input from outside: the slug, the `flow` code and the posted form.
+
+| # | STRIDE | Abuse | Mitigation | Test |
+|---|---|---|---|---|
+| G1 | Tampering | A client posts the booking form or the widget booking straight to the route, skipping the page that offers no times | The gate is in `BookingService.book`, the one place that places a booking, so a page, the form and the widget cannot differ | `tests/api/test_video_gate_pages.py::test_the_booking_route_refuses_and_places_nothing`, `::test_the_widget_answers_409_with_a_stable_code` |
+| G2 | Tampering | A crafted `flow` code picks a flow without video to slip past the gate | The gate resolves the flow as the booking does (`resolve_flow`): a flow without video promises no meeting, and an unknown code is refused as `flow_not_available`; a flow of a service from before flows is video | `tests/domain/test_video_gate.py::test_only_a_flow_with_video_is_gated` |
+| G3 | Information disclosure | The refusal tells a visitor which link of the chain is broken (a host, a queue, an address) | The page and the 409 carry one sentence and the code `video_unavailable`; the blocking finding's code goes only to the system event of a booking taken under `book_and_warn` | `tests/api/test_video_gate_pages.py::test_the_page_offers_no_times_and_says_why`, `::test_the_booking_route_refuses_and_places_nothing` |
+| G4 | Information disclosure | The trace of a booking taken under `book_and_warn` carries the participant's details | The event holds the booking id, the group and a finding code, nothing of the booking | `tests/domain/test_video_gate.py::test_the_booking_of_ada_keeps_her_details_out_of_the_trace` |
+| G5 | Elevation of privilege | A service without a host is refused for a failing chain it does not use | `VideoGateService.decide` answers open before it reads anything | `tests/domain/test_video_gate.py::test_a_group_without_a_host_is_never_asked_nor_refused`, `tests/api/test_video_gate_pages.py::test_a_group_without_a_host_is_never_affected` |

@@ -2810,6 +2810,12 @@ msgstr "Kiest u voor {deadline} geen nieuwe tijd, dan vervalt de afspraak."
 msgid "error.group_closed"
 msgstr "Dit team is op dit moment tijdelijk gesloten. Kies een ander moment."
 
+msgid "error.video_unavailable"
+msgstr "Boeken is op dit moment niet mogelijk omdat de videoverbinding van dit team niet werkt. Probeer het later opnieuw of neem contact op met het team."
+
+msgid "video.unavailable.title"
+msgstr "Boeken is tijdelijk niet mogelijk"
+
 msgid "message.suspension.subject"
 msgstr "Uw videogesprek op {date} kan niet doorgaan"
 
@@ -7140,6 +7146,15 @@ msgstr "Melding bij lang onderhoud na (uren)"
 
 msgid "settings.field.maintenance_alert_repeat_hours.label"
 msgstr "Melding lang onderhoud herhalen elke (uren)"
+
+msgid "settings.field.chain_check_max_age_hours.label"
+msgstr "Een groep met video neemt geen boekingen meer na een controle ouder dan (uren)"
+
+msgid "settings.field.meeting_retry_attempts.label"
+msgstr "Pogingen om een mislukte vergadering alsnog te maken"
+
+msgid "settings.field.video_unavailable_policy.label"
+msgstr "Een dienst met video: boeking bij een niet werkende koppeling"
 
 msgid "settings.field.integration_check_interval_hours.label"
 msgstr "Koppeling van elke dienst controleren elke (uren)"
@@ -16827,6 +16842,9 @@ msgstr "Weergavescherm voor het eerst geweigerd"
 
 msgid "log.event.queue.not_picked_up"
 msgstr "Boeking niet opgepakt"
+
+msgid "log.event.booking.video_unavailable"
+msgstr "Boeking genomen terwijl de videoketen niet werkt"
 
 msgid "log.event.booking.details_corrected"
 msgstr "Deelnemer corrigeerde gegevens"

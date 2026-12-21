@@ -5,6 +5,8 @@ conversions live here once, so neither has a second copy (ADR 0005). Each takes 
 of one organisation (``LiveSettings.for_organisation``).
 """
 
+from datetime import timedelta
+
 from app.config import Settings
 from app.domain.confirmation import ConfirmPolicy
 from app.domain.rebooking import Reach
@@ -24,6 +26,17 @@ def confirm_policy(settings: Settings) -> ConfirmPolicy:
 def reach(settings: Settings) -> Reach:
     """Return how far proposed and suggested times may lie, from one organisation's settings."""
     return Reach(settings.reschedule_search_days, settings.reschedule_time_tolerance_minutes)
+
+
+def chain_max_age(settings: Settings) -> timedelta:
+    """Return how old a group's latest check may be before its video bookings stop (ADR 0139).
+
+    Never below the check interval plus an hour (the settings text says so): the worker looks at
+    a group once per ``integration_check_interval_hours``, so a shorter limit would close every
+    group between two checks.
+    """
+    hours = max(settings.chain_check_max_age_hours, settings.integration_check_interval_hours + 1)
+    return timedelta(hours=hours)
 
 
 def proposal_hours(settings: Settings) -> ProposalHours:
