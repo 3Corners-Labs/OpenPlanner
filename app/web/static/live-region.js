@@ -102,6 +102,8 @@
     var failures = 0;
     var paused = false;
     var timer = null;
+    var inflight = false; // a request is out: never a second one beside it
+    var staleText = ""; // what this region put in the polite element when it went stale
 
     function markStale() {
       if (region.hasAttribute("data-stale")) {
@@ -111,7 +113,8 @@
       var target = announceTarget(region);
       var status = region.querySelector("[data-live-stale-status]");
       if (target && status) {
-        target.textContent = status.textContent.trim();
+        staleText = status.textContent.trim();
+        target.textContent = staleText;
       }
     }
 
@@ -124,9 +127,13 @@
       region.removeAttribute("data-stale");
       var target = announceTarget(region);
       var status = fragmentOf(region) ? fragmentOf(region).querySelector("[data-live-status]") : null;
-      if (target) {
-        target.textContent = status ? status.textContent.trim() : "";
+      var text = status ? status.textContent.trim() : "";
+      // The polite element may be shared (the overview): only take back our own warning, never
+      // another region's sentence, and write nothing that is already there.
+      if (target && staleText !== "" && target.textContent === staleText && text !== staleText) {
+        target.textContent = text;
       }
+      staleText = "";
     }
 
     function failed() {
@@ -137,6 +144,7 @@
     }
 
     function idle() {
+      inflight = false;
       var current = fragmentOf(region);
       if (current) {
         current.removeAttribute("aria-busy");
@@ -192,7 +200,7 @@
 
     function ask() {
       window.clearTimeout(timer);
-      if (paused) {
+      if (paused || inflight) {
         return;
       }
       var fragment = fragmentOf(region);
@@ -201,6 +209,7 @@
         settle();
         return;
       }
+      inflight = true;
       fragment.setAttribute("aria-busy", "true");
       fetch(url, {
         credentials: "same-origin",
@@ -225,9 +234,9 @@
     }
 
     var first = fragmentOf(region);
-    var asking = !!(first && first.getAttribute("data-poll"));
+    var polls = !!(first && first.getAttribute("data-poll"));
     Array.prototype.forEach.call(buttons(), function (button) {
-      button.hidden = !asking; // a pause button is no use without the script, so it starts hidden
+      button.hidden = !polls; // a pause button is no use without the script, so it starts hidden
       button.addEventListener("click", function () {
         paused = !paused;
         button.setAttribute("aria-pressed", paused ? "true" : "false");
@@ -236,7 +245,7 @@
           region.setAttribute("data-paused", "");
         } else {
           region.removeAttribute("data-paused");
-          ask();
+          ask(); // while a request is still out this does nothing: its answer schedules the next
         }
       });
     });

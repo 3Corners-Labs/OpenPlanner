@@ -34,7 +34,11 @@ const PAGE = `<!doctype html><html lang="en"><head><title>Fixture</title></head>
 </div></main><script src="/live-region.js"></script></body></html>`;
 
 /** Serve the fixture, the real script and a `/poll` that `answer` decides on; returns the number of asks. */
-async function serve(page: Page, answer: (route: Route, asked: number) => Promise<void>): Promise<{ asked: () => number }> {
+async function serve(
+  page: Page,
+  answer: (route: Route, asked: number) => Promise<void>,
+  html: string = PAGE,
+): Promise<{ asked: () => number }> {
   let asked = 0;
   await page.route(`${ORIGIN}/**`, async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -43,7 +47,7 @@ async function serve(page: Page, answer: (route: Route, asked: number) => Promis
       asked += 1;
       return answer(route, asked);
     }
-    return route.fulfill({ contentType: 'text/html', body: PAGE });
+    return route.fulfill({ contentType: 'text/html', body: html });
   });
   await page.clock.install();
   await page.goto(`${ORIGIN}/`);
@@ -216,4 +220,45 @@ test('focus inside a replaced fragment moves to the heading, not to the page', a
   });
   await askUntil(page, asked, 1);
   await expect(page.locator('#heading')).toBeFocused();
+});
+
+test('a region that recovers leaves another region\'s sentence in a shared polite element alone', async ({ page }) => {
+  let failing = true;
+  const shared = PAGE.replace('<div data-live data-heading="heading">', '<div data-live data-heading="heading" data-announce="shared">')
+    .replace('<p data-live-announce role="status"></p>', '')
+    .replace('<main>', '<p id="shared" role="status"></p><main>');
+  const { asked } = await serve(
+    page,
+    (route) => (failing ? route.fulfill({ status: 500, body: '' }) : route.fulfill({ status: 204, body: '' })),
+    shared,
+  );
+  const announce = page.locator('#shared');
+  await askUntil(page, asked, 3);
+  await expect(announce).toHaveText('Out of date');
+  await announce.evaluate((el) => (el.textContent = 'Another widget')); // a second region wrote to the shared element
+  failing = false;
+  await askUntil(page, asked, 4);
+  await expect(page.locator('[data-live]')).not.toHaveAttribute('data-stale', '');
+  await expect(announce).toHaveText('Another widget');
+});
+
+test('pause and resume while a request is out asks once and the fragment stays busy until it is answered', async ({ page }) => {
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const { asked } = await serve(page, async (route) => {
+    await held;
+    await route.fulfill({ status: 204, body: '' });
+  });
+  const live = page.locator('[data-live-fragment]');
+  const pause = page.locator('[data-live-pause]');
+  await page.clock.runFor(5100);
+  await expect.poll(asked).toBe(1);
+  await pause.click();
+  await pause.click();
+  await page.waitForTimeout(150);
+  expect(asked()).toBe(1);
+  await expect(live).toHaveAttribute('aria-busy', 'true');
+  release();
+  await expect(live).not.toHaveAttribute('aria-busy', 'true');
+  await askUntil(page, asked, 2); // the answer scheduled the next ask
 });
