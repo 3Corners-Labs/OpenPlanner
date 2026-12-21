@@ -2317,6 +2317,42 @@ msgstr "Het tekort is geaccepteerd. Het verschijnt weer als de bezetting of de a
 msgid "admin.booking.back"
 msgstr "Terug naar de agenda"
 
+msgid "admin.booking.journey"
+msgstr "Alle stappen"
+
+msgid "admin.booking.journey_lead"
+msgstr "Gebeurtenissen, taken en verzoeken van deze afspraak in één lijst, op volgorde van tijd. Een taak staat op het moment dat hij draaide of gepland is."
+
+msgid "admin.booking.journey.all"
+msgstr "Alles"
+
+msgid "admin.booking.journey.problems"
+msgstr "Alleen problemen"
+
+msgid "admin.booking.journey.filter"
+msgstr "Welke stappen tonen"
+
+msgid "admin.booking.journey.problem"
+msgstr "Probleem"
+
+msgid "admin.booking.journey.none"
+msgstr "Geen problemen in het verloop."
+
+msgid "admin.booking.journey.event"
+msgstr "Gebeurtenis"
+
+msgid "admin.booking.journey.job"
+msgstr "Taak"
+
+msgid "admin.booking.journey.request"
+msgstr "Verzoek"
+
+msgid "admin.booking.journey.signal_source"
+msgstr "Signaal"
+
+msgid "admin.booking.journey.signal"
+msgstr "Niemand kwam binnen in het proefgesprek"
+
 msgid "admin.booking.timeline"
 msgstr "Verloop"
 

@@ -9,6 +9,7 @@ from app.domain.calls import (
     TaskState,
 )
 from app.domain.job_plan import JobStatus, JobType
+from app.domain.journey import JourneySource
 from app.domain.scheduling import Group
 from app.i18n.dates import format_clock, format_day_compact, local_day
 
@@ -167,3 +168,12 @@ KIND_LABELS: dict[BookingKind, str] = {
     BookingKind.SCHEDULED: "call.kind.scheduled",
     BookingKind.DIRECT: "call.kind.direct",
 }
+
+
+JOURNEY_SOURCE_LABELS: dict[JourneySource, str] = {
+    JourneySource.EVENT: "admin.booking.journey.event",
+    JourneySource.JOB: "admin.booking.journey.job",
+    JourneySource.REQUEST: "admin.booking.journey.request",
+    JourneySource.SIGNAL: "admin.booking.journey.signal_source",
+}
+"""The word that names where a step of the booking's journey comes from (ADR 0076 step 3)."""
