@@ -5,8 +5,10 @@ channel-independent task contract existed (``main`` at 18675652): one body per k
 OpenPlanner sends (a scheduled and a direct booking, one with routing variables, one with skill
 codes, the probe of a group check, the cancellation message). Each body is serialised the way
 ``httpx`` sends a ``json=`` body (no spaces, UTF-8, key order kept), so a changed key, value,
-order or escape fails here. A deliberate change to the payload re-records the file in the same
-PR and says so (``docs/webhooks.md``).
+order or escape fails here. The platform changed the request's shape in 2026: the file holds the
+one of Cisco's Work Item guide as read on 2026-12-21 (``channelProperties``); a real organisation
+took the probe in that shape the same day. A deliberate change to the payload re-records the file
+in the same PR and says so (``docs/webhooks.md``).
 """
 
 import json
@@ -70,7 +72,7 @@ def _bodies() -> dict[str, dict[str, Any]]:
             STAMP,
         ),
         "probe": task_body(probe, ALIAS, STAMP),
-        "cancellation": cancellation_body("OP-000123", ALIAS, STAMP),
+        "cancellation": cancellation_body("openplanner-video", "OP-000123", ALIAS, STAMP),
     }
 
 
@@ -114,6 +116,6 @@ def test_a_task_without_a_meeting_names_its_kind_and_sends_no_link() -> None:
     body = task_body(task, ALIAS, STAMP)
 
     assert body["flowSettings"] == {"topic": "MOVE", INTERACTION_KEY: "none", ROUTING_KEY: "demo"}
-    data = body["channelParams"]["message"]["workItemData"]
+    data = body["channelProperties"]["message"]["workItemData"]
     assert data["meetingLink"] == ""
     assert tuple(data) == WORK_ITEM_FIELDS

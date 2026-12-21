@@ -534,7 +534,7 @@ class PlatformChecker:
         routing, findings = await self._wxcc_chain(group, side, walk)
         if routing is None or side is None:
             return findings
-        branch = any(f.code == "wxcc.probe.ok" for f in findings)
+        branch = any(f.code == "wxcc.probe.branch" for f in findings)
         if own and side.dispatcher is None:
             return [
                 *findings,

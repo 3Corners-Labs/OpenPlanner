@@ -375,6 +375,7 @@ def _refusal(response: httpx.Response, scrub: Sequence[str] = ()) -> tuple[str, 
     ``message`` ("malformed syntax, see 'errors'"); the descriptions win when there are any.
     The contact center's configuration API answers ``{"error": {"reason": ...}}`` instead
     (``docs/wxcc-tenant.md``); its reason, or its message, is read when nothing else is there.
+    The task API says it in ``errorMessage``, read last.
     """
     try:
         body = response.json()
@@ -393,6 +394,8 @@ def _refusal(response: httpx.Response, scrub: Sequence[str] = ()) -> tuple[str, 
     if not text and isinstance(nested, dict):
         found = nested.get("reason") or nested.get("message")
         text = found if isinstance(found, str) else ""
+    if not text and isinstance(body.get("errorMessage"), str):
+        text = body["errorMessage"]
     for value in scrub:
         if value:
             text = text.replace(value, SCRUBBED)

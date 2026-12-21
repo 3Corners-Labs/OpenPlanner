@@ -28,6 +28,7 @@ from app.domain.checks import Finding
 from app.domain.contact_center import (
     ConnectionChange,
     ContactCenterKind,
+    ContactCenterRouting,
     ContactCenterTaskRef,
     OrganisationConnection,
     Registration,
@@ -129,7 +130,12 @@ class FakeDispatcher:
         self.kinds.append(task.task_kind)
         return f"task-{len(self.items)}"
 
-    async def append_message(self, task: ContactCenterTaskRef, message: ParticipantMessage) -> None:
+    async def append_message(
+        self,
+        task: ContactCenterTaskRef,
+        message: ParticipantMessage,
+        routing: ContactCenterRouting | None,
+    ) -> None:
         if self.append_error:
             raise self.append_error
         if task.task_kind is not TaskKind.CONVERSATION:
@@ -142,7 +148,9 @@ class FakeDispatcher:
             raise self.end_error
         self.ended.append(task_id)
 
-    async def mark_cancelled(self, task_id: str, reference: str) -> None:
+    async def mark_cancelled(
+        self, task_id: str, reference: str, routing: ContactCenterRouting | None
+    ) -> None:
         if self.mark_error:
             raise self.mark_error
         self.marked.append((task_id, reference))

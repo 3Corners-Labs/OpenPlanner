@@ -781,7 +781,8 @@ async def test_a_probe_that_arrives_but_is_not_ended_fails_when_the_flow_has_the
 
     codes = _codes(await checker.check_group(GROUP, [GROUP], organisation="demo"))
 
-    assert codes["wxcc.probe.ok"] is CheckStatus.OK  # the branch rule
+    assert codes["wxcc.probe.branch"] is CheckStatus.OK
+    assert "wxcc.probe.ok" not in codes  # the probe itself did not end
     assert codes["wxcc.probe.not_ended"] is CheckStatus.FAIL
     assert dispatcher.ended == ["task-1"]
 

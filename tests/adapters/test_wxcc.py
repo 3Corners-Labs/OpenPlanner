@@ -19,8 +19,8 @@ from app.adapters.wxcc import (
     task_body,
     task_snapshot,
 )
-from app.domain.calls import ContactCenterTask, TaskSnapshot, TaskState
-from app.domain.contact_center import ContactCenterKind
+from app.domain.calls import PROBE_KIND, ContactCenterTask, TaskSnapshot, TaskState
+from app.domain.contact_center import ContactCenterKind, ContactCenterRouting
 from app.domain.ports import IntegrationError
 from tests.fakes.clock import FixedClock
 from tests.fakes.tokens import authorized_client
@@ -42,15 +42,16 @@ def test_task_body_matches_the_create_task_v2_contract() -> None:
     body = task_body(ITEM, "alias-1", 1767600000000)
 
     assert body == {
-        "origin": {"id": "OP-000123", "name": "Ada"},
-        "destination": {"id": "openplanner@example.biz", "type": "businessAddress"},
-        "channelType": "workItem",
-        "channel": "openplanner-video",
+        "origin": {"address": "OP-000123", "name": "Ada", "type": "customerAddress"},
+        "destination": {"address": "openplanner@example.biz", "type": "businessAddress"},
         "flowSettings": {"openplannerGroup": "demo"},
-        "channelParams": {
-            "type": "work-item-form",
+        "channelProperties": {
+            "channelType": "workItem",
+            "channel": "openplanner-video",
             "message": {
                 "aliasId": "alias-1",
+                "direction": "inbound",
+                "type": "work-item-form",
                 "workItemData": {
                     "bookingReference": "OP-000123",
                     "firstName": "Ada",
@@ -59,12 +60,12 @@ def test_task_body_matches_the_create_task_v2_contract() -> None:
                     "meetingLink": "https://site.webex.com/m/1",
                     "kind": "scheduled",
                 },
-                "timestamp": 1767600000000,
+                "timestampEpoch": 1767600000000,
             },
         },
     }
     # Limits from the spec: at most 50 fields, values up to 1024 bytes.
-    data = body["channelParams"]["message"]["workItemData"]  # type: ignore[index]
+    data = body["channelProperties"]["message"]["workItemData"]  # type: ignore[index]
     assert tuple(data) == WORK_ITEM_FIELDS  # the schema check in wxcc-config-check uses these
     assert len(data) <= 50
     assert all(len(str(v).encode()) <= 1024 for v in data.values())
@@ -98,7 +99,7 @@ async def test_task_is_created_and_its_id_returned() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
         return httpx.Response(
-            201,
+            202,
             json={
                 "meta": {"orgId": "cb5901fb-ab66-4377-a7bc-5f0b21896952"},
                 "data": {"id": "141897a0-6212-49be-be9d-4823ab1e4dc7"},
@@ -110,7 +111,7 @@ async def test_task_is_created_and_its_id_returned() -> None:
     assert task_id == "141897a0-6212-49be-be9d-4823ab1e4dc7"
     assert seen[0].url.path == "/v2/tasks"
     body = json.loads(seen[0].content)
-    assert body["channelParams"]["message"]["timestamp"] == int(NOW.timestamp() * 1000)
+    assert body["channelProperties"]["message"]["timestampEpoch"] == int(NOW.timestamp() * 1000)
 
 
 async def test_schema_violation_is_not_retried() -> None:
@@ -158,16 +159,18 @@ async def test_a_task_id_cannot_change_the_path() -> None:
 
 
 def test_cancellation_message_carries_the_reference_only() -> None:
-    body = cancellation_body("OP-000123", "alias-2", 1767600000000)
+    body = cancellation_body("openplanner-video", "OP-000123", "alias-2", 1767600000000)
 
     assert body == {
-        "mediaType": "workItem",
-        "channelParams": {
-            "type": "work-item-form",
+        "channelProperties": {
+            "channelType": "workItem",
+            "channel": "openplanner-video",
             "message": {
                 "aliasId": "alias-2",
+                "direction": "inbound",
+                "type": "work-item-form",
                 "workItemData": {"bookingReference": "OP-000123", "kind": "cancelled"},
-                "timestamp": 1767600000000,
+                "timestampEpoch": 1767600000000,
             },
         },
     }
@@ -180,11 +183,37 @@ async def test_mark_cancelled_appends_a_task_message() -> None:
         seen.append(request)
         return httpx.Response(202, json={"data": {"id": "event-1"}})
 
-    await _tasks(handler).mark_cancelled("141897a0", "OP-000123")
+    await _tasks(handler).mark_cancelled("141897a0", "OP-000123", ITEM.routing)
 
     assert seen[0].url.path == "/v2/tasks/141897a0/messages"
-    message = json.loads(seen[0].content)["channelParams"]["message"]
+    message = json.loads(seen[0].content)["channelProperties"]["message"]
     assert message["workItemData"] == {"bookingReference": "OP-000123", "kind": "cancelled"}
+
+
+@pytest.mark.parametrize("routing", [None, webex_routing(channel=None)])
+async def test_a_task_is_not_marked_without_the_channel_it_was_made_on(
+    routing: ContactCenterRouting | None,
+) -> None:
+    tasks = _tasks(lambda request: pytest.fail("nothing may be sent"))
+
+    with pytest.raises(IntegrationError) as error:
+        await tasks.mark_cancelled("141897a0", "OP-000123", routing)
+    assert (error.value.code, error.value.retryable) == ("not_ready", False)
+
+
+async def test_only_a_refused_probe_keeps_the_platforms_reason_without_its_link() -> None:
+    """Recorded 2026-12-21: the task API says why in ``errorMessage``."""
+    said = f"Missing required field 'origin.address'. {ITEM.meeting_link}"
+    tasks = _tasks(lambda request: httpx.Response(400, json={"errorMessage": said}))
+
+    with pytest.raises(IntegrationError) as probe:
+        await tasks.create_task(replace(ITEM, kind=PROBE_KIND))
+    with pytest.raises(IntegrationError) as booking:
+        await tasks.create_task(ITEM)
+
+    assert "origin.address" in (probe.value.reason or "")
+    assert ITEM.meeting_link not in (probe.value.reason or "")
+    assert not booking.value.reason
 
 
 async def test_read_task_keeps_only_state_status_and_last_change() -> None:

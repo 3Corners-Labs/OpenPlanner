@@ -1682,7 +1682,7 @@ cancelled and ended at the platform, and the booking's timeline says *task_end_r
 The last item before `CONTACT_CENTER_FLOWS_READY` may flip
 (`docs/service-flows-gate-checklist.md`). A person does it on the test host (docker01) with a
 real Webex Contact Center tenant; it takes about fifteen minutes. OpenPlanner sends the booking
-reference as the task's `origin.id` in every Create Task; the question is whether the platform
+reference as the task's `origin.address` in every Create Task; the question is whether the platform
 sends it back in its task events, which is what lets a late task be matched to its attempt.
 Since step 27 every task event's log line says so, without the value: `webhook.contact_center`
 has `origin=reference` (the event carried a booking reference) or `origin=none`.
@@ -1743,8 +1743,8 @@ queue to use; the meeting link travels inside the work item, so it always reache
 picks up that booking.
 
 ```text
-group: WxCC business address ─► destination.id ─► Work Item asset ─► entry point ─► flow
-group: WxCC work item-kanaal ─► channel ────────► custom channel (the asset's)
+group: WxCC business address ─► destination.address ─► Work Item asset ─► entry point ─► flow
+group: WxCC work item-kanaal ─► channelProperties.channel ─► custom channel (the asset's)
 group: Routeringswaarde ─────► flowSettings.openplannerGroup ─► Case ─► Queue Contact ─► queue
                                (empty: the group's web address, e.g. balie)
 booking: meeting webLink ────► workItemData.meetingLink ─► viewable field + Screen Pop
@@ -1752,8 +1752,8 @@ booking: meeting webLink ────► workItemData.meetingLink ─► viewabl
 
 | OpenPlanner group field | Sent as | WxCC item (Control Hub / Flow Designer) | Must match |
 |---|---|---|---|
-| *WxCC work item-kanaal* | `channel` | Work Item custom channel name | exactly, case included |
-| *WxCC business address* | `destination.id` | business address of the Work Item asset on that channel | exactly; unique across assets |
+| *WxCC work item-kanaal* | `channelProperties.channel` | Work Item custom channel name | exactly, case included |
+| *WxCC business address* | `destination.address` | business address of the Work Item asset on that channel | exactly; unique across assets |
 | *Routeringswaarde* (default: web address) | `flowSettings.openplannerGroup` | flow variable `openplannerGroup` (String, settable from outside) and a **Case** branch with that value → **Queue Contact** | one Case branch per value, plus a default branch to a fallback queue |
 | – | entry point | Work Item entry point linked to the asset, with the flow active | – |
 | – | queue | queue of channel type Work Item, agents' team assigned, multimedia profile with work item capacity | – |

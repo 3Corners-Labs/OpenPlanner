@@ -93,18 +93,28 @@ def test_the_create_request_holds_exactly_these_keys() -> None:
     assert tuple(body) == (
         "origin",
         "destination",
-        "channelType",
-        "channel",
         "flowSettings",
-        "channelParams",
+        "channelProperties",
     )
-    assert body["origin"] == {"id": "OP-000123", "name": "Zoë"}
-    assert body["destination"] == {"id": "openplanner@example.biz", "type": "businessAddress"}
-    assert body["channelType"] == "customMessaging"
-    assert tuple(body["channelParams"]) == ("type", "message")
-    assert body["channelParams"]["type"] == "text"
-    assert tuple(body["channelParams"]["message"]) == ("aliasId", "text", "timestamp")
-    assert body["channelParams"]["message"]["text"] == OPENING
+    assert body["origin"] == {"address": "OP-000123", "name": "Zoë", "type": "customerAddress"}
+    assert body["destination"] == {
+        "address": "openplanner@example.biz",
+        "type": "businessAddress",
+    }
+    properties = body["channelProperties"]
+    assert tuple(properties) == ("channelType", "channel", "message")
+    assert (properties["channelType"], properties["channel"]) == (
+        "customMessaging",
+        "openplanner-chat",
+    )
+    assert tuple(properties["message"]) == (
+        "aliasId",
+        "direction",
+        "type",
+        "text",
+        "timestampEpoch",
+    )
+    assert properties["message"]["text"] == OPENING
 
 
 def test_a_conversation_carries_the_same_flow_settings_as_a_work_item() -> None:
@@ -159,11 +169,14 @@ def test_no_other_field_of_the_booking_reaches_the_request() -> None:
         "channelType",
         "channel",
         "flowSettings",
-        "channelParams",
+        "channelProperties",
         "message",
         "aliasId",
-        "timestamp",
-        "id",
+        "timestampEpoch",
+        "direction",
+        "inbound",
+        "address",
+        "customerAddress",
         "name",
         "type",
         ROUTING_KEY,
@@ -206,12 +219,14 @@ async def test_the_task_is_created_and_the_recorded_response_read() -> None:
     assert task_id == TASK_ID
     assert (seen[0].method, seen[0].url.path) == ("POST", RECORDED["create"]["request"]["path"])
     sent = json.loads(seen[0].content)
-    assert sent["channelType"] == "customMessaging"
-    assert sent["channelParams"]["message"]["timestamp"] == int(NOW.timestamp() * 1000)
+    assert sent["channelProperties"]["channelType"] == "customMessaging"
+    assert sent["channelProperties"]["message"]["timestampEpoch"] == int(NOW.timestamp() * 1000)
 
 
 def test_the_append_request_is_the_recorded_one() -> None:
-    body = append_body(ParticipantMessage("msg-0001", "Ik ben er over vijf minuten."), STAMP)
+    body = append_body(
+        "openplanner-chat", ParticipantMessage("msg-0001", "Ik ben er over vijf minuten."), STAMP
+    )
 
     assert _wire(body) == RECORDED["append"]["request"]["body"]
 
@@ -224,12 +239,14 @@ async def test_a_message_is_appended_to_the_conversation() -> None:
         recorded = RECORDED["append"]["response"]
         return httpx.Response(recorded["status"], json=recorded["body"])
 
-    await _tasks(handler).append_message(REF, ParticipantMessage("msg-0001", "Hallo"))
+    await _tasks(handler).append_message(
+        REF, ParticipantMessage("msg-0001", "Hallo"), CONVERSATION.routing
+    )
 
     assert (seen[0].method, seen[0].url.path) == ("POST", RECORDED["append"]["request"]["path"])
     sent = json.loads(seen[0].content)
-    assert sent["mediaType"] == "customMessaging"
-    assert sent["channelParams"]["message"]["aliasId"] == "msg-0001"
+    assert sent["channelProperties"]["channelType"] == "customMessaging"
+    assert sent["channelProperties"]["message"]["aliasId"] == "msg-0001"
 
 
 async def test_the_same_message_identifier_twice_is_the_same_alias_twice() -> None:
@@ -242,10 +259,10 @@ async def test_the_same_message_identifier_twice_is_the_same_alias_twice() -> No
 
     tasks = _tasks(handler)
     message = ParticipantMessage("msg-0001", "Hallo")
-    await tasks.append_message(REF, message)
-    await tasks.append_message(REF, message)
+    await tasks.append_message(REF, message, CONVERSATION.routing)
+    await tasks.append_message(REF, message, CONVERSATION.routing)
 
-    aliases = [body["channelParams"]["message"]["aliasId"] for body in sent]
+    aliases = [body["channelProperties"]["message"]["aliasId"] for body in sent]
     assert aliases == ["msg-0001", "msg-0001"]
 
 
@@ -264,7 +281,9 @@ async def test_nothing_is_appended_to_a_work_item(task: ContactCenterTaskRef) ->
         return httpx.Response(202)
 
     with pytest.raises(IntegrationError) as error:
-        await _tasks(handler).append_message(task, ParticipantMessage("m1", "Hallo"))
+        await _tasks(handler).append_message(
+            task, ParticipantMessage("m1", "Hallo"), CONVERSATION.routing
+        )
 
     assert (error.value.code, error.value.retryable) == ("not_ready", False)
     assert seen == []
@@ -284,7 +303,7 @@ async def test_a_403_is_messaging_not_configured_and_never_a_work_item() -> None
     assert (error.value.code, error.value.retryable) == (MESSAGING_NOT_CONFIGURED, False)
     assert error.value.reason == "HTTP 403"  # a 403 has more than one cause: the status stays
     assert [r.url.path for r in seen] == ["/v2/tasks"]  # one request: no second, as a work item
-    assert json.loads(seen[0].content)["channelType"] == "customMessaging"
+    assert json.loads(seen[0].content)["channelProperties"]["channelType"] == "customMessaging"
 
 
 async def test_a_second_open_conversation_is_conversation_open() -> None:
@@ -326,7 +345,7 @@ async def test_an_append_refused_for_missing_messaging_is_the_same_domain_error(
     tasks = _tasks(lambda request: httpx.Response(403))
 
     with pytest.raises(IntegrationError) as error:
-        await tasks.append_message(REF, ParticipantMessage("m1", "Hallo"))
+        await tasks.append_message(REF, ParticipantMessage("m1", "Hallo"), CONVERSATION.routing)
 
     assert error.value.code == MESSAGING_NOT_CONFIGURED
 
@@ -342,7 +361,7 @@ async def test_only_the_status_reaches_the_error_never_the_platforms_description
     with pytest.raises(IntegrationError) as created:
         await tasks.create_task(CONVERSATION)
     with pytest.raises(IntegrationError) as appended:
-        await tasks.append_message(REF, ParticipantMessage("m1", "Hallo"))
+        await tasks.append_message(REF, ParticipantMessage("m1", "Hallo"), CONVERSATION.routing)
 
     for error in (created.value, appended.value):
         assert error.reason == f"HTTP {status}"

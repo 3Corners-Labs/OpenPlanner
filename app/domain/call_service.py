@@ -437,7 +437,7 @@ class CallService:
             return
         if task.task_kind is TaskKind.FORM and status.task is not TaskState.CANCELLED:
             try:
-                await dispatcher.mark_cancelled(task_id, booking.reference)
+                await dispatcher.mark_cancelled(task_id, booking.reference, group.contact_center)
             except IntegrationError as error:
                 if error.retryable:
                     raise

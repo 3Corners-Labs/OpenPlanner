@@ -5350,6 +5350,9 @@ msgstr "Geen Screen Pop: voeg er een toe met meetingLink, zodat de agent de link
 msgid "admin.check.wxcc.probe.no_dispatcher"
 msgstr "Er is geen proef-work item verstuurd: het contactcenter van de organisatie kan zich nog niet aanmelden (een client secret of refresh token ontbreekt)."
 
+msgid "admin.check.wxcc.probe.branch"
+msgstr "De flow heeft een tak voor kind 'probe': die beëindigt het proef-work item voordat een medewerker het ziet."
+
 msgid "admin.check.wxcc.probe.ok"
 msgstr "Proef-work item {task} is door de flow aangemaakt en beëindigd ({seconds} s): token, scopes, asset, flow, abonnement en webhook werken."
 

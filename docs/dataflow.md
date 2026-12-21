@@ -359,7 +359,7 @@ A group whose routing has the task kind `conversation` (default `form`, the work
 ```
 worker/web ──HTTPS──> WxCC Create Task v2 (channelType customMessaging): booking reference (the participant's identifier, one conversation per appointment), first name, the same flow variables as a work item (route, routing variables, skill codes, interaction kind), and as the first text message: the booking reference, first name, start (text), group name and, for a video task, the meeting link, composed from a fixed catalogue text in the organisation's language
 WxCC ──task id──> OpenPlanner (bookings.contact_center_task_id, with the kind the task was made with in bookings.contact_center_task_kind)
-web ──HTTPS──> WxCC Task Messages v2 (mediaType customMessaging), for each message the participant sends in the call page's side bar: the message identifier (aliasId) and the text the participant wrote
+web ──HTTPS──> WxCC Task Messages v2 (channelType customMessaging), for each message the participant sends in the call page's side bar: the message identifier (aliasId) and the text the participant wrote
 ```
 
 | Data item | Where | Source | Retention | Leaves the system |
