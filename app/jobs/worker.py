@@ -51,6 +51,7 @@ from app.adapters.live_settings import LiveSettings
 from app.adapters.log_senders import build_sender
 from app.adapters.log_shipping import LogShipper, ship_settings
 from app.adapters.mail_dns import DnsTxtResolver
+from app.adapters.outbound import provider_client
 from app.adapters.releases import update_service
 from app.adapters.senders import configured_senders, fallback_mail, fallback_sender
 from app.adapters.staff_addresses import StoredAddresses
@@ -151,6 +152,9 @@ async def run_worker(
     configure_clock(settings.time_format)
     engine = engine_for(settings)
     http = httpx.AsyncClient(timeout=15.0, transport=traced_transport(transport))
+    # ADR 0124 point 12: the platform APIs, whose host an organisation types in the portal, are
+    # reached through the outbound guard at every use; the rest keeps the plain client.
+    provider_http = provider_client(15.0, lab=settings.lab, transport=transport)
     # ADR 0034: committed audit events also go to stdout for the log platform.
     uow = SqlUnitOfWork(
         engine,
@@ -210,6 +214,7 @@ async def run_worker(
             clock,
             security,
             request_log,
+            provider_http=provider_http,
             probe_timeout=lambda: timedelta(
                 seconds=live.settings.integration_probe_timeout_seconds
             ),
@@ -281,7 +286,7 @@ async def run_worker(
                 SqlJobQueue(engine),
                 uow,
                 clock,
-                configured_senders(uow, http, lambda: live.settings),
+                configured_senders(uow, provider_http, lambda: live.settings),
                 MessageComposer(
                     Translator(load_catalogues(), CachedTextOverrides(uow)),
                     management_token_key(settings),
@@ -481,7 +486,7 @@ async def run_worker(
         uow,
         clock,
         ConfiguredAlertSenders(
-            configured_senders(uow, http, lambda: live.settings),
+            configured_senders(uow, provider_http, lambda: live.settings),
             lambda: fallback_sender(live.settings),
             alert_bots(engine, settings),
             http,
@@ -508,7 +513,7 @@ async def run_worker(
             lambda: live.settings.reporting_min_cell_size,
             lambda organisation: live.for_organisation(organisation).reporting_org_min_cell_size,
         ),
-        configured_senders(uow, http, lambda: live.settings),
+        configured_senders(uow, provider_http, lambda: live.settings),
         StoredAddresses(uow, DirectoryAddresses(directory_from_settings(settings))),
         lambda content, locale: compose_digest(content, digest_texts.gettext, locale),
         settings.public_base_url,
@@ -582,6 +587,7 @@ async def run_worker(
         shipping_stop.set()
         await shipping
         await http.aclose()
+        await provider_http.aclose()
         await engine.dispose()
         log.info("worker.stopped")
 

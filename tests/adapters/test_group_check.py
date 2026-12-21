@@ -187,7 +187,7 @@ def _checker(
     clock = FixedClock(NOW)
     tokens, http = webex_client(platforms, clock)
     rule = call_page_rule(lambda: page)
-    return PlatformChecker(http, tokens, config, clock, uses_page=rule)
+    return PlatformChecker(http, tokens, config, clock, uses_page=rule, provider_http=http)
 
 
 @pytest.fixture
@@ -710,6 +710,7 @@ def _probing(
         probes=probes,
         probe_timeout=lambda: timeout,
         sleep=_no_sleep,
+        provider_http=http,
     )
     return checker, dispatcher
 
@@ -1101,6 +1102,7 @@ def _own_checker(
         clock,
         uses_page=call_page_rule(lambda: False),
         organisations=sides,
+        provider_http=http,
         webhooks=FakeWebhookSides(
             WebhookSide(
                 organisation_targets(
@@ -1147,7 +1149,9 @@ async def test_without_the_installation_a_group_on_its_own_connection_is_still_c
 async def test_with_no_connection_at_all_nothing_is_checked() -> None:
     clock = FixedClock(NOW)
     _, http = webex_client(Platforms(), clock)
-    checker = PlatformChecker(http, None, CONFIG, clock, organisations=FakeCheckSides({}))
+    checker = PlatformChecker(
+        http, None, CONFIG, clock, organisations=FakeCheckSides({}), provider_http=http
+    )
 
     findings = await checker.check_group(GROUP, [GROUP], organisation="demo")
 
@@ -1170,7 +1174,9 @@ async def test_with_only_its_contact_center_its_own_the_installations_webex_side
     clock = FixedClock(NOW)
     tokens, http = webex_client(platforms, clock)
     own = {GROUP.organisation_id: group_check.WxccSide(tokens, WXCC, None)}
-    checker = PlatformChecker(http, tokens, CONFIG, clock, organisations=FakeCheckSides({}, own))
+    checker = PlatformChecker(
+        http, tokens, CONFIG, clock, organisations=FakeCheckSides({}, own), provider_http=http
+    )
 
     codes = _codes(await checker.check_group(GROUP, [GROUP], organisation="demo") or [])
 
@@ -1183,6 +1189,35 @@ async def test_with_only_its_contact_center_its_own_the_installations_webex_side
 
 
 @pytest.mark.usefixtures("wxcc_ok")
+async def test_the_join_link_is_visited_through_the_guarded_client_not_the_plain_one() -> None:
+    # The probe meeting's link comes from the host an organisation typed in the portal, so it may
+    # name any address: the visit goes where the platform calls go (ADR 0124 point 12).
+    platforms, clock = Platforms(), FixedClock(NOW)
+    tokens, plain = webex_client(platforms, clock)
+    visited: list[httpx.Request] = []
+
+    def guarded(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "w.example":
+            visited.append(request)
+            return httpx.Response(200, headers={"location": "https://w.example/j?launchApp=true"})
+        return plain._transport.handle_request(request)  # type: ignore[attr-defined,no-any-return]
+
+    provider = httpx.AsyncClient(transport=httpx.MockTransport(guarded))
+    checker = PlatformChecker(
+        plain,
+        tokens,
+        CONFIG,
+        clock,
+        uses_page=call_page_rule(lambda: False),
+        provider_http=provider,
+    )
+
+    await checker.check_group(GROUP, [GROUP], organisation="demo")
+
+    assert [r.url.path for r in visited] == ["/j"]
+    assert [r for r in _gets(platforms) if r.url.path == "/j"] == []
+
+
 async def test_its_own_webhook_addresses_are_checked_with_its_own_connection() -> None:
     """ADR 0131 point 13: the registrations and delivery of the organisation's own address."""
     platforms = Platforms()
@@ -1274,6 +1309,7 @@ def _conversation_checker(
         uses_page=call_page_rule(lambda: page),
         organisations=FakeCheckSides({}, {1: group_check.WxccSide(tokens, WXCC, dispatcher)}),
         webhooks=FakeWebhookSides(WebhookSide(own, None, AuthorizedClient(http, tokens))),
+        provider_http=http,
     )
     return checker, dispatcher
 
@@ -1412,7 +1448,9 @@ async def test_a_conversation_on_the_installations_connection_has_no_message_add
 ) -> None:
     clock = FixedClock(NOW)
     tokens, http = webex_client(Platforms(), clock)
-    checker = PlatformChecker(http, tokens, CONFIG, clock, uses_page=call_page_rule(lambda: True))
+    checker = PlatformChecker(
+        http, tokens, CONFIG, clock, uses_page=call_page_rule(lambda: True), provider_http=http
+    )
 
     await checker.check_group(CONVERSATION, [CONVERSATION], organisation="demo")
 
