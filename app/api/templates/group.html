@@ -20,9 +20,27 @@
   {% endif %}
 </section>
 {% endif %}
+{% if flows %}
+<form method="get" action="/g/{{ group.slug }}" class="flow-choice">
+  {{ carried_inputs(picker.filter, true, false) }}
+  <div class="field">
+    <fieldset class="choices" aria-describedby="flow-hint">
+      <legend>{{ _("booking.flow.label") }}</legend>
+      <p class="hint" id="flow-hint">{{ _("booking.flow.choose_hint") }}</p>
+      {% for option in flows %}
+      <div class="choices__option">
+        <input id="flow-{{ option.value }}" name="flow" type="radio" value="{{ option.value }}"{% if option.selected %} checked{% endif %}>
+        <label for="flow-{{ option.value }}">{{ option.label }}{% if option.minutes %} ({{ _("booking.flow.minutes", minutes=option.minutes) }}){% endif %}</label>
+      </div>
+      {% endfor %}
+    </fieldset>
+  </div>
+  <p><button type="submit" class="button button--secondary">{{ _("booking.flow.show_times") }}</button></p>
+</form>
+{% endif %}
 {% if subjects %}
 <form method="get" action="/g/{{ group.slug }}" class="subject-choice">
-  {{ carried_inputs(picker.filter, false) }}
+  {{ carried_inputs(picker.filter, false, true) }}
   <div class="field">
     <fieldset class="choices" aria-describedby="subject-hint">
       <legend>{{ _("booking.routing.subject.label") }}</legend>

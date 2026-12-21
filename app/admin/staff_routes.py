@@ -367,7 +367,7 @@ async def staff_list(
             "directory_notice": _directory_notice(locale, directory.missing, unreachable)
             if manager
             else None,
-            "pending": [manage_view(request, locale, context, p, in_scope) for p in pending],
+            "pending": [manage_view(locale, context.principal, p, in_scope) for p in pending],
             "directory_done": done_message(request, locale.gettext, only=DIRECTORY_DONE),
             "filters": filters,
             "dormant_days": settings_for(request).staff_dormant_after_days,
@@ -577,7 +577,7 @@ async def member_page(
     names = _names(in_scope)
     now = request.app.state.clock.now()
     managed = await directory_service(request).person(context.principal, member.subject)
-    manage = manage_view(request, locale, context, managed, in_scope) if managed else None
+    manage = manage_view(locale, context.principal, managed, in_scope) if managed else None
     sections = (
         []
         if member.status is StaffStatus.ERASED

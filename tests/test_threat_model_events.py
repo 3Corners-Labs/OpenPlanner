@@ -155,6 +155,9 @@ class Flow:
 PLATFORM_SETTINGS = (
     "## Flow: platform settings, System status and Advanced settings (ADR 0042 steps 3 and 4)"
 )
+PROVISIONING_REMOVED = (
+    "## Flow: what OpenPlanner made, removed from its organisation (ADR 0132 step 4, *Remove*)"
+)
 FLOWS: dict[str, Flow] = {
     "## Flow: health checks": Flow(
         no_event="public read-only probes without a refusal path; a flood is limited at the "
@@ -235,6 +238,7 @@ FLOWS: dict[str, Flow] = {
         "server, and there is nothing to attribute"
     ),
     "## Flow: the call page chosen by a service (ADR 0123 step 6a)": Flow((PUBLIC, DENIED, CHANGE)),
+    "## Flow: a video flow's own choices of the call (ADR 0123 step 12)": Flow((DENIED, CHANGE)),
     "## Flow: the rest of the call page's step 6 (ADR 0123 step 6b)": Flow(
         (PUBLIC, DENIED, CHANGE)
     ),
@@ -275,6 +279,8 @@ FLOWS: dict[str, Flow] = {
     "## Flow: flows and entry points made for its organisation (ADR 0132 step 3)": Flow(
         (DENIED, CHANGE)
     ),
+    # Each object deleted, found gone or refused is an audited change; a refusal the denial.
+    PROVISIONING_REMOVED: Flow((DENIED, CHANGE)),
     "## Flow: updates from the admin portal (ADR 0029)": Flow((CHANGE,)),
     "## Flow: maintenance mode (ADR 0038)": Flow((CHANGE,)),
     "## Flow: build supply chain and dependency updates (ADR 0051)": Flow(
@@ -290,6 +296,9 @@ FLOWS: dict[str, Flow] = {
     "## Flow: secrets of class C and taking values over (ADR 0042 step 6, §12)": Flow(ADMIN),
     "## Flow: login mapping with a dry run (ADR 0042 step 7, §8)": Flow(ADMIN),
     "## Flow: log destinations (ADR 0085)": Flow(ADMIN),
+    "## Flow: billing provider, checkout and order page (ADR 0146)": Flow(
+        (PUBLIC, WEBHOOK, DENIED, CHANGE)
+    ),
 }
 """Per flow heading of the threat model: the event classes an attack on it leaves."""
 

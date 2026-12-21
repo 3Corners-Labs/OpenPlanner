@@ -327,6 +327,9 @@ async def _revisions(
             "handling_action": row.handling_action,
             "completion": row.completion,
             "collects_email": row.collects_email,
+            "join_client": row.join_client,
+            "embedded_call_webex_option": row.embedded_call_webex_option,
+            "task_kind": row.task_kind,
             "legacy": row.legacy,
             "published_at": moment(row.published_at),
         }

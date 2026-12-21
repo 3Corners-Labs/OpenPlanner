@@ -1,0 +1,4 @@
+[[note]]
+kind = "new"
+nl = "Het scherm Team toont de bezetting van de planning: de uren die in afgeronde gesprekken zijn besteed ten opzichte van de uren dat agents ingepland stonden. Het cijfer is verborgen zolang er te weinig blokken of gesprekken achter staan en staat niet in het bestand of de API."
+en = "The Team screen shows the utilisation of the staffing plan: the hours spent in finished calls against the hours agents were scheduled. The figure is hidden while too few slots or calls stand behind it and it is not in the export file or the API."

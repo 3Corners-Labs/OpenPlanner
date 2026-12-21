@@ -6,7 +6,7 @@ pages: the service has a video host and the booking is a video call by its flow.
 
 from dataclasses import replace
 
-from app.domain.booking_video import flow_has_video, gets_meeting
+from app.domain.booking_video import booking_revision, flow_has_video, gets_meeting
 from app.domain.flow_resolution import FlowRef
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import InMemoryUnitOfWork
@@ -51,6 +51,6 @@ async def test_the_rule_reads_the_bookings_flow_revision(clock: FixedClock) -> N
 
     async with uow.read() as tx:
         assert not await flow_has_video(tx, booking)
-        assert not await gets_meeting(tx, booking, group)
-        assert await gets_meeting(tx, replace(booking, flow=VIDEO_FLOW), group)
-        assert await gets_meeting(tx, replace(booking, flow=None), group)
+        for flow, expected in ((FLOW, False), (VIDEO_FLOW, True), (None, True)):
+            moved = replace(booking, flow=flow)
+            assert gets_meeting(moved, group, await booking_revision(tx, moved)) is expected

@@ -33,6 +33,7 @@ from app.domain.message_texts import GroupTexts
 from app.domain.ports import Attachment, OutboundMessage
 from app.domain.reschedule_proposal import HeldProposal
 from app.domain.scheduling import Group, JoinClient
+from app.domain.service_flows import FlowRevision
 from app.domain.tokens import token_for_booking
 from app.i18n import BoundGettext, Translator
 from app.i18n.dates import format_clock, format_day, local_day
@@ -418,6 +419,7 @@ class MessageComposer:
         change: ChangeRequest | None = None,
         show_code: bool = False,
         video: bool = True,
+        flow: FlowRevision | None = None,
     ) -> OutboundMessage:
         """Return the message for ``job_type`` on ``channel``.
 
@@ -440,6 +442,8 @@ class MessageComposer:
             video: Whether the booking is a video call by its flow
                 (``app.domain.booking_video``): a booking of a flow without video gets no join
                 link, even when its service has a video host (ADR 0121 row 36).
+            flow: The flow revision the booking was made under (``booking_revision``), whose own
+                client says how the call opens (ADR 0123 step 12).
 
         Raises:
             KeyError: If ``job_type`` is not a message job.
@@ -529,7 +533,7 @@ class MessageComposer:
             "book_text": _("message.book_again"),
             "book_link": _("message.book_again_link"),
             "join_url": join_url,
-            "join_text": _(_JOIN_TEXT_KEYS[chosen_client(group)]),
+            "join_text": _(_JOIN_TEXT_KEYS[chosen_client(group, flow)]),
             "join_link": _("message.join_link"),
             "trial_url": f"{manage_url}/test" if join_url and group.trial_call_enabled else None,
             "trial_text": _("message.trial"),

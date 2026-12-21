@@ -47,7 +47,7 @@ def _context(view: TrialView, public_ref: str, locale: RequestLocale) -> dict[st
     group, booking = view.group, view.booking
     return {
         "ref": public_ref,
-        "redirect": redirect_client(group).value,
+        "redirect": redirect_client(group, view.flow).value,
         "call_page": view.call_page,
         "state": view.state.value,
         "failed": view.failed,

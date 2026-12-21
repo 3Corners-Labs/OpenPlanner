@@ -37,18 +37,6 @@ from app.domain.authorization import (
 from app.domain.entitlements import Directory, entitlement_value, parse_entitlements
 from app.domain.web_transport import BUNDLED_REALM_PATH
 
-CREATED_EVENT = "staff.directory.created"
-"""Audit event: a person was created at the identity provider."""
-
-ENTITLEMENTS_EVENT = "staff.directory.entitlements_set"
-"""Audit event: the roles and places of a person were changed."""
-
-ENABLED_EVENT = "staff.directory.enabled_set"
-"""Audit event: a person was enabled or disabled."""
-
-PASSWORD_RESET_EVENT = "staff.directory.password_reset_sent"  # noqa: S105  # nosec B105 - an event name
-"""Audit event: a password reset or invitation link was sent."""
-
 ADMIN_URL_PATTERN = re.compile(
     r"^(?P<host>https?://[^/]+(?:/[^/]+)*?)/admin/realms/(?P<realm>[^/]+)$"
 )

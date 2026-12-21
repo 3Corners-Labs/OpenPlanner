@@ -796,6 +796,13 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
             200, 403, 403, 403, 403, 403, 403, 403, 403
         ),
     },
+    # ADR 0132 step 4: Remove under the same right; with the write switch off (the default) it
+    # deletes nothing and renders the page with the reason, so the superuser gets a 200.
+    "POST /admin/organisations/{org}/integrations/contact-center/provisioning/remove": {
+        "/admin/organisations/demo/integrations/contact-center/provisioning/remove": statuses(
+            200, 403, 403, 403, 403, 403, 403, 403, 403
+        ),
+    },
     # ADR 0132 point 2: the prefix; an empty one is refused and sent back to the card (303).
     "POST /admin/organisations/{org}/integrations/contact-center/prefix": {
         "/admin/organisations/demo/integrations/contact-center/prefix": statuses(

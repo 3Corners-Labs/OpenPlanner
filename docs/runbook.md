@@ -1082,7 +1082,7 @@ switch *staff_auto_suspend_enabled* off per organisation in the portal before up
 suspended person is reinstated on the staff page (*Staff*), by an administrator whose scope covers them, and gets a
 fresh period from that moment.
 
-## Creating an organisation's contact-center setup (ADR 0132 steps 2 and 3)
+## Creating and removing an organisation's contact-center setup (ADR 0132 steps 2 to 4)
 
 The page *Inrichting* under an organisation's contact-center card compares what its groups need
 with what its tenant holds. Its button *Apply* creates what is missing, through the
@@ -1105,6 +1105,15 @@ the new group ends in the flow's default branch, which ends the flow: it reaches
 another group's either, and shows as not taken. A flow that was imported but whose publish was
 refused is recorded as made and shows as *present*, so the next *Apply* makes its entry point:
 publish it in Flow Designer before the first task.
+
+Since step 4 the card *Verwijderen* on the same page deletes what OpenPlanner recorded, under the
+same switch, after the administrator types the prefix: the last made first, each object found by
+its platform id and deleted only while its name still carries the prefix. Each flow is exported
+first and offered in the answer as a download; OpenPlanner keeps no copy, so the administrator
+saves it at once. A flow that cannot be exported is not deleted. When the platform refuses a
+delete (an object another one still uses), *Remove* stops and the rest stays recorded: remove what
+uses it in Control Hub, or point it elsewhere, and run *Remove* again. Users and their assignments
+are never touched. Once nothing is recorded, the prefix on the card can be chosen again.
 
 ## Identity providers of organisations (ADR 0083)
 

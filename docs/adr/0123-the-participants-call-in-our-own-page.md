@@ -1,6 +1,6 @@
 # 0123. The participant's call in our own page, on the Webex Meetings SDK
 
-Status: accepted, partly built (2026-11-14), requested by the product owner. Steps 1, 2, 2b, 2c, 3, 4a, 4b, 4c, 5a to 5d, 6a, 6b, 6c, 7a, 7b, 7c, 7e, 8a and 10 are built: the
+Status: accepted, partly built (2026-11-14), requested by the product owner. Steps 1, 2, 2b, 2c, 3, 4a, 4b, 4c, 5a to 5d, 6a, 6b, 6c, 7a, 7b, 7c, 7e, 8a, 10 and 12 are built: the
 page exists behind the feature switch from the start state and the device check through the click that
 joins (the token, the vendored SDK offered only when it is whole, connecting with retries, the lobby,
 the first moment of the call, leaving and the failure state), its design is approved, the server hands
@@ -492,7 +492,7 @@ is twice `embedded_call_chat_per_minute`, derived from that setting and no setti
 | 9 | Phones: iOS Safari and Android Chrome verified on a host with a public certificate, then no longer sent to the redirect (point 11) | | planned |
 | 10 | `docs/architecture.md`; the six conditions of point 18 recorded. Built: the runtime view *A call in our own page (ADR 0123)*, the call page in the module map, the system context and the security diagram, and the table of the six conditions with their state on 2026-12-20 in section 8 (*The call page before production*); the host's procedure stays in `docs/runbook.md` | #1114 | merged |
 | 11 | The staff member's video inside the agent desktop (point 19): a decision of its own | | follow-up |
-| 12 | `join_client` and the task kind on the flow revision, with the first video flow of ADR 0121 | | planned |
+| 12 | `join_client` and the task kind on the flow revision, with the first video flow of ADR 0121. Built: `join_client`, `embedded_call_webex_option` and `task_kind` on `FlowRevision` (empty is as the service), read first by `app/domain/call_client.py` for a booking's own revision; the flow editor's fieldset, the import and readiness refuse a fresh `embedded` without the platform switch and guest check, a conversation without the call page and a task kind the contact center is not set up for; migration 0131 | #1153 | merged |
 
 Step 1 merges in the same pull request as this ADR (ADR 0119). Each later step is one pull
 request and answers the review questions. Steps 7b to 7d wait for step 1 of ADR 0124.

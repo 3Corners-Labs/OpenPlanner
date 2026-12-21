@@ -30,7 +30,6 @@ from app.web.widgets import OVERVIEW_PATH, allowed_keys, default_keys, widget
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
 
-ADD_PATH = "/admin/overview/add"
 EDIT_PATH = "/admin/overview/edit"
 
 View = Annotated[AdminContext, Depends(RequirePermission(Permission.DASHBOARD_VIEW))]

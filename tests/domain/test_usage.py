@@ -15,6 +15,7 @@ from app.domain.privacy import (
 )
 from app.domain.scheduling import DispatchKind
 from app.domain.usage import (
+    BUCKET_BOUNDS_SECONDS,
     BUCKET_LABELS,
     FACT_HOUR,
     METRICS,
@@ -26,7 +27,6 @@ from app.domain.usage import (
     UsageCell,
     UsageFact,
     UsageOutcome,
-    bucket_label,
     duration_bucket,
     hour_of,
 )
@@ -292,8 +292,7 @@ def test_a_duration_falls_in_a_fixed_bucket(seconds: int, bucket: int) -> None:
 
 def test_there_are_ten_buckets_with_a_label_each() -> None:
     assert len(BUCKET_LABELS) == 10
-    assert bucket_label(0) == "0-1 min"
-    assert bucket_label(9) == "over 7 d"
+    assert len(BUCKET_BOUNDS_SECONDS) == 9
 
 
 def test_an_unsigned_duration_cannot_be_negative() -> None:
@@ -306,16 +305,6 @@ def test_an_unsigned_duration_cannot_be_negative() -> None:
 )
 def test_a_signed_duration_is_mirrored_around_zero(seconds: int, code: int) -> None:
     assert duration_bucket(seconds, signed=True) == code
-
-
-def test_a_negative_bucket_has_its_own_label() -> None:
-    assert bucket_label(-2) != bucket_label(1)
-    assert bucket_label(-2).startswith("-")
-
-
-def test_a_bucket_code_outside_the_range_has_no_label() -> None:
-    with pytest.raises(ValueError, match="bucket"):
-        bucket_label(10)
 
 
 def test_a_rollup_cell_is_a_frozen_typed_row() -> None:

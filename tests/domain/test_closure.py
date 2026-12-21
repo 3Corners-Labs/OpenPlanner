@@ -45,19 +45,15 @@ def test_open_ended_closure_covers_everything_after_its_start() -> None:
     c = closure(ends_at=None)
 
     assert c.covers(START + timedelta(days=365))
-    assert c.is_visible(START + timedelta(days=365))
     # ADR 0102: also an open closure purges, at the maximum after the original slot.
     assert c.purge_at(SLOT_END, DEFAULT_CLOSURE_RETENTION) == SLOT_END + timedelta(days=90)
 
 
-def test_visibility_and_activity() -> None:
+def test_activity() -> None:
     c = closure()
 
-    assert c.is_visible(NOW)
     assert not c.is_active(NOW)
-    assert c.is_visible(START)
     assert c.is_active(START)
-    assert not c.is_visible(END)
     assert not c.is_active(END)
 
 

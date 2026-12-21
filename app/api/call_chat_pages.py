@@ -132,7 +132,7 @@ async def _booking_of(request: Request, ref: PublicRef) -> BookingDetails:
     bookings: BookingService = request.app.state.booking_service
     details = await bookings.find(ref)
     chat: CallChatService = request.app.state.call_chat_service
-    if not chat.has_chat(details.booking, details.group):
+    if not chat.has_chat(details.booking, details.group, details.flow):
         raise HTTPException(status_code=404)
     return details
 
@@ -216,6 +216,7 @@ async def chat_send(request: Request, public_ref: str, _: SameOrigin) -> Respons
         group,
         text,
         client_id,
+        flow=details.flow,
         max_chars=current.embedded_call_chat_max_chars,
         per_minute=current.embedded_call_chat_per_minute,
     )

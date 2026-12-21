@@ -10,12 +10,8 @@ event names the changed fields and no value.
 
 from datetime import UTC, datetime
 
-from app.adapters.db.reports import ReportStore
-from app.adapters.diagnostics import CheckResult
-from app.adapters.service_app_check import report_body
 from app.domain.call_page import OtherWayOffer
-from app.domain.guest_access import GUEST_PROBE
-from app.domain.integration_check import SERVICE_APP_REPORT, organisation_service_app_report
+from app.domain.integration_check import organisation_service_app_report
 from app.domain.scheduling import Group, JoinClient
 from tests.support.admin_site import (
     ORG_ADMIN,
@@ -27,23 +23,13 @@ from tests.support.admin_site import (
     set_settings,
     site_uow,
 )
+from tests.support.call_choices import select_options, store_check
 from tests.support.group_settings import SETTINGS_FORM, save_settings
 
 GROUP = "/admin/groups/demo"
 CLIENT = "join_client"
 OPTION = "embedded_call_webex_option"
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
-
-
-async def _check(site: Site, *, guest: bool | None, name: str = SERVICE_APP_REPORT) -> None:
-    """Store a service-app check: with the guest line passed or failed, or without one.
-
-    ``name`` is the installation's check by default, or an organisation's own (ADR 0131).
-    """
-    lines = [CheckResult("GET /meetings", 200, True, "")]
-    if guest is not None:
-        lines.append(CheckResult(GUEST_PROBE, 200 if guest else 403, guest, "scope"))
-    await ReportStore(site.app.state.engine).put(name, report_body(lines, wxcc_checked=False), NOW)
 
 
 async def _own_connection(site: Site) -> None:
@@ -69,14 +55,13 @@ async def _stored(site: Site) -> Group:
 
 
 def _options(page: str, name: str = CLIENT) -> list[str]:
-    select = page.split(f'name="{name}"', 1)[1].split("</select>", 1)[0]
-    return [part.split('"', 1)[0] for part in select.split('<option value="')[1:]]
+    return select_options(page, name)
 
 
 async def _embedded(site: Site, option: str | None = None) -> None:
     """Choose ``embedded`` the way an admin does, with the switch on and the check passed."""
     set_settings(site, embedded_call_enabled=True)
-    await _check(site, guest=True)
+    await store_check(site, guest=True)
     await save_settings(
         site, {**SETTINGS_FORM, CLIENT: "embedded", **({OPTION: option} if option else {})}
     )
@@ -121,7 +106,7 @@ async def test_embedded_is_refused_with_a_plain_sentence_until_the_guest_check_p
     await site.login_as(SUPER)
     set_settings(site, embedded_call_enabled=True)
     for guest in (None, False):  # never run with the switch on; run and refused by the platform
-        await _check(site, guest=guest)
+        await store_check(site, guest=guest)
 
         response = await save_settings(site, {**SETTINGS_FORM, "name": "X", CLIENT: "embedded"})
 
@@ -144,8 +129,8 @@ async def test_an_organisation_on_its_own_connection_may_choose_embedded_on_its_
     await site.login_as(SUPER)
     set_settings(site, embedded_call_enabled=True)
     await _own_connection(site)
-    await _check(site, guest=False)
-    await _check(site, guest=True, name=organisation_service_app_report(1))
+    await store_check(site, guest=False)
+    await store_check(site, guest=True, name=organisation_service_app_report(1))
 
     page = (await site.client.get(f"{GROUP}/settings?lang=en")).text
     saved = await save_settings(site, {**SETTINGS_FORM, CLIENT: "embedded"})
@@ -162,8 +147,8 @@ async def test_an_organisation_on_its_own_connection_is_refused_on_its_own_faile
     await site.login_as(SUPER)
     set_settings(site, embedded_call_enabled=True)
     await _own_connection(site)
-    await _check(site, guest=True)
-    await _check(site, guest=False, name=organisation_service_app_report(1))
+    await store_check(site, guest=True)
+    await store_check(site, guest=False, name=organisation_service_app_report(1))
 
     response = await save_settings(site, {**SETTINGS_FORM, "name": "X", CLIENT: "embedded"})
     page = (await site.client.get(f"{GROUP}/settings?lang=en")).text
@@ -182,7 +167,7 @@ async def test_an_organisation_on_its_own_connection_is_refused_on_its_own_faile
 async def test_embedded_submitted_while_the_switch_is_off_is_refused(site: Site) -> None:
     """Abuse case: a crafted post cannot choose a value the page does not offer."""
     await site.login_as(SUPER)
-    await _check(site, guest=True)
+    await store_check(site, guest=True)
 
     response = await save_settings(site, {**SETTINGS_FORM, CLIENT: "embedded"})
 
@@ -193,7 +178,7 @@ async def test_embedded_submitted_while_the_switch_is_off_is_refused(site: Site)
 async def test_embedded_is_saved_and_audited_once_the_check_minted_a_guest(site: Site) -> None:
     await site.login_as(SUPER)
     set_settings(site, embedded_call_enabled=True)
-    await _check(site, guest=True)
+    await store_check(site, guest=True)
 
     saved = await save_settings(site, {**SETTINGS_FORM, CLIENT: "embedded"})
 
@@ -241,7 +226,7 @@ async def test_saving_another_setting_never_resets_a_held_choice_or_asks_for_the
     await site.login_as(SUPER)
     await _embedded(site)
     set_settings(site, embedded_call_enabled=False)
-    await _check(site, guest=False)  # the check has failed since; keeping it is no new choice
+    await store_check(site, guest=False)  # the check has failed since; keeping it is no new choice
 
     saved = await save_settings(site, {**SETTINGS_FORM, "name": "Y", CLIENT: "embedded"})
 
@@ -343,7 +328,7 @@ async def test_the_option_is_there_before_embedded_is_chosen_and_hidden_when_not
 async def test_a_held_choice_whose_check_failed_gets_its_own_sentence(site: Site) -> None:
     await site.login_as(SUPER)
     await _embedded(site)
-    await _check(site, guest=False)  # the scope was revoked since
+    await store_check(site, guest=False)  # the scope was revoked since
 
     held = (await site.client.get(f"{GROUP}/settings?lang=en")).text
     await save_settings(site, {**SETTINGS_FORM, CLIENT: "browser"})
@@ -391,7 +376,7 @@ async def test_the_organisations_admin_may_change_the_choice_and_the_option(site
     """The option is a service's setting under ``group.edit``, not only the platform's."""
     await site.login_as(ORG_ADMIN)
     set_settings(site, embedded_call_enabled=True)
-    await _check(site, guest=True)
+    await store_check(site, guest=True)
 
     saved = await save_settings(site, {**SETTINGS_FORM, CLIENT: "embedded"})
     again = await save_settings(site, {**SETTINGS_FORM, CLIENT: "embedded", OPTION: "always"})
@@ -405,7 +390,7 @@ async def test_a_manager_of_another_group_cannot_change_it(site: Site) -> None:
     """Abuse case: the choice is guarded by the group's own edit right."""
     await site.login_as(OUTSIDER)
     set_settings(site, embedded_call_enabled=True)
-    await _check(site, guest=True)
+    await store_check(site, guest=True)
 
     response = await save_settings(site, {**SETTINGS_FORM, CLIENT: "embedded", OPTION: "always"})
 
