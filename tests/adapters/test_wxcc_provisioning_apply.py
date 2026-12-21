@@ -169,7 +169,7 @@ async def test_apply_makes_the_whole_chain_with_its_references() -> None:
     assert sorted(made.published) == sorted(ident for ident, _ in flows.values())
     form_flow, form_doc = flows["DEMO_openplanner_flow"]
     chat_flow, chat_doc = flows["DEMO_openplanner_chat_flow"]
-    assert form_doc["description"].startswith("OpenPlanner flow 1 ")
+    assert form_doc["description"].startswith("OpenPlanner flow 2 ")
     assert form_doc["associatedChannels"] == [
         {"channelType": "workItem", "id": video["id"], "name": "DEMO-openplanner-video"}
     ]

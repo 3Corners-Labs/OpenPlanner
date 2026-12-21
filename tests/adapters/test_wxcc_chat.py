@@ -47,7 +47,7 @@ def test_nothing_of_the_sender_or_the_origin_is_kept() -> None:
     assert event is not None
     kept = repr(event) + str(vars(event))
     assert "agent-identifier-0001" not in kept  # the staff member's identifier at the platform
-    assert "Zoë" not in kept  # the participant's first name in the origin
+    assert "OP-000123" not in kept  # the origin
     assert "demo-address" not in kept
 
 
@@ -85,9 +85,10 @@ def test_the_address_of_the_deliveries_reads_a_body_without_a_type_as_an_appende
     [
         {"taskId": None},
         {"taskId": ""},
-        {"channelParams": {"message": {"text": "  "}}},
-        {"channelParams": {"message": {"aliasId": "m"}}},
-        {"channelParams": "text"},
+        {"channelProperties": {"message": {"text": "  "}}},
+        {"channelProperties": {"message": {"aliasId": "m", "direction": "outbound"}}},
+        {"channelProperties": {"message": {"direction": "inbound"}}},
+        {"channelProperties": "text"},
     ],
 )
 def test_an_event_without_a_task_or_without_text_is_ignored(broken: dict[str, Any]) -> None:
@@ -105,14 +106,31 @@ def test_a_sender_that_is_not_an_agent_is_told_apart_from_one() -> None:
 
 
 def test_an_inbound_message_is_the_participants_own_confirmed() -> None:
-    event = parse_wxcc_chat(_message(messageDirection="INBOUND", senderType="customer"))
+    """The confirmation holds the message's identifier and no text (Custom Messaging guide)."""
+    message = {"aliasId": "ours-1", "direction": "inbound", "timestampEpoch": 1767600004000}
+    event = parse_wxcc_chat(_message(channelProperties={"message": message}, senderType=None))
 
     assert event is not None
     assert event.direction is ChatDirection.INBOUND
+    assert (event.message_id, event.message_text) == ("ours-1", "")
+
+
+def test_the_platforms_earlier_shape_is_still_read() -> None:
+    body = _message(
+        messageDirection="OUTBOUND",
+        channelParams={"message": {"aliasId": "m-old", "text": "hoi", "timestamp": 1767600004000}},
+    )
+    del body["data"]["channelProperties"]
+
+    event = parse_wxcc_chat(body)
+
+    assert event is not None
+    assert (event.direction, event.message_id) == (ChatDirection.OUTBOUND, "m-old")
+    assert event.at == datetime.fromtimestamp(1767600004, tz=UTC)
 
 
 def test_a_message_without_an_identifier_gets_a_digest_that_never_holds_the_text() -> None:
-    body = _message(channelParams={"message": {"text": "tekst-zonder-id", "timestamp": 5}})
+    body = _message(channelProperties={"message": {"text": "tekst-zonder-id", "timestamp": 5}})
 
     first, second = parse_wxcc_chat(body), parse_wxcc_chat(body)
 
@@ -124,7 +142,7 @@ def test_a_message_without_an_identifier_gets_a_digest_that_never_holds_the_text
 
 def test_a_long_text_is_cut_and_a_long_identifier_too() -> None:
     body = _message(
-        channelParams={"message": {"aliasId": "x" * 500, "text": "y" * (INBOUND_TEXT_CAP + 10)}}
+        channelProperties={"message": {"aliasId": "x" * 500, "text": "y" * (INBOUND_TEXT_CAP + 10)}}
     )
 
     event = parse_wxcc_chat(body)
@@ -137,7 +155,7 @@ def test_a_long_text_is_cut_and_a_long_identifier_too() -> None:
 @pytest.mark.parametrize("stamp", [True, "nonsense", 10**30, None])
 def test_a_time_that_cannot_be_read_is_none_and_the_gate_time_is_used_instead(stamp: Any) -> None:
     body = _message(
-        channelParams={"message": {"aliasId": "m", "text": "hoi", "timestamp": stamp}},
+        channelProperties={"message": {"aliasId": "m", "text": "hoi", "timestamp": stamp}},
         createdTime=None,
     )
 

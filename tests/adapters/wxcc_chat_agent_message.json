@@ -5,22 +5,27 @@
   "comciscotimestamp": 1767600005000,
   "data": {
     "taskId": "task-1",
-    "origin": {"id": "OP-000123", "name": "Zoë"},
-    "destination": {"id": "demo-address", "type": "businessAddress"},
-    "channel": "demo-channel",
-    "channelType": "customMessaging",
-    "messageDirection": "OUTBOUND",
+    "origin": "OP-000123",
+    "destination": "demo-address",
     "senderType": "agent",
     "senderId": "agent-identifier-0001",
-    "channelParams": {
-      "type": "text",
+    "channelType": "customMessaging",
+    "channel": "demo-channel",
+    "createdTime": 1767600004500,
+    "direction": "INBOUND",
+    "channelProperties": {
+      "channelType": "customMessaging",
+      "channel": "demo-channel",
       "message": {
+        "messageId": "m-platform-1",
         "aliasId": "m-agent-1",
+        "direction": "outbound",
+        "type": "text",
         "text": "Goedemiddag, waarmee kan ik helpen?",
-        "timestamp": 1767600004000,
-        "attachments": []
+        "attachments": [],
+        "timestamp": "2026-01-05T08:00:04Z",
+        "timestampEpoch": 1767600004000
       }
-    },
-    "createdTime": 1767600004500
+    }
   }
 }

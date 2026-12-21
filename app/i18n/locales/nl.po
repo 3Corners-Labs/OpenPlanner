@@ -5350,8 +5350,11 @@ msgstr "Geen Screen Pop: voeg er een toe met meetingLink, zodat de agent de link
 msgid "admin.check.wxcc.probe.no_dispatcher"
 msgstr "Er is geen proef-work item verstuurd: het contactcenter van de organisatie kan zich nog niet aanmelden (een client secret of refresh token ontbreekt)."
 
+msgid "admin.check.wxcc.probe.branch"
+msgstr "De flow heeft een tak voor kind 'probe': die houdt het proef-work item weg bij de medewerkers."
+
 msgid "admin.check.wxcc.probe.ok"
-msgstr "Proef-work item {task} is door de flow aangemaakt en beëindigd ({seconds} s): token, scopes, asset, flow, abonnement en webhook werken."
+msgstr "Proef-work item {task} is aangemaakt en weer beëindigd ({seconds} s), en beide meldingen kwamen binnen: token, scopes, asset, abonnement en webhook werken."
 
 msgid "admin.check.wxcc.probe.missing"
 msgstr "De flow heeft geen tak voor kind 'probe': een proef-work item wordt door OpenPlanner zelf beëindigd (End Task) of komt bij een medewerker terecht. Voeg in de flow een Case op kind == probe toe die het contact beëindigt."
@@ -5366,7 +5369,7 @@ msgid "admin.check.wxcc.probe.no_events"
 msgstr "Proef-work item {task} is aangemaakt, maar binnen {seconds} s kwam geen task:new binnen: WxCC meldt niets terug aan OpenPlanner. Kijk bij het onderdeel Webhooks van deze controle naar het abonnement en het testbericht. OpenPlanner heeft het item zelf beëindigd."
 
 msgid "admin.check.wxcc.probe.not_ended"
-msgstr "Proef-work item {task} kwam binnen (task:new), maar de flow beëindigde het niet binnen {seconds} s: controleer de tak op kind == probe. OpenPlanner heeft het item zelf beëindigd."
+msgstr "Proef-work item {task} kwam binnen (task:new) en OpenPlanner heeft gevraagd het te beëindigen, maar binnen {seconds} s kwam geen task:ended binnen: controleer het abonnement op task:ended."
 
 msgid "admin.check.wxcc.probe.ended_here"
 msgstr "Proef-work item {task} kwam binnen (task:new); omdat de flow geen tak voor 'probe' heeft, heeft OpenPlanner het na {seconds} s zelf beëindigd."

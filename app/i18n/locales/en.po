@@ -5350,8 +5350,11 @@ msgstr "No Screen Pop: add one with meetingLink so the agent sees the link at on
 msgid "admin.check.wxcc.probe.no_dispatcher"
 msgstr "No probe work item was sent: the organisation's contact center cannot sign in yet (a client secret or refresh token is missing)."
 
+msgid "admin.check.wxcc.probe.branch"
+msgstr "The flow has a branch for kind 'probe': it keeps the probe work item away from staff."
+
 msgid "admin.check.wxcc.probe.ok"
-msgstr "Probe work item {task} was created and ended by the flow ({seconds} s): token, scopes, asset, flow, subscription and webhook work."
+msgstr "Probe work item {task} was created and ended again ({seconds} s), and both events arrived: token, scopes, asset, subscription and webhook work."
 
 msgid "admin.check.wxcc.probe.missing"
 msgstr "The flow has no branch for kind 'probe': a probe work item is ended by OpenPlanner itself (End Task) or reaches an agent. Add a Case on kind == probe to the flow that ends the contact."
@@ -5366,7 +5369,7 @@ msgid "admin.check.wxcc.probe.no_events"
 msgstr "Probe work item {task} was created, but no task:new arrived within {seconds} s: WxCC does not report back to OpenPlanner. See the Webhooks part of this check for the subscription and the test message. OpenPlanner ended the item itself."
 
 msgid "admin.check.wxcc.probe.not_ended"
-msgstr "Probe work item {task} arrived (task:new), but the flow did not end it within {seconds} s: check the branch on kind == probe. OpenPlanner ended the item itself."
+msgstr "Probe work item {task} arrived (task:new) and OpenPlanner asked to end it, but no task:ended arrived within {seconds} s: check the subscription to task:ended."
 
 msgid "admin.check.wxcc.probe.ended_here"
 msgstr "Probe work item {task} arrived (task:new); as the flow has no branch for 'probe', OpenPlanner ended it itself after {seconds} s."

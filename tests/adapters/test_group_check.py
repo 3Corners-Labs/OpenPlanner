@@ -762,9 +762,19 @@ async def test_a_probe_that_arrives_but_is_not_ended_warns_without_the_branch() 
 
 
 @pytest.mark.usefixtures("wxcc_ok")
-async def test_a_probe_that_arrives_but_is_not_ended_fails_when_the_flow_has_the_branch(
+@pytest.mark.parametrize(
+    ("arriving", "expected"),
+    [
+        ([EventKind.TASK_CREATED, EventKind.TASK_ENDED], ("wxcc.probe.ok", CheckStatus.OK)),
+        ([EventKind.TASK_CREATED], ("wxcc.probe.not_ended", CheckStatus.FAIL)),
+    ],
+)
+async def test_with_the_branch_openplanner_ends_the_probe_and_waits_for_the_event(
     monkeypatch: pytest.MonkeyPatch,
+    arriving: list[EventKind],
+    expected: tuple[str, CheckStatus],
 ) -> None:
+    """A flow cannot end a work item (seen 2026-12-21): the branch only keeps it from staff."""
     flow = parse_flow(
         {
             **FLOW_DOC,
@@ -776,13 +786,14 @@ async def test_a_probe_that_arrives_but_is_not_ended_fails_when_the_flow_has_the
         return recorded_config(flow=flow)
 
     monkeypatch.setattr(group_check, "fetch_config", fetch)
-    probes = FakeProbes([EventKind.TASK_CREATED])
-    checker, dispatcher = _probing(Platforms(), probes, timeout=timedelta(0))
+    timeout = timedelta(seconds=30 if len(arriving) > 1 else 0)
+    checker, dispatcher = _probing(Platforms(), FakeProbes(arriving), timeout=timeout)
 
     codes = _codes(await checker.check_group(GROUP, [GROUP], organisation="demo"))
 
-    assert codes["wxcc.probe.ok"] is CheckStatus.OK  # the branch rule
-    assert codes["wxcc.probe.not_ended"] is CheckStatus.FAIL
+    assert codes["wxcc.probe.branch"] is CheckStatus.OK
+    results = {code: status for code, status in codes.items() if code.startswith("wxcc.probe.")}
+    assert results == {"wxcc.probe.branch": CheckStatus.OK, expected[0]: expected[1]}
     assert dispatcher.ended == ["task-1"]
 
 

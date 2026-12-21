@@ -1595,7 +1595,7 @@ What an attack on this flow leaves in the log: a refused delivery leaves the `we
 
 What the controls do not cover, said plainly:
 
-- **The shape of a delivery to the asset's address is assumed from the lab tenant**, where it was seen as the event with `messageDirection` and `senderType`; a delivery without `type` or `data` is read from its body. A different shape stores nothing and answers 204.
+- **The shape of a delivery to the asset's address is assumed from the lab tenant**, where it was seen as the event with `messageDirection` and `senderType`, and from the shape in Cisco's guide (`channelProperties.message.direction`); a delivery without `type` or `data` is read from its body. A different shape stores nothing and answers 204.
 - **The contact center keeps the transcript** of every conversation, including a participant's free text and what the staff member wrote; our purge does not reach it (DPIA, ADR 0123 point 18).
 - **A signed delivery that names a real task id is trusted for that task.** The signature proves the platform and the connection, not who typed; a staff member of the organisation can write anything to their own participant, which is what the chat is for.
 
