@@ -157,14 +157,16 @@ def build_integrations(
     request_log: RequestLog | None = None,
     probe_timeout: Callable[[], timedelta] | None = None,
     uses_page: UsesCallPage | None = None,
+    session_days: Callable[[], int] | None = None,
 ) -> Integrations:
     """Return the adapters the settings allow.
 
     ``security`` records failing token refreshes; ``request_log`` receives every request the
     adapters make (ADR 0068); ``probe_timeout`` is how long the group check waits for its
-    probe work item's events (ADR 0082; the settings' value when not given); ``uses_page`` is the
-    call-page rule of ADR 0123, built once by the caller (``call_page_rule``; for a command-line
-    run, the settings' switch as it is now).
+    probe work item's events (ADR 0082; the settings' value when not given), ``session_days`` how
+    many days of staff sessions its chain of a conversation looks at (ADR 0123 step 7d; likewise);
+    ``uses_page`` is the call-page rule of ADR 0123, built once by the caller
+    (``call_page_rule``; for a command-line run, the settings' switch as it is now).
     """
     client_id, secret, refresh = (
         settings.webex_client_id,
@@ -190,6 +192,7 @@ def build_integrations(
             uses_page=uses_page or call_page_rule(lambda: settings.embedded_call_enabled),
             organisations=organisations,
             webhooks=webhooks,
+            session_days=session_days or (lambda: settings.contact_center_check_session_days),
         )
 
     if not client_id or secret is None or refresh is None:

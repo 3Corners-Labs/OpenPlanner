@@ -18,8 +18,8 @@
       "symbol": "create_app",
       "path": "app/main.py",
       "kind": "efferent",
-      "ceiling": 210,
-      "reason": "The one place that wires the application; wiring moves to a router or a module, not into this body. 209: the chain readiness service of the machine API (ADR 0139 step 2), built here because the call and check services it reads are rebuilt with the integrations and the agent API copies its services from this state. 210: the channel service reads the fallback sender through fallback_mail, the one rule the worker's sender domain watch shares (ADR 0073 step 2)"
+      "ceiling": 211,
+      "reason": "The one place that wires the application; wiring moves to a router or a module, not into this body. 209: the chain readiness service of the machine API (ADR 0139 step 2), built here because the call and check services it reads are rebuilt with the integrations and the agent API copies its services from this state. 210: the language service of the portal (ADR 0004 step 4b), wired next to the global text service it shares its screen with. 211: the channel service reads the fallback sender through fallback_mail, the one rule the worker's sender domain watch shares (ADR 0073 step 2)"
     },
     {
       "symbol": "run_worker",

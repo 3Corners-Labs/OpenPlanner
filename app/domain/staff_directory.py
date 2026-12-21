@@ -25,12 +25,14 @@ from app.domain.authorization import (
     REACH,
     Grant,
     Level,
+    Permission,
     Principal,
     Reach,
     Role,
     Scope,
     Target,
     decide,
+    scope_for,
 )
 from app.domain.entitlements import Directory, entitlement_value, parse_entitlements
 from app.domain.web_transport import BUNDLED_REALM_PATH
@@ -49,6 +51,14 @@ class StaffAction(StrEnum):
 
     UPDATE_PASSWORD = "update_password"  # noqa: S105  # nosec B105 - an action name
     VERIFY_EMAIL = "verify_email"
+
+
+class AddressChange(StrEnum):
+    """What asking for a new address of a person came to."""
+
+    CHANGED = "changed"
+    LINK_SENT = "link_sent"
+    UNCHANGED = "unchanged"
 
 
 class DirectoryState(StrEnum):
@@ -127,6 +137,9 @@ class DirectoryUser:
         last_name: Family name.
         enabled: Whether the person can log in.
         entitlements: Their entitlement claim values, as stored.
+        email_verified: Whether the person confirmed ``email`` through a link mailed to it; an
+            address that an admin just set is not, until they do. Not confirmed unless the
+            provider says so: mail that needs a confirmed address then stays unsent.
     """
 
     id: str
@@ -136,6 +149,7 @@ class DirectoryUser:
     last_name: str = field(repr=False)
     enabled: bool = True
     entitlements: frozenset[str] = frozenset()
+    email_verified: bool = False
 
 
 @dataclass(frozen=True)
@@ -222,6 +236,47 @@ def exceeds_own_rights(principal: Principal, grant: Grant) -> bool:
         if not decide(principal, permission, target).allowed:
             return True
     return False
+
+
+@dataclass(frozen=True)
+class ManagedPerson:
+    """A person of the provider as the admin may see them.
+
+    Attributes:
+        user: The provider's record.
+        grants: Their grants inside the admin's scope, readable ones only.
+        works_elsewhere: Whether they hold a readable grant outside the scope, or one this
+            installation cannot read (they are then not disabled from here).
+    """
+
+    user: DirectoryUser
+    grants: tuple[Grant, ...]
+    works_elsewhere: bool
+
+
+def works_only_here(principal: Principal, person: ManagedPerson) -> bool:
+    """Whether every place the person works in is inside the admin's ``staff.manage`` scope."""
+    return not person.works_elsewhere or scope_for(principal, Permission.STAFF_MANAGE).everything
+
+
+def may_set_address(principal: Principal, person: ManagedPerson) -> bool:
+    """Whether ``principal`` may change the address of ``person`` (ADR 0095 step 6).
+
+    The address is where a password reset goes, so whoever sets it can become the person.
+    Nobody without ``staff.manage`` somewhere. With it: yes for oneself (it gives no rights)
+    and for the superuser. For another person only when they work in the admin's scope, in no
+    place outside it (the rule of disabling), and hold no right in scope that the admin does
+    not (``exceeds_own_rights``, the rule of granting).
+    """
+    if scope_for(principal, Permission.STAFF_MANAGE).is_empty:
+        return False
+    if principal.subject == person.user.id or Role.SUPERUSER in principal.roles:
+        return True
+    return (
+        bool(person.grants)
+        and works_only_here(principal, person)
+        and not any(exceeds_own_rights(principal, grant) for grant in person.grants)
+    )
 
 
 def in_scope(grant: Grant, scope: Scope) -> bool:

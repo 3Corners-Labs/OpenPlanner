@@ -3,7 +3,8 @@
 The superuser (``texts.global.manage``) replaces the shipped text of any catalogue key in one
 locale, for every organisation that has no wording of its own for it (organisation texts, ADR
 0074, come first in the lookup chain). A whole language can be written outside the code: the
-superuser downloads a ``.po`` file for a translator and uploads the translated file. Every
+superuser downloads a ``.po`` file for a translator and uploads the translated file. A language
+the superuser added (``LanguageService``, step 4b) has no catalogue, only these texts. Every
 change asks ``AdminService.authorize`` first, is validated whole-or-nothing and is audited in
 the same transaction with the keys, never the texts.
 
@@ -23,6 +24,7 @@ from dataclasses import dataclass
 from app.domain.admin import AdminService, record_change, require
 from app.domain.authorization import Permission, Principal
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.languages import Language
 from app.domain.message_texts import MAX_BODY_LENGTH, check_text, used_placeholders
 from app.domain.ports import Clock, UnitOfWork
 
@@ -115,9 +117,10 @@ class GlobalTextService:
         await self._authorize(principal)
         async with self._uow.read() as tx:
             stored = await tx.get_global_texts()
+            added = await tx.get_languages()
         source = self._shipped[SOURCE_LOCALE]
         result: list[LocaleSummary] = []
-        for locale in self._locales():
+        for locale in self._locales(added):
             effective = self._effective(locale, stored)
             result.append(
                 LocaleSummary(
@@ -136,8 +139,8 @@ class GlobalTextService:
             DomainError: ``not_permitted``; ``invalid_configuration`` for an unknown locale.
         """
         await self._authorize(principal)
-        self._check_locale(locale)
         async with self._uow.read() as tx:
+            self._check_locale(locale, await tx.get_languages())
             stored = await tx.get_global_texts()
         return {
             key: text for (stored_locale, key), text in stored.items() if stored_locale == locale
@@ -150,8 +153,8 @@ class GlobalTextService:
             DomainError: ``not_permitted``; ``invalid_configuration`` for an unknown locale.
         """
         await self._authorize(principal)
-        self._check_locale(locale)
         async with self._uow.read() as tx:
+            self._check_locale(locale, await tx.get_languages())
             stored = await tx.get_global_texts()
         return TextExport(self._shipped[SOURCE_LOCALE], self._effective(locale, stored))
 
@@ -169,7 +172,6 @@ class GlobalTextService:
                 the key of the first text that is invalid or not in the catalogue.
         """
         await self._authorize(principal)
-        self._check_locale(locale)
         wanted = self._clean_all(locale, texts)
         stored, removed = await self._apply(principal, locale, wanted, _save_detail)
         return [key for key in wanted if key in stored or key in removed]
@@ -187,7 +189,6 @@ class GlobalTextService:
                 or the key of the first text that is invalid or not in the catalogue.
         """
         await self._authorize(principal)
-        self._check_locale(locale)
         self._check_keys(entries)
         # A file leaves a key it has no text for blank; that never removes a global text.
         translated = {key: text for key, text in entries.items() if text.strip()}
@@ -211,6 +212,7 @@ class GlobalTextService:
         stored: list[str] = []
         removed: list[str] = []
         async with self._uow.locked() as tx:
+            self._check_locale(locale, await tx.get_languages())
             current = await tx.get_global_texts()
             for key, text in wanted.items():
                 if current.get((locale, key)) == text:
@@ -260,14 +262,18 @@ class GlobalTextService:
         effective.update({key: t for (loc, key), t in stored.items() if loc == locale})
         return effective
 
-    def _locales(self) -> list[str]:
-        """Return the locales texts can be written in, Dutch first."""
-        others = sorted(locale for locale in self._shipped if locale != SOURCE_LOCALE)
-        return [SOURCE_LOCALE, *others]
+    def _locales(self, added: Iterable[Language]) -> list[str]:
+        """Return the locales texts can be written in, Dutch first: shipped and added ones.
 
-    def _check_locale(self, locale: str) -> None:
+        A language that was added but is switched off is on the list: its texts are written
+        before it is switched on (ADR 0004 §7).
+        """
+        codes = {*self._shipped, *(language.code for language in added)} - {SOURCE_LOCALE}
+        return [SOURCE_LOCALE, *sorted(codes)]
+
+    def _check_locale(self, locale: str, added: Iterable[Language]) -> None:
         """Raise ``invalid_configuration`` (field ``locale``) for a locale without a home."""
-        if locale not in self._locales():
+        if locale not in self._locales(added):
             raise DomainError(ErrorCode.INVALID_CONFIGURATION, "locale")
 
     async def _authorize(self, principal: Principal) -> None:

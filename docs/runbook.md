@@ -1249,10 +1249,11 @@ gone when the command ends. Every `kcadm.sh` step against `idp` in this runbook 
 Realm `openplanner` keeps its public address and issuer; the staff directory and the login are
 unaffected. Every step below that names the console uses this one.
 
-**Mail from Keycloak.** Invitations and password resets of the Staff screen are sent by
-Keycloak itself, not by OpenPlanner. The installer sets the realm's mail server from `SMTP_HOST`
-and the other `SMTP_*` values of `.env` after every start (`idp_mail`, ADR 0106 step 5); by hand,
-set one in the admin console (realm `openplanner` → *Realm settings* → *Email*) or through the helper, with the
+**Mail from Keycloak.** Invitations, password resets and the confirmation of a changed e-mail
+address of the Staff screen are sent by Keycloak itself, not by OpenPlanner. The installer sets
+the realm's mail server from `SMTP_HOST` and the other `SMTP_*` values of `.env` after every start
+(`idp_mail`, ADR 0106 step 5); by hand, set one in the
+admin console (realm `openplanner` → *Realm settings* → *Email*) or through the helper, with the
 body on stdin so a password in it never reaches a process list or the shell history:
 `kcadm-as-admin.sh update realms/openplanner -f - < smtp.json`, where `smtp.json` holds
 `{"smtpServer":{"host":"…","port":"…","from":"…"}}` (and `"auth":"true"`, `"user"`, `"password"`
@@ -1290,7 +1291,8 @@ asks for a new password before it returns to the portal (the required action
 realm was rendered with.
 
 **Staff.** Staff of organisations without a provider of their own are managed in the portal,
-Manage › Staff: invite, add or remove a role, disable, send a password reset (ADR 0095). The
+Manage › Staff: invite, add or remove a role, disable, send a password reset, change the e-mail
+address (ADR 0095). The
 actions appear only when `web` has the three `KEYCLOAK_*` values above; restart `web` and
 `worker` after a render (`docker compose --profile idp up -d web worker`). A realm imported
 before ADR 0095 (such as an older lab realm) has no `openplanner-directory` client; add it with
@@ -2116,6 +2118,33 @@ runs what sections 6–8 check, but for that one group:
   `wxcc.probe.ended_here` (warning): no branch, OpenPlanner ended the probe itself;
   `wxcc.probe.left` (warning): it could not (no `cjp:user`), end it in Agent Desktop. The
   probe's requests are request events at the group's level, like the probe meeting's.
+- **A conversation task** (ADR 0123 step 7d): for a service whose task is a conversation (and
+  while the call page is on) the work item's chain and its probe are replaced by the
+  conversation's chain, which walks the same head (channel, asset, entry point, flow export)
+  for custom messaging; no probe task is sent, because it would reach a staff member. Each code
+  is `wxcc.conversation.<link>.<state>`; a link that cannot be read is a warning, never an OK:
+
+  | Code | Level | What to do |
+  |---|---|---|
+  | `feature.unknown` | warning, always | the API has no read of the messaging feature and the check never writes: look in Control Hub (Contact Center > Digital settings shows the custom channels); if they are not there, ask the supplier to switch the feature (`wxcc_digital_byoc`) on |
+  | `channel.ok` / `channel.missing` / `channel.wrong_type` | ok / error / error | the service's channel must be a custom messaging channel, not the work item's |
+  | `asset.ok` / `asset.missing` / `asset.wrong_channel` | ok / error / error | an asset with the business address on that channel |
+  | `entry.ok` / `entry.missing` / `entry.no_flow` / `entry.inactive` | ok / error | an active custom messaging entry point on the asset, with a flow |
+  | `address.ok` / `address.other` / `address.unknown` / `address.no_connection` | ok / error / warning / error | the asset's webhook address must be `{WEBHOOK_BASE_URL}/webhooks/contact-center/webex_cc/{org}/messages` (section *Chat messages of a conversation task*); it exists only on the organisation's own connection |
+  | `flow.not_exported` / `flow.messages_first` / `flow.unknown` | error / error / warning | the published flow queues at once: no greeting or wait for a first message before the queue |
+  | `queues.ok` / `queues.none` / `queues.wrong_type` | ok / error / error | the queue the flow reaches before any message step is a custom messaging queue |
+  | `team.ok` / `team.missing` / `team.unknown` | ok / error / warning | the queue's distribution group names a team |
+  | `staff.ok` / `staff.none` / `staff.no_capacity` / `staff.unknown` | ok / error / error / warning | a member of that team whose multimedia profile (own, else the team's) allows custom messaging |
+  | `sessions.ok` / `sessions.none` / `sessions.unknown` | ok / warning / warning | a session of the team in the last `CONTACT_CENTER_CHECK_SESSION_DAYS` (platform setting, default 7, 1-30) logged in to custom messaging, read through the Search API |
+
+  The rest of the chain is in the webhooks part of the same check, for such a service only:
+  `webhooks.wxcc_no_messages` (warning) names the message events (`task-message:appended`,
+  `task-message:append-failed`) the current subscription lacks. *Register webhooks* registers
+  the four task events only, so add the two message events to the subscription through the API
+  until it does. `webhooks.no_message_secret` (error) means the organisation's message address
+  has no secret yet; make one on the card. With a secret the message address gets the signed
+  and wrongly signed test of the other addresses (`webhooks.delivery_ok` /
+  `webhooks.delivery_failed` naming `/webhooks/contact-center/webex_cc/{org}/messages`).
 - **Webhooks:** `WEBHOOK_BASE_URL` is https; this host's webhooks and the WxCC subscription
   exist on the current address; a signed self-test event arrives.
 - **Worker:** alive, version, claims the meeting jobs (group with a host) and the work item

@@ -1,5 +1,8 @@
 """Listing, classifying and removing OpenPlanner's webhook registrations (recorded shapes)."""
 
+import secrets
+from dataclasses import replace
+from datetime import datetime
 from typing import Any
 
 import httpx
@@ -19,7 +22,9 @@ from app.adapters.registrations import (
     listing_from_report,
     listing_to_report,
 )
+from app.adapters.webhook_checks import WebhookSide, WebhookTargets, reset_stale
 from tests.fakes.tokens import authorized_client
+from tests.support.domain import NOW
 
 WEBEX = "https://webexapis.com/v1"
 WXCC = "https://api.wxcc-eu2.cisco.com"
@@ -437,3 +442,46 @@ async def test_the_contact_center_may_be_listed_and_deleted_with_its_own_client(
     assert webex.seen == []
     assert {r.url.path for r in wxcc.seen if r.method == "GET"} == {"/v2/subscriptions"}
     assert {r.id for r in listing.registrations} == {i["id"] for i in SHARED_TENANT_WXCC}
+
+
+class _Reports:
+    """Keeps the reports in memory, as ``ReportStore`` keeps them in the database."""
+
+    def __init__(self) -> None:
+        self.kept: dict[str, dict[str, Any]] = {}
+
+    async def put(self, name: str, body: dict[str, Any], now: datetime) -> None:
+        self.kept[name] = body
+
+
+async def test_webhooks_list_names_the_message_events_the_subscription_lacks() -> None:
+    """A conversation's scope: the current subscription holds the task events only."""
+    listing = await list_registrations(
+        authorized_client(Recorder()), WEBEX, WXCC, replace(EXPECTED, wxcc_messages=True)
+    )
+
+    report = format_listing(listing)
+
+    assert (
+        "LACKING  wxcc message events: task-message:appended, task-message:append-failed" in report
+    )
+
+
+async def test_webhooks_reset_names_the_lacking_message_events_of_a_scope_with_a_chat() -> None:
+    """A scope with a message secret (an organisation's chat) is listed for its message events."""
+    client = authorized_client(Recorder())
+    targets = WebhookTargets(
+        WEBEX,
+        WXCC,
+        BASE,
+        secrets.token_hex(8),
+        secrets.token_hex(8),
+        message_path="/webhooks/contact-center/webex_cc/demo/messages",
+        message_secret=secrets.token_hex(8),
+    )
+
+    lines, _ = await reset_stale(
+        WebhookSide(targets, client, client), (HOST,), _Reports(), NOW, confirmed=False
+    )
+
+    assert any(line.startswith("LACKING  wxcc message events:") for line in lines)

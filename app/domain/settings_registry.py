@@ -1188,6 +1188,18 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=300,
     ),
     S(
+        "contact_center_check_session_days",
+        K.INT,
+        7,
+        _C,
+        T.OPERATIONS,
+        "How many days of staff sessions the group check of a conversation task looks at: it "
+        "warns when none of the queue's team was logged in to the messaging channel in that "
+        "time (ADR 0123 step 7d).",
+        minimum=1,
+        maximum=30,
+    ),
+    S(
         "job_overdue_minutes",
         K.INT,
         10,
@@ -1681,6 +1693,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Largest .po file (MB) the portal accepts as the texts of one language (ADR 0004).",
         minimum=1,
         maximum=16,
+    ),
+    S(
+        "languages_max",
+        K.INT,
+        10,
+        _C,
+        T.OPERATIONS,
+        "How many languages may be added to the shipped Dutch and English (ADR 0004 §7).",
+        minimum=1,
+        maximum=30,
     ),
     S(
         "configuration_package_max_mb",

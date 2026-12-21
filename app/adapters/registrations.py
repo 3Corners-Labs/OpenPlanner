@@ -45,6 +45,7 @@ from app.adapters.webhooks import (
     WEBEX_PATH,
     WXCC_INBOUND,
 )
+from app.adapters.wxcc_chat import CHAT_EVENTS
 from app.domain.ports import IntegrationError
 
 MAX_PAGES = 10
@@ -99,6 +100,8 @@ class Expected:
         hosts: The groups' host accounts; each needs its own set of webhooks.
         webex_path: The scope's own address of the video platform.
         wxcc_paths: The scope's own addresses of the contact center.
+        wxcc_messages: Whether a conversation of the scope needs the message events on the
+            current subscription (ADR 0123 step 7d); what it lacks is ``Listing.lacking``.
     """
 
     webex_target: str
@@ -106,6 +109,7 @@ class Expected:
     hosts: tuple[str, ...]
     webex_path: str = WEBEX_PATH
     wxcc_paths: tuple[str, ...] = WXCC_INBOUND.paths
+    wxcc_messages: bool = False
 
 
 @dataclass(frozen=True)
@@ -133,11 +137,17 @@ class ListingError:
 
 @dataclass(frozen=True)
 class Listing:
-    """Every registration found, what is missing and which listings failed."""
+    """Every registration found, what is missing and which listings failed.
+
+    ``lacking`` names the message events the current WxCC subscription does not hold, when a
+    conversation of the scope needs them (``Expected.wxcc_messages``): advice, as registering
+    adds only the task events (``WXCC_EVENT_TYPES``).
+    """
 
     registrations: list[Registration] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
     errors: list[ListingError] = field(default_factory=list)
+    lacking: list[str] = field(default_factory=list)
 
     @property
     def complete(self) -> bool:
@@ -173,6 +183,7 @@ async def list_registrations(
     registrations: list[Registration] = []
     missing: list[str] = []
     errors: list[ListingError] = []
+    lacking: list[str] = []
     if client is not None:
         try:
             items = await _webex_items(client, webex_base_url)
@@ -189,11 +200,23 @@ async def list_registrations(
         except IntegrationError as error:
             errors.append(ListingError("wxcc", error.code))
         else:
-            found = _classify_wxcc(_items(listed.json(), "data"), expected)
+            items = _items(listed.json(), "data")
+            found = _classify_wxcc(items, expected)
             registrations += found
             if expected.wxcc_target and not any(r.state is State.CURRENT for r in found):
                 missing.append("wxcc task events")
-    return Listing(registrations, missing, errors)
+            # Also without a current subscription: the one a conversation needs then lacks both.
+            if expected.wxcc_target and expected.wxcc_messages:
+                lacking = _lacking_messages(items, found)
+    return Listing(registrations, missing, errors, lacking)
+
+
+def _lacking_messages(items: list[dict[str, Any]], found: list[Registration]) -> list[str]:
+    """Return the message events the current subscription does not hold (one per item)."""
+    current = next((i for i, r in zip(items, found, strict=True) if r.state is State.CURRENT), {})
+    types = current.get("eventTypes")
+    held = {str(t) for t in types} if isinstance(types, list) else set()
+    return [event for event in CHAT_EVENTS if event not in held]
 
 
 async def _webex_items(client: AuthorizedClient, base_url: str) -> list[dict[str, Any]]:
@@ -471,6 +494,7 @@ def format_listing(listing: Listing) -> str:
         reason = REASON_TEXT[r.reason]
         lines.append(f"{line}\n         -> {reason}" if reason else line)
     lines += [f"MISSING  {m}" for m in listing.missing]
+    lines += lacking_lines(listing)
     lines += [f"FAILED   {e.platform} listing: refused ({e.code})" for e in listing.errors]
     counts = {s: sum(r.state is s for r in listing.registrations) for s in State}
     lines.append(
@@ -482,6 +506,17 @@ def format_listing(listing: Listing) -> str:
     if listing.missing:
         lines.append("Create missing registrations: python -m app.cli register-webhooks")
     return "".join(f"{line}\n" for line in lines)
+
+
+def lacking_lines(listing: Listing) -> list[str]:
+    """Return the line that names the message events the subscription lacks, if any.
+
+    One wording for ``webhooks-list`` and ``webhooks-reset`` (ADR 0123 step 7d).
+    """
+    if not listing.lacking:
+        return []
+    events = ", ".join(listing.lacking)
+    return [f"LACKING  wxcc message events: {events} (a conversation's chat needs them)"]
 
 
 def listing_to_report(listing: Listing) -> dict[str, Any]:
@@ -498,4 +533,5 @@ def listing_from_report(report: dict[str, Any]) -> Listing:
         ],
         missing=list(report.get("missing", [])),
         errors=[ListingError(**e) for e in report.get("errors", [])],
+        lacking=list(report.get("lacking", [])),
     )

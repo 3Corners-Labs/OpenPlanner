@@ -5329,6 +5329,105 @@ msgstr "Probe work item {task} arrived (task:new); as the flow has no branch for
 msgid "admin.check.wxcc.probe.left"
 msgstr "Probe work item {task} could not be ended ({error}): end it in Agent Desktop, or add the scope cjp:user."
 
+msgid "admin.check.webhooks.wxcc_no_messages"
+msgstr "The event subscription lacks {events}: the participant's messages stay Sent, and a message refused after the end is not noticed. Add them to the subscription."
+
+msgid "admin.check.webhooks.no_message_secret"
+msgstr "The chat address {address} has no secret yet: make one under Chat messages on the connection's card, and set the address and the secret on the asset."
+
+msgid "admin.check.wxcc.conversation.feature.unknown"
+msgstr "Whether the contact center has the messaging feature cannot be read through its API. Check it in Control Hub: Contact Center > Digital settings must show the custom channels; if it does not, ask the supplier to switch the messaging feature on for the organisation."
+
+msgid "admin.check.wxcc.conversation.channel.ok"
+msgstr "Custom messaging channel {channel} exists."
+
+msgid "admin.check.wxcc.conversation.channel.missing"
+msgstr "There is no channel named {channel}. Existing custom messaging channels: {available}."
+
+msgid "admin.check.wxcc.conversation.channel.wrong_type"
+msgstr "Channel {channel} is not a custom messaging channel but {type}: a conversation needs a channel of its own."
+
+msgid "admin.check.wxcc.conversation.asset.ok"
+msgstr "Asset {asset} on that channel has the business address."
+
+msgid "admin.check.wxcc.conversation.asset.missing"
+msgstr "There is no messaging asset with business address {address}."
+
+msgid "admin.check.wxcc.conversation.asset.wrong_channel"
+msgstr "Asset {asset} has the business address but is not on channel {channel}."
+
+msgid "admin.check.wxcc.conversation.entry.ok"
+msgstr "Entry point {entry} is active and starts a flow."
+
+msgid "admin.check.wxcc.conversation.entry.missing"
+msgstr "Asset {asset} has no custom messaging entry point."
+
+msgid "admin.check.wxcc.conversation.entry.no_flow"
+msgstr "Entry point {entry} has no flow."
+
+msgid "admin.check.wxcc.conversation.entry.inactive"
+msgstr "Entry point {entry} is switched off."
+
+msgid "admin.check.wxcc.conversation.address.ok"
+msgstr "Asset {asset} delivers its messages to OpenPlanner's chat address."
+
+msgid "admin.check.wxcc.conversation.address.other"
+msgstr "Asset {asset} delivers its messages elsewhere: set its webhook address to {address}. While it points elsewhere, a message step of the flow fails and the conversation ends."
+
+msgid "admin.check.wxcc.conversation.address.unknown"
+msgstr "The contact center does not show where asset {asset} delivers its messages: check that its webhook address is {address}."
+
+msgid "admin.check.wxcc.conversation.address.no_connection"
+msgstr "A conversation needs the organisation's own contact-center connection: its chat address exists only there."
+
+msgid "admin.check.wxcc.conversation.queues.ok"
+msgstr "The flow queues the conversation at once, in {queues}."
+
+msgid "admin.check.wxcc.conversation.flow.not_exported"
+msgstr "The flow of entry point {entry} could not be read."
+
+msgid "admin.check.wxcc.conversation.flow.unknown"
+msgstr "The order of the steps in the flow of entry point {entry} could not be read."
+
+msgid "admin.check.wxcc.conversation.flow.messages_first"
+msgstr "The flow of entry point {entry} sends or awaits a message before the queue: remove the greeting and the wait for a first message, so the conversation reaches the queue at once."
+
+msgid "admin.check.wxcc.conversation.queues.none"
+msgstr "The flow of a conversation reaches no known queue before a message step."
+
+msgid "admin.check.wxcc.conversation.queues.wrong_type"
+msgstr "These queues are not custom messaging queues: {queues}."
+
+msgid "admin.check.wxcc.conversation.team.ok"
+msgstr "Queue {queue} is served by {teams}."
+
+msgid "admin.check.wxcc.conversation.team.missing"
+msgstr "Queue {queue} is served by no team: no staff member is offered the conversation."
+
+msgid "admin.check.wxcc.conversation.team.unknown"
+msgstr "The teams that serve {queue} could not be read."
+
+msgid "admin.check.wxcc.conversation.staff.ok"
+msgstr "{count} staff of {teams} can take a conversation in their multimedia profile."
+
+msgid "admin.check.wxcc.conversation.staff.none"
+msgstr "{teams} has no staff."
+
+msgid "admin.check.wxcc.conversation.staff.no_capacity"
+msgstr "No staff of {teams} can take a conversation: their multimedia profile allows no custom messaging."
+
+msgid "admin.check.wxcc.conversation.staff.unknown"
+msgstr "The staff of {teams} or their multimedia profiles could not be listed."
+
+msgid "admin.check.wxcc.conversation.sessions.ok"
+msgstr "{count} sessions of the last {days} days were logged in to custom messaging."
+
+msgid "admin.check.wxcc.conversation.sessions.none"
+msgstr "No session of {teams} in the last {days} days was logged in to custom messaging: staff may sign in without the channel."
+
+msgid "admin.check.wxcc.conversation.sessions.unknown"
+msgstr "The sessions of the last {days} days could not be read (search API)."
+
 msgid "admin.check.webhooks.organisation_unchecked"
 msgstr "This service uses the organisation's own connection, but its own webhook addresses could not be checked from here."
 
@@ -7746,6 +7845,9 @@ msgstr "Erase an archived service after (days)"
 msgid "settings.field.integration_probe_timeout_seconds.label"
 msgstr "Wait for the probe work item's events (seconds)"
 
+msgid "settings.field.contact_center_check_session_days.label"
+msgstr "Staff sessions the check of a conversation looks at (days)"
+
 msgid "settings.field.job_overdue_minutes.label"
 msgstr "Job overdue after (minutes)"
 
@@ -9714,7 +9816,7 @@ msgid "admin.staff.manage.disabled"
 msgstr "Disabled"
 
 msgid "admin.staff.manage.elsewhere"
-msgstr "This person also works outside your organisations. Roles elsewhere are left alone; only the superuser can disable them."
+msgstr "This person also works outside your organisations. Roles elsewhere are left alone; only the superuser can disable them or change their e-mail address."
 
 msgid "admin.done.staff_invited"
 msgstr "The invitation has been sent."
@@ -10485,6 +10587,30 @@ msgstr "User name"
 
 msgid "admin.staff.manage.user_name.hint"
 msgstr "The staff member logs in with the user name or with the e-mail address. Invitations, password resets and calendar invitations go to the e-mail address."
+
+msgid "admin.staff.email.title"
+msgstr "Change e-mail address"
+
+msgid "admin.staff.email.intro"
+msgstr "The staff member gets an e-mail at the new address with a link to confirm it. Someone who has not logged in yet gets the invitation again; someone who is disabled gets no e-mail. The user name does not change. If the e-mail did not arrive, enter the current address again: while it is not confirmed, the link is sent again."
+
+msgid "admin.staff.email.current"
+msgstr "Current e-mail address"
+
+msgid "admin.staff.email.new"
+msgstr "New e-mail address"
+
+msgid "admin.staff.email.new.hint"
+msgstr "Invitations, password resets and calendar invitations go to this address from then on."
+
+msgid "admin.staff.email.submit"
+msgstr "Change e-mail address"
+
+msgid "admin.staff.manage.email_unconfirmed"
+msgstr "Not confirmed yet"
+
+msgid "admin.done.staff_email_changed"
+msgstr "The e-mail address has been changed and counts as not confirmed until the staff member follows the link in the e-mail."
 
 msgid "admin.staff.provider"
 msgstr "Login service"
@@ -16420,6 +16546,74 @@ msgstr "WAF finding of the proxy"
 msgid "admin.audit.reason.many_findings"
 msgstr "One caller had more WAF findings than the limit within the period (waf_burst_findings within waf_burst_minutes)."
 
+msgid "admin.languages.state"
+msgstr "Status"
+
+msgid "admin.languages.state.shipped"
+msgstr "Always on"
+
+msgid "admin.languages.state.on"
+msgstr "On"
+
+msgid "admin.languages.state.off"
+msgstr "Off"
+
+msgid "admin.languages.enable"
+msgstr "Switch on"
+
+msgid "admin.languages.disable"
+msgstr "Switch off"
+
+msgid "admin.languages.remove"
+msgstr "Delete"
+
+msgid "admin.languages.add.title"
+msgstr "Add a language"
+
+msgid "admin.languages.add.lead"
+msgstr "A new language starts switched off. Write or import its texts first, then switch it on; whatever is missing shows Dutch. {count} of at most {max} languages have been added."
+
+msgid "admin.languages.add.button"
+msgstr "Add language"
+
+msgid "admin.languages.code"
+msgstr "Language code"
+
+msgid "admin.languages.code_hint"
+msgstr "The code a browser sends, such as de, fr or pt-br."
+
+msgid "admin.languages.autonym"
+msgstr "Name of the language in that language"
+
+msgid "admin.languages.autonym_hint"
+msgstr "As visitors see it in the language choice, for example Deutsch. Leave empty to take the name from the language data."
+
+msgid "admin.languages.error.code"
+msgstr "The platform does not know this language code. Use two or three letters, optionally with a region, such as de or pt-br."
+
+msgid "admin.languages.error.taken"
+msgstr "This language is already available."
+
+msgid "admin.languages.error.limit"
+msgstr "{max} languages have already been added. Delete one, or ask the installation's operator to raise the maximum."
+
+msgid "admin.languages.error.autonym"
+msgstr "The name must not be empty, at most 64 characters, without braces and on one line."
+
+msgid "admin.done.language_added"
+msgstr "The language was added and is switched off. Write or import its texts, then switch it on."
+
+msgid "admin.done.language_enabled"
+msgstr "The language is on: visitors can choose it."
+
+msgid "admin.done.language_disabled"
+msgstr "The language is off: visitors no longer get it."
+
+msgid "admin.done.language_removed"
+msgstr "The language was deleted with {count} texts."
+
+msgid "settings.field.languages_max.label"
+msgstr "Languages that may be added"
 # ADR 0103 step 5: the portal's label of every registered event that is not a right,
 # an API scope or an older audit.event key.
 

@@ -41,7 +41,8 @@ class OrganisationTextService:
         uow: Opens database transactions.
         clock: Current time, for audit events.
         admin: Authorises changes and audits refusals.
-        locales: The locales a text can be written in (those with a shipped catalogue).
+        locales: The locales a text can be written in; the list may change while the service runs
+            (languages the superuser switches on, ADR 0004 §7), so it is not copied.
         role_names: The shipped name of every role per locale and role key, for the rule that
             a role name may not be the name of another role (ADR 0077).
         on_change: Called after texts were stored, so this process shows them at once.
@@ -63,7 +64,7 @@ class OrganisationTextService:
         self._uow = uow
         self._clock = clock
         self._admin = admin
-        self._locales = frozenset(locales)
+        self._locales = locales
 
     async def view(self, principal: Principal, slug: str) -> OrganisationTextView:
         """Return the organisation and its own texts by ``(locale, key)``.

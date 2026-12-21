@@ -8,7 +8,7 @@ permissive.
 """
 
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 
 from app.adapters.configuration_discovery import issuer_fetcher
 from app.adapters.configuration_json import JsonCodec
@@ -27,10 +27,14 @@ LOCALES = frozenset({"nl", "en"})
 """The locales the application has a catalogue for."""
 
 
-def rule_context(settings: Settings) -> RuleContext:
-    """Return the context the rules of a document run in, from the process settings."""
+def rule_context(settings: Settings, locales: Collection[str] = LOCALES) -> RuleContext:
+    """Return the context the rules of a document run in, from the process settings.
+
+    ``locales`` are the languages that are served: the shipped ones and the superuser's (ADR 0004
+    §7); the host commands, which run without the portal's languages, know the shipped ones.
+    """
     return RuleContext(
-        locales=LOCALES,
+        locales=locales,
         production=settings.environment == "prod",
         settings={
             "embedding_max_origins": settings.embedding_max_origins,
@@ -71,6 +75,7 @@ def document_service(
     discovery: DiscoveryFetcher,
     locked: Callable[[], frozenset[str]] = locked_settings,
     guest_check: GuestCheckOf,
+    locales: Callable[[], Collection[str]] = lambda: LOCALES,
     contact_center_available: ContactCenterAvailable | None = None,
 ) -> ConfigurationDocumentService:
     """Build the service that exports, plans and applies configuration documents (ADR 0099).
@@ -86,6 +91,7 @@ def document_service(
             the service is built.
         discovery: Fetches the discovery document of a new or moved identity provider.
         locked: The settings the environment locks.
+        locales: The languages that are served, read on each use.
         contact_center_available: Whether an organisation has a contact center to dispatch to
             (ADR 0043 point 1); the portal and the machine API pass it, the host command has no
             integrations and leaves the check out.
@@ -100,7 +106,7 @@ def document_service(
         PassphraseSealing(),
         installation=settings().installation_name or "",
         app_version=settings().app_version or "",
-        context=lambda: rule_context(settings()),
+        context=lambda: rule_context(settings(), locales()),
         locked=locked,
         max_bytes=lambda: settings().configuration_package_max_mb * 1024 * 1024,
         max_changes=lambda: settings().configuration_apply_max_changes,

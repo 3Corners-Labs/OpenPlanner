@@ -4,7 +4,7 @@ Lookup chain, first hit wins (ADR 0004):
 
 1. group override (when a group is given; the term of ADR 0077)
 2. organisation override (when an organisation is given; ADR 0074)
-3. global override (not built)
+3. global override (the platform's own texts, ADR 0004 §7)
 4. shipped catalogue of the requested locale
 5. shipped catalogue of the default locale (Dutch)
 6. the key itself, logged once per key and locale as ``i18n.missing_key``
@@ -15,8 +15,8 @@ such as the agent term (``{agent}``, ``{agents}``, ``{Agent}``, ``{Agents}``, AD
 organisation and group. A value the caller passes wins.
 """
 
-from collections.abc import Callable, Mapping
-from typing import Protocol
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from typing import Protocol, overload
 
 import structlog
 
@@ -50,8 +50,15 @@ class OverrideSource(Protocol):
         """
         ...
 
+    def languages(self) -> Mapping[str, str]:
+        """Return the enabled languages added in the portal: code to the language's own name.
+
+        The shipped languages are not listed; they have a catalogue (ADR 0004 §7, step 4b).
+        """
+        ...
+
     async def refresh(self) -> None:
-        """Make ``get`` reflect recent changes; cheap when called often (it may cache)."""
+        """Make ``get`` and ``languages`` reflect recent changes; cheap when called often."""
         ...
 
 
@@ -63,6 +70,10 @@ class NoOverrides:
     ) -> str | None:
         """Return ``None``: there are no overrides."""
         return None
+
+    def languages(self) -> Mapping[str, str]:
+        """Return no languages: nothing was added."""
+        return {}
 
     async def refresh(self) -> None:
         """Do nothing: there is nothing to refresh."""
@@ -103,9 +114,23 @@ class Translator:
 
     @property
     def locales(self) -> tuple[str, ...]:
-        """Locales with a shipped catalogue, the default locale first."""
-        others = sorted(locale for locale in self._catalogues if locale != self._default)
-        return (self._default, *others)
+        """Locales that may be served, the default locale first.
+
+        The shipped ones (a catalogue each) and the enabled languages added in the portal; a
+        language that was added but is switched off is not among them (ADR 0004 §7).
+        """
+        others = {*self._catalogues, *self._overrides.languages()} - {self._default}
+        return (self._default, *sorted(others))
+
+    @property
+    def live_locales(self) -> "LiveLocales":
+        """The same list as ``locales`` that stays current: for a service built once at start."""
+        return LiveLocales(self)
+
+    def autonym(self, locale: str) -> str:
+        """Return the language's own name (``Nederlands``): the added one or the catalogue's."""
+        added = self._overrides.languages().get(locale)
+        return added if added is not None else self.lookup(locale, "language.autonym")
 
     def has_key(self, key: str) -> bool:
         """Return whether ``key`` exists in the default catalogue."""
@@ -180,6 +205,41 @@ class Translator:
     ) -> "BoundGettext":
         """Return a ``_()`` callable fixed to one locale, organisation and group."""
         return BoundGettext(self, locale, organisation_id, group_id)
+
+
+class LiveLocales(Sequence[str]):
+    """The translator's enabled locales as a list that follows the portal.
+
+    A service is built once, when the application starts, but the superuser adds and switches
+    languages while it runs; a service that holds this list sees the change at the next
+    ``Translator.refresh`` (ADR 0004 §9) instead of keeping the list it started with.
+    """
+
+    def __init__(self, translator: Translator) -> None:
+        """Follow ``translator``."""
+        self._translator = translator
+
+    @overload
+    def __getitem__(self, index: int) -> str: ...
+
+    @overload
+    def __getitem__(self, index: slice) -> Sequence[str]: ...
+
+    def __getitem__(self, index: int | slice) -> str | Sequence[str]:
+        """Return a locale by position, the default locale first."""
+        return self._translator.locales[index]
+
+    def __len__(self) -> int:
+        """Return how many locales are enabled."""
+        return len(self._translator.locales)
+
+    def __iter__(self) -> Iterator[str]:
+        """Iterate over the enabled locales."""
+        return iter(self._translator.locales)
+
+    def __contains__(self, locale: object) -> bool:
+        """Return whether ``locale`` is enabled."""
+        return locale in self._translator.locales
 
 
 class BoundGettext:

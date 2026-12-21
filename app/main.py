@@ -123,6 +123,7 @@ from app.domain.integration_check import IntegrationCheckService
 from app.domain.integration_health import IntegrationHealthService
 from app.domain.integration_overview import IntegrationOverviewService
 from app.domain.integrations_summary import IntegrationsSummaryService
+from app.domain.language_service import LanguageService
 from app.domain.log_destination_service import LogDestinationService
 from app.domain.login_service import ClaimSettings, LoginService
 from app.domain.maintenance_service import MaintenanceService
@@ -178,7 +179,7 @@ from app.domain.wallboard_link import parse_networks
 from app.domain.wallboard_link_service import WallboardLinkService
 from app.domain.wallboard_service import WallboardService
 from app.domain.webex_connection_service import WebexConnectionService
-from app.i18n import Translator, load_catalogues
+from app.i18n import Translator, language_name, load_catalogues
 from app.i18n.dates import configure_clock
 from app.keys import (
     agent_pseudonym_key,
@@ -437,6 +438,7 @@ def create_app(
                 request_log,
                 probe_timeout=lambda: timedelta(seconds=live().integration_probe_timeout_seconds),
                 uses_page=uses_page,
+                session_days=lambda: live().contact_center_check_session_days,
             )
             app.state.integrations = wired
             app.state.call_service = CallService(
@@ -695,6 +697,7 @@ def create_app(
             settings=live,
             discovery=discovery_fetcher or GuardedDiscoveryFetcher(http, allow_private=lab),
             locked=app.state.live_settings.locked,
+            locales=lambda: app.state.translator.locales,
             contact_center_available=lambda organisation_id: (
                 app.state.integrations.dispatcher_choice().available(organisation_id)
             ),
@@ -958,7 +961,7 @@ def create_app(
             uow,
             clock,
             app.state.admin_service,
-            app.state.translator.locales,
+            app.state.translator.live_locales,
             {
                 code: {
                     key: app.state.translator.gettext(code, key)
@@ -971,6 +974,15 @@ def create_app(
         )
         # ADR 0004 §7: the platform's own texts; the shipped catalogues are the source and the
         # rule for every text (the placeholders of the Dutch one).
+        app.state.language_service = LanguageService(
+            uow,
+            clock,
+            app.state.admin_service,
+            load_catalogues(),
+            language_name,
+            lambda: live().languages_max,
+            on_change=text_overrides.invalidate,
+        )
         app.state.global_text_service = GlobalTextService(
             uow,
             clock,
@@ -982,11 +994,11 @@ def create_app(
             uow,
             clock,
             app.state.admin_service,
-            app.state.translator.locales,
+            app.state.translator.live_locales,
             on_change=text_overrides.invalidate,
         )
         app.state.organisation_service = OrganisationService(
-            uow, clock, app.state.admin_service, app.state.translator.locales
+            uow, clock, app.state.admin_service, app.state.translator.live_locales
         )
         app.state.closure_service = ClosureService(
             uow,
