@@ -149,7 +149,8 @@ Every refusal is `{"error": "<code>"}`; it never repeats input.
 - **Calls without a valid token:** the same number, per IP address, and only the refused calls
   count. A client with a valid token behind the same address is not affected. Renew a token on
   time by its `expires_in`, not after a `401`: an expired token is a refused call, so behind an
-  address with many refused calls it gets `429` instead of `401`.
+  address with many refused calls it gets `429` instead of `401`. Calls while the API is
+  switched off are refused calls too: over the limit they get `429` instead of `503`.
 - **Token requests:** *Machine API token requests per client* (default 10 a minute), per IP
   address. A token is valid for 10 minutes: keep it and use it again.
 - The usage figures and change requests have a limit of their own next to these.
