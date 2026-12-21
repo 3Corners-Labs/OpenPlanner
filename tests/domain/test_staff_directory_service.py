@@ -1,8 +1,11 @@
 """Managing staff in the bundled identity provider through the portal (ADR 0095)."""
 
+from dataclasses import replace
+
 import pytest
 
 from app.domain.admin import AdminService
+from app.domain.audit import AuditEvent
 from app.domain.authorization import (
     LEVELS,
     MATRIX,
@@ -14,11 +17,18 @@ from app.domain.authorization import (
     Role,
 )
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.staff_directory import DirectoryState, DirectoryUser, NewStaffMember, StaffAction
+from app.domain.staff import StaffMember
+from app.domain.staff_directory import (
+    AddressChange,
+    DirectoryState,
+    DirectoryUser,
+    NewStaffMember,
+    StaffAction,
+)
 from app.domain.staff_directory_service import DirectorySettings, StaffDirectoryService
 from tests.fakes.clock import FixedClock
-from tests.fakes.persistence import InMemoryUnitOfWork
-from tests.fakes.staff_directory import FakeStaffDirectory
+from tests.fakes.persistence import InMemoryTransaction, InMemoryUnitOfWork
+from tests.fakes.staff_directory import FakeStaffDirectory, directory_user
 from tests.support.admin import (
     AUDITOR,
     GROUP_ADMIN,
@@ -36,9 +46,8 @@ NEW = NewStaffMember("nina@example.test", "Nina", "Nieuw")
 
 
 def person(user_id: str, *values: str, enabled: bool = True) -> DirectoryUser:
-    return DirectoryUser(
-        user_id, f"{user_id}@x.test", f"{user_id}@x.test", "A", "B", enabled, frozenset(values)
-    )
+    """A person who confirmed their address, as after a first login."""
+    return directory_user(user_id, *values, enabled=enabled, confirmed=True)
 
 
 @pytest.fixture
@@ -64,6 +73,11 @@ def service(
 ) -> StaffDirectoryService:
     clock = FixedClock(NOW)
     return StaffDirectoryService(uow, clock, AdminService(uow, clock), directory, lambda: settings)
+
+
+def logged_in(uow: InMemoryUnitOfWork, subject: str) -> None:
+    """Give ``subject`` a staff record, as their first login to the portal does."""
+    uow.state.staff[subject] = StaffMember(subject, "A", frozenset(), frozenset(), NOW, NOW, NOW)
 
 
 async def code_of(call: object) -> ErrorCode:
@@ -448,19 +462,17 @@ async def _retire(uow: InMemoryUnitOfWork, *suffixes: str) -> None:
             await tx.retire_login_suffix(suffix, NOW)
 
 
-def _named(user_id: str, username: str) -> DirectoryUser:
-    return DirectoryUser(user_id, username, f"{user_id}@x.test", "A", "B")
-
-
 async def test_the_accounts_that_still_carry_a_retired_suffix_are_counted(
     uow: InMemoryUnitOfWork,
 ) -> None:
     directory = FakeStaffDirectory(
         [
-            _named("kc-1", "jan@demo.oud.internal"),
-            _named("kc-2", "els@oud.internal"),
-            _named("kc-3", "kim@demo.openplanner.internal"),
-            _named("kc-4", "nina@example.test"),  # a legacy name: the e-mail address
+            directory_user("kc-1", username="jan@demo.oud.internal"),
+            directory_user("kc-2", username="els@oud.internal"),
+            directory_user("kc-3", username="kim@demo.openplanner.internal"),
+            directory_user(
+                "kc-4", username="nina@example.test"
+            ),  # a legacy name: the e-mail address
         ]
     )
     await _retire(uow, OLD_SUFFIX)
@@ -497,7 +509,7 @@ async def test_an_unexpected_listing_error_is_an_unknown_count_and_releases_noth
 
 
 async def test_a_suffix_nobody_carries_any_more_is_released(uow: InMemoryUnitOfWork) -> None:
-    directory = FakeStaffDirectory([_named("kc-1", "jan@demo.oud.internal")])
+    directory = FakeStaffDirectory([directory_user("kc-1", username="jan@demo.oud.internal")])
     await _retire(uow, OLD_SUFFIX, "ouder.internal")
 
     released = await service(uow, directory).release_unused_suffixes()
@@ -513,9 +525,357 @@ async def test_the_settings_of_the_directory_name_the_current_suffix(
     settings = DirectorySettings(
         enabled=True, prefix=P, invite_expiry_days=7, login_suffix="staff.oud.internal"
     )
-    directory = FakeStaffDirectory([_named("kc-1", "jan@demo.staff.oud.internal")])
+    directory = FakeStaffDirectory([directory_user("kc-1", username="jan@demo.staff.oud.internal")])
     await _retire(uow, OLD_SUFFIX)
 
     found = await service(uow, directory, settings).retired_suffixes()
 
     assert [r.accounts for r in found] == [0]
+
+
+async def test_a_changed_address_is_unconfirmed_and_the_person_is_mailed_to_confirm_it(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    logged_in(uow, "kc-mine")
+
+    done = await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", " new@x.test ")
+
+    assert done is AddressChange.CHANGED
+
+    changed = directory.users["kc-mine"]
+    assert (changed.email, changed.email_verified) == ("new@x.test", False)
+    assert changed.username == "kc-mine@x.test"
+    assert directory.mails == [("kc-mine", {StaffAction.VERIFY_EMAIL}, 7 * 86400)]
+    [(actor, action, _, detail, _)] = audit_rows(uow)
+    assert (actor, action, detail) == ("o-1", "staff.manage", "directory.email_changed:kc-mine")
+    assert "x.test" not in repr(uow.state.audit)
+
+
+async def test_an_invited_person_gets_the_invitation_again_on_the_new_address(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    """Someone who never logged in has no password yet: a confirmation alone would not help."""
+    await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "new@x.test")
+
+    assert directory.mails == [("kc-mine", {StaffAction.UPDATE_PASSWORD}, 7 * 86400)]
+
+
+async def test_the_address_a_person_already_has_changes_nothing(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    done = await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "KC-mine@x.test ")
+
+    assert done is AddressChange.UNCHANGED
+    assert directory.users["kc-mine"].email_verified
+    assert (directory.mails, audit_rows(uow)) == ([], [])
+
+
+@pytest.mark.parametrize("address", ["", "new", "new@", "new@x", "a b@x.test", "a@b@x.test"])
+async def test_an_address_that_is_none_is_refused_at_its_field(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory, address: str
+) -> None:
+    with pytest.raises(DomainError) as caught:
+        await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", address)
+
+    assert (caught.value.code, caught.value.field) == (ErrorCode.INVALID_CONFIGURATION, "email")
+    assert directory.users["kc-mine"].email == "kc-mine@x.test"
+
+
+async def test_an_address_someone_else_has_is_in_use(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    code = await code_of(service(uow, directory).set_email(SUPER, "kc-mine", "kc-other@x.test"))
+
+    assert code is ErrorCode.STAFF_ADDRESS_IN_USE
+    assert (directory.mails, audit_rows(uow)) == ([], [])
+
+
+async def test_the_address_of_someone_outside_the_scope_is_not_changed(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    """Abuse case: an address is where the password reset goes, so it is the account."""
+    directory.users["kc-root"] = person("kc-root", f"{P}:superuser", f"{P}:org_admin:demo")
+
+    for subject, code in (
+        ("kc-other", ErrorCode.STAFF_NOT_FOUND),
+        ("kc-root", ErrorCode.STAFF_NOT_FOUND),
+        ("kc-both", ErrorCode.NOT_PERMITTED),
+    ):
+        call = service(uow, directory).set_email(ORG_ADMIN, subject, "taken@x.test")
+        assert await code_of(call) is code, subject
+        assert directory.users[subject].email == f"{subject}@x.test"
+    for who in (GROUP_ADMIN, AUDITOR):
+        call = service(uow, directory).set_email(who, "kc-mine", "taken@x.test")
+        assert await code_of(call) is ErrorCode.NOT_PERMITTED
+    assert directory.mails == []
+
+
+async def test_the_superuser_changes_the_address_of_someone_who_works_in_two_organisations(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    done = await service(uow, directory).set_email(SUPER, "kc-both", "new@x.test")
+
+    assert done is AddressChange.CHANGED
+    assert directory.users["kc-both"].email == "new@x.test"
+
+
+async def test_an_admin_changes_the_own_address_also_when_working_elsewhere(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    """An address gives no rights and the user name keeps working: nobody is locked out."""
+    directory.users["o-1"] = person("o-1", f"{P}:org_admin:demo", f"{P}:agent:andere/andere-team")
+
+    done = await service(uow, directory).set_email(ORG_ADMIN, "o-1", "new@x.test")
+
+    assert done is AddressChange.CHANGED
+    assert directory.users["o-1"].email == "new@x.test"
+
+
+async def test_a_disabled_person_gets_no_mail(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    directory.users["kc-mine"] = person("kc-mine", f"{P}:agent:demo/demo", enabled=False)
+
+    done = await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "new@x.test")
+    again = await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "new@x.test")
+
+    assert (done, again) == (AddressChange.CHANGED, AddressChange.UNCHANGED)
+    assert directory.users["kc-mine"].email == "new@x.test"
+    assert directory.mails == []
+
+
+async def test_an_admin_does_not_change_the_address_of_someone_who_holds_more(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    """Abuse case: with the address and a forgotten password an admin would be that person."""
+    directory.users["kc-peer"] = person("kc-peer", f"{P}:org_admin:demo")
+    lesser = _staff_manager_without_bookings()
+
+    refused = await code_of(service(uow, directory).set_email(lesser, "kc-peer", "new@x.test"))
+    done = await service(uow, directory).set_email(ORG_ADMIN, "kc-peer", "new@x.test")
+
+    assert refused is ErrorCode.NOT_PERMITTED
+    assert done is AddressChange.CHANGED
+    assert [(e.actor, e.outcome.value, e.organisation, e.detail) for e in uow.state.audit] == [
+        ("c-1", "denied", "demo", "directory.email_changed:kc-peer"),
+        ("o-1", "success", "demo", "directory.email_changed:kc-peer"),
+    ]
+
+
+class _LenientDirectory(FakeStaffDirectory):
+    """A provider that resolves ``./id`` and ``x/../id`` to ``id``, as a path would."""
+
+    async def get_user(self, user_id: str) -> DirectoryUser | None:
+        return await super().get_user(user_id.rsplit("/", 1)[-1])
+
+    async def set_email(self, user_id: str, email: str) -> None:
+        await super().set_email(user_id.rsplit("/", 1)[-1], email)
+
+
+@pytest.mark.parametrize("spelling", ["./kc-both", "o-1/../kc-both"])
+async def test_a_person_is_only_the_one_whose_id_was_asked_for(
+    uow: InMemoryUnitOfWork, spelling: str
+) -> None:
+    """Abuse case: another spelling of an id must not pass as oneself or as a new person."""
+    lenient = _LenientDirectory([person("kc-both", f"{P}:org_admin:demo", f"{P}:org_admin:andere")])
+
+    for call in (
+        service(uow, lenient).set_email(ORG_ADMIN, spelling, "new@x.test"),
+        service(uow, lenient).set_enabled(ORG_ADMIN, spelling, False),
+        service(uow, lenient).send_reset(ORG_ADMIN, spelling),
+    ):
+        assert await code_of(call) is ErrorCode.STAFF_NOT_FOUND
+    assert lenient.users["kc-both"].email == "kc-both@x.test"
+    assert lenient.mails == []
+
+
+async def test_an_address_that_is_or_can_become_a_user_name_is_refused(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    """The provider logs in by address too: the address would answer a colleague's login."""
+    await _retire(uow, OLD_SUFFIX)
+    # An account of before ADR 0106: its user name is an address, here no longer its own.
+    directory.users["kc-old"] = DirectoryUser(
+        "kc-old", "old@x.test", "now@x.test", "O", "L", True, frozenset({f"{P}:agent:demo/demo"})
+    )
+    agent = [Grant("agent", "demo", "demo")]
+
+    async def refusal(address: str) -> tuple[ErrorCode, str | None]:
+        with pytest.raises(DomainError) as caught:
+            await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", address)
+        return caught.value.code, caught.value.field
+
+    assert await refusal("Old@x.test") == (ErrorCode.STAFF_ADDRESS_IN_USE, "email")
+    for reserved in ("els@andere.openplanner.internal", f"els@demo.{OLD_SUFFIX}"):
+        assert await refusal(reserved) == (ErrorCode.INVALID_CONFIGURATION, "email")
+        new = NewStaffMember(reserved, "N", "N")
+        invited = await code_of(service(uow, directory).invite(ORG_ADMIN, new, agent))
+        assert invited is ErrorCode.INVALID_CONFIGURATION
+    own = await service(uow, directory).set_email(ORG_ADMIN, "kc-old", "old@x.test")
+    assert own is AddressChange.CHANGED
+
+
+async def test_a_user_name_that_someone_holds_as_address_is_not_handed_out(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    """The provider looks at addresses first: the name would answer that person's login."""
+    # Set at the provider itself: the portal refuses such an address.
+    directory.users["kc-mine"] = replace(
+        directory.users["kc-mine"], email="nina.nieuw@demo.openplanner.internal"
+    )
+    agent = [Grant("agent", "demo", "demo")]
+
+    await service(uow, directory).invite(
+        ORG_ADMIN, NewStaffMember("nina@example.test", "Nina", "Nieuw"), agent
+    )
+    typed = await code_of(
+        service(uow, directory).invite(
+            ORG_ADMIN, NewStaffMember("n2@example.test", "N", "N"), agent, local_part="nina.nieuw"
+        )
+    )
+
+    [invited] = [u for u in directory.users.values() if u.email == "nina@example.test"]
+    assert invited.username == "nina.nieuw-2@demo.openplanner.internal"
+    assert typed is ErrorCode.STAFF_USER_NAME_IN_USE
+
+
+async def test_the_address_the_last_login_stored_is_emptied_with_the_change(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    """The digest must not keep going to the old address until the next login."""
+    logged_in(uow, "kc-mine")
+    uow.state.staff["kc-mine"] = replace(
+        uow.state.staff["kc-mine"], email="kc-mine@x.test", email_at=NOW
+    )
+
+    await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "KC-mine@x.test")
+    kept = uow.state.staff["kc-mine"].email
+    await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "new@x.test")
+
+    member = uow.state.staff["kc-mine"]
+    assert kept == "kc-mine@x.test"
+    assert (member.email, member.email_at) == (None, None)
+
+
+def _half_changed(uow: InMemoryUnitOfWork, directory: FakeStaffDirectory, enabled: bool) -> None:
+    """The provider holds the new address; the portal's own write failed, so the old one stays."""
+    logged_in(uow, "kc-mine")
+    uow.state.staff["kc-mine"] = replace(
+        uow.state.staff["kc-mine"], email="old@x.test", email_at=NOW
+    )
+    directory.users["kc-mine"] = replace(
+        directory.users["kc-mine"], email="new@x.test", email_verified=False, enabled=enabled
+    )
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_asking_again_finishes_a_change_whose_own_half_failed(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory, enabled: bool
+) -> None:
+    """The stored address is emptied and the change audited, together; then the link goes out."""
+    _half_changed(uow, directory, enabled)
+
+    done = await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "new@x.test")
+    again = await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "new@x.test")
+
+    member = uow.state.staff["kc-mine"]
+    assert (member.email, member.email_at) == (None, None)
+    assert done is AddressChange.CHANGED
+    assert again is (AddressChange.LINK_SENT if enabled else AddressChange.UNCHANGED)
+    assert len(directory.mails) == (2 if enabled else 0)
+    assert [row[3] for row in audit_rows(uow)] == [
+        "directory.email_changed:kc-mine",
+        *(["directory.email_link_sent:kc-mine"] if enabled else []),
+    ]
+
+
+async def test_a_change_is_finished_before_the_link_is_mailed(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    """A provider that cannot mail does not keep the digest going to the old address."""
+    _half_changed(uow, directory, enabled=True)
+    directory.mail_fails = True
+
+    code = await code_of(service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "new@x.test"))
+
+    assert code is ErrorCode.STAFF_MAIL_FAILED
+    assert uow.state.staff["kc-mine"].email is None
+    assert [row[3] for row in audit_rows(uow)] == ["directory.email_changed:kc-mine"]
+
+
+async def test_an_emptied_address_always_has_its_audit_event(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One transaction: when the audit event cannot be written, the stored address stays."""
+    logged_in(uow, "kc-mine")
+    uow.state.staff["kc-mine"] = replace(
+        uow.state.staff["kc-mine"], email="old@x.test", email_at=NOW
+    )
+
+    written = InMemoryTransaction.add_audit_event
+
+    async def broken(self: InMemoryTransaction, event: AuditEvent) -> None:
+        if event.detail.startswith("directory.email_changed"):
+            raise RuntimeError("audit down")
+        await written(self, event)
+
+    monkeypatch.setattr(InMemoryTransaction, "add_audit_event", broken)
+    with pytest.raises(RuntimeError):
+        await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "new@x.test")
+
+    assert directory.users["kc-mine"].email == "new@x.test"
+    assert uow.state.staff["kc-mine"].email == "old@x.test"
+
+
+async def test_a_refused_disabling_is_audited_like_a_refused_address(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    code = await code_of(service(uow, directory).set_enabled(ORG_ADMIN, "kc-both", False))
+
+    assert code is ErrorCode.NOT_PERMITTED
+    assert [(e.actor, e.outcome.value, e.organisation, e.detail) for e in uow.state.audit] == [
+        ("o-1", "denied", "demo", "directory.disabled:kc-both")
+    ]
+
+
+async def test_asking_for_the_unconfirmed_address_again_sends_the_link_again(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    """The way out after a mail that could not be sent: the provider is not written again."""
+    logged_in(uow, "kc-mine")
+    directory.mail_fails = True
+    await code_of(service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "new@x.test"))
+    directory.mail_fails = False
+
+    done = await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "new@x.test")
+
+    assert done is AddressChange.LINK_SENT
+    assert directory.mails == [("kc-mine", {StaffAction.VERIFY_EMAIL}, 7 * 86400)]
+    assert [row[3] for row in audit_rows(uow)] == [
+        "directory.email_changed:kc-mine",
+        "directory.email_link_sent:kc-mine",
+    ]
+
+
+async def test_an_invitation_needs_an_address(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    new = NewStaffMember("nina.example.test", "Nina", "Nieuw")
+
+    with pytest.raises(DomainError) as caught:
+        await service(uow, directory).invite(ORG_ADMIN, new, [Grant("agent", "demo", "demo")])
+
+    assert (caught.value.code, caught.value.field) == (ErrorCode.INVALID_CONFIGURATION, "email")
+    assert len(directory.users) == 3
+
+
+async def test_a_confirmation_that_cannot_be_sent_is_reported_after_the_change(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    directory.mail_fails = True
+
+    code = await code_of(service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "new@x.test"))
+
+    assert code is ErrorCode.STAFF_MAIL_FAILED
+    assert directory.users["kc-mine"].email == "new@x.test"
+    assert [row[3] for row in audit_rows(uow)] == ["directory.email_changed:kc-mine"]

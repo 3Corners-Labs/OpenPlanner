@@ -3,6 +3,7 @@
 import pytest
 
 from app.adapters.db.text_overrides import REFRESH_SECONDS, CachedTextOverrides
+from app.domain.languages import Language
 from app.i18n import Translator
 from tests.fakes.persistence import InMemoryTransaction, InMemoryUnitOfWork
 from tests.support.admin import two_organisations
@@ -194,6 +195,7 @@ async def test_a_platform_text_table_that_cannot_be_read_keeps_only_its_own_last
 
     uow.state.organisation_texts[1] = {("nl", "booked.text"): "Nieuw"}
     uow.state.global_texts = {("nl", "greeting"): "Nieuw globaal"}
+    uow.state.languages = {"de": Language("de", "Deutsch", True)}
 
     async def broken(self: object) -> dict[tuple[str, str], str]:
         raise RuntimeError("no such table")
@@ -204,6 +206,7 @@ async def test_a_platform_text_table_that_cannot_be_read_keeps_only_its_own_last
 
     assert source.get("nl", "booked.text", 1) == "Nieuw"  # the organisation layer still loads
     assert source.get("nl", "greeting", None) == "Oud"  # the platform layer keeps its last copy
+    assert dict(source.languages()) == {"de": "Deutsch"}  # the language list still loads
 
 
 async def test_a_save_announced_while_a_refresh_reads_is_read_again_at_once(
@@ -252,3 +255,45 @@ async def test_a_slower_refresh_never_replaces_what_a_newer_one_stored(
     await source.refresh()
 
     assert source.get("nl", "greeting", None) == "Nieuw"
+
+
+async def test_only_enabled_languages_are_served_and_a_switch_shows_after_the_interval() -> None:
+    uow = InMemoryUnitOfWork(two_organisations())
+    uow.state.languages = {
+        "de": Language("de", "Deutsch", True),
+        "fr": Language("fr", "Français", False),
+    }
+    ticker = Ticker()
+    source = _source(uow, ticker)
+    await source.refresh()
+
+    assert dict(source.languages()) == {"de": "Deutsch"}
+
+    uow.state.languages["fr"] = Language("fr", "Français", True)
+    source.invalidate()
+    await source.refresh()
+
+    assert dict(source.languages()) == {"de": "Deutsch", "fr": "Français"}
+
+
+async def test_languages_that_cannot_be_read_keep_their_last_copy_and_the_other_texts_load(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    uow = InMemoryUnitOfWork(two_organisations())
+    uow.state.languages = {"de": Language("de", "Deutsch", True)}
+    ticker = Ticker()
+    source = _source(uow, ticker)
+    await source.refresh()
+    uow.state.organisation_texts[1] = {("nl", "booked.text"): "Nieuw"}
+    uow.state.global_texts = {("nl", "greeting"): "Nieuw globaal"}
+
+    async def broken(self: object) -> list[Language]:
+        raise RuntimeError("no such table")
+
+    monkeypatch.setattr(InMemoryTransaction, "get_languages", broken)
+    ticker.now += REFRESH_SECONDS
+    await source.refresh()  # does not raise
+
+    assert source.get("nl", "booked.text", 1) == "Nieuw"
+    assert source.get("nl", "greeting", None) == "Nieuw globaal"  # its own table still loads
+    assert dict(source.languages()) == {"de": "Deutsch"}

@@ -19,6 +19,27 @@ The first page lists the languages with how many texts each has. A text counts a
 the language has a text for it, shipped or set here. Dutch is the source: every other language
 is held to the Dutch texts.
 
+## Adding a language
+
+Below the list you add a language. Enter its **language code** (the code a browser sends, such as
+`de`, `fr` or `pt-br`) and, if you like, its **name in that language** as visitors should see it in
+the language choice (`Deutsch`); left empty it takes the name from the language data of the
+platform. OpenPlanner refuses a code it has no data for (month names, weekdays, dates).
+
+A new language is **off**. It has no shipped texts, so write or import them first (the sections
+below work for every language), then choose **Switch on**: from then on the language appears in
+the language choice of the participant pages and the portal, in the organisations' text screens
+and as the default language of an organisation. Everything not translated yet shows the Dutch
+text, never a key. **Switch off** takes it away again and keeps the texts. A language that is off
+can be deleted with its platform texts (organisation texts in that language stay stored and are
+not shown). A language that an organisation uses as its default can be neither switched off nor
+deleted until that organisation chooses another. Dutch and English are always on and cannot be
+changed here.
+
+How many languages may be added is a setting of the platform (**Advanced settings → Values**).
+The widget's own language attribute and the language of the contact details fields stay Dutch or
+English, and fall back to them for any other language.
+
 ## Changing a text
 
 Open a language, choose a section (the first words of the keys, for example `booked` or

@@ -28,6 +28,12 @@ The email address on a person's page is the address the identity provider gave a
 login, kept only when the provider says it is verified. The usage digest (*Reports*) is sent
 to it. It is replaced or cleared at every login and deleted when the person is erased.
 
+When you change the address at the bundled identity provider (*Change e-mail address*, below),
+the address here is emptied at once: the old address is no longer used. The new address appears
+at the first login after the staff member confirmed it. Until then the staff member does not
+get the usage digest. The audit log holds the change with the admin and the staff member's
+identifier, without an address.
+
 ## Rights not recognised
 
 When the identity provider sends values at a login that OpenPlanner does not recognise (a typo
@@ -62,14 +68,27 @@ IdP team changes rights there.
 - On a person's page, under **Managed at the identity provider**: remove a role, add a role
   with a place, disable or enable the person, and send a password reset. A change takes effect at
   the next login.
+- **Change e-mail address** (button on a person's page and in the list *Invited, not logged in
+  yet*): enter the new address. The staff member gets an e-mail there with a link to confirm
+  the address; until then it reads *Not confirmed yet*. Someone who has not logged in yet gets
+  the invitation again at the new address: this is how you repair a typing error in an
+  invitation. Someone who is disabled gets no e-mail. The user name does not change. If the
+  e-mail did not arrive, enter the current address again: while it is not confirmed, the link
+  is sent again. An address that is someone else's, that is a colleague's user name or that
+  ends in a user name suffix is refused.
 
 What you may do:
 
 - An **organisation admin** works only inside their own organisations and never grants more
   than their own rights: only the superuser can grant the superuser role.
-- For a person who also works outside your organisations, roles elsewhere are left alone and
-  only the superuser can disable them.
-- You cannot change or disable yourself.
+- For a person who also works outside your organisations, roles elsewhere are left alone, and
+  only the superuser can disable them or change their e-mail address. The e-mail address is
+  where the password reset goes, so it follows the rule of disabling.
+- For the same reason you do not change the e-mail address of someone who holds more rights
+  within your organisations than you do: the button is absent. Someone who holds those rights,
+  or the superuser, does it. A refused attempt is in the audit log.
+- You cannot change your own roles or disable yourself. Your own e-mail address you do change
+  yourself: it gives no rights and the user name keeps working.
 
 Every change is in the audit log, with role names and places and without names or email
 addresses. When the identity provider cannot be reached the screen says so, without repeating

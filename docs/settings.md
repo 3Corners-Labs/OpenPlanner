@@ -134,6 +134,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `INTEGRATION_RECOVERY_MINUTES` | int | `10` | 1–120 | `settings.platform.manage` | A failing connection is healthy this long, without a failed request, before it counts as ok again (ADR 0082). |
 | `ALERT_REPEAT_HOURS` | int | `4` | 1–168 | `settings.platform.manage` | A lasting alert is sent to its email addresses and Webex spaces again after this many hours; reports in between are counted, not sent (ADR 0082). |
 | `INTEGRATION_PROBE_TIMEOUT_SECONDS` | int | `60` | 10–300 | `settings.platform.manage` | How long a group check waits for the task:new and task:ended events of its probe work item before it reports the webhook path broken (ADR 0082). |
+| `CONTACT_CENTER_CHECK_SESSION_DAYS` | int | `7` | 1–30 | `settings.platform.manage` | How many days of staff sessions the group check of a conversation task looks at: it warns when none of the queue's team was logged in to the messaging channel in that time (ADR 0123 step 7d). |
 | `JOB_OVERDUE_MINUTES` | int | `10` | 1–1440 | `settings.platform.manage` | A pending job this many minutes past its planned time counts as overdue in a group's integration check (ADR 0068). |
 | `STAFF_INVITE_EXPIRY_DAYS` | int | `7` | 1–30 | `settings.platform.manage` | Days an invitation or password reset link of a staff member stays valid (ADR 0095). |
 | `STAFF_DIRECTORY_ENABLED` | bool | `true` | — | `settings.platform.manage` | Show the actions that create and change staff in the bundled identity provider; off hides them and leaves the provider's data untouched (ADR 0095). |
@@ -168,6 +169,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `MAX_FONT_UNPACKED_BYTES` | int | `2000000` | 256000–8000000 | `settings.platform.manage` | Largest unpacked size (WOFF2 totalSfntSize) of an uploaded font, in bytes (ADR 0092). |
 | `MAX_INSTRUCTION_VIDEO_BYTES` | int | `20000000` | 1000000–100000000 | `settings.platform.manage` | Largest instruction video of the test call, in bytes (ADR 0136). |
 | `TEXT_IMPORT_MAX_MB` | int | `4` | 1–16 | `settings.platform.manage` | Largest .po file (MB) the portal accepts as the texts of one language (ADR 0004). |
+| `LANGUAGES_MAX` | int | `10` | 1–30 | `settings.platform.manage` | How many languages may be added to the shipped Dutch and English (ADR 0004 §7). |
 | `CONFIGURATION_PACKAGE_MAX_MB` | int | `64` | 1–512 | `settings.platform.manage` | Largest configuration document (MB) the portal and the API accept (ADR 0089, ADR 0099). |
 | `CONFIGURATION_APPLY_MAX_CHANGES` | int | `500` | 1–10000 | `settings.platform.manage` | Most changes one configuration document may apply; a larger plan is refused (ADR 0099). |
 | `CONFIGURATION_REVIEW_MINUTES` | int | `30` | 5–240 | `settings.platform.manage` | Minutes the portal keeps an uploaded configuration document after its plan (ADR 0099). |

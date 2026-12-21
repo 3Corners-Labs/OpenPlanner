@@ -2317,6 +2317,42 @@ msgstr "Het tekort is geaccepteerd. Het verschijnt weer als de bezetting of de a
 msgid "admin.booking.back"
 msgstr "Terug naar de agenda"
 
+msgid "admin.booking.journey"
+msgstr "Alle stappen"
+
+msgid "admin.booking.journey_lead"
+msgstr "Gebeurtenissen, taken en verzoeken van deze afspraak in één lijst, op volgorde van tijd. Een taak staat op het moment dat hij draaide of gepland is."
+
+msgid "admin.booking.journey.all"
+msgstr "Alles"
+
+msgid "admin.booking.journey.problems"
+msgstr "Alleen problemen"
+
+msgid "admin.booking.journey.filter"
+msgstr "Welke stappen tonen"
+
+msgid "admin.booking.journey.problem"
+msgstr "Probleem"
+
+msgid "admin.booking.journey.none"
+msgstr "Geen problemen in het verloop."
+
+msgid "admin.booking.journey.event"
+msgstr "Gebeurtenis"
+
+msgid "admin.booking.journey.job"
+msgstr "Taak"
+
+msgid "admin.booking.journey.request"
+msgstr "Verzoek"
+
+msgid "admin.booking.journey.signal_source"
+msgstr "Signaal"
+
+msgid "admin.booking.journey.signal"
+msgstr "Niemand kwam binnen in het proefgesprek"
+
 msgid "admin.booking.timeline"
 msgstr "Verloop"
 
@@ -4225,6 +4261,9 @@ msgstr "Te veel verzoeken"
 msgid "audit.event.request_rejected"
 msgstr "Verzoek geweigerd"
 
+msgid "log.event.tenancy.boundary"
+msgstr "Grens tussen organisaties bewaakt"
+
 msgid "audit.event.token_rejected"
 msgstr "Onbekende sleutel of link"
 
@@ -5328,6 +5367,105 @@ msgstr "Proef-work item {task} kwam binnen (task:new); omdat de flow geen tak vo
 
 msgid "admin.check.wxcc.probe.left"
 msgstr "Proef-work item {task} kon niet worden beëindigd ({error}): beëindig het in Agent Desktop, of voeg de scope cjp:user toe."
+
+msgid "admin.check.webhooks.wxcc_no_messages"
+msgstr "Het abonnement op events mist {events}: berichten van de deelnemer blijven op Verzonden staan, en een bericht dat na het einde wordt geweigerd valt niet op. Voeg ze toe aan het abonnement."
+
+msgid "admin.check.webhooks.no_message_secret"
+msgstr "Het chatadres {address} heeft nog geen geheim: maak er een bij Chatberichten op de kaart van de koppeling, en zet het adres en het geheim op de asset."
+
+msgid "admin.check.wxcc.conversation.feature.unknown"
+msgstr "Of het contactcenter de berichtenfunctie heeft, is via zijn API niet te lezen. Controleer het in Control Hub: Contact Center > Digital settings moet de custom channels tonen; staat het er niet, vraag de leverancier dan de berichtenfunctie aan te zetten voor de organisatie."
+
+msgid "admin.check.wxcc.conversation.channel.ok"
+msgstr "Custom messaging-kanaal {channel} bestaat."
+
+msgid "admin.check.wxcc.conversation.channel.missing"
+msgstr "Er is geen kanaal met de naam {channel}. Bestaande custom messaging-kanalen: {available}."
+
+msgid "admin.check.wxcc.conversation.channel.wrong_type"
+msgstr "Kanaal {channel} is geen custom messaging-kanaal maar {type}: een gesprek heeft een eigen kanaal nodig."
+
+msgid "admin.check.wxcc.conversation.asset.ok"
+msgstr "Asset {asset} op dat kanaal heeft het business address."
+
+msgid "admin.check.wxcc.conversation.asset.missing"
+msgstr "Er is geen berichten-asset met business address {address}."
+
+msgid "admin.check.wxcc.conversation.asset.wrong_channel"
+msgstr "Asset {asset} heeft het business address maar staat niet op kanaal {channel}."
+
+msgid "admin.check.wxcc.conversation.entry.ok"
+msgstr "Entry point {entry} is actief en start een flow."
+
+msgid "admin.check.wxcc.conversation.entry.missing"
+msgstr "Asset {asset} heeft geen custom messaging-entry point."
+
+msgid "admin.check.wxcc.conversation.entry.no_flow"
+msgstr "Entry point {entry} heeft geen flow."
+
+msgid "admin.check.wxcc.conversation.entry.inactive"
+msgstr "Entry point {entry} staat uit."
+
+msgid "admin.check.wxcc.conversation.address.ok"
+msgstr "Asset {asset} levert zijn berichten af op het chatadres van OpenPlanner."
+
+msgid "admin.check.wxcc.conversation.address.other"
+msgstr "Asset {asset} levert zijn berichten elders af: zet het webhookadres op {address}. Zolang het elders heen wijst, mislukt een berichtstap van de flow en eindigt het gesprek."
+
+msgid "admin.check.wxcc.conversation.address.unknown"
+msgstr "Het contactcenter laat niet zien waar asset {asset} zijn berichten aflevert: controleer dat het webhookadres {address} is."
+
+msgid "admin.check.wxcc.conversation.address.no_connection"
+msgstr "Een gesprek heeft de eigen contactcenterkoppeling van de organisatie nodig: alleen daar bestaat het chatadres."
+
+msgid "admin.check.wxcc.conversation.queues.ok"
+msgstr "De flow zet het gesprek direct in de queue {queues}."
+
+msgid "admin.check.wxcc.conversation.flow.not_exported"
+msgstr "De flow van entry point {entry} kon niet worden gelezen."
+
+msgid "admin.check.wxcc.conversation.flow.unknown"
+msgstr "De volgorde van de stappen in de flow van entry point {entry} kon niet worden gelezen."
+
+msgid "admin.check.wxcc.conversation.flow.messages_first"
+msgstr "De flow van entry point {entry} stuurt of wacht op een bericht vóór de queue: haal de begroeting en het wachten op een eerste bericht weg, zodat het gesprek direct in de queue komt."
+
+msgid "admin.check.wxcc.conversation.queues.none"
+msgstr "De flow van een gesprek komt vóór een berichtstap bij geen enkele bekende queue."
+
+msgid "admin.check.wxcc.conversation.queues.wrong_type"
+msgstr "Deze queues zijn geen custom messaging-queues: {queues}."
+
+msgid "admin.check.wxcc.conversation.team.ok"
+msgstr "Queue {queue} wordt bediend door {teams}."
+
+msgid "admin.check.wxcc.conversation.team.missing"
+msgstr "Queue {queue} wordt door geen enkel team bediend: geen medewerker krijgt het gesprek aangeboden."
+
+msgid "admin.check.wxcc.conversation.team.unknown"
+msgstr "De teams die {queue} bedienen konden niet worden gelezen."
+
+msgid "admin.check.wxcc.conversation.staff.ok"
+msgstr "{count} medewerkers van {teams} kunnen een gesprek aannemen volgens hun multimediaprofiel."
+
+msgid "admin.check.wxcc.conversation.staff.none"
+msgstr "{teams} heeft geen medewerkers."
+
+msgid "admin.check.wxcc.conversation.staff.no_capacity"
+msgstr "Geen medewerker van {teams} kan een gesprek aannemen: hun multimediaprofiel staat geen custom messaging toe."
+
+msgid "admin.check.wxcc.conversation.staff.unknown"
+msgstr "De medewerkers van {teams} of hun multimediaprofielen konden niet worden opgevraagd."
+
+msgid "admin.check.wxcc.conversation.sessions.ok"
+msgstr "{count} sessies van de afgelopen {days} dagen waren aangemeld voor custom messaging."
+
+msgid "admin.check.wxcc.conversation.sessions.none"
+msgstr "Geen sessie van {teams} in de afgelopen {days} dagen was aangemeld voor custom messaging: medewerkers melden zich mogelijk aan zonder het kanaal."
+
+msgid "admin.check.wxcc.conversation.sessions.unknown"
+msgstr "De sessies van de afgelopen {days} dagen konden niet worden gelezen (search-API)."
 
 msgid "admin.check.webhooks.organisation_unchecked"
 msgstr "Deze dienst gebruikt de eigen koppeling van de organisatie, maar de eigen webhookadressen konden hier niet worden gecontroleerd."
@@ -7756,6 +7894,9 @@ msgstr "Gearchiveerde dienst wissen na (dagen)"
 msgid "settings.field.integration_probe_timeout_seconds.label"
 msgstr "Wachten op de events van het proef-work item (seconden)"
 
+msgid "settings.field.contact_center_check_session_days.label"
+msgstr "Sessies van medewerkers die de controle van een gesprek bekijken (dagen)"
+
 msgid "settings.field.job_overdue_minutes.label"
 msgstr "Taak achterstallig na (minuten)"
 
@@ -9724,7 +9865,7 @@ msgid "admin.staff.manage.disabled"
 msgstr "Uitgeschakeld"
 
 msgid "admin.staff.manage.elsewhere"
-msgstr "Deze persoon werkt ook buiten uw organisaties. Rollen elders blijven ongemoeid; uitschakelen kan alleen de superuser."
+msgstr "Deze persoon werkt ook buiten uw organisaties. Rollen elders blijven ongemoeid; uitschakelen en het e-mailadres wijzigen kan alleen de superuser."
 
 msgid "admin.done.staff_invited"
 msgstr "De uitnodiging is verstuurd."
@@ -10495,6 +10636,30 @@ msgstr "Inlognaam"
 
 msgid "admin.staff.manage.user_name.hint"
 msgstr "De medewerker logt in met de inlognaam of met het e-mailadres. Uitnodigingen, wachtwoordresets en agenda-uitnodigingen gaan naar het e-mailadres."
+
+msgid "admin.staff.email.title"
+msgstr "E-mailadres wijzigen"
+
+msgid "admin.staff.email.intro"
+msgstr "De medewerker krijgt op het nieuwe adres een e-mail met een link om het te bevestigen. Wie nog niet heeft ingelogd, krijgt de uitnodiging opnieuw; wie is uitgeschakeld, krijgt geen e-mail. De inlognaam verandert niet. Is de e-mail niet aangekomen, vul dan het huidige adres opnieuw in: zolang het niet is bevestigd, gaat de link opnieuw de deur uit."
+
+msgid "admin.staff.email.current"
+msgstr "Huidig e-mailadres"
+
+msgid "admin.staff.email.new"
+msgstr "Nieuw e-mailadres"
+
+msgid "admin.staff.email.new.hint"
+msgstr "Uitnodigingen, wachtwoordresets en agenda-uitnodigingen gaan daarna naar dit adres."
+
+msgid "admin.staff.email.submit"
+msgstr "E-mailadres wijzigen"
+
+msgid "admin.staff.manage.email_unconfirmed"
+msgstr "Nog niet bevestigd"
+
+msgid "admin.done.staff_email_changed"
+msgstr "Het e-mailadres is gewijzigd en geldt als niet bevestigd tot de medewerker de link in de e-mail volgt."
 
 msgid "admin.staff.provider"
 msgstr "Inlogdienst"
@@ -16430,6 +16595,74 @@ msgstr "WAF-bevinding van de proxy"
 msgid "admin.audit.reason.many_findings"
 msgstr "Eén beller had meer WAF-bevindingen dan de grens binnen de periode (waf_burst_findings binnen waf_burst_minutes)."
 
+msgid "admin.languages.state"
+msgstr "Status"
+
+msgid "admin.languages.state.shipped"
+msgstr "Altijd aan"
+
+msgid "admin.languages.state.on"
+msgstr "Aan"
+
+msgid "admin.languages.state.off"
+msgstr "Uit"
+
+msgid "admin.languages.enable"
+msgstr "Zet aan"
+
+msgid "admin.languages.disable"
+msgstr "Zet uit"
+
+msgid "admin.languages.remove"
+msgstr "Verwijder"
+
+msgid "admin.languages.add.title"
+msgstr "Een taal toevoegen"
+
+msgid "admin.languages.add.lead"
+msgstr "Een nieuwe taal staat eerst uit. Schrijf of importeer eerst de teksten en zet de taal dan aan; wat ontbreekt toont Nederlands. Er zijn {count} van maximaal {max} talen toegevoegd."
+
+msgid "admin.languages.add.button"
+msgstr "Taal toevoegen"
+
+msgid "admin.languages.code"
+msgstr "Taalcode"
+
+msgid "admin.languages.code_hint"
+msgstr "De code die een browser stuurt, zoals de, fr of pt-br."
+
+msgid "admin.languages.autonym"
+msgstr "Naam van de taal in die taal"
+
+msgid "admin.languages.autonym_hint"
+msgstr "Zoals bezoekers hem in de taalkeuze zien, bijvoorbeeld Deutsch. Leeg laten neemt de naam uit de taalgegevens."
+
+msgid "admin.languages.error.code"
+msgstr "Dit is geen taalcode die het platform kent. Gebruik twee of drie letters, eventueel met een regio, zoals de of pt-br."
+
+msgid "admin.languages.error.taken"
+msgstr "Deze taal is al beschikbaar."
+
+msgid "admin.languages.error.limit"
+msgstr "Er zijn al {max} talen toegevoegd. Verwijder er een, of vraag de beheerder van de installatie het maximum te verhogen."
+
+msgid "admin.languages.error.autonym"
+msgstr "De naam mag niet leeg zijn, hooguit 64 tekens hebben, geen accolades bevatten en niet over meerdere regels gaan."
+
+msgid "admin.done.language_added"
+msgstr "De taal is toegevoegd en staat uit. Schrijf of importeer de teksten en zet haar daarna aan."
+
+msgid "admin.done.language_enabled"
+msgstr "De taal staat aan: bezoekers kunnen haar kiezen."
+
+msgid "admin.done.language_disabled"
+msgstr "De taal staat uit: bezoekers krijgen haar niet meer."
+
+msgid "admin.done.language_removed"
+msgstr "De taal is verwijderd met {count} teksten."
+
+msgid "settings.field.languages_max.label"
+msgstr "Aantal talen dat erbij mag"
 # ADR 0103 step 5: the portal's label of every registered event that is not a right,
 # an API scope or an older audit.event key.
 

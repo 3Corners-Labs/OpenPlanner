@@ -14,6 +14,7 @@ from tests.support.admin_site import (
     SUPER,
     Site,
     audit_log,
+    input_tag,
 )
 from tests.support.skill_seed import add_pool, add_skill, archive_skill, limit
 
@@ -150,7 +151,7 @@ async def test_the_labels_change_and_the_code_stays_fixed(site: Site) -> None:
     )
 
     assert 'value="intake"' in form
-    assert "readonly" in form.split('id="skill_code"')[1].split(">")[0]
+    assert "readonly" in input_tag(form, "skill_code")
     assert response.headers["location"] == f"{PAGE}?done=skill_saved#skills"
     page = (await site.client.get(PAGE)).text
     assert "Aanmelding" in page

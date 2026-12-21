@@ -1,6 +1,7 @@
 """The platform's own texts (ADR 0004 §7): who may open the screen, what is stored and shown."""
 
 import re
+from datetime import timedelta
 
 import pytest
 
@@ -15,6 +16,7 @@ from tests.support.admin_site import (
     SUPER,
     Site,
     audit_events,
+    audit_rows,
 )
 
 TEXTS = "/admin/settings/texts"
@@ -185,6 +187,10 @@ async def test_an_unknown_key_in_the_form_is_ignored(site: Site) -> None:
     assert "gekaapt" not in (await site.client.get("/")).text
 
 
+WRITES = (f"{TEXTS}/nl", f"{TEXTS}/nl/export", f"{TEXTS}/nl/import")
+"""The routes of the text editor that change something."""
+
+
 async def test_an_unknown_language_is_not_found(site: Site) -> None:
     await site.login_as(SUPER)
 
@@ -201,7 +207,7 @@ async def test_only_the_superuser_opens_or_changes_the_platform_texts(
 
     for path in (TEXTS, f"{TEXTS}/nl"):
         assert (await site.client.get(path)).status_code == 403
-    for path in (f"{TEXTS}/nl", f"{TEXTS}/nl/export", f"{TEXTS}/nl/import"):
+    for path in (*WRITES, f"{TEXTS}/languages", f"{TEXTS}/languages/de/enable"):
         denied = await site.client.post(path, data={"booked.text": "x"}, headers=SAME_ORIGIN)
         assert denied.status_code == 403
 
@@ -209,11 +215,30 @@ async def test_only_the_superuser_opens_or_changes_the_platform_texts(
 async def test_a_change_needs_a_cross_site_safe_request(site: Site) -> None:
     await site.login_as(SUPER)
 
-    for path in (f"{TEXTS}/nl", f"{TEXTS}/nl/export", f"{TEXTS}/nl/import"):
+    for path in (*WRITES, f"{TEXTS}/languages", f"{TEXTS}/languages/de/enable"):
         response = await site.client.post(
             path, data={"booked.text": "x"}, headers={"sec-fetch-site": "cross-site"}
         )
         assert response.status_code == 403
+
+
+async def test_a_change_needs_a_recent_login(site: Site) -> None:
+    await site.login_as(SUPER)
+    site.clock.advance(timedelta(minutes=30))
+    await site.client.get(TEXTS)
+    site.clock.advance(timedelta(minutes=31))
+
+    for path in (  # the export reads, so it needs no fresh login
+        f"{TEXTS}/nl",
+        f"{TEXTS}/nl/import",
+        f"{TEXTS}/languages",
+        f"{TEXTS}/languages/de/enable",
+    ):
+        response = await site.client.post(path, data={"code": "de"}, headers=SAME_ORIGIN)
+        assert response.status_code == 303, path
+        assert response.headers["location"].startswith("/admin/login"), path
+    assert (await site.client.get(TEXTS)).status_code == 200  # reading needs no fresh login
+    assert "/admin/settings/texts/de" not in (await site.client.get(TEXTS)).text  # none added
 
 
 async def test_a_change_is_audited_with_the_keys_and_never_the_text(site: Site) -> None:
@@ -339,3 +364,176 @@ async def test_a_search_finds_a_text_that_only_the_platform_has_saved(site: Site
     found = (await site.client.get(f"{TEXTS}/en?find=zebra+crossing")).text
 
     assert 'name="booked.title"' in found
+
+
+# ---- languages added in the portal (ADR 0004 §7, step 4b) ---------------------------------------
+
+LANGUAGES = f"{TEXTS}/languages"
+
+
+async def _add_german(site: Site, autonym: str = "") -> None:
+    await site.client.post(LANGUAGES, data={"code": "de", "autonym": autonym}, headers=SAME_ORIGIN)
+
+
+async def test_the_overview_offers_adding_a_language_and_marks_the_shipped_ones(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    page = (await site.client.get(TEXTS)).text
+
+    assert f'action="{LANGUAGES}"' in page
+    assert 'name="code"' in page
+    assert 'name="autonym"' in page
+    assert page.count("Altijd aan") == 2  # nl and en
+    assert "0 van maximaal 10 talen" in page
+
+
+async def test_a_new_language_starts_off_with_its_own_name_and_is_not_offered_to_visitors(
+    site: Site,
+) -> None:
+    await site.login_as(SUPER)
+
+    added = await site.client.post(
+        LANGUAGES, data={"code": "DE", "autonym": ""}, headers=SAME_ORIGIN
+    )
+
+    assert added.status_code == 303
+    assert added.headers["location"] == f"{TEXTS}?done=language_added"
+    overview = (await site.client.get(added.headers["location"])).text
+    assert "Deutsch" in overview
+    assert f'action="{LANGUAGES}/de/enable"' in overview
+    visitor = (await site.client.get("/g/demo")).text
+    assert "Deutsch" not in visitor
+    assert "lang=de" not in visitor
+    assert 'lang="de"' not in (await site.client.get("/g/demo?lang=de")).text  # still Dutch
+
+
+async def test_a_switched_on_language_is_chosen_served_and_filled_with_its_texts(
+    site: Site,
+) -> None:
+    await site.login_as(SUPER)
+    await _add_german(site)
+    await site.client.post(
+        f"{TEXTS}/de",
+        data={"group.intro": "Wählen Sie einen Termin; {minutes} Minuten."},
+        headers=SAME_ORIGIN,
+    )
+
+    switched = await site.client.post(f"{LANGUAGES}/de/enable", headers=SAME_ORIGIN)
+
+    assert switched.headers["location"] == f"{TEXTS}?done=language_enabled"
+    page = (await site.client.get("/g/demo?lang=de")).text
+    assert '<html lang="de"' in page
+    assert "Wählen Sie einen Termin; 30 Minuten." in page
+    assert "Deutsch" in page  # the language choice offers it, in its own name
+    assert "Nederlands" in page
+    # what is not translated yet shows the Dutch text, never a key
+    assert "booking." not in page.replace("booking.form", "")
+
+
+async def test_switching_a_language_off_serves_dutch_again_and_keeps_the_texts(site: Site) -> None:
+    await site.login_as(SUPER)
+    await _add_german(site)
+    await site.client.post(
+        f"{TEXTS}/de", data={"group.intro": "Termin, {minutes}."}, headers=SAME_ORIGIN
+    )
+    await site.client.post(f"{LANGUAGES}/de/enable", headers=SAME_ORIGIN)
+
+    off = await site.client.post(f"{LANGUAGES}/de/disable", headers=SAME_ORIGIN)
+
+    assert off.headers["location"] == f"{TEXTS}?done=language_disabled"
+    assert '<html lang="nl"' in (await site.client.get("/g/demo?lang=de")).text
+    editor = (await site.client.get(f"{TEXTS}/de?section=group")).text  # still editable
+    assert "Termin, {minutes}." in editor
+
+
+async def test_a_language_is_deleted_only_when_off_and_takes_its_texts(site: Site) -> None:
+    await site.login_as(SUPER)
+    await _add_german(site)
+    await site.client.post(
+        f"{TEXTS}/de", data={"group.intro": "Termin, {minutes}."}, headers=SAME_ORIGIN
+    )
+    await site.client.post(f"{LANGUAGES}/de/enable", headers=SAME_ORIGIN)
+
+    refused = await site.client.post(f"{LANGUAGES}/de/remove", headers=SAME_ORIGIN)
+    await site.client.post(f"{LANGUAGES}/de/disable", headers=SAME_ORIGIN)
+    removed = await site.client.post(f"{LANGUAGES}/de/remove", headers=SAME_ORIGIN)
+
+    assert refused.status_code == 409
+    assert removed.headers["location"] == f"{TEXTS}?done=language_removed&count=1"
+    assert 'href="/admin/settings/texts/de"' not in (await site.client.get(TEXTS)).text
+    assert (await site.client.get(f"{TEXTS}/de")).status_code == 404
+
+
+@pytest.mark.parametrize("code", ["", "xx", "deutsch", "../x", "nl", "en"])
+async def test_a_code_that_is_unknown_or_taken_is_refused_on_the_form(
+    site: Site, code: str
+) -> None:
+    await site.login_as(SUPER)
+
+    refused = await site.client.post(
+        LANGUAGES, data={"code": code, "autonym": ""}, headers=SAME_ORIGIN
+    )
+
+    assert refused.status_code == 422
+    assert 'id="code-error"' in refused.text
+    assert (await site.client.get(f"{TEXTS}/de")).status_code == 404
+
+
+async def test_a_bad_name_is_refused_and_the_code_stays_in_the_form(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    refused = await site.client.post(
+        LANGUAGES, data={"code": "de", "autonym": "{Deutsch}"}, headers=SAME_ORIGIN
+    )
+
+    assert refused.status_code == 422
+    assert 'id="autonym-error"' in refused.text
+    assert 'value="de"' in refused.text
+
+
+async def test_no_more_languages_than_the_setting_allows(site: Site) -> None:
+    await site.login_as(SUPER)
+    site.app.state.settings = site.app.state.settings.model_copy(update={"languages_max": 1})
+    await _add_german(site)
+
+    refused = await site.client.post(
+        LANGUAGES, data={"code": "fr", "autonym": ""}, headers=SAME_ORIGIN
+    )
+
+    assert refused.status_code == 422
+    assert "Er zijn al 1 talen toegevoegd" in refused.text
+
+
+async def test_an_action_on_a_language_nobody_added_is_a_404(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    for action in ("enable", "disable", "remove"):
+        gone = await site.client.post(f"{LANGUAGES}/de/{action}", headers=SAME_ORIGIN)
+        assert gone.status_code == 404
+    assert (
+        await site.client.post(f"{LANGUAGES}/de/destroy", headers=SAME_ORIGIN)
+    ).status_code == 404
+    shipped = await site.client.post(f"{LANGUAGES}/nl/disable", headers=SAME_ORIGIN)
+    assert shipped.status_code == 404
+
+
+async def test_a_language_change_is_audited_with_its_code_only(site: Site) -> None:
+    await site.login_as(SUPER)
+    await _add_german(site, "Mein Deutsch")
+    await site.client.post(f"{LANGUAGES}/de/enable", headers=SAME_ORIGIN)
+
+    rows = await audit_rows(site)
+    details = [row[5] for row in reversed(rows) if row[5].startswith("language")]
+
+    assert details == ["language.add:de", "language.enable:de"]
+
+
+async def test_an_organisation_can_write_texts_in_a_language_that_is_on(site: Site) -> None:
+    await site.login_as(SUPER)
+    await _add_german(site)
+    before = (await site.client.get("/admin/organisations/demo/texts/de")).status_code
+    await site.client.post(f"{LANGUAGES}/de/enable", headers=SAME_ORIGIN)
+
+    after = (await site.client.get("/admin/organisations/demo/texts/de")).status_code
+
+    assert (before, after) == (404, 200)

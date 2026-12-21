@@ -9,9 +9,11 @@ The package imports nothing from the rest of ``app``; entry points call it. Publ
   ``{name}`` placeholders safely.
 - ``OverrideSource``: Protocol for admin-edited texts; the database adapter implements it.
 - ``load_catalogues`` / ``CATALOGUE_DIR``: the shipped gettext ``.po`` catalogues.
+- ``language_name``: the name of a language in itself, or ``None`` when Babel does not know it.
 - ``validate_override``: the rules an admin-edited text must satisfy.
 """
 
+from app.i18n.dates import language_name
 from app.i18n.formatting import InvalidOverride, format_message, placeholders, validate_override
 from app.i18n.negotiation import (
     DEFAULT_LOCALE,
@@ -21,17 +23,25 @@ from app.i18n.negotiation import (
     parse_accept_language,
 )
 from app.i18n.po import CATALOGUE_DIR, load_catalogues
-from app.i18n.translator import BoundGettext, NoOverrides, OverrideSource, Translator
+from app.i18n.translator import (
+    BoundGettext,
+    LiveLocales,
+    NoOverrides,
+    OverrideSource,
+    Translator,
+)
 
 __all__ = [
     "CATALOGUE_DIR",
     "DEFAULT_LOCALE",
     "BoundGettext",
     "InvalidOverride",
+    "LiveLocales",
     "NoOverrides",
     "OverrideSource",
     "Translator",
     "format_message",
+    "language_name",
     "load_catalogues",
     "match_locale",
     "negotiate_locale",

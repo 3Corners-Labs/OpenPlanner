@@ -58,6 +58,27 @@
 {% if trial_nobody_entered %}
 <div class="alert alert--warning" role="status"><p>{{ _("admin.booking.trial_nobody_entered") }}</p></div>
 {% endif %}
+<section class="card" id="journey" aria-labelledby="journey-heading">
+  <div class="card__header">
+    <h2 id="journey-heading">{{ _("admin.booking.journey") }}</h2>
+    <p class="card__lead">{{ _("admin.booking.journey_lead") }}</p>
+  </div>
+  <nav aria-label="{{ _('admin.booking.journey.filter') }}">
+    <a href="{{ journey_all }}"{% if not journey_problems_only %} aria-current="true"{% endif %}>{{ _("admin.booking.journey.all") }}</a>
+    · <a href="{{ journey_problems }}"{% if journey_problems_only %} aria-current="true"{% endif %}>{{ _("admin.booking.journey.problems") }}</a>
+  </nav>
+  {% if journey %}
+  <ol class="timeline">
+    {% for step in journey %}
+    <li><span class="timeline__time">{{ step.time }}</span> <span class="muted">{{ step.source }}</span> <span class="timeline__label">{{ step.text }}</span>{% if step.detail %} <code>{{ step.detail }}</code>{% endif %}{% if step.problem %} <span class="chip chip--danger">{{ _("admin.booking.journey.problem") }}</span>{% endif %}{% if step.message %}<p class="timeline__hint">{{ step.message }}</p>{% endif %}{% if step.hint %}<p class="timeline__hint">{{ step.hint }}</p>{% endif %}</li>
+    {% endfor %}
+  </ol>
+  {% elif journey_problems_only %}
+  <p class="empty-state">{{ _("admin.booking.journey.none") }}</p>
+  {% else %}
+  <p class="empty-state">{{ _("admin.booking.no_events") }}</p>
+  {% endif %}
+</section>
 <section class="card" aria-labelledby="timeline-heading">
   <h2 id="timeline-heading">{{ _("admin.booking.timeline") }}</h2>
   {% if events %}

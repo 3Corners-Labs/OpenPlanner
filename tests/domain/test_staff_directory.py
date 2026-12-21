@@ -4,13 +4,16 @@ from app.domain.authorization import REACH, Grant, Principal, Scope
 from app.domain.entitlements import Directory, GroupRef, OrganisationRef
 from app.domain.staff_directory import (
     DirectoryRefusal,
+    ManagedPerson,
     ProviderKind,
     exceeds_own_rights,
+    may_set_address,
     plan_entitlements,
     provider_kind,
     refusal_of,
 )
 from app.domain.web_transport import BUNDLED_IDP_DISCOVERY_URL
+from tests.fakes.staff_directory import directory_user
 
 DIRECTORY = Directory(
     {role.value: reach for role, reach in REACH.items()},
@@ -142,3 +145,21 @@ def test_any_other_discovery_address_is_an_own_provider() -> None:
 def test_without_a_discovery_address_there_is_no_provider() -> None:
     assert provider_kind(None) is ProviderKind.NONE
     assert provider_kind("") is ProviderKind.NONE
+
+
+def _managed(user_id: str, *grants: Grant) -> ManagedPerson:
+    return ManagedPerson(directory_user(user_id), grants, False)
+
+
+def test_an_address_is_changed_only_with_staff_manage_and_for_a_person_in_scope() -> None:
+    """The rule holds on its own, also when a caller forgot the permission or the scope."""
+    auditor = Principal("a", "A", frozenset({Grant("auditor", "demo")}))
+    colleague = Grant("agent", "demo", "team")
+
+    assert may_set_address(ORG_ADMIN, _managed("p", colleague))
+    assert may_set_address(ORG_ADMIN, _managed("o", Grant("org_admin", "demo")))
+    assert may_set_address(SUPERUSER, _managed("p"))
+    assert not may_set_address(ORG_ADMIN, _managed("p"))
+    assert not may_set_address(auditor, _managed("p", colleague))
+    assert not may_set_address(auditor, _managed("p"))
+    assert not may_set_address(auditor, _managed("a", Grant("auditor", "demo")))

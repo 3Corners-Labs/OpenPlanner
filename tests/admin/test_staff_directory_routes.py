@@ -15,10 +15,14 @@ from tests.support.admin_site import (
     SAME_ORIGIN,
     SUPER,
     Site,
+    audit_rows,
+    input_tag,
     running_site,
 )
 
 P = "openplanner"
+
+
 INVITE = {
     "email": "nina@example.test",
     "first_name": "Nina",
@@ -40,11 +44,21 @@ async def managed(settings: Settings, admin_db: str) -> AsyncIterator[Site]:
                 "B",
                 True,
                 frozenset({f"{P}:org_admin:demo"}),
+                True,
             ),
         ]
     )
     async with running_site(settings, admin_db, directory=directory) as running:
         yield running
+
+
+def far_person(managed: Site, email: str = "f@example.test") -> FakeStaffDirectory:
+    """Add an organisation admin of another organisation; return the directory."""
+    assert managed.directory is not None
+    managed.directory.users["kc-far"] = DirectoryUser(
+        "kc-far", "f", email, "F", "G", True, frozenset({f"{P}:org_admin:andere"})
+    )
+    return managed.directory
 
 
 async def test_without_a_directory_the_screen_offers_no_actions(site: Site) -> None:
@@ -96,6 +110,23 @@ async def test_an_invitation_creates_the_person_with_the_role_and_mails_them(
     assert managed.directory.mails[0][0] == created.id
 
 
+async def test_an_invitation_to_something_that_is_no_address_is_explained_at_the_field(
+    managed: Site,
+) -> None:
+    await managed.login_as(ORG_ADMIN)
+
+    response = await managed.client.post(
+        "/admin/staff/invite", data={**INVITE, "email": "nina.example.test"}, headers=SAME_ORIGIN
+    )
+
+    assert response.status_code == 422
+    assert 'aria-invalid="true"' in input_tag(response.text, "email")
+    assert "Vul een geldig e-mailadres in." in response.text
+    assert managed.directory is not None
+    assert not [u for u in managed.directory.users.values() if u.first_name == "Nina"]
+    assert managed.directory.mails == []
+
+
 async def test_an_organisation_admin_cannot_invite_into_another_organisation(
     managed: Site,
 ) -> None:
@@ -144,6 +175,8 @@ async def test_roles_without_the_right_are_refused_everywhere(managed: Site, who
         "/admin/staff/invite",
         "/admin/staff/directory/enabled",
         "/admin/staff/directory/reset",
+        "/admin/staff/directory/email/form",
+        "/admin/staff/directory/email",
         "/admin/staff/directory/grants/add",
         "/admin/staff/directory/grants/remove",
     ):
@@ -173,10 +206,7 @@ async def test_disable_and_reset_work_on_a_person_in_scope(managed: Site) -> Non
 
 
 async def test_nobody_is_addressed_outside_their_scope(managed: Site) -> None:
-    assert managed.directory is not None
-    managed.directory.users["kc-far"] = DirectoryUser(
-        "kc-far", "f", "f@example.test", "F", "G", True, frozenset({f"{P}:org_admin:andere"})
-    )
+    directory = far_person(managed)
     await managed.login_as(ORG_ADMIN)
 
     response = await managed.client.post(
@@ -186,17 +216,196 @@ async def test_nobody_is_addressed_outside_their_scope(managed: Site) -> None:
     )
 
     assert response.status_code == 200
-    assert managed.directory.users["kc-far"].enabled
+    assert directory.users["kc-far"].enabled
     assert "f@example.test" not in response.text
+
+
+EMAIL_FORM = "/admin/staff/directory/email/form"
+EMAIL = "/admin/staff/directory/email"
+
+
+async def test_the_list_of_invited_people_leads_to_the_form_that_changes_an_address(
+    managed: Site,
+) -> None:
+    await managed.login_as(ORG_ADMIN)
+
+    listed = (await managed.client.get("/admin/staff")).text
+    form = await managed.client.post(
+        EMAIL_FORM, data={"subject": "kc-mine", "back": "/admin/staff"}, headers=SAME_ORIGIN
+    )
+
+    assert f'action="{EMAIL_FORM}"' in listed
+    assert form.status_code == 200
+    assert '<h1 id="page-title">E-mailadres wijzigen</h1>' in form.text
+    assert "mine@example.test" in form.text
+    assert 'name="subject" value="kc-mine"' in form.text
+    assert 'id="email" name="email"' in form.text
+
+
+async def test_a_new_address_is_saved_unconfirmed_and_the_person_is_mailed(managed: Site) -> None:
+    await managed.login_as(ORG_ADMIN)
+
+    response = await managed.client.post(
+        EMAIL,
+        data={"subject": "kc-mine", "email": "nieuw@example.test", "back": "/admin/staff"},
+        headers=SAME_ORIGIN,
+    )
+    listed = (await managed.client.get(response.headers["location"])).text
+
+    assert response.status_code == 303
+    assert response.headers["location"].split("?")[0] == "/admin/staff"
+    assert "Het e-mailadres is gewijzigd" in listed
+    assert managed.directory is not None
+    changed = managed.directory.users["kc-mine"]
+    assert (changed.email, changed.email_verified) == ("nieuw@example.test", False)
+    assert [mail[0] for mail in managed.directory.mails] == ["kc-mine"]
+    assert "nieuw@example.test" in listed
+    assert "Nog niet bevestigd" in listed
+
+
+@pytest.mark.parametrize(
+    ("address", "message"),
+    [("geen-adres", "Vul een geldig e-mailadres in."), ("far@example.test", "al in gebruik")],
+)
+async def test_a_refused_address_comes_back_at_its_field(
+    managed: Site, address: str, message: str
+) -> None:
+    directory = far_person(managed, "far@example.test")
+    await managed.login_as(ORG_ADMIN)
+
+    response = await managed.client.post(
+        EMAIL,
+        data={"subject": "kc-mine", "email": address, "back": "/admin/staff"},
+        headers=SAME_ORIGIN,
+    )
+
+    assert response.status_code == 422
+    field = input_tag(response.text, "email")
+    assert 'aria-invalid="true"' in field
+    assert f'value="{address}"' in field
+    assert message in response.text
+    assert directory.users["kc-mine"].email == "mine@example.test"
+
+
+async def test_the_address_of_someone_outside_the_scope_is_neither_shown_nor_changed(
+    managed: Site,
+) -> None:
+    directory = far_person(managed, "far@example.test")
+    await managed.login_as(ORG_ADMIN)
+
+    form = await managed.client.post(EMAIL_FORM, data={"subject": "kc-far"}, headers=SAME_ORIGIN)
+    change = await managed.client.post(
+        EMAIL, data={"subject": "kc-far", "email": "nieuw@example.test"}, headers=SAME_ORIGIN
+    )
+
+    assert (form.status_code, change.status_code) == (200, 200)
+    assert "niet gevonden binnen uw bereik" in form.text
+    assert "niet gevonden binnen uw bereik" in change.text
+    assert "far@example.test" not in form.text + change.text
+    assert "nieuw@example.test" not in change.text
+    assert directory.users["kc-far"].email == "far@example.test"
+    assert directory.mails == []
+
+
+async def test_the_address_of_someone_who_also_works_elsewhere_is_not_offered(
+    managed: Site,
+) -> None:
+    """Abuse case: the address is where the reset goes; such a person is the superuser's."""
+    assert managed.directory is not None
+    managed.directory.users["kc-both"] = DirectoryUser(
+        "kc-both",
+        "b",
+        "both@example.test",
+        "B",
+        "C",
+        True,
+        frozenset({f"{P}:agent:demo/demo", f"{P}:agent:andere/andere"}),
+    )
+    await managed.login_as(ORG_ADMIN)
+    body = {"subject": "kc-both", "back": "/admin/staff"}
+
+    form = await managed.client.post(EMAIL_FORM, data=body, headers=SAME_ORIGIN)
+    change = await managed.client.post(
+        EMAIL, data={**body, "email": "nieuw@example.test"}, headers=SAME_ORIGIN
+    )
+
+    assert (form.status_code, change.status_code) == (403, 403)
+    assert managed.directory.users["kc-both"].email == "both@example.test"
+    denied = [row for row in await audit_rows(managed) if row[2] == "denied"]
+    assert [(row[0], row[4], row[5]) for row in denied] == [
+        (ORG_ADMIN.subject, "demo", "directory.email_changed:kc-both"),
+        (ORG_ADMIN.subject, "demo", "directory.email_changed:kc-both"),
+    ]
+
+
+async def test_an_admin_changes_the_own_address(managed: Site) -> None:
+    """The one change to oneself: it gives no rights and the user name keeps working."""
+    assert managed.directory is not None
+    managed.directory.users[ORG_ADMIN.subject] = DirectoryUser(
+        ORG_ADMIN.subject,
+        "o",
+        "own@example.test",
+        "O",
+        "A",
+        True,
+        frozenset({f"{P}:org_admin:demo"}),
+    )
+    await managed.login_as(ORG_ADMIN)
+    own = {"subject": ORG_ADMIN.subject, "back": "/admin/staff"}
+
+    changed = await managed.client.post(
+        EMAIL, data={**own, "email": "nieuw@example.test"}, headers=SAME_ORIGIN
+    )
+    disabled = await managed.client.post(
+        "/admin/staff/directory/enabled", data={**own, "enabled": "no"}, headers=SAME_ORIGIN
+    )
+
+    assert (changed.status_code, disabled.status_code) == (303, 403)
+    assert managed.directory.users[ORG_ADMIN.subject].email == "nieuw@example.test"
+    assert managed.directory.users[ORG_ADMIN.subject].enabled
+
+
+async def test_a_confirmation_that_was_not_sent_is_said_and_can_be_sent_again(
+    managed: Site,
+) -> None:
+    assert managed.directory is not None
+    await managed.login_as(ORG_ADMIN)
+    form = {"subject": "kc-mine", "email": "nieuw@example.test", "back": "/admin/staff"}
+    managed.directory.mail_fails = True
+
+    failed = await managed.client.post(EMAIL, data=form, headers=SAME_ORIGIN)
+    managed.directory.mail_fails = False
+    again = await managed.client.post(EMAIL, data=form, headers=SAME_ORIGIN)
+
+    assert failed.status_code == 422
+    assert "De e-mail kon niet worden verstuurd" in failed.text
+    assert managed.directory.users["kc-mine"].email == "nieuw@example.test"
+    assert again.status_code == 303
+    assert (
+        "De e-mail met de link is verstuurd."
+        in (await managed.client.get(again.headers["location"])).text
+    )
+    assert [mail[0] for mail in managed.directory.mails] == ["kc-mine"]
+
+
+async def test_a_cross_site_post_does_not_change_an_address(managed: Site) -> None:
+    await managed.login_as(ORG_ADMIN)
+
+    response = await managed.client.post(
+        EMAIL,
+        data={"subject": "kc-mine", "email": "nieuw@example.test"},
+        headers={"sec-fetch-site": "cross-site"},
+    )
+
+    assert response.status_code == 403
+    assert managed.directory is not None
+    assert managed.directory.users["kc-mine"].email == "mine@example.test"
 
 
 @pytest.mark.parametrize("back", ["https://evil.example/", "//evil.example", "/admin/staff/1/../x"])
 async def test_a_foreign_back_falls_back_to_the_staff_list(managed: Site, back: str) -> None:
     """The form's ``back`` is the redirect after an action and the link of its refusal page."""
-    assert managed.directory is not None
-    managed.directory.users["kc-far"] = DirectoryUser(
-        "kc-far", "f", "f@example.test", "F", "G", True, frozenset({f"{P}:org_admin:andere"})
-    )
+    far_person(managed)
     await managed.login_as(ORG_ADMIN)
 
     done = await managed.client.post(
@@ -312,7 +521,7 @@ async def test_the_invitation_takes_a_typed_user_name_and_explains_a_wrong_one(
     assert "naam@organisatie.openplanner.internal" in form
     assert wrong.status_code == 422
     assert 'id="user_name" name="user_name"' in wrong.text
-    assert 'aria-invalid="true"' in wrong.text.split('id="user_name"', 1)[1].split(">", 1)[0]
+    assert 'aria-invalid="true"' in input_tag(wrong.text, "user_name")
     assert "alleen kleine letters" in wrong.text
     assert right.status_code == 303
     assert managed.directory is not None

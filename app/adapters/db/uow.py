@@ -38,6 +38,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.adapters.crypto import SecretBox
+from app.adapters.db import tenant_lock  # noqa: F401 - installs the second lock (ADR 0138)
 from app.adapters.db.admin_sessions import AdminSessionQueries
 from app.adapters.db.alert_targets import AlertTargetQueries
 from app.adapters.db.api_clients import ApiClientQueries
@@ -91,6 +92,7 @@ from app.adapters.db.models import (
     IntegrationCredentialRow,
     IntegrationReportRow,
     JobRow,
+    LanguageRow,
     OrganisationContactsRow,
     OrganisationFontRow,
     OrganisationHolidayCalendarRow,
@@ -225,6 +227,7 @@ from app.domain.job_plan import (
     PlannedJob,
     stored_job_values,
 )
+from app.domain.languages import Language
 from app.domain.participant_links import new_public_ref
 from app.domain.ports import EventSink
 from app.domain.privacy import PURGED_FIELDS, REQUEST_DERIVED_FIELDS
@@ -1889,6 +1892,26 @@ class SqlTransaction(
         await self._session.merge(GlobalTextRow(locale=locale, key=key, text=text))
         await self._session.flush()
 
+    async def get_languages(self) -> list[Language]:
+        """Return the languages added in the portal."""
+        rows = await self._session.scalars(select(LanguageRow))
+        return [Language(row.code, row.autonym, row.enabled) for row in rows]
+
+    async def save_language(self, language: Language) -> None:
+        """Store or change a language."""
+        await self._session.merge(
+            LanguageRow(code=language.code, autonym=language.autonym, enabled=language.enabled)
+        )
+        await self._session.flush()
+
+    async def delete_language(self, code: str) -> int:
+        """Delete a language with the platform texts written in it; return how many texts."""
+        texts = await self._session.execute(
+            delete(GlobalTextRow).where(GlobalTextRow.locale == code)
+        )
+        await self._session.execute(delete(LanguageRow).where(LanguageRow.code == code))
+        return int(getattr(texts, "rowcount", 0) or 0)
+
     async def get_all_group_terms(self) -> dict[tuple[int, str, str], str]:
         """Return every group's own agent term words by ``(group id, locale, key)``."""
         rows = await self._session.scalars(
@@ -2034,13 +2057,16 @@ class SqlTransaction(
         )
         return [_booking(*found) for found in result.all()]
 
-    async def get_booking(self, booking_id: int) -> Booking | None:
-        """Return the booking with ``booking_id``."""
-        result = await self._session.execute(
+    async def get_booking(self, booking_id: int, *, group_id: int | None = None) -> Booking | None:
+        """Return the booking with ``booking_id``; with ``group_id`` only if it is that group's."""
+        query = (
             select(BookingRow, SlotRow)
             .join(SlotRow, SlotRow.id == BookingRow.slot_id)
             .where(BookingRow.id == booking_id)
         )
+        if group_id is not None:
+            query = query.where(BookingRow.group_id == group_id)
+        result = await self._session.execute(query)
         found = result.one_or_none()
         return _booking(*found) if found else None
 

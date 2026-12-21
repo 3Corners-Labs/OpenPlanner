@@ -95,6 +95,7 @@ from app.domain.slot_close_service import SlotCloser
 from app.domain.staff_directory_service import DirectorySettings, StaffDirectoryService
 from app.domain.staff_lifecycle import StaffLifecycleService
 from app.domain.system_log import SystemLog
+from app.domain.tenant_context import platform_work
 from app.domain.tls_check import TlsWatch
 from app.domain.update_service import UpdateService
 from app.domain.usage_backfill_service import UsageBackfill
@@ -217,6 +218,7 @@ async def run_worker(
                 seconds=live.settings.integration_probe_timeout_seconds
             ),
             uses_page=uses_page,
+            session_days=lambda: live.settings.contact_center_check_session_days,
         )
         # ADR 0065 step 2: the automatic group check, with the checker of this wiring.
         watch = IntegrationWatch(
@@ -294,6 +296,7 @@ async def run_worker(
                 dispatchers=wired.dispatchers,
                 organisations=wired.organisations,
                 organisation_video=wired.organisations,
+                security=security,
                 request_work=work,
                 reconcile_minutes=lambda: live.settings.contact_center_reconcile_minutes,
                 uses_page=uses_page,
@@ -545,8 +548,10 @@ async def run_worker(
                     if webex_fingerprint(live.settings) != wired_with:  # ADR 0042 step 6b
                         wired, runner, watch, health_watch = build_runner(live.settings)
                         wired_with = webex_fingerprint(live.settings)
-                # One trace per round for housekeeping; every job gets its own inside it.
-                with trace_scope():
+                # One trace per round for housekeeping; every job gets its own inside it. The
+                # round works across organisations (sweeps, rollups, checks): platform work in
+                # the second lock's terms (ADR 0138 point 6); each job is narrowed again.
+                with trace_scope(), platform_work():
                     try:
                         await runner.run_due()
                     except Exception as exc:  # e.g. schema not migrated yet; keep the loop alive

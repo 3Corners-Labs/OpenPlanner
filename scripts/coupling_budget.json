@@ -18,15 +18,15 @@
       "symbol": "create_app",
       "path": "app/main.py",
       "kind": "efferent",
-      "ceiling": 212,
-      "reason": "The one place that wires the application; wiring moves to a router or a module, not into this body. 209: the chain readiness service of the machine API (ADR 0139 step 2), built here because the call and check services it reads are rebuilt with the integrations and the agent API copies its services from this state. 212: the client of the platform APIs behind the outbound guard (ADR 0124 step 7), the serving context and the exit stack that close it"
+      "ceiling": 213,
+      "reason": "The one place that wires the application; wiring moves to a router or a module, not into this body. 209: the chain readiness service of the machine API (ADR 0139 step 2), built here because the call and check services it reads are rebuilt with the integrations and the agent API copies its services from this state. 210: the language service of the portal (ADR 0004 step 4b), wired next to the global text service it shares its screen with. 213: the client of the platform APIs behind the outbound guard (ADR 0124 step 7), the serving context and the exit stack that close it"
     },
     {
       "symbol": "run_worker",
       "path": "app/jobs/worker.py",
       "kind": "efferent",
-      "ceiling": 142,
-      "reason": "The one place that wires the worker loop; a new job registers itself. 142: the client of the platform APIs behind the outbound guard (ADR 0124 step 7) is built here, next to the plain one"
+      "ceiling": 143,
+      "reason": "The one place that wires the worker loop; a new job registers itself; 142 since the housekeeping round runs as platform work (ADR 0138 point 6). 143: the client of the platform APIs behind the outbound guard (ADR 0124 step 7) is built here, next to the plain one"
     }
   ]
 }

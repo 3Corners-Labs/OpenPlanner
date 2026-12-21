@@ -1,0 +1,9 @@
+[[note]]
+kind = "new"
+nl = "Op de pagina van een afspraak staat boven het verloop een kaart Alle stappen: de gebeurtenissen, taken en verzoeken in één lijst op volgorde van tijd. Met Alleen problemen ziet u direct wat misging, zoals een mislukte meeting of een bericht dat niet aankwam."
+en = "The page of a booking now has an All steps card above the timeline: its events, jobs and requests in one list in order of time. Problems only shows at once what went wrong, such as a failed meeting or a message that did not arrive."
+
+[[note]]
+kind = "new"
+nl = "Als een deelnemer de link van het proefgesprek volgde en na enkele minuten niemand binnenkwam, toont de afspraak daar een waarschuwing over. De wachttijd stelt de organisatie in bij de instellingen (standaard 3 minuten)."
+en = "When a participant followed the trial call link and nobody entered after a few minutes, the booking shows a warning about it. The organisation sets the wait in its settings (3 minutes by default)."

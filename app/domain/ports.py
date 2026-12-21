@@ -89,6 +89,7 @@ from app.domain.identity_providers import GeneratedKey, OrganisationProvider, Si
 from app.domain.images import ImageFile, ImageText
 from app.domain.instruction import InstructionFile, InstructionKind, InstructionRef
 from app.domain.job_plan import JobCounts, JobSummary, JobType, PlannedJob
+from app.domain.languages import Language
 from app.domain.log_destinations import DestinationStatus, LogDestination
 from app.domain.login_domains import DomainClaim, RetiredSuffix
 from app.domain.maintenance import MaintenanceState
@@ -1167,6 +1168,10 @@ class StaffDirectory(Protocol):
         """Return one person by the provider's id, or ``None``."""
         ...
 
+    async def address_taken(self, address: str) -> bool:
+        """Return whether a person holds exactly this e-mail address."""
+        ...
+
     async def user_name_taken(self, username: str) -> bool:
         """Return whether a person with exactly this user name exists (ADR 0106 point 6)."""
         ...
@@ -1185,6 +1190,14 @@ class StaffDirectory(Protocol):
 
     async def set_enabled(self, user_id: str, enabled: bool) -> None:
         """Enable or disable the person; a disabled person cannot log in."""
+        ...
+
+    async def set_email(self, user_id: str, email: str) -> None:
+        """Replace the person's address and hold it as unconfirmed; the user name stays.
+
+        Raises:
+            DirectoryError: With code ``conflict`` when someone else has the address.
+        """
         ...
 
     async def send_actions_email(
@@ -1905,6 +1918,18 @@ class Transaction(Protocol):
         """Store the platform's text of a key in a locale; ``None`` removes it."""
         ...
 
+    async def get_languages(self) -> list[Language]:
+        """Return the languages added in the portal, switched on or off (ADR 0004 §7)."""
+        ...
+
+    async def save_language(self, language: Language) -> None:
+        """Store a language, new or changed."""
+        ...
+
+    async def delete_language(self, code: str) -> int:
+        """Delete a language and the platform's texts in it; return how many texts went."""
+        ...
+
     async def get_all_group_terms(self) -> dict[tuple[int, str, str], str]:
         """Return every group's own agent term words by ``(group id, locale, key)`` (ADR 0077)."""
         ...
@@ -1953,8 +1978,12 @@ class Transaction(Protocol):
         """Store a new booking and return it with its ID."""
         ...
 
-    async def get_booking(self, booking_id: int) -> Booking | None:
-        """Return the booking with ``booking_id``."""
+    async def get_booking(self, booking_id: int, *, group_id: int | None = None) -> Booking | None:
+        """Return the booking with ``booking_id``; with ``group_id`` only if it is that group's.
+
+        The group filter is in SQL, so another group's id is answered as an unknown one and
+        never reaches the second lock (ADR 0138 point 6).
+        """
         ...
 
     async def record_usage(self, fact: UsageFact | StaffFact) -> bool:

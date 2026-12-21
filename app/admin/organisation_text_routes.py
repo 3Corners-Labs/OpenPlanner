@@ -186,7 +186,7 @@ async def _editor(
     view: OrganisationTextView = await _service(request).view(context.principal, org)
     translator = app_translator(request)
     tabs = [
-        LocaleTab(code, translator.gettext(code, "language.autonym"), code == text_locale)
+        LocaleTab(code, translator.autonym(code), code == text_locale)
         for code in translator.locales
     ]
     response = page(

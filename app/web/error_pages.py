@@ -49,6 +49,7 @@ _LINK_MISSES = {ErrorCode.BOOKING_NOT_FOUND, ErrorCode.LINK_REQUIRED}
 """Errors under a management link that count against the budget for links that match nothing."""
 
 _NOT_FOUND = {
+    ErrorCode.TENANT_BOUNDARY,  # ADR 0138 point 6: another organisation's row is not there
     ErrorCode.GROUP_NOT_FOUND,
     ErrorCode.BOOKING_NOT_FOUND,
     ErrorCode.SCHEDULE_ITEM_NOT_FOUND,

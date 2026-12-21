@@ -174,6 +174,11 @@ def site_uow(site: Site) -> SqlUnitOfWork:
     return SqlUnitOfWork(site.app.state.engine)
 
 
+def input_tag(page: str, name: str) -> str:
+    """The attributes of the input with id ``name``, to read its value and its error state."""
+    return page.split(f'id="{name}"', 1)[1].split(">", 1)[0]
+
+
 async def post_form(site: Site, path: str, data: dict[str, str] | None = None) -> httpx.Response:
     """Post ``data`` (nothing if left out) to ``path`` as a form of the portal itself."""
     return await site.client.post(path, data=data or {}, headers=SAME_ORIGIN)
