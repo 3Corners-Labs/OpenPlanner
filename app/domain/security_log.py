@@ -137,19 +137,20 @@ class SecurityLog:
             detail: Machine keys, e.g. ``source:webex``; never values from the request.
             client: Pseudonym of the caller (``ClientPseudonyms``); empty for our own calls.
             actor: Who acted: ``system``, or ``anonymous`` for a visitor trying to log in.
-            per: What else keeps a window of its own without being written in the detail,
-                e.g. the actor of a breach of the second lock (it is the event's actor).
+            per: Who keeps a window of their own without being written in the detail, in
+                place of ``client`` (the actor of a breach of the second lock, which is the
+                event's actor); bounded by the same cap of sources.
 
         Returns:
             Whether an event was written (``False``: only counted).
         """
         now = self._clock.now()
         length = value_of(self._window)
-        kind = f"{detail}|{per}" if per else detail
+        source = client or per  # one bounded slot: past the cap every source shares "many"
         key = admit(
             self._windows,
-            (action, reason, kind, client),
-            (action, reason, kind, MANY_CLIENTS),
+            (action, reason, detail, source),
+            (action, reason, detail, MANY_CLIENTS),
             value_of(self._max_sources),
             lambda window: now - window.started >= length,
         )
@@ -158,15 +159,14 @@ class SecurityLog:
             window.suppressed += 1
             return False
         held_back = window.suppressed if window is not None else 0
-        self._windows[key] = _Window(now)
+        pending = self._windows[key] = _Window(now)
+        shown = key[3] if client else ""  # a pseudonym is written; ``per`` never is
         try:
-            await self._write(now, actor, action, outcome, reason, detail, key[3], held_back)
-        except Exception:
-            # The event is not written: the next one of its kind must not be held back.
-            if window is None:
-                del self._windows[key]
-            else:
-                self._windows[key] = window
+            await self._write(now, actor, action, outcome, reason, detail, shown, held_back)
+        except BaseException:
+            # Not written (an error, or the task cancelled): the next event of its kind is
+            # written, with what this one held back and what came in while it was pending.
+            self._windows[key] = _Window(now - length, held_back + pending.suppressed)
             raise
         return True
 

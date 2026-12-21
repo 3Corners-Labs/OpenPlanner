@@ -1,5 +1,6 @@
 """The security events of rows the second lock refused (ADR 0138 point 6)."""
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -105,3 +106,40 @@ async def test_a_failed_write_does_not_hold_back_the_next_event_of_its_kind() ->
     await record_breaches(guard, failing)
 
     assert len(uow.state.audit) == 1
+
+
+async def test_many_actors_past_the_cap_share_one_window() -> None:
+    uow = InMemoryUnitOfWork(State())
+    security = SecurityLog(uow, FixedClock(NOW), timedelta(minutes=15), max_sources=2)
+    for n in range(6):
+        guard = TenantGuard(DEMO, actor=f"sub-{n}")
+        guard.refuse("bookings", "read")
+        await record_breaches(guard, security)
+
+    assert [event.actor for event in uow.state.audit] == ["sub-0", "sub-1", "sub-2"]
+
+
+async def test_a_write_cancelled_or_failed_keeps_what_came_in_meanwhile() -> None:
+    uow = InMemoryUnitOfWork(State())
+    security = _security(uow)
+    write = security._write  # noqa: SLF001 - the write that is pending
+
+    async def held(*args: object) -> None:
+        guard = TenantGuard(DEMO, actor="sub-1")
+        guard.refuse("bookings", "read")
+        await record_breaches(guard, security)  # comes in while the first is pending
+        raise asyncio.CancelledError
+
+    security._write = held  # type: ignore[method-assign]  # noqa: SLF001
+    first = TenantGuard(DEMO, actor="sub-1")
+    first.refuse("bookings", "read")
+    with pytest.raises(asyncio.CancelledError):
+        await record_breaches(first, security)
+
+    security._write = write  # type: ignore[method-assign]  # noqa: SLF001
+    again = TenantGuard(DEMO, actor="sub-1")
+    again.refuse("bookings", "read")
+    await record_breaches(again, security)
+
+    [event] = uow.state.audit
+    assert event.detail.endswith("suppressed:1")
