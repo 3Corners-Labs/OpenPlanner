@@ -1,10 +1,10 @@
 # 0127. Graph-guided development, reuse and unused code are part of the build
 
-Status: accepted, partly built (2026-11-14), requested by the product owner: the Graphify code
+Status: accepted, built (2026-12-20), requested by the product owner: the Graphify code
 graph must be a fixed part of how we build and keep improving, quality and reuse must stay high,
 and unused routines must be removed as part of the build. Extends ADR 0005 (one home per
-concern) and ADR 0058 (the fast lane). Steps 1 and 3 are built in the pull requests that
-add them; steps 2 and 4 are planned; see *Build status*.
+concern) and ADR 0058 (the fast lane). Every step is built in the pull request named in
+*Build status*; the sweep of point 4 recurs at each minor release.
 
 ## Context
 
@@ -81,6 +81,6 @@ framework entry points; a higher one would miss unused variables.
 |---|---|---|---|
 | 0 | ADR | #855 | merged |
 | 1 | `make deadcode` and `[tool.vulture]`, in `make fast` and the CI `python` job, pinned and tracked by Renovate; the points of the process in CLAUDE.md, `docs/skills.md`, `pre-pr-review` and `code-quality-review` (reuse list, unused code) | #855 | merged |
-| 2 | The first graph sweep of the 60% candidates, deleted in `refactor:` pull requests | | planned |
+| 2 | The first graph sweep of the 60% candidates, deleted in `refactor:` pull requests; what stays and why in `docs/graph-measurement.md` | #1139 | merged |
 | 3 | `make coupling` and `scripts/coupling_budget.json` (`scripts/coupling_budget.py`, `tests/scripts/test_coupling_budget.py`), in `make fast` and the CI `python` job; the measurement method and first numbers in `docs/graph-measurement.md` | #882 | merged |
-| 4 | The hotspot list in the release pull request (`scripts/release_pr.py`) | | planned |
+| 4 | The hotspot list in the release pull request (`scripts/release_pr.py`, `hotspot_section`), measured with `scripts/coupling_budget.py` on the release and at the last release tag, because CI cannot ask Graphify; the budget check reads the same measure | #1139 | merged |

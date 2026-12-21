@@ -107,14 +107,10 @@ setting's on an organisation screen; a test fails otherwise.
 | Topic | Screen | Section |
 |---|---|---|
 | `proxy` | Proxy | `/admin/settings/proxy#topic-proxy` |
-| `operations` | Settings | `/admin/settings/values#topic-operations` |
-| `retention` | Settings | `/admin/settings/values#topic-retention` |
-| `storage` | Settings | `/admin/settings/values#topic-storage` |
-| `rate_limits` | Settings | `/admin/settings/values#topic-rate_limits` |
-| `admin_session` | Settings | `/admin/settings/values#topic-admin_session` |
 | `login_mapping` | Settings | `/admin/settings/values#topic-login_mapping` |
 | `mail` | Settings | `/admin/settings/values#topic-mail` |
 | `webex` | Settings | `/admin/settings/values#topic-webex` |
+| `contact_center` | Settings | `/admin/settings/values#topic-contact_center` |
 | `updates` | Settings | `/admin/settings/values#topic-updates` |
 | `display` | Settings | `/admin/settings/values#topic-display` |
 | `staff` | Settings | `/admin/settings/values#topic-staff` |
@@ -122,7 +118,11 @@ setting's on an organisation screen; a test fails otherwise.
 | `booking_form` | Settings | `/admin/settings/values#topic-booking_form` |
 | `confirmation` | Settings | `/admin/settings/values#topic-confirmation` |
 | `participant_link` | Settings | `/admin/settings/values#topic-participant_link` |
-| `contact_center` | Settings | `/admin/settings/values#topic-contact_center` |
+| `operations` | Settings | `/admin/settings/values#topic-operations` |
+| `retention` | Settings | `/admin/settings/values#topic-retention` |
+| `storage` | Settings | `/admin/settings/values#topic-storage` |
+| `rate_limits` | Settings | `/admin/settings/values#topic-rate_limits` |
+| `admin_session` | Settings | `/admin/settings/values#topic-admin_session` |
 | `retention` | Settings | `/admin/organisations/{org}/settings#topic-retention` |
 | `display` | Settings | `/admin/organisations/{org}/settings#topic-display` |
 | `staff` | Settings | `/admin/organisations/{org}/settings#topic-staff` |

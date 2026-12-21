@@ -51,7 +51,7 @@ from app.domain.connection_health import (
     StaleTask,
 )
 from app.domain.contact_center import ContactCenterKind, ContactCenterTaskRef, TaskKind
-from app.domain.contact_center_provisioning import ProvisionedObject
+from app.domain.contact_center_provisioning import ObjectKind, ProvisionedObject
 from app.domain.contacts import ContactBlock
 from app.domain.data_migrations import DataMigrationProgress
 from app.domain.db_load import LoadCell
@@ -1095,6 +1095,15 @@ class InMemoryTransaction(ServiceRequestStore):
 
     async def add_provisioned_object(self, organisation_id: int, item: ProvisionedObject) -> None:
         self.state.provisioned.setdefault(organisation_id, []).append(item)
+
+    async def drop_provisioned_object(
+        self, organisation_id: int, kind: ObjectKind, platform_id: str
+    ) -> None:
+        self.state.provisioned[organisation_id] = [
+            item
+            for item in self.state.provisioned.get(organisation_id, [])
+            if (item.kind, item.platform_id) != (kind, platform_id)
+        ]
 
     async def list_bookings(
         self, scope: Scope, group_id: int, lower: datetime, upper: datetime

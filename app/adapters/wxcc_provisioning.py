@@ -1,4 +1,4 @@
-"""Webex Contact Center's side of provisioning (ADR 0132 steps 1-3): needs, holdings, making.
+"""Webex Contact Center's side of provisioning (ADR 0132 steps 1-4): needs, holdings, making.
 
 ``wanted`` turns an organisation's contact-center groups and skill codes into the objects they
 need in its tenant, named with the organisation's prefix as the test environment proved them on a
@@ -39,6 +39,9 @@ platform refuses once and repeats the call (step 2). The bodies are those the te
 from the organisation's settings (``ProvisioningValues``). Each object names what it refers to in
 ``Wanted.needs`` and the rest it needs in ``Wanted.spec``, so the order of ``ObjectKind`` is the
 order of making. A flow is imported into the organisation's project and then published (step 3).
+*Remove* (step 4) exports a flow and deletes an object by the platform's id, at the paths the
+test tenant's teardown used (``DELETE``); a 404 is ambiguous (the object gone, or an address the
+platform does not know), so the tenant read again settles it.
 """
 
 import hashlib
@@ -46,6 +49,7 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -110,6 +114,15 @@ CREATE = {
 }
 """Where each configuration object *Apply* makes is created, as the reference and the test tenant
 name it; a flow is imported into Flow Designer's project instead (``WxccWriter._import``)."""
+DELETE = {
+    **CREATE,
+    ObjectKind.QUEUE: "/contact-service-queue",
+}
+"""Where each configuration object is deleted (``{path}/{id}``): the create path, but a queue's
+without ``/v2``, as the test tenant's teardown deleted it (``scripts/wxcc_tenant_apply.py``); a
+flow is deleted in Flow Designer's project."""
+DELETED_OK = (200, 202, 204)
+"""The answers to a delete that deleted the object."""
 SKILL_TYPE = "BOOLEAN"
 """A skill of the catalogue is held or not. Upper case: the reference lists ``Boolean``, the
 test tenant refused it on 2026-12-18 and named its own words, which start with ``BO``."""
@@ -763,6 +776,46 @@ class WxccWriter:
                 error.code, retryable=error.retryable, reason=error.reason, ambiguous=True
             ) from error
         return ident
+
+    async def export_flow(self, platform_id: str) -> str:
+        """Return a flow's latest document as JSON text (``ProvisioningWriter``).
+
+        Raises:
+            IntegrationError: ``export_refused`` when the platform answers no document.
+        """
+        document = await export_flow(reading(self._client), self._flows, _segment(platform_id))
+        if document is None:
+            raise IntegrationError("export_refused", retryable=False)
+        return json.dumps(document, indent=2, ensure_ascii=False) + "\n"
+
+    async def delete(self, kind: ObjectKind, platform_id: str) -> None:
+        """Delete one object by the platform's id (``ProvisioningWriter``).
+
+        Raises:
+            IntegrationError: The platform's refusal, such as an object another one still uses;
+                ``ambiguous`` on a 404, which the tenant read again settles; ``unsupported_kind``
+                for a kind without a delete.
+        """
+        ident = _segment(platform_id)
+        if kind is ObjectKind.FLOW:
+            url, params = f"{self._flows}/flows/{ident}", {"flowType": "FLOW"}
+        elif (path := DELETE.get(kind)) is not None:
+            url, params = f"{self._base}{path}/{ident}", None
+        else:
+            raise IntegrationError("unsupported_kind", retryable=False)
+        try:
+            await self._client.request("DELETE", url, params=params, ok=DELETED_OK, explain=True)
+        except IntegrationError as error:
+            if error.code != "rejected_404":
+                raise
+            raise IntegrationError(
+                error.code, retryable=False, reason=error.reason, ambiguous=True
+            ) from error
+
+
+def _segment(platform_id: str) -> str:
+    """Return the platform's id as one path segment: nothing in it reaches another address."""
+    return quote(platform_id, safe="")
 
 
 def _made_id(response: httpx.Response, within: str | None = None) -> str:

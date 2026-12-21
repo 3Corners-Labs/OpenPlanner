@@ -1,6 +1,7 @@
-{#- One setting row inside a topic's form (ADR 0042 steps 4 and 5): name, value or field, source
-    and notes. The form around the rows carries the topic's one Save button; Reset and Take over
-    post to their own route through formaction, so a row needs no form of its own. -#}
+{#- One setting row inside a topic's form (ADR 0042 steps 4 and 5): name, value or field and notes.
+    The source and the bounds sit behind *Technical details* (ADR 0135 point 2); the lock and the
+    warnings stay visible. The form around the rows carries the topic's one Save button; Reset and
+    Take over post to their own route through formaction, so a row needs no form of its own. -#}
 {% from "_error_message.html" import error_message %}
 {% from "admin/_fields.html" import secret_control, secret_state with context %}
 {% macro setting_row(row, action, reset_label, max_hours=24, trace_max_hours=4) -%}
@@ -38,7 +39,6 @@
     {% for note in row.notes %}<p class="hint">{{ note }}</p>{% endfor %}
   </div>
   <div class="setting__state">
-    <span class="setting__source">{{ row.source }}</span>
     {% if row.locked %}<span class="muted">{{ _("admin.settings.locked") }}: <code>{{ row.variable }}</code></span>{% endif %}
     {% if row.outside_bounds %}<span class="chip chip--warning">{{ _("admin.settings.outside_bounds") }}</span>{% endif %}
     {% if row.portal_ignored %}<span class="chip chip--warning">{{ _("admin.settings.portal_ignored") }}</span>{% endif %}
@@ -49,6 +49,13 @@
     <button type="submit" formaction="{{ action }}/adopt" formnovalidate class="button button--secondary button--small">{{ _("admin.settings.adopt") }}</button>
     {% endif %}
     {% if row.adopted %}<span class="muted">{{ _("admin.settings.adopted_note") }} <code>{{ row.variable }}</code></span>{% endif %}
+    <details class="more setting__details">
+      <summary>{{ _("admin.settings.details") }}</summary>
+      <dl class="setting__facts">
+        <dt>{{ _("admin.settings.source") }}</dt><dd>{{ row.source }}</dd>
+        <dt>{{ _("admin.settings.bounds") }}</dt><dd>{{ row.bounds or _("admin.settings.bounds.none") }}</dd>
+      </dl>
+    </details>
   </div>
 </div>
 {%- endmacro %}
@@ -58,6 +65,6 @@
 <div class="settings-list__head" aria-hidden="true">
   <span>{{ _("admin.settings.setting") }}</span>
   <span>{{ _("admin.settings.value") }}</span>
-  <span>{{ _("admin.settings.source") }}</span>
+  <span>{{ _("admin.settings.state") }}</span>
 </div>
 {%- endmacro %}

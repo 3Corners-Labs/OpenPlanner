@@ -48,8 +48,8 @@ Behaviour is set through files in ``FAKE_HOST_DIR``:
   the installer hands Keycloak's admin CLI its values (ADR 0125 step 2). ``get clients`` prints
   ``id-of-<clientId>``; ``fail`` may list ``idp-exec`` (every call exits 1: Keycloak never
   answers), ``idp-secrets`` (Keycloak refuses a client's new secret), ``idp-reset-flow``
-  (Keycloak refuses every write of the reset flow, ADR 0100) or ``idp-reset-bind`` (it refuses
-  only binding the built flow to the realm).
+  (Keycloak refuses every write to its authentication flows, ADR 0100) or ``idp-reset-bind``
+  (it refuses only binding the built flow to the realm).
 - ``idp-reset-flow``: the realm's reset flow (default ``reset credentials``, Keycloak's own);
   ``idp-flows``: its top-level flows as ``id,alias`` lines (default the built-in two). The
   executions of ``openplanner reset`` and its sub-flow are the realm template's steps, each with
@@ -213,7 +213,7 @@ def _execution_rows(alias: str, level: int = 0) -> list[str]:
 def _idp_flows(args: list[str]) -> int:
     """Answer the reset-flow step of the installer (ADR 0100 point 7) as Keycloak 26.8 does.
 
-    ``fail`` may list ``idp-reset-flow`` (every write of a flow is refused) or
+    ``fail`` may list ``idp-reset-flow`` (every write to the flows is refused) or
     ``idp-reset-bind`` (binding the built flow to the realm is refused). Listing the
     executions of a flow the template does not hold is Keycloak's 404.
     """
@@ -231,7 +231,7 @@ def _idp_flows(args: list[str]) -> int:
     elif args[0] in {"create", "update", "delete"} and "authentication/flows" in args[1]:
         return _failing("idp-reset-flow")
     elif args[:2] == ["update", "realms/openplanner"]:
-        return _failing("idp-reset-flow") or _failing("idp-reset-bind")
+        return _failing("idp-reset-bind")
     return 0
 
 

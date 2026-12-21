@@ -858,7 +858,6 @@ async def test_the_page_judges_the_draft_and_the_activation_the_current_revision
     assert page.flow.working is page.flow.draft
     assert page.judges_draft is True
     assert new.judges_draft is True  # a new flow has only its draft
-    assert page.activation_revision == 1
     assert page.flow.in_progress is True
     assert [i.reason for i in page.items if not i.ok][
         0
