@@ -524,8 +524,9 @@ class PlatformChecker:
             sharing = sorted(
                 p.slug
                 for p in [group, *(p for p in peers if p.id != group.id)]
-                if (peer := channel_and_address(p.contact_center))
-                and peer[1] == routing.business_address
+                # The same asset: the same channel and business address (``shares_asset``).
+                if channel_and_address(p.contact_center)
+                == (routing.channel, routing.business_address)
             )
             config = await fetch_config(self._http, token, host, org)
             return check_group(routing, config, sharing)

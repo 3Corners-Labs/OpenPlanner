@@ -184,9 +184,14 @@ def check_groups(groups: Iterable[GroupRouting], config: WxccConfig) -> list[Che
     groups = list(groups)
     results: list[CheckResult] = []
     for group in groups:
-        sharing = sorted(g.slug for g in groups if g.business_address == group.business_address)
+        sharing = sorted(g.slug for g in groups if shares_asset(g, group))
         results.extend(check_group(group, config, sharing))
     return results
+
+
+def shares_asset(one: GroupRouting, other: GroupRouting) -> bool:
+    """Whether two groups route through the same asset: the same channel and business address."""
+    return one.channel == other.channel and one.business_address == other.business_address
 
 
 def check_group(group: GroupRouting, config: WxccConfig, sharing: list[str]) -> list[CheckResult]:
@@ -314,7 +319,10 @@ def chain_head(
     if channel_type == WORK_ITEM:
         out.append(_schema_result(asset, result))
 
-    entry = next((e for e in config.entry_points if e.asset_id == asset.id), None)
+    # An asset may have several entry points: an active one with a flow is the asset's; one that
+    # is inactive or has no flow is reported only when the asset has nothing better.
+    entries = [e for e in config.entry_points if e.asset_id == asset.id]
+    entry = min(entries, key=lambda e: (not (e.active and e.flow_id), not e.flow_id), default=None)
     if entry is None or not entry.flow_id:
         if entry is None:
             missing = result(
@@ -614,9 +622,9 @@ async def fetch_config(
         )
         for q in await _list(get, f"{base}/v2/contact-service-queue", attributes)
     ]
-    flows = {
-        e.flow_id: await _flow(get, base_url, org_id, e.flow_id) for e in entry_points if e.flow_id
-    }
+    # Several entry points may start the same flow: each is exported once.
+    flow_ids = dict.fromkeys(e.flow_id for e in entry_points if e.flow_id)
+    flows = {flow_id: await _flow(get, base_url, org_id, flow_id) for flow_id in flow_ids}
     return WxccConfig(tuple(channels), tuple(assets), tuple(entry_points), tuple(queues), flows)
 
 
