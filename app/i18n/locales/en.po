@@ -16830,6 +16830,9 @@ msgstr "Display screen refused for the first time"
 msgid "log.event.queue.not_picked_up"
 msgstr "Booking not picked up"
 
+msgid "log.event.booking.video_unavailable"
+msgstr "Booking taken while the video chain is down"
+
 msgid "log.event.booking.details_corrected"
 msgstr "Participant corrected details"
 

@@ -29,6 +29,8 @@ from tests.support.domain import NOW
 from tests.support.participant import FRIDAY_0900, SAME_ORIGIN, book
 from tests.support.widget import ADA, BASE, SITE, embed
 
+pytestmark = pytest.mark.video_gate
+
 CALENDAR = "data-calendar"
 REFUSED_TEXT = "Boeken is tijdelijk niet mogelijk"
 OK = Finding(CheckArea.WEBEX, "webex.host.ok", CheckStatus.OK)
