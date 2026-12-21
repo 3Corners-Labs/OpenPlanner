@@ -172,7 +172,7 @@ a separate service, on a developer's machine as the compose profile `secret-stor
 (`deploy/secret-store/README.md`) and on the TransIP test cluster (`deploy/kubernetes/transip-test/
 README.md`, *A test store for secrets*). Its policies, in `deploy/secret-store/policies/`, are the
 policy text for a real store: the application reads under `openplanner/` only, the bootstrap
-secrets live under `openplanner-bootstrap/`, the pod may only decrypt with the settings key and
+secrets live under `openplanner-bootstrap/`, the pod may only decrypt with the settings key and read its version and
 the operator may wrap and rewrap it.
 
 ## Upgrade

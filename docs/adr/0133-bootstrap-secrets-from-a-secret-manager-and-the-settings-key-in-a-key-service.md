@@ -2,7 +2,10 @@
 
 Status: proposed (2026-12-19), requested by the product owner in the conversation of
 2026-12-19 ("ok met 1 en 2"). Partly built: steps 0 and 1 in the pull request that adds this
-ADR (ADR 0119) and step 2b, the test store; steps 2, 3, 4 and 5 are planned; see *Build status*.
+ADR (ADR 0119) and step 2b, the test store; steps 2, 3, 4 and 5 are planned; see *Build status*. Steps 3 and 4
+are planned for minor 0.8 (milestone `v0.8.0`), with ADR 0134 steps 2 to 4 and ADR 0140 steps 2
+to 6, which share the test store and the screens with them. Amended on 2026-12-21 (product
+owner): point 5, the rights of the running pod.
 
 This ADR extends:
 - ADR 0042 §9, `_FILE` for every bootstrap secret;
@@ -97,7 +100,10 @@ Which layer solves what:
    token in an environment variable is refused. Requests go through `guarded_request`
    (`app/adapters/outbound.py`, as ADR 0134 point 13): no redirect is followed, the answer
    has a size cap, and the token goes to the configured address only.
-   - **The running pod may only decrypt** with the one named key. `key-wrap` and `key-rewrap` are
+   - **The running pod may only decrypt** with the one named key, and read that key's metadata
+     (*amended 2026-12-21, product owner*: `read` on `transit/keys/<key>`, so that point 7 can show
+     the service's newest KEK version, which drives the `key-rewrap` hint, without an operator token; the metadata holds no key material, and the pod
+     still may not encrypt, wrap, rewrap or rotate). `key-wrap` and `key-rewrap` are
      operator work from the host's command line and use a separate identity with *datakey*
      and *rewrap*; the runbook gives both policies.
    - **The wrapped key is bound to the installation** with Transit's `context`

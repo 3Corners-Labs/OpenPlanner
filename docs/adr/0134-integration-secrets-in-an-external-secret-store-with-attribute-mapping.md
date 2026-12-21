@@ -2,7 +2,9 @@
 
 Status: proposed (2026-12-19), requested by the product owner in the conversation of
 2026-12-19. Partly built: steps 0 and 1 in the pull request that adds this ADR (ADR 0119) and step 2b, the
-test store; steps 2 to 7 are planned; see *Build status*.
+test store; steps 2 to 7 are planned; see *Build status*. Steps 2 to 4 are planned for minor 0.8
+(milestone `v0.8.0`); steps 5 to 7 (the cloud adapters) are not, each waits for an installation that
+needs it and for its dependency review.
 
 This ADR extends ADR 0008 (integration secrets sealed in the database, write-only), refined by
 ADR 0042 and amended by ADR 0094, and sits next to ADR 0133 (bootstrap secrets and the settings
