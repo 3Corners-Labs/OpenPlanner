@@ -65,6 +65,38 @@ _REFUSALS: dict[int | str, dict[str, Any]] = {
     503: {"model": ErrorResponse, "description": "`temporarily_unavailable`: switched off."},
 }
 
+
+def _package_too_large() -> dict[int | str, dict[str, Any]]:
+    """Return the 413 description of a configuration document that is over the size cap.
+
+    A new dict on every call, so a route never shares one it might change.
+    """
+    return {413: {"model": ErrorResponse, "description": "`configuration_package_too_large`."}}
+
+
+def _apply_responses() -> dict[int | str, dict[str, Any]]:
+    """Return the response descriptions of the two routes that apply a configuration document.
+
+    ``POST /configuration/apply`` and ``PUT /configuration`` answer the same refusals. A new dict
+    on every call, so a route never shares one it might change.
+    """
+    return {
+        **_REFUSALS,
+        409: {
+            "model": ErrorResponse,
+            "description": "`configuration_plan_stale`: the plan changed since `X-Plan-Hash`, or "
+            "a plan that deletes came without it.",
+        },
+        **_package_too_large(),
+        422: {
+            "model": ConfigurationApplied,
+            "description": "The plan holds a refusal and nothing was written; or one of "
+            "`invalid_configuration`, `configuration_passphrase_*`, "
+            "`configuration_too_many_changes`, `configuration_out_of_scope`.",
+        },
+    }
+
+
 Read = Annotated[AgentContext, Depends(RequireScope(ApiScope.AVAILABILITY_READ))]
 ReadGroup = Annotated[
     AgentContext, Depends(RequireScope(ApiScope.AVAILABILITY_READ, group_param="slug"))
@@ -232,7 +264,7 @@ async def export_configuration(
     response_model=ConfigurationPlan,
     responses={
         **_REFUSALS,
-        413: {"model": ErrorResponse, "description": "`configuration_package_too_large`."},
+        **_package_too_large(),
         422: {
             "model": ErrorResponse,
             "description": "`invalid_configuration` (the document is not valid), "
@@ -263,21 +295,7 @@ async def plan_configuration(
 @router.post(
     "/configuration/apply",
     response_model=ConfigurationApplied,
-    responses={
-        **_REFUSALS,
-        409: {
-            "model": ErrorResponse,
-            "description": "`configuration_plan_stale`: the plan changed since `X-Plan-Hash`, or "
-            "a plan that deletes came without it.",
-        },
-        413: {"model": ErrorResponse, "description": "`configuration_package_too_large`."},
-        422: {
-            "model": ConfigurationApplied,
-            "description": "The plan holds a refusal and nothing was written; or one of "
-            "`invalid_configuration`, `configuration_passphrase_*`, "
-            "`configuration_too_many_changes`, `configuration_out_of_scope`.",
-        },
-    },
+    responses=_apply_responses(),
     openapi_extra=_DOCUMENT_BODY,
     summary="Apply a configuration document",
     tags=["configuration"],
@@ -316,21 +334,7 @@ async def _apply(
 @router.put(
     "/configuration",
     response_model=ConfigurationApplied,
-    responses={
-        **_REFUSALS,
-        409: {
-            "model": ErrorResponse,
-            "description": "`configuration_plan_stale`: the plan changed since `X-Plan-Hash`, or "
-            "a plan that deletes came without it.",
-        },
-        413: {"model": ErrorResponse, "description": "`configuration_package_too_large`."},
-        422: {
-            "model": ConfigurationApplied,
-            "description": "The plan holds a refusal and nothing was written; or one of "
-            "`invalid_configuration`, `configuration_passphrase_*`, "
-            "`configuration_too_many_changes`, `configuration_out_of_scope`.",
-        },
-    },
+    responses=_apply_responses(),
     openapi_extra=_DOCUMENT_BODY,
     summary="Apply a configuration document",
     tags=["configuration"],
