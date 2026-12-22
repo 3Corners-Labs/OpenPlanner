@@ -54,11 +54,10 @@ async def effective_closures(
     """
     choice = await tx.get_group_holidays(group.id)
     inherited = await tx.get_organisation_holiday_calendars(group.organisation_id)
-    calendar_ids = choice.calendars(inherited)
-    if not calendar_ids:
-        return []
-    holidays = await tx.get_holidays(calendar_ids, first_day, last_day)
-    return closures(holidays, choice.open_days)
+    found = await effective_closures_of(
+        tx, {group.id: (choice, inherited)}, {group.id: (first_day, last_day)}
+    )
+    return found[group.id]
 
 
 async def effective_closures_of(

@@ -40,7 +40,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from app.adapters.crypto import SecretBox
 from app.adapters.db import tenant_lock  # noqa: F401 - installs the second lock (ADR 0138)
 from app.adapters.db.admin_sessions import AdminSessionQueries
-from app.adapters.db.agenda_queries import AgendaQueries
+from app.adapters.db.agenda_queries import AgendaQueries, acceptance_from_row
 from app.adapters.db.alert_targets import AlertTargetQueries
 from app.adapters.db.api_clients import ApiClientQueries
 from app.adapters.db.call_messages import CallMessageQueries
@@ -2276,10 +2276,7 @@ class SqlTransaction(
             )
             .order_by(ShortfallAcceptanceRow.start)
         )
-        return [
-            ShortfallAcceptance(r.group_id, r.start, r.agents, r.booked, r.accepted_at, r.actor)
-            for r in rows
-        ]
+        return [acceptance_from_row(r) for r in rows]
 
     async def save_shortfall_acceptance(self, acceptance: ShortfallAcceptance) -> None:
         """Store a planner's acceptance; it replaces an earlier one for the same slot."""

@@ -43,6 +43,10 @@ class AgendaRange:
         last_day = first_day + timedelta(days=days - 1)
         return cls(first_day, last_day, *utc_bounds(group, first_day, last_day))
 
+    def holds(self, start: datetime) -> bool:
+        """Return whether ``start`` falls within the range: lower <= start < upper."""
+        return self.lower <= start < self.upper
+
 
 @dataclass(frozen=True)
 class AgendaInputs:

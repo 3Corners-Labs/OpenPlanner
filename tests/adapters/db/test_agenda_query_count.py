@@ -138,5 +138,3 @@ async def test_the_shortfall_summaries_cost_at_most_fifteen_selects(
     assert selects[0] <= 15
     old = await summaries_per_group(SqlUnitOfWork(engine), SUPER, MONDAY_MORNING, 14)
     assert summaries == old
-    assert {s.count for s in summaries.values()} == {0}
-

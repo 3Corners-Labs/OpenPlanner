@@ -21,7 +21,7 @@ from app.domain.agenda_records import AgendaInputs, AgendaRange
 from app.domain.authorization import Permission, Principal, scope_for
 from app.domain.availability import utc_bounds
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.holiday_service import effective_closures_of, effective_schedule
+from app.domain.holiday_service import effective_closures, effective_closures_of
 from app.domain.holidays import with_holidays
 from app.domain.ports import Clock, Transaction, UnitOfWork
 from app.domain.scheduling import Group, windows_on
@@ -120,7 +120,7 @@ class AgendaService:
         for group in groups:
             stored = records[group.id].inputs
             found = replace(stored, overrides=with_holidays(stored.overrides, closed[group.id]))
-            days = agenda_of(group, spans[group.id], found)
+            days = _agenda_of(group, spans[group.id], found)
             summaries[group.slug] = _shortfall_summary(days, now, horizons[group.id])
         return summaries
 
@@ -167,23 +167,31 @@ async def agenda_days(
 ) -> list[AgendaDay]:
     """Return ``days`` agenda days of ``group`` from ``first_day``, reading this group only."""
     span = AgendaRange.of(group, first_day, days)
-    rules, overrides = await effective_schedule(tx, group, span.first_day, span.last_day)
-    holding = await tx.find_agenda_bookings(group.id, span.lower, span.upper)
-    found = AgendaInputs(
+    stored = await agenda_inputs(tx, group.id, span, now)
+    holidays = await effective_closures(tx, group, span.first_day, span.last_day)
+    found = replace(stored, overrides=with_holidays(stored.overrides, holidays))
+    return _agenda_of(group, span, found)
+
+
+async def agenda_inputs(
+    tx: Transaction, group_id: int, span: AgendaRange, now: datetime
+) -> AgendaInputs:
+    """Return one group's agenda inputs over ``span``, its exceptions as stored (no holidays)."""
+    rules, overrides = await tx.get_schedule(group_id, span.first_day, span.last_day)
+    holding = await tx.find_agenda_bookings(group_id, span.lower, span.upper)
+    proposals = await tx.find_open_proposals(group_id, span.lower, span.upper)
+    return AgendaInputs(
         rules=rules,
         overrides=overrides,
         booked=Counter(b.start for b in holding),
         pending=Counter(b.start for b in holding if b.awaits_confirmation),
-        proposed=Counter(
-            p.start for p in await tx.find_open_proposals(group.id, span.lower, span.upper)
-        ),
-        closures=await tx.get_closures(group.id, now),
-        acceptances=await tx.get_shortfall_acceptances(group.id, span.lower, span.upper),
+        proposed=Counter(p.start for p in proposals),
+        closures=await tx.get_closures(group_id, now),
+        acceptances=await tx.get_shortfall_acceptances(group_id, span.lower, span.upper),
     )
-    return agenda_of(group, span, found)
 
 
-def agenda_of(group: Group, span: AgendaRange, found: AgendaInputs) -> list[AgendaDay]:
+def _agenda_of(group: Group, span: AgendaRange, found: AgendaInputs) -> list[AgendaDay]:
     """Return the agenda days of ``group`` over ``span`` from its inputs, holidays included."""
     # ADR 0057 point 7: a held proposal counts like a booking awaiting confirmation.
     booked = found.booked + found.proposed

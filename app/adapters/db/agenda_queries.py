@@ -14,7 +14,7 @@ from datetime import datetime
 from itertools import batched
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.closure_rows import closure_from_row
@@ -99,23 +99,22 @@ class AgendaQueries:
         upper = max(s.upper for s in spans.values())
         first = min(s.first_day for s in spans.values())
         last = max(s.last_day for s in spans.values())
-        groups = await self._in_parts(
+        groups = await self._rows_in_parts(
             ids,
             lambda part: select(
                 GroupRow.id, GroupRow.organisation_id, GroupRow.holiday_source
             ).where(GroupRow.id.in_(part)),
         )
         organisations = {group_id: organisation_id for group_id, organisation_id, _ in groups}
-        rules = await self._in_parts(
+        rules = await self._entities_in_parts(
             ids,
             lambda part: (
                 select(ScheduleRuleRow)
                 .where(ScheduleRuleRow.group_id.in_(part))
                 .order_by(ScheduleRuleRow.id)
             ),
-            entities=True,
         )
-        overrides = await self._in_parts(
+        overrides = await self._entities_in_parts(
             ids,
             lambda part: (
                 select(ScheduleOverrideRow)
@@ -125,28 +124,27 @@ class AgendaQueries:
                 )
                 .order_by(ScheduleOverrideRow.id)
             ),
-            entities=True,
         )
-        own_calendars = await self._in_parts(
+        own_calendars = await self._rows_in_parts(
             ids,
             lambda part: select(
                 GroupHolidayCalendarRow.group_id, GroupHolidayCalendarRow.calendar_id
             ).where(GroupHolidayCalendarRow.group_id.in_(part)),
         )
-        open_days = await self._in_parts(
+        open_days = await self._rows_in_parts(
             ids,
             lambda part: select(GroupHolidayOpenDayRow.group_id, GroupHolidayOpenDayRow.day).where(
                 GroupHolidayOpenDayRow.group_id.in_(part)
             ),
         )
-        inherited = await self._in_parts(
+        inherited = await self._rows_in_parts(
             sorted(set(organisations.values())),
             lambda part: select(
                 OrganisationHolidayCalendarRow.organisation_id,
                 OrganisationHolidayCalendarRow.calendar_id,
             ).where(OrganisationHolidayCalendarRow.organisation_id.in_(part)),
         )
-        holding = await self._in_parts(
+        holding = await self._rows_in_parts(
             ids,
             lambda part: (
                 select(BookingRow.group_id, SlotRow.start, BookingRow.status)
@@ -161,7 +159,7 @@ class AgendaQueries:
                 )
             ),
         )
-        proposed = await self._in_parts(
+        proposed = await self._rows_in_parts(
             ids,
             lambda part: (
                 select(BookingRow.group_id, RescheduleProposalRow.start)
@@ -174,7 +172,7 @@ class AgendaQueries:
                 )
             ),
         )
-        acceptances = await self._in_parts(
+        acceptances = await self._entities_in_parts(
             ids,
             lambda part: (
                 select(ShortfallAcceptanceRow)
@@ -185,61 +183,56 @@ class AgendaQueries:
                 )
                 .order_by(ShortfallAcceptanceRow.start)
             ),
-            entities=True,
         )
         closures = await self._open_closures(ids, now)
 
-        def within(group_id: int, start: datetime) -> bool:
-            span = spans[group_id]
-            return span.lower <= start < span.upper
-
-        def calendars_of(rows: Iterable[Any], key: int) -> frozenset[int]:
-            return frozenset(calendar for owner, calendar in rows if owner == key)
-
+        rules_of = _bucket(rules, lambda r: r.group_id)
+        overrides_of = _bucket(overrides, lambda o: o.group_id)
+        acceptances_of = _bucket(acceptances, lambda a: a.group_id)
+        closures_of = _bucket(closures, lambda c: c.group_id)
+        holding_of = _bucket(holding, lambda row: row[0])
+        proposed_of = _bucket(proposed, lambda row: row[0])
+        own_of = _bucket(own_calendars, lambda row: row[0])
+        open_of = _bucket(open_days, lambda row: row[0])
+        inherited_of = _bucket(inherited, lambda row: row[0])
         records = {}
         for group_id, organisation_id, source in groups:
             span = spans[group_id]
             booked = [
-                (start, status)
-                for owner, start, status in holding
-                if owner == group_id and within(group_id, start)
+                (start, status) for _, start, status in holding_of[group_id] if span.holds(start)
             ]
             records[group_id] = AgendaRecords(
                 inputs=AgendaInputs(
-                    rules=[rule_from_row(r) for r in rules if r.group_id == group_id],
+                    rules=[rule_from_row(r) for r in rules_of[group_id]],
                     overrides=[
                         override_from_row(o)
-                        for o in overrides
-                        if o.group_id == group_id and span.first_day <= o.day <= span.last_day
+                        for o in overrides_of[group_id]
+                        if span.first_day <= o.day <= span.last_day
                     ],
                     booked=Counter(start for start, _ in booked),
                     pending=Counter(start for start, status in booked if status == _PENDING),
                     proposed=Counter(
-                        start
-                        for owner, start in proposed
-                        if owner == group_id and within(group_id, start)
+                        start for _, start in proposed_of[group_id] if span.holds(start)
                     ),
-                    closures=[c for c in closures if c.group_id == group_id],
+                    closures=closures_of[group_id],
                     acceptances=[
-                        ShortfallAcceptance(
-                            a.group_id, a.start, a.agents, a.booked, a.accepted_at, a.actor
-                        )
-                        for a in acceptances
-                        if a.group_id == group_id and within(group_id, a.start)
+                        acceptance_from_row(a)
+                        for a in acceptances_of[group_id]
+                        if span.holds(a.start)
                     ],
                 ),
                 holidays=GroupHolidays(
                     HolidaySource(source or HolidaySource.INHERIT.value),
-                    calendars_of(own_calendars, group_id),
-                    frozenset(day for owner, day in open_days if owner == group_id),
+                    frozenset(calendar for _, calendar in own_of[group_id]),
+                    frozenset(day for _, day in open_of[group_id]),
                 ),
-                organisation_calendars=calendars_of(inherited, organisation_id),
+                organisation_calendars=frozenset(c for _, c in inherited_of[organisation_id]),
             )
         return records
 
     async def _open_closures(self, group_ids: list[int], now: datetime) -> list[Closure]:
         """Return the closures of the groups that have not ended at ``now``, earliest first."""
-        rows = await self._in_parts(
+        rows = await self._entities_in_parts(
             group_ids,
             lambda part: (
                 select(ClosureRow)
@@ -249,41 +242,54 @@ class AgendaQueries:
                 )
                 .order_by(ClosureRow.starts_at, ClosureRow.id)
             ),
-            entities=True,
         )
         closure_ids = [row.id for row in rows]
-        notices = await self._in_parts(
+        notices = await self._entities_in_parts(
             closure_ids,
             lambda part: select(ClosureNoticeRow).where(ClosureNoticeRow.closure_id.in_(part)),
-            entities=True,
         )
+        notices_of = _bucket(notices, lambda n: n.closure_id)
         images = await page_images(self._session, {r.image_id for r in rows if r.image_id})
         return [
             closure_from_row(
                 row,
-                [n for n in notices if n.closure_id == row.id],
+                notices_of[row.id],
                 images.get(row.image_id) if row.image_id else None,
             )
             for row in rows
         ]
 
-    async def _in_parts(
+    async def _entities_in_parts[T](
+        self, ids: Collection[int], query: Callable[[tuple[int, ...]], Select[T]]
+    ) -> list[T]:
+        """Run ``query`` of one mapped class per part of ``ids`` (``IN_LIST_SIZE``); its rows."""
+        found: list[T] = []
+        for part in batched(ids, IN_LIST_SIZE):
+            found.extend(await self._session.scalars(query(part)))
+        return found
+
+    async def _rows_in_parts(
         self,
         ids: Collection[int],
-        query: Callable[[tuple[int, ...]], Any],
-        *,
-        entities: bool = False,
-    ) -> list[Any]:
-        """Run ``query`` for every part of ``ids`` of at most ``IN_LIST_SIZE``; all its rows.
-
-        ``entities`` for a query of one mapped class (``select(Row)``): the rows themselves,
-        not one-column tuples. No ids, no query.
-        """
-        found: list[Any] = []
+        query: Callable[[tuple[int, ...]], Select[*tuple[Any, ...]]],
+    ) -> list[tuple[Any, ...]]:
+        """Run ``query`` of columns per part of ``ids`` (``IN_LIST_SIZE``); its tuples."""
+        found: list[tuple[Any, ...]] = []
         for part in batched(ids, IN_LIST_SIZE):
-            statement = query(part)
-            if entities:
-                found.extend(await self._session.scalars(statement))
-            else:
-                found.extend(await self._session.execute(statement))
+            found.extend(tuple(row) for row in await self._session.execute(query(part)))
         return found
+
+
+def acceptance_from_row(row: ShortfallAcceptanceRow) -> ShortfallAcceptance:
+    """Map an accepted shortfall row to the domain."""
+    return ShortfallAcceptance(
+        row.group_id, row.start, row.agents, row.booked, row.accepted_at, row.actor
+    )
+
+
+def _bucket[T](rows: Iterable[T], key: Callable[[T], int]) -> defaultdict[int, list[T]]:
+    """Return ``rows`` grouped by ``key`` in their order; a missing key gives an empty list."""
+    grouped: defaultdict[int, list[T]] = defaultdict(list)
+    for row in rows:
+        grouped[key(row)].append(row)
+    return grouped
