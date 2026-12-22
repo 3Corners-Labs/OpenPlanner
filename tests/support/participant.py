@@ -69,9 +69,9 @@ async def open_link(client: httpx.AsyncClient, token: str, page: str = "") -> st
     """
     response = await client.get(f"/b/{token}{page}")
     assert response.status_code == 303
-    page = response.headers["location"]
-    assert page.startswith("/b/m/")
-    return page.split("?")[0]
+    location = response.headers["location"]
+    assert location.startswith("/b/m/")
+    return location.split("?")[0]
 
 
 async def confirm_by_link(client: httpx.AsyncClient, token: str) -> httpx.Response:
