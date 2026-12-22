@@ -16,7 +16,19 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { displayLog, displayMode, endDisplay, releaseDisplay, said, spy, statuses, stubDisplay, type DisplayMode } from '../call-page';
+import {
+  displayLog,
+  displayMode,
+  endDisplay,
+  layoutOf,
+  releaseDisplay,
+  said,
+  spy,
+  statuses,
+  stubDisplay,
+  type DisplayMode,
+  type Layout,
+} from '../call-page';
 import {
   callsOf,
   caption,
@@ -868,31 +880,6 @@ for (const size of SIZES) {
 // the whole captions box is above the bar, the picture is at least 8 rem high and the captions follow it.
 // The numbers are in the message of each assertion.
 
-/** The boxes of the call at scroll 0, rounded; the tiles are those inside the stage. */
-async function layoutOf(page: Page) {
-  await page.evaluate(() => window.scrollTo(0, 0));
-  return page.evaluate(() => {
-    const box = (selector: string) => (document.querySelector(selector) as HTMLElement).getBoundingClientRect();
-    const stage = box('[data-call-stage]');
-    const captions = box('[data-call-captions]');
-    const bar = box('[data-call-controls]');
-    const minimum = Number.parseFloat(getComputedStyle(document.querySelector('[data-call-stage]') as HTMLElement).minHeight);
-    const rect = (r: DOMRect) => ({ x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) });
-    return {
-      scrollY: window.scrollY,
-      stage: rect(stage),
-      stageMinimum: Math.round(minimum),
-      captionsTop: Math.round(captions.top),
-      captionsFoot: Math.round(captions.bottom),
-      barTop: Math.round(bar.top),
-      gap: Math.round(captions.top - stage.bottom),
-      self: rect(box('.call-self')),
-      remote: rect(box('[data-call-remote]')),
-      share: rect(box('[data-call-share-view]')),
-    };
-  });
-}
-type Layout = Awaited<ReturnType<typeof layoutOf>>;
 
 function expectAboveTheBar(m: Layout, label: string): void {
   const said_ = `${label}: ${JSON.stringify(m)}`;

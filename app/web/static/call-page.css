@@ -1020,39 +1020,6 @@ body:has([data-call-state="call"]:not([hidden])) .call-stage {
     margin-top: 0;
   }
 
-  /* In the call itself the two columns share the room that is left, as the call alone does without the
-     chat. The column's `start` would make the call's section only as high as its content, so the `1fr`
-     rows inside it would have nothing to hand out and the picture would stay at its 8 rem base:
-     stretched, the section fills the `1fr` row of `.call` and the picture grows, capped at 16 by 9 of
-     the first column's width. The side bar is as high as that room: its content does not size the rows
-     (`contain: size`), so a thread never makes the page taller or pushes Send under the bar. In it the
-     log takes what the heading, the warning and the form leave and scrolls inside itself, as before;
-     where even its 4 rem do not fit (a window lower than about 800 px), the side bar scrolls as a whole,
-     and below 16 rem the page does. */
-  body:has([data-call-state="call"]:not([hidden])) .call:has(> .call-chat:not([hidden])) > [data-call-state="call"] {
-    align-self: stretch;
-  }
-
-  body:has([data-call-state="call"]:not([hidden])) .call:has(> .call-chat:not([hidden])) > .call-chat {
-    position: static;
-    display: flex;
-    flex-direction: column;
-    align-self: stretch;
-    contain: size;
-    min-height: 16rem;
-    max-height: none;
-  }
-
-  body:has([data-call-state="call"]:not([hidden])) .call-chat > * {
-    flex: 0 0 auto;
-  }
-
-  body:has([data-call-state="call"]:not([hidden])) .call-chat > .call-chat__log {
-    flex: 1 1 0;
-    min-height: 4rem;
-    max-height: none;
-  }
-
   /* The bar is fixed at the foot of the window: a side bar taller than the window less the bar would
      leave Send under it (WCAG 2.4.11), so it is cut to the room there is and scrolls inside itself. */
   .call-chat {
@@ -1061,6 +1028,39 @@ body:has([data-call-state="call"]:not([hidden])) .call-stage {
     max-height: calc(100vh - 8rem);
     max-height: calc(100dvh - 8rem);
     overflow-y: auto;
+  }
+
+  /* In the call itself the two columns share the room that is left, as the call alone does without the
+     chat, and the rules here replace the side bar's of the other states above. The column's `start`
+     would make the call's section only as high as its content, so the `1fr` rows inside it would have
+     nothing to hand out and the picture would stay at its 8 rem base: stretched, the section fills the
+     `1fr` row of `.call` and the picture grows, capped at 16 by 9 of the first column's width (the other
+     items sit in `auto` rows, which stretching does not change). The side bar is as high as that room:
+     its content does not size the rows (`contain: size`), so a thread never makes the page taller or
+     pushes Send under the bar. In it the log takes what the heading, the warning and the form leave and
+     scrolls inside itself, as before; where even its 4 rem do not fit (a window lower than about 800 px),
+     the side bar scrolls as a whole, and below 16 rem the page does. */
+  body:has([data-call-state="call"]:not([hidden])) .call:has(> .call-chat:not([hidden])) {
+    align-items: stretch;
+  }
+
+  body:has([data-call-state="call"]:not([hidden])) .call:has(> .call-chat:not([hidden])) > .call-chat {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    contain: size;
+    min-height: 16rem;
+    max-height: none;
+  }
+
+  body:has([data-call-state="call"]:not([hidden])) .call:has(> .call-chat:not([hidden])) > .call-chat > * {
+    flex: 0 0 auto;
+  }
+
+  body:has([data-call-state="call"]:not([hidden])) .call:has(> .call-chat:not([hidden])) > .call-chat > .call-chat__log {
+    flex: 1 1 0;
+    min-height: 4rem;
+    max-height: none;
   }
 }
 
