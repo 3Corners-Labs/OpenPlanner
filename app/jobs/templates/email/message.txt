@@ -42,6 +42,11 @@
 {{ manage_text }}
 {{ manage_link }}: {{ manage_url }}
 {% endif %}
+{% if not_me_url %}
+
+{{ not_me_text }}
+{{ not_me_link }}: {{ not_me_url }}
+{% endif %}
 {% if book_url %}
 
 {{ book_text }}

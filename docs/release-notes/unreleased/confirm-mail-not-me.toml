@@ -1,0 +1,4 @@
+[[note]]
+kind = "fixed"
+nl = "De eerste mail om een afspraak te bevestigen heeft naast 'Afspraak bevestigen' nu ook een eigen link 'Dit was ik niet'. Die opent de pagina om de afspraak te annuleren; pas de knop op die pagina annuleert, dus een mailscanner die de link opent verandert niets."
+en = "The first email asking to confirm an appointment now has its own 'This wasn't me' link next to 'Confirm appointment'. It opens the page to cancel the appointment; only the button on that page cancels, so a mail scanner opening the link changes nothing."

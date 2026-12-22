@@ -8007,6 +8007,12 @@ msgstr "Bevestig uw afspraak uiterlijk {deadline}:"
 msgid "message.confirm_link"
 msgstr "Afspraak bevestigen"
 
+msgid "message.not_me"
+msgstr "Heeft u deze afspraak niet zelf gemaakt?"
+
+msgid "message.not_me_link"
+msgstr "Dit was ik niet"
+
 msgid "message.unconfirmed_lapsed.subject"
 msgstr "Uw afspraak met {group_name} is vervallen"
 
