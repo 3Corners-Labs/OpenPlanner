@@ -28,6 +28,7 @@ from pydantic_settings import (
     SettingsConfigDict,
 )
 
+from app.domain.calls import JOIN_CLOSES_AFTER_MINUTES
 from app.domain.connection_health import HealthPolicy
 from app.domain.database_url import POSTGRESQL, DatabaseUrl, dialect, masked, tls_parameters
 from app.domain.event_schema import Envelope
@@ -537,6 +538,9 @@ class Settings(BaseSettings):
     # ADR 0136: how long the echo test of the test call records the microphone, in seconds
     # (class D, organisation).
     test_call_echo_seconds: int = Field(default=5, ge=3, le=10)
+    # Minutes after an appointment's end that its join page, call page and guest token still
+    # open the call (class D, organisation; a direct call keeps ``JOIN_CLOSES_AFTER``).
+    join_closes_after_minutes: int = Field(default=5, ge=0, le=JOIN_CLOSES_AFTER_MINUTES)
     # ADR 0123 step 5e: how many minutes after the appointment's start the call page's waiting
     # room says that it takes longer than usual and shows the organisation's contact details
     # (class D, organisation).

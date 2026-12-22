@@ -23,7 +23,7 @@ from datetime import datetime
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from app.adapters.live_settings import LiveSettings
@@ -62,6 +62,7 @@ from app.domain.updates import (
 from app.i18n import BoundGettext
 from app.i18n.dates import format_time_of_day, weekday_abbreviations
 from app.web.errors import form_errors, status_for
+from app.web.live import Seen, unchanged
 from app.web.locale import RequestLocale, resolve_locale
 from app.web.navigation import topic_anchor
 from app.web.organisation_settings import settings_for
@@ -546,7 +547,7 @@ async def progress_fragment(
     request: Request,
     locale: Locale,
     context: View,
-    seen: Annotated[str, Query(max_length=64)] = "",
+    seen: Seen = "",
 ) -> Response:
     """Return the progress fragment for the page's poller; 204 while ``seen`` is current.
 
@@ -554,8 +555,8 @@ async def progress_fragment(
     """
     found = await update_service(request).overview(context.principal)
     view = _progress(request, locale, found)
-    if view is not None and view.key == seen:
-        return Response(status_code=204, headers={"cache-control": "no-store"})
+    if view is not None and (empty := unchanged(seen, view.key)) is not None:
+        return empty
     return render(templates, request, "admin/_update_progress.html", locale, {"progress": view})
 
 

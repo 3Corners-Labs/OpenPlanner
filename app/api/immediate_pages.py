@@ -24,18 +24,17 @@ limits, WCAG 2.2.1): ``static/live-region.js`` polls the fragment, a button refr
 the script.
 """
 
-import hashlib
 from dataclasses import dataclass
 from typing import Annotated
 
 import structlog
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Request
 from starlette.datastructures import FormData
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from app.api.contact_form import HONEYPOT_FIELD, contact_input, load_contact_form
 from app.api.link_session import lifetime
-from app.api.participant import participant_page, templates
+from app.api.participant import participant_fragment, participant_page
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.immediate_intake import RequestStatus, new_intake_key
 from app.domain.immediate_requests import ImmediateOffer, ImmediateRequests, RequestPage
@@ -44,10 +43,10 @@ from app.domain.services import BookingService
 from app.i18n.dates import format_clock
 from app.web.cookies import CookieSpec, cookie_for, set_cookie
 from app.web.errors import status_for
+from app.web.live import Seen, key
 from app.web.locale import RequestLocale, request_locale
 from app.web.organisation_settings import follow
 from app.web.protection import booking_limit, limiter, read_limit, require_same_origin
-from app.web.templates import render
 
 router = APIRouter(include_in_schema=False)
 log = structlog.get_logger()
@@ -61,7 +60,6 @@ MAX_HELD = 5
 
 Locale = Annotated[RequestLocale, Depends(request_locale)]
 SameOrigin = Annotated[None, Depends(require_same_origin)]
-Seen = Annotated[str, Query(max_length=64)]
 
 STATUS_TEXT: dict[RequestStatus, str] = {
     RequestStatus.WAITING: "request.waiting",
@@ -193,8 +191,7 @@ class RequestView:
     @property
     def key(self) -> str:
         """A short digest of what is shown, so the poller can ask "still this?"."""
-        shown = (self.page.status, self.page.place, self.page.expected_start)
-        return hashlib.sha256(repr(shown).encode()).hexdigest()[:16]
+        return key(self.page.status, self.page.place, self.page.expected_start)
 
     def context(self, request: Request, locale: RequestLocale) -> dict[str, object]:
         """Return the template context, with the poll URL while the status can still change."""
@@ -246,9 +243,16 @@ async def request_page(request: Request, ref: str, locale: Locale) -> Response:
 async def request_status(request: Request, ref: str, locale: Locale, seen: Seen = "") -> Response:
     """Return the status fragment for the page's poller; 204 while ``seen`` is current."""
     view = await _view(request, ref)
-    if view.key == seen:
-        return Response(status_code=204, headers={"cache-control": "no-store"})
-    return render(templates, request, "_request_status.html", locale, view.context(request, locale))
+    context = view.context(request, locale)
+    return await participant_fragment(
+        request,
+        locale,
+        "_request_status.html",
+        view.page.group,
+        context,
+        seen=seen,
+        current=view.key,
+    )
 
 
 @router.get("/r/{ref}/leave", response_class=HTMLResponse)

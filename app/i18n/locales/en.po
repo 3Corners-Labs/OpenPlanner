@@ -1807,6 +1807,9 @@ msgstr "Allow your browser to use the camera and microphone when it asks."
 msgid "join.tips.lobby"
 msgstr "You first wait in a lobby. Our {agent} lets you in."
 
+msgid "join.ready"
+msgstr "The video call is ready. You can join now."
+
 msgid "join.too_early"
 msgstr "You can join from {time}."
 
@@ -15304,6 +15307,9 @@ msgstr "No microphone is on."
 
 msgid "settings.field.test_call_echo_seconds.label"
 msgstr "Length of the recording of the echo test in the trial call (seconds)"
+
+msgid "settings.field.join_closes_after_minutes.label"
+msgstr "Minutes after an appointment's end that the link to the call still works"
 
 msgid "callpage.check.body"
 msgstr "Can you see yourself, and does the bar move when you talk? Then you can join."

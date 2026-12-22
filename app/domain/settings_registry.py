@@ -21,6 +21,7 @@ import phonenumbers
 from app.domain.authorization import Permission
 from app.domain.bookability import VideoPolicy
 from app.domain.call_page import OtherWayOffer
+from app.domain.calls import JOIN_CLOSES_AFTER_MINUTES
 from app.domain.guest_access import DisplayNameMode, StaffNameMode
 from app.domain.proxy_settings import PORTAL_WAF_MODES
 from app.domain.tenancy import TenancyMode
@@ -3122,6 +3123,18 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "it plays the recording back, in seconds (ADR 0136).",
         minimum=3,
         maximum=10,
+    ),
+    S(
+        "join_closes_after_minutes",
+        K.INT,
+        5,
+        _D,
+        T.DISPLAY,
+        "Minutes after an appointment's end that the participant's join page, call page and "
+        "guest token still open the call; after that the links say the appointment is over. A "
+        "direct call keeps its own window of 30 minutes, because its end is nominal.",
+        minimum=0,
+        maximum=JOIN_CLOSES_AFTER_MINUTES,
     ),
     S(
         "embedded_call_lobby_late_minutes",

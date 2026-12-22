@@ -29,7 +29,7 @@ from starlette.responses import HTMLResponse, Response
 from app.admin.authz import AdminContext, can_function
 from app.admin.call_routes import AgendaRow, ViewBookings, agenda_row
 from app.admin.group_routes import group_page
-from app.admin.live import Seen, fragment, key
+from app.admin.live import fragment
 from app.admin.pages import Locale
 from app.admin.shortfalls import agenda_service
 from app.domain.agenda import AgendaSlot
@@ -42,6 +42,7 @@ from app.domain.ports import Clock
 from app.domain.scheduling import Group
 from app.i18n import BoundGettext
 from app.i18n.dates import format_clock, format_day, format_day_short
+from app.web.live import Seen, key
 from app.web.locale import RequestLocale
 from app.web.organisation_settings import settings_for
 from app.web.security_policy import PageKind

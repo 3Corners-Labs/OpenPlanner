@@ -1,32 +1,18 @@
 {% extends "base.html" %}
+{% from "_live.html" import live_controls with context %}
 {% block title %}{{ _("join.title") }} – {{ group.name }}{% endblock %}
 {% block content %}
 <p class="eyebrow">{{ group.name }}</p>
-<h1 data-join-state="{{ state }}">{{ _("join.title") }}</h1>
+<h1 id="join-heading" tabindex="-1">{{ _("join.title") }}</h1>
 <dl class="details">
   <dt>{{ _("manage.when") }}</dt><dd>{{ slot_label }}</dd>
   <dt>{{ _("manage.team") }}</dt><dd>{{ group.name }}</dd>
 </dl>
-{% if state == "open" %}
-{# For a service that uses the call page the button leads to it (ADR 0123); never past it. #}
-<p><a class="button button--large" href="/b/m/{{ ref }}/{{ 'call' if client == 'embedded' else 'join/go' }}">{{ _("join.button") }}</a></p>
-<h2>{{ _("join.tips.title") }}</h2>
-<ul>
-  <li>{{ _("join.tips.embedded" if client == "embedded" else "join.tips.choice" if client == "choice" else "join.tips.browser") }}</li>
-  <li>{{ _("join.tips.devices") }}</li>
-  <li>{{ _("join.tips.lobby") }}</li>
-</ul>
-
-{% elif state == "too_early" %}
-<div class="notice" role="status"><p>{{ _("join.too_early", time=opens_at) }}</p></div>
-{% elif state == "no_meeting" %}
-<div class="notice" role="status"><p>{{ _("join.preparing") }}</p></div>
-{% elif state == "closed" %}
-<div class="notice"><p>{{ _("join.closed") }}</p></div>
-{% else %}
-<div class="notice"><p>{{ _("manage.inactive") }}</p></div>
-{% endif %}
-{% if trial_offered and state in ("open", "too_early", "no_meeting") %}<p><a href="/b/m/{{ ref }}/test">{{ _("trial.from_join") }}</a></p>{% endif %}
-{% if refresh %}<p><a class="button button--secondary" href="/b/m/{{ ref }}/join">{{ _("join.refresh") }}</a></p>{% endif %}
+<div data-live data-heading="join-heading">
+  {{ live_controls() }}
+  <p class="visually-hidden" role="status" data-live-announce>{{ status_text }}</p>
+  {% include "_join_status.html" %}
+</div>
 <p><a href="/b/m/{{ ref }}">{{ _("join.back") }}</a></p>
 {% endblock %}
+{% block scripts %}{% if poll %}<script src="{{ static_url('live-region.js') }}" defer></script>{% endif %}{% endblock %}

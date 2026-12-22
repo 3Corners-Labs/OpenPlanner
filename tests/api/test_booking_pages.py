@@ -6,7 +6,7 @@ Calendar: "now" is Thursday 1 January 2026 08:00 UTC; the demo group is open on 
 
 import re
 from collections.abc import AsyncIterator
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import httpx
 import pytest
@@ -663,6 +663,18 @@ async def test_the_check_your_email_page(
     assert page.status_code == 200
     assert text in page.text
     assert (slot in page.text) if slot else ("<dl" not in page.text)
+
+
+async def test_the_check_your_email_page_says_nothing_of_a_time_that_is_over(
+    demo_settings: Settings,
+) -> None:
+    """An old address, or a guessed one, repeats no time that has passed (it knows no booking)."""
+    later = datetime.fromisoformat(FRIDAY_0900.replace("Z", "+00:00")) + timedelta(hours=1)
+    async with app_client(demo_settings, FixedClock(later)) as client:
+        page = await client.get("/g/demo/booked", params={"start": FRIDAY_0900})
+
+    assert page.status_code == 200
+    assert "<dl" not in page.text
 
 
 # ADR 0056: the progress indicator says "confirmed" only when the booking is. Each case below

@@ -296,7 +296,7 @@ async def test_it_does_not_exist_while_the_switch_is_off(demo_settings: Settings
     "now",
     [
         START - timedelta(minutes=16),
-        START + timedelta(minutes=30) + timedelta(minutes=31),
+        START + timedelta(minutes=30) + timedelta(minutes=6),
     ],
     ids=["before the window opens", "after the window closed"],
 )
@@ -317,7 +317,7 @@ async def test_outside_the_join_window_there_is_no_token(
     "now",
     [
         START - timedelta(minutes=15),
-        START + timedelta(minutes=30) + timedelta(minutes=30),
+        START + timedelta(minutes=30) + timedelta(minutes=5),
     ],
     ids=["the moment it opens", "the moment it closes"],
 )
@@ -326,6 +326,29 @@ async def test_the_window_is_the_one_of_the_join_page(
 ) -> None:
     video = FakeVideo()
     async for running in _site(_on(demo_settings), now, video):
+        assert (await running.post()).status_code == 200
+
+
+async def test_the_call_page_of_an_ended_appointment_leads_to_the_join_page(
+    demo_settings: Settings,
+) -> None:
+    """Five minutes after the end the address no longer opens the call (join_closes_after)."""
+    video = FakeVideo()
+    ended = START + timedelta(minutes=30) + timedelta(minutes=6)
+    async for running in _site(_on(demo_settings), ended, video):
+        page = await running.client.get(f"{running.base}/call")
+        join = await running.client.get(f"{running.base}/join")
+
+        assert page.status_code == 303
+        assert page.headers["location"] == f"{running.base}/join"
+        assert "Dit gesprek is voorbij" in join.text
+
+
+async def test_the_call_page_stays_until_the_setting_closes_it(demo_settings: Settings) -> None:
+    video = FakeVideo()
+    settings = _on(demo_settings, join_closes_after_minutes=20)
+    async for running in _site(settings, START + timedelta(minutes=30 + 15), video):
+        assert (await running.client.get(f"{running.base}/call")).status_code == 200
         assert (await running.post()).status_code == 200
 
 
