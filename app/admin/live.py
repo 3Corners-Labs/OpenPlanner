@@ -9,11 +9,9 @@ from starlette.responses import Response
 
 from app.admin.authz import AdminContext, can_function
 from app.admin.pages import templates
-from app.web.live import Seen, key, unchanged
+from app.web.live import unchanged
 from app.web.locale import RequestLocale
 from app.web.templates import render
-
-__all__ = ["Seen", "fragment", "key"]
 
 
 def fragment(

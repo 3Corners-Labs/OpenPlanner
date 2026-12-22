@@ -168,7 +168,9 @@ def join_state(booking: Booking, now: datetime, *, closes_after_minutes: int) ->
     The page opens 15 minutes before the start. An appointment's links close
     ``closes_after_minutes`` after its end (the organisation's ``join_closes_after_minutes``,
     bounded by ``JOIN_CLOSES_AFTER_MINUTES``); a direct call's links close ``JOIN_CLOSES_AFTER``
-    after its end, whatever the setting.
+    after its end, whatever the setting. The caller passes a value the settings bounds already
+    hold to 0 to ``JOIN_CLOSES_AFTER_MINUTES`` (pydantic for the environment, ``usable`` for the
+    portal); this function does not clamp it again.
     """
     if not booking.is_active:
         return JoinState.INACTIVE
