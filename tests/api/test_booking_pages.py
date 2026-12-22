@@ -640,11 +640,12 @@ def progress(html: str) -> list[tuple[str, bool]] | None:
 
 
 def current_step(html: str) -> str:
-    """Return the label of the one current step of the page's indicator."""
+    """Return the label of the one current step of the page's indicator, which must be last."""
     steps = progress(html)
     assert steps is not None
+    assert len(steps) == 3, steps
     current = [label for label, is_current in steps if is_current]
-    assert len(current) == 1, steps
+    assert current == [steps[-1][0]], steps
     return current[0]
 
 
@@ -656,7 +657,6 @@ async def test_the_wait_page_asks_to_check_the_email_not_confirmed(
     page = await site.get(response.headers["location"], params={"lang": lang})
 
     assert current_step(page.text) == STEP_LABELS[lang]["wait"]
-    assert STEP_LABELS[lang]["done"] not in [label for label, _ in progress(page.text) or []]
 
 
 @pytest.mark.parametrize("lang", ["nl", "en"])
@@ -683,7 +683,6 @@ async def test_an_unconfirmed_booking_never_shows_confirmed(
     page = (await site.get(base, params=params)).text
 
     assert current_step(page) == STEP_LABELS[lang]["pending"]
-    assert STEP_LABELS[lang]["done"] not in [label for label, _ in progress(page) or []]
     assert "brand-mark--settle" not in page
     assert "Uw afspraak is bevestigd" not in page
     assert "Your appointment is confirmed" not in page
