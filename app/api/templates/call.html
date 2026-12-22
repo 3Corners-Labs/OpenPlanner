@@ -541,11 +541,11 @@
   <p data-call-back><a href="{{ back_href }}">{{ _(back_text) }}</a></p>
 </div>
 {% endblock %}
-{#- Thirteen own scripts that share one object, in this order. Each only defines when it loads, and what
+{#- Fourteen own scripts that share one object, in this order. Each only defines when it loads, and what
     it needs at that moment comes from a file before it: the status line, the sound of the check, the
     devices (which make the store of chosen ids), the call, the call's media (which uses that store),
     the captions, the other side's streams, how the call's parts look, the waiting room's clock, what the meeting tells the page,
-    the chat beside the call (loaded only for a booking that has one), the one poll of
+    the chat beside the call (loaded only for a booking that has one), the echo test (only on the test call), the one poll of
     our own server (who the participant talks to, and what is new in the chat), then the page, which starts them. -#}
 {% block scripts %}<script src="{{ static_url('call-status.js') }}" defer></script>
 <script src="{{ static_url('call-sound.js') }}" defer></script>
