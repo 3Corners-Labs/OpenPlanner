@@ -233,6 +233,16 @@ async def test_disabling_a_client_stops_its_token_at_once(agent: Agent) -> None:
     assert (await agent.client.get(f"{BASE}/me", headers=headers)).status_code == 401
 
 
+async def test_the_two_apply_routes_describe_the_same_answers(agent: Agent) -> None:
+    await agent.service.save_settings(SUPER, enabled=True, docs_public=True)
+
+    paths = (await agent.client.get(f"{BASE}/openapi.json")).json()["paths"]
+
+    put, post = paths["/configuration"]["put"], paths["/configuration/apply"]["post"]
+    assert put["responses"] == post["responses"]
+    assert {"409", "413", "422"} <= set(put["responses"])
+
+
 async def test_docs_exist_only_while_published(agent: Agent) -> None:
     hidden_spec = await agent.client.get(f"{BASE}/openapi.json")
     hidden_page = await agent.client.get(f"{BASE}/docs")
