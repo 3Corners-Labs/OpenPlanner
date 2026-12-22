@@ -133,8 +133,11 @@ async def test_a_failing_error_handler_does_not_stop_the_loop(
     assert len(calls) >= 2
 
 
-async def test_the_last_flush_follows_a_stop_that_came_during_one() -> None:
-    service, recorder, _ = make()
+async def test_the_last_flush_follows_a_stop_that_came_during_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.domain.db_load_service.FLUSH_EVERY", timedelta(milliseconds=10))
+    service, _, _ = make()
     flushes: list[int] = []
     stop = asyncio.Event()
     real = service.flush
@@ -145,11 +148,9 @@ async def test_the_last_flush_follows_a_stop_that_came_during_one() -> None:
         return await real()
 
     service.flush = flush  # type: ignore[method-assign]
-    task = asyncio.ensure_future(service.run(stop, lambda _: None))
-    await asyncio.sleep(0.01)
-    await task
+    await asyncio.wait_for(service.run(stop, lambda _: None), timeout=5)
 
-    assert len(flushes) >= 2
+    assert len(flushes) == 2
 
 
 async def test_cancelling_the_loop_still_writes_the_last_counts() -> None:
