@@ -150,6 +150,9 @@ class FakeTenant:
                 if not DISPLAY_NAME.fullmatch(field["displayName"]):
                     reason = "dataSchema.displayName: should only contain alphanumeric characters"
                     return httpx.Response(400, json={"error": {"reason": reason}})
+            if resource == "entry-point" and "imiOrgType" in body:
+                reason = "[imiOrgType: unsupported property.]"
+                return httpx.Response(400, json={"error": {"reason": reason}})
             if resource == "entry-point" and body.get("flowId") and not body.get("flowTagId"):
                 reason = "flowTagId: flowTag is null/empty or not valid for flowId"
                 return httpx.Response(400, json={"error": {"reason": reason}})
