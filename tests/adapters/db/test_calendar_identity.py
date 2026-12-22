@@ -53,7 +53,7 @@ async def _stored(unit: UnitOfWork, booking: Booking) -> tuple[int | None, int]:
     return found.calendar_origin_id, found.calendar_sequence
 
 
-async def test_two_moves_carry_the_first_bookings_event_with_a_rising_revision(
+async def test_two_moves_and_a_cancel_carry_the_first_bookings_event_and_its_revision(
     unit: UnitOfWork,
 ) -> None:
     service = BookingService(unit, FixedClock(NOW), TEST_TOKEN_KEY, treatment_buffer=0)
