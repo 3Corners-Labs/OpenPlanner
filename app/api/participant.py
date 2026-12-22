@@ -11,10 +11,11 @@ own sibling, ``participant_call_page``, the only way here to its response policy
 from pathlib import Path
 
 from fastapi import Request
-from starlette.responses import HTMLResponse
+from starlette.responses import HTMLResponse, Response
 
 from app.domain.scheduling import Group
 from app.web.branding import brand_view, branding_service
+from app.web.live import unchanged
 from app.web.locale import RequestLocale
 from app.web.organisation_settings import settings_for
 from app.web.retention_labels import deletion_period
@@ -61,6 +62,27 @@ async def participant_page(
     response = render(templates, request, name, scoped, full, kind=PageKind.SCRIPTED)
     response.status_code = status
     return response
+
+
+async def participant_fragment(
+    request: Request,
+    locale: RequestLocale,
+    name: str,
+    group: Group,
+    context: dict[str, object],
+    *,
+    seen: str,
+    current: str,
+) -> Response:
+    """Answer a participant page's poller: 204 while ``seen`` is ``current``, else the fragment.
+
+    The fragment is rendered as ``participant_page`` renders the page around it, in the
+    organisation's own wording, so a swap never brings back the shipped texts.
+    """
+    if (empty := unchanged(seen, current)) is not None:
+        return empty
+    scoped, full = await _scope(request, locale, group, context)
+    return render(templates, request, name, scoped, full)
 
 
 async def participant_call_page(

@@ -20,7 +20,6 @@ here.
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
 from enum import StrEnum
 
 from app.domain.booking import Booking
@@ -108,7 +107,7 @@ class CallTokenService:
         term: str,
         admit: Callable[[], bool],
         *,
-        closes_after: timedelta,
+        closes_after_minutes: int,
     ) -> CallToken | TokenRefusal:
         """Mint a guest token for ``booking``, or say why not.
 
@@ -119,8 +118,8 @@ class CallTokenService:
             term: The organisation's word for a participant, for ``TERM`` and as the fallback.
             admit: Counts one real attempt against the booking's hourly budget and says whether
                 it may go on; called only for a booking that is open now.
-            closes_after: How long after the appointment's end its links still open the call
-                (``join_closes_after_minutes`` of the booking's organisation).
+            closes_after_minutes: How long after the appointment's end its links still open the
+                call (``join_closes_after_minutes`` of the booking's organisation).
 
         Returns:
             The token and the guest link, or the refusal.
@@ -130,7 +129,8 @@ class CallTokenService:
         # the SDK takes the stored guest link as it is, so the unaltered form is asked for here.
         link = join_link(booking.meeting.link if booking.meeting else None, RedirectClient.CHOICE)
         is_open = (
-            join_state(booking, self._clock.now(), closes_after=closes_after) is JoinState.OPEN
+            join_state(booking, self._clock.now(), closes_after_minutes=closes_after_minutes)
+            is JoinState.OPEN
         )
         return await self._mint(booking, link if is_open else None, display, term, admit)
 

@@ -28,6 +28,7 @@ from pydantic_settings import (
     SettingsConfigDict,
 )
 
+from app.domain.calls import JOIN_CLOSES_AFTER_MINUTES
 from app.domain.connection_health import HealthPolicy
 from app.domain.database_url import POSTGRESQL, DatabaseUrl, dialect, masked, tls_parameters
 from app.domain.event_schema import Envelope
@@ -538,8 +539,8 @@ class Settings(BaseSettings):
     # (class D, organisation).
     test_call_echo_seconds: int = Field(default=5, ge=3, le=10)
     # Minutes after an appointment's end that its join page, call page and guest token still
-    # open the call (class D, organisation; never past ``JOIN_CLOSES_AFTER``).
-    join_closes_after_minutes: int = Field(default=5, ge=0, le=30)
+    # open the call (class D, organisation; a direct call keeps ``JOIN_CLOSES_AFTER``).
+    join_closes_after_minutes: int = Field(default=5, ge=0, le=JOIN_CLOSES_AFTER_MINUTES)
     # ADR 0046, staff directory. An admin's "last seen" is written at most once per this many
     # seconds (class C, platform; ADR 0042 registry).
     staff_last_seen_interval_seconds: int = Field(default=300, ge=60, le=3600)

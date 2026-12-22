@@ -269,3 +269,32 @@ async def test_the_links_close_the_set_minutes_after_the_end(
 
     assert ("Dit gesprek is voorbij" in page) is not open_
     assert (go.headers["location"] == BROWSER_LINK) is open_
+
+
+async def test_the_status_fragment_needs_the_participants_session(demo_settings: Settings) -> None:
+    async with app_client(demo_settings, FixedClock(NOW)) as client:
+        assert (await client.get("/b/m/not-a-reference/join/status")).status_code == 403
+
+
+async def test_the_swapped_fragment_keeps_the_organisations_words(
+    booked: tuple[str, int, Settings], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The fragment is rendered in the organisation's wording, as the page around it is."""
+    monkeypatch.setattr("app.adapters.db.text_overrides.REFRESH_SECONDS", 0.0)
+    token, booking_id, settings = booked
+    await _wire(settings.database_url)
+    engine = create_engine(settings.database_url)
+    async with SqlUnitOfWork(engine).locked() as tx:
+        group = await tx.get_group("demo")
+        assert group is not None
+        await tx.save_organisation_text(group.organisation_id, "nl", "term.agent", "behandelaar")
+    await engine.dispose()
+
+    async with app_client(settings, FixedClock(START - timedelta(minutes=5))) as client:
+        base = await open_link(client, token)
+        page = (await client.get(f"{base}/join")).text
+        poll = page.split('data-poll="', 1)[1].split('"', 1)[0].replace("&amp;", "&")
+        await _wire(settings.database_url, booking_id)
+        fragment = (await client.get(poll)).text
+
+    assert "Uw behandelaar laat u binnen" in fragment

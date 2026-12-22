@@ -106,7 +106,7 @@ from app.web.contact_labels import contact_service, contact_view
 from app.web.error_pages import refuse_rate_limited
 from app.web.instruction_view import instruction_view
 from app.web.locale import RequestLocale, resolve_locale
-from app.web.organisation_settings import closes_after, follow
+from app.web.organisation_settings import follow
 from app.web.protection import (
     call_staff_address_limit,
     limiter,
@@ -232,7 +232,8 @@ async def call_page(request: Request, public_ref: str) -> Response:
     back_href = f"/b/m/{public_ref}/{'wait' if direct else 'join'}"
     clock: Clock = request.app.state.clock
     # A direct call keeps its own window (``join_state``); an appointment follows the setting.
-    if join_state(booking, clock.now(), closes_after=closes_after(current)) in OVER:
+    minutes = current.join_closes_after_minutes
+    if join_state(booking, clock.now(), closes_after_minutes=minutes) in OVER:
         # Over or cancelled: the page that says so, never the call's start state again.
         return RedirectResponse(back_href, status_code=303)
     context = await _page_context(
@@ -278,7 +279,7 @@ async def call_token(request: Request, public_ref: str, _: SameOrigin) -> Respon
         DisplayNameMode(current.embedded_call_display_name),
         _guest_term(request, details.group),
         lambda: within_call_token_limit(public_ref),
-        closes_after=closes_after(current),
+        closes_after_minutes=current.join_closes_after_minutes,
     )
     return await _token_response(request, outcome)
 

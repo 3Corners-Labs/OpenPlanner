@@ -27,7 +27,6 @@ When the service's on-demand flow draws on a counted pool (ADR 0121 step 7), the
 takes immediate work instead of a direct call: ``immediate_pages`` renders and handles it.
 """
 
-import hashlib
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
@@ -45,11 +44,11 @@ from app.api.contact_form import (
 )
 from app.api.flow_choice import checked_flow
 from app.api.link_session import authorise, start
-from app.api.participant import participant_page, templates
+from app.api.participant import participant_fragment, participant_page
 from app.api.trace import bind_group_from_path
 from app.domain.booking import BookingKind
 from app.domain.call_service import CallService
-from app.domain.calls import JOIN_CLOSES_AFTER, JoinState, join_state
+from app.domain.calls import JoinState, join_state
 from app.domain.direct_queue import DirectAvailability, QueueInfo, WaitState, wait_state
 from app.domain.errors import DomainError
 from app.domain.event_context import bind_booking
@@ -59,10 +58,10 @@ from app.domain.scheduling import Group
 from app.domain.service_flows import IntakeMode
 from app.domain.services import BookingService
 from app.web.errors import status_for
+from app.web.live import Seen, key
 from app.web.locale import RequestLocale, request_locale
 from app.web.organisation_settings import follow, follow_group_from_path
 from app.web.protection import booking_limit, limiter, read_limit, require_same_origin
-from app.web.templates import render
 
 router = APIRouter(
     include_in_schema=False,
@@ -72,8 +71,6 @@ log = structlog.get_logger()
 
 Locale = Annotated[RequestLocale, Depends(request_locale)]
 SameOrigin = Annotated[None, Depends(require_same_origin)]
-Seen = Annotated[str, Query(max_length=64)]
-"""The key of the status the page shows; the fragment answers 204 while it is current."""
 
 POLLING = frozenset({WaitState.SEARCHING, WaitState.ACCEPTED})
 """States that can still change into something the participant must see at once."""
@@ -110,8 +107,7 @@ class WaitView:
     @property
     def key(self) -> str:
         """A short digest of what is shown, so the poller can ask "still this?"."""
-        shown = (self.state, self.joinable, self.call_page, self.queue)
-        return hashlib.sha256(repr(shown).encode()).hexdigest()[:16]
+        return key(self.state, self.joinable, self.call_page, self.queue)
 
     def context(self, request: Request, locale: RequestLocale) -> dict[str, object]:
         """Return the template context, with the poll URL while the state can still change."""
@@ -247,7 +243,7 @@ async def _wait_view(
     Returns ``None`` for a scheduled booking, whose management page is the place to be.
     """
     details = await _bookings(request).find(await authorise(request, public_ref))
-    follow(request, details.group.organisation_id)
+    current = follow(request, details.group.organisation_id)
     booking, group = details.booking, details.group
     if booking.kind is not BookingKind.DIRECT or booking.id is None:
         return None
@@ -260,8 +256,8 @@ async def _wait_view(
         if state is WaitState.SEARCHING
         else None
     )
-    # A direct call keeps its own window whatever the organisation's setting (``join_state``).
-    open_now = join_state(booking, now, closes_after=JOIN_CLOSES_AFTER) is JoinState.OPEN
+    minutes = current.join_closes_after_minutes  # a direct call keeps its own window (join_state)
+    open_now = join_state(booking, now, closes_after_minutes=minutes) is JoinState.OPEN
     joinable = state not in OVER and open_now
     call_page = gets_call_page(request, details)
     return WaitView(group, public_ref, state, queue, joinable, call_page, left)
@@ -292,9 +288,10 @@ async def wait_status(
     view = await _wait_view(request, public_ref)
     if view is None:
         return RedirectResponse(f"/b/m/{public_ref}", status_code=303)
-    if view.key == seen:
-        return Response(status_code=204, headers={"cache-control": "no-store"})
-    return render(templates, request, "_wait_status.html", locale, view.context(request, locale))
+    context = view.context(request, locale)
+    return await participant_fragment(
+        request, locale, "_wait_status.html", view.group, context, seen=seen, current=view.key
+    )
 
 
 @router.get("/b/m/{public_ref}/wait/leave", response_class=HTMLResponse)

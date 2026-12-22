@@ -21,6 +21,7 @@ import phonenumbers
 from app.domain.authorization import Permission
 from app.domain.bookability import VideoPolicy
 from app.domain.call_page import OtherWayOffer
+from app.domain.calls import JOIN_CLOSES_AFTER_MINUTES
 from app.domain.guest_access import DisplayNameMode, StaffNameMode
 from app.domain.proxy_settings import PORTAL_WAF_MODES
 from app.domain.tenancy import TenancyMode
@@ -3133,7 +3134,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "guest token still open the call; after that the links say the appointment is over. A "
         "direct call keeps its own window of 30 minutes, because its end is nominal.",
         minimum=0,
-        maximum=30,
+        maximum=JOIN_CLOSES_AFTER_MINUTES,
     ),
     S(
         "video_unavailable_policy",

@@ -14,8 +14,6 @@ format never leaks into the next request; ``follow`` fills it in. ``settings_for
 the settings the request follows (the platform's when it follows none).
 """
 
-from datetime import timedelta
-
 from starlette.requests import Request
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -50,11 +48,6 @@ def follow(request: Request, organisation_id: int | None) -> Settings:
     request.state.organisation_settings = current
     use_clock(current.time_format)
     return current
-
-
-def closes_after(current: Settings) -> timedelta:
-    """Return how long after an appointment's end its participant links still open the call."""
-    return timedelta(minutes=current.join_closes_after_minutes)
 
 
 def settings_for(request: Request) -> Settings:

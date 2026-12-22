@@ -19,17 +19,15 @@ allows another way: only then is the address that sends the participant to the v
 open for such a booking.
 """
 
-import hashlib
 from dataclasses import dataclass
-from typing import Annotated
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from app.api.call_guards import gets_call_page
 from app.api.labels import slot_label
 from app.api.link_session import authorise
-from app.api.participant import participant_page, templates
+from app.api.participant import participant_fragment, participant_page
 from app.domain.call_client import (
     allows_other_way,
     call_client,
@@ -42,17 +40,15 @@ from app.domain.ports import Clock
 from app.domain.scheduling import Group
 from app.domain.services import BookingService
 from app.i18n.dates import format_clock
+from app.web.live import Seen, key
 from app.web.locale import RequestLocale, resolve_locale
-from app.web.organisation_settings import closes_after, follow
+from app.web.organisation_settings import follow
 from app.web.protection import limiter, read_limit
-from app.web.templates import render
 
 router = APIRouter(include_in_schema=False)
 
 REFRESHING = frozenset({JoinState.TOO_EARLY, JoinState.NO_MEETING})
 """States in which the page offers a button to check again, and its fragment is polled."""
-Seen = Annotated[str, Query(max_length=64)]
-"""The key of the status the page shows; the fragment answers 204 while it is current."""
 
 
 def _services(request: Request) -> tuple[BookingService, IntegrationService, Clock]:
@@ -86,12 +82,16 @@ async def _join_context(request: Request, public_ref: str, locale: RequestLocale
     details = await bookings.find(await authorise(request, public_ref))
     current = follow(request, details.group.organisation_id)
     booking, group = details.booking, details.group
-    state = join_state(booking, clock.now(), closes_after=closes_after(current))
+    state = join_state(booking, clock.now(), closes_after_minutes=current.join_closes_after_minutes)
     enabled = request.app.state.settings.embedded_call_enabled
     client = call_client(group, details.flow, platform_enabled=enabled)
     opens_at = format_clock(booking.start - JOIN_OPENS_BEFORE, group.tz, locale.code)
-    shown = (state, client, group.trial_call_enabled and details.video)
-    key = hashlib.sha256(repr(shown).encode()).hexdigest()[:16]
+    trial = group.trial_call_enabled and details.video
+    status_text = locale.for_scope(group.organisation_id, group.id).gettext(
+        JOIN_TEXT[state], time=opens_at
+    )
+    # Everything the fragment shows, the sentence included: a moved start changes the key too.
+    current_key = key(state, client, trial, status_text)
     refresh = state in REFRESHING
     context = {
         "group": group,
@@ -99,17 +99,15 @@ async def _join_context(request: Request, public_ref: str, locale: RequestLocale
         "state": state.value,
         "client": client.value,
         "refresh": refresh,
-        "status_text": locale.for_scope(group.organisation_id, group.id).gettext(
-            JOIN_TEXT[state], time=opens_at
-        ),
-        "trial_offered": shown[2],
+        "status_text": status_text,
+        "trial_offered": trial,
         "slot_label": slot_label(booking.start, booking.end, group, locale),
-        "poll": f"/b/m/{public_ref}/join/status?seen={key}" if refresh else None,
+        "poll": f"/b/m/{public_ref}/join/status?seen={current_key}" if refresh else None,
         "poll_seconds": current.queue_refresh_seconds,
     }
     if state is JoinState.OPEN and booking.id is not None:
         await integration.record(booking.id, EventKind.JOIN_PAGE_OPENED)
-    return JoinView(group, key, context)
+    return JoinView(group, current_key, context)
 
 
 @router.get("/b/m/{public_ref}/join", response_class=HTMLResponse)
@@ -127,9 +125,9 @@ async def join_status(request: Request, public_ref: str, seen: Seen = "") -> Res
     """Return the status fragment for the page's poller; 204 while ``seen`` is current."""
     locale = resolve_locale(request)
     view = await _join_context(request, public_ref, locale)
-    if view.key == seen:
-        return Response(status_code=204, headers={"cache-control": "no-store"})
-    return render(templates, request, "_join_status.html", locale, view.context)
+    return await participant_fragment(
+        request, locale, "_join_status.html", view.group, view.context, seen=seen, current=view.key
+    )
 
 
 @router.get("/b/m/{public_ref}/join/go")
@@ -144,7 +142,7 @@ async def join_go(request: Request, public_ref: str) -> Response:
     # client (ADR 0075), so nothing else can ever become a redirect.
     shape = redirect_client(group, details.flow)
     link = join_link(booking.meeting.link if booking.meeting else None, shape)
-    state = join_state(booking, clock.now(), closes_after=closes_after(current))
+    state = join_state(booking, clock.now(), closes_after_minutes=current.join_closes_after_minutes)
     if state is not JoinState.OPEN or not link or booking.id is None:
         return RedirectResponse(f"/b/m/{public_ref}/join", status_code=303)
     offer = other_way_offer(group, current.embedded_call_webex_option, details.flow)

@@ -181,6 +181,24 @@ async def test_the_waiting_page_leads_to_the_call_page_for_an_embedded_service(
         assert "/join/go" not in shown
 
 
+async def test_a_direct_call_keeps_its_call_page_past_the_appointment_setting_and_then_waits(
+    demo_settings: Settings,
+) -> None:
+    """A direct call's end is nominal: it keeps 30 minutes, then its call page leads to /wait."""
+    settings = demo_settings.model_copy(update={"join_closes_after_minutes": 0})
+    async with _embedded_site(settings) as site:
+        wait = (await site.start()).headers["location"]
+        base = wait.removesuffix("/wait")
+        site.clock.advance(timedelta(minutes=45))  # past the slot, inside the direct window
+        within = await site.client.get(f"{base}/call")
+        site.clock.advance(timedelta(hours=2))
+        after = await site.client.get(f"{base}/call")
+
+    assert within.status_code == 200
+    assert after.status_code == 303
+    assert after.headers["location"] == wait
+
+
 async def test_the_waiting_page_keeps_the_redirect_while_the_call_page_is_switched_off(
     demo_settings: Settings,
 ) -> None:
