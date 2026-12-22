@@ -103,7 +103,8 @@ class AgendaService:
         """Return today's confirmed bookings per group whose bookings ``principal`` may view.
 
         Counts only, keyed by group slug; "today" is each group's own local day (ADR 0061
-        §8: the overview shows counts, group names and times, never booking fields).
+        §8: the overview shows counts, group names and times, never booking fields). Every
+        confirmed appointment counts, on the service's own slots and on a pool (ADR 0122).
         """
         now = self._clock.now()
         async with self._uow.read() as tx:
@@ -112,7 +113,9 @@ class AgendaService:
             for summary in groups:
                 today = summary.group.today(now)
                 lower, upper = utc_bounds(summary.group, today, today)
-                found = await tx.find_confirmed_bookings(summary.group.id, lower, upper)
+                found = await tx.find_confirmed_bookings(
+                    summary.group.id, lower, upper, include_pool=True
+                )
                 counts[summary.group.slug] = len(found)
             return counts
 

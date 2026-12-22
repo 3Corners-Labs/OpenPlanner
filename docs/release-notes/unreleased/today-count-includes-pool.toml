@@ -1,0 +1,4 @@
+[[note]]
+kind = "fixed"
+nl = "Het overzicht 'Afspraken vandaag per dienst' telt nu ook bevestigde afspraken op een gedeelde capaciteitspool mee."
+en = "The overview 'Bookings today per service' now also counts confirmed appointments on a shared capacity pool."
