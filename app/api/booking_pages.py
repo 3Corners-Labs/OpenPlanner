@@ -379,7 +379,7 @@ async def booked_page(
     group = await _service(request).get_group(slug)
     parsed = parse_start(start)
     length = timedelta(minutes=group.slot_minutes)
-    if parsed is not None and parsed + length < _clock(request).now():
+    if parsed is not None and parsed + length < app_clock(request).now():
         parsed = None
     context: dict[str, object] = {
         "group": group,

@@ -96,7 +96,6 @@ from app.domain.call_token_service import (
 from app.domain.calls import JoinState, join_state
 from app.domain.guest_access import GUEST_TERM_KEY, DisplayNameMode
 from app.domain.participant_links import PublicRef
-from app.domain.ports import Clock
 from app.domain.privacy_statement import privacy_link
 from app.domain.scheduling import Group
 from app.domain.service_flows import FlowRevision
@@ -245,10 +244,9 @@ async def call_page(request: Request, public_ref: str) -> Response:
     booking, group = details.booking, details.group
     direct = booking.kind is BookingKind.DIRECT  # its status and its way to stop are on /wait
     back_href = f"/b/m/{public_ref}/{'wait' if direct else 'join'}"
-    clock: Clock = request.app.state.clock
     # A direct call keeps its own window (``join_state``); an appointment follows the setting.
     minutes = current.join_closes_after_minutes
-    if join_state(booking, clock.now(), closes_after_minutes=minutes) in OVER:
+    if join_state(booking, app_clock(request).now(), closes_after_minutes=minutes) in OVER:
         # Over or cancelled: the page that says so, never the call's start state again.
         return RedirectResponse(back_href, status_code=303)
     context = await _page_context(
