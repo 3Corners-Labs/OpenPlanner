@@ -183,13 +183,13 @@ async def cancel(
     await release_proposal(tx, booking, now, ProposalOutcome.CANCELLED)
     await tx.save_booking(cancelled)
     await record_cancelled(tx, booking, group, now, actor, reason=reason)
-    # A booking awaiting confirmation was never sent to the team nor by SMS (ADR 0056): its
+    # An unverified booking was never sent to the team nor by SMS (ADR 0056): its
     # cancellation goes by email only, and the team gets no withdrawal.
-    confirmed = not booking.awaits_confirmation
+    verified = not booking.unverified
     jobs = plan_for_cancellation(
         cancelled_at=now,
-        sms=sms and confirmed and sms_reachable(booking),
-        team_invite=team_invite and confirmed,
+        sms=sms and verified and sms_reachable(booking),
+        team_invite=team_invite and verified,
     )
     await tx.replace_jobs(_id(booking), jobs)
     return cancelled

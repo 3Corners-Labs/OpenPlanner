@@ -18,7 +18,7 @@ link to the cancel page; both pages act only on their POST. The lapse message li
 group page to book again.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
@@ -462,6 +462,10 @@ class MessageComposer:
                 no request.
         """
         kind = CHANGE_REQUEST_KINDS[change.action] if change else MESSAGE_KINDS[job_type]
+        # ADR 0056 §7: e.g. cancelled by "this wasn't me". The email only: the planner sends
+        # an unverified booking nothing by SMS (``booking_changes.cancel``).
+        if booking.unverified:
+            kind = replace(kind, anonymous=True, calendar=False)
         if booking.contact is None:
             raise ValueError("booking has no contact details")
         if kind.closure_notice and closure is None:
