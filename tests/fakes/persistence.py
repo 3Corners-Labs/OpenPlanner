@@ -81,6 +81,7 @@ from app.domain.job_plan import (
 from app.domain.languages import Language
 from app.domain.log_destinations import DestinationStatus, LogDestination
 from app.domain.login_domains import DomainClaim, RetiredSuffix
+from app.domain.mail_domain import MailDomainCheck
 from app.domain.maintenance import OFF as MAINTENANCE_OFF
 from app.domain.maintenance import MaintenanceState
 from app.domain.own_certificate import OwnCertificate
@@ -201,6 +202,7 @@ class State:
     probe_nonce: tuple[str, datetime] | None = None
     address_checks: dict[AddressKind, AddressCheck] = field(default_factory=dict)
     secret_sightings: dict[str, Sighting] = field(default_factory=dict)
+    mail_domain_checks: dict[tuple[str, str], MailDomainCheck] = field(default_factory=dict)
     load_cells: dict[tuple[datetime, str], LoadCell] = field(default_factory=dict)
     own_certificate: OwnCertificate | None = None
     maintenance: MaintenanceState = MAINTENANCE_OFF
@@ -2103,6 +2105,15 @@ class InMemoryTransaction(ServiceRequestStore):
 
     async def delete_address_check(self, kind: AddressKind) -> None:
         self.state.address_checks.pop(kind, None)
+
+    async def get_mail_domain_checks(self) -> list[MailDomainCheck]:
+        return list(self.state.mail_domain_checks.values())
+
+    async def save_mail_domain_check(self, check: MailDomainCheck) -> None:
+        self.state.mail_domain_checks[(check.domain, check.selector)] = check
+
+    async def delete_mail_domain_check(self, domain: str, selector: str) -> None:
+        self.state.mail_domain_checks.pop((domain, selector), None)
 
     async def add_load_cells(self, cells: Sequence[LoadCell]) -> None:
         for cell in cells:

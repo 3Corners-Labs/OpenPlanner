@@ -148,7 +148,7 @@ booking/
 6. Webex Connect: webhook T-5, retry, sms-herinnering; Connect-flow bouwen en documenteren. *(3 dagen)*
 7. Beheer-UI + OIDC + rollen; agenda-inzage; groepspagina-teksten en branding per organisatie. *(5 dagen)*
 8. PII-purge, back-upbeleid, audit-events, logmaskering + tests. *(2 dagen)*
-9. Hardening: volledige pijplijn uit §12 groen, ZAP-scan, mutation-score ≥ 80% op domain, pentest-voorbereiding, runbook, DPIA-input. *(3 dagen)*
+9. Hardening: volledige pijplijn uit §12 groen, ZAP-scan, mutation-score ≥ 90% per kritieke module, pentest-voorbereiding, runbook, DPIA-input. *(3 dagen)*
 
 Totaal ca. 30 werkdagen voor één ontwikkelaar, plus reviewtijd van een tweede persoon (reken 15%). Reken 20% extra voor afstemming met contactcenterbeheer en de websitebeheerder.
 
@@ -209,7 +209,7 @@ Bij merge naar main (extra):
 | Controle | Tool |
 |---|---|
 | Dynamische scan | OWASP ZAP baseline tegen gestarte container |
-| Testkwaliteit | `mutmut` op `app/domain/` (score ≥ 80%); vangt tests die alleen het happy path raken |
+| Testkwaliteit | `mutmut` op de kritieke modules van `app/domain/` (elk ≥ 90%, ADR 0152); vangt tests die alleen het happy path raken |
 | Supply chain | image signen met `cosign`; deploy accepteert alleen gesigneerde images |
 
 Periodiek:

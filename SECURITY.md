@@ -32,7 +32,8 @@ against the OpenAPI spec, CycloneDX SBOM scanned with grype, Alembic up/down.
 Also on every pull request: copy-paste detection (jscpd), `npm audit` on the test tooling,
 Playwright + axe-core (WCAG 2.2 AA) + Lighthouse on every public page.
 
-On merge to `main`: OWASP ZAP baseline scan, mutation testing on the domain (≥ 80%), image
+On merge to `main`: OWASP ZAP baseline scan, mutation testing of the modules that
+guard rights, personal data, capacity and deadlines (each ≥ 90%, ADR 0152), image
 pushed to GHCR, signed keyless with cosign and SBOM attested (`docs/runbook.md` shows how to
 verify). Every release (`vX.Y.Z`, patches included) is also pushed to public packages
 (`ghcr.io/<owner>/<repo>-public` and `-proxy-public`), so anyone can verify it without an

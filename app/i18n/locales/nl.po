@@ -1409,7 +1409,7 @@ msgid "admin.form.error.planner_change_min_lead_minutes"
 msgstr "Vul een aantal minuten in van het doorzetten naar de wachtrij tot 1440."
 
 msgid "admin.form.error.planner_too_late"
-msgstr "Deze afspraak begint binnenkort of is al naar het contactcenter. Neem zelf contact op met de deelnemer: kies bij de afspraak Details en dan Contactgegevens tonen."
+msgstr "Deze afspraak begint binnenkort, is al naar het contactcenter of is al opgepakt. Neem zelf contact op met de deelnemer: kies bij de afspraak Details en dan Contactgegevens tonen."
 
 msgid "admin.form.error.booking_limit_reached"
 msgstr "Dit e-mailadres heeft al een afspraak in dat tijdslot, of al het maximum aantal afspraken bij dit team (zie Afspraken per e-mailadres in de instellingen). Kies een ander tijdslot."
@@ -7044,6 +7044,9 @@ msgstr "Gebruikersnaam"
 
 msgid "settings.field.smtp_password.label"
 msgstr "Wachtwoord"
+
+msgid "settings.field.mail_domain_recheck_hours.label"
+msgstr "Herhaalcontrole afzenderdomeinen (uren)"
 
 msgid "settings.field.mail_from.label"
 msgstr "Afzender"
@@ -16812,6 +16815,9 @@ msgstr "Testlogin via een identiteitsprovider"
 
 msgid "log.event.idp.domain_check"
 msgstr "Logindomein opnieuw gecontroleerd"
+
+msgid "log.event.mail.domain_check"
+msgstr "Afzenderdomein opnieuw gecontroleerd"
 
 msgid "log.event.idp.domain_claimed"
 msgstr "Logindomein geclaimd"

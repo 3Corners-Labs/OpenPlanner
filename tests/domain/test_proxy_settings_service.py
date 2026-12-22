@@ -96,17 +96,19 @@ async def test_only_the_superuser_chooses_the_networks() -> None:
 
 
 @pytest.mark.parametrize(
-    ("harness", "code"),
+    ("bundled", "report", "code"),
     [
-        (Harness(bundled=False, report=report_text()), ErrorCode.TLS_SOURCE_NOT_APPLICABLE),
-        (Harness(report=None), ErrorCode.PROXY_NOT_REPORTING),
-        (Harness(report=report_text(locked="networks")), ErrorCode.SETTING_LOCKED),
+        (False, report_text(), ErrorCode.TLS_SOURCE_NOT_APPLICABLE),
+        (True, None, ErrorCode.PROXY_NOT_REPORTING),
+        (True, report_text(locked="networks"), ErrorCode.SETTING_LOCKED),
     ],
     ids=["no bundled proxy", "no report", "locked by the host"],
 )
 async def test_the_networks_are_refused_and_audited_when_the_portal_cannot_know_them(
-    harness: Harness, code: ErrorCode
+    bundled: bool, report: str | None, code: ErrorCode
 ) -> None:
+    harness = Harness(bundled=bundled, report=report)
+
     with pytest.raises(DomainError) as refused:
         await harness.service.keep_networks(DEMO_SUPERUSER, set())
 
