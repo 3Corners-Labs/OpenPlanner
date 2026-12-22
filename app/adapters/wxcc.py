@@ -151,13 +151,15 @@ tenant has the messaging feature is not known here: WxCC answers 403 when it has
 PROBE_KIND = calls.PROBE_KIND
 """``kind`` of the group check's probe work item (ADR 0082 point 2), defined in the domain."""
 SCREEN_POP_ACTIVITY = "screen-pop"
-"""The ``activityName`` of a flow's Screen Pop (the sample flow; an export recorded 2026-11-02)."""
+"""The ``activityName`` of a flow's Screen Pop (Flow Designer exports recorded 2026-11-02 and
+2026-12-22)."""
 SCREEN_POP_NEW_TAB = "newBrowserTab"
 """The ``target`` of a flow's Screen Pop that opens the meeting link in a new browser tab. In the
 desktop's own tab the link takes the agent out of the agent desktop, which asks "Leave site?";
 the flow's choice wins over the desktop layout (Cisco's desktop layout guide). The key and its
 camel-case values follow Cisco's Desktop SDK reference, whose ``eScreenPop`` event carries
-``target: "insideDesktop"`` (developer.webex.com, Notifications and Screen Pops)."""
+``target: "insideDesktop"``; a Flow Designer export recorded 2026-12-22 holds ``newBrowserTab``
+for *New browser tab* (``tests/adapters/test_wxcc_config.py``, ``DESIGNER_SCREEN_POP``)."""
 
 TASK_STATES: dict[str, TaskState] = {
     "new": TaskState.QUEUED,

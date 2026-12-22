@@ -380,6 +380,37 @@ def test_a_screen_pop_that_does_not_open_a_new_browser_tab_is_a_warning(
     assert results["screen pop tab"].code == "screenpop.same_tab"
 
 
+DESIGNER_SCREEN_POP = {
+    "activityId": "5f129c2178f95a6d46348a50",
+    "activityName": "screen-pop",
+    "activityType": "core",
+    "activityVersionNumber": 60,
+    "flowDecryptAccess": False,
+    "name": "ScreenPopMeeting",
+    "queryParameters": {},
+    "screenPopDesktopLabel": "Videogesprek",
+    "screenPopUrl": "{{NewContact.MediaPayload.message.workItemData.meetingLink}}",
+    "target": "newBrowserTab",
+}
+"""A Screen Pop as Flow Designer exports it (shape and values of an export recorded 2026-12-22,
+ids made neutral): the activity under ``process.activities`` and again as a diagram widget."""
+
+
+def test_a_flow_designer_export_with_a_new_tab_screen_pop_passes() -> None:
+    pop = "00000000-0000-4000-8000-00000000a001"
+    doc = {
+        **FLOW_DOC,
+        "process": {"activities": {pop: {"id": pop, "properties": DESIGNER_SCREEN_POP}}},
+        "diagram": {"widgets": {pop: {"id": pop, "properties": DESIGNER_SCREEN_POP}}},
+    }
+
+    results = _by_name(check_groups([GROUP], recorded_config(flow=parse_flow(doc))))
+
+    assert parse_flow(doc).screen_pop_targets == frozenset({"newBrowserTab"})
+    assert results["screen pop"].ok
+    assert results["screen pop tab"].ok
+
+
 def test_only_the_screen_pop_activity_counts_as_a_screen_pop() -> None:
     other = {"name": "Consent", "properties": {"activityName": "screen-recording-consent"}}
     doc = {**FLOW_DOC, "eventFlows": {"nodes": [_pop("newBrowserTab"), other], "edges": []}}
