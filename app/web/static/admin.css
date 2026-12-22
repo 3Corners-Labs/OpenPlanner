@@ -2887,12 +2887,17 @@ fieldset.card {
 }
 
 .brand-preview__header--logo-centre {
-  justify-content: center;
+  flex-direction: column;
+  gap: 0.25rem;
+  text-align: center;
 }
 
 .brand-preview__header--logo-top {
-  align-items: start;
   padding-top: 0;
+}
+
+.brand-preview__header--logo-top:not(.brand-preview__header--logo-centre) {
+  align-items: start;
 }
 
 .brand-preview__logo {

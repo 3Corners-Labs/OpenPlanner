@@ -274,9 +274,13 @@ h2 {
   grid-template-columns: 1fr auto 1fr;
 }
 
+/* The name sits under the centred logo, so the pair stays centred at every width. */
 .site-header--logo-centre .site-name {
+  flex-direction: column;
   grid-column: 2;
+  gap: var(--booking-space-xs);
   min-width: 0;
+  text-align: center;
 }
 
 .site-header--logo-centre .language-switcher {
@@ -290,11 +294,11 @@ h2 {
   padding-top: 0;
 }
 
-.site-header--logo-top .site-name {
+.site-header--logo-top:not(.site-header--logo-centre) .site-name {
   align-items: start;
 }
 
-.site-header--logo-top .site-name > span {
+.site-header--logo-top:not(.site-header--logo-centre) .site-name > span {
   padding-top: var(--booking-space-s);
 }
 
