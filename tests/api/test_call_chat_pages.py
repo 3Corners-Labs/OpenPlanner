@@ -514,6 +514,9 @@ async def test_the_page_of_a_booking_with_a_chat_carries_the_side_bar_and_nothin
 
     side = page.element("data-call-chat")
     assert side.hidden  # shown by the script, from the state after the start
+    # Where the window is too low it scrolls inside itself; out of the Tab order, so that Firefox does not
+    # make the unlabelled scroll container a stop of its own.
+    assert side.attrs.get("tabindex") == "-1"
     assert 'role="log"' in side.raw
     assert 'aria-live="polite"' in side.raw
     assert "data-call-chat-form" in side.raw
