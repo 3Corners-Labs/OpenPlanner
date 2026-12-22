@@ -30,6 +30,7 @@ from app.adapters.wxcc import (
     PROBE_KIND,
     REQUIRED_FIELDS,
     ROUTING_KEY,
+    SCREEN_POP_ACTIVITY,
     SCREEN_POP_NEW_TAB,
     WORK_ITEM_FIELDS,
 )
@@ -105,15 +106,14 @@ class FlowSummary:
 
     ``document`` is the export itself, for a check that follows the flow's links (a
     conversation's, ADR 0123 step 7d); it is held in memory for the check only.
-    ``screen_pop_targets`` holds where each Screen Pop opens (its ``target``; empty when the
-    export names none).
+    ``screen_pop_targets`` holds where each Screen Pop opens, its ``target``: ``""`` for a
+    Screen Pop that names none. The set is empty when the flow has no Screen Pop.
     """
 
     variables: frozenset[str]
-    activities: frozenset[str]
+    screen_pop_targets: frozenset[str]
     strings: frozenset[str] = field(repr=False)
     document: Mapping[str, Any] | None = field(default=None, repr=False, compare=False)
-    screen_pop_targets: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -151,7 +151,7 @@ def _parts(text: str) -> list[str]:
 
 
 def parse_flow(doc: dict[str, Any]) -> FlowSummary:
-    """Reduce a flow export to variable names, activity names and all string values.
+    """Reduce a flow export to variable names, Screen Pop targets and all string values.
 
     Activities are read wherever the export holds them: the main ``nodes`` and the event
     flows (``eventFlows``), where Flow Designer puts a Screen Pop on *AgentAccepted*.
@@ -160,26 +160,18 @@ def parse_flow(doc: dict[str, Any]) -> FlowSummary:
         str(v["name"]) for v in doc.get("variables") or [] if isinstance(v, dict) and "name" in v
     }
     return FlowSummary(
-        frozenset(variables),
-        frozenset(_activities(doc)),
-        frozenset(strings_in(doc)),
-        doc,
-        frozenset(_screen_pop_targets(doc)),
+        variables=frozenset(variables),
+        screen_pop_targets=frozenset(_screen_pop_targets(doc)),
+        strings=frozenset(strings_in(doc)),
+        document=doc,
     )
 
 
 def _screen_pop_targets(value: object) -> Iterator[str]:
     """Yield the ``target`` of every Screen Pop inside ``value``; ``""`` when it has none."""
     for properties in _properties(value):
-        if "screen" in str(properties.get("activityName", "")).lower():
+        if properties.get("activityName") == SCREEN_POP_ACTIVITY:
             yield str(properties.get("target") or "")
-
-
-def _activities(value: object) -> Iterator[str]:
-    """Yield the ``properties.activityName`` of every node inside ``value``."""
-    for properties in _properties(value):
-        if isinstance(properties.get("activityName"), str):
-            yield properties["activityName"]
 
 
 def _properties(value: object) -> Iterator[Mapping[str, Any]]:
@@ -543,7 +535,7 @@ def _flow_results(
             )
         )
 
-    if any("screen" in activity.lower() for activity in flow.activities):
+    if flow.screen_pop_targets:
         out.append(result("screen pop", True, code="screenpop.ok"))
         out.append(_screen_pop_tab(flow, result))
     else:
@@ -560,12 +552,12 @@ def _flow_results(
 
 
 def _screen_pop_tab(flow: FlowSummary, result: Result) -> CheckResult:
-    """Check that every Screen Pop opens the meeting link in a new browser tab.
+    """Check that every Screen Pop of ``flow`` (it has one) opens the link in a new browser tab.
 
     Anywhere else the link takes the agent out of the agent desktop, which asks "Leave site?".
     A warning, as the flow may show the link in another way the organisation chose.
     """
-    if flow.screen_pop_targets and all(t == SCREEN_POP_NEW_TAB for t in flow.screen_pop_targets):
+    if all(target == SCREEN_POP_NEW_TAB for target in flow.screen_pop_targets):
         return result("screen pop tab", True, code="screenpop.new_tab")
     return result(
         "screen pop tab",
