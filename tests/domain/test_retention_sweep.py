@@ -1,15 +1,15 @@
 """The nightly sweep purges what the purge job missed (CLAUDE.md privacy rules, WP-A1)."""
 
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
 from app.domain.audit import Outcome
 from app.domain.authorization import Role
-from app.domain.booking import BookingStatus
+from app.domain.booking import Booking, BookingStatus
 from app.domain.closure_service import ClosureInput, ClosureService
-from app.domain.job_plan import JobType
+from app.domain.job_plan import JobStatus, JobSummary, JobType, PlannedJob
 from app.domain.retention_limits import (
     DEFAULT_RETENTION_LIMITS,
     RETENTION_AFTER_CLOSURE,
@@ -18,7 +18,7 @@ from app.domain.retention_limits import (
 from app.domain.retention_sweep import CLOSURE_NOTICE, RetentionSweep
 from app.domain.services import BookingService, ContactInput
 from tests.fakes.clock import FixedClock
-from tests.fakes.persistence import InMemoryUnitOfWork
+from tests.fakes.persistence import InMemoryTransaction, InMemoryUnitOfWork
 from tests.support.closures import NOTICES
 from tests.support.domain import (
     ADA,
@@ -27,7 +27,9 @@ from tests.support.domain import (
     SLOT_0930,
     book_confirmed,
     book_pending,
+    retention_limits,
 )
+from tests.support.integration import make_booking
 from tests.support.principals import principal
 
 DAY = timedelta(hours=24)
@@ -138,7 +140,7 @@ async def test_a_quiet_night_writes_no_event(
 
     result = await sweep.run()
 
-    assert (result.overdue, result.backlog) == (0, 0)
+    assert (result.overdue, result.purged, result.failed, result.backlog) == (0, 0, 0, 0)
     assert uow.state.audit == []
 
 
@@ -150,7 +152,7 @@ async def test_a_dry_run_counts_per_group_and_changes_nothing(
 
     result = await sweep.run(dry_run=True)
 
-    assert (result.overdue, result.purged) == (1, 0)
+    assert (result.overdue, result.purged, result.failed) == (1, 0, 0)
     assert result.per_group == {"demo": 1}
     assert _holds_data(uow, booking_id)
     assert uow.state.audit == []
@@ -279,9 +281,12 @@ async def test_the_administrators_are_told_before_the_maximum_with_counts_and_a_
     assert _notices(uow) == []
 
     clock.advance(timedelta(days=1))  # 14 days left: the notice period
+    # An ordinary overdue booking of another group comes first: it is purged in the same round
+    # and does not keep the closure from being announced.
+    uow.state.bookings[0] = make_booking(id=0, group_id=2)
     result = await sweep.run()
 
-    assert result.notices == 1
+    assert (result.overdue, result.purged, result.notices) == (1, 1, 1)
     [(group, detail)] = _notices(uow)
     assert group == "demo"
     [closure_id] = uow.state.closures
@@ -325,3 +330,258 @@ async def test_a_closure_that_ends_before_the_maximum_needs_no_notice(
 
     assert (await sweep.run()).notices == 0
     assert _notices(uow) == []
+
+
+@pytest.fixture(
+    params=["confirmed", "cancelled", "awaiting_rebook", "pending_confirmation", "refused"]
+)
+def retention_booking(request: pytest.FixtureRequest, uow: InMemoryUnitOfWork) -> Booking:
+    """Store a booking whose retention event is 5 January at 08:30 UTC, independent of status."""
+    status = BookingStatus(request.param)
+    event = datetime.fromisoformat("2026-01-05T08:30:00+00:00")
+    fields: dict[str, object] = {"status": status}
+    if status is BookingStatus.CANCELLED:
+        fields.update(
+            start=datetime.fromisoformat("2026-01-12T08:00:00+00:00"),
+            end=datetime.fromisoformat("2026-01-12T08:30:00+00:00"),
+            cancelled_at=event,
+        )
+    elif status is BookingStatus.AWAITING_REBOOK:
+        fields.update(
+            start=datetime.fromisoformat("2025-12-29T08:00:00+00:00"),
+            end=datetime.fromisoformat("2025-12-29T08:30:00+00:00"),
+            rebook_by=event,
+        )
+    elif status is BookingStatus.PENDING_CONFIRMATION:
+        fields.update(
+            start=datetime.fromisoformat("2026-01-12T08:00:00+00:00"),
+            end=datetime.fromisoformat("2026-01-12T08:30:00+00:00"),
+            confirm_by=event,
+        )
+    elif status is BookingStatus.REFUSED:
+        fields.update(
+            start=datetime.fromisoformat("2026-01-12T08:00:00+00:00"),
+            end=datetime.fromisoformat("2026-01-12T08:30:00+00:00"),
+            created_at=event,
+        )
+    booking = make_booking(**fields)
+    uow.state.bookings[123] = booking
+    return booking
+
+
+@pytest.mark.parametrize(
+    ("hours", "moment", "count"),
+    [
+        (1, "2026-01-05T10:29:59.999999+00:00", 0),
+        (1, "2026-01-05T10:30:00+00:00", 0),
+        (1, "2026-01-05T10:30:00.000001+00:00", 1),
+        (24, "2026-01-06T09:29:59.999999+00:00", 0),
+        (24, "2026-01-06T09:30:00+00:00", 0),
+        (24, "2026-01-06T09:30:00.000001+00:00", 1),
+    ],
+    ids=[
+        "short-before",
+        "short-at",
+        "short-after",
+        "default-before",
+        "default-at",
+        "default-after",
+    ],
+)
+async def test_sweep_due_boundary_follows_each_status_event_and_organisation_period(
+    retention_booking: Booking, uow: InMemoryUnitOfWork, hours: int, moment: str, count: int
+) -> None:
+    """The sweep deletes only past the event's period and the one-hour grace (ADR 0149)."""
+    sweep = RetentionSweep(
+        uow, FixedClock(datetime.fromisoformat(moment)), lambda _org: retention_limits(hours)
+    )
+
+    result = await sweep.run()
+
+    assert (result.overdue, result.purged) == (count, count)
+    assert (uow.state.bookings[123].contact is None) is bool(count)
+
+
+@pytest.mark.parametrize("hours", [1, 24])
+@pytest.mark.parametrize(
+    ("moment", "backlog"),
+    [
+        ("2026-01-07T08:29:59.999999+00:00", 0),
+        ("2026-01-07T08:30:00.000001+00:00", 1),
+    ],
+    ids=["just-before-48-hours", "just-after-48-hours"],
+)
+async def test_sweep_alert_counts_from_each_status_event_regardless_of_shorter_retention(
+    retention_booking: Booking, uow: InMemoryUnitOfWork, hours: int, moment: str, backlog: int
+) -> None:
+    """ADR 0149 point 6: shortening retention must not move the 48-hour alarm."""
+    sweep = RetentionSweep(
+        uow, FixedClock(datetime.fromisoformat(moment)), lambda _org: retention_limits(hours)
+    )
+
+    result = await sweep.run(dry_run=True)
+
+    assert result.backlog == backlog
+
+
+@pytest.mark.parametrize(
+    ("status", "handled", "purged"),
+    [
+        (JobStatus.PENDING, True, 0),
+        (JobStatus.RUNNING, True, 0),
+        (JobStatus.DONE, True, 1),
+        (JobStatus.FAILED, True, 1),
+        (JobStatus.PENDING, False, 1),
+        (JobStatus.RUNNING, False, 1),
+    ],
+)
+async def test_only_unfinished_work_the_worker_handles_delays_the_sweep(
+    uow: InMemoryUnitOfWork, status: JobStatus, handled: bool, purged: int
+) -> None:
+    """ADR 0149 point 5: terminal jobs and unavailable integrations are not retention holds."""
+    uow.state.bookings[123] = make_booking()
+    uow.state.failed_jobs[123] = [JobSummary(JobType.SEND_CANCELLATION, status, NOW)]
+    types = frozenset({JobType.SEND_CANCELLATION}) if handled else frozenset({JobType.PURGE_PII})
+    sweep = RetentionSweep(
+        uow,
+        FixedClock(datetime.fromisoformat("2026-01-05T11:30:00+00:00")),
+        lambda _org: retention_limits(1),
+        types,
+    )
+
+    result = await sweep.run()
+
+    assert (result.overdue, result.purged, result.failed) == (1, purged, 0)
+
+
+@pytest.mark.parametrize(
+    ("moment", "purged"),
+    [
+        ("2026-01-06T09:29:59.999999+00:00", 0),
+        ("2026-01-06T09:30:00.000001+00:00", 1),
+    ],
+    ids=["before-maximum-and-grace", "after-maximum-and-grace"],
+)
+async def test_open_work_cannot_delay_the_sweep_past_the_longest_period_and_grace(
+    uow: InMemoryUnitOfWork, moment: str, purged: int
+) -> None:
+    """Short retention may wait for a message, but the 24-hour maximum still applies."""
+    uow.state.bookings[123] = make_booking()
+    uow.state.jobs[123] = [PlannedJob(JobType.SEND_CANCELLATION, NOW, None)]
+    sweep = RetentionSweep(
+        uow,
+        FixedClock(datetime.fromisoformat(moment)),
+        lambda _org: retention_limits(1),
+        frozenset({JobType.SEND_CANCELLATION}),
+    )
+
+    result = await sweep.run()
+
+    assert result.purged == purged
+
+
+@pytest.mark.parametrize(
+    ("ends", "moment", "purged"),
+    [
+        ("2026-01-05T08:30:00+00:00", "2026-02-04T09:29:59.999999+00:00", 0),
+        ("2026-01-05T08:30:00+00:00", "2026-02-04T09:30:00+00:00", 0),
+        ("2026-01-05T08:30:00+00:00", "2026-02-04T09:30:00.000001+00:00", 1),
+        (None, "2026-04-05T09:29:59.999999+00:00", 0),
+        (None, "2026-04-05T09:30:00+00:00", 0),
+        (None, "2026-04-05T09:30:00.000001+00:00", 1),
+    ],
+    ids=["ended-before", "ended-at", "ended-after", "open-before", "open-at", "open-after"],
+)
+async def test_short_retention_does_not_override_either_closure_hold_boundary(
+    uow: InMemoryUnitOfWork,
+    bookings: BookingService,
+    closures: ClosureService,
+    ends: str | None,
+    moment: str,
+    purged: int,
+) -> None:
+    """ADR 0102 and 0149: closed holds last 30 days, open holds at most 90 days by default."""
+    booking_id = await _book(bookings)
+    await closures.close_group(
+        GROUP_ADMIN,
+        "demo",
+        ClosureInput(None, datetime.fromisoformat(ends) if ends else None, NOTICES),
+    )
+    sweep = RetentionSweep(
+        uow, FixedClock(datetime.fromisoformat(moment)), lambda _org: retention_limits(1)
+    )
+
+    result = await sweep.run()
+
+    assert result.purged == purged
+    assert (uow.state.bookings[booking_id].contact is None) is bool(purged)
+
+
+async def test_a_failed_purge_is_counted_without_stopping_the_other_bookings(
+    uow: InMemoryUnitOfWork, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The alert must see a failed deletion even when the rest of the sweep succeeds."""
+    uow.state.bookings[123] = make_booking()
+    uow.state.bookings[124] = make_booking(id=124)
+    purge = InMemoryTransaction.purge_personal_data
+
+    async def fail_one(tx: InMemoryTransaction, booking_id: int, now: datetime) -> None:
+        """Fail one booking's write and delegate the other to the existing fake."""
+        if booking_id == 123:
+            raise OSError
+        await purge(tx, booking_id, now)
+
+    monkeypatch.setattr(InMemoryTransaction, "purge_personal_data", fail_one)
+    sweep = RetentionSweep(uow, FixedClock(datetime.fromisoformat("2026-01-06T10:30:00+00:00")))
+
+    result = await sweep.run()
+
+    assert (result.overdue, result.purged, result.failed, result.backlog) == (2, 1, 1, 0)
+    assert uow.state.bookings[123].contact is not None
+    assert uow.state.bookings[124].contact is None
+    assert [(e.outcome, e.reason) for e in uow.state.audit if e.action == "retention.sweep"] == [
+        (Outcome.FAILURE, "OSError")
+    ]
+
+
+async def test_the_sweep_applies_each_organisations_shorter_period_separately(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    """One organisation choosing an hour must not shorten another organisation's period."""
+    uow.state.bookings[123] = make_booking()
+    uow.state.bookings[124] = make_booking(id=124, group_id=2)
+    sweep = RetentionSweep(
+        uow,
+        FixedClock(datetime.fromisoformat("2026-01-05T11:30:00+00:00")),
+        lambda org: retention_limits(1 if org == 1 else 24),
+    )
+
+    result = await sweep.run()
+
+    assert result.per_group == {"demo": 1}
+    assert uow.state.bookings[123].contact is None
+    assert uow.state.bookings[124].contact is not None
+
+
+async def test_every_kind_of_failure_is_named_once_in_the_event(
+    uow: InMemoryUnitOfWork, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The alert names each kind of error, separated by commas, without booking data."""
+    uow.state.bookings[123] = make_booking()
+    uow.state.bookings[124] = make_booking(id=124)
+    uow.state.bookings[125] = make_booking(id=125)
+    errors = {123: OSError, 124: ValueError, 125: OSError}
+
+    async def fail(tx: InMemoryTransaction, booking_id: int, now: datetime) -> None:
+        """Fail every booking's write, with an error that depends on the booking."""
+        raise errors[booking_id]
+
+    monkeypatch.setattr(InMemoryTransaction, "purge_personal_data", fail)
+    sweep = RetentionSweep(uow, FixedClock(datetime.fromisoformat("2026-01-06T10:30:00+00:00")))
+
+    result = await sweep.run()
+
+    assert (result.overdue, result.purged, result.failed) == (3, 0, 3)
+    assert [(e.outcome, e.reason) for e in uow.state.audit if e.action == "retention.sweep"] == [
+        (Outcome.FAILURE, "OSError,ValueError")
+    ]

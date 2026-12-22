@@ -1075,7 +1075,7 @@ flowchart LR
     lint & tests & sec & image & a11y --> review{human review}
     review --> main([merge to main])
     main --> zap[OWASP ZAP baseline]
-    main --> mut[mutmut ≥ 80%]
+    main --> mut[mutmut: every critical<br/>module ≥ 90%]
     zap & mut --> publish[build, push to GHCR,<br/>cosign sign, SBOM attest]
 ```
 

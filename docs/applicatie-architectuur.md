@@ -1037,7 +1037,7 @@ flowchart LR
     fast --> queue["merge queue: volledige baan<br/>plus matrix, containerchecks,<br/>Playwright, SBOM"]
     queue --> gate{"beslissing?<br/>decision gate wacht op<br/>po:approved"}
     gate --> main([main])
-    main --> zap["ZAP-baseline,<br/>mutatietest ≥ 80 %"]
+    main --> zap["ZAP-baseline,<br/>mutatietest per<br/>kritieke module ≥ 90 %"]
     main --> rc["releasekandidaat vX.Y.Z-rc.N<br/>ondertekend image, SBOM,<br/>pre-release"]
     rel["release-PR, tag door de release-app"] --> tag([tag vX.Y.Z])
     tag --> img["images: applicatie en proxy<br/>GHCR, cosign, attestatie,<br/>publiek pakket"]
@@ -1941,7 +1941,7 @@ en O15 (Genesys) tellen zwaar.
 | Elke PR (snelle baan) | `ruff` (ook docstrings), `mypy --strict`, import-linter, `pytest` met dekking, `bandit`, `semgrep` (`p/python`, `p/owasp-top-ten`, `p/secrets`, eigen regels), `jscpd`, `pip-audit`, `uv lock --check`, `pip-licenses`, `reuse lint`, `gitleaks`, migraties op en af, pins, geen deprecaties | dekking domein en i18n ≥ 90 %, totaal ≥ 75 %; kopieerwerk ≤ 1 %; elke deprecatie faalt |
 | Merge queue (volledige baan) | Alles hierboven plus de autorisatiematrix over elke rol en elk eindpunt, `hadolint`, `trivy`, `schemathesis`, SBOM met `grype`, Playwright in Chromium, Firefox en WebKit, elk in een eigen job (toetsenbord en axe; Lighthouse in Chromium), voor elke pagina in elke taal | axe 0, Lighthouse ≥ 95 |
 | Beslis-PR | Beslispoort | label `po:approved` van een beheerder |
-| Merge naar `main` | OWASP ZAP-baseline tegen de gestarte container, `mutmut` op domein en i18n, kandidaat-image bouwen, ondertekenen, SBOM attesteren | mutatiescore ≥ 80 % |
+| Merge naar `main` | OWASP ZAP-baseline tegen de gestarte container, `mutmut` op de kritieke modules, kandidaat-image bouwen, ondertekenen, SBOM attesteren | mutatiescore ≥ 90 % per kritieke module (ADR 0152) |
 | Elk uur, wekelijks | Guardrail-audit tegen de baseline; Renovate; `freshness` (geen update-PR ouder dan 14 dagen); ADR-drift | afwijking is een issue |
 | Vóór een externe pentest van een extern gehoste proef of beta | Pre-pentest-oefening van het eigen team: portscan, TLS, ZAP, `nuclei`, `schemathesis`, bewaakte beschikbaarheid, en per aanval het verwachte signaal (`docs/assurance/pre-pentest-beta.md`, `scripts/pre-pentest-scan.sh`); met de hand, nooit in CI en nooit tegen productie | elke aanval is gezien, of een bevinding |
 

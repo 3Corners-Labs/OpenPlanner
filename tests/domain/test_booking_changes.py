@@ -1,3 +1,5 @@
+"""Booking changes and their deadline boundaries (ADR 0044, 0056 and 0069)."""
+
 from dataclasses import replace
 from datetime import datetime, timedelta
 
@@ -5,14 +7,26 @@ import pytest
 
 from app.domain import booking_changes
 from app.domain.booking import BookingKind, BookingStatus, ChangeReason, Claim
+from app.domain.booking_changes import PlannerRule
 from app.domain.channels import ChannelKind
 from app.domain.contact_center import ContactCenterKind, ContactCenterTaskRef
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.job_plan import PURGE_AFTER, JobType, PlannedJob, is_stale
+from app.domain.scheduling import DispatchKind
 from app.domain.services import BookingService
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import InMemoryUnitOfWork
-from tests.support.domain import ADA, NOW, SLOT_0900, SLOT_0930, book, book_confirmed, participant
+from tests.support.domain import (
+    ADA,
+    NOW,
+    SLOT_0900,
+    SLOT_0930,
+    book,
+    book_confirmed,
+    book_pending,
+    make_group,
+    participant,
+)
 from tests.support.integration import GROUP, make_booking
 
 REASON = ChangeReason.STAFFING
@@ -23,21 +37,23 @@ TOO_LATE = SLOT_0900 - timedelta(minutes=59)
 PENDING = BookingStatus.PENDING_CONFIRMATION
 
 REBOOK_REFUSALS = [
-    pytest.param({"status": PENDING}, NOW, "booking_not_active", id="pending"),
-    pytest.param({"status": BookingStatus.AWAITING_REBOOK}, NOW, "booking_not_active", id="waits"),
-    pytest.param({"status": BookingStatus.SUSPENDED}, NOW, "booking_not_active", id="suspended"),
-    pytest.param({"status": BookingStatus.CANCELLED}, NOW, "booking_not_active", id="cancelled"),
-    pytest.param({"kind": BookingKind.DIRECT}, NOW, "booking_not_active", id="direct-call"),
-    pytest.param({}, TOO_LATE, "planner_too_late", id="too-late"),
+    pytest.param((("status", PENDING),), NOW, "booking_not_active", id="pending"),
     pytest.param(
-        {"contact_center_task": ContactCenterTaskRef("t-1", ContactCenterKind.WEBEX_CC)},
+        (("status", BookingStatus.AWAITING_REBOOK),), NOW, "booking_not_active", id="waits"
+    ),
+    pytest.param((("status", BookingStatus.SUSPENDED),), NOW, "booking_not_active", id="suspended"),
+    pytest.param((("status", BookingStatus.CANCELLED),), NOW, "booking_not_active", id="cancelled"),
+    pytest.param((("kind", BookingKind.DIRECT),), NOW, "booking_not_active", id="direct-call"),
+    pytest.param((), TOO_LATE, "planner_too_late", id="too-late"),
+    pytest.param(
+        (("contact_center_task", ContactCenterTaskRef("t-1", ContactCenterKind.WEBEX_CC)),),
         NOW,
         "planner_too_late",
         id="dispatched",
     ),
     pytest.param({"claim": Claim(NOW, "pseudonym")}, NOW, "planner_too_late", id="picked-up"),
     # The limits of any change come first: a pending booking this close is too late, as for a move.
-    pytest.param({"status": PENDING}, TOO_LATE, "planner_too_late", id="pending-too-late"),
+    pytest.param((("status", PENDING),), TOO_LATE, "planner_too_late", id="pending-too-late"),
 ]
 """Bookings a planner may not ask for a new time, with the moment and the refusal's code."""
 
@@ -108,8 +124,10 @@ async def test_only_a_confirmed_booking_can_be_asked_to_rebook(
     receipt = await book(bookings, SLOT_0900, "demo")
     await bookings.cancel(receipt.management_token)
 
-    with pytest.raises(DomainError, match="booking_not_active"):
+    with pytest.raises(DomainError) as caught:
         await _request(uow, receipt.booking.id or 0)
+
+    assert caught.value.code is ErrorCode.BOOKING_NOT_ACTIVE
 
 
 def test_a_planner_may_ask_a_confirmed_booking_in_time_for_a_new_time() -> None:
@@ -121,13 +139,14 @@ def test_a_planner_may_ask_a_confirmed_booking_in_time_for_a_new_time() -> None:
 
 @pytest.mark.parametrize(("changes", "now", "refusal"), REBOOK_REFUSALS)
 def test_a_planner_asks_no_other_booking_for_a_new_time(
-    changes: dict[str, object], now: datetime, refusal: str
+    changes: tuple[tuple[str, object], ...], now: datetime, refusal: str
 ) -> None:
     """One rule for the request, its form and the agenda's link (ADR 0056 point 11)."""
-    booking = make_booking(**changes)
+    booking = make_booking(**dict(changes))
 
-    with pytest.raises(DomainError, match=refusal):
+    with pytest.raises(DomainError) as caught:
         booking_changes.ensure_planner_may_request_rebook(booking, GROUP, now)
+    assert caught.value.code.value == refusal
     assert not booking_changes.planner_may_request_rebook(booking, GROUP, now)
 
 
@@ -232,3 +251,140 @@ def test_rebook_notices_go_only_while_the_request_is_open(
     assert not is_stale(None, waiting, JobType.SEND_REBOOK_REMINDER)
     assert is_stale(None, waiting.cancel(NOW), JobType.SEND_REBOOK_REMINDER)
     assert is_stale(None, confirmed_booking(), JobType.SEND_REBOOK_REQUEST)
+
+
+@pytest.mark.parametrize("kind", [DispatchKind.CONTACT_CENTER, DispatchKind.OPENPLANNER_QUEUE])
+@pytest.mark.parametrize(
+    ("moment", "refused"),
+    [
+        ("2026-01-05T06:29:59.999999+00:00", False),
+        ("2026-01-05T06:30:00+00:00", True),
+        ("2026-01-05T06:30:00.000001+00:00", True),
+    ],
+    ids=["just-before", "at-deadline", "just-after"],
+)
+def test_participant_move_obeys_the_configured_lead_boundary(
+    kind: DispatchKind, moment: str, refused: bool
+) -> None:
+    """ADR 0069: both kinds use the configured 90 minutes, not the default or dispatch lead."""
+    group = make_group(dispatch_kind=kind, participant_change_lead_minutes=90)
+    booking = make_booking()
+    now = datetime.fromisoformat(moment)
+
+    if refused:
+        with pytest.raises(DomainError) as caught:
+            booking_changes.ensure_participant_may_move(booking, group, now)
+        assert caught.value.code is ErrorCode.BOOKING_LOCKED
+    else:
+        booking_changes.ensure_participant_may_move(booking, group, now)
+
+
+@pytest.mark.parametrize("kind", [DispatchKind.CONTACT_CENTER, DispatchKind.OPENPLANNER_QUEUE])
+@pytest.mark.parametrize(
+    ("moment", "refused"),
+    [
+        ("2026-01-05T07:59:59.999999+00:00", False),
+        ("2026-01-05T08:00:00+00:00", True),
+        ("2026-01-05T08:00:00.000001+00:00", True),
+    ],
+    ids=["just-before", "at-start", "just-after"],
+)
+def test_participant_cancellation_obeys_the_start_boundary_even_after_dispatch(
+    kind: DispatchKind, moment: str, refused: bool
+) -> None:
+    """ADR 0069: an existing task does not bring the cancellation deadline forward."""
+    group = make_group(dispatch_kind=kind)
+    booking = make_booking(
+        contact_center_task=ContactCenterTaskRef("demo", ContactCenterKind.WEBEX_CC)
+    )
+    now = datetime.fromisoformat(moment)
+
+    if refused:
+        with pytest.raises(DomainError) as caught:
+            booking_changes.ensure_participant_may_cancel(booking, group, now)
+        assert caught.value.code is ErrorCode.BOOKING_LOCKED
+    else:
+        booking_changes.ensure_participant_may_cancel(booking, group, now)
+
+
+@pytest.mark.parametrize("status", [BookingStatus.CONFIRMED, BookingStatus.PENDING_CONFIRMATION])
+@pytest.mark.parametrize(
+    ("moment", "allowed"),
+    [
+        ("2026-01-05T06:29:59.999999+00:00", True),
+        ("2026-01-05T06:30:00+00:00", False),
+        ("2026-01-05T06:30:00.000001+00:00", False),
+    ],
+    ids=["just-before", "at-deadline", "just-after"],
+)
+def test_planner_changes_obey_the_configured_lead_boundary(
+    status: BookingStatus, moment: str, allowed: bool
+) -> None:
+    """ADR 0044 and 0056: pending and confirmed bookings share the planner's limit."""
+    group = make_group(planner_change_min_lead_minutes=90)
+    booking = make_booking(status=status)
+    now = datetime.fromisoformat(moment)
+
+    assert booking_changes.planner_may_change(booking, group, now) is allowed
+    if allowed:
+        booking_changes.ensure_planner_may_change(booking, group, now)
+    else:
+        with pytest.raises(DomainError) as caught:
+            booking_changes.ensure_planner_may_change(booking, group, now)
+        assert caught.value.code is ErrorCode.PLANNER_TOO_LATE
+
+
+@pytest.mark.parametrize(
+    ("moment", "allowed"),
+    [
+        ("2026-01-05T06:29:59.999999+00:00", True),
+        ("2026-01-05T06:30:00+00:00", False),
+        ("2026-01-05T06:30:00.000001+00:00", False),
+    ],
+    ids=["just-before", "at-deadline", "just-after"],
+)
+def test_planner_rebook_request_obeys_the_same_lead_boundary(moment: str, allowed: bool) -> None:
+    """The request-to-rebook path must not lose the planner's change deadline."""
+    group = make_group(planner_change_min_lead_minutes=90)
+    booking = make_booking()
+    now = datetime.fromisoformat(moment)
+
+    assert booking_changes.planner_may_request_rebook(booking, group, now) is allowed
+    if allowed:
+        booking_changes.ensure_planner_may_request_rebook(booking, group, now)
+    else:
+        with pytest.raises(DomainError) as caught:
+            booking_changes.ensure_planner_may_request_rebook(booking, group, now)
+        assert caught.value.code is ErrorCode.PLANNER_TOO_LATE
+
+
+@pytest.mark.parametrize("status", [BookingStatus.SUSPENDED, BookingStatus.AWAITING_REBOOK])
+@pytest.mark.parametrize(
+    "action",
+    [booking_changes.ensure_participant_may_move, booking_changes.ensure_participant_may_cancel],
+    ids=["move", "cancel"],
+)
+def test_a_participant_hold_has_no_deadline_even_after_the_original_start(
+    status: BookingStatus, action: PlannerRule
+) -> None:
+    """ADR 0069 point 5: either hold removes the participant's time limit."""
+    booking = make_booking(status=status)
+
+    action(booking, GROUP, datetime.fromisoformat("2026-01-06T08:00:00+00:00"))
+
+
+@pytest.mark.parametrize("microseconds", [0, 1], ids=["at-deadline", "just-after"])
+async def test_unconfirmed_lapse_records_the_deadline_even_when_run_late(
+    uow: InMemoryUnitOfWork, bookings: BookingService, microseconds: int
+) -> None:
+    """ADR 0056: cancellation time stays at confirm_by so the retention clock does not drift."""
+    receipt = await book_pending(bookings, SLOT_0900, "demo")
+    booking = receipt.booking
+    now = datetime.fromisoformat("2026-01-02T08:00:00+00:00") + timedelta(microseconds=microseconds)
+
+    async with uow.locked() as tx:
+        assert await booking_changes.lapse_unconfirmed(tx, booking, now)
+
+    assert uow.state.bookings[booking.id].cancelled_at == datetime.fromisoformat(
+        "2026-01-02T08:00:00+00:00"
+    )

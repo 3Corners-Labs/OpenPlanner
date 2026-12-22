@@ -77,6 +77,8 @@ DECISION_FILES = frozenset(
         "scripts/adr_tables.py",
         "scripts/vendor.py",
         "scripts/vendor_sbom.py",
+        "scripts/check_mutation_score.py",
+        "scripts/mutation_floors.json",
         "scripts/guardrail_audit.py",
         "scripts/guardrail-fetch.sh",
         "scripts/report_issue.py",
@@ -85,9 +87,9 @@ DECISION_FILES = frozenset(
     }
 )
 """Files whose every change is a decision: the agreements, the matrix, the gates, the watch on
-the guardrails with what it imports (ADR 0109), the package file this script is imported
-through, and what decides which code of others comes in, how soon and whether by itself
-(``renovate.json``, ADR 0150)."""
+the guardrails with what it imports (ADR 0109), the minimum of the mutation test (ADR 0152),
+the package file this script is imported through, and what decides which code of others comes in,
+how soon and whether by itself (``renovate.json``, ADR 0150)."""
 
 DECISION_DIRECTORIES = (".github/", ".semgrep/")
 """Directories whose every change is a decision: workflows, templates and the repo's own rules."""

@@ -1,4 +1,4 @@
-.PHONY: setup fast check matrix pins fmt lint shellcheck deadcode coupling type imports test security audit lock licenses migrations semgrep duplication mutation release-plan release-audit e2e proxy-check diagrams site up down
+.PHONY: setup fast check matrix pins fmt lint shellcheck deadcode coupling type imports test security audit lock licenses migrations semgrep duplication mutation mutation-overview release-plan release-audit e2e proxy-check diagrams site up down
 
 UV := uv run
 
@@ -113,12 +113,18 @@ site:
 diagrams:
 	uv run --with python-docx==$(PYTHON_DOCX_VERSION) python -m scripts.diagrams.build
 
-# Mutates app/domain and app/i18n; runs once either has tests, then enforces >= 80%.
+# ADR 0152: mutates the critical modules of scripts/mutation_floors.json; each has to reach the
+# minimum of that file (about ten minutes on eight cores).
 mutation:
-	@if ls tests/domain/test_*.py tests/i18n/test_*.py 2>/dev/null | grep -q .; then \
-		$(UV) mutmut run && $(UV) mutmut export-cicd-stats; \
-	fi
-	$(UV) python scripts/check_mutation_score.py --min 80
+	set -euf; patterns=$$($(UV) python scripts/check_mutation_score.py --patterns); \
+	  test -n "$$patterns"; $(UV) mutmut run $$patterns
+	$(UV) mutmut results --all true | $(UV) python scripts/check_mutation_score.py
+
+# ADR 0152: mutates all of app/domain and app/i18n and lists every module, weakest first; no
+# minimum (an hour and a half on a GitHub runner).
+mutation-overview:
+	$(UV) mutmut run
+	$(UV) mutmut results --all true | $(UV) python scripts/check_mutation_score.py --overview
 
 # What the next release would be, from the commits since the last tag (ADR 0052). Changes
 # nothing; docs/runbook.md, "Releasing a version", says what to do with the answer.

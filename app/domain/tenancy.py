@@ -84,7 +84,9 @@ class TenantState(StrEnum):
     def stricter(self, other: "TenantState") -> "TenantState":
         """Return the more restricted of this state and ``other``."""
         order = list(TenantState)
-        return max(self, other, key=order.index)
+        # The values happen to sort in the order of declaration too, so a mutation that drops the
+        # key changes no answer; the key keeps the declared order the rule when a state is added.
+        return max(self, other, key=order.index)  # pragma: no mutate
 
 
 def hosting_allows_shared(country: str | None) -> bool:
