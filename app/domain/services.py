@@ -957,6 +957,7 @@ class BookingService:
             routing=old.routing,
             flow=old.flow,  # ADR 0121: a move keeps the flow the booking was made under
             placement=placement,
+            calendar=old.successor_calendar(),  # one event in the participant's calendar
         )
 
     async def _direct_open(
@@ -1058,12 +1059,15 @@ class BookingService:
         routing: RoutingChoice | None = None,
         flow: FlowRef | None = None,
         placement: Placement,
+        calendar: tuple[int, int] | None = None,
     ) -> BookingReceipt:
         """Reserve a place at ``start`` and store the booking with its jobs.
 
         ``routing`` is the participant's subject and attribute codes (ADR 0081); a slot whose
         blocks do not offer the subject is unavailable for it (point 4). ``placement`` is the
         service's own staffing or a counted pool (ADR 0122): the one of the booking moved.
+        ``calendar`` is the participant's calendar event and its revision that a moved booking
+        carries on (``Booking.successor_calendar``); a new booking starts its own.
 
         ``pending`` places it awaiting confirmation with its own ``confirm_by`` (a participant's
         new booking, or a moved one that was still pending, ADR 0056); otherwise it is placed
@@ -1092,6 +1096,7 @@ class BookingService:
             confirmed_at=confirmed_at,
             routing=routing,
             flow=flow,
+            calendar=calendar,
         )
 
     async def _store(
@@ -1109,6 +1114,7 @@ class BookingService:
         confirmed_at: datetime | None = None,
         routing: RoutingChoice | None = None,
         flow: FlowRef | None = None,
+        calendar: tuple[int, int] | None = None,
     ) -> BookingReceipt:
         """Store the booking in its reserved ``slot`` with its jobs (see ``_place``)."""
         now = self._clock.now()
@@ -1143,6 +1149,8 @@ class BookingService:
                 confirmed_at=confirmed_at,
                 routing=routing,
                 flow=flow,
+                calendar_origin_id=calendar[0] if calendar else None,
+                calendar_sequence=calendar[1] if calendar else 0,
             )
         )
         jobs = (

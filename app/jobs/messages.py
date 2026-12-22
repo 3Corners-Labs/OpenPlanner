@@ -643,9 +643,14 @@ class MessageComposer:
         manage_url: str | None,
         _: "_Texts",
     ) -> Attachment:
-        """Return the ``.ics`` attachment for ``booking``."""
+        """Return the ``.ics`` attachment for ``booking``.
+
+        Its event is the one of the booking the participant first made, whatever moved since
+        (``Booking.calendar_key``), at the booking's revision; read from the booking alone.
+        """
+        host = urlsplit(self._base_url).hostname or "openplanner"
         calendar = build_ics(
-            uid=f"booking-{booking.id}@{urlsplit(self._base_url).hostname or 'openplanner'}",
+            uid=f"booking-{booking.calendar_key}@{host}",
             start=booking.start,
             end=booking.end,
             summary=_("message.calendar_summary", group_name=group.name),
@@ -653,6 +658,7 @@ class MessageComposer:
             url=manage_url,
             stamp=now,
             cancelled=kind.cancels_event,
+            sequence=booking.calendar_revision(removes=kind.cancels_event),
         )
         return Attachment("afspraak.ics", "text/calendar", calendar)
 
