@@ -2,8 +2,8 @@
 
 A move stores a new booking that carries the participant's calendar event on (migration 0134);
 the same flow runs on the SQL adapter over SQLite, on PostgreSQL when a server is configured
-(ADR 0143), and on the in-memory fake, and the calendar files composed from the stored bookings
-name one event with a rising revision.
+(ADR 0143), and on the in-memory fake. The calendar files themselves are the jobs' test
+(``tests/jobs/test_calendar_identity.py``).
 """
 
 from collections.abc import AsyncIterator
@@ -14,12 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.adapters.db.engine import create_engine
 from app.adapters.db.uow import SqlUnitOfWork
 from app.domain.booking import Booking
-from app.domain.job_plan import JobType
 from app.domain.ports import UnitOfWork
-from app.domain.scheduling import Group, ScheduleRule
+from app.domain.scheduling import ScheduleRule
 from app.domain.services import BookingService
-from app.i18n import Translator, load_catalogues
-from app.jobs.messages import MessageComposer
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import InMemoryUnitOfWork, State
 from tests.support.domain import NOW, SLOT_0900, SLOT_0930, TEST_TOKEN_KEY, book, make_group, window
@@ -49,24 +46,14 @@ async def unit(
     yield SqlUnitOfWork(engine)
 
 
-async def _stored(unit: UnitOfWork, booking: Booking) -> tuple[Booking, Group]:
+async def _stored(unit: UnitOfWork, booking: Booking) -> tuple[int | None, int]:
     async with unit.read() as tx:
         found = await tx.get_booking(booking.id or 0)
-        group = await tx.get_group_by_id(found.group_id) if found else None
     assert found is not None
-    assert group is not None
-    return found, group
+    return found.calendar_origin_id, found.calendar_sequence
 
 
-def _revision(booking: Booking, group: Group, kind: JobType) -> tuple[str, int]:
-    """Return the UID and SEQUENCE of the calendar file of ``kind`` about ``booking``."""
-    composer = MessageComposer(Translator(load_catalogues()), TEST_TOKEN_KEY, "https://a.example")
-    ics = composer.compose(kind, booking, group, NOW).attachments[0].data.decode()
-    fields = dict(line.split(":", 1) for line in ics.split("\r\n") if ":" in line)
-    return fields["UID"], int(fields["SEQUENCE"])
-
-
-async def test_two_moves_and_a_cancel_keep_one_event_with_a_rising_revision(
+async def test_two_moves_carry_the_first_bookings_event_with_a_rising_revision(
     unit: UnitOfWork,
 ) -> None:
     service = BookingService(unit, FixedClock(NOW), TEST_TOKEN_KEY, treatment_buffer=0)
@@ -75,17 +62,8 @@ async def test_two_moves_and_a_cancel_keep_one_event_with_a_rising_revision(
     third = await service.reschedule(second.management_token, SLOT_0900)
     await service.cancel(third.management_token)
 
-    stored = [await _stored(unit, r.booking) for r in (first, second, third)]
-
-    assert [(b.calendar_origin_id, b.calendar_sequence) for b, _ in stored] == [
+    assert [await _stored(unit, r.booking) for r in (first, second, third)] == [
         (None, 0),
         (first.booking.id, 1),
         (first.booking.id, 2),
     ]
-    uid = f"booking-{first.booking.id}@a.example"
-    assert [
-        _revision(*stored[0], JobType.SEND_CONFIRMATION),
-        _revision(*stored[1], JobType.SEND_CHANGE),
-        _revision(*stored[2], JobType.SEND_CHANGE),
-        _revision(*stored[2], JobType.SEND_CANCELLATION),
-    ] == [(uid, 0), (uid, 1), (uid, 2), (uid, 3)]

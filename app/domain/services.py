@@ -950,14 +950,13 @@ class BookingService:
             old.contact,
             old.locale,
             old.consents,
-            _id(old),
+            old,
             sms=sms,
             pending=old.awaits_confirmation,
             confirmed_at=old.confirmed_at,
             routing=old.routing,
             flow=old.flow,  # ADR 0121: a move keeps the flow the booking was made under
             placement=placement,
-            calendar=old.successor_calendar(),  # one event in the participant's calendar
         )
 
     async def _direct_open(
@@ -1051,7 +1050,7 @@ class BookingService:
         contact: Contact,
         locale: str,
         consents: frozenset[ChannelKind],
-        rescheduled_from: int | None,
+        moved_from: Booking | None,
         *,
         sms: bool = False,
         pending: bool = False,
@@ -1059,15 +1058,14 @@ class BookingService:
         routing: RoutingChoice | None = None,
         flow: FlowRef | None = None,
         placement: Placement,
-        calendar: tuple[int, int] | None = None,
     ) -> BookingReceipt:
         """Reserve a place at ``start`` and store the booking with its jobs.
 
         ``routing`` is the participant's subject and attribute codes (ADR 0081); a slot whose
         blocks do not offer the subject is unavailable for it (point 4). ``placement`` is the
         service's own staffing or a counted pool (ADR 0122): the one of the booking moved.
-        ``calendar`` is the participant's calendar event and its revision that a moved booking
-        carries on (``Booking.successor_calendar``); a new booking starts its own.
+        ``moved_from`` is the booking this one replaces on a move: the new one records it and
+        carries on its calendar event one revision higher (``Booking.successor_calendar``).
 
         ``pending`` places it awaiting confirmation with its own ``confirm_by`` (a participant's
         new booking, or a moved one that was still pending, ADR 0056); otherwise it is placed
@@ -1090,13 +1088,12 @@ class BookingService:
             contact,
             locale,
             consents,
-            rescheduled_from,
+            moved_from,
             sms=sms,
             pending=pending,
             confirmed_at=confirmed_at,
             routing=routing,
             flow=flow,
-            calendar=calendar,
         )
 
     async def _store(
@@ -1107,14 +1104,13 @@ class BookingService:
         contact: Contact,
         locale: str,
         consents: frozenset[ChannelKind],
-        rescheduled_from: int | None,
+        moved_from: Booking | None,
         *,
         sms: bool = False,
         pending: bool = False,
         confirmed_at: datetime | None = None,
         routing: RoutingChoice | None = None,
         flow: FlowRef | None = None,
-        calendar: tuple[int, int] | None = None,
     ) -> BookingReceipt:
         """Store the booking in its reserved ``slot`` with its jobs (see ``_place``)."""
         now = self._clock.now()
@@ -1128,6 +1124,7 @@ class BookingService:
             if pending
             else None
         )
+        origin, sequence = moved_from.successor_calendar() if moved_from else (None, 0)
         salt = new_token_salt()
         token = derive_token(self._token_key, salt)
         booking = await tx.add_booking(
@@ -1144,13 +1141,13 @@ class BookingService:
                 created_at=now,
                 token_salt=salt,
                 consents=consents,
-                rescheduled_from_id=rescheduled_from,
+                rescheduled_from_id=_id(moved_from) if moved_from else None,
                 confirm_by=window.confirm_by if window else None,
                 confirmed_at=confirmed_at,
                 routing=routing,
                 flow=flow,
-                calendar_origin_id=calendar[0] if calendar else None,
-                calendar_sequence=calendar[1] if calendar else 0,
+                calendar_origin_id=origin,
+                calendar_sequence=sequence,
             )
         )
         jobs = (
@@ -1159,7 +1156,7 @@ class BookingService:
             else await self._booked_jobs(tx, group, booking, sms=sms)
         )
         await tx.replace_jobs(_id(booking), jobs)
-        await record_placed(tx, booking, group, moved=rescheduled_from is not None)
+        await record_placed(tx, booking, group, moved=moved_from is not None)
         return BookingReceipt(booking, token)
 
     async def _refuse(

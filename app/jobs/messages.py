@@ -388,6 +388,7 @@ class MessageComposer:
         self._translator = translator
         self._token_keys = (token_key, *([previous_token_key] if previous_token_key else []))
         self._base_url = public_base_url.rstrip("/")
+        self._calendar_host = urlsplit(self._base_url).hostname or "openplanner"
         self._environment = create_environment([TEMPLATE_DIR])
 
     @property
@@ -614,7 +615,7 @@ class MessageComposer:
             "code": None,  # the appointment code is the participant's (ADR 0023 step 2)
         }
         calendar = build_ics(
-            uid=f"booking-{booking.id}-team@{urlsplit(self._base_url).hostname or 'openplanner'}",
+            uid=f"booking-{booking.id}-team@{self._calendar_host}",
             start=booking.start,
             end=booking.end,
             summary=_("message.team_invite.summary", **params),
@@ -648,9 +649,8 @@ class MessageComposer:
         Its event is the one of the booking the participant first made, whatever moved since
         (``Booking.calendar_key``), at the booking's revision; read from the booking alone.
         """
-        host = urlsplit(self._base_url).hostname or "openplanner"
         calendar = build_ics(
-            uid=f"booking-{booking.calendar_key}@{host}",
+            uid=f"booking-{booking.calendar_key}@{self._calendar_host}",
             start=booking.start,
             end=booking.end,
             summary=_("message.calendar_summary", group_name=group.name),

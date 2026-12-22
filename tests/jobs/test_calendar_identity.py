@@ -158,6 +158,7 @@ async def test_confirm_move_move_cancel_keeps_one_event_with_a_rising_sequence(
     shown = []
 
     receipt = await book(service)
+    first = receipt.booking.id
     await mailbox.deliver()
     shown.append(mailbox.calendar().shown)
     receipt = await service.reschedule(receipt.management_token, SLOT_0930)
@@ -173,7 +174,8 @@ async def test_confirm_move_move_cancel_keeps_one_event_with_a_rising_sequence(
     parts = mailbox.calendar().received
     assert shown == [1, 1, 1, 0]
     assert [p.method for p in parts] == ["PUBLISH", "PUBLISH", "PUBLISH", "CANCEL"]
-    assert len({p.uid for p in parts}) == 1
+    # The UID the first booking was sent, so a booking from before this change keeps its event.
+    assert {p.uid for p in parts} == {f"booking-{first}@afspraak.example.nl"}
     assert [p.sequence for p in parts] == [0, 1, 2, 3]
 
 
@@ -241,26 +243,6 @@ async def test_a_new_time_after_a_planners_request_shows_the_event_again(
     ]
     assert len({p.uid for p in parts}) == 1
     assert mailbox.calendar().shown == 1
-
-
-async def test_the_uid_is_the_one_the_first_booking_was_sent(
-    uow: InMemoryUnitOfWork,
-) -> None:
-    """A booking stored before this change reads as its own origin: its UID stays as sent."""
-    service, mailbox = _service(uow), Mailbox(uow)
-    receipt = await book(service)
-    first = receipt.booking.id
-    await mailbox.deliver()
-
-    moved = await service.reschedule(receipt.management_token, SLOT_0930)
-    await mailbox.deliver()
-    await service.cancel(moved.management_token)
-    await mailbox.deliver()
-
-    parts = mailbox.calendar().received
-    assert {p.uid for p in parts} == {f"booking-{first}@afspraak.example.nl"}
-    assert [p.sequence for p in parts] == [0, 1, 2]
-    assert mailbox.calendar().shown == 0
 
 
 async def test_the_team_invite_keeps_its_own_event_apart_from_the_participants(
