@@ -376,8 +376,7 @@ class Booking:
         """
         return (
             self.status is BookingStatus.CANCELLED
-            and self.confirmed_at is None
-            and self.confirm_by is not None
+            and self.unverified
             and self.cancelled_at == self.confirm_by
         )
 
