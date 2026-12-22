@@ -215,6 +215,12 @@ msgstr "Bevestigd"
 msgid "steps.completed"
 msgstr "Klaar"
 
+msgid "steps.check_email"
+msgstr "Controleer uw e-mail"
+
+msgid "steps.confirm"
+msgstr "Bevestigen"
+
 msgid "picker.first"
 msgstr "Eerst mogelijk:"
 

@@ -6,7 +6,7 @@
 {% if notice %}<div class="notice notice--success" role="status"><p>{{ notice }}</p></div>{% endif %}
 <p class="eyebrow">{{ group.name }}</p>
 <h1>{{ _("manage.title") }}</h1>
-{% if notice %}{{ steps(3) }}{% endif %}
+{% if progress_step %}{{ steps(3, progress_step) }}{% endif %}
 <dl class="details">
   <dt>{{ _("manage.when") }}</dt><dd>{{ slot_label }}</dd>
   <dt>{{ _("manage.team") }}</dt><dd>{{ group.name }}</dd>

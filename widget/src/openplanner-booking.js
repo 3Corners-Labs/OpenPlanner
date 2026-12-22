@@ -22,7 +22,8 @@ import { renderForm } from './form.js';
 
 const ORIGIN = new URL(import.meta.url).origin;
 const LOCALES = ['nl', 'en'];
-const STEP_KEYS = ['steps.time', 'steps.details', 'steps.done'];
+// The last step after booking asks to check the email: the booking is not confirmed yet (ADR 0056).
+const STEP_KEYS = ['steps.time', 'steps.details', 'steps.check_email'];
 const ERROR_TEXTS = {
   slot_full: 'error.slot_full',
   booking_limit_reached: 'error.booking_limit_reached',

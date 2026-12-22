@@ -215,6 +215,12 @@ msgstr "Confirmed"
 msgid "steps.completed"
 msgstr "Done"
 
+msgid "steps.check_email"
+msgstr "Check your email"
+
+msgid "steps.confirm"
+msgstr "Confirm"
+
 msgid "picker.first"
 msgstr "First available:"
 
