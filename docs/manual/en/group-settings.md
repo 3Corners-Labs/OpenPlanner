@@ -329,7 +329,8 @@ the contact-centre administrator adds in Flow Designer:
    a **Case** on `kind` before the queue, with a branch `probe` that goes straight to **End
    Flow**. OpenPlanner ends the probe itself; without the branch an agent may see it for a moment.
 3. **Screen Pop.** Add a **Screen Pop** activity with the URL `meetingLink`, so the agent opens
-   the video call in one click.
+   the video call in one click. Set its **Screen Pop Display Settings** to **New browser tab**: in the desktop's own tab the
+   link takes the agent out of the agent desktop, and the browser asks *Leave site?*.
 
 Publish the flow, then click **Check integration** again.
 

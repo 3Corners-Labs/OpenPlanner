@@ -339,7 +339,8 @@ drie onderdelen die de beheerder van het contactcenter in Flow Designer toevoegt
    de wachtrij een **Case** op `kind` met een tak `probe` die direct naar **End Flow** gaat.
    OpenPlanner beëindigt de proef zelf; zonder de tak kan een agent hem even zien.
 3. **Screen Pop.** Voeg een **Screen Pop** toe met als URL `meetingLink`, zodat de agent het
-   videogesprek met één klik opent.
+   videogesprek met één klik opent. Zet de **Screen Pop Display Settings** op **New browser tab**: in het eigen tabblad van de
+   desktop haalt de link de agent uit de agent desktop en vraagt de browser *Site verlaten?*.
 
 Publiceer de flow en klik daarna opnieuw op **Koppeling controleren**.
 

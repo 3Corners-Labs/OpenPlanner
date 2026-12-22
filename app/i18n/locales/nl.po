@@ -5359,6 +5359,12 @@ msgstr "De flow toont een Screen Pop aan de agent."
 msgid "admin.check.wxcc.screenpop.missing"
 msgstr "Geen Screen Pop: voeg er een toe met meetingLink, zodat de agent de link direct ziet."
 
+msgid "admin.check.wxcc.screenpop.new_tab"
+msgstr "De Screen Pop opent de link naar het gesprek in een nieuw browsertabblad."
+
+msgid "admin.check.wxcc.screenpop.same_tab"
+msgstr "De Screen Pop opent niet in een nieuw browsertabblad: de link naar het gesprek haalt de agent dan uit de agent desktop (\"Site verlaten?\"). Zet de weergave-instelling op New browser tab."
+
 msgid "admin.check.wxcc.probe.no_dispatcher"
 msgstr "Er is geen proef-work item verstuurd: het contactcenter van de organisatie kan zich nog niet aanmelden (een client secret of refresh token ontbreekt)."
 

@@ -5359,6 +5359,12 @@ msgstr "The flow shows a Screen Pop to the agent."
 msgid "admin.check.wxcc.screenpop.missing"
 msgstr "No Screen Pop: add one with meetingLink so the agent sees the link at once."
 
+msgid "admin.check.wxcc.screenpop.new_tab"
+msgstr "The Screen Pop opens the meeting link in a new browser tab."
+
+msgid "admin.check.wxcc.screenpop.same_tab"
+msgstr "The Screen Pop does not open in a new browser tab: the meeting link then takes the agent out of the agent desktop (\"Leave site?\"). Set its Display Settings to New browser tab."
+
 msgid "admin.check.wxcc.probe.no_dispatcher"
 msgstr "No probe work item was sent: the organisation's contact center cannot sign in yet (a client secret or refresh token is missing)."
 

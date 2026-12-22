@@ -205,13 +205,13 @@ def test_screen_pop_and_non_work_item_queues_are_reported() -> None:
     assert not results["screen pop"].required
 
 
-def test_flow_summary_reads_variables_activities_and_strings_only() -> None:
+def test_flow_summary_reads_variables_screen_pops_and_strings_only() -> None:
     summary = parse_flow(
         {**FLOW_DOC, "variables": [{"name": "openplannerGroup", "value": "secret-ish default"}]}
     )
 
     assert summary.variables == frozenset({"openplannerGroup"})
-    assert summary.activities == frozenset({"NewContact", "queue-contact", "end"})
+    assert summary.screen_pop_targets == frozenset()
     assert "q-1" in summary.strings
 
 
@@ -358,6 +358,75 @@ def test_a_screen_pop_in_an_event_flow_and_a_queue_by_name_are_found() -> None:
 
     assert results["screen pop"].ok
     assert results["flow queues"].ok
+
+
+def _pop(target: str | None) -> dict[str, Any]:
+    properties = {"activityName": "screen-pop", "screenPopUrl": "{{meetingLink}}"}
+    return {"name": "Pop", "properties": properties | ({"target": target} if target else {})}
+
+
+@pytest.mark.parametrize("target", ["existingBrowserTab", "insideDesktop", None])
+def test_a_screen_pop_that_does_not_open_a_new_browser_tab_is_a_warning(
+    target: str | None,
+) -> None:
+    # In the desktop's own tab the meeting link leaves the agent desktop ("Leave site?").
+    doc = {**FLOW_DOC, "eventFlows": {"nodes": [_pop(target)], "edges": []}}
+
+    results = _by_name(check_groups([GROUP], recorded_config(flow=parse_flow(doc))))
+
+    assert results["screen pop"].ok
+    assert not results["screen pop tab"].ok
+    assert not results["screen pop tab"].required
+    assert results["screen pop tab"].code == "screenpop.same_tab"
+
+
+DESIGNER_SCREEN_POP = {
+    "activityId": "5f129c2178f95a6d46348a50",
+    "activityName": "screen-pop",
+    "activityType": "core",
+    "activityVersionNumber": 60,
+    "flowDecryptAccess": False,
+    "name": "ScreenPopMeeting",
+    "queryParameters": {},
+    "screenPopDesktopLabel": "Videogesprek",
+    "screenPopUrl": "{{NewContact.MediaPayload.message.workItemData.meetingLink}}",
+    "target": "newBrowserTab",
+}
+"""A Screen Pop as Flow Designer exports it (shape and values of an export recorded 2026-12-22,
+ids made neutral): the activity under ``process.activities`` and again as a diagram widget."""
+
+
+def test_a_flow_designer_export_with_a_new_tab_screen_pop_passes() -> None:
+    pop = "00000000-0000-4000-8000-00000000a001"
+    doc = {
+        **FLOW_DOC,
+        "process": {"activities": {pop: {"id": pop, "properties": DESIGNER_SCREEN_POP}}},
+        "diagram": {"widgets": {pop: {"id": pop, "properties": DESIGNER_SCREEN_POP}}},
+    }
+
+    results = _by_name(check_groups([GROUP], recorded_config(flow=parse_flow(doc))))
+
+    assert parse_flow(doc).screen_pop_targets == frozenset({"newBrowserTab"})
+    assert results["screen pop"].ok
+    assert results["screen pop tab"].ok
+
+
+def test_only_the_screen_pop_activity_counts_as_a_screen_pop() -> None:
+    other = {"name": "Consent", "properties": {"activityName": "screen-recording-consent"}}
+    doc = {**FLOW_DOC, "eventFlows": {"nodes": [_pop("newBrowserTab"), other], "edges": []}}
+
+    results = _by_name(check_groups([GROUP], recorded_config(flow=parse_flow(doc))))
+
+    assert results["screen pop tab"].ok
+
+
+def test_a_screen_pop_in_a_new_browser_tab_passes() -> None:
+    doc = {**FLOW_DOC, "eventFlows": {"nodes": [_pop("newBrowserTab")], "edges": []}}
+
+    results = _by_name(check_groups([GROUP], recorded_config(flow=parse_flow(doc))))
+
+    assert results["screen pop tab"].ok
+    assert results["screen pop tab"].code == "screenpop.new_tab"
 
 
 @pytest.mark.parametrize(
