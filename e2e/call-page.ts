@@ -263,6 +263,8 @@ export async function roomOf(page: Page) {
     return {
       window: document.documentElement.clientWidth,
       rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
+      // The organisation's page width as its theme sets it on the root, `60rem` or `1200px`.
+      token: getComputedStyle(document.documentElement).getPropertyValue('--booking-max-width').trim(),
       main: Math.round((document.querySelector('main') as HTMLElement).getBoundingClientRect().width),
       spacing: Math.round(parseFloat(getComputedStyle(document.querySelector('main') as HTMLElement).paddingLeft)),
       header: edges('.site-header', true),
@@ -281,14 +283,14 @@ export const ROOM_SIZES = [
 ];
 
 /**
- * The call room's width in the call (ADR 0123 point 20): below 80 rem the organisation's page width (60 rem by
- * default), from 80 rem the larger of that and 120 rem, never wider than the window; header, call and footer
+ * The call room's width in the call (ADR 0123 point 20): below 80 rem the organisation's page width (its
+ * `--booking-max-width`, 60 rem by default), from 80 rem the larger of that and 120 rem, never wider than the window; header, call and footer
  * in line. `before` is the room's width on the page before the call, which keeps the organisation's width.
  */
 export async function expectTheCallRoom(page: Page, before: number): Promise<void> {
   const room = await roomOf(page);
   const said = JSON.stringify(room);
-  const organisation = 60 * room.rem;
+  const organisation = parseFloat(room.token) * (room.token.endsWith('rem') ? room.rem : 1);
   expect(before, `the page before the call is not the organisation's width: ${said}`).toBe(Math.min(organisation, room.window));
   const wide = room.window >= 80 * room.rem ? Math.max(organisation, 120 * room.rem) : organisation;
   expect(room.main, `the call room is not as wide as it should be: ${said}`).toBe(Math.min(wide, room.window));

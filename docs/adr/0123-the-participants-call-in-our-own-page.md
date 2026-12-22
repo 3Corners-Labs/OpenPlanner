@@ -425,7 +425,7 @@ What constrains the answer:
     shows, header, call and footer are as wide as the larger of that token and 120 rem, and never
     wider than the window. The picture keeps its cap of 16 by 9 of its column and the chat its 22
     rem column, so on a large screen the picture grows with the window. An organisation that set a
-    larger width keeps it. The device check, the lobby and every other participant page keep the
+    larger width keeps it (the portal's bound of ADR 0041 is 1440 px, 90 rem, today). The device check, the lobby and every other participant page keep the
     organisation's width, and ADR 0041 is unchanged: the token still sets the width of everything
     else. The 80 rem and 120 rem are fixed layout values of this one page, not settings.
 
