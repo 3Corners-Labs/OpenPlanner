@@ -1,9 +1,8 @@
 """How many SELECTs the admin overview's agenda figures cost on the SQL adapter.
 
-The day totals (``AgendaService.counts_today``) and the shortfall summaries
-(``AgendaService.summaries``) read every group in scope; their number of queries must not grow
-with the number of groups. A listener counts only the statements that are SELECTs: it keeps no
-statement text and no parameters.
+The day totals (``AgendaService.counts_today``) read every group in scope; their number of
+queries must not grow with the number of groups. A listener counts only the statements that are
+SELECTs: it keeps no statement text and no parameters.
 """
 
 from collections.abc import Iterator

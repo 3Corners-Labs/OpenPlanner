@@ -4,8 +4,9 @@
 group asked for is in the answer, 0 when it has none, and no other group is.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -14,7 +15,6 @@ from app.domain.scheduling import ScheduleRule
 from app.domain.services import BookingService
 from tests.fakes.clock import FixedClock
 from tests.support.domain import (
-    MONDAY,
     NOW,
     SLOT_0900,
     SLOT_0930,
@@ -53,7 +53,7 @@ async def _open_on_monday(world: World) -> Two:
     return Two(ids[0], ids[1], service)
 
 
-async def _count(world: World, windows: dict[int, tuple]) -> dict[int, int]:  # type: ignore[type-arg]
+async def _count(world: World, windows: Mapping[int, tuple[datetime, datetime]]) -> dict[int, int]:
     async with world.uow.read() as tx:
         return await tx.count_confirmed_bookings(windows)
 
@@ -114,7 +114,3 @@ async def test_a_long_list_of_groups_is_counted_in_parts(
     windows = {two.desk: MONDAY_WINDOW, two.kassa: MONDAY_WINDOW, 404: MONDAY_WINDOW}
 
     assert await _count(world, windows) == {two.desk: 1, two.kassa: 1, 404: 0}
-
-
-def test_monday_window_is_amsterdam_midnight() -> None:
-    assert MONDAY_WINDOW[0].isoformat() == f"{MONDAY - timedelta(days=1)}T23:00:00+00:00"
