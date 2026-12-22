@@ -1,4 +1,0 @@
-[[note]]
-kind = "new"
-nl = "De worker controleert de SPF-, DKIM- en DMARC-records van elk afzenderdomein dat in gebruik is nu zelf opnieuw, standaard elke 24 uur (instelling Herhaalcontrole afzenderdomeinen). Wordt een record slechter, dan staat er een systeemgebeurtenis in het logboek; een eerste controle meldt niets."
-en = "The worker now re-checks the SPF, DKIM and DMARC records of every sender domain in use by itself, every 24 hours by default (setting Re-check of sender domains). When a record gets worse, a system event is logged; a first check reports nothing."

@@ -1,4 +1,0 @@
-[[note]]
-kind = "security"
-nl = "De meegeleverde proxy gebruikt een nieuwere versie van een logbibliotheek, waarin de lengtegrens voor logwaarden niet meer te omzeilen is."
-en = "The bundled proxy uses a newer version of a logging library, in which the length limit on log values can no longer be bypassed."

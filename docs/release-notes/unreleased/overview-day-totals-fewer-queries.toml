@@ -1,4 +1,0 @@
-[[note]]
-kind = "improved"
-nl = "Het Overzicht telt de afspraken van vandaag voor alle teams in één keer in de database, in plaats van per team. Met veel teams laadt de pagina daardoor sneller; de getallen blijven gelijk."
-en = "The Overview counts today's appointments for all teams at once in the database instead of team by team. With many teams the page loads faster; the figures stay the same."

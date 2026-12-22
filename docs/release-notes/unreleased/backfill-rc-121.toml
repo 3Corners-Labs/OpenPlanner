@@ -1,7 +1,0 @@
-[[note]]
-kind = "new"
-nl = "Een organisatiebeheerder kan het tabblad Koppelingen van de eigen organisatie nu lezen: per dienst de staat van de Webex-verbinding, het contact center, e-mail, sms en meldingen. Wijzigen en testen blijft voor de superuser; geheimen, adressen en andere organisaties zijn niet te zien."
-en = "An organisation admin can now read the Integrations tab of their own organisation: per service the state of the Webex connection, the contact center, email, SMS and alerts. Changing and testing stays with the superuser; secrets, addresses and other organisations are not shown."
-pr = 1097
-since = "0.7.0-rc.121"
-date = 2026-12-20

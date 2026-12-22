@@ -1,4 +1,0 @@
-[[note]]
-kind = "improved"
-nl = "De onderwerpen van de geavanceerde instellingen staan nu in de volgorde waarin u een installatie in gebruik neemt, van inloggen en mail tot bewaartermijnen en sessies. Bovenaan noemt het blok 'Nog niet ingesteld' wat bij de reservemailserver of de Webex Service App nog ontbreekt."
-en = "The topics of Advanced settings now follow the order in which you take an installation into use, from login and mail to retention and sessions. At the top, the block 'Not set yet' names what the fallback mail server or the Webex Service App still lacks."

@@ -1,4 +1,0 @@
-[[note]]
-kind = "improved"
-nl = "Op een groot scherm is het videogesprek in de eigen pagina breder dan de paginabreedte van de organisatie (tot 1920 pixels bij de standaard lettergrootte), zodat het beeld meegroeit met het scherm. De apparaatcheck, de wachtruimte en de andere pagina's houden de breedte van de organisatie."
-en = "On a large screen the video call in our own page is wider than the organisation's page width (up to 1920 pixels at the default font size), so the picture grows with the screen. The device check, the lobby and the other pages keep the organisation's width."
