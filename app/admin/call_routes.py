@@ -65,7 +65,6 @@ from app.i18n.dates import format_clock, format_day
 from app.web.call_labels import (
     CALL_STATE_LABELS,
     EVENT_LABELS,
-    JOB_LABELS,
     JOB_STATUS_LABELS,
     JOURNEY_SOURCE_LABELS,
     KIND_LABELS,
@@ -73,6 +72,7 @@ from app.web.call_labels import (
     failure_hint,
 )
 from app.web.gap_labels import gap_view
+from app.web.job_labels import JOB_TYPE_LABELS
 from app.web.protection import RejectedRequest, from_this_page
 from app.web.routing_labels import routing_summary
 
@@ -251,7 +251,7 @@ def _job_views(
         )
         rows.append(
             JobView(
-                _(JOB_LABELS[job.type]),
+                _(JOB_TYPE_LABELS[job.type]),
                 admin_moment(request, locale, job.run_at),
                 _(key),
                 tone,
@@ -369,7 +369,9 @@ def _journey_rows(
         elif isinstance(entry, JobSummary):
             status = _(JOB_STATUS_LABELS[entry.status][0])
             detail = " ".join(filter(None, [status, entry.last_error]))
-            row = JourneyRow(time, source, _(JOB_LABELS[entry.type]), detail, "", "", step.problem)
+            row = JourneyRow(
+                time, source, _(JOB_TYPE_LABELS[entry.type]), detail, "", "", step.problem
+            )
         elif isinstance(entry, AuditEvent):
             fields = request_fields(entry.detail)
             detail = " ".join(filter(None, [_request_status(fields), entry.reason]))
