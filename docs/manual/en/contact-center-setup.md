@@ -71,8 +71,15 @@ the asset exactly these fields under **Data schema**:
 | `firstName` | First name | Yes | No |
 | `startTime` | Start time | Yes | No |
 | `groupName` | Team | Yes | No |
-| `meetingLink` | Video call | Yes | No |
+| `meetingLink` | Video call | **No** | No |
 | `kind` | Kind | Yes | No |
+
+`meetingLink` is **not viewable**. The agent desktop draws a viewable `meetingLink` as a link of
+its own that opens in the desktop's tab, which takes the agent out of the desktop (the browser
+asks *Leave site?*). The agent opens the meeting through the flow's **Screen Pop** instead, in a
+new browser tab (step 5). The value stays in the work item: the Screen Pop reads it there.
+**Risk:** without a Screen Pop the agent then has no link to the meeting at all. Check on a test
+tenant that the Screen Pop shows the link before you hide the field in production.
 
 Only `bookingReference` is required: a cancellation sends nothing else. Any other required
 field makes WxCC refuse OpenPlanner's work items.

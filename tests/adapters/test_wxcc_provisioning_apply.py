@@ -158,6 +158,8 @@ async def test_apply_makes_the_whole_chain_with_its_references() -> None:
     form = only(made, "asset", businessAddress="afspraken@voorbeeld.nl")
     assert form["channelId"] == video["id"]
     assert [field["displayName"] for field in form["dataSchema"]] == list(DISPLAY_NAMES.values())
+    hidden = [field["fieldKey"] for field in form["dataSchema"] if not field["isViewable"]]
+    assert hidden == ["meetingLink"]  # opened through the Screen Pop, never the desktop's link
     conversation = only(made, "asset", businessAddress="chat@voorbeeld.nl")
     assert conversation["channelId"] == chat["id"]
     assert conversation["webhookConfig"] == {

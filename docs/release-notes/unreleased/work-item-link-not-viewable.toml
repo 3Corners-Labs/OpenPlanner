@@ -1,0 +1,4 @@
+[[note]]
+kind = "fixed"
+nl = "Het work item toont de link naar het videogesprek niet meer als eigen link in de agent desktop, want die haalde de medewerker uit de desktop. De medewerker opent het gesprek via de Screen Pop in een nieuw tabblad. Pas een bestaande asset aan in Control Hub; de koppelingscontrole waarschuwt tot dan. Test eerst of de Screen Pop de link toont."
+en = "The work item no longer shows the video call link as the agent desktop's own link, which took the staff member out of the desktop. The staff member opens the call through the Screen Pop in a new tab. Change an existing asset in Control Hub; the integration check warns until then. Test first that the Screen Pop shows the link."

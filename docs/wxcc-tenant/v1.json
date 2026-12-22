@@ -2,7 +2,7 @@
   "$defs": {
     "Asset": {
       "additionalProperties": false,
-      "description": "A channel asset with its business address.\n\n``data_schema`` ``openplanner`` is the schema of the runbook, for a work item asset: the keys\nof ``app.adapters.wxcc.WORK_ITEM_FIELDS``, all viewable, only ``bookingReference`` required.\n``message_webhook`` ``openplanner`` is for a messaging asset: its webhook address and secret\nare the ones the portal shows under *Chat messages* (runbook), so the staff member's messages\nreach the participant. The secret itself is never part of a description.",
+      "description": "A channel asset with its business address.\n\n``data_schema`` ``openplanner`` is the schema of the runbook, for a work item asset: the keys\nof ``app.adapters.wxcc.WORK_ITEM_FIELDS``, all viewable but ``meetingLink`` (the agent opens\nit through the Screen Pop), only ``bookingReference`` required.\n``message_webhook`` ``openplanner`` is for a messaging asset: its webhook address and secret\nare the ones the portal shows under *Chat messages* (runbook), so the staff member's messages\nreach the participant. The secret itself is never part of a description.",
       "properties": {
         "business_address": {
           "maxLength": 80,

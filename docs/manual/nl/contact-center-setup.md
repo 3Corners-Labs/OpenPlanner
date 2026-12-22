@@ -72,8 +72,16 @@ asset onder **Data schema** precies deze velden:
 | `firstName` | Voornaam | Yes | No |
 | `startTime` | Starttijd | Yes | No |
 | `groupName` | Team | Yes | No |
-| `meetingLink` | Videogesprek | Yes | No |
+| `meetingLink` | Videogesprek | **No** | No |
 | `kind` | Soort | Yes | No |
+
+`meetingLink` is **niet zichtbaar** (Viewable: No). De agent desktop toont een zichtbaar
+`meetingLink` als een eigen link die in het tabblad van de desktop opent, en die haalt de agent
+uit de desktop (de browser vraagt *Site verlaten?*). De agent opent het gesprek daarom via de
+**Screen Pop** van de flow, in een nieuw browsertabblad (stap 5). De waarde blijft in het work
+item: de Screen Pop leest hem daar. **Risico:** zonder Screen Pop heeft de agent dan helemaal
+geen link naar het gesprek. Controleer op een testtenant dat de Screen Pop de link toont,
+voordat je het veld in productie verbergt.
 
 Alleen `bookingReference` is verplicht: een annulering stuurt verder niets mee. Elk ander
 verplicht veld laat WxCC de work items van OpenPlanner weigeren.

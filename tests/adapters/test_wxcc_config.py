@@ -66,6 +66,29 @@ def test_a_matching_setup_passes_and_names_the_queue() -> None:
     assert passed(results)  # flow and naming findings only warn for a single group
 
 
+def test_a_viewable_meeting_link_is_a_warning() -> None:
+    # The desktop draws the field as a link of its own that leaves the desktop ("Leave site?").
+    schema = {**OPENPLANNER_SCHEMA, "meetingLink": (False, True)}
+
+    results = _by_name(check_groups([GROUP], recorded_config(schema=schema)))
+
+    line = results["asset schema"]
+    assert not line.ok
+    assert not line.required
+    assert line.code == "schema.link_viewable"
+
+
+def test_another_hidden_field_is_still_a_warning() -> None:
+    schema = {**OPENPLANNER_SCHEMA, "firstName": (False, False)}
+
+    line = _by_name(check_groups([GROUP], recorded_config(schema=schema)))["asset schema"]
+
+    assert not line.ok
+    assert line.code == "schema.hidden"
+    assert "firstName" in line.hint
+    assert "meetingLink" not in line.hint
+
+
 def test_a_flow_without_the_routing_variable_fails_once_groups_share_the_asset() -> None:
     other = GroupRouting("paspoort", GROUP.channel, GROUP.business_address, "paspoort")
 

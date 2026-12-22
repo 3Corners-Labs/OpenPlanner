@@ -183,6 +183,11 @@ WORK_ITEM_FIELDS = (
 REQUIRED_FIELDS = frozenset({"bookingReference"})
 """Keys that may be required in the asset schema: a cancellation message carries only these
 and ``kind``."""
+HIDDEN_FIELDS = frozenset({"meetingLink"})
+"""Keys the asset schema does not show the agent. The agent desktop draws a viewable
+``meetingLink`` as a link of its own that opens in the desktop's tab, so it leaves the desktop
+("Leave site?"); the flow's Screen Pop of the same value opens it in a new browser tab instead.
+The key stays in ``workItemData``: the Screen Pop reads it there."""
 
 
 class WxccMapping(NamedTuple):

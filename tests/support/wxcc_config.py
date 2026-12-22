@@ -22,10 +22,11 @@ OPENPLANNER_SCHEMA = {
     "firstName": (False, True),
     "startTime": (False, True),
     "groupName": (False, True),
-    "meetingLink": (False, True),
+    "meetingLink": (False, False),
     "kind": (False, True),
 }
-"""The asset's schema: each key OpenPlanner sends, as (required, viewable)."""
+"""The asset's schema: each key OpenPlanner sends, as (required, viewable). ``meetingLink`` is not
+viewable: the agent opens the meeting through the Screen Pop."""
 FLOW_DOC: dict[str, Any] = {
     "name": "videoafspraak_prototype",
     "variables": [],

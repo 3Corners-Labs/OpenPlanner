@@ -298,8 +298,15 @@ the pencil to change it and **Add a field** for a field that is missing.
 | `firstName` | Voornaam | Yes | No |
 | `startTime` | Starttijd | Yes | No |
 | `groupName` | Team | Yes | No |
-| `meetingLink` | Videogesprek | Yes | No |
+| `meetingLink` | Videogesprek | **No** | No |
 | `kind` | Soort | Yes | No |
+
+`meetingLink` is **not viewable**. The agent desktop draws a viewable `meetingLink` as a link of
+its own that opens in the desktop's tab, which takes the agent out of the desktop (the browser
+asks *Leave site?*). The agent opens the meeting through the flow's **Screen Pop** instead, in a
+new browser tab. The value stays in the work item: the Screen Pop reads it there.
+**Risk:** without a Screen Pop the agent then has no link to the meeting at all. Check on a test
+tenant that the Screen Pop shows the link before you hide the field in production.
 
 Type the field keys exactly, including capitals. Control Hub wants at least one required
 field: that is `bookingReference`, and only that one, because a cancellation sends

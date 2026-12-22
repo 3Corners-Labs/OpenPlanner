@@ -13,13 +13,12 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from app.adapters.wxcc import REQUIRED_FIELDS, WORK_ITEM_FIELDS
 from app.adapters.wxcc_provisioning import (
     DIGITAL_ORG_TYPE,
-    DISPLAY_NAMES,
     FLOW_LABEL,
     MAX_MESSAGE_CHARACTERS,
     MEDIA,
+    data_schema,
 )
 from scripts.wxcc_tenant import (
     Asset,
@@ -51,8 +50,8 @@ CHANNEL_TYPES = {
 SKILL_TYPES = {"boolean": "BOOLEAN", "proficiency": "PROFICIENCY", "text": "TEXT", "enum": "ENUM"}
 """The API's word for each skill type of the syntax. Upper case: the reference lists ``Boolean``,
 the lab tenant refused it on 2026-12-18 and named its own words, which start with ``BO``."""
-# DISPLAY_NAMES and MEDIA (the work item schema's names, the counts of a multimedia profile) are
-# the portal's, in ``app.adapters.wxcc_provisioning`` (ADR 0132 step 2): one home for both.
+# ``data_schema`` and MEDIA (the work item schema, the counts of a multimedia profile) are the
+# portal's, in ``app.adapters.wxcc_provisioning`` (ADR 0132 step 2): one home for both.
 VOICE_ONLY_QUEUE_FIELDS = frozenset({"telephony"})
 """The channel types whose queue takes ``checkAgentAvailability`` and ``maxActiveContacts``. The
 reference requires both for every queue; the lab tenant refused them as unsupported on a work
@@ -217,15 +216,7 @@ def _asset(item: Asset, context: Context) -> dict[str, Any]:
         "businessAddress": item.business_address,
     }
     if item.data_schema:
-        body["dataSchema"] = [
-            {
-                "fieldKey": key,
-                "displayName": DISPLAY_NAMES[key],
-                "isViewable": True,
-                "isRequired": key in REQUIRED_FIELDS,
-            }
-            for key in WORK_ITEM_FIELDS
-        ]
+        body["dataSchema"] = data_schema()
     if item.message_webhook:
         missing = [n for n in (WEBHOOK_URL_ENV, WEBHOOK_SECRET_ENV) if not context.env.get(n)]
         if missing:

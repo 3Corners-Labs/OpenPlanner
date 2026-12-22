@@ -1668,9 +1668,15 @@ the host team needs to know about them:
    | `firstName` | Voornaam | no | yes |
    | `startTime` | Starttijd | no | yes |
    | `groupName` | Team | no | yes |
-   | `meetingLink` | Videogesprek | no | yes |
+   | `meetingLink` | Videogesprek | no | **no** |
    | `kind` | Soort | no | yes |
 
+   `meetingLink` is not viewable: the agent desktop draws a viewable one as a link of its own
+   that leaves the desktop (*Leave site?*), so the agent opens the meeting through the Screen Pop
+   in a new browser tab (step 3). The value stays in the work item for the Screen Pop. **Risk:**
+   without a Screen Pop the agent has no link to the meeting; check the Screen Pop on a test
+   tenant before hiding the field in production. *Apply* creates new assets this way; an
+   existing asset keeps its schema until it is changed in Control Hub, and the check warns.
    `kind` holds `scheduled`, `direct`, `cancelled` or `probe`. A display name takes letters,
    digits, a space between words, `_` and `-`; the platform refuses anything else.
 
@@ -1785,7 +1791,7 @@ group: WxCC business address ─► destination.address ─► Work Item asset �
 group: WxCC work item-kanaal ─► channelProperties.channel ─► custom channel (the asset's)
 group: Routeringswaarde ─────► workItemData.openplannerGroup ─► Case ─► Queue Contact ─► queue
                                (empty: the group's web address, e.g. balie)
-booking: meeting webLink ────► workItemData.meetingLink ─► viewable field + Screen Pop
+booking: meeting webLink ────► workItemData.meetingLink ─► Screen Pop (field not viewable)
 ```
 
 | OpenPlanner group field | Sent as | WxCC item (Control Hub / Flow Designer) | Must match |
@@ -1993,7 +1999,7 @@ is 1 while a `FAIL` remains.
 | WxCC region | the configuration lives in another region | set `WXCC_API_BASE_URL` to the host it names |
 | channel | no Work Item channel with the group's channel name | fix the group field or create the channel |
 | asset | no asset with the group's business address, or on another channel | fix the group field or the asset |
-| asset schema | an OpenPlanner key is missing, or the asset requires a key other than `bookingReference` | make the schema the table in section 3 (`WARN`: a key is not viewable) |
+| asset schema | an OpenPlanner key is missing, or the asset requires a key other than `bookingReference` | make the schema the table in section 3 (`WARN`: a key other than `meetingLink` is not viewable, or `meetingLink` is viewable) |
 | entry point | no active Work Item entry point with a flow for the asset | link entry point and flow |
 | flow | the flow cannot be exported | check the flow is published |
 | flow routing | the flow has no `openplannerGroup` variable while several groups share the asset (`WARN` for one group) | add the variable and a Case on it |

@@ -5308,6 +5308,9 @@ msgstr "Webex Contact Center weigert het work item omdat het dataschema van de a
 msgid "admin.check.wxcc.schema.hidden"
 msgstr "Deze velden zijn niet zichtbaar voor agents: {fields}."
 
+msgid "admin.check.wxcc.schema.link_viewable"
+msgstr "{fields} is zichtbaar voor agents. De agent desktop toont dan een eigen link naar het gesprek die de agent uit de desktop haalt (\"Site verlaten?\"). Maak het veld niet zichtbaar in het dataschema van de asset; de agent opent het gesprek dan via de Screen Pop in een nieuw browsertabblad. Zonder Screen Pop heeft de agent dan helemaal geen link."
+
 msgid "admin.check.wxcc.entry.ok"
 msgstr "Entry point {entry} is actief en heeft een flow."
 

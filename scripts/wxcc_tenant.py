@@ -207,7 +207,8 @@ class Asset(_Model):
     """A channel asset with its business address.
 
     ``data_schema`` ``openplanner`` is the schema of the runbook, for a work item asset: the keys
-    of ``app.adapters.wxcc.WORK_ITEM_FIELDS``, all viewable, only ``bookingReference`` required.
+    of ``app.adapters.wxcc.WORK_ITEM_FIELDS``, all viewable but ``meetingLink`` (the agent opens
+    it through the Screen Pop), only ``bookingReference`` required.
     ``message_webhook`` ``openplanner`` is for a messaging asset: its webhook address and secret
     are the ones the portal shows under *Chat messages* (runbook), so the staff member's messages
     reach the participant. The secret itself is never part of a description.

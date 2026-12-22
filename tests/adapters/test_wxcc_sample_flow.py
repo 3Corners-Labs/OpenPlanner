@@ -21,7 +21,7 @@ from app.domain.contact_center import TaskKind
 ADDRESS = "videoafspraak@example.video"
 CHANNEL = "videoafspraak-prototype"
 SCHEMA = {
-    key: (key == "bookingReference", True)
+    key: (key == "bookingReference", key != "meetingLink")
     for key in ("bookingReference", "firstName", "startTime", "groupName", "meetingLink", "kind")
 }
 ROUTES = [Route("balie", "ORG_videoafspraak_balie_01"), Route("helpdesk", "helpdesk")]

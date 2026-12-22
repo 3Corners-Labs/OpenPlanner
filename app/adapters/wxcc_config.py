@@ -26,7 +26,13 @@ import httpx
 
 from app.adapters.diagnostics import CheckResult
 from app.adapters.webex_auth import unreachable
-from app.adapters.wxcc import PROBE_KIND, REQUIRED_FIELDS, ROUTING_KEY, WORK_ITEM_FIELDS
+from app.adapters.wxcc import (
+    HIDDEN_FIELDS,
+    PROBE_KIND,
+    REQUIRED_FIELDS,
+    ROUTING_KEY,
+    WORK_ITEM_FIELDS,
+)
 from app.domain.ports import IntegrationError
 
 PROJECT_ID = "5e5c9ad6d61f870d6d778c1b"
@@ -395,10 +401,19 @@ def queues_reached(
 
 
 def _schema_result(asset: Asset, result: Result) -> CheckResult:
-    """Compare the asset's schema with the keys OpenPlanner sends."""
+    """Compare the asset's schema with the keys OpenPlanner sends and what the agent sees.
+
+    Every key is viewable except ``HIDDEN_FIELDS``: a viewable ``meetingLink`` is the desktop's
+    own link, which leaves the agent desktop; the Screen Pop opens it in a new tab instead.
+    """
     missing = [key for key in WORK_ITEM_FIELDS if key not in asset.fields]
     required = sorted(k for k, (req, _) in asset.fields.items() if req and k not in REQUIRED_FIELDS)
-    hidden = [k for k in WORK_ITEM_FIELDS if k in asset.fields and not asset.fields[k][1]]
+    hidden = [
+        k
+        for k in WORK_ITEM_FIELDS
+        if k in asset.fields and k not in HIDDEN_FIELDS and not asset.fields[k][1]
+    ]
+    shown = [k for k in sorted(HIDDEN_FIELDS) if k in asset.fields and asset.fields[k][1]]
     problems = []
     if missing:
         problems.append(f"missing {', '.join(missing)}")
@@ -421,6 +436,16 @@ def _schema_result(asset: Asset, result: Result) -> CheckResult:
             required=False,
             code="schema.hidden",
             fields=", ".join(hidden),
+        )
+    if shown:
+        return result(
+            "asset schema",
+            False,
+            f"viewable: {', '.join(shown)}; the agent desktop's own link leaves the desktop, so "
+            "make it not viewable and open the meeting through the Screen Pop",
+            required=False,
+            code="schema.link_viewable",
+            fields=", ".join(shown),
         )
     return result("asset schema", True, code="schema.ok")
 

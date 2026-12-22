@@ -54,7 +54,14 @@ from urllib.parse import quote
 import httpx
 
 from app.adapters.webex_auth import AuthorizedClient
-from app.adapters.wxcc import CHANNEL, FLOW, REQUIRED_FIELDS, WORK_ITEM_FIELDS, wxcc_mapping
+from app.adapters.wxcc import (
+    CHANNEL,
+    FLOW,
+    HIDDEN_FIELDS,
+    REQUIRED_FIELDS,
+    WORK_ITEM_FIELDS,
+    wxcc_mapping,
+)
 from app.adapters.wxcc_config import (
     WORK_ITEM,
     Get,
@@ -672,6 +679,24 @@ def _channel(item: Wanted) -> dict[str, Any]:
     return body
 
 
+def data_schema() -> list[dict[str, Any]]:
+    """Return a work item asset's schema (ADR 0018), as the configuration API takes it.
+
+    The keys OpenPlanner sends with the runbook's display names; only ``REQUIRED_FIELDS`` are
+    required and ``HIDDEN_FIELDS`` are not shown the agent.
+    The one place that builds it, for the portal's provisioning and the tenant script.
+    """
+    return [
+        {
+            "fieldKey": key,
+            "displayName": DISPLAY_NAMES[key],
+            "isViewable": key not in HIDDEN_FIELDS,
+            "isRequired": key in REQUIRED_FIELDS,
+        }
+        for key in WORK_ITEM_FIELDS
+    ]
+
+
 def _asset(item: Wanted, channel: str, webhook: tuple[str, str] | None) -> dict[str, Any]:
     """Return an asset's body: the work item schema of ADR 0018, or a conversation's webhook."""
     kind = _task_kind(item)
@@ -682,15 +707,7 @@ def _asset(item: Wanted, channel: str, webhook: tuple[str, str] | None) -> dict[
         "businessAddress": item.spec_value(ADDRESS),
     }
     if kind is TaskKind.FORM:
-        body["dataSchema"] = [
-            {
-                "fieldKey": key,
-                "displayName": DISPLAY_NAMES[key],
-                "isViewable": True,
-                "isRequired": key in REQUIRED_FIELDS,
-            }
-            for key in WORK_ITEM_FIELDS
-        ]
+        body["dataSchema"] = data_schema()
         return body
     if webhook is None:
         raise IntegrationError("message_address_missing", retryable=False)

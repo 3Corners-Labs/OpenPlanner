@@ -138,7 +138,9 @@ def test_the_assets_carry_openplanners_schema_and_webhook(run: Run, tenant: Fake
         "kind",
     ]
     assert [f["fieldKey"] for f in form["dataSchema"] if f["isRequired"]] == ["bookingReference"]
-    assert all(f["isViewable"] for f in form["dataSchema"])
+    # The desktop draws a viewable meetingLink as a link of its own, which leaves the desktop;
+    # the agent opens the meeting through the Screen Pop in a new browser tab instead.
+    assert [f["fieldKey"] for f in form["dataSchema"] if not f["isViewable"]] == ["meetingLink"]
     assert "webhookConfig" not in form
     chat = tenant.named("asset", "LAB_openplanner_chat")
     assert chat["webhookConfig"] == {
