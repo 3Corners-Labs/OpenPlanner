@@ -209,6 +209,7 @@ async def test_the_organisation_states_show_the_source() -> None:
         "booking_confirm_reminders",
         "embedded_call_chat_max_chars",
         "test_call_echo_seconds",
+        "join_closes_after_minutes",
         "video_unavailable_policy",
         "embedded_call_display_name",
         "embedded_call_staff_name",

@@ -3124,6 +3124,18 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=10,
     ),
     S(
+        "join_closes_after_minutes",
+        K.INT,
+        5,
+        _D,
+        T.DISPLAY,
+        "Minutes after an appointment's end that the participant's join page, call page and "
+        "guest token still open the call; after that the links say the appointment is over. A "
+        "direct call keeps its own window of 30 minutes, because its end is nominal.",
+        minimum=0,
+        maximum=30,
+    ),
+    S(
         "video_unavailable_policy",
         K.ENUM,
         "refuse",

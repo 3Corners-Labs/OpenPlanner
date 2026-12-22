@@ -537,6 +537,9 @@ class Settings(BaseSettings):
     # ADR 0136: how long the echo test of the test call records the microphone, in seconds
     # (class D, organisation).
     test_call_echo_seconds: int = Field(default=5, ge=3, le=10)
+    # Minutes after an appointment's end that its join page, call page and guest token still
+    # open the call (class D, organisation; never past ``JOIN_CLOSES_AFTER``).
+    join_closes_after_minutes: int = Field(default=5, ge=0, le=30)
     # ADR 0046, staff directory. An admin's "last seen" is written at most once per this many
     # seconds (class C, platform; ADR 0042 registry).
     staff_last_seen_interval_seconds: int = Field(default=300, ge=60, le=3600)

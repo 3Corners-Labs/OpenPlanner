@@ -202,3 +202,70 @@ async def test_the_click_says_which_page_the_participant_was_sent_to(
     # the click was a redirect to the web app, and the event says so.
     sent = JoinClient.BROWSER if client is JoinClient.EMBEDDED else client
     assert await _details(settings.database_url, booking_id, EventKind.JOIN_CLICKED) == [sent.value]
+
+
+async def _end(database_url: str, booking_id: int) -> datetime:
+    engine = create_engine(database_url)
+    async with SqlUnitOfWork(engine).read() as tx:
+        booking = await tx.get_booking(booking_id)
+    await engine.dispose()
+    assert booking is not None
+    return booking.end
+
+
+async def test_the_page_polls_until_the_meeting_is_ready(
+    booked: tuple[str, int, Settings],
+) -> None:
+    """The participant no longer presses Refresh: the fragment brings the button (ADR 0072)."""
+    token, booking_id, settings = booked
+    await _wire(settings.database_url)  # no meeting yet
+
+    async with app_client(settings, FixedClock(START - timedelta(minutes=5))) as client:
+        base = await open_link(client, token)
+        page = (await client.get(f"{base}/join")).text
+        poll = page.split('data-poll="', 1)[1].split('"', 1)[0].replace("&amp;", "&")
+        unchanged = await client.get(poll)
+        await _wire(settings.database_url, booking_id)
+        changed = await client.get(poll)
+
+    assert poll.startswith(f"{base}/join/status?seen=")
+    assert "live-region.js" in page
+    assert "wordt klaargezet" in page
+    assert unchanged.status_code == 204
+    assert changed.status_code == 200
+    assert f'href="{base}/join/go"' in changed.text
+    assert "data-poll=" not in changed.text  # the state is final: the poller stops
+    assert "Het videogesprek staat klaar" in changed.text
+    assert await _events(settings.database_url, booking_id) == [EventKind.JOIN_PAGE_OPENED]
+
+
+async def test_an_open_page_does_not_poll(booked: tuple[str, int, Settings]) -> None:
+    token, booking_id, settings = booked
+    await _wire(settings.database_url, booking_id)
+
+    async with app_client(settings, FixedClock(START - timedelta(minutes=5))) as client:
+        base = await open_link(client, token)
+        page = (await client.get(f"{base}/join")).text
+
+    assert "data-poll=" not in page
+    assert "live-region.js" not in page
+
+
+@pytest.mark.parametrize(
+    ("minutes", "after", "open_"), [(5, 5, True), (5, 6, False), (0, 1, False)]
+)
+async def test_the_links_close_the_set_minutes_after_the_end(
+    booked: tuple[str, int, Settings], minutes: int, after: int, open_: bool
+) -> None:
+    token, booking_id, settings = booked
+    await _wire(settings.database_url, booking_id)
+    end = await _end(settings.database_url, booking_id)
+    current = settings.model_copy(update={"join_closes_after_minutes": minutes})
+
+    async with app_client(current, FixedClock(end + timedelta(minutes=after))) as client:
+        base = await open_link(client, token)
+        page = (await client.get(f"{base}/join")).text
+        go = await client.get(f"{base}/join/go")
+
+    assert ("Dit gesprek is voorbij" in page) is not open_
+    assert (go.headers["location"] == BROWSER_LINK) is open_

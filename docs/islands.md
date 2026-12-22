@@ -87,7 +87,7 @@ subresource integrity (entry below).
 - **Keyboard:** none of its own; focus is kept as above.
 - **Live regions:** the region's own `[data-live-announce]`, or the element named in `data-announce`.
 - **Without the script:** the page shows the state it loaded with and offers a *Refresh* link.
-- **Used by:** the participant's waiting page, the own queue, a claimed booking, the agenda day view,
+- **Used by:** the participant's waiting page and join page (while the call is not open yet), the own queue, a claimed booking, the agenda day view,
   the overview alerts, the wallboard (ADR 0117 step 13), the open update request's steps on the updates
   page (ADR 0048, ADR 0072 step 2: every 5 s, fixed, `PROGRESS_POLL_SECONDS`).
 - **Rules of ADR 0118 point 4 (step 3):** every region counts failed requests (three in a row, or its

@@ -116,6 +116,7 @@ OPEN_ROUTES = frozenset(
         "/b/m/{public_ref}",
         "/b/m/{public_ref}/confirm",
         "/b/m/{public_ref}/join",
+        "/b/m/{public_ref}/join/status",
         "/b/m/{public_ref}/join/go",
         "/b/m/{public_ref}/call",
         # ADR 0123 step 4a: the guest token of a participant's call. A confirmed appointment

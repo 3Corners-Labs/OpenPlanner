@@ -92,8 +92,10 @@ from app.domain.call_token_service import (
     CallTokenService,
     TokenRefusal,
 )
+from app.domain.calls import JoinState, join_state
 from app.domain.guest_access import GUEST_TERM_KEY, DisplayNameMode
 from app.domain.participant_links import PublicRef
+from app.domain.ports import Clock
 from app.domain.privacy_statement import privacy_link
 from app.domain.scheduling import Group
 from app.domain.service_flows import FlowRevision
@@ -104,7 +106,7 @@ from app.web.contact_labels import contact_service, contact_view
 from app.web.error_pages import refuse_rate_limited
 from app.web.instruction_view import instruction_view
 from app.web.locale import RequestLocale, resolve_locale
-from app.web.organisation_settings import follow
+from app.web.organisation_settings import closes_after, follow
 from app.web.protection import (
     call_staff_address_limit,
     limiter,
@@ -118,6 +120,9 @@ from app.web.static_assets import ASSETS
 router = APIRouter(include_in_schema=False)
 
 SameOrigin = Annotated[None, Depends(require_same_origin)]
+
+OVER = frozenset({JoinState.CLOSED, JoinState.INACTIVE})
+"""States in which the call page is no longer served: the appointment ended or is not active."""
 
 NO_STORE = {"cache-control": "no-store"}
 """A token, or the answer that there is none, is never kept by a browser or a proxy."""
@@ -207,12 +212,14 @@ async def _page_context(
 
 @router.get("/b/m/{public_ref}/call", response_class=HTMLResponse)
 @limiter.limit(read_limit)
-async def call_page(request: Request, public_ref: str) -> HTMLResponse:
+async def call_page(request: Request, public_ref: str) -> Response:
     """Show the call page of the participant's booking.
 
     Raises:
         HTTPException: ``404`` while ``embedded_call_enabled`` is off, before anything about
             the booking is looked at, and for a booking of a service that did not choose it.
+            A booking whose links have closed (``join_state``: ended, cancelled) is sent to its
+            join or waiting page (``303``), which says so.
     """
     require_switch(request)
     bookings: BookingService = request.app.state.booking_service
@@ -222,6 +229,12 @@ async def call_page(request: Request, public_ref: str) -> HTMLResponse:
     current = follow(request, details.group.organisation_id)
     booking, group = details.booking, details.group
     direct = booking.kind is BookingKind.DIRECT  # its status and its way to stop are on /wait
+    back_href = f"/b/m/{public_ref}/{'wait' if direct else 'join'}"
+    clock: Clock = request.app.state.clock
+    # A direct call keeps its own window (``join_state``); an appointment follows the setting.
+    if join_state(booking, clock.now(), closes_after=closes_after(current)) in OVER:
+        # Over or cancelled: the page that says so, never the call's start state again.
+        return RedirectResponse(back_href, status_code=303)
     context = await _page_context(
         request,
         locale,
@@ -234,7 +247,7 @@ async def call_page(request: Request, public_ref: str) -> HTMLResponse:
         staff_url=f"/b/m/{public_ref}/call/staff",
         chat_url=_chat_url(request, details, public_ref),
         other_way_href=f"/b/m/{public_ref}/join/go",
-        back_href=f"/b/m/{public_ref}/{'wait' if direct else 'join'}",
+        back_href=back_href,
         back_text="callpage.back.wait" if direct else "join.back",
     )
     return await participant_call_page(request, locale, "call.html", group, context)
@@ -265,6 +278,7 @@ async def call_token(request: Request, public_ref: str, _: SameOrigin) -> Respon
         DisplayNameMode(current.embedded_call_display_name),
         _guest_term(request, details.group),
         lambda: within_call_token_limit(public_ref),
+        closes_after=closes_after(current),
     )
     return await _token_response(request, outcome)
 

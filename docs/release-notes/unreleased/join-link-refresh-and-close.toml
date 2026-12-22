@@ -1,0 +1,9 @@
+[[note]]
+kind = "improved"
+nl = "De pagina waarmee een deelnemer aan het videogesprek deelneemt, ververst zichzelf zolang het gesprek nog wordt klaargezet of nog niet open is: de knop verschijnt vanzelf, zonder op Status verversen te drukken."
+en = "The page a participant joins the video call from refreshes itself while the call is being prepared or not open yet: the button appears by itself, without pressing Refresh status."
+
+[[note]]
+kind = "upgrade"
+nl = "De link naar het gesprek van een afspraak werkt nu tot vijf minuten na het einde van het tijdslot, in plaats van dertig. Een organisatie die meer uitloop wil, stelt dat in bij Instellingen (0 tot 30 minuten). Een direct gesprek houdt dertig minuten."
+en = "The link to the call of an appointment now works until five minutes after the end of the time slot, instead of thirty. An organisation that wants more overrun sets it under Settings (0 to 30 minutes). A direct call keeps thirty minutes."

@@ -1807,6 +1807,9 @@ msgstr "Geef uw browser toestemming voor camera en microfoon als daarom wordt ge
 msgid "join.tips.lobby"
 msgstr "U wacht eerst in een wachtruimte. Uw {agent} laat u binnen."
 
+msgid "join.ready"
+msgstr "Het videogesprek staat klaar. U kunt nu deelnemen."
+
 msgid "join.too_early"
 msgstr "U kunt deelnemen vanaf {time}."
 
@@ -15311,6 +15314,9 @@ msgstr "Er staat geen microfoon aan."
 
 msgid "settings.field.test_call_echo_seconds.label"
 msgstr "Duur van de opname van de echotest in het proefgesprek (seconden)"
+
+msgid "settings.field.join_closes_after_minutes.label"
+msgstr "Minuten na het einde van een afspraak dat de link naar het gesprek nog werkt"
 
 msgid "callpage.check.body"
 msgstr "Ziet u uzelf en beweegt de balk als u praat? Dan kunt u deelnemen."

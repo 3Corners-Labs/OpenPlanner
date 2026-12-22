@@ -380,11 +380,13 @@ async def booked_page(
     """Ask the participant to confirm by the link in their email (ADR 0056).
 
     The page knows no booking: ``start`` only repeats the chosen time, and is left out when
-    it does not parse.
+    it does not parse or when that time is already over (an old address says nothing of it).
     """
     group = await _service(request).get_group(slug)
     parsed = parse_start(start)
     length = timedelta(minutes=group.slot_minutes)
+    if parsed is not None and parsed + length < _clock(request).now():
+        parsed = None
     context: dict[str, object] = {
         "group": group,
         "slot_label": slot_label(parsed, parsed + length, group, locale) if parsed else None,

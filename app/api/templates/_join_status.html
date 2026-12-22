@@ -1,0 +1,21 @@
+{#- The status of the participant's join page (ADR 0017): rendered inside join.html and on its own
+    for static/live-region.js, which swaps it in while ``poll`` is set (too early, or the meeting
+    is still being prepared), so the button appears without a reload. The sentence carries
+    data-live-status so a change is announced once, in the page's status region. -#}
+<div data-live-fragment data-join-state="{{ state }}"{% if poll %} data-poll="{{ poll }}" data-poll-seconds="{{ poll_seconds }}"{% endif %}>
+{% if state == "open" %}
+<div class="notice"><p data-live-status>{{ status_text }}</p></div>
+{# For a service that uses the call page the button leads to it (ADR 0123); never past it. #}
+<p><a class="button button--large" href="/b/m/{{ ref }}/{{ 'call' if client == 'embedded' else 'join/go' }}">{{ _("join.button") }}</a></p>
+<h2>{{ _("join.tips.title") }}</h2>
+<ul>
+  <li>{{ _("join.tips.embedded" if client == "embedded" else "join.tips.choice" if client == "choice" else "join.tips.browser") }}</li>
+  <li>{{ _("join.tips.devices") }}</li>
+  <li>{{ _("join.tips.lobby") }}</li>
+</ul>
+{% else %}
+<div class="notice"><p data-live-status>{{ status_text }}</p></div>
+{% endif %}
+{% if trial_offered and state in ("open", "too_early", "no_meeting") %}<p><a href="/b/m/{{ ref }}/test">{{ _("trial.from_join") }}</a></p>{% endif %}
+{% if refresh %}<p><a class="button button--secondary" href="/b/m/{{ ref }}/join">{{ _("join.refresh") }}</a></p>{% endif %}
+</div>
