@@ -607,6 +607,23 @@ def test_a_request_to_confirm_links_the_confirm_page_and_names_nobody(
     assert "uiterlijk vrijdag 2 januari 2026, 09:00" in message.text
 
 
+def test_cancelling_an_unconfirmed_booking_names_nobody_and_has_no_calendar_file(
+    composer: MessageComposer,
+) -> None:
+    cancelled = PENDING_IN_FULL.cancel(NOW)
+
+    message = composer.compose(JobType.SEND_CANCELLATION, cancelled, GROUP, NOW)
+
+    # ADR 0056 §7: the address never confirmed the booking, so the mail sends none of the
+    # typed details back to it, nor a calendar change for an event it never received.
+    assert "geannuleerd" in message.subject
+    assert "Goedendag," in message.text
+    for part in (message.text, message.html or ""):
+        for marker in ("Ada", "Lovelace", "612345678", "antwoord-marker", "join-marker"):
+            assert marker not in part
+    assert message.attachments == ()
+
+
 def test_the_request_to_confirm_in_english(composer: MessageComposer) -> None:
     message = composer.compose(
         JobType.SEND_CONFIRM_REQUEST, replace(PENDING, locale="en"), GROUP, NOW

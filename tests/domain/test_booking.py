@@ -210,6 +210,20 @@ def test_a_pending_booking_can_be_cancelled_by_the_participant() -> None:
     assert cancelled.lapsed_unconfirmed is False
 
 
+def test_a_cancelled_pending_booking_was_never_verified() -> None:
+    pending = replace(make_booking(BookingStatus.PENDING_CONFIRMATION), confirm_by=NOW)
+
+    # ADR 0056 §7: its address never confirmed, so its cancellation names nobody either.
+    assert pending.cancel(NOW).unverified is True
+
+
+def test_a_confirmed_or_ordinary_booking_is_verified() -> None:
+    pending = replace(make_booking(BookingStatus.PENDING_CONFIRMATION), confirm_by=NOW)
+
+    assert pending.confirm(NOW).cancel(NOW).unverified is False
+    assert make_booking().cancel(NOW).unverified is False
+
+
 def test_a_new_booking_names_its_own_calendar_event_at_revision_zero() -> None:
     booking = make_booking()
 

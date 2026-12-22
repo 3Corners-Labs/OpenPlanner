@@ -382,6 +382,15 @@ class Booking:
         )
 
     @property
+    def unverified(self) -> bool:
+        """Whether the booking had to be confirmed by email link and never was (ADR 0056).
+
+        Its address was never verified: a message about it, its cancellation too, names
+        nobody and carries no calendar file (§7).
+        """
+        return self.confirm_by is not None and self.confirmed_at is None
+
+    @property
     def on_hold(self) -> bool:
         """Whether the booking does not go ahead at its time until the participant or staff act.
 
