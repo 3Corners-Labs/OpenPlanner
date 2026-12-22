@@ -213,7 +213,8 @@ export const releaseDisplay = (page: Page): Promise<void> =>
 
 /**
  * The boxes of the call at scroll 0, rounded: the picture and its 8 rem minimum, its 16 by 9 cap (of the
- * media column's width), the captions, the bar, the tiles inside the stage and, on a booking with the chat,
+ * media column's width), the room left free at the foot of that column (`mediaFree`: what the picture could
+ * still grow into, below the last shown part with its margin), the captions, the bar, the tiles inside the stage and, on a booking with the chat,
  * the side bar and Send. An element the page does not show has a zero box.
  */
 export async function layoutOf(page: Page) {
@@ -226,12 +227,17 @@ export async function layoutOf(page: Page) {
     const captions = box('[data-call-captions]');
     const bar = box('[data-call-controls]');
     const chat = element('[data-call-chat]');
+    const media = element('.call-media');
+    const parts = media ? [...media.children].filter((c) => c.getClientRects().length > 0) : [];
+    const lowest = Math.max(...parts.map((c) => c.getBoundingClientRect().bottom + Number.parseFloat(getComputedStyle(c).marginBottom)));
+    const mediaInside = media ? media.getBoundingClientRect().bottom - Number.parseFloat(getComputedStyle(media).paddingBottom) : 0;
     return {
       scrollY: window.scrollY,
       stage: rect(stage),
       stageFoot: Math.round(stage.bottom),
       stageMinimum: Math.round(Number.parseFloat(getComputedStyle(element('[data-call-stage]') as HTMLElement).minHeight)),
       cap: Math.round((box('.call-media').width * 9) / 16),
+      mediaFree: parts.length ? Math.round(mediaInside - lowest) : 0,
       captionsTop: Math.round(captions.top),
       captionsFoot: Math.round(captions.bottom),
       barTop: Math.round(bar.top),

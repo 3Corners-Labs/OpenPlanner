@@ -919,10 +919,12 @@ for (const size of [
       expect(m.self.h, JSON.stringify(m)).toBeLessThanOrEqual(m.stage.h);
       expect(m.self.y, JSON.stringify(m)).toBeGreaterThanOrEqual(m.stage.y);
       if (size.width === 1920 && state_ === 'captions only') {
-        // The cap holds: never higher than 16 by 9 of the column's width, within a pixel; in the room of 120 rem
-        // (ADR 0123 point 20) the height of the window is what stops it here.
+        // The cap holds: never higher than 16 by 9 of the column's width, within a pixel. Below the cap the
+        // picture takes all the height its column has: in the room of 120 rem (ADR 0123 point 20) the height of
+        // the window is what stops it here, and nothing is left free under the captions.
         expect(m.stage.h, JSON.stringify(m)).toBeLessThanOrEqual(m.cap + 1);
-        expect(m.stage.h, JSON.stringify(m)).toBeGreaterThan(m.stageMinimum * 2);
+        expect(m.stage.h >= m.cap - 1 || m.mediaFree <= 1, `picture neither at its cap nor filling its column: ${JSON.stringify(m)}`).toBe(true);
+        expect(m.stage.h, `picture is a strip: ${JSON.stringify(m)}`).toBeGreaterThan(m.stageMinimum * 2);
       }
     });
   }
