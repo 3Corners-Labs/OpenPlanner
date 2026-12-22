@@ -19,7 +19,6 @@
   --booking-color-on-accent: #ffffff;
   --booking-color-accent-hover: color-mix(in srgb, var(--booking-color-accent) 82%, #000000);
   --booking-color-accent-subtle: color-mix(in srgb, var(--booking-color-accent) 8%, #ffffff);
-  --booking-color-heading: var(--booking-color-text);
   --booking-color-link: var(--booking-color-accent);
   --booking-color-link-hover: color-mix(in srgb, var(--booking-color-link) 82%, #000000);
   --booking-header-line-width: 4px;
@@ -121,10 +120,13 @@ h3,
   font-weight: var(--booking-font-weight-heading);
 }
 
+/* An organisation's heading colour (ADR 0153). Unset, a heading keeps the colour of its
+   surroundings: the token has no value in :root on purpose, because a value there would be
+   fixed before a page (the admin portal, a dark panel) sets its own text colour. */
 h1,
 h2,
 h3 {
-  color: var(--booking-color-heading);
+  color: var(--booking-color-heading, inherit);
 }
 
 h1 {

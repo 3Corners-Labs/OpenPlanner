@@ -24,7 +24,6 @@ from app.domain.branding import (
     Branding,
     FontFile,
     FontRole,
-    HeaderStyle,
     Logo,
 )
 from app.domain.configuration_changes import (
@@ -73,7 +72,7 @@ from app.domain.scheduling import RESERVED_SLUGS, check_name_and_slug, is_slug
 from app.domain.settings_registry import BY_KEY, SettingClass, SettingSpec
 from app.domain.settings_service import editable
 from app.domain.text_overrides import clean_override
-from app.domain.theme import Theme
+from app.domain.theme import HeaderStyle, Theme
 
 _BRANDING_FIELDS = ("display_name", "accent_color", "theme_tokens", "header_style")
 _LOCALE_LENGTH = 8

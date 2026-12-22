@@ -189,7 +189,7 @@ from app.domain.booking import (
     SlotUsage,
     TrialCall,
 )
-from app.domain.branding import Branding, FontFile, FontRef, FontRole, HeaderStyle, Logo, LogoRef
+from app.domain.branding import Branding, FontFile, FontRef, FontRole, Logo, LogoRef
 from app.domain.call_page import OtherWayOffer
 from app.domain.calls import (
     BookingEvent,
@@ -248,7 +248,7 @@ from app.domain.scheduling import (
 )
 from app.domain.staff import StaffStatus
 from app.domain.tasks import ActiveJob, ActiveJobs, JobState
-from app.domain.theme import Theme
+from app.domain.theme import HeaderStyle, Theme
 from app.domain.usage import UsageFact
 from app.domain.usage_log import fact_fields
 from app.domain.worker_check import WorkerHeartbeat

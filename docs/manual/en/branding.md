@@ -83,7 +83,9 @@ Three colours have no value of their own until you choose one:
   colour mixed lightly with white.
 
 While such a colour follows, changing its source changes it too. To let it follow again, set
-it to the same colour as its source and save.
+it to the same colour as its source and save. To keep the old colour while you change the
+source, save the source first and set the old colour in a second save: in one save the
+colour follows.
 
 ## Shape and text
 

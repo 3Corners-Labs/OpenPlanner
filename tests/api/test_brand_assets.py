@@ -8,10 +8,10 @@ import pytest
 from app.adapters.db.engine import create_engine
 from app.adapters.db.uow import SqlUnitOfWork
 from app.config import Settings
-from app.domain.branding import Branding, FontFile, FontRef, FontRole, HeaderStyle, Logo
+from app.domain.branding import Branding, FontFile, FontRef, FontRole, Logo
 from app.domain.instruction import InstructionFile, InstructionKind
 from app.domain.scheduling import Organisation
-from app.domain.theme import Theme
+from app.domain.theme import HeaderStyle, Theme
 from app.web.branding import theme_css
 from tests.fakes.clock import FixedClock
 from tests.fakes.woff2 import make_woff2

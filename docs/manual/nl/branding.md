@@ -84,7 +84,9 @@ Drie kleuren hebben geen eigen waarde tot u er een kiest:
   accentkleur, licht gemengd met wit.
 
 Zolang zo'n kleur volgt, verandert ze mee met haar bron. Om haar weer te laten volgen, zet u
-haar op dezelfde kleur als de bron en slaat u op.
+haar op dezelfde kleur als de bron en slaat u op. Wilt u de oude kleur houden terwijl u de
+bron wijzigt, sla dan eerst de bron op en kies de oude kleur in een tweede keer opslaan: in
+één keer opslaan volgt de kleur mee.
 
 ## Vorm en tekst
 

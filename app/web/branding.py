@@ -39,22 +39,23 @@ class BrandView:
         theme_href: The theme stylesheet, versioned.
         logo_href: The logo, versioned, if any.
         header_style: ``standard``, ``accent`` or ``logo``: what the header shows.
-        header_classes: The ``site-header--...`` classes of the style and of the layout
-            choices of ADR 0153: logo centred, logo at the top edge, own header colours.
+        header_modifiers: The header's style and its layout choices of ADR 0153 (``logo-centre``,
+            ``logo-top``, ``custom`` for own header colours), each the modifier of a class
+            a template writes with its own block name (``site-header--...``).
     """
 
     name: str
     theme_href: str
     logo_href: str | None
     header_style: str = "standard"
-    header_classes: str = "site-header--standard"
+    header_modifiers: tuple[str, ...] = ("standard",)
 
 
-def _header_classes(branding: Branding) -> str:
-    """Return the classes that give the header its style and layout; words we chose only."""
+def _header_modifiers(branding: Branding) -> tuple[str, ...]:
+    """Return the header's style and layout as class modifiers; words we chose only."""
     theme = branding.theme
-    return " ".join(
-        f"site-header--{modifier}"
+    return tuple(
+        modifier
         for modifier, wanted in (
             (branding.effective_header.value, True),
             ("logo-centre", theme.resolved("logo-position") == "centre"),
@@ -74,7 +75,7 @@ def brand_view(organisation: Organisation) -> BrandView:
         theme_href=f"/o/{organisation.slug}/theme.css?v={branding.theme_digest}",
         logo_href=f"/o/{organisation.slug}/logo?v={logo.digest}" if logo else None,
         header_style=branding.effective_header.value,
-        header_classes=_header_classes(branding),
+        header_modifiers=_header_modifiers(branding),
     )
 
 

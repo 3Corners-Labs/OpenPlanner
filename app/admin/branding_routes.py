@@ -16,7 +16,7 @@ and a confirmation. ``BrandingService`` authorises again, validates and audits.
     POST /admin/organisations/{org}/branding/font/{role}/remove  branding.manage   remove a font
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
@@ -48,7 +48,6 @@ from app.domain.branding import (
     Branding,
     FontFile,
     FontRole,
-    HeaderStyle,
     Logo,
 )
 from app.domain.errors import DomainError
@@ -57,14 +56,13 @@ from app.domain.theme import (
     MAX_THEME_FILE_BYTES,
     PREFIX,
     REM_PX,
-    SPECS,
     TOKENS,
+    HeaderStyle,
     Theme,
     ThemeFileError,
     TokenKind,
     TokenSpec,
     normalise,
-    normalise_colour,
     theme_file_text,
 )
 from app.web.branding import HEADER_COLOURS, brand_view, branding_service
@@ -272,9 +270,7 @@ def _token_field(
 ) -> Field:
     """Return the input of one token, pre-filled with the value pages use now."""
     _ = locale.gettext
-    current = branding.theme.effective(
-        spec.name, branding.accent_color, branding.header_style.value
-    )
+    current = branding.theme.effective(spec.name, branding.accent_color, branding.effective_header)
     label_key, key = TOKEN_TEXTS[spec.field]
     label = _(label_key)
     error = form.error_for(spec.field)
@@ -399,75 +395,47 @@ async def branding_form(request: Request, locale: Locale, org: str, context: Man
     return await _form_page(request, locale, context, org, FormData({}, locale.gettext))
 
 
-def _form_value(
-    spec: TokenSpec, form: FormData, current: Theme, derived: frozenset[str] = frozenset()
-) -> str | None:
-    """Return the checked override of ``spec`` from the form; ``None`` for the default.
+def _posted(spec: TokenSpec, form: FormData, stored: Theme) -> str | None:
+    """Return the checked value the form gives for ``spec``; ``None`` clears the token.
 
-    A token missing from the form keeps its current override. A length in the same number
-    of pixels keeps the unit it was stored with (a theme file may use ``rem``). ``derived``
-    holds what a derived token (ADR 0153) is without an override, before and after this
-    save: a browser posts every input, so such a value means "not set", and the token keeps
-    following its source.
+    A length in the same number of pixels keeps the unit it was stored with (a theme file may
+    use ``rem``). Whether the value is an override is ``Theme.revised``'s decision.
 
     Raises:
         DomainError: ``invalid_configuration`` with the token's field.
     """
-    stored = current.get(spec.name)
-    if spec.field not in form.values:
-        return stored
     raw = form.text(spec.field)
     if not raw or (spec.kind is TokenKind.SHADOW and raw == "default"):
         return None
     value = normalise(spec.name, f"{raw}px" if spec.kind is TokenKind.LENGTH else raw)
-    if spec.kind is TokenKind.LENGTH and stored is not None and _px(stored) == _px(value):
-        return stored
-    if value in derived and (stored is None or value != stored):
-        return None
-    plain = spec.kind is not TokenKind.SHADOW and not derived
-    if plain and value == normalise(spec.name, spec.default):
-        return None
+    kept = stored.get(spec.name)
+    if spec.kind is TokenKind.LENGTH and kept is not None and _px(kept) == _px(value):
+        return kept
     return value
 
 
-def _posted_accent(form: FormData, current: Branding) -> str:
-    """Return the accent the form asks for, or the current one while it is not a colour."""
-    try:
-        return normalise_colour(form.text("accent_color"), "accent_color")
-    except DomainError:
-        return current.accent_color
-
-
-def _theme_from_form(form: FormData, current: Branding, header: HeaderStyle) -> Theme:
+def _theme_from_form(form: FormData, current: Branding, next_: Branding) -> Theme:
     """Return the theme the form describes; invalid inputs are added to ``form.errors``.
 
-    Font stacks are not on the form and are kept as they are. Tokens with a plain default
-    are read first, because the derived ones (ADR 0153) follow them.
+    A token missing from the form, and the font stacks that are never on it, keep what is
+    stored. ``next_`` carries the accent and the header style the form asks for: the derived
+    tokens (ADR 0153) follow them.
     """
-    stored = current.theme
-    values = {n: v for n, v in stored.values if SPECS[n].kind is TokenKind.FONT_STACK}
-    accent = _posted_accent(form, current)
-
-    def follows(spec: TokenSpec) -> bool:
-        return stored.derived(spec.name, accent) is not None
-
-    for spec in sorted(FORM_TOKENS, key=follows):
-        derived = frozenset(
-            value
-            for value in (
-                stored.derived(spec.name, current.accent_color, current.header_style.value),
-                Theme.of(values).derived(spec.name, accent, header.value),
-            )
-            if value is not None
-        )
+    posted: dict[str, str | None] = {}
+    for spec in FORM_TOKENS:
+        if spec.field not in form.values:
+            continue
         try:
-            value = _form_value(spec, form, stored, derived)
+            posted[spec.name] = _posted(spec, form, current.theme)
         except DomainError as error:
             form.refusal(error)
-            continue
-        if value is not None:
-            values[spec.name] = value
-    return Theme.of(values)
+    return current.theme.revised(
+        posted,
+        next_.accent_color,
+        next_.effective_header,
+        current.accent_color,
+        current.effective_header,
+    )
 
 
 @router.post("/organisations/{org}/branding", response_class=HTMLResponse)
@@ -481,17 +449,20 @@ async def save_branding(
     header = current.header_style
     if "header_style" in form.values:
         header = HeaderStyle(form.choice("header_style", set(HeaderStyle)) or header)
-    theme = _theme_from_form(form, current, header)
+    asked = replace(current, header_style=header)
+    try:
+        asked = replace(
+            asked,
+            display_name=form.optional_text("display_name"),
+            accent_color=form.text("accent_color"),
+        )
+    except DomainError as error:
+        form.refusal(error)
+    theme = _theme_from_form(form, current, asked)
     if form.errors:
         return await _form_page(request, locale, context, org, form, 422)
     try:
-        branding = Branding(
-            form.optional_text("display_name"),
-            form.text("accent_color"),
-            theme=theme,
-            header_style=header,
-        )
-        changed = await service.update(context.principal, org, branding)
+        changed = await service.update(context.principal, org, replace(asked, theme=theme))
     except DomainError as error:
         raise_refusal(error)
         form.refusal(error)
@@ -505,7 +476,7 @@ async def download_theme(request: Request, org: str, context: Manage) -> Respons
     organisation = await branding_service(request).public(org)
     branding = organisation.branding
     return Response(
-        theme_file_text(branding.accent_color, branding.theme),
+        theme_file_text(branding.accent_color, branding.theme, branding.effective_header),
         media_type="text/css; charset=utf-8",
         headers={
             "content-disposition": f'attachment; filename="theme-{organisation.slug}.css"',

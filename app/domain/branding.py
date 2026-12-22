@@ -19,7 +19,7 @@ from enum import StrEnum
 
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.images import content_digest, recognise
-from app.domain.theme import Theme, contrast, normalise_colour
+from app.domain.theme import HeaderStyle, Theme, contrast, normalise_colour
 
 DEFAULT_ACCENT = "#01689B"
 """NL Design System link blue; 5.9:1 against white."""
@@ -51,17 +51,6 @@ def _invalid(field: str) -> DomainError:
 def contrast_with_white(colour: str) -> float:
     """Return the WCAG contrast ratio of ``#RRGGBB`` against white (1 to 21)."""
     return contrast(colour, "#FFFFFF")
-
-
-class HeaderStyle(StrEnum):
-    """How the page header shows the organisation (ADR 0041 §6)."""
-
-    STANDARD = "standard"
-    """Logo and name on the background colour, with an accent line."""
-    ACCENT = "accent"
-    """Logo and name on a header filled with the accent colour."""
-    LOGO = "logo"
-    """The logo only; its alternative text carries the name. Needs a logo."""
 
 
 class FontRole(StrEnum):
@@ -131,9 +120,7 @@ class Branding:
 
     def contrast_failure(self) -> str | None:
         """Return the field of the first colour that breaks a contrast rule, or ``None``."""
-        return self.theme.contrast_failure(
-            self.accent_color, DEFAULT_ACCENT, self.header_style.value
-        )
+        return self.theme.contrast_failure(self.accent_color, DEFAULT_ACCENT, self.effective_header)
 
     def font(self, role: FontRole) -> FontRef | None:
         """Return the stored font of ``role``, if any."""

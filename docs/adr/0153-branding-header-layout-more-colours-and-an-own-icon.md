@@ -64,13 +64,19 @@ what holds when pages gain icons.
      computes).
    A derived token keeps following its source while it is not set. The form shows the value
    pages use; a posted value equal to what the token would be anyway, before or after the
-   save, means "not set". The footer gets no colour: it is the product's line (ADR 0060 §6),
+   save, means "not set" (`Theme.revised`, in the domain). So a derived colour cannot be
+   pinned to its source's old value in the save that changes the source; that takes a second
+   save. A heading's token has no value in `:root`: unset, a heading keeps the colour of its
+   surroundings, so the admin portal and a dark panel are not recoloured. The footer gets no
+   colour: it is the product's line (ADR 0060 §6),
    narrower than the page, and a background there would be a box.
 3. **Contrast rules for the new tokens**, checked on save like ADR 0041 §3: heading and link
    against page, surface and background at 4.5:1; header text against header background at
-   4.5:1; text and the accent against a `color-accent-subtle` *that was set* at 4.5:1. The
-   mix `site.css` computes was never a rule and is not made one, so an accent that passed
-   before keeps passing. The header has no focus rule: focus inside it is the fixed yellow
+   4.5:1; text, muted text, the accent and the link against a `color-accent-subtle` *that
+   was set* at 4.5:1 (the hover colour is the accent mixed with black, so it passes where the
+   accent does). The mix `site.css` computes was never a rule and is not made one, so an
+   accent that passed before keeps passing. The header's colours are judged for the header
+   pages show: "logo only" without a logo is the standard header. The header has no focus rule: focus inside it is the fixed yellow
    halo with dark text (ADR 0041 §2), whatever the header's colours. A link is never
    recognisable by its colour alone: the underline of `site.css` is not a token.
 4. **`line-height` may be 1.3 to 2.0** (was 1.4). WCAG 1.4.12 asks that a page survives a
@@ -129,6 +135,8 @@ screens ask for); the link underline.
 |---|---|---|---|
 | 0 | ADR proposed | #1199 | merged |
 | 1 | Header choices (points 1 and 4) and the five colour tokens with their contrast rules (points 2 and 3): domain, `site.css`, form, theme file, preview, configuration package, manual, threat model | #1199 | merged |
+| 1a | The previous minor ignores a theme token it does not know when it reads a theme, so that "restore the previous version" (ADR 0116 §5) keeps an organisation's theme; this step merges only after that reading is released | | planned |
+| 1b | An end-to-end page with a centred, tall logo at the top edge: 320 px, 400 % zoom, forced colours, both locales. It needs a seeded organisation with a logo, which also enters the upgrade and rollback fixture, so it follows 1a | | planned |
 | 2 | Own icon as PNG (point 6) and `max_brand_image_bytes` | | planned |
 | 3 | SVG for logo and icon (point 5) with the kill switch, abuse cases in the threat model | | planned |
 | 4 | Second logo for a filled header (point 7) | | planned |
@@ -142,6 +150,15 @@ screens ask for); the link underline.
   colour pair that can meet has a rule.
 - Step 1 has no migration: every choice is a token in `theme_tokens`. Steps 2 and 4 widen the
   logo table to more than one image per organisation (expand only), reversible.
+- Rollback (ADR 0116 §5). A new token is a new persisted name. The minor before this one
+  reads a stored theme without checking its names and then looks every name up, so after
+  "restore the previous version" an organisation that set a new token would get no theme
+  stylesheet (an error, default colours) and could not save its branding. Step 1a closes
+  that in the previous minor; from then on a later minor may add tokens freely. Until 1a is
+  released this step stays unmerged.
+- What a derived token follows is written twice, in `app/domain/theme.py` (contrast check,
+  form) and in `site.css` (what people see); `tests/web/test_shell_styles.py` compares the
+  two.
 - `docs/threat-model.md` gains in step 1: a layout word that carries markup or CSS, and own
   colours without contrast; in the later steps: script, external reference and entity
   expansion in an SVG, an SVG opened directly, an oversized or non-square icon. Each has a
