@@ -117,7 +117,11 @@ name. A test pins that it is on no list of this module.
 
 Nor is ``video_connection`` (ADR 0131 point 5): the id of the organisation whose Webex connection
 made the booking's meetings, NULL for the installation's. It names a connection, not a person,
-and finds nothing at the platform without the meeting ids, which are purged."""
+and finds nothing at the platform without the meeting ids, which are purged.
+
+Nor are ``calendar_origin_id`` and ``calendar_sequence`` (migration 0134): the id of the booking
+that names the participant's calendar event and the event's revision. Numbers of our own that
+say nothing about the participant and find nothing elsewhere."""
 
 USAGE_FIELDS: tuple[str, ...] = (
     "kind",

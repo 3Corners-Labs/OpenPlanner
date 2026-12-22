@@ -491,6 +491,8 @@ def _booking(row: BookingRow, slot: SlotRow) -> Booking:
         if row.flow_id is not None and row.flow_revision is not None
         else None,
         guest_minted_at=row.guest_minted_at,
+        calendar_origin_id=row.calendar_origin_id,
+        calendar_sequence=row.calendar_sequence,
     )
 
 
@@ -2040,6 +2042,8 @@ class SqlTransaction(
             routing_answers=choice_json(booking.routing),
             flow_id=booking.flow.flow_id if booking.flow else None,
             flow_revision=booking.flow.revision if booking.flow else None,
+            calendar_origin_id=booking.calendar_origin_id,
+            calendar_sequence=booking.calendar_sequence,
         )
         self._session.add(row)
         await self._session.flush()

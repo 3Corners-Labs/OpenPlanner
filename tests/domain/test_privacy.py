@@ -105,6 +105,8 @@ def test_the_kind_of_a_task_is_deliberately_not_purged() -> None:
     [
         "guest_minted_at",  # ADR 0123 point 7: a timestamp that finds nothing; the purge reads it
         "video_connection",  # ADR 0131 point 5: names a connection, not a person
+        "calendar_origin_id",  # migration 0134: a booking id that names the calendar event
+        "calendar_sequence",  # migration 0134: the event's revision
     ],
 )
 def test_a_column_kept_on_purpose_is_on_no_list_and_the_module_says_why(name: str) -> None:

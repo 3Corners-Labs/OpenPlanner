@@ -208,3 +208,36 @@ def test_a_pending_booking_can_be_cancelled_by_the_participant() -> None:
 
     assert cancelled.status is BookingStatus.CANCELLED
     assert cancelled.lapsed_unconfirmed is False
+
+
+def test_a_new_booking_names_its_own_calendar_event_at_revision_zero() -> None:
+    booking = make_booking()
+
+    assert booking.calendar_key == 1
+    assert booking.calendar_revision(removes=False) == 0
+    assert booking.calendar_revision(removes=True) == 1
+
+
+def test_a_move_carries_the_event_on_one_revision_higher() -> None:
+    moved = replace(make_booking(), id=7, calendar_origin_id=1, calendar_sequence=2)
+
+    assert moved.calendar_key == 1
+    assert moved.successor_calendar() == (1, 3)
+
+
+@pytest.mark.parametrize(
+    "status", [BookingStatus.CONFIRMED, BookingStatus.SUSPENDED, BookingStatus.PENDING_CONFIRMATION]
+)
+def test_a_move_from_a_booking_whose_event_is_still_shown_is_the_next_revision(
+    status: BookingStatus,
+) -> None:
+    # A suspension and a request to confirm send no calendar file: the event stands as it was.
+    assert make_booking(status).successor_calendar() == (1, 1)
+
+
+def test_a_move_after_a_request_for_a_new_time_passes_the_removal_it_sent() -> None:
+    # The request (or a proposed time) removed the event at revision 1; the new time is 2.
+    waiting = make_booking(BookingStatus.AWAITING_REBOOK)
+
+    assert waiting.calendar_revision(removes=True) == 1
+    assert waiting.successor_calendar() == (1, 2)
