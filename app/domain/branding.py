@@ -131,7 +131,9 @@ class Branding:
 
     def contrast_failure(self) -> str | None:
         """Return the field of the first colour that breaks a contrast rule, or ``None``."""
-        return self.theme.contrast_failure(self.accent_color, DEFAULT_ACCENT)
+        return self.theme.contrast_failure(
+            self.accent_color, DEFAULT_ACCENT, self.header_style.value
+        )
 
     def font(self, role: FontRole) -> FontRef | None:
         """Return the stored font of ``role``, if any."""

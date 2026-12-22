@@ -64,9 +64,10 @@ from app.domain.theme import (
     TokenKind,
     TokenSpec,
     normalise,
+    normalise_colour,
     theme_file_text,
 )
-from app.web.branding import brand_view, branding_service
+from app.web.branding import HEADER_COLOURS, brand_view, branding_service
 from app.web.errors import FormError
 from app.web.locale import RequestLocale
 
@@ -79,6 +80,11 @@ THEME_TYPES = ".css,text/css"
 FORM_TOKENS = tuple(spec for spec in TOKENS if spec.kind is not TokenKind.FONT_STACK)
 """Tokens on the form; font stacks are set by the theme file only."""
 
+HEADER_TOKENS = frozenset(
+    {"logo-position", "logo-edge", "logo-height", "header-line-width", *HEADER_COLOURS}
+)
+"""Tokens of the form's header part (ADR 0153 §1); the others are colours or shape."""
+
 _STEPS = {"max-width": "10", "line-height": "0.1"}
 
 HEADER_LABELS = {
@@ -87,6 +93,12 @@ HEADER_LABELS = {
     HeaderStyle.LOGO: "admin.branding.header.logo",
 }
 SHADOW_LABELS = {"default": "admin.branding.shadow.default", "none": "admin.branding.shadow.none"}
+CHOICE_LABELS = {
+    "start": "admin.branding.logo_position.start",
+    "centre": "admin.branding.logo_position.centre",
+    "inset": "admin.branding.logo_edge.inset",
+    "top": "admin.branding.logo_edge.top",
+}
 FONT_LABELS = {
     FontRole.TEXT: "admin.branding.font.text",
     FontRole.TEXT_BOLD: "admin.branding.font.text_bold",
@@ -154,6 +166,42 @@ TOKEN_TEXTS: dict[str, tuple[str, str]] = {
         "admin.branding.token.shadow",
         "admin.branding.token.shadow_hint",
     ),
+    "color_heading": (
+        "admin.branding.token.color_heading",
+        "admin.branding.token.color_heading_hint",
+    ),
+    "color_link": (
+        "admin.branding.token.color_link",
+        "admin.branding.token.color_link_hint",
+    ),
+    "color_header_background": (
+        "admin.branding.token.color_header_background",
+        "admin.branding.token.color_header_background_hint",
+    ),
+    "color_header_text": (
+        "admin.branding.token.color_header_text",
+        "admin.branding.token.color_header_text_hint",
+    ),
+    "color_accent_subtle": (
+        "admin.branding.token.color_accent_subtle",
+        "admin.branding.token.color_accent_subtle_hint",
+    ),
+    "logo_position": (
+        "admin.branding.token.logo_position",
+        "admin.branding.token.logo_position_hint",
+    ),
+    "logo_edge": (
+        "admin.branding.token.logo_edge",
+        "admin.branding.token.logo_edge_hint",
+    ),
+    "logo_height": (
+        "admin.branding.token.logo_height",
+        "admin.branding.token.logo_height_hint",
+    ),
+    "header_line_width": (
+        "admin.branding.token.header_line_width",
+        "admin.branding.token.header_line_width_hint",
+    ),
 }
 """Label and hint key of every token on the form, by field."""
 
@@ -219,10 +267,14 @@ def _name_fields(form: FormData, organisation: Organisation, locale: RequestLoca
     ]
 
 
-def _token_field(spec: TokenSpec, theme: Theme, form: FormData, locale: RequestLocale) -> Field:
-    """Return the input of one token, pre-filled with its current value."""
+def _token_field(
+    spec: TokenSpec, branding: Branding, form: FormData, locale: RequestLocale
+) -> Field:
+    """Return the input of one token, pre-filled with the value pages use now."""
     _ = locale.gettext
-    current = theme.resolved(spec.name)
+    current = branding.theme.effective(
+        spec.name, branding.accent_color, branding.header_style.value
+    )
     label_key, key = TOKEN_TEXTS[spec.field]
     label = _(label_key)
     error = form.error_for(spec.field)
@@ -237,6 +289,10 @@ def _token_field(spec: TokenSpec, theme: Theme, form: FormData, locale: RequestL
         choices = options((v, _(label)) for v, label in SHADOW_LABELS.items())
         value = form.values.get(spec.field, current)
         return Field(spec.field, label, "select", value, hint=_(key), options=choices, error=error)
+    if spec.kind is TokenKind.CHOICE:
+        choices = options((word, _(CHOICE_LABELS[word])) for word in spec.choices)
+        value = form.values.get(spec.field, current)
+        return Field(spec.field, label, "select", value, hint=_(key), options=choices, error=error)
     shown = _px(current) if spec.kind is TokenKind.LENGTH else current
     attributes = {
         "min": f"{spec.low:g}",
@@ -249,12 +305,19 @@ def _token_field(spec: TokenSpec, theme: Theme, form: FormData, locale: RequestL
     return Field(spec.field, label, "number", value, hint=hint, attributes=attributes, error=error)
 
 
-def _token_fields(form: FormData, theme: Theme, locale: RequestLocale, kind: str) -> list[Field]:
-    """Return the colour inputs (``kind="colour"``) or the shape and text inputs."""
+def _part(spec: TokenSpec) -> str:
+    """Return the part of the form a token is on: ``header``, ``colour`` or ``shape``."""
+    if spec.name in HEADER_TOKENS:
+        return "header"
+    return "colour" if spec.kind is TokenKind.COLOUR else "shape"
+
+
+def _token_fields(
+    form: FormData, branding: Branding, locale: RequestLocale, part: str
+) -> list[Field]:
+    """Return the inputs of one part of the form: ``header``, ``colour`` or ``shape``."""
     return [
-        _token_field(spec, theme, form, locale)
-        for spec in FORM_TOKENS
-        if (spec.kind is TokenKind.COLOUR) == (kind == "colour")
+        _token_field(spec, branding, form, locale) for spec in FORM_TOKENS if _part(spec) == part
     ]
 
 
@@ -284,7 +347,7 @@ async def _form_page(
 ) -> HTMLResponse:
     """Render the branding form with the preview of what is stored now."""
     organisation = await branding_service(request).public(org)
-    theme = organisation.branding.theme
+    branding = organisation.branding
     response = _page(
         request,
         locale,
@@ -297,11 +360,14 @@ async def _form_page(
             ),
             "brand": brand_view(organisation),
             "name_fields": with_manual(request, locale, _name_fields(form, organisation, locale)),
+            "header_fields": with_manual(
+                request, locale, _token_fields(form, branding, locale, "header")
+            ),
             "colour_fields": with_manual(
-                request, locale, _token_fields(form, theme, locale, "colour")
+                request, locale, _token_fields(form, branding, locale, "colour")
             ),
             "shape_fields": with_manual(
-                request, locale, _token_fields(form, theme, locale, "shape")
+                request, locale, _token_fields(form, branding, locale, "shape")
             ),
             "fonts": _font_slots(organisation, form, locale),
             "theme_error": form.error_for("theme_file"),
@@ -333,11 +399,16 @@ async def branding_form(request: Request, locale: Locale, org: str, context: Man
     return await _form_page(request, locale, context, org, FormData({}, locale.gettext))
 
 
-def _form_value(spec: TokenSpec, form: FormData, current: Theme) -> str | None:
+def _form_value(
+    spec: TokenSpec, form: FormData, current: Theme, derived: frozenset[str] = frozenset()
+) -> str | None:
     """Return the checked override of ``spec`` from the form; ``None`` for the default.
 
     A token missing from the form keeps its current override. A length in the same number
-    of pixels keeps the unit it was stored with (a theme file may use ``rem``).
+    of pixels keeps the unit it was stored with (a theme file may use ``rem``). ``derived``
+    holds what a derived token (ADR 0153) is without an override, before and after this
+    save: a browser posts every input, so such a value means "not set", and the token keeps
+    following its source.
 
     Raises:
         DomainError: ``invalid_configuration`` with the token's field.
@@ -351,20 +422,46 @@ def _form_value(spec: TokenSpec, form: FormData, current: Theme) -> str | None:
     value = normalise(spec.name, f"{raw}px" if spec.kind is TokenKind.LENGTH else raw)
     if spec.kind is TokenKind.LENGTH and stored is not None and _px(stored) == _px(value):
         return stored
-    if spec.kind is not TokenKind.SHADOW and value == normalise(spec.name, spec.default):
+    if value in derived and (stored is None or value != stored):
+        return None
+    plain = spec.kind is not TokenKind.SHADOW and not derived
+    if plain and value == normalise(spec.name, spec.default):
         return None
     return value
 
 
-def _theme_from_form(form: FormData, current: Theme) -> Theme:
+def _posted_accent(form: FormData, current: Branding) -> str:
+    """Return the accent the form asks for, or the current one while it is not a colour."""
+    try:
+        return normalise_colour(form.text("accent_color"), "accent_color")
+    except DomainError:
+        return current.accent_color
+
+
+def _theme_from_form(form: FormData, current: Branding, header: HeaderStyle) -> Theme:
     """Return the theme the form describes; invalid inputs are added to ``form.errors``.
 
-    Font stacks are not on the form and are kept as they are.
+    Font stacks are not on the form and are kept as they are. Tokens with a plain default
+    are read first, because the derived ones (ADR 0153) follow them.
     """
-    values = {n: v for n, v in current.values if SPECS[n].kind is TokenKind.FONT_STACK}
-    for spec in FORM_TOKENS:
+    stored = current.theme
+    values = {n: v for n, v in stored.values if SPECS[n].kind is TokenKind.FONT_STACK}
+    accent = _posted_accent(form, current)
+
+    def follows(spec: TokenSpec) -> bool:
+        return stored.derived(spec.name, accent) is not None
+
+    for spec in sorted(FORM_TOKENS, key=follows):
+        derived = frozenset(
+            value
+            for value in (
+                stored.derived(spec.name, current.accent_color, current.header_style.value),
+                Theme.of(values).derived(spec.name, accent, header.value),
+            )
+            if value is not None
+        )
         try:
-            value = _form_value(spec, form, current)
+            value = _form_value(spec, form, stored, derived)
         except DomainError as error:
             form.refusal(error)
             continue
@@ -384,7 +481,7 @@ async def save_branding(
     header = current.header_style
     if "header_style" in form.values:
         header = HeaderStyle(form.choice("header_style", set(HeaderStyle)) or header)
-    theme = _theme_from_form(form, current.theme)
+    theme = _theme_from_form(form, current, header)
     if form.errors:
         return await _form_page(request, locale, context, org, form, 422)
     try:

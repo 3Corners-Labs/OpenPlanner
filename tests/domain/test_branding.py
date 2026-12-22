@@ -253,3 +253,9 @@ def test_contrast_failure_covers_the_accent_and_the_theme() -> None:
     assert Branding().contrast_failure() is None
     dark_page = Branding(theme=Theme.of({"color-page": "#202020"}))
     assert dark_page.contrast_failure() == "color_page"
+
+
+def test_contrast_failure_knows_the_header_style() -> None:
+    light_text = Theme.of({"color-header-text": "#FFFFFF"})
+    assert Branding(theme=light_text).contrast_failure() == "color_header_text"
+    assert Branding(theme=light_text, header_style=HeaderStyle.ACCENT).contrast_failure() is None

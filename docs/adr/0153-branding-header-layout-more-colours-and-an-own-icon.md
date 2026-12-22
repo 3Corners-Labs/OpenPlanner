@@ -1,8 +1,9 @@
 # 0153. Branding: a header that follows the house style, more colours, vector images and an own icon
 
-Status: proposed (2026-12-21), requested by the product owner; not built. Extends ADR 0020 and
-ADR 0041; amends ADR 0092 (an SVG image is accepted after a structure check) and ADR 0041 §2
-(lower bound of `line-height`). Everything else in those three stands.
+Status: accepted (2026-12-22), requested by the product owner; partly built: step 1 (header
+choices and five colours) in the PR that adds it, steps 2 to 4 not built. Extends ADR 0020 and
+ADR 0041; amends ADR 0092 (an SVG image is accepted after a structure check, step 3) and ADR
+0041 §2 (lower bound of `line-height`). Everything else in those three stands.
 
 ## Context
 
@@ -42,27 +43,36 @@ what holds when pages gain icons.
    - `--booking-logo-height`: 32 to 128 px (default 40 px, and 56 px in the `logo` style, as
      today); the width follows, at most the width of the page;
    - `--booking-header-line-width`: 0 to 8 px (default 4 px), the accent line under the header.
-   The two enumerations are domain enums rendered as classes on the header, like the style; the
-   two lengths are tokens. Every combination is valid and none changes the header's markup, so
-   the reading order and the language switcher are the same in all of them. At 320 px and at
-   400 % zoom a centred or tall logo stacks above the language switcher; nothing scrolls
-   sideways (WCAG 1.4.10).
-2. **Six more colour tokens**, each `#RRGGBB`, each with a default *derived from an existing
-   token*, so an organisation that sets nothing sees no change:
-   - `color-heading` (default: `color-text`);
-   - `color-link` (default: the accent), for links in text; buttons and the selected day keep
+   All four are tokens in the organisation's theme, so they travel in the theme file and the
+   configuration package without a new column. The two words are tokens of a closed set
+   (`TokenKind.CHOICE`): the page renders them as classes of our own choosing on the header
+   and they never appear in the stylesheet. Every combination is valid and none changes the
+   header's markup, so the reading order and the language switcher are the same in all of
+   them. Below 40 rem, so at 320 px and at 400 % zoom, a centred logo stacks above the language
+   switcher; nothing scrolls sideways (WCAG 1.4.10). The logo's box is at most four times as
+   wide as high and never wider than the header.
+2. **Five more colour tokens**, each `#RRGGBB`, each *derived from an existing token* until
+   the organisation sets it, so an organisation that sets nothing sees no change:
+   - `color-heading` (follows `color-text`);
+   - `color-link` (follows the accent), for links in text; buttons and the selected day keep
      the accent;
-   - `color-header-background` and `color-header-text` (defaults: what the header style gives
-     today); when set they win over the `accent` style's fill;
-   - `color-footer-background` (default: `color-page`);
-   - `color-accent-subtle` (default: the mix of the accent with white that `site.css` computes
-     today).
+   - `color-header-background` and `color-header-text` (follow what the header style gives:
+     background and text, or accent and `color-on-accent` in the `accent` style); when set
+     they win over the `accent` style's fill, and links in the header take the header's text
+     colour;
+   - `color-accent-subtle` (follows the mix of 8 % accent with white that `site.css`
+     computes).
+   A derived token keeps following its source while it is not set. The form shows the value
+   pages use; a posted value equal to what the token would be anyway, before or after the
+   save, means "not set". The footer gets no colour: it is the product's line (ADR 0060 §6),
+   narrower than the page, and a background there would be a box.
 3. **Contrast rules for the new tokens**, checked on save like ADR 0041 §3: heading and link
    against page, surface and background at 4.5:1; header text against header background at
-   4.5:1; text, muted text and link against the footer background at 4.5:1; text and the accent
-   against `color-accent-subtle` at 4.5:1; the focus ring against header and footer background
-   at 3:1. A link is never recognisable by its colour alone: the underline of `site.css` is not
-   a token.
+   4.5:1; text and the accent against a `color-accent-subtle` *that was set* at 4.5:1. The
+   mix `site.css` computes was never a rule and is not made one, so an accent that passed
+   before keeps passing. The header has no focus rule: focus inside it is the fixed yellow
+   halo with dark text (ADR 0041 §2), whatever the header's colours. A link is never
+   recognisable by its colour alone: the underline of `site.css` is not a token.
 4. **`line-height` may be 1.3 to 2.0** (was 1.4). WCAG 1.4.12 asks that a page survives a
    reader's own 1.5, not that we set it; our pages are tested with that override.
 5. **An SVG logo is accepted after a structure check** (the method of ADR 0092: validate by
@@ -86,14 +96,16 @@ what holds when pages gain icons.
    header background's contrast with white is 4.5:1 or more. Without it the one logo is used
    everywhere, as today.
 8. **Everything travels the existing ways.** The theme file (ADR 0041 §7) reads and writes the
-   new tokens; the configuration package (ADR 0089) carries the new choices and images; the
-   preview on the Branding screen shows the header as chosen; the widget (ADR 0035) reads
-   `color-heading`, `color-link` and `color-accent-subtle` and has no header. Emails are not
-   changed by this ADR.
+   new tokens; the configuration package (ADR 0089) carries them with the theme, and the
+   images of the later steps like the logo; the preview on the Branding screen shows the
+   header as chosen. The widget (ADR 0035) is not changed: it has no header, no headings and
+   no links of its own, and already reads `color-accent-subtle`. Emails are not changed by
+   this ADR.
 9. **Icons in pages stay ours.** When participant pages gain icons they are drawn in
    `currentColor` and follow the tokens; an organisation does not upload an icon set.
 10. **Same rights as ADR 0041 §8.** `branding.manage`, a fresh login, an audit event naming
-    what changed (`header_layout`, `icon`, `logo.inverse`), never the values.
+    what changed (`theme` for the tokens of points 1 to 4, `icon`, `logo.inverse`), never the
+    values.
 
 ## Settings
 
@@ -115,8 +127,8 @@ screens ask for); the link underline.
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR proposed | | planned |
-| 1 | Header choices (points 1 and 4) and the six colour tokens with their contrast rules (points 2 and 3): domain, migration, `site.css`, theme file, preview, configuration package, manual, end-to-end page at 320 px and 400 % | | planned |
+| 0 | ADR proposed | #1199 | merged |
+| 1 | Header choices (points 1 and 4) and the five colour tokens with their contrast rules (points 2 and 3): domain, `site.css`, form, theme file, preview, configuration package, manual, threat model | #1199 | merged |
 | 2 | Own icon as PNG (point 6) and `max_brand_image_bytes` | | planned |
 | 3 | SVG for logo and icon (point 5) with the kill switch, abuse cases in the threat model | | planned |
 | 4 | Second logo for a filled header (point 7) | | planned |
@@ -126,14 +138,14 @@ screens ask for); the link underline.
 - An organisation can place a tall or wide mark where its website has it, use its dark and its
   light colour for different things, keep its logo sharp and show its own icon in the tab,
   still without writing CSS.
-- More combinations to test: the end-to-end set gains a page with a centred, tall logo at the
-  top edge, at 320 px, 400 % zoom, forced colours and in both locales. Combinations stay safe
-  because the markup never changes.
-- Step 1 has one migration: two defaulted columns for the enumerations; tokens stay in
-  `theme_tokens`. Steps 2 and 4 widen the logo table to more than one image per organisation
-  (expand only). All reversible.
-- `docs/threat-model.md` gains: script, external reference and entity expansion in an SVG; an
-  SVG opened directly; an oversized or non-square icon. Each has a test.
+- More combinations than before. They stay safe because the markup never changes and every
+  colour pair that can meet has a rule.
+- Step 1 has no migration: every choice is a token in `theme_tokens`. Steps 2 and 4 widen the
+  logo table to more than one image per organisation (expand only), reversible.
+- `docs/threat-model.md` gains in step 1: a layout word that carries markup or CSS, and own
+  colours without contrast; in the later steps: script, external reference and entity
+  expansion in an SVG, an SVG opened directly, an oversized or non-square icon. Each has a
+  test.
 - `docs/manual/{nl,en}` branding topic, `docs/widget.md` (three tokens), `docs/settings.md`
   (generated) and `docs/dataflow.md` (no new flow; images stay on our own origin) are updated
   in the step that changes them.

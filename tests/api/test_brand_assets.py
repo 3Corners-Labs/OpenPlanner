@@ -255,3 +255,35 @@ async def test_an_address_naming_a_replaced_file_is_gone_not_served_with_other_b
     assert (await site.get(f"/o/demo/instruction/nl/video?v={old}")).status_code == 404
     fresh = await site.get(f"/o/demo/instruction/nl/video?v={new}")
     assert (fresh.status_code, fresh.content) == (200, replacement)
+
+
+def test_layout_words_stay_out_of_the_stylesheet_and_lengths_go_in() -> None:
+    theme = Theme.of({"logo-position": "centre", "logo-edge": "top", "logo-height": "120px"})
+
+    css = _css(Branding(theme=theme))
+
+    assert "--booking-logo-height: 120px;" in css
+    assert "logo-position" not in css
+    assert "logo-edge" not in css
+    assert "centre" not in css
+
+
+async def test_the_header_carries_its_layout_as_classes(
+    site: httpx.AsyncClient, demo_settings: Settings
+) -> None:
+    theme = Theme.of(
+        {
+            "logo-position": "centre",
+            "logo-edge": "top",
+            "color-header-background": "#154273",
+            "color-header-text": "#FFFFFF",
+        }
+    )
+    await _brand(demo_settings.database_url, Branding(theme=theme))
+
+    page = (await site.get("/g/demo")).text
+
+    assert (
+        '<header class="site-header site-header--standard site-header--logo-centre'
+        ' site-header--logo-top site-header--custom">'
+    ) in page

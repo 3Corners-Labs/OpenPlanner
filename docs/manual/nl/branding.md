@@ -30,6 +30,29 @@ organisatie te tonen.
 - **Alleen het logo**: voor een logo waar de naam al in staat. De naam blijft beschikbaar
   voor schermlezers. Zonder logo toont de pagina gewoon logo en naam.
 
+<!-- field: logo_position -->
+### Indeling van de kop
+
+Met vier keuzes zet u het logo zoals het op uw eigen website staat. Ze zijn vrij te
+combineren; de volgorde van de onderdelen van de kop blijft in elke indeling gelijk, en op een
+smal scherm komt het logo boven de taalkeuze.
+
+- **Plaats van het logo**: aan het begin van de regel (de standaard) of in het midden van de
+  kop.
+- **Logo en bovenrand**: met ruimte boven het logo (de standaard) of tegen de bovenrand van de
+  pagina, voor een beeldmerk dat aan de bovenkant hangt.
+- **Hoogte van het logo**: 32 tot 128 pixels. Tot u een hoogte kiest, is het logo 40 pixels
+  hoog, en 56 bij de kop "Alleen het logo". De breedte volgt, tot vier keer de hoogte.
+- **Dikte van de lijn onder de kop**: 0 tot 8 pixels; 0 laat de lijn weg.
+
+<!-- field: color_header_background -->
+### Kleuren van de kop
+
+**Achtergrond van de kop** en **Tekst in de kop** geven de kop eigen kleuren. Tot u ze kiest,
+volgt de kop de keuze bij Kop. Zijn ze gekozen, dan gaan ze voor op de balk in de accentkleur.
+Kies bij een donkere achtergrond ook een lichte tekstkleur: de twee moeten een contrast van
+minstens 4,5:1 halen, anders weigert het portaal het opslaan.
+
 <!-- field: accent_color -->
 ### Accentkleur
 
@@ -48,6 +71,21 @@ tekst.
 Wie in het besturingssysteem om meer contrast vraagt, krijgt de standaardkleuren met extra
 contrast. Alleen de accentkleur blijft dan staan.
 
+<!-- field: color_heading -->
+### Kleuren die een andere kleur volgen
+
+Drie kleuren hebben geen eigen waarde tot u er een kiest:
+
+- **Titels en tussenkoppen** volgen de tekstkleur.
+- **Links in tekst** volgen de accentkleur. Knoppen en de gekozen dag houden de accentkleur.
+  Een huisstijl met een donkere en een lichte kleur kan zo voor elk een eigen kleur gebruiken.
+  Links blijven onderstreept, welke kleur ze ook hebben.
+- **Lichte accentkleur**, de achtergrond van gekozen en uitgelichte onderdelen, volgt de
+  accentkleur, licht gemengd met wit.
+
+Zolang zo'n kleur volgt, verandert ze mee met haar bron. Om haar weer te laten volgen, zet u
+haar op dezelfde kleur als de bron en slaat u op.
+
 ## Vorm en tekst
 
 <!-- field: font_size -->
@@ -62,7 +100,7 @@ browser groter zetten, krijgen de tekst ook groter.
 Hoe rond de hoeken van kaarten (0 tot 24 pixels) en van knoppen en velden (0 tot 16 pixels)
 zijn. 0 geeft rechte hoeken.
 
-De regelafstand (1,4 tot 2), de dikte van koppen, de maximale breedte (640 tot 1440 pixels)
+De regelafstand (1,3 tot 2), de dikte van koppen, de maximale breedte (640 tot 1440 pixels)
 en de schaduw onder kaarten stelt u hier ook in. Afstanden tussen onderdelen en de grootte
 van knoppen staan vast: die zorgen dat de pagina met toetsenbord en vinger goed te bedienen
 blijft.

@@ -181,3 +181,112 @@ def test_the_downloaded_file_reads_back_as_the_same_theme() -> None:
     assert "  /* --booking-radius-small: 6px; */" in text
     assert parsed.accent == "#154273"
     assert parsed.theme == theme
+
+
+# --- ADR 0153 step 1: header choices and five more colours --------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "expected"),
+    [
+        ("line-height", "1.3", "1.3"),
+        ("logo-height", "128px", "128px"),
+        ("logo-height", "2rem", "2rem"),
+        ("header-line-width", "0px", "0px"),
+        ("logo-position", "centre", "centre"),
+        ("logo-edge", "top", "top"),
+        ("color-heading", "#154273", "#154273"),
+        ("color-link", "#01689b", "#01689B"),
+    ],
+)
+def test_the_header_choices_and_new_colours_are_tokens(
+    name: str, value: str, expected: str
+) -> None:
+    assert normalise(name, value) == expected
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("logo-height", "31px"),
+        ("logo-height", "129px"),
+        ("header-line-width", "9px"),
+        ("logo-position", "right"),
+        ("logo-position", "center; } body { display: none"),
+        ("logo-edge", "bottom"),
+        ("color-footer-background", "#FFFFFF"),  # the footer is the product's line
+    ],
+)
+def test_header_choices_outside_their_closed_set_are_refused(name: str, value: str) -> None:
+    with pytest.raises(DomainError) as error:
+        normalise(name, value)
+    assert _field(error) == name.replace("-", "_")
+
+
+def test_new_colours_follow_the_tokens_they_derive_from() -> None:
+    theme = Theme.of({"color-text": "#0B0C0C", "color-background": "#FAFAFA"})
+    assert theme.effective("color-heading", ACCENT) == "#0B0C0C"
+    assert theme.effective("color-link", "#154273") == "#154273"
+    assert theme.effective("color-header-background", ACCENT) == "#FAFAFA"
+    assert theme.effective("color-header-text", ACCENT) == "#0B0C0C"
+    assert theme.effective("color-text", ACCENT) == "#0B0C0C"
+    assert Theme.of({"color-link": "#154273"}).effective("color-link", ACCENT) == "#154273"
+
+
+def test_a_filled_header_derives_from_the_accent() -> None:
+    theme = Theme()
+    assert theme.effective("color-header-background", "#154273", "accent") == "#154273"
+    assert theme.effective("color-header-text", "#154273", "accent") == "#FFFFFF"
+
+
+def test_the_subtle_accent_is_the_mix_the_stylesheet_computes() -> None:
+    # color-mix(in srgb, #01689B 8%, #FFFFFF): each channel 8 % of the way from white.
+    assert Theme().effective("color-accent-subtle", ACCENT) == "#EBF3F7"
+
+
+def test_the_logo_height_follows_the_header_style_until_it_is_set() -> None:
+    assert Theme().derived("logo-height", ACCENT) == "40px"
+    assert Theme().derived("logo-height", ACCENT, "logo") == "56px"
+
+
+@pytest.mark.parametrize(
+    ("values", "header", "blamed"),
+    [
+        ({"color-heading": "#AAAAAA"}, "standard", "color_heading"),
+        ({"color-link": "#8FCAE7"}, "standard", "color_link"),
+        ({"color-header-background": "#154273"}, "standard", "color_header_background"),
+        ({"color-header-text": "#FFFFFF"}, "standard", "color_header_text"),
+        ({"color-header-text": "#01689B"}, "accent", "color_header_text"),
+        ({"color-accent-subtle": "#01689B"}, "standard", "color_accent_subtle"),
+    ],
+)
+def test_the_new_colours_have_contrast_rules(
+    values: dict[str, str], header: str, blamed: str
+) -> None:
+    assert Theme.of(values).contrast_failure(ACCENT, ACCENT, header) == blamed
+
+
+def test_a_dark_header_with_light_text_and_two_brand_colours_is_accepted() -> None:
+    theme = Theme.of(
+        {
+            "color-header-background": "#154273",
+            "color-header-text": "#FFFFFF",
+            "color-heading": "#154273",
+            "color-link": "#01689B",
+            "color-accent-subtle": "#DDEFF8",
+            "color-page": "#EEF7FB",
+        }
+    )
+    assert theme.contrast_failure(ACCENT, ACCENT) is None
+
+
+def test_an_accent_that_passed_before_is_not_refused_for_its_own_subtle_mix() -> None:
+    # #717171 is just 4.5:1 on the page and less on its own 8 % mix; that mix is not a new rule.
+    assert Theme().contrast_failure("#717171", ACCENT) is None
+    assert contrast("#717171", Theme().effective("color-accent-subtle", "#717171")) < 4.5
+
+
+def test_the_theme_file_carries_the_header_choices() -> None:
+    theme = Theme.of({"logo-position": "centre", "logo-edge": "top", "logo-height": "120px"})
+    parsed = parse_theme_file(theme_file_text(ACCENT, theme).encode())
+    assert parsed.theme == theme
