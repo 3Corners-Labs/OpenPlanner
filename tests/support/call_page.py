@@ -18,6 +18,7 @@ import httpx
 from app.adapters.db.uow import SqlUnitOfWork
 from app.adapters.integrations import Integrations
 from app.config import Settings
+from app.domain.contacts import ContactBlock, ContactKind, ContactOption
 from app.domain.ports import Clock
 from app.domain.scheduling import JoinClient
 from tests.support.app_client import app_client
@@ -218,6 +219,17 @@ async def set_group(client: httpx.AsyncClient, slug: str, **changes: object) -> 
         group = await tx.get_group(slug)
         assert group is not None
         await tx.save_group(replace(group, **changes))  # type: ignore[arg-type]
+
+
+async def set_contact_phone(client: httpx.AsyncClient, number: str = "012 345 6789") -> None:
+    """Give the seeded organisation ``demo`` a contact block of one phone number."""
+    app: Any = client._transport.app  # type: ignore[attr-defined]  # noqa: SLF001
+    async with SqlUnitOfWork(app.state.engine).locked() as tx:
+        demo = await tx.get_organisation("demo")
+        assert demo is not None
+        await tx.save_contact_block(
+            demo.id, ContactBlock((ContactOption.create(ContactKind.PHONE, number),))
+        )
 
 
 @asynccontextmanager

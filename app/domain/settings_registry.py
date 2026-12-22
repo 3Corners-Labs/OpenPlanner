@@ -3137,6 +3137,18 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=JOIN_CLOSES_AFTER_MINUTES,
     ),
     S(
+        "embedded_call_lobby_late_minutes",
+        K.INT,
+        5,
+        _D,
+        T.DISPLAY,
+        "Minutes after the start of the appointment before the waiting room of the call page "
+        "says that it takes longer than usual and shows the organisation's contact details "
+        "(ADR 0123 step 5e).",
+        minimum=1,
+        maximum=30,
+    ),
+    S(
         "video_unavailable_policy",
         K.ENUM,
         "refuse",

@@ -541,6 +541,10 @@ class Settings(BaseSettings):
     # Minutes after an appointment's end that its join page, call page and guest token still
     # open the call (class D, organisation; a direct call keeps ``JOIN_CLOSES_AFTER``).
     join_closes_after_minutes: int = Field(default=5, ge=0, le=JOIN_CLOSES_AFTER_MINUTES)
+    # ADR 0123 step 5e: how many minutes after the appointment's start the call page's waiting
+    # room says that it takes longer than usual and shows the organisation's contact details
+    # (class D, organisation).
+    embedded_call_lobby_late_minutes: int = Field(default=5, ge=1, le=30)
     # ADR 0046, staff directory. An admin's "last seen" is written at most once per this many
     # seconds (class C, platform; ADR 0042 registry).
     staff_last_seen_interval_seconds: int = Field(default=300, ge=60, le=3600)

@@ -14,7 +14,7 @@
  */
 import { expect, test, type Page, type Route } from '@playwright/test';
 
-import { control, CONNECTING, FAILED, granted, heading, IN_CALL, join, open, stubToken, WAITING, type Plan } from '../call-sdk';
+import { control, CONNECTING, FAILED, granted, heading, IN_CALL, join, open, stubToken, WAITING, type Plan, leaveYes } from '../call-sdk';
 import { expectNoAxeViolations } from '../helpers';
 
 test.use({ locale: 'en-US' });
@@ -46,6 +46,7 @@ const STATES: Reach[] = [
     after: async (page) => {
       await expect(heading(page, IN_CALL)).toBeVisible();
       await page.getByRole('button', { name: 'Leave the call' }).click();
+      await leaveYes(page).click();
     },
   },
   {

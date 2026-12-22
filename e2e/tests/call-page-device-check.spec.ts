@@ -42,7 +42,7 @@ test('the start state shows the appointment and one button, and asks for no devi
   await openCallPage(page);
   await expect(begin(page)).toBeVisible();
   await expect(page.getByText('a browser with JavaScript, a camera and a microphone')).toBeHidden();
-  await expect(page.locator('dl.details')).toContainText('Team');
+  await expect(page.locator('[data-call-state="start"] dl.details')).toContainText('Team');
   // The button is shown by the page's own script when it has started: nothing was asked by then.
   expect(await requests(page)).toBe(0);
   await expectNoAxeViolations(page);

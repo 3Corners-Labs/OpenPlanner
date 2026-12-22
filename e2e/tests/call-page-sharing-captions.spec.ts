@@ -40,6 +40,7 @@ import {
   timesSaid,
   WAITING,
   type Plan,
+  leaveYes,
 } from '../call-sdk';
 import { expectNoAxeViolations, tabTo } from '../helpers';
 import { fixture } from '../pages';
@@ -229,6 +230,7 @@ test('leaving, the meeting ending and the connection failing each stop a share t
   await inCall(page);
   await shareNow(page);
   await leave(page).click();
+  await leaveYes(page).click();
   await expect(heading(page, 'You left the call')).toBeFocused();
   await expect.poll(async () => (await displayLog(page)).stops).toBeGreaterThan(0);
 
@@ -542,7 +544,10 @@ for (const how of ['off', 'left', 'ended', 'failed'] as const) {
     await expect.poll(async () => (await captioning(page)).on).toBe(true);
     expect(await callsOf(page, 'stopTranscription')).toBe(0);
     if (how === 'off') await captionsToggle(page).click();
-    else if (how === 'left') await leave(page).click();
+    else if (how === 'left') {
+      await leave(page).click();
+      await leaveYes(page).click();
+    }
     else if (how === 'ended') await control(page, 'end');
     else await reconnection(page, 'fail');
     await expect.poll(async () => callsOf(page, 'stopTranscription')).toBe(1);
@@ -721,6 +726,8 @@ test('captions live in the page\'s memory only: in no storage, in no request, an
   expect(kept).toEqual({ local: 0, session: 0, cookie: false, databases: 0 });
 
   await leave(page).click();
+
+  await leaveYes(page).click();
   await expect(heading(page, 'You left the call')).toBeFocused();
   await expect(page.locator('body')).not.toContainText('Secret words');
   expect(await captionBox(page).evaluate((el) => el.childElementCount)).toBe(0);
@@ -772,8 +779,9 @@ test('axe finds nothing in the new states: sharing, their screen shared, caption
 
 /** The row of buttons: from the top of the highest to the bottom of the lowest of the bar's buttons. */
 async function rowOf(page: Page): Promise<{ top: number; bottom: number; count: number }> {
+  // The row's own buttons: the switch inside the open panel of devices (step 5e) is not one of them.
   const boxes = await page.locator('.call-controls button:visible').evaluateAll((els) =>
-    els.map((el) => {
+    els.filter((el) => !el.closest('[data-call-devices-panel]')).map((el) => {
       const r = el.getBoundingClientRect();
       return { top: r.top, bottom: r.bottom, width: r.width, height: r.height };
     }),
