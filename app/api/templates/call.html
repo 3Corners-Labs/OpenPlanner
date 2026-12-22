@@ -379,8 +379,11 @@
       page, shown in every state after the start: a participant whose picture cannot be set up still reaches the
       staff member (point 8). The log is the page's one place for the messages (a polite live region that the script
       only adds to, so a reader keeps its place); the field is labelled and its limits are said in text; a closed
-      chat has no field, a sentence says why. The script sets every message with textContent. -#}
-  <aside class="call-chat" aria-labelledby="call-chat-heading" data-call-chat hidden>
+      chat has no field, a sentence says why. The script sets every message with textContent. Where the window is
+      too low for the whole side bar it scrolls inside itself (call-page.css); `tabindex="-1"` keeps that scroll
+      container out of the Tab order (Firefox makes every scroll container a stop of its own, an unlabelled one), and
+      Tab to the field or Send scrolls them into view. -#}
+  <aside class="call-chat" aria-labelledby="call-chat-heading" tabindex="-1" data-call-chat hidden>
     <h2 id="call-chat-heading">{{ _("callpage.chat.heading") }}</h2>
     <p class="hint call-chat__warning">{{ _("callpage.chat.warning") }}</p>
     <div class="call-chat__log" role="log" aria-live="polite" aria-relevant="additions" aria-label="{{ _("callpage.chat.log") }}" data-call-chat-log></div>

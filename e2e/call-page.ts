@@ -210,3 +210,38 @@ export const endDisplay = (page: Page): Promise<void> =>
 /** The picker that `held` keeps open answers now. */
 export const releaseDisplay = (page: Page): Promise<void> =>
   page.evaluate(() => (window as unknown as { __display: { release: () => void } }).__display.release());
+
+/**
+ * The boxes of the call at scroll 0, rounded: the picture and its 8 rem minimum, its 16 by 9 cap (of the
+ * media column's width), the captions, the bar, the tiles inside the stage and, on a booking with the chat,
+ * the side bar and Send. An element the page does not show has a zero box.
+ */
+export async function layoutOf(page: Page) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  return page.evaluate(() => {
+    const element = (selector: string) => document.querySelector(selector) as HTMLElement | null;
+    const box = (selector: string) => element(selector)?.getBoundingClientRect() ?? new DOMRect();
+    const rect = (r: DOMRect) => ({ x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) });
+    const stage = box('[data-call-stage]');
+    const captions = box('[data-call-captions]');
+    const bar = box('[data-call-controls]');
+    const chat = element('[data-call-chat]');
+    return {
+      scrollY: window.scrollY,
+      stage: rect(stage),
+      stageFoot: Math.round(stage.bottom),
+      stageMinimum: Math.round(Number.parseFloat(getComputedStyle(element('[data-call-stage]') as HTMLElement).minHeight)),
+      cap: Math.round((box('.call-media').width * 9) / 16),
+      captionsTop: Math.round(captions.top),
+      captionsFoot: Math.round(captions.bottom),
+      barTop: Math.round(bar.top),
+      gap: Math.round(captions.top - stage.bottom),
+      self: rect(box('.call-self')),
+      remote: rect(box('[data-call-remote]')),
+      share: rect(box('[data-call-share-view]')),
+      chat: { ...rect(box('[data-call-chat]')), foot: Math.round(box('[data-call-chat]').bottom), scrolls: chat ? chat.scrollHeight > chat.clientHeight : false },
+      sendFoot: Math.round(box('[data-call-chat-send]').bottom),
+    };
+  });
+}
+export type Layout = Awaited<ReturnType<typeof layoutOf>>;
