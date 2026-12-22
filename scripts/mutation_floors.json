@@ -4,7 +4,7 @@
     "app.domain.authorization": "Rights: the one matrix every decision reads",
     "app.domain.entitlements": "Rights: what the claims of a login give",
     "app.domain.login_service": "Rights: a login stays inside the organisation of its provider",
-    "app.domain.tenancy": "Rights: what a stopped organisation may still do",
+    "app.domain.tenancy": "Rights: whether an installation may hold several controllers (shared mode, hosting country)",
     "app.domain.tenant_context": "Rights: the guard between organisations",
     "app.domain.tokens": "Rights: the management link of a booking",
     "app.domain.privacy": "Deletion: the one list of personal data",

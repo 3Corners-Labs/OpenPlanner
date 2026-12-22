@@ -9,7 +9,6 @@ from app.domain.tenancy import (
     EU_MEMBER_STATES,
     OPEN_STEPS,
     TenancyMode,
-    TenantState,
     hosting_allows_shared,
 )
 from scripts.adr_tables import state_of, table_rows
@@ -76,31 +75,3 @@ def test_the_open_steps_are_the_planned_rows_of_the_adr() -> None:
     rows = table_rows(ADR.read_text(encoding="utf-8"))
     assert rows is not None
     assert tuple(int(cells[0]) for cells in rows if state_of(cells) == "planned") == OPEN_STEPS
-
-
-@pytest.mark.parametrize(
-    ("left", "right", "expected"),
-    [
-        ("active", "active", "active"),
-        ("active", "restricted", "restricted"),
-        ("active", "suspended", "suspended"),
-        ("active", "terminated", "terminated"),
-        ("restricted", "active", "restricted"),
-        ("restricted", "restricted", "restricted"),
-        ("restricted", "suspended", "suspended"),
-        ("restricted", "terminated", "terminated"),
-        ("suspended", "active", "suspended"),
-        ("suspended", "restricted", "suspended"),
-        ("suspended", "suspended", "suspended"),
-        ("suspended", "terminated", "terminated"),
-        ("terminated", "active", "terminated"),
-        ("terminated", "restricted", "terminated"),
-        ("terminated", "suspended", "terminated"),
-        ("terminated", "terminated", "terminated"),
-    ],
-)
-def test_combining_tenant_states_never_relaxes_either_restriction(
-    left: str, right: str, expected: str
-) -> None:
-    """The lifecycle ordering of ADR 0138 point 18 must win in either operand order."""
-    assert TenantState(left).stricter(TenantState(right)).value == expected
