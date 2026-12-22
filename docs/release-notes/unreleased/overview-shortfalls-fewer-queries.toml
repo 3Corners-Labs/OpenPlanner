@@ -1,0 +1,4 @@
+[[note]]
+kind = "improved"
+nl = "De tekorten aan medewerkers op het Overzicht en in de lijst van teams worden voor alle teams samen uit de database gelezen, in plaats van per team. Met veel teams laden deze pagina's daardoor sneller; de getallen blijven gelijk."
+en = "The staff shortfalls on the Overview and in the list of teams are read from the database for all teams together instead of team by team. With many teams these pages load faster; the figures stay the same."

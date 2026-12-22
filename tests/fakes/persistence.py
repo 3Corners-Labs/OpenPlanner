@@ -11,6 +11,7 @@ from datetime import date, datetime
 from app.domain import holidays as holiday_model
 from app.domain.admin_sessions import AdminSession, EndReason
 from app.domain.agenda import ShortfallAcceptance
+from app.domain.agenda_records import AgendaRange, AgendaRecords
 from app.domain.agent_term import TERM_KEYS
 from app.domain.alert_model import AlertTarget, DeliveryState
 from app.domain.api_clients import AccessToken, ApiClient, ApiSettings
@@ -124,6 +125,7 @@ from app.domain.updates import ListedRelease, ReleaseCheck, RunningVersion, Upda
 from app.domain.usage import StaffFact, UsageFact
 from app.domain.webhook_secrets import Sighting
 from app.domain.worker_check import WorkerHeartbeat
+from tests.fakes.agenda_records import records_one_by_one
 from tests.fakes.service_request_store import ServiceRequestStore
 from tests.support.domain import NOW
 
@@ -1808,6 +1810,11 @@ class InMemoryTransaction(ServiceRequestStore):
         self, group_id: int, lower: datetime, upper: datetime
     ) -> list[Booking]:
         return self._scheduled(group_id, lower, upper, IN_AGENDA)
+
+    async def get_agenda_records(
+        self, spans: Mapping[int, AgendaRange], now: datetime
+    ) -> dict[int, AgendaRecords]:
+        return await records_one_by_one(self, spans, now)
 
     def _legacy(self, booking: Booking) -> bool:
         """Return whether the booking sits on a legacy slot (no pool); a missing slot is legacy."""

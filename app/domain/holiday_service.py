@@ -14,7 +14,7 @@ with keys of what changed (``calendar.add``, ``holiday.open``), never names or d
 its holidays added as closed days (``holidays.with_holidays``).
 """
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from enum import StrEnum
@@ -59,6 +59,38 @@ async def effective_closures(
         return []
     holidays = await tx.get_holidays(calendar_ids, first_day, last_day)
     return closures(holidays, choice.open_days)
+
+
+async def effective_closures_of(
+    tx: Transaction,
+    choices: Mapping[int, tuple[GroupHolidays, frozenset[int]]],
+    spans: Mapping[int, tuple[date, date]],
+) -> dict[int, list[Holiday]]:
+    """Return per group the holidays on which it is closed within its span, in one query.
+
+    ``choices`` holds per group id its holiday choice and its organisation's calendars;
+    ``spans`` its first and last day. The same answer as ``effective_closures`` per group.
+    """
+    calendars = {gid: choice.calendars(inherited) for gid, (choice, inherited) in choices.items()}
+    wanted = frozenset().union(*calendars.values())
+    found = (
+        await tx.get_holidays(
+            wanted, min(f for f, _ in spans.values()), max(last for _, last in spans.values())
+        )
+        if wanted
+        else []
+    )
+    return {
+        gid: closures(
+            (
+                h
+                for h in found
+                if h.calendar_id in calendars[gid] and spans[gid][0] <= h.day <= spans[gid][1]
+            ),
+            choices[gid][0].open_days,
+        )
+        for gid in choices
+    }
 
 
 async def effective_schedule(

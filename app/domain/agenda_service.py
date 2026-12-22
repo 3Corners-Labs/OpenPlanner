@@ -12,15 +12,17 @@ agenda counts bookings and shows no contact data; the day view adds first names 
 
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 
 from app.domain.admin import AdminService
 from app.domain.agenda import AgendaSlot, agenda_day, first_shortfall
+from app.domain.agenda_records import AgendaInputs, AgendaRange
 from app.domain.authorization import Permission, Principal, scope_for
 from app.domain.availability import utc_bounds
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.holiday_service import effective_schedule
+from app.domain.holiday_service import effective_closures_of, effective_schedule
+from app.domain.holidays import with_holidays
 from app.domain.ports import Clock, Transaction, UnitOfWork
 from app.domain.scheduling import Group, windows_on
 from app.domain.tunable import value_for
@@ -94,10 +96,33 @@ class AgendaService:
             return await self._summary(tx, group)
 
     async def summaries(self, principal: Principal) -> dict[str, ShortfallSummary]:
-        """Return the shortfall summary of every group whose bookings ``principal`` may view."""
+        """Return the shortfall summary of every group whose bookings ``principal`` may view.
+
+        The records of all those groups are read as one set (``get_agenda_records``), so the
+        number of queries does not grow with the number of groups; each group keeps its own
+        local days and its organisation's horizon.
+        """
+        now = self._clock.now()
         async with self._uow.read() as tx:
-            groups = await tx.list_groups(scope_for(principal, Permission.BOOKINGS_VIEW))
-            return {g.group.slug: await self._summary(tx, g.group) for g in groups}
+            groups = [
+                g.group
+                for g in await tx.list_groups(scope_for(principal, Permission.BOOKINGS_VIEW))
+            ]
+            horizons = {g.id: value_for(self._horizon_days, g.organisation_id) for g in groups}
+            spans = {g.id: AgendaRange.of(g, g.today(now), horizons[g.id]) for g in groups}
+            records = await tx.get_agenda_records(spans, now)
+            closed = await effective_closures_of(
+                tx,
+                {gid: (r.holidays, r.organisation_calendars) for gid, r in records.items()},
+                {gid: (s.first_day, s.last_day) for gid, s in spans.items()},
+            )
+        summaries = {}
+        for group in groups:
+            stored = records[group.id].inputs
+            found = replace(stored, overrides=with_holidays(stored.overrides, closed[group.id]))
+            days = agenda_of(group, spans[group.id], found)
+            summaries[group.slug] = _shortfall_summary(days, now, horizons[group.id])
+        return summaries
 
     async def counts_today(self, principal: Principal) -> dict[str, int]:
         """Return today's confirmed bookings per group whose bookings ``principal`` may view.
@@ -118,8 +143,7 @@ class AgendaService:
         now = self._clock.now()
         horizon = value_for(self._horizon_days, group.organisation_id)
         days = await agenda_days(tx, group, group.today(now), horizon, now)
-        short = [s for d in days for s in d.slots if s.open_shortfall and s.start >= now]
-        return ShortfallSummary(len(short), first_shortfall(short, now), horizon)
+        return _shortfall_summary(days, now, horizon)
 
     async def _authorize(self, principal: Principal, slug: str) -> Group:
         """Require ``bookings.view`` on the group and return it."""
@@ -132,24 +156,44 @@ def _today_bounds(group: Group, now: datetime) -> tuple[datetime, datetime]:
     return utc_bounds(group, today, today)
 
 
+def _shortfall_summary(days: list[AgendaDay], now: datetime, horizon: int) -> ShortfallSummary:
+    """Return the summary of the slots in ``days`` short of agents from ``now`` on."""
+    short = [s for d in days for s in d.slots if s.open_shortfall and s.start >= now]
+    return ShortfallSummary(len(short), first_shortfall(short, now), horizon)
+
+
 async def agenda_days(
     tx: Transaction, group: Group, first_day: date, days: int, now: datetime
 ) -> list[AgendaDay]:
-    """Return ``days`` agenda days of ``group`` from ``first_day``."""
-    last_day = first_day + timedelta(days=days - 1)
-    rules, overrides = await effective_schedule(tx, group, first_day, last_day)
-    lower, upper = utc_bounds(group, first_day, last_day)
-    holding = await tx.find_agenda_bookings(group.id, lower, upper)
-    held = Counter(p.start for p in await tx.find_open_proposals(group.id, lower, upper))
+    """Return ``days`` agenda days of ``group`` from ``first_day``, reading this group only."""
+    span = AgendaRange.of(group, first_day, days)
+    rules, overrides = await effective_schedule(tx, group, span.first_day, span.last_day)
+    holding = await tx.find_agenda_bookings(group.id, span.lower, span.upper)
+    found = AgendaInputs(
+        rules=rules,
+        overrides=overrides,
+        booked=Counter(b.start for b in holding),
+        pending=Counter(b.start for b in holding if b.awaits_confirmation),
+        proposed=Counter(
+            p.start for p in await tx.find_open_proposals(group.id, span.lower, span.upper)
+        ),
+        closures=await tx.get_closures(group.id, now),
+        acceptances=await tx.get_shortfall_acceptances(group.id, span.lower, span.upper),
+    )
+    return agenda_of(group, span, found)
+
+
+def agenda_of(group: Group, span: AgendaRange, found: AgendaInputs) -> list[AgendaDay]:
+    """Return the agenda days of ``group`` over ``span`` from its inputs, holidays included."""
     # ADR 0057 point 7: a held proposal counts like a booking awaiting confirmation.
-    booked = Counter(b.start for b in holding) + held
-    pending = Counter(b.start for b in holding if b.awaits_confirmation) + held
-    closures = await tx.get_closures(group.id, now)
-    accepted = {a.start: a for a in await tx.get_shortfall_acceptances(group.id, lower, upper)}
+    booked = found.booked + found.proposed
+    pending = found.pending + found.proposed
+    accepted = {a.start: a for a in found.acceptances}
     result = []
-    for offset in range(days):
-        day = first_day + timedelta(days=offset)
-        windows = windows_on(day, rules, overrides)
-        slots = agenda_day(group, day, windows, booked, closures, accepted, pending)
+    day = span.first_day
+    while day <= span.last_day:
+        windows = windows_on(day, found.rules, found.overrides)
+        slots = agenda_day(group, day, windows, booked, found.closures, accepted, pending)
         result.append(AgendaDay(day, slots))
+        day += timedelta(days=1)
     return result

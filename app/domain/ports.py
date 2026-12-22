@@ -15,6 +15,7 @@ from typing import Protocol
 
 from app.domain.admin_sessions import AdminSession, EndReason
 from app.domain.agenda import ShortfallAcceptance
+from app.domain.agenda_records import AgendaRange, AgendaRecords
 from app.domain.alert_model import AlertTarget, DeliveryState, RenderedAlert
 from app.domain.api_clients import AccessToken, ApiClient, ApiSettings
 from app.domain.audit import AuditEntry, AuditEvent, AuditFilter, Category, Outcome
@@ -2763,6 +2764,20 @@ class Transaction(Protocol):
         overview's day totals (ADR 0061): bookings on the service's own slots and on a pool
         (ADR 0122). Every group in ``windows`` is in the result, 0 when it has none, and no
         other group is; the adapter counts in the database and loads no bookings.
+        """
+        ...
+
+    async def get_agenda_records(
+        self, spans: Mapping[int, AgendaRange], now: datetime
+    ) -> dict[int, AgendaRecords]:
+        """Return per group id the records its agenda over its span needs (ADR 0044).
+
+        ``spans`` maps each group id to its own range. The same records as reading each group
+        with ``get_schedule``, ``get_group_holidays``, ``get_organisation_holiday_calendars``,
+        ``find_agenda_bookings``, ``find_open_proposals``, ``get_closures`` and
+        ``get_shortfall_acceptances``, the bookings as counts per start; but in a number of
+        queries that does not grow with the number of groups. A group that does not exist is
+        left out.
         """
         ...
 
