@@ -185,7 +185,7 @@ system.
 1. Clone the release you want into the operator's home:
 
    ```sh
-   git clone --branch v0.3.0 https://github.com/3Corners-Labs/OpenPlanner.git ~/openplanner
+   git clone --branch v0.7.0 https://github.com/3Corners-Labs/OpenPlanner.git ~/openplanner
    cd ~/openplanner
    ```
 
