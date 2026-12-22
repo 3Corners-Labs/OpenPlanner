@@ -74,11 +74,13 @@ class JoinView:
     group: Group
     key: str
     context: dict[str, object]
+    opened: int | None
+    """The booking's id while the call can be joined: what shows it records ``JOIN_PAGE_OPENED``."""
 
 
 async def _join_context(request: Request, public_ref: str, locale: RequestLocale) -> JoinView:
     """Load the booking behind ``public_ref`` and decide what its join page says."""
-    bookings, integration, clock = _services(request)
+    bookings, _, clock = _services(request)
     details = await bookings.find(await authorise(request, public_ref))
     current = follow(request, details.group.organisation_id)
     booking, group = details.booking, details.group
@@ -105,9 +107,15 @@ async def _join_context(request: Request, public_ref: str, locale: RequestLocale
         "poll": f"/b/m/{public_ref}/join/status?seen={current_key}" if refresh else None,
         "poll_seconds": current.queue_refresh_seconds,
     }
-    if state is JoinState.OPEN and booking.id is not None:
-        await integration.record(booking.id, EventKind.JOIN_PAGE_OPENED)
-    return JoinView(group, current_key, context)
+    opened = booking.id if state is JoinState.OPEN else None
+    return JoinView(group, current_key, context, opened)
+
+
+async def _record_opened(request: Request, view: JoinView) -> None:
+    """Put ``JOIN_PAGE_OPENED`` on the timeline when what is shown is the open call."""
+    if view.opened is not None:
+        _, integration, _ = _services(request)
+        await integration.record(view.opened, EventKind.JOIN_PAGE_OPENED)
 
 
 @router.get("/b/m/{public_ref}/join", response_class=HTMLResponse)
@@ -116,15 +124,22 @@ async def join_page(request: Request, public_ref: str) -> HTMLResponse:
     """Show whether the call can be joined now, and the button when it can."""
     locale = resolve_locale(request)
     view = await _join_context(request, public_ref, locale)
+    await _record_opened(request, view)
     return await participant_page(request, locale, "join.html", view.group, view.context)
 
 
 @router.get("/b/m/{public_ref}/join/status", response_class=HTMLResponse)
 @limiter.limit(read_limit)
 async def join_status(request: Request, public_ref: str, seen: Seen = "") -> Response:
-    """Return the status fragment for the page's poller; 204 while ``seen`` is current."""
+    """Return the status fragment for the page's poller; 204 while ``seen`` is current.
+
+    Only a fragment that brings the open call records ``JOIN_PAGE_OPENED``; an empty answer, a
+    repeated or late poll of a page that already shows it, records nothing.
+    """
     locale = resolve_locale(request)
     view = await _join_context(request, public_ref, locale)
+    if view.key != seen:
+        await _record_opened(request, view)
     return await participant_fragment(
         request, locale, "_join_status.html", view.group, view.context, seen=seen, current=view.key
     )

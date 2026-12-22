@@ -298,3 +298,21 @@ async def test_the_swapped_fragment_keeps_the_organisations_words(
         fragment = (await client.get(poll)).text
 
     assert "Uw behandelaar laat u binnen" in fragment
+
+
+async def test_a_poll_of_a_page_that_shows_the_open_call_records_nothing(
+    booked: tuple[str, int, Settings], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A repeated or late poll answers 204 and adds no second "page opened" to the timeline."""
+    token, booking_id, settings = booked
+    await _wire(settings.database_url, booking_id)
+    monkeypatch.setattr("app.api.join_pages.key", lambda *_: "shown")  # the page's key, known
+
+    async with app_client(settings, FixedClock(START - timedelta(minutes=5))) as client:
+        base = await open_link(client, token)
+        page = await client.get(f"{base}/join")
+        again = await client.get(f"{base}/join/status?seen=shown")
+
+    assert page.status_code == 200
+    assert again.status_code == 204
+    assert await _events(settings.database_url, booking_id) == [EventKind.JOIN_PAGE_OPENED]
