@@ -46,6 +46,7 @@ ALL_SLOTS = {
     "db/uow.py:get_direct_calls": "direct-call slots are never pool slots (kind direct)",
     "db/uow.py:count_active_bookings": "places taken in one slot by id",
     "db/uow.py:_slot_row": "one slot row by id",
+    "db/agenda_queries.py:count_confirmed_bookings": "today's total counts pool bookings too",
     "db/uow.py:add_slot": "writes the slot with its pool columns",
     "db/uow.py:delete_group": "erases every slot of the group",
     # Retention and purge are keyed on the slot's end, for every booking.
