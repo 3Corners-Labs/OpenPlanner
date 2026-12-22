@@ -861,6 +861,16 @@
     "lead": "Besloten en nog niet gebouwd. Alles boven deze sectie draait vandaag; het openstaande werk staat openbaar op GitHub.",
     "items": [
       {
+        "adr": "0143",
+        "title": "Een externe database",
+        "text": "PostgreSQL als database van een productie-installatie, met back-up en bewaartermijn door de databasedienst, en meer dan één webcontainer."
+      },
+      {
+        "adr": "0134",
+        "title": "Geheimen in jullie eigen kluis",
+        "text": "Wachtwoorden en sleutels van koppelingen in een externe secret store zoals Vault of OpenBao, in plaats van versleuteld in de database."
+      },
+      {
         "adr": "0032",
         "title": "Andere contact centers",
         "text": "Dezelfde overdracht naar andere platforms dan Webex Contact Center, achter de adapter die er al is."

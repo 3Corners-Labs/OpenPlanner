@@ -861,6 +861,16 @@
     "lead": "Decided and not built yet. Everything above this section runs today; the open work is public on GitHub.",
     "items": [
       {
+        "adr": "0143",
+        "title": "An external database",
+        "text": "PostgreSQL as the database of a production installation, with backup and retention by the database service, and more than one web container."
+      },
+      {
+        "adr": "0134",
+        "title": "Secrets in your own vault",
+        "text": "Passwords and keys of integrations in an external secret store such as Vault or OpenBao, instead of encrypted in the database."
+      },
+      {
         "adr": "0032",
         "title": "Other contact centers",
         "text": "The same hand-over to platforms other than Webex Contact Center, behind the adapter that already exists."
