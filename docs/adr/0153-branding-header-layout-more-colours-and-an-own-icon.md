@@ -156,9 +156,9 @@ screens ask for); the link underline.
   stylesheet (an error, default colours) and could not save its branding. Step 1a closes
   that in the previous minor; from then on a later minor may add tokens freely. Until 1a is
   released this step stays unmerged.
-- What a derived token follows is written twice, in `app/domain/theme.py` (contrast check,
-  form) and in `site.css` (what people see); `tests/web/test_shell_styles.py` compares the
-  two.
+- What a derived token follows is written three times: in `app/domain/theme.py` (contrast
+  check, form), in `site.css` (what people see) and in the preview's rules in `admin.css`;
+  `tests/web/test_shell_styles.py` compares them.
 - `docs/threat-model.md` gains in step 1: a layout word that carries markup or CSS, and own
   colours without contrast; in the later steps: script, external reference and entity
   expansion in an SVG, an SVG opened directly, an oversized or non-square icon. Each has a

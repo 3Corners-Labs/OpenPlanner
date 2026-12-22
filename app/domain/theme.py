@@ -250,7 +250,11 @@ def _number(spec: TokenSpec, value: str) -> str:
 
 def _weight(spec: TokenSpec, value: str) -> str:
     """Return a font weight: a multiple of 100 within the token's bounds."""
-    if not value.isdigit() or int(value) % 100 or not spec.low <= int(value) <= spec.high:
+    if (
+        not (value.isascii() and value.isdigit())
+        or int(value) % 100
+        or not spec.low <= int(value) <= spec.high
+    ):
         raise _invalid(spec.field)
     return str(int(value))
 
@@ -397,13 +401,16 @@ class Theme:
           posted again is kept.
 
         Args:
-            posted: Checked values by token (``normalise``); ``None`` clears a token, a token
-                left out keeps what is stored.
+            posted: Values by token; ``None`` clears a token, a token left out keeps what is
+                stored. The result is checked again (``Theme.of``), whoever calls.
             accent: The accent after the save.
             header: The header style pages show after the save.
             previous_accent: The accent before the save.
             previous_header: The header style pages showed before the save.
         """
+        for name, value in posted.items():
+            if value is not None:
+                normalise(name, value)  # refuses an unknown token before it is looked up
         values = {name: value for name, value in self.values if name not in posted}
         given = {name: value for name, value in posted.items() if value is not None}
         values |= {
@@ -411,7 +418,7 @@ class Theme:
             for name, value in given.items()
             if name not in DERIVED and value != SPECS[name].default
         }
-        settled = Theme(tuple(sorted(values.items())))
+        settled = Theme.of(values)
         for name in sorted(DERIVED & given.keys()):
             follows = {
                 self.derived(name, previous_accent, previous_header),
@@ -419,7 +426,7 @@ class Theme:
             }
             if given[name] == self.get(name) or given[name] not in follows:
                 values[name] = given[name]
-        return Theme(tuple(sorted(values.items())))
+        return Theme.of(values)
 
     def contrast_failure(
         self, accent: str, accent_default: str, header: HeaderStyle = HeaderStyle.STANDARD

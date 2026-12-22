@@ -284,15 +284,18 @@ def test_the_stylesheet_and_the_contrast_check_agree_on_what_a_token_follows() -
     assert f"--booking-color-accent-subtle: {mix};" in root
     assert f"--booking-color-link: var(--booking-{DERIVED_FROM['color-link']});" in root
     # A heading and the header's colours fall back in the rule that uses them.
-    assert DERIVED_FROM["color-heading"] == "color-text"  # what a heading inherits
     assert "color: var(--booking-color-heading, inherit);" in site
-    for token in HEADER_COLOURS:
-        assert f"var(--booking-{token}, var(--booking-{DERIVED_FROM[token]}))" in site
     filled = Theme.of({"color-on-accent": "#000001"})
     assert filled.derived("color-header-background", "#000002", HeaderStyle.ACCENT) == "#000002"
     assert filled.derived("color-header-text", "#000002", HeaderStyle.ACCENT) == "#000001"
-    assert "var(--booking-color-header-background, var(--booking-color-accent))" in site
-    assert "var(--booking-color-header-text, var(--booking-color-on-accent))" in site
+    preview = _css("admin.css")
+    for sheet, block in ((site, "site-header"), (preview, "brand-preview__header")):
+        own = sheet.split(f".{block}--custom {{", 1)[1].split("}", 1)[0]
+        on_accent = sheet.split(f".{block}--accent.{block}--custom {{", 1)[1].split("}", 1)[0]
+        for token in HEADER_COLOURS:
+            assert f"var(--booking-{token}, var(--booking-{DERIVED_FROM[token]}))" in own
+        assert "var(--booking-color-header-background, var(--booking-color-accent))" in on_accent
+        assert "var(--booking-color-header-text, var(--booking-color-on-accent))" in on_accent
     heights = re.findall(r"--logo-height: var\(--booking-logo-height, ([\d.]+)rem\)", site)
     assert [f"{float(height) * REM_PX:g}px" for height in heights] == [
         Theme().derived("logo-height", "#000002", style)

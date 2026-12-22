@@ -381,3 +381,15 @@ def test_the_theme_file_shows_a_derived_token_as_pages_use_it() -> None:
     assert "/* --booking-color-heading: #0B0C0C; */" in text
     assert "/* --booking-logo-height: 56px; */" in text
     assert parse_theme_file(text.encode()).theme == Theme.of({"color-text": "#0B0C0C"})
+
+
+def test_a_revised_theme_is_checked_whoever_posts() -> None:
+    with pytest.raises(DomainError):
+        _revised(Theme(), {"radius": "1px; } body { display:none"})
+    with pytest.raises(DomainError):
+        _revised(Theme(), {"no-such-token": "1px"})
+
+
+def test_a_font_weight_in_other_digits_is_refused_not_an_error() -> None:
+    with pytest.raises(DomainError):
+        Theme.of({"font-weight-heading": "\u00b200"})
