@@ -89,6 +89,9 @@ async def _join_context(request: Request, public_ref: str, locale: RequestLocale
     client = call_client(group, details.flow, platform_enabled=enabled)
     opens_at = format_clock(booking.start - JOIN_OPENS_BEFORE, group.tz, locale.code)
     trial = group.trial_call_enabled and details.video
+    # The sentence is part of the key: read it from the organisation's current texts, so a poll
+    # that would answer 204 still picks up changed wording.
+    await locale.translator.refresh()
     status_text = locale.for_scope(group.organisation_id, group.id).gettext(
         JOIN_TEXT[state], time=opens_at
     )

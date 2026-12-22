@@ -316,3 +316,29 @@ async def test_a_poll_of_a_page_that_shows_the_open_call_records_nothing(
     assert page.status_code == 200
     assert again.status_code == 204
     assert await _events(settings.database_url, booking_id) == [EventKind.JOIN_PAGE_OPENED]
+
+
+async def test_a_waiting_page_gets_the_organisations_new_words_by_polling(
+    booked: tuple[str, int, Settings], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A changed sentence changes the key, so an open page polls it in without a reload."""
+    monkeypatch.setattr("app.adapters.db.text_overrides.REFRESH_SECONDS", 0.0)
+    token, _, settings = booked
+    await _wire(settings.database_url)  # no meeting yet: the page polls
+
+    async with app_client(settings, FixedClock(START - timedelta(minutes=5))) as client:
+        base = await open_link(client, token)
+        page = (await client.get(f"{base}/join")).text
+        poll = page.split('data-poll="', 1)[1].split('"', 1)[0].replace("&amp;", "&")
+        engine = create_engine(settings.database_url)
+        async with SqlUnitOfWork(engine).locked() as tx:
+            group = await tx.get_group("demo")
+            assert group is not None
+            await tx.save_organisation_text(
+                group.organisation_id, "nl", "join.preparing", "Even geduld, het gesprek komt."
+            )
+        await engine.dispose()
+        changed = await client.get(poll)
+
+    assert changed.status_code == 200
+    assert "Even geduld, het gesprek komt." in changed.text
