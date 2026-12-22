@@ -600,6 +600,75 @@ async def test_this_was_not_me_cancels_an_unconfirmed_booking(site: httpx.AsyncC
     assert friday.text.count(f'value="{FRIDAY_0900}"') == 1  # the place is free again
 
 
+async def _open_not_me(client: httpx.AsyncClient, token: str) -> httpx.Response:
+    """Open the first email's "this wasn't me" link as a browser (or a mail scanner) does."""
+    exchanged = await client.get(f"/b/{token}/cancel")
+    assert exchanged.status_code == 303
+    return await client.get(exchanged.headers["location"])
+
+
+async def test_opening_the_not_me_link_changes_nothing(site: httpx.AsyncClient) -> None:
+    await book(site)
+    token = await emailed_token(site)
+
+    # A mail scanner may open the link in advance, and more than once: only the POST cancels.
+    for _ in range(2):
+        page = await _open_not_me(site, token)
+        assert page.status_code == 200
+        assert re.search(r'<form method="post" action="/b/m/[^"]+/cancel">', page.text)
+    base = await open_link(site, token)
+    assert "Niet bevestigd" in (await site.get(base)).text
+    confirmed = await confirm_by_link(site, token)  # the confirm link still works
+    assert confirmed.headers["location"] == f"{base}?status=confirmed"
+
+
+async def test_the_not_me_link_cancels_only_by_the_pages_button(site: httpx.AsyncClient) -> None:
+    await book(site)
+    token = await emailed_token(site)
+    await _open_not_me(site, token)
+    base = await open_link(site, token)
+
+    refused = await site.post(f"{base}/cancel", headers={"sec-fetch-site": "cross-site"})
+    cancelled = await site.post(f"{base}/cancel", headers=SAME_ORIGIN)
+
+    assert refused.status_code == 403
+    assert cancelled.headers["location"] == f"{base}?status=cancelled"
+    friday = await site.get("/g/demo", params={"day": "2026-01-02"})
+    assert friday.text.count(f'value="{FRIDAY_0900}"') == 1  # the place is free again
+
+
+async def test_a_lapsed_not_me_link_shows_the_lapsed_booking(demo_settings: Settings) -> None:
+    async with app_client(demo_settings, FixedClock(NOW)) as early:
+        await book(early)
+        token = await emailed_token(early)
+    late_clock = FixedClock(NOW + timedelta(hours=23))  # past confirm_by (start − 2 h)
+
+    async with app_client(demo_settings, late_clock) as late:
+        await confirm_by_link(late, token)  # too late: the booking lapses (ADR 0056)
+        page = await _open_not_me(late, token)
+        shown = await late.get(page.headers["location"])
+
+    # Nothing left to cancel: the booking page says it lapsed and offers a new appointment.
+    assert page.status_code == 303
+    assert shown.status_code == 200
+    assert "Nieuwe afspraak maken" in shown.text
+    assert 'href="/g/demo"' in shown.text
+    assert 'method="post"' not in shown.text
+
+
+async def test_the_not_me_link_of_a_confirmed_booking_still_asks_first(
+    site: httpx.AsyncClient,
+) -> None:
+    token = await booked(site)  # confirmed by its link
+    base = await open_link(site, token)
+
+    page = await _open_not_me(site, token)
+
+    assert page.status_code == 200
+    assert f'<form method="post" action="{base}/cancel">' in page.text
+    assert "Niet bevestigd" not in (await site.get(base)).text
+
+
 @pytest.mark.parametrize(
     ("query", "text", "slot"),
     [

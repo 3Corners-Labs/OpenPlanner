@@ -7991,6 +7991,12 @@ msgstr "Please confirm your appointment by {deadline}:"
 msgid "message.confirm_link"
 msgstr "Confirm appointment"
 
+msgid "message.not_me"
+msgstr "Did you not make this appointment yourself?"
+
+msgid "message.not_me_link"
+msgstr "This wasn't me"
+
 msgid "message.unconfirmed_lapsed.subject"
 msgstr "Your appointment with {group_name} has lapsed"
 

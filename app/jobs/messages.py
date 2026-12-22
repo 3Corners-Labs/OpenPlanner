@@ -13,8 +13,9 @@ cancellation also has an SMS form.
 
 The request to confirm a new booking and its reminder (ADR 0056 §7) go to an address that is
 not verified yet: they greet without a name, carry no calendar file or join link, and link to
-the confirm page instead of the booking. The lapse message links to the group page to book
-again.
+the confirm page instead of the booking. The first request also offers "this wasn't me", a
+link to the cancel page; both pages act only on their POST. The lapse message links to the
+group page to book again.
 """
 
 from dataclasses import dataclass
@@ -84,6 +85,8 @@ class MessageKind:
         book_again: Whether the message links to the group page to make a new appointment.
         anonymous: The address is not verified, so the greeting names nobody (ADR 0056 §7, and
             a refusal, ADR 0066 step 8). A request to confirm is anonymous too.
+        not_me: Whether the message also offers "this wasn't me": a link to the cancel page,
+            which, like the confirm page, acts only on its POST (ADR 0056 §8).
         link: Where the link to the booking goes (``ManageLink``); only the plain management
             link carries the join and trial links.
     """
@@ -100,6 +103,7 @@ class MessageKind:
     confirm: bool = False
     book_again: bool = False
     anonymous: bool = False
+    not_me: bool = False
     link: ManageLink = ManageLink.MANAGE
 
     @property
@@ -223,6 +227,7 @@ MESSAGE_KINDS: dict[JobType, MessageKind] = {
         manage_key="message.manage_confirm",
         calendar=False,
         confirm=True,
+        not_me=True,
         link=ManageLink.CONFIRM,
     ),
     JobType.SEND_CONFIRM_REMINDER: MessageKind(
@@ -532,6 +537,9 @@ class MessageComposer:
             "book_url": f"{self._base_url}/g/{group.slug}" if kind.book_again else None,
             "book_text": _("message.book_again"),
             "book_link": _("message.book_again_link"),
+            "not_me_url": f"{self.manage_url(booking)}/cancel" if kind.not_me else None,
+            "not_me_text": _("message.not_me"),
+            "not_me_link": _("message.not_me_link"),
             "join_url": join_url,
             "join_text": _(_JOIN_TEXT_KEYS[chosen_client(group, flow)]),
             "join_link": _("message.join_link"),
@@ -605,6 +613,7 @@ class MessageComposer:
             "join_url": None,
             "trial_url": None,
             "book_url": None,
+            "not_me_url": None,
             "manage_url": None if cancel else queue_url,
             "manage_text": _("message.team_invite.queue"),
             "manage_link": _("message.team_invite.queue_link"),
