@@ -226,6 +226,42 @@ async def test_a_trial_meeting_differs_only_in_who_may_enter_first() -> None:
     assert "enableConnectAudioBeforeHost" not in booking
 
 
+def test_a_short_appointment_asks_webex_for_its_shortest_meeting() -> None:
+    from app.adapters.webex_meetings import meeting_body
+
+    five = replace(REQUEST, end=REQUEST.start + timedelta(minutes=5))
+
+    body = meeting_body(five, NOW)
+
+    # Webex refuses a meeting under ten minutes; the call itself may end after five.
+    assert body["start"] == "2026-01-05T09:00:00+01:00"
+    assert body["end"] == "2026-01-05T09:10:00+01:00"
+
+
+def test_a_direct_call_made_a_second_late_still_asks_for_ten_minutes() -> None:
+    from app.adapters.webex_meetings import meeting_body
+
+    booked = datetime(2026, 1, 5, 8, 0, 0, 709_000, tzinfo=UTC)
+    direct = replace(REQUEST, start=booked, end=booked + timedelta(minutes=10))
+
+    body = meeting_body(direct, booked + timedelta(milliseconds=600))
+
+    # The meeting starts when it is made (09:00:01), so the slot's own end would be 9 min 59 s.
+    assert body["start"] == "2026-01-05T09:00:01+01:00"
+    assert body["end"] == "2026-01-05T09:10:01+01:00"
+
+
+def test_a_longer_appointment_keeps_its_own_end() -> None:
+    from app.adapters.webex_meetings import meeting_body
+
+    body = meeting_body(REQUEST, NOW)
+
+    assert (body["start"], body["end"]) == (
+        "2026-01-05T09:00:00+01:00",
+        "2026-01-05T09:30:00+01:00",
+    )
+
+
 # Shapes of GET /v1/meetings/{id} and GET /v1/meetingParticipants (trimmed to the fields the
 # adapter reads, plus the personal ones it must ignore), written from the Webex reference.
 MEETING_IN_PROGRESS = {"id": "m-1", "state": "inProgress", "hostEmail": "host@example.nl"}
