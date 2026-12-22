@@ -40,6 +40,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from app.adapters.crypto import SecretBox
 from app.adapters.db import tenant_lock  # noqa: F401 - installs the second lock (ADR 0138)
 from app.adapters.db.admin_sessions import AdminSessionQueries
+from app.adapters.db.agenda_queries import AgendaQueries
 from app.adapters.db.alert_targets import AlertTargetQueries
 from app.adapters.db.api_clients import ApiClientQueries
 from app.adapters.db.call_messages import CallMessageQueries
@@ -528,6 +529,7 @@ def _channel_config(channel: ChannelKind, settings: str) -> ChannelConfig:
 
 class SqlTransaction(
     AdminSessionQueries,
+    AgendaQueries,
     ProposalQueries,
     ChangeRequestQueries,
     SkillQueries,

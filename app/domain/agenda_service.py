@@ -109,15 +109,9 @@ class AgendaService:
         now = self._clock.now()
         async with self._uow.read() as tx:
             groups = await tx.list_groups(scope_for(principal, Permission.BOOKINGS_VIEW))
-            counts = {}
-            for summary in groups:
-                today = summary.group.today(now)
-                lower, upper = utc_bounds(summary.group, today, today)
-                found = await tx.find_confirmed_bookings(
-                    summary.group.id, lower, upper, include_pool=True
-                )
-                counts[summary.group.slug] = len(found)
-            return counts
+            windows = {g.group.id: _today_bounds(g.group, now) for g in groups}
+            counts = await tx.count_confirmed_bookings(windows)
+        return {g.group.slug: counts[g.group.id] for g in groups}
 
     async def _summary(self, tx: Transaction, group: Group) -> ShortfallSummary:
         """Return ``group``'s shortfall summary at the current time."""
@@ -130,6 +124,12 @@ class AgendaService:
     async def _authorize(self, principal: Principal, slug: str) -> Group:
         """Require ``bookings.view`` on the group and return it."""
         return (await self._admin.authorize_group(principal, Permission.BOOKINGS_VIEW, slug)).group
+
+
+def _today_bounds(group: Group, now: datetime) -> tuple[datetime, datetime]:
+    """Return the UTC bounds of ``group``'s own local day at ``now``."""
+    today = group.today(now)
+    return utc_bounds(group, today, today)
 
 
 async def agenda_days(

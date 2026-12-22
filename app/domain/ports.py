@@ -2754,6 +2754,18 @@ class Transaction(Protocol):
         """
         ...
 
+    async def count_confirmed_bookings(
+        self, windows: Mapping[int, tuple[datetime, datetime]]
+    ) -> dict[int, int]:
+        """Return per group id the confirmed scheduled bookings with lower <= start < upper.
+
+        ``windows`` maps each group id to its own ``(lower, upper)``. Counts only, for the
+        overview's day totals (ADR 0061): bookings on the service's own slots and on a pool
+        (ADR 0122). Every group in ``windows`` is in the result, 0 when it has none, and no
+        other group is; the adapter counts in the database and loads no bookings.
+        """
+        ...
+
     async def find_agenda_bookings(
         self, group_id: int, lower: datetime, upper: datetime
     ) -> list[Booking]:

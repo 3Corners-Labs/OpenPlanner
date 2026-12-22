@@ -3,7 +3,7 @@
 import asyncio
 import copy
 from collections import Counter
-from collections.abc import AsyncIterator, Collection, Sequence
+from collections.abc import AsyncIterator, Collection, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
@@ -1794,6 +1794,15 @@ class InMemoryTransaction(ServiceRequestStore):
         return self._scheduled(
             group_id, lower, upper, {BookingStatus.CONFIRMED}, include_pool=include_pool
         )
+
+    async def count_confirmed_bookings(
+        self, windows: Mapping[int, tuple[datetime, datetime]]
+    ) -> dict[int, int]:
+        confirmed = {BookingStatus.CONFIRMED}
+        return {
+            group_id: len(self._scheduled(group_id, lower, upper, confirmed, include_pool=True))
+            for group_id, (lower, upper) in windows.items()
+        }
 
     async def find_agenda_bookings(
         self, group_id: int, lower: datetime, upper: datetime
