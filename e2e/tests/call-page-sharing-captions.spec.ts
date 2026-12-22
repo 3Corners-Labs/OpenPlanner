@@ -20,8 +20,11 @@ import {
   displayLog,
   displayMode,
   endDisplay,
+  expectTheCallRoom,
   layoutOf,
   releaseDisplay,
+  ROOM_SIZES,
+  roomOf,
   said,
   spy,
   statuses,
@@ -924,11 +927,28 @@ for (const size of [
       expect(m.self.h, JSON.stringify(m)).toBeLessThanOrEqual(m.stage.h);
       expect(m.self.y, JSON.stringify(m)).toBeGreaterThanOrEqual(m.stage.y);
       if (size.width === 1920 && state_ === 'captions only') {
-        // The cap holds: 16 by 9 of the column's width, within a pixel.
-        expect(Math.abs(m.stage.h - (m.stage.w * 9) / 16), JSON.stringify(m)).toBeLessThanOrEqual(1);
+        // The cap holds: never higher than 16 by 9 of the column's width, within a pixel. Below the cap the
+        // picture takes all the height its column has: in the room of 120 rem (ADR 0123 point 20) the height of
+        // the window is what stops it here, and nothing is left free under the captions.
+        expect(m.stage.h, JSON.stringify(m)).toBeLessThanOrEqual(m.cap + 1);
+        expect(m.stage.h >= m.cap - 1 || m.mediaFree <= 1, `picture neither at its cap nor filling its column: ${JSON.stringify(m)}`).toBe(true);
+        expect(m.stage.h, `picture is a strip: ${JSON.stringify(m)}`).toBeGreaterThan(m.stageMinimum * 2);
       }
     });
   }
+}
+
+// Without the chat the call room is as wide (ADR 0123 point 20); the device check before it is not.
+for (const size of ROOM_SIZES) {
+  test(`the call room without the chat is 120 rem wide from an 80 rem window, ${size.width} by ${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await stubToken(page, granted());
+    await open(page);
+    const before = (await roomOf(page)).main;
+    await join(page);
+    await expect(heading(page, IN_CALL)).toBeFocused();
+    await expectTheCallRoom(page, before);
+  });
 }
 
 test('the staff member\'s screen and both tiles lie inside the stage, with the captions above the bar, 1366 by 650', async ({ page }) => {
