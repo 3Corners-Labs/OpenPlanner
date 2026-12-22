@@ -47,6 +47,8 @@ import {
   plays,
   WAITING,
   type Plan,
+  leaveNo,
+  leaveYes,
 } from '../call-sdk';
 import { expectNoAxeViolations, tabTo } from '../helpers';
 
@@ -414,6 +416,8 @@ test('in the call: the other side, the own picture, the toggles that give the de
   await expectNoAxeViolations(page);
 
   await page.getByRole('button', { name: 'Leave the call' }).click();
+
+  await leaveYes(page).click();
   await expect(heading(page, 'You left the call')).toBeFocused();
   await saidLike(page, /^You can close this window, or go back to your appointment\.$/);
   await expect(page.getByRole('link', { name: 'Back to your appointment' }).first()).toBeVisible();
@@ -529,6 +533,7 @@ test('leaving while a device is being taken out of the meeting announces nothing
   await expect(heading(page, IN_CALL)).toBeFocused();
   await page.getByRole('button', { name: /^Microphone/ }).click();
   await page.getByRole('button', { name: 'Leave the call' }).click();
+  await leaveYes(page).click();
   await expect(heading(page, 'You left the call')).toBeFocused();
   // The unpublishing finishes after the call ended; it must not draw or say anything any more.
   await expect.poll(async () => (await sdk(page)).unpublished).toEqual([1]);
@@ -644,7 +649,98 @@ test('the keyboard alone leads from the start through the lobby and the call to 
   await expect(heading(page, IN_CALL)).toBeFocused();
   await tabTo(page, page.getByRole('button', { name: 'Leave the call' }));
   await page.keyboard.press('Enter');
+  await expect(leaveNo(page)).toBeFocused(); // the way out asks first (step 5e)
+  await page.keyboard.press('Tab');
+  await expect(leaveYes(page)).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(heading(page, 'You left the call')).toBeFocused();
+});
+
+test('the own picture can be hidden in the call while the camera stays on', async ({ page }) => {
+  await stubToken(page, granted());
+  await open(page);
+  await join(page);
+  await expect(heading(page, IN_CALL)).toBeFocused();
+  const self = page.locator('[data-call-self="call"]');
+  const toggle = page.getByRole('button', { name: /^Own picture/ });
+  await expect(self).toBeVisible();
+  await page.getByRole('button', { name: 'Devices' }).click(); // the switch is in the panel, not the bar
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(toggle).toContainText('off');
+  await expect(self).toBeHidden();
+  await said(page, 'Your own picture is hidden. Your camera is still on.');
+  expect(await live(page)).toEqual([1, 1]); // only the tile went, not the camera
+  await expectNoAxeViolations(page);
+
+  await toggle.click();
+  await expect(self).toBeVisible();
+  await said(page, 'Your own picture is shown again.');
+});
+
+test('the way out asks first: No, stay and Escape keep the participant in, Yes, leave leaves', async ({ page }) => {
+  await stubToken(page, granted());
+  await open(page, { lobby: true });
+  await join(page);
+  await expect(heading(page, WAITING)).toBeFocused();
+
+  const way = page.getByRole('button', { name: 'Leave the waiting room' });
+  await way.click();
+  await expect(leaveNo(page)).toBeFocused();
+  await expect(page.getByText('Do you really want to leave the waiting room?')).toBeVisible();
+  await expect(way).toBeHidden();
+  await said(page, 'Do you really want to leave? Choose Yes, leave or No, stay.');
+  await expectNoAxeViolations(page);
+
+  await leaveNo(page).click();
+  await expect(way).toBeFocused();
+  await said(page, 'You stayed.');
+  await expect(heading(page, WAITING)).toBeVisible();
+
+  await way.click();
+  await page.keyboard.press('Escape');
+  await expect(way).toBeFocused();
+  expect((await sdk(page)).left).toBeFalsy();
+
+  await way.click();
+  await leaveYes(page).click();
+  await expect(heading(page, 'You left the call')).toBeFocused();
+  await expect.poll(async () => (await sdk(page)).left).toBe(true);
+});
+
+test('the waiting room counts down to the appointment, says when it begins and when it runs late', async ({ page }) => {
+  await page.clock.install();
+  await stubToken(page, granted());
+  await open(page, { lobby: true });
+  const root = page.locator('[data-call]');
+  const start = Date.parse((await root.getAttribute('data-call-lobby-start')) ?? '');
+  const serverNow = Date.parse((await root.getAttribute('data-call-lobby-now')) ?? '');
+  const late = Number(await root.getAttribute('data-call-lobby-late-minutes'));
+  await join(page);
+  await expect(heading(page, WAITING)).toBeFocused();
+  const lobby = state(page, 'lobby');
+  await expect(lobby.getByText('Nobody can see or hear you yet. That only happens when the call starts.')).toBeVisible();
+  await expect(page.locator('[data-call-lobby-late]')).toBeHidden();
+
+  // Three minutes before the start (the page counts against the server's clock).
+  // The page's clock has run since it loaded (performance.now, under the same fake clock).
+  const sinceLoad = await page.evaluate(() => performance.now());
+  await page.clock.fastForward(Math.round(start - serverNow - 3 * 60_000 - sinceLoad));
+  await expect(lobby.getByText(/^Your appointment starts in [34] minutes\.$/)).toBeVisible();
+
+  await page.clock.fastForward('04:00');
+  await expect(lobby.getByText(/^It is time for your appointment\./)).toBeVisible();
+  await saidLike(page, /^It is time for your appointment\./);
+  await expect(page.locator('[data-call-lobby-late]')).toBeHidden();
+
+  await page.clock.fastForward(late * 60_000);
+  await expect(page.locator('[data-call-lobby-late]')).toBeVisible();
+  await expect(lobby.getByRole('heading', { level: 2, name: 'This is taking longer than usual' })).toBeVisible();
+  await saidLike(page, /^This is taking longer than usual\./);
+  await expect(heading(page, WAITING)).toBeVisible(); // nothing moved focus away from the room
+  await expectNoAxeViolations(page);
 });
 
 test('without a whole SDK file the join button leads to the state that says the call is not available', async ({ page }) => {

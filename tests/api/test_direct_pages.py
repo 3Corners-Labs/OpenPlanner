@@ -686,3 +686,16 @@ async def test_a_direct_flow_that_does_not_resolve_is_refused_and_starts_no_call
 
     assert (page.status_code, response.status_code) == (422, 422)  # no fallback to the default
     assert await flow_columns(engine_of(site.client)) == []
+
+
+async def test_the_call_page_of_a_direct_call_has_no_appointment_time_in_its_waiting_room(
+    demo_settings: Settings,
+) -> None:
+    """ADR 0123 step 5e: no start, so no clock and no late notice."""
+    async with _embedded_site(demo_settings, option=OtherWayOffer.HIDDEN) as site:
+        wait = (await site.start()).headers["location"]
+        call = (await site.client.get(f"{wait.removesuffix('/wait')}/call")).text
+
+    assert "data-call-lobby-start" not in call
+    assert "data-call-lobby-late" not in call
+    assert "data-call-lobby-clock" not in call

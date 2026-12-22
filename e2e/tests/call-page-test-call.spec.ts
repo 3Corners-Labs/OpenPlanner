@@ -44,8 +44,8 @@ test('the start state has no appointment time and no way into a call', async ({ 
   await spy(page, { devices: 'made-up' });
   await openTestCall(page);
 
-  await expect(page.locator('dl.details')).toContainText('Team');
-  await expect(page.locator('dl.details')).not.toContainText('When');
+  await expect(page.locator('[data-call-state="start"] dl.details')).toContainText('Team');
+  await expect(page.locator('[data-call-state="start"] dl.details')).not.toContainText('When');
   await expect(page.getByRole('button', { name: 'Test camera and microphone' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Join/ })).toHaveCount(0);
   await expect(page.locator('[data-call]')).not.toHaveAttribute('data-call-sdk', /.*/);

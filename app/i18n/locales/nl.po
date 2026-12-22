@@ -15470,6 +15470,75 @@ msgstr "U bent er. Uw {agent} laat u zo binnen"
 msgid "callpage.lobby.body"
 msgstr "U hoeft niets te doen. Het gesprek begint vanzelf."
 
+msgid "callpage.lobby.soon"
+msgstr "Uw afspraak begint over {n} minuten."
+
+msgid "callpage.lobby.soon_one"
+msgstr "Uw afspraak begint over 1 minuut."
+
+msgid "callpage.lobby.started"
+msgstr "Het is tijd voor uw afspraak. Uw {agent} komt zo."
+
+msgid "callpage.lobby.private"
+msgstr "Nog niemand ziet of hoort u. Dat gebeurt pas als het gesprek begint."
+
+msgid "callpage.lobby.late.heading"
+msgstr "Het duurt langer dan normaal"
+
+msgid "callpage.lobby.late.body"
+msgstr "U kunt blijven wachten. Wilt u niet langer wachten, of denkt u dat er iets misgaat? Neem dan contact met ons op."
+
+msgid "callpage.say.lobby_started"
+msgstr "Het is tijd voor uw afspraak. Uw {agent} komt zo."
+
+msgid "callpage.say.lobby_late"
+msgstr "Het duurt langer dan normaal. In de wachtkamer staat hoe u ons kunt bereiken."
+
+msgid "callpage.leave.question_lobby"
+msgstr "Wilt u de wachtkamer echt verlaten? Uw {agent} kan u dan niet meer binnenlaten."
+
+msgid "callpage.leave.question_call"
+msgstr "Wilt u het gesprek echt beëindigen?"
+
+msgid "callpage.control.self"
+msgstr "Eigen beeld"
+
+msgid "callpage.say.self_on"
+msgstr "Uw eigen beeld wordt weer getoond."
+
+msgid "callpage.say.self_off"
+msgstr "Uw eigen beeld is verborgen. Uw camera staat nog aan."
+
+msgid "callpage.leave.yes"
+msgstr "Ja, verlaten"
+
+msgid "callpage.leave.no"
+msgstr "Nee, blijven"
+
+msgid "callpage.say.leave_question"
+msgstr "Wilt u echt weggaan? Kies Ja, verlaten of Nee, blijven."
+
+msgid "callpage.say.leave_stay"
+msgstr "U bent gebleven."
+
+msgid "callpage.inapp.heading"
+msgstr "Open deze pagina in uw browser"
+
+msgid "callpage.inapp.body"
+msgstr "U hebt de link geopend in een app, zoals uw mail-app. Daarin werken de camera en de microfoon vaak niet. Zo opent u het gesprek in Safari of Chrome:"
+
+msgid "callpage.inapp.step_back"
+msgstr "Ga terug naar de e-mail met de link naar uw afspraak."
+
+msgid "callpage.inapp.step_hold"
+msgstr "Houd uw vinger op de link of de knop, tot er een keuzemenu verschijnt."
+
+msgid "callpage.inapp.step_open"
+msgstr "Kies „Openen in Safari”, „Openen in Chrome” of „Openen in browser”."
+
+msgid "settings.field.embedded_call_lobby_late_minutes.label"
+msgstr "Minuten na het begin van de afspraak voordat de wachtkamer de contactgegevens toont"
+
 msgid "callpage.call.heading"
 msgstr "U bent in gesprek"
 

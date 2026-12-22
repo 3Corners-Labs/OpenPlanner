@@ -25,13 +25,14 @@ SCRIPT_FILES = (
     "call-captions.js",
     "call-remote.js",
     "call-render.js",
+    "call-lobby.js",
     "call-events.js",
     "call-chat.js",
     "call-echo.js",
     "call-poll.js",
     "call-page.js",
 )
-"""In the order the page loads them: the twelve that only define, then the page that starts them."""
+"""In the order the page loads them: thirteen that only define, then the one that starts them."""
 SOURCES = {name: (STATIC / name).read_text() for name in SCRIPT_FILES}
 SCRIPT = "\n".join(SOURCES.values())
 STYLES = (STATIC / "call-page.css").read_text()

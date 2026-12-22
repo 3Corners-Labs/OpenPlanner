@@ -498,6 +498,18 @@ option is on (a warning when it is not). That does not say that live captions wo
 page: try that in a real call. *Conversation* as the kind of task can be chosen only for a
 service that uses the call page; as long as the service does not use it, it makes work items.
 
+**The waiting room.** After the click that joins, the participant waits until a staff member lets
+them in. The waiting room shows their own picture large, the appointment (when and which team), how
+many minutes are left until it begins and that nobody sees or hears them yet. When it takes longer
+than the organisation's setting *Minutes after the start of the appointment before the waiting room
+shows the contact details* (5 by default, 1 to 30), the page says that it takes longer than usual and
+shows the organisation's contact details. Pressing **Leave the waiting room** or **Leave the call**
+first asks whether that is really meant. In the call, **Own picture** under **Devices** hides the participant's own
+picture; the camera stays on. On a phone held upright the own picture lies under the staff member's,
+not over it. When the participant opens the link in the built-in browser
+of a mail or social media app, where camera and microphone often fail, the page explains how to open
+the link in Safari or Chrome.
+
 **The chat beside the call.** When the task is a *conversation*, the call page has a side bar with
 the chat of that appointment, in every state after the start, also when the picture cannot be set
 up or the browser refuses the camera or microphone: the participant can always reach you. The

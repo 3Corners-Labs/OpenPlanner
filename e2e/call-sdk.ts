@@ -123,6 +123,9 @@ export const state = (page: Page, name: string) => page.locator(`[data-call-stat
 export const CONNECTING = 'We are connecting you';
 export const WAITING = /You are here\. The .+ will let you in shortly/;
 export const IN_CALL = 'You are in the call';
+/** The second press of the way out (ADR 0123 step 5e): the question in the bar, then "Yes, leave". */
+export const leaveYes = (page: Page) => page.getByRole('button', { name: 'Yes, leave' });
+export const leaveNo = (page: Page) => page.getByRole('button', { name: 'No, stay' });
 export const FAILED = 'We cannot connect';
 export const RETRY = 'The last attempt did not work. We are trying again. This happens by itself.';
 

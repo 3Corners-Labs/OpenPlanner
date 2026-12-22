@@ -196,10 +196,10 @@ subresource integrity (entry below).
 
 ### `call-page.js`
 
-The call page's script is thirteen files that share one object, `window.openplannerCall` (no build step,
+The call page's script is fourteen files that share one object, `window.openplannerCall` (no build step,
 each under 500 lines, each with a header that says what it owns and never does). The page loads them
 in this order: `call-status.js`, `call-sound.js`, `call-devices.js`, `call-connection.js`, `call-media.js`,
-`call-captions.js`, `call-remote.js`, `call-render.js`, `call-events.js`, `call-chat.js` (only for a booking that has a chat; the markup names it only then, and `call-page.js` supplies a chat that wants nothing otherwise) `call-echo.js` (only for the test call, ADR 0136; `call-page.js` supplies an echo that wants nothing otherwise) and `call-poll.js` only define, `call-page.js` starts them. A file needs nothing at load time that a later file
+`call-captions.js`, `call-remote.js`, `call-render.js`, `call-lobby.js`, `call-events.js`, `call-chat.js` (only for a booking that has a chat; the markup names it only then, and `call-page.js` supplies a chat that wants nothing otherwise) `call-echo.js` (only for the test call, ADR 0136; `call-page.js` supplies an echo that wants nothing otherwise) and `call-poll.js` only define, `call-page.js` starts them. A file needs nothing at load time that a later file
 makes (`call-devices.js` makes the store of chosen device ids, `app.choice`, which `call-media.js` uses;
 `call-connection.js` makes `app.call`, which `call-media.js`, `call-captions.js`, `call-remote.js` and `call-events.js` use; `call-render.js` makes `app.view`, which `call-page.js` uses; `call-poll.js` makes `app.poll`, which `call-page.js` uses and which reads `app.call.epoch` and asks `app.chat`); a call from one file
 to another at run time goes through `app` and may reach a file loaded later.
@@ -207,7 +207,8 @@ to another at run time goes through `app` and may reach a file loaded later.
 - **ADR:** 0123 points 3, 5, 6, 10, 11, 13, 14, 15 and 16 (build steps 4b, 4c, 5a, 5b, 5c and 7c). Not an island: the call page is a kind of page
   of its own (above), and the scripts are the page's, loaded by no other.
 - **Server renders:** the start state (the appointment, the sentence of what the call needs, the begin
-  button, `hidden`), the device check with its three refused-permission panels, the states connecting,
+  button, `hidden`; for a page opened in the web view of a mail or social app, read from the `User-Agent` by
+  `app/web/in_app_browser.py`, the steps to open the emailed link in a browser), the device check with its three refused-permission panels, the states connecting,
   lobby, call, failed, left and ended, the unavailable state, in the call the four notices (recording,
   connection being restored, the participant sharing a screen with its stop button, the staff member
   sharing one), the staff member's screen (a second `video`, `hidden`), the captions' box (a `group`
@@ -223,7 +224,9 @@ to another at run time goes through `app` and may reach a file loaded later.
   pinned version, equal bytes), `data-call-sdk` and `data-call-sdk-integrity`.
 - **`call-page.js` owns** the page's one `state` and the one way to change it, `go(screen, patch)`: a table
   of allowed moves, one `render`, focus on the new heading and one sentence for the live region. It also
-  owns the texts and the wiring of the buttons. The state also
+  owns the texts and the wiring of the buttons; the way out opens a question first (`leaving`, step 5e: "No, stay"
+  takes focus, Escape closes it, "Yes, leave" leaves), and the switch *Own picture* in the call's panel of devices hides or shows the
+  participant's own tile without touching the camera (`selfView`). The state also
   holds `panel`, `recording` and `connection` and, from step 5b, `share` (off, asking, mine, theirs),
   `captions` (off, starting, on), `lines`, `interim` and `can` (what the meeting offers); leaving the lobby and
   the call closes the panel, ends the notices, stops showing a share and drops the captions with their lines
@@ -311,7 +314,14 @@ to another at run time goes through `app` and may reach a file loaded later.
 - **`call-render.js` owns** the drawing of the call's parts out of the state, as pure functions: the pictures with the
   label on the other side's (the name and the team's word, or the word alone; also the picture's accessible name),
   the notices, the sharing switches and the staff member's screen, the captions' lines and the bar with its
-  panel. It decides nothing and moves no focus; `render` in `call-page.js` is the one caller.
+  panel, and in the bar either the way out or the question that follows it (step 5e). It decides nothing and moves
+  no focus; `render` in `call-page.js` is the one caller.
+- **`call-lobby.js` owns** the waiting room's clock (ADR 0123 step 5e): for an appointment (the root carries
+  `data-call-lobby-start`, `data-call-lobby-now`, the server's time at rendering, and `data-call-lobby-late-minutes`,
+  `embedded_call_lobby_late_minutes`) it works out, against the server's clock and to the minute, whether the
+  appointment begins in n minutes, has begun, or has run late, puts that in the state through `go` (`lobby`,
+  `lobbyMinutes`), says the start and the late moment once each, and draws the line and the late notice with the
+  organisation's contact details. A direct call and the test call carry no start: no line, no notice.
 - **`call-events.js` owns** every registration on the meeting: the staff member letting the participant in,
   the other side's picture and sound, the meeting's end, the staff member's screen starting and stopping, the
   meeting ending the participant's share, what the meeting offers (read each time it says it changed), the
@@ -350,9 +360,9 @@ to another at run time goes through `app` and may reach a file loaded later.
   when it has none) and, where the organisation allows it, the link to join another way.
 - **Used by:** the call page only (`call.html`, with `call-page.css`).
 - **Size** (lines): `call-status.js` 56, `call-sound.js` 130, `call-devices.js` 389, `call-connection.js` 439,
-  `call-media.js` 342, `call-captions.js` 194, `call-remote.js` 142, `call-render.js` 148, `call-events.js` 110,
-  `call-chat.js` 427, `call-poll.js` 168, `call-page.js` 405; about 0.9, 1.8, 4.0, 5.2, 4.3, 2.8, 2.1, 2.5, 1.7, 4.8, 2.7 and 5.7 KB gzipped (in
-  the order of the loading), about 5.6 KB gzipped (styles). `call-connection.js` and `call-devices.js` are the files to watch.
+  `call-media.js` 342, `call-captions.js` 194, `call-remote.js` 142, `call-render.js` 165, `call-lobby.js` 95, `call-events.js` 110,
+  `call-chat.js` 427, `call-poll.js` 168, `call-page.js` 441; about 0.9, 1.8, 4.0, 5.2, 4.3, 2.8, 2.1, 2.5, 1.7, 4.8, 2.7 and 5.7 KB gzipped (in
+  the order of the loading; `call-lobby.js` about 1.3 KB), about 6 KB gzipped (styles). `call-connection.js` and `call-devices.js` are the files to watch.
 
 ### `call-status.js`
 
@@ -442,6 +452,12 @@ to another at run time goes through `app` and may reach a file loaded later.
 - **ADR:** 0123 points 8, 10 and 13 (step 5c). The one poll of our own server for who the participant talks to; one of the
   twelve files described under `call-page.js` (what it owns and never does is in its header), loaded before
   `call-page.js`, which starts it.
+- **Used by:** the call page only. **Size:** see `call-page.js`.
+
+### `call-lobby.js`
+
+- **ADR:** 0123 point 10 (step 5e). The waiting room's clock; one of the files described under `call-page.js` (what it
+  owns and never does is in its header), loaded before `call-page.js`, which starts it.
 - **Used by:** the call page only. **Size:** see `call-page.js`.
 
 ### `call-render.js`
