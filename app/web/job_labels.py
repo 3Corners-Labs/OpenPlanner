@@ -1,7 +1,8 @@
-"""Catalogue keys of the job types, for the *Running tasks* widget (ADR 0061 §2).
+"""The one table of catalogue keys per job type (ADR 0061 §2).
 
-Written out literally so the catalogue test can check that every type has a Dutch and an
-English label. The audit log shows the same words for the system events of a job run.
+The *Running tasks* widget, the jobs list and journey of a booking page and the audit log all read
+it. Written out literally so the catalogue test can check that every type has a Dutch and an
+English label.
 """
 
 from app.domain.job_plan import JobType
