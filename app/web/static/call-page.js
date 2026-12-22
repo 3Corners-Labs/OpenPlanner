@@ -142,6 +142,9 @@
     var focus = fields.focus;
     delete fields.say;
     delete fields.focus;
+    // The question that follows the way out belongs to the screen it was asked on: admitted out of
+    // the lobby while it is open, the participant is not asked to end a call they never chose to leave.
+    if (changed && fields.leaving === undefined) fields.leaving = false;
     Object.assign(state, fields);
     state.screen = screen;
     var inCall = screen === "lobby" || screen === "call";

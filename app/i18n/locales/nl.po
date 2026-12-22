@@ -15492,7 +15492,7 @@ msgid "callpage.say.lobby_started"
 msgstr "Het is tijd voor uw afspraak. Uw {agent} komt zo."
 
 msgid "callpage.say.lobby_late"
-msgstr "Het duurt langer dan normaal. Onder uw beeld staat hoe u ons kunt bereiken."
+msgstr "Het duurt langer dan normaal. In de wachtkamer staat hoe u ons kunt bereiken."
 
 msgid "callpage.leave.question_lobby"
 msgstr "Wilt u de wachtkamer echt verlaten? Uw {agent} kan u dan niet meer binnenlaten."
@@ -15516,7 +15516,7 @@ msgid "callpage.leave.no"
 msgstr "Nee, blijven"
 
 msgid "callpage.say.leave_question"
-msgstr "Wilt u echt verlaten? Kies Ja, verlaten of Nee, blijven."
+msgstr "Wilt u echt weggaan? Kies Ja, verlaten of Nee, blijven."
 
 msgid "callpage.say.leave_stay"
 msgstr "U bent gebleven."

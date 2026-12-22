@@ -8,7 +8,8 @@
  * carries the server's time at rendering (`data-call-lobby-now`), and the difference with the
  * device's clock at loading is kept. It looks again every `TICK_MS` with one timer, and puts a change
  * into the state through `app.go` (`state.lobby`, `state.lobbyMinutes`); the moments the appointment
- * begins and runs late are each said once through the polite region, a minute that passes is not.
+ * begins and runs late are each said once through the polite region (late also when the lobby opens
+ * already late), a minute that passes is not.
  * It also draws its two parts: the line about when the appointment begins and the late notice with
  * the organisation's contact details.
  *
@@ -43,9 +44,12 @@
     var next = phaseNow();
     if (next.lobby === state.lobby && next.lobbyMinutes === state.lobbyMinutes) return;
     var patch = { lobby: next.lobby, lobbyMinutes: next.lobbyMinutes };
-    // Entering the lobby says nothing more; each next change of phase is said once.
-    if (state.lobby && next.lobby !== state.lobby && next.lobby !== "soon") {
-      patch.say = next.lobby === "late" ? "say_lobby_late" : "say_lobby_started";
+    // Entering the lobby says nothing more, unless it is already late: the notice with the contact
+    // details is then shown at once and said once. Each next change of phase is said once.
+    if (next.lobby === "late" && state.lobby !== "late") {
+      patch.say = "say_lobby_late";
+    } else if (state.lobby && next.lobby !== state.lobby && next.lobby === "started") {
+      patch.say = "say_lobby_started";
     }
     app.go("lobby", patch);
   }

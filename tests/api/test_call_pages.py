@@ -9,7 +9,6 @@ import pytest
 from app.adapters.db.uow import SqlUnitOfWork
 from app.api.security_headers import SECURITY_HEADERS
 from app.config import Settings
-from app.domain.contacts import ContactBlock, ContactKind, ContactOption
 from app.web.security_policy import (
     CALL_CSP,
     CALL_POLICY,
@@ -17,7 +16,7 @@ from app.web.security_policy import (
     SCRIPT_CSP,
 )
 from tests.fakes.clock import FixedClock
-from tests.support.call_page import Page, embedded_app_client, names_the_supplier
+from tests.support.call_page import Page, embedded_app_client, names_the_supplier, set_contact_phone
 from tests.support.domain import NOW
 from tests.support.participant import booked, open_link
 
@@ -110,13 +109,7 @@ async def test_the_start_state_offers_the_contact_details_of_the_organisation(
     call_settings: Settings,
 ) -> None:
     async with embedded_app_client(call_settings, FixedClock(NOW)) as client:
-        app: Any = client._transport.app  # type: ignore[attr-defined]  # noqa: SLF001
-        async with SqlUnitOfWork(app.state.engine).locked() as tx:
-            demo = await tx.get_organisation("demo")
-            assert demo is not None
-            await tx.save_contact_block(
-                demo.id, ContactBlock((ContactOption.create(ContactKind.PHONE, "012 345 6789"),))
-            )
+        await set_contact_phone(client)
         base = await open_link(client, await booked(client))
         page = Page((await client.get(f"{base}/call?lang=en")).text)
 
@@ -129,13 +122,7 @@ async def test_the_page_has_no_supplier_name_in_any_locale_and_any_state(
 ) -> None:
     settings = call_settings.model_copy(update=_ALWAYS)
     async with embedded_app_client(settings, FixedClock(NOW)) as client:
-        app: Any = client._transport.app  # type: ignore[attr-defined]  # noqa: SLF001
-        async with SqlUnitOfWork(app.state.engine).locked() as tx:
-            demo = await tx.get_organisation("demo")
-            assert demo is not None
-            await tx.save_contact_block(
-                demo.id, ContactBlock((ContactOption.create(ContactKind.PHONE, "012 345 6789"),))
-            )
+        await set_contact_phone(client)
         base = await open_link(client, await booked(client))
         pages = [Page((await client.get(f"{base}/call?lang={code}")).text) for code in ("nl", "en")]
 
@@ -475,13 +462,7 @@ async def test_the_late_notice_offers_the_contact_details_of_the_organisation(
     call_settings: Settings,
 ) -> None:
     async with embedded_app_client(call_settings, FixedClock(NOW)) as client:
-        app: Any = client._transport.app  # type: ignore[attr-defined]  # noqa: SLF001
-        async with SqlUnitOfWork(app.state.engine).locked() as tx:
-            demo = await tx.get_organisation("demo")
-            assert demo is not None
-            await tx.save_contact_block(
-                demo.id, ContactBlock((ContactOption.create(ContactKind.PHONE, "012 345 6789"),))
-            )
+        await set_contact_phone(client)
         base = await open_link(client, await booked(client))
         page = Page((await client.get(f"{base}/call?lang=en")).text)
 

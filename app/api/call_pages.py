@@ -95,12 +95,12 @@ from app.domain.call_token_service import (
 )
 from app.domain.guest_access import GUEST_TERM_KEY, DisplayNameMode
 from app.domain.participant_links import PublicRef
-from app.domain.ports import Clock
 from app.domain.privacy_statement import privacy_link
 from app.domain.scheduling import Group
 from app.domain.service_flows import FlowRevision
 from app.domain.services import BookingDetails, BookingService
 from app.domain.trial_call_service import TrialCallService, TrialView
+from app.web.app_clock import app_clock
 from app.web.branding import branding_service
 from app.web.contact_labels import contact_service, contact_view
 from app.web.error_pages import refuse_rate_limited
@@ -176,7 +176,7 @@ async def _page_context(
         # counts the minutes against the server's clock and not the device's; the minutes after
         # the start before it shows the contact details (class D).
         "lobby_start": starts_at.isoformat() if starts_at else "",
-        "lobby_now": _clock(request).now().isoformat() if starts_at else "",
+        "lobby_now": app_clock(request).now().isoformat() if starts_at else "",
         "lobby_late_minutes": current.embedded_call_lobby_late_minutes,
         # Opened in the web view of a mail or social app: the page says how to open the emailed
         # link in a browser (a hint read from the header, never stored).
@@ -283,12 +283,6 @@ async def call_token(request: Request, public_ref: str, _: SameOrigin) -> Respon
         lambda: within_call_token_limit(public_ref),
     )
     return await _token_response(request, outcome)
-
-
-def _clock(request: Request) -> Clock:
-    """Return the application's clock."""
-    clock: Clock = request.app.state.clock
-    return clock
 
 
 def _chat_url(request: Request, details: BookingDetails, public_ref: str) -> str:

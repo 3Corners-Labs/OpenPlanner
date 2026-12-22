@@ -15479,7 +15479,7 @@ msgid "callpage.say.lobby_started"
 msgstr "It is time for your appointment. Your {agent} will be with you shortly."
 
 msgid "callpage.say.lobby_late"
-msgstr "This is taking longer than usual. How to reach us is below your picture."
+msgstr "This is taking longer than usual. How to reach us is shown in the waiting room."
 
 msgid "callpage.leave.question_lobby"
 msgstr "Do you really want to leave the waiting room? Your {agent} can then no longer let you in."

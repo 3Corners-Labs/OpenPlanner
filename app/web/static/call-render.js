@@ -42,11 +42,10 @@
     var screen = state.screen;
     app.$$("[data-call-self]").forEach(function (video) {
       var here = video.dataset.callSelf === screen;
-      var wanted = screen !== "call" || state.selfView; // in the call the participant may hide it
-      video.hidden = !(here && wanted && state.live.camera && app.streams.self);
+      video.hidden = !(here && state.live.camera && app.streams.self);
       show(video, here ? app.streams.self : null);
     });
-    app.$(".call-self").hidden = screen === "call" && !state.selfView;
+    app.$(".call-self").hidden = screen === "call" && !state.selfView; // in the call it may be hidden
     show(app.$("[data-call-remote]"), screen === "call" ? app.streams.remote : null);
     show(app.$("[data-call-remote-audio]"), screen === "call" ? app.streams.audio : null);
     app.$("[data-call-remote-off]").hidden = state.remote === "live";
