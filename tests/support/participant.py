@@ -61,12 +61,13 @@ async def emailed_token(client: httpx.AsyncClient) -> str:
     return derive_token(management_token_key(app.state.settings), salt)
 
 
-async def open_link(client: httpx.AsyncClient, token: str) -> str:
+async def open_link(client: httpx.AsyncClient, token: str, page: str = "") -> str:
     """Open the emailed link as a browser does and return the page's address (no token).
 
-    The client keeps the cookie that the exchange sets (ADR 0093).
+    ``page`` is the part after the token, such as ``/confirm`` or ``/cancel``. The client keeps
+    the cookie that the exchange sets (ADR 0093).
     """
-    response = await client.get(f"/b/{token}")
+    response = await client.get(f"/b/{token}{page}")
     assert response.status_code == 303
     page = response.headers["location"]
     assert page.startswith("/b/m/")

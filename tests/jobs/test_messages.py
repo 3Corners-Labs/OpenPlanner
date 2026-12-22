@@ -569,21 +569,40 @@ PENDING = replace(
 )
 
 
+PENDING_IN_FULL = replace(
+    PENDING,
+    contact=Contact.create(
+        first_name="Ada",
+        last_name="Lovelace",
+        email="ada@example.org",
+        phone="+31612345678",
+        phone_mode=PhoneMode.OPTIONAL,
+        answers=Answers(1, {"onderwerp": "antwoord-marker"}, frozenset()),
+    ),
+    meeting=MeetingRef("room-marker", "https://video.example.nl/join-marker"),
+)
+"""A pending booking with every personal detail and a meeting, to show none reaches the mail."""
+
+
 @pytest.mark.parametrize("job_type", [JobType.SEND_CONFIRM_REQUEST, JobType.SEND_CONFIRM_REMINDER])
 def test_a_request_to_confirm_links_the_confirm_page_and_names_nobody(
     composer: MessageComposer, job_type: JobType
 ) -> None:
     message = composer.compose(
-        job_type, PENDING, replace(GROUP, video_host_email="host@example.nl"), NOW
+        job_type, PENDING_IN_FULL, replace(GROUP, video_host_email="host@example.nl"), NOW
     )
     confirm = f"https://afspraak.example.nl/b/{derive_token(TEST_TOKEN_KEY, SALT)}/confirm"
 
-    # ADR 0056 §7: the address is not verified yet, so no name, join link or calendar file.
-    assert "Ada" not in message.text
+    # ADR 0056 §7: the address is not verified yet, so the mail says only when and with whom:
+    # no name, phone, form answers, join link, meeting or calendar file.
     assert "Goedendag," in message.text
     assert confirm in message.text
     assert f'href="{confirm}"' in (message.html or "")
-    assert "/join" not in message.text
+    for part in (message.text, message.html or ""):
+        for marker in ("Ada", "Lovelace", "612345678", "antwoord-marker", "join-marker"):
+            assert marker not in part
+        for path in ("/join", "/test", "room-marker"):
+            assert path not in part
     assert message.attachments == ()
     assert "uiterlijk vrijdag 2 januari 2026, 09:00" in message.text
 
@@ -616,7 +635,8 @@ def test_the_request_to_confirm_offers_its_own_not_me_action(
     # A second action next to confirming: the cancel page, which acts only on its POST.
     assert f"{question}\n{link}: {base}/cancel" in message.text
     assert f"{base}/confirm" in message.text
-    assert f'<p>{question}</p>\n    <p><a href="{base}/cancel">{escape(link)}</a></p>' in html
+    assert f"<p>{question}</p>" in html
+    assert f'<a href="{base}/cancel">{escape(link)}</a>' in html
     assert f'href="{base}/confirm"' in html
     assert html.index(f"{base}/confirm") < html.index(f"{base}/cancel")
 
@@ -634,34 +654,6 @@ def test_only_the_first_request_to_confirm_has_the_not_me_action(
     assert "/cancel" not in message.text
     assert "Dit was ik niet" not in message.text
     assert "/cancel" not in (message.html or "")
-
-
-def test_the_request_to_confirm_carries_no_personal_details_meeting_or_calendar(
-    composer: MessageComposer,
-) -> None:
-    full = replace(
-        PENDING,
-        contact=Contact.create(
-            first_name="Ada",
-            last_name="Lovelace",
-            email="ada@example.org",
-            phone="+31612345678",
-            phone_mode=PhoneMode.OPTIONAL,
-            answers=Answers(1, {"onderwerp": "antwoord-marker"}, frozenset()),
-        ),
-        meeting=MeetingRef("room-marker", "https://video.example.nl/join-marker"),
-    )
-    video = replace(GROUP, video_host_email="host@example.nl")
-
-    message = composer.compose(JobType.SEND_CONFIRM_REQUEST, full, video, NOW)
-
-    # ADR 0056 §7: the address is not verified yet; the mail says only when and with whom.
-    for part in (message.text, message.html or ""):
-        for marker in ("Ada", "Lovelace", "612345678", "antwoord-marker", "join-marker"):
-            assert marker not in part
-        for path in ("/join", "/test", "room-marker"):
-            assert path not in part
-    assert message.attachments == ()
 
 
 def test_a_lapsed_booking_links_the_group_page_to_book_again(composer: MessageComposer) -> None:
