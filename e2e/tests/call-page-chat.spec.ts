@@ -363,6 +363,9 @@ test('the time of a message is a time element with its full value, and a thread 
 });
 
 test('the log is a tab stop only while it scrolls', async ({ page }) => {
+  // A window high enough for one message without scrolling: beside the call the log takes the room that
+  // is left, which in a window lower than about 800 px is its 4 rem minimum.
+  await page.setViewportSize({ width: 1280, height: 1080 });
   const m = model();
   staffSays(m, 'Hello');
   await inCall(page, m);
@@ -646,6 +649,56 @@ test('axe finds nothing on the side bar in the check, the call, with a closed ch
   await expect(closedBox(page)).toBeVisible(NEXT);
   await expectNoAxeViolations(page);
 });
+
+// From 64 rem the chat is a column of its own beside the call. The picture still grows into the room that is
+// left, up to 16 by 9 of its own column's width, as it does without the chat; the side bar and Send stay above
+// the bar at the foot. The numbers are in the message of each assertion.
+for (const size of [
+  { width: 1280, height: 800 },
+  { width: 1920, height: 1080 },
+  { width: 1366, height: 768 },
+  { width: 1024, height: 700 },
+]) {
+  test(`beside the chat the picture fills the room that is left, ${size.width} by ${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const m = model();
+    staffSays(m, 'Hello');
+    await inCall(page, m);
+    await expect(messages(page)).toHaveCount(1, NEXT);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const at = await page.evaluate(() => {
+      const box = (selector: string) => (document.querySelector(selector) as HTMLElement).getBoundingClientRect();
+      const stage = box('[data-call-stage]');
+      const media = box('.call-media');
+      const chat = box('[data-call-chat]');
+      const send = box('[data-call-chat-send]');
+      const bar = box('[data-call-controls]');
+      const round = (n: number) => Math.round(n);
+      return {
+        stage: { x: round(stage.left), y: round(stage.top), w: round(stage.width), h: round(stage.height), foot: round(stage.bottom) },
+        cap: round((media.width * 9) / 16),
+        chat: { x: round(chat.left), foot: round(chat.bottom), scrolls: chat.scrollHeight > chat.clientHeight },
+        sendFoot: round(send.bottom),
+        barTop: round(bar.top),
+        scrollY: window.scrollY,
+      };
+    });
+    const said_ = `${size.width}x${size.height}: ${JSON.stringify(at)}`;
+    expect(at.scrollY, said_).toBe(0);
+    expect(at.chat.x, `chat not beside the picture, ${said_}`).toBeGreaterThanOrEqual(at.stage.x + at.stage.w);
+    // The picture is at its 16 by 9 cap, or it reaches down to the bar (within the page's own spacing).
+    const filled = at.stage.h >= at.cap - 1 || at.barTop - at.stage.foot <= 64;
+    expect(filled, `picture does not fill the room that is left, ${said_}`).toBe(true);
+    expect(at.stage.h, `picture is a strip, ${said_}`).toBeGreaterThan(2 * 128); // twice its 8 rem base
+    expect(at.stage.foot, `picture under the bar, ${said_}`).toBeLessThanOrEqual(at.barTop);
+    // The side bar is the room's height and never under the bar; from 800 px high the whole form shows in it.
+    expect(at.chat.foot, `side bar under the bar, ${said_}`).toBeLessThanOrEqual(at.barTop);
+    if (size.height >= 800) {
+      expect(at.chat.scrolls, `side bar scrolls, ${said_}`).toBe(false);
+      expect(at.sendFoot, `Send outside the side bar, ${said_}`).toBeLessThanOrEqual(at.chat.foot);
+    }
+  });
+}
 
 test('at 320 px nothing scrolls sideways and every target is at least 24 by 24 pixels', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
