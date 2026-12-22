@@ -32,6 +32,7 @@ import {
   stubToken,
   WAITING,
   type Plan,
+  leaveYes,
 } from '../call-sdk';
 import { expectNoAxeViolations, tabTo } from '../helpers';
 
@@ -547,6 +548,8 @@ test('when the participant leaves the sentence says so', async ({ page }) => {
   await inCall(page, m);
 
   await leave(page).click();
+
+  await leaveYes(page).click();
 
   await expect(heading(page, 'You left the call')).toBeFocused();
   await expect(closedBox(page)).toContainText('The chat is closed because you left the call.');

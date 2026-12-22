@@ -5359,6 +5359,12 @@ msgstr "The flow shows a Screen Pop to the agent."
 msgid "admin.check.wxcc.screenpop.missing"
 msgstr "No Screen Pop: add one with meetingLink so the agent sees the link at once."
 
+msgid "admin.check.wxcc.screenpop.new_tab"
+msgstr "The Screen Pop opens the meeting link in a new browser tab."
+
+msgid "admin.check.wxcc.screenpop.same_tab"
+msgstr "The Screen Pop does not open in a new browser tab: the meeting link then takes the agent out of the agent desktop (\"Leave site?\"). Set its Display Settings to New browser tab."
+
 msgid "admin.check.wxcc.probe.no_dispatcher"
 msgstr "No probe work item was sent: the organisation's contact center cannot sign in yet (a client secret or refresh token is missing)."
 
@@ -15456,6 +15462,75 @@ msgstr "You are here. The {agent} will let you in shortly"
 
 msgid "callpage.lobby.body"
 msgstr "There is nothing you need to do. The call starts by itself."
+
+msgid "callpage.lobby.soon"
+msgstr "Your appointment starts in {n} minutes."
+
+msgid "callpage.lobby.soon_one"
+msgstr "Your appointment starts in 1 minute."
+
+msgid "callpage.lobby.started"
+msgstr "It is time for your appointment. Your {agent} will be with you shortly."
+
+msgid "callpage.lobby.private"
+msgstr "Nobody can see or hear you yet. That only happens when the call starts."
+
+msgid "callpage.lobby.late.heading"
+msgstr "This is taking longer than usual"
+
+msgid "callpage.lobby.late.body"
+msgstr "You can keep waiting. If you do not want to wait any longer, or you think something is wrong, please contact us."
+
+msgid "callpage.say.lobby_started"
+msgstr "It is time for your appointment. Your {agent} will be with you shortly."
+
+msgid "callpage.say.lobby_late"
+msgstr "This is taking longer than usual. How to reach us is shown in the waiting room."
+
+msgid "callpage.leave.question_lobby"
+msgstr "Do you really want to leave the waiting room? Your {agent} can then no longer let you in."
+
+msgid "callpage.leave.question_call"
+msgstr "Do you really want to end the call?"
+
+msgid "callpage.control.self"
+msgstr "Own picture"
+
+msgid "callpage.say.self_on"
+msgstr "Your own picture is shown again."
+
+msgid "callpage.say.self_off"
+msgstr "Your own picture is hidden. Your camera is still on."
+
+msgid "callpage.leave.yes"
+msgstr "Yes, leave"
+
+msgid "callpage.leave.no"
+msgstr "No, stay"
+
+msgid "callpage.say.leave_question"
+msgstr "Do you really want to leave? Choose Yes, leave or No, stay."
+
+msgid "callpage.say.leave_stay"
+msgstr "You stayed."
+
+msgid "callpage.inapp.heading"
+msgstr "Open this page in your browser"
+
+msgid "callpage.inapp.body"
+msgstr "You opened the link inside an app, such as your email app. The camera and microphone often do not work there. To open the call in Safari or Chrome:"
+
+msgid "callpage.inapp.step_back"
+msgstr "Go back to the email with the link to your appointment."
+
+msgid "callpage.inapp.step_hold"
+msgstr "Press and hold the link or the button until a menu appears."
+
+msgid "callpage.inapp.step_open"
+msgstr "Choose “Open in Safari”, “Open in Chrome” or “Open in browser”."
+
+msgid "settings.field.embedded_call_lobby_late_minutes.label"
+msgstr "Minutes after the start of the appointment before the waiting room shows the contact details"
 
 msgid "callpage.call.heading"
 msgstr "You are in the call"

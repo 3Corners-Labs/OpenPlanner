@@ -147,8 +147,9 @@ task comes through its queue. The test tenant refused a profile without it on 20
 DIGITAL_ORG_TYPE = "MIXED_MODE"
 """What a custom messaging queue says about the organisation's digital channels: the platform's
 own next to those of its messaging service (the other value is ``IMI``: only the latter). The
-reference names ``imiOrgType`` for an entry point only; the test tenant refused a custom
-messaging queue without it on 2026-12-18 and made the queue with this value. A tenant whose
+reference names ``imiOrgType`` for an entry point only, but the test tenant did the opposite: it
+refused a custom messaging queue without it on 2026-12-18 and made the queue with this value,
+and refused an entry point with it (``unsupported property``) on 2026-12-22. A tenant whose
 digital channels are all of the messaging service may want ``IMI``: not tried."""
 CHANNEL_ICONS = {WORK_ITEM: "video-regular", "CUSTOM_MESSAGING": "chat-regular"}
 """The Momentum icon of a custom channel; the API asks for one."""
@@ -616,12 +617,15 @@ def _task_kind(item: Wanted) -> TaskKind:
 def _entry_point(
     item: Wanted, need: Mapping[ObjectKind, str], values: ProvisioningValues
 ) -> dict[str, Any]:
-    """Return an entry point's body: inbound, on its asset and channel, starting its flow."""
-    kind = _task_kind(item)
-    body: dict[str, Any] = {
+    """Return an entry point's body: inbound, on its asset and channel, starting its flow.
+
+    No ``imiOrgType``, unlike a custom messaging queue: the test tenant refused it here
+    (``DIGITAL_ORG_TYPE``).
+    """
+    return {
         "name": item.name,
         "entryPointType": "INBOUND",
-        "channelType": CHANNEL_TYPES[kind],
+        "channelType": CHANNEL_TYPES[_task_kind(item)],
         "active": True,
         "serviceLevelThreshold": values.service_level_seconds,
         "channelId": need[ObjectKind.CHANNEL],
@@ -629,9 +633,6 @@ def _entry_point(
         "flowId": need[ObjectKind.FLOW],
         "flowTagId": FLOW_LABEL,
     }
-    if kind is TaskKind.CONVERSATION:
-        body["imiOrgType"] = DIGITAL_ORG_TYPE
-    return body
 
 
 def _queue(item: Wanted, team: str, values: ProvisioningValues) -> dict[str, Any]:

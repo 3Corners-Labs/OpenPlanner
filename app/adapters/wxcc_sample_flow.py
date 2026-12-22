@@ -38,7 +38,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from app.adapters.wxcc import PROBE_KIND, ROUTING_KEY
+from app.adapters.wxcc import PROBE_KIND, ROUTING_KEY, SCREEN_POP_ACTIVITY, SCREEN_POP_NEW_TAB
 from app.domain.contact_center import TaskKind
 
 WORK_ITEM_DATA = "NewContact.MediaPayload.message.workItemData"
@@ -510,12 +510,12 @@ def _probe_and_screen_pop(flow: _Flow) -> None:
         "action",
         {
             "activityId": "5f129c2178f95a6d46348a50",
-            "activityName": "screen-pop",
+            "activityName": SCREEN_POP_ACTIVITY,
             "activityVersionNumber": 60,
             "activityType": "core",
             "screenPopUrl": f"{{{{{WORK_ITEM_DATA}.meetingLink}}}}",
             "screenPopDesktopLabel": SCREEN_POP_LABEL,
-            "target": "newBrowserTab",
+            "target": SCREEN_POP_NEW_TAB,
             "queryParameters": {},
             "flowDecryptAccess": False,
         },

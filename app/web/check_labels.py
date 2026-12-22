@@ -70,6 +70,8 @@ FINDING_LABELS: dict[str, str] = {
     "wxcc.naming.no_match": "admin.check.wxcc.naming.no_match",
     "wxcc.screenpop.ok": "admin.check.wxcc.screenpop.ok",
     "wxcc.screenpop.missing": "admin.check.wxcc.screenpop.missing",
+    "wxcc.screenpop.new_tab": "admin.check.wxcc.screenpop.new_tab",
+    "wxcc.screenpop.same_tab": "admin.check.wxcc.screenpop.same_tab",
     # ADR 0082: the probe work item and the flow branch that ends it.
     "wxcc.probe.branch": "admin.check.wxcc.probe.branch",
     "wxcc.probe.ok": "admin.check.wxcc.probe.ok",
@@ -158,6 +160,7 @@ FINDING_HELP: dict[str, tuple[str, str]] = {
     "wxcc.routing.not_read": ("group-settings", "wxcc_flow"),
     "wxcc.branch.missing": ("group-settings", "wxcc_flow"),
     "wxcc.screenpop.missing": ("group-settings", "wxcc_flow"),
+    "wxcc.screenpop.same_tab": ("group-settings", "wxcc_flow"),
     "wxcc.probe.missing": ("group-settings", "wxcc_flow"),
     "wxcc.probe.not_ended": ("group-settings", "wxcc_events"),
     "wxcc.probe.ended_here": ("group-settings", "wxcc_flow"),

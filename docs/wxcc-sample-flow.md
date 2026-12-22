@@ -25,7 +25,7 @@ flowchart LR
 | Step | Activity | Why |
 |---|---|---|
 | Case on `kind` | `case-statement` on the work item's `kind` | `probe` is the group check's probe work item (ADR 0082): the flow ends before any queue, so no agent sees it; OpenPlanner ends the item itself. Everything else (`scheduled`, `direct`) goes on. |
-| Screen Pop | `screen-pop` of `meetingLink`, in a new browser tab | the agent opens the Webex meeting in one click (in the Webex app, signed in: cohost). |
+| Screen Pop | `screen-pop` of `meetingLink`, in a new browser tab (`target: newBrowserTab`) | the agent opens the Webex meeting in one click (in the Webex app, signed in: cohost). In the desktop's own tab the link would leave the agent desktop (*Leave site?*); the flow check warns about any other target. |
 | Case on `openplannerGroup` | `case-statement` on the work item's `openplannerGroup` | OpenPlanner sends the group's routing value there; one branch per group. |
 | Queue Contact | `queue-contact` on a Work Item queue per branch | the default branch catches a routing value without a branch, so no work item is lost. |
 

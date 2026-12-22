@@ -298,6 +298,115 @@ html:has([data-call-controls]:not([hidden])) body {
   margin: 0 auto var(--booking-space-m);
 }
 
+/* --- The waiting room (step 5e) ------------------------------------------------------------ */
+/* The participant's own picture is the largest thing in the room: on a narrow window or an upright
+   tablet it spans the card between the heading and the words (4 by 3 on a phone, so it is not a
+   strip), from 64 rem wide it takes the left three fifths and the words stand beside it. The order
+   in the markup is the reading order of the narrow window. */
+.call-lobby {
+  display: grid;
+  grid-template-areas:
+    "head"
+    "picture"
+    "info";
+  gap: var(--booking-space-m);
+  max-width: 64rem;
+  text-align: left;
+}
+
+.call-lobby__head {
+  grid-area: head;
+}
+
+.call-lobby__head h1 {
+  margin-top: 0;
+}
+
+.call-lobby__head > :last-child,
+.call-lobby__info > :last-child {
+  margin-bottom: 0;
+}
+
+.call-card .call-lobby__picture {
+  grid-area: picture;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+
+.call-lobby__info {
+  grid-area: info;
+  min-width: 0;
+}
+
+@media (max-width: 40rem) {
+  .call-card.call-lobby {
+    padding: var(--booking-space-m);
+  }
+
+  .call-card .call-lobby__picture {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+@media (min-width: 64rem) {
+  .call-lobby {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "picture head"
+      "picture info";
+    column-gap: var(--booking-space-l);
+    align-items: start;
+  }
+}
+
+.call-lobby__clock {
+  margin: 0 0 var(--booking-space-m);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+/* The appointment inside the card: the same list as on the start state, without a second frame. */
+.call-lobby .call-lobby__details {
+  margin: 0 0 var(--booking-space-m);
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.call-lobby__private {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--booking-space-s);
+}
+
+.call-lobby__private svg {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: currentColor;
+}
+
+.call-lobby__late h2 {
+  margin-top: 0;
+}
+
+/* The product's line under the page follows the card: in the middle while a centred state shows. */
+body:has(.call-state--centred:not([hidden])) .product-footer {
+  justify-content: center;
+}
+
+/* --- Opened in another app's browser (step 5e) ---------------------------------------------- */
+.call-in-app h2 {
+  margin-top: 0;
+}
+
+.call-in-app > :last-child {
+  margin-bottom: 0;
+}
+
 .call-spinner {
   display: block;
   box-sizing: border-box;
@@ -354,10 +463,11 @@ body:has([data-call-state="call"]:not([hidden])) {
    organisation's `--booking-max-width` and 120 rem, and never wider than the window (a maximum).
    The wider value is worked out on the body from the organisation's token, which the body only
    inherits, and handed to the body's children under the token's own name, so the header's padding,
-   `main` and the footer of site.css follow it with their own rules and stay in line. Two names, because
-   the token set on the body from its own value would be a cycle (and so invalid). An organisation
-   that set a larger width keeps it (the portal's bound is 90 rem today). The device check, the lobby and every other page keep the
-   organisation's width. A fixed layout value of this one page, not a setting. */
+   `main` and the footer of site.css follow it with their own rules and stay in line. Two names,
+   because the token set on the body from its own value would be a cycle (and so invalid). An
+   organisation that set a larger width keeps it (the portal's bound is 90 rem today). The device
+   check, the lobby and every other page keep the organisation's width. A fixed layout value of
+   this one page, not a setting. */
 @media (min-width: 80rem) {
   body:has([data-call-state="call"]:not([hidden])) {
     --call-room-width: max(var(--booking-max-width), 120rem);
@@ -433,6 +543,46 @@ body:has([data-call-state="call"]:not([hidden])) .call-stage {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+/* On an upright narrow window (a phone held straight) the staff member is the large thing on the
+   screen (step 5e): the stage may grow up to 3 by 4 of the column's width and their picture fills it,
+   cut at the sides as a phone's video call does. A shared screen is another element and is always
+   shown whole. */
+@media (orientation: portrait) and (max-width: 48rem) {
+  body:has([data-call-state="call"]:not([hidden])) .call-stage {
+    max-height: calc(100cqw * 4 / 3);
+  }
+
+  .call-stage:not([data-call-share="theirs"]) .call-remote {
+    object-fit: cover;
+  }
+
+  /* The own picture lies under the staff member's, not over it: their picture fills the stage down to
+     a strip at its foot, and the participant's tile stands in that strip on the right. While their
+     screen is shared the tiles stay on the screen as on a wide window. */
+  .call-stage:not([data-call-share="theirs"]) {
+    --call-strip: calc(5rem + 2 * var(--booking-space-s));
+  }
+
+  .call-stage:not([data-call-share="theirs"]) .call-remote {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: var(--call-strip);
+    left: 0;
+    height: auto;
+  }
+
+  .call-stage:not([data-call-share="theirs"]) .call-self {
+    height: 5rem;
+    max-width: 40%;
+  }
+
+  /* With the own picture hidden, the staff member's takes the strip too. */
+  .call-stage:not([data-call-share="theirs"]):has(.call-self[hidden]) .call-remote {
+    bottom: 0;
+  }
 }
 
 /* The staff member's screen takes the place of their picture, which moves to a small tile at the
@@ -658,6 +808,15 @@ body:has([data-call-state="call"]:not([hidden])) .call-stage {
   }
 }
 
+/* Below 40 rem wide the row may be five lines, up to half the window: the panel keeps to the other
+   half and scrolls inside itself when its content is higher. */
+@media (min-height: 40rem) and (max-width: 40rem) {
+  .call-devices {
+    max-height: calc(50vh - 1.5rem);
+    max-height: calc(50dvh - 1.5rem);
+  }
+}
+
 .call-devices h2 {
   margin-top: 0;
 }
@@ -719,6 +878,30 @@ body:has([data-call-state="call"]:not([hidden])) .call-stage {
 .call-bar__leave {
   margin-left: auto;
   padding-left: calc(var(--booking-space-l) * 2);
+}
+
+/* The question that follows the way out (step 5e) stands in its place: the sentence, then "No, stay"
+   and "Yes, leave", far enough apart that a second tap does not land on the other one. */
+.call-leave-question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--booking-space-s) var(--booking-space-m);
+}
+
+.call-leave-question p {
+  margin: 0;
+  font-weight: 700;
+}
+
+.call-leave-question__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--booking-space-m);
+}
+
+.call-leave-question .button {
+  min-height: var(--booking-target);
 }
 
 /* On a narrow window the bar is as low as it can be: close rows, the way out in the row's middle. */

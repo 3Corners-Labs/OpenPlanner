@@ -1,7 +1,8 @@
 """How many SELECTs the admin overview's agenda figures cost on the SQL adapter.
 
-The day totals (``AgendaService.counts_today``) read every group in scope; their number of
-queries must not grow with the number of groups. A listener counts only the statements that are
+The day totals (``AgendaService.counts_today``) and the shortfall summaries
+(``AgendaService.summaries``) read every group in scope; their number of queries must not grow
+with the number of groups. A listener counts only the statements that are
 SELECTs: it keeps no statement text and no parameters.
 """
 
@@ -21,7 +22,7 @@ from app.domain.scheduling import Organisation, ScheduleRule
 from app.domain.services import BookingService
 from tests.fakes.clock import FixedClock
 from tests.support.admin import ORG_ADMIN, SUPER
-from tests.support.agenda_reference import counts_today_per_group
+from tests.support.agenda_reference import counts_today_per_group, summaries_per_group
 from tests.support.domain import (
     NOW,
     SLOT_0900,
@@ -124,3 +125,16 @@ async def test_todays_counts_match_the_old_calculation_across_timezones_and_righ
     assert set(await agenda.counts_today(ORG_ADMIN)) == {f"team-{n}" for n in range(1, 10, 2)} | {
         "team-far"
     }
+
+
+@pytest.mark.parametrize("agenda", [3, 10, 30], indirect=True)
+async def test_the_shortfall_summaries_cost_at_most_fifteen_selects(
+    agenda: AgendaService, engine: AsyncEngine
+) -> None:
+    """Measured before: 31, 101 and 301 SELECTs, about ten per group and one for the groups."""
+    with counted_selects(engine) as selects:
+        summaries = await agenda.summaries(SUPER)
+
+    assert selects[0] <= 15
+    old = await summaries_per_group(SqlUnitOfWork(engine), SUPER, MONDAY_MORNING, 14)
+    assert summaries == old

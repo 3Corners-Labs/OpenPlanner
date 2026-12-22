@@ -1,0 +1,4 @@
+[[note]]
+kind = "fixed"
+nl = "Wordt een afspraak geannuleerd die nog niet per e-mail was bevestigd, bijvoorbeeld via 'Dit was ik niet', dan noemt de annuleringsmail geen naam meer en zit er geen agendabestand bij. Het adres was nooit bevestigd, dus het krijgt de ingevulde gegevens niet terug."
+en = "When an appointment that was not yet confirmed by email is cancelled, for example through 'This wasn't me', the cancellation email no longer names anyone and carries no calendar file. The address was never confirmed, so the details that were typed are not sent back to it."

@@ -109,7 +109,8 @@ De flow heeft drie onderdelen die OpenPlanner nodig heeft:
    kan een work item niet beëindigen. De waarde `probe` ligt vast; de flow en OpenPlanner moeten het daarover eens zijn.
 3. **Screen Pop.** Een **Screen Pop** met als URL
    `{{NewContact.MediaPayload.message.workItemData.meetingLink}}`, zodat de medewerker het
-   videogesprek met één klik opent.
+   videogesprek met één klik opent. Zet de **Screen Pop Display Settings** op **New browser tab**: in het eigen tabblad van de
+   desktop haalt de link de medewerker uit de agent desktop en vraagt de browser *Site verlaten?*.
 
 Publiceer de flow na elke wijziging. In plaats van met de hand bouwen kan het hostteam een
 voorbeeldflow laten genereren om te importeren (zie *Voorbeeldflow om te importeren* in
