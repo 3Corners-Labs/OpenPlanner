@@ -1,4 +1,4 @@
-# 0152. Branding: a header that follows the house style, more colours, vector images and an own icon
+# 0153. Branding: a header that follows the house style, more colours, vector images and an own icon
 
 Status: proposed (2026-12-21), requested by the product owner; not built. Extends ADR 0020 and
 ADR 0041; amends ADR 0092 (an SVG image is accepted after a structure check) and ADR 0041 §2

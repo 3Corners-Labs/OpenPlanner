@@ -1,0 +1,39 @@
+name: mutation overview
+
+# ADR 0152 point 3: once a night the mutation test runs over all of app/domain and app/i18n and
+# lists every module, weakest first, in the summary of the run. It has no minimum: the critical
+# modules have theirs in main.yml. It fails only when the run itself breaks.
+on:
+  schedule:
+    - cron: "41 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # renovate: datasource=github-releases depName=astral-sh/uv
+  UV_VERSION: "0.13.6"
+  # renovate: datasource=python-version depName=python
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  overview:
+    name: mutation overview of the domain
+    runs-on: ubuntu-26.04
+    # 85 minutes for 56,478 mutants on 2026-12-20; 62,658 a day later, and it grows with app/domain.
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: uv sync --locked
+      - name: every module, weakest first
+        run: |
+          set -o pipefail
+          make mutation-overview | tee "$RUNNER_TEMP/overview.txt" | tail -n 400
+          grep '^|' "$RUNNER_TEMP/overview.txt" >> "$GITHUB_STEP_SUMMARY"

@@ -59,7 +59,7 @@ Per PR (ADR 0058: all of these run in the merge queue before anything reaches `m
 - CycloneDX SBOM generated and scanned with `grype`.
 On merge to `main`:
 - OWASP ZAP baseline scan against the started container.
-- `mutmut` on `app/domain/` and `app/i18n/`, mutation score ≥ 80%.
+- `mutmut` on the critical modules of `scripts/mutation_floors.json` (rights, deletion of personal data, capacity, deadlines): each reaches ≥ 90% by itself, never as an average (ADR 0152). A new module that decides one of these joins the list in the PR that adds it. Every night `mutation.yml` runs all of `app/domain/` and `app/i18n/` and lists each module, without a minimum.
 - Image pushed to GHCR and signed keyless with `cosign`, SBOM attested; deployment verifies the signature (ADR 0006).
 Per PR also: `make pins` (every pinned version tracked by Renovate, actions pinned as `<sha> # vX.Y.Z`; ADR 0051) and the job `no deprecation warnings` (any deprecation annotation fails the run).
 Weekly: Renovate updates (security updates immediately, majors as their own PR), `freshness` (Renovate still running, no update PR older than 14 days), `trivy` on the running image, ZAP full scan against staging. Daily: alert if `purge_pii` backlog > 0.

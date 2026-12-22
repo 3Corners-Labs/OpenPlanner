@@ -1391,6 +1391,16 @@ _OPERATIONS = (
         _CHECK_HOST,
     ),
     _e(
+        "mail.domain_watch_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The re-check of the sender domains did not run: {error}.",
+        "The worker could not run the scheduled SPF, DKIM and DMARC check of the sender domains "
+        "(ADR 0073).",
+        _CHECK_HOST,
+    ),
+    _e(
         "tls.watch_failed",
         _OPS,
         "warning",
@@ -2137,6 +2147,18 @@ _AUDIT = (
         "The worker looked up the TXT record of a routing domain and its state changed: failing "
         "(still routes), lapsed (stops routing) or verified again (ADR 0083 point 12).",
         "Ask the organisation to restore the TXT record shown on the provider's page.",
+    ),
+    _e(
+        "mail.domain_check",
+        _SYS,
+        "outcome",
+        "",
+        "Re-check of a sender domain: {reason}.",
+        "The worker looked up SPF, DKIM and DMARC of a sender domain and a record got worse "
+        "(failure; the detail names the domain and the record), or the domain is clean again "
+        "(success) (ADR 0073 decision 6).",
+        "Open *Channels* of the organisation, run *Check sender domain* and ask the mail "
+        "provider or the domain's owner to restore the record.",
     ),
     _e(
         "idp.domain_claimed",

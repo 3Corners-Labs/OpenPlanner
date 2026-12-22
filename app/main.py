@@ -52,7 +52,7 @@ from app.adapters.outbound import provider_client
 from app.adapters.proxy_log import FileProxyLog
 from app.adapters.proxy_volume import FileProxyVolume
 from app.adapters.releases import update_service
-from app.adapters.senders import configured_senders, fallback_sender
+from app.adapters.senders import configured_senders, fallback_mail, fallback_sender
 from app.adapters.signing_keys import EcSigningKeys
 from app.adapters.staff_addresses import StoredAddresses
 from app.adapters.vendored_files import STATIC_VENDOR, VendoredFile
@@ -876,7 +876,7 @@ def create_app(
             app.state.admin_service,
             senders,
             txt_resolver,
-            lambda: live().mail_from if live().smtp_host else None,
+            lambda: config.sender if (config := fallback_mail(live())) else None,
             production=settings.environment == "prod",
             plaintext_relay_allowed=settings.smtp_plaintext_relay_allowed,
         )

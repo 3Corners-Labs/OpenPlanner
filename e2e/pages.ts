@@ -91,6 +91,24 @@ export function journey(project: string): JourneyExample {
   return value;
 }
 
+/** The three pages of ADR 0139 step 5: a group without a host, with a failed check, with a working chain. */
+export interface ChainGate {
+  /** No Webex host: no chain to hold, the page takes bookings as before. */
+  noHost: string;
+  /** A host and a fresh check that failed: the page offers no times and says so. */
+  failed: string;
+  /** A host, a passed check, a provider and a worker: the page is bookable. */
+  working: string;
+}
+
+/** Return the seeded pages of the chain gate (`seed-closures` writes them as `chain_gate`). */
+export function chainGate(): ChainGate {
+  const pages = fixtures().chain_gate as string[] | undefined;
+  if (pages === undefined || pages.length !== 3) throw new Error(`chain_gate missing: ${SEED_COMMAND}`);
+  const [noHost, failed, working] = pages as [string, string, string];
+  return { noHost, failed, working };
+}
+
 /** One page in one locale. `path` and `cookie` are read when a test opens the page. */
 export interface Variant {
   readonly title: string;

@@ -108,6 +108,17 @@ Voor Nederlandse organisatiedomeinen zijn SPF, DKIM en DMARC met `p=reject` verp
 Standaardisatie, "pas toe of leg uit"). De onafhankelijke test daarvoor is **internet.nl**;
 gebruik die als sluitstuk.
 
+### De automatische herhaalcontrole
+
+U hoeft de knop niet te onthouden. De worker controleert elk afzenderdomein dat in gebruik is
+(de afzenders van alle organisaties en de terugvalafzender van het platform) met het interval
+dat de superuser instelt (standaard elke 24 uur). Wordt een record slechter, bijvoorbeeld
+doordat het DMARC-record is verdwenen, dan ziet de superuser een systeemgebeurtenis
+`mail.domain_check` met het domein en het record, en nogmaals zodra het domein weer in orde is.
+Een opzoeking die mislukt verandert niets, dus een DNS-storing geeft geen alarm. De eerste keer
+dat een domein wordt bekeken wordt het alleen vastgelegd. Draai **Afzenderdomein controleren**
+voor de details.
+
 ### Wat de controle niet ziet
 
 De controle leest alleen DNS. Zij ziet niet of uw mailserver de mail ook echt ondertekent, en

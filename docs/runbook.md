@@ -826,7 +826,9 @@ certificate source or domain:
 2. `docker compose exec web python -m app.cli tls-check` says *in orde*, with the issuer you
    expect and the days left.
 3. Run the internet.nl **Website test** (`https://internet.nl/site/<host name>/`) against the
-   public address, and the **Email test** for the sender domain (ADR 0073). Open the report's
+   public address, and the **Email test** for the sender domain (ADR 0073; the worker also
+   re-checks every sender domain each `mail_domain_recheck_hours` and raises the system event
+   `mail.domain_check` when a record gets worse). Open the report's
    *IPv6*, *DNSSEC*, *HTTPS* (TLS, HTTP headers incl. HSTS, certificate) and *Application
    security options* parts. Expected: 100% on *HTTPS* and *Application security options*; IPv6
    and DNSSEC depend on the host's network and the registrar. A part below 100% is a finding:
@@ -2245,6 +2247,12 @@ it) runs this way in CI: `e2e/tests/video-journey.spec.ts`, on the bookings that
 `seed-closures` adds to the team "Demo: reis van de deelnemer". What it cannot cover is
 Webex itself: entering the meeting, the lobby and the Webex app on the tester's computer
 (ADR 0075 step 3) stay a check by a person against the real Webex site.
+
+The three states of ADR 0139 (a group without a host, with a failed check, with a working chain)
+run the same way: `seed-closures` adds the organisation "Keten-acme" with three groups
+(`keten-zonder-host`, `keten-mislukt`, `keten-werkt`) and `e2e/tests/chain-gate.spec.ts` opens
+their public pages. The working chain has a stored dummy Webex connection of its own (so no other
+team sees a provider), and a passed check; the gate does not read the worker.
 
 ### 11. When the contact center is down: the fallback and the own queue (ADR 0082, ADR 0043)
 

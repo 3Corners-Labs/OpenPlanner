@@ -756,7 +756,7 @@
       "Python 3.12 met volledige typecontrole (mypy strict) en ruff voor stijl en veelgemaakte fouten.",
       "Een gelaagde architectuur, afgedwongen met import-linter: het domein kent geen framework.",
       "Elke module en functie met een docstring in Google-stijl, leesbaar voor documentatietools.",
-      "Testdekking ≥ 90% op domein en vertalingen, mutatiescore ≥ 80%, misbruikscenario's als tests.",
+      "Testdekking ≥ 90% op domein en vertalingen, mutatiescore ≥ 90% voor elke module die rechten, persoonsgegevens, capaciteit of termijnen bewaakt, misbruikscenario's als tests.",
       "Conventional Commits, één vastgelegd besluit per keuze met bouwstatus, en elke PR beantwoordt zeven reviewvragen.",
       "bandit, semgrep, gitleaks, pip-audit en een licentiecontrole bij elke pull request."
     ],
