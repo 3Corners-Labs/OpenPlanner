@@ -1,6 +1,6 @@
 # 0123. The participant's call in our own page, on the Webex Meetings SDK
 
-Status: accepted, partly built (2026-11-14), requested by the product owner. Steps 1, 2, 2b, 2c, 3, 4a, 4b, 4c, 5a to 5d, 6a, 6b, 6c, 7a to 7e, 8a, 10 and 12 are built: the
+Status: accepted, partly built (2026-11-14), requested by the product owner. Steps 1, 2, 2b, 2c, 3, 4a, 4b, 4c, 5a to 5d, 6a, 6b, 6c, 7a to 7e, 8a, 10, 12 and 13 are built: the
 page exists behind the feature switch from the start state and the device check through the click that
 joins (the token, the vendored SDK offered only when it is whole, connecting with retries, the lobby,
 the first moment of the call, leaving and the failure state), its design is approved, the server hands
@@ -419,6 +419,15 @@ What constrains the answer:
     owner, 2026-11-13); the supplier's meeting page allows the contact center's desktop to frame
     it, and a component of our own in the desktop layout is the other way. Also not here: phones (point 11);
     hiding that Cisco carries the call, which the privacy statement keeps naming.
+20. **The call room is wider than the organisation's page width** (product owner, 2026-12-22, after
+    the first conversation task on the test host). The organisation's `--booking-max-width` (ADR
+    0041, 640 to 1440 px) does not bind the call itself: from a window of 80 rem, while the call
+    shows, header, call and footer are as wide as the larger of that token and 120 rem, and never
+    wider than the window. The picture keeps its cap of 16 by 9 of its column and the chat its 22
+    rem column, so on a large screen the picture grows with the window. An organisation that set a
+    larger width keeps it. The device check, the lobby and every other participant page keep the
+    organisation's width, and ADR 0041 is unchanged: the token still sets the width of everything
+    else. The 80 rem and 120 rem are fixed layout values of this one page, not settings.
 
 ## Settings
 
@@ -463,6 +472,10 @@ and characters of the `waiting` query that a read takes (`WAITING_CAP`, 20, and 
 derived from it) and the most messages one read returns (`READ_LIMIT`, 100): bounds on what one
 request can make the server read or send, not tuning values. The most attempts to send in a minute
 is twice `embedded_call_chat_per_minute`, derived from that setting and no setting of its own.
+Fixed as well (point 20): the width of the call room, the larger of the organisation's
+`--booking-max-width` and 120 rem from a window of 80 rem. It is a layout value of one page, like
+the 16 by 9 cap of the picture and the 22 rem of the chat column, not a threshold an installation
+or an organisation tunes; an organisation that wants a wider room sets a wider page width.
 
 ## Build status
 
@@ -495,6 +508,7 @@ is twice `embedded_call_chat_per_minute`, derived from that setting and no setti
 | 10 | `docs/architecture.md`; the six conditions of point 18 recorded. Built: the runtime view *A call in our own page (ADR 0123)*, the call page in the module map, the system context and the security diagram, and the table of the six conditions with their state on 2026-12-20 in section 8 (*The call page before production*); the host's procedure stays in `docs/runbook.md` | #1114 | merged |
 | 11 | The staff member's video inside the agent desktop (point 19): a decision of its own | | follow-up |
 | 12 | `join_client` and the task kind on the flow revision, with the first video flow of ADR 0121. Built: `join_client`, `embedded_call_webex_option` and `task_kind` on `FlowRevision` (empty is as the service), read first by `app/domain/call_client.py` for a booking's own revision; the flow editor's fieldset, the import and readiness refuse a fresh `embedded` without the platform switch and guest check, a conversation without the call page and a task kind the contact center is not set up for; migration 0131 | #1153 | merged |
+| 13 | The call room wider than the organisation's page width (point 20). Built: in `app/web/static/call-page.css`, from a window of 80 rem and only while the call shows, the body works out `--call-room-width` as `max(var(--booking-max-width), 120rem)` and hands it to header, `main` and footer as their `--booking-max-width`, so they stay in line and the picture grows up to 16 by 9 of its column; the room measured below and from 80 rem, at 1240×800, 1280×800, 1920×1080 and 2560×1440, with the chat (`e2e/tests/call-page-chat.spec.ts`) and without it (`e2e/tests/call-page-sharing-captions.spec.ts`), with the shared `roomOf` and `expectTheCallRoom` in `e2e/call-page.ts`; the cap test of the captions at 1920×950 now holds the picture under 16 by 9 of its column, where the window's height stops it. No setting, no template change | #PRNUM | merged |
 
 Step 1 merges in the same pull request as this ADR (ADR 0119). Each later step is one pull
 request and answers the review questions. Steps 7b to 7d wait for step 1 of ADR 0124.

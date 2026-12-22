@@ -19,7 +19,7 @@
  */
 import { expect, test, type Page, type Request, type Route } from '@playwright/test';
 
-import { layoutOf, said, statuses } from '../call-page';
+import { expectTheCallRoom, layoutOf, ROOM_SIZES, roomOf, said, statuses } from '../call-page';
 import {
   control,
   FAILED,
@@ -650,6 +650,19 @@ test('axe finds nothing on the side bar in the check, the call, with a closed ch
   await expectNoAxeViolations(page);
 });
 
+// The call room is wider than the organisation's page width from an 80 rem window (ADR 0123 point 20), and
+// the device check before it is not.
+for (const size of ROOM_SIZES) {
+  test(`the call room with the chat is 120 rem wide from an 80 rem window, ${size.width} by ${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await start(page, model());
+    const before = (await roomOf(page)).main;
+    await join(page);
+    await expect(heading(page, IN_CALL)).toBeFocused();
+    await expectTheCallRoom(page, before);
+  });
+}
+
 // From 64 rem the chat is a column of its own beside the call. The picture still grows into the room that is
 // left, up to 16 by 9 of its own column's width, as it does without the chat; the side bar and Send stay above
 // the bar at the foot. The numbers are in the message of each assertion.
@@ -669,8 +682,8 @@ for (const size of [
     const said_ = `${size.width}x${size.height}: ${JSON.stringify(at)}`;
     expect(at.scrollY, said_).toBe(0);
     expect(at.chat.x, `chat not beside the picture, ${said_}`).toBeGreaterThanOrEqual(at.stage.x + at.stage.w);
-    // The picture is at its 16 by 9 cap, or it reaches down to the bar (within the page's own spacing).
-    const filled = at.stage.h >= at.cap - 1 || at.barTop - at.stageFoot <= 64;
+    // The picture is at its 16 by 9 cap, or it reaches down as far as the side bar: the foot of the room.
+    const filled = at.stage.h >= at.cap - 1 || at.stageFoot >= at.chat.foot - 1;
     expect(filled, `picture does not fill the room that is left, ${said_}`).toBe(true);
     expect(at.stage.h, `picture is a strip, ${said_}`).toBeGreaterThan(2 * at.stageMinimum);
     expect(at.stageFoot, `picture under the bar, ${said_}`).toBeLessThanOrEqual(at.barTop);

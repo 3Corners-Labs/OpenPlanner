@@ -349,6 +349,24 @@ body:has([data-call-state="call"]:not([hidden])) {
   min-height: 100dvh;
 }
 
+/* The call room is wider than the organisation's page width (ADR 0123 point 20): from a window of
+   80 rem, while the call shows, header, call and footer are as wide as the larger of the
+   organisation's `--booking-max-width` and 120 rem, and never wider than the window (a maximum).
+   The wider value is worked out on the body from the organisation's token, which the body only
+   inherits, and handed to the body's children under the token's own name, so the header's padding,
+   `main` and the footer of site.css follow it with their own rules and stay in line. An organisation
+   that set a larger width keeps it. The device check, the lobby and every other page keep the
+   organisation's width. A fixed layout value of this one page, not a setting. */
+@media (min-width: 80rem) {
+  body:has([data-call-state="call"]:not([hidden])) {
+    --call-room-width: max(var(--booking-max-width), 120rem);
+  }
+
+  body:has([data-call-state="call"]:not([hidden])) > * {
+    --booking-max-width: var(--call-room-width);
+  }
+}
+
 /* A grid item with automatic side margins would be as wide as its content: the width is asked for. */
 body:has([data-call-state="call"]:not([hidden])) main,
 body:has([data-call-state="call"]:not([hidden])) .site-footer {

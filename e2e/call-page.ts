@@ -245,3 +245,57 @@ export async function layoutOf(page: Page) {
   });
 }
 export type Layout = Awaited<ReturnType<typeof layoutOf>>;
+
+/**
+ * The width of the call room (ADR 0123 point 20) and whether header, call and footer are in line, in pixels:
+ * the edges of the header's content (its padding centres it, site.css) and of `main` and the footer (each as
+ * wide as the page width and centred).
+ */
+export async function roomOf(page: Page) {
+  return page.evaluate(() => {
+    const edges = (selector: string, inside: boolean) => {
+      const element = document.querySelector(selector) as HTMLElement;
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      const [left, right] = inside ? [parseFloat(style.paddingLeft), parseFloat(style.paddingRight)] : [0, 0];
+      return { left: Math.round(box.left + left), right: Math.round(box.right - right) };
+    };
+    return {
+      window: document.documentElement.clientWidth,
+      rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
+      main: Math.round((document.querySelector('main') as HTMLElement).getBoundingClientRect().width),
+      spacing: Math.round(parseFloat(getComputedStyle(document.querySelector('main') as HTMLElement).paddingLeft)),
+      header: edges('.site-header', true),
+      call: edges('main', false),
+      footer: edges('.site-footer', false),
+    };
+  });
+}
+
+/** The windows the call room is measured in: below 80 rem, at it, and two large screens. */
+export const ROOM_SIZES = [
+  { width: 1240, height: 800 },
+  { width: 1280, height: 800 },
+  { width: 1920, height: 1080 },
+  { width: 2560, height: 1440 },
+];
+
+/**
+ * The call room's width in the call (ADR 0123 point 20): below 80 rem the organisation's page width (60 rem by
+ * default), from 80 rem the larger of that and 120 rem, never wider than the window; header, call and footer
+ * in line. `before` is the room's width on the page before the call, which keeps the organisation's width.
+ */
+export async function expectTheCallRoom(page: Page, before: number): Promise<void> {
+  const room = await roomOf(page);
+  const said = JSON.stringify(room);
+  const organisation = 60 * room.rem;
+  expect(before, `the page before the call is not the organisation's width: ${said}`).toBe(Math.min(organisation, room.window));
+  const wide = room.window >= 80 * room.rem ? Math.max(organisation, 120 * room.rem) : organisation;
+  expect(room.main, `the call room is not as wide as it should be: ${said}`).toBe(Math.min(wide, room.window));
+  // The header's content starts where `main` does, or, where the room fills the window, where its content does
+  // (both then keep the page's own spacing from the window's edge).
+  const inLine = [room.call.left, room.call.left + room.spacing].includes(room.header.left);
+  expect(inLine, `header and call not in line: ${said}`).toBe(true);
+  expect(room.header.left - room.call.left, `header not centred over the call: ${said}`).toBe(room.call.right - room.header.right);
+  expect(room.footer, `footer and call not in line: ${said}`).toEqual(room.call);
+}
