@@ -360,6 +360,35 @@ def test_a_screen_pop_in_an_event_flow_and_a_queue_by_name_are_found() -> None:
     assert results["flow queues"].ok
 
 
+def _pop(target: str | None) -> dict[str, Any]:
+    properties = {"activityName": "screen-pop", "screenPopUrl": "{{meetingLink}}"}
+    return {"name": "Pop", "properties": properties | ({"target": target} if target else {})}
+
+
+@pytest.mark.parametrize("target", ["existingBrowserTab", "insideDesktop", None])
+def test_a_screen_pop_that_does_not_open_a_new_browser_tab_is_a_warning(
+    target: str | None,
+) -> None:
+    # In the desktop's own tab the meeting link leaves the agent desktop ("Leave site?").
+    doc = {**FLOW_DOC, "eventFlows": {"nodes": [_pop(target)], "edges": []}}
+
+    results = _by_name(check_groups([GROUP], recorded_config(flow=parse_flow(doc))))
+
+    assert results["screen pop"].ok
+    assert not results["screen pop tab"].ok
+    assert not results["screen pop tab"].required
+    assert results["screen pop tab"].code == "screenpop.same_tab"
+
+
+def test_a_screen_pop_in_a_new_browser_tab_passes() -> None:
+    doc = {**FLOW_DOC, "eventFlows": {"nodes": [_pop("newBrowserTab")], "edges": []}}
+
+    results = _by_name(check_groups([GROUP], recorded_config(flow=parse_flow(doc))))
+
+    assert results["screen pop tab"].ok
+    assert results["screen pop tab"].code == "screenpop.new_tab"
+
+
 @pytest.mark.parametrize(
     ("body", "items"),
     [

@@ -2001,6 +2001,7 @@ is 1 while a `FAIL` remains.
 | flow queues | the flow queues to no known queue, or to a non-Work Item queue | fix Queue Contact |
 | queue naming (`WARN`) | no queue in the flow is named after the routing value | rename, or accept the default |
 | screen pop (`WARN`) | the flow has no Screen Pop | add one with `meetingLink` |
+| screen pop tab (`WARN`) | a Screen Pop does not open in a new browser tab (`target` is not `newBrowserTab`) | set its Display Settings to New browser tab; in the desktop's own tab the link leaves the agent desktop (*Leave site?*) |
 
 **Naming rule (advice).** Name each team's queue so that it contains the group's routing value
 as a name part; `-`, `_`, spaces and case count as the same. With routing value `balie`,

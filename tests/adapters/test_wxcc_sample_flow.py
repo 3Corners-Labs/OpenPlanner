@@ -54,7 +54,14 @@ def test_the_sample_flow_passes_the_flow_check_without_warnings() -> None:
 
     assert [r.name for r in results if not r.ok] == []
     names = {r.name.split("] ", 1)[1] for r in results}
-    assert {"flow routing", "flow branch", "probe branch", "screen pop", "queue naming"} <= names
+    assert {
+        "flow routing",
+        "flow branch",
+        "probe branch",
+        "screen pop",
+        "screen pop tab",
+        "queue naming",
+    } <= names
 
 
 def test_a_flow_with_only_one_branch_leaves_the_other_group_on_the_default_branch() -> None:

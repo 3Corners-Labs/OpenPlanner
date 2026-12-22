@@ -26,7 +26,13 @@ import httpx
 
 from app.adapters.diagnostics import CheckResult
 from app.adapters.webex_auth import unreachable
-from app.adapters.wxcc import PROBE_KIND, REQUIRED_FIELDS, ROUTING_KEY, WORK_ITEM_FIELDS
+from app.adapters.wxcc import (
+    PROBE_KIND,
+    REQUIRED_FIELDS,
+    ROUTING_KEY,
+    SCREEN_POP_NEW_TAB,
+    WORK_ITEM_FIELDS,
+)
 from app.domain.ports import IntegrationError
 
 PROJECT_ID = "5e5c9ad6d61f870d6d778c1b"
@@ -99,12 +105,15 @@ class FlowSummary:
 
     ``document`` is the export itself, for a check that follows the flow's links (a
     conversation's, ADR 0123 step 7d); it is held in memory for the check only.
+    ``screen_pop_targets`` holds where each Screen Pop opens (its ``target``; empty when the
+    export names none).
     """
 
     variables: frozenset[str]
     activities: frozenset[str]
     strings: frozenset[str] = field(repr=False)
     document: Mapping[str, Any] | None = field(default=None, repr=False, compare=False)
+    screen_pop_targets: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -151,21 +160,39 @@ def parse_flow(doc: dict[str, Any]) -> FlowSummary:
         str(v["name"]) for v in doc.get("variables") or [] if isinstance(v, dict) and "name" in v
     }
     return FlowSummary(
-        frozenset(variables), frozenset(_activities(doc)), frozenset(strings_in(doc)), doc
+        frozenset(variables),
+        frozenset(_activities(doc)),
+        frozenset(strings_in(doc)),
+        doc,
+        frozenset(_screen_pop_targets(doc)),
     )
+
+
+def _screen_pop_targets(value: object) -> Iterator[str]:
+    """Yield the ``target`` of every Screen Pop inside ``value``; ``""`` when it has none."""
+    for properties in _properties(value):
+        if "screen" in str(properties.get("activityName", "")).lower():
+            yield str(properties.get("target") or "")
 
 
 def _activities(value: object) -> Iterator[str]:
     """Yield the ``properties.activityName`` of every node inside ``value``."""
+    for properties in _properties(value):
+        if isinstance(properties.get("activityName"), str):
+            yield properties["activityName"]
+
+
+def _properties(value: object) -> Iterator[Mapping[str, Any]]:
+    """Yield the ``properties`` of every node inside ``value``, wherever the export holds it."""
     if isinstance(value, dict):
         properties = value.get("properties")
-        if isinstance(properties, dict) and isinstance(properties.get("activityName"), str):
-            yield properties["activityName"]
+        if isinstance(properties, dict):
+            yield properties
         for item in value.values():
-            yield from _activities(item)
+            yield from _properties(item)
     elif isinstance(value, list):
         for item in value:
-            yield from _activities(item)
+            yield from _properties(item)
 
 
 def strings_in(value: object) -> Iterator[str]:
@@ -518,6 +545,7 @@ def _flow_results(
 
     if any("screen" in activity.lower() for activity in flow.activities):
         out.append(result("screen pop", True, code="screenpop.ok"))
+        out.append(_screen_pop_tab(flow, result))
     else:
         out.append(
             result(
@@ -529,6 +557,23 @@ def _flow_results(
             )
         )
     return out
+
+
+def _screen_pop_tab(flow: FlowSummary, result: Result) -> CheckResult:
+    """Check that every Screen Pop opens the meeting link in a new browser tab.
+
+    Anywhere else the link takes the agent out of the agent desktop, which asks "Leave site?".
+    A warning, as the flow may show the link in another way the organisation chose.
+    """
+    if flow.screen_pop_targets and all(t == SCREEN_POP_NEW_TAB for t in flow.screen_pop_targets):
+        return result("screen pop tab", True, code="screenpop.new_tab")
+    return result(
+        "screen pop tab",
+        False,
+        "Screen Pop: set Display Settings to New browser tab",
+        required=False,
+        code="screenpop.same_tab",
+    )
 
 
 Get = Callable[[str, dict[str, str]], Awaitable[httpx.Response]]

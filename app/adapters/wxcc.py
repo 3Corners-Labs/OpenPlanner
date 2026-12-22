@@ -150,6 +150,11 @@ tenant has the messaging feature is not known here: WxCC answers 403 when it has
 
 PROBE_KIND = calls.PROBE_KIND
 """``kind`` of the group check's probe work item (ADR 0082 point 2), defined in the domain."""
+SCREEN_POP_NEW_TAB = "newBrowserTab"
+"""The ``target`` of a flow's Screen Pop that opens the meeting link in a new browser tab. In the
+desktop's own tab (``existingBrowserTab``) the link takes the agent out of the agent desktop,
+which asks "Leave site?"; the flow's choice wins over the desktop layout. The key and the
+camel-case values follow the Desktop SDK's ``eScreenPop`` event (``target: "insideDesktop"``)."""
 
 TASK_STATES: dict[str, TaskState] = {
     "new": TaskState.QUEUED,
