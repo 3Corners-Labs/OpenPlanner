@@ -69,6 +69,7 @@ only then the service's choice, which only the participant themself can run into
 the kill switch: off means nobody, whatever a service says.
 """
 
+from datetime import datetime
 from typing import Annotated
 from urllib.parse import urlsplit
 
@@ -94,6 +95,7 @@ from app.domain.call_token_service import (
 )
 from app.domain.guest_access import GUEST_TERM_KEY, DisplayNameMode
 from app.domain.participant_links import PublicRef
+from app.domain.ports import Clock
 from app.domain.privacy_statement import privacy_link
 from app.domain.scheduling import Group
 from app.domain.service_flows import FlowRevision
@@ -102,6 +104,7 @@ from app.domain.trial_call_service import TrialCallService, TrialView
 from app.web.branding import branding_service
 from app.web.contact_labels import contact_service, contact_view
 from app.web.error_pages import refuse_rate_limited
+from app.web.in_app_browser import opened_in_app
 from app.web.instruction_view import instruction_view
 from app.web.locale import RequestLocale, resolve_locale
 from app.web.organisation_settings import follow
@@ -143,6 +146,7 @@ async def _page_context(
     back_href: str,
     back_text: str = "join.back",
     test_call: bool = False,
+    starts_at: datetime | None = None,
 ) -> dict[str, object]:
     """Return what ``call.html`` needs for the appointment's page or the test call's page.
 
@@ -150,7 +154,9 @@ async def _page_context(
     address, no SDK file and no way into the platform, and it shows the echo test in the place of
     the button that joins. ``back_text`` is the catalogue key of the back link's words, which
     must say where it leads. ``flow`` is the booking's flow revision, whose own option goes
-    first (ADR 0123 step 12). Everything the browser may see is decided here.
+    first (ADR 0123 step 12). ``starts_at`` is the appointment's start, for the waiting room's
+    words about when it begins (step 5e); a direct call and the test call have none. Everything
+    the browser may see is decided here.
     """
     offer = other_way_offer(group, current.embedded_call_webex_option, flow)
     sdk: VendoredFile = request.app.state.call_sdk
@@ -166,6 +172,15 @@ async def _page_context(
         "ref": public_ref,
         "slot_label": slot,
         "test_call": test_call,
+        # The waiting room (step 5e): the start and the server's own time, both UTC, so the page
+        # counts the minutes against the server's clock and not the device's; the minutes after
+        # the start before it shows the contact details (class D).
+        "lobby_start": starts_at.isoformat() if starts_at else "",
+        "lobby_now": _clock(request).now().isoformat() if starts_at else "",
+        "lobby_late_minutes": current.embedded_call_lobby_late_minutes,
+        # Opened in the web view of a mail or social app: the page says how to open the emailed
+        # link in a browser (a hint read from the header, never stored).
+        "in_app": opened_in_app(request.headers.get("user-agent", "")),
         "echo_seconds": current.test_call_echo_seconds,
         # ADR 0136 step 2: the organisation's own video with its captions and transcript, only
         # for a language that has all three; otherwise the page's text instruction stands alone.
@@ -236,6 +251,7 @@ async def call_page(request: Request, public_ref: str) -> HTMLResponse:
         other_way_href=f"/b/m/{public_ref}/join/go",
         back_href=f"/b/m/{public_ref}/{'wait' if direct else 'join'}",
         back_text="callpage.back.wait" if direct else "join.back",
+        starts_at=None if direct else booking.start,
     )
     return await participant_call_page(request, locale, "call.html", group, context)
 
@@ -267,6 +283,12 @@ async def call_token(request: Request, public_ref: str, _: SameOrigin) -> Respon
         lambda: within_call_token_limit(public_ref),
     )
     return await _token_response(request, outcome)
+
+
+def _clock(request: Request) -> Clock:
+    """Return the application's clock."""
+    clock: Clock = request.app.state.clock
+    return clock
 
 
 def _chat_url(request: Request, details: BookingDetails, public_ref: str) -> str:

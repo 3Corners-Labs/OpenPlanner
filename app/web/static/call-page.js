@@ -5,7 +5,7 @@
  * the move against a table of allowed transitions, renders, moves focus to the new heading and
  * hands one sentence to the polite status line. It also owns `render` (what is shown and the place
  * focus goes; the lobby's and the call's parts are drawn by call-render.js), the texts and the
- * wiring of the buttons. Every word is the server's own markup (the sections of the page and [data-text]); the
+ * wiring of the buttons, the question that follows the way out among them. Every word is the server's own markup (the sections of the page and [data-text]); the
  * script only shows and hides it and sets text with textContent.
  *
  * Split in files that share the one object `window.openplannerCall` (no build step): call-status.js
@@ -13,7 +13,7 @@
  * devices (the check, the lists, the choice), call-connection.js the call (token, SDK, attempts,
  * lobby, leaving), call-media.js the participant's camera, microphone and screen in the call,
  * call-captions.js the captions, call-remote.js the other side's picture, sound and screen,
- * call-render.js how the call's parts look, call-events.js what the meeting tells the page,
+ * call-render.js how the call's parts look, call-lobby.js the waiting room's clock, call-events.js what the meeting tells the page,
  * call-chat.js the chat beside the call (step 7c), call-echo.js the echo test of the test call
  * (ADR 0136, loaded only there), call-poll.js the one poll of our own server for who the
  * participant talks to and for what is new in the chat. They only define;
@@ -101,6 +101,10 @@
       can: { share: false, captions: false }, // what the meeting offers this participant
       staffName: "", // who the participant talks to, as our server says (call-poll.js); "" for no name
       staffSaid: "", // the name the polite region last said, "" for none: a name is said once
+      leaving: false, // the question that follows the way out is open in the bar
+      selfView: true, // the participant's own picture is shown in the call (the camera is apart)
+      lobby: "", // "", soon, started or late: the appointment's phase (call-lobby.js)
+      lobbyMinutes: 0, // before the start: the minutes left
     };
   }
   var state = fresh();
@@ -162,6 +166,10 @@
       target = $('[data-call-denied="' + app.deniedKind(state.refused) + '"] h2');
     } else if (focus === "devices") {
       target = $("[data-call-devices-button]");
+    } else if (focus === "leave-no") {
+      target = $("[data-call-leave-no]");
+    } else if (focus === "leave") {
+      target = $("[data-call-leave]");
     } else if (focus === "state" || (changed && focus === undefined)) {
       target = $('[data-call-state="' + screen + '"] h1');
     }
@@ -276,6 +284,7 @@
     view.sharing(state);
     view.captions(state);
     view.bar(state);
+    app.lobby.sync(state);
     app.chat.sync(state);
     app.poll.sync(state);
     app.echo.sync(state);
@@ -308,8 +317,25 @@
       if (state.panel) app.devices.list();
     });
     $("[data-call-controls]").addEventListener("keydown", function (event) {
-      if (event.key === "Escape" && state.panel) go(state.screen, { panel: false, focus: "devices" });
+      if (event.key !== "Escape") return;
+      if (state.leaving) stay();
+      else if (state.panel) go(state.screen, { panel: false, focus: "devices" });
     });
+  }
+
+  // The way out asks first (step 5e): one press, or one tap beside the right button, never ends the
+  // call by itself. "No, stay" takes focus; Escape and "No, stay" close the question.
+  function wireLeaving() {
+    $("[data-call-leave]").addEventListener("click", function () {
+      if (state.screen !== "lobby" && state.screen !== "call") return;
+      go(state.screen, { leaving: true, panel: false, focus: "leave-no", say: "say_leave_question" });
+    });
+    $("[data-call-leave-no]").addEventListener("click", stay);
+    $("[data-call-leave-yes]").addEventListener("click", app.connection.leave);
+  }
+
+  function stay() {
+    go(state.screen, { leaving: false, focus: "leave", say: "say_leave_stay" });
   }
 
   // The page goes away: the devices of the check and the call, if any, are given back.
@@ -354,6 +380,7 @@
   app.devices.init();
   app.connection.init();
   app.remote.init();
+  app.lobby.init();
   app.chat.init();
   app.poll.init();
   app.echo.init();
@@ -368,9 +395,7 @@
   joinButton.addEventListener("click", join);
   $("[data-call-test-sound]").addEventListener("click", app.sound.playTestSound);
   wireDevicesPanel();
-  $$("[data-call-leave]").forEach(function (button) {
-    button.addEventListener("click", app.connection.leave);
-  });
+  wireLeaving();
   $("[data-call-again]").addEventListener("click", app.connection.again);
   // One share in a meeting: while the staff member's is shown, a press on the share switch says so.
   $('[data-call-switch="share"]').addEventListener("click", function () {
@@ -381,6 +406,11 @@
     app.callMedia.share(false);
   });
   $('[data-call-switch="captions"]').addEventListener("click", app.captions.press);
+  // The own picture in the call, shown or hidden (step 5e): only the tile; the camera stays as it is.
+  $('[data-call-switch="self"]').addEventListener("click", function () {
+    if (state.screen !== "call") return;
+    go("call", { selfView: !state.selfView, say: state.selfView ? "say_self_off" : "say_self_on" });
+  });
   // The captions' box may start or stop to scroll with the window's size: one render a frame.
   var resizing = 0;
   window.addEventListener("resize", function () {

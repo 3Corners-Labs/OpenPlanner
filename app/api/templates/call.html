@@ -54,8 +54,18 @@
 {% if contacts %}{{ contact_block(contacts, level=2, id=id) }}{% else %}<p>{{ _("callpage.contact.none") }}</p>{% endif %}
 {%- endmacro %}
 
+{#- The way out, and the question that follows it (step 5e): one press never ends the call by itself.
+    The question replaces the button in the bar; "No, stay" takes focus, so a second press of the
+    same key keeps the participant in. -#}
 {% macro leave_button() -%}
 <button type="button" class="button button--danger call-leave" data-call-leave><span data-call-leave-label="call">{{ _("callpage.control.leave") }}</span><span data-call-leave-label="lobby" hidden>{{ _("callpage.control.leave_lobby") }}</span></button>
+<div class="call-leave-question" role="group" aria-labelledby="call-leave-question" data-call-leave-question hidden>
+  <p id="call-leave-question"><span data-call-leave-label="lobby">{{ _("callpage.leave.question_lobby") }}</span><span data-call-leave-label="call" hidden>{{ _("callpage.leave.question_call") }}</span></p>
+  <p class="call-leave-question__actions">
+    <button type="button" class="button button--secondary" data-call-leave-no>{{ _("callpage.leave.no") }}</button>
+    <button type="button" class="button button--danger" data-call-leave-yes>{{ _("callpage.leave.yes") }}</button>
+  </p>
+</div>
 {%- endmacro %}
 
 {#- The notices that last while they hold (the recording, the connection being restored, the participant sharing a screen
@@ -119,7 +129,7 @@
 {% block title %}{{ _("trial.title" if test_call else "call.title") }} – {{ group.name }}{% endblock %}
 {% block head_extra %}<link rel="stylesheet" href="{{ static_url('call-page.css') }}">{% endblock %}
 {% block content %}
-<div class="call" data-call data-call-token-url="{{ token_url }}" data-call-seconds="{{ connect_seconds }}" data-call-attempts="{{ connect_attempts }}" data-call-staff-url="{{ staff_url }}" data-call-poll-seconds="{{ poll_seconds }}"{% if chat_url %} data-call-chat-url="{{ chat_url }}" data-call-chat-max="{{ chat_max_chars }}"{% endif %}{% if sdk_src %} data-call-sdk="{{ sdk_src }}" data-call-sdk-integrity="{{ sdk_integrity }}"{% endif %}>
+<div class="call" data-call data-call-token-url="{{ token_url }}" data-call-seconds="{{ connect_seconds }}" data-call-attempts="{{ connect_attempts }}" data-call-staff-url="{{ staff_url }}" data-call-poll-seconds="{{ poll_seconds }}"{% if lobby_start %} data-call-lobby-start="{{ lobby_start }}" data-call-lobby-now="{{ lobby_now }}" data-call-lobby-late-minutes="{{ lobby_late_minutes }}"{% endif %}{% if chat_url %} data-call-chat-url="{{ chat_url }}" data-call-chat-max="{{ chat_max_chars }}"{% endif %}{% if sdk_src %} data-call-sdk="{{ sdk_src }}" data-call-sdk-integrity="{{ sdk_integrity }}"{% endif %}>
   <p class="visually-hidden" role="status" aria-live="polite" data-call-status></p>
   {{ notices() }}
 
@@ -144,6 +154,20 @@
         {% for paragraph in instruction.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
       </details>
     </section>
+    {% endif %}
+    {% if in_app %}
+    {#- Opened in the web view of a mail or social app (step 5e): camera and microphone often fail
+        there, and this page's own address would not open elsewhere (it needs the emailed link), so
+        the steps lead back to the email. Shown with or without the script. -#}
+    <div class="notice notice--warning call-in-app" role="group" aria-labelledby="call-in-app-heading">
+      <h2 id="call-in-app-heading">{{ _("callpage.inapp.heading") }}</h2>
+      <p>{{ _("callpage.inapp.body") }}</p>
+      <ol>
+        <li>{{ _("callpage.inapp.step_back") }}</li>
+        <li>{{ _("callpage.inapp.step_hold") }}</li>
+        <li>{{ _("callpage.inapp.step_open") }}</li>
+      </ol>
+    </div>
     {% endif %}
     <div class="notice notice--warning call-needs" data-call-needs>
       <p>{{ _("callpage.needs") }}</p>
@@ -263,12 +287,40 @@
     </div>
   </section>
 
+  {#- The waiting room (step 5e): the participant's own picture large, beside the words on a wide window
+      and between the heading and the words on a narrow one; the appointment itself; a line about when
+      it begins, which the script keeps to the minute (text, not a live region: the one polite region
+      says only the moment the appointment begins and the moment it runs late); that nobody sees or
+      hears them yet; and, from `embedded_call_lobby_late_minutes` after the start, the organisation's
+      contact details. A direct call has no appointment time: no time and no late notice. -#}
   <section class="call-state call-state--centred" aria-labelledby="call-lobby-heading" data-call-state="lobby" hidden>
-    <div class="call-card">
-      <h1 id="call-lobby-heading" tabindex="-1">{{ _("callpage.lobby.heading") }}</h1>
-      <p>{{ _("callpage.lobby.body") }}</p>
-      <div class="call-preview">
+    <div class="call-card call-lobby">
+      <div class="call-lobby__head">
+        <h1 id="call-lobby-heading" tabindex="-1">{{ _("callpage.lobby.heading") }}</h1>
+        <p>{{ _("callpage.lobby.body") }}</p>
+      </div>
+      <div class="call-preview call-lobby__picture">
         {{ own_picture("lobby", _("callpage.self.picture")) }}
+      </div>
+      <div class="call-lobby__info">
+        {% if lobby_start %}
+        <p class="call-lobby__clock" data-call-lobby-clock hidden></p>
+        {% endif %}
+        <dl class="details call-lobby__details">
+          {% if lobby_start %}<dt>{{ _("manage.when") }}</dt><dd>{{ slot_label }}</dd>{% endif %}
+          <dt>{{ _("manage.team") }}</dt><dd>{{ group.name }}</dd>
+        </dl>
+        <p class="call-lobby__private">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Zm-1 14-4-4 1.4-1.4 2.6 2.6 5.6-5.6L18 9l-7 7Z"/></svg>
+          <span>{{ _("callpage.lobby.private") }}</span>
+        </p>
+        {% if lobby_start %}
+        <div class="notice notice--warning call-lobby__late" role="group" aria-labelledby="call-lobby-late-heading" data-call-lobby-late hidden>
+          <h2 id="call-lobby-late-heading">{{ _("callpage.lobby.late.heading") }}</h2>
+          <p>{{ _("callpage.lobby.late.body") }}</p>
+          {{ contact("call-lobby-contacts") }}
+        </div>
+        {% endif %}
       </div>
     </div>
   </section>
@@ -367,6 +419,9 @@
       </div>
       <div class="call-devices" id="call-devices-panel" role="group" aria-labelledby="call-devices-heading" data-call-devices-panel hidden>
         <h2 id="call-devices-heading">{{ _("callpage.devices.heading") }}</h2>
+        {#- Step 5e: the participant's own picture shown or hidden, in the call only; the camera stays as it is.
+            In the panel, not the bar, so the bar keeps its rows on a phone. -#}
+        <p class="call-devices__self">{{ toggle("data-call-switch", "self", _("callpage.control.self"), "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5Z", hidden=True) }}</p>
         <div class="field">
           <label for="call-pick-camera">{{ _("callpage.check.camera") }}</label>
           <select id="call-pick-camera" data-call-pick="camera"></select>
@@ -446,6 +501,17 @@
     <span data-text="staff_term">{{ _("callpage.staff.term") }}</span>
     <span data-text="staff_named">{{ _("callpage.staff.named", name="{name}") }}</span>
     <span data-text="say_staff_name">{{ _("callpage.say.staff_name", name="{name}") }}</span>
+    <span data-text="say_self_on">{{ _("callpage.say.self_on") }}</span>
+    <span data-text="say_self_off">{{ _("callpage.say.self_off") }}</span>
+    <span data-text="say_leave_question">{{ _("callpage.say.leave_question") }}</span>
+    <span data-text="say_leave_stay">{{ _("callpage.say.leave_stay") }}</span>
+    {% if lobby_start %}
+    <span data-text="lobby_soon">{{ _("callpage.lobby.soon", n="{n}") }}</span>
+    <span data-text="lobby_soon_one">{{ _("callpage.lobby.soon_one") }}</span>
+    <span data-text="lobby_started">{{ _("callpage.lobby.started") }}</span>
+    <span data-text="say_lobby_started">{{ _("callpage.say.lobby_started") }}</span>
+    <span data-text="say_lobby_late">{{ _("callpage.say.lobby_late") }}</span>
+    {% endif %}
     {% if chat_url %}
     <span data-text="chat_you">{{ _("callpage.chat.you") }}</span>
     <span data-text="chat_left">{{ _("callpage.chat.left", n="{n}") }}</span>
@@ -472,10 +538,10 @@
   <p data-call-back><a href="{{ back_href }}">{{ _(back_text) }}</a></p>
 </div>
 {% endblock %}
-{#- Twelve own scripts that share one object, in this order. Each only defines when it loads, and what
+{#- Thirteen own scripts that share one object, in this order. Each only defines when it loads, and what
     it needs at that moment comes from a file before it: the status line, the sound of the check, the
     devices (which make the store of chosen ids), the call, the call's media (which uses that store),
-    the captions, the other side's streams, how the call's parts look, what the meeting tells the page,
+    the captions, the other side's streams, how the call's parts look, the waiting room's clock, what the meeting tells the page,
     the chat beside the call (loaded only for a booking that has one), the one poll of
     our own server (who the participant talks to, and what is new in the chat), then the page, which starts them. -#}
 {% block scripts %}<script src="{{ static_url('call-status.js') }}" defer></script>
@@ -486,6 +552,7 @@
 <script src="{{ static_url('call-captions.js') }}" defer></script>
 <script src="{{ static_url('call-remote.js') }}" defer></script>
 <script src="{{ static_url('call-render.js') }}" defer></script>
+<script src="{{ static_url('call-lobby.js') }}" defer></script>
 <script src="{{ static_url('call-events.js') }}" defer></script>
 {% if chat_url %}<script src="{{ static_url('call-chat.js') }}" defer></script>
 {% endif %}{% if test_call %}<script src="{{ static_url('call-echo.js') }}" defer></script>

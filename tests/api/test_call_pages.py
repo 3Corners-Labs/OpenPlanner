@@ -169,6 +169,7 @@ async def test_the_page_refers_only_to_files_of_its_own_and_has_no_inline_code(
         "call-captions.js",
         "call-remote.js",
         "call-render.js",
+        "call-lobby.js",
         "call-events.js",
         "call-poll.js",
         "call-page.js",
@@ -199,6 +200,7 @@ async def test_the_script_is_served_with_the_page_and_nothing_else_is_loaded(
         "/static/call-captions.js",
         "/static/call-remote.js",
         "/static/call-render.js",
+        "/static/call-lobby.js",
         "/static/call-events.js",
         "/static/call-poll.js",
         "/static/call-page.js",
@@ -435,3 +437,98 @@ async def test_every_page_promises_the_period_the_organisation_keeps(
         assert "delete them 24 hours after the call" in before[page]
         assert "delete them 1 hour after the call" in english[page]
         assert "verwijderen ze 1 uur na het gesprek" in dutch[page]
+
+
+async def test_the_waiting_room_carries_the_start_the_servers_time_and_the_late_minutes(
+    call_settings: Settings,
+) -> None:
+    """Step 5e: the page counts the minutes to the start against the server's clock."""
+    settings = call_settings.model_copy(update={"embedded_call_lobby_late_minutes": 9})
+    async with embedded_app_client(settings, FixedClock(NOW)) as client:
+        base = await open_link(client, await booked(client))
+        english = Page((await client.get(f"{base}/call?lang=en")).text)
+        dutch = Page((await client.get(f"{base}/call?lang=nl")).text)
+
+    root = english.element("data-call").attrs
+    assert root["data-call-lobby-start"] == "2026-01-02T08:00:00+00:00"
+    assert root["data-call-lobby-now"] == NOW.isoformat()
+    assert root["data-call-lobby-late-minutes"] == "9"
+    for page, when, private, late in (
+        (english, "Friday", "Nobody can see or hear you yet", "This is taking longer than usual"),
+        (dutch, "vrijdag", "Nog niemand ziet of hoort u", "Het duurt langer dan normaal"),
+    ):
+        lobby = page.state("lobby")
+        assert when in lobby.text()
+        assert "Demo" in lobby.text()
+        assert private in lobby.text()
+        # The line about the start is empty until the script fills it; the late notice is hidden.
+        assert page.element("data-call-lobby-clock").hidden
+        notice = page.element("data-call-lobby-late")
+        assert notice.hidden
+        assert late in notice.text()
+    # The sentences of the clock, once each, with the minutes as a placeholder for the script.
+    assert "Your appointment starts in {n} minutes." in english.raw
+    assert "Uw afspraak begint over 1 minuut." in dutch.raw
+
+
+async def test_the_late_notice_offers_the_contact_details_of_the_organisation(
+    call_settings: Settings,
+) -> None:
+    async with embedded_app_client(call_settings, FixedClock(NOW)) as client:
+        app: Any = client._transport.app  # type: ignore[attr-defined]  # noqa: SLF001
+        async with SqlUnitOfWork(app.state.engine).locked() as tx:
+            demo = await tx.get_organisation("demo")
+            assert demo is not None
+            await tx.save_contact_block(
+                demo.id, ContactBlock((ContactOption.create(ContactKind.PHONE, "012 345 6789"),))
+            )
+        base = await open_link(client, await booked(client))
+        page = Page((await client.get(f"{base}/call?lang=en")).text)
+
+    assert 'href="tel:0123456789"' in page.element("data-call-lobby-late").raw
+
+
+async def test_the_way_out_asks_first_in_both_languages(call_settings: Settings) -> None:
+    """Step 5e: one press never ends the call; the question is in the bar, hidden at first."""
+    async with embedded_app_client(call_settings, FixedClock(NOW)) as client:
+        base = await open_link(client, await booked(client))
+        english = Page((await client.get(f"{base}/call?lang=en")).text)
+        dutch = Page((await client.get(f"{base}/call?lang=nl")).text)
+
+    for page, yes, no in (
+        (english, "Yes, leave", "No, stay"),
+        (dutch, "Ja, verlaten", "Nee, blijven"),
+    ):
+        question = page.element("data-call-leave-question")
+        assert question.hidden
+        assert question.attrs["role"] == "group"
+        assert [b.text for b in question.buttons()] == [no, yes]
+
+
+@pytest.mark.parametrize(
+    ("agent", "shown"),
+    [
+        (
+            "Mozilla/5.0 (Linux; Android 15; Pixel 8; wv) AppleWebKit/537.36 Chrome/131.0 Mobile",
+            True,
+        ),
+        (
+            "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 Chrome/131 Safari/537.36",
+            False,
+        ),
+    ],
+)
+async def test_a_page_opened_in_an_apps_web_view_says_how_to_open_it_in_a_browser(
+    call_settings: Settings, agent: str, shown: bool
+) -> None:
+    async with embedded_app_client(call_settings, FixedClock(NOW)) as client:
+        base = await open_link(client, await booked(client))
+        english = (await client.get(f"{base}/call?lang=en", headers={"user-agent": agent})).text
+        dutch = (await client.get(f"{base}/call?lang=nl", headers={"user-agent": agent})).text
+
+    assert ("Open this page in your browser" in english) is shown
+    assert ("Open deze pagina in uw browser" in dutch) is shown
+    if shown:
+        # Visible without the script, in the start state.
+        start = Page(english).state("start")
+        assert "Go back to the email with the link to your appointment." in start.text()

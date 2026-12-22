@@ -4,8 +4,8 @@
  * Owns: drawing the lobby's and the call's parts out of `app.state`: the pictures (the participant's
  * own, the other side's with its label, the button for their sound), the notices, the two switches of sharing and
  * captions with the staff member's screen, the captions' lines and the bar with its panel of
- * devices. Each is one function of the state onto the elements: it sets `hidden`, pressed states
- * and text, and nothing it draws is kept anywhere else.
+ * devices and the question that follows the way out. Each is one function of the state onto the
+ * elements: it sets `hidden`, pressed states and text, and nothing it draws is kept anywhere else.
  *
  * Never: it decides nothing, moves no focus, changes no state, makes no request and stores
  * nothing. It does measure: the captions' box is looked at for its layout (does it scroll, at what place is
@@ -42,9 +42,11 @@
     var screen = state.screen;
     app.$$("[data-call-self]").forEach(function (video) {
       var here = video.dataset.callSelf === screen;
-      video.hidden = !(here && state.live.camera && app.streams.self);
+      var wanted = screen !== "call" || state.selfView; // in the call the participant may hide it
+      video.hidden = !(here && wanted && state.live.camera && app.streams.self);
       show(video, here ? app.streams.self : null);
     });
+    app.$(".call-self").hidden = screen === "call" && !state.selfView;
     show(app.$("[data-call-remote]"), screen === "call" ? app.streams.remote : null);
     show(app.$("[data-call-remote-audio]"), screen === "call" ? app.streams.audio : null);
     app.$("[data-call-remote-off]").hidden = state.remote === "live";
@@ -71,13 +73,18 @@
     });
   }
 
-  // The bar's two switches (only in the call, only if the meeting offers them; the captions' stays
-  // while they run), the staff member's screen in place of their picture. One share in a meeting:
-  // while the staff member's is shown, the participant's switch is dimmed.
+  // The switches (sharing and captions in the bar, only in the call and only if the meeting offers
+  // them, the captions' stays while they run; the own picture's in the panel, always in the call), the staff member's
+  // screen in place of their picture. One share in a meeting: while the staff member's is shown,
+  // the participant's switch is dimmed.
   function sharing(state) {
     var here = state.screen === "call";
-    var on = { share: state.share === "mine", captions: state.captions === "on" };
-    var offered = { share: state.can.share, captions: state.can.captions || state.captions !== "off" };
+    var on = { share: state.share === "mine", captions: state.captions === "on", self: state.selfView };
+    var offered = {
+      share: state.can.share,
+      captions: state.can.captions || state.captions !== "off",
+      self: true,
+    };
     app.$$("[data-call-switch]").forEach(function (button) {
       var kind = button.dataset.callSwitch;
       button.hidden = !(here && offered[kind]);
@@ -151,6 +158,10 @@
     app.$$("[data-call-leave-label]").forEach(function (label) {
       label.hidden = label.dataset.callLeaveLabel !== state.screen;
     });
+    // The way out, or the question that follows it: one of the two.
+    var asking = inCall(state) && state.leaving;
+    app.$("[data-call-leave]").hidden = asking;
+    app.$("[data-call-leave-question]").hidden = !asking;
     var open = inCall(state) && state.panel;
     app.$("[data-call-devices-panel]").hidden = !open;
     app.$("[data-call-devices-button]").setAttribute("aria-expanded", String(open));
